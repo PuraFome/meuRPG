@@ -1,0 +1,30 @@
+{
+  "row": "item:cloak-of-displacement",
+  "rule": "While worn and attuned, gives every creature disadvantage on attack rolls against the wearer. The effect stops after the wearer takes damage until the start of their next turn, and while they are incapacitated, restrained or unable to move.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "disadvantage on attack rolls made against the wearer (the reminder note)",
+    "the effect pausing after damage until the start of the next turn",
+    "the effect being suppressed while incapacitated, restrained or unable to move"
+  ],
+  "notes": "Attacks made against the wearer have no target in the vocabulary: the attack target is the character's own attack rolls, so the effect is a note. (Corrected at the freeze: the writer read it as an attack hint with disadvantage.)"
+}

@@ -56,7 +56,7 @@ item:censer-of-controlling-air-elementals	silent	issue=1029
 item:chime-of-opening	silent	issue=1027
 item:circlet-of-blasting	silent	issue=1020
 item:cloak-of-arachnida	silent	issue=1016
-item:cloak-of-displacement	silent	issue=1017
+item:cloak-of-displacement	said	issue=1017
 item:cloak-of-elvenkind	silent	issue=1017
 item:cloak-of-protection	runs	proof=TestItemScenarios	issue=1017
 item:cloak-of-the-bat	silent	issue=1016
@@ -102,7 +102,7 @@ item:elemental-gem-water	silent	issue=1029
 item:elven-chain	silent	issue=1019
 item:eversmoking-bottle	silent	issue=1030
 item:eyes-of-charming	wrong	issue=1013
-item:eyes-of-minute-seeing	silent	issue=1017
+item:eyes-of-minute-seeing	said	issue=1017
 item:eyes-of-the-eagle	said	issue=1017
 item:feather-token	silent	issue=1025
 item:feather-token-anchor	silent	issue=1025
@@ -131,7 +131,7 @@ item:giant-slayer	silent	issue=1018
 item:glamoured-studded-leather-armor	silent	issue=1019
 item:gloves-of-missile-snaring	silent	issue=1033
 item:gloves-of-swimming-and-climbing	silent	issue=1016
-item:goggles-of-night	silent	issue=1016
+item:goggles-of-night	part	issue=1016	proof=TestItemScenarios
 item:hammer-of-thunderbolts	wrong	issue=1013,1015,1018
 item:handy-haversack	silent	issue=1022
 item:hat-of-disguise	silent	issue=1020
@@ -187,7 +187,7 @@ item:marvelous-pigments	silent	issue=1459
 item:medallion-of-thoughts	wrong	issue=1013
 item:mirror-of-life-trapping	silent	issue=1022
 item:mithral-armor	silent	issue=1019
-item:necklace-of-adaptation	silent	issue=1017
+item:necklace-of-adaptation	said	issue=1017
 item:necklace-of-fireballs	silent	issue=1020
 item:necklace-of-prayer-beads	silent	issue=1020
 item:nine-lives-stealer	wrong	issue=1013,1018
@@ -250,12 +250,12 @@ item:ring-of-elemental-command-earth	wrong	issue=1013
 item:ring-of-elemental-command-fire	wrong	issue=1013
 item:ring-of-elemental-command-water	wrong	issue=1013
 item:ring-of-evasion	wrong	issue=1013
-item:ring-of-feather-falling	silent	issue=1454
+item:ring-of-feather-falling	said	issue=1454
 item:ring-of-free-action	silent	issue=1017
 item:ring-of-invisibility	silent	issue=1016
 item:ring-of-jumping	silent	issue=1020
 item:ring-of-mind-shielding	silent	issue=1017
-item:ring-of-protection	silent	issue=1017
+item:ring-of-protection	runs	proof=TestItemScenarios	issue=1017
 item:ring-of-regeneration	silent	issue=1033
 item:ring-of-resistance	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:ring-of-resistance-acid	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
@@ -276,7 +276,7 @@ item:ring-of-telekinesis	silent	issue=1020
 item:ring-of-the-ram	wrong	issue=1013
 item:ring-of-three-wishes	silent	issue=1020
 item:ring-of-warmth	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
-item:ring-of-water-walking	silent	issue=1016
+item:ring-of-water-walking	said	issue=1016
 item:ring-of-x-ray-vision	silent	issue=1016
 item:robe-of-eyes	silent	issue=1016
 item:robe-of-scintillating-colors	wrong	issue=1013
@@ -293,7 +293,7 @@ item:rope-of-entanglement	silent	issue=1030
 item:scarab-of-protection	wrong	issue=1013
 item:scimitar-of-speed	silent	issue=1018
 item:shield-of-missile-attraction	silent	issue=1023
-item:slippers-of-spider-climbing	silent	issue=1016
+item:slippers-of-spider-climbing	runs	proof=TestItemScenarios	issue=1016
 item:sovereign-glue	silent	issue=1025
 item:spell-scroll	silent	issue=1021
 item:spell-scroll-1st	silent	issue=1021
@@ -306,7 +306,7 @@ item:spell-scroll-7th	silent	issue=1021
 item:spell-scroll-8th	silent	issue=1021
 item:spell-scroll-9th	silent	issue=1021
 item:spell-scroll-cantrip	silent	issue=1021
-item:spellguard-shield	silent	issue=1019
+item:spellguard-shield	part	issue=1019	proof=TestItemScenarios
 item:sphere-of-annihilation	silent	issue=1030
 item:staff-of-charming	wrong	issue=1013
 item:staff-of-fire	wrong	issue=1013

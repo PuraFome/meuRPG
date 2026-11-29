@@ -1,0 +1,35 @@
+{
+  "row": "item:necklace-of-adaptation",
+  "rule": "While worn and attuned, lets the wearer breathe normally in any environment and gives advantage on saving throws against harmful gases and vapors.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "save.all",
+      "mode": "advantage",
+      "gained": true
+    },
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "breathing normally in any environment (the reminder note)",
+    "the gas and vapor limit on the advantage"
+  ],
+  "notes": "save.all for the advantage, limited to gases and vapors by its situation; the breathing rule is the note."
+}

@@ -1,0 +1,20 @@
+{
+  "row": "item:goggles-of-night",
+  "rule": "While worn, gives darkvision to 60 feet. A wearer who already has darkvision gets 60 feet more.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "sense",
+      "key": "darkvision",
+      "range_ft": 60
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [
+    "extra 60 ft for a wearer who already has darkvision"
+  ],
+  "notes": "The fixed characters are human and have no darkvision, so the least range with the item is 60. No attunement is required, so there is no inactive case."
+}
