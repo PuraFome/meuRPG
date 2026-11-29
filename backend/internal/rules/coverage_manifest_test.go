@@ -249,18 +249,23 @@ func parseCoverageLine(file string, n int, line string) (coverageRow, error) {
 
 // knownTestNames returns the names of the top-level tests declared under backend/.
 func knownTestNames() (map[string]bool, error) {
+	root, err := os.OpenRoot(moduleRootRel)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	names := map[string]bool{}
-	err := filepath.WalkDir(moduleRootRel, func(path string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && path != moduleRootRel && strings.HasPrefix(d.Name(), ".") {
-			return filepath.SkipDir
+		if d.IsDir() && path != "." && strings.HasPrefix(d.Name(), ".") {
+			return fs.SkipDir
 		}
 		if d.IsDir() || !strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		raw, err := os.ReadFile(path)
+		raw, err := fs.ReadFile(root.FS(), path)
 		if err != nil {
 			return err
 		}
@@ -363,7 +368,7 @@ func checkRowKey(r coverageRow, snap coverageSnapshot) manifestProblems {
 		problems.add("%s: not a key of the snapshot", r.where())
 	}
 	if level, ok := snap.spellLevels[r.key]; ok {
-		if m := spellFileRe.FindStringSubmatch(r.file); m == nil || m[1] != strconv.Itoa(level) {
+		if m := spellFileRe.FindStringSubmatch(r.file); len(m) < 2 || m[1] != strconv.Itoa(level) {
 			problems.add("%s: a level %d spell is in %s", r.where(), level, r.file)
 		}
 	}
