@@ -1,0 +1,20 @@
+{
+  "row": "item:adamantine-armor",
+  "rule": "While the armor is worn, any critical hit against the wearer becomes a normal hit.",
+  "setup": {
+    "character": "armored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [
+    "critical hits against the wearer become normal hits"
+  ],
+  "notes": "A reminder line: the rule gives no number and no advantage. The item does not require attunement, so there is no inactive setup. (Corrected at the freeze: the writer left expect empty; a rule only the table must remember is a note.)"
+}

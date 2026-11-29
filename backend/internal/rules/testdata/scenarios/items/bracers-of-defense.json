@@ -1,0 +1,32 @@
+{
+  "row": "item:bracers-of-defense",
+  "rule": "While worn, gives +2 to Armor Class, but only when the wearer has no armor and no shield.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "armor_class",
+      "delta": 2
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    },
+    {
+      "setup": {
+        "character": "armored",
+        "attuned": true
+      },
+      "why": "wearing armor and using a shield"
+    }
+  ],
+  "unread": [],
+  "notes": ""
+}
