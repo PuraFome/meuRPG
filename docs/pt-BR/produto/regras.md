@@ -1704,7 +1704,6 @@ O documento das regras não lista nenhuma dessas entradas.
 
 **O que o produto faz.**
 Onde o SRD 5.1 não dá regra para um caso que o app encontra, o app não acrescenta nenhuma e a mesa decide.
-Nenhuma linha cita este motivo hoje; uma linha futura pode citar.
 A regra permanente e os outros motivos estão escritos uma só vez em [RN-45](#rn-45-a-decisão-do-mestre).
 
 **Quem protege.**

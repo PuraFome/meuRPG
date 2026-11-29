@@ -1704,7 +1704,6 @@ The rules doc lists no such entry.
 
 **What the product does.**
 Where SRD 5.1 gives no rule for a case the app meets, the app adds none of its own and the table decides.
-No row names this reason today; a later row may.
 The standing rule, and the other reasons, are written once in [RN-45](#rn-45-the-masters-decision).
 
 **Who it protects.**
