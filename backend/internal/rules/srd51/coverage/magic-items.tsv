@@ -12,7 +12,7 @@ item:armor	claimed
 item:armor-1	claimed
 item:armor-2	claimed
 item:armor-3	claimed
-item:armor-of-invulnerability	part	issue=1014	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
+item:armor-of-invulnerability	part	issue=1489	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:armor-of-resistance	silent	issue=1014
 item:armor-of-vulnerability	silent	issue=1023
 item:arrow-catching-shield	silent	issue=1019
@@ -43,7 +43,7 @@ item:bowl-of-commanding-water-elementals	silent	issue=1029
 item:bracers-of-archery	silent	issue=1017
 item:bracers-of-defense	silent	issue=1017
 item:brazier-of-commanding-fire-elementals	silent	issue=1029
-item:brooch-of-shielding	part	issue=1014	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
+item:brooch-of-shielding	part	issue=1490	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:broom-of-flying	silent	issue=1016
 item:candle-of-invocation	silent	issue=1449
 item:cape-of-the-mountebank	silent	issue=1020
