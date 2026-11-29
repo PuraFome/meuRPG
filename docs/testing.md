@@ -46,6 +46,30 @@ The content loaders refuse malformed content, and `TestSnapshot`, `TestReference
 `TestRuleCoverageManifest` fails when a snapshot entry has no coverage row or a row is wrong.
 See [Rules content](rules-content.md), and its section on [the manifest](rules-content.md#the-rule-coverage-manifest).
 
+### The item scenarios
+
+`TestItemScenarios` (`backend/internal/rules/itemscenarios_test.go`) proves what a magic item changes on the sheet.
+The scenarios are in `backend/internal/rules/testdata/scenarios/items/`, one file per item.
+They are frozen: they are written from the rule text of the item, before its data, and a change to the data never edits them.
+A file names the row, one of two fixed characters (an unarmored wizard, an armored fighter with a shield) and whether the item is attuned.
+Its `expect` lists the reads the item must change, and `expect_inactive` lists the setups in which it must change none.
+The test derives the character with and without the item and compares these reads:
+
+| Read | Taken from |
+| --- | --- |
+| `armor_class`, `initiative` | `ArmorClass`, `Initiative` |
+| `saving_throw` (one ability or `all`) | `SavingThrows[].Bonus` |
+| `skill` (one key or `all`) | `Skills[].Bonus` |
+| `passive` (perception, investigation or insight) | `PassivePerception`, `PassiveInvestigation`, `PassiveInsight` |
+| `speed` (walk, fly, swim, climb or burrow) | `SpeedWalkFt` to `SpeedBurrowFt` |
+| `sense` | `Senses[].RangeFt` |
+| `hint` | a `Hints` entry of the item with the read's target and mode (a `note` has no target) |
+| `resistance`, `condition_immunity` | `Content.Resistances`, `Content.ConditionImmunities` |
+
+Every row must also fail without its data: the test repeats the check on `Content.WithoutEffectsOf(row)` and fails when the expectations still hold.
+A read the test does not know fails the test; it is never skipped.
+A row of `magic-items.tsv` that is `runs` for these items names `TestItemScenarios` as its proof.
+
 ## Integration tests
 
 Integration tests run against a real database: set `MEURPG_TEST_DATABASE_URL` and run `make test`.

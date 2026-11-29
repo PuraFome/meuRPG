@@ -1,0 +1,29 @@
+{
+  "row": "item:eyes-of-the-eagle",
+  "rule": "While worn, gives advantage on Perception checks that rely on sight.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "skill:perception",
+      "mode": "advantage",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "can make out details of very distant creatures and objects as small as 2 feet across in clear visibility"
+  ],
+  "notes": "The sight-only condition is part of the situation, which the read does not include."
+}

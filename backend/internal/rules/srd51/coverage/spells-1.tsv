@@ -24,7 +24,7 @@ spell:floating-disk	said	issue=1360
 spell:fog-cloud	wrong	issue=1221
 spell:goodberry	said	issue=1360,1420
 spell:grease	wrong	issue=1184,1219,1221
-spell:guiding-bolt	silent	issue=967
+spell:guiding-bolt	silent	issue=967,1492
 spell:healing-word	claimed
 spell:hellish-rebuke	wrong	issue=966,1177,1221
 spell:heroism	wrong	issue=1024,1135,1233
@@ -32,11 +32,11 @@ spell:hideous-laughter	wrong	issue=1145,1186,1221
 spell:hunters-mark	part	issue=958,1326
 spell:identify	said	issue=1360
 spell:illusory-script	said	issue=1360
-spell:inflict-wounds	claimed
+spell:inflict-wounds	wrong	issue=1492
 spell:jump	said	issue=1416
 spell:longstrider	wrong	issue=1221
 spell:mage-armor	wrong	issue=1187,1221,1251
-spell:magic-missile	wrong	issue=1221
+spell:magic-missile	wrong	issue=1221,1492
 spell:protection-from-evil-and-good	said	issue=971
 spell:purify-food-and-drink	by-design	rule=RN-47
 spell:sanctuary	said	issue=1428

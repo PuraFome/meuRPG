@@ -1,10 +1,10 @@
-item:adamantine-armor	silent	issue=1019
+item:adamantine-armor	said	issue=1019
 item:ammunition	silent	issue=1026
 item:ammunition-1	silent	issue=1026
 item:ammunition-2	silent	issue=1026
 item:ammunition-3	silent	issue=1026
 item:amulet-of-health	silent	issue=1015
-item:amulet-of-proof-against-detection-and-location	silent	issue=1017
+item:amulet-of-proof-against-detection-and-location	said	issue=1017
 item:amulet-of-the-planes	silent	issue=1020
 item:animated-shield	silent	issue=1019
 item:apparatus-of-the-crab	silent	issue=1462
@@ -34,14 +34,14 @@ item:belt-of-giant-strength-hill	silent	issue=1015
 item:belt-of-giant-strength-stone	silent	issue=1015
 item:belt-of-giant-strength-storm	silent	issue=1015
 item:berserker-axe	silent	issue=1023
-item:boots-of-elvenkind	silent	issue=1017
+item:boots-of-elvenkind	said	issue=1017
 item:boots-of-levitation	silent	issue=1020
 item:boots-of-speed	silent	issue=1016
 item:boots-of-striding-and-springing	silent	issue=1016
 item:boots-of-the-winterlands	part	issue=1491	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:bowl-of-commanding-water-elementals	silent	issue=1029
 item:bracers-of-archery	silent	issue=1017
-item:bracers-of-defense	silent	issue=1017
+item:bracers-of-defense	runs	proof=TestItemScenarios	issue=1017
 item:brazier-of-commanding-fire-elementals	silent	issue=1029
 item:brooch-of-shielding	part	issue=1490	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:broom-of-flying	silent	issue=1016
@@ -58,7 +58,7 @@ item:circlet-of-blasting	silent	issue=1020
 item:cloak-of-arachnida	silent	issue=1016
 item:cloak-of-displacement	silent	issue=1017
 item:cloak-of-elvenkind	silent	issue=1017
-item:cloak-of-protection	silent	issue=1017
+item:cloak-of-protection	runs	proof=TestItemScenarios	issue=1017
 item:cloak-of-the-bat	silent	issue=1016
 item:cloak-of-the-manta-ray	silent	issue=1016
 item:crystal-ball	silent	issue=1020
@@ -103,7 +103,7 @@ item:elven-chain	silent	issue=1019
 item:eversmoking-bottle	silent	issue=1030
 item:eyes-of-charming	wrong	issue=1013
 item:eyes-of-minute-seeing	silent	issue=1017
-item:eyes-of-the-eagle	silent	issue=1017
+item:eyes-of-the-eagle	said	issue=1017
 item:feather-token	silent	issue=1025
 item:feather-token-anchor	silent	issue=1025
 item:feather-token-bird	silent	issue=1025
@@ -174,7 +174,7 @@ item:luck-blade	wrong	issue=1013,1017,1018
 item:mace-of-disruption	silent	issue=1018
 item:mace-of-smiting	silent	issue=1018
 item:mace-of-terror	wrong	issue=1013
-item:mantle-of-spell-resistance	silent	issue=1017
+item:mantle-of-spell-resistance	said	issue=1017
 item:manual-of-bodily-health	silent	issue=1015
 item:manual-of-gainful-exercise	silent	issue=1015
 item:manual-of-golems	silent	issue=1453
@@ -197,7 +197,7 @@ item:oil-of-sharpness	silent	issue=1024
 item:oil-of-slipperiness	silent	issue=1024
 item:orb-of-dragonkind	wrong	issue=1013
 item:pearl-of-power	silent	issue=1021
-item:periapt-of-health	silent	issue=1017
+item:periapt-of-health	said	issue=1017
 item:periapt-of-proof-against-poison	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:periapt-of-wound-closure	silent	issue=1033
 item:philter-of-love	silent	issue=1024
@@ -271,7 +271,7 @@ item:ring-of-resistance-thunder	runs	proof=TestEachMagicItemGivesItsResistanceAn
 item:ring-of-shooting-stars	wrong	issue=1013,1031
 item:ring-of-spell-storing	silent	issue=1021
 item:ring-of-spell-turning	silent	issue=1021
-item:ring-of-swimming	silent	issue=1016
+item:ring-of-swimming	runs	proof=TestItemScenarios	issue=1016
 item:ring-of-telekinesis	silent	issue=1020
 item:ring-of-the-ram	wrong	issue=1013
 item:ring-of-three-wishes	silent	issue=1020
@@ -321,7 +321,7 @@ item:staff-of-the-woodlands	wrong	issue=1013
 item:staff-of-thunder-and-lightning	silent	issue=1018
 item:staff-of-withering	wrong	issue=1013
 item:stone-of-controlling-earth-elementals	silent	issue=1029
-item:stone-of-good-luck-luckstone	silent	issue=1017
+item:stone-of-good-luck-luckstone	runs	proof=TestItemScenarios	issue=1017
 item:sun-blade	silent	issue=1018
 item:sword-of-life-stealing	silent	issue=1018
 item:sword-of-sharpness	silent	issue=1018

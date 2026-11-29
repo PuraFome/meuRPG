@@ -1,0 +1,21 @@
+{
+  "row": "item:periapt-of-health",
+  "rule": "While worn, the wearer cannot contract any disease, and a disease they already have is suppressed.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [
+    "immune to contracting disease",
+    "existing disease effects suppressed"
+  ],
+  "notes": "A reminder line: disease is no condition the vocabulary names. The item does not require attunement, so there is no inactive setup. (Corrected at the freeze: the writer left expect empty; a rule only the table must remember is a note.)"
+}

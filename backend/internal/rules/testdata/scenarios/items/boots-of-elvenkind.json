@@ -1,0 +1,21 @@
+{
+  "row": "item:boots-of-elvenkind",
+  "rule": "While worn, the wearer's steps make no sound, and they have advantage on Stealth checks that rely on moving silently.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "skill:stealth",
+      "mode": "advantage",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [
+    "steps make no sound on any surface"
+  ],
+  "notes": "The unarmored character, since the armored one already has a Stealth disadvantage line. The item does not require attunement, so there is no inactive setup."
+}
