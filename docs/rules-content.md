@@ -61,6 +61,57 @@ Read that log after a change to `effects/`, and fix or archive the entries it na
 - **`slot_recovery`** lets a feature use recover spell slots: `resource`, `recover_max_level` and `recover_levels`.
   `grant_action` also takes `gives_slot` and `spends_slot`.
 
+## The rule-coverage manifest
+
+Every entry of the SRD snapshot that the manifest covers has one row that says what the app does with it.
+The rows are in `backend/internal/rules/srd51/coverage/*.tsv`, read from disk and not embedded.
+The manifest stops a gap from being lost; it does not close any gap.
+
+A row is one line: the key, a TAB, the status, then only the fields its status allows, each as a TAB and `name=value`.
+A value may be a comma list: `issue=565,969`, `rule=RN-01,RN-12`, `proof=TestA,TestB`.
+A file has no header and no blank line, and is sorted by key in byte order.
+The files and the key prefixes each allows:
+
+| File | Keys |
+| --- | --- |
+| `features.tsv`, `traits.tsv`, `feats.tsv`, `languages.tsv`, `skills.tsv`, `magic-items.tsv` | `feature:`, `trait:`, `feat:` (and `feat:<key>:<part>`), `language:`, `skill:`, `item:` |
+| `backgrounds.tsv` | `background:`, `background-feature:` |
+| `spells-0.tsv` to `spells-9.tsv` | `spell:` of that level in the snapshot |
+| `equipment.tsv` | `equipment:`, `gear:`, `weapon-property:`, `weapon-special:` |
+| `proficiency-kinds.tsv`, `rules.tsv` | `proficiency-kind:`, `rule:` |
+| `monster-kinds.tsv` | the `monster-...:` kinds |
+
+| Status | Meaning | Needs | Allows besides |
+| --- | --- | --- | --- |
+| `runs` | The app applies the rule. | `proof` | `issue` |
+| `part` | The app applies some of it. | `issue` | `proof` |
+| `said` | The app applies nothing; a sentence on screen tells the table. | none | `issue` |
+| `silent` | The app applies nothing and says nothing. | `issue` | none |
+| `wrong` | The app applies something against the text. | `issue` | `proof` |
+| `by-design` | A product rule decides otherwise. | `rule` | none |
+| `no-effect` | There is nothing to compute or say. | none | none |
+| `claimed` | An audit judged it applied; no kept test is named yet. | none | none |
+| `unjudged` | Nobody has read it. | none | none |
+
+`issue` is a list of GitHub issue numbers.
+`rule` is a list of product rule ids.
+[RN-45](product/rules.md#rn-45-the-masters-decision) to [RN-47](product/rules.md#rn-47-a-record-the-app-keeps-none-of) name the reasons a kept entry stays by design.
+`proof` is a list of test names.
+
+`TestRuleCoverageManifest` (`backend/internal/rules/coverage_manifest_test.go`) needs no database and fails when:
+
+- a key of the ten covered snapshot files (backgrounds, equipment, feats, features, languages, magic-items, skills, spells, traits, weapon-properties) has no row, or a key has two rows;
+- a row's key is not a snapshot key, or is of a prefix its file does not allow, or is a spell in a file of another level;
+- a status lacks a required field or carries a field it does not allow;
+- a `proof` names a test that no `_test.go` file under `backend/` declares as a top-level `func TestName(`;
+- a `rule` names an id with no `## RN-<nn>:` heading in [the product rules](product/rules.md);
+- a file is not sorted, or a line is blank or malformed.
+
+It does not check whether an issue is open, a date or a total.
+`go run ./cmd/rulecoverage` from `backend/` prints the rows per status and the total; `-dir` names another directory.
+
+A change that touches a covered entry changes its rows: the rows it changes carry their new status and proof.
+
 ## The effect files
 
 | File | Holds | Loading refuses |
