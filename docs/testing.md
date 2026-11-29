@@ -66,10 +66,11 @@ The test derives the character with and without the item and compares these read
 | `hint` | a `Hints` entry of the item with the read's target and mode (a `note` has no target) |
 | `resistance`, `condition_immunity` | `Content.Resistances`, `Content.ConditionImmunities` |
 
-Neither fixed character has, without items, a resistance, a condition immunity, a swim or climb speed, darkvision, or the stealth, perception or investigation hints and the save hint the scenarios look for.
+Without items, neither fixed character has a resistance, a condition immunity, a swim or climb speed, or darkvision.
+Nor has it an advantage hint on Stealth, Perception, Investigation or all saving throws.
 Every row must also fail without its data: the test repeats the check on `Content.WithoutEffectsOf(row)` and fails when the expectations still hold.
 A read the test does not know fails the test; it is never skipped.
-A row of `magic-items.tsv` that is `runs` for these items names `TestItemScenarios` as its proof.
+A row of `magic-items.tsv` that is `runs` or `part` for these items names `TestItemScenarios` as its proof.
 
 ## Integration tests
 
