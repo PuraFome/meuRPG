@@ -792,8 +792,9 @@ message DerivedSheet {
   // numbers of this sheet. Unset for every other character, and for a dragonborn
   // that has not picked the ancestry.
   BreathWeapon breath_weapon = 44;
-  // The damage types the character resists because of its race (the dragonborn's
-  // ancestry, the tiefling's fire, the dwarf's poison). Applying the resistance to
+  // The damage types the character resists because of its race, its trait choices
+  // (the dragonborn's ancestry, the tiefling's fire, the dwarf's poison) and its
+  // active magic items, each once. Applying the resistance to
   // damage is the combat's; the sheet only shows it.
   repeated Resistance resistances = 45;
   // True when the sheet carries a shield that adds nothing to armor_class because a
@@ -968,7 +969,7 @@ message Resistance {
   // The damage type key ("damage-type:poison") and its Portuguese name.
   string damage_type = 1;
   string damage_type_name_pt = 2;
-  // The trait that gives it ("trait:dwarven-resilience").
+  // The trait or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
   string source_key = 3;
 }
 

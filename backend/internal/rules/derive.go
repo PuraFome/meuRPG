@@ -547,6 +547,7 @@ func (x *deriver) collectEffects() {
 	col.feats()
 	x.choiceFeats(col.owned, col.add, col.feature)
 	col.options()
+	col.items()
 	x.owned = col.owned
 }
 
@@ -563,6 +564,11 @@ func (col *collector) add(key string) {
 		return
 	}
 	col.owned[key] = true
+	col.addEffects(key)
+}
+
+// addEffects makes the effects of key active.
+func (col *collector) addEffects(key string) {
 	var picks map[string]string
 	for i, e := range col.x.c.effects[key] {
 		id := key + "#" + strconv.Itoa(i)

@@ -294,8 +294,8 @@ export interface FullSheetVm {
   /** The dragonborn's Breath Weapon with the numbers of this sheet, the whole rule in one paragraph
    * (`DerivedSheet.breath_weapon.text_pt`); empty for every other character. */
   readonly breathWeapon: string;
-  /** The damage types the character resists because of its race, by their Portuguese names
-   * ("Fogo", "Veneno"); the sheet only shows them (`DerivedSheet.resistances`). */
+  /** The damage types the character resists because of its race, trait choices and active magic items,
+   * by their Portuguese names ("Fogo", "Veneno"); the sheet only shows them (`DerivedSheet.resistances`). */
   readonly resistances: readonly string[];
   readonly languages: readonly string[];
   readonly proficiencies: readonly string[];
