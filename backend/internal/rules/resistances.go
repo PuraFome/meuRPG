@@ -126,14 +126,24 @@ func (c *Content) Resistances(d Derived) []Resistance {
 		if r, ok := c.c.resistances[f.Key]; ok {
 			out = append(out, r)
 		}
-		for _, e := range c.c.effects[f.Key] {
-			if e.Type != "resistance" {
-				continue
-			}
-			// A resistance that names a pick counts with the pick written out, or not at all.
-			if e, ok := c.c.resolvePicks(e, d.picksOf(f.Key)); ok {
-				out = append(out, c.c.gatedResistances(d, f.Key, e)...)
-			}
+		out = append(out, c.c.effectResistances(d, f.Key)...)
+	}
+	for _, key := range d.ItemEffects {
+		out = append(out, c.c.effectResistances(d, key)...)
+	}
+	return out
+}
+
+// effectResistances are the entries of the resistance effects of an owner of the sheet.
+func (c *content) effectResistances(d Derived, key string) []Resistance {
+	var out []Resistance
+	for _, e := range c.effects[key] {
+		if e.Type != "resistance" {
+			continue
+		}
+		// A resistance that names a pick counts with the pick written out, or not at all.
+		if e, ok := c.resolvePicks(e, d.picksOf(key)); ok {
+			out = append(out, c.gatedResistances(d, key, e)...)
 		}
 	}
 	return out
@@ -243,14 +253,24 @@ type ConditionImmunity struct {
 func (c *Content) ConditionImmunities(d Derived) []ConditionImmunity {
 	var out []ConditionImmunity
 	for _, f := range d.Features {
-		for _, e := range c.c.effects[f.Key] {
-			if e.Type == "condition_immunity" {
-				out = append(out, ConditionImmunity{Source: f.Key, NamePT: c.c.namePT(f.Key), Conditions: slices.Clone(e.Conditions)})
-			}
-		}
+		out = append(out, c.c.conditionImmunitiesOf(f.Key)...)
+	}
+	for _, key := range d.ItemEffects {
+		out = append(out, c.c.conditionImmunitiesOf(key)...)
 	}
 	if len(d.StatBlockConditionImmunities) > 0 {
 		out = append(out, ConditionImmunity{Source: StatBlockSource, NamePT: "ficha da criatura", Conditions: slices.Clone(d.StatBlockConditionImmunities)})
+	}
+	return out
+}
+
+// conditionImmunitiesOf are the condition immunities of the effects of an owner of the sheet.
+func (c *content) conditionImmunitiesOf(key string) []ConditionImmunity {
+	var out []ConditionImmunity
+	for _, e := range c.effects[key] {
+		if e.Type == "condition_immunity" {
+			out = append(out, ConditionImmunity{Source: key, NamePT: c.namePT(key), Conditions: slices.Clone(e.Conditions)})
+		}
 	}
 	return out
 }

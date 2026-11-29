@@ -109,6 +109,7 @@ func (x *deriver) choiceResistances(owned map[string]bool) {
 			addResistance(r.DamageType, r.Trait)
 		}
 	}
+	x.itemResistances(addResistance)
 }
 
 // elementalAffinityHints reminds a sorcerer with Elemental Affinity of what it

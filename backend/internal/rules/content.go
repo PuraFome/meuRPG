@@ -668,7 +668,7 @@ func (c *content) loadEffectFile(fsys fs.FS, name string) error {
 }
 
 // effectOwnerExists says whether effects may hang on key: a feature, a
-// trait, a background or its feature, a race, subrace, class or subclass.
+// trait, a background or its feature, a race, subrace, class or subclass, or a catalog magic item that is no family.
 func (c *content) effectOwnerExists(key string) bool {
 	switch {
 	case strings.HasPrefix(key, "background-feature:"):
@@ -678,6 +678,9 @@ func (c *content) effectOwnerExists(key string) bool {
 			}
 		}
 		return false
+	case strings.HasPrefix(key, "item:"):
+		m, ok := c.magicItems[key]
+		return ok && (len(m.Variants) == 0 || m.Standalone)
 	case strings.HasPrefix(key, featureKeyPrefix), strings.HasPrefix(key, "trait:"),
 		strings.HasPrefix(key, "background:"), strings.HasPrefix(key, "race:"), strings.HasPrefix(key, "feat:"),
 		strings.HasPrefix(key, "subrace:"), strings.HasPrefix(key, "class:"),
