@@ -1,0 +1,233 @@
+rule:ability-checks	wrong	issue=1150,1243,1244,1246
+rule:advantage-disadvantage	wrong	issue=1150,1151
+rule:carrying-capacity	wrong	issue=1152
+rule:coins-and-weight	silent	issue=1004
+rule:combat-action-attack	claimed
+rule:combat-action-cast-a-spell	wrong	issue=1153,1260
+rule:combat-action-dash	wrong	issue=1154,1207,1260
+rule:combat-action-disengage	wrong	issue=1154,1207,1260
+rule:combat-action-dodge	wrong	issue=1154,1155,1260
+rule:combat-action-help	wrong	issue=1154,1207,1252,1260
+rule:combat-action-hide	wrong	issue=1154,1207,1260
+rule:combat-action-ready	wrong	issue=1207
+rule:combat-action-search	silent	issue=980
+rule:combat-action-use-an-object	by-design	rule=RN-45
+rule:combat-advantage-disadvantage-cancel	wrong	issue=1208
+rule:combat-advantage-no-stack	claimed
+rule:combat-attack-natural-1	claimed
+rule:combat-attack-natural-20	claimed
+rule:combat-attack-roll	claimed
+rule:combat-bonus-action	claimed
+rule:combat-bonus-action-spell-limit	wrong	issue=1156,1260
+rule:combat-cover-half	wrong	issue=1157
+rule:combat-cover-three-quarters	wrong	issue=1157,1232
+rule:combat-cover-total	wrong	issue=1257,1259
+rule:combat-creature-size-space	wrong	issue=973
+rule:combat-critical-hit-dice	claimed
+rule:combat-damage-hit-points	claimed
+rule:combat-death-save-damage	wrong	issue=974
+rule:combat-death-save-natural-1	wrong	issue=1237
+rule:combat-death-save-natural-20	wrong	issue=1237
+rule:combat-death-save-roll	wrong	issue=1134
+rule:combat-death-save-stable	wrong	issue=1236
+rule:combat-death-save-three-failures	by-design	rule=RN-03
+rule:combat-drop-to-zero	part	issue=1463,1464
+rule:combat-free-object-interaction	silent	issue=980
+rule:combat-grapple-condition	wrong	issue=1158,1160
+rule:combat-grapple-contest	wrong	issue=1158,1159,1252,1260
+rule:combat-grapple-escape	wrong	issue=1160
+rule:combat-grapple-free-hand	part	issue=1465
+rule:combat-grapple-moving	wrong	issue=1161
+rule:combat-grapple-size-limit	wrong	issue=1209,1257
+rule:combat-healing	wrong	issue=1162
+rule:combat-initiative-group-roll	by-design	rule=RN-19
+rule:combat-initiative-roll	wrong	issue=1009
+rule:combat-initiative-ties	by-design	rule=RN-19
+rule:combat-instant-death	silent	issue=981
+rule:combat-knock-out	silent	issue=980
+rule:combat-melee-reach	wrong	issue=1158,1252,1257
+rule:combat-mounted-controlled	wrong	issue=588
+rule:combat-mounted-forced-dismount	wrong	issue=588
+rule:combat-mounted-independent	wrong	issue=588
+rule:combat-mounted-mount-dismount	wrong	issue=1228
+rule:combat-mounted-mount-prone	wrong	issue=588
+rule:combat-mounted-size	wrong	issue=588
+rule:combat-movement-break-up	wrong	issue=1229
+rule:combat-movement-difficult-terrain	wrong	issue=1226
+rule:combat-movement-end-in-occupied-space	wrong	issue=973
+rule:combat-movement-through-friendly	claimed
+rule:combat-movement-through-hostile	wrong	issue=973
+rule:combat-opportunity-attack	wrong	issue=1163,1202
+rule:combat-opportunity-attack-exceptions	claimed
+rule:combat-prone-attack-modifiers	wrong	issue=1165
+rule:combat-prone-crawl	wrong	issue=1164,1230
+rule:combat-prone-drop	silent	issue=980
+rule:combat-prone-stand-up	claimed
+rule:combat-ranged-close-combat	wrong	issue=1165,1201
+rule:combat-ranged-long-range	wrong	issue=1165
+rule:combat-reaction-one-per-round	claimed
+rule:combat-ready-unheldable-actions	by-design	rule=RN-31
+rule:combat-resistance-no-stack	wrong	issue=1166
+rule:combat-resistance-order	wrong	issue=1166
+rule:combat-shove	wrong	issue=1209,1252,1260
+rule:combat-stabilize-medicine	silent	issue=980
+rule:combat-stable-regain	silent	issue=985
+rule:combat-surprise	claimed
+rule:combat-temp-hp-no-stack	wrong	issue=1167,1233
+rule:combat-temp-hp-not-healing	wrong	issue=974
+rule:combat-two-weapon-fighting	part	issue=877,932,990,999
+rule:combat-two-weapon-offhand-damage	claimed
+rule:combat-underwater-fire-resistance	silent	issue=984
+rule:combat-underwater-melee	silent	issue=984
+rule:combat-underwater-ranged	silent	issue=984
+rule:combat-unseen-attacker	silent	issue=983
+rule:combat-unseen-target	part	issue=700,983
+rule:conditions-blinded	part	issue=907,956,967,988,990,1030,1035,1038,1044
+rule:conditions-charmed	by-design	rule=RN-22
+rule:conditions-deafened	by-design	rule=RN-22
+rule:conditions-exhaustion-1	part	issue=1009
+rule:conditions-exhaustion-2	claimed
+rule:conditions-exhaustion-3	part	issue=1466
+rule:conditions-exhaustion-4	wrong	issue=1168
+rule:conditions-exhaustion-5	claimed
+rule:conditions-exhaustion-6	by-design	rule=RN-22
+rule:conditions-exhaustion-cumulative	wrong	issue=1176
+rule:conditions-exhaustion-gain	by-design	rule=RN-47
+rule:conditions-exhaustion-removal	part	issue=976
+rule:conditions-frightened	wrong	issue=975
+rule:conditions-grappled	part	issue=990,1011,1012,1035,1039,1048,1053,1073
+rule:conditions-incapacitated	wrong	issue=1220
+rule:conditions-invisible	part	issue=883,906,931,971,983,988,989,990,1016,1024,1025,1029,1031,1039,1044,1046,1052
+rule:conditions-on-checks	wrong	issue=975
+rule:conditions-paralyzed	part	issue=957,988,989,990,1012,1038
+rule:conditions-petrified	part	issue=990,1012,1035
+rule:conditions-poisoned	part	issue=886,894,969,988,990,1014,1018,1049
+rule:conditions-prone	part	issue=867,870,907,927,979,980,982,988,990,1001,1008,1018,1030,1035,1038,1046,1051,1052,1053
+rule:conditions-restrained	wrong	issue=1100
+rule:conditions-stunned	part	issue=907,990,1012,1038
+rule:conditions-unconscious	part	issue=903,956,980,990,1012,1038,1052
+rule:contests	silent	issue=1007
+rule:difficulty-classes	wrong	issue=1245
+rule:don-doff-armor	by-design	rule=RN-01
+rule:draw-stow-weapon	wrong	issue=1171
+rule:druid-cantrips-known	claimed
+rule:druid-druidic-focus	silent	issue=968
+rule:druid-preparing-spells	by-design	rule=RN-01,RN-12
+rule:druid-ritual-casting	wrong	issue=1153
+rule:druid-wild-shape-concentration	wrong	issue=1169
+rule:druid-wild-shape-duration	wrong	issue=1169,1255
+rule:druid-wild-shape-equipment	silent	issue=968
+rule:druid-wild-shape-forms	part	issue=1479
+rule:druid-wild-shape-hit-points	wrong	issue=1168,1233
+rule:druid-wild-shape-no-casting	claimed
+rule:druid-wild-shape-statistics	wrong	issue=1168,1206
+rule:druid-wild-shape-uses	wrong	issue=1231
+rule:environment-falling-damage	silent	issue=982
+rule:environment-falling-prone	wrong	issue=979
+rule:environment-food-water	silent	issue=985
+rule:environment-jump-high	wrong	issue=1170
+rule:environment-jump-landing	said	issue=1170
+rule:environment-jump-long	wrong	issue=1170
+rule:environment-jump-obstacle	silent	issue=985
+rule:environment-suffocating-drowning	silent	issue=985
+rule:environment-suffocating-holding-breath	silent	issue=985
+rule:environment-travel-pace	silent	issue=985
+rule:expertise	part	issue=1003,1012
+rule:group-checks	wrong	issue=1245,1246,1247
+rule:hiding	by-design	rule=RN-34
+rule:improvised-weapons	silent	issue=999
+rule:item-activation	silent	issue=1027
+rule:item-attunement	wrong	issue=1013,1031
+rule:item-attunement-end	by-design	rule=RN-02
+rule:item-attunement-limit	claimed
+rule:item-attunement-process	by-design	rule=RN-02
+rule:item-attunement-restriction	part	issue=1480
+rule:item-bonus-other	silent	issue=1017
+rule:item-charges	claimed
+rule:item-cursed	silent	issue=1023
+rule:item-daily-use	silent	issue=1027
+rule:item-effects	silent	issue=1014
+rule:item-identify	silent	issue=1028
+rule:item-last-charge	claimed
+rule:item-magic-ammunition	silent	issue=1026
+rule:item-magic-bonus	wrong	issue=1203
+rule:item-magical-weapons	part	issue=1018
+rule:item-potion-action	silent	issue=565
+rule:item-recharge	claimed
+rule:item-spell-from-item	silent	issue=1020
+rule:item-spell-scroll	silent	issue=1021
+rule:item-spell-scroll-check	silent	issue=1021
+rule:item-spell-scroll-copy	silent	issue=1021
+rule:item-spell-scroll-dc	silent	issue=1021
+rule:item-wearing-limits	silent	issue=1014
+rule:jack-of-all-trades	wrong	issue=1116
+rule:jumping	part	issue=1008,1012
+rule:lifting-carrying	silent	issue=1073
+rule:lifting-pushing	silent	issue=1073
+rule:natural-1-20-on-checks	no-effect
+rule:one-armor-one-shield	claimed
+rule:passive-checks	wrong	issue=1172
+rule:passive-perception-vs-hiding	wrong	issue=1173
+rule:proficiency-bonus	wrong	issue=1174
+rule:remarkable-athlete	silent	issue=1008
+rule:resting-interrupted	silent	issue=985
+rule:resting-long-rest	part	issue=976,990
+rule:resting-long-rest-hit-dice	claimed
+rule:resting-long-rest-needs-hit-point	wrong	issue=976,990
+rule:resting-long-rest-once-a-day	said	issue=1467
+rule:resting-short-rest	part	issue=914,923,929,940,958,961,966,976,990,1028
+rule:resting-short-rest-hit-dice	claimed
+rule:saving-throws	part	issue=1468,1469
+rule:selling-equipment	silent	issue=1005
+rule:silvered-weapons	claimed
+rule:spellcasting-area-cover-dex-save	wrong	issue=1175,1232
+rule:spellcasting-areas-of-effect	wrong	issue=1258,1384
+rule:spellcasting-armor-no-proficiency	claimed
+rule:spellcasting-attack-rolls	wrong	issue=1165,1210
+rule:spellcasting-bonus-action-spell-limit	wrong	issue=1260
+rule:spellcasting-cantrip-scaling	claimed
+rule:spellcasting-cantrips-at-will	claimed
+rule:spellcasting-casting-time-long	wrong	issue=1153
+rule:spellcasting-casting-time-reaction	wrong	issue=1177
+rule:spellcasting-combining-effects	wrong	issue=978
+rule:spellcasting-components-costly-consumed	said	issue=1470
+rule:spellcasting-components-focus	silent	issue=985
+rule:spellcasting-components-material	said	issue=1471
+rule:spellcasting-components-somatic	said	issue=1472
+rule:spellcasting-components-verbal	part	issue=1473
+rule:spellcasting-concentration-damage-save	wrong	issue=977
+rule:spellcasting-concentration-environment	silent	issue=982
+rule:spellcasting-concentration-incapacitated-killed	part	issue=1474
+rule:spellcasting-concentration-one-at-a-time	wrong	issue=1178,1251,1256
+rule:spellcasting-duration	part	issue=1251
+rule:spellcasting-range	part	issue=1475
+rule:spellcasting-ritual-casting	wrong	issue=1216
+rule:spellcasting-saving-throws	wrong	issue=1017
+rule:spellcasting-spell-slots	wrong	issue=1221
+rule:spellcasting-targets-clear-path	wrong	issue=1180,1257,1384
+rule:spellcasting-targets-number	wrong	issue=1222,1257
+rule:spellcasting-upcasting	part	issue=958
+rule:starting-equipment-and-gold	silent	issue=1006
+rule:unarmed-strike	claimed
+rule:variant-encumbrance	silent	issue=1073
+rule:vision-blindsight	wrong	issue=1044
+rule:vision-bright-light	claimed
+rule:vision-darkness	part	issue=700,983
+rule:vision-darkvision	wrong	issue=983,1044
+rule:vision-dim-light	silent	issue=983
+rule:vision-heavily-obscured-areas	silent	issue=983
+rule:vision-light-spells-and-sources	wrong	issue=1192
+rule:vision-truesight	silent	issue=983
+rule:warlock-cantrips-spells-known	wrong	issue=1124
+rule:warlock-fiend-expanded-spell-list	wrong	issue=1179
+rule:warlock-pact-slots	claimed
+rule:warlock-pact-slots-short-rest	wrong	issue=1238
+rule:warlock-spell-swap	by-design	rule=RN-12
+rule:weapon-range	wrong	issue=1165
+rule:weapon-without-proficiency	claimed
+rule:wizard-cantrips-known	claimed
+rule:wizard-preparing-spells	by-design	rule=RN-01
+rule:wizard-ritual-casting	wrong	issue=1153
+rule:wizard-spellbook	silent	issue=968
+rule:wizard-spellcasting-focus	silent	issue=968
+rule:working-together-help	silent	issue=1007

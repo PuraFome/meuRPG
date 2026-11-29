@@ -1,0 +1,407 @@
+feature:action-surge-1-use	wrong	issue=1121
+feature:action-surge-2-uses	wrong	issue=1095
+feature:additional-fighting-style	claimed
+feature:additional-magical-secrets	wrong	issue=1096
+feature:arcane-recovery	wrong	issue=1239
+feature:arcane-tradition	no-effect
+feature:arcane-tradition-improvement-1	no-effect
+feature:arcane-tradition-improvement-2	no-effect
+feature:arcane-tradition-improvement-3	no-effect
+feature:archdruid	part	issue=1098
+feature:aura-improvements	silent	issue=1287
+feature:aura-of-courage	silent	issue=1289
+feature:aura-of-devotion	silent	issue=1289
+feature:aura-of-protection	part	issue=1288
+feature:barbarian-ability-score-improvement-1	wrong	issue=1120
+feature:barbarian-ability-score-improvement-2	claimed
+feature:barbarian-ability-score-improvement-3	claimed
+feature:barbarian-ability-score-improvement-4	claimed
+feature:barbarian-ability-score-improvement-5	claimed
+feature:barbarian-extra-attack	claimed
+feature:barbarian-unarmored-defense	claimed
+feature:bard-ability-score-improvement-1	wrong	issue=1120
+feature:bard-ability-score-improvement-2	claimed
+feature:bard-ability-score-improvement-3	claimed
+feature:bard-ability-score-improvement-4	claimed
+feature:bard-ability-score-improvement-5	claimed
+feature:bard-college	claimed
+feature:bard-college-improvement-1	no-effect
+feature:bard-college-improvement-2	no-effect
+feature:bard-expertise-1	claimed
+feature:bard-expertise-2	claimed
+feature:bardic-inspiration-d10	wrong	issue=1101,1123
+feature:bardic-inspiration-d12	wrong	issue=1101,1123
+feature:bardic-inspiration-d6	wrong	issue=1123
+feature:bardic-inspiration-d8	wrong	issue=1101,1123
+feature:beast-spells	wrong	issue=1277
+feature:blessed-healer	silent	issue=1106
+feature:blindsense	by-design	rule=RN-10
+feature:bonus-cantrip	wrong	issue=1216
+feature:bonus-proficiencies	claimed
+feature:bonus-proficiency	claimed
+feature:brutal-critical-1-die	wrong	issue=1109
+feature:brutal-critical-2-dice	wrong	issue=1097,1109
+feature:brutal-critical-3-dice	wrong	issue=1097,1109
+feature:channel-divinity	silent	issue=1108
+feature:channel-divinity-1-rest	claimed
+feature:channel-divinity-2-rest	claimed
+feature:channel-divinity-3-rest	claimed
+feature:channel-divinity-preserve-life	wrong	issue=1107
+feature:channel-divinity-sacred-weapon	silent	issue=1108
+feature:channel-divinity-turn-the-unholy	silent	issue=1108
+feature:channel-divinity-turn-undead	part	issue=1273
+feature:circle-of-the-land	claimed
+feature:circle-of-the-land-arctic	claimed
+feature:circle-of-the-land-coast	claimed
+feature:circle-of-the-land-desert	claimed
+feature:circle-of-the-land-forest	claimed
+feature:circle-of-the-land-grassland	claimed
+feature:circle-of-the-land-mountain	claimed
+feature:circle-of-the-land-swamp	claimed
+feature:circle-spells-1	wrong	issue=1216
+feature:circle-spells-2	wrong	issue=1216
+feature:circle-spells-3	wrong	issue=986
+feature:circle-spells-4	wrong	issue=986
+feature:cleansing-touch	silent	issue=1290
+feature:cleric-ability-score-improvement-1	wrong	issue=1120
+feature:cleric-ability-score-improvement-2	claimed
+feature:cleric-ability-score-improvement-3	claimed
+feature:cleric-ability-score-improvement-4	claimed
+feature:cleric-ability-score-improvement-5	claimed
+feature:countercharm	silent	issue=1269
+feature:cunning-action	wrong	issue=1121
+feature:cutting-words	wrong	issue=1126,1244
+feature:danger-sense	wrong	issue=1100
+feature:dark-ones-blessing	part	issue=864
+feature:dark-ones-own-luck	silent	issue=969,986
+feature:defensive-tactics	no-effect
+feature:defensive-tactics-escape-the-horde	said	issue=911,1382
+feature:defensive-tactics-multiattack-defense	said	issue=911,1383
+feature:defensive-tactics-steel-will	said	issue=1298
+feature:deflect-missiles	wrong	issue=1099
+feature:destroy-undead-cr-1-2-or-below	silent	issue=1274
+feature:destroy-undead-cr-1-or-below	silent	issue=1274
+feature:destroy-undead-cr-2-or-below	silent	issue=1274
+feature:destroy-undead-cr-3-or-below	silent	issue=1274
+feature:destroy-undead-cr-4-or-below	silent	issue=1274
+feature:diamond-soul	silent	issue=888,1281,1378
+feature:disciple-of-life	wrong	issue=1106
+feature:divine-domain	no-effect
+feature:divine-domain-improvement-1	no-effect
+feature:divine-domain-improvement-2	no-effect
+feature:divine-domain-improvement-3	no-effect
+feature:divine-domain-improvement-4	no-effect
+feature:divine-health	by-design	rule=RN-47
+feature:divine-intervention	silent	issue=1275
+feature:divine-intervention-improvement	silent	issue=1275
+feature:divine-sense	part	issue=1115
+feature:divine-smite	claimed
+feature:divine-strike	silent	issue=1276
+feature:domain-spells-1	claimed
+feature:domain-spells-2	claimed
+feature:domain-spells-3	claimed
+feature:domain-spells-4	claimed
+feature:domain-spells-5	claimed
+feature:draconic-presence	silent	issue=1311
+feature:draconic-resilience	claimed
+feature:dragon-ancestor	part	issue=1310
+feature:dragon-ancestor-black---acid-damage	part	issue=1310
+feature:dragon-ancestor-blue---lightning-damage	part	issue=1310
+feature:dragon-ancestor-brass---fire-damage	part	issue=1310
+feature:dragon-ancestor-bronze---lightning-damage	part	issue=1310
+feature:dragon-ancestor-copper---acid-damage	part	issue=1310
+feature:dragon-ancestor-gold---fire-damage	part	issue=1310
+feature:dragon-ancestor-green---poison-damage	part	issue=1310
+feature:dragon-ancestor-red---fire-damage	part	issue=1310
+feature:dragon-ancestor-silver---cold-damage	part	issue=1310
+feature:dragon-ancestor-white---cold-damage	part	issue=1310
+feature:dragon-wings	silent	issue=1312
+feature:druid-ability-score-improvement-1	wrong	issue=1120
+feature:druid-ability-score-improvement-2	wrong	issue=1120
+feature:druid-ability-score-improvement-3	wrong	issue=1120
+feature:druid-ability-score-improvement-4	wrong	issue=1120
+feature:druid-ability-score-improvement-5	wrong	issue=1120
+feature:druid-circle	no-effect
+feature:druid-circle-improvement-1	no-effect
+feature:druid-circle-improvement-2	no-effect
+feature:druid-circle-improvement-3	no-effect
+feature:druid-lands-stride	silent	issue=969,986
+feature:druid-timeless-body	no-effect
+feature:druidic	silent	issue=968
+feature:eldritch-invocation-agonizing-blast	claimed
+feature:eldritch-invocation-armor-of-shadows	said	issue=1319
+feature:eldritch-invocation-ascendant-step	said	issue=1319
+feature:eldritch-invocation-beast-speech	said	issue=1319
+feature:eldritch-invocation-beguiling-influence	claimed
+feature:eldritch-invocation-bewitching-whispers	said	issue=1447
+feature:eldritch-invocation-book-of-ancient-secrets	part	issue=1441,1442
+feature:eldritch-invocation-chains-of-carceri	said	issue=1319
+feature:eldritch-invocation-devils-sight	claimed
+feature:eldritch-invocation-dreadful-word	said	issue=1447
+feature:eldritch-invocation-eldritch-sight	said	issue=1319
+feature:eldritch-invocation-eldritch-spear	wrong	issue=962
+feature:eldritch-invocation-eyes-of-the-rune-keeper	by-design	rule=RN-47
+feature:eldritch-invocation-fiendish-vigor	said	issue=1319
+feature:eldritch-invocation-gaze-of-two-minds	said	issue=1445
+feature:eldritch-invocation-lifedrinker	said	issue=869
+feature:eldritch-invocation-mask-of-many-faces	said	issue=1319
+feature:eldritch-invocation-master-of-myriad-forms	said	issue=1319
+feature:eldritch-invocation-minions-of-chaos	said	issue=1447
+feature:eldritch-invocation-mire-the-mind	said	issue=1447
+feature:eldritch-invocation-misty-visions	said	issue=1319
+feature:eldritch-invocation-one-with-shadows	said	issue=1446
+feature:eldritch-invocation-otherworldly-leap	said	issue=1319
+feature:eldritch-invocation-repelling-blast	said	issue=869
+feature:eldritch-invocation-sculptor-of-flesh	said	issue=1447
+feature:eldritch-invocation-sign-of-ill-omen	said	issue=1447
+feature:eldritch-invocation-thief-of-five-fates	said	issue=1447
+feature:eldritch-invocation-thirsting-blade	said	issue=1444
+feature:eldritch-invocation-visions-of-distant-realms	said	issue=1319
+feature:eldritch-invocation-voice-of-the-chain-master	said	issue=1448
+feature:eldritch-invocation-whispers-of-the-grave	said	issue=1319
+feature:eldritch-invocation-witch-sight	by-design	rule=RN-10
+feature:eldritch-invocations	wrong	issue=1241
+feature:eldritch-master	silent	issue=1320
+feature:elemental-affinity	said	issue=1313
+feature:elusive	silent	issue=1304
+feature:empowered-evocation	silent	issue=969,986
+feature:empty-body	silent	issue=1283
+feature:evocation-savant	silent	issue=969
+feature:extra-attack-1	claimed
+feature:extra-attack-2	claimed
+feature:extra-attack-3	claimed
+feature:fast-hands	part	issue=1305
+feature:fast-movement	claimed
+feature:favored-enemy-1-type	part	issue=1144,1299
+feature:favored-enemy-2-types	part	issue=1144,1299
+feature:favored-enemy-3-enemies	part	issue=1144,1299
+feature:feral-instinct	silent	issue=1262
+feature:feral-senses	silent	issue=1294
+feature:fiendish-resilience	silent	issue=969,986
+feature:fighter-ability-score-improvement-1	wrong	issue=1120
+feature:fighter-ability-score-improvement-2	wrong	issue=1120
+feature:fighter-ability-score-improvement-3	wrong	issue=1120
+feature:fighter-ability-score-improvement-4	wrong	issue=1120
+feature:fighter-ability-score-improvement-5	wrong	issue=1120
+feature:fighter-ability-score-improvement-6	wrong	issue=1130
+feature:fighter-ability-score-improvement-7	wrong	issue=1130
+feature:fighter-fighting-style	no-effect
+feature:fighter-fighting-style-archery	claimed
+feature:fighter-fighting-style-defense	claimed
+feature:fighter-fighting-style-dueling	wrong	issue=1114,1129
+feature:fighter-fighting-style-great-weapon-fighting	wrong	issue=1129
+feature:fighter-fighting-style-protection	wrong	issue=1127
+feature:fighter-fighting-style-two-weapon-fighting	claimed
+feature:fighting-style-defense	claimed
+feature:fighting-style-dueling	part	issue=1114
+feature:fighting-style-great-weapon-fighting	wrong	issue=1129
+feature:fighting-style-protection	wrong	issue=1127
+feature:flexible-casting-converting-spell-slot	wrong	issue=1115
+feature:flexible-casting-creating-spell-slots	wrong	issue=1115
+feature:flurry-of-blows	claimed
+feature:foe-slayer	silent	issue=1295
+feature:font-of-inspiration	claimed
+feature:font-of-magic	claimed
+feature:frenzy	wrong	issue=1133
+feature:hide-in-plain-sight	silent	issue=1297
+feature:holy-nimbus	silent	issue=1291
+feature:hunters-prey	no-effect
+feature:hunters-prey-colossus-slayer	claimed
+feature:hunters-prey-giant-killer	part	issue=1296
+feature:hunters-prey-horde-breaker	said	issue=908,1380
+feature:hurl-through-hell	silent	issue=1321
+feature:improved-critical	claimed
+feature:improved-divine-smite	unjudged
+feature:indomitable-1-use	wrong	issue=1279
+feature:indomitable-2-uses	silent	issue=1279
+feature:indomitable-3-uses	silent	issue=1279
+feature:indomitable-might	silent	issue=1263
+feature:intimidating-presence	silent	issue=1264
+feature:jack-of-all-trades	wrong	issue=1008,1116
+feature:ki	claimed
+feature:ki-empowered-strikes	claimed
+feature:lay-on-hands	part	issue=1293
+feature:magical-secrets-1	wrong	issue=1096
+feature:magical-secrets-2	wrong	issue=1096
+feature:magical-secrets-3	wrong	issue=1096
+feature:martial-archetype	no-effect
+feature:martial-archetype-improvement-1	no-effect
+feature:martial-archetype-improvement-2	no-effect
+feature:martial-archetype-improvement-3	no-effect
+feature:martial-archetype-improvement-4	no-effect
+feature:martial-arts	wrong	issue=1200
+feature:metamagic-1	no-effect
+feature:metamagic-2	no-effect
+feature:metamagic-3	no-effect
+feature:metamagic-careful-spell	wrong	issue=1110,1111
+feature:metamagic-distant-spell	wrong	issue=1111
+feature:metamagic-empowered-spell	part	issue=1317
+feature:metamagic-extended-spell	part	issue=1317
+feature:metamagic-heightened-spell	wrong	issue=1110,1111
+feature:metamagic-quickened-spell	wrong	issue=1111
+feature:metamagic-subtle-spell	part	issue=1317
+feature:metamagic-twinned-spell	wrong	issue=1111
+feature:mindless-rage	silent	issue=1265
+feature:monastic-tradition	claimed
+feature:monastic-tradition-improvement-1	no-effect
+feature:monastic-tradition-improvement-2	no-effect
+feature:monastic-tradition-improvement-3	no-effect
+feature:monk-ability-score-improvement-1	wrong	issue=1120
+feature:monk-ability-score-improvement-2	claimed
+feature:monk-ability-score-improvement-3	claimed
+feature:monk-ability-score-improvement-4	wrong	issue=1120
+feature:monk-ability-score-improvement-5	claimed
+feature:monk-evasion	wrong	issue=1122
+feature:monk-extra-attack	claimed
+feature:monk-timeless-body	by-design	rule=RN-47
+feature:monk-unarmored-defense	claimed
+feature:multiattack	no-effect
+feature:multiattack-volley	said	issue=908,1381
+feature:multiattack-whirlwind-attack	said	issue=908,1381
+feature:mystic-arcanum-6th-level	wrong	issue=961,986
+feature:mystic-arcanum-7th-level	part	issue=961
+feature:mystic-arcanum-8th-level	part	issue=961
+feature:mystic-arcanum-9th-level	part	issue=961
+feature:natural-explorer-1-terrain-type	said	issue=1299
+feature:natural-explorer-2-terrain-types	said	issue=1299
+feature:natural-explorer-3-terrain-types	part	issue=1299
+feature:natural-recovery	wrong	issue=1239
+feature:natures-sanctuary	silent	issue=1278
+feature:natures-ward	silent	issue=969,986
+feature:oath-spells	silent	issue=1216
+feature:open-hand-technique	wrong	issue=1119,1128
+feature:otherworldly-patron	no-effect
+feature:otherworldly-patron-improvement-1	no-effect
+feature:otherworldly-patron-improvement-2	no-effect
+feature:otherworldly-patron-improvement-3	no-effect
+feature:overchannel	silent	issue=1322
+feature:pact-boon	no-effect
+feature:pact-magic	wrong	issue=1124
+feature:pact-of-the-blade	silent	issue=968
+feature:pact-of-the-chain	wrong	issue=963
+feature:pact-of-the-tome	silent	issue=968
+feature:paladin-ability-score-improvement-1	wrong	issue=1120
+feature:paladin-ability-score-improvement-2	claimed
+feature:paladin-ability-score-improvement-3	wrong	issue=1120
+feature:paladin-ability-score-improvement-4	claimed
+feature:paladin-ability-score-improvement-5	claimed
+feature:paladin-extra-attack	claimed
+feature:paladin-fighting-style	no-effect
+feature:patient-defense	claimed
+feature:peerless-skill	silent	issue=1270
+feature:perfect-self	said	issue=1271
+feature:persistent-rage	silent	issue=1266
+feature:potent-cantrip	silent	issue=969,986
+feature:primal-champion	claimed
+feature:primal-path	claimed
+feature:primal-path-improvement-1	no-effect
+feature:primal-path-improvement-2	no-effect
+feature:primal-path-improvement-3	no-effect
+feature:primeval-awareness	silent	issue=1300
+feature:purity-of-body	silent	issue=1284
+feature:purity-of-spirit	silent	issue=971
+feature:quivering-palm	silent	issue=1285
+feature:rage	wrong	issue=1131,1200,1387
+feature:ranger-ability-score-improvement-1	wrong	issue=1120
+feature:ranger-ability-score-improvement-2	claimed
+feature:ranger-ability-score-improvement-3	wrong	issue=1120
+feature:ranger-ability-score-improvement-4	wrong	issue=1120
+feature:ranger-ability-score-improvement-5	claimed
+feature:ranger-archetype	no-effect
+feature:ranger-archetype-improvement-1	no-effect
+feature:ranger-archetype-improvement-2	no-effect
+feature:ranger-archetype-improvement-3	no-effect
+feature:ranger-extra-attack	claimed
+feature:ranger-fighting-style	no-effect
+feature:ranger-fighting-style-archery	claimed
+feature:ranger-fighting-style-defense	claimed
+feature:ranger-fighting-style-dueling	wrong	issue=1114,1129
+feature:ranger-fighting-style-two-weapon-fighting	claimed
+feature:ranger-lands-stride	silent	issue=969
+feature:reckless-attack	wrong	issue=1132,1200
+feature:relentless-rage	silent	issue=1267
+feature:reliable-talent	part	issue=1003
+feature:remarkable-athlete	silent	issue=1008
+feature:retaliation	silent	issue=1268
+feature:rogue-ability-score-improvement-1	wrong	issue=1120
+feature:rogue-ability-score-improvement-2	wrong	issue=1120
+feature:rogue-ability-score-improvement-3	claimed
+feature:rogue-ability-score-improvement-4	claimed
+feature:rogue-ability-score-improvement-5	wrong	issue=1120
+feature:rogue-ability-score-improvement-6	wrong	issue=1130
+feature:rogue-evasion	wrong	issue=1122
+feature:rogue-expertise-1	wrong	issue=1003
+feature:rogue-expertise-2	wrong	issue=1003
+feature:roguish-archetype	no-effect
+feature:roguish-archetype-improvement-1	no-effect
+feature:roguish-archetype-improvement-2	no-effect
+feature:roguish-archetype-improvement-3	no-effect
+feature:sacred-oath	no-effect
+feature:sacred-oath-improvement-1	no-effect
+feature:sacred-oath-improvement-2	no-effect
+feature:sacred-oath-improvement-3	no-effect
+feature:sculpt-spells	claimed
+feature:second-story-work	wrong	issue=1113
+feature:second-wind	wrong	issue=1115
+feature:signature-spell	part	issue=1323
+feature:slippery-mind	silent	issue=1306
+feature:slow-fall	wrong	issue=1139
+feature:sneak-attack	wrong	issue=1208
+feature:song-of-rest-d10	claimed
+feature:song-of-rest-d12	claimed
+feature:song-of-rest-d6	claimed
+feature:song-of-rest-d8	claimed
+feature:sorcerer-ability-score-improvement-1	wrong	issue=1120
+feature:sorcerer-ability-score-improvement-2	claimed
+feature:sorcerer-ability-score-improvement-3	wrong	issue=1120
+feature:sorcerer-ability-score-improvement-4	claimed
+feature:sorcerer-ability-score-improvement-5	wrong	issue=1120
+feature:sorcerous-origin	claimed
+feature:sorcerous-origin-improvement-1	no-effect
+feature:sorcerous-origin-improvement-2	no-effect
+feature:sorcerous-origin-improvement-3	no-effect
+feature:sorcerous-restoration	silent	issue=1318
+feature:spell-mastery	unjudged
+feature:spellcasting-bard	wrong	issue=1124
+feature:spellcasting-cleric	wrong	issue=1125
+feature:spellcasting-druid	wrong	issue=968,1125
+feature:spellcasting-paladin	wrong	issue=1125
+feature:spellcasting-ranger	wrong	issue=1124
+feature:spellcasting-sorcerer	wrong	issue=1124
+feature:spellcasting-wizard	wrong	issue=968,1125
+feature:step-of-the-wind	wrong	issue=1121
+feature:stillness-of-mind	silent	issue=929,1115,1379
+feature:stroke-of-luck	wrong	issue=1123
+feature:stunning-strike	wrong	issue=1119
+feature:superior-critical	claimed
+feature:superior-hunters-defense	no-effect
+feature:superior-hunters-defense-evasion	wrong	issue=1122
+feature:superior-hunters-defense-stand-against-the-tide	said	issue=1301
+feature:superior-hunters-defense-uncanny-dodge	said	issue=1302
+feature:superior-inspiration	silent	issue=1271
+feature:supreme-healing	silent	issue=1106
+feature:supreme-sneak	silent	issue=1307
+feature:survivor	silent	issue=1280
+feature:thiefs-reflexes	silent	issue=1308
+feature:thieves-cant	no-effect
+feature:tongue-of-the-sun-and-moon	by-design	rule=RN-47
+feature:tranquility	silent	issue=1286
+feature:unarmored-movement-1	claimed
+feature:unarmored-movement-2	silent	issue=1377
+feature:uncanny-dodge	wrong	issue=1112
+feature:use-magic-device	wrong	issue=1309
+feature:vanish	silent	issue=1303
+feature:warlock-ability-score-improvement-1	wrong	issue=1120
+feature:warlock-ability-score-improvement-2	wrong	issue=1120
+feature:warlock-ability-score-improvement-3	wrong	issue=1120
+feature:warlock-ability-score-improvement-4	claimed
+feature:warlock-ability-score-improvement-5	wrong	issue=1120
+feature:wholeness-of-body	wrong	issue=1115
+feature:wild-shape-cr-1-2-or-below-no-flying-speed	wrong	issue=1231
+feature:wild-shape-cr-1-4-or-below-no-flying-or-swim-speed	part	issue=848,879,885,925,927,968,970,974,987,990,1034,1037,1038,1039,1041,1046,1049,1050,1051
+feature:wild-shape-cr-1-or-below	wrong	issue=1231
+feature:wizard-ability-score-improvement-1	no-effect
+feature:wizard-ability-score-improvement-2	wrong	issue=1120
+feature:wizard-ability-score-improvement-3	no-effect
+feature:wizard-ability-score-improvement-4	wrong	issue=1120
+feature:wizard-ability-score-improvement-5	wrong	issue=1120
