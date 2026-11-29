@@ -969,7 +969,7 @@ message Resistance {
   // The damage type key ("damage-type:poison") and its Portuguese name.
   string damage_type = 1;
   string damage_type_name_pt = 2;
-  // The trait, race or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
+  // The trait or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
   string source_key = 3;
 }
 

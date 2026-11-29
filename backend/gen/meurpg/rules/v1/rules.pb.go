@@ -5408,7 +5408,7 @@ type Resistance struct {
 	// The damage type key ("damage-type:poison") and its Portuguese name.
 	DamageType       string `protobuf:"bytes,1,opt,name=damage_type,json=damageType,proto3" json:"damage_type,omitempty"`
 	DamageTypeNamePt string `protobuf:"bytes,2,opt,name=damage_type_name_pt,json=damageTypeNamePt,proto3" json:"damage_type_name_pt,omitempty"`
-	// The trait, race or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
+	// The trait or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
 	SourceKey     string `protobuf:"bytes,3,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

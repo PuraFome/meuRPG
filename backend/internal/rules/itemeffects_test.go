@@ -246,4 +246,13 @@ func TestATieflingAttunedToTheFireRingListsFireOnceWithTheRacesSource(t *testing
 	if len(fire) != 1 || fire[0].SourceKey == fireRing {
 		t.Errorf("fire in Resistances = %+v, want one entry from the race's trait", fire)
 	}
+	var sources []string
+	for _, r := range c.Resistances(d) {
+		if slices.Contains(r.DamageTypes, "damage-type:fire") {
+			sources = append(sources, r.Source)
+		}
+	}
+	if !slices.Contains(sources, "trait:hellish-resistance") || !slices.Contains(sources, fireRing) {
+		t.Errorf("Content.Resistances fire sources = %v, want the race's trait and %s", sources, fireRing)
+	}
 }

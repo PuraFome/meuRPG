@@ -97,7 +97,7 @@ A resistance or condition immunity writes its reminder into `Derived.Hints`.
 A plain resistance (always on, named damage types) also joins `Derived.Resistances`, each damage type once, with the item as source.
 `Derived.ItemEffects` lists the active items that have effects; it is Go only and not part of the sheet's proto.
 `Content.Resistances` and `Content.ConditionImmunities` list the item's entries with the item as source and its Portuguese name, so the damage step names the item.
-The same resistance from two sources counts once.
+The same damage type from two sources counts once in the damage step; `Content.Resistances` lists both.
 
 **Families and variants.**
 The SRD lists "Armor +1, +2 or +3" once, as a family, and again as three variants.

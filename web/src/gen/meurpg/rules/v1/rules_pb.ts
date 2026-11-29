@@ -1927,7 +1927,7 @@ export type Resistance = Message<"meurpg.rules.v1.Resistance"> & {
   damageTypeNamePt: string;
 
   /**
-   * The trait, race or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
+   * The trait or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
    *
    * @generated from field: string source_key = 3;
    */

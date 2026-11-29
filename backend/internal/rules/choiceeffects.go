@@ -32,12 +32,12 @@ type BreathWeapon struct {
 	Text string
 }
 
-// ChoiceResistance is a damage type the character resists because of its race, a trait choice (the
-// dragonborn's ancestry) or an active magic item, and what gives it, for the sheet.
+// ChoiceResistance is a damage type the character resists because of a trait (a race's, or the one
+// a choice picks, the dragonborn's ancestry) or an active magic item, and what gives it, for the sheet.
 // Combat applies resistances through Content.Resistances.
 type ChoiceResistance struct {
 	DamageType, DamageTypePT string
-	// SourceKey is the trait, race or magic item that gives it.
+	// SourceKey is the trait or the magic item that gives it.
 	SourceKey string
 }
 
@@ -81,8 +81,8 @@ func (x *deriver) choiceEffects() {
 }
 
 // choiceResistances adds the breath weapon and the resistance of the picked
-// draconic ancestry, and the resistances of the traits that give one, each
-// damage type once.
+// draconic ancestry, the resistances of the traits that give one and the plain
+// resistances of the active magic items, each damage type once.
 func (x *deriver) choiceResistances(owned map[string]bool) {
 	c := x.c
 	var resisted []string

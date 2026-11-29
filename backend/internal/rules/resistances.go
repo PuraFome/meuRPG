@@ -45,11 +45,12 @@ func ResistanceActive(while string, raging bool) bool {
 	return while == ResistanceAlways || (while == ResistanceWhileRage && raging)
 }
 
-// Resistance is a damage resistance, immunity or vulnerability that a feature or a
-// trait gives (SRD 5.1, "Damage Resistance and Vulnerability"): the damage types it
+// Resistance is a damage resistance, immunity or vulnerability that a feature, a
+// trait or an active magic item gives (SRD 5.1, "Damage Resistance and Vulnerability"): the damage types it
 // covers, and when.
 type Resistance struct {
-	// Source is the feature or trait key, such as "trait:hellish-resistance", and
+	// Source is the feature, trait or magic item key, such as "trait:hellish-resistance"
+	// or "item:ring-of-resistance-fire", and
 	// NamePT its Portuguese name.
 	Source, NamePT string
 	// DamageTypes are the damage type keys it covers, "damage-type:fire".
@@ -114,9 +115,9 @@ func (c *content) checkResistance(key string, damageTypes []string, while string
 }
 
 // Resistances lists the damage resistances, immunities and vulnerabilities the
-// character's features and traits give, in the order of its features: the ones of
-// effects/damage_resistances.json and the resistance effects of a feature (a
-// table's). A resistance that holds only while raging is listed too: the play module
+// character's features, traits and active magic items give, in the order of its
+// features and then of its items: the ones of effects/damage_resistances.json and the
+// resistance effects of a feature (a table's) or an item. A resistance that holds only while raging is listed too: the play module
 // applies it while the rage lasts, and two sources of one kind for one damage type
 // count once there. An effect that names plain damage types and nonmagical_bps is
 // listed as two entries, the second one limited to nonmagical attacks.
@@ -239,17 +240,17 @@ func (c *content) isCondition(k string) bool {
 // StatBlockSource is the Source of the condition immunities a creature's stat block lists.
 const StatBlockSource = "stat-block"
 
-// ConditionImmunity is a condition the character takes none of, from a feature or a
-// trait (a table's condition_immunity effect).
+// ConditionImmunity is a condition the character takes none of, from a feature, a
+// trait or an active magic item (a table's condition_immunity effect).
 type ConditionImmunity struct {
-	// Source is the feature or trait key, NamePT its Portuguese name.
+	// Source is the feature, trait or magic item key, NamePT its Portuguese name.
 	Source, NamePT string
 	// Conditions are the condition keys, "condition:poisoned".
 	Conditions []string
 }
 
-// ConditionImmunities lists the conditions the character's features and traits make it
-// immune to, in the order of its features.
+// ConditionImmunities lists the conditions the character's features, traits and active
+// magic items make it immune to, in the order of its features and then of its items.
 func (c *Content) ConditionImmunities(d Derived) []ConditionImmunity {
 	var out []ConditionImmunity
 	for _, f := range d.Features {

@@ -137,15 +137,6 @@ A change that touches a covered entry changes its rows: the rows it changes carr
 | `*_pt.json` for texts | The Portuguese texts; see [below](#portuguese-names-and-texts) | See below |
 | `revision.json` | The revision and the hash of the other files in `effects/` | |
 
-## When a magic item is active
-
-A magic item of the sheet gives its effects while it is active.
-It is active when it is listed on the sheet and, if the catalog item asks for attunement, attuned.
-A listed item counts as worn.
-Any number of rings count.
-The function `itemActive` in `backend/internal/rules/itemeffects.go` is the one place that decides it.
-An entry that asks for attunement and is not attuned adds nothing.
-
 SRD 5.1 has no random treasure tables, so the numbers and names in `treasure.json` are ours, with no book or other-site table.
 Changing a treasure table or an item name changes the treasure of every seed (`TestTreasureGolden` warns), so the revision goes up: a seed is only valid within one content version.
 Only the SRD 5.1 content and three SRD 5.2.1 tables (the XP budget, the ways to make ability scores and the magic item values) are used; the 5.2.1 ones are credited in `NOTICE` and labelled "SRD 5.2.1 (regras de 2024)" on screen.
@@ -208,3 +199,11 @@ They are **our own translation of the SRD 5.1 English text in `data/`**, an adap
 Loading is strict: a key that is not an SRD entry of the file's kind, a JSON field the format does not know, a paragraph count different from the English one, an empty paragraph, and a `material` on a spell without a material component (or one without a `material`) refuse to load.
 An entry a file lacks falls back to the English on the screen, flagged (`text_pt_missing`, `description_pt_missing`, `desc_pt_missing` in the API); `TestTextsPTCoverEverySpellAndItem` and `TestRuleTextsPTCoverEverySRDEntry` fail while any entry lacks its text.
 The screen shows the Portuguese first with a "Ver em inglês" button (see [Architecture](architecture/rules.md#portuguese-texts-of-the-srd)).
+
+## When a magic item is active
+
+A magic item of the sheet gives its effects while it is active.
+It is active when it is listed on the sheet and, if the catalog item asks for attunement, attuned.
+A listed item counts as worn.
+No limit on how many items count.
+The function `itemActive` in `backend/internal/rules/itemeffects.go` is the one place that decides it.
