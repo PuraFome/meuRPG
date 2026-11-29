@@ -1,4 +1,4 @@
-spell:acid-arrow	wrong	issue=978
+spell:acid-arrow	wrong	issue=978,1492
 spell:aid	wrong	issue=1223
 spell:alter-self	said	issue=1389
 spell:animal-messenger	by-design	rule=RN-47
@@ -41,7 +41,7 @@ spell:prayer-of-healing	claimed
 spell:protection-from-poison	said	issue=1426
 spell:ray-of-enfeeblement	silent	issue=967
 spell:rope-trick	said	issue=1360
-spell:scorching-ray	wrong	issue=1221
+spell:scorching-ray	wrong	issue=1221,1492
 spell:see-invisibility	said	issue=1432
 spell:shatter	silent	issue=967
 spell:silence	wrong	issue=1140,1181
