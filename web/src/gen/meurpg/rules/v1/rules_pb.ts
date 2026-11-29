@@ -1443,8 +1443,9 @@ export type DerivedSheet = Message<"meurpg.rules.v1.DerivedSheet"> & {
   breathWeapon?: BreathWeapon | undefined;
 
   /**
-   * The damage types the character resists because of its race (the dragonborn's
-   * ancestry, the tiefling's fire, the dwarf's poison). Applying the resistance to
+   * The damage types the character resists because of its race, its trait choices
+   * (the dragonborn's ancestry, the tiefling's fire, the dwarf's poison) and its
+   * active magic items, each once. Applying the resistance to
    * damage is the combat's; the sheet only shows it.
    *
    * @generated from field: repeated meurpg.rules.v1.Resistance resistances = 45;
@@ -1926,7 +1927,7 @@ export type Resistance = Message<"meurpg.rules.v1.Resistance"> & {
   damageTypeNamePt: string;
 
   /**
-   * The trait that gives it ("trait:dwarven-resilience").
+   * The trait or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
    *
    * @generated from field: string source_key = 3;
    */

@@ -100,7 +100,7 @@ func againstOf(tags []string) (string, bool) {
 	return kind, ok && slices.Contains([]string{combat.AgainstMagic, combat.AgainstFrightened, combat.AgainstCharmed, combat.AgainstPoison}, kind)
 }
 
-// protections are the damage resistances, immunities and vulnerabilities the sheet's features give, and the conditions
+// protections are the damage resistances, immunities and vulnerabilities the sheet's features and active magic items give, and the conditions
 // they make it immune to.
 func protections(content *rules.Content, d rules.Derived) ([]link.Resistance, []link.ConditionImmunity) {
 	var resistances []link.Resistance

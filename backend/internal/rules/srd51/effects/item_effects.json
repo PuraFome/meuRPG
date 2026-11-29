@@ -1,0 +1,50 @@
+{
+  "effects": {
+    "item:armor-of-invulnerability": [
+      {"type": "resistance", "damage_types": ["nonmagical_bps"]}
+    ],
+    "item:boots-of-the-winterlands": [
+      {"type": "resistance", "damage_types": ["damage-type:cold"]}
+    ],
+    "item:brooch-of-shielding": [
+      {"type": "resistance", "damage_types": ["damage-type:force"]}
+    ],
+    "item:periapt-of-proof-against-poison": [
+      {"type": "resistance", "kind": "immune", "damage_types": ["damage-type:poison"]},
+      {"type": "condition_immunity", "conditions": ["condition:poisoned"]}
+    ],
+    "item:ring-of-resistance-acid": [
+      {"type": "resistance", "damage_types": ["damage-type:acid"]}
+    ],
+    "item:ring-of-resistance-cold": [
+      {"type": "resistance", "damage_types": ["damage-type:cold"]}
+    ],
+    "item:ring-of-resistance-fire": [
+      {"type": "resistance", "damage_types": ["damage-type:fire"]}
+    ],
+    "item:ring-of-resistance-force": [
+      {"type": "resistance", "damage_types": ["damage-type:force"]}
+    ],
+    "item:ring-of-resistance-lightning": [
+      {"type": "resistance", "damage_types": ["damage-type:lightning"]}
+    ],
+    "item:ring-of-resistance-necrotic": [
+      {"type": "resistance", "damage_types": ["damage-type:necrotic"]}
+    ],
+    "item:ring-of-resistance-poison": [
+      {"type": "resistance", "damage_types": ["damage-type:poison"]}
+    ],
+    "item:ring-of-resistance-psychic": [
+      {"type": "resistance", "damage_types": ["damage-type:psychic"]}
+    ],
+    "item:ring-of-resistance-radiant": [
+      {"type": "resistance", "damage_types": ["damage-type:radiant"]}
+    ],
+    "item:ring-of-resistance-thunder": [
+      {"type": "resistance", "damage_types": ["damage-type:thunder"]}
+    ],
+    "item:ring-of-warmth": [
+      {"type": "resistance", "damage_types": ["damage-type:cold"]}
+    ]
+  }
+}
