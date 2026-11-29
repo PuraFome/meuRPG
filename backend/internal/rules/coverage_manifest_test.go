@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -223,7 +224,7 @@ func readCoverageFile(name string) ([]coverageRow, manifestProblems) {
 func parseCoverageLine(file string, n int, line string) (coverageRow, error) {
 	row := coverageRow{file: file, line: n, fields: map[string][]string{}}
 	if strings.ContainsRune(line, '\r') {
-		return row, fmt.Errorf("malformed line: carriage return")
+		return row, errors.New("malformed line: carriage return")
 	}
 	parts := strings.Split(line, "\t")
 	if len(parts) < 2 || parts[0] == "" {
