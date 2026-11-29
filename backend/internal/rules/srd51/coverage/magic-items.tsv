@@ -12,7 +12,7 @@ item:armor	claimed
 item:armor-1	claimed
 item:armor-2	claimed
 item:armor-3	claimed
-item:armor-of-invulnerability	silent	issue=1014
+item:armor-of-invulnerability	part	issue=1014	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:armor-of-resistance	silent	issue=1014
 item:armor-of-vulnerability	silent	issue=1023
 item:arrow-catching-shield	silent	issue=1019
@@ -38,12 +38,12 @@ item:boots-of-elvenkind	silent	issue=1017
 item:boots-of-levitation	silent	issue=1020
 item:boots-of-speed	silent	issue=1016
 item:boots-of-striding-and-springing	silent	issue=1016
-item:boots-of-the-winterlands	silent	issue=1014
+item:boots-of-the-winterlands	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:bowl-of-commanding-water-elementals	silent	issue=1029
 item:bracers-of-archery	silent	issue=1017
 item:bracers-of-defense	silent	issue=1017
 item:brazier-of-commanding-fire-elementals	silent	issue=1029
-item:brooch-of-shielding	silent	issue=1014
+item:brooch-of-shielding	part	issue=1014	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:broom-of-flying	silent	issue=1016
 item:candle-of-invocation	silent	issue=1449
 item:cape-of-the-mountebank	silent	issue=1020
@@ -198,7 +198,7 @@ item:oil-of-slipperiness	silent	issue=1024
 item:orb-of-dragonkind	wrong	issue=1013
 item:pearl-of-power	silent	issue=1021
 item:periapt-of-health	silent	issue=1017
-item:periapt-of-proof-against-poison	silent	issue=1014
+item:periapt-of-proof-against-poison	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:periapt-of-wound-closure	silent	issue=1033
 item:philter-of-love	silent	issue=1024
 item:pipes-of-haunting	silent	issue=1030
@@ -257,17 +257,17 @@ item:ring-of-jumping	silent	issue=1020
 item:ring-of-mind-shielding	silent	issue=1017
 item:ring-of-protection	silent	issue=1017
 item:ring-of-regeneration	silent	issue=1033
-item:ring-of-resistance	silent	issue=1014
-item:ring-of-resistance-acid	silent	issue=1014
-item:ring-of-resistance-cold	silent	issue=1014
-item:ring-of-resistance-fire	silent	issue=1014
-item:ring-of-resistance-force	silent	issue=1014
-item:ring-of-resistance-lightning	silent	issue=1014
-item:ring-of-resistance-necrotic	silent	issue=1014
-item:ring-of-resistance-poison	silent	issue=1014
-item:ring-of-resistance-psychic	silent	issue=1014
-item:ring-of-resistance-radiant	silent	issue=1014
-item:ring-of-resistance-thunder	silent	issue=1014
+item:ring-of-resistance	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-acid	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-cold	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-fire	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-force	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-lightning	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-necrotic	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-poison	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-psychic	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-radiant	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:ring-of-resistance-thunder	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:ring-of-shooting-stars	wrong	issue=1013,1031
 item:ring-of-spell-storing	silent	issue=1021
 item:ring-of-spell-turning	silent	issue=1021
@@ -275,7 +275,7 @@ item:ring-of-swimming	silent	issue=1016
 item:ring-of-telekinesis	silent	issue=1020
 item:ring-of-the-ram	wrong	issue=1013
 item:ring-of-three-wishes	silent	issue=1020
-item:ring-of-warmth	silent	issue=1014
+item:ring-of-warmth	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
 item:ring-of-water-walking	silent	issue=1016
 item:ring-of-x-ray-vision	silent	issue=1016
 item:robe-of-eyes	silent	issue=1016

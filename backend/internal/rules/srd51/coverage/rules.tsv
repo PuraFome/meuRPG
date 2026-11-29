@@ -146,7 +146,7 @@ rule:item-bonus-other	silent	issue=1017
 rule:item-charges	claimed
 rule:item-cursed	silent	issue=1023
 rule:item-daily-use	silent	issue=1027
-rule:item-effects	silent	issue=1014
+rule:item-effects	runs	proof=TestAttunedRingOfFireResistanceHalvesAFireHitAndAnUnattunedOneDoesNot,TestAnAttunedFireRingShowsItsReminderAndItsResistanceOnTheSheet	issue=1014
 rule:item-identify	silent	issue=1028
 rule:item-last-charge	claimed
 rule:item-magic-ammunition	silent	issue=1026
