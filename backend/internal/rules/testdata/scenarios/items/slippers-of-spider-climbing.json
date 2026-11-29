@@ -1,0 +1,29 @@
+{
+  "row": "item:slippers-of-spider-climbing",
+  "rule": "While worn and attuned, gives a climbing speed equal to the walking speed. The wearer can climb walls and ceilings with free hands, but not on slippery surfaces.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "speed",
+      "kind": "climb",
+      "delta": 30
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "moving on vertical surfaces and ceilings with hands free",
+    "no effect on slippery surfaces"
+  ],
+  "notes": "The climbing speed equals the walking speed: 30 ft for the fixed human characters."
+}

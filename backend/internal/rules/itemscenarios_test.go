@@ -29,6 +29,7 @@ type scnRead struct {
 	Mode    string `json:"mode"`
 	Delta   int    `json:"delta"`
 	Gained  bool   `json:"gained"`
+	RangeFt int    `json:"range_ft"`
 }
 
 type scnInactive struct {
@@ -166,9 +167,29 @@ func scnPresent(c *Content, d Derived, r scnRead, item string) bool {
 	}
 }
 
+// scnSenseCheck wants the sense at the read's range or more with the item, and absent without it.
+func scnSenseCheck(with, without Derived, r scnRead) []string {
+	var out []string
+	if got := scnSenses(with, r.Key)[r.Key]; got < r.RangeFt {
+		out = append(out, fmt.Sprintf("sense %s: %d ft with the item, want %d or more", r.Key, got, r.RangeFt))
+	}
+	if got := scnSenses(without, r.Key); len(got) != 0 {
+		out = append(out, fmt.Sprintf("sense %s present without the item", r.Key))
+	}
+	return out
+}
+
+// scnSenseAbsent says whether neither sheet has the read's sense.
+func scnSenseAbsent(with, without Derived, r scnRead) bool {
+	return len(scnSenses(with, r.Key)) == 0 && len(scnSenses(without, r.Key)) == 0
+}
+
 // scnCheck returns what differs between the sheet with the item and without it, against one read.
 // A gained read must show with the item and not without; a delta read must move by its delta.
 func scnCheck(c *Content, with, without Derived, r scnRead, item string) []string {
+	if r.Read == "sense" && r.RangeFt > 0 {
+		return scnSenseCheck(with, without, r)
+	}
 	if r.Read == "hint" || r.Read == "resistance" || r.Read == "condition_immunity" {
 		if on, off := scnPresent(c, with, r, item), scnPresent(c, without, r, item); !on || off {
 			return []string{fmt.Sprintf("%s %s %s: present with=%v without=%v, want true and false", r.Read, r.Target, r.Mode, on, off)}
@@ -211,6 +232,12 @@ func scnInactiveMismatches(t *testing.T, c *Content, s scenario, in scnInactive)
 	for _, r := range s.Expect {
 		zero := r
 		zero.Delta = 0
+		if r.Read == "sense" && r.RangeFt > 0 {
+			if !scnSenseAbsent(with, without, r) {
+				out = append(out, fmt.Sprintf("sense %s present although %s", r.Key, in.Why))
+			}
+			continue
+		}
 		if r.Read == "hint" || r.Read == "resistance" || r.Read == "condition_immunity" {
 			if scnPresent(c, with, r, s.Row) || scnPresent(c, without, r, s.Row) {
 				out = append(out, fmt.Sprintf("%s %s %s present although %s", r.Read, r.Target, r.Mode, in.Why))
@@ -250,11 +277,15 @@ func scnBaseline(t *testing.T, c *Content) {
 		{Read: "hint", Target: "skill:stealth", Mode: "advantage"},
 		{Read: "hint", Target: "skill:perception", Mode: "advantage"},
 		{Read: "hint", Target: "save.all", Mode: "advantage"},
+		{Read: "hint", Target: "skill:investigation", Mode: "advantage"},
 	}
 	for _, who := range []string{"unarmored", "armored"} {
 		d := Derive(scnBuild(t, scnSetup{Character: who}, ""), c)
-		if len(c.Resistances(d)) != 0 || len(c.ConditionImmunities(d)) != 0 || d.SpeedSwimFt != 0 {
-			t.Errorf("%s: baseline has resistances, immunities or a swim speed", who)
+		if len(c.Resistances(d)) != 0 || len(c.ConditionImmunities(d)) != 0 || d.SpeedSwimFt != 0 || d.SpeedClimbFt != 0 {
+			t.Errorf("%s: baseline has resistances, immunities, a swim speed or a climb speed", who)
+		}
+		if len(scnSenses(d, "darkvision")) != 0 {
+			t.Errorf("%s: baseline has darkvision", who)
 		}
 		for _, r := range targeted {
 			if scnHint(d, r, "") {

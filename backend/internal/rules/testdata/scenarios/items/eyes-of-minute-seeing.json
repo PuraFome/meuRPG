@@ -1,0 +1,22 @@
+{
+  "row": "item:eyes-of-minute-seeing",
+  "rule": "While worn, gives advantage on Investigation checks that rely on sight, when searching or studying something within 1 foot.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "skill:investigation",
+      "mode": "advantage",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [
+    "seeing much better out to 1 foot",
+    "the sight-only and 1-foot limits on the advantage"
+  ],
+  "notes": "No attunement is required, so there is no inactive case."
+}
