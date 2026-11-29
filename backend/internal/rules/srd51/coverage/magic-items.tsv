@@ -38,7 +38,7 @@ item:boots-of-elvenkind	silent	issue=1017
 item:boots-of-levitation	silent	issue=1020
 item:boots-of-speed	silent	issue=1016
 item:boots-of-striding-and-springing	silent	issue=1016
-item:boots-of-the-winterlands	runs	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	issue=1014
+item:boots-of-the-winterlands	part	issue=1491	proof=TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet
 item:bowl-of-commanding-water-elementals	silent	issue=1029
 item:bracers-of-archery	silent	issue=1017
 item:bracers-of-defense	silent	issue=1017
