@@ -53,7 +53,7 @@ Como o código faz isso está nos [docs de arquitetura](../../architecture/READM
 | RN-42 | **Ataque de monstro com várias partes de dano.** O acerto de um ataque da ficha causa todas as partes de dano da ação (uma espada mais fogo) como um só dano a aplicar, cada parte resistida pelo próprio tipo. | [Detalhe](#rn-42-ataque-de-monstro-com-várias-partes-de-dano) |
 | RN-43 | **A Inspiração do mestre.** O mestre concede Inspiração a um personagem de jogador como recompensa; o personagem a tem ou não, nunca mais de uma. Gastá-la dá vantagem numa jogada de ataque, num teste de resistência ou num teste de habilidade do próprio personagem. Nenhum outro jogador lê quem a tem. | [Detalhe](#rn-43-a-inspiração-do-mestre) |
 | RN-44 | **Infusões do artífice.** O artífice põe numa peça uma infusão que conhece. O número de infusões em uso é limitado pelo nível na classe, e uma a mais encerra a mais antiga, ou a que o jogador escolher. O dono e o mestre as leem e mudam; nenhum outro jogador as lê. | [Detalhe](#rn-44-infusões-do-artífice) |
-| RN-45 | **A decisão do mestre.** Um limite de regra que nenhuma decisão de produto assinada cobre segue o SRD 5.1, a menos que um motivo abaixo valha. Onde o SRD 5.1 deixa um resultado ao julgamento do mestre, o app não aplica nada dele e o mestre decide na mesa. | [Detalhe](#rn-45-a-decisão-do-mestre) |
+| RN-45 | **A decisão do mestre.** Um limite de regra que nenhuma decisão de produto assinada cobre segue o SRD 5.1, a menos que um dos motivos do [detalhe](#rn-45-a-decisão-do-mestre) valha. Onde o SRD 5.1 deixa um resultado ao julgamento do mestre, o app não aplica nada dele e o mestre decide na mesa. | [Detalhe](#rn-45-a-decisão-do-mestre) |
 | RN-46 | **O SRD não diz nada.** Onde o SRD 5.1 não dá regra para um caso que o app encontra, o app não acrescenta nenhuma e a mesa decide. | [Detalhe](#rn-46-o-srd-não-diz-nada) |
 | RN-47 | **Um registro que o app não guarda.** Onde seguir o SRD 5.1 exige algo de que o app não guarda registro nenhum, o app não aplica nada disso e o mestre aplica na mesa. A lista desses registros é fechada. | [Detalhe](#rn-47-um-registro-que-o-app-não-guarda) |
 
@@ -1694,7 +1694,6 @@ O mestre decide na mesa, e o app nunca decide isso por ele.
 
 **Quem protege.**
 O mestre, cuja palavra na mesa continua sendo dele.
-Um jogador não lê nenhum resultado que o mestre não deu.
 
 **Como a mesa percebe.**
 Uma entrada mantida por este motivo tem uma linha no manifesto de cobertura das regras com o estado `by-design` e `rule=RN-45`.
@@ -1735,7 +1734,7 @@ O que está fora da lista não é este motivo: esse limite segue o SRD 5.1 ou pr
 A regra permanente e os outros motivos estão escritos uma só vez em [RN-45](#rn-45-a-decisão-do-mestre).
 
 **Quem protege.**
-O mestre, que aplica a regra na mesa sem o app o contradizer, e a ficha, que não mostra número que o app não consegue manter verdadeiro.
+O mestre, que aplica a regra na mesa sem o app o contradizer.
 
 **Como a mesa percebe.**
 Uma entrada mantida por este motivo tem uma linha no manifesto de cobertura das regras com o estado `by-design` e `rule=RN-47`.

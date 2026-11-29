@@ -93,7 +93,10 @@ The files and the key prefixes each allows:
 | `claimed` | An audit judged it applied; no kept test is named yet. | none | none |
 | `unjudged` | Nobody has read it. | none | none |
 
-`issue` is a list of GitHub issue numbers, `rule` a list of product rule ids ([RN-45](product/rules.md#rn-45-the-masters-decision) to [RN-47](product/rules.md#rn-47-a-record-the-app-keeps-none-of) name the reasons a kept entry stays by design) and `proof` a list of test names.
+`issue` is a list of GitHub issue numbers.
+`rule` is a list of product rule ids.
+[RN-45](product/rules.md#rn-45-the-masters-decision) to [RN-47](product/rules.md#rn-47-a-record-the-app-keeps-none-of) name the reasons a kept entry stays by design.
+`proof` is a list of test names.
 
 `TestRuleCoverageManifest` (`backend/internal/rules/coverage_manifest_test.go`) needs no database and fails when:
 

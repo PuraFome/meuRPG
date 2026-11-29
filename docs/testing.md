@@ -42,7 +42,9 @@ CI does not run them, so run them when you touch that code:
 go test ./internal/rules/formula -run '^$' -fuzz FuzzCompileFormula -fuzztime 30s
 ```
 
-The content loaders refuse malformed content, and `TestSnapshot`, `TestReferences`, `TestNamesPT` and the `*PT` coverage tests fail when content is missing, and `TestRuleCoverageManifest` fails when a snapshot entry has no coverage row or a row is wrong; see [Rules content](rules-content.md) and [the manifest](rules-content.md#the-rule-coverage-manifest).
+The content loaders refuse malformed content, and `TestSnapshot`, `TestReferences`, `TestNamesPT` and the `*PT` coverage tests fail when content is missing.
+`TestRuleCoverageManifest` fails when a snapshot entry has no coverage row or a row is wrong.
+See [Rules content](rules-content.md), and its section on [the manifest](rules-content.md#the-rule-coverage-manifest).
 
 ## Integration tests
 

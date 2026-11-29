@@ -53,7 +53,7 @@ How the code does it lives in the [architecture docs](../architecture/README.md)
 | RN-42 | **A monster attack with several damage parts.** A hit of a stat block attack deals every damage part of the action (a sword plus fire) as one damage to apply, each part resisted by its own type. | [Detail](#rn-42-a-monster-attack-with-several-damage-parts) |
 | RN-43 | **The master's Inspiration.** The master grants Inspiration to a player character as a reward; a character has it or not, never more than one. Spending it gives advantage on one of that character's own attack rolls, saving throws or ability checks. No other player reads who has it. | [Detail](#rn-43-the-masters-inspiration) |
 | RN-44 | **Artificer infusions.** An artificer puts an infusion it knows on an item. The number of infusions in use is limited by the class level, and one more ends the oldest, or the one the player chooses. The owner and the master read and change them; no other player reads them. | [Detail](#rn-44-artificer-infusions) |
-| RN-45 | **The master's decision.** A rules limit that no signed product decision covers follows SRD 5.1, unless a reason below applies. Where SRD 5.1 leaves an outcome to the master's judgment, the app applies nothing of it and the master decides at the table. | [Detail](#rn-45-the-masters-decision) |
+| RN-45 | **The master's decision.** A rules limit that no signed product decision covers follows SRD 5.1, unless one of the reasons in [the detail](#rn-45-the-masters-decision) applies. Where SRD 5.1 leaves an outcome to the master's judgment, the app applies nothing of it and the master decides at the table. | [Detail](#rn-45-the-masters-decision) |
 | RN-46 | **The SRD says nothing.** Where SRD 5.1 gives no rule for a case the app meets, the app adds none of its own and the table decides. | [Detail](#rn-46-the-srd-says-nothing) |
 | RN-47 | **A record the app keeps none of.** Where following SRD 5.1 needs something the app keeps no record of at all, the app applies nothing of it and the master applies it at the table. The list of such records is closed. | [Detail](#rn-47-a-record-the-app-keeps-none-of) |
 
@@ -1694,7 +1694,6 @@ The master decides at the table, and the app never decides it for him.
 
 **Who it protects.**
 The master, whose call at the table stays his.
-A player reads no outcome the master has not given.
 
 **How the table notices.**
 An entry kept for this reason has a row in the rule-coverage manifest with the status `by-design` and `rule=RN-45`.
@@ -1735,7 +1734,7 @@ Anything outside the list is not this reason: such a limit follows SRD 5.1 or ne
 The standing rule, and the other reasons, are written once in [RN-45](#rn-45-the-masters-decision).
 
 **Who it protects.**
-The master, who applies the rule at the table without the app contradicting him, and the sheet, which shows no number the app cannot keep true.
+The master, who applies the rule at the table without the app contradicting him.
 
 **How the table notices.**
 An entry kept for this reason has a row in the rule-coverage manifest with the status `by-design` and `rule=RN-47`.

@@ -384,7 +384,7 @@ func nestedFeatKey(r coverageRow, snap coverageSnapshot) bool {
 		return false
 	}
 	i := strings.LastIndex(r.key, ":")
-	return strings.Count(r.key, ":") >= 2 && snap.keys[r.key[:i]]
+	return strings.Count(r.key, ":") >= 2 && i < len(r.key)-1 && snap.keys[r.key[:i]]
 }
 
 // checkCoverage checks that every snapshot key has exactly one row, across all files.
