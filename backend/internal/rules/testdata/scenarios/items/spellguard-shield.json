@@ -1,0 +1,42 @@
+{
+  "row": "item:spellguard-shield",
+  "rule": "While held and attuned, gives advantage on saving throws against spells and other magical effects, and spell attacks against the holder have disadvantage.",
+  "setup": {
+    "character": "armored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "save.all",
+      "mode": "advantage",
+      "gained": true
+    },
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "armored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    },
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": true
+      },
+      "why": "not holding a shield"
+    }
+  ],
+  "unread": [
+    "the limit of the advantage to spells and magical effects",
+    "spell attacks against the holder have disadvantage (the reminder note)"
+  ],
+  "notes": "Holding the shield is the condition, and the armored character is the one with a shield. The disadvantage of attacks made against the holder is a note: the attack target is the character's own attack rolls. (Corrected at the freeze: the writer read it as an attack hint with disadvantage.)"
+}

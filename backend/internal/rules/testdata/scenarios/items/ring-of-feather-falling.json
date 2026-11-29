@@ -1,0 +1,29 @@
+{
+  "row": "item:ring-of-feather-falling",
+  "rule": "While worn and attuned, a fall is slowed to 60 feet per round and causes no fall damage.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "falling 60 feet per round",
+    "taking no fall damage"
+  ],
+  "notes": "The vocabulary has no read for fall damage or fall speed, so the effect is a reminder note."
+}
