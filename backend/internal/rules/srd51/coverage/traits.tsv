@@ -1,0 +1,38 @@
+trait:artificers-lore	said	issue=1299
+trait:brave	part	issue=1038
+trait:breath-weapon	part	issue=1443
+trait:damage-resistance	wrong	issue=1166
+trait:darkvision	wrong	issue=983
+trait:draconic-ancestry	wrong	issue=1166
+trait:draconic-ancestry-black	part	issue=1443
+trait:draconic-ancestry-blue	part	issue=1443
+trait:draconic-ancestry-brass	part	issue=1443
+trait:draconic-ancestry-bronze	part	issue=1443
+trait:draconic-ancestry-copper	part	issue=1443
+trait:draconic-ancestry-gold	part	issue=1443
+trait:draconic-ancestry-green	part	issue=1443
+trait:draconic-ancestry-red	part	issue=1443
+trait:draconic-ancestry-silver	part	issue=1443
+trait:draconic-ancestry-white	part	issue=1443
+trait:dwarven-combat-training	claimed
+trait:dwarven-resilience	part	issue=988,990,1038
+trait:dwarven-toughness	claimed
+trait:elf-weapon-training	claimed
+trait:extra-language	claimed
+trait:fey-ancestry	wrong	issue=956
+trait:gnome-cunning	part	issue=990,1038
+trait:halfling-nimbleness	wrong	issue=964
+trait:hellish-resistance	wrong	issue=1166
+trait:high-elf-cantrip	wrong	issue=965
+trait:infernal-legacy	silent	issue=966
+trait:keen-senses	wrong	issue=1243
+trait:lucky	wrong	issue=1118,1123,1212
+trait:menacing	wrong	issue=1243
+trait:naturally-stealthy	by-design	rule=RN-34
+trait:relentless-endurance	wrong	issue=1190,1213
+trait:savage-attacks	wrong	issue=1109
+trait:skill-versatility	wrong	issue=1243
+trait:stonecunning	said	issue=1299
+trait:tinker	silent	issue=968
+trait:tool-proficiency	wrong	issue=1003
+trait:trance	silent	issue=968
