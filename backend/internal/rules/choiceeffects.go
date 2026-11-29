@@ -32,12 +32,12 @@ type BreathWeapon struct {
 	Text string
 }
 
-// ChoiceResistance is a damage type the character resists because of a choice (the
-// dragonborn's ancestry), and what gives it, for the sheet. Combat applies resistances
-// through Content.Resistances.
+// ChoiceResistance is a damage type the character resists because of its race, a trait choice (the
+// dragonborn's ancestry) or an active magic item, and what gives it, for the sheet.
+// Combat applies resistances through Content.Resistances.
 type ChoiceResistance struct {
 	DamageType, DamageTypePT string
-	// SourceKey is the trait that gives it.
+	// SourceKey is the trait, race or magic item that gives it.
 	SourceKey string
 }
 

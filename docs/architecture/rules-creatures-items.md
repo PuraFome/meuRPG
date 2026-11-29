@@ -84,9 +84,20 @@ Loading refuses a `max_cr` that is not a CR and any other field.
 
 ## Magic items
 
-The SRD 5.1 magic items (MR-044) enter `rules` as data, without effects: `srd51.MagicItem` has the key `item:<index>`, the SRD name, category, rarity (`common`, `uncommon`, `rare`, `very_rare`, `legendary`, `artifact` or `varies`), attunement and by whom, variants, and the English text.
+The SRD 5.1 magic items (MR-044) enter `rules` as data: `srd51.MagicItem` has the key `item:<index>`, the SRD name, category, rarity (`common`, `uncommon`, `rare`, `very_rare`, `legendary`, `artifact` or `varies`), attunement and by whom, variants, and the English text.
 The Portuguese names are `item:<index>` in `names_pt.json`, one per item and variant.
 The gold values (SRD 5.2.1 table) belong to the treasure generator, not to the items.
+
+**An item is an effect source while it is active.**
+Its effects are in `effects/item_effects.json`, keyed by the item.
+An item is active when it is listed and, if it asks for attunement, attuned (`itemActive`, see [When a magic item is active](../rules-content.md#when-a-magic-item-is-active)).
+Its effects join the sheet as a feature's do, with the item key as owner.
+The item is no feature: it is not in `Derived.Features`, and it does not count among the keys the sheet owns for prerequisites and choices.
+A resistance or condition immunity writes its reminder into `Derived.Hints`.
+A plain resistance (always on, named damage types) also joins `Derived.Resistances`, each damage type once, with the item as source.
+`Derived.ItemEffects` lists the active items that have effects; it is Go only and not part of the sheet's proto.
+`Content.Resistances` and `Content.ConditionImmunities` list the item's entries with the item as source and its Portuguese name, so the damage step names the item.
+The same resistance from two sources counts once.
 
 **Families and variants.**
 The SRD lists "Armor +1, +2 or +3" once, as a family, and again as three variants.

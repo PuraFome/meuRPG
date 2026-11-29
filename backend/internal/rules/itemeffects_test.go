@@ -229,3 +229,21 @@ func TestItemEffectsFileLoadsOnlyForACatalogItemThatIsNoFamily(t *testing.T) {
 		}
 	}
 }
+
+// A race's resistance and an item's to the same damage type list the type once on the sheet, with the race's source.
+func TestATieflingAttunedToTheFireRingListsFireOnceWithTheRacesSource(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := itemBuild(attuned(fireRing))
+	b.Race = "race:tiefling"
+	d := Derive(b, c)
+	var fire []ChoiceResistance
+	for _, r := range d.Resistances {
+		if r.DamageType == "damage-type:fire" {
+			fire = append(fire, r)
+		}
+	}
+	if len(fire) != 1 || fire[0].SourceKey == fireRing {
+		t.Errorf("fire in Resistances = %+v, want one entry from the race's trait", fire)
+	}
+}

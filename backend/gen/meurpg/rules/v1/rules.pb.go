@@ -4378,8 +4378,9 @@ type DerivedSheet struct {
 	// numbers of this sheet. Unset for every other character, and for a dragonborn
 	// that has not picked the ancestry.
 	BreathWeapon *BreathWeapon `protobuf:"bytes,44,opt,name=breath_weapon,json=breathWeapon,proto3" json:"breath_weapon,omitempty"`
-	// The damage types the character resists because of its race (the dragonborn's
-	// ancestry, the tiefling's fire, the dwarf's poison). Applying the resistance to
+	// The damage types the character resists because of its race, its trait choices
+	// (the dragonborn's ancestry, the tiefling's fire, the dwarf's poison) and its
+	// active magic items, each once. Applying the resistance to
 	// damage is the combat's; the sheet only shows it.
 	Resistances []*Resistance `protobuf:"bytes,45,rep,name=resistances,proto3" json:"resistances,omitempty"`
 	// True when the sheet carries a shield that adds nothing to armor_class because a
@@ -5407,7 +5408,7 @@ type Resistance struct {
 	// The damage type key ("damage-type:poison") and its Portuguese name.
 	DamageType       string `protobuf:"bytes,1,opt,name=damage_type,json=damageType,proto3" json:"damage_type,omitempty"`
 	DamageTypeNamePt string `protobuf:"bytes,2,opt,name=damage_type_name_pt,json=damageTypeNamePt,proto3" json:"damage_type_name_pt,omitempty"`
-	// The trait that gives it ("trait:dwarven-resilience").
+	// The trait, race or magic item that gives it ("trait:dwarven-resilience", "item:ring-of-resistance-fire").
 	SourceKey     string `protobuf:"bytes,3,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -75,6 +75,7 @@ Read that log after a change to `effects/`, and fix or archive the entries it na
 | `spell_targets.json` | The target of the SRD spells where the structured area or the text is wrong (`creature` with, optionally, `reach_ft`: the distance at which a spell of range Self picks its creature; `creatures` with a number and, optionally, how close they must be (`within_ft`, `within_of` and `range_extra_ft`); `area`, `self`, `none`, and `label_pt`) | A key that is not an SRD spell; an unknown type; a field outside its range or on another type |
 | `combat_effects.json` | The effects that last: the conditions and who reads each, and spells such as Bless, Haste and Hold Person as effects with a duration, the clock in rounds, end-of-turn saves and exhaustion | |
 | `damage_resistances.json` | Resistances by race or feature, each with its `source`, and the state it needs (`while: "rage"`). The same resistance from two sources counts once | An unknown damage type or source, an unknown field |
+| `item_effects.json` | The effects of a magic item, by its catalog key (`item:<index>`), in the same effect types as a feature's; see [When a magic item is active](#when-a-magic-item-is-active) | A key that is not a catalog item or is a family of variants; an unknown type or field |
 | `choices.json` | The data of the class and race choices (RN-33): the Draconic Ancestry table, the breath weapon, the prerequisites of the invocations, Favored Enemy types, Natural Explorer terrains, racial resistances, one Portuguese line per option, each row with its SRD source | A row without source, a key the content lacks, a bad shape, an option without its line (`TestChoiceDataIsClosed`) |
 | `traps.json` | The SRD's example traps with its severity tables. Each has `kind`, `description_pt` (our words), the DC to notice and to find (the find DC is ours where the SRD gives none, marked `find_dc_ours`), the `trigger`, `area_size`, `targets` and the parts of the effect (`attack`, `damage`, `conditions`, `save`) | An unknown field, condition or damage type; a save without an ability; "half" without damage; a pit whose fall is not 1d6 per 10 ft; a trap without a name in `names_pt.json` |
 | `lights.json` | The SRD lights in feet (`bright_ft`, `dim_ft`). The bullseye lantern is left out: the app only lights circles | A radius that is zero, negative or not a multiple of 5 ft; a light without a name or duration |
@@ -84,6 +85,15 @@ Read that log after a change to `effects/`, and fix or archive the entries it na
 | `corrections.json` | Fixes to what the 5e-database lacks or gets wrong, each with its `source`; see [below](#corrections) | See below |
 | `*_pt.json` for texts | The Portuguese texts; see [below](#portuguese-names-and-texts) | See below |
 | `revision.json` | The revision and the hash of the other files in `effects/` | |
+
+## When a magic item is active
+
+A magic item of the sheet gives its effects while it is active.
+It is active when it is listed on the sheet and, if the catalog item asks for attunement, attuned.
+A listed item counts as worn.
+Any number of rings count.
+The function `itemActive` in `backend/internal/rules/itemeffects.go` is the one place that decides it.
+An entry that asks for attunement and is not attuned adds nothing.
 
 SRD 5.1 has no random treasure tables, so the numbers and names in `treasure.json` are ours, with no book or other-site table.
 Changing a treasure table or an item name changes the treasure of every seed (`TestTreasureGolden` warns), so the revision goes up: a seed is only valid within one content version.

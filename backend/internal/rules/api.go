@@ -166,7 +166,8 @@ type Build struct {
 	// A bonus counts only while the piece is equipped and, when it asks for attunement, attuned.
 	ItemBonuses []ItemBonus `json:",omitempty"`
 	// MagicItems are the catalog magic items of the sheet that are no +N gear (at most MaxMagicItems; a key may repeat, each copy is an entry).
-	// They change no number: the sheet shows them and counts the attuned ones toward MaxAttunements.
+	// A listed item gives its effects (effects/item_effects.json) while it is active: attuned when it asks for attunement.
+	// A listed item counts as worn. The sheet shows them and counts the attuned ones toward MaxAttunements.
 	MagicItems []SheetMagicItem `json:",omitempty"`
 	// CharacterID is the id of the character the build is of; the infusion records are judged against it (infusion.go).
 	// The loader sets it with Infusions; a build with no records needs none.
@@ -889,8 +890,9 @@ type Derived struct {
 	// BreathWeapon is the dragonborn's breath weapon once the dragon ancestry is
 	// picked; nil for the others.
 	BreathWeapon *BreathWeapon `json:",omitempty"`
-	// Resistances are the damage types the character resists because of its race
-	// (the dragonborn's ancestry, the tiefling's fire, the dwarf's poison).
+	// Resistances are the damage types the character resists because of its race,
+	// its trait choices (the dragonborn's ancestry, the tiefling's fire, the dwarf's poison)
+	// and its active magic items, each damage type once.
 	Resistances []ChoiceResistance `json:",omitempty"`
 	// OpenChoices are the choices the sheet still lacks, each with how many
 	// are missing: skills, cantrips, spells known and spells prepared. A
