@@ -1,0 +1,29 @@
+{
+  "row": "item:amulet-of-proof-against-detection-and-location",
+  "rule": "While worn, hides the wearer from divination magic: they cannot be targeted by it or perceived through magical scrying sensors.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "mode": "note",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "hidden from divination magic",
+    "cannot be targeted by divination or perceived through scrying sensors"
+  ],
+  "notes": "A reminder line: the rule gives no number and no advantage. (Corrected at the freeze: the writer left expect empty; a rule only the table must remember is a note.)"
+}

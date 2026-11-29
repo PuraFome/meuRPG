@@ -1,0 +1,29 @@
+{
+  "row": "item:mantle-of-spell-resistance",
+  "rule": "While worn, gives advantage on saving throws against spells.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "hint",
+      "target": "save.all",
+      "mode": "advantage",
+      "gained": true
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "the advantage applies only to saves against spells"
+  ],
+  "notes": "Every saving throw, limited to spells; the limit is the situation and not part of the read."
+}

@@ -1,13 +1,38 @@
 {
   "effects": {
+    "item:adamantine-armor": [
+      {"type": "note", "text_pt": "Um acerto crítico contra você conta como um acerto normal."}
+    ],
+    "item:amulet-of-proof-against-detection-and-location": [
+      {"type": "note", "text_pt": "Adivinhações não podem mirar você, nem sensores mágicos de vidência conseguem percebê-lo."}
+    ],
     "item:armor-of-invulnerability": [
       {"type": "resistance", "damage_types": ["nonmagical_bps"]}
+    ],
+    "item:boots-of-elvenkind": [
+      {"type": "roll_mode", "roll": "advantage", "targets": ["skill.stealth"], "tags": ["about:moving-silently"], "text_pt": "Vantagem em testes de Furtividade para se mover em silêncio."}
     ],
     "item:boots-of-the-winterlands": [
       {"type": "resistance", "damage_types": ["damage-type:cold"]}
     ],
+    "item:bracers-of-defense": [
+      {"type": "modifier", "target": "ac", "mode": "add", "value": "2", "when": "armor() == \"none\" and not shield()"}
+    ],
     "item:brooch-of-shielding": [
       {"type": "resistance", "damage_types": ["damage-type:force"]}
+    ],
+    "item:cloak-of-protection": [
+      {"type": "modifier", "target": "ac", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "save.all", "mode": "add", "value": "1"}
+    ],
+    "item:eyes-of-the-eagle": [
+      {"type": "roll_mode", "roll": "advantage", "targets": ["skill.perception"], "tags": ["about:sight"], "text_pt": "Vantagem em testes de Percepção que dependem da visão."}
+    ],
+    "item:mantle-of-spell-resistance": [
+      {"type": "roll_mode", "roll": "advantage", "targets": ["save.all"], "tags": ["against:spells"], "text_pt": "Vantagem em testes de resistência contra magias."}
+    ],
+    "item:periapt-of-health": [
+      {"type": "note", "text_pt": "Você não contrai doenças, e uma doença que você já tenha fica suprimida."}
     ],
     "item:periapt-of-proof-against-poison": [
       {"type": "resistance", "kind": "immune", "damage_types": ["damage-type:poison"]},
@@ -43,8 +68,33 @@
     "item:ring-of-resistance-thunder": [
       {"type": "resistance", "damage_types": ["damage-type:thunder"]}
     ],
+    "item:ring-of-swimming": [
+      {"type": "modifier", "target": "speed.swim", "mode": "max", "value": "40"}
+    ],
     "item:ring-of-warmth": [
       {"type": "resistance", "damage_types": ["damage-type:cold"]}
+    ],
+    "item:stone-of-good-luck-luckstone": [
+      {"type": "modifier", "target": "save.all", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "initiative", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.acrobatics", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.animal-handling", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.arcana", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.athletics", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.deception", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.history", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.insight", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.intimidation", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.investigation", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.medicine", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.nature", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.perception", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.performance", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.persuasion", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.religion", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.sleight-of-hand", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.stealth", "mode": "add", "value": "1"},
+      {"type": "modifier", "target": "skill.survival", "mode": "add", "value": "1"}
     ]
   }
 }

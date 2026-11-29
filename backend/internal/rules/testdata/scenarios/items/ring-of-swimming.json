@@ -1,0 +1,18 @@
+{
+  "row": "item:ring-of-swimming",
+  "rule": "While worn, gives the wearer a swimming speed of 40 feet.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": false
+  },
+  "expect": [
+    {
+      "read": "speed",
+      "kind": "swim",
+      "delta": 40
+    }
+  ],
+  "expect_inactive": [],
+  "unread": [],
+  "notes": "The delta is 40 because the fixed human characters have no swim speed without the item. The item does not require attunement, so there is no inactive setup."
+}

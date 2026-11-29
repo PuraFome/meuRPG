@@ -1,0 +1,30 @@
+{
+  "row": "item:cloak-of-protection",
+  "rule": "While worn, gives +1 to Armor Class and +1 to every saving throw.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "armor_class",
+      "delta": 1
+    },
+    {
+      "read": "saving_throw",
+      "ability": "all",
+      "delta": 1
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [],
+  "notes": "The rule names no armor condition, so I used the unarmored character."
+}

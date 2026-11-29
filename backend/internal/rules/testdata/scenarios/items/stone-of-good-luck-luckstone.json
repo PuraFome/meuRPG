@@ -1,0 +1,52 @@
+{
+  "row": "item:stone-of-good-luck-luckstone",
+  "rule": "While carried, gives +1 to every ability check and +1 to every saving throw.",
+  "setup": {
+    "character": "unarmored",
+    "attuned": true
+  },
+  "expect": [
+    {
+      "read": "saving_throw",
+      "ability": "all",
+      "delta": 1
+    },
+    {
+      "read": "skill",
+      "key": "all",
+      "delta": 1
+    },
+    {
+      "read": "initiative",
+      "delta": 1
+    },
+    {
+      "read": "passive",
+      "which": "perception",
+      "delta": 1
+    },
+    {
+      "read": "passive",
+      "which": "investigation",
+      "delta": 1
+    },
+    {
+      "read": "passive",
+      "which": "insight",
+      "delta": 1
+    }
+  ],
+  "expect_inactive": [
+    {
+      "setup": {
+        "character": "unarmored",
+        "attuned": false
+      },
+      "why": "not attuned"
+    }
+  ],
+  "unread": [
+    "ability checks that are not skills"
+  ],
+  "notes": "A bonus to ability checks reaches the skills, initiative (a Dexterity check) and the passives (10 plus a check modifier). Raw ability checks that are not skills have no read in the vocabulary."
+}
