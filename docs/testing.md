@@ -75,6 +75,7 @@ The test derives the character with and without the item and compares these read
 Without items, neither fixed character has a resistance, a condition immunity, a swim or climb speed, or darkvision.
 Nor has it an advantage hint on Stealth, Perception, Investigation or all saving throws.
 Every row must also fail without its data: the test repeats the check on `Content.WithoutEffectsOf(row)` and fails when the expectations still hold.
+A row of `magic-items.tsv` that is `runs` or `part` for these items names `TestItemScenarios` as its proof.
 
 #### The sheet runner
 
