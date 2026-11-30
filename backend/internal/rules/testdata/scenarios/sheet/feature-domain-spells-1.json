@@ -1,0 +1,99 @@
+{
+  "row": "feature:domain-spells-1",
+  "cases": [
+    {
+      "rule": "A level 1 Life domain cleric always has bless and cure wounds prepared, without them using up prepared-spell picks.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:cleric",
+            "level": 1,
+            "subclass": "subclass:life"
+          }
+        ],
+        "race": "race:human"
+      },
+      "contrast": {
+        "setup": {
+          "classes": [
+            {
+              "class": "class:cleric",
+              "level": 1
+            }
+          ]
+        },
+        "why": "the same cleric with no domain, so no domain spells"
+      },
+      "expect": [
+        {
+          "read": "spell",
+          "key": "spell:bless",
+          "prepared": true,
+          "gained": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:cure-wounds",
+          "prepared": true,
+          "gained": true
+        },
+        {
+          "read": "hint",
+          "mode": "note",
+          "source": "feature:disciple-of-life",
+          "gained": true
+        }
+      ],
+      "unread": [
+        "the spells of cleric levels 3, 5, 7 and 9 (the rows feature:domain-spells-2 to -5)",
+        "the spell stays a cleric spell if it is off the cleric list (Life's domain spells are all on it)"
+      ],
+      "notes": "The Life table row for cleric level 1 is bless and cure wounds. The vocabulary says domain spells are on the sheet's spells, prepared, from the class level in the subclass's table. Life Domain's heavy armor is its own row's (Bonus Proficiency). The choices for skills and for the other prepared spells are open on both sides. Reminders on the case only, each a note with no target: `feature:disciple-of-life`, which the rule calls for (it changes the hit points a healing spell restores, which no read shows)."
+    },
+    {
+      "rule": "A cleric's domain spells do not count against the number of spells it prepares.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:cleric",
+            "level": 1,
+            "subclass": "subclass:life"
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "spells_prepared": [
+            "spell:bless",
+            "spell:cure-wounds"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "classes": [
+            {
+              "class": "class:cleric",
+              "level": 1
+            }
+          ]
+        },
+        "why": "the same cleric with the same two spells prepared and no domain, so they count"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "hint",
+          "mode": "note",
+          "source": "feature:disciple-of-life",
+          "gained": true
+        }
+      ],
+      "unread": [],
+      "notes": "Preparing: Wisdom modifier + cleric level, minimum one (SRD 5.1, Cleric). Human Wis 10+1 = 11 (+0): 0 + 1 = 1. The contrast prepares bless and cure wounds as its own picks: 2 against 1, too many. In the case they are its domain spells, which do not count: 0 against 1, too few, an open choice and no issue. Both spells are prepared on both sides, so no spell read differs. Reminders on the case only, each a note with no target: `feature:disciple-of-life`, which the rule calls for (it changes the hit points a healing spell restores, which no read shows)."
+    }
+  ]
+}

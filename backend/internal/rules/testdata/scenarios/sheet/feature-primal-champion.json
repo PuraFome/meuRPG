@@ -1,0 +1,96 @@
+{
+  "row": "feature:primal-champion",
+  "rule": "At barbarian level 20, Strength and Constitution each rise by 4, with a maximum of 24 for those scores.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:barbarian",
+        "level": 20,
+        "subclass": "subclass:berserker"
+      }
+    ],
+    "race": "race:human",
+    "scores": {
+      "str": 19,
+      "dex": 14,
+      "con": 17,
+      "int": 12,
+      "wis": 10,
+      "cha": 8
+    },
+    "weapons": [
+      "equipment:war-pick"
+    ]
+  },
+  "contrast": {
+    "setup": {
+      "classes": [
+        {
+          "class": "class:barbarian",
+          "level": 19,
+          "subclass": "subclass:berserker"
+        }
+      ]
+    },
+    "why": "the same barbarian one level earlier, before the feature"
+  },
+  "expect": [
+    {
+      "read": "ability_score",
+      "ability": "str",
+      "delta": 4
+    },
+    {
+      "read": "ability_score",
+      "ability": "con",
+      "delta": 4
+    },
+    {
+      "read": "saving_throw",
+      "ability": "str",
+      "delta": 2
+    },
+    {
+      "read": "saving_throw",
+      "ability": "con",
+      "delta": 2
+    },
+    {
+      "read": "skill",
+      "key": "skill:athletics",
+      "delta": 2
+    },
+    {
+      "read": "weapon_attack",
+      "which": "melee",
+      "delta": 2
+    },
+    {
+      "read": "weapon_damage",
+      "which": "melee",
+      "delta": 2
+    },
+    {
+      "read": "armor_class",
+      "delta": 2
+    },
+    {
+      "read": "hit_points_max",
+      "delta": 51
+    },
+    {
+      "read": "count_total",
+      "count": "hit_dice:d12",
+      "delta": 1
+    },
+    {
+      "read": "count_total",
+      "count": "resource:rage",
+      "value": "unlimited"
+    }
+  ],
+  "unread": [
+    "the raised maximum of 24: before 20th level a score passes 20 only through a magic item (a Manual of Gainful Exercise raises its own maximum; a Belt of Giant Strength sets the score), and SRD 5.1's text does not say how either meets Primal Champion's 24, so no contrast reads the cap"
+  ],
+  "notes": "Human adds +1 to every score: Str 19 to 20, Con 17 to 18. Case: Str 24 (mod +7), Con 22 (mod +6). Contrast: Str 20 (+5), Con 18 (+4). Modifier delta is 2 for each. Saves: both proficient in the barbarian's Str and Con saves, so the delta is only the modifier. Athletics: delta 2 whatever the proficiency. Weapon: a martial melee weapon, the same proficiency both sides, so attack and flat damage move by the Str modifier, 2. AC: barbarian Unarmored Defense (10 + Dex + Con, SRD 5.1's Barbarian). Dex 14+1 = 15 (+2). Case 10+2+6 = 18, contrast 10+2+4 = 16, delta 2. HP, d12, human, retroactive Con: case 12 + 19*7 + 20*6 = 265; contrast 12 + 18*7 + 19*4 = 214; delta 51. Level 20 adds one d12 hit die. The proficiency bonus is +6 at both levels (17 to 20). The level-19 Ability Score Improvement is open on both sides. Subclass berserker is named on both sides because it is due at 3. Rages: the Barbarian table gives 6 at 19th and Unlimited at 20th (SRD 5.1), read as `unlimited`. The maximum of 24 calls for no reminder: a maximum shows in the score it caps."
+}

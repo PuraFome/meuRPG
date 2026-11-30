@@ -1,0 +1,61 @@
+{
+  "row": "trait:extra-language",
+  "rule": "A high elf can speak, read and write one extra language of the player's choice.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:fighter",
+        "level": 1
+      }
+    ],
+    "race": "race:elf",
+    "subrace": "subrace:high-elf",
+    "choices": {
+      "languages": {
+        "trait:extra-language": [
+          "language:dwarvish"
+        ]
+      }
+    }
+  },
+  "contrast": {
+    "setup": {
+      "subrace": null,
+      "choices": {
+        "languages": null
+      }
+    },
+    "why": "the same elf without the High Elf subrace, so without the trait and its pick"
+  },
+  "expect": [
+    {
+      "read": "language",
+      "key": "language:dwarvish",
+      "gained": true
+    },
+    {
+      "read": "choice_offered",
+      "source": "trait:extra-language",
+      "kind": "options",
+      "picks": 1,
+      "gained": true
+    },
+    {
+      "read": "ability_score",
+      "ability": "int",
+      "delta": 1
+    },
+    {
+      "read": "choice_offered",
+      "source": "trait:high-elf-cantrip",
+      "kind": "spells",
+      "picks": 1,
+      "gained": true
+    }
+  ],
+  "unread": [
+    "elf weapon training: longsword, shortsword, shortbow, longbow (no read; a fighter is proficient with them anyway)",
+    "Intelligence as the cantrip's spellcasting ability (the pick stays open)"
+  ],
+  "notes": "Removing the subrace also removes everything else the High Elf text gives: Intelligence +1 (12 to 13 with the default scores, modifier +1 on both sides, so no other number moves), the weapon training and the cantrip. The elf speaks Common and Elvish on both sides. Dwarvish is not one of those, so the pick is real. The background's two open languages add none in either. The `choice_offered` source is the trait key, as the vocabulary's languages key suggests. The High Elf's cantrip is a choice of one spell, under its trait's key `trait:high-elf-cantrip`, present only in the case. No reminder differs. The rule calls for none: Elf Weapon Training changes no number for a fighter, who is proficient with the four weapons anyway (its effect's note carries no text, so the app shows none), and the cantrip's Intelligence waits on the pick, which the case leaves open."
+}
