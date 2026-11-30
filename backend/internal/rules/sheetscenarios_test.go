@@ -63,13 +63,13 @@ func sheetBuild(s scenariotest.Setup) Build {
 	return b
 }
 
-// sheetFeatureChoices are the option picks, then "<owner>#language=<key>" and "<owner>#tool=<key>" picks.
+// sheetFeatureChoices are the option picks, then the language and tool picks, written as the engine reads them.
 func sheetFeatureChoices(c scenariotest.Choices) []string {
 	out := slices.Clone(c.Features)
 	for _, kind := range []struct {
-		suffix string
-		picks  map[string][]string
-	}{{"#language=", c.Languages}, {"#tool=", c.Tools}} {
+		key   func(string) string
+		picks map[string][]string
+	}{{LanguagePickKey, c.Languages}, {ToolPickKey, c.Tools}} {
 		owners := make([]string, 0, len(kind.picks))
 		for o := range kind.picks {
 			owners = append(owners, o)
@@ -77,7 +77,7 @@ func sheetFeatureChoices(c scenariotest.Choices) []string {
 		sort.Strings(owners)
 		for _, o := range owners {
 			for _, p := range kind.picks[o] {
-				out = append(out, o+kind.suffix+p)
+				out = append(out, ScopedChoice(kind.key(o), p))
 			}
 		}
 	}
@@ -85,19 +85,28 @@ func sheetFeatureChoices(c scenariotest.Choices) []string {
 }
 
 // sheetSide derives one side of a scenario and snapshots every read.
-func sheetSide(c *Content, s scenariotest.Setup) shSnap {
+func sheetSide(c *Content, s scenariotest.Setup, levelUpTo string) shSnap {
 	b := sheetBuild(s)
-	return shSnapshot(c, b, Derive(b, c), s.LevelUpTo)
+	return shSnapshot(c, b, Derive(b, c), levelUpTo)
 }
 
-// sheetProof says what proves the row: its contrast, and whether taking the row's effects out of the content
-// moves a read of the case. A derive that panics without them counts as no read moved.
-func sheetProof(c *Content, row string, s scenariotest.Setup, with shSnap) string {
+// sheetProof lists the reads of the case that move when the row's effects are taken out of the content. A
+// derive that panics without them counts as no read moved.
+func sheetProof(c *Content, row string, s scenariotest.Setup, with shSnap) []string {
 	moved, err := sheetMovedWithout(c.WithoutEffectsOf(row), s, with)
-	if err != nil || len(moved) == 0 {
+	if err != nil {
+		return nil
+	}
+	return moved
+}
+
+// sheetProofText says what proves a row: its contrast, and the reads the removal of its effects moved.
+func sheetProofText(moved map[string]bool) string {
+	if len(moved) == 0 {
 		return "proof: contrast alone"
 	}
-	return "proof: contrast and removal (moved: " + strings.Join(moved, ", ") + ")"
+	reads := slices.Sorted(maps.Keys(moved))
+	return "proof: contrast and removal (moved: " + strings.Join(reads, ", ") + ")"
 }
 
 func sheetMovedWithout(bare *Content, s scenariotest.Setup, with shSnap) (moved []string, err error) {
@@ -107,7 +116,7 @@ func sheetMovedWithout(bare *Content, s scenariotest.Setup, with shSnap) (moved 
 		}
 	}()
 	set := map[string]bool{}
-	for _, id := range shDifferent(with, sheetSide(bare, s)) {
+	for _, id := range shDifferent(with, sheetSide(bare, s, s.LevelUpTo)) {
 		read, _, _ := strings.Cut(id, "/")
 		set[read] = true
 	}
@@ -118,11 +127,15 @@ func sheetMovedWithout(bare *Content, s scenariotest.Setup, with shSnap) (moved 
 	return moved, nil
 }
 
-// sheetCaseProblems runs one scenario and returns what fails.
-func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, with shSnap) {
-	with, without := sheetSide(c, s.Setup), sheetSide(c, s.Contrast)
+// shCompare checks the expects against both sides: a read the runner does not know is an error, every expect
+// must hold, and any difference no expect covers fails.
+func shCompare(expect []scenariotest.Expect, with, without shSnap) []string {
+	if err := shValidate(expect); err != nil {
+		return []string{err.Error()}
+	}
+	var problems []string
 	covered := map[string]bool{}
-	for _, e := range s.Expect {
+	for _, e := range expect {
 		fails, ids := shCheck(e, with, without)
 		problems = append(problems, fails...)
 		for _, id := range ids {
@@ -134,7 +147,18 @@ func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, 
 			problems = append(problems, shUncovered(id, with, without))
 		}
 	}
-	return problems, with
+	return problems
+}
+
+// sheetCaseProblems runs one scenario and returns what fails. The level-up reads are taken only when the case
+// names a class to level up to; the contrast then reads its own, and none when it has none.
+func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, with shSnap) {
+	levelUp, contrastUp := s.Setup.LevelUpTo, s.Contrast.LevelUpTo
+	if levelUp == "" {
+		contrastUp = ""
+	}
+	with, without := sheetSide(c, s.Setup, levelUp), sheetSide(c, s.Contrast, contrastUp)
+	return shCompare(s.Expect, with, without), with
 }
 
 func sheetLoad(t *testing.T) []scenariotest.File {
@@ -149,18 +173,19 @@ func sheetLoad(t *testing.T) []scenariotest.File {
 func TestSheetScenarios(t *testing.T) {
 	c := loadForTest(t)
 	for _, f := range sheetLoad(t) {
+		moved := map[string]bool{}
 		for _, s := range f.Scenarios {
 			t.Run(s.Name, func(t *testing.T) {
-				if err := shValidate(s.Expect); err != nil {
-					t.Fatal(err)
-				}
 				problems, with := sheetCaseProblems(c, s)
 				for _, p := range problems {
 					t.Error(p)
 				}
-				t.Logf("row %s: %s", f.Row, sheetProof(c, f.Row, s.Setup, with))
+				for _, r := range sheetProof(c, f.Row, s.Setup, with) {
+					moved[r] = true
+				}
 			})
 		}
+		t.Logf("row %s: %s", f.Row, sheetProofText(moved))
 	}
 }
 

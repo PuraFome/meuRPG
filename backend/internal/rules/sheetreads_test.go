@@ -155,7 +155,7 @@ func shLists(s shSnap, c *Content, d Derived) {
 	for _, r := range c.Resistances(d) {
 		kinds := slices.Clone(r.DamageTypes)
 		sort.Strings(kinds)
-		s.add("resistance", r.Source+"|"+r.Kind+"|"+strconv.FormatBool(r.Nonmagical), strings.Join(kinds, ","))
+		s.add("resistance", shResistanceKey(r), strings.Join(kinds, ","))
 	}
 	for _, ci := range c.ConditionImmunities(d) {
 		conds := slices.Clone(ci.Conditions)
@@ -163,11 +163,17 @@ func shLists(s shSnap, c *Content, d Derived) {
 		s.add("condition_immunity", ci.Source, strings.Join(conds, ","))
 	}
 	for _, dr := range d.DamageReductions {
-		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical), dr.Amount)
+		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical)+"|"+strconv.Itoa(dr.Amount), dr.Amount)
 	}
 	for _, f := range d.Flags {
 		s.add("flag", f, true)
 	}
+}
+
+// shResistanceKey tells two resistances of one source apart by their kind, their limit to nonmagical attacks
+// and the state they hold in.
+func shResistanceKey(r Resistance) string {
+	return strings.Join([]string{r.Source, r.Kind, strconv.FormatBool(r.Nonmagical), r.While}, "|")
 }
 
 // shHints keys a hint by mode, source and target, and a bonus also by its value (a note counts by source and
@@ -272,6 +278,9 @@ func shValidate(list []scenariotest.Expect) error {
 		if !ok {
 			return fmt.Errorf("unknown read %q: the spec has no such read", e.Read)
 		}
+		if e.Read == "choice_offered" && e.Picks == 0 {
+			return fmt.Errorf("read choice_offered: the entry must say its picks")
+		}
 		for name, set := range shSet(e) {
 			if set && !slices.Contains(allowed, name) {
 				return fmt.Errorf("read %s: selector %s is not one the spec gives it", e.Read, name)
@@ -330,7 +339,7 @@ func shMatchesKeyed(e scenariotest.Expect, en shEntry) bool {
 		return shHintMatches(e, en)
 	case "choice_offered":
 		return slices.Contains(en.Tags, "source="+e.Source) && slices.Contains(en.Tags, "kind="+e.Kind) &&
-			(e.Picks == 0 || slices.Contains(en.Tags, "picks="+strconv.Itoa(e.Picks)))
+			slices.Contains(en.Tags, "picks="+strconv.Itoa(e.Picks))
 	case "granted_spell":
 		spell, source, _ := strings.Cut(en.Key, "|")
 		return spell == e.Key && (e.Source == "" || source == e.Source)
@@ -343,7 +352,7 @@ func shMatchesKeyed(e scenariotest.Expect, en shEntry) bool {
 func shHintMatches(e scenariotest.Expect, en shEntry) bool {
 	parts := strings.SplitN(en.Key, "|", 4)
 	return (e.Mode == "" || parts[0] == e.Mode) && (e.Source == "" || parts[1] == e.Source) &&
-		(e.Target == "" || parts[2] == e.Target)
+		parts[2] == e.Target
 }
 
 // shIDs lists the ids of both sides that the expect reads.
@@ -460,6 +469,23 @@ func shDelta(want float64, id string, with, without shSnap) string {
 	return ""
 }
 
+// shSame compares a value of the sheet with one of the JSON by type: a number with a number, a string with a
+// string, a bool with a bool.
+func shSame(have, want any) bool {
+	switch w := want.(type) {
+	case float64:
+		n, ok := shNumber(have)
+		return ok && math.Abs(n-w) < 1e-9
+	case string:
+		h, ok := have.(string)
+		return ok && h == w
+	case bool:
+		h, ok := have.(bool)
+		return ok && h == w
+	}
+	return false
+}
+
 // shValue checks the case's own value; an empty string is also an absent entry.
 func shValue(e scenariotest.Expect, id string, with, without shSnap) string {
 	var want any
@@ -473,7 +499,7 @@ func shValue(e scenariotest.Expect, id string, with, without shSnap) string {
 		}
 		return fmt.Sprintf("want value %v; absent in the case (contrast %s)", want, shShow(without, id))
 	}
-	if fmt.Sprint(en.Val) != fmt.Sprint(want) {
+	if !shSame(en.Val, want) {
 		return fmt.Sprintf("want value %v; case %v (contrast %s)", want, en.Val, shShow(without, id))
 	}
 	return ""
