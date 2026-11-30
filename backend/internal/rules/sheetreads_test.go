@@ -1,0 +1,480 @@
+package rules
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
+)
+
+// shEntry is one value of the sheet that a scenario can read: the read it belongs to, its key within the
+// read and the value. Sub (melee or ranged, for a weapon line) and Tags (a choice's sources, kind and picks)
+// are what an expect selects by besides the key.
+type shEntry struct {
+	Read, Key, Sub string
+	Val            any
+	Tags           []string
+}
+
+// shSnap holds every entry of one side, by "<read>/<key>".
+type shSnap map[string]shEntry
+
+func (s shSnap) add(read, key string, val any) {
+	s[read+"/"+key] = shEntry{Read: read, Key: key, Val: val}
+}
+
+func (s shSnap) addSub(read, key, sub string, val any) {
+	s[read+"/"+key] = shEntry{Read: read, Key: key, Sub: sub, Val: val}
+}
+
+const shUnlimitedResource = 99
+
+var shSpeedKinds = []string{"walk", "fly", "swim", "climb", "burrow"}
+
+// shSnapshot reads the whole sheet of a Build.
+func shSnapshot(c *Content, b Build, d Derived, levelUpTo string) shSnap {
+	s := shSnap{}
+	s.add("armor_class", "", d.ArmorClass)
+	s.add("initiative", "", d.Initiative)
+	s.add("hit_points_max", "", d.HitPointsMax)
+	s.add("hover", "", d.Hover)
+	shAbilities(s, d)
+	shSpeeds(s, d)
+	shSenses(s, d)
+	shWeapons(s, d)
+	shCounts(s, d)
+	shSpells(s, d)
+	shLists(s, c, d)
+	shHints(s, d)
+	shChoices(s, c, b)
+	shLevelUp(s, c, b, levelUpTo)
+	return s
+}
+
+func shAbilities(s shSnap, d Derived) {
+	for _, a := range d.Abilities {
+		s.add("ability_score", string(a.Ability), a.Score)
+	}
+	for _, st := range d.SavingThrows {
+		s.add("saving_throw", string(st.Ability), st.Bonus)
+	}
+	for _, sk := range d.Skills {
+		s.add("skill", sk.Key, sk.Bonus)
+	}
+	s.add("passive", "perception", d.PassivePerception)
+	s.add("passive", "investigation", d.PassiveInvestigation)
+	s.add("passive", "insight", d.PassiveInsight)
+	for _, sc := range d.Spellcasting {
+		s.add("spellcasting_attack_bonus", sc.Class, sc.AttackBonus)
+		s.add("spellcasting_save_dc", sc.Class, sc.SaveDC)
+	}
+}
+
+func shSpeeds(s shSnap, d Derived) {
+	for i, v := range []int{d.SpeedWalkFt, d.SpeedFlyFt, d.SpeedSwimFt, d.SpeedClimbFt, d.SpeedBurrowFt} {
+		s.add("speed", shSpeedKinds[i], v)
+	}
+}
+
+// shSenses keeps the largest range among the sources of a sense.
+func shSenses(s shSnap, d Derived) {
+	for _, se := range d.Senses {
+		if old, ok := s["sense/"+se.Key]; !ok || se.RangeFt > old.Val.(int) {
+			s.add("sense", se.Key, se.RangeFt)
+		}
+	}
+}
+
+// shDiceText writes dice as "<count>d<sides>", empty when there are no dice.
+func shDiceText(f DiceFormula) string {
+	if f.Count == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%dd%d", f.Count, f.Sides)
+}
+
+func shWeapons(s shSnap, d Derived) {
+	for _, a := range d.Attacks {
+		if a.Kind != "weapon" {
+			continue
+		}
+		sub := "ranged"
+		if a.Melee {
+			sub = "melee"
+		}
+		s.addSub("weapon_attack", a.Key, sub, a.AttackBonus)
+		s.addSub("weapon_damage", a.Key, sub, a.DamageDice.Bonus)
+		s.add("weapon_dice", a.Key, shDiceText(a.DamageDice))
+		s.add("weapon_versatile", a.Key, shDiceText(a.VersatileDice))
+		s.add("weapon_type", a.Key, a.DamageType)
+		s.add("ammunition", a.Key, a.AmmunitionKey)
+	}
+}
+
+func shCounts(s shSnap, d Derived) {
+	for _, r := range d.Resources {
+		var v any = r.Max
+		if r.Max == shUnlimitedResource {
+			v = "unlimited"
+		}
+		s.add("count_total", "resource:"+r.Key, v)
+	}
+	for _, h := range d.HitDice {
+		s.add("count_total", "hit_dice:d"+strconv.Itoa(h.Die), h.Count)
+	}
+	for i, n := range d.SpellSlots {
+		s.add("count_total", "spell_slots:"+strconv.Itoa(i+1), n)
+	}
+	if d.PactMagic != nil {
+		s.add("count_total", "pact_slots", d.PactMagic.Slots)
+		s.add("count_total", "pact_slot_level", d.PactMagic.SlotLevel)
+	}
+}
+
+func shSpells(s shSnap, d Derived) {
+	for _, sp := range d.Spells {
+		s.add("spell", sp.Spell.Key, sp.Prepared)
+	}
+	for _, g := range d.GrantedSpells {
+		s.add("granted_spell", g.Spell.Key+"|"+g.Source, true)
+	}
+	for _, l := range d.Languages {
+		s.add("language", l.Key, true)
+	}
+	for _, i := range d.Issues {
+		s.add("issue", i.Code, true)
+	}
+}
+
+func shLists(s shSnap, c *Content, d Derived) {
+	for _, r := range c.Resistances(d) {
+		kinds := slices.Clone(r.DamageTypes)
+		sort.Strings(kinds)
+		s.add("resistance", r.Source+"|"+r.Kind+"|"+strconv.FormatBool(r.Nonmagical), strings.Join(kinds, ","))
+	}
+	for _, ci := range c.ConditionImmunities(d) {
+		conds := slices.Clone(ci.Conditions)
+		sort.Strings(conds)
+		s.add("condition_immunity", ci.Source, strings.Join(conds, ","))
+	}
+	for _, dr := range d.DamageReductions {
+		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical), dr.Amount)
+	}
+	for _, f := range d.Flags {
+		s.add("flag", f, true)
+	}
+}
+
+// shHints keys a hint by mode, source and target, and a bonus also by its value (a note counts by source and
+// target, not by its wording).
+func shHints(s shSnap, d Derived) {
+	for _, h := range d.Hints {
+		key := h.Mode + "|" + h.Source + "|" + h.Target
+		if h.Mode == "bonus" {
+			key += "|" + strconv.Itoa(h.Value)
+		}
+		s.add("hint", key, true)
+	}
+}
+
+var shChoiceKinds = map[ChoiceKind]string{
+	ChoiceKindOptions: "options", ChoiceKindAbilities: "abilities", ChoiceKindEnemy: "enemy",
+	ChoiceKindLanguage: "language", ChoiceKindSpells: "spells",
+}
+
+func shChoices(s shSnap, c *Content, b Build) {
+	for _, g := range c.Choices(b).Groups {
+		for _, ch := range g.Choices {
+			if _, dup := s["choice_offered/"+ch.Key]; dup {
+				continue
+			}
+			kind := shChoiceKinds[ch.Kind]
+			e := shEntry{Read: "choice_offered", Key: ch.Key, Val: fmt.Sprintf("%s x%d", kind, ch.Picks)}
+			e.Tags = []string{"source=" + ch.FeatureKey, "source=" + g.SourceKey, "kind=" + kind, "picks=" + strconv.Itoa(ch.Picks)}
+			s["choice_offered/"+ch.Key] = e
+		}
+	}
+}
+
+func shLevelUp(s shSnap, c *Content, b Build, class string) {
+	if class == "" {
+		return
+	}
+	offer, err := LevelUpOptions(b, class, c)
+	if err != nil {
+		s.add("level_up", "error", err.Error())
+		return
+	}
+	s.add("level_up", "subclass_due", offer.SubclassDue)
+	s.add("level_up", "ability_score_improvement", offer.AbilityScoreImprovement)
+}
+
+// shShow is the value of an id as text; an entry that is missing or an empty string reads "absent".
+func shShow(s shSnap, id string) string {
+	if e, ok := s[id]; ok && e.Val != "" {
+		return fmt.Sprintf("%v", e.Val)
+	}
+	return "absent"
+}
+
+// shDifferent lists the ids whose value differs between the sides, an empty string counting as absent.
+func shDifferent(a, b shSnap) []string {
+	set := map[string]bool{}
+	for _, s := range []shSnap{a, b} {
+		for id := range s {
+			if shShow(a, id) != shShow(b, id) {
+				set[id] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for id := range set {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func shUncovered(id string, with, without shSnap) string {
+	return fmt.Sprintf("read %s: no expect covers it; case %s, contrast %s", id, shShow(with, id), shShow(without, id))
+}
+
+// shSelectors are the selectors each read takes; any other one set on an entry is an error.
+var shSelectors = map[string][]string{
+	"armor_class": {}, "initiative": {}, "hit_points_max": {}, "hover": {},
+	"saving_throw": {"ability"}, "skill": {"key"}, "passive": {"which"}, "speed": {"kind"}, "sense": {"key"},
+	"weapon_attack": {"which"}, "weapon_damage": {"which"}, "weapon": {"key", "which"}, "ammunition": {"key"},
+	"damage_reduction": {"source"}, "resistance": {"source"}, "condition_immunity": {"source"},
+	"hint": {"source", "target", "mode"}, "flag": {"key"}, "ability_score": {"ability"},
+	"spellcasting": {"class", "which"}, "count_total": {"count"}, "spell": {"key", "prepared"},
+	"granted_spell": {"key", "source"}, "language": {"key"}, "choice_offered": {"source", "kind", "picks"},
+	"level_up": {"which"}, "issue": {"code"},
+}
+
+func shSet(e scenariotest.Expect) map[string]bool {
+	return map[string]bool{
+		"ability": e.Ability != "", "key": e.Key != "", "which": e.Which != "", "kind": e.Kind != "",
+		"mode": e.Mode != "", "target": e.Target != "", "source": e.Source != "", "count": e.Count != "",
+		"code": e.Code != "", "class": e.Class != "", "picks": e.Picks != 0, "prepared": e.Prepared,
+		"range_ft": e.RangeFt != 0,
+	}
+}
+
+// shValidate refuses a read the runner does not know and a selector the read does not take.
+func shValidate(list []scenariotest.Expect) error {
+	for _, e := range list {
+		allowed, ok := shSelectors[e.Read]
+		if !ok {
+			return fmt.Errorf("unknown read %q: the spec has no such read", e.Read)
+		}
+		for name, set := range shSet(e) {
+			if set && !slices.Contains(allowed, name) {
+				return fmt.Errorf("read %s: selector %s is not one the spec gives it", e.Read, name)
+			}
+		}
+	}
+	return nil
+}
+
+// shWeaponReads maps the which of a weapon read to the snapshot read that holds it.
+var shWeaponReads = map[string]string{
+	"attack_bonus": "weapon_attack", "damage_flat": "weapon_damage", "damage_dice": "weapon_dice",
+	"versatile_dice": "weapon_versatile", "damage_type": "weapon_type",
+}
+
+// shMatches says whether an entry is one the expect reads.
+func shMatches(e scenariotest.Expect, en shEntry) bool {
+	switch e.Read {
+	case "saving_throw", "ability_score":
+		return en.Read == e.Read && (e.Ability == "all" || en.Key == e.Ability)
+	case "skill":
+		return en.Read == e.Read && (e.Key == "all" || en.Key == e.Key)
+	case "passive", "level_up":
+		return en.Read == e.Read && en.Key == e.Which
+	case "speed":
+		return en.Read == e.Read && en.Key == e.Kind
+	case "weapon_attack", "weapon_damage":
+		return en.Read == e.Read && en.Sub == e.Which
+	case "weapon":
+		return en.Read == shWeaponReads[e.Which] && en.Key == e.Key
+	case "count_total":
+		return en.Read == e.Read && en.Key == e.Count
+	case "issue":
+		return en.Read == e.Read && en.Key == e.Code
+	case "spellcasting":
+		return shMatchesSpellcasting(e, en)
+	default:
+		return shMatchesKeyed(e, en)
+	}
+}
+
+func shMatchesSpellcasting(e scenariotest.Expect, en shEntry) bool {
+	if e.Which != "" {
+		return en.Read == "spellcasting_"+e.Which && en.Key == e.Class
+	}
+	return strings.HasPrefix(en.Read, "spellcasting_") && en.Key == e.Class
+}
+
+// shMatchesKeyed covers the reads selected by a key, a source, or both.
+func shMatchesKeyed(e scenariotest.Expect, en shEntry) bool {
+	if en.Read != e.Read {
+		return false
+	}
+	switch e.Read {
+	case "hint":
+		return shHintMatches(e, en)
+	case "choice_offered":
+		return slices.Contains(en.Tags, "source="+e.Source) && slices.Contains(en.Tags, "kind="+e.Kind) &&
+			(e.Picks == 0 || slices.Contains(en.Tags, "picks="+strconv.Itoa(e.Picks)))
+	case "granted_spell":
+		spell, source, _ := strings.Cut(en.Key, "|")
+		return spell == e.Key && (e.Source == "" || source == e.Source)
+	case "resistance", "condition_immunity", "damage_reduction":
+		return strings.SplitN(en.Key, "|", 2)[0] == e.Source
+	}
+	return en.Key == e.Key
+}
+
+func shHintMatches(e scenariotest.Expect, en shEntry) bool {
+	parts := strings.SplitN(en.Key, "|", 4)
+	return (e.Mode == "" || parts[0] == e.Mode) && (e.Source == "" || parts[1] == e.Source) &&
+		(e.Target == "" || parts[2] == e.Target)
+}
+
+// shIDs lists the ids of both sides that the expect reads.
+func shIDs(e scenariotest.Expect, a, b shSnap) []string {
+	set := map[string]bool{}
+	for _, s := range []shSnap{a, b} {
+		for id, en := range s {
+			if shMatches(e, en) {
+				set[id] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for id := range set {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// shPresent says whether a read is on the sheet: an entry that is there and not an empty string; a level-up
+// bool counts when true.
+func shPresent(s shSnap, id string) bool {
+	e, ok := s[id]
+	if !ok {
+		return false
+	}
+	if e.Read == "level_up" {
+		return e.Val == true
+	}
+	return e.Val != ""
+}
+
+// shCheck checks one expect against both sides: the problems found and the ids it covers.
+func shCheck(e scenariotest.Expect, with, without shSnap) (problems, covered []string) {
+	ids := shIDs(e, with, without)
+	if len(ids) == 0 {
+		if e.ModeName() == "value" && shWantsEmpty(e) {
+			return nil, nil
+		}
+		return []string{fmt.Sprintf("expect %s %s: no such read on either side", e.Read, shSelectorText(e))}, nil
+	}
+	for _, id := range ids {
+		if msg := shCheckID(e, id, with, without); msg != "" {
+			problems = append(problems, fmt.Sprintf("expect %s %s (%s) at %s: %s", e.Read, shSelectorText(e), e.ModeName(), id, msg))
+		}
+	}
+	return problems, ids
+}
+
+func shWantsEmpty(e scenariotest.Expect) bool {
+	var v any
+	return json.Unmarshal(e.Value, &v) == nil && v == ""
+}
+
+func shSelectorText(e scenariotest.Expect) string {
+	var parts []string
+	for _, p := range []string{e.Ability, e.Key, e.Which, e.Kind, e.Mode, e.Target, e.Source, e.Count, e.Code, e.Class} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// shCheckID checks one entry in the expect's mode and returns the problem, or "".
+func shCheckID(e scenariotest.Expect, id string, with, without shSnap) string {
+	switch e.ModeName() {
+	case "gained":
+		return shGained(e, id, with, without, false)
+	case "lost":
+		return shGained(e, id, with, without, true)
+	case "delta":
+		return shDelta(*e.Delta, id, with, without)
+	}
+	return shValue(e, id, with, without)
+}
+
+// shGained wants the id present in the case and absent in the contrast (the reverse when lost); a spell's
+// prepared flag is checked where it is present.
+func shGained(e scenariotest.Expect, id string, with, without shSnap, lost bool) string {
+	has, not, word := with, without, "gained"
+	if lost {
+		has, not, word = without, with, "lost"
+	}
+	if !shPresent(has, id) || shPresent(not, id) {
+		return fmt.Sprintf("want %s; case %s, contrast %s", word, shShow(with, id), shShow(without, id))
+	}
+	if e.Prepared && has[id].Val != true {
+		return "the spell is there but not prepared"
+	}
+	return ""
+}
+
+func shNumber(v any) (float64, bool) {
+	switch n := v.(type) {
+	case int:
+		return float64(n), true
+	case float64:
+		return n, true
+	}
+	return 0, false
+}
+
+func shDelta(want float64, id string, with, without shSnap) string {
+	a, aok := shNumber(with[id].Val)
+	b, bok := shNumber(without[id].Val)
+	if !aok || !bok {
+		return fmt.Sprintf("want delta %v of numbers on both sides; case %s, contrast %s", want, shShow(with, id), shShow(without, id))
+	}
+	if got := a - b; math.Abs(got-want) > 1e-9 {
+		return fmt.Sprintf("delta %v, want %v (case %v, contrast %v)", got, want, a, b)
+	}
+	return ""
+}
+
+// shValue checks the case's own value; an empty string is also an absent entry.
+func shValue(e scenariotest.Expect, id string, with, without shSnap) string {
+	var want any
+	if err := json.Unmarshal(e.Value, &want); err != nil {
+		return "value: " + err.Error()
+	}
+	en, ok := with[id]
+	if !ok {
+		if want == "" {
+			return ""
+		}
+		return fmt.Sprintf("want value %v; absent in the case (contrast %s)", want, shShow(without, id))
+	}
+	if fmt.Sprint(en.Val) != fmt.Sprint(want) {
+		return fmt.Sprintf("want value %v; case %v (contrast %s)", want, en.Val, shShow(without, id))
+	}
+	return ""
+}
