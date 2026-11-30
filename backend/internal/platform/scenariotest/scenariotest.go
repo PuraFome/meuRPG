@@ -168,7 +168,8 @@ func decodeSetup(m map[string]any) (Setup, error) {
 	if err != nil {
 		return s, err
 	}
-	return s, decodeStrict(raw, &s)
+	err = decodeStrict(raw, &s)
+	return s, err
 }
 
 // Parse reads the bytes of a scenario file named name (without .json).

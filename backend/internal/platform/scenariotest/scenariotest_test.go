@@ -47,7 +47,7 @@ func TestParseRefusals(t *testing.T) {
 		"unknown setup field":    head + `"contrast":{"setup":{}},"expect":[{"read":"x","delta":1}],"typo":1}`,
 		"unknown setup key":      `{"row":"r","setup":{"racce":"a"},"contrast":{"setup":{}},"expect":[{"read":"x","delta":1}]}`,
 		"unknown contrast key":   head + `"contrast":{"setup":{"racce":"a"}},"expect":[{"read":"x","delta":1}]}`,
-		"unknown expect field":   head + `"contrast":{"setup":{}},"expect":[{"read":"x","delta":1,"wich":"a"}]}`,
+		"unknown expect field":   head + `"contrast":{"setup":{}},"expect":[{"read":"x","delta":1,"selector":"a"}]}`,
 		"two modes":              head + `"contrast":{"setup":{}},"expect":[{"read":"x","delta":1,"gained":true}]}`,
 		"no mode":                head + `"contrast":{"setup":{}},"expect":[{"read":"x"}]}`,
 		"false gained":           head + `"contrast":{"setup":{}},"expect":[{"read":"x","gained":false}]}`,
