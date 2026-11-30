@@ -78,7 +78,7 @@ equipment:thieves-tools	said	issue=1003
 equipment:tinkers-tools	silent	issue=1003
 equipment:trident	wrong	issue=996
 equipment:viol	silent	issue=1003
-equipment:war-pick	claimed
+equipment:war-pick	runs	proof=TestSheetScenarios
 equipment:warhammer	wrong	issue=1129
 equipment:weavers-tools	silent	issue=1003
 equipment:whip	wrong	issue=1202

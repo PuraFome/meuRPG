@@ -46,11 +46,17 @@ The content loaders refuse malformed content, and `TestSnapshot`, `TestReference
 `TestRuleCoverageManifest` fails when a snapshot entry has no coverage row or a row is wrong.
 See [Rules content](rules-content.md), and its section on [the manifest](rules-content.md#the-rule-coverage-manifest).
 
-### The item scenarios
+### The scenario runners
 
-`TestItemScenarios` (`backend/internal/rules/itemscenarios_test.go`) proves what a magic item changes on the sheet.
-The scenarios are in `backend/internal/rules/testdata/scenarios/items/`, one file per item.
-They are frozen: they are written from the rule text of the item, before its data, and a change to the data never edits them.
+Two tests prove what a rule row changes on the sheet, from scenarios written from the rule text before its data.
+The scenarios are in `backend/internal/rules/testdata/scenarios/`, one file per row, and are frozen: a change to the data or the code never edits them.
+Neither test needs a database, and neither skips itself.
+A read a test does not know fails it.
+
+#### The item runner
+
+`TestItemScenarios` (`backend/internal/rules/itemscenarios_test.go`) proves what a magic item changes.
+Its scenarios are in `items/`.
 A file names the row, one of two fixed characters (an unarmored wizard, an armored fighter with a shield) and whether the item is attuned.
 Its `expect` lists the reads the item must change, and `expect_inactive` lists the setups in which it must change none.
 The test derives the character with and without the item and compares these reads:
@@ -69,8 +75,56 @@ The test derives the character with and without the item and compares these read
 Without items, neither fixed character has a resistance, a condition immunity, a swim or climb speed, or darkvision.
 Nor has it an advantage hint on Stealth, Perception, Investigation or all saving throws.
 Every row must also fail without its data: the test repeats the check on `Content.WithoutEffectsOf(row)` and fails when the expectations still hold.
-A read the test does not know fails the test; it is never skipped.
-A row of `magic-items.tsv` that is `runs` or `part` for these items names `TestItemScenarios` as its proof.
+
+#### The sheet runner
+
+`TestSheetScenarios` (`backend/internal/rules/sheetscenarios_test.go`) proves what any rule row changes on a character's sheet.
+Its scenarios are in `sheet/`; `backend/internal/platform/scenariotest` parses them, and only tests import it.
+A file has a `row`, then one scenario or a `cases` list of them.
+A scenario has a `setup`, a `contrast` and an `expect`; `rule`, `unread`, `notes` and the contrast's `why` are for people.
+
+The setup holds SRD inputs, and the test builds a `rules.Build` from them alone.
+A field it does not name takes its default: scores 15, 14, 13, 12, 10, 8 (Strength to Charisma), the acolyte background, fixed hit points.
+A choice the setup does not name stays open.
+Picks of a language or a tool go in `FeatureChoices` as `<owner>#language=<key>` and `<owner>#tool=<key>`.
+
+The contrast names only the fields that differ.
+A named field replaces the setup's whole, `choices` key by key; `null` removes a field.
+`"same": true` says every read is equal.
+
+The test derives both sides with `rules.Derive` and reads these:
+
+| Read | Taken from |
+| --- | --- |
+| `armor_class`, `initiative`, `hit_points_max`, `hover` | `ArmorClass`, `Initiative`, `HitPointsMax`, `Hover` |
+| `ability_score`, `saving_throw`, `skill` | `Abilities[].Score`, `SavingThrows[].Bonus`, `Skills[].Bonus` (`all` names each one) |
+| `passive`, `speed`, `sense` | the passives, the speeds, `Senses[].RangeFt` (the largest) |
+| `weapon_attack`, `weapon_damage` | every weapon line of `Attacks`, `melee` or `ranged`: `AttackBonus`, `DamageDice.Bonus` |
+| `weapon`, `ammunition` | one weapon line by key: its bonus, dice, flat damage, versatile dice and damage type; `AmmunitionKey` |
+| `damage_reduction`, `resistance`, `condition_immunity` | `DamageReductions`, `Content.Resistances`, `Content.ConditionImmunities` |
+| `hint`, `flag` | `Hints[]` by mode, target and source, a `bonus` one also by its value; `Flags` |
+| `spellcasting`, `spell`, `granted_spell` | `Spellcasting[]` by class; `Spells[]` and whether prepared; `GrantedSpells[]` |
+| `count_total` | `resource:<key>` (99 reads `unlimited`), `hit_dice:d<N>`, `spell_slots:<level>`, `pact_slots`, `pact_slot_level` |
+| `language`, `issue` | `Languages[]`, `Issues[]` by code |
+| `choice_offered` | `Content.Choices(b)`: a choice by its feature or its group's source, kind and picks |
+| `level_up` | `LevelUpOptions` toward the setup's `level_up_to`: `subclass_due`, `ability_score_improvement` |
+
+An `expect` entry has one mode.
+`delta` is the case minus the contrast, `value` the case's own value (`""` for empty), `gained` present in the case only, `lost` the reverse.
+A key one side lacks, or an empty string, is absent; a zero or `false` is a value.
+For a `level_up` read, `gained` is true in the case and false in the contrast.
+
+The full compare reads every key either side holds, on every read of the table.
+A difference that no entry covers fails the case and names the read and both values.
+An entry covers the read and key it names, whatever its mode.
+Reminders and flags count both ways: a missing one fails, and so does an extra one.
+A note counts by its source and target, not its wording.
+
+Each scenario is proved by its contrast.
+The test also derives the case with `Content.WithoutEffectsOf(row)` and prints whether a read moved; a row where none moves is proved by its contrast alone.
+
+A row of the manifest whose scenario passes is `runs`, with the runner as its `proof`.
+`TestScenariosTieToManifest` fails for a sheet scenario whose row is no manifest row, and for a `runs` row that names `TestSheetScenarios` and has no file.
 
 ## Integration tests
 

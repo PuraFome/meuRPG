@@ -38,7 +38,7 @@ feature:blessed-healer	silent	issue=1106
 feature:blindsense	by-design	rule=RN-10
 feature:bonus-cantrip	wrong	issue=1216
 feature:bonus-proficiencies	claimed
-feature:bonus-proficiency	claimed
+feature:bonus-proficiency	runs	proof=TestSheetScenarios
 feature:brutal-critical-1-die	wrong	issue=1109
 feature:brutal-critical-2-dice	wrong	issue=1097,1109
 feature:brutal-critical-3-dice	wrong	issue=1097,1109
@@ -50,7 +50,7 @@ feature:channel-divinity-preserve-life	wrong	issue=1107
 feature:channel-divinity-sacred-weapon	silent	issue=1108
 feature:channel-divinity-turn-the-unholy	silent	issue=1108
 feature:channel-divinity-turn-undead	part	issue=1273
-feature:circle-of-the-land	claimed
+feature:circle-of-the-land	runs	proof=TestSheetScenarios
 feature:circle-of-the-land-arctic	claimed
 feature:circle-of-the-land-coast	claimed
 feature:circle-of-the-land-desert	claimed
@@ -97,7 +97,7 @@ feature:divine-intervention-improvement	silent	issue=1275
 feature:divine-sense	part	issue=1115
 feature:divine-smite	claimed
 feature:divine-strike	silent	issue=1276
-feature:domain-spells-1	claimed
+feature:domain-spells-1	runs	proof=TestSheetScenarios
 feature:domain-spells-2	claimed
 feature:domain-spells-3	claimed
 feature:domain-spells-4	claimed
@@ -218,7 +218,7 @@ feature:indomitable-3-uses	silent	issue=1279
 feature:indomitable-might	silent	issue=1263
 feature:intimidating-presence	silent	issue=1264
 feature:jack-of-all-trades	wrong	issue=1008,1116
-feature:ki	claimed
+feature:ki	runs	proof=TestSheetScenarios
 feature:ki-empowered-strikes	claimed
 feature:lay-on-hands	part	issue=1293
 feature:magical-secrets-1	wrong	issue=1096
@@ -292,8 +292,8 @@ feature:peerless-skill	silent	issue=1270
 feature:perfect-self	said	issue=1271
 feature:persistent-rage	silent	issue=1266
 feature:potent-cantrip	silent	issue=969,986
-feature:primal-champion	claimed
-feature:primal-path	claimed
+feature:primal-champion	runs	proof=TestSheetScenarios
+feature:primal-path	runs	proof=TestSheetScenarios
 feature:primal-path-improvement-1	no-effect
 feature:primal-path-improvement-2	no-effect
 feature:primal-path-improvement-3	no-effect
