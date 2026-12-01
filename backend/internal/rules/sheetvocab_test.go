@@ -14,7 +14,8 @@ import (
 // it has no name for is not one of its keys.
 //
 // A flag must be one of effectFlags, and a resource of a count_total must be named "resource:<key>" in the content,
-// as the engine's own resourceDefined asks. The rules package keeps no list of issue codes (only separate Issue*
+// the SRD resources' names that the engine's resourceDefined reads (a resource that only an effect defines is not
+// accepted here). The rules package keeps no list of issue codes (only separate Issue*
 // constants) or hint targets, so those reads are not checked here.
 
 // shContentKeys are the keys an expect names that the content must have, with what each one is.

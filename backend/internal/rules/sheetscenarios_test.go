@@ -138,8 +138,8 @@ func shMovedReads(with, bare shSnap) []string {
 // shNormalize drops what a Build holds but says nothing (an ability bonus of 0, a weapon mark with no flag, an item
 // bonus of 0, a mark or a bonus on gear the sheet does not list), sorts the lists whose order Derive does not read
 // (weapons, feats, skills, expertise, cantrips, known and prepared spells: each is a set, and only the path of an
-// issue holds the index; the classes, the feature choices, which a pick cap reads in order, and the magic items stay
-// as they are) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
+// issue holds the index; the classes, the feature choices, which a pick cap reads in order, and the magic items,
+// which attunement reads in the order of the sheet, stay as they are) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
 func shNormalize(b Build) Build {
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
 	maps.DeleteFunc(b.ExtraAbilityBonuses, func(_ Ability, n int) bool { return n == 0 })
