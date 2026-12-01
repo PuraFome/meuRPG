@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"reflect"
@@ -136,10 +137,15 @@ func shMovedReads(with, bare shSnap) []string {
 }
 
 // shNormalize drops what a Build holds but says nothing (an ability bonus of 0, a weapon mark with no flag, an item
-// bonus of 0, a mark or a bonus on gear the sheet does not list), sorts the lists whose order Derive does not read
-// (weapons, feats, skills, expertise, cantrips, known and prepared spells: each is a set, and only the path of an
-// issue holds the index; the classes, the feature choices, which a pick cap reads in order, and the magic items,
-// which attunement reads in the order of the sheet, stay as they are) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
+// bonus of 0, a mark or a bonus on gear the sheet does not list), sorts what Derive reads as a set (the weapons,
+// feats, skills, expertise, cantrips and prepared spells, and the marks by weapon and the bonuses by key; only the
+// path of an issue holds an index) and empties the lists and maps that hold nothing, so that no list and an empty one
+// are equal. The sorts of the marks and the bonuses are stable: a key repeated keeps its first entry first, the one
+// itemBonus reads. These stay in the order of the sheet, because Derive reads the order: the classes, the feature
+// choices (a pick cap reads them in order), the magic items (the order reaches Derive through activeItemKeys, which
+// adds the items' effects in the order of the sheet, and attunement counts them in it) and the known spells (addKnown
+// spends a Magical Secret on each off-list spell it meets, even one a trait grants, so a tiefling bard 10 who lists
+// spell:darkness first is refused a spell that one who lists it last is not).
 func shNormalize(b Build) Build {
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
 	maps.DeleteFunc(b.ExtraAbilityBonuses, func(_ Ability, n int) bool { return n == 0 })
@@ -147,7 +153,9 @@ func shNormalize(b Build) Build {
 		return !m.Silvered && !m.Adamantine && !m.Magical || !slices.Contains(b.Weapons, m.Weapon)
 	})
 	b.ItemBonuses = slices.DeleteFunc(slices.Clone(b.ItemBonuses), func(i ItemBonus) bool { return i.Bonus == 0 || !b.listsGear(i.Key) })
-	for _, list := range []*[]string{&b.Weapons, &b.Feats, &b.SkillProficiencies, &b.Expertise, &b.Cantrips, &b.SpellsKnown, &b.SpellsPrepared} {
+	slices.SortStableFunc(b.WeaponMarks, func(x, y WeaponMark) int { return cmp.Compare(x.Weapon, y.Weapon) })
+	slices.SortStableFunc(b.ItemBonuses, func(x, y ItemBonus) int { return cmp.Compare(x.Key, y.Key) })
+	for _, list := range []*[]string{&b.Weapons, &b.Feats, &b.SkillProficiencies, &b.Expertise, &b.Cantrips, &b.SpellsPrepared} {
 		*list = slices.Sorted(slices.Values(*list))
 	}
 	v := reflect.ValueOf(&b).Elem()

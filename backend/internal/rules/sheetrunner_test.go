@@ -456,36 +456,57 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	emptyWeapons.Weapons = []string{}
 	up := base
 	up.LevelUpTo = "class:fighter"
-	zeroBonus, unflaggedMark, zeroItem, emptyOwner := base, base, base, base
+	zeroBonus, emptyOwner := base, base
 	zeroBonus.Choices.AbilityBonuses = map[string]int{"str": 0}
-	unflaggedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "weapon:dagger"}}
-	zeroItem.ItemBonuses = []scenariotest.ItemBonus{{Key: "weapon:dagger"}}
 	emptyOwner.Choices.Languages = map[string][]string{"o": {}}
 	emptyTools := base
 	emptyTools.Choices.Tools = map[string][]string{"o": {}}
-	// Lists Derive reads as sets, and marks and bonuses on gear the sheet does not list.
-	two, reordered := base, base
-	two.Weapons, reordered.Weapons = []string{"equipment:dagger", "equipment:handaxe"}, []string{"equipment:handaxe", "equipment:dagger"}
-	skills, skillsReordered := base, base
-	skills.Choices.Skills, skillsReordered.Choices.Skills = []string{"skill:athletics", "skill:arcana"}, []string{"skill:arcana", "skill:athletics"}
-	notCarriedMark, notCarriedBonus := two, two
+	// Marks and bonuses that say nothing, on a setup that carries the weapon, so that each clause is the only one at work.
+	armed, unflaggedMark, zeroItem := base, base, base
+	armed.Weapons = []string{"equipment:dagger"}
+	unflaggedMark.Weapons, zeroItem.Weapons = armed.Weapons, armed.Weapons
+	unflaggedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:dagger"}}
+	zeroItem.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger"}}
+	// Marks and bonuses across weapons, in another order.
+	pair, marks, marksReordered, bonuses, bonusesReordered := base, base, base, base, base
+	pair.Weapons = []string{"equipment:dagger", "equipment:handaxe"}
+	marks.Weapons, marksReordered.Weapons, bonuses.Weapons, bonusesReordered.Weapons = pair.Weapons, pair.Weapons, pair.Weapons, pair.Weapons
+	marks.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:dagger", Silvered: true}, {Weapon: "equipment:handaxe", Magical: true}}
+	marksReordered.WeaponMarks = []scenariotest.WeaponMark{marks.WeaponMarks[1], marks.WeaponMarks[0]}
+	bonuses.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 1}, {Key: "equipment:handaxe", Bonus: 2}}
+	bonusesReordered.ItemBonuses = []scenariotest.ItemBonus{bonuses.ItemBonuses[1], bonuses.ItemBonuses[0]}
+	notCarriedMark, notCarriedBonus := pair, pair
 	notCarriedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:spear", Silvered: true}}
 	notCarriedBonus.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:spear", Bonus: 1}}
-	for name, s := range map[string]scenariotest.Scenario{
+	cases := map[string]scenariotest.Scenario{
 		"an ability bonus of 0":           {Setup: base, Contrast: zeroBonus},
-		"a weapon mark with no flag":      {Setup: base, Contrast: unflaggedMark},
-		"an item bonus of 0":              {Setup: base, Contrast: zeroItem},
+		"a weapon mark with no flag":      {Setup: armed, Contrast: unflaggedMark},
+		"an item bonus of 0":              {Setup: armed, Contrast: zeroItem},
 		"an owner of languages and none":  {Setup: base, Contrast: emptyOwner},
 		"an owner of tools and none":      {Setup: base, Contrast: emptyTools},
 		"default scores written out":      {Setup: base, Contrast: scores},
 		"default background written out":  {Setup: base, Contrast: background},
 		"an empty list":                   {Setup: base, Contrast: emptyWeapons},
-		"weapons in another order":        {Setup: two, Contrast: reordered},
-		"skills in another order":         {Setup: skills, Contrast: skillsReordered},
-		"a mark on a weapon not carried":  {Setup: two, Contrast: notCarriedMark},
-		"a bonus on a weapon not carried": {Setup: two, Contrast: notCarriedBonus},
+		"marks in another order":          {Setup: marks, Contrast: marksReordered},
+		"bonuses in another order":        {Setup: bonuses, Contrast: bonusesReordered},
+		"a mark on a weapon not carried":  {Setup: pair, Contrast: notCarriedMark},
+		"a bonus on a weapon not carried": {Setup: pair, Contrast: notCarriedBonus},
 		"same, written out":               {Setup: base, Contrast: scores, Same: true},
+	}
+	// Each list Derive reads as a set, in another order: the sort of that list alone makes the sides one character.
+	for name, list := range map[string]func(*scenariotest.Setup) *[]string{
+		"weapons":         func(s *scenariotest.Setup) *[]string { return &s.Weapons },
+		"feats":           func(s *scenariotest.Setup) *[]string { return &s.Feats },
+		"skills":          func(s *scenariotest.Setup) *[]string { return &s.Choices.Skills },
+		"expertise":       func(s *scenariotest.Setup) *[]string { return &s.Choices.Expertise },
+		"cantrips":        func(s *scenariotest.Setup) *[]string { return &s.Choices.Cantrips },
+		"prepared spells": func(s *scenariotest.Setup) *[]string { return &s.Choices.SpellsPrepared },
 	} {
+		in, out := base, base
+		*list(&in), *list(&out) = []string{"x:a", "x:b"}, []string{"x:b", "x:a"}
+		cases[name+" in another order"] = scenariotest.Scenario{Setup: in, Contrast: out}
+	}
+	for name, s := range cases {
 		got, _ := sheetCaseProblems(c, s)
 		if text := strings.Join(got, "\n"); !strings.Contains(text, "builds the same character") {
 			t.Errorf("%s: problems %q", name, text)
@@ -622,5 +643,24 @@ func TestSheetScenarioFailsOnAKeyOfNoContent(t *testing.T) {
 	}}
 	if got, _ := sheetCaseProblems(c, s); !strings.Contains(strings.Join(got, "\n"), "no key of the content") {
 		t.Errorf("problems %v", got)
+	}
+}
+
+// TestSheetScenarioKnownSpellsKeepTheirOrder checks that the order of the spells known is a difference: a tiefling
+// bard 10 who lists spell:darkness (a spell the race grants) first spends a Magical Secret on it and is refused the
+// last spell, one who lists it last is not.
+func TestSheetScenarioKnownSpellsKeepTheirOrder(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	bard := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:bard", Level: 10}}, Race: "race:tiefling"}
+	first, last := bard, bard
+	first.Choices.SpellsKnown = []string{"spell:darkness", "spell:fireball", "spell:counterspell"}
+	last.Choices.SpellsKnown = []string{"spell:fireball", "spell:counterspell", "spell:darkness"}
+	got, _ := sheetCaseProblems(c, scenariotest.Scenario{Setup: first, Contrast: last})
+	if text := strings.Join(got, "\n"); strings.Contains(text, "builds the same character") {
+		t.Errorf("the order of the known spells was treated as no difference: %q", text)
+	}
+	if moved := shDifferent(sheetSide(c, first, ""), sheetSide(c, last, "")); !slices.Equal(moved, []string{"issue/spell_not_on_list"}) {
+		t.Errorf("the reorder moved %v, want the spell_not_on_list issue", moved)
 	}
 }
