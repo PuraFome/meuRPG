@@ -1,0 +1,66 @@
+{
+  "row": "equipment:war-pick",
+  "rule": "The war pick is a martial melee weapon that deals 1d8 piercing damage and has no properties, so no versatile die.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:fighter",
+        "level": 1
+      }
+    ],
+    "race": "race:human",
+    "weapons": [
+      "equipment:war-pick"
+    ],
+    "scores": {
+      "str": 10,
+      "dex": 15,
+      "con": 13,
+      "int": 12,
+      "wis": 14,
+      "cha": 8
+    }
+  },
+  "contrast": {
+    "setup": {
+      "weapons": null
+    },
+    "why": "the same fighter without the weapon, which has no war pick line on the sheet"
+  },
+  "expect": [
+    {
+      "read": "weapon",
+      "key": "equipment:war-pick",
+      "which": "damage_dice",
+      "value": "1d8"
+    },
+    {
+      "read": "weapon",
+      "key": "equipment:war-pick",
+      "which": "damage_type",
+      "value": "damage-type:piercing"
+    },
+    {
+      "read": "weapon",
+      "key": "equipment:war-pick",
+      "which": "damage_flat",
+      "value": 0
+    },
+    {
+      "read": "weapon",
+      "key": "equipment:war-pick",
+      "which": "attack_bonus",
+      "value": 2
+    },
+    {
+      "read": "weapon",
+      "key": "equipment:war-pick",
+      "which": "versatile_dice",
+      "value": ""
+    }
+  ],
+  "unread": [
+    "cost 5 gp and weight 2 lb. (no read)"
+  ],
+  "notes": "The contrast has no war pick line, so every read is a value. Human adds +1 to every score: Str 10 to 11 (+0), Dex 15 to 16 (+3). The war pick has no properties, so it uses Strength: attack bonus 0 + 2 (proficiency at level 1, the fighter's martial weapons) = +2, flat damage +0. Had it finesse, it would use Dexterity and read +5 and +3, so these values show it has none. No versatile property, so versatile_dice is empty. The damage type is the key `damage-type:piercing`. No fighting style is named, and an open one adds nothing."
+}

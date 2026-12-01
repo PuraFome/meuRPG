@@ -1,0 +1,159 @@
+{
+  "row": "feature:circle-of-the-land",
+  "cases": [
+    {
+      "rule": "A Circle of the Land druid with a chosen land always has that land's circle spells prepared from level 3; for forest they are barkskin and spider climb.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:druid",
+            "level": 3,
+            "subclass": "subclass:land"
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "features": [
+            "feature:circle-of-the-land-forest"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "classes": [
+            {
+              "class": "class:druid",
+              "level": 3
+            }
+          ],
+          "choices": {
+            "features": null
+          }
+        },
+        "why": "the same level 3 druid in no circle and with no land picked"
+      },
+      "expect": [
+        {
+          "read": "spell",
+          "key": "spell:barkskin",
+          "prepared": true,
+          "gained": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:spider-climb",
+          "prepared": true,
+          "gained": true
+        },
+        {
+          "read": "choice_offered",
+          "source": "feature:circle-of-the-land",
+          "kind": "options",
+          "picks": 1,
+          "gained": true
+        },
+        {
+          "read": "choice_offered",
+          "source": "feature:bonus-cantrip",
+          "kind": "spells",
+          "picks": 1,
+          "gained": true
+        },
+        {
+          "read": "count_total",
+          "count": "resource:natural_recovery",
+          "value": 1
+        },
+        {
+          "read": "hint",
+          "mode": "note",
+          "source": "feature:natural-recovery",
+          "gained": true
+        }
+      ],
+      "unread": [
+        "the circle spells of levels 5, 7 and 9",
+        "Natural Recovery's use during a short rest (play's)",
+        "the other six lands' lists (the land option rows)"
+      ],
+      "notes": "The Forest table of the Circle Spells (SRD 5.1) gives barkskin and spider climb at druid level 3. The vocabulary says circle spells come at druid level 3 and need the land picked, which the case does. The land feature key follows the vocabulary's `feature:circle-of-the-land-<land>`. The contrast removes the land pick because it would belong to no circle. The circle also brings, at druid level 2, the land choice (one of seven), the Bonus Cantrip (one druid cantrip) and Natural Recovery (usable once until a long rest, so a count of 1), all in SRD 5.1's text and absent from the contrast. Reminder on the case only, a note with no target: `feature:natural-recovery`. The rule does not call for it (it is a use during a short rest), and the app shows it, kept as right. The circle spells and the land pick show no reminder (their effects' notes carry no text), and the rule calls for none: the spell reads show their spells."
+    },
+    {
+      "rule": "A circle spell off the druid list is a druid spell for the circle's druid.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:druid",
+            "level": 3,
+            "subclass": "subclass:land"
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "features": [
+            "feature:circle-of-the-land-forest"
+          ],
+          "spells_prepared": [
+            "spell:spider-climb"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "classes": [
+            {
+              "class": "class:druid",
+              "level": 3
+            }
+          ],
+          "choices": {
+            "features": null
+          }
+        },
+        "why": "the same druid with spider climb prepared and no circle, so it is off the druid's list"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_not_on_list",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:barkskin",
+          "prepared": true,
+          "gained": true
+        },
+        {
+          "read": "choice_offered",
+          "source": "feature:circle-of-the-land",
+          "kind": "options",
+          "picks": 1,
+          "gained": true
+        },
+        {
+          "read": "choice_offered",
+          "source": "feature:bonus-cantrip",
+          "kind": "spells",
+          "picks": 1,
+          "gained": true
+        },
+        {
+          "read": "count_total",
+          "count": "resource:natural_recovery",
+          "value": 1
+        },
+        {
+          "read": "hint",
+          "mode": "note",
+          "source": "feature:natural-recovery",
+          "gained": true
+        }
+      ],
+      "unread": [
+        "Natural Recovery's use during a short rest (play's)"
+      ],
+      "notes": "Spider climb is not on SRD 5.1's druid list (its 2nd level), and the Forest gives it at druid level 3, so in the case it is a druid spell and in the contrast it is off the list. It is prepared on both sides, so its spell read does not differ; barkskin is the circle's on the case only. Preparing: Wis 11 (+0) + 3 = 3, and one spell is named, so no count issue on either side. The land choice, bonus cantrip and Natural Recovery differ as in the first case. Reminder on the case only, a note with no target: `feature:natural-recovery`. The rule does not call for it (it is a use during a short rest), and the app shows it, kept as right. The circle spells and the land pick show no reminder (their effects' notes carry no text), and the rule calls for none: the spell reads show their spells."
+    }
+  ]
+}

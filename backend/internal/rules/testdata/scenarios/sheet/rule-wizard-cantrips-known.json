@@ -1,0 +1,253 @@
+{
+  "row": "rule:wizard-cantrips-known",
+  "cases": [
+    {
+      "rule": "A level 1 wizard knows 3 cantrips, so 3 is allowed and 4 is too many.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:wizard",
+            "level": 1
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "cantrips": [
+            "spell:fire-bolt",
+            "spell:mage-hand",
+            "spell:light"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "choices": {
+            "cantrips": [
+              "spell:fire-bolt",
+              "spell:mage-hand",
+              "spell:light",
+              "spell:ray-of-frost"
+            ]
+          }
+        },
+        "why": "the same wizard with one cantrip more than the column's 3"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:ray-of-frost",
+          "lost": true
+        }
+      ],
+      "unread": [
+        "too few cantrips: an open choice, which no read shows"
+      ],
+      "notes": "Wizard table, Cantrips Known: 3 at level 1. The case names 3, the contrast 4, so the contrast has the too-many issue and the case does not, and spell:ray-of-frost is on the contrast only. Every cantrip is on the wizard list. The spellbook and prepared spells stay open: too few is an open choice, not an issue, on both sides."
+    },
+    {
+      "rule": "A level 3 wizard knows 3 cantrips, so 3 is allowed and 4 is too many.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:wizard",
+            "level": 3
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "cantrips": [
+            "spell:fire-bolt",
+            "spell:mage-hand",
+            "spell:light"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "choices": {
+            "cantrips": [
+              "spell:fire-bolt",
+              "spell:mage-hand",
+              "spell:light",
+              "spell:ray-of-frost"
+            ]
+          }
+        },
+        "why": "the same wizard with one cantrip more than the column's 3"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:ray-of-frost",
+          "lost": true
+        }
+      ],
+      "unread": [
+        "too few cantrips: an open choice, which no read shows"
+      ],
+      "notes": "Wizard table, Cantrips Known: 3 at level 3. The case names 3, the contrast 4, so the contrast has the too-many issue and the case does not, and spell:ray-of-frost is on the contrast only. Every cantrip is on the wizard list. The spellbook and prepared spells stay open: too few is an open choice, not an issue, on both sides."
+    },
+    {
+      "rule": "A level 4 wizard knows 4 cantrips, so 4 is allowed and 5 is too many.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:wizard",
+            "level": 4
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "cantrips": [
+            "spell:fire-bolt",
+            "spell:mage-hand",
+            "spell:light",
+            "spell:ray-of-frost"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "choices": {
+            "cantrips": [
+              "spell:fire-bolt",
+              "spell:mage-hand",
+              "spell:light",
+              "spell:ray-of-frost",
+              "spell:prestidigitation"
+            ]
+          }
+        },
+        "why": "the same wizard with one cantrip more than the column's 4"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:prestidigitation",
+          "lost": true
+        }
+      ],
+      "unread": [
+        "too few cantrips: an open choice, which no read shows"
+      ],
+      "notes": "Wizard table, Cantrips Known: 4 at level 4. The case names 4, the contrast 5, so the contrast has the too-many issue and the case does not, and spell:prestidigitation is on the contrast only. Every cantrip is on the wizard list. The spellbook and prepared spells stay open: too few is an open choice, not an issue, on both sides."
+    },
+    {
+      "rule": "A level 9 wizard knows 4 cantrips, so 4 is allowed and 5 is too many.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:wizard",
+            "level": 9
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "cantrips": [
+            "spell:fire-bolt",
+            "spell:mage-hand",
+            "spell:light",
+            "spell:ray-of-frost"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "choices": {
+            "cantrips": [
+              "spell:fire-bolt",
+              "spell:mage-hand",
+              "spell:light",
+              "spell:ray-of-frost",
+              "spell:prestidigitation"
+            ]
+          }
+        },
+        "why": "the same wizard with one cantrip more than the column's 4"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:prestidigitation",
+          "lost": true
+        }
+      ],
+      "unread": [
+        "too few cantrips: an open choice, which no read shows"
+      ],
+      "notes": "Wizard table, Cantrips Known: 4 at level 9. The case names 4, the contrast 5, so the contrast has the too-many issue and the case does not, and spell:prestidigitation is on the contrast only. Every cantrip is on the wizard list. The spellbook and prepared spells stay open: too few is an open choice, not an issue, on both sides."
+    },
+    {
+      "rule": "A level 10 wizard knows 5 cantrips, so 5 is allowed and 6 is too many.",
+      "setup": {
+        "classes": [
+          {
+            "class": "class:wizard",
+            "level": 10
+          }
+        ],
+        "race": "race:human",
+        "choices": {
+          "cantrips": [
+            "spell:fire-bolt",
+            "spell:mage-hand",
+            "spell:light",
+            "spell:ray-of-frost",
+            "spell:prestidigitation"
+          ]
+        }
+      },
+      "contrast": {
+        "setup": {
+          "choices": {
+            "cantrips": [
+              "spell:fire-bolt",
+              "spell:mage-hand",
+              "spell:light",
+              "spell:ray-of-frost",
+              "spell:prestidigitation",
+              "spell:minor-illusion"
+            ]
+          }
+        },
+        "why": "the same wizard with one cantrip more than the column's 5"
+      },
+      "expect": [
+        {
+          "read": "issue",
+          "code": "spell_count",
+          "lost": true
+        },
+        {
+          "read": "spell",
+          "key": "spell:minor-illusion",
+          "lost": true
+        }
+      ],
+      "unread": [
+        "too few cantrips: an open choice, which no read shows"
+      ],
+      "notes": "Wizard table, Cantrips Known: 5 at level 10. The case names 5, the contrast 6, so the contrast has the too-many issue and the case does not, and spell:minor-illusion is on the contrast only. Every cantrip is on the wizard list. The spellbook and prepared spells stay open: too few is an open choice, not an issue, on both sides."
+    }
+  ]
+}
