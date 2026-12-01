@@ -88,12 +88,15 @@ Its `rule`, `unread` and `notes` and the contrast's `why` are for people.
 
 The setup holds SRD inputs, and the test builds a `rules.Build` from them alone.
 A field it does not name takes its default: scores 15, 14, 13, 12, 10, 8 (Strength to Charisma), the acolyte background, fixed hit points.
+A named `scores` gives all six abilities, `str` to `cha`.
 A choice the setup does not name stays open.
 Picks of a language or a tool go in `FeatureChoices` as `<owner>#language=<key>` and `<owner>#tool=<key>`.
 
 The contrast names only the fields that differ.
 A named field replaces the setup's whole, and `choices` is replaced key by key.
 `null` removes a field.
+A contrast key that is no setup or `choices` field, `null` included, fails the parse.
+So does a contrast whose setup equals the case's.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
@@ -105,7 +108,7 @@ The test derives both sides with `rules.Derive` and reads these:
 | `passive`, `speed`, `sense` | the passives, the speeds, `Senses[].RangeFt` (the largest) |
 | `weapon_attack`, `weapon_damage` | every weapon line of `Attacks`, `melee` or `ranged`: `AttackBonus`, `DamageDice.Bonus` |
 | `weapon`, `ammunition` | one weapon line by key: its bonus, dice, flat damage, versatile dice and damage type; `AmmunitionKey` |
-| `damage_reduction`, `resistance`, `condition_immunity` | `DamageReductions`, `Content.Resistances`, `Content.ConditionImmunities` |
+| `damage_reduction`, `resistance`, `condition_immunity` | `DamageReductions[].Amount` by source; `Content.Resistances`, `Content.ConditionImmunities` (one source's entries merged) |
 | `hint`, `flag` | `Hints[]` by mode, target and source, a `bonus` one also by its value; `Flags` |
 | `spellcasting`, `spell`, `granted_spell` | `Spellcasting[]` by class; `Spells[]` and whether prepared; `GrantedSpells[]` |
 | `count_total` | `resource:<key>` (99 reads `unlimited`), `hit_dice:d<N>`, `spell_slots:<level>`, `pact_slots`, `pact_slot_level` |
@@ -128,13 +131,18 @@ Reminders and flags count both ways: a missing one fails, and so does an extra o
 A note counts by its source and target, not its wording.
 A `hint` entry covers only the target it names, and one with no target covers a note with none.
 A `choice_offered` entry must name its `picks`.
+A selector with a closed set (an ability, a `which`, a `kind`, a hint's mode, a count's shape) refuses a value outside it.
+A `weapon` entry names a line that one side holds.
+A `LevelUpOptions` error on the case's side fails the case.
 
 Each scenario is proved by its contrast.
 The test also derives the case with `Content.WithoutEffectsOf(row)` and prints whether a read moved.
 A row where none moves is proved by its contrast alone.
 
 A row of the manifest whose scenario passes is `runs`, with the runner as its `proof`.
-`TestScenariosTieToManifest` fails for a sheet scenario whose row is no manifest row, and for a `runs` row that names `TestSheetScenarios` and has no file.
+`TestScenariosTieToManifest` reads the sheet and the item scenarios.
+It fails for a scenario whose row is no manifest row.
+It fails for a `runs` row that names `TestSheetScenarios` or `TestItemScenarios` and has no file of that runner.
 
 ## Integration tests
 
