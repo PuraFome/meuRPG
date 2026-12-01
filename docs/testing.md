@@ -98,10 +98,11 @@ A named field replaces the setup's whole, and `choices` is replaced key by key.
 `null` removes a field.
 A contrast key that is no setup or `choices` field, `null` included, fails the parse.
 So does a contrast whose setup equals the case's.
+Each side's build must pass `rules.Validate`, the check of a character the app can store.
+A side it refuses fails the case with `Validate`'s field and reason, before the builds are compared.
 A case whose two builds and level-up targets are equal fails, though their setups differ on paper.
-An ability bonus of 0, an item bonus of 0, a weapon mark with no flag and an owner with no pick count as absent there.
-So do a mark on a weapon the build does not carry and an item bonus on gear it does not list.
-So does the order of the weapons, feats, skills, expertise, cantrips and prepared spells, and the order of the marks and item bonuses across the gear they name.
+An ability bonus of 0 and an owner with no pick count as absent there.
+So does the order of the weapons, skills, expertise, cantrips and prepared spells, and the order of the marks and item bonuses across the gear they name.
 The known spells keep their order: the Magical Secrets of a bard go to the off-list spells in the order of the list.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
