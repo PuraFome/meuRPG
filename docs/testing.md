@@ -83,7 +83,7 @@ A row of `magic-items.tsv` that is `runs` or `part` for these items names `TestI
 Its scenarios are in `sheet/`.
 `backend/internal/platform/scenariotest` parses them, and only tests import it.
 A file has a `row`, then one scenario or a `cases` list of them.
-A scenario has a `setup`, a `contrast` and an `expect`.
+A scenario has a `setup` and a `contrast`, and an `expect` unless its contrast says `"same": true`.
 Its `rule`, `unread` and `notes` and the contrast's `why` are for people.
 
 The setup holds SRD inputs, and the test builds a `rules.Build` from them alone.
@@ -94,7 +94,7 @@ Picks of a language or a tool go in `FeatureChoices` as `<owner>#language=<key>`
 The contrast names only the fields that differ.
 A named field replaces the setup's whole, and `choices` is replaced key by key.
 `null` removes a field.
-`"same": true` says every read is equal.
+`"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
 
