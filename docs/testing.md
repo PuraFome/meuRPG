@@ -98,6 +98,7 @@ A named field replaces the setup's whole, and `choices` is replaced key by key.
 `null` removes a field.
 A contrast key that is no setup or `choices` field, `null` included, fails the parse.
 So does a contrast whose setup equals the case's.
+A case whose two builds and level-up targets are equal fails, though their setups differ on paper.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
@@ -135,7 +136,9 @@ Condition immunities of one source count as one, with the union of their conditi
 A `hint` entry covers only the target it names, and one with no target covers a note with none.
 A `choice_offered` entry must name its `picks`.
 A selector with a closed set (an ability, a `which`, a `kind`, a hint's mode, a count's shape) refuses a value outside it.
-A `weapon` entry names a line that one side holds.
+A `weapon` or `ammunition` entry names a line that one side holds, and a `skill` entry a skill of the sheet.
+A spell, language, sense, skill, granted spell, class, damage type or source key must name an entry of the content.
+Flag, resource, issue and hint target keys are not checked: the rules package keeps no list of them.
 A `LevelUpOptions` error on the case's side fails the case.
 
 Each scenario is proved by its contrast.
@@ -146,6 +149,7 @@ A row of the manifest whose scenario passes is `runs`, with the runner as its `p
 `TestScenariosTieToManifest` reads the sheet and the item scenarios.
 It fails for a scenario whose row is no manifest row.
 It fails for a `runs` row that names `TestSheetScenarios` or `TestItemScenarios` and has no file of that runner.
+It fails when no `runs` row names a runner.
 
 ## Integration tests
 
