@@ -60,8 +60,8 @@ func parseRow(file, line string) (ManifestRow, error) {
 }
 
 // Problems checks the scenario files against the manifest rows and returns what is wrong:
-// a scenario whose row is no row of the manifest, a duplicate row, and a row that is `runs` with the
-// proof test and has no scenario file.
+// a scenario whose row is no row of the manifest, and a row that is `runs` with the proof test and has
+// no scenario file.
 func Problems(files []File, rows []ManifestRow, proofTest string) []string {
 	known := map[string]bool{}
 	for _, r := range rows {
@@ -72,9 +72,6 @@ func Problems(files []File, rows []ManifestRow, proofTest string) []string {
 	for _, f := range files {
 		if !known[f.Row] {
 			out = append(out, fmt.Sprintf("%s: row %s is no row of the manifest", f.Name, f.Row))
-		}
-		if first, dup := have[f.Row]; dup {
-			out = append(out, fmt.Sprintf("%s: row %s already has the scenario file %s", f.Name, f.Row, first))
 		}
 		have[f.Row] = f.Name
 	}

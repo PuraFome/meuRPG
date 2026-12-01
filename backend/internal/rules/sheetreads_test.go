@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -279,7 +280,7 @@ func shValidate(list []scenariotest.Expect) error {
 			return fmt.Errorf("unknown read %q: the spec has no such read", e.Read)
 		}
 		if e.Read == "choice_offered" && e.Picks == 0 {
-			return fmt.Errorf("read choice_offered: the entry must say its picks")
+			return errors.New("read choice_offered: the entry must say its picks")
 		}
 		for name, set := range shSet(e) {
 			if set && !slices.Contains(allowed, name) {

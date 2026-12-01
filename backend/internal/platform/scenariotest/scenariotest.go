@@ -101,7 +101,7 @@ type Expect struct {
 	// Gained says the read is present in the case and absent in the contrast, Lost the reverse.
 	Gained *bool `json:"gained"`
 	Lost   *bool `json:"lost"`
-	// Value is the case's own value: a JSON number or string.
+	// Value is the case's own value: a JSON number, string or bool.
 	Value json.RawMessage `json:"value"`
 }
 
