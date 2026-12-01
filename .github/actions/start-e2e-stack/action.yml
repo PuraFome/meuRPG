@@ -4,6 +4,8 @@
 # The stack starts in the background while Node, the dependencies and Chromium install, and the last step waits for it:
 # the stack needs none of them.
 # With `chromium: "false"` the action installs no Chromium.
+# With `browser-cache` Chromium and its system packages come from a cache that only `main` writes (docs/ci.md, "Browsers
+# from a cache").
 # With `database-artifact` it restores the migrated database instead of migrating.
 # The action names the compose files once (the outputs `compose-file` and `database-dir`): a later step that runs
 # `docker compose` takes them as COMPOSE_FILE and E2E_DB_DIR, so it uses the files the stack started with, and none of
@@ -27,6 +29,9 @@ inputs:
   chromium:
     description: Set to "false" to skip the Chromium install, for a job that runs no Chromium. "true" (the default) installs it.
     default: "true"
+  browser-cache:
+    description: 'Set to "restore" to install Chromium and its system packages from the cache, or to "save" to also save the cache on a miss; only a job on main passes "save". Empty (the default) uses no cache, for the workflows that run refs that are not main''s.'
+    default: ""
 outputs:
   compose-file:
     description: The compose files of the stack, as a COMPOSE_FILE value (absolute paths).
@@ -103,11 +108,47 @@ runs:
       shell: bash
       run: npm ci --ignore-scripts
 
+    # The key holds what decides the install: the runner image and the Playwright version package-lock.json pins.
+    - name: Key of the Chromium cache
+      id: chromium-key
+      if: ${{ inputs.chromium == 'true' && inputs.browser-cache != '' }}
+      working-directory: ${{ inputs.code-dir }}/e2e
+      shell: bash
+      run: |
+        version="$(node -p 'require("./package-lock.json").packages["node_modules/playwright-core"].version')"
+        echo "prefix=chromium-${ImageOS}-pw${version}-" >>"$GITHUB_OUTPUT"
+        echo "key=chromium-${ImageOS}-pw${version}-${ImageVersion}" >>"$GITHUB_OUTPUT"
+
+    - name: Restore the Chromium cache
+      id: chromium-cache
+      if: ${{ inputs.chromium == 'true' && inputs.browser-cache != '' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ runner.temp }}/chromium-debs
+          ~/.cache/ms-playwright
+        key: ${{ steps.chromium-key.outputs.key }}
+        restore-keys: ${{ steps.chromium-key.outputs.prefix }}
+
     - name: Install Chromium for Playwright
+      # npx runs the Playwright that package-lock.json pins. Without the cache, the folder is empty and the mirror supplies
+      # every package.
       if: ${{ inputs.chromium == 'true' }}
       working-directory: ${{ inputs.code-dir }}/e2e
       shell: bash
-      run: npx playwright install --with-deps chromium
+      env:
+        INSTALL: ${{ github.action_path }}/../../scripts/install-browser.sh
+        DEB_DIR: ${{ runner.temp }}/chromium-debs
+      run: '"$INSTALL" chromium "$DEB_DIR"'
+
+    - name: Save the Chromium cache
+      if: ${{ inputs.chromium == 'true' && inputs.browser-cache == 'save' && steps.chromium-cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ runner.temp }}/chromium-debs
+          ~/.cache/ms-playwright
+        key: ${{ steps.chromium-key.outputs.key }}
 
     - name: Wait for the stack
       # Runs even when an install failed, so the background start never outlives the action.

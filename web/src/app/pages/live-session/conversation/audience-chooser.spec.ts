@@ -12,6 +12,18 @@ const PLAYERS: ChooserPlayer[] = [
 ];
 
 describe('AudienceChooser', () => {
+  // src/styles.scss is not loaded in a unit test, and jsdom resolves var() in computed styles: define the tokens the
+  // shared frame's title uses (the values of styles.scss).
+  beforeEach(() => {
+    document.documentElement.style.setProperty('--mr-font-21', '21px');
+    document.documentElement.style.setProperty('--mr-font-26', '26px');
+  });
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--mr-font-21');
+    document.documentElement.style.removeProperty('--mr-font-26');
+  });
+
   function setup(selected: string[] = [], inSheet = false) {
     const close = vi.fn();
     const data: AudienceData = { players: PLAYERS, selected };
@@ -63,7 +75,7 @@ describe('AudienceChooser', () => {
     const { el, close, click } = setup([], true);
     expect(el.querySelector('.frame__handle')).toBeNull();
     const title = el.querySelector('h2') as HTMLElement;
-    expect(getComputedStyle(title).fontSize).toBe('var(--mr-font-21)');
+    expect(getComputedStyle(title).fontSize).toBe('21px');
     expect(getComputedStyle(title).lineHeight).toBe('26px');
     const closer = el.querySelector('.frame__close') as HTMLButtonElement;
     expect(closer.getAttribute('aria-label')).toBe('Fechar');
@@ -74,9 +86,7 @@ describe('AudienceChooser', () => {
 
   it('as a dialog it keeps the shared frame look', () => {
     const { el } = setup();
-    expect(getComputedStyle(el.querySelector('h2') as HTMLElement).fontSize).not.toBe(
-      'var(--mr-font-21)',
-    );
+    expect(getComputedStyle(el.querySelector('h2') as HTMLElement).fontSize).toBe('26px');
     expect(el.querySelector('.frame__close')?.getAttribute('aria-label')).toBe('Fechar');
   });
 

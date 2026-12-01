@@ -7750,7 +7750,10 @@ async function scanPickLists(browser: Browser, colorScheme: 'light' | 'dark', wi
     // That answer no longer offers the smiths' tools, so the editor takes the pick back, and the refusal with it.
     // The test holds every such request from the pick's own answer on.
     // It checks the refusal and scans the screen, then lets the requests through and checks what follows.
-    const choicesRead = page.waitForResponse(/PreviewChoices/);
+    // The wait is for the answer to the draft with the pick.
+    // An answer to an earlier ask can still arrive, and the page drops it.
+    // The notice needs the page to hold an answer with the pick before the master's change.
+    const choicesRead = page.waitForResponse((res) => /PreviewChoices/.test(res.url()) && (res.request().postData() ?? '').includes('#tool=proficiency:smiths-tools"'));
     await toolCard.getByRole('radio', { name: /Ferramentas de ferreiro/ }).click();
     await choicesRead;
     let releaseReRead: () => void = () => undefined;
