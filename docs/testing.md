@@ -99,6 +99,7 @@ A named field replaces the setup's whole, and `choices` is replaced key by key.
 A contrast key that is no setup or `choices` field, `null` included, fails the parse.
 So does a contrast whose setup equals the case's.
 A case whose two builds and level-up targets are equal fails, though their setups differ on paper.
+An ability bonus of 0, an item bonus of 0, a weapon mark with no flag and an owner with no pick count as absent there.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
@@ -137,19 +138,22 @@ A `hint` entry covers only the target it names, and one with no target covers a 
 A `choice_offered` entry must name its `picks`.
 A selector with a closed set (an ability, a `which`, a `kind`, a hint's mode, a count's shape) refuses a value outside it.
 A `weapon` or `ammunition` entry names a line that one side holds, and a `skill` entry a skill of the sheet.
-A spell, language, sense, skill, granted spell, class, damage type or source key must name an entry of the content.
-Flag, resource, issue and hint target keys are not checked: the rules package keeps no list of them.
+A spell, language, skill, granted spell, class or damage type key must name a content entry of its own kind.
+A sense or source key must name an entry of the content.
+A flag must be one of the effects' flags.
+Resource, issue and hint target keys are not checked: the rules package keeps no list of them.
 A `LevelUpOptions` error on the case's side fails the case.
 
 Each scenario is proved by its contrast.
 The test also derives the case with `Content.WithoutEffectsOf(row)` and prints whether a read moved.
+A level-up that fails on either side of that removal moves no `level_up` read.
 A row where none moves is proved by its contrast alone.
 
 A row of the manifest whose scenario passes is `runs`, with the runner as its `proof`.
 `TestScenariosTieToManifest` reads the sheet and the item scenarios.
 It fails for a scenario whose row is no manifest row.
 It fails for a `runs` row that names `TestSheetScenarios` or `TestItemScenarios` and has no file of that runner.
-It fails when no `runs` row names a runner.
+It fails when no `runs` row names `TestSheetScenarios`, or none names `TestItemScenarios`.
 
 ## Integration tests
 
