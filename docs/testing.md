@@ -101,7 +101,8 @@ So does a contrast whose setup equals the case's.
 A case whose two builds and level-up targets are equal fails, though their setups differ on paper.
 An ability bonus of 0, an item bonus of 0, a weapon mark with no flag and an owner with no pick count as absent there.
 So do a mark on a weapon the build does not carry and an item bonus on gear it does not list.
-So does the order of the weapons, feats, skills, expertise, cantrips, known spells and prepared spells.
+So does the order of the weapons, feats, skills, expertise, cantrips and prepared spells, and the order of the marks and item bonuses across weapons.
+The known spells keep their order: the Magical Secrets of a bard go to the off-list spells in the order of the list.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
