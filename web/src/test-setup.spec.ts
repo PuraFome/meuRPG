@@ -34,6 +34,25 @@ describe('the global test setup', () => {
     expect(new Date().getFullYear()).toBeGreaterThan(2000);
   });
 
+  it('lets a test focus an element and change a style on a fake clock', () => {
+    vi.useFakeTimers();
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    field.style.color = 'red';
+    expect(getComputedStyle(field).color).toBeTypeOf('string');
+    field.style.color = 'blue';
+    field.remove();
+  });
+
+  it('gives the next test a requestAnimationFrame that still fires', async () => {
+    // Without the fix the frame never comes and the test ends on its own timeout.
+    const frame = await new Promise<boolean>((resolve) =>
+      requestAnimationFrame(() => resolve(true)),
+    );
+    expect(frame).toBe(true);
+  });
+
   it('gives the next test a fresh one', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.calls).toHaveLength(0);
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();

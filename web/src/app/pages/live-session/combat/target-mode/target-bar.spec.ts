@@ -32,6 +32,19 @@ function mount(variant: 'bar' | 'card', darts = false) {
 }
 
 describe('TargetBar on a phone', () => {
+  // jsdom's window is 1024 px wide, where target-bar.ts hides the phone bar (`min-width: 1024px`): keep its host displayed.
+  let phoneStyle: HTMLStyleElement;
+
+  beforeEach(() => {
+    phoneStyle = document.createElement('style');
+    phoneStyle.textContent = '.bar { display: block !important; }';
+    document.head.appendChild(phoneStyle);
+  });
+
+  afterEach(() => {
+    phoneStyle.remove();
+  });
+
   it('says why a tapped creature cannot be the target in its hint line', async () => {
     const { fixture, el, mode } = mount('bar');
     mode.note.set({ id: 'g2', text: 'Goblin 2: fora de alcance' });
