@@ -25,7 +25,7 @@ on:
       - ".github/scripts/e2e-shards.mjs"
       - ".github/scripts/e2e-list-reporter.mjs"
       - ".github/scripts/playwright-report.mjs"
-      - ".github/scripts/install-webkit.sh"
+      - ".github/scripts/install-browser.sh"
       - ".github/actions/build-e2e-images/**"
       - ".github/actions/start-e2e-stack/**"
       - ".github/actions/go-modules/**"
@@ -95,7 +95,7 @@ jobs:
         if: env.DIFF == 'true'
         uses: ./.github/actions/select
         with:
-          pattern: '^(backend/|proto/|web/|e2e/|deploy/local/|\.dockerignore$|Makefile$|\.github/workflows/e2e\.yml$|\.github/scripts/(e2e-no-retries\.sh|e2e-shards\.mjs|e2e-list-reporter\.mjs|playwright-report\.mjs|install-webkit\.sh)$|\.github/actions/(build-e2e-images|start-e2e-stack|go-modules)/|\.node-version$)'
+          pattern: '^(backend/|proto/|web/|e2e/|deploy/local/|\.dockerignore$|Makefile$|\.github/workflows/e2e\.yml$|\.github/scripts/(e2e-no-retries\.sh|e2e-shards\.mjs|e2e-list-reporter\.mjs|playwright-report\.mjs|install-browser\.sh)$|\.github/actions/(build-e2e-images|start-e2e-stack|go-modules)/|\.node-version$)'
           ignore-md: "true"
 
       - name: Are the accessibility shards selected
@@ -281,7 +281,8 @@ jobs:
 
       # The images and the local stack (compose.ci.yaml keeps CockroachDB in memory; compose.ci-images.yaml points the
       # services at the loaded images, --no-build), started in the background while Node, the e2e dependencies (no
-      # install scripts) and Chromium for the exact @playwright/test version the lockfile pins install.
+      # install scripts) and Chromium for the exact @playwright/test version the lockfile pins install. Chromium and its
+      # system packages come from a cache (docs/ci.md, "Browsers from a cache"); only the fresh shard on main writes it.
       - name: Note when the shard's setup starts
         id: setup
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -294,6 +295,7 @@ jobs:
           # The `fresh` shard migrates from an empty database; the others restore the one the `database` job migrated.
           database-artifact: ${{ !matrix.fresh && 'e2e-database' || '' }}
           npm-cache: npm
+          browser-cache: ${{ github.ref == 'refs/heads/main' && matrix.fresh && 'save' || 'restore' }}
 
       - name: Type-check the tests
         working-directory: e2e
@@ -400,7 +402,7 @@ jobs:
   # The mobile smoke (e2e/tests/mobile-smoke.spec.ts) on WebKit and on an iPhone, and the stale-tab recovery spec
   # (e2e/tests/chunk-reload.spec.ts) on WebKit; Chrome runs them in the shards. The shards install only Chromium, so the
   # default config has no WebKit project: e2e/playwright.mobile.config.ts has them for these specs. The job installs
-  # only WebKit, from a cache (.github/scripts/install-webkit.sh).
+  # only WebKit, from a cache (.github/scripts/install-browser.sh).
   # WebKit keeps no Secure cookie over http, so the job serves the stack on https://localhost:8443
   # through e2e/tls-front.mjs, with a certificate made here.
   mobile:
@@ -429,7 +431,7 @@ jobs:
           chromium: "false"
 
       # The WebKit packages and browser come from a cache, so the job does not depend on a package mirror on each run
-      # (docs/ci.md, "The mobile job"). The key holds the Playwright version package-lock.json pins and the runner image.
+      # (docs/ci.md, "Browsers from a cache"). The key holds the Playwright version package-lock.json pins and the runner image.
       - name: Key of the WebKit cache
         id: webkit-key
         working-directory: e2e
@@ -453,9 +455,9 @@ jobs:
         working-directory: e2e
         env:
           DEB_DIR: ${{ runner.temp }}/webkit-debs
-        run: ../.github/scripts/install-webkit.sh "$DEB_DIR"
+        run: ../.github/scripts/install-browser.sh webkit "$DEB_DIR"
 
-      # Only main writes the cache (docs/ci.md, "The mobile job"); a ref that is not main never does.
+      # Only main writes the cache (docs/ci.md, "Browsers from a cache"); a ref that is not main never does.
       - name: Save the WebKit cache
         if: ${{ github.ref == 'refs/heads/main' && steps.webkit-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

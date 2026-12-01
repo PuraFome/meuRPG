@@ -255,6 +255,7 @@ The `e2e` workflow runs the Playwright suite against the local stack.
   ```
 
 - Each shard starts the stack in the background (the composite action `start-e2e-stack`) while it installs Node, the e2e dependencies and Chromium, which the stack does not need.
+  Chromium comes from a cache ([Browsers from a cache](#browsers-from-a-cache)).
   The stack starts from `compose.yaml`, `compose.ci.yaml` (it keeps the database in memory and lets it BACKUP and RESTORE to a folder), `compose.ci-images.yaml` (it points at the loaded images) and, when the database is restored, `compose.ci-db.yaml` (it mounts the folder of the backup).
   The action returns that list as `compose-file` and the folder as `database-dir`; a later step that runs `docker compose` sets them as `COMPOSE_FILE` and `E2E_DB_DIR`, so it never uses fewer files than the start did.
   The last step of the action waits for it, and a stack that fails to start fails the job with its log.
@@ -270,13 +271,23 @@ The stale-tab recovery depends on the engine's own error message, so the shards 
 The job starts its own stack (restoring the backup of the `database` job), makes a certificate with `openssl`, starts `e2e/tls-front.mjs` and runs the config over `https://localhost:8443`, with `E2E_TLS_CA` set to that certificate for the readiness probe.
 It is https because Playwright's WebKit on Linux drops every `Secure` cookie over http, and the app's cookies are all `Secure` (see [Testing](testing.md#end-to-end-tests-playwright)).
 The job installs WebKit for the Playwright version `e2e/package-lock.json` pins, and no Chromium.
-The WebKit browser and its system packages come from a cache, keyed by the Playwright version and the runner image.
-Every ref restores the cache, and only `main` writes it.
-The job installs from the cache, with no mirror, when the cache holds every package Playwright lists.
-Otherwise the mirror supplies what is missing, and the next run on `main` caches it.
+WebKit comes from a cache ([Browsers from a cache](#browsers-from-a-cache)).
 The stack takes its public origin from `E2E_PUBLIC_ORIGIN` (the OIDC redirect address of the API and devidp), `http://localhost:8080` when unset.
 The job runs beside the shards, so it lengthens the e2e run only if it ends after the slowest shard.
 The job is in the `report` job's `needs`.
+
+### Browsers from a cache
+
+The `e2e` shards take Chromium, and the mobile job WebKit, from a cache, so a slow package mirror does not fail them.
+`.github/scripts/install-browser.sh <chromium|webkit> <deb-dir>` installs the browser and its system packages.
+The cache holds the browser (`~/.cache/ms-playwright`) and the `.deb` files of its system packages.
+Its key is the browser, the runner image (`ImageOS`, `ImageVersion`) and the Playwright version `e2e/package-lock.json` pins: what decides the install.
+Every ref of `e2e` restores the cache, and only `main` writes it: a branch's run can never change what `main` installs.
+Of the shards, only the fresh one writes it, so a run on `main` uploads the Chromium cache once.
+A shard or job installs from the cache, with no mirror, when the cache holds every package Playwright lists.
+Otherwise the mirror supplies what is missing, and the next run on `main` caches it.
+The log line `chromium system packages: from the cache` (or `webkit ...`) shows a hit, `... from the mirror` a miss.
+`repeat-changed`, `flake-check` and `nightly-hunt` use no cache: they install Chromium from the mirror.
 
 ### The final gate
 
