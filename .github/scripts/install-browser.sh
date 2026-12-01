@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installs WebKit for the Playwright version e2e/package-lock.json pins, with its system packages, and does not
-# depend on a package mirror when the cache has them.
+# Installs one Playwright browser for the Playwright version e2e/package-lock.json pins, with its system packages,
+# and does not depend on a package mirror when the cache has them.
 #
-#   install-webkit.sh <deb-dir>     run from e2e/
+#   install-browser.sh <chromium|webkit> <deb-dir>     run from e2e/
 #
 # <deb-dir> holds the .deb files the cache restores. The packages in it that are not installed yet are installed
 # from there with dpkg, with no `apt-get update` unless dpkg fails. A cached file never replaces a package that is already installed.
@@ -10,7 +10,16 @@
 # <deb-dir>, so the job saves them to the cache. The script prints which path it took.
 set -euo pipefail
 
-deb_dir="${1:?usage: install-webkit.sh <deb-dir>}"
+usage="usage: install-browser.sh <chromium|webkit> <deb-dir>"
+browser="${1:?$usage}"
+deb_dir="${2:?$usage}"
+case "$browser" in
+  chromium | webkit) ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac
 
 SUDO=
 [ "$(id -u)" = 0 ] || SUDO=sudo
@@ -40,19 +49,19 @@ if [ "${#todo[@]}" -gt 0 ]; then
 fi
 
 # Playwright lists what is missing and exits non-zero when something is.
-if npx playwright install-deps --dry-run webkit; then
-  echo "WebKit system packages: from the cache"
+if npx playwright install-deps --dry-run "$browser"; then
+  echo "$browser system packages: from the cache"
 else
-  echo "WebKit system packages: from the mirror"
+  echo "$browser system packages: from the mirror"
   # Keep what apt downloads in <deb-dir>, readable by the user that saves the cache.
-  $SUDO tee /etc/apt/apt.conf.d/99webkit-cache >/dev/null <<CONF
+  $SUDO tee "/etc/apt/apt.conf.d/99$browser-cache" >/dev/null <<CONF
 Binary::apt::APT::Keep-Downloaded-Packages "true";
 APT::Keep-Downloaded-Packages "true";
 Dir::Cache::Archives "$deb_dir";
 CONF
-  npx playwright install-deps webkit
+  npx playwright install-deps "$browser"
   $SUDO chmod -R a+rX "$deb_dir"
   $SUDO chown -R "$(id -u):$(id -g)" "$deb_dir"
 fi
 
-npx playwright install webkit
+npx playwright install "$browser"
