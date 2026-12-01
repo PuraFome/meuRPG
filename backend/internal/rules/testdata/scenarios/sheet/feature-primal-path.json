@@ -1,0 +1,32 @@
+{
+  "row": "feature:primal-path",
+  "rule": "A barbarian with no path who reaches level 3 must choose one, so the next level up is a subclass level.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:barbarian",
+        "level": 2
+      }
+    ],
+    "race": "race:human",
+    "level_up_to": "class:barbarian"
+  },
+  "contrast": {
+    "setup": {
+      "level_up_to": "class:fighter"
+    },
+    "why": "the same level 2 barbarian whose next level is a first fighter level, so the barbarian does not reach 3"
+  },
+  "expect": [
+    {
+      "read": "level_up",
+      "which": "subclass_due",
+      "gained": true
+    }
+  ],
+  "unread": [
+    "the path's own features at 3rd, 6th, 10th and 14th level (no read)",
+    "which path is chosen (the subclass is not a choice on the sheet)"
+  ],
+  "notes": "Per the vocabulary, a barbarian's subclass is due at level 3, when the class reaches that level with no subclass. The case's next level goes to the barbarian, which reaches 3 with none: due. The contrast's goes to the fighter; a first level in a new class is its level 1, and the fighter's subclass is due at 3, so nothing is due. Both sides meet the multiclass minimums (barbarian Strength 13, fighter Strength or Dexterity 13: Str 15+1 = 16). Nothing else changes."
+}

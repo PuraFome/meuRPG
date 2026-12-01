@@ -1,0 +1,56 @@
+{
+  "row": "feature:ki",
+  "rule": "From monk level 2 the monk has ki points equal to the monk level; at level 1 there are none.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:monk",
+        "level": 2
+      }
+    ],
+    "race": "race:human"
+  },
+  "contrast": {
+    "setup": {
+      "classes": [
+        {
+          "class": "class:monk",
+          "level": 1
+        }
+      ]
+    },
+    "why": "the same monk one level earlier, before Ki"
+  },
+  "expect": [
+    {
+      "read": "count_total",
+      "count": "resource:ki",
+      "value": 2
+    },
+    {
+      "read": "hit_points_max",
+      "delta": 7
+    },
+    {
+      "read": "count_total",
+      "count": "hit_dice:d8",
+      "delta": 1
+    },
+    {
+      "read": "speed",
+      "kind": "walk",
+      "delta": 10
+    },
+    {
+      "read": "hint",
+      "mode": "note",
+      "source": "feature:ki",
+      "gained": true
+    }
+  ],
+  "unread": [
+    "the three ki features known (Flurry of Blows, Patient Defense, Step of the Wind) and what a ki point buys",
+    "ki is unavailable once spent until a short or long rest, and the 30 minutes of meditation (play's, not the sheet's)"
+  ],
+  "notes": "The Monk table gives Ki Points: level 1 none, level 2 two, so the case value is 2 (the contrast's 1st-level entry is 'none', hence `value`; a delta of 2 is the same). The level change also brings: HP, d8 average 5, Con 13+1 = 14 (mod +2), delta 5 + 2 = 7; one more d8 hit die; +10 ft walk from Unarmored Movement at level 2 (SRD 5.1's Monk, Unarmored Movement). The proficiency bonus is +2 at both levels. Armor class is unchanged (the Unarmored Defense inputs are the same). The subclass is not due until 3. Open skill picks are shared. Reminders on the case only, each a note with no target: `feature:ki`, which the rule calls for (the ki save DC is a number no read shows); Flurry of Blows, Patient Defense and Step of the Wind are actions, which play offers."
+}

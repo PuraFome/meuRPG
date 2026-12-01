@@ -1,0 +1,55 @@
+{
+  "row": "feature:bonus-proficiency",
+  "rule": "A Life domain cleric chosen at level 1 is proficient with heavy armor, so wearing it raises no armor proficiency problem.",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:cleric",
+        "level": 1,
+        "subclass": "subclass:life"
+      }
+    ],
+    "race": "race:human",
+    "armor": "equipment:chain-mail"
+  },
+  "contrast": {
+    "setup": {
+      "classes": [
+        {
+          "class": "class:cleric",
+          "level": 1
+        }
+      ]
+    },
+    "why": "the same cleric in the same chain mail with no domain, so with only the cleric's light and medium armor"
+  },
+  "expect": [
+    {
+      "read": "issue",
+      "code": "armor_proficiency",
+      "lost": true
+    },
+    {
+      "read": "spell",
+      "key": "spell:bless",
+      "prepared": true,
+      "gained": true
+    },
+    {
+      "read": "spell",
+      "key": "spell:cure-wounds",
+      "prepared": true,
+      "gained": true
+    },
+    {
+      "read": "hint",
+      "mode": "note",
+      "source": "feature:disciple-of-life",
+      "gained": true
+    }
+  ],
+  "unread": [
+    "the penalty's own effects in play (disadvantage on Strength and Dexterity rolls and attacks, no spellcasting), which the contrast's `armor_proficiency` issue stands for"
+  ],
+  "notes": "Chain mail is heavy armor. A cleric's own armor proficiency (light, medium, shields: SRD 5.1's Cleric) lacks it, so the contrast has an armor_proficiency issue. Armor class does not change (16 at 10 base for chain mail, the same on both sides, with the default Str 15+1 = 16 above the Str 13 requirement). Removing the domain also removes its level 1 domain spells so those are listed as differences of the contrast, not of this feature. Reminders on the case only, each a note with no target: `feature:disciple-of-life`, which the rule calls for (it changes the hit points a healing spell restores, which no read shows). The lifted armor penalty calls for none: the contrast's `armor_proficiency` issue shows it."
+}

@@ -1,0 +1,33 @@
+{
+  "row": "trait:dwarven-toughness",
+  "rule": "A hill dwarf's hit point maximum is 1 higher, and 1 higher again for each level gained (1 per level in total).",
+  "setup": {
+    "classes": [
+      {
+        "class": "class:fighter",
+        "level": 2
+      }
+    ],
+    "race": "race:dwarf",
+    "subrace": "subrace:hill-dwarf"
+  },
+  "contrast": {
+    "setup": {
+      "subrace": null
+    },
+    "why": "the same level-2 dwarf without the Hill Dwarf subrace, so without the trait"
+  },
+  "expect": [
+    {
+      "read": "hit_points_max",
+      "delta": 2
+    },
+    {
+      "read": "ability_score",
+      "ability": "wis",
+      "delta": 1
+    }
+  ],
+  "unread": [],
+  "notes": "Level 2 so the per-level part shows: +1 at level 1, +1 for the second level, delta 2. Fighter d10: level 1 is 10 + Con mod, level 2 is 6 + Con mod. Dwarf Con 13+2 = 15, mod +2, on both sides. Case HP = 12 + 8 + 2 = 22; contrast = 20. Removing the subrace also removes the Hill Dwarf Wisdom +1 (the Hill Dwarf's text), so ability_score wis is listed: 10 to 11 in the case, same modifier (0) on both sides, so no save, skill or passive changes. The dwarf's other traits are shared. The remaining choices (skills, fighting style) are open and shared."
+}

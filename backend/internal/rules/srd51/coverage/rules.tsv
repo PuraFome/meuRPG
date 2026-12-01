@@ -225,7 +225,7 @@ rule:warlock-pact-slots-short-rest	wrong	issue=1238
 rule:warlock-spell-swap	by-design	rule=RN-12
 rule:weapon-range	wrong	issue=1165
 rule:weapon-without-proficiency	claimed
-rule:wizard-cantrips-known	claimed
+rule:wizard-cantrips-known	runs	proof=TestSheetScenarios
 rule:wizard-preparing-spells	by-design	rule=RN-01
 rule:wizard-ritual-casting	wrong	issue=1153
 rule:wizard-spellbook	silent	issue=968
