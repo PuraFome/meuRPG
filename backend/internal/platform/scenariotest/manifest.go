@@ -1,6 +1,7 @@
 package scenariotest
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -90,4 +91,36 @@ func hasString(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// LoadRows reads the row of every *.json file of the directory and nothing else. It is for the scenario
+// files of another runner, whose other fields have a format of their own.
+func LoadRows(dir string) ([]File, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("no scenario file in %s", dir)
+	}
+	sort.Strings(paths)
+	files := make([]File, 0, len(paths))
+	for _, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		var head struct {
+			Row string `json:"row"`
+		}
+		name := strings.TrimSuffix(filepath.Base(p), ".json")
+		if err := json.Unmarshal(raw, &head); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if head.Row == "" {
+			return nil, fmt.Errorf("%s: no row", name)
+		}
+		files = append(files, File{Name: name, Row: head.Row})
+	}
+	return files, nil
 }

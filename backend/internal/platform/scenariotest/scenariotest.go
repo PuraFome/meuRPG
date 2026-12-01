@@ -16,6 +16,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -217,47 +219,108 @@ func buildScenario(name string, r rawScenario) (Scenario, error) {
 	if s.Setup, err = decodeSetup(r.Setup); err != nil {
 		return s, fmt.Errorf("setup: %w", err)
 	}
-	if s.Contrast, err = decodeSetup(Merge(r.Setup, r.Contrast.Setup)); err != nil {
+	merged, err := Merge(r.Setup, r.Contrast.Setup)
+	if err != nil {
+		return s, fmt.Errorf("contrast: %w", err)
+	}
+	if s.Contrast, err = decodeSetup(merged); err != nil {
+		return s, fmt.Errorf("contrast: %w", err)
+	}
+	if reflect.DeepEqual(s.Setup, s.Contrast) {
+		return s, errors.New("contrast: the contrast changes nothing of the setup")
+	}
+	if err := checkScores(s.Setup); err != nil {
+		return s, fmt.Errorf("setup: %w", err)
+	}
+	if err := checkScores(s.Contrast); err != nil {
 		return s, fmt.Errorf("contrast: %w", err)
 	}
 	return s, checkExpects(s)
 }
 
-// Merge returns the setup with the contrast over it: a field the contrast names replaces the setup's whole,
-// except choices, which are replaced key by key; null removes a field. Neither argument is changed.
-func Merge(setup, contrast map[string]any) map[string]any {
-	out := make(map[string]any, len(setup))
-	for k, v := range setup {
-		out[k] = v
+// abilities are the six keys of scores and ability bonuses.
+var abilities = []string{"str", "dex", "con", "int", "wis", "cha"}
+
+// checkScores refuses a score or ability bonus outside the six abilities, and a scores map that leaves one out.
+func checkScores(s Setup) error {
+	for k := range s.Scores {
+		if !slices.Contains(abilities, k) {
+			return fmt.Errorf("scores: %q is no ability", k)
+		}
 	}
-	for k, v := range contrast {
-		switch {
-		case v == nil:
-			delete(out, k)
-		case k == "choices":
-			out[k] = mergeChoices(out[k], v)
-		default:
-			out[k] = v
+	if s.Scores != nil && len(s.Scores) != len(abilities) {
+		return fmt.Errorf("scores: want all of %s, got %d", strings.Join(abilities, ", "), len(s.Scores))
+	}
+	for k := range s.Choices.AbilityBonuses {
+		if !slices.Contains(abilities, k) {
+			return fmt.Errorf("ability_bonuses: %q is no ability", k)
+		}
+	}
+	return nil
+}
+
+// jsonFields lists the JSON names of the fields of a struct type.
+func jsonFields(t reflect.Type) []string {
+	var out []string
+	for i := 0; i < t.NumField(); i++ {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" {
+			out = append(out, name)
 		}
 	}
 	return out
 }
 
-func mergeChoices(base, over any) any {
+// Merge returns the setup with the contrast over it: a field the contrast names replaces the setup's whole,
+// except choices, which are replaced key by key; null removes a field. A key that is no field of a setup (or
+// of its choices) is an error, null or not. Neither argument is changed.
+func Merge(setup, contrast map[string]any) (map[string]any, error) {
+	out := make(map[string]any, len(setup))
+	for k, v := range setup {
+		out[k] = v
+	}
+	fields := jsonFields(reflect.TypeOf(Setup{}))
+	for k, v := range contrast {
+		if !slices.Contains(fields, k) {
+			return nil, fmt.Errorf("the contrast names %q, which is no field of a setup", k)
+		}
+		switch {
+		case v == nil:
+			delete(out, k)
+		case k == "choices":
+			merged, err := mergeChoices(out[k], v)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = merged
+		default:
+			out[k] = v
+		}
+	}
+	return out, nil
+}
+
+func mergeChoices(base, over any) (any, error) {
 	b, _ := base.(map[string]any)
 	o, ok := over.(map[string]any)
 	if !ok {
-		return over
+		return over, nil
 	}
-	out := Merge(b, map[string]any{})
+	out := make(map[string]any, len(b))
+	for k, v := range b {
+		out[k] = v
+	}
+	fields := jsonFields(reflect.TypeOf(Choices{}))
 	for k, v := range o {
+		if !slices.Contains(fields, k) {
+			return nil, fmt.Errorf("the contrast names choices.%s, which is no field of the choices", k)
+		}
 		if v == nil {
 			delete(out, k)
 		} else {
 			out[k] = v
 		}
 	}
-	return out
+	return out, nil
 }
 
 // ModeName returns the mode of an entry; it is the only one when the entry is valid.
