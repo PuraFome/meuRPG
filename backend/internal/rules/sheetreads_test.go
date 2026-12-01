@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -31,6 +32,17 @@ func (s shSnap) add(read, key string, val any) {
 
 func (s shSnap) addSub(read, key, sub string, val any) {
 	s[read+"/"+key] = shEntry{Read: read, Key: key, Sub: sub, Val: val}
+}
+
+// addUnion keeps, under one id, the sorted union of every list given for it: two entries of one id do not
+// overwrite each other.
+func (s shSnap) addUnion(read, key string, vals []string) {
+	all := slices.Clone(vals)
+	if old, ok := s[read+"/"+key]; ok && old.Val != "" {
+		all = append(all, strings.Split(old.Val.(string), ",")...)
+	}
+	sort.Strings(all)
+	s.add(read, key, strings.Join(slices.Compact(all), ","))
 }
 
 const shUnlimitedResource = 99
@@ -154,17 +166,13 @@ func shSpells(s shSnap, d Derived) {
 
 func shLists(s shSnap, c *Content, d Derived) {
 	for _, r := range c.Resistances(d) {
-		kinds := slices.Clone(r.DamageTypes)
-		sort.Strings(kinds)
-		s.add("resistance", shResistanceKey(r), strings.Join(kinds, ","))
+		s.addUnion("resistance", shResistanceKey(r), r.DamageTypes)
 	}
 	for _, ci := range c.ConditionImmunities(d) {
-		conds := slices.Clone(ci.Conditions)
-		sort.Strings(conds)
-		s.add("condition_immunity", ci.Source, strings.Join(conds, ","))
+		s.addUnion("condition_immunity", ci.Source, ci.Conditions)
 	}
 	for _, dr := range d.DamageReductions {
-		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical)+"|"+strconv.Itoa(dr.Amount), dr.Amount)
+		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical), dr.Amount)
 	}
 	for _, f := range d.Flags {
 		s.add("flag", f, true)
@@ -272,12 +280,49 @@ func shSet(e scenariotest.Expect) map[string]bool {
 	}
 }
 
-// shValidate refuses a read the runner does not know and a selector the read does not take.
+var shAbilityNames = []string{"str", "dex", "con", "int", "wis", "cha", "all"}
+
+// shClosed are the values each closed selector may take; an empty value is allowed only where it is listed.
+var shClosed = map[string]map[string][]string{
+	"weapon":         {"which": {"attack_bonus", "damage_dice", "damage_flat", "versatile_dice", "damage_type"}},
+	"passive":        {"which": {"perception", "investigation", "insight"}},
+	"level_up":       {"which": {"subclass_due", "ability_score_improvement"}},
+	"spellcasting":   {"which": {"", "attack_bonus", "save_dc"}},
+	"weapon_attack":  {"which": {"melee", "ranged"}},
+	"weapon_damage":  {"which": {"melee", "ranged"}},
+	"speed":          {"kind": shSpeedKinds},
+	"choice_offered": {"kind": {"options", "abilities", "enemy", "language", "spells"}},
+	"saving_throw":   {"ability": shAbilityNames},
+	"ability_score":  {"ability": shAbilityNames},
+	"hint":           {"mode": {"", "advantage", "disadvantage", "bonus", "note"}},
+}
+
+var shCountShape = regexp.MustCompile(`^(resource:.+|hit_dice:d[0-9]+|spell_slots:[1-9]|pact_slots|pact_slot_level)$`)
+
+// shClosedProblem returns what is wrong with a closed selector of the entry, or "".
+func shClosedProblem(e scenariotest.Expect) string {
+	values := map[string]string{"which": e.Which, "kind": e.Kind, "ability": e.Ability, "mode": e.Mode}
+	for name, allowed := range shClosed[e.Read] {
+		if !slices.Contains(allowed, values[name]) {
+			return fmt.Sprintf("read %s: %s %q is none of %s", e.Read, name, values[name], strings.Join(allowed, ", "))
+		}
+	}
+	if e.Read == "count_total" && !shCountShape.MatchString(e.Count) {
+		return fmt.Sprintf("read count_total: count %q is not resource:<key>, hit_dice:d<N>, spell_slots:<1-9>, pact_slots or pact_slot_level", e.Count)
+	}
+	return ""
+}
+
+// shValidate refuses a read the runner does not know, a selector the read does not take and a closed
+// selector set outside its values.
 func shValidate(list []scenariotest.Expect) error {
 	for _, e := range list {
 		allowed, ok := shSelectors[e.Read]
 		if !ok {
 			return fmt.Errorf("unknown read %q: the spec has no such read", e.Read)
+		}
+		if msg := shClosedProblem(e); msg != "" {
+			return errors.New(msg)
 		}
 		if e.Read == "choice_offered" && e.Picks == 0 {
 			return errors.New("read choice_offered: the entry must say its picks")
@@ -391,7 +436,7 @@ func shPresent(s shSnap, id string) bool {
 func shCheck(e scenariotest.Expect, with, without shSnap) (problems, covered []string) {
 	ids := shIDs(e, with, without)
 	if len(ids) == 0 {
-		if e.ModeName() == "value" && shWantsEmpty(e) {
+		if e.ModeName() == "value" && shWantsEmpty(e) && e.Read != "weapon" {
 			return nil, nil
 		}
 		return []string{fmt.Sprintf("expect %s %s: no such read on either side", e.Read, shSelectorText(e))}, nil

@@ -24,7 +24,7 @@ func shProbe(t *testing.T, c *Content) (Build, Derived) {
 	d.Spellcasting = []Spellcasting{{Class: "class:wizard", SaveDC: 12, AttackBonus: 4}}
 	d.GrantedSpells = []GrantedSpell{{Spell: SpellEntry{Key: "spell:g"}, Source: "trait:g"}}
 	d.Flags = []string{"flag"}
-	d.DamageReductions = []DamageReduction{{Source: "s", Amount: 1}, {Source: "s", Amount: 2}}
+	d.DamageReductions = []DamageReduction{{Source: "s", Amount: 1}}
 	d.Hints = []Hint{{Mode: "bonus", Source: "a", Target: "t", Value: 1}, {Mode: "note", Source: "a", Target: "u"}}
 	d.Resources = []Resource{{Key: "r", Max: 1}}
 	d.SpellSlots = []int{1}
@@ -231,6 +231,182 @@ func TestSheetScenarioRunnerRefusesAWrongExpect(t *testing.T) {
 		got := shCompare(covers, with, empty)
 		if (len(got) == 0) != tc.ok {
 			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+func shNum(v float64) *float64 { return &v }
+
+// shOnly compares two snapshots that hold nothing but the ids under test, so that only the expect decides.
+func shOnly(expect scenariotest.Expect, with, without shSnap) []string {
+	return shCompare([]scenariotest.Expect{expect}, with, without)
+}
+
+func TestSheetScenarioExpectChecks(t *testing.T) {
+	t.Parallel()
+	flagOn := func(on bool) shSnap {
+		s := shSnap{}
+		if on {
+			s.add("flag", "f", true)
+		}
+		return s
+	}
+	armor := func(n int) shSnap {
+		s := shSnap{}
+		s.add("armor_class", "", n)
+		return s
+	}
+	reduction := func(n int) shSnap {
+		s := shSnap{}
+		s.add("damage_reduction", "s|false", n)
+		return s
+	}
+	gained, lost := scenariotest.Expect{Read: "flag", Key: "f", Gained: shBool(true)}, scenariotest.Expect{Read: "flag", Key: "f", Lost: shBool(true)}
+	cases := []struct {
+		name          string
+		expect        scenariotest.Expect
+		with, without shSnap
+		ok            bool
+	}{
+		{"gained", gained, flagOn(true), flagOn(false), true},
+		{"gained with the id on both sides", gained, flagOn(true), flagOn(true), false},
+		{"gained with the id on neither side", gained, flagOn(false), flagOn(false), false},
+		{"lost", lost, flagOn(false), flagOn(true), true},
+		{"lost with the id only in the case", lost, flagOn(true), flagOn(false), false},
+		{"lost with the id on both sides", lost, flagOn(true), flagOn(true), false},
+		{"right delta", scenariotest.Expect{Read: "armor_class", Delta: shNum(2)}, armor(14), armor(12), true},
+		{"wrong delta", scenariotest.Expect{Read: "armor_class", Delta: shNum(3)}, armor(14), armor(12), false},
+		{"right delta of a damage reduction", scenariotest.Expect{Read: "damage_reduction", Source: "s", Delta: shNum(2)}, reduction(3), reduction(1), true},
+		{"wrong delta of a damage reduction", scenariotest.Expect{Read: "damage_reduction", Source: "s", Delta: shNum(1)}, reduction(3), reduction(1), false},
+	}
+	for _, tc := range cases {
+		if got := shOnly(tc.expect, tc.with, tc.without); (len(got) == 0) != tc.ok {
+			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+func TestSheetScenarioRefusesAnOpenSelector(t *testing.T) {
+	t.Parallel()
+	g := shBool(true)
+	bad := []scenariotest.Expect{
+		{Read: "weapon", Key: "a", Which: "attack", Gained: g},
+		{Read: "weapon", Key: "a", Gained: g},
+		{Read: "passive", Which: "wisdom", Gained: g},
+		{Read: "level_up", Which: "asi", Gained: g},
+		{Read: "spellcasting", Class: "c", Which: "dc", Gained: g},
+		{Read: "weapon_attack", Which: "any", Gained: g},
+		{Read: "weapon_damage", Which: "", Gained: g},
+		{Read: "speed", Kind: "run", Gained: g},
+		{Read: "choice_offered", Source: "s", Kind: "spell", Picks: 1, Gained: g},
+		{Read: "saving_throw", Ability: "strength", Gained: g},
+		{Read: "ability_score", Ability: "", Gained: g},
+		{Read: "hint", Mode: "warning", Gained: g},
+		{Read: "count_total", Count: "resource", Gained: g},
+		{Read: "count_total", Count: "hit_dice:12", Gained: g},
+		{Read: "count_total", Count: "spell_slots:10", Gained: g},
+		{Read: "count_total", Count: "pact_slots:1", Gained: g},
+		{Read: "count_total", Gained: g},
+	}
+	for _, e := range bad {
+		if err := shValidate([]scenariotest.Expect{e}); err == nil {
+			t.Errorf("%+v: validated", e)
+		}
+	}
+	good := []scenariotest.Expect{
+		{Read: "weapon", Key: "a", Which: "damage_type", Gained: g},
+		{Read: "passive", Which: "insight", Gained: g},
+		{Read: "level_up", Which: "subclass_due", Gained: g},
+		{Read: "spellcasting", Class: "c", Gained: g},
+		{Read: "spellcasting", Class: "c", Which: "save_dc", Gained: g},
+		{Read: "weapon_attack", Which: "ranged", Gained: g},
+		{Read: "speed", Kind: "burrow", Gained: g},
+		{Read: "choice_offered", Source: "s", Kind: "enemy", Picks: 1, Gained: g},
+		{Read: "saving_throw", Ability: "all", Gained: g},
+		{Read: "hint", Source: "s", Gained: g},
+		{Read: "count_total", Count: "resource:ki", Gained: g},
+		{Read: "count_total", Count: "hit_dice:d10", Gained: g},
+		{Read: "count_total", Count: "spell_slots:9", Gained: g},
+		{Read: "count_total", Count: "pact_slot_level", Gained: g},
+	}
+	for _, e := range good {
+		if err := shValidate([]scenariotest.Expect{e}); err != nil {
+			t.Errorf("%+v: %v", e, err)
+		}
+	}
+}
+
+func TestSheetScenarioWeaponKeyMustExist(t *testing.T) {
+	t.Parallel()
+	with := shSnap{}
+	with.add("weapon_dice", "attack:a", "1d6")
+	for key, ok := range map[string]bool{"attack:a": true, "attack:none": false} {
+		e := scenariotest.Expect{Read: "weapon", Key: key, Which: "damage_dice", Value: []byte(`""`)}
+		if key == "attack:a" {
+			e.Value = []byte(`"1d6"`)
+		}
+		// The line that exists is covered by naming it, so only the expect on the key under test decides.
+		covers := []scenariotest.Expect{e, {Read: "weapon", Key: "attack:a", Which: "damage_dice", Value: []byte(`"1d6"`)}}
+		if got := shCompare(covers, with, shSnap{}); (len(got) == 0) != ok {
+			t.Errorf("%s: problems %v, want ok %v", key, got, ok)
+		}
+	}
+}
+
+func TestSheetScenarioFailsWhenTheLevelUpFailsInTheCase(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human", LevelUpTo: "class:nonesuch"}
+	other := base
+	other.Race = "race:dwarf"
+	same := scenariotest.Scenario{Setup: base, Contrast: other, Same: true}
+	// The two sides differ in their speed, so give the contrast no difference to hide behind.
+	other.Race = base.Race
+	other.Armor = "armor:leather"
+	same.Contrast = other
+	got, _ := sheetCaseProblems(c, same)
+	if text := strings.Join(got, "\n"); !strings.Contains(text, "level up to class:nonesuch failed") {
+		t.Errorf("problems %q do not name the failed level up", text)
+	}
+}
+
+func TestSheetScenarioUnionsOneId(t *testing.T) {
+	t.Parallel()
+	s := shSnap{}
+	s.addUnion("resistance", "k", []string{"b", "a"})
+	s.addUnion("resistance", "k", []string{"c", "a"})
+	if got := s["resistance/k"].Val; got != "a,b,c" {
+		t.Errorf("union %v, want a,b,c", got)
+	}
+	s.addUnion("condition_immunity", "k", nil)
+	s.addUnion("condition_immunity", "k", []string{"x"})
+	if got := s["condition_immunity/k"].Val; got != "x" {
+		t.Errorf("union with an empty list %v, want x", got)
+	}
+}
+
+func TestSheetScenarioMovedReadsLeaveOutTheLevelUpError(t *testing.T) {
+	t.Parallel()
+	got := shMovedReads([]string{"speed/walk", "level_up/error", "speed/fly", "hint/x"})
+	if !slices.Equal(got, []string{"hint", "speed"}) {
+		t.Errorf("moved reads %v", got)
+	}
+	if got := shMovedReads([]string{"level_up/error"}); len(got) != 0 {
+		t.Errorf("a level-up error moved %v", got)
+	}
+}
+
+func TestSheetScenarioDeltaOfADamageReduction(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b, base := shProbe(t, c)
+	more := base
+	more.DamageReductions = shEditFirst(base.DamageReductions, func(a *DamageReduction) { a.Amount = 3 })
+	with, without := shSnapshot(c, b, more, ""), shSnapshot(c, b, base, "")
+	for delta, ok := range map[float64]bool{2: true, 1: false} {
+		got := shOnly(scenariotest.Expect{Read: "damage_reduction", Source: "s", Delta: shNum(delta)}, with, without)
+		if (len(got) == 0) != ok {
+			t.Errorf("delta %v: problems %v, want ok %v", delta, got, ok)
 		}
 	}
 }

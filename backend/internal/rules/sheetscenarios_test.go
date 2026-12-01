@@ -115,16 +115,20 @@ func sheetMovedWithout(bare *Content, s scenariotest.Setup, with shSnap) (moved 
 			err = fmt.Errorf("derive without the row's effects: %v", r)
 		}
 	}()
+	return shMovedReads(shDifferent(with, sheetSide(bare, s, s.LevelUpTo))), nil
+}
+
+// shMovedReads names the reads of the ids that moved, sorted, once each. A level-up that errors is no read.
+func shMovedReads(ids []string) []string {
 	set := map[string]bool{}
-	for _, id := range shDifferent(with, sheetSide(bare, s, s.LevelUpTo)) {
+	for _, id := range ids {
+		if id == "level_up/error" {
+			continue
+		}
 		read, _, _ := strings.Cut(id, "/")
 		set[read] = true
 	}
-	for r := range set {
-		moved = append(moved, r)
-	}
-	sort.Strings(moved)
-	return moved, nil
+	return slices.Sorted(maps.Keys(set))
 }
 
 // shCompare checks the expects against both sides: a read the runner does not know is an error, every expect
@@ -158,7 +162,11 @@ func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, 
 		contrastUp = ""
 	}
 	with, without := sheetSide(c, s.Setup, levelUp), sheetSide(c, s.Contrast, contrastUp)
-	return shCompare(s.Expect, with, without), with
+	problems = shCompare(s.Expect, with, without)
+	if e, failed := with["level_up/error"]; failed {
+		problems = append(problems, fmt.Sprintf("level up to %s failed in the case: %v", levelUp, e.Val))
+	}
+	return problems, with
 }
 
 func sheetLoad(t *testing.T) []scenariotest.File {
