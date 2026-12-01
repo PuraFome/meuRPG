@@ -414,6 +414,11 @@ func TestSheetScenarioMovedReadsLeaveOutTheLevelUpError(t *testing.T) {
 		}
 	}
 	both := shSnap{"level_up/error": failed["level_up/error"], "speed/walk": other["speed/walk"]}
+	// Two reads move at once: both are named, once each, sorted.
+	twice := shSnap{"speed/walk": other["speed/walk"], "armor_class/value": {Read: "armor_class", Key: "value", Val: 11}}
+	if got := shMovedReads(shSnap{"speed/walk": ok["speed/walk"], "armor_class/value": {Read: "armor_class", Key: "value", Val: 10}}, twice); !slices.Equal(got, []string{"armor_class", "speed"}) {
+		t.Errorf("two reads moved: %v, want armor_class, speed", got)
+	}
 	if got := shMovedReads(ok, both); !slices.Equal(got, []string{"speed"}) {
 		t.Errorf("a failing level-up hides a speed that moved: %v", got)
 	}
@@ -458,16 +463,28 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	emptyOwner.Choices.Languages = map[string][]string{"o": {}}
 	emptyTools := base
 	emptyTools.Choices.Tools = map[string][]string{"o": {}}
+	// Lists Derive reads as sets, and marks and bonuses on gear the sheet does not list.
+	two, reordered := base, base
+	two.Weapons, reordered.Weapons = []string{"equipment:dagger", "equipment:handaxe"}, []string{"equipment:handaxe", "equipment:dagger"}
+	skills, skillsReordered := base, base
+	skills.Choices.Skills, skillsReordered.Choices.Skills = []string{"skill:athletics", "skill:arcana"}, []string{"skill:arcana", "skill:athletics"}
+	notCarriedMark, notCarriedBonus := two, two
+	notCarriedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:spear", Silvered: true}}
+	notCarriedBonus.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:spear", Bonus: 1}}
 	for name, s := range map[string]scenariotest.Scenario{
-		"an ability bonus of 0":          {Setup: base, Contrast: zeroBonus},
-		"a weapon mark with no flag":     {Setup: base, Contrast: unflaggedMark},
-		"an item bonus of 0":             {Setup: base, Contrast: zeroItem},
-		"an owner of languages and none": {Setup: base, Contrast: emptyOwner},
-		"an owner of tools and none":     {Setup: base, Contrast: emptyTools},
-		"default scores written out":     {Setup: base, Contrast: scores},
-		"default background written out": {Setup: base, Contrast: background},
-		"an empty list":                  {Setup: base, Contrast: emptyWeapons},
-		"same, written out":              {Setup: base, Contrast: scores, Same: true},
+		"an ability bonus of 0":           {Setup: base, Contrast: zeroBonus},
+		"a weapon mark with no flag":      {Setup: base, Contrast: unflaggedMark},
+		"an item bonus of 0":              {Setup: base, Contrast: zeroItem},
+		"an owner of languages and none":  {Setup: base, Contrast: emptyOwner},
+		"an owner of tools and none":      {Setup: base, Contrast: emptyTools},
+		"default scores written out":      {Setup: base, Contrast: scores},
+		"default background written out":  {Setup: base, Contrast: background},
+		"an empty list":                   {Setup: base, Contrast: emptyWeapons},
+		"weapons in another order":        {Setup: two, Contrast: reordered},
+		"skills in another order":         {Setup: skills, Contrast: skillsReordered},
+		"a mark on a weapon not carried":  {Setup: two, Contrast: notCarriedMark},
+		"a bonus on a weapon not carried": {Setup: two, Contrast: notCarriedBonus},
+		"same, written out":               {Setup: base, Contrast: scores, Same: true},
 	} {
 		got, _ := sheetCaseProblems(c, s)
 		if text := strings.Join(got, "\n"); !strings.Contains(text, "builds the same character") {
@@ -495,15 +512,13 @@ func TestSheetScenarioLineKeyMustExist(t *testing.T) {
 		{"ammunition line that is on neither side", scenariotest.Expect{Read: "ammunition", Key: "attack:none", Value: []byte(`""`)}, false},
 		{"skill", scenariotest.Expect{Read: "skill", Key: "skill:a", Value: []byte("3")}, true},
 		{"skill that is on neither side", scenariotest.Expect{Read: "skill", Key: "skill:none", Value: []byte(`""`)}, false},
+		{"level-up read of a setup with no level_up_to", scenariotest.Expect{Read: "level_up", Which: "subclass_due", Value: []byte(`""`)}, false},
 	} {
 		// The lines that exist are covered by naming them, so only the expect under test decides.
 		covers := []scenariotest.Expect{
 			tc.expect,
 			{Read: "ammunition", Key: "attack:a", Value: []byte(`"ammo:x"`)},
 			{Read: "skill", Key: "skill:a", Value: []byte("3")},
-		}
-		if tc.expect.Key != "attack:a" && tc.expect.Key != "skill:a" {
-			covers = covers[:3]
 		}
 		if got := shCompare(covers, with, shSnap{}); (len(got) == 0) != tc.ok {
 			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
@@ -527,6 +542,8 @@ func TestSheetScenarioKeysMustBeKeysOfTheContent(t *testing.T) {
 		{"all skills", scenariotest.Expect{Read: "skill", Key: "all"}, true},
 		{"misspelled skill", scenariotest.Expect{Read: "skill", Key: "skill:athletic"}, false},
 		{"sense", scenariotest.Expect{Read: "sense", Key: "darkvision"}, true},
+		{"resource", scenariotest.Expect{Read: "count_total", Count: "resource:ki"}, true},
+		{"misspelled resource", scenariotest.Expect{Read: "count_total", Count: "resource:kii", Value: []byte(`""`)}, false},
 		{"misspelled sense", scenariotest.Expect{Read: "sense", Key: "darkvison", Value: []byte(`""`)}, false},
 		{"granted spell", scenariotest.Expect{Read: "granted_spell", Key: "spell:bless", Source: "feature:ki"}, true},
 		{"misspelled granted spell", scenariotest.Expect{Read: "granted_spell", Key: "spell:bles", Source: "feature:ki"}, false},

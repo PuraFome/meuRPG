@@ -136,14 +136,20 @@ func shMovedReads(with, bare shSnap) []string {
 }
 
 // shNormalize drops what a Build holds but says nothing (an ability bonus of 0, a weapon mark with no flag, an item
-// bonus of 0) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
+// bonus of 0, a mark or a bonus on gear the sheet does not list), sorts the lists whose order Derive does not read
+// (weapons, feats, skills, expertise, cantrips, known and prepared spells: each is a set, and only the path of an
+// issue holds the index; the classes, the feature choices, which a pick cap reads in order, and the magic items stay
+// as they are) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
 func shNormalize(b Build) Build {
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
 	maps.DeleteFunc(b.ExtraAbilityBonuses, func(_ Ability, n int) bool { return n == 0 })
 	b.WeaponMarks = slices.DeleteFunc(slices.Clone(b.WeaponMarks), func(m WeaponMark) bool {
-		return !m.Silvered && !m.Adamantine && !m.Magical
+		return !m.Silvered && !m.Adamantine && !m.Magical || !slices.Contains(b.Weapons, m.Weapon)
 	})
-	b.ItemBonuses = slices.DeleteFunc(slices.Clone(b.ItemBonuses), func(i ItemBonus) bool { return i.Bonus == 0 })
+	b.ItemBonuses = slices.DeleteFunc(slices.Clone(b.ItemBonuses), func(i ItemBonus) bool { return i.Bonus == 0 || !b.listsGear(i.Key) })
+	for _, list := range []*[]string{&b.Weapons, &b.Feats, &b.SkillProficiencies, &b.Expertise, &b.Cantrips, &b.SpellsKnown, &b.SpellsPrepared} {
+		*list = slices.Sorted(slices.Values(*list))
+	}
 	v := reflect.ValueOf(&b).Elem()
 	for i := range v.NumField() {
 		f := v.Field(i)
@@ -246,10 +252,12 @@ func TestSheetScenarioRunnerSeesADifference(t *testing.T) {
 			t.Errorf("%s: the runner passed it", name)
 		}
 	}
-	// An item bonus on a piece of gear the character does not carry changes no read.
-	quiet := base
-	quiet.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 1}}
-	same := scenariotest.Scenario{Setup: base, Contrast: quiet, Same: true}
+	// A silvered mark on a carried weapon builds another character and changes no read.
+	armed := base
+	armed.Weapons = []string{"equipment:dagger"}
+	quiet := armed
+	quiet.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:dagger", Silvered: true}}
+	same := scenariotest.Scenario{Setup: armed, Contrast: quiet, Same: true}
 	if got, _ := sheetCaseProblems(c, same); len(got) != 0 {
 		t.Errorf("same: %v", got)
 	}

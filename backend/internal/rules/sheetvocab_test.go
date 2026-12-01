@@ -10,11 +10,12 @@ import (
 )
 
 // The vocabulary of the sheet scenarios: a key an expect names must be a key of the content, or a read that
-// names a key nobody has would pass with "" for an empty value. The content knows a key by its Portuguese
-// name, so a key it has no name for is not one of its keys.
+// names a key nobody has would pass with "" for an empty value. The content knows a key by its name, so a key
+// it has no name for is not one of its keys.
 //
-// A flag must be one of effectFlags. The rules package keeps no list of issue codes (only separate Issue*
-// constants), resource keys or hint targets, so those reads are not checked here.
+// A flag must be one of effectFlags, and a resource of a count_total must be named "resource:<key>" in the content,
+// as the engine's own resourceDefined asks. The rules package keeps no list of issue codes (only separate Issue*
+// constants) or hint targets, so those reads are not checked here.
 
 // shContentKeys are the keys an expect names that the content must have, with what each one is.
 func shContentKeys(e scenariotest.Expect) map[string]string {
@@ -37,6 +38,10 @@ func shContentKeys(e scenariotest.Expect) map[string]string {
 		keys[e.Class] = "class"
 	case "weapon":
 		keys[shWantedDamageType(e)] = "damage type"
+	case "count_total":
+		if strings.HasPrefix(e.Count, "resource:") {
+			keys[e.Count] = "resource"
+		}
 	}
 	delete(keys, "")
 	return keys
@@ -54,6 +59,7 @@ func shWantedDamageType(e scenariotest.Expect) string {
 // shKeyPrefix is the prefix every key of a kind has in the content.
 var shKeyPrefix = map[string]string{
 	"spell": "spell:", "language": "language:", "skill": "skill:", "class": "class:", "damage type": "damage-type:",
+	"resource": "resource:",
 }
 
 // shVocabulary lists, sorted, the keys of the expects that the content has no name for, that are of another kind,

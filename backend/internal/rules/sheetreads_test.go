@@ -455,10 +455,10 @@ func shCheck(e scenariotest.Expect, with, without shSnap) (problems, covered []s
 	return problems, ids
 }
 
-// shNeedsLine says whether the expect names a line of the sheet (a weapon line, an ammunition line, a skill)
+// shNeedsLine says whether the expect names a line of the sheet (a weapon line, an ammunition line, a skill, a level-up)
 // that must exist on one side: an empty value does not excuse a line that is on neither.
 func shNeedsLine(e scenariotest.Expect) bool {
-	return e.Read == "weapon" || e.Read == "ammunition" || e.Read == "skill" && e.Key != "all"
+	return e.Read == "weapon" || e.Read == "ammunition" || e.Read == "level_up" || e.Read == "skill" && e.Key != "all"
 }
 
 func shWantsEmpty(e scenariotest.Expect) bool {
