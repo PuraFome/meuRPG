@@ -358,15 +358,24 @@ func TestSheetScenarioFailsWhenTheLevelUpFailsInTheCase(t *testing.T) {
 	c := loadForTest(t)
 	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human", LevelUpTo: "class:nonesuch"}
 	other := base
-	other.Race = "race:dwarf"
-	same := scenariotest.Scenario{Setup: base, Contrast: other, Same: true}
-	// The two sides differ in their speed, so give the contrast no difference to hide behind.
-	other.Race = base.Race
 	other.Armor = "armor:leather"
-	same.Contrast = other
-	got, _ := sheetCaseProblems(c, same)
+	got, _ := sheetCaseProblems(c, scenariotest.Scenario{Setup: base, Contrast: other})
 	if text := strings.Join(got, "\n"); !strings.Contains(text, "level up to class:nonesuch failed") {
 		t.Errorf("problems %q do not name the failed level up", text)
+	}
+}
+
+func TestSheetScenarioUnionsOneIdThroughTheSnapshot(t *testing.T) {
+	t.Parallel()
+	s := shSnap{}
+	shImmunities(s,
+		[]Resistance{{Source: "s", DamageTypes: []string{"cold", "fire"}}, {Source: "s", DamageTypes: []string{"fire"}}},
+		[]ConditionImmunity{{Source: "s", Conditions: []string{"charmed"}}, {Source: "s", Conditions: []string{"frightened"}}})
+	if got := s["resistance/s||false|"].Val; got != "cold,fire" {
+		t.Errorf("resistances of one id %v, want cold,fire", got)
+	}
+	if got := s["condition_immunity/s"].Val; got != "charmed,frightened" {
+		t.Errorf("condition immunities of one id %v, want charmed,frightened", got)
 	}
 }
 

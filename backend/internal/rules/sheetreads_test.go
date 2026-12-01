@@ -165,17 +165,23 @@ func shSpells(s shSnap, d Derived) {
 }
 
 func shLists(s shSnap, c *Content, d Derived) {
-	for _, r := range c.Resistances(d) {
-		s.addUnion("resistance", shResistanceKey(r), r.DamageTypes)
-	}
-	for _, ci := range c.ConditionImmunities(d) {
-		s.addUnion("condition_immunity", ci.Source, ci.Conditions)
-	}
+	shImmunities(s, c.Resistances(d), c.ConditionImmunities(d))
 	for _, dr := range d.DamageReductions {
 		s.add("damage_reduction", dr.Source+"|"+strconv.FormatBool(dr.Nonmagical), dr.Amount)
 	}
 	for _, f := range d.Flags {
 		s.add("flag", f, true)
+	}
+}
+
+// shImmunities puts the resistances and condition immunities in the snapshot; entries of one id merge into
+// the union of their values.
+func shImmunities(s shSnap, resistances []Resistance, immunities []ConditionImmunity) {
+	for _, r := range resistances {
+		s.addUnion("resistance", shResistanceKey(r), r.DamageTypes)
+	}
+	for _, ci := range immunities {
+		s.addUnion("condition_immunity", ci.Source, ci.Conditions)
 	}
 }
 

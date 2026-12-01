@@ -226,7 +226,7 @@ func buildScenario(name string, r rawScenario) (Scenario, error) {
 	if s.Contrast, err = decodeSetup(merged); err != nil {
 		return s, fmt.Errorf("contrast: %w", err)
 	}
-	if reflect.DeepEqual(s.Setup, s.Contrast) {
+	if reflect.DeepEqual(emptyToNil(s.Setup), emptyToNil(s.Contrast)) {
 		return s, errors.New("contrast: the contrast changes nothing of the setup")
 	}
 	if err := checkScores(s.Setup); err != nil {
@@ -236,6 +236,27 @@ func buildScenario(name string, r rawScenario) (Scenario, error) {
 		return s, fmt.Errorf("contrast: %w", err)
 	}
 	return s, checkExpects(s)
+}
+
+// emptyToNil returns a copy of v in which every empty slice and map is nil, so that an empty list and an
+// absent field compare equal.
+func emptyToNil[T any](v T) T {
+	rv := reflect.ValueOf(&v).Elem()
+	clearEmpty(rv)
+	return v
+}
+
+func clearEmpty(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Slice, reflect.Map:
+		if v.Len() == 0 {
+			v.Set(reflect.Zero(v.Type()))
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			clearEmpty(v.Field(i))
+		}
+	}
 }
 
 // abilities are the six keys of scores and ability bonuses.

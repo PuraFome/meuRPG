@@ -205,10 +205,9 @@ func TestSheetScenarioRunnerSeesADifference(t *testing.T) {
 	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human"}
 	other := base
 	other.Race = "race:dwarf"
-	d := func(v float64) *float64 { return &v }
 	cases := map[string]scenariotest.Scenario{
 		"unexpected difference": {Setup: base, Contrast: other},
-		"wrong delta":           {Setup: base, Contrast: other, Expect: []scenariotest.Expect{{Read: "speed", Kind: "walk", Delta: d(99)}}},
+		"wrong delta":           {Setup: base, Contrast: other, Expect: []scenariotest.Expect{{Read: "speed", Kind: "walk", Delta: shNum(99)}}},
 	}
 	for name, s := range cases {
 		if got, _ := sheetCaseProblems(c, s); len(got) == 0 {
