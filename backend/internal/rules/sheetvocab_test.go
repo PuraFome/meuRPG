@@ -3,6 +3,8 @@ package rules
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
 )
@@ -11,8 +13,8 @@ import (
 // names a key nobody has would pass with "" for an empty value. The content knows a key by its Portuguese
 // name, so a key it has no name for is not one of its keys.
 //
-// The rules package keeps no list of flags, resource keys, issue codes (only one constant for each) or hint
-// targets, so those reads are not checked here.
+// A flag must be one of effectFlags. The rules package keeps no list of issue codes (only separate Issue*
+// constants), resource keys or hint targets, so those reads are not checked here.
 
 // shContentKeys are the keys an expect names that the content must have, with what each one is.
 func shContentKeys(e scenariotest.Expect) map[string]string {
@@ -49,15 +51,26 @@ func shWantedDamageType(e scenariotest.Expect) string {
 	return v
 }
 
-// shVocabulary lists the keys of the expects that the content has no name for.
+// shKeyPrefix is the prefix every key of a kind has in the content.
+var shKeyPrefix = map[string]string{
+	"spell": "spell:", "language": "language:", "skill": "skill:", "class": "class:", "damage type": "damage-type:",
+}
+
+// shVocabulary lists, sorted, the keys of the expects that the content has no name for, that are of another kind,
+// or (for a flag) that are on no menu.
 func shVocabulary(c *Content, list []scenariotest.Expect) []string {
 	var problems []string
 	for _, e := range list {
+		if e.Read == "flag" && e.Key != "" && !slices.Contains(effectFlags, e.Key) {
+			problems = append(problems, fmt.Sprintf("expect flag: %q is no flag of the rules", e.Key))
+		}
 		for key, what := range shContentKeys(e) {
-			if c.NamePT(key) == "" {
+			prefix := shKeyPrefix[what]
+			if c.NamePT(key) == "" || !strings.HasPrefix(key, prefix) {
 				problems = append(problems, fmt.Sprintf("expect %s: %s %q is no key of the content", e.Read, what, key))
 			}
 		}
 	}
+	slices.Sort(problems)
 	return problems
 }

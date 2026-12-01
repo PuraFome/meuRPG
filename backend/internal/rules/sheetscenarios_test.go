@@ -135,8 +135,15 @@ func shMovedReads(with, bare shSnap) []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
-// shNormalize empties the lists and maps of a Build that hold nothing, so that no list and an empty one are equal.
+// shNormalize drops what a Build holds but says nothing (an ability bonus of 0, a weapon mark with no flag, an item
+// bonus of 0) and empties the lists and maps that hold nothing, so that no list and an empty one are equal.
 func shNormalize(b Build) Build {
+	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
+	maps.DeleteFunc(b.ExtraAbilityBonuses, func(_ Ability, n int) bool { return n == 0 })
+	b.WeaponMarks = slices.DeleteFunc(slices.Clone(b.WeaponMarks), func(m WeaponMark) bool {
+		return !m.Silvered && !m.Adamantine && !m.Magical
+	})
+	b.ItemBonuses = slices.DeleteFunc(slices.Clone(b.ItemBonuses), func(i ItemBonus) bool { return i.Bonus == 0 })
 	v := reflect.ValueOf(&b).Elem()
 	for i := range v.NumField() {
 		f := v.Field(i)

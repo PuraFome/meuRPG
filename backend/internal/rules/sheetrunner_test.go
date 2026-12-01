@@ -451,7 +451,19 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	emptyWeapons.Weapons = []string{}
 	up := base
 	up.LevelUpTo = "class:fighter"
+	zeroBonus, unflaggedMark, zeroItem, emptyOwner := base, base, base, base
+	zeroBonus.Choices.AbilityBonuses = map[string]int{"str": 0}
+	unflaggedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "weapon:dagger"}}
+	zeroItem.ItemBonuses = []scenariotest.ItemBonus{{Key: "weapon:dagger"}}
+	emptyOwner.Choices.Languages = map[string][]string{"o": {}}
+	emptyTools := base
+	emptyTools.Choices.Tools = map[string][]string{"o": {}}
 	for name, s := range map[string]scenariotest.Scenario{
+		"an ability bonus of 0":          {Setup: base, Contrast: zeroBonus},
+		"a weapon mark with no flag":     {Setup: base, Contrast: unflaggedMark},
+		"an item bonus of 0":             {Setup: base, Contrast: zeroItem},
+		"an owner of languages and none": {Setup: base, Contrast: emptyOwner},
+		"an owner of tools and none":     {Setup: base, Contrast: emptyTools},
 		"default scores written out":     {Setup: base, Contrast: scores},
 		"default background written out": {Setup: base, Contrast: background},
 		"an empty list":                  {Setup: base, Contrast: emptyWeapons},
@@ -534,6 +546,49 @@ func TestSheetScenarioKeysMustBeKeysOfTheContent(t *testing.T) {
 	} {
 		if got := shVocabulary(c, []scenariotest.Expect{tc.expect}); (len(got) == 0) != tc.ok {
 			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+func TestSheetScenarioKeysMustBeOfTheirKind(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, tc := range []struct {
+		name   string
+		expect scenariotest.Expect
+	}{
+		{"a feature as a spell", scenariotest.Expect{Read: "spell", Key: "feature:ki", Value: []byte(`""`)}},
+		{"a spell as a language", scenariotest.Expect{Read: "language", Key: "spell:bless", Value: []byte(`""`)}},
+		{"a spell as a skill", scenariotest.Expect{Read: "skill", Key: "spell:bless", Value: []byte(`""`)}},
+		{"a feature as a class", scenariotest.Expect{Read: "spellcasting", Class: "feature:ki", Value: []byte(`""`)}},
+		{"a spell as a granted spell", scenariotest.Expect{Read: "granted_spell", Key: "feature:ki", Source: "feature:primal-champion"}},
+		{"a spell as a damage type", scenariotest.Expect{Read: "weapon", Key: "a", Which: "damage_type", Value: []byte(`"spell:bless"`)}},
+	} {
+		if got := shVocabulary(c, []scenariotest.Expect{tc.expect}); len(got) == 0 {
+			t.Errorf("%s: no problem", tc.name)
+		}
+	}
+}
+
+func TestSheetScenarioFlagMustBeOnTheMenu(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for key, ok := range map[string]bool{"never_surprised": true, "ignore_difficult_terrain": true, "never_surprisd": false} {
+		got := shVocabulary(c, []scenariotest.Expect{{Read: "flag", Key: key, Value: []byte(`""`)}})
+		if (len(got) == 0) != ok {
+			t.Errorf("flag %s: problems %v, want ok %v", key, got, ok)
+		}
+	}
+}
+
+func TestSheetScenarioVocabularyProblemsAreSorted(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	list := []scenariotest.Expect{{Read: "granted_spell", Key: "spell:zzz", Source: "feature:aaa", Value: []byte(`""`)}}
+	for range 20 {
+		got := shVocabulary(c, list)
+		if len(got) != 2 || !slices.IsSorted(got) {
+			t.Fatalf("problems %q: want two, sorted", got)
 		}
 	}
 }
