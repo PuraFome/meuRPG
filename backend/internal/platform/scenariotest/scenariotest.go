@@ -262,7 +262,7 @@ func checkScores(s Setup) error {
 // jsonFields lists the JSON names of the fields of a struct type.
 func jsonFields(t reflect.Type) []string {
 	var out []string
-	for i := 0; i < t.NumField(); i++ {
+	for i := range t.NumField() {
 		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" {
 			out = append(out, name)
 		}
