@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -115,20 +116,41 @@ func sheetMovedWithout(bare *Content, s scenariotest.Setup, with shSnap) (moved 
 			err = fmt.Errorf("derive without the row's effects: %v", r)
 		}
 	}()
-	return shMovedReads(shDifferent(with, sheetSide(bare, s, s.LevelUpTo))), nil
+	return shMovedReads(with, sheetSide(bare, s, s.LevelUpTo)), nil
 }
 
-// shMovedReads names the reads of the ids that moved, sorted, once each. A level-up that errors is no read.
-func shMovedReads(ids []string) []string {
+// shMovedReads names the reads that differ between the sides, sorted, once each. When the level-up fails on
+// either side, its reads are not compared: no level-up read counts as moved.
+func shMovedReads(with, bare shSnap) []string {
+	_, withFailed := with["level_up/error"]
+	_, bareFailed := bare["level_up/error"]
 	set := map[string]bool{}
-	for _, id := range ids {
-		if id == "level_up/error" {
+	for _, id := range shDifferent(with, bare) {
+		read, _, _ := strings.Cut(id, "/")
+		if read == "level_up" && (withFailed || bareFailed) {
 			continue
 		}
-		read, _, _ := strings.Cut(id, "/")
 		set[read] = true
 	}
 	return slices.Sorted(maps.Keys(set))
+}
+
+// shNormalize empties the lists and maps of a Build that hold nothing, so that no list and an empty one are equal.
+func shNormalize(b Build) Build {
+	v := reflect.ValueOf(&b).Elem()
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if (f.Kind() == reflect.Slice || f.Kind() == reflect.Map) && f.Len() == 0 && f.CanSet() {
+			f.SetZero()
+		}
+	}
+	return b
+}
+
+// sheetSameCharacter says whether two setups build one character with one level-up target: the contrast
+// would then change nothing (a field written out at its default, say).
+func sheetSameCharacter(with, without scenariotest.Setup, levelUp, contrastUp string) bool {
+	return levelUp == contrastUp && reflect.DeepEqual(shNormalize(sheetBuild(with)), shNormalize(sheetBuild(without)))
 }
 
 // shCompare checks the expects against both sides: a read the runner does not know is an error, every expect
@@ -161,8 +183,11 @@ func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, 
 	if levelUp == "" {
 		contrastUp = ""
 	}
+	if sheetSameCharacter(s.Setup, s.Contrast, levelUp, contrastUp) {
+		return []string{"the contrast builds the same character as the case: it changes no field the runner reads"}, sheetSide(c, s.Setup, levelUp)
+	}
 	with, without := sheetSide(c, s.Setup, levelUp), sheetSide(c, s.Contrast, contrastUp)
-	problems = shCompare(s.Expect, with, without)
+	problems = append(shVocabulary(c, s.Expect), shCompare(s.Expect, with, without)...)
 	if e, failed := with["level_up/error"]; failed {
 		problems = append(problems, fmt.Sprintf("level up to %s failed in the case: %v", levelUp, e.Val))
 	}
@@ -214,7 +239,10 @@ func TestSheetScenarioRunnerSeesADifference(t *testing.T) {
 			t.Errorf("%s: the runner passed it", name)
 		}
 	}
-	same := scenariotest.Scenario{Setup: base, Contrast: base, Same: true}
+	// An item bonus on a piece of gear the character does not carry changes no read.
+	quiet := base
+	quiet.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 1}}
+	same := scenariotest.Scenario{Setup: base, Contrast: quiet, Same: true}
 	if got, _ := sheetCaseProblems(c, same); len(got) != 0 {
 		t.Errorf("same: %v", got)
 	}

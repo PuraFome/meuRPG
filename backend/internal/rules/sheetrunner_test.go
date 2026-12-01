@@ -365,7 +365,9 @@ func TestSheetScenarioFailsWhenTheLevelUpFailsInTheCase(t *testing.T) {
 	}
 }
 
-func TestSheetScenarioUnionsOneIdThroughTheSnapshot(t *testing.T) {
+// No owner of the SRD content gives two resistances of one id or two condition immunities of one source, so
+// this checks the helper that merges them, not the snapshot of a character.
+func TestSheetScenarioImmunitiesHelperUnionsOneId(t *testing.T) {
 	t.Parallel()
 	s := shSnap{}
 	shImmunities(s,
@@ -396,12 +398,29 @@ func TestSheetScenarioUnionsOneId(t *testing.T) {
 
 func TestSheetScenarioMovedReadsLeaveOutTheLevelUpError(t *testing.T) {
 	t.Parallel()
-	got := shMovedReads([]string{"speed/walk", "level_up/error", "speed/fly", "hint/x"})
-	if !slices.Equal(got, []string{"hint", "speed"}) {
-		t.Errorf("moved reads %v", got)
+	failed := shSnap{}
+	failed.add("level_up", "error", "no such class")
+	failed.add("speed", "walk", 30)
+	ok := shSnap{}
+	ok.add("level_up", "subclass_due", true)
+	ok.add("level_up", "ability_score_improvement", false)
+	ok.add("speed", "walk", 30)
+	other := shSnap{}
+	other.add("speed", "walk", 35)
+	// The other side's level-up fails, or the case's does: no level-up id counts as moved either way.
+	for name, pair := range map[string][2]shSnap{"bare fails": {ok, failed}, "case fails": {failed, ok}} {
+		if got := shMovedReads(pair[0], pair[1]); len(got) != 0 {
+			t.Errorf("%s: moved %v", name, got)
+		}
 	}
-	if got := shMovedReads([]string{"level_up/error"}); len(got) != 0 {
-		t.Errorf("a level-up error moved %v", got)
+	both := shSnap{"level_up/error": failed["level_up/error"], "speed/walk": other["speed/walk"]}
+	if got := shMovedReads(ok, both); !slices.Equal(got, []string{"speed"}) {
+		t.Errorf("a failing level-up hides a speed that moved: %v", got)
+	}
+	// Both level-ups work: their reads count.
+	okOther := shSnap{"level_up/subclass_due": shEntry{Read: "level_up", Key: "subclass_due", Val: false}}
+	if got := shMovedReads(ok, okOther); !slices.Contains(got, "level_up") {
+		t.Errorf("a level-up that works moved %v", got)
 	}
 }
 
@@ -417,5 +436,119 @@ func TestSheetScenarioDeltaOfADamageReduction(t *testing.T) {
 		if (len(got) == 0) != ok {
 			t.Errorf("delta %v: problems %v, want ok %v", delta, got, ok)
 		}
+	}
+}
+
+func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human"}
+	scores := base
+	scores.Scores = map[string]int{"str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8}
+	background := base
+	background.Background = "background:acolyte"
+	emptyWeapons := base
+	emptyWeapons.Weapons = []string{}
+	up := base
+	up.LevelUpTo = "class:fighter"
+	for name, s := range map[string]scenariotest.Scenario{
+		"default scores written out":     {Setup: base, Contrast: scores},
+		"default background written out": {Setup: base, Contrast: background},
+		"an empty list":                  {Setup: base, Contrast: emptyWeapons},
+		"same, written out":              {Setup: base, Contrast: scores, Same: true},
+	} {
+		got, _ := sheetCaseProblems(c, s)
+		if text := strings.Join(got, "\n"); !strings.Contains(text, "builds the same character") {
+			t.Errorf("%s: problems %q", name, text)
+		}
+	}
+	// A contrast that only differs in its level-up target is a contrast.
+	got, _ := sheetCaseProblems(c, scenariotest.Scenario{Setup: up, Contrast: base, Same: true})
+	if text := strings.Join(got, "\n"); strings.Contains(text, "builds the same character") {
+		t.Errorf("a contrast with another level-up target: %q", text)
+	}
+}
+
+func TestSheetScenarioLineKeyMustExist(t *testing.T) {
+	t.Parallel()
+	with := shSnap{}
+	with.add("ammunition", "attack:a", "ammo:x")
+	with.add("skill", "skill:a", 3)
+	for _, tc := range []struct {
+		name   string
+		expect scenariotest.Expect
+		ok     bool
+	}{
+		{"ammunition line", scenariotest.Expect{Read: "ammunition", Key: "attack:a", Value: []byte(`"ammo:x"`)}, true},
+		{"ammunition line that is on neither side", scenariotest.Expect{Read: "ammunition", Key: "attack:none", Value: []byte(`""`)}, false},
+		{"skill", scenariotest.Expect{Read: "skill", Key: "skill:a", Value: []byte("3")}, true},
+		{"skill that is on neither side", scenariotest.Expect{Read: "skill", Key: "skill:none", Value: []byte(`""`)}, false},
+	} {
+		// The lines that exist are covered by naming them, so only the expect under test decides.
+		covers := []scenariotest.Expect{
+			tc.expect,
+			{Read: "ammunition", Key: "attack:a", Value: []byte(`"ammo:x"`)},
+			{Read: "skill", Key: "skill:a", Value: []byte("3")},
+		}
+		if tc.expect.Key != "attack:a" && tc.expect.Key != "skill:a" {
+			covers = covers[:3]
+		}
+		if got := shCompare(covers, with, shSnap{}); (len(got) == 0) != tc.ok {
+			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+func TestSheetScenarioKeysMustBeKeysOfTheContent(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, tc := range []struct {
+		name   string
+		expect scenariotest.Expect
+		ok     bool
+	}{
+		{"spell", scenariotest.Expect{Read: "spell", Key: "spell:bless"}, true},
+		{"misspelled spell", scenariotest.Expect{Read: "spell", Key: "spell:blesss", Value: []byte(`""`)}, false},
+		{"language", scenariotest.Expect{Read: "language", Key: "language:dwarvish"}, true},
+		{"misspelled language", scenariotest.Expect{Read: "language", Key: "language:dwarvis", Value: []byte(`""`)}, false},
+		{"skill", scenariotest.Expect{Read: "skill", Key: "skill:athletics"}, true},
+		{"all skills", scenariotest.Expect{Read: "skill", Key: "all"}, true},
+		{"misspelled skill", scenariotest.Expect{Read: "skill", Key: "skill:athletic"}, false},
+		{"sense", scenariotest.Expect{Read: "sense", Key: "darkvision"}, true},
+		{"misspelled sense", scenariotest.Expect{Read: "sense", Key: "darkvison", Value: []byte(`""`)}, false},
+		{"granted spell", scenariotest.Expect{Read: "granted_spell", Key: "spell:bless", Source: "feature:ki"}, true},
+		{"misspelled granted spell", scenariotest.Expect{Read: "granted_spell", Key: "spell:bles", Source: "feature:ki"}, false},
+		{"misspelled source of a granted spell", scenariotest.Expect{Read: "granted_spell", Key: "spell:bless", Source: "feature:kii"}, false},
+		{"resistance source", scenariotest.Expect{Read: "resistance", Source: "trait:dwarven-resilience"}, true},
+		{"misspelled resistance source", scenariotest.Expect{Read: "resistance", Source: "trait:dwarven-resilienc"}, false},
+		{"misspelled condition immunity source", scenariotest.Expect{Read: "condition_immunity", Source: "feature:nonesuch"}, false},
+		{"misspelled damage reduction source", scenariotest.Expect{Read: "damage_reduction", Source: "feature:nonesuch"}, false},
+		{"hint source", scenariotest.Expect{Read: "hint", Source: "feature:ki"}, true},
+		{"misspelled hint source", scenariotest.Expect{Read: "hint", Source: "feature:kii"}, false},
+		{"misspelled choice source", scenariotest.Expect{Read: "choice_offered", Source: "feature:kii"}, false},
+		{"class", scenariotest.Expect{Read: "spellcasting", Class: "class:wizard"}, true},
+		{"misspelled class", scenariotest.Expect{Read: "spellcasting", Class: "class:wizrd"}, false},
+		{"damage type", scenariotest.Expect{Read: "weapon", Key: "a", Which: "damage_type", Value: []byte(`"damage-type:piercing"`)}, true},
+		{"misspelled damage type", scenariotest.Expect{Read: "weapon", Key: "a", Which: "damage_type", Value: []byte(`"damage-type:piercng"`)}, false},
+		{"no damage type", scenariotest.Expect{Read: "weapon", Key: "a", Which: "damage_type", Value: []byte(`""`)}, true},
+	} {
+		if got := shVocabulary(c, []scenariotest.Expect{tc.expect}); (len(got) == 0) != tc.ok {
+			t.Errorf("%s: problems %v, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
+func TestSheetScenarioFailsOnAKeyOfNoContent(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human"}
+	other := base
+	other.Race = "race:dwarf"
+	s := scenariotest.Scenario{Setup: base, Contrast: other, Expect: []scenariotest.Expect{
+		{Read: "speed", Kind: "walk", Delta: shNum(-5)},
+		{Read: "spell", Key: "spell:blesss", Value: []byte(`""`)},
+	}}
+	if got, _ := sheetCaseProblems(c, s); !strings.Contains(strings.Join(got, "\n"), "no key of the content") {
+		t.Errorf("problems %v", got)
 	}
 }

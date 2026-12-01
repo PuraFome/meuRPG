@@ -129,8 +129,9 @@ func TestSheetFilesParse(t *testing.T) {
 	}
 }
 
-// TestScenariosTieToManifest checks that every scenario names a row of the manifest, and that every row
-// that runs with the sheet runner as its proof has a scenario file.
+// TestScenariosTieToManifest checks, for both runners (the sheet scenarios and the item scenarios), that every
+// scenario names a row of the manifest and that every row that runs with the runner as its proof has a
+// scenario file.
 func TestScenariosTieToManifest(t *testing.T) {
 	t.Parallel()
 	files, err := Load(rulesDir + "/testdata/scenarios/sheet")
@@ -174,8 +175,12 @@ func TestLoadRowsReadsOnlyTheRow(t *testing.T) {
 
 func TestProblemsIgnoresRowsThatAreNotRuns(t *testing.T) {
 	t.Parallel()
-	rows := []ManifestRow{{Key: "feature:p", Status: "part", Proof: []string{"TestSheetScenarios"}}}
-	if got := Problems(nil, rows, "TestSheetScenarios"); len(got) != 0 {
+	rows := []ManifestRow{
+		{Key: "feature:p", Status: "part", Proof: []string{"TestSheetScenarios"}},
+		{Key: "feature:q", Status: "runs", Proof: []string{"TestSheetScenarios"}},
+	}
+	files := []File{{Name: "q", Row: "feature:q"}}
+	if got := Problems(files, rows, "TestSheetScenarios"); len(got) != 0 {
 		t.Errorf("a part row without a file: %v", got)
 	}
 }
@@ -192,5 +197,21 @@ func TestProblemsFindsBothGaps(t *testing.T) {
 	got := strings.Join(Problems(files, rows, "TestSheetScenarios"), "\n")
 	if !strings.Contains(got, "feature:nope is no row") || !strings.Contains(got, "feature:c is runs") || strings.Count(got, "\n") != 1 {
 		t.Errorf("problems: %q", got)
+	}
+}
+
+func TestProblemsNeedsARowThatNamesTheProofTest(t *testing.T) {
+	t.Parallel()
+	rows := []ManifestRow{
+		{Key: "feature:a", Status: "runs", Proof: []string{"TestSheetScenarios"}},
+		{Key: "feature:b", Status: "part", Proof: []string{"TestSheetScenario"}},
+	}
+	files := []File{{Name: "a", Row: "feature:a"}}
+	if got := Problems(files, rows, "TestSheetScenarios"); len(got) != 0 {
+		t.Errorf("the right name: %v", got)
+	}
+	got := strings.Join(Problems(files, rows, "TestSheetScenario"), "\n")
+	if !strings.Contains(got, "no runs row names TestSheetScenario") {
+		t.Errorf("a misspelled name: %q", got)
 	}
 }

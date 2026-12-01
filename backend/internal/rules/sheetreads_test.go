@@ -442,7 +442,7 @@ func shPresent(s shSnap, id string) bool {
 func shCheck(e scenariotest.Expect, with, without shSnap) (problems, covered []string) {
 	ids := shIDs(e, with, without)
 	if len(ids) == 0 {
-		if e.ModeName() == "value" && shWantsEmpty(e) && e.Read != "weapon" {
+		if e.ModeName() == "value" && shWantsEmpty(e) && !shNeedsLine(e) {
 			return nil, nil
 		}
 		return []string{fmt.Sprintf("expect %s %s: no such read on either side", e.Read, shSelectorText(e))}, nil
@@ -453,6 +453,12 @@ func shCheck(e scenariotest.Expect, with, without shSnap) (problems, covered []s
 		}
 	}
 	return problems, ids
+}
+
+// shNeedsLine says whether the expect names a line of the sheet (a weapon line, an ammunition line, a skill)
+// that must exist on one side: an empty value does not excuse a line that is on neither.
+func shNeedsLine(e scenariotest.Expect) bool {
+	return e.Read == "weapon" || e.Read == "ammunition" || e.Read == "skill" && e.Key != "all"
 }
 
 func shWantsEmpty(e scenariotest.Expect) bool {

@@ -1,5 +1,6 @@
 // Package scenariotest reads the sheet scenarios (internal/rules/testdata/scenarios/sheet) and the
-// rule-coverage manifest rows (internal/rules/srd51/coverage).
+// rule-coverage manifest rows (internal/rules/srd51/coverage), and ties the files of both scenario runners
+// (the sheet scenarios and the item scenarios) to the manifest.
 // Only tests import it.
 //
 // A scenario file has a row and either one scenario or a list of cases.

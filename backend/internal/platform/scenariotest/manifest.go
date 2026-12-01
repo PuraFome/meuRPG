@@ -61,15 +61,20 @@ func parseRow(file, line string) (ManifestRow, error) {
 }
 
 // Problems checks the scenario files against the manifest rows and returns what is wrong:
-// a scenario whose row is no row of the manifest, and a row that is `runs` with the proof test and has
-// no scenario file.
+// a scenario whose row is no row of the manifest, a row that is `runs` with the proof test and has
+// no scenario file, and a proof test that no `runs` row names (a misspelled name checks nothing).
 func Problems(files []File, rows []ManifestRow, proofTest string) []string {
 	known := map[string]bool{}
+	named := false
 	for _, r := range rows {
 		known[r.Key] = true
+		named = named || r.Status == "runs" && hasString(r.Proof, proofTest)
 	}
 	have := map[string]string{}
 	var out []string
+	if !named {
+		out = append(out, fmt.Sprintf("no runs row names %s as its proof", proofTest))
+	}
 	for _, f := range files {
 		if !known[f.Row] {
 			out = append(out, fmt.Sprintf("%s: row %s is no row of the manifest", f.Name, f.Row))
