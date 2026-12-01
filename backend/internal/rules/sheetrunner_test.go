@@ -358,7 +358,7 @@ func TestSheetScenarioFailsWhenTheLevelUpFailsInTheCase(t *testing.T) {
 	c := loadForTest(t)
 	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human", LevelUpTo: "class:nonesuch"}
 	other := base
-	other.Armor = "armor:leather"
+	other.Armor = "equipment:leather-armor"
 	got, _ := sheetCaseProblems(c, scenariotest.Scenario{Setup: base, Contrast: other})
 	if text := strings.Join(got, "\n"); !strings.Contains(text, "level up to class:nonesuch failed") {
 		t.Errorf("problems %q do not name the failed level up", text)
@@ -461,12 +461,6 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	emptyOwner.Choices.Languages = map[string][]string{"o": {}}
 	emptyTools := base
 	emptyTools.Choices.Tools = map[string][]string{"o": {}}
-	// Marks and bonuses that say nothing, on a setup that carries the weapon, so that each clause is the only one at work.
-	armed, unflaggedMark, zeroItem := base, base, base
-	armed.Weapons = []string{"equipment:dagger"}
-	unflaggedMark.Weapons, zeroItem.Weapons = armed.Weapons, armed.Weapons
-	unflaggedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:dagger"}}
-	zeroItem.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger"}}
 	// Marks and bonuses across weapons, in another order.
 	pair, marks, marksReordered, bonuses, bonusesReordered := base, base, base, base, base
 	pair.Weapons = []string{"equipment:dagger", "equipment:handaxe"}
@@ -475,35 +469,33 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	marksReordered.WeaponMarks = []scenariotest.WeaponMark{marks.WeaponMarks[1], marks.WeaponMarks[0]}
 	bonuses.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 1}, {Key: "equipment:handaxe", Bonus: 2}}
 	bonusesReordered.ItemBonuses = []scenariotest.ItemBonus{bonuses.ItemBonuses[1], bonuses.ItemBonuses[0]}
-	notCarriedMark, notCarriedBonus := pair, pair
-	notCarriedMark.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:spear", Silvered: true}}
-	notCarriedBonus.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:spear", Bonus: 1}}
 	cases := map[string]scenariotest.Scenario{
-		"an ability bonus of 0":           {Setup: base, Contrast: zeroBonus},
-		"a weapon mark with no flag":      {Setup: armed, Contrast: unflaggedMark},
-		"an item bonus of 0":              {Setup: armed, Contrast: zeroItem},
-		"an owner of languages and none":  {Setup: base, Contrast: emptyOwner},
-		"an owner of tools and none":      {Setup: base, Contrast: emptyTools},
-		"default scores written out":      {Setup: base, Contrast: scores},
-		"default background written out":  {Setup: base, Contrast: background},
-		"an empty list":                   {Setup: base, Contrast: emptyWeapons},
-		"marks in another order":          {Setup: marks, Contrast: marksReordered},
-		"bonuses in another order":        {Setup: bonuses, Contrast: bonusesReordered},
-		"a mark on a weapon not carried":  {Setup: pair, Contrast: notCarriedMark},
-		"a bonus on a weapon not carried": {Setup: pair, Contrast: notCarriedBonus},
-		"same, written out":               {Setup: base, Contrast: scores, Same: true},
+		"an ability bonus of 0":          {Setup: base, Contrast: zeroBonus},
+		"an owner of languages and none": {Setup: base, Contrast: emptyOwner},
+		"an owner of tools and none":     {Setup: base, Contrast: emptyTools},
+		"default scores written out":     {Setup: base, Contrast: scores},
+		"default background written out": {Setup: base, Contrast: background},
+		"an empty list":                  {Setup: base, Contrast: emptyWeapons},
+		"marks in another order":         {Setup: marks, Contrast: marksReordered},
+		"bonuses in another order":       {Setup: bonuses, Contrast: bonusesReordered},
+		"same, written out":              {Setup: base, Contrast: scores, Same: true},
 	}
-	// Each list Derive reads as a set, in another order: the sort of that list alone makes the sides one character.
-	for name, list := range map[string]func(*scenariotest.Setup) *[]string{
-		"weapons":         func(s *scenariotest.Setup) *[]string { return &s.Weapons },
-		"feats":           func(s *scenariotest.Setup) *[]string { return &s.Feats },
-		"skills":          func(s *scenariotest.Setup) *[]string { return &s.Choices.Skills },
-		"expertise":       func(s *scenariotest.Setup) *[]string { return &s.Choices.Expertise },
-		"cantrips":        func(s *scenariotest.Setup) *[]string { return &s.Choices.Cantrips },
-		"prepared spells": func(s *scenariotest.Setup) *[]string { return &s.Choices.SpellsPrepared },
+	// Each list Derive reads as a set, in another order, with keys the content has: the sort of that list alone makes
+	// the sides one character. (No feats: the SRD has one, and a sheet cannot list a feat twice.)
+	for name, list := range map[string]struct {
+		class string
+		get   func(*scenariotest.Setup) *[]string
+		keys  []string
+	}{
+		"weapons":         {"class:fighter", func(s *scenariotest.Setup) *[]string { return &s.Weapons }, []string{"equipment:dagger", "equipment:handaxe"}},
+		"skills":          {"class:fighter", func(s *scenariotest.Setup) *[]string { return &s.Choices.Skills }, []string{"skill:athletics", "skill:perception"}},
+		"expertise":       {"class:rogue", func(s *scenariotest.Setup) *[]string { return &s.Choices.Expertise }, []string{"skill:stealth", "skill:perception"}},
+		"cantrips":        {"class:wizard", func(s *scenariotest.Setup) *[]string { return &s.Choices.Cantrips }, []string{"spell:fire-bolt", "spell:light"}},
+		"prepared spells": {"class:wizard", func(s *scenariotest.Setup) *[]string { return &s.Choices.SpellsPrepared }, []string{"spell:magic-missile", "spell:shield"}},
 	} {
-		in, out := base, base
-		*list(&in), *list(&out) = []string{"x:a", "x:b"}, []string{"x:b", "x:a"}
+		in := scenariotest.Setup{Classes: []scenariotest.Class{{Class: list.class, Level: 1}}, Race: "race:human"}
+		out := in
+		*list.get(&in), *list.get(&out) = list.keys, []string{list.keys[1], list.keys[0]}
 		cases[name+" in another order"] = scenariotest.Scenario{Setup: in, Contrast: out}
 	}
 	for name, s := range cases {
@@ -516,6 +508,60 @@ func TestSheetScenarioRefusesAContrastThatChangesNothing(t *testing.T) {
 	got, _ := sheetCaseProblems(c, scenariotest.Scenario{Setup: up, Contrast: base, Same: true})
 	if text := strings.Join(got, "\n"); strings.Contains(text, "builds the same character") {
 		t.Errorf("a contrast with another level-up target: %q", text)
+	}
+}
+
+// TestSheetScenarioValidateRefusesAnInvalidSide checks that each side goes through Validate before the build compare,
+// and that the case fails with Validate's field and reason, not as a contrast that changes nothing.
+func TestSheetScenarioValidateRefusesAnInvalidSide(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	base := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:fighter", Level: 1}}, Race: "race:human"}
+	armed := base
+	armed.Weapons = []string{"equipment:dagger"}
+	with := func(edit func(*scenariotest.Setup)) scenariotest.Setup {
+		s := armed
+		edit(&s)
+		return s
+	}
+	for name, tc := range map[string]struct {
+		s    scenariotest.Scenario
+		want []string
+	}{
+		"a weapon mark with no flag": {scenariotest.Scenario{Setup: armed, Contrast: with(func(s *scenariotest.Setup) {
+			s.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:dagger"}}
+		})}, []string{"the contrast is refused by Validate", "full.weapon_marks[0]", "marks nothing"}},
+		"an item bonus of 0": {scenariotest.Scenario{Setup: armed, Contrast: with(func(s *scenariotest.Setup) {
+			s.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger"}}
+		})}, []string{"full.item_bonuses[0].bonus", "must be from 1"}},
+		"a mark on a weapon not carried": {scenariotest.Scenario{Setup: armed, Contrast: with(func(s *scenariotest.Setup) {
+			s.WeaponMarks = []scenariotest.WeaponMark{{Weapon: "equipment:spear", Silvered: true}}
+		})}, []string{"full.weapon_marks[0].weapon_key", "is not one of the weapon_keys"}},
+		"a bonus on a weapon not carried": {scenariotest.Scenario{Setup: armed, Contrast: with(func(s *scenariotest.Setup) {
+			s.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:spear", Bonus: 1}}
+		})}, []string{"full.item_bonuses[0].key", "is not the sheet's armor"}},
+		"bonuses repeating a key, one of them 0": {scenariotest.Scenario{Setup: with(func(s *scenariotest.Setup) {
+			s.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 2}}
+		}), Contrast: with(func(s *scenariotest.Setup) {
+			s.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: 2}, {Key: "equipment:dagger"}}
+		})}, []string{"the contrast is refused by Validate", "full.item_bonuses[1].key", "repeats an entry"}},
+		"a same case with a bonus of -1": {scenariotest.Scenario{Setup: armed, Same: true, Contrast: with(func(s *scenariotest.Setup) {
+			s.ItemBonuses = []scenariotest.ItemBonus{{Key: "equipment:dagger", Bonus: -1}}
+		})}, []string{"the contrast is refused by Validate", "full.item_bonuses[0].bonus"}},
+		"a case that is refused": {scenariotest.Scenario{Setup: with(func(s *scenariotest.Setup) {
+			s.Race = "race:nonesuch"
+		}), Contrast: armed}, []string{"the case is refused by Validate", "full.race_key"}},
+	} {
+		got, _ := sheetCaseProblems(c, tc.s)
+		text := strings.Join(got, "\n")
+		for _, w := range tc.want {
+			if !strings.Contains(text, w) {
+				t.Errorf("%s: problems %q lack %q", name, text, w)
+			}
+		}
+		if strings.Contains(text, "builds the same character") {
+			t.Errorf("%s: refused as the same character, not by Validate: %q", name, text)
+		}
 	}
 }
 

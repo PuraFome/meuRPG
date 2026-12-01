@@ -136,26 +136,22 @@ func shMovedReads(with, bare shSnap) []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
-// shNormalize drops what a Build holds but says nothing (an ability bonus of 0, a weapon mark with no flag, an item
-// bonus of 0, a mark or a bonus on gear the sheet does not list), sorts what Derive reads as a set (the weapons,
-// feats, skills, expertise, cantrips and prepared spells, and the marks by weapon and the bonuses by key; only the
-// path of an issue holds an index) and empties the lists and maps that hold nothing, so that no list and an empty one
-// are equal. The sorts of the marks and the bonuses are stable: a key repeated keeps its first entry first, the one
-// itemBonus reads. These stay in the order of the sheet, because Derive reads the order: the classes, the feature
-// choices (a pick cap reads them in order), the magic items (the order reaches Derive through activeItemKeys, which
-// adds the items' effects in the order of the sheet) and the known spells (addKnown
-// spends a Magical Secret on each off-list spell it meets, even one a trait grants, so a tiefling bard 10 who lists
+// shNormalize drops what a Build holds but says nothing (an ability bonus of 0), sorts what Derive reads as a set (the
+// weapons, skills, expertise, cantrips and prepared spells, the marks by weapon and the bonuses by key; only the path of
+// an issue holds an index) and empties the lists and maps that hold nothing, so that no list and an empty one are
+// equal. It runs after Validate, which refuses the rest: a mark with no flag, a bonus of 0, a mark or a bonus on
+// gear the sheet does not list, and any repeated key, so the sorts need no stability. The feats are not sorted: the SRD
+// has one feat, so no valid sheet lists two. These stay in the order of the sheet, because Derive reads the order: the
+// classes, the feature choices (a pick cap reads them in order), the magic items (the order reaches Derive through
+// activeItemKeys, which adds the items' effects in the order of the sheet) and the known spells (addKnown spends a
+// Magical Secret on each off-list spell it meets, even one a trait grants, so a tiefling bard 10 who lists
 // spell:darkness first is refused a spell that one who lists it last is not).
 func shNormalize(b Build) Build {
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
 	maps.DeleteFunc(b.ExtraAbilityBonuses, func(_ Ability, n int) bool { return n == 0 })
-	b.WeaponMarks = slices.DeleteFunc(slices.Clone(b.WeaponMarks), func(m WeaponMark) bool {
-		return !m.Silvered && !m.Adamantine && !m.Magical || !slices.Contains(b.Weapons, m.Weapon)
-	})
-	b.ItemBonuses = slices.DeleteFunc(slices.Clone(b.ItemBonuses), func(i ItemBonus) bool { return i.Bonus == 0 || !b.listsGear(i.Key) })
-	slices.SortStableFunc(b.WeaponMarks, func(x, y WeaponMark) int { return cmp.Compare(x.Weapon, y.Weapon) })
-	slices.SortStableFunc(b.ItemBonuses, func(x, y ItemBonus) int { return cmp.Compare(x.Key, y.Key) })
-	for _, list := range []*[]string{&b.Weapons, &b.Feats, &b.SkillProficiencies, &b.Expertise, &b.Cantrips, &b.SpellsPrepared} {
+	b.WeaponMarks = slices.SortedFunc(slices.Values(b.WeaponMarks), func(x, y WeaponMark) int { return cmp.Compare(x.Weapon, y.Weapon) })
+	b.ItemBonuses = slices.SortedFunc(slices.Values(b.ItemBonuses), func(x, y ItemBonus) int { return cmp.Compare(x.Key, y.Key) })
+	for _, list := range []*[]string{&b.Weapons, &b.SkillProficiencies, &b.Expertise, &b.Cantrips, &b.SpellsPrepared} {
 		*list = slices.Sorted(slices.Values(*list))
 	}
 	v := reflect.ValueOf(&b).Elem()
@@ -197,12 +193,30 @@ func shCompare(expect []scenariotest.Expect, with, without shSnap) []string {
 	return problems
 }
 
-// sheetCaseProblems runs one scenario and returns what fails. The level-up reads are taken only when the case
-// names a class to level up to; the contrast then reads its own, and none when it has none.
+// sheetRefused says why Validate refuses the build of one side, or "" when it accepts it.
+func sheetRefused(c *Content, side string, s scenariotest.Setup) string {
+	if err := Validate(sheetBuild(s), c); err != nil {
+		return fmt.Sprintf("the %s is refused by Validate: %v", side, err)
+	}
+	return ""
+}
+
+// sheetCaseProblems runs one scenario and returns what fails. Each side's build must pass Validate first, as a sheet
+// that is saved does. The level-up reads are taken only when the case names a class to level up to; the contrast then
+// reads its own, and none when it has none.
 func sheetCaseProblems(c *Content, s scenariotest.Scenario) (problems []string, with shSnap) {
 	levelUp, contrastUp := s.Setup.LevelUpTo, s.Contrast.LevelUpTo
 	if levelUp == "" {
 		contrastUp = ""
+	}
+	for side, setup := range map[string]scenariotest.Setup{"case": s.Setup, "contrast": s.Contrast} {
+		if p := sheetRefused(c, side, setup); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	if len(problems) > 0 {
+		slices.Sort(problems)
+		return problems, sheetSide(c, s.Setup, levelUp)
 	}
 	if sheetSameCharacter(s.Setup, s.Contrast, levelUp, contrastUp) {
 		return []string{"the contrast builds the same character as the case: it changes no field the runner reads"}, sheetSide(c, s.Setup, levelUp)
