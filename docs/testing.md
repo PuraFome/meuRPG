@@ -100,6 +100,7 @@ A contrast key that is no setup or `choices` field, `null` included, fails the p
 So does a contrast whose setup equals the case's.
 A case whose two builds and level-up targets are equal fails, though their setups differ on paper.
 An ability bonus of 0, an item bonus of 0, a weapon mark with no flag and an owner with no pick count as absent there.
+So do a mark or an item bonus on a weapon the build does not carry, and the order of a list the derive does not read in order.
 `"same": true` says every read is equal, and the scenario then has no `expect`.
 
 The test derives both sides with `rules.Derive` and reads these:
@@ -138,10 +139,12 @@ A `hint` entry covers only the target it names, and one with no target covers a 
 A `choice_offered` entry must name its `picks`.
 A selector with a closed set (an ability, a `which`, a `kind`, a hint's mode, a count's shape) refuses a value outside it.
 A `weapon` or `ammunition` entry names a line that one side holds, and a `skill` entry a skill of the sheet.
+A `level_up` entry needs a setup with `level_up_to`.
 A spell, language, skill, granted spell, class or damage type key must name a content entry of its own kind.
 A sense or source key must name an entry of the content.
 A flag must be one of the effects' flags.
-Resource, issue and hint target keys are not checked: the rules package keeps no list of them.
+A `resource:<key>` count must name a resource of the content.
+Issue codes and hint targets are not checked: the rules package keeps no list of them.
 A `LevelUpOptions` error on the case's side fails the case.
 
 Each scenario is proved by its contrast.
