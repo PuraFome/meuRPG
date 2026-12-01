@@ -98,6 +98,10 @@ updates:
       # accept APIs that don't exist there.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # e2e's sass must equal the web's, which @angular/build pins exactly;
+      # lint/rules/sass-version.test.js checks it. It moves by hand, with
+      # Angular.
+      - dependency-name: "sass"
 
   # The linter of the Playwright tests (e2e/lint/): its own package, because
   # typescript-eslint needs TypeScript 5.x while e2e/ type-checks with 7.

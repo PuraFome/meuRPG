@@ -355,6 +355,9 @@ Majors that need a deliberate step are ignored by Dependabot and done by hand:
 - a new Node or Go minor in the images, which changes together with `.node-version` and `go.mod`;
 - a new CockroachDB release line: only "Regular" lines (26.2, 26.4...), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
 
+Dependabot ignores every version of `sass` in `e2e/`: it must equal the web's, which `@angular/build` pins exactly.
+`e2e/lint/rules/sass-version.test.js` checks it, and it moves by hand, together with Angular.
+
 A CockroachDB patch PR only changes `compose.yaml`: change `COCKROACH_IMAGE` and the `image` of `deploy/local/compose.ci.yaml` in the same PR, because Dependabot ignores the copy in `compose.ci.yaml` (it has another name there).
 Those two pull the same digest from Cockroach Labs' registry on Google Cloud, and the e2e image build pulls every Docker Hub image through Google's mirror (`mirror.gcr.io`), because GitHub's runners share Docker Hub's anonymous pull limit.
 
