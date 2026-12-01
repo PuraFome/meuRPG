@@ -32,7 +32,8 @@ function mount(variant: 'bar' | 'card', darts = false) {
 }
 
 describe('TargetBar on a phone', () => {
-  // jsdom's window is 1024 px wide, where target-bar.ts hides the phone bar (`min-width: 1024px`): keep its host displayed.
+  // jsdom's window is 1024 px wide, where target-bar.ts hides the phone bar (`min-width: 1024px`).
+  // The phone tests keep its host displayed.
   let phoneStyle: HTMLStyleElement;
 
   beforeEach(() => {
