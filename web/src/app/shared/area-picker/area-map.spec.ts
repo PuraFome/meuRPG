@@ -22,6 +22,9 @@ afterEach(() => {
 /** Each square is 20 px on the stubbed 240 × 160 map (12 × 8 squares). */
 const SQ = 20;
 
+/** A CSS percentage as jsdom serializes it: numbers keep 6 significant digits. */
+const pct = (n: number) => `${Number(n.toPrecision(6))}%`;
+
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -200,9 +203,9 @@ describe('AreaMap: placing a point', () => {
     fixture.detectChanges();
     expect(cellCount(el)).toBe(2);
     const diamond = el.querySelector<HTMLElement>('.am__diamond')!;
-    expect(diamond.style.left).toBe(`${(4.5 / 12) * 100}%`);
+    expect(diamond.style.left).toBe(pct((4.5 / 12) * 100));
     const tapped = el.querySelector<HTMLElement>('.am__tapped')!;
-    expect(tapped.style.left).toBe(`${(9.5 / 12) * 100}%`);
+    expect(tapped.style.left).toBe(pct((9.5 / 12) * 100));
   });
 
   it('takes no tap and no key in step 2, where it only shows the area', () => {

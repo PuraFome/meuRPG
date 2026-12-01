@@ -14,6 +14,9 @@ import { textOf } from '../../../../core/combat/contest-testing';
 import { MovePage } from './move-page';
 
 // Toren at (8, 7) holds the Hobgoblin at (9, 7): with 9,0 m the server halves it to 4,5 m.
+/** A CSS percentage as jsdom serializes it: numbers keep 6 significant digits. */
+const pct = (n: number) => `${Number(n.toPrecision(6))}%`;
+
 const toren = combatant({
   id: 'toren',
   label: 'Toren',
@@ -109,8 +112,8 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     choose(6, 7);
     const mark = el.querySelector<HTMLElement>('.cm__dragged')!;
     expect(mark.textContent?.trim()).toBe('H');
-    expect(mark.style.left).toBe(`${(7 / 20) * 100}%`);
-    expect(mark.style.top).toBe(`${(7 / 14) * 100}%`);
+    expect(mark.style.left).toBe(pct((7 / 20) * 100));
+    expect(mark.style.top).toBe(pct((7 / 14) * 100));
     expect(textOf(el.querySelector('[data-testid="drag-text"]')!)).toBe(
       'Você anda 2 casas para o oeste; o Hobgoblin, que você agarra, vem atrás e para na casa que você deixou. Cabem até 4,5 m neste turno.',
     );
@@ -120,7 +123,7 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     const { el, choose } = setup();
     choose(6, 7);
     choose(8, 5);
-    expect(el.querySelector<HTMLElement>('.cm__dragged')!.style.top).toBe(`${(6 / 14) * 100}%`);
+    expect(el.querySelector<HTMLElement>('.cm__dragged')!.style.top).toBe(pct((6 / 14) * 100));
     expect(textOf(el.querySelector('[data-testid="drag-text"]')!)).toContain('para o norte');
   });
 

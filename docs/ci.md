@@ -255,6 +255,7 @@ The `e2e` workflow runs the Playwright suite against the local stack.
   ```
 
 - Each shard starts the stack in the background (the composite action `start-e2e-stack`) while it installs Node, the e2e dependencies and Chromium, which the stack does not need.
+  Chromium comes from a cache ([Browsers from a cache](#browsers-from-a-cache)).
   The stack starts from `compose.yaml`, `compose.ci.yaml` (it keeps the database in memory and lets it BACKUP and RESTORE to a folder), `compose.ci-images.yaml` (it points at the loaded images) and, when the database is restored, `compose.ci-db.yaml` (it mounts the folder of the backup).
   The action returns that list as `compose-file` and the folder as `database-dir`; a later step that runs `docker compose` sets them as `COMPOSE_FILE` and `E2E_DB_DIR`, so it never uses fewer files than the start did.
   The last step of the action waits for it, and a stack that fails to start fails the job with its log.
@@ -270,13 +271,23 @@ The stale-tab recovery depends on the engine's own error message, so the shards 
 The job starts its own stack (restoring the backup of the `database` job), makes a certificate with `openssl`, starts `e2e/tls-front.mjs` and runs the config over `https://localhost:8443`, with `E2E_TLS_CA` set to that certificate for the readiness probe.
 It is https because Playwright's WebKit on Linux drops every `Secure` cookie over http, and the app's cookies are all `Secure` (see [Testing](testing.md#end-to-end-tests-playwright)).
 The job installs WebKit for the Playwright version `e2e/package-lock.json` pins, and no Chromium.
-The WebKit browser and its system packages come from a cache, keyed by the Playwright version and the runner image.
-Every ref restores the cache, and only `main` writes it.
-The job installs from the cache, with no mirror, when the cache holds every package Playwright lists.
-Otherwise the mirror supplies what is missing, and the next run on `main` caches it.
+WebKit comes from a cache ([Browsers from a cache](#browsers-from-a-cache)).
 The stack takes its public origin from `E2E_PUBLIC_ORIGIN` (the OIDC redirect address of the API and devidp), `http://localhost:8080` when unset.
 The job runs beside the shards, so it lengthens the e2e run only if it ends after the slowest shard.
 The job is in the `report` job's `needs`.
+
+### Browsers from a cache
+
+The `e2e` shards take Chromium, and the mobile job WebKit, from a cache, so a slow package mirror does not fail them.
+`.github/scripts/install-browser.sh <chromium|webkit> <deb-dir>` installs the browser and its system packages.
+The cache holds the browser (`~/.cache/ms-playwright`) and the `.deb` files of its system packages.
+Its key is the browser, the runner image (`ImageOS`, `ImageVersion`) and the Playwright version `e2e/package-lock.json` pins: what decides the install.
+Every ref of `e2e` restores the cache, and only `main` writes it: a branch's run can never change what `main` installs.
+Of the shards, only the fresh one writes it, so a run on `main` uploads the Chromium cache once.
+A shard or job installs from the cache, with no mirror, when the cache holds every package Playwright lists.
+Otherwise the mirror supplies what is missing, and the next run on `main` caches it.
+The log line `chromium system packages: from the cache` (or `webkit ...`) shows a hit, `... from the mirror` a miss.
+`repeat-changed`, `flake-check` and `nightly-hunt` use no cache: they install Chromium from the mirror.
 
 ### The final gate
 
@@ -313,7 +324,7 @@ Two scans look for known vulnerabilities, and they answer different questions.
 
 A finding is fixed by a dependency bump. When the parent pins the package exactly, or the parent's range has no fixed version, `overrides` in `web/package.json` or `e2e/lint/package.json` force a fixed one (the ones there now are listed below); remove an override once the parent ships the fix, and regenerate the lockfile with `npm install`, never by hand. An override that crosses a major version is kept only while lint, format, depcruise, tests and the build still pass with it. Only a finding with no installable fix goes in `osv-scanner.toml`, with its `id`, a `reason` and an `ignoreUntil` date, so the finding returns for a decision when the date passes. Nothing is accepted today.
 
-`web/package.json` overrides: `vite` and `undici` under `@angular/build`; `@modelcontextprotocol/sdk` and `zod` under `@angular/cli`; `undici` under `jsdom`; `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`, `glob`, `ignore-walk` and `@tufjs/models`; `glob` `^14.0.2` under `@npmcli/package-json` and `cacache`.
+`web/package.json` overrides: `vite` and `undici` under `@angular/build`; `@modelcontextprotocol/sdk` and `zod` under `@angular/cli`; `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`, `glob`, `ignore-walk` and `@tufjs/models`; `glob` `^14.0.2` under `@npmcli/package-json` and `cacache`.
 
 `e2e/lint/package.json` overrides: `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array` and `@typescript-eslint/typescript-estree`.
 
@@ -354,6 +365,9 @@ Majors that need a deliberate step are ignored by Dependabot and done by hand:
 - a major of `@types/node`, which follows the Node version the code runs on;
 - a new Node or Go minor in the images, which changes together with `.node-version` and `go.mod`;
 - a new CockroachDB release line: only "Regular" lines (26.2, 26.4...), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
+
+Dependabot ignores every version of `sass` in `e2e/`: it must equal the web's, which `@angular/build` pins exactly.
+`e2e/lint/rules/sass-version.test.js` checks it, and it moves by hand, together with Angular.
 
 A CockroachDB patch PR only changes `compose.yaml`: change `COCKROACH_IMAGE` and the `image` of `deploy/local/compose.ci.yaml` in the same PR, because Dependabot ignores the copy in `compose.ci.yaml` (it has another name there).
 Those two pull the same digest from Cockroach Labs' registry on Google Cloud, and the e2e image build pulls every Docker Hub image through Google's mirror (`mirror.gcr.io`), because GitHub's runners share Docker Hub's anonymous pull limit.

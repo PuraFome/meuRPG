@@ -17,7 +17,31 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
  * With `--coverage` this file runs once per worker instead of once per spec file (measured on 07/10/2026: 9 runs for 381
  * files, so these hooks reached 358 of 4,757 tests), and `test-setup.spec.ts` fails. That is why CI decides with a plain
  * `npm test` and runs the coverage only for its report (see `.github/workflows/web.yml`).
+ *
+ * Going back to the real clock first lets jsdom finish a frame it started on a fake one (below).
  */
+// jsdom runs its rendering update (its focus fixup among it) on the global setInterval, once a frame.
+// Started on a fake clock, its handle outlives that clock, and no later requestAnimationFrame in the worker fires.
+// So `vi.useRealTimers` first advances a clock that fakes setInterval by one frame: jsdom then finishes and clears it.
+// Wrapping the function covers a spec's own afterEach as well as the one below.
+const marker = Symbol.for('meurpg.test-setup.frame-before-real-timers');
+const scope = globalThis as unknown as Record<symbol, true | undefined>;
+if (!scope[marker]) {
+  scope[marker] = true;
+  const realSetInterval = globalThis.setInterval;
+  const useRealTimers = vi.useRealTimers.bind(vi);
+  vi.useRealTimers = () => {
+    try {
+      if (vi.isFakeTimers() && globalThis.setInterval !== realSetInterval) {
+        vi.advanceTimersByTime(1000 / 60 + 1);
+      }
+    } finally {
+      useRealTimers();
+    }
+    return vi;
+  };
+}
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn();
