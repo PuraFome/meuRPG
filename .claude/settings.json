@@ -28,6 +28,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/knowledge-canary.py",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }

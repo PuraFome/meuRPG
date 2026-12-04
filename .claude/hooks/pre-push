@@ -4,7 +4,8 @@
 #
 # When a push carries a `ready:` commit, it runs the linters CI runs, on what the branch changed since
 # origin/main: `make lint`, the complexity limits, the //nolint cap and the play package's line cap for backend/ and proto/, the web
-# lint, format check and dependency rules (depcruise) for web/, the e2e lint for e2e/. A preflight starts only at `ready:`, so it
+# lint, format check and dependency rules (depcruise) for web/, the e2e lint for e2e/, and for .github/ actionlint, zizmor and
+# the CI scripts' tests, as workflows-lint runs them (when the container has actionlint and zizmor). A preflight starts only at `ready:`, so it
 # then never fails on lint or format alone. Before a branch's first `ready:`, every other push
 # (progress commits, work in between) passes untouched, so a session's signs of life never wait on
 # unfinished code; so do pushes to status/*, wip/* and pr-screenshots, and branch deletions.
@@ -97,6 +98,16 @@ fi
 if grep -q '^e2e/' <<<"$changed" && needs_modules e2e; then
   [ -d e2e/lint/node_modules ] || (cd e2e && npm run -s lint:install >/dev/null 2>&1)
   check "e2e lint" bash -c 'cd e2e && npm run -s lint && npm run -s lint:test'
+fi
+if grep -q '^\.github/' <<<"$changed"; then
+  if command -v actionlint >/dev/null && command -v zizmor >/dev/null; then
+    check "actionlint" actionlint
+    check "zizmor" zizmor --offline .github
+  else
+    echo "pre-push: .github/ changed, but this container has no actionlint or zizmor; CI's workflows-lint judges it." >&2
+  fi
+  [ -d e2e/lint/node_modules ] || (cd e2e/lint && npm ci --ignore-scripts >/dev/null 2>&1)
+  check "CI scripts' tests" bash -c 'node --test .github/scripts/*.test.mjs'
 fi
 
 [ $failed = 0 ] || echo "pre-push: push stopped. Fix the findings above and push again." >&2
