@@ -538,7 +538,7 @@ func (p *play) id(label string) string {
 	return id
 }
 
-// prepareCombatants does what differs from the start, in the spec's order, before the initiatives.
+// prepareCombatants does what differs from the start, in the order of a setup, before the initiatives.
 func (p *play) prepareCombatants(s scenariotest.PlaySetup) {
 	for _, c := range s.Creatures {
 		if c.Side == "party" {
