@@ -109,7 +109,7 @@ while IFS= read -r f; do tfiles+=("$f"); done < "$tmp/tfiles"
 # any such line in a hand-written file fails.
 # xargs runs grep in batches and exits non-zero when one finds nothing, so the
 # list of hits is what counts.
-cat "$tmp/files" "$tmp/tfiles" | xargs grep -H -n -E '//[[:space:]]*(gocyclo|gocognit):ignore' > "$tmp/ignores" || true
+cat "$tmp/files" "$tmp/tfiles" | xargs grep -H -n -E '//[[:space:]]*(gocyclo|gocognit):[[:space:]]*ignore' > "$tmp/ignores" || true
 if [ -s "$tmp/ignores" ]; then
   echo "No comment may hide a function from the complexity limits (see docs/ci.md, \"Complexity limits\"):"
   while IFS= read -r hit; do
