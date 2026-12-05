@@ -37,7 +37,7 @@ The pinned versions and where each one lives are in [docs/development.md](docs/d
 | `make web-install`, `make web-test`, `make web-build` | Install, unit-test and build the Angular app in `web/` |
 | `cd web && npm run lint` / `npm run format:check` / `npm run depcruise` | The web linters, as in CI |
 | `make e2e` | Starts the local stack and runs the Playwright tests in `e2e/` |
-| `.github/scripts/go-complexity.sh` | The complexity limits, as CI checks them: no Go function over cyclomatic 15, cognitive 15 or maintainability 20 |
+| `.github/scripts/go-complexity.sh` | The complexity limits, as CI checks them: no Go function over cyclomatic 15, cognitive 15 or maintainability 20, and no old test worse than its score in `.github/go-test-complexity` |
 | `cd backend && govulncheck ./...` | The known vulnerabilities the Go code calls, as the `govulncheck` job runs them (`brew install govulncheck`; CI pins its own version) |
 | `osv-scanner scan source --config osv-scanner.toml -L backend/go.mod -L web/package-lock.json -L e2e/package-lock.json -L e2e/lint/package-lock.json` | The lockfile scan of the `osv-scan` workflow (`brew install osv-scanner`) |
 | `.github/scripts/play-cap.sh` | The size cap of `backend/internal/play`: no more lines there than the number in `.github/play-cap` (`--lower` writes it down after a move to a subpackage) |
@@ -45,7 +45,7 @@ The pinned versions and where each one lives are in [docs/development.md](docs/d
 
 The Go and web linters are ratchets: they judge what your change adds, and the backlog may only shrink.
 Every non-test Go function, every web TypeScript function and every web app file must meet the complexity limits.
-Go tests (15), templates (20), e2e and the CI scripts (15) are judged by a ratchet, and their baselines may only shrink.
+Go tests (15), templates (20), e2e and the CI scripts (15) list their old offenders in baselines that may only shrink, and a listed function may not get worse.
 Read [docs/ci.md](docs/ci.md) before adding a `//nolint` or an ESLint suppression.
 The initial web bundle is a build gate (500 kB), see [docs/ci.md](docs/ci.md#the-web-bundle-budget).
 
