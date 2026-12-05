@@ -17,7 +17,7 @@ feature:barbarian-ability-score-improvement-2	claimed
 feature:barbarian-ability-score-improvement-3	claimed
 feature:barbarian-ability-score-improvement-4	claimed
 feature:barbarian-ability-score-improvement-5	claimed
-feature:barbarian-extra-attack	claimed
+feature:barbarian-extra-attack	runs	proof=TestPlayScenariosCombat
 feature:barbarian-unarmored-defense	claimed
 feature:bard-ability-score-improvement-1	wrong	issue=1120
 feature:bard-ability-score-improvement-2	claimed
