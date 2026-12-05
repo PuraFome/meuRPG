@@ -1,0 +1,224 @@
+package play
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+)
+
+// The play scenarios (testdata/scenarios, one folder for each family) are played on the real services: each
+// scenario plays its case and then its contrast, each in a fresh campaign of one harness, and every read the
+// scenario lists is compared with the app's answer. The dice are strict: the scenario lists every die.
+
+const playScenarioDir = "testdata/scenarios"
+
+// playFamilyTests is the top-level test of each family folder.
+var playFamilyTests = map[string]string{
+	"combat":    "TestPlayScenariosCombat",
+	"creatures": "TestPlayScenariosCreatures",
+	"map":       "TestPlayScenariosMap",
+}
+
+// playExcluded names the scenarios that are printed and not run, by "<family>/<scenario>", with the reason.
+var playExcluded = map[string]string{}
+
+func TestPlayScenariosCombat(t *testing.T)    { runPlayFamily(t, "combat") }
+func TestPlayScenariosCreatures(t *testing.T) { runPlayFamily(t, "creatures") }
+func TestPlayScenariosMap(t *testing.T)       { runPlayFamily(t, "map") }
+
+func runPlayFamily(t *testing.T, family string) {
+	t.Parallel()
+	files, err := scenariotest.LoadPlay(filepath.Join(playScenarioDir, family))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := testRules()
+	if err != nil {
+		t.Fatalf("rules.LoadSRD() error = %v", err)
+	}
+	for _, f := range files {
+		t.Run(f.Name, func(t *testing.T) {
+			t.Parallel()
+			runPlayFile(t, content, family, f)
+		})
+	}
+}
+
+// runPlayFile plays the scenarios of a file in parallel, then the file's proof.
+func runPlayFile(t *testing.T, content *rules.Content, family string, f scenariotest.PlayFile) {
+	t.Run("scenarios", func(t *testing.T) {
+		for _, sc := range f.Scenarios {
+			if reason, ok := playExcluded[family+"/"+sc.Name]; ok {
+				t.Logf("excluded %s/%s: %s", family, sc.Name, reason)
+				continue
+			}
+			t.Run(sc.Name, func(t *testing.T) {
+				t.Parallel()
+				runPlayScenario(t, content, sc)
+			})
+		}
+	})
+	t.Run("proof", func(t *testing.T) {
+		t.Logf("row %s: %s", f.Row, proofText(playProof(t, content, family, f)))
+	})
+}
+
+// runPlayScenario plays the case and then the contrast on one harness.
+func runPlayScenario(t *testing.T, content *rules.Content, sc scenariotest.PlayScenario) {
+	h := newScenarioHarness(t, content)
+	for _, side := range []struct {
+		name string
+		play scenariotest.PlaySide
+	}{{"case", sc.Case}, {"contrast", sc.Contrast}} {
+		problems, err := playSide(t, h, side.play)
+		if err != nil {
+			t.Errorf("%s: %v", side.name, err)
+		}
+		for _, p := range problems {
+			t.Errorf("%s: %s", side.name, p.text)
+		}
+	}
+}
+
+// playSide plays one side in a fresh campaign and returns what did not hold.
+func playSide(t *testing.T, h *harness, side scenariotest.PlaySide) (problems []problem, err error) {
+	p := &play{h: h, ctx: t.Context(), side: side}
+	err = guard(func() { problems = p.run() })
+	return problems, err
+}
+
+func (p *play) run() []problem {
+	p.build()
+	p.checkSetupDice()
+	p.h.roller.queueDice(scriptedDice(p.side.Dice)...)
+	for _, step := range p.side.Before {
+		p.runAct(step)
+		if p.actErr != nil {
+			fail("the step %s of before was refused: %v", step.Name, p.actErr)
+		}
+	}
+	p.rolls = nil
+	before := p.readsBefore(p.side.Expect)
+	p.runAct(p.side.Act)
+	problems := p.compare(p.side.Expect, before)
+	for _, s := range p.h.roller.strictProblems() {
+		problems = append(problems, problem{"dice", "dice: " + s})
+	}
+	return problems
+}
+
+func scriptedDice(dice []scenariotest.Die) []scriptedDie {
+	out := make([]scriptedDie, len(dice))
+	for i, d := range dice {
+		out[i] = scriptedDie{sides: d.Sides, face: d.Face}
+	}
+	return out
+}
+
+// playProof plays each case of the file on the content without the row's effects and lists the reads that moved.
+// It is nil when the content holds no effects of the row or nothing moved.
+func playProof(t *testing.T, content *rules.Content, family string, f scenariotest.PlayFile) []string {
+	if !holdsEffectsOf(content, f.Row) {
+		return nil
+	}
+	h := newScenarioHarness(t, content.WithoutEffectsOf(f.Row))
+	moved := map[string]bool{}
+	for _, sc := range f.Scenarios {
+		if _, ok := playExcluded[family+"/"+sc.Name]; ok {
+			continue
+		}
+		for _, name := range movedReads(t, h, sc.Case) {
+			moved[name] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(moved))
+}
+
+// movedReads plays a side and names the reads whose wanted fields failed, or "dice" or "run".
+func movedReads(t *testing.T, h *harness, side scenariotest.PlaySide) []string {
+	problems, err := playSide(t, h, side)
+	if err != nil {
+		return []string{"run"}
+	}
+	var out []string
+	for _, p := range problems {
+		out = append(out, p.read)
+	}
+	return out
+}
+
+func proofText(moved []string) string {
+	if len(moved) == 0 {
+		return "proof: contrast alone"
+	}
+	return "proof: removal (moved: " + strings.Join(moved, ", ") + ")"
+}
+
+// holdsEffectsOf says whether the content has effects or resistances of the key to remove; it says yes when it cannot tell.
+func holdsEffectsOf(c *rules.Content, key string) bool {
+	inner := reflect.ValueOf(c).Elem().FieldByName("c")
+	if !inner.IsValid() || inner.Kind() != reflect.Pointer || inner.IsNil() {
+		return true
+	}
+	for _, name := range []string{"effects", "resistances"} {
+		m := inner.Elem().FieldByName(name)
+		if m.Kind() != reflect.Map || m.MapIndex(reflect.ValueOf(key)).IsValid() {
+			return true
+		}
+	}
+	return false
+}
+
+var testFunc = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
+
+// TestPlayScenarioFoldersHaveTests needs no database: a folder of scenarios is a family and has its top-level test.
+func TestPlayScenarioFoldersHaveTests(t *testing.T) {
+	t.Parallel()
+	declared := declaredTests(t)
+	for family, name := range playFamilyTests {
+		if !slices.Contains(scenariotest.PlayFamilies, family) || !declared[name] {
+			t.Errorf("family %s: %s is not a family or its test is not declared", family, name)
+		}
+	}
+	dirs, err := os.ReadDir(playScenarioDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		if !slices.Contains(scenariotest.PlayFamilies, d.Name()) {
+			t.Errorf("%s/%s is not one of the families %v", playScenarioDir, d.Name(), scenariotest.PlayFamilies)
+		} else if name, ok := playFamilyTests[d.Name()]; !ok || !declared[name] {
+			t.Errorf("family %s has scenarios and no top-level test", d.Name())
+		}
+	}
+}
+
+// declaredTests are the names of the top-level tests of this package's test files.
+func declaredTests(t *testing.T) map[string]bool {
+	files, err := filepath.Glob("*_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]bool{}
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range testFunc.FindAllSubmatch(src, -1) {
+			out[string(m[1])] = true
+		}
+	}
+	return out
+}
