@@ -186,11 +186,12 @@ Only the reads a scenario lists are checked.
 ##### The strict dice
 
 The `dice` list holds every die the `before` steps and the `act` roll, in order, each as `d<sides>:<face>`, such as `d20:20`.
-The harness gives the services one strict roller, and the services roll in the app: nothing is typed.
+The harness gives the services one strict roller, and the services roll in the app.
+Every die of the scenario is rolled there, and the runner types none of them.
+The runner's own setup dice are the initiative faces below.
 A die rolled with other sides than the next one, a die past the list and a die left over each fail the scenario.
 A face is kept between 1 and the die's sides.
-The runner's own setup dice are not on the list.
-They are the initiative d20 of each creature that joins the combat.
+The runner's initiative faces are not on the list.
 The runner checks them apart, and a setup die outside them fails the scenario.
 
 ##### The setup
@@ -213,7 +214,9 @@ Outside a combat the runner sets the vitals, makes each condition an effect that
 A choice the setup does not name takes a default.
 Skills, expertise, cantrips and the spells known and prepared stay open, because the server accepts them open.
 The runner fills every other choice the server refuses open with a loop.
-The loop asks `PreviewChoices` for the sheet and takes the first option of each open choice that has no reason against it, takes no free text and is not picked.
+The loop asks `PreviewChoices` for the sheet.
+It takes the first option of each open choice that has no reason against it.
+It takes no free text, and it takes no option that is picked.
 It repeats until a round takes nothing or after 12 rounds.
 A choice marked advisory stays open.
 A pick can open another choice, which is why it repeats.
@@ -229,7 +232,7 @@ An order that no faces allow is a setup error that names the combatant.
 An act is `{"<act>": {…}}`.
 The format has a table of acts for a combat and one for outside it, and the runner plays each of them with its own call.
 `TestPlayActsHoldEveryAct` fails when the runner's table lacks an act of the format or holds one that is not in it.
-An act that is not in the table fails the scenario and names the act, and a skipped act does not exist.
+An act that is not in the table fails the scenario and names the act.
 An act of a character is made as that character's player, with the character's own limits.
 An act of a creature and every master's step is made as the master.
 The act runs its whole chain: a hit rolls its damage in the app, and damage to a character lands only when the master applies it.
@@ -244,7 +247,9 @@ A read that is not in the runner's table fails the scenario, and so does a selec
 A wanted field the read did not answer fails and says `not read`.
 A wanted `change` is the value after the act minus the value before it.
 The reads are `result`, `attacks_left`, `economy`, `conditions`, `movement`, `roll`, `damage`, `hit_points`, `defeated`, `condition_source`, `exhaustion`, `effects`, `concentration`, `position`, `speed`, `terrain`, `move_cost`, `sees`, `zone`, `creature`, `count`, `state`, `death_saves`, `door`, `hidden`, `armor_class` and `hit_die`.
-Each takes its facts from what the app answers to its clients, and a read of the combat is taken as the master reads it.
+Each takes its facts from what the app answers to its clients.
+A read of the combat is taken as the master reads it.
+The read `sees` is taken as the player of the character it names, who sees through the fog.
 
 The `result` read tells whether the act was accepted.
 Its `value` is `accepted` or `refused`.
@@ -256,7 +261,9 @@ A refusal with no such detail has the lower-case name of its code (`aborted`).
 
 The contrast is the first proof, and the strict dice are the second.
 The removal is the third, and it runs when the content holds effects or resistances of the row, or when the runner cannot tell.
-The runner plays each case again on `Content.WithoutEffectsOf(row)` and lists the reads that moved, with `dice` for a die that broke the list and `run` for a case that failed to run.
+The runner plays each case again on `Content.WithoutEffectsOf(row)`.
+It lists the reads that moved.
+It lists `dice` for a die that broke the list and `run` for a case that failed to run.
 It prints one line for the file:
 
 ```text
@@ -269,7 +276,8 @@ Read the line in the output of `go test -v`.
 
 ##### The self-tests
 
-Each read the scenarios use is checked against what an existing test of the engine asserts.
+Some reads have a self-test that compares them with what an existing test of the engine asserts.
+The other reads have none.
 A self-test sets a state up, reads it back through the runner's own read code and compares it with that value.
 Its comment names the engine test.
 Nine exist:
@@ -301,7 +309,8 @@ A key that names no scenario of its family fails the family's test.
 It fails for a folder of `testdata/scenarios/` that is not one of the six families.
 It fails for a family folder with no top-level test.
 A family's test is listed in `playFamilyTests` of that file.
-The tie below reads a family only when `playFamiliesWithFiles` in `backend/internal/platform/scenariotest/play_test.go` lists it, so a new family goes in both lists.
+The tie below reads the family folders of `testdata/scenarios/` itself and skips a folder with no file.
+A folder that is not one of `PlayFamilies` fails it.
 
 ##### The manifest tie
 

@@ -83,6 +83,7 @@ func (p *playRun) refused(err error) bool {
 
 // attack rolls the attack in the app, then the damage of a hit and, for a character's target, its landing.
 func (p *playRun) attack(a scenariotest.ActArgs) {
+	p.inCombat("attack")
 	u := p.caller(a.Who)
 	req := &playv1.RollAttackRequest{
 		CampaignId: p.camp, EncounterId: p.encID, AttackerId: p.id(a.Who), AttackKey: a.Weapon, TargetId: p.id(a.Target),
@@ -211,6 +212,7 @@ func declineInto(req *playv1.AnswerHeldRollRequest, offer *playv1.HeldRollOffer)
 }
 
 func (p *playRun) standUp(a scenariotest.ActArgs) {
+	p.inCombat("stand_up")
 	_, err := p.caller(a.Who).combat.StandUp(p.ctx, connect.NewRequest(&playv1.StandUpRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
 	}))
@@ -218,6 +220,7 @@ func (p *playRun) standUp(a scenariotest.ActArgs) {
 }
 
 func (p *playRun) endTurn(a scenariotest.ActArgs) {
+	p.inCombat("end_turn")
 	_, err := p.caller(a.Who).combat.EndTurn(p.ctx, connect.NewRequest(&playv1.EndTurnRequest{
 		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), ExpectedCombatantId: p.id(a.Who),
 	}))

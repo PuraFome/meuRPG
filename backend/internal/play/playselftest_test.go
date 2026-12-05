@@ -227,7 +227,7 @@ func TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest(t *testing.T) {
 
 // TestPlayReadHiddenMatchesTheRevealHiderTest follows TestRevealHiderEndsTheHidingForEveryoneAndTheMasterCanUndoIt.
 // That test has a d20 of 19 hide the combatant.
-// It reads him as hidden: GetHiddenIds holds him.
+// It reads him as hidden: GetHiddenIds of GetContestState holds him, and the self-test reads that too.
 func TestPlayReadHiddenMatchesTheRevealHiderTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"map":"open","party":[` + selfHero + `,"at":[2,2]}],"creatures":[` + selfFoe + `,"at":[12,2]}]},
@@ -236,6 +236,10 @@ func TestPlayReadHiddenMatchesTheRevealHiderTest(t *testing.T) {
 		wantRead(t, p, "hidden", map[string]any{"who": "hero"}, "value", false)
 		p.mustAct(p.side.Act)
 		wantRead(t, p, "hidden", map[string]any{"who": "hero"}, "value", true)
+		held := playCall(p, p.players["hero"].contests.GetContestState, &playv1.GetContestStateRequest{CampaignId: p.camp, EncounterId: p.encID})
+		if got := held.GetHiddenIds(); !slices.Equal(got, []string{p.id("hero")}) {
+			t.Errorf("GetContestState hidden ids = %v, want the hider", got)
+		}
 		wantRead(t, p, "roll", map[string]any{"who": "hero", "kind": "ability_check"}, "faces", []int{19})
 	})
 }

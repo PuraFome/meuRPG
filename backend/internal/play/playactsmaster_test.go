@@ -70,6 +70,9 @@ func (p *playRun) addCharacterEffect(a scenariotest.ActArgs) {
 // setDoor paints the door of a square; none clears it.
 func (p *playRun) setDoor(a scenariotest.ActArgs) {
 	p.inCombat("set_door")
+	if a.At == nil {
+		playFail("set_door needs at")
+	}
 	var value int32
 	if a.State != "none" {
 		var ok bool
@@ -132,7 +135,14 @@ func (p *playRun) adjustVitals(a scenariotest.ActArgs) {
 	if a.TempHP != nil {
 		m.TempHP = *a.TempHP
 	}
-	p.setVitals(m)
+	req := vitalsRequest(m)
+	if req == nil {
+		return
+	}
+	req.CampaignId, req.CharacterId, req.IdempotencyKey = p.camp, p.chars[a.Who].GetId(), newKey()
+	req.ExpectedRevision = p.revision(req.CharacterId)
+	_, err := p.master.play.AdjustCharacterVitals(p.ctx, connect.NewRequest(req))
+	p.refused(err)
 }
 
 // spendHitDie spends one hit die of the character, rolled in the app, and keeps what it gave.
