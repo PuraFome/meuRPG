@@ -324,7 +324,7 @@ Two scans look for known vulnerabilities, and they answer different questions.
 
 A finding is fixed by a dependency bump. When the parent pins the package exactly, or the parent's range has no fixed version, `overrides` in `web/package.json` or `e2e/lint/package.json` force a fixed one (the ones there now are listed below); remove an override once the parent ships the fix, and regenerate the lockfile with `npm install`, never by hand. An override that crosses a major version is kept only while lint, format, depcruise, tests and the build still pass with it. Only a finding with no installable fix goes in `osv-scanner.toml`, with its `id`, a `reason` and an `ignoreUntil` date, so the finding returns for a decision when the date passes. Nothing is accepted today.
 
-`web/package.json` overrides: `vite` and `undici` under `@angular/build`; `@modelcontextprotocol/sdk` and `zod` under `@angular/cli`; `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`, `glob`, `ignore-walk` and `@tufjs/models`; `glob` `^14.0.2` under `@npmcli/package-json` and `cacache`.
+`web/package.json` overrides: `vite` under `@angular/build`; `@modelcontextprotocol/sdk` and `zod` under `@angular/cli`; `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`, `glob`, `ignore-walk` and `@tufjs/models`; `glob` `^14.0.2` under `@npmcli/package-json` and `cacache`; `tar` `^8.0.2` under `node-gyp` and `pacote`.
 
 `e2e/lint/package.json` overrides: `minimatch` `^11.0.1` under `eslint`, `@eslint/config-array` and `@typescript-eslint/typescript-estree`.
 
@@ -364,7 +364,7 @@ Majors that need a deliberate step are ignored by Dependabot and done by hand:
 - a major of Angular, TypeScript, vitest or angular-eslint in `web/`, which comes with `ng update` and its migrations (the builder accepts one major at a time);
 - a major of `@types/node`, which follows the Node version the code runs on;
 - a new Node or Go minor in the images, which changes together with `.node-version` and `go.mod`;
-- a new CockroachDB release line: only "Regular" lines (26.2, 26.4...), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
+- a new CockroachDB release line: only "Regular" lines (the .2 and .4 releases of each year), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
 
 Dependabot ignores every version of `sass` in `e2e/`: it must equal the web's, which `@angular/build` pins exactly.
 `e2e/lint/rules/sass-version.test.js` checks it, and it moves by hand, together with Angular.
