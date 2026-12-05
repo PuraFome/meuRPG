@@ -81,9 +81,12 @@ func (p *playRun) discardDamage(a scenariotest.ActArgs) {
 
 // setExhaustionAct sets the exhaustion level of a combatant.
 func (p *playRun) setExhaustionAct(a scenariotest.ActArgs) {
-	p.inCombat("set_exhaustion")
 	if a.Level == nil {
 		playFail("set_exhaustion of %s names no level", a.Who)
+	}
+	if p.encID == "" {
+		p.setCharacterExhaustion(a)
+		return
 	}
 	_, err := p.master.lasting.SetExhaustion(p.ctx, connect.NewRequest(&playv1.SetExhaustionRequest{
 		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), Level: int32(*a.Level),
@@ -94,7 +97,10 @@ func (p *playRun) setExhaustionAct(a scenariotest.ActArgs) {
 
 // endEffect ends the lasting effect of the key on each target.
 func (p *playRun) endEffect(a scenariotest.ActArgs) {
-	p.inCombat("end_effect")
+	if p.encID == "" {
+		p.endCharacterEffect(a)
+		return
+	}
 	for _, t := range a.Targets {
 		id := p.effectIDOf(t.Label, a.Key)
 		_, err := p.master.lasting.EndLastingEffect(p.ctx, connect.NewRequest(&playv1.EndLastingEffectRequest{

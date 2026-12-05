@@ -3,6 +3,8 @@ package play
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -222,12 +224,31 @@ func TestPlayUnknownExclusions(t *testing.T) {
 	}
 }
 
-// TestPlayActsHoldEveryCombatAct has every act the format accepts in a combat in the runner's table.
-func TestPlayActsHoldEveryCombatAct(t *testing.T) {
+// TestPlayActsHoldEveryAct has every act the format accepts, in a combat and outside one, in the runner's table.
+func TestPlayActsHoldEveryAct(t *testing.T) {
 	t.Parallel()
-	for _, name := range scenariotest.CombatActs() {
+	for _, name := range slices.Concat(scenariotest.CombatActs(), scenariotest.OutsideActs()) {
 		if _, ok := playActs[name]; !ok {
 			t.Errorf("the act %s has no entry in playActs", name)
+		}
+	}
+}
+
+// TestPlayNoActIsLeftUnplayed has no act of the runner fail as one that is not played yet.
+func TestPlayNoActIsLeftUnplayed(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob("playact*_test.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the act files: %v (%d)", err, len(files))
+	}
+	phrase := "not played" + " yet"
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(src), phrase) {
+			t.Errorf("%s still holds an act that is %s", f, phrase)
 		}
 	}
 }

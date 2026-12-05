@@ -11,12 +11,12 @@ import (
 )
 
 // The acts of a combat that move, cast, ready or take an action, and the master's steps on a combat.
-// An act that also has a form outside a combat fails there until that form is played.
+// An act that has no form outside a combat fails there.
 
 // inCombat fails an act that has no combat to be played in.
 func (p *playRun) inCombat(act string) {
 	if p.encID == "" {
-		playFail("the act %s outside a combat is not played yet", act)
+		playFail("the act %s needs a combat", act)
 	}
 }
 
@@ -37,9 +37,8 @@ func int32Of(v *int) *int32 {
 	return &n
 }
 
-// cast casts the spell, then rolls and lands the damage of each hit.
-func (p *playRun) cast(a scenariotest.ActArgs) {
-	p.inCombat("cast")
+// castInCombat casts the spell, then rolls and lands the damage of each hit.
+func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 	if len(a.Targets) > 1 {
 		playFail("a cast with several targets is outside the page")
 	}
@@ -209,9 +208,10 @@ func (p *playRun) readiedOf(label string) string {
 	return id
 }
 
+// fireReadied has the master fire the action the combatant holds: the app lets only the master do it.
 func (p *playRun) fireReadied(a scenariotest.ActArgs) {
 	p.inCombat("fire_readied")
-	_, err := p.caller(a.Who).ready.FireReadied(p.ctx, connect.NewRequest(&playv1.FireReadiedRequest{
+	_, err := p.master.ready.FireReadied(p.ctx, connect.NewRequest(&playv1.FireReadiedRequest{
 		CampaignId: p.camp, EncounterId: p.encID, ReadiedId: p.readiedOf(a.Who), IdempotencyKey: newKey(),
 	}))
 	p.refused(err)

@@ -74,6 +74,7 @@ type playRun struct {
 	checks  []*playv1.CheckRoll          // the ability checks a Hide made
 	saves   []*playv1.DeathSave          // the death saves the act rolled
 	hitDie  *playv1.SpendHitDiceResponse // the last hit die the act spent
+	casts   map[string]outsideCast       // the casts outside a combat, by the act's label
 	logSeen map[string]bool              // the ids of the log entries before the act
 	actErr  error
 }

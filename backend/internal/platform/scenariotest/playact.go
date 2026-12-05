@@ -26,6 +26,9 @@ var outsideActs = []string{
 // CombatActs lists the acts a scenario can make in a combat.
 func CombatActs() []string { return slices.Clone(combatActs) }
 
+// OutsideActs lists the acts a scenario can make only outside a combat.
+func OutsideActs() []string { return slices.Clone(outsideActs) }
+
 // IsPlayAct says whether name is an act of the play vocabulary.
 func IsPlayAct(name string) bool {
 	return slices.Contains(combatActs, name) || slices.Contains(outsideActs, name)

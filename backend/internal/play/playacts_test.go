@@ -44,6 +44,17 @@ var playActs = map[string]func(*playRun, scenariotest.ActArgs){
 	"set_side":            (*playRun).setSide,
 	"undo":                (*playRun).undo,
 	"spend_hit_die":       (*playRun).spendHitDie,
+	"confirm_cast":        (*playRun).confirmCast,
+	"rest":                (*playRun).rest,
+	"arcane_recovery":     (*playRun).arcaneRecovery,
+	"natural_recovery":    (*playRun).naturalRecovery,
+	"dawn":                (*playRun).dawn,
+	"spend_charges":       (*playRun).spendCharges,
+	"roll_last_charge":    (*playRun).rollLastCharge,
+	"use_consumable":      (*playRun).useConsumable,
+	"inspire":             (*playRun).inspire,
+	"advance_time":        (*playRun).advanceTime,
+	"attune":              (*playRun).attune,
 }
 
 // runAct plays an act and leaves its result in p.actErr: nil for accepted, the refusal otherwise.
