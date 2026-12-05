@@ -116,7 +116,8 @@ func playSide(t *testing.T, h *harness, side scenariotest.PlaySide) (problems []
 	return problems, err
 }
 
-func (p *playRun) run() []playProblem {
+// prepare builds the side and plays its before steps, which must all be accepted.
+func (p *playRun) prepare() {
 	p.build()
 	p.checkSetupDice()
 	p.h.roller.queueDice(scriptedDice(p.side.Dice)...)
@@ -128,6 +129,10 @@ func (p *playRun) run() []playProblem {
 	}
 	p.rolls = nil
 	p.markLog()
+}
+
+func (p *playRun) run() []playProblem {
+	p.prepare()
 	before := p.readsBefore(p.side.Expect)
 	p.runAct(p.side.Act)
 	problems := p.compare(p.side.Expect, before)
