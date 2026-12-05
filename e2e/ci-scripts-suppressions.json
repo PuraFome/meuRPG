@@ -1,0 +1,12 @@
+{
+  ".github/scripts/flake-targets.mjs": {
+    "complexity": {
+      "count": 2
+    }
+  },
+  ".github/scripts/flake.mjs": {
+    "complexity": {
+      "count": 3
+    }
+  }
+}

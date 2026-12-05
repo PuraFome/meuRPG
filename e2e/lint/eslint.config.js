@@ -76,6 +76,13 @@ module.exports = tseslint.config(
     },
   },
   {
+    // The CI scripts, judged by `npm run lint:ci-scripts`, which `npm run lint` runs from the repository root: ESLint
+    // lints no file outside its working directory. The functions over 15 when the rule came are in
+    // e2e/ci-scripts-suppressions.json, a file of its own: a prune from one pass would drop the other pass's entries.
+    files: ['.github/scripts/**/*.mjs'],
+    rules: { complexity: ['error', 15] },
+  },
+  {
     // The one place that builds `test` on Playwright's.
     files: ['tests/diagnostics.ts'],
     rules: { 'no-restricted-imports': 'off' },
