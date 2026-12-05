@@ -111,6 +111,11 @@
       "count": 2
     }
   },
+  "tests/layout.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "tests/levelup.spec.ts": {
     "playwright/no-force-option": {
       "count": 1
@@ -183,6 +188,11 @@
       "count": 3
     }
   },
+  "tests/support.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
   "tests/table-rules.spec.ts": {
     "playwright/no-conditional-in-test": {
       "count": 2
@@ -209,6 +219,11 @@
   "tests/treasure-support.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
+    }
+  },
+  "tests/wild-shape-screens.spec.ts": {
+    "complexity": {
+      "count": 1
     }
   },
   "tests/xp.spec.ts": {

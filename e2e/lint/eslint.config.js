@@ -61,6 +61,10 @@ module.exports = tseslint.config(
           ],
         },
       ],
+      // Keep functions small enough to read: the limits of web/. The functions over them when the rules came are in
+      // eslint-suppressions.json: split a function that grows past them.
+      complexity: ['error', 15],
+      'max-depth': ['error', 4],
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
