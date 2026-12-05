@@ -1,0 +1,249 @@
+package scenariotest
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const playDir = "../../play/testdata/scenarios"
+
+// playFamilyName is the CamelCase name of a family folder, as the top-level test is named.
+func playFamilyName(family string) string {
+	var b strings.Builder
+	for _, part := range strings.Split(family, "-") {
+		b.WriteString(strings.ToUpper(part[:1]) + part[1:])
+	}
+	return b.String()
+}
+
+func TestPlayFilesParse(t *testing.T) {
+	t.Parallel()
+	for _, family := range PlayFamilies {
+		dir := filepath.Join(playDir, family)
+		if _, err := os.Stat(dir); err != nil {
+			continue
+		}
+		files, err := LoadPlay(dir)
+		if err != nil {
+			t.Fatalf("%s: %v", family, err)
+		}
+		for _, f := range files {
+			if len(f.Scenarios) == 0 {
+				t.Errorf("%s/%s: no scenario", family, f.Name)
+			}
+		}
+	}
+}
+
+// TestPlayScenariosTieToManifest ties each family's files to the manifest rows that name its top-level test.
+// It fails while the rows are still claimed: it passes once the rows that have a file are runs rows.
+func TestPlayScenariosTieToManifest(t *testing.T) {
+	t.Parallel()
+	rows, err := ReadManifest(rulesDir + "/srd51/coverage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, family := range PlayFamilies {
+		dir := filepath.Join(playDir, family)
+		if _, err := os.Stat(dir); err != nil {
+			continue
+		}
+		files, err := LoadPlay(dir)
+		if err != nil {
+			t.Fatalf("%s: %v", family, err)
+		}
+		for _, p := range Problems(PlayRows(files), rows, "TestPlayScenarios"+playFamilyName(family)) {
+			t.Errorf("%s: %s", family, p)
+		}
+	}
+}
+
+func TestPlayFamilyName(t *testing.T) {
+	t.Parallel()
+	for family, want := range map[string]string{"combat": "Combat", "outside-combat": "OutsideCombat", "map": "Map"} {
+		if got := playFamilyName(family); got != want {
+			t.Errorf("%s: %s, want %s", family, got, want)
+		}
+	}
+}
+
+const (
+	hero = `{"label":"hero","classes":[{"class":"class:fighter","level":1}],"race":"race:human","at":[2,2]}`
+	foe  = `{"label":"foe","basic":{"hp":40,"ac":12,"speed_ft":30,"attacks":[{"name":"Claw","bonus":2,"dice":"1d4","damage_bonus":0,"type":"damage-type:slashing","range_ft":5}]},"at":[3,2]}`
+)
+
+// playFile builds a one-scenario file around a setup, an act, dice and expects.
+func playFile(setup, extra string) string {
+	return `{"row":"rule:x","rule":"r","setup":` + setup + `,"act":{"end_turn":{"who":"hero"}},"dice":["d20:20"],
+	"expect":[{"read":"result","value":"accepted"}],
+	"contrast":{"expect":[{"read":"result","value":"refused","reason":"not_your_turn"}],"why":"w"}` + extra + `}`
+}
+
+func goodSetup() string {
+	return `{"combat":true,"map":"open","order":["hero","foe"],"party":[` + hero + `],"creatures":[` + foe + `]}`
+}
+
+func TestPlayParseGood(t *testing.T) {
+	t.Parallel()
+	f, err := ParsePlay("rule-x", []byte(playFile(goodSetup(), `,"unread":["u"],"notes":"n"`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := f.Scenarios[0]
+	if f.Row != "rule:x" || s.Name != "rule-x" || s.Case.Setup.Map.Columns != 20 || s.Case.Setup.Map.Rows != 10 {
+		t.Errorf("unexpected file %+v", f)
+	}
+	if s.Case.Act.Name != "end_turn" || s.Case.Act.Args.Who != "hero" || s.Case.Dice[0] != (Die{Sides: 20, Face: 20}) {
+		t.Errorf("act or dice: %+v", s.Case)
+	}
+	if got := s.Contrast.Expect[0].Want["reason"]; string(got) != `"not_your_turn"` || s.Contrast.Act.Name != "end_turn" {
+		t.Errorf("contrast: %+v", s.Contrast)
+	}
+	if len(s.Unread) != 1 || s.Notes != "n" {
+		t.Errorf("unread %v notes %q", s.Unread, s.Notes)
+	}
+}
+
+func TestPlayCasesAreNamedAndInherit(t *testing.T) {
+	t.Parallel()
+	one := `{"setup":` + goodSetup() + `,"act":{"end_turn":{"who":"hero"}},"expect":[{"read":"result","value":"accepted"}],
+	"contrast":{"expect":[{"read":"result","value":"refused"}],"why":"w"}}`
+	f, err := ParsePlay("rule-x", []byte(`{"row":"rule:x","rule":"r","cases":[`+one+`,`+one+`],"notes":"n"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Scenarios) != 2 || f.Scenarios[1].Name != "rule-x/case-2" || f.Scenarios[0].Notes != "n" || f.Scenarios[0].Rule != "r" {
+		t.Errorf("cases: %+v", f.Scenarios)
+	}
+}
+
+func TestPlayMerge(t *testing.T) {
+	t.Parallel()
+	raw := `{"row":"rule:x","rule":"r","setup":` + goodSetup() + `,"before":[{"end_turn":{"who":"foe"}}],
+	"act":{"end_turn":{"who":"hero"}},"dice":["d20:20"],"expect":[{"read":"result","value":"accepted"}],
+	"contrast":{"setup":{"map":null,"order":["foe","hero"],"party":[{"label":"hero","classes":[{"class":"class:fighter","level":1}],"race":"race:human"}],"creatures":[{"label":"foe","monster":"monster:azer"}]},
+	"before":null,"dice":["d20:1"],"expect":[{"read":"result","value":"refused"}],"why":"w"}}`
+	f, err := ParsePlay("rule-x", []byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := f.Scenarios[0]
+	if s.Case.Setup.Map == nil || len(s.Case.Before) != 1 || s.Case.Dice[0].Face != 20 {
+		t.Errorf("the case changed: %+v", s.Case)
+	}
+	c := s.Contrast
+	if c.Setup.Map != nil || len(c.Before) != 0 || c.Dice[0].Face != 1 || c.Setup.Order[0] != "foe" || c.Setup.Creatures[0].Monster != "monster:azer" {
+		t.Errorf("the contrast: %+v", c)
+	}
+	if c.Act.Name != "end_turn" || len(c.Setup.Party) != 1 || c.Setup.Party[0].At != nil {
+		t.Errorf("what the contrast did not name must stay, and a restated entry is whole: %+v", c)
+	}
+}
+
+func TestPlayRefusesBadInput(t *testing.T) {
+	t.Parallel()
+	partyWith := func(extra string) string {
+		return `{"combat":true,"map":"open","order":["hero","foe"],"party":[` + strings.Replace(hero, `"at":[2,2]`, `"at":[2,2]`+extra, 1) + `],"creatures":[` + foe + `]}`
+	}
+	longName := strings.Repeat("a", 31)
+	tests := []struct{ name, src, want string }{
+		{"unknown field", playFile(goodSetup(), `,"surprise":1`), "unknown field surprise"},
+		{"unknown setup field", playFile(strings.Replace(goodSetup(), `"combat":true`, `"combat":true,"light":1`, 1), ``), "unknown field"},
+		{"unknown party field", playFile(partyWith(`,"luck":1`), ``), "unknown field"},
+		{"level up", playFile(partyWith(`,"level_up_to":"x"`), ``), "level_up_to"},
+		{"no combat", playFile(strings.Replace(goodSetup(), `"combat":true,`, ``, 1), ``), "combat is required"},
+		{"no party", playFile(`{"combat":true,"order":[],"party":[]}`, ``), "no party"},
+		{"combat false with creatures", playFile(`{"combat":false,"party":[`+strings.Replace(hero, `,"at":[2,2]`, ``, 1)+`],"creatures":[`+foe+`]}`, ``), "need combat true"},
+		{"combat false with order", playFile(`{"combat":false,"order":["hero"],"party":[`+strings.Replace(hero, `,"at":[2,2]`, ``, 1)+`]}`, ``), "order is absent"},
+		{"order misses one", playFile(strings.Replace(goodSetup(), `["hero","foe"]`, `["hero"]`, 1), ``), "names 1 of the 2"},
+		{"order repeats one", playFile(strings.Replace(goodSetup(), `["hero","foe"]`, `["hero","hero"]`, 1), ``), "twice"},
+		{"order names a stranger", playFile(strings.Replace(goodSetup(), `["hero","foe"]`, `["hero","ghost"]`, 1), ``), "no combatant"},
+		{"duplicate label", playFile(strings.Replace(goodSetup(), `"label":"foe"`, `"label":"hero"`, 1), ``), "not unique"},
+		{"label too long", playFile(strings.Replace(strings.Replace(goodSetup(), `"foe"`, `"`+strings.Repeat("b", 37)+`"`, 2), `"label":"foe"`, `"label":"`+strings.Repeat("b", 37)+`"`, 1), ``), "at most 36"},
+		{"bestiary label too long", playFile(`{"combat":true,"map":"open","order":["hero","`+longName+`"],"party":[`+hero+`],"creatures":[{"label":"`+longName+`","monster":"monster:azer","at":[3,2]}]}`, ``), "at most 30"},
+		{"numbered copy", playFile(strings.Replace(goodSetup(), `"foe"`, `"hero 2"`, -1), ``), "and a number"},
+		{"map needs at", playFile(strings.Replace(goodSetup(), `,"at":[2,2]`, ``, 1), ``), "at is required"},
+		{"at without map", playFile(strings.Replace(goodSetup(), `"map":"open",`, ``, 1), ``), "forbidden without a map"},
+		{"at outside the grid", playFile(strings.Replace(goodSetup(), `[2,2]`, `[20,2]`, 1), ``), "outside the 20 by 10 grid"},
+		{"creature with both", playFile(strings.Replace(goodSetup(), `"at":[3,2]}`, `"at":[3,2],"monster":"monster:azer"}`, 1), ``), "exactly one of monster and basic"},
+		{"creature with neither", playFile(`{"combat":true,"map":"open","order":["hero","foe"],"party":[`+hero+`],"creatures":[{"label":"foe","at":[3,2]}]}`, ``), "exactly one"},
+		{"bad side", playFile(strings.Replace(goodSetup(), `"at":[3,2]}`, `"at":[3,2],"side":"ally"}`, 1), ``), "side"},
+		{"hp out of range", playFile(strings.Replace(goodSetup(), `"hp":40`, `"hp":10000`, 1), ``), "hp 10000"},
+		{"attack die", playFile(strings.Replace(goodSetup(), `"1d4"`, `"1d20"`, 1), ``), "1 to 20 dice of 4, 6, 8, 10 or 12"},
+		{"attack field missing", playFile(strings.Replace(goodSetup(), `"damage_bonus":0,`, ``, 1), ``), "damage_bonus is required"},
+		{"basic hp missing", playFile(strings.Replace(goodSetup(), `"hp":40,`, ``, 1), ``), "hp is required"},
+		{"bad condition", playFile(partyWith(`,"conditions":["condition:exhaustion"]`), ``), "condition"},
+		{"bad exhaustion", playFile(partyWith(`,"exhaustion":7`), ``), "exhaustion 7"},
+		{"carries without map", playFile(`{"combat":false,"party":[`+strings.Replace(hero, `,"at":[2,2]`, `,"carries":"light:torch"`, 1)+`]}`, ``), "carries needs a map"},
+		{"bad light", playFile(partyWith(`,"carries":"light:sun"`), ``), "carries"},
+		{"bad map shorthand", playFile(strings.Replace(goodSetup(), `"open"`, `"wide"`, 1), ``), "shorthand"},
+		{"map columns", playFile(strings.Replace(goodSetup(), `"map":"open"`, `"map":{"columns":3,"rows":3}`, 1), ``), "columns 3"},
+		{"bad cover", playFile(strings.Replace(goodSetup(), `"map":"open"`, `"map":{"columns":20,"rows":10,"cover":[{"at":[1,1],"degree":"full"}]}`, 1), ``), "cover degree"},
+		{"bad lamp", playFile(strings.Replace(goodSetup(), `"map":"open"`, `"map":{"columns":20,"rows":10,"lights":[{"at":[1,1],"bright_ft":0,"dim_ft":0}]}`, 1), ``), "has a radius"},
+		{"bad table rule", playFile(strings.Replace(goodSetup(), `"combat":true`, `"combat":true,"table_rules":{"critical":"triple"}`, 1), ``), "table_rules.critical"},
+		{"unknown act", strings.Replace(playFile(goodSetup(), ``), `"end_turn"`, `"dance"`, 1), "no act of the vocabulary"},
+		{"act with two keys", strings.Replace(playFile(goodSetup(), ``), `"act":{"end_turn":{"who":"hero"}}`, `"act":{"end_turn":{},"undo":{}}`, 1), "one key"},
+		{"act with unknown input", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"whom":"hero"`, 1), "unknown field"},
+		{"act names a stranger", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"who":"ghost"`, 1), "no label of the setup"},
+		{"no act", strings.Replace(playFile(goodSetup(), ``), `"act":{"end_turn":{"who":"hero"}},`, ``, 1), "no act"},
+		{"bad die", strings.Replace(playFile(goodSetup(), ``), `"d20:20"`, `"d20:21"`, 1), "from 1 to the sides"},
+		{"die form", strings.Replace(playFile(goodSetup(), ``), `"d20:20"`, `"20"`, 1), "want d<sides>:<face>"},
+		{"unknown read", strings.Replace(playFile(goodSetup(), ``), `"read":"result","value":"accepted"`, `"read":"outcome","value":"accepted"`, 1), "no read of the vocabulary"},
+		{"read wants nothing", strings.Replace(playFile(goodSetup(), ``), `"read":"result","value":"accepted"`, `"read":"result","who":"hero"`, 1), "wants nothing"},
+		{"no contrast", `{"row":"rule:x","setup":` + goodSetup() + `,"act":{"end_turn":{"who":"hero"}},"expect":[{"read":"result","value":"accepted"}]}`, "no contrast"},
+		{"no why", strings.Replace(playFile(goodSetup(), ``), `,"why":"w"`, ``, 1), "no why"},
+		{"contrast changes no read", strings.Replace(playFile(goodSetup(), ``), `"value":"refused","reason":"not_your_turn"`, `"value":"accepted"`, 1), "no read differs"},
+		{"contrast names no field", strings.Replace(playFile(goodSetup(), ``), `"contrast":{`, `"contrast":{"setup":{"light":null},`, 1), "no field of a setup"},
+		{"cases and a scenario", `{"row":"rule:x","setup":` + goodSetup() + `,"cases":[{}]}`, "both cases"},
+		{"no row", strings.Replace(playFile(goodSetup(), ``), `"row":"rule:x",`, ``, 1), "no row"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := ParsePlay("rule-x", []byte(tc.src))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestPlaySameNeedsEqualReads(t *testing.T) {
+	t.Parallel()
+	same := strings.Replace(playFile(goodSetup(), ``), `"expect":[{"read":"result","value":"refused","reason":"not_your_turn"}],"why":"w"`, `"same":true,"why":"w"`, 1)
+	if _, err := ParsePlay("rule-x", []byte(same)); err != nil {
+		t.Errorf("a same contrast with its reads inherited: %v", err)
+	}
+	bad := strings.Replace(playFile(goodSetup(), ``), `"why":"w"`, `"same":true,"why":"w"`, 1)
+	if _, err := ParsePlay("rule-x", []byte(bad)); err == nil || !strings.Contains(err.Error(), "same is true") {
+		t.Errorf("same with other reads: %v", err)
+	}
+}
+
+func TestPlayActInputs(t *testing.T) {
+	t.Parallel()
+	src := `{"row":"rule:x","setup":` + goodSetup() + `,
+	"before":[{"cast":{"who":"hero","spell":"spell:magic-missile","slot":{"level":1},"targets":["foe",{"label":"foe","darts":2}]}},
+	 {"attack":{"who":"hero","target":"foe","weapon":"equipment:longsword","extras":["sneak-attack",{"key":"divine-smite","slot":{"level":1}}]}},
+	 {"add_effect":{"targets":["foe"],"key":"spell:bless","duration":{"kind":"until_start_of_turn_of","anchor":"hero"}}},{"undo":{}}],
+	"act":{"move":{"who":"hero","to":[3,3],"jump":"high","height_dft":30}},"dice":[],
+	"expect":[{"read":"damage","target":"foe","type":"damage-type:fire","absent":true},{"read":"roll","who":"hero","kind":"attack","index":1,"faces":[3]}],
+	"contrast":{"act":{"stand_up":{"who":"hero"}},"expect":[{"read":"damage","target":"foe","type":"damage-type:fire","rolled":4}],"why":"w"}}`
+	f, err := ParsePlay("rule-x", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := f.Scenarios[0]
+	cast := s.Case.Before[0].Args
+	if cast.Slot.Level != 1 || cast.Targets[0].Label != "foe" || cast.Targets[1].Darts != 2 {
+		t.Errorf("cast: %+v", cast)
+	}
+	if ex := s.Case.Before[1].Args.Extras; ex[0].Key != "sneak-attack" || ex[1].Key != "divine-smite" || ex[1].Slot.Level != 1 {
+		t.Errorf("extras: %+v", ex)
+	}
+	if e := s.Case.Expect[1]; e.Sel["kind"] != "attack" || e.Sel["index"] != float64(1) || string(e.Want["faces"]) != "[3]" {
+		t.Errorf("expect: %+v", e)
+	}
+}
