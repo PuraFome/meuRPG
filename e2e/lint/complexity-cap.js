@@ -8,7 +8,8 @@
 // complexity-baseline.json: { "<file>": { "<function key>": <score> } }.
 //
 //   node lint/complexity-cap.js           fails on a function over the limit that is not listed, or listed and worse,
-//                                         and on an out-of-date baseline (an entry gone, lower or now within the limit)
+//                                         on an out-of-date baseline (an entry gone, lower or now within the limit),
+//                                         and on a baseline that grew against its copy at the merge base with origin/main
 //   node lint/complexity-cap.js --lower   rewrites the baseline down (never raises a score, never adds an entry)
 //
 // A function key is its name, or `<enclosing function> > <callee> callback` for an anonymous callback. Lines are not
@@ -16,6 +17,7 @@
 // Run from anywhere; `npm run lint` runs it from e2e/ after the two ESLint passes.
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { ESLint } = require('eslint');
 const { builtinRules } = require('eslint/use-at-your-own-risk');
 
@@ -104,6 +106,22 @@ async function collect() {
   }
 }
 
+// The baseline as it is at the merge base with origin/main, or a reason why there is none to compare with.
+function mainBaseline() {
+  const git = (...args) => execFileSync('git', ['-C', repoRoot, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  let base;
+  try {
+    base = git('merge-base', 'HEAD', 'origin/main').trim();
+  } catch {
+    return { skip: 'no merge base with origin/main here' };
+  }
+  try {
+    return { copy: JSON.parse(git('show', `${base}:e2e/complexity-baseline.json`)) };
+  } catch {
+    return { skip: 'origin/main has no e2e/complexity-baseline.json' };
+  }
+}
+
 function sorted(obj) {
   return Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]]));
 }
@@ -179,6 +197,24 @@ async function main() {
         if (kept === recorded) continue;
         const now = current !== undefined ? `now ${current}` : allKeys.get(file)?.has(name) ? `now at most ${LIMIT}` : 'gone';
         failures.push(`${file} "${name}": recorded ${recorded}, ${now}: the baseline is out of date, run \`node lint/complexity-cap.js --lower\` (from e2e/) and commit it`);
+      }
+    }
+  }
+
+  // The baseline may not grow: against main's copy, it adds no key and raises no score.
+  const main = mainBaseline();
+  if (main.skip) {
+    console.log(`complexity-cap: notice: ${main.skip}: complexity-baseline.json is not compared with main's copy`);
+  } else {
+    const current = lower && canLower ? next : baseline;
+    for (const [file, entries] of Object.entries(current)) {
+      for (const [name, score] of Object.entries(entries)) {
+        const before = main.copy[file]?.[name];
+        if (before === undefined) {
+          failures.push(`${file} "${name}": not in main's baseline: a baseline gains no entry, so a new or renamed function must meet ${LIMIT}`);
+        } else if (score > before) {
+          failures.push(`${file} "${name}": recorded ${score}, above main's ${before}: a baseline gains no point`);
+        }
       }
     }
   }

@@ -36,7 +36,9 @@
 # dropped. It never raises a score and never adds an entry, and any failure
 # still fails after the write. Without --lower, a baseline that could be lower
 # (an entry gone, lower or within 15) fails, naming each entry, so the change
-# that improves a function also records it.
+# that improves a function also records it. The baseline may not grow either:
+# against its copy at the merge base with origin/main, an added key or a
+# raised score fails (a notice says when there is no such copy to compare).
 #
 # Bash 3.2 compatible (macOS's /bin/bash): no associative arrays, no mapfile.
 set -euo pipefail
@@ -215,6 +217,25 @@ if [ "$mode" = lower ]; then
 fi
 lowerable=$(cat "$tmp/t-lowerable")
 
+# The baseline may not grow: against its copy at the merge base with
+# origin/main, it may add no key and raise no score. Without that ref or that
+# copy (a shallow checkout, or the branch that creates the file), a notice
+# says the comparison is skipped.
+: > "$tmp/t-grow"
+if ! base_rev=$(git -C "$repo" merge-base HEAD origin/main 2>/dev/null); then
+  echo "::notice file=$test_baseline::no merge base with origin/main here: $test_baseline is not compared with main's copy."
+elif ! git -C "$repo" show "$base_rev:$test_baseline" > "$tmp/t-mainbase" 2>/dev/null; then
+  echo "::notice file=$test_baseline::origin/main has no $test_baseline: it is not compared with main's copy."
+else
+  awk -v mainf="$tmp/t-mainbase" '
+    $0 ~ /^#/ || $0 == "" { next }
+    { split($0, b, "\t"); k = b[1] SUBSEP b[2] SUBSEP b[3] }
+    FILENAME == mainf { mc[k] = b[4] + 0; mg[k] = b[5] + 0; inm[k] = 1; next }
+    !(k in inm) { print b[1] " " b[3] ": not in main'"'"'s baseline: a baseline gains no entry, so a new or renamed function must meet the limit"; next }
+    b[4] + 0 > mc[k] || b[5] + 0 > mg[k] { print b[1] " " b[3] ": recorded cyclomatic " b[4] ", cognitive " b[5] ", above main'"'"'s " mc[k] ", " mg[k] ": a baseline gains no point" }
+  ' "$tmp/t-mainbase" "$baseline" > "$tmp/t-grow"
+fi
+
 # The functions over a limit, by metric and file, each with a CI annotation
 # on its line.
 LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k4,4 "$tmp/raw" > "$tmp/over"
@@ -233,6 +254,14 @@ if [ "$mode" = check ] && [ "$lowerable" -gt 0 ]; then
     echo "  $line"
     echo "::error file=$test_baseline::$line: run .github/scripts/go-complexity.sh --lower"
   done
+fi
+if [ -s "$tmp/t-grow" ]; then
+  stale=1
+  echo "$test_baseline grew against main's copy:"
+  while IFS= read -r line; do
+    echo "  $line"
+    echo "::error file=$test_baseline::$line"
+  done < "$tmp/t-grow"
 fi
 if [ ! -s "$tmp/over" ] && [ ! -s "$tmp/t-fail.sorted" ]; then
   [ "$stale" = 1 ] && exit 1
