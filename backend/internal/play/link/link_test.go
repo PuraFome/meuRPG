@@ -252,12 +252,11 @@ func TestImageAudienceUnion(t *testing.T) {
 }
 
 func TestImageAudienceUnionLeavesAAlone(t *testing.T) {
-	ids := make([]string, 1, 4)
-	ids[0] = "u1"
-	a := ImageAudience{UserIDs: ids}
+	backing := [4]string{"u1"}
+	a := ImageAudience{UserIDs: backing[:1]}
 	a.Union(ImageAudience{UserIDs: []string{"u2"}})
 	expect(t, a.UserIDs, []string{"u1"})
-	expect(t, ids[:2], []string{"u1", ""})
+	expect(t, backing, [4]string{"u1"})
 }
 
 func TestTraitsHasFlag(t *testing.T) {
