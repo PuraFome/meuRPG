@@ -291,7 +291,8 @@ func decodeSide(m map[string]json.RawMessage) (PlaySide, error) {
 	if err != nil {
 		return side, err
 	}
-	return side, decodeStrict(raw, &side)
+	err = decodeStrict(raw, &side)
+	return side, err
 }
 
 func checkPlayScenario(s PlayScenario) error {

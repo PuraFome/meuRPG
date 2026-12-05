@@ -163,7 +163,7 @@ func selectedExtras(extras []scenariotest.Extra) []*playv1.SelectedExtra {
 	for _, e := range extras {
 		x := &playv1.SelectedExtra{Key: e.Key}
 		if e.Slot != nil {
-			x.SlotLevel, x.Pact = int32(e.Slot.Level), e.Slot.Pact
+			x.SlotLevel, x.Pact = int32Of(e.Slot.Level), e.Slot.Pact
 		}
 		out = append(out, x)
 	}

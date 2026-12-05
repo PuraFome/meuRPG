@@ -16,15 +16,15 @@ import (
 func (p *playRun) adjustHitPoints(a scenariotest.ActArgs) {
 	p.inCombat("adjust_hit_points")
 	req := &playv1.AdjustCombatantHitPointsRequest{
-		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(), HitPointsTemporary: int32Of(a.Temp),
+		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(), HitPointsTemporary: int32Ptr(a.Temp),
 	}
 	switch {
 	case a.Damage != nil:
-		req.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: int32(*a.Damage)}
+		req.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: int32Of(*a.Damage)}
 	case a.Heal != nil:
-		req.Change = &playv1.AdjustCombatantHitPointsRequest_Heal{Heal: int32(*a.Heal)}
+		req.Change = &playv1.AdjustCombatantHitPointsRequest_Heal{Heal: int32Of(*a.Heal)}
 	case a.Set != nil:
-		req.Change = &playv1.AdjustCombatantHitPointsRequest_HitPoints{HitPoints: int32(*a.Set)}
+		req.Change = &playv1.AdjustCombatantHitPointsRequest_HitPoints{HitPoints: int32Of(*a.Set)}
 	default:
 		playFail("adjust_hit_points of %s names no damage, heal or set", a.Who)
 	}
@@ -66,7 +66,7 @@ func waiting(s playv1.PendingDamageStatus) bool {
 func (p *playRun) applyDamage(a scenariotest.ActArgs) {
 	p.inCombat("apply_damage")
 	_, err := p.master.combat.ApplyPendingDamage(p.ctx, connect.NewRequest(&playv1.ApplyPendingDamageRequest{
-		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: p.pendingOn(a.Target).GetId(), IdempotencyKey: newKey(), Amount: int32Of(a.Amount),
+		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: p.pendingOn(a.Target).GetId(), IdempotencyKey: newKey(), Amount: int32Ptr(a.Amount),
 	}))
 	p.refused(err)
 }
@@ -89,7 +89,7 @@ func (p *playRun) setExhaustionAct(a scenariotest.ActArgs) {
 		return
 	}
 	_, err := p.master.lasting.SetExhaustion(p.ctx, connect.NewRequest(&playv1.SetExhaustionRequest{
-		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), Level: int32(*a.Level),
+		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), Level: int32Of(*a.Level),
 		Subject: &playv1.SetExhaustionRequest_CombatantId{CombatantId: p.id(a.Who)},
 	}))
 	p.refused(err)

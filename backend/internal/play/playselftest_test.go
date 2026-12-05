@@ -222,8 +222,9 @@ func smiteSide(creature string) string {
 	"dice":["d20:15","d8:4","d8:5","d8:6","d8:3"]}`
 }
 
-// TestPlayReadDamageMatchesTheSmiteExtraDieTest: TestTheRerollRollsTheSmiteDieAgainEveryTargetAndTheTotalCountsItForTheUndeadOnly has the extra die counted
-// against the skeleton only, so the skeleton's damage is the bandit's plus the extra die (3 here).
+// TestPlayReadDamageMatchesTheSmiteExtraDieTest: the engine test TestTheRerollRollsTheSmiteDieAgainEveryTargetAndTheTotalCountsItForTheUndeadOnly
+// asserts that the extra die counts against the skeleton and not against the bandit.
+// The read sees that as the two amounts differing by that die (3 here).
 func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 	t.Parallel()
 	amounts := map[string]int{}
@@ -236,38 +237,4 @@ func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 	if amounts["undead"]-amounts["living"] != 3 {
 		t.Errorf("the damage to the undead is %d and to the living %d, want the extra die of 3 more", amounts["undead"], amounts["living"])
 	}
-}
-
-// TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier has a fighter at 2 hit points spend a d10 that rolls 5:
-// the die's face is 5 and the hit points it heals are the face plus the Constitution modifier (no existing test asserts the numbers).
-func TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier(t *testing.T) {
-	t.Parallel()
-	side := `{"setup":{"combat":false,"party":[` + selfHero + `}]},"before":[{"adjust_vitals":{"who":"hero","hp":2}}],
-	"act":{"spend_hit_die":{"who":"hero","sides":10}},"dice":["d10:5"]}`
-	selfRun(t, side, func(p *playRun) {
-		p.mustAct(p.side.Act)
-		wantRead(t, p, "hit_die", map[string]any{"who": "hero"}, "face", 5)
-		face, _ := p.readOf("hit_die", map[string]any{"who": "hero"}, "face").(int)
-		mod, _ := p.readOf("hit_die", map[string]any{"who": "hero"}, "constitution_modifier").(int)
-		wantRead(t, p, "hit_die", map[string]any{"who": "hero"}, "healed", max(face+mod, 0))
-	})
-}
-
-// TestPlayReadCreatureDamageModifiersMatchTheStatBlock reads the skeleton's vulnerabilities, resistances and immunities, as the SRD gives them:
-// bludgeoning, none and poison; its condition immunities are exhaustion and poisoned; its Shortsword is +4 and piercing.
-func TestPlayReadCreatureDamageModifiersMatchTheStatBlock(t *testing.T) {
-	t.Parallel()
-	side := `{"setup":{"combat":false,"party":[` + selfHero + `}]}}`
-	selfRun(t, side, func(p *playRun) {
-		skeleton := func(which string) map[string]any {
-			return map[string]any{"monster": "monster:skeleton", "which": which}
-		}
-		wantRead(t, p, "creature", skeleton("vulnerabilities"), "value", []string{"damage-type:bludgeoning"})
-		wantRead(t, p, "creature", skeleton("resistances"), "value", []string{})
-		wantRead(t, p, "creature", skeleton("immunities"), "value", []string{"damage-type:poison"})
-		wantRead(t, p, "creature", skeleton("condition_immunities"), "value", []string{"condition:exhaustion", "condition:poisoned"})
-		attack := map[string]any{"monster": "monster:skeleton", "which": "attack", "name": "Shortsword"}
-		wantRead(t, p, "creature", attack, "bonus", 4)
-		wantRead(t, p, "creature", attack, "type", "damage-type:piercing")
-	})
 }

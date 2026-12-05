@@ -29,14 +29,6 @@ func playEnum[E ~int32](values map[string]int32, prefix, word string) E {
 	return E(v)
 }
 
-func int32Of(v *int) *int32 {
-	if v == nil {
-		return nil
-	}
-	n := int32(*v)
-	return &n
-}
-
 // castInCombat casts the spell, then rolls and lands the damage of each hit.
 func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 	if len(a.Targets) > 1 {
@@ -48,13 +40,13 @@ func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 		Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true},
 	}
 	if a.Slot != nil {
-		req.Slot = &playv1.SpellSlot{Level: int32(a.Slot.Level), Pact: a.Slot.Pact}
+		req.Slot = &playv1.SpellSlot{Level: int32Of(a.Slot.Level), Pact: a.Slot.Pact}
 	}
 	for _, t := range a.Targets {
-		req.Targets = append(req.Targets, &playv1.SpellTarget{CombatantId: p.id(t.Label), Darts: int32(t.Darts)})
+		req.Targets = append(req.Targets, &playv1.SpellTarget{CombatantId: p.id(t.Label), Darts: int32Of(t.Darts)})
 	}
 	if a.Origin != nil {
-		req.Area = &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: int32(a.Origin[0]), Row: int32(a.Origin[1])}}
+		req.Area = &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: int32Of(a.Origin[0]), Row: int32Of(a.Origin[1])}}
 	}
 	res, err := u.combat.CastSpell(p.ctx, connect.NewRequest(req))
 	if p.refused(err) {
@@ -64,7 +56,28 @@ func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 	if cast.GetHeldRollOffer() != nil {
 		cast = p.declineHeldCast(cast.GetHeldRollOffer(), cast)
 	}
+	p.keepCast(a.Who, cast.GetCast())
 	p.landCast(u, cast.GetCast().GetPendingDamages())
+}
+
+// spellSave is the save a target of a cast rolled, with the label of the target.
+type spellSave struct {
+	who  string
+	save *playv1.SaveResult
+}
+
+// keepCast keeps the spell attack roll and the saving throw each target of a cast rolled.
+func (p *playRun) keepCast(caster string, cast *playv1.SpellCast) {
+	for _, t := range cast.GetTargets() {
+		if t.GetAttackRoll() != nil {
+			p.rolls = append(p.rolls, &playv1.AttackRoll{
+				AttackerId: p.id(caster), TargetId: t.GetCombatantId(), D20: t.GetAttackRoll(), Outcome: t.GetOutcome(), Mode: t.GetAttackMode(),
+			})
+		}
+		if t.GetSave() != nil {
+			p.spells = append(p.spells, spellSave{who: p.labelOf(t.GetCombatantId()), save: t.GetSave()})
+		}
+	}
 }
 
 // declineHeldCast answers every held roll question of a cast with no and returns the cast the last answer gave.
@@ -101,13 +114,13 @@ func (p *playRun) move(a scenariotest.ActArgs) {
 	p.inCombat("move")
 	req := &playv1.MoveCombatantRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
-		JumpHeightDft: int32(a.HeightDft),
+		JumpHeightDft: int32Of(a.HeightDft),
 	}
 	if a.Jump != "" {
 		req.Jump = playEnum[playv1.JumpKind](playv1.JumpKind_value, "JUMP_KIND_", a.Jump)
 	}
 	if a.To != nil {
-		req.Col, req.Row = int32(a.To[0]), int32(a.To[1])
+		req.Col, req.Row = int32Of(a.To[0]), int32Of(a.To[1])
 	} else if a.Jump != "high" {
 		playFail("the move of %s names no square", a.Who)
 	}
@@ -150,7 +163,7 @@ func (p *playRun) placeAct(a scenariotest.ActArgs) {
 	}
 	_, err := p.master.combat.MoveCombatant(p.ctx, connect.NewRequest(&playv1.MoveCombatantRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
-		Col: int32(a.To[0]), Row: int32(a.To[1]), Forced: true,
+		Col: int32Of(a.To[0]), Row: int32Of(a.To[1]), Forced: true,
 	}))
 	p.refused(err)
 }
@@ -193,7 +206,7 @@ func (p *playRun) ready(a scenariotest.ActArgs) {
 		req.TargetCombatantId = p.id(a.Target)
 	}
 	if a.Slot != nil {
-		req.SlotLevel = int32(a.Slot.Level)
+		req.SlotLevel = int32Of(a.Slot.Level)
 	}
 	_, err := p.caller(a.Who).ready.ReadyAction(p.ctx, connect.NewRequest(req))
 	p.refused(err)

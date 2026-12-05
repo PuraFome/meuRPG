@@ -36,6 +36,7 @@ func TestPlayScenariosCreatures(t *testing.T) { runPlayFamily(t, "creatures") }
 func TestPlayScenariosMap(t *testing.T)       { runPlayFamily(t, "map") }
 
 func runPlayFamily(t *testing.T, family string) {
+	t.Helper()
 	t.Parallel()
 	files, err := scenariotest.LoadPlay(filepath.Join(playScenarioDir, family))
 	if err != nil {
@@ -75,6 +76,7 @@ func unknownExclusions(family string, files []scenariotest.PlayFile, excluded ma
 
 // runPlayFile plays the scenarios of a file in parallel, then the file's proof.
 func runPlayFile(t *testing.T, content *rules.Content, family string, f scenariotest.PlayFile) {
+	t.Helper()
 	t.Run("scenarios", func(t *testing.T) {
 		for _, sc := range f.Scenarios {
 			if reason, ok := playExcluded[family+"/"+sc.Name]; ok {
@@ -94,6 +96,7 @@ func runPlayFile(t *testing.T, content *rules.Content, family string, f scenario
 
 // runPlayScenario plays the case and then the contrast on one harness.
 func runPlayScenario(t *testing.T, content *rules.Content, sc scenariotest.PlayScenario) {
+	t.Helper()
 	h := newScenarioHarness(t, content)
 	for _, side := range []struct {
 		name string
@@ -111,6 +114,7 @@ func runPlayScenario(t *testing.T, content *rules.Content, sc scenariotest.PlayS
 
 // playSide plays one side in a fresh campaign and returns what did not hold.
 func playSide(t *testing.T, h *harness, side scenariotest.PlaySide) (problems []playProblem, err error) {
+	t.Helper()
 	p := &playRun{h: h, ctx: t.Context(), side: side}
 	err = guard(func() { problems = p.run() })
 	return problems, err
@@ -127,7 +131,7 @@ func (p *playRun) prepare() {
 			playFail("the step %s of before was refused: %v", step.Name, p.actErr)
 		}
 	}
-	p.rolls = nil
+	p.forgetRolls()
 	p.markLog()
 }
 
@@ -153,6 +157,7 @@ func scriptedDice(dice []scenariotest.Die) []scriptedDie {
 // playProof plays each case of the file on the content without the row's effects and lists the reads that moved.
 // It is nil when the content holds no effects of the row or nothing moved.
 func playProof(t *testing.T, content *rules.Content, family string, f scenariotest.PlayFile) []string {
+	t.Helper()
 	if !holdsEffectsOf(content, f.Row) {
 		return nil
 	}
@@ -171,6 +176,7 @@ func playProof(t *testing.T, content *rules.Content, family string, f scenariote
 
 // movedReads plays a side and names the reads whose wanted fields failed, or "dice" or "run".
 func movedReads(t *testing.T, h *harness, side scenariotest.PlaySide) []string {
+	t.Helper()
 	problems, err := playSide(t, h, side)
 	if err != nil {
 		return []string{"run"}
@@ -234,6 +240,7 @@ func TestPlayScenarioFoldersHaveTests(t *testing.T) {
 
 // declaredTests are the names of the top-level tests of this package's test files.
 func declaredTests(t *testing.T) map[string]bool {
+	t.Helper()
 	files, err := filepath.Glob("*_test.go")
 	if err != nil {
 		t.Fatal(err)

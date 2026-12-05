@@ -369,7 +369,7 @@ func checkSpent(s *PlaySpent) error {
 	}
 	for k := range s.Resources {
 		if !strings.HasPrefix(k, "resource:") {
-			err = errors.Join(err, fmt.Errorf("resources key %q starts with resource:", k))
+			err = errors.Join(err, fmt.Errorf("resources key %q lacks the prefix %q", k, "resource:"))
 		}
 	}
 	for k := range s.HitDice {
@@ -385,7 +385,7 @@ func checkCreature(c Creature, m *PlayMap) error {
 		return errors.New("exactly one of monster and basic")
 	}
 	if c.Monster != "" && !strings.HasPrefix(c.Monster, "monster:") {
-		return fmt.Errorf("monster %q starts with monster:", c.Monster)
+		return fmt.Errorf("monster %q lacks the prefix %q", c.Monster, "monster:")
 	}
 	err := checkAt(c.At, m)
 	if c.Side != "" {

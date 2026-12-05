@@ -21,7 +21,7 @@ func (p *playRun) effectDuration(d *scenariotest.EffectDuration) *playv1.EffectD
 	if !ok {
 		playFail("the duration %q is no kind of effect duration", d.Kind)
 	}
-	choice := &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind(kind), Rounds: int32(d.Rounds)}
+	choice := &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind(kind), Rounds: int32Of(d.Rounds)}
 	if d.Anchor != "" {
 		choice.AnchorCombatantId = p.id(d.Anchor)
 	}
@@ -54,7 +54,7 @@ func (p *playRun) addCharacterEffect(a scenariotest.ActArgs) {
 	}
 	if d := a.Duration; d != nil {
 		req.DurationKind = playv1.EffectDurationKind(playv1.EffectDurationKind_value["EFFECT_DURATION_KIND_"+strings.ToUpper(d.Kind)])
-		req.Seconds = int32(d.Seconds)
+		req.Seconds = int32Of(d.Seconds)
 	}
 	_, err := p.master.lasting.AddCharacterEffect(p.ctx, connect.NewRequest(req))
 	p.refused(err)
@@ -127,7 +127,7 @@ func (p *playRun) adjustVitals(a scenariotest.ActArgs) {
 // spendHitDie spends one hit die of the character, rolled in the app, and keeps what it gave.
 func (p *playRun) spendHitDie(a scenariotest.ActArgs) {
 	res, err := p.caller(a.Who).resource.SpendHitDice(p.ctx, connect.NewRequest(&playv1.SpendHitDiceRequest{
-		CampaignId: p.camp, CharacterId: p.chars[a.Who].GetId(), Faces: int32(a.Sides), IdempotencyKey: newKey(),
+		CampaignId: p.camp, CharacterId: p.chars[a.Who].GetId(), Faces: int32Of(a.Sides), IdempotencyKey: newKey(),
 		Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},
 	}))
 	if p.refused(err) {

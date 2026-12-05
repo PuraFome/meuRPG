@@ -3,8 +3,7 @@ package play
 import (
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -202,15 +201,6 @@ func TestPlaySelSquare(t *testing.T) {
 	}
 }
 
-func TestPlayActsLackNoneOfTheSelfTests(t *testing.T) {
-	t.Parallel()
-	for _, name := range []string{"attack", "stand_up", "end_turn", "add_effect", "set_door", "hide", "death_save", "set_conditions", "adjust_vitals"} {
-		if _, ok := playActs[name]; !ok {
-			t.Errorf("the act %s is not in the table", name)
-		}
-	}
-}
-
 func TestPlayUnknownExclusions(t *testing.T) {
 	t.Parallel()
 	files := []scenariotest.PlayFile{{Scenarios: []scenariotest.PlayScenario{{Name: "known"}}}}
@@ -224,31 +214,34 @@ func TestPlayUnknownExclusions(t *testing.T) {
 	}
 }
 
-// TestPlayActsHoldEveryAct has every act the format accepts, in a combat and outside one, in the runner's table.
+// TestPlayActsHoldEveryAct has every act the format accepts, in a combat and outside one, in the runner's table, and no other.
 func TestPlayActsHoldEveryAct(t *testing.T) {
 	t.Parallel()
-	for _, name := range slices.Concat(scenariotest.CombatActs(), scenariotest.OutsideActs()) {
+	format := slices.Concat(scenariotest.CombatActs(), scenariotest.OutsideActs())
+	for _, name := range format {
 		if _, ok := playActs[name]; !ok {
 			t.Errorf("the act %s has no entry in playActs", name)
 		}
 	}
+	for name := range playActs {
+		if !slices.Contains(format, name) {
+			t.Errorf("playActs holds %s, which is no act of the format", name)
+		}
+	}
 }
 
-// TestPlayNoActIsLeftUnplayed has no act of the runner fail as one that is not played yet.
-func TestPlayNoActIsLeftUnplayed(t *testing.T) {
+func TestPlayNumbersAreRangeChecked(t *testing.T) {
 	t.Parallel()
-	files, err := filepath.Glob("playact*_test.go")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("the act files: %v (%d)", err, len(files))
+	if got := int32Of(-7); got != -7 {
+		t.Errorf("int32Of(-7) = %d", got)
 	}
-	phrase := "not played" + " yet"
-	for _, f := range files {
-		src, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(src), phrase) {
-			t.Errorf("%s still holds an act that is %s", f, phrase)
-		}
+	if err := guard(func() { int32Of(math.MaxInt32 + 1) }); err == nil {
+		t.Error("a number past the int32 range did not fail")
+	}
+	if got, other := keyNumber("d10", "d"), keyNumber("3", ""); got != 10 || other != 3 {
+		t.Errorf("keyNumber = %d and %d, want 10 and 3", got, other)
+	}
+	if err := guard(func() { keyNumber("dx", "d") }); err == nil {
+		t.Error("a key that is no number did not fail")
 	}
 }

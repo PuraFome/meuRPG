@@ -1,7 +1,6 @@
 package play
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 
@@ -15,11 +14,6 @@ import (
 
 // The acts outside a combat: casts, rests, items, inspiration, game time and the master's steps on characters.
 // A character's act is made by its player, the master's steps and the rest by the master.
-
-// outsideCast is a cast the runner made outside a combat, kept under the act's label.
-type outsideCast struct {
-	id, caster string
-}
 
 // cast casts the spell: in a combat on the combatant, outside one on the character.
 func (p *playRun) cast(a scenariotest.ActArgs) {
@@ -37,7 +31,7 @@ func (p *playRun) castOutside(a scenariotest.ActArgs) {
 		IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
 	}
 	if a.Slot != nil {
-		req.Slot = &playv1.SpellSlot{Level: int32(a.Slot.Level), Pact: a.Slot.Pact}
+		req.Slot = &playv1.SpellSlot{Level: int32Of(a.Slot.Level), Pact: a.Slot.Pact}
 	}
 	for _, t := range a.Targets {
 		req.TargetIds = append(req.TargetIds, p.chars[t.Label].GetId())
@@ -48,20 +42,20 @@ func (p *playRun) castOutside(a scenariotest.ActArgs) {
 	}
 	if a.Label != "" {
 		if p.casts == nil {
-			p.casts = map[string]outsideCast{}
+			p.casts = map[string]string{}
 		}
-		p.casts[a.Label] = outsideCast{id: res.Msg.GetCast().GetId(), caster: a.Who}
+		p.casts[a.Label] = res.Msg.GetCast().GetId()
 	}
 }
 
-// confirmCast says the casting time of an earlier cast has passed.
+// confirmCast has the master say the casting time of an earlier cast has passed: the app lets only him.
 func (p *playRun) confirmCast(a scenariotest.ActArgs) {
-	c, ok := p.casts[a.Cast]
+	id, ok := p.casts[a.Cast]
 	if !ok {
-		playFail("confirm_cast names the cast %q, which no cast labelled", a.Cast)
+		playFail("confirm_cast names the cast %q, which no cast labeled", a.Cast)
 	}
-	_, err := p.caller(c.caster).casting.ConfirmCastTimePassed(p.ctx, connect.NewRequest(&playv1.ConfirmCastTimePassedRequest{
-		CampaignId: p.camp, CastId: c.id, IdempotencyKey: newKey(),
+	_, err := p.master.casting.ConfirmCastTimePassed(p.ctx, connect.NewRequest(&playv1.ConfirmCastTimePassedRequest{
+		CampaignId: p.camp, CastId: id, IdempotencyKey: newKey(),
 		Roll: &playv1.ConfirmCastTimePassedRequest_RollInApp{RollInApp: true},
 	}))
 	p.refused(err)
@@ -84,11 +78,7 @@ func (p *playRun) rest(a scenariotest.ActArgs) {
 func hitDiceOf(dice map[string]int) []*rulesv1.HitDice {
 	var out []*rulesv1.HitDice
 	for _, die := range slices.Sorted(maps.Keys(dice)) {
-		var sides int32
-		if _, err := fmt.Sscanf(die, "d%d", &sides); err != nil {
-			playFail("the hit die %q is no die", die)
-		}
-		out = append(out, &rulesv1.HitDice{Faces: sides, Count: int32(dice[die])})
+		out = append(out, &rulesv1.HitDice{Faces: keyNumber(die, "d"), Count: int32Of(dice[die])})
 	}
 	return out
 }
@@ -97,11 +87,7 @@ func hitDiceOf(dice map[string]int) []*rulesv1.HitDice {
 func slotsBack(slots map[string]int) []*playv1.SpellSlotBack {
 	var out []*playv1.SpellSlotBack
 	for _, level := range slices.Sorted(maps.Keys(slots)) {
-		var n int32
-		if _, err := fmt.Sscanf(level, "%d", &n); err != nil {
-			playFail("the slot level %q is no number", level)
-		}
-		out = append(out, &playv1.SpellSlotBack{Level: n, Count: int32(slots[level])})
+		out = append(out, &playv1.SpellSlotBack{Level: keyNumber(level, ""), Count: int32Of(slots[level])})
 	}
 	return out
 }
@@ -140,7 +126,7 @@ func (p *playRun) entryOf(label, item string) string {
 func (p *playRun) spendCharges(a scenariotest.ActArgs) {
 	_, err := p.caller(a.Who).charges.SpendCharges(p.ctx, connect.NewRequest(&playv1.SpendChargesRequest{
 		CampaignId: p.camp, CharacterId: p.chars[a.Who].GetId(), EntryId: p.entryOf(a.Who, a.Item),
-		Amount: amountOf(a.Amount), IdempotencyKey: newKey(),
+		Amount: int32Of(intOf(a.Amount)), IdempotencyKey: newKey(),
 	}))
 	p.refused(err)
 }
@@ -175,7 +161,7 @@ func (p *playRun) inspire(a scenariotest.ActArgs) {
 // advanceTime has the master let game time pass.
 func (p *playRun) advanceTime(a scenariotest.ActArgs) {
 	_, err := p.master.lasting.AdvanceGameTime(p.ctx, connect.NewRequest(&playv1.AdvanceGameTimeRequest{
-		CampaignId: p.camp, IdempotencyKey: newKey(), Seconds: int32(a.Seconds),
+		CampaignId: p.camp, IdempotencyKey: newKey(), Seconds: int32Of(a.Seconds),
 	}))
 	p.refused(err)
 }
@@ -219,16 +205,8 @@ func (p *playRun) characterEffectID(label, key string) string {
 // setCharacterExhaustion sets the exhaustion level of a character.
 func (p *playRun) setCharacterExhaustion(a scenariotest.ActArgs) {
 	_, err := p.master.lasting.SetExhaustion(p.ctx, connect.NewRequest(&playv1.SetExhaustionRequest{
-		CampaignId: p.camp, IdempotencyKey: newKey(), Level: int32(*a.Level),
+		CampaignId: p.camp, IdempotencyKey: newKey(), Level: int32Of(*a.Level),
 		Subject: &playv1.SetExhaustionRequest_CharacterId{CharacterId: p.chars[a.Who].GetId()},
 	}))
 	p.refused(err)
-}
-
-// amountOf is the amount an act names, 0 when it names none.
-func amountOf(v *int) int32 {
-	if v == nil {
-		return 0
-	}
-	return int32(*v)
 }

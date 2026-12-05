@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -73,10 +74,16 @@ type playRun struct {
 	rolls   []*playv1.AttackRoll
 	checks  []*playv1.CheckRoll          // the ability checks a Hide made
 	saves   []*playv1.DeathSave          // the death saves the act rolled
+	spells  []spellSave                  // the saves the targets of a cast rolled
 	hitDie  *playv1.SpendHitDiceResponse // the last hit die the act spent
-	casts   map[string]outsideCast       // the casts outside a combat, by the act's label
+	casts   map[string]string            // the id of each cast outside a combat, by the act's label
 	logSeen map[string]bool              // the ids of the log entries before the act
 	actErr  error
+}
+
+// forgetRolls drops the rolls the steps before the act made, so that a read sees only the act's.
+func (p *playRun) forgetRolls() {
+	p.rolls, p.checks, p.saves, p.spells, p.hitDie = nil, nil, nil, nil, nil
 }
 
 // playCall makes a playCall that must succeed.
@@ -97,10 +104,43 @@ func playUpper(key string) string {
 	return strings.ToUpper(strings.ReplaceAll(word, "-", "_"))
 }
 
+// int32Of is the number as an int32; a number the type cannot hold fails the run.
+func int32Of(n int) int32 {
+	if n < math.MinInt32 || n > math.MaxInt32 {
+		playFail("the number %d does not fit an int32", n)
+	}
+	return int32(n)
+}
+
+// int32Ptr is the number a pointer holds as a pointer to an int32, nil when it holds none.
+func int32Ptr(v *int) *int32 {
+	if v == nil {
+		return nil
+	}
+	return proto.Int32(int32Of(*v))
+}
+
+// intOf is the number a pointer holds, 0 when it holds none.
+func intOf(v *int) int {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+// keyNumber is the number a key writes after its prefix: "d10" is 10 and "2" is 2.
+func keyNumber(key, prefix string) int32 {
+	n, err := strconv.Atoi(strings.TrimPrefix(key, prefix))
+	if err != nil {
+		playFail("the key %q is no number after %q", key, prefix)
+	}
+	return int32Of(n)
+}
+
 func abilityScores(m map[string]int) *rulesv1.AbilityScores {
 	return &rulesv1.AbilityScores{
-		Strength: int32(m["str"]), Dexterity: int32(m["dex"]), Constitution: int32(m["con"]),
-		Intelligence: int32(m["int"]), Wisdom: int32(m["wis"]), Charisma: int32(m["cha"]),
+		Strength: int32Of(m["str"]), Dexterity: int32Of(m["dex"]), Constitution: int32Of(m["con"]),
+		Intelligence: int32Of(m["int"]), Wisdom: int32Of(m["wis"]), Charisma: int32Of(m["cha"]),
 	}
 }
 
@@ -230,7 +270,7 @@ func fullSheet(m scenariotest.PartyMember) *charactersv1.FullSheet {
 func classLevels(classes []scenariotest.Class) []*charactersv1.ClassLevel {
 	var out []*charactersv1.ClassLevel
 	for _, c := range classes {
-		cl := &charactersv1.ClassLevel{ClassKey: c.Class, Level: int32(c.Level)}
+		cl := &charactersv1.ClassLevel{ClassKey: c.Class, Level: int32Of(c.Level)}
 		if c.Subclass != "" {
 			cl.Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: c.Subclass}
 		}
@@ -244,7 +284,7 @@ func addGear(f *charactersv1.FullSheet, s scenariotest.Setup) {
 		f.WeaponMarks = append(f.WeaponMarks, &charactersv1.WeaponMark{WeaponKey: m.Weapon, Silvered: m.Silvered, Adamantine: m.Adamantine, Magical: m.Magical})
 	}
 	for _, i := range s.ItemBonuses {
-		f.ItemBonuses = append(f.ItemBonuses, &charactersv1.ItemBonus{Key: i.Key, Bonus: int32(i.Bonus)})
+		f.ItemBonuses = append(f.ItemBonuses, &charactersv1.ItemBonus{Key: i.Key, Bonus: int32Of(i.Bonus)})
 	}
 	for _, i := range s.MagicItems {
 		f.MagicItems = append(f.MagicItems, &charactersv1.SheetMagicItem{Key: i.Key, Attuned: i.Attuned})
@@ -317,7 +357,7 @@ func (p *playRun) createBasic(c scenariotest.Creature) *charactersv1.Character {
 		size = "medium"
 	}
 	sheet := &charactersv1.BasicSheet{
-		HitPointsMax: int32(b.HP), ArmorClass: int32(b.AC), SpeedFt: int32(b.SpeedFt), InitiativeBonus: int32(b.InitiativeBonus),
+		HitPointsMax: int32Of(b.HP), ArmorClass: int32Of(b.AC), SpeedFt: int32Of(b.SpeedFt), InitiativeBonus: int32Of(b.InitiativeBonus),
 		Size: rulesv1.CreatureSize(rulesv1.CreatureSize_value["CREATURE_SIZE_"+strings.ToUpper(size)]),
 	}
 	for _, a := range b.Attacks {
@@ -336,8 +376,8 @@ func basicAttack(a scenariotest.BasicAttack) *charactersv1.BasicAttack {
 		playFail("attack %s: dice %q: %v", a.Name, a.Dice, err)
 	}
 	return &charactersv1.BasicAttack{
-		Name: a.Name, AttackBonus: int32(a.Bonus), DamageDiceCount: count, DamageDiceSides: sides, DamageBonus: int32(a.DamageBonus),
-		DamageType: charactersv1.DamageType(charactersv1.DamageType_value["DAMAGE_TYPE_"+playUpper(a.Type)]), RangeFt: int32(a.RangeFt),
+		Name: a.Name, AttackBonus: int32Of(a.Bonus), DamageDiceCount: count, DamageDiceSides: sides, DamageBonus: int32Of(a.DamageBonus),
+		DamageType: charactersv1.DamageType(charactersv1.DamageType_value["DAMAGE_TYPE_"+playUpper(a.Type)]), RangeFt: int32Of(a.RangeFt),
 	}
 }
 
@@ -378,7 +418,7 @@ func (p *playRun) buildMap(m *scenariotest.PlayMap) {
 		x, y := p.center(l.At)
 		playCall(p, p.h.mapsAs(p.master).CreateMapPoint, &mapsv1.CreateMapPointRequest{
 			CampaignId: p.camp, MapId: p.mapID, Kind: mapsv1.MapPointKind_MAP_POINT_KIND_LIGHT, Name: "light", XBp: x, YBp: y,
-			Light: &mapsv1.LightSpec{BrightFt: int32(l.BrightFt), DimFt: int32(l.DimFt)}, IdempotencyKey: newKey(),
+			Light: &mapsv1.LightSpec{BrightFt: int32Of(l.BrightFt), DimFt: int32Of(l.DimFt)}, IdempotencyKey: newKey(),
 		})
 	}
 	playCall(p, p.master.play.SetCurrentMap, &playv1.SetCurrentMapRequest{CampaignId: p.camp, MapId: p.mapID})
@@ -388,7 +428,7 @@ func (p *playRun) buildMap(m *scenariotest.PlayMap) {
 func (p *playRun) center(sq [2]int) (x, y int32) {
 	m := p.side.Setup.Map
 	xBP, yBP := grid.Grid{Columns: m.Columns, Rows: m.Rows}.CenterOf(grid.Square{Col: sq[0], Row: sq[1]})
-	return int32(xBP), int32(yBP) //nolint:gosec // G115: at most 10000
+	return int32Of(xBP), int32Of(yBP)
 }
 
 // layerPaint is the squares of one layer that get one value.
@@ -437,7 +477,7 @@ func (p *playRun) paint(l layerPaint) {
 	}
 	req := &mapsv1.PaintMapCellsRequest{CampaignId: p.camp, MapId: p.mapID, Layer: l.layer, Value: l.value}
 	for _, sq := range l.squares {
-		req.Squares = append(req.Squares, &mapsv1.MapSquare{Col: int32(sq[0]), Row: int32(sq[1])})
+		req.Squares = append(req.Squares, &mapsv1.MapSquare{Col: int32Of(sq[0]), Row: int32Of(sq[1])})
 	}
 	playCall(p, p.h.mapsAs(p.master).PaintMapCells, req)
 }
@@ -607,7 +647,7 @@ func (p *playRun) setSunlight(m *scenariotest.PlayMap) {
 	if m.Sunlight.Scope == "squares" {
 		req.Scope = playv1.SunlightScope_SUNLIGHT_SCOPE_SQUARES
 		for _, sq := range m.Sunlight.Squares {
-			req.AddSquares = append(req.AddSquares, &playv1.SunlightSquare{Col: int32(sq[0]), Row: int32(sq[1])})
+			req.AddSquares = append(req.AddSquares, &playv1.SunlightSquare{Col: int32Of(sq[0]), Row: int32Of(sq[1])})
 		}
 	}
 	playCall(p, p.master.combat.SetSunlight, req)
@@ -622,7 +662,7 @@ func (p *playRun) setVitals(m scenariotest.PartyMember) {
 	}
 	if m.Exhaustion > 0 {
 		playCall(p, p.master.lasting.SetExhaustion, &playv1.SetExhaustionRequest{
-			CampaignId: p.camp, IdempotencyKey: newKey(), EncounterId: p.encID, Level: int32(m.Exhaustion),
+			CampaignId: p.camp, IdempotencyKey: newKey(), EncounterId: p.encID, Level: int32Of(m.Exhaustion),
 			Subject: &playv1.SetExhaustionRequest_CharacterId{CharacterId: p.chars[m.Label].GetId()},
 		})
 	}
@@ -633,10 +673,10 @@ func vitalsRequest(m scenariotest.PartyMember) *playv1.AdjustCharacterVitalsRequ
 	req := &playv1.AdjustCharacterVitalsRequest{}
 	asked := false
 	if m.HP != nil {
-		req.HitPointsCurrent, asked = proto.Int32(int32(*m.HP)), true
+		req.HitPointsCurrent, asked = proto.Int32(int32Of(*m.HP)), true
 	}
 	if m.TempHP > 0 {
-		req.HitPointsTemporary, asked = proto.Int32(int32(m.TempHP)), true
+		req.HitPointsTemporary, asked = proto.Int32(int32Of(m.TempHP)), true
 	}
 	if m.Spent != nil {
 		spentInto(req, m.Spent)
@@ -650,23 +690,19 @@ func vitalsRequest(m scenariotest.PartyMember) *playv1.AdjustCharacterVitalsRequ
 
 func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpent) {
 	for _, level := range slices.Sorted(maps.Keys(s.SpellSlots)) {
-		var n int32
-		fmt.Sscanf(level, "%d", &n) //nolint:errcheck // the setup's validation made the key a level
-		req.SpellSlotsUsed = append(req.SpellSlotsUsed, &playv1.SpellSlotsUsed{Level: n, Used: int32(s.SpellSlots[level])})
+		req.SpellSlotsUsed = append(req.SpellSlotsUsed, &playv1.SpellSlotsUsed{Level: keyNumber(level, ""), Used: int32Of(s.SpellSlots[level])})
 	}
 	if s.PactSlots > 0 {
-		req.PactSlotsUsed = proto.Int32(int32(s.PactSlots))
+		req.PactSlotsUsed = proto.Int32(int32Of(s.PactSlots))
 	}
 	for _, key := range slices.Sorted(maps.Keys(s.Resources)) {
-		req.ResourcesUsed = append(req.ResourcesUsed, &playv1.ResourceUsed{Key: strings.TrimPrefix(key, "resource:"), Used: int32(s.Resources[key])})
+		req.ResourcesUsed = append(req.ResourcesUsed, &playv1.ResourceUsed{Key: strings.TrimPrefix(key, "resource:"), Used: int32Of(s.Resources[key])})
 	}
 	if len(s.HitDice) > 0 {
 		req.HitDiceUsedByDie = map[int32]int32{}
 	}
 	for die, n := range s.HitDice {
-		var sides int32
-		fmt.Sscanf(die, "d%d", &sides) //nolint:errcheck // the setup's validation made the key a die
-		req.HitDiceUsedByDie[sides] = int32(n)
+		req.HitDiceUsedByDie[keyNumber(die, "d")] = int32Of(n)
 	}
 }
 
@@ -705,7 +741,7 @@ func (p *playRun) submitInitiatives(s scenariotest.PlaySetup) {
 	for _, label := range s.Order {
 		res := playCall(p, p.master.combat.SubmitInitiative, &playv1.SubmitInitiativeRequest{
 			CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(label), IdempotencyKey: newKey(),
-			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: int32(faces[label])},
+			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: int32Of(faces[label])},
 		})
 		if res.GetHeldRollOffer() != nil {
 			playFail("the initiative of %s opened a held roll", label)
@@ -765,6 +801,6 @@ func (p *playRun) place(label string, at *[2]int) {
 	}
 	playCall(p, p.master.combat.MoveCombatant, &playv1.MoveCombatantRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(label), IdempotencyKey: newKey(),
-		Col: int32(at[0]), Row: int32(at[1]), Forced: true,
+		Col: int32Of(at[0]), Row: int32Of(at[1]), Forced: true,
 	})
 }

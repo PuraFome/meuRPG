@@ -294,9 +294,21 @@ func playReadRollOfAttack(p *playRun, sel map[string]any) observed {
 	}
 }
 
-func playReadSavingThrow(*playRun, map[string]any) observed {
-	playFail("the runner reads no saving throw: no act casts a spell yet")
-	return nil
+// playReadSavingThrow reads the saving throw a target of the cast rolled, from the response of the cast.
+func playReadSavingThrow(p *playRun, sel map[string]any) observed {
+	who := selString(sel, "who")
+	var saves []*playv1.SaveResult
+	for _, s := range p.spells {
+		if s.who == who {
+			saves = append(saves, s.save)
+		}
+	}
+	r := saves[rollIndex(sel, len(saves), "saving throw")]
+	d := r.GetRoll()
+	return observed{
+		"faces": append([]int32{}, d.GetFaces()...), "modifier": int(d.GetModifier()), "total": int(d.GetTotal()),
+		"mode": enumWord(r.GetMode(), "ROLL_MODE_"), "outcome": enumWord(r.GetOutcome(), "SAVE_OUTCOME_"), "dc": int(r.GetDc()),
+	}
 }
 
 // playReadAbilityCheck reads the Dexterity (Stealth) check of a Hide, from the response of the call.

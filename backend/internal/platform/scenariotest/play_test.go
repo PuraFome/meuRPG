@@ -157,7 +157,7 @@ func TestPlayRefusesBadInput(t *testing.T) {
 		{"duplicate label", playFile(strings.Replace(goodSetup(), `"label":"foe"`, `"label":"hero"`, 1), ``), "not unique"},
 		{"label too long", playFile(strings.Replace(strings.Replace(goodSetup(), `"foe"`, `"`+strings.Repeat("b", 37)+`"`, 2), `"label":"foe"`, `"label":"`+strings.Repeat("b", 37)+`"`, 1), ``), "at most 36"},
 		{"bestiary label too long", playFile(`{"combat":true,"map":"open","order":["hero","`+longName+`"],"party":[`+hero+`],"creatures":[{"label":"`+longName+`","monster":"monster:azer","at":[3,2]}]}`, ``), "at most 30"},
-		{"numbered copy", playFile(strings.Replace(goodSetup(), `"foe"`, `"hero 2"`, -1), ``), "and a number"},
+		{"numbered copy", playFile(strings.ReplaceAll(goodSetup(), `"foe"`, `"hero 2"`), ``), "and a number"},
 		{"map needs at", playFile(strings.Replace(goodSetup(), `,"at":[2,2]`, ``, 1), ``), "at is required"},
 		{"at without map", playFile(strings.Replace(goodSetup(), `"map":"open",`, ``, 1), ``), "forbidden without a map"},
 		{"at outside the grid", playFile(strings.Replace(goodSetup(), `[2,2]`, `[20,2]`, 1), ``), "outside the 20 by 10 grid"},
