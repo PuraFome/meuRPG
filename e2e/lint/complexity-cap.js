@@ -101,6 +101,8 @@ async function collect() {
       overrideConfig: [{ files: pass.files, plugins: { cap: { rules: { complexity: recorder } } }, rules: { 'cap/complexity': ['error', 0] } }],
       // Only the recorder: the other rules (type-aware ones are slow) are the business of the two passes.
       ruleFilter: ({ ruleId }) => ruleId === 'cap/complexity',
+      // No comment hides a function from the cap: an eslint-disable comment does not stop the recorder.
+      allowInlineConfig: false,
     });
     await eslint.lintFiles([pass.target]);
   }

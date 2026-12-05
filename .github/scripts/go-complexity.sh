@@ -40,6 +40,9 @@
 # against its copy at the merge base with origin/main, an added key or a
 # raised score fails (a notice says when there is no such copy to compare).
 #
+# A //gocyclo:ignore or //gocognit:ignore line in a hand-written file fails:
+# no comment hides a function from the limits.
+#
 # Bash 3.2 compatible (macOS's /bin/bash): no associative arrays, no mapfile.
 set -euo pipefail
 
@@ -100,6 +103,22 @@ if [ ! -s "$tmp/tfiles" ]; then
 fi
 tfiles=()
 while IFS= read -r f; do tfiles+=("$f"); done < "$tmp/tfiles"
+
+# No comment hides a function from the limits: gocyclo and gocognit skip a
+# function whose doc comment holds //gocyclo:ignore or //gocognit:ignore, so
+# any such line in a hand-written file fails.
+# xargs runs grep in batches and exits non-zero when one finds nothing, so the
+# list of hits is what counts.
+cat "$tmp/files" "$tmp/tfiles" | xargs grep -H -n -E '//[[:space:]]*(gocyclo|gocognit):[[:space:]]*ignore' > "$tmp/ignores" || true
+if [ -s "$tmp/ignores" ]; then
+  echo "No comment may hide a function from the complexity limits (see docs/ci.md, \"Complexity limits\"):"
+  while IFS= read -r hit; do
+    file=${hit%%:*}; rest=${hit#*:}; line=${rest%%:*}
+    echo "  $file:$line: ${rest#*:}"
+    echo "::error file=backend/$file,line=$line::a gocyclo or gocognit ignore directive hides a function from the complexity limits: remove it and split the function"
+  done < "$tmp/ignores"
+  exit 1
+fi
 
 # Without -over, gocyclo and gocognit list every function and exit 0, so a
 # non-zero exit is a real failure; the limits are applied below. Each output
