@@ -1,0 +1,20 @@
+{
+  ".github/scripts/flake-targets.mjs": {
+    "mapDiff": 49,
+    "visit": 19
+  },
+  ".github/scripts/flake.mjs": {
+    "main": 18,
+    "parseGo": 33,
+    "parsePlaywright > eachTest callback": 20
+  },
+  "e2e/tests/layout.ts": {
+    "auditLayout": 147
+  },
+  "e2e/tests/support.ts": {
+    "withDefaultChoices": 22
+  },
+  "e2e/tests/wild-shape-screens.spec.ts": {
+    "wildShapeScreens": 18
+  }
+}

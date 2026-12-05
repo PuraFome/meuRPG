@@ -135,12 +135,39 @@ Fixing old findings is welcome and never required.
 
 ### Complexity limits
 
-No hand-written Go function of `backend/` may pass a complexity limit: cyclomatic complexity above 15 (gocyclo), cognitive complexity above 15 (gocognit) or a maintainability index below 20 (golangci-lint's `maintidx`).
+No hand-written, non-test Go function of `backend/` may pass a complexity limit: cyclomatic complexity above 15 (gocyclo), cognitive complexity above 15 (gocognit) or a maintainability index below 20 (golangci-lint's `maintidx`).
 The ratchet above judges a function only when its `func` line changes, so `.github/scripts/go-complexity.sh` measures every hand-written, non-test Go file (generated files are left out) and fails on any function over a limit, naming it with its file and line.
 It needs `jq` and runs in seconds.
+It also judges every Go test, against a baseline (below).
+
+The other code has limits too.
+Each old offender is listed in a baseline: new code must meet the limit, and a listed function may not get worse than its recorded score.
+
+| Code | Limit | Judged by | Baseline |
+|---|---|---|---|
+| Go tests (`_test.go`) | gocyclo and gocognit at 15 | `.github/scripts/go-complexity.sh` (the `go (lint)` job) | `.github/go-test-complexity`: both scores of each listed function |
+| Angular templates (`web/**/*.html`, inline templates too) | `@angular-eslint/template/cyclomatic-complexity` at 20 | `npm run lint` in `web/` | `web/eslint-suppressions.json` |
+| e2e TypeScript | `complexity` 15, `max-depth` 4 | `npm run lint` in `e2e/` | `e2e/eslint-suppressions.json`, and `e2e/complexity-baseline.json` for each function's `complexity` score |
+| CI scripts (`.github/scripts/**/*.mjs`) | `complexity` 15 | `npm run lint` in `e2e/`, through `npm run lint:ci-scripts` | `e2e/ci-scripts-suppressions.json`, and `e2e/complexity-baseline.json` for each function's score |
+
+- No comment hides a function from gocyclo and gocognit or from the e2e and CI-script cap: a `//gocyclo:ignore` or `//gocognit:ignore` line fails `go-complexity.sh`, and `complexity-cap.js` ignores inline ESLint comments.
+- Go tests are judged by `go-complexity.sh` alone: golangci-lint leaves gocyclo and gocognit out for `_test.go`, so a changed `func` line trips nothing.
+- A Go test is keyed by its package directory, package name and function (receiver included), never by file or line. An e2e or CI-script function is keyed by its file and name; an anonymous callback is `<enclosing function> > <callee> callback`.
+- So a function that moves within its package or file, or gets new parameters, keeps its entry. A renamed one is new and must meet the limit; the failure names the listed entry that is gone as the likely old name: split it to the limit, or keep the old name.
+- `e2e/lint/complexity-cap.js` runs at the end of `npm run lint` in `e2e/`: it reads every function's `complexity` score from ESLint and compares it with `e2e/complexity-baseline.json`.
+- After a split, write the baseline down: `.github/scripts/go-complexity.sh --lower` (from any directory) for the Go tests, `node lint/complexity-cap.js --lower` (from `e2e/`) for e2e and the CI scripts. Each lowers scores and drops entries that are gone or within the limit; neither raises a score or adds an entry.
+- Every complexity baseline, ESLint's suppressions files and these two, fails until it is lowered after an improvement, and may never gain an entry or a point.
+  ESLint exits 2 on a suppression left unused and names `--prune-suppressions`; the two new checks name each entry whose function scores lower, is gone or is within the limit, and its `--lower` command.
+  So the change that improves a function also records it, and the function cannot grow back.
+  The two new checks compare their baseline with its copy at the merge base with `origin/main` and fail on an added key or a raised score, so a rename made by editing the baseline fails.
+  Without that ref or that copy (a shallow checkout, as in the `e2e` workflow's `lint and typecheck` job), they print a notice and skip the comparison; the `go (lint)` job checks out the whole history.
+- The templates need no per-function cap: the rule reports once per block past 20, so a template that grows raises its count in `web/eslint-suppressions.json`.
+- Go tests skip `maintidx`, `mnd`, `goconst` and `forcetypeassert`: a table of cases is data.
+- The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.
+- The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
 
 - A function over a limit is split by what it does: a check, a read, a write, the reply. Freeze its behaviour first with a test that pins its answers, errors and writes (see [Testing](testing.md)), then split it.
-- A `//nolint` does not help: gocyclo and gocognit run outside golangci-lint.
+- A `//nolint` does not help non-test code: `go-complexity.sh` runs gocyclo and gocognit outside golangci-lint.
 - The limits are the same as `gocyclo`, `gocognit` and `maintidx` in `backend/.golangci.yml`; change both together.
 
 ### The `//nolint` cap
@@ -184,16 +211,19 @@ The report goes to the job summary and the `web-coverage` artifact.
 ## Web and e2e linters
 
 The web and e2e linters use the same ratchet: new violations fail, old ones are a recorded backlog.
-ESLint's bulk suppressions list the old violations as a count per file and rule in `web/eslint-suppressions.json` and `e2e/eslint-suppressions.json`, so CI fails only when a file gets a violation it did not have.
+ESLint's bulk suppressions list the old violations as a count per file and rule in `web/eslint-suppressions.json`, `e2e/eslint-suppressions.json` and `e2e/ci-scripts-suppressions.json` (the CI scripts), so CI fails only when a file gets a violation it did not have.
 
 - Never grow a suppressions file. Fix the new violation; if it is really unavoidable, write `// eslint-disable-next-line <rule> -- why` on that line and explain it in the PR.
 - When you touch a suppressed spot, fix it, run `npx eslint --prune-suppressions` and commit the smaller file.
+  For the CI scripts, run it from the repository root: `e2e/lint/node_modules/.bin/eslint --config e2e/lint/eslint.config.js --suppressions-location e2e/ci-scripts-suppressions.json --prune-suppressions .github/scripts`.
 - `eslint --suppress-rule <rule>` is only for turning on a new rule: enable it, record what exists, fix it over time.
-- `complexity` and `max-lines` have no exceptions: the `web` job fails when `web/eslint-suppressions.json` lists either rule or a file disables one inline. Split the function, or split the file by what it does (pure builders next to the component, a plain class for shared state).
+- The complexity baselines (template `cyclomatic-complexity` in `web/`, `complexity` and `max-depth` in `e2e/` and the CI scripts) hold only what existed when each rule came; they may only shrink (see [Complexity limits](#complexity-limits)).
+- The `complexity` entries of e2e and the CI scripts are also capped per function, at each function's score in `e2e/complexity-baseline.json`: a suppressed function that grows fails although its file's count does not change.
+- In `web/`, `complexity` and `max-lines` have no exceptions: the `web` job fails when `web/eslint-suppressions.json` lists either rule, or when a file under `web/src` disables a rule whose name contains either word inline (the template rule included). Split the function, or split the file by what it does (pure builders next to the component, a plain class for shared state).
 - `web/eslint.config.js`: typescript-eslint with the type-aware promise rules and no `any`; angular-eslint with the template and accessibility rules, OnPush, standalone components and `inject()`; `complexity` 15 and `max-depth` 4; no app file over 400 lines of code (`max-lines`, the Angular style guide's limit; blank lines and comments do not count, specs are exempt); no magic numbers in app code (-1, 0, 1, 2, the radix 10, 100 and 1000, default values, enum members, readonly fields and array indexes are allowed; specs are exempt); a `setTimeout(` in a `*.spec.ts` is forbidden (see [Testing](testing.md#web-unit-tests)); and no `.replace(/ /g, ' ')` (a space replaced by itself: write a non-breaking space as ` `, which CodeQL also flags as `js/identity-replacement`).
 - **Layers and imports (dependency-cruiser).** `cd web && npm run depcruise` applies `web/.dependency-cruiser.cjs` to `web/src/app` (specs and `src/gen` are not cruised): no import cycles; `core/` imports neither `pages/` nor `shell/`; `shared/` does not import `pages/`; a page (a direct child folder of `pages/`) does not import another page (its own sub-folders are fine). Type-only imports count. `web/.dependency-cruiser-known-violations.json` is empty and must stay empty: move what two layers or pages share down to `core/` or `shared/`. dependency-cruiser is a dev dependency used only by this check.
 - **Formatting.** `cd web && npm run format:check` (Prettier, `web/.prettierrc`) checks TypeScript, SCSS and JSON. Angular templates are left out, because Prettier's HTML printer changes whitespace between elements and text, which changes what renders when CSS makes an element inline; format templates by hand. `.git-blame-ignore-revs` lists the one formatting commit (`git config blame.ignoreRevsFile .git-blame-ignore-revs`, once, locally).
-- **e2e.** `cd e2e && npm run lint:install && npm run lint` (see [Testing](testing.md#end-to-end-tests-playwright)). `expect-expect` is off in `e2e/`: the tests assert through helpers. `meurpg/rpc-revision-wait` is an error with no baseline (a helper that changes the combat is followed by a wait for the page to show it; see [Testing](testing.md#end-to-end-tests-playwright)), and the job runs `npm run lint:test`, which proves the rule on a bad and a fixed fixture. `test.skip` and `test.fixme` are errors (`playwright/no-skipped-test` with `disallowFixme`), and the `e2e / lint and typecheck` job runs `.github/scripts/e2e-no-retries.sh`, which fails unless `retries` is set once, to 0, in `e2e/playwright.config.ts` and nowhere else (no `--retries`, no `test.describe.configure({ retries })`).
+- **e2e.** `cd e2e && npm run lint:install && npm run lint` (see [Testing](testing.md#end-to-end-tests-playwright)); `npm run lint` also lints the CI scripts. `complexity` 15 and `max-depth` 4, as in `web/`. `expect-expect` is off in `e2e/`: the tests assert through helpers. `meurpg/rpc-revision-wait` is an error with no baseline (a helper that changes the combat is followed by a wait for the page to show it; see [Testing](testing.md#end-to-end-tests-playwright)), and the job runs `npm run lint:test`, which proves the rule on a bad and a fixed fixture. `test.skip` and `test.fixme` are errors (`playwright/no-skipped-test` with `disallowFixme`), and the `e2e / lint and typecheck` job runs `.github/scripts/e2e-no-retries.sh`, which fails unless `retries` is set once, to 0, in `e2e/playwright.config.ts` and nowhere else (no `--retries`, no `test.describe.configure({ retries })`).
 
 ### The web bundle budget
 

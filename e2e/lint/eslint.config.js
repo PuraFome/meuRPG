@@ -61,6 +61,10 @@ module.exports = tseslint.config(
           ],
         },
       ],
+      // Keep functions small enough to read: the limits of web/. The functions over them when the rules came are in
+      // eslint-suppressions.json: split a function that grows past them.
+      complexity: ['error', 15],
+      'max-depth': ['error', 4],
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
@@ -70,6 +74,13 @@ module.exports = tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    // The CI scripts, judged by `npm run lint:ci-scripts`, which `npm run lint` runs from the repository root: ESLint
+    // lints no file outside its working directory. The functions over 15 when the rule came are in
+    // e2e/ci-scripts-suppressions.json, a file of its own: a prune from one pass would drop the other pass's entries.
+    files: ['.github/scripts/**/*.mjs'],
+    rules: { complexity: ['error', 15] },
   },
   {
     // The one place that builds `test` on Playwright's.

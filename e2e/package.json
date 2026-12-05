@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "report": "playwright show-report",
     "lint:install": "npm ci --ignore-scripts --prefix lint",
-    "lint": "lint/node_modules/.bin/eslint --config lint/eslint.config.js .",
+    "lint": "lint/node_modules/.bin/eslint --config lint/eslint.config.js . && npm run -s lint:ci-scripts && node lint/complexity-cap.js",
+    "lint:ci-scripts": "cd .. && e2e/lint/node_modules/.bin/eslint --config e2e/lint/eslint.config.js --suppressions-location e2e/ci-scripts-suppressions.json .github/scripts",
     "lint:test": "node --test lint/rules/rpc-revision-wait.test.js lint/rules/exact-shared-text.test.js lint/rules/sass-version.test.js"
   },
   "devDependencies": {

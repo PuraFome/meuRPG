@@ -68,16 +68,16 @@ linters:
         # Copying a 100-byte struct in a range loop is not our bottleneck.
         - rangeValCopy
         - hugeParam
-    # Limits for new code: cyclomatic complexity at most 15 (NIST SP 500-235
-    # allows up to 15), cognitive complexity at most 15 (SonarQube's default)
-    # and a maintainability index of at least 20 (0 to 100). The ratchet
+    # Limits: cyclomatic complexity at most 15 (NIST SP 500-235 allows up to
+    # 15), cognitive complexity at most 15 (SonarQube's default) and a
+    # maintainability index of at least 20 (0 to 100). The ratchet
     # (--new-from-merge-base, --new-from-rev) reports an issue only when its
-    # line changed, and these three linters report on the line with `func`. So a
-    # new function, and an old one whose `func` line changes (its name, receiver
-    # or first parameters) or moves in the diff, must meet the limits; a change
-    # to the body of an old function does not trigger them. Every body is
-    # judged by .github/scripts/go-complexity.sh instead, with the same
-    # limits: no hand-written function may pass one.
+    # line changed, and these three linters report on the line with `func`, so
+    # it never judges the body of an old function. .github/scripts/go-complexity.sh
+    # judges every body of non-test code with the same limits and no baseline.
+    # It also judges every test for gocyclo and gocognit, which the _test.go
+    # exclusion below leaves out here: it caps each old test offender at its
+    # scores in .github/go-test-complexity and requires 15 of the others.
     gocyclo:
       min-complexity: 15
     gocognit:
@@ -146,14 +146,16 @@ linters:
     paths:
       - ^gen/
     rules:
-      # Tests are full of literals on purpose: a table of cases is the
-      # point. Magic-value checks and complexity are for production code.
+      # A table of cases is data: tests skip the magic-value checks, the
+      # maintainability index and the comma-ok check on type assertions.
+      # gocyclo and gocognit do not judge tests here: .github/scripts/go-complexity.sh
+      # is the one gate for them (see the limits above).
       - path: _test\.go
         linters:
-          - mnd
-          - goconst
           - gocyclo
           - gocognit
+          - mnd
+          - goconst
           - maintidx
           - forcetypeassert
     presets:
