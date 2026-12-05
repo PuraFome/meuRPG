@@ -168,7 +168,8 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
 - The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
 - On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap` and `.github/play-cap`.
 - On a pull request, `e2e/complexity-baseline.json` selects the `e2e` workflow, because it is under `e2e/`.
-- On a pull request, every `.mjs` script directly under `.github/scripts/` selects the `e2e` workflow, whose lint job lints them. A script in a subdirectory does not.
+- On a pull request, every `.mjs` script directly under `.github/scripts/` selects the `e2e` workflow, whose lint job lints them.
+  A script in a subdirectory does not.
 
 - A function over a limit is split by what it does: a check, a read, a write, the reply. Freeze its behaviour first with a test that pins its answers, errors and writes (see [Testing](testing.md)), then split it.
 - A `//nolint` does not help non-test code: `go-complexity.sh` runs gocyclo and gocognit outside golangci-lint.

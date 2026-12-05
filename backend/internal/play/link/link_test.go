@@ -217,6 +217,7 @@ func TestSpellClosePairs(t *testing.T) {
 		want [][2]int
 	}{
 		{"a spell with no WithinFt limits no pair", Spell{WithinFirst: true}, 3, nil},
+		{"a spell with no WithinFt and targets apart limits no pair", Spell{}, 3, nil},
 		{"with WithinFirst false every pair is limited", Spell{WithinFt: 30}, 3, [][2]int{{0, 1}, {0, 2}, {1, 2}}},
 		{"with WithinFirst true only the first with each other one", Spell{WithinFt: 30, WithinFirst: true}, 3, [][2]int{{0, 1}, {0, 2}}},
 		{"one target makes no pair", Spell{WithinFt: 30}, 1, nil},
