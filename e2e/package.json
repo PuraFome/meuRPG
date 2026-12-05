@@ -14,9 +14,9 @@
     "lint:test": "node --test lint/rules/rpc-revision-wait.test.js lint/rules/exact-shared-text.test.js lint/rules/sass-version.test.js"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "22.20.5",
+    "@types/node": "22.20.7",
     "sass": "1.97.3",
     "typescript": "7.0.2"
   }
