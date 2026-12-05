@@ -75,9 +75,10 @@ linters:
     # line changed, and these three linters report on the line with `func`. So a
     # new function, and an old one whose `func` line changes (its name, receiver
     # or first parameters) or moves in the diff, must meet the limits; a change
-    # to the body of an old function does not trigger them. Every body is
-    # judged by .github/scripts/go-complexity.sh instead, with the same
-    # limits: no hand-written function may pass one.
+    # to the body of an old function does not trigger them. Every body of
+    # non-test code is judged by .github/scripts/go-complexity.sh instead,
+    # with the same limits. A test is judged by gocyclo and gocognit through
+    # the ratchet only (see the _test.go exclusion below).
     gocyclo:
       min-complexity: 15
     gocognit:
@@ -146,14 +147,14 @@ linters:
     paths:
       - ^gen/
     rules:
-      # Tests are full of literals on purpose: a table of cases is the
-      # point. Magic-value checks and complexity are for production code.
+      # A table of cases is data: tests skip the magic-value checks, the
+      # maintainability index and the comma-ok check on type assertions.
+      # gocyclo and gocognit judge tests at 15, through the ratchet only:
+      # .github/scripts/go-complexity.sh measures non-test code.
       - path: _test\.go
         linters:
           - mnd
           - goconst
-          - gocyclo
-          - gocognit
           - maintidx
           - forcetypeassert
     presets:
