@@ -2,6 +2,7 @@ package play
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -38,6 +39,19 @@ func selfRun(t *testing.T, raw string, f func(p *playRun)) {
 	if err := guard(func() { p.prepare(); f(p) }); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// mustAct plays an act and fails when the app refuses it: a self-test never lets a refused act pass.
+func (p *playRun) mustAct(a scenariotest.Act) {
+	p.runAct(a)
+	if p.actErr != nil {
+		playFail("the act %s was refused: %v", a.Name, p.actErr)
+	}
+}
+
+// endTurnOf ends the turn of the label.
+func (p *playRun) endTurnOf(label string) {
+	p.mustAct(scenariotest.Act{Name: "end_turn", Args: scenariotest.ActArgs{Who: label}})
 }
 
 // readOf takes a read and returns one field of it.
@@ -79,7 +93,7 @@ func TestPlayReadEffectsMatchesLastingEffectsTest(t *testing.T) {
 		if len(got) != 1 || got[0]["source"] != "spell:bless" || got[0]["rounds_left"] != 2 || got[0]["duration"] != "rounds" {
 			t.Errorf("the effects = %v, want one bless of 2 rounds left", got)
 		}
-		p.runAct(scenariotest.Act{Name: "add_effect", Args: scenariotest.ActArgs{
+		p.mustAct(scenariotest.Act{Name: "add_effect", Args: scenariotest.ActArgs{
 			Targets: []scenariotest.CastTarget{{Label: "hero"}}, Key: "spell:bless", Duration: &scenariotest.EffectDuration{Kind: "rounds", Rounds: 9, Anchor: "hero"},
 		}})
 		if got := effectsRead(p); len(got) != 1 || got[0]["rounds_left"] != 9 {
@@ -101,18 +115,55 @@ func TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest(t *testing.T) {
 	})
 }
 
-// TestPlayReadZoneMatchesTheConcentrationEndedTest: TestSpiritGuardiansEndsWithTheConcentration asserts no zone once the concentration ended.
-// No act casts yet, so only that absent zone is read.
-func TestPlayReadZoneMatchesTheConcentrationEndedTest(t *testing.T) {
+// selfCast casts a spell as the caster's player, with a point for an area, and fails when the app refuses.
+func selfCast(p *playRun, caster, spell string, level int32, origin *playv1.SpellOrigin, targets ...string) {
+	req := &playv1.CastSpellRequest{
+		CampaignId: p.camp, EncounterId: p.encID, CasterId: p.id(caster), SpellKey: spell, Slot: &playv1.SpellSlot{Level: level}, IdempotencyKey: newKey(),
+	}
+	if origin != nil {
+		req.Area = &playv1.CastSpellRequest_Origin{Origin: origin}
+	}
+	for _, label := range targets {
+		req.Targets = append(req.Targets, &playv1.SpellTarget{CombatantId: p.id(label)})
+	}
+	playCall(p, p.players[caster].combat.CastSpell, req)
+}
+
+// zoneHolds says whether the squares of a zone read hold the square.
+func zoneHolds(squares any, col, row int) bool {
+	list, _ := squares.([][]int)
+	return slices.ContainsFunc(list, func(s []int) bool { return s[0] == col && s[1] == row })
+}
+
+// clericSide is a cleric of the seventh level at (5, 7) who prepared Spirit Guardians and Bless, as zoneCave has Toren.
+const clericSide = `{"setup":{` + selfOrder + `,"map":"open","party":[{"label":"hero","classes":[{"class":"class:cleric","level":7}],"race":"race:human",
+"choices":{"spells_prepared":["spell:spirit-guardians","spell:bless"]},"at":[5,7]}],"creatures":[` + selfFoe + `,"at":[15,2]}]}}`
+
+// TestPlayReadZoneMatchesTheSpiritGuardiansTests: TestSpiritGuardiansLeavesAZoneAroundTheCasterAndHitsNobodyAtCast asserts a sphere of 15 feet
+// whose squares hold (5,7) and (8,7) and not (9,7) around the caster at (5,7);
+// TestSpiritGuardiansEndsWithTheConcentration asserts no zone once another concentration spell was cast.
+func TestPlayReadZoneMatchesTheSpiritGuardiansTests(t *testing.T) {
 	t.Parallel()
-	side := `{"setup":{` + selfOrder + `,"party":[` + selfHero + `}],"creatures":[` + selfFoe + `}]}}`
-	selfRun(t, side, func(p *playRun) {
-		wantRead(t, p, "zone", map[string]any{"spell": "spell:spirit-guardians"}, "absent", true)
+	selfRun(t, clericSide, func(p *playRun) {
+		zone := map[string]any{"spell": "spell:spirit-guardians", "owner": "hero"}
+		wantRead(t, p, "zone", zone, "absent", true)
+		selfCast(p, "hero", "spell:spirit-guardians", 3, &playv1.SpellOrigin{Col: 5, Row: 7})
+		wantRead(t, p, "zone", zone, "shape", "sphere")
+		wantRead(t, p, "zone", zone, "size_ft", 15)
+		squares := p.readOf("zone", zone, "squares")
+		if !zoneHolds(squares, 5, 7) || !zoneHolds(squares, 8, 7) || zoneHolds(squares, 9, 7) {
+			t.Errorf("the squares of the zone = %v, want the radius of 3 squares around (5,7)", squares)
+		}
+		p.endTurnOf("hero")
+		p.endTurnOf("foe")
+		selfCast(p, "hero", "spell:bless", 1, nil, "hero")
+		wantRead(t, p, "zone", zone, "absent", true)
 	})
 }
 
 // TestPlayReadDeathSavesMatchTheHealingSpellTest: TestHealingSpellRevivesAndResetsDeathSaves has Toren at 0 hit points down, then a death save
 // of 5 gives 1 failure and 0 successes.
+// The hero went down on its own turn, so its save is rolled at its next turn: both turns end first.
 func TestPlayReadDeathSavesMatchTheHealingSpellTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"party":[` + selfHero + `}],"creatures":[` + selfFoe + `}]},
@@ -120,7 +171,9 @@ func TestPlayReadDeathSavesMatchTheHealingSpellTest(t *testing.T) {
 	selfRun(t, side, func(p *playRun) {
 		hero := map[string]any{"who": "hero"}
 		wantRead(t, p, "state", hero, "value", "down")
-		p.runAct(p.side.Act)
+		p.endTurnOf("hero")
+		p.endTurnOf("foe")
+		p.mustAct(p.side.Act)
 		wantRead(t, p, "death_saves", map[string]any{"who": "hero", "which": "failures"}, "value", 1)
 		wantRead(t, p, "death_saves", map[string]any{"who": "hero", "which": "successes"}, "value", 0)
 		wantRead(t, p, "roll", map[string]any{"who": "hero", "kind": "death_save"}, "outcome", "failure")
@@ -154,7 +207,7 @@ func TestPlayReadHiddenMatchesTheRevealHiderTest(t *testing.T) {
 	"act":{"hide":{"who":"hero"}},"dice":["d20:19"]}`
 	selfRun(t, side, func(p *playRun) {
 		wantRead(t, p, "hidden", map[string]any{"who": "hero"}, "value", false)
-		p.runAct(p.side.Act)
+		p.mustAct(p.side.Act)
 		wantRead(t, p, "hidden", map[string]any{"who": "hero"}, "value", true)
 		wantRead(t, p, "roll", map[string]any{"who": "hero", "kind": "ability_check"}, "faces", []int{19})
 	})
@@ -176,14 +229,45 @@ func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 	amounts := map[string]int{}
 	for creature, label := range map[string]string{"monster:skeleton": "undead", "monster:bandit": "living"} {
 		selfRun(t, smiteSide(creature), func(p *playRun) {
-			p.runAct(p.side.Act)
-			if p.actErr != nil {
-				t.Fatalf("the attack on %s was refused: %v", creature, p.actErr)
-			}
+			p.mustAct(p.side.Act)
 			amounts[label], _ = p.readOf("damage", map[string]any{"target": "foe"}, "amount").(int)
 		})
 	}
 	if amounts["undead"]-amounts["living"] != 3 {
 		t.Errorf("the damage to the undead is %d and to the living %d, want the extra die of 3 more", amounts["undead"], amounts["living"])
 	}
+}
+
+// TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier has a fighter at 2 hit points spend a d10 that rolls 5:
+// the die's face is 5 and the hit points it heals are the face plus the Constitution modifier (no existing test asserts the numbers).
+func TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier(t *testing.T) {
+	t.Parallel()
+	side := `{"setup":{"party":[` + selfHero + `}]},"before":[{"adjust_vitals":{"who":"hero","hp":2}}],
+	"act":{"spend_hit_die":{"who":"hero","sides":10}},"dice":["d10:5"]}`
+	selfRun(t, side, func(p *playRun) {
+		p.mustAct(p.side.Act)
+		wantRead(t, p, "hit_die", map[string]any{"who": "hero"}, "face", 5)
+		face, _ := p.readOf("hit_die", map[string]any{"who": "hero"}, "face").(int)
+		mod, _ := p.readOf("hit_die", map[string]any{"who": "hero"}, "constitution_modifier").(int)
+		wantRead(t, p, "hit_die", map[string]any{"who": "hero"}, "healed", max(face+mod, 0))
+	})
+}
+
+// TestPlayReadCreatureDamageModifiersMatchTheStatBlock reads the skeleton's vulnerabilities, resistances and immunities, as the SRD gives them:
+// bludgeoning, none and poison; its condition immunities are exhaustion and poisoned; its Shortsword is +4 and piercing.
+func TestPlayReadCreatureDamageModifiersMatchTheStatBlock(t *testing.T) {
+	t.Parallel()
+	side := `{"setup":{"party":[` + selfHero + `}]}}`
+	selfRun(t, side, func(p *playRun) {
+		skeleton := func(which string) map[string]any {
+			return map[string]any{"monster": "monster:skeleton", "which": which}
+		}
+		wantRead(t, p, "creature", skeleton("vulnerabilities"), "value", []string{"damage-type:bludgeoning"})
+		wantRead(t, p, "creature", skeleton("resistances"), "value", []string{})
+		wantRead(t, p, "creature", skeleton("immunities"), "value", []string{"damage-type:poison"})
+		wantRead(t, p, "creature", skeleton("condition_immunities"), "value", []string{"condition:exhaustion", "condition:poisoned"})
+		attack := map[string]any{"monster": "monster:skeleton", "which": "attack", "name": "Shortsword"}
+		wantRead(t, p, "creature", attack, "bonus", 4)
+		wantRead(t, p, "creature", attack, "type", "damage-type:piercing")
+	})
 }
