@@ -48,9 +48,12 @@ See [Rules content](rules-content.md), and its section on [the manifest](rules-c
 
 ### The scenario runners
 
-Two tests prove what a rule row changes on the sheet, from scenarios written from the rule text before its data.
-The scenarios are in `backend/internal/rules/testdata/scenarios/`, one file per row, and are frozen: a change to the data or the code never edits them.
-Neither test needs a database, and neither skips itself.
+Three runners prove what a rule row changes, from scenarios written from the rule text before its data.
+The item and sheet runners prove it on the sheet; the play runner proves it in a game.
+The sheet and item scenarios are in `backend/internal/rules/testdata/scenarios/`, the play scenarios in `backend/internal/play/testdata/scenarios/`, one file per row.
+They are frozen: a change to the data or the code never edits them.
+The item and sheet runners need no database, and neither skips itself.
+The play runner needs one (see [Integration tests](#integration-tests)).
 A read a test does not know fails it.
 
 #### The item runner
@@ -160,6 +163,155 @@ A row of the manifest whose scenario passes is `runs`, with the runner as its `p
 It fails for a scenario whose row is no manifest row.
 It fails for a `runs` row that names `TestSheetScenarios` or `TestItemScenarios` and has no file of that runner.
 It fails when no `runs` row names `TestSheetScenarios`, or none names `TestItemScenarios`.
+
+#### The play runner
+
+`TestPlayScenariosCombat`, `TestPlayScenariosCreatures` and `TestPlayScenariosMap` (`backend/internal/play/playscenarios_test.go`) prove what a rule row changes in a game.
+Each plays the scenarios of one folder of `backend/internal/play/testdata/scenarios/` on the real services and a real database.
+The folders are the families: `combat`, `spells`, `rules`, `creatures`, `map` and `outside-combat`.
+Each family has one top-level test named `TestPlayScenarios` and the family's name in camel case.
+`backend/internal/platform/scenariotest` parses the files, and only tests import it.
+Without `MEURPG_TEST_DATABASE_URL` the family tests skip, and with `MEURPG_REQUIRE_DB=1` they fail.
+
+A file has a `row`, then one scenario or a `cases` list of them.
+A scenario has a `setup`, `before` steps, one `act`, the `dice`, an `expect` and a `contrast`.
+Its `rule`, `unread` and `notes` and the contrast's `why` are for people.
+The test plays the case and then the contrast, each in a new campaign of one harness, and compares every read the side lists.
+The contrast names only the fields that differ.
+A top-level field it names replaces the case's whole, and each `setup` key it names replaces that key's whole value.
+`null` removes a field.
+At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`, and then every read must be equal.
+Only the reads a scenario lists are checked.
+
+##### The strict dice
+
+The `dice` list holds every die the `before` steps and the `act` roll, in order, each as `d<sides>:<face>`, such as `d20:20`.
+The harness gives the services one strict roller, and the services roll in the app: nothing is typed.
+A die rolled with other sides than the next one, a die past the list and a die left over each fail the scenario.
+A face is kept between 1 and the die's sides.
+The runner's own setup dice are not on the list.
+They are the initiative d20 of each creature that joins the combat.
+The runner checks them apart, and a setup die outside them fails the scenario.
+
+##### The setup
+
+The setup says whether it is a combat.
+A combat names every combatant, in `order`, and adds nobody after it begins.
+A label is unique across the party and the creatures, and no label is another one followed by a space and a number.
+The parse refuses a setup that breaks these rules, and an act or a read that names a label outside it.
+The runner builds a setup in this order:
+
+1. A campaign with a master, one player for each character and the table's rules, then the rules the scenario names.
+2. The characters, each made as its player through the characters service. A creature is a bestiary entry (`monster`) or a minion with a basic sheet.
+3. In a combat, the map (a grid image of 50 pixels a square, the layers painted, the fog and the lights set, and the map made current), then the encounter. A combat with no map is a theatre encounter.
+4. What differs from the start: a creature's side, the conditions, the surprised, the sunlight, then each character's hit points, spent counts, exhaustion and carried light.
+5. The initiatives, as the master types each d20.
+6. The squares of the combatants, by forced moves, and the start of the combat.
+
+Outside a combat the runner sets the vitals, makes each condition an effect that lasts until dismissed, and starts no encounter.
+
+A choice the setup does not name takes a default.
+Skills, expertise, cantrips and the spells known and prepared stay open, because the server accepts them open.
+The runner fills every other choice the server refuses open with a loop.
+The loop asks `PreviewChoices` for the sheet and takes the first option of each open choice that has no reason against it, takes no free text and is not picked.
+It repeats until a round takes nothing or after 12 rounds.
+A choice marked advisory stays open.
+A pick can open another choice, which is why it repeats.
+The scores, the background and the hit points default as in the sheet runner.
+
+The initiative faces follow one rule.
+For each combatant in `order`, the face is the highest from 1 to 20 whose total (face and initiative bonus) is below the total before it.
+A halfling never gets a 1, because that opens a held roll.
+An order that no faces allow is a setup error that names the combatant.
+
+##### The acts
+
+An act is `{"<act>": {…}}`.
+The format has a table of acts for a combat and one for outside it, and the runner plays each of them with its own call.
+`TestPlayActsHoldEveryAct` fails when the runner's table lacks an act of the format or holds one that is not in it.
+An act that is not in the table fails the scenario and names the act, and a skipped act does not exist.
+An act of a character is made as that character's player, with the character's own limits.
+An act of a creature and every master's step is made as the master.
+The act runs its whole chain: a hit rolls its damage in the app, and damage to a character lands only when the master applies it.
+A prompt an act opens is declined unless a step answers it.
+Every `before` step must be accepted: a refused one fails the scenario with its name.
+The refusal of the `act` is a result to read.
+
+##### The reads
+
+A read has a name, the selectors it takes and the fields it answers, and the scenario's `expect` wants exact values of some of the fields.
+A read that is not in the runner's table fails the scenario, and so does a selector the read does not take.
+A wanted field the read did not answer fails and says `not read`.
+A wanted `change` is the value after the act minus the value before it.
+The reads are `result`, `attacks_left`, `economy`, `conditions`, `movement`, `roll`, `damage`, `hit_points`, `defeated`, `condition_source`, `exhaustion`, `effects`, `concentration`, `position`, `speed`, `terrain`, `move_cost`, `sees`, `zone`, `creature`, `count`, `state`, `death_saves`, `door`, `hidden`, `armor_class` and `hit_die`.
+Each takes its facts from what the app answers to its clients, and a read of the combat is taken as the master reads it.
+
+The `result` read tells whether the act was accepted.
+Its `value` is `accepted` or `refused`.
+A refusal has a `reason`.
+The reason is the lower-case member of the blocked reason that the refusal's detail carries (`not_prone` for `ENCOUNTER_BLOCKED_REASON_NOT_PRONE`).
+A refusal with no such detail has the lower-case name of its code (`aborted`).
+
+##### The proof
+
+The contrast is the first proof, and the strict dice are the second.
+The removal is the third, and it runs when the content holds effects or resistances of the row, or when the runner cannot tell.
+The runner plays each case again on `Content.WithoutEffectsOf(row)` and lists the reads that moved, with `dice` for a die that broke the list and `run` for a case that failed to run.
+It prints one line for the file:
+
+```text
+row <row>: proof: removal (moved: <reads>)
+row <row>: proof: contrast alone
+```
+
+`contrast alone` means that the content holds nothing of the row to remove, or that no read moved.
+Read the line in the output of `go test -v`.
+
+##### The self-tests
+
+Each read the scenarios use is checked against what an existing test of the engine asserts.
+A self-test sets a state up, reads it back through the runner's own read code and compares it with that value.
+Its comment names the engine test.
+Nine exist:
+
+| Self-test | Read it checks | Engine test it follows |
+| --- | --- | --- |
+| `TestPlayReadEffectsMatchesLastingEffectsTest` | `effects` | the rounds left of a lasting effect, and its replacement by the same spell |
+| `TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest` | `terrain`, `move_cost` | `TestCrawlingAddsToTheOtherExtras` |
+| `TestPlayReadZoneMatchesTheSpiritGuardiansTests` | `zone` | the Spirit Guardians zone tests |
+| `TestPlayReadDeathSavesMatchTheHealingSpellTest` | `death_saves`, `roll`, `state` | `TestHealingSpellRevivesAndResetsDeathSaves` |
+| `TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest` | `door`, `position`, `movement` | `TestMR010_AMoveOpensAClosedDoor` |
+| `TestPlayReadHiddenMatchesTheRevealHiderTest` | `hidden`, `roll` | the reveal-hider test |
+| `TestPlayReadDamageMatchesTheSmiteExtraDieTest` | `damage` | the Divine Smite extra die test |
+| `TestSheetReadSpellcastingMatchesTestDerive` | the sheet's `spellcasting` | `TestDerive` |
+| `TestSheetReadAmmunitionMatchesTheImprovisedMeleeLineTest` | the sheet's `ammunition` | `TestAnAmmunitionWeaponHasAnImprovisedMeleeLine` |
+
+The first seven are in `backend/internal/play/playselftest_test.go` and need the database.
+The last two are in `backend/internal/rules/sheetselftest_test.go` and need none.
+
+##### The exclusion list
+
+`playExcluded` in `playscenarios_test.go` lists the scenarios that are printed and not run, as `<family>/<scenario>` with the reason.
+An excluded scenario is not played and not proved.
+A key that names no scenario of its family fails the family's test.
+
+##### The folder guard
+
+`TestPlayScenarioFoldersHaveTests` needs no database.
+It fails for a folder of `testdata/scenarios/` that is not one of the six families.
+It fails for a family folder with no top-level test.
+A family's test is listed in `playFamilyTests` of that file.
+The tie below reads a family only when `playFamiliesWithFiles` in `backend/internal/platform/scenariotest/play_test.go` lists it, so a new family goes in both lists.
+
+##### The manifest tie
+
+A row of the manifest whose scenario passes is `runs`, with the family's top-level test as its `proof`.
+`TestPlayFilesParse` parses every file of the families that hold scenarios.
+`TestPlayScenariosTieToManifest` ties each of them to the manifest.
+It fails for a scenario whose row is no manifest row.
+It fails for a `runs` row that names the family's test and has no file in the family.
+It fails when no `runs` row names the family's test.
+The two tests need no database, and the before-ready list runs them with the family tests.
 
 ## Integration tests
 
