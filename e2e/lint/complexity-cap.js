@@ -115,11 +115,13 @@ function mainBaseline() {
   } catch {
     return { skip: 'no merge base with origin/main here' };
   }
+  let text;
   try {
-    return { copy: JSON.parse(git('show', `${base}:e2e/complexity-baseline.json`)) };
+    text = git('show', `${base}:e2e/complexity-baseline.json`);
   } catch {
     return { skip: 'origin/main has no e2e/complexity-baseline.json' };
   }
+  return { copy: JSON.parse(text) };
 }
 
 function sorted(obj) {
@@ -204,7 +206,7 @@ async function main() {
   // The baseline may not grow: against main's copy, it adds no key and raises no score.
   const main = mainBaseline();
   if (main.skip) {
-    console.log(`complexity-cap: notice: ${main.skip}: complexity-baseline.json is not compared with main's copy`);
+    console.log(`::notice file=e2e/complexity-baseline.json::${main.skip}: complexity-baseline.json is not compared with main's copy`);
   } else {
     const current = lower && canLower ? next : baseline;
     for (const [file, entries] of Object.entries(current)) {

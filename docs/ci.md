@@ -155,10 +155,11 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
 - So a function that moves within its package or file, or gets new parameters, keeps its entry. A renamed one is new and must meet the limit; the failure names the listed entry that is gone as the likely old name: split it to the limit, or keep the old name.
 - `e2e/lint/complexity-cap.js` runs at the end of `npm run lint` in `e2e/`: it reads every function's `complexity` score from ESLint and compares it with `e2e/complexity-baseline.json`.
 - After a split, write the baseline down: `.github/scripts/go-complexity.sh --lower` (from any directory) for the Go tests, `node lint/complexity-cap.js --lower` (from `e2e/`) for e2e and the CI scripts. Each lowers scores and drops entries that are gone or within the limit; neither raises a score or adds an entry.
-- Every complexity baseline, ESLint's suppressions files and these two, fails until it is lowered after an improvement: a listed function that scores lower, is gone or is within the limit fails the check, which names the entry and the command that lowers it.
+- Every complexity baseline, ESLint's suppressions files and these two, fails until it is lowered after an improvement, and may never gain an entry or a point.
+  ESLint exits 2 on a suppression left unused and names `--prune-suppressions`; the two new checks name each entry whose function scores lower, is gone or is within the limit, and its `--lower` command.
   So the change that improves a function also records it, and the function cannot grow back.
-  A baseline may never gain an entry or a point either: the two new checks compare theirs with the copy at the merge base with `origin/main` and fail on an added key or a raised score, so a rename made by editing the baseline fails.
-  Without that ref or that copy (a shallow checkout, as in the `e2e` lint job), they print a notice and skip the comparison; the `go (lint)` job checks out the whole history.
+  The two new checks compare their baseline with its copy at the merge base with `origin/main` and fail on an added key or a raised score, so a rename made by editing the baseline fails.
+  Without that ref or that copy (a shallow checkout, as in the `e2e` workflow's `lint and typecheck` job), they print a notice and skip the comparison; the `go (lint)` job checks out the whole history.
 - The templates need no per-function cap: the rule reports once per block past 20, so a template that grows raises its count in `web/eslint-suppressions.json`.
 - Go tests skip `maintidx`, `mnd`, `goconst` and `forcetypeassert`: a table of cases is data.
 - The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.

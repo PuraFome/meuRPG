@@ -198,7 +198,7 @@ awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
     for (k in inb) if (!(k in seen)) {
       lowerable++
       split(k, kp, SUBSEP); print kp[1] " " kp[3] ": listed but gone, its entry goes" > stalef
-      split(k, kp, SUBSEP); gone[kp[1] SUBSEP kp[2]] = gone[kp[1] SUBSEP kp[2]] (gone[kp[1] SUBSEP kp[2]] == "" ? "" : ", ") kp[3]
+      gone[kp[1] SUBSEP kp[2]] = gone[kp[1] SUBSEP kp[2]] (gone[kp[1] SUBSEP kp[2]] == "" ? "" : ", ") kp[3]
     }
     for (i = 1; i <= nf; i++) {
       split(newoff[i], kp, SUBSEP)
