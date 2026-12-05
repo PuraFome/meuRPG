@@ -74,16 +74,11 @@ func (p *playRun) keepCast(caster string, cast *playv1.SpellCast) {
 
 // declineHeldCast answers every held roll question of a cast with no and returns the cast the last answer gave.
 func (p *playRun) declineHeldCast(offer *playv1.HeldRollOffer, cast *playv1.CastSpellResponse) *playv1.CastSpellResponse {
-	for offer != nil {
-		p.h.afterThePlayersChance()
-		req := &playv1.AnswerHeldRollRequest{CampaignId: p.camp, HoldId: offer.GetHoldId(), IdempotencyKey: newKey()}
-		declineInto(req, offer)
-		answer := playCall(p, p.master.resource.AnswerHeldRoll, req)
+	p.declineHeldWith(offer, func(answer *playv1.AnswerHeldRollResponse) {
 		if r := answer.GetSpellCast(); r != nil {
 			cast = r
 		}
-		offer = answer.GetNext()
-	}
+	})
 	return cast
 }
 

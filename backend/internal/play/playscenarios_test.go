@@ -179,13 +179,18 @@ func movedReads(t *testing.T, h *harness, side scenariotest.PlaySide) []string {
 	t.Helper()
 	problems, err := playSide(t, h, side)
 	if err != nil {
-		return []string{"run"}
+		return []string{runFailure(err)}
 	}
 	var out []string
 	for _, p := range problems {
 		out = append(out, p.read)
 	}
 	return out
+}
+
+// runFailure is the name a run that failed has among the moved reads: "run" and the text of its error.
+func runFailure(err error) string {
+	return "run (" + err.Error() + ")"
 }
 
 func proofText(moved []string) string {

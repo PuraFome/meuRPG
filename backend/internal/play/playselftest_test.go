@@ -3,6 +3,7 @@ package play
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -38,8 +39,15 @@ func selfRun(t *testing.T, raw string, f func(p *playRun)) {
 		t.Fatalf("rules.LoadSRD() error = %v", err)
 	}
 	p := &playRun{h: newScenarioHarness(t, content), ctx: t.Context(), side: selfSide(t, raw)}
-	if err := guard(func() { p.prepare(); f(p) }); err != nil {
+	if err := guard(func() { p.prepare(); f(p); p.failOnStrictDice() }); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// failOnStrictDice fails the run when the side rolled a die it did not list or left one of its list unrolled.
+func (p *playRun) failOnStrictDice() {
+	if problems := p.h.roller.strictProblems(); len(problems) > 0 {
+		playFail("the dice of the side: %s", strings.Join(problems, "; "))
 	}
 }
 
@@ -271,4 +279,26 @@ func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 	if amounts["undead"]-amounts["living"] != 3 {
 		t.Errorf("the damage to the undead is %d and to the living %d, want the extra die of 3 more", amounts["undead"], amounts["living"])
 	}
+}
+
+// TestPlayHeldRollOfHideAndDeathSaveIsDeclinedAndRead plays a halfling's 1 on the Stealth check and on the death save.
+// Lucky holds each 1 with a question, the runner declines it and reads the roll from the answer's result.
+// It needs the database.
+func TestPlayHeldRollOfHideAndDeathSaveIsDeclinedAndRead(t *testing.T) {
+	t.Parallel()
+	halfling := strings.Replace(selfHero, "race:human", "race:halfling", 1)
+	hide := `{"setup":{` + selfOrder + `,"map":"open","party":[` + halfling + `,"at":[2,2]}],"creatures":[` + selfFoe + `,"at":[12,2]}]},
+	"act":{"hide":{"who":"hero"}},"dice":["d20:1"]}`
+	selfRun(t, hide, func(p *playRun) {
+		p.mustAct(p.side.Act)
+		wantRead(t, p, "roll", map[string]any{"who": "hero", "kind": "ability_check"}, "faces", []int{1})
+	})
+	save := `{"setup":{` + selfOrder + `,"party":[` + halfling + `}],"creatures":[` + selfFoe + `}]},
+	"before":[{"adjust_vitals":{"who":"hero","hp":0}}],"act":{"death_save":{"who":"hero"}},"dice":["d20:1"]}`
+	selfRun(t, save, func(p *playRun) {
+		p.endTurnOf("hero")
+		p.endTurnOf("foe")
+		p.mustAct(p.side.Act)
+		wantRead(t, p, "roll", map[string]any{"who": "hero", "kind": "death_save"}, "faces", []int{1})
+	})
 }

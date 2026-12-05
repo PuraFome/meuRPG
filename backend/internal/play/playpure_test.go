@@ -245,3 +245,70 @@ func TestPlayNumbersAreRangeChecked(t *testing.T) {
 		t.Error("a key that is no number did not fail")
 	}
 }
+
+func TestPlayActResultIsItsFirstRefusal(t *testing.T) {
+	t.Parallel()
+	first := connect.NewError(connect.CodeFailedPrecondition, errors.New("x"))
+	p := &playRun{}
+	if !p.refused(first) || p.refused(nil) {
+		t.Fatal("refused did not say which call was refused")
+	}
+	if got := readResult(p, nil); got["value"] != "refused" || got["reason"] != "failed_precondition" {
+		t.Errorf("result after a refused link and an accepted one = %v, want the first refusal", got)
+	}
+	p.refused(connect.NewError(connect.CodeAborted, errors.New("y")))
+	if got := readResult(p, nil); got["reason"] != "failed_precondition" {
+		t.Errorf("a second refusal replaced the first: %v", got)
+	}
+}
+
+func damageLine(typ string, total int32) *playv1.CombatLogDamage {
+	return &playv1.CombatLogDamage{DamageTypeKey: typ, Amount: total, Roll: &playv1.DiceRoll{Faces: []int32{total}}}
+}
+
+func TestPlayReadDamageOfTwoLines(t *testing.T) {
+	t.Parallel()
+	lines := []*playv1.CombatLogDamage{damageLine("fire", 6), damageLine("cold", 3)}
+	for typ, want := range map[string]int{"fire": 6, "cold": 3} {
+		if got := readDamageLines(lines, typ)["rolled"]; got != want {
+			t.Errorf("%s: rolled = %v, want %d", typ, got, want)
+		}
+	}
+	if got := readDamageLines(lines, "acid"); got["absent"] != true {
+		t.Errorf("a type no line holds = %v, want absent", got)
+	}
+	if err := guard(func() { readDamageLines(lines, "") }); err == nil {
+		t.Error("a read without a type of two lines did not fail")
+	}
+	same := []*playv1.CombatLogDamage{damageLine("fire", 6), damageLine("fire", 2)}
+	if err := guard(func() { readDamageLines(same, "fire") }); err == nil {
+		t.Error("a read of a type two lines hold did not fail")
+	}
+	if got := readDamageLines(lines[:1], ""); got["amount"] != 6 {
+		t.Errorf("a read without a type of one line = %v", got)
+	}
+}
+
+func TestPlaySelfRunFailsOnStrictDice(t *testing.T) {
+	t.Parallel()
+	r := &scriptedRoller{}
+	r.queueDice(scriptedDie{20, 3}, scriptedDie{20, 4})
+	_, _ = r.Roll(20)
+	p := &playRun{h: &harness{roller: r}}
+	err := guard(p.failOnStrictDice)
+	if err == nil || !strings.Contains(err.Error(), "1 dice left over") {
+		t.Errorf("a die left over: error = %v", err)
+	}
+	r.strictReset()
+	if err := guard(p.failOnStrictDice); err != nil {
+		t.Errorf("a roller with no problem failed: %v", err)
+	}
+}
+
+func TestPlayRemovalRunThatFailsPrintsItsText(t *testing.T) {
+	t.Parallel()
+	got := proofText([]string{runFailure(errors.New("the step x was refused"))})
+	if !strings.Contains(got, "run (the step x was refused)") {
+		t.Errorf("proof line = %q, want the error's text", got)
+	}
+}
