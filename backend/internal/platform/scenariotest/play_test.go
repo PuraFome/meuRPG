@@ -2,7 +2,9 @@ package scenariotest
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,16 +20,38 @@ func playFamilyName(family string) string {
 	return b.String()
 }
 
-// playFamiliesWithFiles are the families whose folders hold scenarios.
-var playFamiliesWithFiles = []string{"combat", "creatures", "map"}
-
-func TestPlayFilesParse(t *testing.T) {
-	t.Parallel()
-	for _, family := range playFamiliesWithFiles {
+// playFamilyFolders reads the family folders of the play scenarios and parses each folder that holds files.
+// A folder that is not one of PlayFamilies fails.
+func playFamilyFolders(t *testing.T) map[string][]PlayFile {
+	t.Helper()
+	entries, err := os.ReadDir(playDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]PlayFile{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		family := e.Name()
+		if !slices.Contains(PlayFamilies, family) {
+			t.Errorf("%s/%s is not one of the families %v", playDir, family, PlayFamilies)
+			continue
+		}
 		files, err := LoadPlay(filepath.Join(playDir, family))
 		if err != nil {
 			t.Fatalf("%s: %v", family, err)
 		}
+		if len(files) > 0 {
+			out[family] = files
+		}
+	}
+	return out
+}
+
+func TestPlayFilesParse(t *testing.T) {
+	t.Parallel()
+	for family, files := range playFamilyFolders(t) {
 		for _, f := range files {
 			if len(f.Scenarios) == 0 {
 				t.Errorf("%s/%s: no scenario", family, f.Name)
@@ -43,11 +67,7 @@ func TestPlayScenariosTieToManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, family := range playFamiliesWithFiles {
-		files, err := LoadPlay(filepath.Join(playDir, family))
-		if err != nil {
-			t.Fatalf("%s: %v", family, err)
-		}
+	for family, files := range playFamilyFolders(t) {
 		for _, p := range Problems(PlayRows(files), rows, "TestPlayScenarios"+playFamilyName(family)) {
 			t.Errorf("%s: %s", family, p)
 		}
