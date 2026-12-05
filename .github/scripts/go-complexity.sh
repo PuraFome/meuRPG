@@ -27,7 +27,8 @@
 # it, gocyclo score, gocognit score. The key is dir + package + function, never
 # a file or line, so moving a function within its package or changing its
 # parameters keeps its entry. A test function over 15 fails when it is not
-# listed, and a listed one fails when a score rises above max(recorded, 15).
+# listed, and a listed one fails when either score rises above its recorded
+# score.
 # maintidx does not judge tests.
 #
 # --lower writes the baseline down: each score becomes min(recorded, current),
@@ -163,7 +164,6 @@ awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
       if (!(k in cy) || $1 + 0 > cy[k]) { cy[k] = $1 + 0; loc[k] = pos }
     } else if (!(k in cg) || $1 + 0 > cg[k]) { cg[k] = $1 + 0; if (!(k in loc)) loc[k] = pos }
   }
-  function mx(a, c) { return a > c ? a : c }
   function mn(a, c) { return a < c ? a : c }
   END {
     nf = 0; lowerable = 0
@@ -172,8 +172,8 @@ awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
       split(k, kp, SUBSEP)
       pos = loc[k]; file = pos; sub(/:[0-9]+$/, "", file); ln = pos; sub(/^.*:/, "", ln)
       if (k in inb) {
-        if (c > mx(rc[k], lim) || g > mx(rg[k], lim)) {
-          print file "\t" ln "\t" "test " kp[3] ": cyclomatic " c ", cognitive " g " are above its recorded cyclomatic " rc[k] ", cognitive " rg[k] " (a listed function may not get worse; limit " lim ")" > failf
+        if (c > rc[k] || g > rg[k]) {
+          print file "\t" ln "\t" "test " kp[3] ": cyclomatic " c ", cognitive " g " are above its recorded cyclomatic " rc[k] ", cognitive " rg[k] " (a listed function may not get worse)" > failf
         }
         if (c <= lim && g <= lim) lowerable++
         else {

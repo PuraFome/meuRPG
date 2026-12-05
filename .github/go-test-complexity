@@ -2,7 +2,7 @@
 # Columns, tab-separated: package dir (relative to backend/), package name,
 # function as gocyclo prints it, gocyclo score, gocognit score. The key is dir,
 # package and function, never a file or line. A listed function may not score
-# above max(recorded, 15); any other test function must score 15 or less.
+# above its recorded scores; any other test function must score 15 or less.
 # Entries only shrink: `.github/scripts/go-complexity.sh --lower` writes the
 # baseline down, and never raises a score or adds an entry.
 cmd/api	main	(*runLog).lines	9	16

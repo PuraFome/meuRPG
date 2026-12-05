@@ -111,6 +111,14 @@ async function main() {
   const lower = process.argv.includes('--lower');
   const baseline = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
   await collect();
+  // A pass that matched no file, or a recorder that stopped recording, would make every entry look gone. A listed
+  // file that was deleted is not missing: --lower drops its entries.
+  const files = new Set(found.map((f) => f.file));
+  const missing = Object.keys(baseline).filter((file) => !files.has(file) && fs.existsSync(path.join(repoRoot, file)));
+  if (found.length === 0 || missing.length > 0) {
+    console.error(`complexity-cap: ESLint scored no function in ${found.length === 0 ? 'any file' : missing.join(', ')}: the check cannot run`);
+    process.exit(2);
+  }
 
   /** @type {Map<string, Map<string, { line: number, score: number }>>} offenders: file -> key -> function */
   const offenders = new Map();
@@ -124,7 +132,7 @@ async function main() {
     if (!offenders.has(file)) offenders.set(file, new Map());
     const known = offenders.get(file);
     if (known.has(key)) {
-      failures.push(`${file}: two functions over ${LIMIT} are both named "${key}" (lines ${known.get(key).line} and ${line}): rename one`);
+      failures.push(`${file}: two functions over ${LIMIT} are both named "${key}" (lines ${known.get(key).line} and ${line}): give one a name, or split them to ${LIMIT}`);
     } else {
       known.set(key, { line, score });
     }
