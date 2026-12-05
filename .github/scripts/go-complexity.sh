@@ -34,8 +34,9 @@
 # --lower writes the baseline down: each score becomes min(recorded, current),
 # and an entry whose function is gone or is now within 15 on both scores is
 # dropped. It never raises a score and never adds an entry, and any failure
-# still fails after the write. A check that finds the baseline could be lower
-# says so in a notice and does not fail for it.
+# still fails after the write. Without --lower, a baseline that could be lower
+# (an entry gone, lower or within 15) fails, naming each entry, so the change
+# that improves a function also records it.
 #
 # Bash 3.2 compatible (macOS's /bin/bash): no associative arrays, no mapfile.
 set -euo pipefail
@@ -143,9 +144,10 @@ fi
 # t-lowerable.
 : > "$tmp/t-fail"
 : > "$tmp/t-newbase"
+: > "$tmp/t-stale"
 echo 0 > "$tmp/t-lowerable"
 awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
-  -v failf="$tmp/t-fail" -v basef="$tmp/t-newbase" -v lowf="$tmp/t-lowerable" '
+  -v failf="$tmp/t-fail" -v basef="$tmp/t-newbase" -v lowf="$tmp/t-lowerable" -v stalef="$tmp/t-stale" '
   function fn(  f, i) { f = $3; for (i = 4; i < NF; i++) f = f " " $i; return f }
   FILENAME == base {
     if ($0 ~ /^#/ || $0 == "") next
@@ -175,10 +177,15 @@ awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
         if (c > rc[k] || g > rg[k]) {
           print file "\t" ln "\t" "test " kp[3] ": cyclomatic " c ", cognitive " g " are above its recorded cyclomatic " rc[k] ", cognitive " rg[k] " (a listed function may not get worse)" > failf
         }
-        if (c <= lim && g <= lim) lowerable++
-        else {
+        if (c <= lim && g <= lim) {
+          lowerable++
+          print kp[1] " " kp[3] ": now within " lim " (cyclomatic " c ", cognitive " g "), its entry goes" > stalef
+        } else {
           nc = mn(rc[k], c); ng = mn(rg[k], g)
-          if (nc < rc[k] || ng < rg[k]) lowerable++
+          if (nc < rc[k] || ng < rg[k]) {
+            lowerable++
+            print kp[1] " " kp[3] ": recorded cyclomatic " rc[k] ", cognitive " rg[k] ", now " c ", " g > stalef
+          }
           print kp[1] "\t" kp[2] "\t" kp[3] "\t" nc "\t" ng > basef
         }
       } else if (c > lim || g > lim) {
@@ -188,6 +195,7 @@ awk -v lim="$cyclo_over" -v base="$baseline" -v cycf="$tmp/t-gocyclo" \
     }
     for (k in inb) if (!(k in seen)) {
       lowerable++
+      split(k, kp, SUBSEP); print kp[1] " " kp[3] ": listed but gone, its entry goes" > stalef
       split(k, kp, SUBSEP); gone[kp[1] SUBSEP kp[2]] = gone[kp[1] SUBSEP kp[2]] (gone[kp[1] SUBSEP kp[2]] == "" ? "" : ", ") kp[3]
     }
     for (i = 1; i <= nf; i++) {
@@ -215,11 +223,19 @@ for m in cyclomatic cognitive maintainability; do
   echo "  $m: $(grep -c "^$m	" "$tmp/over" || true) functions over the limit"
 done
 echo "Test functions failing the baseline: $(grep -c '' "$tmp/t-fail.sorted" || true)"
+# An out-of-date baseline fails in check mode, so the change that improves a
+# function also records its lower score (--lower has just written it).
+stale=0
 if [ "$mode" = check ] && [ "$lowerable" -gt 0 ]; then
-  echo "$lowerable entries of $test_baseline could be lowered: go-complexity.sh --lower writes it down."
-  echo "::notice file=$test_baseline::$lowerable entries of $test_baseline could be lowered: go-complexity.sh --lower writes it down."
+  stale=1
+  echo "$test_baseline is out of date ($lowerable entries): run .github/scripts/go-complexity.sh --lower and commit it."
+  LC_ALL=C sort "$tmp/t-stale" | while IFS= read -r line; do
+    echo "  $line"
+    echo "::error file=$test_baseline::$line: run .github/scripts/go-complexity.sh --lower"
+  done
 fi
 if [ ! -s "$tmp/over" ] && [ ! -s "$tmp/t-fail.sorted" ]; then
+  [ "$stale" = 1 ] && exit 1
   echo "OK: every function is within cyclomatic $cyclo_over, cognitive $cognit_over and maintainability 20 (tests: no worse than $test_baseline)."
   exit 0
 fi

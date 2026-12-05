@@ -7,7 +7,8 @@
 // and configs as the two passes of `npm run lint`) and compares the functions over the limit with
 // complexity-baseline.json: { "<file>": { "<function key>": <score> } }.
 //
-//   node lint/complexity-cap.js           fails on a function over the limit that is not listed, or listed and worse
+//   node lint/complexity-cap.js           fails on a function over the limit that is not listed, or listed and worse,
+//                                         and on an out-of-date baseline (an entry gone, lower or now within the limit)
 //   node lint/complexity-cap.js --lower   rewrites the baseline down (never raises a score, never adds an entry)
 //
 // A function key is its name, or `<enclosing function> > <callee> callback` for an anonymous callback. Lines are not
@@ -170,7 +171,16 @@ async function main() {
     fs.writeFileSync(baselinePath, text);
     console.log('complexity-cap: complexity-baseline.json lowered');
   } else if (canLower) {
-    console.log('complexity-cap: notice: the baseline can be lowered (an entry is gone, lower or now at most ' + LIMIT + '): run `node lint/complexity-cap.js --lower`');
+    // An out-of-date baseline fails, so the change that improves a function also records its lower score.
+    for (const file of Object.keys(baseline)) {
+      for (const [name, recorded] of Object.entries(baseline[file])) {
+        const current = offenders.get(file)?.get(name)?.score;
+        const kept = next[file]?.[name];
+        if (kept === recorded) continue;
+        const now = current !== undefined ? `now ${current}` : allKeys.get(file)?.has(name) ? `now at most ${LIMIT}` : 'gone';
+        failures.push(`${file} "${name}": recorded ${recorded}, ${now}: the baseline is out of date, run \`node lint/complexity-cap.js --lower\` (from e2e/) and commit it`);
+      }
+    }
   }
 
   if (failures.length > 0) {
