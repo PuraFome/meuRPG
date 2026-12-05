@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -177,6 +178,9 @@ func (a *Act) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("%q is no act of the vocabulary", name)
 		}
 		a.Name = name
+		if err := checkActInputs(name, raw); err != nil {
+			return err
+		}
 		if err := decodeStrict(raw, &a.Args); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
@@ -219,6 +223,7 @@ var playReads = []string{
 }
 
 // playSelectors are the keys of a read that select what it looks at; every other key is what it wants.
+// The `type` of a creature's attack is the one exception: there it is a field the read answers.
 var playSelectors = []string{
 	"who", "which", "target", "kind", "index", "type", "condition", "at", "to", "spell", "owner", "monster", "key",
 	"ability", "name", "count",
@@ -248,7 +253,7 @@ func (e *PlayExpect) UnmarshalJSON(data []byte) error {
 		if k == "read" {
 			continue
 		}
-		if !slices.Contains(playSelectors, k) {
+		if !slices.Contains(playSelectors, k) || (e.Read == "creature" && k == "type") {
 			e.Want[k] = v
 			continue
 		}
@@ -261,7 +266,7 @@ func (e *PlayExpect) UnmarshalJSON(data []byte) error {
 	if len(e.Want) == 0 {
 		return fmt.Errorf("read %s wants nothing", e.Read)
 	}
-	return nil
+	return checkReadSpec(*e)
 }
 
 // key identifies the read and its selectors, to match an expect of the contrast with the case's.
@@ -283,12 +288,14 @@ func wantEqual(a, b map[string]json.RawMessage) bool {
 	return true
 }
 
+// jsonEqual says whether two JSON values decode to the same value: a string is not a number and a list of one
+// text is not a list of two.
 func jsonEqual(a, b []byte) bool {
 	var x, y any
 	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {
 		return bytes.Equal(a, b)
 	}
-	return fmt.Sprint(x) == fmt.Sprint(y)
+	return reflect.DeepEqual(x, y)
 }
 
 // expectsDiffer says whether a read of the contrast differs from the case's: it has other values or the case lacks it.

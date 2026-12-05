@@ -201,7 +201,7 @@ func TestPlayRefusesBadInput(t *testing.T) {
 		{"hit die of seven sides", playFile(partyWith(`,"spent":{"hit_dice":{"d7":1}}`), ``), "hit_dice key"},
 		{"unknown act", strings.Replace(playFile(goodSetup(), ``), `"end_turn"`, `"dance"`, 1), "no act of the vocabulary"},
 		{"act with two keys", strings.Replace(playFile(goodSetup(), ``), `"act":{"end_turn":{"who":"hero"}}`, `"act":{"end_turn":{},"undo":{}}`, 1), "one key"},
-		{"act with unknown input", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"whom":"hero"`, 1), "unknown field"},
+		{"act with unknown input", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"whom":"hero"`, 1), "does not take"},
 		{"act names a stranger", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"who":"ghost"`, 1), "no label of the setup"},
 		{"no act", strings.Replace(playFile(goodSetup(), ``), `"act":{"end_turn":{"who":"hero"}},`, ``, 1), "no act"},
 		{"bad die", strings.Replace(playFile(goodSetup(), ``), `"d20:20"`, `"d20:21"`, 1), "from 1 to the sides"},
@@ -210,7 +210,8 @@ func TestPlayRefusesBadInput(t *testing.T) {
 		{"read wants nothing", strings.Replace(playFile(goodSetup(), ``), `"read":"result","value":"accepted"`, `"read":"result","who":"hero"`, 1), "wants nothing"},
 		{"no contrast", `{"row":"rule:x","setup":` + goodSetup() + `,"act":{"end_turn":{"who":"hero"}},"expect":[{"read":"result","value":"accepted"}]}`, "no contrast"},
 		{"no why", strings.Replace(playFile(goodSetup(), ``), `,"why":"w"`, ``, 1), "no why"},
-		{"contrast changes no read", strings.Replace(playFile(goodSetup(), ``), `"value":"refused","reason":"not_your_turn"`, `"value":"accepted"`, 1), "no read differs"},
+		{"contrast changes no read", strings.Replace(strings.Replace(playFile(goodSetup(), ``), `"value":"refused","reason":"not_your_turn"`, `"value":"accepted"`, 1), `"why":"w"`, `"dice":["d20:19"],"why":"w"`, 1), "no read differs"},
+		{"contrast changes nothing", strings.Replace(playFile(goodSetup(), ``), `"expect":[{"read":"result","value":"refused","reason":"not_your_turn"}],"why":"w"`, `"act":{"end_turn":{"who":"hero"}},"dice":["d20:20"],"expect":[{"read":"result","value":"accepted"}],"why":"w"`, 1), "changes nothing of the case"},
 		{"contrast names no field", strings.Replace(playFile(goodSetup(), ``), `"contrast":{`, `"contrast":{"setup":{"light":null},`, 1), "no field of a setup"},
 		{"cases and a scenario", `{"row":"rule:x","setup":` + goodSetup() + `,"cases":[{}]}`, "both cases"},
 		{"no row", strings.Replace(playFile(goodSetup(), ``), `"row":"rule:x",`, ``, 1), "no row"},
@@ -228,7 +229,7 @@ func TestPlayRefusesBadInput(t *testing.T) {
 
 func TestPlaySameNeedsEqualReads(t *testing.T) {
 	t.Parallel()
-	same := strings.Replace(playFile(goodSetup(), ``), `"expect":[{"read":"result","value":"refused","reason":"not_your_turn"}],"why":"w"`, `"same":true,"why":"w"`, 1)
+	same := strings.Replace(playFile(goodSetup(), ``), `"expect":[{"read":"result","value":"refused","reason":"not_your_turn"}],"why":"w"`, `"dice":["d20:19"],"same":true,"why":"w"`, 1)
 	if _, err := ParsePlay("rule-x", []byte(same)); err != nil {
 		t.Errorf("a same contrast with its reads inherited: %v", err)
 	}
