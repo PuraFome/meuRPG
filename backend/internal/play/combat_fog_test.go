@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/httpserver"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/reqlimit"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -57,6 +58,12 @@ func (h *harness) mapsService(t *testing.T) (*maps.Service, *httptest.Server) {
 	if err != nil {
 		t.Fatalf("rules.LoadSRD() error = %v", err)
 	}
+	return h.mapsServiceOn(t, content)
+}
+
+// mapsServiceOn is mapsService on the content a test chose.
+func (h *harness) mapsServiceOn(t *testing.T, content *rules.Content) (*maps.Service, *httptest.Server) {
+	t.Helper()
 	msvc, err := maps.New(maps.Config{Pool: h.pool, Characters: h.chars, Live: h.svc, Rules: content, Combats: h.svc, Logger: slog.New(slog.DiscardHandler), HintAfter: h.hints.AfterTimer})
 	if err != nil {
 		t.Fatalf("maps.New() error = %v", err)
