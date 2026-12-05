@@ -242,7 +242,7 @@ func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 // the die's face is 5 and the hit points it heals are the face plus the Constitution modifier (no existing test asserts the numbers).
 func TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier(t *testing.T) {
 	t.Parallel()
-	side := `{"setup":{"party":[` + selfHero + `}]},"before":[{"adjust_vitals":{"who":"hero","hp":2}}],
+	side := `{"setup":{"combat":false,"party":[` + selfHero + `}]},"before":[{"adjust_vitals":{"who":"hero","hp":2}}],
 	"act":{"spend_hit_die":{"who":"hero","sides":10}},"dice":["d10:5"]}`
 	selfRun(t, side, func(p *playRun) {
 		p.mustAct(p.side.Act)
@@ -257,7 +257,7 @@ func TestPlayReadHitDieSpentIsTheDieRolledAndTheModifier(t *testing.T) {
 // bludgeoning, none and poison; its condition immunities are exhaustion and poisoned; its Shortsword is +4 and piercing.
 func TestPlayReadCreatureDamageModifiersMatchTheStatBlock(t *testing.T) {
 	t.Parallel()
-	side := `{"setup":{"party":[` + selfHero + `}]}}`
+	side := `{"setup":{"combat":false,"party":[` + selfHero + `}]}}`
 	selfRun(t, side, func(p *playRun) {
 		skeleton := func(which string) map[string]any {
 			return map[string]any{"monster": "monster:skeleton", "which": which}

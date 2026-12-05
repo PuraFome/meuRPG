@@ -183,8 +183,8 @@ func TestPlayReadTakesOnlyItsSelectors(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "takes the selectors") {
 		t.Errorf("a selector the read does not take: error %v", err)
 	}
-	err = guard(func() { p.observe(scenariotest.PlayExpect{Read: "hit_die", Sel: map[string]any{}}) })
-	if err == nil || !strings.Contains(err.Error(), "does not read hit_die") {
+	err = guard(func() { p.observe(scenariotest.PlayExpect{Read: "no_such_read", Sel: map[string]any{}}) })
+	if err == nil || !strings.Contains(err.Error(), "does not read no_such_read") {
 		t.Errorf("a read the table lacks: error %v", err)
 	}
 }
