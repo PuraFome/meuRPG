@@ -123,3 +123,15 @@ func (p *playRun) adjustVitals(a scenariotest.ActArgs) {
 	}
 	p.setVitals(m)
 }
+
+// spendHitDie spends one hit die of the character, rolled in the app, and keeps what it gave.
+func (p *playRun) spendHitDie(a scenariotest.ActArgs) {
+	res, err := p.caller(a.Who).resource.SpendHitDice(p.ctx, connect.NewRequest(&playv1.SpendHitDiceRequest{
+		CampaignId: p.camp, CharacterId: p.chars[a.Who].GetId(), Faces: int32(a.Sides), IdempotencyKey: newKey(),
+		Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},
+	}))
+	if p.refused(err) {
+		return
+	}
+	p.hitDie = res.Msg
+}

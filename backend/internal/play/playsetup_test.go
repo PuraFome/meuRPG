@@ -71,9 +71,10 @@ type playRun struct {
 	encID   string
 	ids     map[string]string // the combatant of each label
 	rolls   []*playv1.AttackRoll
-	checks  []*playv1.CheckRoll // the ability checks a Hide made
-	saves   []*playv1.DeathSave // the death saves the act rolled
-	logSeen map[string]bool     // the ids of the log entries before the act
+	checks  []*playv1.CheckRoll          // the ability checks a Hide made
+	saves   []*playv1.DeathSave          // the death saves the act rolled
+	hitDie  *playv1.SpendHitDiceResponse // the last hit die the act spent
+	logSeen map[string]bool              // the ids of the log entries before the act
 	actErr  error
 }
 

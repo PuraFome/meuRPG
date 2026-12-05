@@ -41,7 +41,7 @@ func runPlayFamily(t *testing.T, family string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, problem := range unknownExclusions(family, files) {
+	for _, problem := range unknownExclusions(family, files, playExcluded) {
 		t.Error(problem)
 	}
 	content, err := testRules()
@@ -57,7 +57,7 @@ func runPlayFamily(t *testing.T, family string) {
 }
 
 // unknownExclusions lists the excluded keys of the family that name no scenario of its files.
-func unknownExclusions(family string, files []scenariotest.PlayFile) []string {
+func unknownExclusions(family string, files []scenariotest.PlayFile, excluded map[string]string) []string {
 	known := map[string]bool{}
 	for _, f := range files {
 		for _, sc := range f.Scenarios {
@@ -65,7 +65,7 @@ func unknownExclusions(family string, files []scenariotest.PlayFile) []string {
 		}
 	}
 	var out []string
-	for _, key := range slices.Sorted(maps.Keys(playExcluded)) {
+	for _, key := range slices.Sorted(maps.Keys(excluded)) {
 		if strings.HasPrefix(key, family+"/") && !known[key] {
 			out = append(out, "playExcluded names "+key+", which is no scenario of the family")
 		}

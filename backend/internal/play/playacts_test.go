@@ -21,6 +21,7 @@ var playActs = map[string]func(*playRun, scenariotest.ActArgs){
 	"death_save":     (*playRun).deathSave,
 	"set_conditions": (*playRun).setConditionsAct,
 	"adjust_vitals":  (*playRun).adjustVitals,
+	"spend_hit_die":  (*playRun).spendHitDie,
 }
 
 // runAct plays an act and leaves its result in p.actErr: nil for accepted, the refusal otherwise.

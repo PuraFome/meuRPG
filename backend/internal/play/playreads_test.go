@@ -52,13 +52,14 @@ var playReads = map[string]playRead{
 	"move_cost":        {[]string{"who", "to"}, playReadMoveCost},
 	"sees":             {[]string{"who", "target"}, playReadSees},
 	"zone":             {[]string{"spell", "owner"}, playReadZone},
-	"creature":         {[]string{"monster", "which", "kind", "key", "ability"}, playReadCreature},
+	"creature":         {[]string{"monster", "which", "kind", "key", "ability", "name"}, playReadCreature},
 	"count":            {[]string{"who", "count", "which"}, playReadCount},
 	"state":            {[]string{"who"}, playReadState},
 	"death_saves":      {[]string{"who", "which"}, playReadDeathSaves},
 	"door":             {[]string{"at"}, playReadDoor},
 	"hidden":           {[]string{"who"}, playReadHidden},
 	"armor_class":      {[]string{"who", "which", "index"}, playReadArmorClass},
+	"hit_die":          {[]string{"who"}, playReadHitDie},
 }
 
 // playProblem is a wanted field a read did not have.

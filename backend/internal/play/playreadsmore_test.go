@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,9 +22,54 @@ var creatureFields = map[string]func(c *rulesv1.Creature, sel map[string]any) an
 			return enumWord(b.GetAbility(), "ABILITY_") == selString(sel, "ability")
 		})
 	},
+	"resistances":          func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetResistances()) },
+	"immunities":           func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetImmunities()) },
+	"vulnerabilities":      func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetVulnerabilities()) },
+	"condition_immunities": func(c *rulesv1.Creature, _ map[string]any) any { return conditionKeys(c.GetConditionImmunities()) },
 	"skill": func(c *rulesv1.Creature, sel map[string]any) any {
 		return creatureBonus(c.GetSkills(), func(b *rulesv1.CreatureBonus) bool { return b.GetKey() == selString(sel, "key") })
 	},
+}
+
+// damageTypeKeys are the damage types of the stat block's modifiers, sorted.
+func damageTypeKeys(list []*rulesv1.CreatureDamageModifier) []string {
+	out := []string{}
+	for _, m := range list {
+		for _, t := range m.GetTypes() {
+			out = append(out, t.GetKey())
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func conditionKeys(list []*rulesv1.CreatureNamedKey) []string {
+	out := []string{}
+	for _, k := range list {
+		out = append(out, k.GetKey())
+	}
+	slices.Sort(out)
+	return out
+}
+
+// creatureAttack is the attack of the stat block of that name: its bonus, its dice joined by " + " and the type of its first damage.
+func creatureAttack(c *rulesv1.Creature, sel map[string]any) observed {
+	for _, a := range c.GetActions() {
+		if !a.GetHasAttack() || a.GetName() != selString(sel, "name") {
+			continue
+		}
+		dice := []string{}
+		for _, d := range a.GetDamage() {
+			dice = append(dice, d.GetDice())
+		}
+		out := observed{"bonus": int(a.GetAttackBonus()), "damage": strings.Join(dice, " + ")}
+		if len(a.GetDamage()) > 0 {
+			out["type"] = a.GetDamage()[0].GetDamageTypeKey()
+		}
+		return out
+	}
+	playFail("%s has no attack %q", selString(sel, "monster"), selString(sel, "name"))
+	return nil
 }
 
 func creatureBonus(list []*rulesv1.CreatureBonus, is func(*rulesv1.CreatureBonus) bool) any {
@@ -59,11 +105,14 @@ func creatureSense(c *rulesv1.Creature, sel map[string]any) any {
 func playReadCreature(p *playRun, sel map[string]any) observed {
 	which := selString(sel, "which")
 	field, ok := creatureFields[which]
-	if !ok {
+	if !ok && which != "attack" {
 		playFail("the runner does not read the creature fact %q", which)
 	}
-	res := playCall(p, p.master.content.GetCreature, &rulesv1.GetCreatureRequest{CampaignId: p.camp, Key: selString(sel, "monster")})
-	return observed{"value": field(res.GetCreature(), sel)}
+	c := playCall(p, p.master.content.GetCreature, &rulesv1.GetCreatureRequest{CampaignId: p.camp, Key: selString(sel, "monster")}).GetCreature()
+	if which == "attack" {
+		return creatureAttack(c, sel)
+	}
+	return observed{"value": field(c, sel)}
 }
 
 // countSources answer a count by its kind: what is left and the total.
@@ -77,6 +126,7 @@ var countSources = map[string]func(p *playRun, who, arg string) (left, total int
 	"coins":                countCoins,
 	"ammunition":           countAmmunition,
 	"charges":              countCharges,
+	"quantity":             countQuantity,
 }
 
 func playReadCount(p *playRun, sel map[string]any) observed {
@@ -193,4 +243,27 @@ func playReadArmorClass(p *playRun, sel map[string]any) observed {
 		}
 	}
 	return observed{"value": compared[rollIndex(sel, len(compared), "attack against "+who)]}
+}
+
+// countQuantity is the quantity of the sheet's equipment item of that name.
+func countQuantity(p *playRun, who, arg string) (left, total int) {
+	for _, i := range p.sheetOf(who).GetEquipment() {
+		if i.GetName() == arg {
+			return int(max(i.GetQuantity(), 1)), int(max(i.GetQuantity(), 1))
+		}
+	}
+	playFail("%s carries no item %q", who, arg)
+	return 0, 0
+}
+
+// playReadHitDie reads the hit die the act spent: its face, the Constitution modifier and the hit points regained.
+func playReadHitDie(p *playRun, _ map[string]any) observed {
+	if p.hitDie == nil {
+		playFail("no hit die was spent")
+	}
+	r := p.hitDie
+	return observed{
+		"face": int(r.GetFace()), "constitution_modifier": int(r.GetConstitutionModifier()), "healed": int(r.GetHealed()),
+		"song_of_rest_sides": int(r.GetSongOfRestSides()), "song_of_rest_face": int(r.GetSongOfRestFace()),
+	}
 }

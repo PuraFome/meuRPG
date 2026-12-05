@@ -211,3 +211,16 @@ func TestPlayActsLackNoneOfTheSelfTests(t *testing.T) {
 		t.Error("cast is in the table: no act casts yet")
 	}
 }
+
+func TestPlayUnknownExclusions(t *testing.T) {
+	t.Parallel()
+	files := []scenariotest.PlayFile{{Scenarios: []scenariotest.PlayScenario{{Name: "known"}}}}
+	excluded := map[string]string{"combat/known": "why", "combat/gone": "why", "map/other": "why"}
+	got := unknownExclusions("combat", files, excluded)
+	if len(got) != 1 || !strings.Contains(got[0], "combat/gone") {
+		t.Errorf("unknownExclusions = %v, want one problem naming combat/gone", got)
+	}
+	if got := unknownExclusions("creatures", files, excluded); len(got) != 0 {
+		t.Errorf("unknownExclusions of another family = %v, want none", got)
+	}
+}
