@@ -44,7 +44,8 @@ The pinned versions and where each one lives are in [docs/development.md](docs/d
 | `.github/scripts/nolint-cap.sh` | The `//nolint` cap: no more directives in `backend/` than the number in `.github/nolint-cap` (`--lower` writes the cap down after you remove some) |
 
 The Go and web linters are ratchets: they judge what your change adds, and the backlog may only shrink.
-The complexity limits judge every non-test Go function and every web TypeScript function; Go tests (15), templates (20), e2e and the CI scripts (15) are judged by a ratchet whose baseline may only shrink.
+Every non-test Go function, every web TypeScript function and every web app file must meet the complexity limits.
+Go tests (15), templates (20), e2e and the CI scripts (15) are judged by a ratchet, and their baselines may only shrink.
 Read [docs/ci.md](docs/ci.md) before adding a `//nolint` or an ESLint suppression.
 The initial web bundle is a build gate (500 kB), see [docs/ci.md](docs/ci.md#the-web-bundle-budget).
 

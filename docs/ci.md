@@ -139,21 +139,22 @@ No hand-written, non-test Go function of `backend/` may pass a complexity limit:
 The ratchet above judges a function only when its `func` line changes, so `.github/scripts/go-complexity.sh` measures every hand-written, non-test Go file (generated files are left out) and fails on any function over a limit, naming it with its file and line.
 It needs `jq` and runs in seconds.
 
-The other code has limits too, judged by a ratchet: what exists is a baseline that may only shrink, and new or changed code must meet the limit.
+The other code has limits too, judged by a ratchet: old code is let through, and new or changed code must meet the limit.
+A recorded baseline may only shrink.
 
 | Code | Limit | Judged by | Baseline |
 |---|---|---|---|
-| Go tests (`_test.go`) | gocyclo and gocognit at 15 | `make lint` and the `go (lint)` job, on a function whose `func` line changes | none: an old test is judged when its `func` line changes |
+| Go tests (`_test.go`) | gocyclo and gocognit at 15 | `make lint` and the `go (lint)` job, on a function whose `func` line changes | no file: the ratchet diffs against the merge base, so an old test is judged when its `func` line changes |
 | Angular templates (`web/**/*.html`, inline templates too) | `@angular-eslint/template/cyclomatic-complexity` at 20 | `npm run lint` in `web/` | `web/eslint-suppressions.json` |
 | e2e TypeScript | `complexity` 15, `max-depth` 4 | `npm run lint` in `e2e/` | `e2e/eslint-suppressions.json` |
 | CI scripts (`.github/scripts/**/*.mjs`) | `complexity` 15 | `npm run lint` in `e2e/`, through `npm run lint:ci-scripts` | `e2e/ci-scripts-suppressions.json` |
 
 Go tests skip `mnd`, `goconst`, `maintidx` and `forcetypeassert`: a table of cases is data.
 The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.
-The `e2e` workflow runs it on a change it selects (see [What runs when](#what-runs-when)), and on every train.
+The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
 
 - A function over a limit is split by what it does: a check, a read, a write, the reply. Freeze its behaviour first with a test that pins its answers, errors and writes (see [Testing](testing.md)), then split it.
-- A `//nolint` does not help: gocyclo and gocognit run outside golangci-lint.
+- A `//nolint` does not help non-test code: `go-complexity.sh` runs gocyclo and gocognit outside golangci-lint.
 - The limits are the same as `gocyclo`, `gocognit` and `maintidx` in `backend/.golangci.yml`; change both together.
 
 ### The `//nolint` cap
@@ -204,7 +205,7 @@ ESLint's bulk suppressions list the old violations as a count per file and rule 
   For the CI scripts, run it from the repository root: `e2e/lint/node_modules/.bin/eslint --config e2e/lint/eslint.config.js --suppressions-location e2e/ci-scripts-suppressions.json --prune-suppressions .github/scripts`.
 - `eslint --suppress-rule <rule>` is only for turning on a new rule: enable it, record what exists, fix it over time.
 - The complexity baselines (template `cyclomatic-complexity` in `web/`, `complexity` and `max-depth` in `e2e/` and the CI scripts) hold only what existed when each rule came; they may only shrink (see [Complexity limits](#complexity-limits)).
-- In the app's TypeScript, `complexity` and `max-lines` have no exceptions: the `web` job fails when `web/eslint-suppressions.json` lists either rule or a file disables one inline. Split the function, or split the file by what it does (pure builders next to the component, a plain class for shared state).
+- In `web/`, `complexity` and `max-lines` have no exceptions: the `web` job fails when `web/eslint-suppressions.json` lists either rule, or when a file under `web/src` disables a rule whose name contains either word inline (the template rule included). Split the function, or split the file by what it does (pure builders next to the component, a plain class for shared state).
 - `web/eslint.config.js`: typescript-eslint with the type-aware promise rules and no `any`; angular-eslint with the template and accessibility rules, OnPush, standalone components and `inject()`; `complexity` 15 and `max-depth` 4; no app file over 400 lines of code (`max-lines`, the Angular style guide's limit; blank lines and comments do not count, specs are exempt); no magic numbers in app code (-1, 0, 1, 2, the radix 10, 100 and 1000, default values, enum members, readonly fields and array indexes are allowed; specs are exempt); a `setTimeout(` in a `*.spec.ts` is forbidden (see [Testing](testing.md#web-unit-tests)); and no `.replace(/ /g, ' ')` (a space replaced by itself: write a non-breaking space as ` `, which CodeQL also flags as `js/identity-replacement`).
 - **Layers and imports (dependency-cruiser).** `cd web && npm run depcruise` applies `web/.dependency-cruiser.cjs` to `web/src/app` (specs and `src/gen` are not cruised): no import cycles; `core/` imports neither `pages/` nor `shell/`; `shared/` does not import `pages/`; a page (a direct child folder of `pages/`) does not import another page (its own sub-folders are fine). Type-only imports count. `web/.dependency-cruiser-known-violations.json` is empty and must stay empty: move what two layers or pages share down to `core/` or `shared/`. dependency-cruiser is a dev dependency used only by this check.
 - **Formatting.** `cd web && npm run format:check` (Prettier, `web/.prettierrc`) checks TypeScript, SCSS and JSON. Angular templates are left out, because Prettier's HTML printer changes whitespace between elements and text, which changes what renders when CSS makes an element inline; format templates by hand. `.git-blame-ignore-revs` lists the one formatting commit (`git config blame.ignoreRevsFile .git-blame-ignore-revs`, once, locally).
