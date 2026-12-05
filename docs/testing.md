@@ -262,7 +262,7 @@ A refusal with no such detail has the lower-case name of its code (`aborted`).
 ##### The proof
 
 The contrast is the first proof, and the strict dice are the second.
-The removal is the third, and it runs when the content holds effects or resistances of the row, or when the runner cannot tell.
+The removal is the third, and it always runs.
 The runner plays each case again on `Content.WithoutEffectsOf(row)`.
 It lists the reads that moved.
 It lists `dice` for a die that broke the list and `run` for a case that failed to run.
@@ -273,7 +273,7 @@ row <row>: proof: removal (moved: <reads>)
 row <row>: proof: contrast alone
 ```
 
-`contrast alone` means that the content holds nothing of the row to remove, or that no read moved.
+`contrast alone` means that no read moved, which includes a row the content holds nothing of to remove.
 Read the line in the output of `go test -v`.
 
 ##### The self-tests

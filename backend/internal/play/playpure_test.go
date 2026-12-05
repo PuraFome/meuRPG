@@ -149,20 +149,6 @@ func TestPlayVitalsRequest(t *testing.T) {
 	}
 }
 
-func TestPlayHoldsEffectsOf(t *testing.T) {
-	t.Parallel()
-	c, err := testRules()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if holdsEffectsOf(c, "rule:no-such-row") {
-		t.Error("the content holds no effects of a row that is not there")
-	}
-	if !holdsEffectsOf(c, "feature:rage") {
-		t.Error("the content holds the effects of Rage")
-	}
-}
-
 func TestPlayStrictReset(t *testing.T) {
 	t.Parallel()
 	r := &scriptedRoller{}

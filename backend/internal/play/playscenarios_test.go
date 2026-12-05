@@ -4,7 +4,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -155,12 +154,10 @@ func scriptedDice(dice []scenariotest.Die) []scriptedDie {
 }
 
 // playProof plays each case of the file on the content without the row's effects and lists the reads that moved.
-// It is nil when the content holds no effects of the row or nothing moved.
+// The removal always runs: a row whose content has nothing to remove moves nothing and is proved by its contrast alone.
+// It is nil when nothing moved.
 func playProof(t *testing.T, content *rules.Content, family string, f scenariotest.PlayFile) []string {
 	t.Helper()
-	if !holdsEffectsOf(content, f.Row) {
-		return nil
-	}
 	h := newScenarioHarness(t, content.WithoutEffectsOf(f.Row))
 	moved := map[string]bool{}
 	for _, sc := range f.Scenarios {
@@ -198,22 +195,6 @@ func proofText(moved []string) string {
 		return "proof: contrast alone"
 	}
 	return "proof: removal (moved: " + strings.Join(moved, ", ") + ")"
-}
-
-// holdsEffectsOf says whether the content has effects or resistances of the key to remove.
-// It says yes when it cannot tell.
-func holdsEffectsOf(c *rules.Content, key string) bool {
-	inner := reflect.ValueOf(c).Elem().FieldByName("c")
-	if !inner.IsValid() || inner.Kind() != reflect.Pointer || inner.IsNil() {
-		return true
-	}
-	for _, name := range []string{"effects", "resistances"} {
-		m := inner.Elem().FieldByName(name)
-		if m.Kind() != reflect.Map || m.MapIndex(reflect.ValueOf(key)).IsValid() {
-			return true
-		}
-	}
-	return false
 }
 
 var testFunc = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
