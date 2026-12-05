@@ -364,7 +364,7 @@ Majors that need a deliberate step are ignored by Dependabot and done by hand:
 - a major of Angular, TypeScript, vitest or angular-eslint in `web/`, which comes with `ng update` and its migrations (the builder accepts one major at a time);
 - a major of `@types/node`, which follows the Node version the code runs on;
 - a new Node or Go minor in the images, which changes together with `.node-version` and `go.mod`;
-- a new CockroachDB release line: only "Regular" lines (26.2, 26.4...), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
+- a new CockroachDB release line: only "Regular" lines (the .2 and .4 releases of each year), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
 
 Dependabot ignores every version of `sass` in `e2e/`: it must equal the web's, which `@angular/build` pins exactly.
 `e2e/lint/rules/sass-version.test.js` checks it, and it moves by hand, together with Angular.

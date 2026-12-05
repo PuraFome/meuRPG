@@ -28,10 +28,10 @@ Every published port binds `127.0.0.1`: the local CockroachDB has no password.
 
    ```bash
    brew tap cockroachdb/tap
-   brew trust --formula cockroachdb/tap/cockroach@26.2
+   brew trust --formula cockroachdb/tap/cockroach@26.4
    brew trust --formula cockroachdb/tap/cockroach
-   brew install cockroachdb/tap/cockroach@26.2
-   brew link cockroachdb/tap/cockroach@26.2
+   brew install cockroachdb/tap/cockroach@26.4
+   brew link cockroachdb/tap/cockroach@26.4
    ```
 
 2. `make db-native-start` starts it on `localhost:26257` (console `http://localhost:8081`), with the data in `~/.meurpg/cockroach` (shared by every worktree), and creates the `meurpg` database. `make db-native-stop` stops it.
