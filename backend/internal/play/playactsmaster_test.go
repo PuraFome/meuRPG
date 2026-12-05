@@ -1,0 +1,125 @@
+package play
+
+import (
+	"strings"
+
+	"connectrpc.com/connect"
+
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
+)
+
+// The acts of the master's steps and the hide and death save acts, which the table of acts holds.
+
+// effectDuration is the duration an act names, as the call takes it; nil is the effect's own default.
+func (p *playRun) effectDuration(d *scenariotest.EffectDuration) *playv1.EffectDurationChoice {
+	if d == nil {
+		return nil
+	}
+	kind, ok := playv1.EffectDurationKind_value["EFFECT_DURATION_KIND_"+strings.ToUpper(d.Kind)]
+	if !ok {
+		playFail("the duration %q is no kind of effect duration", d.Kind)
+	}
+	choice := &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind(kind), Rounds: int32(d.Rounds)}
+	if d.Anchor != "" {
+		choice.AnchorCombatantId = p.id(d.Anchor)
+	}
+	return choice
+}
+
+// addEffect adds a lasting effect: to combatants in a combat, to characters outside one.
+func (p *playRun) addEffect(a scenariotest.ActArgs) {
+	if p.encID == "" {
+		p.addCharacterEffect(a)
+		return
+	}
+	req := &playv1.AddLastingEffectRequest{
+		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), CatalogKey: a.Key, Duration: p.effectDuration(a.Duration),
+	}
+	for _, t := range a.Targets {
+		req.TargetIds = append(req.TargetIds, p.id(t.Label))
+	}
+	if a.Caster != "" {
+		req.CasterId = p.id(a.Caster)
+	}
+	_, err := p.master.lasting.AddLastingEffect(p.ctx, connect.NewRequest(req))
+	p.refused(err)
+}
+
+func (p *playRun) addCharacterEffect(a scenariotest.ActArgs) {
+	req := &playv1.AddCharacterEffectRequest{CampaignId: p.camp, IdempotencyKey: newKey(), CatalogKey: a.Key}
+	for _, t := range a.Targets {
+		req.CharacterIds = append(req.CharacterIds, p.chars[t.Label].GetId())
+	}
+	if d := a.Duration; d != nil {
+		req.DurationKind = playv1.EffectDurationKind(playv1.EffectDurationKind_value["EFFECT_DURATION_KIND_"+strings.ToUpper(d.Kind)])
+		req.Seconds = int32(d.Seconds)
+	}
+	_, err := p.master.lasting.AddCharacterEffect(p.ctx, connect.NewRequest(req))
+	p.refused(err)
+}
+
+// setDoor paints the door of a square; none clears it.
+func (p *playRun) setDoor(a scenariotest.ActArgs) {
+	var value int32
+	if a.State != "none" {
+		var ok bool
+		if value, ok = mapsv1.DoorState_value["DOOR_STATE_"+strings.ToUpper(a.State)]; !ok {
+			playFail("the door state %q is unknown", a.State)
+		}
+	}
+	p.paint(layerPaint{mapsv1.MapLayer_MAP_LAYER_DOORS, value, [][2]int{*a.At}})
+}
+
+// hide rolls the hider's Stealth check in the app, then the master applies it.
+func (p *playRun) hide(a scenariotest.ActArgs) {
+	res, err := p.caller(a.Who).contests.Hide(p.ctx, connect.NewRequest(&playv1.HideRequest{
+		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), CombatantId: p.id(a.Who), ActionKey: a.Key,
+		Roll: &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_RollInApp{RollInApp: true}},
+	}))
+	if p.refused(err) {
+		return
+	}
+	if res.Msg.GetHeldRollOffer() != nil {
+		playFail("the Stealth check of %s opened a held roll", a.Who)
+	}
+	p.checks = append(p.checks, res.Msg.GetAttempt().GetRoll())
+	_, err = p.master.contests.ResolveHide(p.ctx, connect.NewRequest(&playv1.ResolveHideRequest{
+		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), AttemptId: res.Msg.GetAttempt().GetId(),
+	}))
+	p.refused(err)
+}
+
+// deathSave rolls the death save of a character at 0 hit points in the app.
+func (p *playRun) deathSave(a scenariotest.ActArgs) {
+	res, err := p.caller(a.Who).combat.RollDeathSave(p.ctx, connect.NewRequest(&playv1.RollDeathSaveRequest{
+		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
+		Roll: &playv1.RollDeathSaveRequest_RollInApp{RollInApp: true},
+	}))
+	if p.refused(err) {
+		return
+	}
+	if res.Msg.GetHeldRollOffer() != nil {
+		playFail("the death save of %s opened a held roll", a.Who)
+	}
+	p.saves = append(p.saves, res.Msg.GetDeathSave())
+}
+
+// setConditionsAct replaces the combatant's conditions with the list.
+func (p *playRun) setConditionsAct(a scenariotest.ActArgs) {
+	_, err := p.master.combat.SetCombatantConditions(p.ctx, connect.NewRequest(&playv1.SetCombatantConditionsRequest{
+		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{Keys: a.Conditions},
+	}))
+	p.refused(err)
+}
+
+// adjustVitals is the master's correction of a character's vitals.
+func (p *playRun) adjustVitals(a scenariotest.ActArgs) {
+	m := scenariotest.PartyMember{Label: a.Who, HP: a.HP, Spent: a.Spent}
+	if a.TempHP != nil {
+		m.TempHP = *a.TempHP
+	}
+	p.setVitals(m)
+}

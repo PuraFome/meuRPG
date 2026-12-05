@@ -12,9 +12,15 @@ import (
 // An act of a creature and every master's step is made by the master.
 // An act the table lacks fails its scenario.
 var playActs = map[string]func(*playRun, scenariotest.ActArgs){
-	"attack":   (*playRun).attack,
-	"stand_up": (*playRun).standUp,
-	"end_turn": (*playRun).endTurn,
+	"attack":         (*playRun).attack,
+	"stand_up":       (*playRun).standUp,
+	"end_turn":       (*playRun).endTurn,
+	"add_effect":     (*playRun).addEffect,
+	"set_door":       (*playRun).setDoor,
+	"hide":           (*playRun).hide,
+	"death_save":     (*playRun).deathSave,
+	"set_conditions": (*playRun).setConditionsAct,
+	"adjust_vitals":  (*playRun).adjustVitals,
 }
 
 // runAct plays an act and leaves its result in p.actErr: nil for accepted, the refusal otherwise.

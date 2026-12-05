@@ -175,3 +175,39 @@ func TestPlayStrictReset(t *testing.T) {
 		t.Errorf("problems after a reset: %v", got)
 	}
 }
+
+func TestPlayReadTakesOnlyItsSelectors(t *testing.T) {
+	t.Parallel()
+	p := &playRun{}
+	err := guard(func() { p.observe(scenariotest.PlayExpect{Read: "result", Sel: map[string]any{"who": "hero"}}) })
+	if err == nil || !strings.Contains(err.Error(), "takes the selectors") {
+		t.Errorf("a selector the read does not take: error %v", err)
+	}
+	err = guard(func() { p.observe(scenariotest.PlayExpect{Read: "hit_die", Sel: map[string]any{}}) })
+	if err == nil || !strings.Contains(err.Error(), "does not read hit_die") {
+		t.Errorf("a read the table lacks: error %v", err)
+	}
+}
+
+func TestPlaySelSquare(t *testing.T) {
+	t.Parallel()
+	col, row := selSquare(map[string]any{"at": []any{3.0, 7.0}}, "at")
+	if col != 3 || row != 7 {
+		t.Errorf("square = (%d, %d), want (3, 7)", col, row)
+	}
+	if err := guard(func() { selSquare(map[string]any{"at": "x"}, "at") }); err == nil {
+		t.Error("a selector that is no square did not fail")
+	}
+}
+
+func TestPlayActsLackNoneOfTheSelfTests(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"attack", "stand_up", "end_turn", "add_effect", "set_door", "hide", "death_save", "set_conditions", "adjust_vitals"} {
+		if _, ok := playActs[name]; !ok {
+			t.Errorf("the act %s is not in the table", name)
+		}
+	}
+	if _, ok := playActs["cast"]; ok {
+		t.Error("cast is in the table: no act casts yet")
+	}
+}

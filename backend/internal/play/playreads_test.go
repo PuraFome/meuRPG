@@ -26,14 +26,39 @@ type observed map[string]any
 
 type readFunc func(p *playRun, sel map[string]any) observed
 
-var playReads = map[string]readFunc{
-	"result":       readResult,
-	"attacks_left": readAttacksLeft,
-	"economy":      readEconomy,
-	"conditions":   readConditions,
-	"movement":     readMovement,
-	"roll":         readRoll,
-	"damage":       readDamage,
+// playRead is a read and the selectors it takes.
+type playRead struct {
+	takes []string
+	read  readFunc
+}
+
+var playReads = map[string]playRead{
+	"result":           {nil, readResult},
+	"attacks_left":     {[]string{"who"}, readAttacksLeft},
+	"economy":          {[]string{"who", "which"}, readEconomy},
+	"conditions":       {[]string{"who"}, readConditions},
+	"movement":         {[]string{"who", "which"}, readMovement},
+	"roll":             {[]string{"who", "kind", "index"}, readRoll},
+	"damage":           {[]string{"target", "type"}, readDamage},
+	"hit_points":       {[]string{"who", "which"}, playReadHitPoints},
+	"defeated":         {[]string{"who"}, playReadDefeated},
+	"condition_source": {[]string{"who", "condition"}, playReadConditionSource},
+	"exhaustion":       {[]string{"who"}, playReadExhaustion},
+	"effects":          {[]string{"who"}, playReadEffects},
+	"concentration":    {[]string{"who"}, playReadConcentration},
+	"position":         {[]string{"who"}, playReadPosition},
+	"speed":            {[]string{"who", "kind"}, playReadSpeed},
+	"terrain":          {[]string{"at"}, playReadTerrain},
+	"move_cost":        {[]string{"who", "to"}, playReadMoveCost},
+	"sees":             {[]string{"who", "target"}, playReadSees},
+	"zone":             {[]string{"spell", "owner"}, playReadZone},
+	"creature":         {[]string{"monster", "which", "kind", "key", "ability"}, playReadCreature},
+	"count":            {[]string{"who", "count", "which"}, playReadCount},
+	"state":            {[]string{"who"}, playReadState},
+	"death_saves":      {[]string{"who", "which"}, playReadDeathSaves},
+	"door":             {[]string{"at"}, playReadDoor},
+	"hidden":           {[]string{"who"}, playReadHidden},
+	"armor_class":      {[]string{"who", "which", "index"}, playReadArmorClass},
 }
 
 // playProblem is a wanted field a read did not have.
@@ -44,7 +69,12 @@ func (p *playRun) observe(e scenariotest.PlayExpect) observed {
 	if !ok {
 		playFail("the runner does not read %s", e.Read)
 	}
-	return read(p, e.Sel)
+	for _, k := range slices.Sorted(maps.Keys(e.Sel)) {
+		if !slices.Contains(read.takes, k) {
+			playFail("read %s takes the selectors %v, not %s", e.Read, read.takes, k)
+		}
+	}
+	return read.read(p, e.Sel)
 }
 
 // readsBefore takes the reads that want a change, before the act; the others are nil.
@@ -192,6 +222,9 @@ func readEconomy(p *playRun, sel map[string]any) observed {
 }
 
 func readConditions(p *playRun, sel map[string]any) observed {
+	if p.encID == "" {
+		return observed{"value": p.characterConditions(selString(sel, "who"))}
+	}
 	keys := slices.Clone(p.combatant(selString(sel, "who")).GetConditions())
 	slices.Sort(keys)
 	if keys == nil {
@@ -219,26 +252,76 @@ func enumWord(e fmt.Stringer, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(e.String(), prefix))
 }
 
-// readRoll reads the attack roll the act made, from the response of the call.
+// playRollKinds are the kinds of roll a read can take, each from the response of the act that rolled it.
+var playRollKinds = map[string]readFunc{
+	"attack": playReadRollOfAttack, "saving_throw": playReadSavingThrow, "ability_check": playReadAbilityCheck,
+	"initiative": playReadInitiative, "death_save": playReadDeathSaveRoll,
+}
+
 func readRoll(p *playRun, sel map[string]any) observed {
-	if kind := selString(sel, "kind"); kind != "attack" {
+	kind := selString(sel, "kind")
+	read, ok := playRollKinds[kind]
+	if !ok {
 		playFail("the runner does not read a roll of kind %q", kind)
 	}
+	return read(p, sel)
+}
+
+// rollIndex is the index a roll read names, checked against the rolls the act made.
+func rollIndex(sel map[string]any, made int, what string) int {
 	index, _ := sel["index"].(float64)
 	if index < 0 {
 		playFail("the roll index %d is below 0", int(index))
 	}
-	if int(index) >= len(p.rolls) {
-		playFail("the act made %d attack rolls, none is number %d", len(p.rolls), int(index))
+	if int(index) >= made {
+		playFail("the act made %d %s rolls, none is number %d", made, what, int(index))
 	}
-	r := p.rolls[int(index)]
+	return int(index)
+}
+
+// playReadRollOfAttack reads the attack roll the act made, from the response of the call.
+func playReadRollOfAttack(p *playRun, sel map[string]any) observed {
+	index := rollIndex(sel, len(p.rolls), "attack")
+	r := p.rolls[index]
 	if who := selString(sel, "who"); r.GetAttackerId() != p.id(who) {
-		playFail("the attack roll %d is not %s's", int(index), who)
+		playFail("the attack roll %d is not %s's", index, who)
 	}
 	d := r.GetD20()
 	return observed{
 		"faces": append([]int32{}, d.GetFaces()...), "modifier": int(d.GetModifier()), "total": int(d.GetTotal()),
 		"mode": enumWord(r.GetMode(), "ROLL_MODE_"), "outcome": enumWord(r.GetOutcome(), "ATTACK_OUTCOME_"),
+	}
+}
+
+func playReadSavingThrow(*playRun, map[string]any) observed {
+	playFail("the runner reads no saving throw: no act casts a spell yet")
+	return nil
+}
+
+// playReadAbilityCheck reads the Dexterity (Stealth) check of a Hide, from the response of the call.
+func playReadAbilityCheck(p *playRun, sel map[string]any) observed {
+	r := p.checks[rollIndex(sel, len(p.checks), "ability check")]
+	return observed{
+		"faces": append([]int32{}, r.GetFaces()...), "modifier": int(r.GetModifier()), "total": int(r.GetTotal()),
+		"mode": enumWord(r.GetMode(), "ROLL_MODE_KIND_"),
+	}
+}
+
+// playReadInitiative reads only the combatant's initiative bonus: the faces are the runner's own pick.
+func playReadInitiative(p *playRun, sel map[string]any) observed {
+	if _, ok := sel["index"]; ok {
+		playFail("an initiative read takes no index")
+	}
+	return observed{"modifier": int(p.combatant(selString(sel, "who")).GetInitiativeBonus())}
+}
+
+// playReadDeathSaveRoll reads the death save the act rolled, from the response of the call.
+func playReadDeathSaveRoll(p *playRun, sel map[string]any) observed {
+	r := p.saves[rollIndex(sel, len(p.saves), "death save")]
+	d := r.GetRoll()
+	return observed{
+		"faces": append([]int32{}, d.GetFaces()...), "modifier": int(d.GetModifier()), "total": int(d.GetTotal()),
+		"outcome": enumWord(r.GetOutcome(), "DEATH_SAVE_OUTCOME_"), "successes": int(r.GetSuccesses()), "failures": int(r.GetFailures()),
 	}
 }
 
