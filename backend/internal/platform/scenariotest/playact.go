@@ -23,6 +23,9 @@ var outsideActs = []string{
 	"roll_last_charge", "use_consumable", "inspire", "advance_time", "attune",
 }
 
+// CombatActs lists the acts a scenario can make in a combat.
+func CombatActs() []string { return slices.Clone(combatActs) }
+
 // IsPlayAct says whether name is an act of the play vocabulary.
 func IsPlayAct(name string) bool {
 	return slices.Contains(combatActs, name) || slices.Contains(outsideActs, name)

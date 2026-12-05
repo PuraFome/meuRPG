@@ -207,9 +207,6 @@ func TestPlayActsLackNoneOfTheSelfTests(t *testing.T) {
 			t.Errorf("the act %s is not in the table", name)
 		}
 	}
-	if _, ok := playActs["cast"]; ok {
-		t.Error("cast is in the table: no act casts yet")
-	}
 }
 
 func TestPlayUnknownExclusions(t *testing.T) {
@@ -222,5 +219,15 @@ func TestPlayUnknownExclusions(t *testing.T) {
 	}
 	if got := unknownExclusions("creatures", files, excluded); len(got) != 0 {
 		t.Errorf("unknownExclusions of another family = %v, want none", got)
+	}
+}
+
+// TestPlayActsHoldEveryCombatAct has every act the format accepts in a combat in the runner's table.
+func TestPlayActsHoldEveryCombatAct(t *testing.T) {
+	t.Parallel()
+	for _, name := range scenariotest.CombatActs() {
+		if _, ok := playActs[name]; !ok {
+			t.Errorf("the act %s has no entry in playActs", name)
+		}
 	}
 }

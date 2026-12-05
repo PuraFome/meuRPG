@@ -12,16 +12,38 @@ import (
 // An act of a creature and every master's step is made by the master.
 // An act the table lacks fails its scenario.
 var playActs = map[string]func(*playRun, scenariotest.ActArgs){
-	"attack":         (*playRun).attack,
-	"stand_up":       (*playRun).standUp,
-	"end_turn":       (*playRun).endTurn,
-	"add_effect":     (*playRun).addEffect,
-	"set_door":       (*playRun).setDoor,
-	"hide":           (*playRun).hide,
-	"death_save":     (*playRun).deathSave,
-	"set_conditions": (*playRun).setConditionsAct,
-	"adjust_vitals":  (*playRun).adjustVitals,
-	"spend_hit_die":  (*playRun).spendHitDie,
+	"attack":              (*playRun).attack,
+	"cast":                (*playRun).cast,
+	"move":                (*playRun).move,
+	"place":               (*playRun).placeAct,
+	"stand_up":            (*playRun).standUp,
+	"action":              (*playRun).action,
+	"hide":                (*playRun).hide,
+	"help":                (*playRun).help,
+	"ready":               (*playRun).ready,
+	"fire_readied":        (*playRun).fireReadied,
+	"cancel_readied":      (*playRun).cancelReadied,
+	"end_turn":            (*playRun).endTurn,
+	"death_save":          (*playRun).deathSave,
+	"adjust_hit_points":   (*playRun).adjustHitPoints,
+	"adjust_vitals":       (*playRun).adjustVitals,
+	"apply_damage":        (*playRun).applyDamage,
+	"discard_damage":      (*playRun).discardDamage,
+	"set_conditions":      (*playRun).setConditionsAct,
+	"set_exhaustion":      (*playRun).setExhaustionAct,
+	"add_effect":          (*playRun).addEffect,
+	"end_effect":          (*playRun).endEffect,
+	"set_door":            (*playRun).setDoor,
+	"set_hidden":          (*playRun).setHidden,
+	"set_cover":           (*playRun).setCover,
+	"offer_opportunity":   (*playRun).offerOpportunity,
+	"decline_opportunity": (*playRun).declineOpportunity,
+	"skip_opportunity":    (*playRun).skipOpportunity,
+	"reveal_hider":        (*playRun).revealHider,
+	"confirm_death":       (*playRun).confirmDeath,
+	"set_side":            (*playRun).setSide,
+	"undo":                (*playRun).undo,
+	"spend_hit_die":       (*playRun).spendHitDie,
 }
 
 // runAct plays an act and leaves its result in p.actErr: nil for accepted, the refusal otherwise.
@@ -69,8 +91,8 @@ func (p *playRun) attack(a scenariotest.ActArgs) {
 	resp := p.declineHeld(res.Msg.GetHeldRollOffer(), res.Msg)
 	p.rolls = append(p.rolls, resp.GetRoll())
 	if pd := resp.GetPendingDamage(); pd != nil {
-		p.declineReaction(a.Target, pd)
-		p.rollDamage(u, a, pd)
+		p.declineReaction(p.labelOf(pd.GetTargetId()), pd)
+		p.rollDamage(u, a.Extras, pd)
 	}
 }
 
@@ -95,22 +117,34 @@ func (p *playRun) offerID(mover, reactor string) string {
 	return ""
 }
 
-// rollDamage rolls the damage of a hit with the scenario's extras alone, and applies a damage that waits for the master.
-func (p *playRun) rollDamage(u *user, a scenariotest.ActArgs, pd *playv1.PendingDamage) {
+// rollDamage rolls the damage of a hit with the extras alone, and applies each damage that waits for the master.
+// It returns the ids of the damages the roll settled.
+func (p *playRun) rollDamage(u *user, extras []scenariotest.Extra, pd *playv1.PendingDamage) []string {
 	req := &playv1.RollDamageRequest{
 		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: pd.GetId(), IdempotencyKey: newKey(),
-		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}, ExtrasChosen: true, SelectedExtras: selectedExtras(a.Extras),
+		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}, ExtrasChosen: true, SelectedExtras: selectedExtras(extras),
 	}
 	res, err := u.combat.RollDamage(p.ctx, connect.NewRequest(req))
 	if p.refused(err) {
+		return nil
+	}
+	var settled []string
+	for _, d := range append([]*playv1.PendingDamage{res.Msg.GetPendingDamage()}, res.Msg.GetCastPendingDamages()...) {
+		settled = append(settled, d.GetId())
+		p.applyIfRolled(d)
+	}
+	return settled
+}
+
+// applyIfRolled has the master apply a rolled damage that waits for him.
+func (p *playRun) applyIfRolled(d *playv1.PendingDamage) {
+	if d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
 		return
 	}
-	if landing := res.Msg.GetPendingDamage(); landing.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
-		_, err := p.master.combat.ApplyPendingDamage(p.ctx, connect.NewRequest(&playv1.ApplyPendingDamageRequest{
-			CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: landing.GetId(), IdempotencyKey: newKey(),
-		}))
-		p.refused(err)
-	}
+	_, err := p.master.combat.ApplyPendingDamage(p.ctx, connect.NewRequest(&playv1.ApplyPendingDamageRequest{
+		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: d.GetId(), IdempotencyKey: newKey(),
+	}))
+	p.refused(err)
 }
 
 func selectedExtras(extras []scenariotest.Extra) []*playv1.SelectedExtra {
