@@ -123,6 +123,9 @@ module.exports = tseslint.config(
     files: ['**/*.html'],
     extends: [...angular.configs.templateRecommended, ...angular.configs.templateAccessibility],
     rules: {
+      // A template's branches (@if, @for, @switch, *ngIf...) at most 20. The templates over it when the rule came are
+      // in eslint-suppressions.json: split a template that grows past 20 into child components.
+      '@angular-eslint/template/cyclomatic-complexity': ['error', { maxComplexity: 20 }],
       // One way to write a Material button: `matButton` (with "filled" or "outlined") or `matIconButton`, never the old attribute
       // selectors. Inline templates are linted as this file type too.
       'no-restricted-syntax': [

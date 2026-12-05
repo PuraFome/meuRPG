@@ -272,6 +272,11 @@
       "count": 1
     }
   },
+  "src/app/pages/campaign-detail/characters/campaign-characters.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 11
+    }
+  },
   "src/app/pages/campaign-detail/characters/campaign-characters.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -468,6 +473,11 @@
       "count": 1
     }
   },
+  "src/app/pages/campaigns/campaign-import/campaign-import.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 3
+    }
+  },
   "src/app/pages/campaigns/campaigns.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -494,6 +504,11 @@
   "src/app/pages/character-editor/ability-scores/dice-result/dice-result.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/character-editor/character-editor.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 52
     }
   },
   "src/app/pages/character-editor/character-editor.spec.ts": {
@@ -607,9 +622,19 @@
       "count": 1
     }
   },
+  "src/app/pages/character-sheet/character-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 22
+    }
+  },
   "src/app/pages/character-sheet/character-sheet.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/character-sheet/combat-column/combat-column.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 12
     }
   },
   "src/app/pages/character-sheet/combat-column/combat-column.ts": {
@@ -635,6 +660,11 @@
   "src/app/pages/character-sheet/creatures-panel/creatures-panel.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/character-sheet/equipment-panel/equipment-panel.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 24
     }
   },
   "src/app/pages/character-sheet/features-panel/features-panel.ts": {
@@ -691,6 +721,11 @@
       "count": 1
     }
   },
+  "src/app/pages/claim/claim-page.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 4
+    }
+  },
   "src/app/pages/content/archive/archive-question.ts": {
     "@angular-eslint/no-output-native": {
       "count": 1
@@ -740,14 +775,29 @@
       "count": 1
     }
   },
+  "src/app/pages/content/content-entry/content-entry.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 27
+    }
+  },
   "src/app/pages/content/content-entry/content-entry.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     }
   },
+  "src/app/pages/content/content-list/content-list.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 24
+    }
+  },
   "src/app/pages/content/content-list/content-list.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/content/creature-editor/creature-editor.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 14
     }
   },
   "src/app/pages/content/editor-bar/editor-bar.ts": {
@@ -761,6 +811,19 @@
   "src/app/pages/content/entry-read/entry-read.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    },
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 6
+    }
+  },
+  "src/app/pages/content/import/content-import.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 5
+    }
+  },
+  "src/app/pages/content/options/options.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 7
     }
   },
   "src/app/pages/content/options/options.ts": {
@@ -778,6 +841,11 @@
       "count": 1
     }
   },
+  "src/app/pages/content/spell-editor/spell-editor.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 4
+    }
+  },
   "src/app/pages/content/spell-editor/spell-editor.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -786,6 +854,11 @@
   "src/app/pages/content/spell-editor/spell-editor.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/content/spell-editor/spell-effect.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 5
     }
   },
   "src/app/pages/content/subclass-editor/subclass-editor.ts": {
@@ -900,6 +973,11 @@
       "count": 1
     }
   },
+  "src/app/pages/level-up/level-up.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 1
+    }
+  },
   "src/app/pages/level-up/level-up.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -975,6 +1053,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/action-groups/action-groups.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 33
+    }
+  },
   "src/app/pages/live-session/combat/action-groups/action-groups.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1000,6 +1083,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/attack-sheet/attack-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 12
+    }
+  },
   "src/app/pages/live-session/combat/attack-sheet/attack-steps.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1008,6 +1096,11 @@
   "src/app/pages/live-session/combat/cast-sheet/cast-result.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 2
+    }
+  },
+  "src/app/pages/live-session/combat/cast-sheet/cast-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 33
     }
   },
   "src/app/pages/live-session/combat/cast-sheet/cast-targets.ts": {
@@ -1069,6 +1162,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/combat-map-card/combat-map-card.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 24
+    }
+  },
   "src/app/pages/live-session/combat/combat-map-card/combat-map-card.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1080,6 +1178,11 @@
   "src/app/pages/live-session/combat/combat-summary/combat-summary.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/combat/combat-view.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 68
     }
   },
   "src/app/pages/live-session/combat/combat-view.ts": {
@@ -1110,6 +1213,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/contest-sheet/contest-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 8
+    }
+  },
   "src/app/pages/live-session/combat/creature-turn/creature-bar.ts": {
     "@angular-eslint/no-output-native": {
       "count": 1
@@ -1126,6 +1234,11 @@
   "src/app/pages/live-session/combat/creature-turn/creature-hero.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/combat/damage-parts/damage-breakdown.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 6
     }
   },
   "src/app/pages/live-session/combat/death-question/death-question.ts": {
@@ -1210,9 +1323,24 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/move-page/move-page.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 11
+    }
+  },
   "src/app/pages/live-session/combat/npc-card/attack-choice.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/combat/npc-card/creature-actions.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 8
+    }
+  },
+  "src/app/pages/live-session/combat/npc-card/npc-card.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 9
     }
   },
   "src/app/pages/live-session/combat/opportunity/opportunity-sheet.ts": {
@@ -1238,6 +1366,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/order-list/order-list.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 37
+    }
+  },
   "src/app/pages/live-session/combat/order-list/order-list.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1248,12 +1381,27 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/combat/player-initiative/player-initiative.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 2
+    }
+  },
   "src/app/pages/live-session/combat/player-initiative/player-initiative.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     },
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/combat/reaction-queue/reaction-queue.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 12
+    }
+  },
+  "src/app/pages/live-session/combat/reaction-sheet/reaction-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 16
     }
   },
   "src/app/pages/live-session/combat/theatre/cover-panel.ts": {
@@ -1328,6 +1476,11 @@
       "count": 2
     }
   },
+  "src/app/pages/live-session/combat/turn-panel/turn-panel.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 21
+    }
+  },
   "src/app/pages/live-session/combat/turn-panel/turn-panel.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1339,6 +1492,11 @@
   "src/app/pages/live-session/door-sheet/door-sheet.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 10
+    }
+  },
+  "src/app/pages/live-session/effects/effect-save-sheet/effect-save-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 3
     }
   },
   "src/app/pages/live-session/fog-tools/familiar-row.ts": {
@@ -1372,6 +1530,11 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/live-session.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 34
+    }
+  },
   "src/app/pages/live-session/live-session.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1382,9 +1545,19 @@
       "count": 1
     }
   },
+  "src/app/pages/live-session/player-vitals/player-vitals.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 7
+    }
+  },
   "src/app/pages/live-session/player-vitals/player-vitals.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/puzzles/master-run/master-run.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 16
     }
   },
   "src/app/pages/live-session/puzzles/master-run/master-run.spec.ts": {
@@ -1400,6 +1573,11 @@
   "src/app/pages/live-session/puzzles/puzzle-notice/puzzle-notice.spec.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/puzzles/puzzle-play/puzzle-play.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 7
     }
   },
   "src/app/pages/live-session/puzzles/puzzle-play/puzzle-play.spec.ts": {
@@ -1504,6 +1682,11 @@
     },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/live-session/session-map/session-map.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 19
     }
   },
   "src/app/pages/live-session/session-map/session-map.ts": {
@@ -1612,6 +1795,11 @@
       "count": 1
     }
   },
+  "src/app/pages/maps/editor-bar/editor-bar.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 4
+    }
+  },
   "src/app/pages/maps/editor-bar/editor-bar.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
@@ -1635,6 +1823,11 @@
   "src/app/pages/maps/map-editor/editor-painting.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
+    }
+  },
+  "src/app/pages/maps/map-editor/map-editor.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 9
     }
   },
   "src/app/pages/maps/map-grid/map-grid.ts": {
@@ -1721,6 +1914,11 @@
       "count": 6
     }
   },
+  "src/app/pages/maps/point-kinds/trap-point-panel.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 24
+    }
+  },
   "src/app/pages/maps/point-kinds/trap-point-panel.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 2
@@ -1777,6 +1975,11 @@
       "count": 5
     }
   },
+  "src/app/pages/puzzles/puzzle-form/puzzle-form.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 2
+    }
+  },
   "src/app/pages/puzzles/puzzle-form/puzzle-form.spec.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1807,6 +2010,11 @@
       "count": 1
     }
   },
+  "src/app/pages/spells/spells.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 5
+    }
+  },
   "src/app/pages/spells/spells.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1815,6 +2023,11 @@
   "src/app/pages/table-rules/rules-read/rules-read.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/pages/table-rules/table-rules.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 4
     }
   },
   "src/app/pages/table-rules/table-rules.ts": {
@@ -1853,6 +2066,11 @@
       "count": 1
     }
   },
+  "src/app/shared/area-picker/area-map.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 4
+    }
+  },
   "src/app/shared/campaign-document/document-format.ts": {
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
@@ -1864,6 +2082,16 @@
     },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/shared/choice-groups/choice-groups.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 9
+    }
+  },
+  "src/app/shared/combat-map/combat-map.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 6
     }
   },
   "src/app/shared/combat-map/combat-map.ts": {
@@ -1880,6 +2108,11 @@
     },
     "@typescript-eslint/no-magic-numbers": {
       "count": 1
+    }
+  },
+  "src/app/shared/consumable-use/use-consumable-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 5
     }
   },
   "src/app/shared/creature-pick/creature-pick.ts": {
@@ -1934,6 +2167,11 @@
       "count": 4
     }
   },
+  "src/app/shared/effect-picker/effect-picker.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 12
+    }
+  },
   "src/app/shared/effect-picker/effect-picker.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -1962,6 +2200,11 @@
   "src/app/shared/fiction-notice/fiction-notice.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
+    }
+  },
+  "src/app/shared/fog-map/fog-map.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 16
     }
   },
   "src/app/shared/fog-map/fog-map.ts": {
@@ -2310,6 +2553,11 @@
       "count": 1
     }
   },
+  "src/app/shared/spell-effect/spell-effect.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 10
+    }
+  },
   "src/app/shared/start-combat/npc-row.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
@@ -2339,6 +2587,11 @@
   "src/app/shared/start-combat/start-combat-saved.spec.ts": {
     "@typescript-eslint/no-non-null-asserted-optional-chain": {
       "count": 1
+    }
+  },
+  "src/app/shared/summon-sheet/summon-sheet.html": {
+    "@angular-eslint/template/cyclomatic-complexity": {
+      "count": 2
     }
   },
   "src/app/shared/summon-sheet/summon-sheet.ts": {
