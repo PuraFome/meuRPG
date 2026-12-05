@@ -60,22 +60,14 @@ func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 	p.landCast(u, cast.GetCast().GetPendingDamages())
 }
 
-// spellSave is the save a target of a cast rolled, with the label of the target.
-type spellSave struct {
-	who  string
-	save *playv1.SaveResult
-}
-
-// keepCast keeps the spell attack roll and the saving throw each target of a cast rolled.
+// keepCast keeps the spell attack roll each target of a cast rolled.
+// The saving throws are read from the combat log, which shows the master the dice of every target.
 func (p *playRun) keepCast(caster string, cast *playv1.SpellCast) {
 	for _, t := range cast.GetTargets() {
 		if t.GetAttackRoll() != nil {
 			p.rolls = append(p.rolls, &playv1.AttackRoll{
 				AttackerId: p.id(caster), TargetId: t.GetCombatantId(), D20: t.GetAttackRoll(), Outcome: t.GetOutcome(), Mode: t.GetAttackMode(),
 			})
-		}
-		if t.GetSave() != nil {
-			p.spells = append(p.spells, spellSave{who: p.labelOf(t.GetCombatantId()), save: t.GetSave()})
 		}
 	}
 }

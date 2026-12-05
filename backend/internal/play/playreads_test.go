@@ -294,17 +294,26 @@ func playReadRollOfAttack(p *playRun, sel map[string]any) observed {
 	}
 }
 
-// playReadSavingThrow reads the saving throw a target of the cast rolled, from the response of the cast.
+// playReadSavingThrow reads the saving throw a target of the cast rolled, from the combat log as the master reads it.
+// The response of the cast shows the caster's player no dice of a creature's save.
 func playReadSavingThrow(p *playRun, sel map[string]any) observed {
 	who := selString(sel, "who")
+	if p.encID == "" {
+		playFail("a saving throw is read in a combat")
+	}
 	var saves []*playv1.SaveResult
-	for _, s := range p.spells {
-		if s.who == who {
-			saves = append(saves, s.save)
+	for _, e := range p.actEntries() {
+		for _, t := range e.GetSpell().GetTargets() {
+			if t.GetTargetLabel() == who && t.GetSave() != nil {
+				saves = append(saves, t.GetSave())
+			}
 		}
 	}
 	r := saves[rollIndex(sel, len(saves), "saving throw")]
 	d := r.GetRoll()
+	if d == nil {
+		playFail("the save of %s shows no roll (automatic or sculpted: %v, %v)", who, r.GetAutoFailed(), r.GetSculpted())
+	}
 	return observed{
 		"faces": append([]int32{}, d.GetFaces()...), "modifier": int(d.GetModifier()), "total": int(d.GetTotal()),
 		"mode": enumWord(r.GetMode(), "ROLL_MODE_"), "outcome": enumWord(r.GetOutcome(), "SAVE_OUTCOME_"), "dc": int(r.GetDc()),
@@ -371,12 +380,28 @@ func (p *playRun) actEntries() []*playv1.CombatLogEntry {
 	return out
 }
 
-// damageOf is the last damage line against the target that the act made.
+// damagesOf are the damage lines an entry holds against the target: the entry's own, then those of the targets of a cast.
+func damagesOf(e *playv1.CombatLogEntry, target string) []*playv1.CombatLogDamage {
+	var lines []*playv1.CombatLogDamage
+	if e.GetTargetLabel() == target {
+		lines = append(lines, e.GetDamage())
+	}
+	for _, t := range e.GetSpell().GetTargets() {
+		if t.GetTargetLabel() == target {
+			lines = append(append(lines, t.GetDamage()), t.GetMoreDamages()...)
+		}
+	}
+	return lines
+}
+
+// damageOf is the last damage line against the target that the act made, an attack's or a cast's.
 func (p *playRun) damageOf(target string) *playv1.CombatLogDamage {
 	var found *playv1.CombatLogDamage
 	for _, e := range p.actEntries() {
-		if d := e.GetDamage(); d != nil && !d.GetHealing() && e.GetTargetLabel() == target {
-			found = d
+		for _, d := range damagesOf(e, target) {
+			if d != nil && !d.GetHealing() {
+				found = d
+			}
 		}
 	}
 	if found == nil {

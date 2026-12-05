@@ -74,7 +74,6 @@ type playRun struct {
 	rolls   []*playv1.AttackRoll
 	checks  []*playv1.CheckRoll          // the ability checks a Hide made
 	saves   []*playv1.DeathSave          // the death saves the act rolled
-	spells  []spellSave                  // the saves the targets of a cast rolled
 	hitDie  *playv1.SpendHitDiceResponse // the last hit die the act spent
 	casts   map[string]string            // the id of each cast outside a combat, by the act's label
 	logSeen map[string]bool              // the ids of the log entries before the act
@@ -83,7 +82,7 @@ type playRun struct {
 
 // forgetRolls drops the rolls the steps before the act made, so that a read sees only the act's.
 func (p *playRun) forgetRolls() {
-	p.rolls, p.checks, p.saves, p.spells, p.hitDie = nil, nil, nil, nil, nil
+	p.rolls, p.checks, p.saves, p.hitDie = nil, nil, nil, nil
 }
 
 // playCall makes a playCall that must succeed.
