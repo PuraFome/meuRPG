@@ -39,7 +39,7 @@ var defaultScores = map[string]int{"str": 15, "dex": 14, "con": 13, "int": 12, "
 
 const defaultBackground = "background:acolyte"
 
-// playFailure is a failure of the scenario's run; fail panics with it and playSide's guard returns it.
+// playFailure is a failure of the scenario's run; playFail panics with it and guard returns it.
 type playFailure struct{ msg string }
 
 func playFail(format string, args ...any) { panic(playFailure{fmt.Sprintf(format, args...)}) }
@@ -72,12 +72,29 @@ type playRun struct {
 	encID   string
 	ids     map[string]string // the combatant of each label
 	rolls   []*playv1.AttackRoll
-	checks  []*playv1.CheckRoll          // the ability checks a Hide made
-	saves   []*playv1.DeathSave          // the death saves the act rolled
-	hitDie  *playv1.SpendHitDiceResponse // the last hit die the act spent
-	casts   map[string]string            // the id of each cast outside a combat, by the act's label
-	logSeen map[string]bool              // the ids of the log entries before the act
+	checks  []ownedRoll[*playv1.CheckRoll]           // the ability checks a Hide made
+	saves   []ownedRoll[*playv1.DeathSave]           // the death saves the act rolled
+	hitDie  *ownedRoll[*playv1.SpendHitDiceResponse] // the last hit die the act spent
+	casts   map[string]string                        // the id of each cast outside a combat, by the act's label
+	logSeen map[string]bool                          // the ids of the log entries before the act
 	actErr  error
+}
+
+// ownedRoll is a roll the act made, with the label of whose it is.
+type ownedRoll[T any] struct {
+	who  string
+	roll T
+}
+
+// rollsOf are the rolls of the label among the owned ones, oldest first.
+func rollsOf[T any](owned []ownedRoll[T], who string) []T {
+	var out []T
+	for _, o := range owned {
+		if o.who == who {
+			out = append(out, o.roll)
+		}
+	}
+	return out
 }
 
 // forgetRolls drops the rolls the steps before the act made, so that a read sees only the act's.
@@ -85,7 +102,7 @@ func (p *playRun) forgetRolls() {
 	p.rolls, p.checks, p.saves, p.hitDie = nil, nil, nil, nil
 }
 
-// playCall makes a playCall that must succeed.
+// playCall makes an rpc call that must succeed and returns its response.
 func playCall[Q, R any](p *playRun, rpc func(context.Context, *connect.Request[Q]) (*connect.Response[R], error), req *Q) *R {
 	res, err := rpc(p.ctx, connect.NewRequest(req))
 	if err != nil {

@@ -32,24 +32,25 @@ func (p *playRun) adjustHitPoints(a scenariotest.ActArgs) {
 	p.refused(err)
 }
 
-// pendingOn is a damage on the target that has not landed or been dropped, as the master reads it.
+// pendingOn is the one damage on the target that has not landed or been dropped, as the master reads it.
+// Two such damages, or a turn that cannot be read, fail the run.
 func (p *playRun) pendingOn(target string) *playv1.PendingDamage {
 	want := p.id(target)
+	found := map[string]*playv1.PendingDamage{}
 	for _, label := range slices.Sorted(maps.Keys(p.ids)) {
-		res, err := p.master.combat.GetTurnOptions(p.ctx, connect.NewRequest(&playv1.GetTurnOptionsRequest{
+		res := playCall(p, p.master.combat.GetTurnOptions, &playv1.GetTurnOptionsRequest{
 			CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(label),
-		}))
-		if err != nil {
-			continue
-		}
-		for _, pd := range res.Msg.GetPendingDamages() {
+		})
+		for _, pd := range res.GetPendingDamages() {
 			if pd.GetTargetId() == want && waiting(pd.GetStatus()) {
-				return pd
+				found[pd.GetId()] = pd
 			}
 		}
 	}
-	playFail("no damage waits on %s", target)
-	return nil
+	if len(found) != 1 {
+		playFail("%d damages wait on %s, want one", len(found), target)
+	}
+	return found[slices.Sorted(maps.Keys(found))[0]]
 }
 
 func waiting(s playv1.PendingDamageStatus) bool {
@@ -113,7 +114,7 @@ func (p *playRun) endEffect(a scenariotest.ActArgs) {
 	}
 }
 
-// effectOf is the id of the effect of the key on the combatant.
+// effectIDOf is the id of the effect of the key on the combatant.
 func (p *playRun) effectIDOf(label, key string) string {
 	for _, e := range p.combatant(label).GetEffects() {
 		if e.GetSourceKey() == key {

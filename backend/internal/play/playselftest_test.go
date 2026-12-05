@@ -9,8 +9,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
 )
 
-// The self-tests of the reads: each sets a state up, reads it back through the runner's read code and compares it
-// with a value that an existing test of the engine asserts, named in the comment of the self-test.
+// The self-tests of the reads each set a state up.
+// Each reads it back through the runner's read code.
+// Each compares it with a value that an existing test of the engine asserts.
+// The comment of the self-test names that engine test.
 
 const (
 	selfHero  = `{"label":"hero","classes":[{"class":"class:fighter","level":1}],"race":"race:human"`
@@ -82,8 +84,9 @@ func effectsRead(p *playRun) []map[string]any {
 	return list
 }
 
-// TestPlayReadEffectsMatchesLastingEffectsTest sets the effect as TestAnEffectWithARoundsDurationCountsDownAndEndsAtTheStartOfTheNamedTurn
-// does (2 rounds left) and as TestTheSameSpellOnATargetReplacesTheFirst does (one effect, 9 rounds left).
+// TestPlayReadEffectsMatchesLastingEffectsTest sets the effect up as the engine's lasting effects tests do.
+// TestAnEffectWithARoundsDurationCountsDownAndEndsAtTheStartOfTheNamedTurn has 2 rounds left.
+// TestTheSameSpellOnATargetReplacesTheFirst has one effect with 9 rounds left.
 func TestPlayReadEffectsMatchesLastingEffectsTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"party":[` + selfHero + `}],"creatures":[` + selfFoe + `}]},
@@ -102,16 +105,35 @@ func TestPlayReadEffectsMatchesLastingEffectsTest(t *testing.T) {
 	})
 }
 
-// TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest: combat_move_surface_test.go (the test that has Toren crawl 10 ft over rubble)
-// asserts 100+100+100 dft used, the line, the rubble of two squares and the crawl.
+// TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest follows TestCrawlingAddsToTheOtherExtras.
+// That test has Toren crawl 10 ft over rubble and asserts 100+100+100 dft used.
+// The read sees the move to (8, 7) as 200 of path (the line and the rubble) and 100 of crawl.
+// The read sees the square off the rubble as 50 of path and 50 of crawl.
 func TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"map":{"columns":20,"rows":10,"difficult":[[7,7],[8,7]]},
 	"party":[` + selfHero + `,"at":[6,7],"conditions":["condition:prone"]}],"creatures":[` + selfFoe + `,"at":[15,2]}]}}`
 	selfRun(t, side, func(p *playRun) {
-		wantRead(t, p, "terrain", map[string]any{"at": []any{7.0, 7.0}}, "difficult", true)
-		wantRead(t, p, "terrain", map[string]any{"at": []any{6.0, 7.0}}, "difficult", false)
-		wantRead(t, p, "move_cost", map[string]any{"who": "hero", "to": []any{8.0, 7.0}}, "cost", 300)
+		rubble, floor := map[string]any{"at": []any{7.0, 7.0}}, map[string]any{"at": []any{6.0, 7.0}}
+		wantRead(t, p, "terrain", rubble, "difficult", true)
+		wantRead(t, p, "terrain", floor, "difficult", false)
+		for _, at := range []map[string]any{rubble, floor} {
+			wantRead(t, p, "terrain", at, "wall", false)
+			wantRead(t, p, "terrain", at, "no_pass", false)
+			wantRead(t, p, "terrain", at, "cover", "none")
+			wantRead(t, p, "terrain", at, "surface", "floor")
+			wantRead(t, p, "terrain", at, "door", "none")
+		}
+		over := map[string]any{"who": "hero", "to": []any{8.0, 7.0}}
+		wantRead(t, p, "move_cost", over, "cost", 300)
+		wantRead(t, p, "move_cost", over, "path", 200)
+		wantRead(t, p, "move_cost", over, "crawl", 100)
+		wantRead(t, p, "move_cost", over, "left_after", 0)
+		off := map[string]any{"who": "hero", "to": []any{5.0, 7.0}}
+		wantRead(t, p, "move_cost", off, "cost", 100)
+		wantRead(t, p, "move_cost", off, "path", 50)
+		wantRead(t, p, "move_cost", off, "crawl", 50)
+		wantRead(t, p, "move_cost", off, "left_after", 200)
 	})
 }
 
@@ -135,12 +157,14 @@ func zoneHolds(squares any, col, row int) bool {
 	return slices.ContainsFunc(list, func(s []int) bool { return s[0] == col && s[1] == row })
 }
 
-// clericSide is a cleric of the seventh level at (5, 7) who prepared Spirit Guardians and Bless, as zoneCave has Toren.
+// clericSide is a cleric of the seventh level at (5, 7), as zoneCave has Toren.
+// The cleric prepared Spirit Guardians and Bless.
 const clericSide = `{"setup":{` + selfOrder + `,"map":"open","party":[{"label":"hero","classes":[{"class":"class:cleric","level":7}],"race":"race:human",
 "choices":{"spells_prepared":["spell:spirit-guardians","spell:bless"]},"at":[5,7]}],"creatures":[` + selfFoe + `,"at":[15,2]}]}}`
 
-// TestPlayReadZoneMatchesTheSpiritGuardiansTests: TestSpiritGuardiansLeavesAZoneAroundTheCasterAndHitsNobodyAtCast asserts a sphere of 15 feet
-// whose squares hold (5,7) and (8,7) and not (9,7) around the caster at (5,7);
+// TestPlayReadZoneMatchesTheSpiritGuardiansTests follows two engine tests.
+// TestSpiritGuardiansLeavesAZoneAroundTheCasterAndHitsNobodyAtCast asserts a sphere of 15 feet around the caster at (5,7).
+// Its squares hold (5,7) and (8,7) and not (9,7).
 // TestSpiritGuardiansEndsWithTheConcentration asserts no zone once another concentration spell was cast.
 func TestPlayReadZoneMatchesTheSpiritGuardiansTests(t *testing.T) {
 	t.Parallel()
@@ -161,9 +185,10 @@ func TestPlayReadZoneMatchesTheSpiritGuardiansTests(t *testing.T) {
 	})
 }
 
-// TestPlayReadDeathSavesMatchTheHealingSpellTest: TestHealingSpellRevivesAndResetsDeathSaves has Toren at 0 hit points down, then a death save
-// of 5 gives 1 failure and 0 successes.
-// The hero went down on its own turn, so its save is rolled at its next turn: both turns end first.
+// TestPlayReadDeathSavesMatchTheHealingSpellTest follows TestHealingSpellRevivesAndResetsDeathSaves.
+// That test has Toren at 0 hit points and down, then a death save of 5 gives 1 failure and 0 successes.
+// The hero went down on its own turn, so its save is rolled at its next turn.
+// Both turns end first.
 func TestPlayReadDeathSavesMatchTheHealingSpellTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"party":[` + selfHero + `}],"creatures":[` + selfFoe + `}]},
@@ -181,8 +206,9 @@ func TestPlayReadDeathSavesMatchTheHealingSpellTest(t *testing.T) {
 	})
 }
 
-// TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest: TestMR010_AMoveOpensAClosedDoor has the door CLOSED, then open after Toren moves
-// through it from (6, 7) to (10, 7) having used 200 dft.
+// TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest follows TestMR010_AMoveOpensAClosedDoor.
+// That test has the door closed, then open after Toren moves through it from (6, 7) to (10, 7).
+// Toren has then used 200 dft.
 func TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"map":"open","party":[` + selfHero + `,"at":[6,7]}],"creatures":[` + selfFoe + `,"at":[15,2]}]},
@@ -199,8 +225,9 @@ func TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest(t *testing.T) {
 	})
 }
 
-// TestPlayReadHiddenMatchesTheRevealHiderTest: TestRevealHiderEndsTheHidingForEveryoneAndTheMasterCanUndoIt has a d20 of 19 hide the combatant
-// and reads him as hidden (GetHiddenIds holds him).
+// TestPlayReadHiddenMatchesTheRevealHiderTest follows TestRevealHiderEndsTheHidingForEveryoneAndTheMasterCanUndoIt.
+// That test has a d20 of 19 hide the combatant.
+// It reads him as hidden: GetHiddenIds holds him.
 func TestPlayReadHiddenMatchesTheRevealHiderTest(t *testing.T) {
 	t.Parallel()
 	side := `{"setup":{` + selfOrder + `,"map":"open","party":[` + selfHero + `,"at":[2,2]}],"creatures":[` + selfFoe + `,"at":[12,2]}]},
@@ -213,8 +240,10 @@ func TestPlayReadHiddenMatchesTheRevealHiderTest(t *testing.T) {
 	})
 }
 
-// smiteSide is a paladin of the third level next to a bestiary creature, as smiteTable has it, who attacks with a Divine Smite of a first-level slot.
-// The dice are the attack, the rapier, the smite's two dice and the extra die, which is rolled against every target.
+// smiteSide is a paladin of the third level next to a bestiary creature, as smiteTable has it.
+// The paladin attacks with a Divine Smite of a first-level slot.
+// The dice are the attack, the rapier, the smite's two dice and the extra die.
+// The extra die is rolled against every target.
 func smiteSide(creature string) string {
 	return `{"setup":{` + selfOrder + `,"map":"open","party":[{"label":"hero","classes":[{"class":"class:paladin","level":3}],"race":"race:human","weapons":["equipment:rapier"],"at":[3,3]}],
 	"creatures":[{"label":"foe","monster":"` + creature + `","at":[4,3]}]},
@@ -222,9 +251,10 @@ func smiteSide(creature string) string {
 	"dice":["d20:15","d8:4","d8:5","d8:6","d8:3"]}`
 }
 
-// TestPlayReadDamageMatchesTheSmiteExtraDieTest: the engine test TestTheRerollRollsTheSmiteDieAgainEveryTargetAndTheTotalCountsItForTheUndeadOnly
-// asserts that the extra die counts against the skeleton and not against the bandit.
-// The read sees that as the two amounts differing by that die (3 here).
+// TestPlayReadDamageMatchesTheSmiteExtraDieTest follows TestTheRerollRollsTheSmiteDieAgainEveryTargetAndTheTotalCountsItForTheUndeadOnly.
+// That test asserts that the extra die counts against the skeleton and not against the bandit.
+// The read sees that as the two amounts differing by that die.
+// The die is 3 here.
 func TestPlayReadDamageMatchesTheSmiteExtraDieTest(t *testing.T) {
 	t.Parallel()
 	amounts := map[string]int{}

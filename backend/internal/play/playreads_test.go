@@ -322,7 +322,8 @@ func playReadSavingThrow(p *playRun, sel map[string]any) observed {
 
 // playReadAbilityCheck reads the Dexterity (Stealth) check of a Hide, from the response of the call.
 func playReadAbilityCheck(p *playRun, sel map[string]any) observed {
-	r := p.checks[rollIndex(sel, len(p.checks), "ability check")]
+	checks := rollsOf(p.checks, selString(sel, "who"))
+	r := checks[rollIndex(sel, len(checks), "ability check")]
 	return observed{
 		"faces": append([]int32{}, r.GetFaces()...), "modifier": int(r.GetModifier()), "total": int(r.GetTotal()),
 		"mode": enumWord(r.GetMode(), "ROLL_MODE_KIND_"),
@@ -339,7 +340,8 @@ func playReadInitiative(p *playRun, sel map[string]any) observed {
 
 // playReadDeathSaveRoll reads the death save the act rolled, from the response of the call.
 func playReadDeathSaveRoll(p *playRun, sel map[string]any) observed {
-	r := p.saves[rollIndex(sel, len(p.saves), "death save")]
+	saves := rollsOf(p.saves, selString(sel, "who"))
+	r := saves[rollIndex(sel, len(saves), "death save")]
 	d := r.GetRoll()
 	return observed{
 		"faces": append([]int32{}, d.GetFaces()...), "modifier": int(d.GetModifier()), "total": int(d.GetTotal()),

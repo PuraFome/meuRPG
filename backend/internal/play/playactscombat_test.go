@@ -32,7 +32,7 @@ func playEnum[E ~int32](values map[string]int32, prefix, word string) E {
 // castInCombat casts the spell, then rolls and lands the damage of each hit.
 func (p *playRun) castInCombat(a scenariotest.ActArgs) {
 	if len(a.Targets) > 1 {
-		playFail("a cast with several targets is outside the page")
+		playFail("a cast with several targets is not played")
 	}
 	u := p.caller(a.Who)
 	req := &playv1.CastSpellRequest{

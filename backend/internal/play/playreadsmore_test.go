@@ -115,7 +115,7 @@ func playReadCreature(p *playRun, sel map[string]any) observed {
 	return observed{"value": field(c, sel)}
 }
 
-// countSources answer a count by its kind: what is left and the total.
+// countSources gives the count a read names: what is left and the total.
 var countSources = map[string]func(p *playRun, who, arg string) (left, total int){
 	"spell_slots":          countSpellSlots,
 	"pact_slots":           countPactSlots,
@@ -257,11 +257,12 @@ func countQuantity(p *playRun, who, arg string) (left, total int) {
 }
 
 // playReadHitDie reads the hit die the act spent: its face, the Constitution modifier and the hit points regained.
-func playReadHitDie(p *playRun, _ map[string]any) observed {
-	if p.hitDie == nil {
-		playFail("no hit die was spent")
+func playReadHitDie(p *playRun, sel map[string]any) observed {
+	who := selString(sel, "who")
+	if p.hitDie == nil || p.hitDie.who != who {
+		playFail("no hit die of %s was spent", who)
 	}
-	r := p.hitDie
+	r := p.hitDie.roll
 	return observed{
 		"face": int(r.GetFace()), "constitution_modifier": int(r.GetConstitutionModifier()), "healed": int(r.GetHealed()),
 		"song_of_rest_sides": int(r.GetSongOfRestSides()), "song_of_rest_face": int(r.GetSongOfRestFace()),

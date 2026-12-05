@@ -47,14 +47,21 @@ func (p *playRun) addEffect(a scenariotest.ActArgs) {
 	p.refused(err)
 }
 
+// addCharacterEffect adds the effect to characters: the effect has no caster there.
 func (p *playRun) addCharacterEffect(a scenariotest.ActArgs) {
+	if a.Caster != "" {
+		playFail("an effect on a character outside a combat has no caster, not %s", a.Caster)
+	}
 	req := &playv1.AddCharacterEffectRequest{CampaignId: p.camp, IdempotencyKey: newKey(), CatalogKey: a.Key}
 	for _, t := range a.Targets {
 		req.CharacterIds = append(req.CharacterIds, p.chars[t.Label].GetId())
 	}
 	if d := a.Duration; d != nil {
-		req.DurationKind = playv1.EffectDurationKind(playv1.EffectDurationKind_value["EFFECT_DURATION_KIND_"+strings.ToUpper(d.Kind)])
-		req.Seconds = int32Of(d.Seconds)
+		kind, ok := playv1.EffectDurationKind_value["EFFECT_DURATION_KIND_"+strings.ToUpper(d.Kind)]
+		if !ok {
+			playFail("the duration %q is no kind of effect duration", d.Kind)
+		}
+		req.DurationKind, req.Seconds = playv1.EffectDurationKind(kind), int32Of(d.Seconds)
 	}
 	_, err := p.master.lasting.AddCharacterEffect(p.ctx, connect.NewRequest(req))
 	p.refused(err)
@@ -62,6 +69,7 @@ func (p *playRun) addCharacterEffect(a scenariotest.ActArgs) {
 
 // setDoor paints the door of a square; none clears it.
 func (p *playRun) setDoor(a scenariotest.ActArgs) {
+	p.inCombat("set_door")
 	var value int32
 	if a.State != "none" {
 		var ok bool
@@ -74,6 +82,7 @@ func (p *playRun) setDoor(a scenariotest.ActArgs) {
 
 // hide rolls the hider's Stealth check in the app, then the master applies it.
 func (p *playRun) hide(a scenariotest.ActArgs) {
+	p.inCombat("hide")
 	res, err := p.caller(a.Who).contests.Hide(p.ctx, connect.NewRequest(&playv1.HideRequest{
 		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), CombatantId: p.id(a.Who), ActionKey: a.Key,
 		Roll: &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_RollInApp{RollInApp: true}},
@@ -84,7 +93,7 @@ func (p *playRun) hide(a scenariotest.ActArgs) {
 	if res.Msg.GetHeldRollOffer() != nil {
 		playFail("the Stealth check of %s opened a held roll", a.Who)
 	}
-	p.checks = append(p.checks, res.Msg.GetAttempt().GetRoll())
+	p.checks = append(p.checks, ownedRoll[*playv1.CheckRoll]{a.Who, res.Msg.GetAttempt().GetRoll()})
 	_, err = p.master.contests.ResolveHide(p.ctx, connect.NewRequest(&playv1.ResolveHideRequest{
 		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), AttemptId: res.Msg.GetAttempt().GetId(),
 	}))
@@ -93,6 +102,7 @@ func (p *playRun) hide(a scenariotest.ActArgs) {
 
 // deathSave rolls the death save of a character at 0 hit points in the app.
 func (p *playRun) deathSave(a scenariotest.ActArgs) {
+	p.inCombat("death_save")
 	res, err := p.caller(a.Who).combat.RollDeathSave(p.ctx, connect.NewRequest(&playv1.RollDeathSaveRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
 		Roll: &playv1.RollDeathSaveRequest_RollInApp{RollInApp: true},
@@ -103,11 +113,12 @@ func (p *playRun) deathSave(a scenariotest.ActArgs) {
 	if res.Msg.GetHeldRollOffer() != nil {
 		playFail("the death save of %s opened a held roll", a.Who)
 	}
-	p.saves = append(p.saves, res.Msg.GetDeathSave())
+	p.saves = append(p.saves, ownedRoll[*playv1.DeathSave]{a.Who, res.Msg.GetDeathSave()})
 }
 
 // setConditionsAct replaces the combatant's conditions with the list.
 func (p *playRun) setConditionsAct(a scenariotest.ActArgs) {
+	p.inCombat("set_conditions")
 	_, err := p.master.combat.SetCombatantConditions(p.ctx, connect.NewRequest(&playv1.SetCombatantConditionsRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
 		Conditions: &playv1.ConditionList{Keys: a.Conditions},
@@ -133,5 +144,5 @@ func (p *playRun) spendHitDie(a scenariotest.ActArgs) {
 	if p.refused(err) {
 		return
 	}
-	p.hitDie = res.Msg
+	p.hitDie = &ownedRoll[*playv1.SpendHitDiceResponse]{a.Who, res.Msg}
 }
