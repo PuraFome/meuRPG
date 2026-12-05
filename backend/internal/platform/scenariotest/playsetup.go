@@ -17,9 +17,9 @@ const (
 	maxMonsterLabel = 30
 	maxPactSlots    = 9
 	maxAttackDice   = 20
-	// OpenMapColumns and OpenMapRows are the grid of the "open" map shorthand.
-	OpenMapColumns = 20
-	OpenMapRows    = 10
+	// openMapColumns and openMapRows are the grid of the "open" map shorthand.
+	openMapColumns = 20
+	openMapRows    = 10
 )
 
 // PlaySetup is the situation of a play scenario.
@@ -463,7 +463,7 @@ func (m *PlayMap) UnmarshalJSON(data []byte) error {
 		if s != "open" {
 			return fmt.Errorf("map %q: the shorthand is \"open\"", s)
 		}
-		*m = PlayMap{Columns: OpenMapColumns, Rows: OpenMapRows}
+		*m = PlayMap{Columns: openMapColumns, Rows: openMapRows}
 		return nil
 	}
 	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {

@@ -90,7 +90,7 @@ func TestPlayEnumWord(t *testing.T) {
 	if got := enumWord(playv1.AttackOutcome_ATTACK_OUTCOME_CRITICAL_HIT, "ATTACK_OUTCOME_"); got != "critical_hit" {
 		t.Errorf("enumWord = %q", got)
 	}
-	if got := upper("damage-type:slashing"); got != "SLASHING" || upper("advantage") != "ADVANTAGE" {
+	if got := playUpper("damage-type:slashing"); got != "SLASHING" || playUpper("advantage") != "ADVANTAGE" {
 		t.Errorf("upper = %q", got)
 	}
 }
@@ -165,8 +165,11 @@ func TestPlayHoldsEffectsOf(t *testing.T) {
 func TestPlayStrictReset(t *testing.T) {
 	t.Parallel()
 	r := &scriptedRoller{}
-	r.queueDice(scriptedDie{20, 3})
-	_, _ = r.Roll(6)
+	r.queueDice(scriptedDie{20, 3}, scriptedDie{20, 4})
+	_, _ = r.Roll(20)
+	if got := r.strictProblems(); len(got) == 0 {
+		t.Fatal("a die left over was not a problem before the reset")
+	}
 	r.strictReset()
 	if got := r.strictProblems(); len(got) != 0 {
 		t.Errorf("problems after a reset: %v", got)

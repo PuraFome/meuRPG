@@ -15,13 +15,16 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
 )
 
-// The reads of the play scenarios' runner, by name. A read answers the fields it can be asked for as a map: the
-// scenario names the fields it wants, and each must be equal. A read the table lacks fails its scenario.
+// The reads of the play scenarios' runner, by name.
+// A read answers the fields it can be asked for as a map.
+// The scenario names the fields it wants, and each must be equal.
+// A read the table lacks fails its scenario.
+// A read takes only the selectors it lists, and an unknown selector fails.
 
 // observed is what a read saw: its fields by name.
 type observed map[string]any
 
-type readFunc func(p *play, sel map[string]any) observed
+type readFunc func(p *playRun, sel map[string]any) observed
 
 var playReads = map[string]readFunc{
 	"result":       readResult,
@@ -33,19 +36,19 @@ var playReads = map[string]readFunc{
 	"damage":       readDamage,
 }
 
-// problem is a wanted field a read did not have.
-type problem struct{ read, text string }
+// playProblem is a wanted field a read did not have.
+type playProblem struct{ read, text string }
 
-func (p *play) observe(e scenariotest.PlayExpect) observed {
+func (p *playRun) observe(e scenariotest.PlayExpect) observed {
 	read, ok := playReads[e.Read]
 	if !ok {
-		fail("the runner does not read %s", e.Read)
+		playFail("the runner does not read %s", e.Read)
 	}
 	return read(p, e.Sel)
 }
 
 // readsBefore takes the reads that want a change, before the act; the others are nil.
-func (p *play) readsBefore(expects []scenariotest.PlayExpect) []observed {
+func (p *playRun) readsBefore(expects []scenariotest.PlayExpect) []observed {
 	out := make([]observed, len(expects))
 	for i, e := range expects {
 		if _, wants := e.Want["change"]; wants {
@@ -56,8 +59,8 @@ func (p *play) readsBefore(expects []scenariotest.PlayExpect) []observed {
 }
 
 // compare takes every read and lists the wanted fields it does not have.
-func (p *play) compare(expects []scenariotest.PlayExpect, before []observed) []problem {
-	var out []problem
+func (p *playRun) compare(expects []scenariotest.PlayExpect, before []observed) []playProblem {
+	var out []playProblem
 	for i, e := range expects {
 		got := p.observe(e)
 		if before[i] != nil {
@@ -72,24 +75,24 @@ func changeOf(e scenariotest.PlayExpect, before, after observed) int {
 	was, ok1 := before["value"].(int)
 	now, ok2 := after["value"].(int)
 	if !ok1 || !ok2 {
-		fail("read %s has no number to take a change of", e.Read)
+		playFail("read %s has no number to take a change of", e.Read)
 	}
 	return now - was
 }
 
 // wantedFields lists the fields the expect wants that the read did not see so.
-func wantedFields(e scenariotest.PlayExpect, got observed) []problem {
-	var out []problem
+func wantedFields(e scenariotest.PlayExpect, got observed) []playProblem {
+	var out []playProblem
 	for _, field := range slices.Sorted(maps.Keys(e.Want)) {
 		have, ok := got[field]
 		if !ok || !sameJSONValue(have, e.Want[field]) {
-			out = append(out, problem{e.Read, fmt.Sprintf("read %s %v: %s is %s, want %s", e.Read, e.Sel, field, show(have, ok), e.Want[field])})
+			out = append(out, playProblem{e.Read, fmt.Sprintf("read %s %v: %s is %s, want %s", e.Read, e.Sel, field, playShow(have, ok), e.Want[field])})
 		}
 	}
 	return out
 }
 
-func show(v any, ok bool) string {
+func playShow(v any, ok bool) string {
 	if !ok {
 		return "not read"
 	}
@@ -97,7 +100,7 @@ func show(v any, ok bool) string {
 	return string(b)
 }
 
-// sameJSON says whether the value, written as JSON, is the wanted one.
+// sameJSONValue says whether the value, written as JSON, is the wanted one.
 func sameJSONValue(have any, want json.RawMessage) bool {
 	b, err := json.Marshal(have)
 	if err != nil {
@@ -116,18 +119,18 @@ func selString(sel map[string]any, key string) string {
 }
 
 // combatant is a combatant of the combat as the master reads it.
-func (p *play) combatant(label string) *playv1.Combatant {
+func (p *playRun) combatant(label string) *playv1.Combatant {
 	id := p.id(label)
 	for _, c := range p.encounter().GetCombatants() {
 		if c.GetId() == id {
 			return c
 		}
 	}
-	fail("no combatant %q in the combat", label)
+	playFail("no combatant %q in the combat", label)
 	return nil
 }
 
-func readResult(p *play, _ map[string]any) observed {
+func readResult(p *playRun, _ map[string]any) observed {
 	if p.actErr == nil {
 		return observed{"value": "accepted"}
 	}
@@ -166,8 +169,8 @@ func blockedMember(d *connect.ErrorDetail) string {
 	return strings.ToLower(member)
 }
 
-func readAttacksLeft(p *play, sel map[string]any) observed {
-	res := call(p, p.master.combat.GetTurnOptions, &playv1.GetTurnOptionsRequest{
+func readAttacksLeft(p *playRun, sel map[string]any) observed {
+	res := playCall(p, p.master.combat.GetTurnOptions, &playv1.GetTurnOptionsRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(selString(sel, "who")),
 	})
 	return observed{"value": int(res.GetOptions().GetEconomy().GetAttacksLeft())}
@@ -180,15 +183,15 @@ var economyFlags = map[string]func(*playv1.Combatant) bool{
 	"object_interaction": (*playv1.Combatant).GetObjectInteractionUsed,
 }
 
-func readEconomy(p *play, sel map[string]any) observed {
+func readEconomy(p *playRun, sel map[string]any) observed {
 	flag, ok := economyFlags[selString(sel, "which")]
 	if !ok {
-		fail("the runner does not read economy %q", selString(sel, "which"))
+		playFail("the runner does not read economy %q", selString(sel, "which"))
 	}
 	return observed{"value": flag(p.combatant(selString(sel, "who")))}
 }
 
-func readConditions(p *play, sel map[string]any) observed {
+func readConditions(p *playRun, sel map[string]any) observed {
 	keys := slices.Clone(p.combatant(selString(sel, "who")).GetConditions())
 	slices.Sort(keys)
 	if keys == nil {
@@ -203,10 +206,10 @@ var movementFields = map[string]func(*playv1.Combatant) int32{
 	"speed": (*playv1.Combatant).GetSpeedDft,
 }
 
-func readMovement(p *play, sel map[string]any) observed {
+func readMovement(p *playRun, sel map[string]any) observed {
 	field, ok := movementFields[selString(sel, "which")]
 	if !ok {
-		fail("the runner does not read movement %q", selString(sel, "which"))
+		playFail("the runner does not read movement %q", selString(sel, "which"))
 	}
 	return observed{"value": int(field(p.combatant(selString(sel, "who"))))}
 }
@@ -217,17 +220,20 @@ func enumWord(e fmt.Stringer, prefix string) string {
 }
 
 // readRoll reads the attack roll the act made, from the response of the call.
-func readRoll(p *play, sel map[string]any) observed {
+func readRoll(p *playRun, sel map[string]any) observed {
 	if kind := selString(sel, "kind"); kind != "attack" {
-		fail("the runner does not read a roll of kind %q", kind)
+		playFail("the runner does not read a roll of kind %q", kind)
 	}
 	index, _ := sel["index"].(float64)
+	if index < 0 {
+		playFail("the roll index %d is below 0", int(index))
+	}
 	if int(index) >= len(p.rolls) {
-		fail("the act made %d attack rolls, none is number %d", len(p.rolls), int(index))
+		playFail("the act made %d attack rolls, none is number %d", len(p.rolls), int(index))
 	}
 	r := p.rolls[int(index)]
 	if who := selString(sel, "who"); r.GetAttackerId() != p.id(who) {
-		fail("the attack roll %d is not %s's", int(index), who)
+		playFail("the attack roll %d is not %s's", int(index), who)
 	}
 	d := r.GetD20()
 	return observed{
@@ -236,24 +242,54 @@ func readRoll(p *play, sel map[string]any) observed {
 	}
 }
 
-// damageOf is the last damage line of the combat log against the target, as the master reads it.
-func (p *play) damageOf(target string) *playv1.CombatLogDamage {
-	log := call(p, p.master.combat.ListCombatLog, &playv1.ListCombatLogRequest{CampaignId: p.camp, EncounterId: p.encID})
-	var found *playv1.CombatLogDamage
+// logEntries are the entries of the combat log as the master reads it.
+func (p *playRun) logEntries() []*playv1.CombatLogEntry {
+	log := playCall(p, p.master.combat.ListCombatLog, &playv1.ListCombatLogRequest{CampaignId: p.camp, EncounterId: p.encID})
+	var out []*playv1.CombatLogEntry
 	for _, round := range log.GetRounds() {
-		for _, e := range round.GetEntries() {
-			if d := e.GetDamage(); d != nil && !d.GetHealing() && e.GetTargetLabel() == target {
-				found = d
-			}
+		out = append(out, round.GetEntries()...)
+	}
+	return out
+}
+
+// markLog remembers the log entries that exist before the act.
+func (p *playRun) markLog() {
+	p.logSeen = map[string]bool{}
+	if p.encID == "" {
+		return
+	}
+	for _, e := range p.logEntries() {
+		p.logSeen[e.GetId()] = true
+	}
+}
+
+// actEntries are the log entries the act made, oldest first.
+func (p *playRun) actEntries() []*playv1.CombatLogEntry {
+	var out []*playv1.CombatLogEntry
+	for _, e := range p.logEntries() {
+		if !p.logSeen[e.GetId()] {
+			out = append(out, e)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *playv1.CombatLogEntry) int { return a.GetAt().AsTime().Compare(b.GetAt().AsTime()) })
+	return out
+}
+
+// damageOf is the last damage line against the target that the act made.
+func (p *playRun) damageOf(target string) *playv1.CombatLogDamage {
+	var found *playv1.CombatLogDamage
+	for _, e := range p.actEntries() {
+		if d := e.GetDamage(); d != nil && !d.GetHealing() && e.GetTargetLabel() == target {
+			found = d
 		}
 	}
 	if found == nil {
-		fail("the combat log holds no damage to %s", target)
+		playFail("the act made no damage to %s in the combat log", target)
 	}
 	return found
 }
 
-func readDamage(p *play, sel map[string]any) observed {
+func readDamage(p *playRun, sel map[string]any) observed {
 	d := p.damageOf(selString(sel, "target"))
 	typ := selString(sel, "type")
 	if typ == "" {
@@ -274,7 +310,7 @@ func readDamage(p *play, sel map[string]any) observed {
 	case 1:
 		return partOfType(held[0], d.GetSteps(), typ)
 	}
-	fail("%d parts of the damage hold %s: read the damage without a type", len(held), typ)
+	playFail("%d parts of the damage hold %s: read the damage without a type", len(held), typ)
 	return nil
 }
 

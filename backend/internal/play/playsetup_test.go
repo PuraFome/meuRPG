@@ -25,8 +25,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// The setup builder of the play scenarios' runner: it turns the setup of a side into a campaign and, with
-// combat true, a combat that has begun.
+// The setup builder of the play scenarios' runner turns the setup of a side into a campaign.
+// With combat true, it also begins the combat.
 
 const (
 	choiceRounds = 12 // the rounds of the loop that fills the choices a player's sheet may not leave open
@@ -41,7 +41,7 @@ const defaultBackground = "background:acolyte"
 // playFailure is a failure of the scenario's run; fail panics with it and playSide's guard returns it.
 type playFailure struct{ msg string }
 
-func fail(format string, args ...any) { panic(playFailure{fmt.Sprintf(format, args...)}) }
+func playFail(format string, args ...any) { panic(playFailure{fmt.Sprintf(format, args...)}) }
 
 // guard runs f and returns what it failed with.
 func guard(f func()) (err error) {
@@ -58,8 +58,8 @@ func guard(f func()) (err error) {
 	return nil
 }
 
-// play is one side of a scenario in a fresh campaign of the harness.
-type play struct {
+// playRun is one side of a scenario in a fresh campaign of the harness.
+type playRun struct {
 	h       *harness
 	ctx     context.Context
 	side    scenariotest.PlaySide
@@ -71,20 +71,21 @@ type play struct {
 	encID   string
 	ids     map[string]string // the combatant of each label
 	rolls   []*playv1.AttackRoll
+	logSeen map[string]bool // the ids of the log entries before the act
 	actErr  error
 }
 
-// call makes a call that must succeed.
-func call[Q, R any](p *play, rpc func(context.Context, *connect.Request[Q]) (*connect.Response[R], error), req *Q) *R {
+// playCall makes a playCall that must succeed.
+func playCall[Q, R any](p *playRun, rpc func(context.Context, *connect.Request[Q]) (*connect.Response[R], error), req *Q) *R {
 	res, err := rpc(p.ctx, connect.NewRequest(req))
 	if err != nil {
-		fail("%T: %v", req, err)
+		playFail("%T: %v", req, err)
 	}
 	return res.Msg
 }
 
-// upper is a word of a key as an enum member is written: "damage-type:slashing" is "SLASHING".
-func upper(key string) string {
+// playUpper is a word of a key as an enum member is written: "damage-type:slashing" is "SLASHING".
+func playUpper(key string) string {
 	_, word, found := strings.Cut(key, ":")
 	if !found {
 		word = key
@@ -100,7 +101,7 @@ func abilityScores(m map[string]int) *rulesv1.AbilityScores {
 }
 
 // build sets the side's situation up: the campaign, its characters, the map and the combat.
-func (p *play) build() {
+func (p *playRun) build() {
 	s := p.side.Setup
 	p.h.roller.strictReset()
 	p.h.roller.queueDice()
@@ -116,11 +117,11 @@ func (p *play) build() {
 	p.prepareCombatants(s)
 	p.submitInitiatives(s)
 	p.placeCombatants(s)
-	res := call(p, p.master.combat.BeginCombat, &playv1.BeginCombatRequest{CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey()})
+	res := playCall(p, p.master.combat.BeginCombat, &playv1.BeginCombatRequest{CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey()})
 	p.ids = combatantIDs(res.GetEncounter())
 }
 
-func (p *play) startCampaign(s scenariotest.PlaySetup) {
+func (p *playRun) startCampaign(s scenariotest.PlaySetup) {
 	p.master = p.h.newUser("master")
 	p.players = map[string]*user{}
 	var users []*user
@@ -129,27 +130,27 @@ func (p *play) startCampaign(s scenariotest.PlaySetup) {
 		users = append(users, p.players[m.Label])
 	}
 	p.camp = p.h.newCampaign(p.master, "scenario", users...)
-	call(p, p.master.play.StartGameSession, &playv1.StartGameSessionRequest{CampaignId: p.camp})
+	playCall(p, p.master.play.StartGameSession, &playv1.StartGameSessionRequest{CampaignId: p.camp})
 }
 
 // setTableRules changes the rules the scenario names and keeps the others.
-func (p *play) setTableRules(named map[string]any) {
+func (p *playRun) setTableRules(named map[string]any) {
 	if len(named) == 0 {
 		return
 	}
-	rules := call(p, p.master.campaigns.GetTableRules, &campaignsv1.GetTableRulesRequest{CampaignId: p.camp}).GetRules()
+	rules := playCall(p, p.master.campaigns.GetTableRules, &campaignsv1.GetTableRulesRequest{CampaignId: p.camp}).GetRules()
 	m := rules.ProtoReflect()
 	for _, k := range slices.Sorted(maps.Keys(named)) {
 		setRule(m, k, named[k])
 	}
-	call(p, p.master.campaigns.SetTableRules, &campaignsv1.SetTableRulesRequest{CampaignId: p.camp, Rules: rules})
+	playCall(p, p.master.campaigns.SetTableRules, &campaignsv1.SetTableRulesRequest{CampaignId: p.camp, Rules: rules})
 }
 
 // setRule sets one rule of the table: a flag, or the member of an enum named by its lower-case word.
 func setRule(m protoreflect.Message, key string, val any) {
 	fd := m.Descriptor().Fields().ByName(protoreflect.Name(key))
 	if fd == nil {
-		fail("table_rules.%s is no rule of the table", key)
+		playFail("table_rules.%s is no rule of the table", key)
 	}
 	if b, ok := val.(bool); ok {
 		m.Set(fd, protoreflect.ValueOfBool(b))
@@ -163,7 +164,7 @@ func setRule(m protoreflect.Message, key string, val any) {
 			return
 		}
 	}
-	fail("table_rules.%s has no member %v", key, val)
+	playFail("table_rules.%s has no member %v", key, val)
 }
 
 // rawCharacters is the characters client of a user without the interceptor that fills open choices.
@@ -172,7 +173,7 @@ func (h *harness) rawCharacters(u *user) charactersv1connect.CharacterServiceCli
 	return charactersv1connect.NewCharacterServiceClient(c, h.server.URL)
 }
 
-func (p *play) createCharacters(s scenariotest.PlaySetup) {
+func (p *playRun) createCharacters(s scenariotest.PlaySetup) {
 	p.chars = map[string]*charactersv1.Character{}
 	for _, m := range s.Party {
 		p.chars[m.Label] = p.createMember(m)
@@ -184,12 +185,12 @@ func (p *play) createCharacters(s scenariotest.PlaySetup) {
 	}
 }
 
-func (p *play) createMember(m scenariotest.PartyMember) *charactersv1.Character {
+func (p *playRun) createMember(m scenariotest.PartyMember) *charactersv1.Character {
 	u := p.players[m.Label]
 	raw := p.h.rawCharacters(u)
 	sheet := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: fullSheet(m)}}
 	p.fillChoices(raw, sheet)
-	res := call(p, raw.CreateCharacter, &charactersv1.CreateCharacterRequest{
+	res := playCall(p, raw.CreateCharacter, &charactersv1.CreateCharacterRequest{
 		CampaignId: p.camp, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: m.Label, Sheet: sheet,
 	})
 	return res.GetCharacter()
@@ -259,11 +260,12 @@ func featureChoices(c scenariotest.Choices) []string {
 	return out
 }
 
-// fillChoices takes the defaults for the choices the server refuses when open: the first option, in the
-// order the choice lists them, with no reason against it. The advisory choices stay open.
-func (p *play) fillChoices(raw charactersv1connect.CharacterServiceClient, sheet *charactersv1.CharacterSheet) {
+// fillChoices takes the defaults for the choices the server refuses when open.
+// A default is the first option, in the order the choice lists them, with no reason against it.
+// The advisory choices stay open.
+func (p *playRun) fillChoices(raw charactersv1connect.CharacterServiceClient, sheet *charactersv1.CharacterSheet) {
 	for range choiceRounds {
-		res := call(p, raw.PreviewChoices, &charactersv1.PreviewChoicesRequest{
+		res := playCall(p, raw.PreviewChoices, &charactersv1.PreviewChoicesRequest{
 			CampaignId: p.camp, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Sheet: sheet,
 		})
 		if !takeDefaults(res.GetGroups(), sheet.GetFull()) {
@@ -301,7 +303,7 @@ func takeFirstOptions(ch *charactersv1.Choice, full *charactersv1.FullSheet) boo
 	return taken
 }
 
-func (p *play) createBasic(c scenariotest.Creature) *charactersv1.Character {
+func (p *playRun) createBasic(c scenariotest.Creature) *charactersv1.Character {
 	b := c.Basic
 	size := b.Size
 	if size == "" {
@@ -314,7 +316,7 @@ func (p *play) createBasic(c scenariotest.Creature) *charactersv1.Character {
 	for _, a := range b.Attacks {
 		sheet.Attacks = append(sheet.Attacks, basicAttack(a))
 	}
-	res := call(p, p.master.characters.CreateCharacter, &charactersv1.CreateCharacterRequest{
+	res := playCall(p, p.master.characters.CreateCharacter, &charactersv1.CreateCharacterRequest{
 		CampaignId: p.camp, Kind: charactersv1.CharacterKind_CHARACTER_KIND_MINION, Name: c.Label,
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Basic{Basic: sheet}},
 	})
@@ -324,25 +326,39 @@ func (p *play) createBasic(c scenariotest.Creature) *charactersv1.Character {
 func basicAttack(a scenariotest.BasicAttack) *charactersv1.BasicAttack {
 	var count, sides int32
 	if _, err := fmt.Sscanf(a.Dice, "%dd%d", &count, &sides); err != nil {
-		fail("attack %s: dice %q: %v", a.Name, a.Dice, err)
+		playFail("attack %s: dice %q: %v", a.Name, a.Dice, err)
 	}
 	return &charactersv1.BasicAttack{
 		Name: a.Name, AttackBonus: int32(a.Bonus), DamageDiceCount: count, DamageDiceSides: sides, DamageBonus: int32(a.DamageBonus),
-		DamageType: charactersv1.DamageType(charactersv1.DamageType_value["DAMAGE_TYPE_"+upper(a.Type)]), RangeFt: int32(a.RangeFt),
+		DamageType: charactersv1.DamageType(charactersv1.DamageType_value["DAMAGE_TYPE_"+playUpper(a.Type)]), RangeFt: int32(a.RangeFt),
 	}
 }
 
-// buildOutside finishes a setup with no combat: only the vitals are set.
-func (p *play) buildOutside(s scenariotest.PlaySetup) {
+// buildOutside finishes a setup with no combat: the vitals are set and each condition is an effect until dismissed.
+func (p *playRun) buildOutside(s scenariotest.PlaySetup) {
 	for _, m := range s.Party {
-		if len(m.Conditions) > 0 {
-			fail("the runner does not set conditions outside a combat")
-		}
 		p.setVitals(m)
 	}
+	p.addConditionEffects(s.Party)
 }
 
-func (p *play) buildMap(m *scenariotest.PlayMap) {
+// addConditionEffects adds each condition key once, to every character that has it.
+func (p *playRun) addConditionEffects(party []scenariotest.PartyMember) {
+	holders := map[string][]string{}
+	for _, m := range party {
+		for _, key := range m.Conditions {
+			holders[key] = append(holders[key], p.chars[m.Label].GetId())
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(holders)) {
+		playCall(p, p.master.lasting.AddCharacterEffect, &playv1.AddCharacterEffectRequest{
+			CampaignId: p.camp, IdempotencyKey: newKey(), CharacterIds: holders[key], CatalogKey: key,
+			DurationKind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_DISMISSED,
+		})
+	}
+}
+
+func (p *playRun) buildMap(m *scenariotest.PlayMap) {
 	if m == nil {
 		return
 	}
@@ -353,16 +369,16 @@ func (p *play) buildMap(m *scenariotest.PlayMap) {
 	p.setFog(m)
 	for _, l := range m.Lights {
 		x, y := p.center(l.At)
-		call(p, p.h.mapsAs(p.master).CreateMapPoint, &mapsv1.CreateMapPointRequest{
+		playCall(p, p.h.mapsAs(p.master).CreateMapPoint, &mapsv1.CreateMapPointRequest{
 			CampaignId: p.camp, MapId: p.mapID, Kind: mapsv1.MapPointKind_MAP_POINT_KIND_LIGHT, Name: "light", XBp: x, YBp: y,
 			Light: &mapsv1.LightSpec{BrightFt: int32(l.BrightFt), DimFt: int32(l.DimFt)}, IdempotencyKey: newKey(),
 		})
 	}
-	call(p, p.master.play.SetCurrentMap, &playv1.SetCurrentMapRequest{CampaignId: p.camp, MapId: p.mapID})
+	playCall(p, p.master.play.SetCurrentMap, &playv1.SetCurrentMapRequest{CampaignId: p.camp, MapId: p.mapID})
 }
 
 // center is a square's center in basis points, as a map token wants it.
-func (p *play) center(sq [2]int) (x, y int32) {
+func (p *playRun) center(sq [2]int) (x, y int32) {
 	m := p.side.Setup.Map
 	xBP, yBP := grid.Grid{Columns: m.Columns, Rows: m.Rows}.CenterOf(grid.Square{Col: sq[0], Row: sq[1]})
 	return int32(xBP), int32(yBP) //nolint:gosec // G115: at most 10000
@@ -375,17 +391,12 @@ type layerPaint struct {
 	squares [][2]int
 }
 
-const (
-	coverHalf     = 1
-	coverThreeQtr = 2
-	surfaceWater  = 1
-	surfaceClimb  = 2
-)
-
 var (
-	coverValues   = map[string]int32{"half": coverHalf, "three_quarters": coverThreeQtr}
-	surfaceValues = map[string]int32{"water": surfaceWater, "climbable": surfaceClimb}
-	lightValues   = map[string]int32{"dark": 1, "dim": 2, "bright": 3}
+	coverValues   = map[string]int32{"half": int32(grid.CoverHalf), "three_quarters": int32(grid.CoverThreeQuarters)}
+	surfaceValues = map[string]int32{"water": int32(grid.SurfaceWater), "climbable": int32(grid.SurfaceClimb)}
+	lightValues   = map[string]int32{
+		"dark": int32(mapsv1.LightLevel_LIGHT_LEVEL_DARK), "dim": int32(mapsv1.LightLevel_LIGHT_LEVEL_DIM), "bright": int32(mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT),
+	}
 )
 
 // mapPaints lists what the map's layers paint.
@@ -413,7 +424,7 @@ func mapPaints(m *scenariotest.PlayMap) []layerPaint {
 	return out
 }
 
-func (p *play) paint(l layerPaint) {
+func (p *playRun) paint(l layerPaint) {
 	if len(l.squares) == 0 {
 		return
 	}
@@ -421,11 +432,11 @@ func (p *play) paint(l layerPaint) {
 	for _, sq := range l.squares {
 		req.Squares = append(req.Squares, &mapsv1.MapSquare{Col: int32(sq[0]), Row: int32(sq[1])})
 	}
-	call(p, p.h.mapsAs(p.master).PaintMapCells, req)
+	playCall(p, p.h.mapsAs(p.master).PaintMapCells, req)
 }
 
 // setFog sets what the map's fog and base light say; a map that says nothing of them keeps the maps' own.
-func (p *play) setFog(m *scenariotest.PlayMap) {
+func (p *playRun) setFog(m *scenariotest.PlayMap) {
 	if m.Fog == nil && m.Light == nil {
 		return
 	}
@@ -437,7 +448,7 @@ func (p *play) setFog(m *scenariotest.PlayMap) {
 	if m.Light != nil && m.Light.Base != "" {
 		base = mapsv1.LightLevel(lightValues[m.Light.Base])
 	}
-	call(p, p.h.mapsAs(p.master).SetMapFog, &mapsv1.SetMapFogRequest{CampaignId: p.camp, MapId: p.mapID, FogEnabled: &on, BaseLight: &base, GroupVision: &group})
+	playCall(p, p.h.mapsAs(p.master).SetMapFog, &mapsv1.SetMapFogRequest{CampaignId: p.camp, MapId: p.mapID, FogEnabled: &on, BaseLight: &base, GroupVision: &group})
 }
 
 // monsterGroups splits the bestiary creatures: the first entry of each key goes in the start, the others join later.
@@ -456,7 +467,7 @@ func monsterGroups(creatures []scenariotest.Creature) (first, later []scenariote
 	return first, later
 }
 
-func (p *play) startEncounter(s scenariotest.PlaySetup) {
+func (p *playRun) startEncounter(s scenariotest.PlaySetup) {
 	first, later := monsterGroups(s.Creatures)
 	req := &playv1.StartEncounterRequest{
 		CampaignId: p.camp, IdempotencyKey: newKey(), Name: "Scenario", MonsterHitPoints: playv1.MonsterHitPoints_MONSTER_HIT_POINTS_AVERAGE,
@@ -477,11 +488,11 @@ func (p *play) startEncounter(s scenariotest.PlaySetup) {
 		req.Monsters = append(req.Monsters, &playv1.MonsterGroup{CreatureKey: c.Monster, Count: 1, Name: c.Label})
 	}
 	p.queueInitiativeDice(len(s.Creatures) - monstersOf(s.Creatures) + len(first))
-	e := call(p, p.master.combat.StartEncounter, req).GetEncounter()
+	e := playCall(p, p.master.combat.StartEncounter, req).GetEncounter()
 	p.encID, p.ids = e.GetId(), combatantIDs(e)
 	for _, c := range later {
 		p.queueInitiativeDice(1)
-		call(p, p.master.combat.AddMonsters, &playv1.AddMonstersRequest{
+		playCall(p, p.master.combat.AddMonsters, &playv1.AddMonstersRequest{
 			CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), CreatureKey: c.Monster, Count: 1, Name: c.Label,
 			HitPoints: playv1.MonsterHitPoints_MONSTER_HIT_POINTS_AVERAGE, Hidden: proto.Bool(c.Hidden),
 		})
@@ -503,16 +514,16 @@ func monstersOf(creatures []scenariotest.Creature) int {
 }
 
 // queueInitiativeDice queues the d20 each creature that joins rolls for its initiative: the app sets it again.
-func (p *play) queueInitiativeDice(n int) {
+func (p *playRun) queueInitiativeDice(n int) {
 	for range n {
 		p.h.roller.queueDice(scriptedDie{sides: initiativeD, face: 10})
 	}
 }
 
 // checkSetupDice fails when the dice of the runner's own setup were not all rolled, or others were.
-func (p *play) checkSetupDice() {
+func (p *playRun) checkSetupDice() {
 	if problems := p.h.roller.strictProblems(); len(problems) > 0 {
-		fail("the setup's own dice: %s", strings.Join(problems, "; "))
+		playFail("the setup's own dice: %s", strings.Join(problems, "; "))
 	}
 }
 
@@ -525,24 +536,24 @@ func combatantIDs(e *playv1.Encounter) map[string]string {
 }
 
 // encounter is the combat as the master reads it.
-func (p *play) encounter() *playv1.Encounter {
-	return call(p, p.master.combat.GetEncounter, &playv1.GetEncounterRequest{CampaignId: p.camp}).GetEncounter()
+func (p *playRun) encounter() *playv1.Encounter {
+	return playCall(p, p.master.combat.GetEncounter, &playv1.GetEncounterRequest{CampaignId: p.camp}).GetEncounter()
 }
 
 // id is the combatant of a label.
-func (p *play) id(label string) string {
+func (p *playRun) id(label string) string {
 	id, ok := p.ids[label]
 	if !ok {
-		fail("no combatant %q in the combat", label)
+		playFail("no combatant %q in the combat", label)
 	}
 	return id
 }
 
 // prepareCombatants does what differs from the start, in the order of a setup, before the initiatives.
-func (p *play) prepareCombatants(s scenariotest.PlaySetup) {
+func (p *playRun) prepareCombatants(s scenariotest.PlaySetup) {
 	for _, c := range s.Creatures {
 		if c.Side == "party" {
-			call(p, p.master.combat.SetCombatantSide, &playv1.SetCombatantSideRequest{
+			playCall(p, p.master.combat.SetCombatantSide, &playv1.SetCombatantSideRequest{
 				CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(c.Label), IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY,
 			})
 		}
@@ -551,7 +562,7 @@ func (p *play) prepareCombatants(s scenariotest.PlaySetup) {
 		p.setConditions(m)
 	}
 	for _, label := range s.Surprised {
-		call(p, p.master.contests.SetSurprised, &playv1.SetSurprisedRequest{
+		playCall(p, p.master.contests.SetSurprised, &playv1.SetSurprisedRequest{
 			CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), CombatantId: p.id(label), Surprised: true,
 		})
 	}
@@ -562,26 +573,26 @@ func (p *play) prepareCombatants(s scenariotest.PlaySetup) {
 	}
 }
 
-func (p *play) hideFirstMonsters(first []scenariotest.Creature) {
+func (p *playRun) hideFirstMonsters(first []scenariotest.Creature) {
 	for _, c := range first {
 		if c.Hidden {
-			call(p, p.master.combat.SetCombatantHidden, &playv1.SetCombatantHiddenRequest{
+			playCall(p, p.master.combat.SetCombatantHidden, &playv1.SetCombatantHiddenRequest{
 				CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(c.Label), IdempotencyKey: newKey(), Hidden: true,
 			})
 		}
 	}
 }
 
-func (p *play) setConditions(m scenariotest.PartyMember) {
+func (p *playRun) setConditions(m scenariotest.PartyMember) {
 	if len(m.Conditions) == 0 {
 		return
 	}
-	call(p, p.master.combat.SetCombatantConditions, &playv1.SetCombatantConditionsRequest{
+	playCall(p, p.master.combat.SetCombatantConditions, &playv1.SetCombatantConditionsRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(m.Label), IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: m.Conditions},
 	})
 }
 
-func (p *play) setSunlight(m *scenariotest.PlayMap) {
+func (p *playRun) setSunlight(m *scenariotest.PlayMap) {
 	if m == nil || m.Sunlight == nil {
 		return
 	}
@@ -592,18 +603,18 @@ func (p *play) setSunlight(m *scenariotest.PlayMap) {
 			req.AddSquares = append(req.AddSquares, &playv1.SunlightSquare{Col: int32(sq[0]), Row: int32(sq[1])})
 		}
 	}
-	call(p, p.master.combat.SetSunlight, req)
+	playCall(p, p.master.combat.SetSunlight, req)
 }
 
 // setVitals applies a member's hit points, spent counts and exhaustion with the master's calls.
-func (p *play) setVitals(m scenariotest.PartyMember) {
+func (p *playRun) setVitals(m scenariotest.PartyMember) {
 	if req := vitalsRequest(m); req != nil {
 		req.CampaignId, req.CharacterId, req.IdempotencyKey = p.camp, p.chars[m.Label].GetId(), newKey()
 		req.ExpectedRevision = p.revision(req.CharacterId)
-		call(p, p.master.play.AdjustCharacterVitals, req)
+		playCall(p, p.master.play.AdjustCharacterVitals, req)
 	}
 	if m.Exhaustion > 0 {
-		call(p, p.master.lasting.SetExhaustion, &playv1.SetExhaustionRequest{
+		playCall(p, p.master.lasting.SetExhaustion, &playv1.SetExhaustionRequest{
 			CampaignId: p.camp, IdempotencyKey: newKey(), EncounterId: p.encID, Level: int32(m.Exhaustion),
 			Subject: &playv1.SetExhaustionRequest_CharacterId{CharacterId: p.chars[m.Label].GetId()},
 		})
@@ -653,8 +664,8 @@ func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpe
 }
 
 // revision is the revision of a character's vitals, which an adjustment must name.
-func (p *play) revision(characterID string) *int32 {
-	for _, v := range call(p, p.master.play.GetLiveSession, &playv1.GetLiveSessionRequest{CampaignId: p.camp}).GetVitals() {
+func (p *playRun) revision(characterID string) *int32 {
+	for _, v := range playCall(p, p.master.play.GetLiveSession, &playv1.GetLiveSessionRequest{CampaignId: p.camp}).GetVitals() {
 		if v.GetCharacterId() == characterID {
 			return proto.Int32(v.GetRevision())
 		}
@@ -663,34 +674,34 @@ func (p *play) revision(characterID string) *int32 {
 }
 
 // setLight puts a token under the character's square and gives it the light it carries.
-func (p *play) setLight(m scenariotest.PartyMember) {
+func (p *playRun) setLight(m scenariotest.PartyMember) {
 	if m.Carries == "" {
 		return
 	}
 	x, y := p.center(*m.At)
 	p.h.placeToken(p.mapID, p.chars[m.Label].GetId(), int(x), int(y))
-	call(p, p.h.mapsAs(p.players[m.Label]).SetCarriedLight, &mapsv1.SetCarriedLightRequest{
+	playCall(p, p.h.mapsAs(p.players[m.Label]).SetCarriedLight, &mapsv1.SetCarriedLightRequest{
 		CampaignId: p.camp, MapId: p.mapID, CharacterId: p.chars[m.Label].GetId(), LightKey: m.Carries,
 	})
 }
 
 // submitInitiatives sets each combatant's initiative with a typed face, so that the turns fall in the order.
-func (p *play) submitInitiatives(s scenariotest.PlaySetup) {
+func (p *playRun) submitInitiatives(s scenariotest.PlaySetup) {
 	bonus := map[string]int{}
 	for _, c := range p.encounter().GetCombatants() {
 		bonus[c.GetLabel()] = int(c.GetInitiativeBonus())
 	}
 	faces, err := initiativeFaces(s.Order, bonus, halflingsOf(s))
 	if err != nil {
-		fail("%v", err)
+		playFail("%v", err)
 	}
 	for _, label := range s.Order {
-		res := call(p, p.master.combat.SubmitInitiative, &playv1.SubmitInitiativeRequest{
+		res := playCall(p, p.master.combat.SubmitInitiative, &playv1.SubmitInitiativeRequest{
 			CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(label), IdempotencyKey: newKey(),
 			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: int32(faces[label])},
 		})
 		if res.GetHeldRollOffer() != nil {
-			fail("the initiative of %s opened a held roll", label)
+			playFail("the initiative of %s opened a held roll", label)
 		}
 	}
 }
@@ -703,8 +714,9 @@ func halflingsOf(s scenariotest.PlaySetup) map[string]bool {
 	return out
 }
 
-// initiativeFaces picks, for each label of the order, the highest face whose total is below the one before it,
-// never a 1 for a halfling (that opens a held roll). No such face is a setup error.
+// initiativeFaces picks, for each label of the order, the highest face whose total is below the one before it.
+// A halfling never gets a 1, which opens a held roll.
+// No such face is a setup error.
 func initiativeFaces(order []string, bonus map[string]int, halfling map[string]bool) (map[string]int, error) {
 	prev, faces := math.MaxInt, map[string]int{}
 	for _, label := range order {
@@ -731,7 +743,7 @@ func highestFace(bonus, below int, halfling bool) int {
 }
 
 // placeCombatants puts each combatant on its square, forced, in the setup.
-func (p *play) placeCombatants(s scenariotest.PlaySetup) {
+func (p *playRun) placeCombatants(s scenariotest.PlaySetup) {
 	for _, m := range s.Party {
 		p.place(m.Label, m.At)
 	}
@@ -740,11 +752,11 @@ func (p *play) placeCombatants(s scenariotest.PlaySetup) {
 	}
 }
 
-func (p *play) place(label string, at *[2]int) {
+func (p *playRun) place(label string, at *[2]int) {
 	if at == nil {
 		return
 	}
-	call(p, p.master.combat.MoveCombatant, &playv1.MoveCombatantRequest{
+	playCall(p, p.master.combat.MoveCombatant, &playv1.MoveCombatantRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(label), IdempotencyKey: newKey(),
 		Col: int32(at[0]), Row: int32(at[1]), Forced: true,
 	})

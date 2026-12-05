@@ -7,26 +7,28 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/scenariotest"
 )
 
-// The acts of the play scenarios' runner, by name. An act of a character is made by its player, one of a
-// creature and every master's step by the master. An act the table lacks fails its scenario.
-var playActs = map[string]func(*play, scenariotest.ActArgs){
-	"attack":   (*play).attack,
-	"stand_up": (*play).standUp,
-	"end_turn": (*play).endTurn,
+// The acts of the play scenarios' runner, by name.
+// An act of a character is made by its player.
+// An act of a creature and every master's step is made by the master.
+// An act the table lacks fails its scenario.
+var playActs = map[string]func(*playRun, scenariotest.ActArgs){
+	"attack":   (*playRun).attack,
+	"stand_up": (*playRun).standUp,
+	"end_turn": (*playRun).endTurn,
 }
 
 // runAct plays an act and leaves its result in p.actErr: nil for accepted, the refusal otherwise.
-func (p *play) runAct(a scenariotest.Act) {
+func (p *playRun) runAct(a scenariotest.Act) {
 	act, ok := playActs[a.Name]
 	if !ok {
-		fail("the runner does not play act %s", a.Name)
+		playFail("the runner does not play act %s", a.Name)
 	}
 	p.actErr = nil
 	act(p, a.Args)
 }
 
 // caller is the user an act of a label is made as: the character's player, or the master.
-func (p *play) caller(label string) *user {
+func (p *playRun) caller(label string) *user {
 	if u, ok := p.players[label]; ok {
 		return u
 	}
@@ -34,13 +36,13 @@ func (p *play) caller(label string) *user {
 }
 
 // refused records the result of a call and says whether it was a refusal.
-func (p *play) refused(err error) bool {
+func (p *playRun) refused(err error) bool {
 	p.actErr = err
 	return err != nil
 }
 
 // attack rolls the attack in the app, then the damage of a hit and, for a character's target, its landing.
-func (p *play) attack(a scenariotest.ActArgs) {
+func (p *playRun) attack(a scenariotest.ActArgs) {
 	u := p.caller(a.Who)
 	req := &playv1.RollAttackRequest{
 		CampaignId: p.camp, EncounterId: p.encID, AttackerId: p.id(a.Who), AttackKey: a.Weapon, TargetId: p.id(a.Target),
@@ -48,7 +50,7 @@ func (p *play) attack(a scenariotest.ActArgs) {
 		AsReaction: a.AsReaction || a.AnswersOffer != "", ModeReason: a.Reason,
 	}
 	if a.RollMode != "" {
-		req.RollMode = playv1.RollMode(playv1.RollMode_value["ROLL_MODE_"+upper(a.RollMode)])
+		req.RollMode = playv1.RollMode(playv1.RollMode_value["ROLL_MODE_"+playUpper(a.RollMode)])
 	}
 	if a.AnswersOffer != "" {
 		req.OpportunityOfferId = p.offerID(a.AnswersOffer, a.Who)
@@ -57,26 +59,37 @@ func (p *play) attack(a scenariotest.ActArgs) {
 	if p.refused(err) {
 		return
 	}
-	p.rolls = append(p.rolls, res.Msg.GetRoll())
-	p.declineHeld(res.Msg.GetHeldRollOffer())
-	if pd := res.Msg.GetPendingDamage(); pd != nil {
+	resp := p.declineHeld(res.Msg.GetHeldRollOffer(), res.Msg)
+	p.rolls = append(p.rolls, resp.GetRoll())
+	if pd := resp.GetPendingDamage(); pd != nil {
+		p.declineReaction(a.Target, pd)
 		p.rollDamage(u, a, pd)
 	}
 }
 
+// declineReaction answers a hit that waits for the target's reaction with no.
+func (p *playRun) declineReaction(target string, pd *playv1.PendingDamage) {
+	if pd.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_REACTION {
+		return
+	}
+	playCall(p, p.caller(target).combat.DeclineReaction, &playv1.DeclineReactionRequest{
+		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: pd.GetId(), IdempotencyKey: newKey(),
+	})
+}
+
 // offerID is the opportunity offer the mover's move made to the reactor.
-func (p *play) offerID(mover, reactor string) string {
+func (p *playRun) offerID(mover, reactor string) string {
 	for _, o := range p.encounter().GetOpportunityOffers() {
 		if o.GetMoverLabel() == mover && o.GetReactorLabel() == reactor {
 			return o.GetId()
 		}
 	}
-	fail("no opportunity offer of %s to %s", mover, reactor)
+	playFail("no opportunity offer of %s to %s", mover, reactor)
 	return ""
 }
 
 // rollDamage rolls the damage of a hit with the scenario's extras alone, and applies a damage that waits for the master.
-func (p *play) rollDamage(u *user, a scenariotest.ActArgs, pd *playv1.PendingDamage) {
+func (p *playRun) rollDamage(u *user, a scenariotest.ActArgs, pd *playv1.PendingDamage) {
 	req := &playv1.RollDamageRequest{
 		CampaignId: p.camp, EncounterId: p.encID, PendingDamageId: pd.GetId(), IdempotencyKey: newKey(),
 		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}, ExtrasChosen: true, SelectedExtras: selectedExtras(a.Extras),
@@ -105,14 +118,19 @@ func selectedExtras(extras []scenariotest.Extra) []*playv1.SelectedExtra {
 	return out
 }
 
-// declineHeld answers every held roll question with no.
-func (p *play) declineHeld(offer *playv1.HeldRollOffer) {
+// declineHeld answers every held roll question with no and returns the attack the last answer gave, or the one given.
+func (p *playRun) declineHeld(offer *playv1.HeldRollOffer, attack *playv1.RollAttackResponse) *playv1.RollAttackResponse {
 	for offer != nil {
 		p.h.afterThePlayersChance()
 		req := &playv1.AnswerHeldRollRequest{CampaignId: p.camp, HoldId: offer.GetHoldId(), IdempotencyKey: newKey()}
 		declineInto(req, offer)
-		offer = call(p, p.master.resource.AnswerHeldRoll, req).GetNext()
+		answer := playCall(p, p.master.resource.AnswerHeldRoll, req)
+		if r := answer.GetAttack(); r != nil {
+			attack = r
+		}
+		offer = answer.GetNext()
 	}
+	return attack
 }
 
 // declineInto sets the answer that uses nothing, for the question of the offer.
@@ -137,17 +155,17 @@ func declineInto(req *playv1.AnswerHeldRollRequest, offer *playv1.HeldRollOffer)
 		req.Answer = &playv1.AnswerHeldRollRequest_CuttingWords{CuttingWords: &playv1.CuttingWordsAnswer{}}
 		return
 	}
-	fail("the runner cannot decline the held roll %v", offer.GetKind())
+	playFail("the runner cannot decline the held roll %v", offer.GetKind())
 }
 
-func (p *play) standUp(a scenariotest.ActArgs) {
+func (p *playRun) standUp(a scenariotest.ActArgs) {
 	_, err := p.caller(a.Who).combat.StandUp(p.ctx, connect.NewRequest(&playv1.StandUpRequest{
 		CampaignId: p.camp, EncounterId: p.encID, CombatantId: p.id(a.Who), IdempotencyKey: newKey(),
 	}))
 	p.refused(err)
 }
 
-func (p *play) endTurn(a scenariotest.ActArgs) {
+func (p *playRun) endTurn(a scenariotest.ActArgs) {
 	_, err := p.caller(a.Who).combat.EndTurn(p.ctx, connect.NewRequest(&playv1.EndTurnRequest{
 		CampaignId: p.camp, EncounterId: p.encID, IdempotencyKey: newKey(), ExpectedCombatantId: p.id(a.Who),
 	}))

@@ -14,9 +14,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// The play scenarios (testdata/scenarios, one folder for each family) are played on the real services: each
-// scenario plays its case and then its contrast, each in a fresh campaign of one harness, and every read the
-// scenario lists is compared with the app's answer. The dice are strict: the scenario lists every die.
+// The play scenarios (testdata/scenarios, one folder for each family) are played on the real services.
+// Each scenario plays its case and then its contrast, each in a fresh campaign of one harness.
+// Every read the scenario lists is compared with the app's answer.
+// The dice are strict: the scenario lists every die.
 
 const playScenarioDir = "testdata/scenarios"
 
@@ -40,6 +41,9 @@ func runPlayFamily(t *testing.T, family string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, problem := range unknownExclusions(family, files) {
+		t.Error(problem)
+	}
 	content, err := testRules()
 	if err != nil {
 		t.Fatalf("rules.LoadSRD() error = %v", err)
@@ -50,6 +54,23 @@ func runPlayFamily(t *testing.T, family string) {
 			runPlayFile(t, content, family, f)
 		})
 	}
+}
+
+// unknownExclusions lists the excluded keys of the family that name no scenario of its files.
+func unknownExclusions(family string, files []scenariotest.PlayFile) []string {
+	known := map[string]bool{}
+	for _, f := range files {
+		for _, sc := range f.Scenarios {
+			known[family+"/"+sc.Name] = true
+		}
+	}
+	var out []string
+	for _, key := range slices.Sorted(maps.Keys(playExcluded)) {
+		if strings.HasPrefix(key, family+"/") && !known[key] {
+			out = append(out, "playExcluded names "+key+", which is no scenario of the family")
+		}
+	}
+	return out
 }
 
 // runPlayFile plays the scenarios of a file in parallel, then the file's proof.
@@ -89,28 +110,29 @@ func runPlayScenario(t *testing.T, content *rules.Content, sc scenariotest.PlayS
 }
 
 // playSide plays one side in a fresh campaign and returns what did not hold.
-func playSide(t *testing.T, h *harness, side scenariotest.PlaySide) (problems []problem, err error) {
-	p := &play{h: h, ctx: t.Context(), side: side}
+func playSide(t *testing.T, h *harness, side scenariotest.PlaySide) (problems []playProblem, err error) {
+	p := &playRun{h: h, ctx: t.Context(), side: side}
 	err = guard(func() { problems = p.run() })
 	return problems, err
 }
 
-func (p *play) run() []problem {
+func (p *playRun) run() []playProblem {
 	p.build()
 	p.checkSetupDice()
 	p.h.roller.queueDice(scriptedDice(p.side.Dice)...)
 	for _, step := range p.side.Before {
 		p.runAct(step)
 		if p.actErr != nil {
-			fail("the step %s of before was refused: %v", step.Name, p.actErr)
+			playFail("the step %s of before was refused: %v", step.Name, p.actErr)
 		}
 	}
 	p.rolls = nil
+	p.markLog()
 	before := p.readsBefore(p.side.Expect)
 	p.runAct(p.side.Act)
 	problems := p.compare(p.side.Expect, before)
 	for _, s := range p.h.roller.strictProblems() {
-		problems = append(problems, problem{"dice", "dice: " + s})
+		problems = append(problems, playProblem{"dice", "dice: " + s})
 	}
 	return problems
 }
@@ -162,7 +184,8 @@ func proofText(moved []string) string {
 	return "proof: removal (moved: " + strings.Join(moved, ", ") + ")"
 }
 
-// holdsEffectsOf says whether the content has effects or resistances of the key to remove; it says yes when it cannot tell.
+// holdsEffectsOf says whether the content has effects or resistances of the key to remove.
+// It says yes when it cannot tell.
 func holdsEffectsOf(c *rules.Content, key string) bool {
 	inner := reflect.ValueOf(c).Elem().FieldByName("c")
 	if !inner.IsValid() || inner.Kind() != reflect.Pointer || inner.IsNil() {

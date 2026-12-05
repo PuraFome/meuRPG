@@ -1,6 +1,7 @@
 package scenariotest
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -176,6 +177,8 @@ func TestPlayRefusesBadInput(t *testing.T) {
 		{"bad cover", playFile(strings.Replace(goodSetup(), `"map":"open"`, `"map":{"columns":20,"rows":10,"cover":[{"at":[1,1],"degree":"full"}]}`, 1), ``), "cover degree"},
 		{"bad lamp", playFile(strings.Replace(goodSetup(), `"map":"open"`, `"map":{"columns":20,"rows":10,"lights":[{"at":[1,1],"bright_ft":0,"dim_ft":0}]}`, 1), ``), "has a radius"},
 		{"bad table rule", playFile(strings.Replace(goodSetup(), `"combat":true`, `"combat":true,"table_rules":{"critical":"triple"}`, 1), ``), "table_rules.critical"},
+		{"read names a stranger", strings.Replace(playFile(goodSetup(), ``), `"read":"result","value":"accepted"`, `"read":"hit_points","who":"ghost","which":"current","value":1`, 1), "read hit_points names"},
+		{"hit die of seven sides", playFile(partyWith(`,"spent":{"hit_dice":{"d7":1}}`), ``), "hit_dice key"},
 		{"unknown act", strings.Replace(playFile(goodSetup(), ``), `"end_turn"`, `"dance"`, 1), "no act of the vocabulary"},
 		{"act with two keys", strings.Replace(playFile(goodSetup(), ``), `"act":{"end_turn":{"who":"hero"}}`, `"act":{"end_turn":{},"undo":{}}`, 1), "one key"},
 		{"act with unknown input", strings.Replace(playFile(goodSetup(), ``), `"who":"hero"`, `"whom":"hero"`, 1), "unknown field"},
@@ -238,5 +241,26 @@ func TestPlayActInputs(t *testing.T) {
 	}
 	if e := s.Case.Expect[1]; e.Sel["kind"] != "attack" || e.Sel["index"] != float64(1) || string(e.Want["faces"]) != "[3]" {
 		t.Errorf("expect: %+v", e)
+	}
+}
+
+func TestPlayExpectsDiffer(t *testing.T) {
+	t.Parallel()
+	read := func(who, want string) PlayExpect {
+		return PlayExpect{Read: "hit_points", Sel: map[string]any{"who": who}, Want: map[string]json.RawMessage{"value": json.RawMessage(want)}}
+	}
+	tests := []struct {
+		name       string
+		base, over []PlayExpect
+		want       bool
+	}{
+		{"the same read with the same value", []PlayExpect{read("a", "1")}, []PlayExpect{read("a", "1")}, false},
+		{"the same read with another value", []PlayExpect{read("a", "1")}, []PlayExpect{read("a", "2")}, true},
+		{"a read the case lacks", []PlayExpect{read("a", "1")}, []PlayExpect{read("a", "1"), read("b", "1")}, true},
+	}
+	for _, tc := range tests {
+		if got := expectsDiffer(tc.base, tc.over); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
