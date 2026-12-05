@@ -12,6 +12,16 @@ import (
 	"unicode/utf8"
 )
 
+const (
+	maxPartyLabel   = 36
+	maxMonsterLabel = 30
+	maxPactSlots    = 9
+	maxAttackDice   = 20
+	// OpenMapColumns and OpenMapRows are the grid of the "open" map shorthand.
+	OpenMapColumns = 20
+	OpenMapRows    = 10
+)
+
 // PlaySetup is the situation of a play scenario.
 type PlaySetup struct {
 	Combat     *bool          `json:"combat"`
@@ -129,6 +139,7 @@ var (
 		"hidden_area_hits": {"reveal", "keep_hidden", "ask"},
 	}
 	playBoolRules = []string{"feats_allowed", "show_save_dc"}
+	hitDice       = []string{"d6", "d8", "d10", "d12"}
 	diceForm      = regexp.MustCompile(`^([0-9]+)d([0-9]+)$`)
 )
 
@@ -149,7 +160,7 @@ func oneOf(what, v string, set []string) error {
 // validatePlaySide checks one side: its act, its setup and the labels its acts name.
 func validatePlaySide(s PlaySide) error {
 	if s.Act.Name == "" {
-		return errNoAct()
+		return errors.New("no act")
 	}
 	if err := validatePlaySetup(s.Setup); err != nil {
 		return fmt.Errorf("setup: %w", err)
@@ -163,6 +174,9 @@ func validatePlaySide(s PlaySide) error {
 	}
 	if err := checkActLabels([]Act{s.Act}, known); err != nil {
 		return fmt.Errorf("act: %w", err)
+	}
+	if err := checkExpectLabels(s.Expect, known); err != nil {
+		return fmt.Errorf("expect: %w", err)
 	}
 	return nil
 }
@@ -227,12 +241,12 @@ func checkLabels(s PlaySetup) error {
 		seen[l] = true
 	}
 	for _, m := range s.Party {
-		err = errors.Join(err, checkLabelLength(m.Label, 36))
+		err = errors.Join(err, checkLabelLength(m.Label, maxPartyLabel))
 	}
 	for _, c := range s.Creatures {
-		limit := 36
+		limit := maxPartyLabel
 		if c.Monster != "" {
-			limit = 30
+			limit = maxMonsterLabel
 		}
 		err = errors.Join(err, checkLabelLength(c.Label, limit))
 	}
@@ -346,7 +360,7 @@ func checkSpent(s *PlaySpent) error {
 	if s == nil {
 		return nil
 	}
-	err := inRange("pact_slots", s.PactSlots, 0, 9)
+	err := inRange("pact_slots", s.PactSlots, 0, maxPactSlots)
 	for k, n := range s.SpellSlots {
 		if l, e := strconv.Atoi(k); e != nil || l < 1 || l > 9 {
 			err = errors.Join(err, fmt.Errorf("spell_slots key %q is a level from 1 to 9", k))
@@ -359,8 +373,8 @@ func checkSpent(s *PlaySpent) error {
 		}
 	}
 	for k := range s.HitDice {
-		if !strings.HasPrefix(k, "d") {
-			err = errors.Join(err, fmt.Errorf("hit_dice key %q is a die such as d10", k))
+		if !slices.Contains(hitDice, k) {
+			err = errors.Join(err, fmt.Errorf("hit_dice key %q is one of %s", k, strings.Join(hitDice, ", ")))
 		}
 	}
 	return err
@@ -418,7 +432,7 @@ func checkDice(s string) error {
 	}
 	n, _ := strconv.Atoi(m[1])
 	sides, _ := strconv.Atoi(m[2])
-	if n < 1 || n > 20 || !slices.Contains([]int{4, 6, 8, 10, 12}, sides) {
+	if n < 1 || n > maxAttackDice || !slices.Contains([]int{4, 6, 8, 10, 12}, sides) {
 		return fmt.Errorf("dice %q: 1 to 20 dice of 4, 6, 8, 10 or 12 sides", s)
 	}
 	return nil
@@ -449,7 +463,7 @@ func (m *PlayMap) UnmarshalJSON(data []byte) error {
 		if s != "open" {
 			return fmt.Errorf("map %q: the shorthand is \"open\"", s)
 		}
-		*m = PlayMap{Columns: 20, Rows: 10}
+		*m = PlayMap{Columns: OpenMapColumns, Rows: OpenMapRows}
 		return nil
 	}
 	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {

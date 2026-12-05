@@ -1,9 +1,10 @@
 package scenariotest
 
-// The play scenarios (internal/play/testdata/scenarios) share this format. Like the sheet format it is pure:
-// it knows nothing of the engine. A file holds one scenario or a list of cases; each scenario is a case, a
-// contrast and the reads that must differ between them. The contrast is merged over the case at the JSON
-// level, so that a null removes a field and an unknown field fails.
+// The play scenarios share this format.
+// It is pure, like the sheet format: it knows nothing of the engine.
+// A file holds one scenario or a list of cases.
+// Each scenario is a case with its contrast.
+// The contrast is merged over the case at the JSON level: a null removes a field and an unknown field fails.
 
 import (
 	"encoding/json"
@@ -310,14 +311,11 @@ func checkPlayScenario(s PlayScenario) error {
 	return nil
 }
 
-// asFile is the file as the manifest tie sees it.
-func (f PlayFile) asFile() File { return File{Name: f.Name, Row: f.Row} }
-
 // PlayRows turns play files into the files the manifest tie takes.
 func PlayRows(files []PlayFile) []File {
 	out := make([]File, len(files))
 	for i, f := range files {
-		out[i] = f.asFile()
+		out[i] = File{Name: f.Name, Row: f.Row}
 	}
 	return out
 }

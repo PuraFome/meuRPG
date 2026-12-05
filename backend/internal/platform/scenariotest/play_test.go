@@ -1,7 +1,6 @@
 package scenariotest
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,14 +17,13 @@ func playFamilyName(family string) string {
 	return b.String()
 }
 
+// playFamiliesWithFiles are the families whose folders hold scenarios.
+var playFamiliesWithFiles = []string{"combat", "creatures", "map"}
+
 func TestPlayFilesParse(t *testing.T) {
 	t.Parallel()
-	for _, family := range PlayFamilies {
-		dir := filepath.Join(playDir, family)
-		if _, err := os.Stat(dir); err != nil {
-			continue
-		}
-		files, err := LoadPlay(dir)
+	for _, family := range playFamiliesWithFiles {
+		files, err := LoadPlay(filepath.Join(playDir, family))
 		if err != nil {
 			t.Fatalf("%s: %v", family, err)
 		}
@@ -38,19 +36,14 @@ func TestPlayFilesParse(t *testing.T) {
 }
 
 // TestPlayScenariosTieToManifest ties each family's files to the manifest rows that name its top-level test.
-// It fails while the rows are still claimed: it passes once the rows that have a file are runs rows.
 func TestPlayScenariosTieToManifest(t *testing.T) {
 	t.Parallel()
 	rows, err := ReadManifest(rulesDir + "/srd51/coverage")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, family := range PlayFamilies {
-		dir := filepath.Join(playDir, family)
-		if _, err := os.Stat(dir); err != nil {
-			continue
-		}
-		files, err := LoadPlay(dir)
+	for _, family := range playFamiliesWithFiles {
+		files, err := LoadPlay(filepath.Join(playDir, family))
 		if err != nil {
 			t.Fatalf("%s: %v", family, err)
 		}
@@ -123,7 +116,7 @@ func TestPlayMerge(t *testing.T) {
 	t.Parallel()
 	raw := `{"row":"rule:x","rule":"r","setup":` + goodSetup() + `,"before":[{"end_turn":{"who":"foe"}}],
 	"act":{"end_turn":{"who":"hero"}},"dice":["d20:20"],"expect":[{"read":"result","value":"accepted"}],
-	"contrast":{"setup":{"map":null,"order":["foe","hero"],"party":[{"label":"hero","classes":[{"class":"class:fighter","level":1}],"race":"race:human"}],"creatures":[{"label":"foe","monster":"monster:azer"}]},
+	"contrast":{"setup":{"map":null,"order":["foe","hero"],"party":[{"label":"hero","armor":null,"classes":[{"class":"class:fighter","level":1}],"race":"race:human"}],"creatures":[{"label":"foe","monster":"monster:azer"}]},
 	"before":null,"dice":["d20:1"],"expect":[{"read":"result","value":"refused"}],"why":"w"}}`
 	f, err := ParsePlay("rule-x", []byte(raw))
 	if err != nil {

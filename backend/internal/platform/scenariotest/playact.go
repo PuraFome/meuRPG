@@ -3,7 +3,6 @@ package scenariotest
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -286,14 +285,14 @@ func jsonEqual(a, b []byte) bool {
 	return fmt.Sprint(x) == fmt.Sprint(y)
 }
 
-// expectsDiffer says whether an expect of the contrast has the case's read and selectors with other values.
+// expectsDiffer says whether a read of the contrast differs from the case's: it has other values or the case lacks it.
 func expectsDiffer(base, over []PlayExpect) bool {
 	have := map[string]PlayExpect{}
 	for _, e := range base {
 		have[e.key()] = e
 	}
 	for _, e := range over {
-		if c, ok := have[e.key()]; ok && !wantEqual(c.Want, e.Want) {
+		if c, ok := have[e.key()]; !ok || !wantEqual(c.Want, e.Want) {
 			return true
 		}
 	}
@@ -315,6 +314,21 @@ func checkActLabels(acts []Act, known map[string]bool) error {
 	return nil
 }
 
+// labelSelectors are the selectors of a read that name a combatant.
+var labelSelectors = []string{"who", "target", "mover", "owner"}
+
+// checkExpectLabels fails on a read that names a label the setup does not have.
+func checkExpectLabels(expects []PlayExpect, known map[string]bool) error {
+	for _, e := range expects {
+		for _, k := range labelSelectors {
+			if l, ok := e.Sel[k].(string); ok && !known[l] {
+				return fmt.Errorf("read %s names %q, which is no label of the setup", e.Read, l)
+			}
+		}
+	}
+	return nil
+}
+
 func sortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -323,5 +337,3 @@ func sortedKeys[V any](m map[string]V) []string {
 	sort.Strings(out)
 	return out
 }
-
-func errNoAct() error { return errors.New("no act") }

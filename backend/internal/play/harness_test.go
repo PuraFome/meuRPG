@@ -218,9 +218,10 @@ func newHarness(t *testing.T, live ...LiveConfig) *harness {
 	return buildHarness(t, opts)
 }
 
-// newScenarioHarness is the harness of the play scenarios' runner: every service is built on content (the
-// removal run passes content.WithoutEffectsOf(row)), the characters service rolls with the same strict roller as
-// play, and the real maps service gives the maps terrain, fog and doors.
+// newScenarioHarness is the harness of the play scenarios' runner.
+// Every service is built on content.
+// The characters service rolls with the same strict roller as play.
+// The real maps service gives the maps terrain, fog and doors.
 func newScenarioHarness(t *testing.T, content *rules.Content) *harness {
 	t.Helper()
 	return buildHarness(t, harnessOptions{content: content, sharedRoller: true, realMaps: true})
@@ -289,7 +290,10 @@ func buildHarness(t *testing.T, opts harnessOptions) *harness {
 	rel.add(h.server.Close)
 	rel.add(svc.Close) // end the streams first, so the server can close
 	if opts.realMaps {
-		_, h.mapsServer = h.mapsServiceOn(t, content)
+		var msvc *maps.Service
+		msvc, h.mapsServer = h.mapsServiceOn(t, content)
+		rel.add(h.mapsServer.Close)
+		h.vision.SetService(msvc)
 	}
 	return h
 }
@@ -506,8 +510,11 @@ func (d testDice) ForcedDice(ctx context.Context, tx pgx.Tx, campaignID, userID 
 // highest face of a smaller die) when none is left, so a test sets only the
 // rolls it cares about.
 //
-// Strict mode (queueDice) is for the play scenarios: every die has its sides, and a die of other sides than the
-// next one, or past the list, is recorded as a problem (the roll goes on with a valid face).
+// Strict mode (queueDice) is for the play scenarios.
+// Every die has its sides.
+// A die of other sides than the next one, or past the list, is recorded as a problem.
+// The roll goes on with a valid face.
+// Once queueDice was called, queue is never read.
 type scriptedRoller struct {
 	mu       sync.Mutex
 	faces    []int
@@ -541,8 +548,8 @@ func (r *scriptedRoller) queueDice(dice ...scriptedDie) {
 	r.dice = append(r.dice, dice...)
 }
 
-// strictProblems are the dice rolled of other sides or past the list, and "N dice left over"; nil when the list
-// was rolled exactly.
+// strictProblems are the dice rolled of other sides or past the list, and "N dice left over".
+// It is nil when the list was rolled exactly.
 func (r *scriptedRoller) strictProblems() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -551,6 +558,13 @@ func (r *scriptedRoller) strictProblems() []string {
 		out = append(out, fmt.Sprintf("%d dice left over", len(r.dice)))
 	}
 	return out
+}
+
+// strictReset forgets the problems and the dice left, for the next side of a scenario.
+func (r *scriptedRoller) strictReset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.problems, r.dice = nil, nil
 }
 
 func (r *scriptedRoller) Roll(sides int) (int, error) {
