@@ -8,6 +8,6 @@ services:
   cockroach:
     # The same digest as compose.yaml, from Cockroach Labs' registry on Google
     # Cloud: GitHub's shared runners hit Docker Hub's anonymous pull limit.
-    image: us-docker.pkg.dev/cockroach-cloud-images/cockroachdb/cockroach:v26.2.8@sha256:1ad58b6a69928691e0c9289b847dcb35ac25108c6ead23fcabf47e37b9195e9a
+    image: us-docker.pkg.dev/cockroach-cloud-images/cockroachdb/cockroach:v26.4.2@sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7
     command: ["start-single-node", "--insecure", "--store=type=mem,size=2GiB", "--cache=256MiB", "--max-sql-memory=1GiB", "--external-io-dir=/extern"]
     volumes: !reset []
