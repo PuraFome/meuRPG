@@ -40,9 +40,9 @@ endif
 
 # The native CockroachDB: the same version as the container image in
 # deploy/local/compose.yaml and the go-db job in .github/workflows/backend.yml
-# (install it with `brew install cockroachdb/tap/cockroach@26.2`). Its data
+# (install it with `brew install cockroachdb/tap/cockroach@26.4`). Its data
 # lives outside the repo, so every worktree shares one database.
-COCKROACH_VERSION := v26.2.8
+COCKROACH_VERSION := v26.4.2
 COCKROACH_STORE ?= $(HOME)/.meurpg/cockroach
 
 # The test CockroachDB (`make db-test-cockroach-start`): a second native node on port
@@ -189,8 +189,8 @@ elk-down: ## Stop the ELK stack (the logs stay in the esdata volume; `docker com
 elk-logs: ## Follow the ELK stack's own logs (not the API's: use deploy/elk/logs.sh tail)
 	$(ELK_COMPOSE) logs -f
 
-db-native-start: ## Start CockroachDB on this machine (brew cockroach@26.2) for LOCAL_DB=native (the integration tests use db-test-cockroach-start)
-	@command -v cockroach >/dev/null || { echo "cockroach not found: brew install cockroachdb/tap/cockroach@26.2 (docs/development.md, \"Native CockroachDB (Mac, optional)\")"; exit 1; }
+db-native-start: ## Start CockroachDB on this machine (brew cockroach@26.4) for LOCAL_DB=native (the integration tests use db-test-cockroach-start)
+	@command -v cockroach >/dev/null || { echo "cockroach not found: brew install cockroachdb/tap/cockroach@26.4 (docs/development.md, \"Native CockroachDB (Mac, optional)\")"; exit 1; }
 	@cockroach version | grep -q 'Build Tag: *$(COCKROACH_VERSION)$$' || echo "warning: cockroach is not $(COCKROACH_VERSION), the version CI and the container use"
 	@mkdir -p "$(COCKROACH_STORE)"
 	@if cockroach sql --insecure --host=localhost:26257 -e 'SELECT 1' >/dev/null 2>&1; then \
@@ -236,7 +236,7 @@ db-test-stop: ## Stop the test PostgreSQL started by db-test-start (TEST_PG_PORT
 	fi
 
 db-test-cockroach-start: ## Start an in-memory test CockroachDB on localhost:26258 (TEST_DB_PORT=26259 for a second one), for the tests that need it and for the e2e
-	@command -v cockroach >/dev/null || { echo "cockroach not found: brew install cockroachdb/tap/cockroach@26.2 (docs/development.md, \"Native CockroachDB (Mac, optional)\")"; exit 1; }
+	@command -v cockroach >/dev/null || { echo "cockroach not found: brew install cockroachdb/tap/cockroach@26.4 (docs/development.md, \"Native CockroachDB (Mac, optional)\")"; exit 1; }
 	@mkdir -p "$(TEST_DB_DIR)/io"
 	@if cockroach sql --insecure --host=localhost:$(TEST_DB_PORT) -e 'SELECT 1' >/dev/null 2>&1; then \
 		echo "The test CockroachDB is already running on localhost:$(TEST_DB_PORT)"; \

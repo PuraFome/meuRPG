@@ -15,13 +15,13 @@ name: meurpg-local
 services:
   cockroach:
     # Pinned by tag AND by digest (multi-arch manifest list), so the exact
-    # image content is reproducible regardless of what "v26.2.8" points to
-    # later. v26.2 is CockroachDB's latest "Regular" (production-recommended,
-    # long-support) release line as of 2026-09, and v26.2.8 is in its LTS
-    # (from 2026-09-23). v26.3 is an "Innovation" release (no LTS) and is
-    # skipped: Dependabot proposes only patches of this line (see
-    # .github/dependabot.yml).
-    image: cockroachdb/cockroach:v26.2.11@sha256:811e5001de2f003ca4539b03853d98e1fd79f70bf929393b17a645673f8d5f47
+    # image content is reproducible regardless of what "v26.4.2" points to
+    # later. v26.4 is a CockroachDB "Regular" release line
+    # (production-recommended; it gets LTS patch releases later), and it is
+    # the line production runs. The "Innovation" lines (the .1 and .3
+    # releases, such as 26.3) have no LTS and are skipped: Dependabot
+    # proposes only patches of this line (see .github/dependabot.yml).
+    image: cockroachdb/cockroach:v26.4.2@sha256:ad63ef3bd0c6ff6bd85755200c21a17b0efad83ac063981172dd7865fbbc3ea7
     command: ["start-single-node", "--insecure"]
     environment:
       # start-single-node reads this on first boot (empty data dir only) and

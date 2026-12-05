@@ -148,7 +148,7 @@ updates:
   # The CockroachDB image in the local stack, pinned by digest. The go-db job
   # in .github/workflows/backend.yml pins the same digest: when this opens a
   # PR, change COCKROACH_IMAGE there in the same PR (and the version in the
-  # Makefile and in CONTRIBUTING.md).
+  # Makefile).
   - package-ecosystem: "docker-compose"
     directory: "/deploy/local"
     schedule:
@@ -157,13 +157,13 @@ updates:
       default-days: 7
     ignore:
       # Only patches come here. A new release line is an upgrade made by hand:
-      # the project follows CockroachDB's Regular lines (26.2, 26.4...) and
-      # skips the Innovation ones (26.3: no LTS, six months of support), and
-      # the line moves together in CI, the Makefile and the Homebrew formula.
+      # the project follows CockroachDB's Regular lines (the .2 and .4 releases
+      # of each year) and skips the Innovation ones (the .1 and .3: no LTS,
+      # six months of support), and the line moves together in CI, the
+      # Makefile and the Homebrew formula.
       - dependency-name: "cockroachdb/cockroach"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # compose.ci.yaml pulls the same digest from Cockroach Labs' registry on
       # Google Cloud, under this other name. It moves by hand in the PR for
-      # compose.yaml (with COCKROACH_IMAGE), so it never gets a PR of its own:
-      # #391 bumped it alone, to the 26.3 Innovation line.
+      # compose.yaml (with COCKROACH_IMAGE), so it never gets a PR of its own.
       - dependency-name: "cockroach-cloud-images/cockroachdb/cockroach"
