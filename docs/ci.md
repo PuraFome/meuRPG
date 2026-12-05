@@ -150,6 +150,7 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
 | e2e TypeScript | `complexity` 15, `max-depth` 4 | `npm run lint` in `e2e/` | `e2e/eslint-suppressions.json`, and `e2e/complexity-baseline.json` for each function's `complexity` score |
 | CI scripts (`.github/scripts/**/*.mjs`) | `complexity` 15 | `npm run lint` in `e2e/`, through `npm run lint:ci-scripts` | `e2e/ci-scripts-suppressions.json`, and `e2e/complexity-baseline.json` for each function's score |
 
+- No comment hides a function from the complexity gates: a `//gocyclo:ignore` or `//gocognit:ignore` line fails `go-complexity.sh`, and `complexity-cap.js` ignores inline ESLint comments.
 - Go tests are judged by `go-complexity.sh` alone: golangci-lint leaves gocyclo and gocognit out for `_test.go`, so a changed `func` line trips nothing.
 - A Go test is keyed by its package directory, package name and function (receiver included), never by file or line. An e2e or CI-script function is keyed by its file and name; an anonymous callback is `<enclosing function> > <callee> callback`.
 - So a function that moves within its package or file, or gets new parameters, keeps its entry. A renamed one is new and must meet the limit; the failure names the listed entry that is gone as the likely old name: split it to the limit, or keep the old name.
