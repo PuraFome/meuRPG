@@ -160,11 +160,15 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
   ESLint exits 2 on a suppression left unused and names `--prune-suppressions`; the two new checks name each entry whose function scores lower, is gone or is within the limit, and its `--lower` command.
   So the change that improves a function also records it, and the function cannot grow back.
   The two new checks compare their baseline with its copy at the merge base with `origin/main` and fail on an added key or a raised score, so a rename made by editing the baseline fails.
-  Without that ref or that copy (a shallow checkout, as in the `e2e` workflow's `lint and typecheck` job), they print a notice and skip the comparison; the `go (lint)` job checks out the whole history.
+  Each comparison needs the job's full history: the `go (lint)` job and the `e2e` workflow's `lint and typecheck` job check out with `fetch-depth: 0`.
+  Without that ref or that copy (a shallow checkout), the scripts print a notice and skip the comparison.
 - The templates need no per-function cap: the rule reports once per block past 20, so a template that grows raises its count in `web/eslint-suppressions.json`.
 - Go tests skip `maintidx`, `mnd`, `goconst` and `forcetypeassert`: a table of cases is data.
 - The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.
 - The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
+- On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap` and `.github/play-cap`.
+- On a pull request, `e2e/complexity-baseline.json` selects the `e2e` workflow, because it is under `e2e/`.
+- On a pull request, every `.mjs` script directly under `.github/scripts/` selects the `e2e` workflow, whose lint job lints them. A script in a subdirectory does not.
 
 - A function over a limit is split by what it does: a check, a read, a write, the reply. Freeze its behaviour first with a test that pins its answers, errors and writes (see [Testing](testing.md)), then split it.
 - A `//nolint` does not help non-test code: `go-complexity.sh` runs gocyclo and gocognit outside golangci-lint.
