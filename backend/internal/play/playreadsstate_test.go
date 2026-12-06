@@ -65,10 +65,14 @@ func playReadDefeated(p *playRun, sel map[string]any) observed {
 
 // playReadConditionSource reads where a condition came from; a condition set by hand has no source.
 func playReadConditionSource(p *playRun, sel map[string]any) observed {
-	key := selString(sel, "condition")
-	for _, s := range p.combatant(selString(sel, "who")).GetConditionSources() {
+	return conditionSourceOf(p.combatant(selString(sel, "who")), selString(sel, "who"), selString(sel, "condition"), p.labelOf)
+}
+
+// conditionSourceOf is the source of one condition of a combatant.
+func conditionSourceOf(c *playv1.Combatant, who, key string, labelOf func(string) string) observed {
+	for _, s := range c.GetConditionSources() {
 		if s.GetConditionKey() == key {
-			return observed{"from": s.GetSourceLabel(), "ends": enumWord(s.GetEndsPhase(), "STATE_PHASE_"), "of": p.labelOf(s.GetEndsCombatantId())}
+			return observed{"from": s.GetSourceLabel(), "ends": enumWord(s.GetEndsPhase(), "STATE_PHASE_"), "of": labelOf(s.GetEndsCombatantId())}
 		}
 	}
 	return observed{"absent": true}

@@ -574,8 +574,7 @@ func sameSet(a, b []string) bool {
 	return slices.Equal(slices.Compact(x), slices.Compact(y))
 }
 
-// TestPlayAllowsTwoNamedZoneOwners pins that the zone owner rule binds only when one side names an owner and the other
-// does not: a case and a contrast that name two different owners of one spell parse.
+// TestPlayAllowsTwoNamedZoneOwners pins that two different named owners of one spell parse.
 func TestPlayAllowsTwoNamedZoneOwners(t *testing.T) {
 	t.Parallel()
 	src := withExpects(`{"read":"zone","spell":"spell:x","owner":"hero","shape":"sphere"},{"read":"result","value":"accepted"}`,
@@ -594,5 +593,21 @@ func checkRollPair(t *testing.T, kind, field string, listed bool) {
 		t.Errorf("%s %s: %v, want it parsed", kind, field, err)
 	case !listed && (err == nil || !strings.Contains(err.Error(), "does not answer")):
 		t.Errorf("%s %s: %v, want it refused", kind, field, err)
+	}
+}
+
+// TestPlayAcceptsReadsOfTheParty pins the party reads that parse: a character's death saves, a sees of a creature by
+// a character, and a character's coins.
+func TestPlayAcceptsReadsOfTheParty(t *testing.T) {
+	t.Parallel()
+	for name, read := range map[string]string{
+		"death saves of a character": `{"read":"death_saves","who":"hero","which":"failures","value":0}`,
+		"sees of a creature":         `{"read":"sees","who":"hero","target":"foe","value":true}`,
+		"coins of a character":       `{"read":"count","who":"hero","count":"coins:gold","which":"left","value":0}`,
+	} {
+		src := withExpects(read+`,{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`)
+		if _, err := ParsePlay("rule-x", []byte(src)); err != nil {
+			t.Errorf("%s: %v, want it parsed", name, err)
+		}
 	}
 }

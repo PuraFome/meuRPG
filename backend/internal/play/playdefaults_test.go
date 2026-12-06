@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -96,12 +97,19 @@ func TestPlayCountAnswersZeroLeftWhenUsedUp(t *testing.T) {
 		HitDice:          []*rulesv1.HitDice{{Faces: 8, Count: 2}},
 		HitDiceUsedByDie: map[int32]int32{8: 2},
 	}
-	spent := &playv1.Combatant{Legendary: &playv1.LegendaryState{ResistancePerDay: 3, ResistanceLeft: 0}}
+	spent := &playv1.Combatant{Legendary: &playv1.LegendaryState{ResistancePerDay: 3, ResistanceLeft: 0, ActionsPerRound: 3, ActionsLeft: 0}}
+	vitals.PactSlots = &playv1.PactSlotUsage{Total: 2, Used: 2}
 	if left, total := spellSlotsOf(vitals, "hero", "1"); left != 0 || total != 2 {
 		t.Errorf("slots of level 1: %d of %d, want 0 of 2", left, total)
 	}
 	if left, total := hitDiceCount(vitals, "hero", "d8"); left != 0 || total != 2 {
 		t.Errorf("d8: %d of %d, want 0 of 2", left, total)
+	}
+	if left, total := pactSlotsOf(vitals, "hero"); left != 0 || total != 2 {
+		t.Errorf("pact slots: %d of %d, want 0 of 2", left, total)
+	}
+	if left, total := legendaryActionsOf(spent, "foe"); left != 0 || total != 3 {
+		t.Errorf("legendary actions: %d of %d, want 0 of 3", left, total)
 	}
 	if left, total := legendaryResistanceOf(spent, "foe"); left != 0 || total != 3 {
 		t.Errorf("legendary resistance: %d of %d, want 0 of 3", left, total)
@@ -156,4 +164,41 @@ func TestPlayZoneReadNeedsACombat(t *testing.T) {
 	}
 	over := &playv1.Encounter{Status: playv1.EncounterStatus_ENCOUNTER_STATUS_ENDED}
 	wantFailure(t, "after a combat", func() { running.zoneFrom(over, "spell:spirit-guardians", "") }, "needs a combat")
+}
+
+// TestPlayConditionSourceNeedsAHeldCondition checks that a condition the combatant lacks fails the read, and that a
+// condition held with no source answers absent.
+func TestPlayConditionSourceNeedsAHeldCondition(t *testing.T) {
+	t.Parallel()
+	label := func(id string) string { return "who-" + id }
+	c := &playv1.Combatant{
+		Conditions:       []string{"condition:poisoned", "condition:prone"},
+		ConditionSources: []*playv1.ConditionSource{{ConditionKey: "condition:prone", SourceLabel: "Goblin", EndsCombatantId: "x"}},
+	}
+	wantFailure(t, "a condition not held", func() { conditionSourceOf(c, "foe", "condition:blinded", label) }, "does not hold")
+	if got := conditionSourceOf(c, "foe", "condition:poisoned", label); got["absent"] != true {
+		t.Errorf("held with no source: %v, want absent", got)
+	}
+	if got := conditionSourceOf(c, "foe", "condition:prone", label); got["from"] != "Goblin" || got["of"] != "who-x" {
+		t.Errorf("held with a source: %v, want from Goblin of who-x", got)
+	}
+}
+
+// TestPlayCountFailsOnAnItemOrResourceOfTotalZero checks that charges and resource counts of total 0 fail as slots
+// do, while ammunition, quantity and coins keep 0 as an answer.
+func TestPlayCountFailsOnAnItemOrResourceOfTotalZero(t *testing.T) {
+	t.Parallel()
+	items := []*charactersv1.SheetMagicItem{{Key: "item:rope"}, {Key: "item:wand", ChargesMax: 7, ChargesLeft: 3}}
+	vitals := &playv1.CharacterVitals{Resources: []*playv1.ResourceUsage{{Key: "r:none"}, {Key: "r:rage", Total: 3, Used: 1}}}
+	wantFailure(t, "charges of an item with none", func() { chargesOf(items, "hero", "item:rope") }, "no charges")
+	wantFailure(t, "a resource of total 0", func() { resourceCount(vitals, "hero", "r:none") }, "no resource")
+	if left, total := chargesOf(items, "hero", "item:wand"); left != 3 || total != 7 {
+		t.Errorf("wand: %d of %d, want 3 of 7", left, total)
+	}
+	if left, total := resourceCount(vitals, "hero", "r:rage"); left != 2 || total != 3 {
+		t.Errorf("rage: %d of %d, want 2 of 3", left, total)
+	}
+	if n := quantityOf(items, "item:none"); n != 0 {
+		t.Errorf("quantity of an absent item: %d, want 0", n)
+	}
 }

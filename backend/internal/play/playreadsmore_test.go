@@ -202,7 +202,12 @@ func pactSlotsOf(v *playv1.CharacterVitals, who string) (left, total int) {
 }
 
 func countResource(p *playRun, who, arg string) (left, total int) {
-	for _, r := range p.vitals(who).GetResources() {
+	return resourceCount(p.vitals(who), who, arg)
+}
+
+// resourceCount is the resource of one key among the vitals.
+func resourceCount(v *playv1.CharacterVitals, who, arg string) (left, total int) {
+	for _, r := range v.GetResources() {
 		if r.GetKey() == arg {
 			return int(r.GetTotal() - r.GetUsed()), int(r.GetTotal())
 		}
@@ -283,7 +288,12 @@ func countAmmunition(p *playRun, who, arg string) (left, total int) {
 }
 
 func countCharges(p *playRun, who, arg string) (left, total int) {
-	for _, m := range p.sheetOf(who).GetMagicItems() {
+	return chargesOf(p.sheetOf(who).GetMagicItems(), who, arg)
+}
+
+// chargesOf is the charges of the magic item of one key.
+func chargesOf(items []*charactersv1.SheetMagicItem, who, arg string) (left, total int) {
+	for _, m := range items {
 		if m.GetKey() == arg {
 			return int(m.GetChargesLeft()), int(m.GetChargesMax())
 		}
