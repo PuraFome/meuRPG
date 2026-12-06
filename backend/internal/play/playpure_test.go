@@ -139,13 +139,40 @@ func TestPlayVitalsRequest(t *testing.T) {
 		t.Error("a member with nothing to correct asks nothing")
 	}
 	hp := 3
-	m := scenariotest.PartyMember{HP: &hp, TempHP: 2, Spent: &scenariotest.PlaySpent{
-		SpellSlots: map[string]int{"1": 2}, PactSlots: 1, HitDice: map[string]int{"d10": 1}, Resources: map[string]int{"resource:ki": 1},
+	temp, pact := 2, 1
+	m := scenariotest.PartyMember{HP: &hp, TempHP: &temp, Spent: &scenariotest.PlaySpent{
+		SpellSlots: map[string]int{"1": 2}, PactSlots: &pact, HitDice: map[string]int{"d10": 1}, Resources: map[string]int{"resource:ki": 1},
 	}}
 	r := vitalsRequest(m)
 	if r.GetHitPointsCurrent() != 3 || r.GetHitPointsTemporary() != 2 || r.GetSpellSlotsUsed()[0].GetLevel() != 1 || r.GetPactSlotsUsed() != 1 ||
 		r.GetResourcesUsed()[0].GetKey() != "ki" || r.GetHitDiceUsedByDie()[10] != 1 {
 		t.Errorf("request %v", r)
+	}
+}
+
+func TestPlayVitalsRequestSendsAZero(t *testing.T) {
+	t.Parallel()
+	zero := 0
+	r := vitalsRequest(scenariotest.PartyMember{TempHP: &zero, Spent: &scenariotest.PlaySpent{PactSlots: &zero}})
+	if r == nil || r.HitPointsTemporary == nil || r.GetHitPointsTemporary() != 0 || r.PactSlotsUsed == nil || r.GetPactSlotsUsed() != 0 {
+		t.Errorf("a 0 the setup names is sent: %v", r)
+	}
+	if r := vitalsRequest(scenariotest.PartyMember{TempHP: &zero}); r == nil || r.HitPointsCurrent != nil || r.PactSlotsUsed != nil {
+		t.Errorf("a field the setup does not name is not sent: %v", r)
+	}
+}
+
+// TestPlayActWithNoCallFails needs no database: an act that would make no call fails and is not accepted.
+func TestPlayActWithNoCallFails(t *testing.T) {
+	t.Parallel()
+	for name, act := range map[string]func(*playRun, scenariotest.ActArgs){
+		"adjust_vitals": (*playRun).adjustVitals, "end_effect": (*playRun).endEffect,
+	} {
+		p := &playRun{}
+		err := guard(func() { act(p, scenariotest.ActArgs{Who: "hero", Key: "effect:x"}) })
+		if err == nil || p.actErr != nil {
+			t.Errorf("%s naming nothing: error %v, result %v, want a failed run", name, err, p.actErr)
+		}
 	}
 }
 

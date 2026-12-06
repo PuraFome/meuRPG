@@ -685,14 +685,15 @@ func (p *playRun) setVitals(m scenariotest.PartyMember) {
 }
 
 // vitalsRequest is the correction a member's setup asks for, or nil.
+// It sends every field the setup names, a 0 included.
 func vitalsRequest(m scenariotest.PartyMember) *playv1.AdjustCharacterVitalsRequest {
 	req := &playv1.AdjustCharacterVitalsRequest{}
 	asked := false
 	if m.HP != nil {
 		req.HitPointsCurrent, asked = proto.Int32(int32Of(*m.HP)), true
 	}
-	if m.TempHP > 0 {
-		req.HitPointsTemporary, asked = proto.Int32(int32Of(m.TempHP)), true
+	if m.TempHP != nil {
+		req.HitPointsTemporary, asked = proto.Int32(int32Of(*m.TempHP)), true
 	}
 	if m.Spent != nil {
 		spentInto(req, m.Spent)
@@ -708,8 +709,8 @@ func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpe
 	for _, level := range slices.Sorted(maps.Keys(s.SpellSlots)) {
 		req.SpellSlotsUsed = append(req.SpellSlotsUsed, &playv1.SpellSlotsUsed{Level: keyNumber(level, ""), Used: int32Of(s.SpellSlots[level])})
 	}
-	if s.PactSlots > 0 {
-		req.PactSlotsUsed = proto.Int32(int32Of(s.PactSlots))
+	if s.PactSlots != nil {
+		req.PactSlotsUsed = proto.Int32(int32Of(*s.PactSlots))
 	}
 	for _, key := range slices.Sorted(maps.Keys(s.Resources)) {
 		req.ResourcesUsed = append(req.ResourcesUsed, &playv1.ResourceUsed{Key: strings.TrimPrefix(key, "resource:"), Used: int32Of(s.Resources[key])})

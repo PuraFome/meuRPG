@@ -143,13 +143,9 @@ func (p *playRun) setConditionsAct(a scenariotest.ActArgs) {
 
 // adjustVitals is the master's correction of a character's vitals.
 func (p *playRun) adjustVitals(a scenariotest.ActArgs) {
-	m := scenariotest.PartyMember{Label: a.Who, HP: a.HP, Spent: a.Spent}
-	if a.TempHP != nil {
-		m.TempHP = *a.TempHP
-	}
-	req := vitalsRequest(m)
+	req := vitalsRequest(scenariotest.PartyMember{Label: a.Who, HP: a.HP, TempHP: a.TempHP, Spent: a.Spent})
 	if req == nil {
-		return
+		playFail("adjust_vitals of %s names no hit points, temporary hit points or spent count", a.Who)
 	}
 	req.CampaignId, req.CharacterId, req.IdempotencyKey = p.camp, p.chars[a.Who].GetId(), newKey()
 	req.ExpectedRevision = p.revision(req.CharacterId)
