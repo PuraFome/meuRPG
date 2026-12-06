@@ -286,7 +286,7 @@ func TestPlayExpectsDiffer(t *testing.T) {
 	}
 }
 
-// withAct is a one-scenario file whose act is the given one.
+// actFile is a one-scenario file whose act is the given one.
 func actFile(setup, act string) string {
 	return strings.Replace(playFile(setup, ``), `"act":{"end_turn":{"who":"hero"}}`, `"act":`+act, 1)
 }
@@ -311,6 +311,19 @@ func TestPlayActInputsFollowTheCombatFlag(t *testing.T) {
 		{"add_effect with seconds outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"rounds","seconds":600}}}`, ""},
 		{"add_effect with a caster outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","caster":"hero"}}`, `"caster" outside a combat`},
 		{"add_effect with rounds outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"rounds","rounds":3}}}`, "seconds outside a combat"},
+		{"rest in a combat", inCombat, `{"rest":{"kind":"long"}}`, "an act outside a combat"},
+		{"attune in a combat", inCombat, `{"attune":{"who":"hero","item":"item:ring","attuned":true}}`, "an act outside a combat"},
+		{"advance_time in a combat", inCombat, `{"advance_time":{"seconds":6}}`, "an act outside a combat"},
+		{"attack outside", outside, `{"attack":{"who":"hero","target":"hero","weapon":"w"}}`, "an act of a combat"},
+		{"end_turn outside", outside, `{"end_turn":{"who":"hero"}}`, "an act of a combat"},
+		{"set_exhaustion in both", outside, `{"set_exhaustion":{"who":"hero","level":1}}`, ""},
+		{"concentration outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"concentration"}}}`, `"concentration" does not exist outside`},
+		{"until_start_of_turn_of outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"until_start_of_turn_of"}}}`, "does not exist outside"},
+		{"rounds outside without seconds", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"rounds"}}}`, "needs its seconds"},
+		{"long_rest outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"long_rest"}}}`, ""},
+		{"concentration in a combat", inCombat, `{"add_effect":{"targets":["foe"],"key":"spell:bless","duration":{"kind":"concentration"}}}`, ""},
+		{"until_end_of_turn_of without an anchor", inCombat, `{"add_effect":{"targets":["foe"],"key":"spell:bless","duration":{"kind":"until_end_of_turn_of"}}}`, "needs its anchor"},
+		{"a kind that does not exist", inCombat, `{"add_effect":{"targets":["foe"],"key":"spell:bless","duration":{"kind":"forever"}}}`, `"forever" does not exist`},
 		{"add_effect with an anchor outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"until_dismissed","anchor":"hero"}}}`, "seconds outside a combat"},
 	}
 	for _, tc := range tests {
@@ -335,6 +348,7 @@ func TestPlayActRequiresItsInputs(t *testing.T) {
 		{"set_exhaustion without a level", goodSetup(), `{"set_exhaustion":{"who":"hero"}}`, `needs "level"`},
 		{"attack without a weapon", goodSetup(), `{"attack":{"who":"hero","target":"foe"}}`, `needs "weapon"`},
 		{"end_effect without targets", goodSetup(), `{"end_effect":{"key":"spell:bless"}}`, `needs "targets"`},
+		{"spend_charges with a null amount", outsideSetup(), `{"spend_charges":{"who":"hero","item":"item:wand","amount":null}}`, `needs "amount"`},
 		{"an act of a null body", goodSetup(), `{"end_turn":null}`, `needs "who"`},
 	}
 	for _, tc := range tests {

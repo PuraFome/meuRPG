@@ -158,3 +158,24 @@ func TestJSONEqualIsExact(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayActRequiredFollowsActInputs(t *testing.T) {
+	t.Parallel()
+	for act, required := range playActRequired {
+		for _, k := range required {
+			if !slices.Contains(playActInputs[act], k) {
+				t.Errorf("%s requires %q, which it does not take", act, k)
+			}
+		}
+	}
+	for act := range playActInputs {
+		if _, ok := playActRequired[act]; !ok && act != "undo" && act != "dawn" {
+			t.Errorf("%s has no entry in playActRequired", act)
+		}
+	}
+	for act := range playActRequired {
+		if _, ok := playActInputs[act]; !ok {
+			t.Errorf("%s requires inputs but takes none", act)
+		}
+	}
+}

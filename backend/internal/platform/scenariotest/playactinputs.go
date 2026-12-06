@@ -101,32 +101,82 @@ func checkActInputs(act string, raw json.RawMessage) ([]string, error) {
 		}
 	}
 	for _, k := range playActRequired[act] {
-		if _, ok := m[k]; !ok {
+		if v, ok := m[k]; !ok || isNull(v) {
 			return nil, fmt.Errorf("%s needs %q", act, k)
 		}
 	}
 	return given, nil
 }
 
-// checkActMode fails when an act names an input its table does not have in a combat (or outside one).
+// playSharedActs are the acts both tables list: the master's steps that work in a combat and outside one.
+var playSharedActs = []string{"cast", "add_effect", "end_effect", "set_exhaustion", "adjust_vitals"}
+
+// playDurationKinds lists the duration kinds an effect takes in a combat (true) and outside one (false).
+var playDurationKinds = map[bool][]string{
+	true:  {"rounds", "until_start_of_turn_of", "until_end_of_turn_of", "concentration", "until_dismissed", "long_rest"},
+	false: {"rounds", "until_dismissed", "long_rest"},
+}
+
+func modeName(combat bool) string {
+	if combat {
+		return "in a combat"
+	}
+	return "outside a combat"
+}
+
+// checkActTable fails when the act is not in the table of the setup's combat flag.
+func checkActTable(name string, combat bool) error {
+	if slices.Contains(playSharedActs, name) {
+		return nil
+	}
+	if combat && slices.Contains(outsideActs, name) {
+		return fmt.Errorf("%s is an act outside a combat, and the setup has a combat", name)
+	}
+	if !combat && slices.Contains(combatActs, name) {
+		return fmt.Errorf("%s is an act of a combat, and the setup has none", name)
+	}
+	return nil
+}
+
+// checkActDuration fails when the duration of an effect is not one the mode's table gives.
+func checkActDuration(name string, d *EffectDuration, combat bool) error {
+	if d == nil {
+		return nil
+	}
+	if d.Kind != "" && !slices.Contains(playDurationKinds[combat], d.Kind) {
+		return fmt.Errorf("%s: a duration of kind %q does not exist %s (the kinds are %s)", name, d.Kind, modeName(combat), takes(playDurationKinds[combat]))
+	}
+	return checkDurationFields(name, d, combat)
+}
+
+// checkDurationFields fails when the fields of a duration are not the ones the mode counts with.
+func checkDurationFields(name string, d *EffectDuration, combat bool) error {
+	switch {
+	case combat && d.Seconds != 0:
+		return fmt.Errorf("%s: a duration counts rounds in a combat, not seconds", name)
+	case !combat && (d.Rounds != 0 || d.Anchor != ""):
+		return fmt.Errorf("%s: a duration counts seconds outside a combat, with no rounds and no anchor", name)
+	case !combat && d.Kind == "rounds" && d.Seconds == 0:
+		return fmt.Errorf("%s: a duration of rounds needs its seconds outside a combat", name)
+	case combat && strings.HasPrefix(d.Kind, "until_") && strings.HasSuffix(d.Kind, "_of") && d.Anchor == "":
+		return fmt.Errorf("%s: a duration of kind %q needs its anchor", name, d.Kind)
+	}
+	return nil
+}
+
+// checkActMode fails when an act is not in its table, or names an input or a duration its table does not have.
 func checkActMode(a Act, combat bool) error {
-	where := map[bool]string{true: "in a combat", false: "outside a combat"}[combat]
+	if err := checkActTable(a.Name, combat); err != nil {
+		return err
+	}
 	if allowed, ok := playModeInputs[a.Name]; ok {
 		for _, k := range a.Given {
 			if !slices.Contains(allowed[combat], k) {
-				return fmt.Errorf("%s does not take %q %s (it takes %s)", a.Name, k, where, takes(allowed[combat]))
+				return fmt.Errorf("%s does not take %q %s (it takes %s)", a.Name, k, modeName(combat), takes(allowed[combat]))
 			}
 		}
 	}
-	d := a.Args.Duration
-	switch {
-	case d == nil:
-	case combat && d.Seconds != 0:
-		return fmt.Errorf("%s: a duration counts rounds in a combat, not seconds", a.Name)
-	case !combat && (d.Rounds != 0 || d.Anchor != ""):
-		return fmt.Errorf("%s: a duration counts seconds outside a combat, with no rounds and no anchor", a.Name)
-	}
-	return nil
+	return checkActDuration(a.Name, a.Args.Duration, combat)
 }
 
 // checkActModes checks each act against the table of the setup's combat flag.
