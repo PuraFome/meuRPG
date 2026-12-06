@@ -178,6 +178,9 @@ type jsonFrame struct {
 	expectKey bool
 }
 
+// RefuseRepeatedKeys is refuseRepeatedKeys for a test that decodes a scenario file by itself.
+func RefuseRepeatedKeys(raw []byte) error { return refuseRepeatedKeys(raw) }
+
 // refuseRepeatedKeys fails when a JSON object of raw, at any depth and in an array too, repeats a key. A decode into
 // a map or a struct keeps the last value of a repeated key, so the scenario would not say what it reads.
 func refuseRepeatedKeys(raw []byte) error {
@@ -207,10 +210,11 @@ func stepJSON(stack []*jsonFrame, tok json.Token) ([]*jsonFrame, error) {
 		return stack[:len(stack)-1], nil
 	}
 	if s, ok := tok.(string); ok && top != nil && top.keys != nil && top.expectKey {
-		if top.keys[s] {
-			return stack, fmt.Errorf("the key %q is repeated in an object", s)
+		folded := strings.ToLower(s)
+		if top.keys[folded] {
+			return stack, fmt.Errorf("the key %q is repeated in an object (a key matches without its letter case)", s)
 		}
-		top.keys[s] = true
+		top.keys[folded] = true
 		top.expectKey = false
 		return stack, nil
 	}

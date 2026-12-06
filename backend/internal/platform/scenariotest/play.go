@@ -295,12 +295,38 @@ func decodeSide(m map[string]json.RawMessage) (PlaySide, error) {
 			sub[k] = v
 		}
 	}
+	before, err := decodeBefore(sub["before"])
+	if err != nil {
+		return side, fmt.Errorf("before: %w", err)
+	}
+	delete(sub, "before")
 	raw, err := json.Marshal(sub)
 	if err != nil {
 		return side, err
 	}
 	err = decodeStrict(raw, &side)
+	side.Before = before
 	return side, err
+}
+
+// decodeBefore reads the list of before steps one by one, so that an error names its step, counted from 1.
+func decodeBefore(raw json.RawMessage) ([]Act, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var items []json.RawMessage
+	if err := decodeStrict(raw, &items); err != nil {
+		return nil, err
+	}
+	var acts []Act
+	for i, item := range items {
+		var a Act
+		if err := decodeStrict(item, &a); err != nil {
+			return nil, fmt.Errorf("step %d: %w", i+1, err)
+		}
+		acts = append(acts, a)
+	}
+	return acts, nil
 }
 
 func checkPlayScenario(s PlayScenario) error {
