@@ -253,7 +253,7 @@ func checkSelector(e PlayExpect, s selSpec) error {
 		return fmt.Errorf("read %s: %s %q must start with %q", e.Read, s.name, str, s.prefix)
 	}
 	if s.name == "count" {
-		return checkCountShape(str)
+		return checkCountShape(str, fmt.Sprint(e.Sel["which"]))
 	}
 	return nil
 }
@@ -288,9 +288,13 @@ var (
 	diceCount = regexp.MustCompile(`^hit_dice:d(6|8|10|12)$`)
 )
 
-// checkCountShape checks the `count` selector of a count read: a name, and for most the key it counts.
-func checkCountShape(c string) error {
+// checkCountShape checks the `count` selector of a count read: a name, and for most the key it counts. Coins,
+// ammunition and an item's quantity have no maximum, so their count takes `which: left` only.
+func checkCountShape(c, which string) error {
 	name, arg, has := strings.Cut(c, ":")
+	if which == "total" && (name == "coins" || name == "ammunition" || name == "quantity") {
+		return fmt.Errorf("count %q has no maximum: which is left", c)
+	}
 	switch name {
 	case "pact_slots", "legendary_actions", "legendary_resistance":
 		if has {
