@@ -1,13 +1,20 @@
-// Package scenariotest reads the sheet scenarios (internal/rules/testdata/scenarios/sheet) and the
-// rule-coverage manifest rows (internal/rules/srd51/coverage), and ties the files of both scenario runners
-// (the sheet scenarios and the item scenarios) to the manifest.
+// Package scenariotest reads the scenario files of three runners and ties them to the rule-coverage manifest
+// rows (internal/rules/srd51/coverage): the sheet runner (internal/rules/testdata/scenarios/sheet), the item
+// runner and the play runner (internal/play/testdata/scenarios, one folder for each family in PlayFamilies).
 // Only tests import it.
 //
-// A scenario file has a row and either one scenario or a list of cases.
+// A sheet or item scenario file has a row and either one scenario or a list of cases.
 // A scenario is a character (its setup), a contrast (the same character with fields replaced or removed) and
 // the reads that must differ between them. Setups are merged at the JSON level, so that a null in the
 // contrast removes a field. The package knows nothing of the rules engine: the runner maps a Setup to a
 // Build and the reads to a Derived.
+//
+// A play scenario file has the same shape, with a setup of a whole game (a party, creatures, a map), steps
+// (before and act), the dice the services roll and the reads to expect after the act. The package parses it
+// without the services: it checks the vocabulary of the acts and of the reads (the inputs each act takes, the
+// selectors each read needs and the values each may have), the labels, the setup, and that the contrast
+// changes the case and, unless it is marked same, a read. The play runner (internal/play) plays what the
+// parse accepts.
 package scenariotest
 
 import (
@@ -15,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -164,6 +172,68 @@ func decodeStrict(raw []byte, v any) error {
 	return nil
 }
 
+// jsonFrame is an open object or array of the walk of refuseRepeatedKeys: keys is nil for an array.
+type jsonFrame struct {
+	keys      map[string]bool
+	expectKey bool
+}
+
+// RefuseRepeatedKeys is refuseRepeatedKeys for a test that decodes a scenario file by itself.
+func RefuseRepeatedKeys(raw []byte) error { return refuseRepeatedKeys(raw) }
+
+// refuseRepeatedKeys fails when a JSON object of raw, at any depth and in an array too, repeats a key. A decode into
+// a map or a struct keeps the last value of a repeated key, so the scenario would not say what it reads.
+func refuseRepeatedKeys(raw []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	var stack []*jsonFrame
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if stack, err = stepJSON(stack, tok); err != nil {
+			return err
+		}
+	}
+}
+
+// foldKey folds letter case the way the decoder matches a key, so that "ſ" and "s" are one letter.
+func foldKey(s string) string { return strings.ToLower(strings.ToUpper(s)) }
+
+// stepJSON takes one token of the walk: it opens or closes a frame, or notes a key or a value.
+func stepJSON(stack []*jsonFrame, tok json.Token) ([]*jsonFrame, error) {
+	var top *jsonFrame
+	if len(stack) > 0 {
+		top = stack[len(stack)-1]
+	}
+	if d, ok := tok.(json.Delim); ok && (d == '}' || d == ']') {
+		return stack[:len(stack)-1], nil
+	}
+	if s, ok := tok.(string); ok && top != nil && top.keys != nil && top.expectKey {
+		folded := foldKey(s)
+		if top.keys[folded] {
+			return stack, fmt.Errorf("the key %q is repeated in an object (a key matches without its letter case)", s)
+		}
+		top.keys[folded] = true
+		top.expectKey = false
+		return stack, nil
+	}
+	if top != nil && top.keys != nil {
+		top.expectKey = true
+	}
+	if d, ok := tok.(json.Delim); ok {
+		f := &jsonFrame{}
+		if d == '{' {
+			f = &jsonFrame{keys: map[string]bool{}, expectKey: true}
+		}
+		stack = append(stack, f)
+	}
+	return stack, nil
+}
+
 // decodeSetup turns a setup map into a Setup, failing on an unknown field.
 func decodeSetup(m map[string]any) (Setup, error) {
 	var s Setup
@@ -178,6 +248,9 @@ func decodeSetup(m map[string]any) (Setup, error) {
 // Parse reads the bytes of a scenario file named name (without .json).
 func Parse(name string, raw []byte) (File, error) {
 	var rf rawFile
+	if err := refuseRepeatedKeys(raw); err != nil {
+		return File{}, fmt.Errorf("%s: %w", name, err)
+	}
 	if err := decodeStrict(raw, &rf); err != nil {
 		return File{}, fmt.Errorf("%s: %w", name, err)
 	}

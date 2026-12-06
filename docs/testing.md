@@ -48,9 +48,12 @@ See [Rules content](rules-content.md), and its section on [the manifest](rules-c
 
 ### The scenario runners
 
-Two tests prove what a rule row changes on the sheet, from scenarios written from the rule text before its data.
-The scenarios are in `backend/internal/rules/testdata/scenarios/`, one file per row, and are frozen: a change to the data or the code never edits them.
-Neither test needs a database, and neither skips itself.
+Three runners prove what a rule row changes, from scenarios written from the rule text before its data.
+The item and sheet runners prove it on the sheet; the play runner proves it in a game.
+The sheet and item scenarios are in `backend/internal/rules/testdata/scenarios/`, the play scenarios in `backend/internal/play/testdata/scenarios/`, one file per row.
+They are frozen: a change to the data or the code never edits them.
+The item and sheet runners need no database, and neither skips itself.
+The play runner needs one (see [Integration tests](#integration-tests)).
 A read a test does not know fails it.
 
 #### The item runner
@@ -76,6 +79,7 @@ Without items, neither fixed character has a resistance, a condition immunity, a
 Nor has it an advantage hint on Stealth, Perception, Investigation or all saving throws.
 Every row must also fail without its data: the test repeats the check on `Content.WithoutEffectsOf(row)` and fails when the expectations still hold.
 A row of `magic-items.tsv` that is `runs` or `part` for these items names `TestItemScenarios` as its proof.
+The repeated-key walk guards these files too: a key repeated in any object, in any letter case, fails the parse.
 
 #### The sheet runner
 
@@ -160,6 +164,195 @@ A row of the manifest whose scenario passes is `runs`, with the runner as its `p
 It fails for a scenario whose row is no manifest row.
 It fails for a `runs` row that names `TestSheetScenarios` or `TestItemScenarios` and has no file of that runner.
 It fails when no `runs` row names `TestSheetScenarios`, or none names `TestItemScenarios`.
+The repeated-key walk guards the sheet files too: a key repeated in any object, in any letter case, fails the parse.
+
+#### The play runner
+
+`TestPlayScenariosCombat`, `TestPlayScenariosCreatures` and `TestPlayScenariosMap` (`backend/internal/play/playscenarios_test.go`) prove what a rule row changes in a game.
+Each plays the scenarios of one folder of `backend/internal/play/testdata/scenarios/` on the real services and a real database.
+The folders are the families: `combat`, `spells`, `rules`, `creatures`, `map` and `outside-combat`.
+A family that holds scenario files has one top-level test named `TestPlayScenarios` and the family's name in camel case.
+A family folder with no file has none.
+`backend/internal/platform/scenariotest` parses the files, and only tests import it.
+Without `MEURPG_TEST_DATABASE_URL` the family tests skip, and with `MEURPG_REQUIRE_DB=1` they fail.
+
+A file has a `row`, then one scenario or a `cases` list of them.
+A scenario has a `setup`, `before` steps, one `act`, the `dice`, an `expect` and a `contrast`.
+Its `rule`, `unread` and `notes` and the contrast's `why` are for people.
+The test plays the case and then the contrast, each in a new campaign of one harness, and compares every read the side lists.
+The contrast names only the fields that differ.
+A top-level field it names replaces the case's whole, and each `setup` key it names replaces that key's whole value.
+`null` removes a field.
+At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`.
+Then no shared read may differ, and it must share at least one read (the same read and selectors), on which both sides want a common field, or both want the read's other form, or the parse refuses it.
+Each side merges the wanted fields of all its reads with one key (the read and its selectors).
+Wherever reads of one key are merged or compared, every number of a selector counts as the whole number it stands for (`-0` and `0` are one number, in an `index` and in the squares of `at` and `to` alike), and an unnamed `index` and `"index": 0` are one read of `roll` and of `armor_class`.
+A shared read differs only when a field both sides want has another value, or when exactly one side wants the read's other form: the `absent: true` of `damage`, `zone` and `condition_source`, and the `refused` of `move_cost`.
+A field only one side wants is checked when that side plays and is no difference, and a `same: true` contrast is compared on the same shared fields.
+One read cannot want a field with two values, so the parse refuses a side that lists one key with two values for a field.
+A read only the contrast lists is checked when the contrast plays and does not count.
+Only the reads a scenario lists are checked.
+Across the case and its contrast, the `zone` reads of one spell name an owner on both sides or on neither (a side that reads the spell both with and without an owner needs both on the other side), because a read with no `owner` reads the one zone of the spell and would never be compared with a read of one owner's zone; two named owners are two zones and stay allowed.
+The parse refuses a scenario that breaks the format before any service runs:
+an act with an input it does not take, in a combat or outside one (a table of each act's inputs), an act that leaves out an input it needs (a null counts as left out), an act of the other table (an act outside a combat in a combat, an act of a combat outside one), an act whose rule the inputs alone break (`adjust_hit_points` takes exactly one of `damage`, `heal` and `set`; a `ready` slot with a `pact` is refused, in any letter case (`"pact": false` is no pact); a `cast` target outside a combat takes no `darts`), an effect duration of a kind or with fields the kind and the mode do not have, even where the mode has the field (a duration needs its kind; a duration of kind rounds runs 1 to 600 rounds in a combat and 1 s to 24 h outside one), a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, the shape of `count`), a `quantity:` or `charges:` key that is not a `magic_items` key of the read's `who` in the side's setup, a `skill:` key outside the closed list of skills, an `at` or `to` square outside the side's map (columns 0 to `columns` - 1, rows 0 to `rows` - 1; a side with no map has no grid to check), a wanted field the read does not answer (a `roll` read answers, by kind: `attack` `faces`, `modifier`, `total`, `mode` and `outcome`; `saving_throw` the same and `dc`; `ability_check` `faces`, `modifier`, `total` and `mode`; `initiative` `modifier` only; `death_save` `faces`, `modifier`, `total`, `outcome`, `successes` and `failures`; a `result` read wants `value` and takes `reason` only beside `"refused"`; a `damage` read takes `amount` only without a `type` and `flat`, `step`, `before`, `after` and `absent` only with one; `absent` takes only `true`, and `refused` of `move_cost` a text that is not empty), and a contrast whose setup, `before` steps, act and dice equal the case's, and a key repeated in any object of the file, at any depth and in an array too, a key written in another letter case counting as the same key in every object, map keys included (the decode matches a struct field without case; the walk runs on the raw bytes before the decode; a test that decodes a scenario file by itself calls `scenariotest.RefuseRepeatedKeys` first), and two labels of a setup that differ only in letter case.
+The parse also refuses an `index` selector on a `roll` of kind `initiative`: no act rolls an initiative roll, and the read is the combatant's initiative bonus.
+A parse error that the decode or the checks find in a `before` step names it: `before: step 1: ...`, counted from 1.
+The repeated-key walk reads the whole file first: a repeated key is named by its key and by no step, and a JSON syntax error gives what the decoder gives (such as `invalid character ',' looking for beginning of value`), naming neither the key nor the step.
+Either error is prefixed with the file's name.
+The parse checks the `spell:` key of a `zone` read for its prefix only, and the runner fails the read when the key is no spell of the content.
+The contrast comparison compares the value of each input of an act, not which inputs it names, so `"as_reaction": false` equals leaving it out; it compares a cast target's `darts` value, not whether the target writes the key; it counts as absent at every depth a nil pointer, an empty list, a map whose entries are all absent and a struct or pointer holding only absent things, and a number, a text, a bool or a square never counts as absent; and it does not look at `expect` or `same`.
+A restated default counts as a change when the field can be absent or its default is not zero (`"side": "enemy"`, `"size": "medium"`, `"light": {}`, `"fog": {"on": false}`, `"temp_hp": 0`), and so does an object whose fields are restated at zero; a plain `false` or `0` restated equals leaving it out (an object counts as absent when every field its type has is absent, whether the file writes the field or not; `"light": {}` decodes to a light whose base is an empty text, and a text is never absent, so `"light": {}` and `"fog": {}` are changes and `"spent": {}` is not; `"hidden": false`, `"exhaustion": 0`, `"initiative_bonus": 0`).
+The parse compares wanted values as decoded JSON, so `"1"` is not `1` and `["a b"]` is not `["a","b"]`.
+
+##### The strict dice
+
+The `dice` list holds every die the `before` steps and the `act` roll, in order, each as `d<sides>:<face>`, such as `d20:20`.
+The harness gives the services one strict roller, and the services roll in the app.
+Every die of the scenario is rolled there, and the runner types none of them.
+The runner's own setup dice are not on the list: it queues the d20 each creature rolls as it joins the combat, and the `dice` list stays the strict list of the scenario's own dice.
+The setup's own dice are checked apart, once the setup is built, and one left over or of other sides fails the run.
+A die rolled with other sides than the next one, a die past the list and a die left over each fail the scenario.
+A face is kept between 1 and the die's sides.
+The initiative faces typed in the setup (below) are not dice: the master types them, and nothing rolls them.
+
+##### The setup
+
+The setup says whether it is a combat.
+A combat names every combatant, in `order`, and adds nobody after it begins.
+A label is unique across the party and the creatures, and no label is another one followed by a space and a number; two labels that differ only in letter case are refused.
+The parse refuses a setup that breaks these rules, and an act or a read that names a label outside it.
+The runner builds a setup in this order:
+
+1. A campaign with a master, one player for each character and the table's rules, then the rules the scenario names.
+2. The characters, each made as its player through the characters service. A creature is a bestiary entry (`monster`) or a minion with a basic sheet.
+3. In a combat, the map (a grid image of 50 pixels a square, the layers painted, the fog and the lights set, and the map made current), then the encounter. A combat with no map is a theatre encounter.
+4. What differs from the start: a creature's side, the conditions, the surprised, the sunlight, then each character's hit points, spent counts, exhaustion and carried light.
+5. The initiatives, as the master types each d20.
+6. The squares of the combatants, by forced moves, and the start of the combat.
+
+Outside a combat the runner sets the vitals, makes each condition an effect that lasts until dismissed, and starts no encounter.
+
+A choice the setup does not name takes a default.
+Skills, expertise, cantrips and the spells known and prepared stay open, because the server accepts them open.
+The runner fills every other choice the server refuses open with a loop.
+The loop asks `PreviewChoices` for the sheet.
+It takes the first option of each open choice that has no reason against it.
+It takes no free text, and it takes no option that is picked.
+It repeats until a round takes nothing or after 12 rounds.
+A choice marked advisory stays open.
+A pick can open another choice, which is why it repeats.
+The scores, the background and the hit points default as in the sheet runner.
+
+The initiative faces follow one rule.
+For each combatant in `order`, the face is the highest from 1 to 20 whose total (face and initiative bonus) is below the total before it.
+A halfling never gets a 1, because that opens a held roll.
+An order that no faces allow is a setup error that names the combatant.
+
+##### The acts
+
+An act is `{"<act>": {…}}`.
+The format has a table of acts for a combat and one for outside it, and the runner plays each of them with its own call.
+`TestPlayActsHoldEveryAct` fails when the runner's table lacks an act of the format or holds one that is not in it.
+An act that is not in the table fails the scenario and names the act.
+An act of a character is made as that character's player, with the character's own limits, except `fire_readied` and `confirm_cast`, which are the master's.
+An act of a creature and every master's step is made as the master, except `decline_opportunity`, which is made as the reactor's player when the reactor is a character and as the master when it is a creature.
+The act runs its whole chain: a hit rolls its damage in the app, and damage to a character lands only when the master applies it.
+A prompt an act opens is declined unless a step answers it.
+A move's opportunity offer stays open when a later step of the same side (a `before` step after the move, or the act) names that mover and reactor in `decline_opportunity`, `skip_opportunity` or an `attack` with `answers_offer`; every other offer is declined at once.
+An act sends every field it names, a 0 included (`temp_hp: 0`, `spent.pact_slots: 0`).
+An act that would make no call fails: `adjust_vitals` that names nothing, `end_effect` with no target.
+The `count` read `quantity:<item key>` counts the sheet's magic-item entries of that key (a consumable's units are its entries); plain gear has no read.
+Every `before` step must be accepted: a refused one fails the scenario with its name.
+The refusal of the `act` is a result to read.
+The result of an act is its first refusal, and a call accepted after it does not clear it.
+
+##### The reads
+
+A read has a name, the selectors it takes and the fields it answers, and the scenario's `expect` wants exact values of some of the fields.
+A read that is not in the runner's table fails the scenario, and so does a selector the read does not take.
+A wanted field the read did not answer fails and says `not read`.
+A wanted `change` is the value after the act minus the value before it.
+Only the reads of a number the act can change take `change`: `hit_points`, `attacks_left`, `movement`, `exhaustion`, `speed`, `count` and `death_saves`; the parse refuses it on the others (a creature's stat block, a compared armor class).
+The reads are `result`, `attacks_left`, `economy`, `conditions`, `movement`, `roll`, `damage`, `hit_points`, `defeated`, `condition_source`, `exhaustion`, `effects`, `concentration`, `position`, `speed`, `terrain`, `move_cost`, `sees`, `zone`, `creature`, `count`, `state`, `death_saves`, `door`, `hidden`, `armor_class` and `hit_die`.
+Each takes its facts from what the app answers to its clients.
+A read of the combat is taken as the master reads it, except the rolls of the act itself (an attack, a check, a death save, a hit die), which come from the act's own response to its caller.
+When the act opened a held roll, the runner declines it as the master, and the roll comes from the answer to that question.
+The `damage` read gathers every damage line the act made against the target: without a `type` it fails when there is not exactly one line, and with a `type` it fails when two parts or lines hold that type.
+The read `sees` is taken as the player of the character it names, who sees through the fog.
+
+The `result` read tells whether the act was accepted.
+Its `value` is `accepted` or `refused`.
+A refusal has a `reason`.
+The reason is the lower-case member of the blocked reason that the refusal's detail carries (`not_prone` for `ENCOUNTER_BLOCKED_REASON_NOT_PRONE`).
+A refusal with no such detail has the lower-case name of its code (`aborted`).
+
+##### The proof
+
+The contrast is the first proof, and the strict dice are the second.
+The removal is the third, and it always runs.
+The runner plays each case again on `Content.WithoutEffectsOf(row)`.
+It lists the reads that moved.
+It lists `dice` for a die that broke the list and `run (<its error>)` for a case that failed to run.
+It prints one line for the file:
+
+```text
+row <row>: proof: removal (moved: <reads>)
+row <row>: proof: contrast alone
+```
+
+`contrast alone` means that no read moved, which includes a row the content holds nothing of to remove.
+Read the line in the output of `go test -v`.
+
+##### The self-tests
+
+Some reads have a self-test that compares them with what an existing test of the engine asserts.
+The other reads have none.
+A self-test sets a state up, reads it back through the runner's own read code and compares it with that value.
+Its comment names the engine test.
+Nine exist:
+
+| Self-test | Read it checks | Engine test it follows |
+| --- | --- | --- |
+| `TestPlayReadEffectsMatchesLastingEffectsTest` | `effects` | the rounds left of a lasting effect, and its replacement by the same spell |
+| `TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest` | `terrain`, `move_cost` | `TestCrawlingAddsToTheOtherExtras` |
+| `TestPlayReadZoneMatchesTheSpiritGuardiansTests` | `zone` | the Spirit Guardians zone tests |
+| `TestPlayReadDeathSavesMatchTheHealingSpellTest` | `death_saves`, `roll`, `state` | `TestHealingSpellRevivesAndResetsDeathSaves` |
+| `TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest` | `door`, `position`, `movement` | `TestMR010_AMoveOpensAClosedDoor` |
+| `TestPlayReadHiddenMatchesTheRevealHiderTest` | `hidden`, `roll` | the reveal-hider test |
+| `TestPlayReadDamageMatchesTheSmiteExtraDieTest` | `damage` | the Divine Smite extra die test |
+| `TestSheetReadSpellcastingMatchesTestDerive` | the sheet's `spellcasting` | `TestDerive` |
+| `TestSheetReadAmmunitionMatchesTheImprovisedMeleeLineTest` | the sheet's `ammunition` | `TestAnAmmunitionWeaponHasAnImprovisedMeleeLine` |
+
+The first seven (those that go through `selfRun`) also check the strict dice as a scenario does, and fail for a die the side lists and nothing rolls.
+The first seven are in `backend/internal/play/playselftest_test.go` and need the database.
+The last two are in `backend/internal/rules/sheetselftest_test.go` and need none.
+
+##### The exclusion list
+
+`playExcluded` in `playscenarios_test.go` lists the scenarios that are printed and not run, as `<family>/<scenario>` with the reason.
+An excluded scenario is not played and not proved.
+A key that names no scenario of its family fails the family's test.
+The family's test also fails for an excluded scenario whose row is `runs` with the family's test as its proof.
+
+##### The folder guard
+
+`TestPlayScenarioFoldersHaveTests` needs no database.
+It fails for a folder of `testdata/scenarios/` that is not one of the six families.
+It fails for a family folder with no top-level test.
+A family's test is listed in `playFamilyTests` of that file.
+The tie below reads the family folders of `testdata/scenarios/` itself.
+A folder with no file fails it: `LoadPlay` fails on a folder with no scenario file.
+A folder that is not one of `PlayFamilies` fails it.
+
+##### The manifest tie
+
+A row of the manifest whose scenario passes is `runs`, with the family's top-level test as its `proof`.
+`TestPlayFilesParse` parses every file of the families that hold scenarios.
+`TestPlayScenariosTieToManifest` ties each of them to the manifest.
+It fails for a scenario whose row is no manifest row.
+It fails for a `runs` row that names the family's test and has no file in the family.
+It fails when no `runs` row names the family's test.
+The two tests need no database, and the before-ready list runs them with the family tests.
 
 ## Integration tests
 
