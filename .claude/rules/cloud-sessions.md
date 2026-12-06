@@ -13,6 +13,7 @@ These rules hold for every MeuRPG cloud session, on every item. They live on the
   Pass `subagent_type` and leave `model` and `effort` out: the definition sets them. `general-purpose` is not used for this work.
 - Never spawn a subagent on Fable or Opus, never pass `low`, `xhigh` or `max`, and don't use a fork for work a named agent can do: a fork runs on the main agent's model.
 - **Before an implementer starts a task, an explorer writes the task's reading list.** The task's reviewer gets the same list. The task's message names the reading list and the state file (implementer) or the findings file (reviewer). They live in the session's notes folder under the home directory (`~/<area>-notes/<branch>/`), never under `/tmp`.
+  A hook on the Agent call (`.claude/hooks/reading-list-notes.py`) appends to the list the notes of `.claude/notes/` whose paths match a file the list or the task names: they are part of the list.
 - **A run that comes back partial has hit its turn limit.** Start a fresh implementer from the state file. Never resume the old one: a resumed agent carries its whole history.
 - Start the `description` of every Agent call with the task's label and a colon (`D3: ...`), the same label your `progress:` lines use.
 - Spend with care: one implementer and one reviewer per task, no second reviewer on the same diff, no agent for a lookup you can do with one command, and no re-run of a suite that already passed on the same head.
