@@ -260,6 +260,13 @@ func TestPlayRefusesBadInput(t *testing.T) {
 			"a zone without an owner read by the case only",
 			withExpects(`{"read":"zone","spell":"spell:x","shape":"sphere"},{"read":"zone","spell":"spell:x","owner":"foe","shape":"sphere"},{"read":"result","value":"accepted"}`, `{"read":"zone","spell":"spell:x","owner":"foe","shape":"cube"},{"read":"result","value":"refused"}`), "an owner on both sides or on neither",
 		},
+		{"death saves of a creature", withExpects(`{"read":"death_saves","who":"foe","which":"failures","value":0},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
+		{"sees of a creature", withExpects(`{"read":"sees","who":"foe","target":"foe","value":true},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
+		{"sees a character", withExpects(`{"read":"sees","who":"hero","target":"hero","value":true},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), `target "hero" is a character of the party`},
+		{"coins of a creature", withExpects(`{"read":"count","who":"foe","count":"coins:gold","which":"left","value":0},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
+		{"total of coins", withExpects(`{"read":"count","who":"hero","count":"coins:gold","which":"total","value":1},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "has no maximum"},
+		{"total of ammunition", withExpects(`{"read":"count","who":"hero","count":"ammunition:equipment:arrow","which":"total","value":1},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "has no maximum"},
+		{"total of quantity", strings.Replace(withExpects(`{"read":"count","who":"hero","count":"quantity:item:wand","which":"total","value":1},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), `"race":"race:human"`, `"race":"race:human","magic_items":[{"key":"item:wand"}]`, 1), "has no maximum"},
 		{"refused empty", withExpects(`{"read":"move_cost","who":"hero","to":[3,2],"refused":""}`, `{"read":"result","value":"refused"}`), "refused takes a text"},
 		{"absent without a type is no damage field", withExpects(`{"read":"damage","target":"foe","absent":true}`, `{"read":"result","value":"refused"}`), `does not answer "absent"`},
 		{"amount with a type", withExpects(`{"read":"damage","target":"foe","type":"damage-type:fire","amount":5}`, `{"read":"result","value":"refused"}`), `does not answer "amount"`},
@@ -525,27 +532,58 @@ func withExpects(caseReads, contrastReads string) string {
 	return strings.Replace(src, `"expect":[{"read":"result","value":"accepted"}]`, `"expect":[`+caseReads+`]`, 1)
 }
 
+// docRollTable is the roll table of the play section of docs/testing.md: the fields a roll read answers, by kind.
+// It is written out here and not taken from rollAnswers, so that a drift of rollAnswers either way fails the test.
+var docRollTable = map[string][]string{
+	"attack":        {"faces", "modifier", "total", "mode", "outcome"},
+	"saving_throw":  {"faces", "modifier", "total", "mode", "outcome", "dc"},
+	"ability_check": {"faces", "modifier", "total", "mode"},
+	"initiative":    {"modifier"},
+	"death_save":    {"faces", "modifier", "total", "outcome", "successes", "failures"},
+}
+
 // TestPlayRollKindsAnswerTheirFieldsOnly checks every kind of roll against every field a roll read can want: the
-// fields rollAnswers lists for the kind parse, every other field is refused.
+// fields the roll table of docs/testing.md lists for the kind parse, every other field is refused. rollAnswers must
+// hold that table and nothing else, a kind or a field added or dropped.
 func TestPlayRollKindsAnswerTheirFieldsOnly(t *testing.T) {
 	t.Parallel()
-	kinds := []string{"attack", "saving_throw", "ability_check", "initiative", "death_save"}
 	fields := []string{"faces", "modifier", "total", "mode", "outcome", "dc", "successes", "failures"}
 	if !slices.Equal(fields, rollFields) {
 		t.Fatalf("the test tries %v, a roll read takes %v", fields, rollFields)
 	}
-	if len(rollAnswers) != len(kinds) {
-		t.Fatalf("rollAnswers has %d kinds, the test %d", len(rollAnswers), len(kinds))
+	for kind := range rollAnswers {
+		if _, ok := docRollTable[kind]; !ok {
+			t.Errorf("rollAnswers has the kind %s, the docs' table does not", kind)
+		}
 	}
-	for _, kind := range kinds {
+	for kind, doc := range docRollTable {
+		got, ok := rollAnswers[kind]
+		if !ok {
+			t.Errorf("the docs' table has the kind %s, rollAnswers does not", kind)
+			continue
+		}
+		if !sameSet(got, doc) {
+			t.Errorf("%s: rollAnswers has %v, the docs' table %v", kind, got, doc)
+		}
 		for _, f := range fields {
-			checkRollPair(t, kind, f, slices.Contains(rollAnswers[kind], f))
+			checkRollPair(t, kind, f, slices.Contains(doc, f))
 		}
-		for _, f := range rollAnswers[kind] {
-			if !slices.Contains(fields, f) {
-				t.Errorf("%s answers %s, which the test does not try", kind, f)
-			}
-		}
+	}
+}
+
+// sameSet says whether two lists hold the same members, whatever their order.
+func sameSet(a, b []string) bool {
+	x, y := slices.Sorted(slices.Values(a)), slices.Sorted(slices.Values(b))
+	return slices.Equal(slices.Compact(x), slices.Compact(y))
+}
+
+// TestPlayAllowsTwoNamedZoneOwners pins that two different named owners of one spell parse.
+func TestPlayAllowsTwoNamedZoneOwners(t *testing.T) {
+	t.Parallel()
+	src := withExpects(`{"read":"zone","spell":"spell:x","owner":"hero","shape":"sphere"},{"read":"result","value":"accepted"}`,
+		`{"read":"zone","spell":"spell:x","owner":"foe","shape":"cube"},{"read":"result","value":"refused"}`)
+	if _, err := ParsePlay("rule-x", []byte(src)); err != nil {
+		t.Errorf("two different named owners: %v, want them parsed", err)
 	}
 }
 
@@ -558,5 +596,21 @@ func checkRollPair(t *testing.T, kind, field string, listed bool) {
 		t.Errorf("%s %s: %v, want it parsed", kind, field, err)
 	case !listed && (err == nil || !strings.Contains(err.Error(), "does not answer")):
 		t.Errorf("%s %s: %v, want it refused", kind, field, err)
+	}
+}
+
+// TestPlayAcceptsReadsOfTheParty pins the party reads that parse: a character's death saves, a sees of a creature by
+// a character, and a character's coins.
+func TestPlayAcceptsReadsOfTheParty(t *testing.T) {
+	t.Parallel()
+	for name, read := range map[string]string{
+		"death saves of a character": `{"read":"death_saves","who":"hero","which":"failures","value":0}`,
+		"sees of a creature":         `{"read":"sees","who":"hero","target":"foe","value":true}`,
+		"coins of a character":       `{"read":"count","who":"hero","count":"coins:gold","which":"left","value":0}`,
+	} {
+		src := withExpects(read+`,{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`)
+		if _, err := ParsePlay("rule-x", []byte(src)); err != nil {
+			t.Errorf("%s: %v, want it parsed", name, err)
+		}
 	}
 }

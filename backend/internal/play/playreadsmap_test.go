@@ -23,7 +23,14 @@ func selSquare(sel map[string]any, key string) (col, row int) {
 }
 
 func playReadPosition(p *playRun, sel map[string]any) observed {
-	c := p.combatant(selString(sel, "who"))
+	return positionOf(p.combatant(selString(sel, "who")))
+}
+
+// positionOf is the square of a combatant.
+func positionOf(c *playv1.Combatant) observed {
+	if !c.GetPlaced() {
+		playFail("%s is not placed on the map", c.GetLabel())
+	}
 	return observed{"value": []int{int(c.GetCol()), int(c.GetRow())}}
 }
 
@@ -157,8 +164,19 @@ func playReadSees(p *playRun, sel map[string]any) observed {
 func playReadZone(p *playRun, sel map[string]any) observed {
 	spell, owner := selString(sel, "spell"), selString(sel, "owner")
 	requireSpell(p.h.content, spell)
+	if p.encID == "" {
+		playFail("the zone read needs a combat, and none runs")
+	}
+	return p.zoneFrom(p.encounter(), spell, owner)
+}
+
+// zoneFrom reads the zone of the spell, and of the owner when one is named, among the zones of the encounter.
+func (p *playRun) zoneFrom(enc *playv1.Encounter, spell, owner string) observed {
+	if enc.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_ENDED {
+		playFail("the zone read needs a combat, and it is over")
+	}
 	var found []*playv1.SpellZone
-	for _, z := range p.encounter().GetZones() {
+	for _, z := range enc.GetZones() {
 		if z.GetSpellKey() == spell && (owner == "" || z.GetOwnerCombatantId() == p.id(owner)) {
 			found = append(found, z)
 		}

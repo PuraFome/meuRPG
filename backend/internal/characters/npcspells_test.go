@@ -47,6 +47,24 @@ func TestNPCMadeFromASpellcasterHasItsOwnSpells(t *testing.T) {
 	}
 }
 
+// The at-will spells of a Spellcasting trait reach the NPC's turn: the Archmage casts Disguise Self and Invisibility at
+// will, from its Spellcasting trait, with the trait's DC 17 and +9 (SRD 5.1, Archmage).
+func TestNPCMadeFromTheArchmageCastsItsAtWillSpells(t *testing.T) {
+	t.Parallel()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("LoadSRD: %v", err)
+	}
+	archmage := combat.Options(basicDerived(srd, &charactersv1.BasicSheet{MonsterKey: "monster:archmage"}), combat.TurnState{}, combat.Usage{})
+	for _, key := range []string{"spell:disguise-self", "spell:invisibility"} {
+		o := npcSpellOf(t, archmage, key)
+		g := o.Grant
+		if !o.Enabled || g == nil || !g.AtWill || g.Source != "monster:archmage#spellcasting" || g.SourcePT != "Conjuração" || g.SaveDC != 17 || g.AttackBonus != 9 {
+			t.Errorf("%s = %+v, grant %+v; want enabled at will from monster:archmage#spellcasting (Conjuração), DC 17, +9", key, o, g)
+		}
+	}
+}
+
 // The numbers of the cast are the stat block's: the Mage's spell attack bonus, the Lich's save DC.
 func TestNPCSpellNumbersAreTheStatBlocks(t *testing.T) {
 	t.Parallel()
