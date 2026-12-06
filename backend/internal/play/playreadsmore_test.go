@@ -6,29 +6,33 @@ import (
 	"strings"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The reads of a creature's stat block, of counts and of the armor class an attack was compared with.
 
 // creatureFields are the facts of a stat block a creature read can name.
-var creatureFields = map[string]func(c *rulesv1.Creature, sel map[string]any) any{
-	"armor_class": func(c *rulesv1.Creature, _ map[string]any) any { return int(c.GetArmorClass()) },
-	"hit_points":  func(c *rulesv1.Creature, _ map[string]any) any { return int(c.GetHitPoints()) },
-	"speed":       creatureSpeed,
-	"sense":       creatureSense,
-	"saving_throw": func(c *rulesv1.Creature, sel map[string]any) any {
-		return creatureBonus(c.GetSavingThrows(), func(b *rulesv1.CreatureBonus) bool {
-			return enumWord(b.GetAbility(), "ABILITY_") == selString(sel, "ability")
-		})
+var creatureFields = map[string]func(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any{
+	"armor_class":  func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetArmorClass()) },
+	"hit_points":   func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetHitPoints()) },
+	"speed":        creatureSpeed,
+	"sense":        creatureSense,
+	"saving_throw": func(_ *rulesv1.Creature, d rules.Derived, sel map[string]any) any { return creatureSave(d, sel) },
+	"resistances": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
+		return damageTypeKeys(c.GetResistances())
 	},
-	"resistances":          func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetResistances()) },
-	"immunities":           func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetImmunities()) },
-	"vulnerabilities":      func(c *rulesv1.Creature, _ map[string]any) any { return damageTypeKeys(c.GetVulnerabilities()) },
-	"condition_immunities": func(c *rulesv1.Creature, _ map[string]any) any { return conditionKeys(c.GetConditionImmunities()) },
-	"skill": func(c *rulesv1.Creature, sel map[string]any) any {
-		return creatureBonus(c.GetSkills(), func(b *rulesv1.CreatureBonus) bool { return b.GetKey() == selString(sel, "key") })
+	"immunities": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
+		return damageTypeKeys(c.GetImmunities())
 	},
+	"vulnerabilities": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
+		return damageTypeKeys(c.GetVulnerabilities())
+	},
+	"condition_immunities": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
+		return conditionKeys(c.GetConditionImmunities())
+	},
+	"skill": func(_ *rulesv1.Creature, d rules.Derived, sel map[string]any) any { return creatureSkill(d, sel) },
 }
 
 // damageTypeKeys are the damage types of the stat block's modifiers, sorted.
@@ -72,16 +76,31 @@ func creatureAttack(c *rulesv1.Creature, sel map[string]any) observed {
 	return nil
 }
 
-func creatureBonus(list []*rulesv1.CreatureBonus, is func(*rulesv1.CreatureBonus) bool) any {
-	for _, b := range list {
-		if is(b) {
-			return int(b.GetBonus())
+// creatureSave is the saving throw the app derives for the creature: the listed bonus, else the ability modifier.
+func creatureSave(d rules.Derived, sel map[string]any) any {
+	ability := selString(sel, "ability")
+	for _, st := range d.SavingThrows {
+		if string(st.Ability) == ability {
+			return st.Bonus
 		}
 	}
+	playFail("%s has no saving throw %q", selString(sel, "monster"), ability)
 	return nil
 }
 
-func creatureSpeed(c *rulesv1.Creature, sel map[string]any) any {
+// creatureSkill is the skill bonus the app derives for the creature: the listed bonus, else the ability modifier.
+func creatureSkill(d rules.Derived, sel map[string]any) any {
+	key := selString(sel, "key")
+	for _, sk := range d.Skills {
+		if sk.Key == key {
+			return sk.Bonus
+		}
+	}
+	playFail("%s has no skill %q", selString(sel, "monster"), key)
+	return nil
+}
+
+func creatureSpeed(c *rulesv1.Creature, _ rules.Derived, sel map[string]any) any {
 	speeds := map[string]int32{
 		"walk": c.GetSpeedWalkFt(), "fly": c.GetSpeedFlyFt(), "swim": c.GetSpeedSwimFt(), "climb": c.GetSpeedClimbFt(), "burrow": c.GetSpeedBurrowFt(),
 	}
@@ -92,13 +111,14 @@ func creatureSpeed(c *rulesv1.Creature, sel map[string]any) any {
 	return int(feet)
 }
 
-func creatureSense(c *rulesv1.Creature, sel map[string]any) any {
+func creatureSense(c *rulesv1.Creature, _ rules.Derived, sel map[string]any) any {
 	for _, s := range c.GetSenses() {
 		if s.GetSense() == selString(sel, "key") {
 			return int(s.GetRangeFt())
 		}
 	}
-	return 0
+	playFail("%s has no sense %q", selString(sel, "monster"), selString(sel, "key"))
+	return nil
 }
 
 // playReadCreature reads the stat block the app returns for a bestiary key.
@@ -112,7 +132,14 @@ func playReadCreature(p *playRun, sel map[string]any) observed {
 	if which == "attack" {
 		return creatureAttack(c, sel)
 	}
-	return observed{"value": field(c, sel)}
+	var derived rules.Derived
+	if which == "saving_throw" || which == "skill" {
+		var ok bool
+		if derived, ok = p.h.content.MonsterDerived(selString(sel, "monster")); !ok {
+			playFail("%q is no creature of the content", selString(sel, "monster"))
+		}
+	}
+	return observed{"value": field(c, derived, sel)}
 }
 
 // countSources gives the count a read names: what is left and the total.
@@ -147,22 +174,41 @@ func playReadCount(p *playRun, sel map[string]any) observed {
 }
 
 func countSpellSlots(p *playRun, who, arg string) (left, total int) {
-	for _, s := range p.vitals(who).GetSpellSlots() {
-		if arg == strconv.Itoa(int(s.GetLevel())) {
+	return spellSlotsOf(p.vitals(who), who, arg)
+}
+
+// spellSlotsOf is the slots of one level among the vitals.
+func spellSlotsOf(v *playv1.CharacterVitals, who, arg string) (left, total int) {
+	for _, s := range v.GetSpellSlots() {
+		if arg == strconv.Itoa(int(s.GetLevel())) && s.GetTotal() > 0 {
 			return int(s.GetTotal() - s.GetUsed()), int(s.GetTotal())
 		}
 	}
+	playFail("%s has no spell slots of level %s", who, arg)
 	return 0, 0
 }
 
 func countPactSlots(p *playRun, who, _ string) (left, total int) {
-	pact := p.vitals(who).GetPactSlots()
+	return pactSlotsOf(p.vitals(who), who)
+}
+
+// pactSlotsOf is the pact slots among the vitals.
+func pactSlotsOf(v *playv1.CharacterVitals, who string) (left, total int) {
+	pact := v.GetPactSlots()
+	if pact.GetTotal() == 0 {
+		playFail("%s has no pact slots", who)
+	}
 	return int(pact.GetTotal() - pact.GetUsed()), int(pact.GetTotal())
 }
 
 func countResource(p *playRun, who, arg string) (left, total int) {
-	for _, r := range p.vitals(who).GetResources() {
-		if r.GetKey() == arg {
+	return resourceCount(p.vitals(who), who, arg)
+}
+
+// resourceCount is the resource of one key among the vitals.
+func resourceCount(v *playv1.CharacterVitals, who, arg string) (left, total int) {
+	for _, r := range v.GetResources() {
+		if r.GetKey() == arg && r.GetTotal() > 0 {
 			return int(r.GetTotal() - r.GetUsed()), int(r.GetTotal())
 		}
 	}
@@ -171,22 +217,43 @@ func countResource(p *playRun, who, arg string) (left, total int) {
 }
 
 func countHitDice(p *playRun, who, arg string) (left, total int) {
-	v := p.vitals(who)
+	return hitDiceCount(p.vitals(who), who, arg)
+}
+
+// hitDiceCount is the hit dice of one size among the vitals.
+func hitDiceCount(v *playv1.CharacterVitals, who, arg string) (left, total int) {
 	for _, d := range v.GetHitDice() {
 		if "d"+strconv.Itoa(int(d.GetFaces())) == arg {
 			return int(d.GetCount() - v.GetHitDiceUsedByDie()[d.GetFaces()]), int(d.GetCount())
 		}
 	}
+	playFail("%s has no hit dice %s", who, arg)
 	return 0, 0
 }
 
 func countLegendaryActions(p *playRun, who, _ string) (left, total int) {
-	l := p.combatant(who).GetLegendary()
+	return legendaryActionsOf(p.combatant(who), who)
+}
+
+// legendaryActionsOf is the legendary actions of a combatant.
+func legendaryActionsOf(c *playv1.Combatant, who string) (left, total int) {
+	l := c.GetLegendary()
+	if l.GetActionsPerRound() == 0 {
+		playFail("%s has no legendary actions", who)
+	}
 	return int(l.GetActionsLeft()), int(l.GetActionsPerRound())
 }
 
 func countLegendaryResistance(p *playRun, who, _ string) (left, total int) {
-	l := p.combatant(who).GetLegendary()
+	return legendaryResistanceOf(p.combatant(who), who)
+}
+
+// legendaryResistanceOf is the Legendary Resistance of a combatant.
+func legendaryResistanceOf(c *playv1.Combatant, who string) (left, total int) {
+	l := c.GetLegendary()
+	if l.GetResistancePerDay() == 0 {
+		playFail("%s has no legendary resistance", who)
+	}
 	return int(l.GetResistanceLeft()), int(l.GetResistancePerDay())
 }
 
@@ -221,12 +288,17 @@ func countAmmunition(p *playRun, who, arg string) (left, total int) {
 }
 
 func countCharges(p *playRun, who, arg string) (left, total int) {
-	for _, m := range p.sheetOf(who).GetMagicItems() {
-		if m.GetKey() == arg {
+	return chargesOf(p.sheetOf(who).GetMagicItems(), who, arg)
+}
+
+// chargesOf is the charges of the magic item of one key.
+func chargesOf(items []*charactersv1.SheetMagicItem, who, arg string) (left, total int) {
+	for _, m := range items {
+		if m.GetKey() == arg && m.GetChargesMax() > 0 {
 			return int(m.GetChargesLeft()), int(m.GetChargesMax())
 		}
 	}
-	playFail("%s has no magic item %q", who, arg)
+	playFail("%s has no charges of %q", who, arg)
 	return 0, 0
 }
 

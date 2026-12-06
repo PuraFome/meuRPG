@@ -253,7 +253,7 @@ func checkSelector(e PlayExpect, s selSpec) error {
 		return fmt.Errorf("read %s: %s %q must start with %q", e.Read, s.name, str, s.prefix)
 	}
 	if s.name == "count" {
-		return checkCountShape(str)
+		return checkCountShape(str, fmt.Sprint(e.Sel["which"]))
 	}
 	return nil
 }
@@ -288,9 +288,13 @@ var (
 	diceCount = regexp.MustCompile(`^hit_dice:d(6|8|10|12)$`)
 )
 
-// checkCountShape checks the `count` selector of a count read: a name, and for most the key it counts.
-func checkCountShape(c string) error {
+// checkCountShape checks the `count` selector of a count read: a name, and for most the key it counts. Coins,
+// ammunition and an item's quantity have no maximum, so their count takes `which: left` only.
+func checkCountShape(c, which string) error {
 	name, arg, has := strings.Cut(c, ":")
+	if which == "total" && (name == "coins" || name == "ammunition" || name == "quantity") {
+		return fmt.Errorf("count %q has no maximum: which is left", c)
+	}
 	switch name {
 	case "pact_slots", "legendary_actions", "legendary_resistance":
 		if has {
@@ -323,8 +327,13 @@ func shapeIf(ok bool, c, want string) error {
 // PlaySkills lists the skill keys a creature read's skill selector may have.
 func PlaySkills() []string { return slices.Clone(playSkills) }
 
-// checkCountItems fails on a quantity: or charges: count whose key is not among the magic_items keys the read's
-// `who` has in the setup (a creature has none).
+// isPartyLabel tells whether who is the label of a character of the setup's party.
+func isPartyLabel(setup PlaySetup, who string) bool {
+	return slices.ContainsFunc(setup.Party, func(m PartyMember) bool { return m.Label == who })
+}
+
+// checkCountItems fails on a count that only a party character has and the read's `who` is not one: coins, and a
+// quantity: or charges: count whose key is not among the magic_items keys of the `who` in the setup.
 func checkCountItems(expects []PlayExpect, setup PlaySetup) error {
 	for _, e := range expects {
 		if e.Read != "count" {
@@ -332,28 +341,42 @@ func checkCountItems(expects []PlayExpect, setup PlaySetup) error {
 		}
 		c, _ := e.Sel["count"].(string)
 		name, key, _ := strings.Cut(c, ":")
-		if name != "quantity" && name != "charges" {
-			continue
-		}
 		who, _ := e.Sel["who"].(string)
-		if err := checkItemKey(setup, who, c, key); err != nil {
-			return fmt.Errorf("read count: %w", err)
+		switch {
+		case name == "coins" && !isPartyLabel(setup, who):
+			return fmt.Errorf("read count: coins: %q is no character of the party", who)
+		case name == "quantity" || name == "charges":
+			if err := checkItemKey(setup, who, c, key); err != nil {
+				return fmt.Errorf("read count: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+// checkPartyReads fails on a death_saves or sees read whose `who` is no party character, and on a sees whose
+// `target` is one: no fog hides a character from a player.
+func checkPartyReads(expects []PlayExpect, setup PlaySetup) error {
+	for _, e := range expects {
+		who, _ := e.Sel["who"].(string)
+		target, _ := e.Sel["target"].(string)
+		switch {
+		case (e.Read == "death_saves" || e.Read == "sees") && !isPartyLabel(setup, who):
+			return fmt.Errorf("read %s: %s: %q is no character of the party", e.Read, e.Read, who)
+		case e.Read == "sees" && isPartyLabel(setup, target):
+			return fmt.Errorf("read sees: target %q is a character of the party: only a creature can be hidden from a player", target)
 		}
 	}
 	return nil
 }
 
 func checkItemKey(setup PlaySetup, who, count, key string) error {
-	for _, m := range setup.Party {
-		if m.Label != who {
-			continue
-		}
-		for _, it := range m.MagicItems {
-			if it.Key == key {
-				return nil
-			}
-		}
+	at := slices.IndexFunc(setup.Party, func(m PartyMember) bool { return m.Label == who })
+	if at < 0 {
+		return fmt.Errorf("%s: %q is no character of the party, and only a character has magic items", count, who)
+	}
+	if !slices.ContainsFunc(setup.Party[at].MagicItems, func(it MagicItem) bool { return it.Key == key }) {
 		return fmt.Errorf("%s: %q is not among the magic_items of %q in the setup", count, key, who)
 	}
-	return fmt.Errorf("%s: %q is no character of the party, and only a character has magic items", count, who)
+	return nil
 }
