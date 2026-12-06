@@ -198,6 +198,7 @@ func TestMonsterProblemReportsAnUnreadableCaster(t *testing.T) {
 		"innate unknown spell":  {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "Its spellcasting ability is Charisma.\n3/day each: misty step, no such spell"}, `Innate Spellcasting lists "no such spell", which is not a spell`},
 		"slots unknown spell":   {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma.\n- 1st level (2 slots): shield, no such spell"}, `Spellcasting lists "no such spell", which is not a spell`},
 		"cantrip unknown spell": {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma.\n- Cantrips (at will): nope"}, `Spellcasting lists "nope", which is not a spell`},
+		"at will unknown spell": {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma. It can cast misty step and nope at will.\n- 1st level (2 slots): shield"}, `Spellcasting lists "nope", which is not a spell`},
 		"no ability nor dc":     {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "At will: misty step"}, "Innate Spellcasting lists spells but gives no spellcasting ability, save DC or attack bonus"},
 		"no frequency":          {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "The mephit can innately cast sleep, requiring no components."}, ""},
 	}
