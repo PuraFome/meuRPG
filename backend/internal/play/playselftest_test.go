@@ -349,7 +349,7 @@ func TestPlayMoveKeepsTheOfferALaterStepAnswers(t *testing.T) {
 	t.Parallel()
 	answers := map[string]string{
 		"decline_opportunity": offerSide(`{"decline_opportunity":{"mover":"foe","reactor":"hero"}}`, ``),
-		"attack":              offerSide(`{"attack":{"who":"hero","target":"foe","weapon":"equipment:longsword","answers_offer":"foe"}}`, `"d20:15","d8:4"`),
+		"attack":              offerSide(`{"attack":{"who":"hero","target":"foe","weapon":"equipment:longsword","answers_offer":"foe"}}`, `"d20:15","d10:4"`),
 	}
 	for name, side := range answers {
 		selfRun(t, side, func(p *playRun) {
