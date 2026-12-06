@@ -18,7 +18,10 @@ import (
 // Every read the scenario lists is compared with the app's answer.
 // The dice are strict: the scenario lists every die.
 
-const playScenarioDir = "testdata/scenarios"
+const (
+	playScenarioDir = "testdata/scenarios"
+	playManifestDir = "../rules/srd51/coverage"
+)
 
 // playFamilyTests is the top-level test of each family folder.
 var playFamilyTests = map[string]string{
@@ -42,6 +45,13 @@ func runPlayFamily(t *testing.T, family string) {
 		t.Fatal(err)
 	}
 	for _, problem := range unknownExclusions(family, files, playExcluded) {
+		t.Error(problem)
+	}
+	rows, err := scenariotest.ReadManifest(playManifestDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, problem := range excludedButRun(family, files, playExcluded, rows) {
 		t.Error(problem)
 	}
 	content, err := testRules()
@@ -68,6 +78,25 @@ func unknownExclusions(family string, files []scenariotest.PlayFile, excluded ma
 	for _, key := range slices.Sorted(maps.Keys(excluded)) {
 		if strings.HasPrefix(key, family+"/") && !known[key] {
 			out = append(out, "playExcluded names "+key+", which is no scenario of the family")
+		}
+	}
+	return out
+}
+
+// excludedButRun lists the excluded scenarios of the family whose row is `runs` with the family's test as its proof:
+// a row the manifest says this test proves cannot rest on a scenario that is printed and not run.
+func excludedButRun(family string, files []scenariotest.PlayFile, excluded map[string]string, rows []scenariotest.ManifestRow) []string {
+	var out []string
+	for _, f := range files {
+		for _, sc := range f.Scenarios {
+			if _, ok := excluded[family+"/"+sc.Name]; !ok {
+				continue
+			}
+			for _, r := range rows {
+				if r.Key == f.Row && r.Status == "runs" && slices.Contains(r.Proof, playFamilyTests[family]) {
+					out = append(out, "playExcluded names "+family+"/"+sc.Name+", whose row "+r.Key+" is runs with proof "+playFamilyTests[family])
+				}
+			}
 		}
 	}
 	return out
@@ -124,12 +153,14 @@ func (p *playRun) prepare() {
 	p.build()
 	p.checkSetupDice()
 	p.h.roller.queueDice(scriptedDice(p.side.Dice)...)
-	for _, step := range p.side.Before {
+	for i, step := range p.side.Before {
+		p.later = append(slices.Clone(p.side.Before[i+1:]), p.side.Act)
 		p.runAct(step)
 		if p.actErr != nil {
 			playFail("the step %s of before was refused: %v", step.Name, p.actErr)
 		}
 	}
+	p.later = nil
 	p.forgetRolls()
 	p.markLog()
 }

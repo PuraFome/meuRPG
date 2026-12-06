@@ -325,3 +325,53 @@ func TestPlayRemovalRunThatFailsPrintsItsText(t *testing.T) {
 		t.Errorf("proof line = %q, want the error's text", got)
 	}
 }
+
+func TestPlayQuantityCountsEntries(t *testing.T) {
+	t.Parallel()
+	items := []*charactersv1.SheetMagicItem{{Key: "item:potion"}, {Key: "item:rope"}, {Key: "item:potion"}}
+	if got := quantityOf(items, "item:potion"); got != 2 {
+		t.Errorf("two entries of one consumable count %d, want 2", got)
+	}
+	if got := quantityOf(items, "item:none"); got != 0 {
+		t.Errorf("no entry counts %d, want 0", got)
+	}
+}
+
+func TestPlayAnswersOffer(t *testing.T) {
+	t.Parallel()
+	act := func(name string, a scenariotest.ActArgs) scenariotest.Act {
+		return scenariotest.Act{Name: name, Args: a}
+	}
+	cases := map[string]struct {
+		later []scenariotest.Act
+		want  bool
+	}{
+		"nothing later": {nil, false},
+		"decline":       {[]scenariotest.Act{act("decline_opportunity", scenariotest.ActArgs{Mover: "m", Reactor: "r"})}, true},
+		"skip":          {[]scenariotest.Act{act("skip_opportunity", scenariotest.ActArgs{Mover: "m", Reactor: "r"})}, true},
+		"attack":        {[]scenariotest.Act{act("attack", scenariotest.ActArgs{Who: "r", AnswersOffer: "m"})}, true},
+		"other reactor": {[]scenariotest.Act{act("decline_opportunity", scenariotest.ActArgs{Mover: "m", Reactor: "x"})}, false},
+		"plain attack":  {[]scenariotest.Act{act("attack", scenariotest.ActArgs{Who: "r", Target: "m"})}, false},
+	}
+	for name, c := range cases {
+		if got := answersOffer(c.later, "m", "r"); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestPlayExcludedButRun(t *testing.T) {
+	t.Parallel()
+	files := []scenariotest.PlayFile{{Name: "f", Row: "rule:x", Scenarios: []scenariotest.PlayScenario{{Name: "f"}}}}
+	rows := []scenariotest.ManifestRow{{Key: "rule:x", Status: "runs", Proof: []string{"TestPlayScenariosCombat"}}}
+	if got := excludedButRun("combat", files, map[string]string{"combat/f": "why"}, rows); len(got) != 1 {
+		t.Errorf("an excluded scenario of a runs row: %v, want one problem", got)
+	}
+	if got := excludedButRun("combat", files, nil, rows); len(got) != 0 {
+		t.Errorf("no exclusion: %v", got)
+	}
+	rows[0].Status = "gap"
+	if got := excludedButRun("combat", files, map[string]string{"combat/f": "why"}, rows); len(got) != 0 {
+		t.Errorf("a row that is not runs: %v", got)
+	}
+}

@@ -78,6 +78,7 @@ type playRun struct {
 	casts   map[string]string                        // the id of each cast outside a combat, by the act's label
 	logSeen map[string]bool                          // the ids of the log entries before the act
 	actErr  error
+	later   []scenariotest.Act // the steps of the side that come after the one being played
 }
 
 // ownedRoll is a roll the act made, with the label of whose it is.

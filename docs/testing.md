@@ -239,6 +239,10 @@ An act of a character is made as that character's player, with the character's o
 An act of a creature and every master's step is made as the master.
 The act runs its whole chain: a hit rolls its damage in the app, and damage to a character lands only when the master applies it.
 A prompt an act opens is declined unless a step answers it.
+A move's opportunity offer stays open when a later step of the same side (a `before` step after the move, or the act) names that mover and reactor in `decline_opportunity`, `skip_opportunity` or an `attack` with `answers_offer`; every other offer is declined at once.
+An act sends every field it names, a 0 included (`temp_hp: 0`, `spent.pact_slots: 0`).
+An act that would make no call fails: `adjust_vitals` that names nothing, `end_effect` with no target.
+The `count` read `quantity:<item key>` counts the sheet's magic-item entries of that key (a consumable's units are its entries); plain gear has no read.
 Every `before` step must be accepted: a refused one fails the scenario with its name.
 The refusal of the `act` is a result to read.
 
