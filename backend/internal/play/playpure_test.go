@@ -381,8 +381,10 @@ func TestPlayZoneReadNeedsASpellOfTheContent(t *testing.T) {
 	if err := guard(func() { requireSpell(content, "spell:spirit-guardians") }); err != nil {
 		t.Errorf("spell:spirit-guardians: %v, want it read", err)
 	}
-	if err := guard(func() { requireSpell(content, "spell:spirit-guardianz") }); err == nil {
-		t.Error("spell:spirit-guardianz: a zone read of it did not fail")
+	p := &playRun{h: &harness{content: content}}
+	err = guard(func() { playReadZone(p, map[string]any{"spell": "spell:spirit-guardianz"}) })
+	if err == nil || !strings.Contains(err.Error(), "is no spell of the content") {
+		t.Errorf("a zone read of spell:spirit-guardianz: %v, want the content message", err)
 	}
 }
 

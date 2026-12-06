@@ -370,7 +370,7 @@ func sameValue(a, b reflect.Value) bool {
 	switch a.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if a.IsNil() || b.IsNil() {
-			return a.IsNil() == b.IsNil()
+			return isEmpty(a) && isEmpty(b)
 		}
 		return sameValue(a.Elem(), b.Elem())
 	case reflect.Slice, reflect.Array:
@@ -395,24 +395,58 @@ func sameElems(a, b reflect.Value) bool {
 	return true
 }
 
+// sameMap compares two maps over the union of their keys: a missing key and an entry whose value is empty are the same.
 func sameMap(a, b reflect.Value) bool {
-	if a.Len() != b.Len() {
-		return false
-	}
 	for _, k := range a.MapKeys() {
-		bv := b.MapIndex(k)
-		if !bv.IsValid() || !sameValue(a.MapIndex(k), bv) {
+		if !sameEntry(a.MapIndex(k), b.MapIndex(k)) {
+			return false
+		}
+	}
+	for _, k := range b.MapKeys() {
+		if !a.MapIndex(k).IsValid() && !isEmpty(b.MapIndex(k)) {
 			return false
 		}
 	}
 	return true
 }
 
-// sameFields compares the fields of two structs, leaving out the Given of an act.
+// sameEntry compares the entries of two maps under one key; an invalid value is a missing entry.
+func sameEntry(av, bv reflect.Value) bool {
+	if !bv.IsValid() {
+		return isEmpty(av)
+	}
+	return sameValue(av, bv)
+}
+
+// isEmpty says whether a value holds nothing a scenario could have written: a nil pointer, an empty list, a map
+// whose entries are all empty, or a struct or pointer holding only empty things. A number, a string or a bool is
+// never empty, and neither is an array (a square).
+func isEmpty(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		return v.IsNil() || isEmpty(v.Elem())
+	case reflect.Slice:
+		return v.Len() == 0
+	case reflect.Map:
+		return !slices.ContainsFunc(v.MapKeys(), func(k reflect.Value) bool { return !isEmpty(v.MapIndex(k)) })
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if !isEmpty(v.Field(i)) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// sameFields compares the fields of two structs, leaving out the Given of an act and the DartsGiven of a cast target.
 func sameFields(a, b reflect.Value) bool {
 	isAct := a.Type() == reflect.TypeOf(Act{})
+	isTarget := a.Type() == reflect.TypeOf(CastTarget{})
 	for i := range a.NumField() {
-		if isAct && a.Type().Field(i).Name == "Given" {
+		name := a.Type().Field(i).Name
+		if isAct && name == "Given" || isTarget && name == "DartsGiven" {
 			continue
 		}
 		if !sameValue(a.Field(i), b.Field(i)) {

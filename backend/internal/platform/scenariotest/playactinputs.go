@@ -249,7 +249,7 @@ func checkActMode(a Act, combat bool) error {
 	}
 	if !combat && a.Name == "cast" {
 		for _, t := range a.Args.Targets {
-			if t.Darts != 0 {
+			if t.DartsGiven || t.Darts != 0 {
 				return fmt.Errorf("cast outside a combat takes no darts: a target is a label (%q)", t.Label)
 			}
 		}

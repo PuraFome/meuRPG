@@ -186,7 +186,7 @@ Only the reads a scenario lists are checked.
 The parse refuses a scenario that breaks the format before any service runs:
 an act with an input it does not take, in a combat or outside one (a table of each act's inputs), an act that leaves out an input it needs (a null counts as left out), an act of the other table (an act outside a combat in a combat, an act of a combat outside one), an effect duration of a kind or with fields the mode does not have (a duration needs its kind; a duration of kind rounds runs 1 to 600 rounds in a combat and 1 s to 24 h outside one), a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, the shape of `count`), a `quantity:` or `charges:` key that is not a `magic_items` key of the read's `who` in the side's setup, a `skill:` key outside the closed list of skills, a wanted field the read does not answer, and a contrast whose setup, `before` steps, act and dice equal the case's.
 The parse checks the `spell:` key of a `zone` read for its prefix only, and the runner fails the read when the key is no spell of the content.
-The contrast comparison leaves out the inputs an act names (so `"as_reaction": false` changes nothing), counts an empty list or map as absent at every depth, and does not look at `expect` or `same`.
+The contrast comparison leaves out the inputs an act names (so `"as_reaction": false` changes nothing) and the `darts` key of a cast target, counts an empty list or map as absent at every depth (so is a map entry whose value is empty, and a struct or pointer holding only empty things), and does not look at `expect` or `same`.
 The parse compares wanted values as decoded JSON, so `"1"` is not `1` and `["a b"]` is not `["a","b"]`.
 
 ##### The strict dice
@@ -240,7 +240,7 @@ The format has a table of acts for a combat and one for outside it, and the runn
 `TestPlayActsHoldEveryAct` fails when the runner's table lacks an act of the format or holds one that is not in it.
 An act that is not in the table fails the scenario and names the act.
 An act of a character is made as that character's player, with the character's own limits, except `fire_readied` and `confirm_cast`, which are the master's.
-An act of a creature and every master's step is made as the master, except `decline_opportunity`, which is made as the reactor's player.
+An act of a creature and every master's step is made as the master, except `decline_opportunity`, which is made as the reactor's player when the reactor is a character and as the master when it is a creature.
 The act runs its whole chain: a hit rolls its damage in the app, and damage to a character lands only when the master applies it.
 A prompt an act opens is declined unless a step answers it.
 A move's opportunity offer stays open when a later step of the same side (a `before` step after the move, or the act) names that mover and reactor in `decline_opportunity`, `skip_opportunity` or an `attack` with `answers_offer`; every other offer is declined at once.
@@ -308,7 +308,7 @@ Nine exist:
 | `TestSheetReadSpellcastingMatchesTestDerive` | the sheet's `spellcasting` | `TestDerive` |
 | `TestSheetReadAmmunitionMatchesTheImprovisedMeleeLineTest` | the sheet's `ammunition` | `TestAnAmmunitionWeaponHasAnImprovisedMeleeLine` |
 
-Each self-test also checks the strict dice as a scenario does, and fails for a die the side lists and nothing rolls.
+The first seven (those that go through `selfRun`) also check the strict dice as a scenario does, and fail for a die the side lists and nothing rolls.
 The first seven are in `backend/internal/play/playselftest_test.go` and need the database.
 The last two are in `backend/internal/rules/sheetselftest_test.go` and need none.
 

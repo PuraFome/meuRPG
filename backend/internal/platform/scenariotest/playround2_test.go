@@ -62,6 +62,8 @@ func TestPlayContrastThatPlaysTheCaseIsRefused(t *testing.T) {
 	t.Parallel()
 	attack := `{"attack":{"who":"hero","target":"foe","weapon":"item:sword"}}`
 	diff := `"expect":[{"read":"result","value":"refused"}],"why":"w"`
+	noAttackFoe := `{"label":"foe","basic":{"hp":40,"ac":12,"speed_ft":30},"at":[3,2]}`
+	rest := func(dice string) string { return `{"rest":{"kind":"short","hit_dice":` + dice + `}}` }
 	tests := []struct{ name, setup, act, contrast string }{
 		{"only the reads differ", goodSetup(), attack, diff},
 		{"only the reads differ, same", goodSetup(), attack, `"expect":[{"read":"result","value":"refused"}],"same":true,"why":"w"`},
@@ -79,6 +81,20 @@ func TestPlayContrastThatPlaysTheCaseIsRefused(t *testing.T) {
 			`"act":{"attack":{"who":"hero","target":"foe","weapon":"item:sword","as_reaction":false}},` + diff,
 		},
 		{"an empty before", goodSetup(), attack, `"before":[],` + diff},
+		{"a map restated with no walls", goodSetup(), attack, `"setup":{"map":{"columns":20,"rows":10,"walls":[]}},` + diff},
+		{
+			"a basic creature restated with no attacks", strings.Replace(goodSetup(), foe, noAttackFoe, 1), attack,
+			`"setup":{"creatures":[` + strings.Replace(noAttackFoe, `"speed_ft":30`, `"speed_ft":30,"attacks":[]`, 1) + `]},` + diff,
+		},
+		{
+			"a rest with an empty entry of hit_dice", outsideSetup(), rest(`{"hero":{"d8":1}}`),
+			`"act":` + rest(`{"hero":{"d8":1},"sage":{}}`) + `,` + diff,
+		},
+		{
+			"an empty list under a key of a map", strings.Replace(goodSetup(), `"at":[2,2]`, `"choices":{"languages":{"fixed":[]}},"at":[2,2]`, 1), attack,
+			`"setup":{"party":[` + strings.Replace(hero, `"at"`, `"choices":{"languages":{"fixed":null}},"at"`, 1) + `]},` + diff,
+		},
+		{"an empty spent", outsideSetup(), `{"adjust_vitals":{"who":"hero","hp":3}}`, `"act":{"adjust_vitals":{"who":"hero","hp":3,"spent":{}}},` + diff},
 	}
 	for _, tc := range tests {
 		_, err := ParsePlay("rule-x", []byte(contrastFile(tc.setup, tc.act, tc.contrast)))
@@ -108,6 +124,7 @@ func TestPlayActsRefuseWhatTheyCannotSend(t *testing.T) {
 		{"ready with a pact slot", goodSetup(), `{"ready":{"who":"hero","trigger":"t","kind":"spell","spell":"spell:x","slot":{"level":1,"pact":true}}}`, "no pact"},
 		{"ready with a slot level", goodSetup(), `{"ready":{"who":"hero","trigger":"t","kind":"spell","spell":"spell:x","slot":{"level":1}}}`, ""},
 		{"cast outside with darts", outsideSetup(), `{"cast":{"who":"hero","spell":"spell:x","targets":[{"label":"hero","darts":2}]}}`, "no darts"},
+		{"cast outside with darts at zero", outsideSetup(), `{"cast":{"who":"hero","spell":"spell:x","targets":[{"label":"hero","darts":0}]}}`, "no darts"},
 		{"cast outside with a label", outsideSetup(), `{"cast":{"who":"hero","spell":"spell:x","targets":["hero"]}}`, ""},
 		{"cast in a combat with darts", goodSetup(), `{"cast":{"who":"hero","spell":"spell:x","targets":[{"label":"foe","darts":2}]}}`, ""},
 	}
