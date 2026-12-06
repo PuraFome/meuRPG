@@ -148,7 +148,12 @@ func playReadConcentration(p *playRun, sel map[string]any) observed {
 }
 
 func playReadState(p *playRun, sel map[string]any) observed {
-	return observed{"value": enumWord(p.combatant(selString(sel, "who")).GetState(), "COMBATANT_STATE_")}
+	return stateWord(p.combatant(selString(sel, "who")))
+}
+
+// stateWord is the state word of a combatant.
+func stateWord(c *playv1.Combatant) observed {
+	return observed{"value": enumWord(c.GetState(), "COMBATANT_STATE_")}
 }
 
 var deathSaveCounts = map[string]func(*playv1.Combatant) int32{
