@@ -302,8 +302,8 @@ func checkPlayScenario(s PlayScenario) error {
 	if err := validatePlaySide(s.Contrast); err != nil {
 		return fmt.Errorf("contrast: %w", err)
 	}
-	if reflect.DeepEqual(emptyToNil(s.Case), emptyToNil(s.Contrast)) {
-		return errors.New("contrast: the contrast changes nothing of the case")
+	if playedEqual(s.Case, s.Contrast) {
+		return errors.New("contrast: the contrast changes nothing of the case's setup, before, act and dice: it plays the case again")
 	}
 	differ := expectsDiffer(s.Case.Expect, s.Contrast.Expect)
 	switch {
@@ -347,4 +347,77 @@ func LoadPlay(dir string) ([]PlayFile, error) {
 		files = append(files, f)
 	}
 	return files, nil
+}
+
+// played is the part of a side the runner plays: what its reads are taken from.
+type played struct {
+	Setup  PlaySetup
+	Before []Act
+	Act    Act
+	Dice   []Die
+}
+
+// playedEqual says whether two sides play the same: their setup, before, act and dice are equal, with an empty
+// list or map the same as an absent one at every depth and the inputs an act names (Given) left out.
+func playedEqual(a, b PlaySide) bool {
+	return sameValue(reflect.ValueOf(played{a.Setup, a.Before, a.Act, a.Dice}), reflect.ValueOf(played{b.Setup, b.Before, b.Act, b.Dice}))
+}
+
+func sameValue(a, b reflect.Value) bool {
+	if a.Type() != b.Type() {
+		return false
+	}
+	switch a.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if a.IsNil() || b.IsNil() {
+			return a.IsNil() == b.IsNil()
+		}
+		return sameValue(a.Elem(), b.Elem())
+	case reflect.Slice, reflect.Array:
+		return sameElems(a, b)
+	case reflect.Map:
+		return sameMap(a, b)
+	case reflect.Struct:
+		return sameFields(a, b)
+	}
+	return reflect.DeepEqual(a.Interface(), b.Interface())
+}
+
+func sameElems(a, b reflect.Value) bool {
+	if a.Len() != b.Len() {
+		return false
+	}
+	for i := range a.Len() {
+		if !sameValue(a.Index(i), b.Index(i)) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameMap(a, b reflect.Value) bool {
+	if a.Len() != b.Len() {
+		return false
+	}
+	for _, k := range a.MapKeys() {
+		bv := b.MapIndex(k)
+		if !bv.IsValid() || !sameValue(a.MapIndex(k), bv) {
+			return false
+		}
+	}
+	return true
+}
+
+// sameFields compares the fields of two structs, leaving out the Given of an act.
+func sameFields(a, b reflect.Value) bool {
+	isAct := a.Type() == reflect.TypeOf(Act{})
+	for i := range a.NumField() {
+		if isAct && a.Type().Field(i).Name == "Given" {
+			continue
+		}
+		if !sameValue(a.Field(i), b.Field(i)) {
+			return false
+		}
+	}
+	return true
 }

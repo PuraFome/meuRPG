@@ -253,6 +253,7 @@ A read has a name, the selectors it takes and the fields it answers, and the sce
 A read that is not in the runner's table fails the scenario, and so does a selector the read does not take.
 A wanted field the read did not answer fails and says `not read`.
 A wanted `change` is the value after the act minus the value before it.
+Only the reads of a number the act can change take `change`: `hit_points`, `attacks_left`, `movement`, `exhaustion`, `speed`, `count` and `death_saves`; the parse refuses it on the others (a creature's stat block, a compared armor class).
 The reads are `result`, `attacks_left`, `economy`, `conditions`, `movement`, `roll`, `damage`, `hit_points`, `defeated`, `condition_source`, `exhaustion`, `effects`, `concentration`, `position`, `speed`, `terrain`, `move_cost`, `sees`, `zone`, `creature`, `count`, `state`, `death_saves`, `door`, `hidden`, `armor_class` and `hit_die`.
 Each takes its facts from what the app answers to its clients.
 A read of the combat is taken as the master reads it, except the rolls of the act itself (an attack, a check, a death save, a hit die), which come from the act's own response to its caller.
