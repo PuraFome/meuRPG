@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -371,13 +372,14 @@ func zoneOwnerNaming(list []PlayExpect) map[string]map[bool]bool {
 	return out
 }
 
-// checkZoneOwners fails when the zone reads of one spell name an owner on one side and not on the other: an
+// checkZoneOwners fails when the zone reads of one spell name an owner on one side and not on the other (a side
+// reading the spell with and without an owner needs both kinds on the other side too): an
 // unnamed owner reads the one zone of the spell, so the two reads would never be compared. Two named owners are
 // two zones and stay allowed.
 func checkZoneOwners(caseReads, contrastReads []PlayExpect) error {
 	c, k := zoneOwnerNaming(caseReads), zoneOwnerNaming(contrastReads)
 	for _, spell := range sortedKeys(c) {
-		if other, ok := k[spell]; ok && (len(c[spell]) > 1 || len(other) > 1 || c[spell][true] != other[true]) {
+		if other, ok := k[spell]; ok && !maps.Equal(c[spell], other) {
 			return fmt.Errorf("the zone reads of %s name an owner on both sides or on neither", spell)
 		}
 	}

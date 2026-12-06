@@ -455,7 +455,7 @@ func checkExpectLabels(expects []PlayExpect, known map[string]bool) error {
 }
 
 // checkExpectSquares fails on a read whose at or to square lies outside the map of the side. A side with no map
-// has no grid to check against: the read answers its default there.
+// has no grid to check against, and the runner fails a square read there.
 func checkExpectSquares(expects []PlayExpect, m *PlayMap) error {
 	if m == nil {
 		return nil

@@ -256,6 +256,10 @@ func TestPlayRefusesBadInput(t *testing.T) {
 			"a zone owner named by the contrast only",
 			withExpects(`{"read":"zone","spell":"spell:x","shape":"sphere"},{"read":"result","value":"accepted"}`, `{"read":"zone","spell":"spell:x","owner":"foe","shape":"cube"},{"read":"result","value":"refused"}`), "an owner on both sides or on neither",
 		},
+		{
+			"a zone without an owner read by the case only",
+			withExpects(`{"read":"zone","spell":"spell:x","shape":"sphere"},{"read":"zone","spell":"spell:x","owner":"foe","shape":"sphere"},{"read":"result","value":"accepted"}`, `{"read":"zone","spell":"spell:x","owner":"foe","shape":"cube"},{"read":"result","value":"refused"}`), "an owner on both sides or on neither",
+		},
 		{"refused empty", withExpects(`{"read":"move_cost","who":"hero","to":[3,2],"refused":""}`, `{"read":"result","value":"refused"}`), "refused takes a text"},
 		{"absent without a type is no damage field", withExpects(`{"read":"damage","target":"foe","absent":true}`, `{"read":"result","value":"refused"}`), `does not answer "absent"`},
 		{"amount with a type", withExpects(`{"read":"damage","target":"foe","type":"damage-type:fire","amount":5}`, `{"read":"result","value":"refused"}`), `does not answer "amount"`},
@@ -526,7 +530,10 @@ func withExpects(caseReads, contrastReads string) string {
 func TestPlayRollKindsAnswerTheirFieldsOnly(t *testing.T) {
 	t.Parallel()
 	kinds := []string{"attack", "saving_throw", "ability_check", "initiative", "death_save"}
-	fields := []string{"faces", "modifier", "total", "mode", "outcome", "dc", "successes", "failures", "rolled", "amount"}
+	fields := []string{"faces", "modifier", "total", "mode", "outcome", "dc", "successes", "failures"}
+	if !slices.Equal(fields, rollFields) {
+		t.Fatalf("the test tries %v, a roll read takes %v", fields, rollFields)
+	}
 	if len(rollAnswers) != len(kinds) {
 		t.Fatalf("rollAnswers has %d kinds, the test %d", len(rollAnswers), len(kinds))
 	}
