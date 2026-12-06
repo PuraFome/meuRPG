@@ -78,6 +78,7 @@ type playRun struct {
 	casts   map[string]string                        // the id of each cast outside a combat, by the act's label
 	logSeen map[string]bool                          // the ids of the log entries before the act
 	actErr  error
+	held    int                // the held roll questions the runner declined
 	later   []scenariotest.Act // the steps of the side that come after the one being played
 }
 
@@ -696,8 +697,7 @@ func vitalsRequest(m scenariotest.PartyMember) *playv1.AdjustCharacterVitalsRequ
 	if m.TempHP != nil {
 		req.HitPointsTemporary, asked = proto.Int32(int32Of(*m.TempHP)), true
 	}
-	if m.Spent != nil {
-		spentInto(req, m.Spent)
+	if m.Spent != nil && spentInto(req, m.Spent) {
 		asked = true
 	}
 	if !asked {
@@ -706,7 +706,9 @@ func vitalsRequest(m scenariotest.PartyMember) *playv1.AdjustCharacterVitalsRequ
 	return req
 }
 
-func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpent) {
+// spentInto puts the spent counts the setup names into the request and says whether it named any: `spent: {}` names none.
+func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpent) bool {
+	set := len(s.SpellSlots) > 0 || s.PactSlots != nil || len(s.Resources) > 0 || len(s.HitDice) > 0
 	for _, level := range slices.Sorted(maps.Keys(s.SpellSlots)) {
 		req.SpellSlotsUsed = append(req.SpellSlotsUsed, &playv1.SpellSlotsUsed{Level: keyNumber(level, ""), Used: int32Of(s.SpellSlots[level])})
 	}
@@ -722,6 +724,7 @@ func spentInto(req *playv1.AdjustCharacterVitalsRequest, s *scenariotest.PlaySpe
 	for die, n := range s.HitDice {
 		req.HitDiceUsedByDie[keyNumber(die, "d")] = int32Of(n)
 	}
+	return set
 }
 
 // revision is the revision of a character's vitals, which an adjustment must name.

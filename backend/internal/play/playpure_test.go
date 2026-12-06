@@ -165,13 +165,21 @@ func TestPlayVitalsRequestSendsAZero(t *testing.T) {
 // TestPlayActWithNoCallFails needs no database: an act that would make no call fails and is not accepted.
 func TestPlayActWithNoCallFails(t *testing.T) {
 	t.Parallel()
-	for name, act := range map[string]func(*playRun, scenariotest.ActArgs){
-		"adjust_vitals": (*playRun).adjustVitals, "end_effect": (*playRun).endEffect,
+	named := scenariotest.ActArgs{Who: "hero", Key: "effect:x"}
+	emptySpent := scenariotest.ActArgs{Who: "hero", Spent: &scenariotest.PlaySpent{}}
+	for name, tc := range map[string]struct {
+		p    *playRun
+		act  func(*playRun, scenariotest.ActArgs)
+		args scenariotest.ActArgs
+	}{
+		"adjust_vitals naming no field":     {&playRun{}, (*playRun).adjustVitals, named},
+		"adjust_vitals with an empty spent": {&playRun{}, (*playRun).adjustVitals, emptySpent},
+		"end_effect outside a combat":       {&playRun{}, (*playRun).endEffect, named},
+		"end_effect in a combat":            {&playRun{encID: "e"}, (*playRun).endEffect, named},
 	} {
-		p := &playRun{}
-		err := guard(func() { act(p, scenariotest.ActArgs{Who: "hero", Key: "effect:x"}) })
-		if err == nil || p.actErr != nil {
-			t.Errorf("%s naming nothing: error %v, result %v, want a failed run", name, err, p.actErr)
+		err := guard(func() { tc.act(tc.p, tc.args) })
+		if err == nil || tc.p.actErr != nil {
+			t.Errorf("%s: error %v, result %v, want a failed run", name, err, tc.p.actErr)
 		}
 	}
 }
@@ -320,9 +328,12 @@ func TestPlaySelfRunFailsOnStrictDice(t *testing.T) {
 
 func TestPlayRemovalRunThatFailsPrintsItsText(t *testing.T) {
 	t.Parallel()
-	got := proofText([]string{runFailure(errors.New("the step x was refused"))})
-	if !strings.Contains(got, "run (the step x was refused)") {
+	moved := movedFrom(nil, errors.New("the step x was refused"))
+	if got := proofText(moved); !strings.Contains(got, "run (the step x was refused)") {
 		t.Errorf("proof line = %q, want the error's text", got)
+	}
+	if got := movedFrom([]playProblem{{read: "hit_points"}, {read: "dice"}}, nil); !slices.Equal(got, []string{"hit_points", "dice"}) {
+		t.Errorf("a run that played moved %v, want its problems' reads", got)
 	}
 }
 

@@ -191,6 +191,7 @@ func (p *playRun) declineHeldWith(offer *playv1.HeldRollOffer, take func(*playv1
 		req := &playv1.AnswerHeldRollRequest{CampaignId: p.camp, HoldId: offer.GetHoldId(), IdempotencyKey: newKey()}
 		declineInto(req, offer)
 		answer := playCall(p, p.master.resource.AnswerHeldRoll, req)
+		p.held++
 		take(answer)
 		offer = answer.GetNext()
 	}

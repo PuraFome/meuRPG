@@ -202,10 +202,15 @@ func playProof(t *testing.T, content *rules.Content, family string, f scenariote
 	return slices.Sorted(maps.Keys(moved))
 }
 
-// movedReads plays a side and names the reads whose wanted fields failed, or "dice" or "run".
+// movedReads plays a side and names the reads whose wanted fields failed, "dice" when the dice did not hold,
+// or "run (<text>)" when the run itself failed.
 func movedReads(t *testing.T, h *harness, side scenariotest.PlaySide) []string {
 	t.Helper()
-	problems, err := playSide(t, h, side)
+	return movedFrom(playSide(t, h, side))
+}
+
+// movedFrom names what moved in the outcome of a play: a run that failed has the name runFailure gives it.
+func movedFrom(problems []playProblem, err error) []string {
 	if err != nil {
 		return []string{runFailure(err)}
 	}

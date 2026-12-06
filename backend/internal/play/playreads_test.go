@@ -437,7 +437,7 @@ func readDamageLines(lines []*playv1.CombatLogDamage, typ string) observed {
 	case 1:
 		return held[0]
 	}
-	playFail("%d parts of the damage hold %s: read the damage without a type", len(held), typ)
+	playFail("%d parts or lines of the damage hold %s: read the damage without a type", len(held), typ)
 	return nil
 }
 
