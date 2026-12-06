@@ -281,11 +281,13 @@ The `damage` read gathers every damage line the act made against the target: wit
 The read `sees` is taken as the player of the character it names, who sees through the fog.
 A read answers what the app showed, or the scenario fails.
 It never answers a value of its own for a selector that names something that is not there.
-The empty answers of the format stay: `absent: true` of `damage`, `zone` and `condition_source`, `sees` false for a creature the view lacks, and 0 for a count the setup gives the combatant.
+The empty answers of the format stay: `absent: true` of `damage`, of `zone` inside a combat, and of `condition_source` for a condition held with no source, `sees` false for a creature the view lacks, and 0 for a count the setup gives the combatant.
 `position` fails for a combatant that is not placed, with a map or without one.
 `state` fails when the app gives the combatant no state.
-`zone` fails when no combat runs, before one or after it, and answers `absent: true` inside one.
-`count` fails for a key the combatant has not: a spell slot level it has no slot of, pact slots when it has none, a hit die size it lacks, legendary actions or Legendary Resistance when its total is 0.
+`zone` fails when no combat runs, before one or after it.
+`zone` answers `absent: true` inside a combat only when the spell, and the owner when named, has no zone.
+`condition_source` fails for a condition the combatant does not hold.
+`count` fails for a key the combatant has not: a spell slot level it has no slot of, pact slots when it has none, a hit die size it lacks, legendary actions or Legendary Resistance when its total is 0, a `charges` count of an item that holds no charges and a `resource` count of total 0.
 `creature` answers an unlisted saving throw or skill with the bonus the app derives for the creature, and fails for an unlisted sense.
 
 The `result` read tells whether the act was accepted.

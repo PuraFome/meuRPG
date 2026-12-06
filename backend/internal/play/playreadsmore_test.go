@@ -208,7 +208,7 @@ func countResource(p *playRun, who, arg string) (left, total int) {
 // resourceCount is the resource of one key among the vitals.
 func resourceCount(v *playv1.CharacterVitals, who, arg string) (left, total int) {
 	for _, r := range v.GetResources() {
-		if r.GetKey() == arg {
+		if r.GetKey() == arg && r.GetTotal() > 0 {
 			return int(r.GetTotal() - r.GetUsed()), int(r.GetTotal())
 		}
 	}
@@ -294,11 +294,11 @@ func countCharges(p *playRun, who, arg string) (left, total int) {
 // chargesOf is the charges of the magic item of one key.
 func chargesOf(items []*charactersv1.SheetMagicItem, who, arg string) (left, total int) {
 	for _, m := range items {
-		if m.GetKey() == arg {
+		if m.GetKey() == arg && m.GetChargesMax() > 0 {
 			return int(m.GetChargesLeft()), int(m.GetChargesMax())
 		}
 	}
-	playFail("%s has no magic item %q", who, arg)
+	playFail("%s has no charges of %q", who, arg)
 	return 0, 0
 }
 

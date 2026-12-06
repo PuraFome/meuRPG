@@ -367,19 +367,12 @@ func checkPartyReads(expects []PlayExpect, setup PlaySetup) error {
 }
 
 func checkItemKey(setup PlaySetup, who, count, key string) error {
-	if !isPartyLabel(setup, who) {
+	at := slices.IndexFunc(setup.Party, func(m PartyMember) bool { return m.Label == who })
+	if at < 0 {
 		return fmt.Errorf("%s: %q is no character of the party, and only a character has magic items", count, who)
 	}
-	for _, m := range setup.Party {
-		if m.Label != who {
-			continue
-		}
-		for _, it := range m.MagicItems {
-			if it.Key == key {
-				return nil
-			}
-		}
+	if !slices.ContainsFunc(setup.Party[at].MagicItems, func(it MagicItem) bool { return it.Key == key }) {
 		return fmt.Errorf("%s: %q is not among the magic_items of %q in the setup", count, key, who)
 	}
-	return fmt.Errorf("%s: %q is no character of the party, and only a character has magic items", count, who)
+	return nil
 }

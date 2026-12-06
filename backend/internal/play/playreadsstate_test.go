@@ -68,8 +68,11 @@ func playReadConditionSource(p *playRun, sel map[string]any) observed {
 	return conditionSourceOf(p.combatant(selString(sel, "who")), selString(sel, "who"), selString(sel, "condition"), p.labelOf)
 }
 
-// conditionSourceOf is the source of one condition of a combatant.
+// conditionSourceOf is the source of one condition a combatant holds; a condition set by hand has none.
 func conditionSourceOf(c *playv1.Combatant, who, key string, labelOf func(string) string) observed {
+	if !slices.Contains(c.GetConditions(), key) {
+		playFail("%s does not hold %s", who, key)
+	}
 	for _, s := range c.GetConditionSources() {
 		if s.GetConditionKey() == key {
 			return observed{"from": s.GetSourceLabel(), "ends": enumWord(s.GetEndsPhase(), "STATE_PHASE_"), "of": labelOf(s.GetEndsCombatantId())}
