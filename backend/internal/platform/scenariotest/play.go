@@ -358,7 +358,7 @@ type played struct {
 }
 
 // playedEqual says whether two sides play the same: their setup, before, act and dice are equal, with an empty
-// list or map the same as an absent one at every depth and the inputs an act names (Given) left out.
+// list or map the same as an absent one at every depth and the inputs an act names (Given) and the darts key of a cast target (DartsGiven) left out.
 func playedEqual(a, b PlaySide) bool {
 	return sameValue(reflect.ValueOf(played{a.Setup, a.Before, a.Act, a.Dice}), reflect.ValueOf(played{b.Setup, b.Before, b.Act, b.Dice}))
 }

@@ -94,6 +94,10 @@ func TestPlayContrastThatPlaysTheCaseIsRefused(t *testing.T) {
 			"an empty list under a key of a map", strings.Replace(goodSetup(), `"at":[2,2]`, `"choices":{"languages":{"fixed":[]}},"at":[2,2]`, 1), attack,
 			`"setup":{"party":[` + strings.Replace(hero, `"at"`, `"choices":{"languages":{"fixed":null}},"at"`, 1) + `]},` + diff,
 		},
+		{
+			"a cast target restated with darts at zero", goodSetup(), `{"cast":{"who":"hero","spell":"spell:x","targets":["foe"]}}`,
+			`"act":{"cast":{"who":"hero","spell":"spell:x","targets":[{"label":"foe","darts":0}]}},` + diff,
+		},
 		{"an empty spent", outsideSetup(), `{"adjust_vitals":{"who":"hero","hp":3}}`, `"act":{"adjust_vitals":{"who":"hero","hp":3,"spent":{}}},` + diff},
 	}
 	for _, tc := range tests {
@@ -110,6 +114,10 @@ func TestPlayContrastThatPlaysTheCaseIsRefused(t *testing.T) {
 	_, err = ParsePlay("rule-x", []byte(contrastFile(goodSetup(), attack, `"act":{"attack":{"who":"hero","target":"foe","weapon":"item:sword","as_reaction":true}},`+diff)))
 	if err != nil {
 		t.Errorf("a contrast with another input: %v", err)
+	}
+	_, err = ParsePlay("rule-x", []byte(contrastFile(outsideSetup(), rest(`{"hero":{"d8":1}}`), `"act":`+rest(`{"hero":{"d8":1},"sage":{"d6":1}}`)+`,`+diff)))
+	if err != nil {
+		t.Errorf("a contrast with a non-empty entry added to a map: %v", err)
 	}
 }
 
