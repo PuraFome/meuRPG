@@ -150,8 +150,9 @@ func checkReadSpec(e PlayExpect) error {
 
 // checkWantedForms fails on a wanted field the read's form never answers or gives a value the field cannot
 // have: a result read wants `value` and takes `reason` only beside "refused"; a damage read takes `amount`
-// only without a type and the step fields only with one; `absent` takes only true, and `refused` of move_cost
-// a text that is not empty.
+// only without a type and the step fields only with one; a roll read wants only the fields its kind answers
+// and an initiative roll takes no index; `absent` takes only true, and `refused` of move_cost a text that is not
+// empty.
 func checkWantedForms(e PlayExpect) error {
 	if err := checkResultForm(e); err != nil {
 		return err
