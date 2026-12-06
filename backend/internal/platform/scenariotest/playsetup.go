@@ -191,6 +191,9 @@ func validatePlaySide(s PlaySide) error {
 	if err := checkCountItems(s.Expect, s.Setup); err != nil {
 		return fmt.Errorf("expect: %w", err)
 	}
+	if err := checkPartyReads(s.Expect, s.Setup); err != nil {
+		return fmt.Errorf("expect: %w", err)
+	}
 	if _, err := mergeExpects(s.Expect); err != nil {
 		return fmt.Errorf("expect: %w", err)
 	}

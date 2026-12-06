@@ -9,8 +9,8 @@ import (
 
 // MonsterCaster is what the combat needs to let a stat block cast its own spells (MR-042): the
 // Spellcasting trait (slots, prepared spells, save DC, attack bonus) and the Innate Spellcasting
-// trait (at will, N/day), read from the SRD text. Innate spells are granted spells: at will, or
-// with a resource that holds the uses a day.
+// trait (at will, N/day), read from the SRD text. Innate spells, and the at-will spells of the Spellcasting trait's
+// "can cast X at will" sentence, are granted spells: at will, or with a resource that holds the uses a day.
 type MonsterCaster struct {
 	// Level is the caster level the cantrips scale with: the "Nth-level spellcaster" of the Spellcasting trait,
 	// and 1 for a creature that only casts innately (the SRD data gives no caster level to a monster's innate cantrips).
@@ -21,7 +21,7 @@ type MonsterCaster struct {
 	Slots []int
 	// Spells are the prepared spells of the Spellcasting trait, cantrips included.
 	Spells []CharacterSpell
-	// Granted are the innate spells, and Resources the uses a day they spend.
+	// Granted are the innate spells and the Spellcasting trait's at-will spells, and Resources the uses a day they spend.
 	Granted   []GrantedSpell
 	Resources []Resource
 }
@@ -73,6 +73,9 @@ var casterAbilities = map[string]Ability{"intelligence": INT, "wisdom": WIS, "ch
 // innateSourceSuffix ends the key of the pseudo source of a creature's innate spells.
 const innateSourceSuffix = "#innate-spellcasting"
 
+// castingSourceSuffix ends the key of the pseudo source of the spells a Spellcasting trait grants at will.
+const castingSourceSuffix = "#spellcasting"
+
 // MonsterCaster reads the casting of a creature; false when it has no Spellcasting or Innate
 // Spellcasting trait with a spell the content knows.
 func (c *Content) MonsterCaster(key string) (MonsterCaster, bool) {
@@ -121,7 +124,8 @@ func numbersOf(profBonus int, scores map[Ability]int, desc string) (t CastingTex
 	return t, dc, attack, true
 }
 
-// addSlotCasting adds the Spellcasting trait: the slots, the prepared spells and the numbers.
+// addSlotCasting adds the Spellcasting trait: the slots, the prepared spells, the spells of its "can cast X at will"
+// sentence as granted spells, and the numbers.
 func (c *content) addSlotCasting(out *MonsterCaster, key string, profBonus int, scores map[Ability]int, desc string) {
 	t, dc, attack, ok := numbersOf(profBonus, scores, desc)
 	slots, spells := c.castingTrait(desc)
@@ -136,6 +140,14 @@ func (c *content) addSlotCasting(out *MonsterCaster, key string, profBonus int, 
 	for _, k := range spells {
 		if e, ok := c.spellEntries[k]; ok {
 			out.Spells = append(out.Spells, CharacterSpell{Spell: e, Prepared: true})
+		}
+	}
+	base := GrantedSpell{Source: key + castingSourceSuffix, SourcePT: "Conjuração", Ability: t.Ability, AttackBonus: attack, SaveDC: dc, AtWill: true}
+	for _, name := range castingAtWillNames(desc) {
+		if entry, ok := c.spellEntries["spell:"+slugOf(name)]; ok {
+			g := base
+			g.Spell, g.CastLevel = entry, entry.Level
+			grantInnate(out, g, 0, false)
 		}
 	}
 }

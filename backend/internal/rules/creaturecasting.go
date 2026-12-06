@@ -35,8 +35,12 @@ type InnateUse struct {
 }
 
 var (
-	castingSlotsRe = regexp.MustCompile(`(?mi)^- (\d+)(?:st|nd|rd|th) level \((\d+) slots?\): (.+)$`)
-	castingCantrip = regexp.MustCompile(`(?mi)^- Cantrips \(at will\): (.+)$`)
+	castingSlotsRe = regexp.MustCompile(`(?mi)^(?:- )?(\d+)(?:st|nd|rd|th) level \((\d+) slots?\): (.+)$`)
+	castingCantrip = regexp.MustCompile(`(?mi)^(?:- )?Cantrips \(at will\): (.+)$`)
+	// castingAtWillRe is the sentence "The archmage can cast disguise self and invisibility at will", and castingJoinRe
+	// the "and" or "or" that joins the last names of its list.
+	castingAtWillRe = regexp.MustCompile(`(?i)\bcan cast ([^.\n]*?) at will`)
+	castingJoinRe   = regexp.MustCompile(`(?i)\s+(?:and|or)\s+`)
 )
 
 // MonsterSpellcasting is the reaction view of MonsterCaster: the slots, the prepared spells and the numbers of the
@@ -78,6 +82,15 @@ func (c *content) castingTrait(desc string) (slots [9]int, spells []string) {
 	return slots, spells
 }
 
+// castingAtWillNames are the spell names of the "can cast X and Y at will" sentences of a Spellcasting trait.
+func castingAtWillNames(desc string) []string {
+	var names []string
+	for _, s := range castingAtWillRe.FindAllStringSubmatch(desc, -1) {
+		names = append(names, listedSpellNames(castingJoinRe.ReplaceAllString(s[1], ","))...)
+	}
+	return names
+}
+
 // castingSpells adds the spells of a comma list ("shield, magic missile*")
 // that the content has.
 func (c *content) castingSpells(spells []string, list string) []string {
@@ -101,7 +114,7 @@ func listedSpellNames(list string) []string {
 	return names
 }
 
-// castingListNames are the spell names a Spellcasting trait's text lists: the slot lines and the cantrips.
+// castingListNames are the spell names a Spellcasting trait's text lists: the slot lines, the cantrips and the at-will sentence.
 func castingListNames(desc string) []string {
 	var names []string
 	for _, s := range castingSlotsRe.FindAllStringSubmatch(desc, -1) {
@@ -110,5 +123,5 @@ func castingListNames(desc string) []string {
 	if s := castingCantrip.FindStringSubmatch(desc); s != nil {
 		names = append(names, listedSpellNames(s[1])...)
 	}
-	return names
+	return append(names, castingAtWillNames(desc)...)
 }
