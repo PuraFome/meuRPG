@@ -343,6 +343,28 @@ func checkCountItems(expects []PlayExpect, setup PlaySetup) error {
 	return nil
 }
 
+// checkPartyReads fails on a read that only a party character answers and names a creature: death_saves and sees
+// (its `who`) and the coins of a count; and on a sees whose `target` is a party character, which no fog hides.
+func checkPartyReads(expects []PlayExpect, setup PlaySetup) error {
+	party := map[string]bool{}
+	for _, m := range setup.Party {
+		party[m.Label] = true
+	}
+	for _, e := range expects {
+		who, _ := e.Sel["who"].(string)
+		target, _ := e.Sel["target"].(string)
+		count, _ := e.Sel["count"].(string)
+		switch {
+		case e.Read == "death_saves" && !party[who], e.Read == "sees" && !party[who],
+			e.Read == "count" && strings.HasPrefix(count, "coins:") && !party[who]:
+			return fmt.Errorf("read %s: %q is no character of the party, and only a character has it", e.Read, who)
+		case e.Read == "sees" && party[target]:
+			return fmt.Errorf("read sees: target %q is a character of the party: only a creature can be hidden from a player", target)
+		}
+	}
+	return nil
+}
+
 func checkItemKey(setup PlaySetup, who, count, key string) error {
 	for _, m := range setup.Party {
 		if m.Label != who {

@@ -15,15 +15,11 @@ import (
 
 // creatureFields are the facts of a stat block a creature read can name.
 var creatureFields = map[string]func(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any{
-	"armor_class": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetArmorClass()) },
-	"hit_points":  func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetHitPoints()) },
-	"speed":       creatureSpeed,
-	"sense":       creatureSense,
-	"saving_throw": func(c *rulesv1.Creature, _ rules.Derived, sel map[string]any) any {
-		return creatureBonus(c.GetSavingThrows(), func(b *rulesv1.CreatureBonus) bool {
-			return enumWord(b.GetAbility(), "ABILITY_") == selString(sel, "ability")
-		})
-	},
+	"armor_class":  func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetArmorClass()) },
+	"hit_points":   func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetHitPoints()) },
+	"speed":        creatureSpeed,
+	"sense":        creatureSense,
+	"saving_throw": creatureSave,
 	"resistances": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
 		return damageTypeKeys(c.GetResistances())
 	},
@@ -36,9 +32,7 @@ var creatureFields = map[string]func(c *rulesv1.Creature, d rules.Derived, sel m
 	"condition_immunities": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
 		return conditionKeys(c.GetConditionImmunities())
 	},
-	"skill": func(c *rulesv1.Creature, _ rules.Derived, sel map[string]any) any {
-		return creatureBonus(c.GetSkills(), func(b *rulesv1.CreatureBonus) bool { return b.GetKey() == selString(sel, "key") })
-	},
+	"skill": creatureSkill,
 }
 
 // damageTypeKeys are the damage types of the stat block's modifiers, sorted.
@@ -82,12 +76,37 @@ func creatureAttack(c *rulesv1.Creature, sel map[string]any) observed {
 	return nil
 }
 
-func creatureBonus(list []*rulesv1.CreatureBonus, is func(*rulesv1.CreatureBonus) bool) any {
-	for _, b := range list {
-		if is(b) {
+// creatureSave is the saving throw the stat block lists, or else the one the app derives: the ability modifier.
+func creatureSave(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any {
+	ability := selString(sel, "ability")
+	for _, b := range c.GetSavingThrows() {
+		if enumWord(b.GetAbility(), "ABILITY_") == ability {
 			return int(b.GetBonus())
 		}
 	}
+	for _, st := range d.SavingThrows {
+		if string(st.Ability) == ability {
+			return st.Bonus
+		}
+	}
+	playFail("%s has no saving throw %q", selString(sel, "monster"), ability)
+	return nil
+}
+
+// creatureSkill is the skill bonus the stat block lists, or else the one the app derives.
+func creatureSkill(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any {
+	key := selString(sel, "key")
+	for _, b := range c.GetSkills() {
+		if b.GetKey() == key {
+			return int(b.GetBonus())
+		}
+	}
+	for _, sk := range d.Skills {
+		if sk.Key == key {
+			return sk.Bonus
+		}
+	}
+	playFail("%s has no skill %q", selString(sel, "monster"), key)
 	return nil
 }
 
@@ -108,7 +127,8 @@ func creatureSense(c *rulesv1.Creature, _ rules.Derived, sel map[string]any) any
 			return int(s.GetRangeFt())
 		}
 	}
-	return 0
+	playFail("%s has no sense %q", selString(sel, "monster"), selString(sel, "key"))
+	return nil
 }
 
 // playReadCreature reads the stat block the app returns for a bestiary key.
@@ -167,10 +187,11 @@ func countSpellSlots(p *playRun, who, arg string) (left, total int) {
 // spellSlotsOf is the slots of one level among the vitals.
 func spellSlotsOf(v *playv1.CharacterVitals, who, arg string) (left, total int) {
 	for _, s := range v.GetSpellSlots() {
-		if arg == strconv.Itoa(int(s.GetLevel())) {
+		if arg == strconv.Itoa(int(s.GetLevel())) && s.GetTotal() > 0 {
 			return int(s.GetTotal() - s.GetUsed()), int(s.GetTotal())
 		}
 	}
+	playFail("%s has no spell slots of level %s", who, arg)
 	return 0, 0
 }
 
@@ -181,6 +202,9 @@ func countPactSlots(p *playRun, who, _ string) (left, total int) {
 // pactSlotsOf is the pact slots among the vitals.
 func pactSlotsOf(v *playv1.CharacterVitals, who string) (left, total int) {
 	pact := v.GetPactSlots()
+	if pact.GetTotal() == 0 {
+		playFail("%s has no pact slots", who)
+	}
 	return int(pact.GetTotal() - pact.GetUsed()), int(pact.GetTotal())
 }
 
@@ -205,6 +229,7 @@ func hitDiceCount(v *playv1.CharacterVitals, who, arg string) (left, total int) 
 			return int(d.GetCount() - v.GetHitDiceUsedByDie()[d.GetFaces()]), int(d.GetCount())
 		}
 	}
+	playFail("%s has no hit dice %s", who, arg)
 	return 0, 0
 }
 
@@ -215,6 +240,9 @@ func countLegendaryActions(p *playRun, who, _ string) (left, total int) {
 // legendaryActionsOf is the legendary actions of a combatant.
 func legendaryActionsOf(c *playv1.Combatant, who string) (left, total int) {
 	l := c.GetLegendary()
+	if l.GetActionsPerRound() == 0 {
+		playFail("%s has no legendary actions", who)
+	}
 	return int(l.GetActionsLeft()), int(l.GetActionsPerRound())
 }
 
@@ -225,6 +253,9 @@ func countLegendaryResistance(p *playRun, who, _ string) (left, total int) {
 // legendaryResistanceOf is the Legendary Resistance of a combatant.
 func legendaryResistanceOf(c *playv1.Combatant, who string) (left, total int) {
 	l := c.GetLegendary()
+	if l.GetResistancePerDay() == 0 {
+		playFail("%s has no legendary resistance", who)
+	}
 	return int(l.GetResistanceLeft()), int(l.GetResistancePerDay())
 }
 

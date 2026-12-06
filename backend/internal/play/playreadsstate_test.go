@@ -153,6 +153,9 @@ func playReadState(p *playRun, sel map[string]any) observed {
 
 // stateWord is the state word of a combatant.
 func stateWord(c *playv1.Combatant) observed {
+	if c.GetState() == playv1.CombatantState_COMBATANT_STATE_UNSPECIFIED {
+		playFail("%s has no state", c.GetLabel())
+	}
 	return observed{"value": enumWord(c.GetState(), "COMBATANT_STATE_")}
 }
 

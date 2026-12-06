@@ -262,7 +262,7 @@ func TestPlayRefusesBadInput(t *testing.T) {
 		},
 		{"death saves of a creature", withExpects(`{"read":"death_saves","who":"foe","which":"failures","value":0},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
 		{"sees of a creature", withExpects(`{"read":"sees","who":"foe","target":"foe","value":true},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
-		{"sees a character", withExpects(`{"read":"sees","who":"hero","target":"hero","value":true},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is a character of the party"},
+		{"sees a character", withExpects(`{"read":"sees","who":"hero","target":"hero","value":true},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), `target "hero" is a character of the party`},
 		{"coins of a creature", withExpects(`{"read":"count","who":"foe","count":"coins:gold","which":"left","value":0},{"read":"result","value":"accepted"}`, `{"read":"result","value":"refused"}`), "is no character of the party"},
 		{"refused empty", withExpects(`{"read":"move_cost","who":"hero","to":[3,2],"refused":""}`, `{"read":"result","value":"refused"}`), "refused takes a text"},
 		{"absent without a type is no damage field", withExpects(`{"read":"damage","target":"foe","absent":true}`, `{"read":"result","value":"refused"}`), `does not answer "absent"`},

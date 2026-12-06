@@ -279,6 +279,16 @@ A read of the combat is taken as the master reads it, except the rolls of the ac
 When the act opened a held roll, the runner declines it as the master, and the roll comes from the answer to that question.
 The `damage` read gathers every damage line the act made against the target: without a `type` it fails when there is not exactly one line, and with a `type` it fails when two parts or lines hold that type.
 The read `sees` is taken as the player of the character it names, who sees through the fog.
+A read answers what the app showed, or the scenario fails.
+It never answers a value of its own for a selector that names something that is not there.
+The empty answers of the format stay: `absent: true` of `damage`, `zone` and `condition_source`, `sees` false for a creature the view lacks, and 0 for a count the setup gives the combatant.
+The `who` of `death_saves` and of `sees` is a character of the party, and the `target` of `sees` is not; the parse refuses a read that breaks it.
+The `who` of a `count` of `coins:` is a character of the party; the parse refuses any other.
+`position` fails for a combatant that is not placed, with a map or without one.
+`state` fails when the app gives the combatant no state.
+`zone` fails when no combat runs, before one or after it, and answers `absent: true` inside one.
+`count` fails for a key the combatant has not: a spell slot level it has no slot of, pact slots when it has none, a hit die size it lacks, legendary actions or Legendary Resistance when its total is 0.
+`creature` answers an unlisted saving throw or skill with the bonus the app derives for the creature, and fails for an unlisted sense.
 
 The `result` read tells whether the act was accepted.
 Its `value` is `accepted` or `refused`.
