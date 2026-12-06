@@ -146,13 +146,8 @@ func checkWantedForms(e PlayExpect) error {
 	if err := checkResultForm(e); err != nil {
 		return err
 	}
-	if e.Read == "damage" {
-		_, typed := e.Sel["type"]
-		for _, f := range []string{"amount", "flat", "step", "before", "after", "absent"} {
-			if _, ok := e.Want[f]; ok && typed != (f != "amount") {
-				return fmt.Errorf("read damage %s a type: it does not answer %q", map[bool]string{true: "with", false: "without"}[typed], f)
-			}
-		}
+	if err := checkDamageForm(e); err != nil {
+		return err
 	}
 	if v, ok := e.Want["absent"]; ok && !jsonEqual(v, []byte("true")) {
 		return fmt.Errorf("read %s: absent takes only true", e.Read)
@@ -161,6 +156,20 @@ func checkWantedForms(e PlayExpect) error {
 		var s string
 		if json.Unmarshal(v, &s) != nil || s == "" {
 			return errors.New("read move_cost: refused takes a text that is not empty")
+		}
+	}
+	return nil
+}
+
+// checkDamageForm fails on a damage read that wants `amount` with a type or a step field without one.
+func checkDamageForm(e PlayExpect) error {
+	if e.Read != "damage" {
+		return nil
+	}
+	_, typed := e.Sel["type"]
+	for _, f := range []string{"amount", "flat", "step", "before", "after", "absent"} {
+		if _, ok := e.Want[f]; ok && typed != (f != "amount") {
+			return fmt.Errorf("read damage %s a type: it does not answer %q", map[bool]string{true: "with", false: "without"}[typed], f)
 		}
 	}
 	return nil

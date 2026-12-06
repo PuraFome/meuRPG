@@ -288,10 +288,11 @@ func (e *PlayExpect) UnmarshalJSON(data []byte) error {
 }
 
 // key identifies the read and its selectors, to match an expect of the contrast with the case's.
-// A read the runner reads with an unnamed index as 0 (roll, armor_class) has the same key with "index": 0.
+// A read the runner reads with an unnamed index as 0 (roll, but not an initiative roll, which takes no index,
+// and armor_class) has the same key with "index": 0.
 func (e PlayExpect) key() string {
 	sels := e.Sel
-	if _, has := sels["index"]; !has && (e.Read == "roll" || e.Read == "armor_class") {
+	if _, has := sels["index"]; !has && (e.Read == "armor_class" || (e.Read == "roll" && sels["kind"] != "initiative")) {
 		sels = maps.Clone(sels)
 		if sels == nil {
 			sels = map[string]any{}

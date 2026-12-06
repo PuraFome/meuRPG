@@ -269,6 +269,11 @@ func TestPlaySameNeedsEqualReads(t *testing.T) {
 	if _, err := ParsePlay("rule-x", []byte(bad)); err == nil || !strings.Contains(err.Error(), "same is true") {
 		t.Errorf("same with other reads: %v", err)
 	}
+	onlyAbsent := `{"read":"damage","target":"foe","type":"damage-type:fire","absent":true}`
+	shared := strings.Replace(withExpects(onlyAbsent, onlyAbsent), `"why":"w"`, `"same":true,"why":"w"`, 1)
+	if _, err := ParsePlay("rule-x", []byte(shared)); err != nil {
+		t.Errorf("a same contrast sharing only the absent form: %v", err)
+	}
 	strangers := withExpects(`{"read":"result","value":"accepted"}`, `{"read":"defeated","who":"foe","value":true}`)
 	strangers = strings.Replace(strangers, `"why":"w"`, `"same":true,"why":"w"`, 1)
 	if _, err := ParsePlay("rule-x", []byte(strangers)); err == nil || !strings.Contains(err.Error(), "shares no read") {
@@ -323,6 +328,8 @@ func TestPlayExpectsDiffer(t *testing.T) {
 		absent   = `{"read":"damage","target":"foe","type":"damage-type:fire","absent":true}`
 		amount6  = `{"read":"damage","target":"foe","amount":6}`
 		rollOne  = `{"read":"roll","who":"hero","kind":"attack","outcome":"hit"}`
+		initOne  = `{"read":"roll","who":"hero","kind":"initiative","total":5}`
+		initZero = `{"read":"roll","who":"hero","kind":"initiative","index":0,"total":6}`
 		rollZero = `{"read":"roll","who":"hero","kind":"attack","index":0,"outcome":"miss"}`
 		cost     = `{"read":"move_cost","who":"hero","to":[3,2],"cost":5}`
 		refused  = `{"read":"move_cost","who":"hero","to":[3,2],"refused":"wall"}`
@@ -340,6 +347,7 @@ func TestPlayExpectsDiffer(t *testing.T) {
 		{"the absent form against another", list(absent), list(rolledF), true},
 		{"a read listed twice, the first differs", list(amount5, rolled3), list(amount6), true},
 		{"an unnamed index against index 0", list(rollOne), list(rollZero), true},
+		{"an unnamed index against index 0 on an initiative roll", list(initOne), list(initZero), false},
 		{"the absent form on both", list(absent), list(absent), false},
 		{"the refused form against a cost", list(cost), list(refused), true},
 	}

@@ -183,7 +183,7 @@ The test plays the case and then the contrast, each in a new campaign of one har
 The contrast names only the fields that differ.
 A top-level field it names replaces the case's whole, and each `setup` key it names replaces that key's whole value.
 `null` removes a field.
-At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`, and then no shared read may differ, and it must share at least one read (the same read and selectors) with the case on which both sides want a common field, or both want the read's other form, or the parse refuses it.
+At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`, and then no shared read may differ, and it must share at least one read (the same read and selectors), and an unnamed `index` and `"index": 0` are one read of `roll` (not of kind `initiative`) and `armor_class` with the case on which both sides want a common field, or both want the read's other form, or the parse refuses it.
 Each side merges the wanted fields of all its reads with one key (the read and its selectors).
 A shared read differs only when a field both sides want has another value, or when exactly one side wants the read's other form: the `absent: true` of `damage`, `zone` and `condition_source`, and the `refused` of `move_cost`.
 A field only one side wants is checked when that side plays and is no difference, and a `same: true` contrast is compared on the same shared fields.
