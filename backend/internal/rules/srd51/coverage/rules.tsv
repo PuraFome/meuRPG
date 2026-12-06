@@ -62,7 +62,7 @@ rule:combat-opportunity-attack-exceptions	claimed
 rule:combat-prone-attack-modifiers	wrong	issue=1165
 rule:combat-prone-crawl	wrong	issue=1164,1230
 rule:combat-prone-drop	silent	issue=980
-rule:combat-prone-stand-up	claimed
+rule:combat-prone-stand-up	runs	proof=TestPlayScenariosMap
 rule:combat-ranged-close-combat	wrong	issue=1165,1201
 rule:combat-ranged-long-range	wrong	issue=1165
 rule:combat-reaction-one-per-round	claimed

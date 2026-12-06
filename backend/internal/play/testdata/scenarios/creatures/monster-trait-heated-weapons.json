@@ -1,0 +1,209 @@
+{
+  "row": "monster-trait:heated-weapons",
+  "rule": "When the azer hits with its metal melee weapon, the hit deals an extra 1d6 fire damage on top of the warhammer's bludgeoning damage. The two parts are rolled and read apart, each with its own type.",
+  "setup": {
+    "combat": true,
+    "map": {
+      "columns": 20,
+      "rows": 10
+    },
+    "order": [
+      "smith",
+      "dummy",
+      "watcher"
+    ],
+    "party": [
+      {
+        "label": "watcher",
+        "classes": [
+          {
+            "class": "class:fighter",
+            "level": 1
+          }
+        ],
+        "race": "race:human",
+        "scores": {
+          "str": 15,
+          "dex": 14,
+          "con": 13,
+          "int": 12,
+          "wis": 10,
+          "cha": 8
+        },
+        "choices": {
+          "features": [
+            "feature:fighter-fighting-style-defense"
+          ]
+        },
+        "weapons": [
+          "equipment:longsword"
+        ],
+        "at": [
+          10,
+          8
+        ]
+      }
+    ],
+    "creatures": [
+      {
+        "label": "smith",
+        "monster": "monster:azer",
+        "at": [
+          3,
+          3
+        ]
+      },
+      {
+        "label": "dummy",
+        "basic": {
+          "hp": 100,
+          "ac": 10,
+          "speed_ft": 30,
+          "attacks": [
+            {
+              "name": "Slam",
+              "bonus": 0,
+              "dice": "1d4",
+              "damage_bonus": 0,
+              "type": "damage-type:bludgeoning",
+              "range_ft": 5
+            }
+          ]
+        },
+        "at": [
+          4,
+          3
+        ]
+      }
+    ]
+  },
+  "act": {
+    "attack": {
+      "who": "smith",
+      "target": "dummy",
+      "weapon": "basic:0"
+    }
+  },
+  "dice": [
+    "d20:10",
+    "d8:5",
+    "d6:4"
+  ],
+  "expect": [
+    {
+      "read": "roll",
+      "who": "smith",
+      "kind": "attack",
+      "outcome": "hit",
+      "total": 15
+    },
+    {
+      "read": "damage",
+      "target": "dummy",
+      "type": "damage-type:bludgeoning",
+      "rolled": 5,
+      "flat": 3
+    },
+    {
+      "read": "damage",
+      "target": "dummy",
+      "type": "damage-type:fire",
+      "rolled": 4,
+      "flat": 0
+    },
+    {
+      "read": "damage",
+      "target": "dummy",
+      "rolled": 12,
+      "amount": 12
+    }
+  ],
+  "contrast": {
+    "setup": {
+      "creatures": [
+        {
+          "label": "smith",
+          "basic": {
+            "hp": 39,
+            "ac": 17,
+            "speed_ft": 30,
+            "attacks": [
+              {
+                "name": "Warhammer",
+                "bonus": 5,
+                "dice": "1d8",
+                "damage_bonus": 3,
+                "type": "damage-type:bludgeoning",
+                "range_ft": 0
+              }
+            ],
+            "initiative_bonus": 1
+          },
+          "at": [
+            3,
+            3
+          ]
+        },
+        {
+          "label": "dummy",
+          "basic": {
+            "hp": 100,
+            "ac": 10,
+            "speed_ft": 30,
+            "attacks": [
+              {
+                "name": "Slam",
+                "bonus": 0,
+                "dice": "1d4",
+                "damage_bonus": 0,
+                "type": "damage-type:bludgeoning",
+                "range_ft": 5
+              }
+            ]
+          },
+          "at": [
+            4,
+            3
+          ]
+        }
+      ]
+    },
+    "dice": [
+      "d20:10",
+      "d8:5"
+    ],
+    "expect": [
+      {
+        "read": "roll",
+        "who": "smith",
+        "kind": "attack",
+        "outcome": "hit",
+        "total": 15
+      },
+      {
+        "read": "damage",
+        "target": "dummy",
+        "type": "damage-type:bludgeoning",
+        "rolled": 5,
+        "flat": 3
+      },
+      {
+        "read": "damage",
+        "target": "dummy",
+        "type": "damage-type:fire",
+        "absent": true
+      },
+      {
+        "read": "damage",
+        "target": "dummy",
+        "rolled": 8,
+        "amount": 8
+      }
+    ],
+    "why": "the same warhammer attack from a creature without the trait deals only its bludgeoning part, so the fire part is absent and the total is 8, not 12"
+  },
+  "unread": [
+    "that the weapon is metal (no read shows a weapon's material)"
+  ],
+  "notes": "Azer stat block (SRD 5.1): Warhammer +5 to hit, 7 (1d8+3) bludgeoning, plus 3 (1d6) fire; the trait says the fire is included in the attack. The attack is basic:0 per the setup facts. Per the vocabulary the fire is a second part rolled right after the weapon part, so dice are d20, d8, d6. The azer carries a shield (its armor class says so), so the warhammer is used one-handed: 1d8+3, not the two-handed 1d10+3. Attack: d20 10 + 5 = 15 against AC 10, a hit and not a natural 20, so no critical doubling. Bludgeoning: d8 5, flat 3 (total 8). Fire: d6 4, flat 0 (the stat block's 3 is the average of the 1d6, so the extra has no flat number). Whole damage 8 + 4 = 12; amount 12 because the basic dummy has no resistances. Bludgeoning and fire are each held by exactly one part, so the type reads are allowed. The watcher fighter is only there because the party needs one character; it sits far away at [10,8] and is listed last in order because order names every combatant. The contrast replaces the azer with a basic creature with the same hit points, AC, speed and attack numbers (+5, 1d8+3 bludgeoning, melee), the creatures list restated whole; its initiative bonus is the azer's +1 (Dexterity 12). It differs in lacking the trait, and also the azer's immunities, Heated Body and Illumination, which touch no read in `expect`. Only the bludgeoning dice are rolled, so the dice list drops the d6. The azer's other stats are not read. The dummy's hit points after the hit (88 against 92) follow from the damage; the row decides the damage parts, so they are not read."
+}

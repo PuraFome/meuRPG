@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,6 +29,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1/campaignsv1connect"
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1/charactersv1connect"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1/mapsv1connect"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -40,6 +42,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/blob"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/choicetest"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice/dicetest"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/hinttest"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/httpserver"
@@ -188,10 +191,20 @@ type harness struct {
 	server     *httptest.Server   // serves http's handler over HTTP/1.1
 	chars      *characters.Service
 	camps      *campaigns.Service
-	vision     *visionCounter // how many times the fog was told that what the players see changed
-	clock      *fakeClock     // the service's clock, which a test moves on instead of waiting
-	voice      *voice.Fake    // makes the lines' audio; counts the voices it made
-	vitals     *vitalsReads   // the vitals keeper the service uses: the characters' service, counting the vitals it derived
+	vision     *visionCounter   // how many times the fog was told that what the players see changed
+	clock      *fakeClock       // the service's clock, which a test moves on instead of waiting
+	voice      *voice.Fake      // makes the lines' audio; counts the voices it made
+	vitals     *vitalsReads     // the vitals keeper the service uses: the characters' service, counting the vitals it derived
+	mapsServer *httptest.Server // the real maps service's server; only newScenarioHarness wires it
+	content    *rules.Content   // the content every service is built on
+}
+
+// harnessOptions are what the builder of a harness varies: newHarness takes none of them but live.
+type harnessOptions struct {
+	live         LiveConfig
+	content      *rules.Content // every service is built on it; nil takes the SRD
+	sharedRoller bool           // the characters service rolls with the harness's roller too, not dicetest
+	realMaps     bool           // wires the real maps service: terrain, fog and doors
 }
 
 // newHarness serves the play, campaigns and characters services through
@@ -199,24 +212,51 @@ type harness struct {
 // protection), as cmd/api does. live, when given, sets the stream's timing.
 func newHarness(t *testing.T, live ...LiveConfig) *harness {
 	t.Helper()
+	var opts harnessOptions
+	if len(live) > 0 {
+		opts.live = live[0]
+	}
+	return buildHarness(t, opts)
+}
+
+// newScenarioHarness is the harness of the play scenarios' runner.
+// Every service is built on content.
+// The characters service rolls with the same strict roller as play.
+// The real maps service gives the maps terrain, fog and doors.
+func newScenarioHarness(t *testing.T, content *rules.Content) *harness {
+	t.Helper()
+	return buildHarness(t, harnessOptions{content: content, sharedRoller: true, realMaps: true})
+}
+
+// mapsAs is the maps client of a user, on the real maps service of newScenarioHarness.
+func (h *harness) mapsAs(u *user) mapsv1connect.MapServiceClient {
+	return mapsv1connect.NewMapServiceClient(&http.Client{Transport: userTransport{userID: u.id, next: h.mapsServer.Client().Transport}}, h.mapsServer.URL)
+}
+
+func buildHarness(t *testing.T, opts harnessOptions) *harness {
+	t.Helper()
 	pool := dbtest.NewPool(t, "meurpg_play_test")
 	h := &harness{t: t, pool: pool, users: identity.NewPostgresStore(pool), roller: &scriptedRoller{}}
 	clock := &fakeClock{now: time.Now().Truncate(time.Microsecond)}
 	h.clock = clock
 	logger := failureLog(t)
-	var liveConfig LiveConfig
-	if len(live) > 0 {
-		liveConfig = live[0]
+	content := opts.content
+	if content == nil {
+		var err error
+		if content, err = testRules(); err != nil {
+			t.Fatalf("rules.LoadSRD() error = %v", err)
+		}
 	}
-	content, err := testRules()
-	if err != nil {
-		t.Fatalf("rules.LoadSRD() error = %v", err)
+	h.content = content
+	var charRoller dice.Roller = dicetest.New()
+	if opts.sharedRoller {
+		charRoller = h.roller
 	}
 	camps, err := campaigns.New(campaigns.Config{Pool: pool, Profiles: h.users, Logger: logger, Now: clock.Now})
 	if err != nil {
 		t.Fatalf("campaigns.New() error = %v", err)
 	}
-	chars, err := characters.New(characters.Config{Pool: pool, Profiles: h.users, Members: camps, Content: contenttest.NewSource(pool, content), SRD: content, Roller: dicetest.New(), Logger: logger, Now: clock.Now})
+	chars, err := characters.New(characters.Config{Pool: pool, Profiles: h.users, Members: camps, Content: contenttest.NewSource(pool, content), SRD: content, Roller: charRoller, Logger: logger, Now: clock.Now})
 	if err != nil {
 		t.Fatalf("characters.New() error = %v", err)
 	}
@@ -232,7 +272,7 @@ func newHarness(t *testing.T, live ...LiveConfig) *harness {
 	rel.add(func() { _ = blobs.Close() })
 	h.voice = &voice.Fake{}
 	messages := MessagesConfig{Profiles: h.users, Voice: h.voice, Blobs: blobs}
-	svc, err := New(Config{Messages: messages, Pool: pool, Sheets: chars, Vitals: h.vitals, Campaigns: camps, Maps: h.vision, Roster: chars, Dice: testDice{camps}, Defaults: camps, Roller: h.roller, Live: liveConfig, Logger: logger, Now: clock.Now})
+	svc, err := New(Config{Messages: messages, Pool: pool, Sheets: chars, Vitals: h.vitals, Campaigns: camps, Maps: h.vision, Roster: chars, Dice: testDice{camps}, Defaults: camps, Roller: h.roller, Live: opts.live, Logger: logger, Now: clock.Now})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -251,6 +291,12 @@ func newHarness(t *testing.T, live ...LiveConfig) *harness {
 	h.server = httptest.NewServer(srv.Handler())
 	rel.add(h.server.Close)
 	rel.add(svc.Close) // end the streams first, so the server can close
+	if opts.realMaps {
+		var msvc *maps.Service
+		msvc, h.mapsServer = h.mapsServiceOn(t, content)
+		rel.add(h.mapsServer.Close)
+		h.vision.SetService(msvc)
+	}
 	return h
 }
 
@@ -465,11 +511,23 @@ func (d testDice) ForcedDice(ctx context.Context, tx pgx.Tx, campaignID, userID 
 // scriptedRoller gives the faces a test queued, in order, and a 10 (or the
 // highest face of a smaller die) when none is left, so a test sets only the
 // rolls it cares about.
+//
+// Strict mode (queueDice) is for the play scenarios.
+// Every die has its sides.
+// A die of other sides than the next one, or past the list, is recorded as a problem.
+// The roll goes on with a valid face.
+// Once queueDice was called, queue is never read.
 type scriptedRoller struct {
-	mu    sync.Mutex
-	faces []int
-	given int
+	mu       sync.Mutex
+	faces    []int
+	given    int
+	strict   bool
+	dice     []scriptedDie
+	problems []string
 }
+
+// scriptedDie is a die of the strict list: its sides and the face it rolls.
+type scriptedDie struct{ sides, face int }
 
 // taken is how many dice the roller has given so far.
 func (r *scriptedRoller) taken() int {
@@ -484,16 +542,60 @@ func (r *scriptedRoller) queue(faces ...int) {
 	r.faces = append(r.faces, faces...)
 }
 
+// queueDice queues dice with their sides and turns the strict mode on: from then on only these dice are rolled.
+func (r *scriptedRoller) queueDice(dice ...scriptedDie) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.strict = true
+	r.dice = append(r.dice, dice...)
+}
+
+// strictProblems are the dice rolled of other sides or past the list, and "N dice left over".
+// It is nil when the list was rolled exactly.
+func (r *scriptedRoller) strictProblems() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := slices.Clone(r.problems)
+	if len(r.dice) > 0 {
+		out = append(out, fmt.Sprintf("%d dice left over", len(r.dice)))
+	}
+	return out
+}
+
+// strictReset forgets the problems and the dice left, for the next side of a scenario.
+func (r *scriptedRoller) strictReset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.problems, r.dice = nil, nil
+}
+
 func (r *scriptedRoller) Roll(sides int) (int, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.given++
+	if r.strict {
+		return r.rollStrict(sides), nil
+	}
 	if len(r.faces) == 0 {
 		return min(10, sides), nil
 	}
 	face := r.faces[0]
 	r.faces = r.faces[1:]
 	return face, nil
+}
+
+// rollStrict takes the next die of the list; the caller holds the lock.
+func (r *scriptedRoller) rollStrict(sides int) int {
+	if len(r.dice) == 0 {
+		r.problems = append(r.problems, fmt.Sprintf("a d%d rolled past the list", sides))
+		return min(10, sides)
+	}
+	next := r.dice[0]
+	r.dice = r.dice[1:]
+	if next.sides != sides {
+		r.problems = append(r.problems, fmt.Sprintf("a d%d rolled where the list has a d%d", sides, next.sides))
+	}
+	return max(1, min(next.face, sides))
 }
 
 // visionCounter is the maps seam with a count of the fog refreshes play asks for.
@@ -796,4 +898,45 @@ func (xpLevelUps) LevelUpReason(_ context.Context, _ pgx.Tx, _, _ string, level,
 		return charactersv1.LevelUpReason_LEVEL_UP_REASON_XP, nil
 	}
 	return charactersv1.LevelUpReason_LEVEL_UP_REASON_UNSPECIFIED, nil
+}
+
+func TestScriptedRollerStrict(t *testing.T) {
+	t.Parallel()
+	r := &scriptedRoller{}
+	r.queueDice(scriptedDie{20, 7}, scriptedDie{8, 3}, scriptedDie{6, 6}, scriptedDie{4, 4})
+	var got []int
+	for _, sides := range []int{20, 6, 6} {
+		face, err := r.Roll(sides)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, face)
+	}
+	if !slices.Equal(got, []int{7, 3, 6}) {
+		t.Errorf("faces %v, want 7 3 6", got)
+	}
+	if _, err := r.Roll(4); err != nil {
+		t.Fatal(err)
+	}
+	if face, _ := r.Roll(20); face != 10 {
+		t.Errorf("a die past the list gave %d, want a valid face", face)
+	}
+	want := []string{"a d6 rolled where the list has a d8", "a d20 rolled past the list"}
+	if got := r.strictProblems(); !slices.Equal(got, want) {
+		t.Errorf("problems %v, want %v", got, want)
+	}
+	left := &scriptedRoller{}
+	left.queueDice(scriptedDie{20, 1}, scriptedDie{20, 2})
+	_, _ = left.Roll(20)
+	if got := left.strictProblems(); !slices.Equal(got, []string{"1 dice left over"}) {
+		t.Errorf("problems %v, want 1 dice left over", got)
+	}
+	lenient := &scriptedRoller{}
+	lenient.queue(5)
+	if a, _ := lenient.Roll(20); a != 5 || len(lenient.strictProblems()) != 0 {
+		t.Errorf("the lenient roller changed: %d %v", a, lenient.strictProblems())
+	}
+	if b, _ := lenient.Roll(6); b != 6 {
+		t.Errorf("the lenient default is min(10, sides), got %d", b)
+	}
 }
