@@ -243,14 +243,25 @@ func TestSRDCreaturesCastingIsReadable(t *testing.T) {
 // with or without the leading dash.
 var spellLineRe = regexp.MustCompile(`(?mi)^(?:- )?[^\n:]+ \((?:at will|\d+ slots?)\): (.+)$`)
 
-// atWillSentenceRe finds the "can cast <list> at will" sentence of a Spellcasting trait on its own.
-var atWillSentenceRe = regexp.MustCompile(`(?i)can cast ([^.\n]*?) at will`)
+// atWillTextRe finds, on its own, a sentence of a Spellcasting trait's line that says "at will".
+var atWillTextRe = regexp.MustCompile(`(?i)[^.]*\bat will\b[^.]*`)
 
 // holdsASpell says whether one of the comma, "and" or "or" separated names of list is a key of known.
 func holdsASpell(list string, known map[string]bool) bool {
 	list = strings.NewReplacer(" and ", ",", " or ", ",").Replace(list)
 	for _, name := range strings.Split(list, ",") {
 		if known["spell:"+slugOf(strings.Trim(name, "* \t."))] {
+			return true
+		}
+	}
+	return false
+}
+
+// namesASpell says whether a sentence names one of the spells of known, wherever it stands in the sentence.
+func namesASpell(sentence string, known map[string]bool) bool {
+	words := "-" + slugOf(sentence) + "-"
+	for k := range known {
+		if strings.Contains(words, "-"+strings.TrimPrefix(k, "spell:")+"-") {
 			return true
 		}
 	}
@@ -269,21 +280,48 @@ func knownSpellKeys(mc MonsterCaster) map[string]bool {
 	return known
 }
 
-// unreadSpellLines are the spell lines and "can cast ... at will" sentences of a Spellcasting text that give no spell of known.
+// unreadSpellLines are the parts of a Spellcasting text that list spells and give none of known: each spell line
+// ("<label> (at will|N slots): list", dash or not), and each other sentence that says "at will", in any wording.
 func unreadSpellLines(desc string, known map[string]bool) []string {
 	var out []string
-	for _, re := range []*regexp.Regexp{spellLineRe, atWillSentenceRe} {
-		for _, l := range re.FindAllStringSubmatch(desc, -1) {
+	for _, line := range strings.Split(desc, "\n") {
+		if l := spellLineRe.FindStringSubmatch(line); l != nil {
 			if !holdsASpell(l[1], known) {
 				out = append(out, l[0])
+			}
+			continue
+		}
+		for _, sentence := range atWillTextRe.FindAllString(line, -1) {
+			if !namesASpell(sentence, known) {
+				out = append(out, strings.TrimSpace(sentence))
 			}
 		}
 	}
 	return out
 }
 
-// TestMonsterSpellcastingReadsEverySpellLineOfTheContent: each spell line of a Spellcasting trait (dash or not) and each
-// "can cast ... at will" sentence gives at least one spell, so a third wording cannot slip through unread.
+// TestUnreadSpellLinesFindsAnyAtWillWording: a sentence that says "at will" in a wording the reader does not know is
+// reported, and so are a spell line and a "can cast ... at will" sentence the reader missed.
+func TestUnreadSpellLinesFindsAnyAtWillWording(t *testing.T) {
+	t.Parallel()
+	known := map[string]bool{"spell:shield": true, "spell:invisibility": true}
+	for _, tc := range []struct{ desc, want string }{
+		{"Its spellcasting ability is Wisdom. It may cast light at will.\n- 1st level (2 slots): shield", "It may cast light at will"},
+		{"It casts mage hand at will and has these spells prepared:\n- 1st level (2 slots): shield", "It casts mage hand at will and has these spells prepared:"},
+		{"It can cast disguise self at will.\n- 1st level (2 slots): shield", "It can cast disguise self at will"},
+		{"Cantrips (at will): light, sacred flame\n1st level (2 slots): shield", "Cantrips (at will): light, sacred flame"},
+		{"It can cast invisibility at will.\n- Cantrips (at will): light, shield", ""},
+	} {
+		got := unreadSpellLines(tc.desc, known)
+		if want := []string{tc.want}; (tc.want == "" && len(got) != 0) || (tc.want != "" && !slices.Equal(got, want)) {
+			t.Errorf("%q: unread = %q, want %q", tc.desc, got, tc.want)
+		}
+	}
+}
+
+// TestMonsterSpellcastingReadsEverySpellLineOfTheContent: in every Spellcasting trait of the content, each spell line
+// (dash or not) and each other sentence that says "at will" gives at least one of the monster's spells, so a wording
+// the readers miss fails here. It does not count the names of a line: TestMonsterSpellcastingKnowsEveryListedSpell does.
 func TestMonsterSpellcastingReadsEverySpellLineOfTheContent(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
