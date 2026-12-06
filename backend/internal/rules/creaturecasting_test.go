@@ -268,27 +268,32 @@ func knownSpellKeys(mc MonsterCaster) map[string]bool {
 	return known
 }
 
+// unreadSpellLines are the spell lines and "can cast ... at will" sentences of a Spellcasting text that give no spell of known.
+func unreadSpellLines(desc string, known map[string]bool) []string {
+	var out []string
+	for _, re := range []*regexp.Regexp{spellLineRe, atWillSentenceRe} {
+		for _, l := range re.FindAllStringSubmatch(desc, -1) {
+			if !holdsASpell(l[1], known) {
+				out = append(out, l[0])
+			}
+		}
+	}
+	return out
+}
+
 // TestMonsterSpellcastingReadsEverySpellLineOfTheContent: each spell line of a Spellcasting trait (dash or not) and each
 // "can cast ... at will" sentence gives at least one spell, so a third wording cannot slip through unread.
 func TestMonsterSpellcastingReadsEverySpellLineOfTheContent(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	for _, e := range c.c.monsterEntries {
+		mc, _ := c.MonsterCaster(e.Key)
 		for _, a := range c.c.monsters[e.Key].SpecialAbilities {
 			if a.Name != "Spellcasting" {
 				continue
 			}
-			mc, _ := c.MonsterCaster(e.Key)
-			known := knownSpellKeys(mc)
-			for _, l := range spellLineRe.FindAllStringSubmatch(a.Desc, -1) {
-				if !holdsASpell(l[1], known) {
-					t.Errorf("%s: the spell line %q gives no spell", e.Key, l[0])
-				}
-			}
-			for _, l := range atWillSentenceRe.FindAllStringSubmatch(a.Desc, -1) {
-				if !holdsASpell(l[1], known) {
-					t.Errorf("%s: the sentence %q gives no spell", e.Key, l[0])
-				}
+			for _, l := range unreadSpellLines(a.Desc, knownSpellKeys(mc)) {
+				t.Errorf("%s: %q gives no spell", e.Key, l)
 			}
 		}
 	}

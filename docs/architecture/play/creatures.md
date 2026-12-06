@@ -184,6 +184,9 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   A creature whose Innate Spellcasting text lists no spells by frequency stays a reminder: the four mephits ("The mephit can innately cast sleep"), which lists no frequency in the data.
   They keep only the description note, and the master casts for them.
   `rules.Content.MonsterCaster` reads the traits: the slots, the prepared spells and the numbers of Spellcasting, and the innate spells as granted spells (at will, or with a resource of the uses a day, one per spell for "N/day each").
+  A spell line of Spellcasting is read with or without its leading dash.
+  The trait's "can cast X and Y at will" sentence gives those spells at will, as granted spells of the stat block (the archmage's disguise self and invisibility).
+  A spell the content lacks is skipped there, and the load check (`casterProblem`) refuses it.
   `MonsterCaster` is the only reader of a stat block's casting: `MonsterSpellcasting`, the reaction view (Shield, Counterspell), is a thin view of it.
   `rules.SpellcastingNumbers` is the only reader of the numbers a trait's text writes (level, ability, DC, attack bonus); the NPC's description note prints what it finds.
   A trait with neither a casting ability nor a DC or attack bonus makes no caster.
