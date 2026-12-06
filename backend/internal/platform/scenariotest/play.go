@@ -70,6 +70,14 @@ func rawObject(raw []byte) (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
+// repeatedKeyFree splits the file's top object, after refusing a key repeated in any object of it.
+func repeatedKeyFree(raw []byte) (map[string]json.RawMessage, error) {
+	if err := refuseRepeatedKeys(raw); err != nil {
+		return nil, err
+	}
+	return rawObject(raw)
+}
+
 // onlyKeys fails on a key outside the allowed ones.
 func onlyKeys(m map[string]json.RawMessage, allowed []string) error {
 	var bad []string
@@ -100,7 +108,7 @@ func readKey[T any](m map[string]json.RawMessage, key string, dst *T) error {
 // ParsePlay reads the bytes of a play scenario file named name (without .json).
 func ParsePlay(name string, raw []byte) (PlayFile, error) {
 	f := PlayFile{Name: name}
-	top, err := rawObject(raw)
+	top, err := repeatedKeyFree(raw)
 	if err == nil {
 		err = onlyKeys(top, playFileKeys)
 	}
