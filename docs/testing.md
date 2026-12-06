@@ -169,7 +169,8 @@ It fails when no `runs` row names `TestSheetScenarios`, or none names `TestItemS
 `TestPlayScenariosCombat`, `TestPlayScenariosCreatures` and `TestPlayScenariosMap` (`backend/internal/play/playscenarios_test.go`) prove what a rule row changes in a game.
 Each plays the scenarios of one folder of `backend/internal/play/testdata/scenarios/` on the real services and a real database.
 The folders are the families: `combat`, `spells`, `rules`, `creatures`, `map` and `outside-combat`.
-A family that holds scenario files has one top-level test named `TestPlayScenarios` and the family's name in camel case. A family folder with no file has none.
+A family that holds scenario files has one top-level test named `TestPlayScenarios` and the family's name in camel case.
+A family folder with no file has none.
 `backend/internal/platform/scenariotest` parses the files, and only tests import it.
 Without `MEURPG_TEST_DATABASE_URL` the family tests skip, and with `MEURPG_REQUIRE_DB=1` they fail.
 
@@ -183,7 +184,7 @@ A top-level field it names replaces the case's whole, and each `setup` key it na
 At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`, and then every read must be equal.
 Only the reads a scenario lists are checked.
 The parse refuses a scenario that breaks the format before any service runs:
-an act with an input it does not take (a table of each act's inputs), a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, a `spell:` key, the shape of `count`), a wanted field the read does not answer, and a contrast that changes nothing of the case.
+an act with an input it does not take, in a combat or outside one (a table of each act's inputs), an act that leaves out an input it needs, a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, a `spell:` key, the shape of `count`), a wanted field the read does not answer, and a contrast that changes nothing of the case.
 The parse compares wanted values as decoded JSON, so `"1"` is not `1` and `["a b"]` is not `["a","b"]`.
 
 ##### The strict dice

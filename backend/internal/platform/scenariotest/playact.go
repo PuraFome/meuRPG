@@ -157,8 +157,9 @@ func (a ActArgs) labels() []string {
 
 // Act is one act: its name and its inputs, written as a one-key object.
 type Act struct {
-	Name string
-	Args ActArgs
+	Name  string
+	Args  ActArgs
+	Given []string // the inputs the scenario names, sorted: an input left out is not one set to its zero
 }
 
 // UnmarshalJSON reads {"<act>": {...}}.
@@ -178,9 +179,11 @@ func (a *Act) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("%q is no act of the vocabulary", name)
 		}
 		a.Name = name
-		if err := checkActInputs(name, raw); err != nil {
+		given, err := checkActInputs(name, raw)
+		if err != nil {
 			return err
 		}
+		a.Given = given
 		if err := decodeStrict(raw, &a.Args); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}

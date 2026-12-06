@@ -285,3 +285,66 @@ func TestPlayExpectsDiffer(t *testing.T) {
 		}
 	}
 }
+
+// withAct is a one-scenario file whose act is the given one.
+func actFile(setup, act string) string {
+	return strings.Replace(playFile(setup, ``), `"act":{"end_turn":{"who":"hero"}}`, `"act":`+act, 1)
+}
+
+func outsideSetup() string {
+	return `{"combat":false,"party":[` + strings.Replace(hero, `,"at":[2,2]`, ``, 1) + `]}`
+}
+
+func TestPlayActInputsFollowTheCombatFlag(t *testing.T) {
+	t.Parallel()
+	inCombat, outside := goodSetup(), outsideSetup()
+	tests := []struct {
+		name, setup, act, want string // want is empty when the act parses
+	}{
+		{"cast with an origin in a combat", inCombat, `{"cast":{"who":"hero","spell":"spell:fireball","slot":{"level":3},"targets":["foe"],"origin":[3,2]}}`, ""},
+		{"cast as a ritual in a combat", inCombat, `{"cast":{"who":"hero","spell":"spell:detect-magic","as_ritual":true}}`, `"as_ritual" in a combat`},
+		{"cast with a label in a combat", inCombat, `{"cast":{"who":"hero","spell":"spell:detect-magic","label":"c"}}`, `"label" in a combat`},
+		{"cast as a ritual outside", outside, `{"cast":{"who":"hero","spell":"spell:detect-magic","as_ritual":true,"label":"c"}}`, ""},
+		{"cast with an origin outside", outside, `{"cast":{"who":"hero","spell":"spell:fireball","origin":[3,2]}}`, `"origin" outside a combat`},
+		{"add_effect with a caster in a combat", inCombat, `{"add_effect":{"targets":["foe"],"key":"spell:bless","caster":"hero","duration":{"kind":"rounds","rounds":3,"anchor":"hero"}}}`, ""},
+		{"add_effect with seconds in a combat", inCombat, `{"add_effect":{"targets":["foe"],"key":"spell:bless","duration":{"kind":"rounds","seconds":60}}}`, "rounds in a combat"},
+		{"add_effect with seconds outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"rounds","seconds":600}}}`, ""},
+		{"add_effect with a caster outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","caster":"hero"}}`, `"caster" outside a combat`},
+		{"add_effect with rounds outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"rounds","rounds":3}}}`, "seconds outside a combat"},
+		{"add_effect with an anchor outside", outside, `{"add_effect":{"targets":["hero"],"key":"spell:bless","duration":{"kind":"until_dismissed","anchor":"hero"}}}`, "seconds outside a combat"},
+	}
+	for _, tc := range tests {
+		_, err := ParsePlay("rule-x", []byte(actFile(tc.setup, tc.act)))
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%s: error %v, want %q", tc.name, err, tc.want)
+		}
+	}
+	before := strings.Replace(playFile(inCombat, ``), `"act":`, `"before":[{"cast":{"who":"hero","spell":"spell:x","as_ritual":true}}],"act":`, 1)
+	if _, err := ParsePlay("rule-x", []byte(before)); err == nil || !strings.Contains(err.Error(), "before:") {
+		t.Errorf("a before step with an input of the other mode: %v", err)
+	}
+}
+
+func TestPlayActRequiresItsInputs(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, setup, act, want string }{
+		{"spend_charges without an amount", outsideSetup(), `{"spend_charges":{"who":"hero","item":"item:wand"}}`, `needs "amount"`},
+		{"spend_hit_die without sides", outsideSetup(), `{"spend_hit_die":{"who":"hero"}}`, `needs "sides"`},
+		{"advance_time without seconds", outsideSetup(), `{"advance_time":{}}`, `needs "seconds"`},
+		{"attune without attuned", outsideSetup(), `{"attune":{"who":"hero","item":"item:ring"}}`, `needs "attuned"`},
+		{"set_exhaustion without a level", goodSetup(), `{"set_exhaustion":{"who":"hero"}}`, `needs "level"`},
+		{"attack without a weapon", goodSetup(), `{"attack":{"who":"hero","target":"foe"}}`, `needs "weapon"`},
+		{"end_effect without targets", goodSetup(), `{"end_effect":{"key":"spell:bless"}}`, `needs "targets"`},
+		{"an act of a null body", goodSetup(), `{"end_turn":null}`, `needs "who"`},
+	}
+	for _, tc := range tests {
+		if _, err := ParsePlay("rule-x", []byte(actFile(tc.setup, tc.act))); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want %q", tc.name, err, tc.want)
+		}
+	}
+	for _, act := range []string{`{"advance_time":{"seconds":0}}`, `{"spend_hit_die":{"who":"hero","sides":0}}`, `{"dawn":{}}`, `{"dawn":null}`} {
+		if _, err := ParsePlay("rule-x", []byte(actFile(outsideSetup(), act))); err != nil {
+			t.Errorf("%s names its inputs: %v", act, err)
+		}
+	}
+}
