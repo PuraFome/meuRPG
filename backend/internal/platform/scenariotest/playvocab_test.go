@@ -159,6 +159,20 @@ func TestJSONEqualIsExact(t *testing.T) {
 	}
 }
 
+// missingRequired says what is wrong with an act that has no entry in playActRequired; undo and dawn may have none only while they take no input.
+func missingRequired(act string) string {
+	if _, ok := playActRequired[act]; ok {
+		return ""
+	}
+	if act != "undo" && act != "dawn" {
+		return act + " has no entry in playActRequired"
+	}
+	if len(playActInputs[act]) != 0 {
+		return act + " takes inputs, so it needs an entry in playActRequired"
+	}
+	return ""
+}
+
 func TestPlayActRequiredFollowsActInputs(t *testing.T) {
 	t.Parallel()
 	for act, required := range playActRequired {
@@ -169,14 +183,8 @@ func TestPlayActRequiredFollowsActInputs(t *testing.T) {
 		}
 	}
 	for act := range playActInputs {
-		_, ok := playActRequired[act]
-		switch {
-		case act == "undo" || act == "dawn":
-			if len(playActInputs[act]) != 0 {
-				t.Errorf("%s takes inputs %v, so it needs an entry in playActRequired", act, playActInputs[act])
-			}
-		case !ok:
-			t.Errorf("%s has no entry in playActRequired", act)
+		if msg := missingRequired(act); msg != "" {
+			t.Error(msg)
 		}
 	}
 	for act := range playActRequired {

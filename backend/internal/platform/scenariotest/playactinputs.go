@@ -157,16 +157,25 @@ func checkActDuration(name string, d *EffectDuration, combat bool) error {
 
 // checkDurationFields fails when the fields of a duration are not the ones the mode counts with.
 func checkDurationFields(name string, d *EffectDuration, combat bool) error {
+	if combat {
+		return checkCombatDurationFields(name, d)
+	}
 	switch {
-	case combat && d.Seconds != 0:
-		return fmt.Errorf("%s: a duration counts rounds in a combat, not seconds", name)
-	case !combat && (d.Rounds != 0 || d.Anchor != ""):
+	case d.Rounds != 0 || d.Anchor != "":
 		return fmt.Errorf("%s: a duration counts seconds outside a combat, with no rounds and no anchor", name)
-	case !combat && d.Kind == "rounds" && d.Seconds == 0:
+	case d.Kind == "rounds" && d.Seconds == 0:
 		return fmt.Errorf("%s: a duration of rounds needs its seconds outside a combat", name)
-	case combat && d.Kind == "rounds" && d.Rounds == 0:
+	}
+	return nil
+}
+
+func checkCombatDurationFields(name string, d *EffectDuration) error {
+	switch {
+	case d.Seconds != 0:
+		return fmt.Errorf("%s: a duration counts rounds in a combat, not seconds", name)
+	case d.Kind == "rounds" && d.Rounds == 0:
 		return fmt.Errorf("%s: a duration of rounds needs its rounds in a combat", name)
-	case combat && strings.HasPrefix(d.Kind, "until_") && strings.HasSuffix(d.Kind, "_of") && d.Anchor == "":
+	case strings.HasPrefix(d.Kind, "until_") && strings.HasSuffix(d.Kind, "_of") && d.Anchor == "":
 		return fmt.Errorf("%s: a duration of kind %q needs its anchor", name, d.Kind)
 	}
 	return nil
