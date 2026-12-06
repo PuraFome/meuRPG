@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/httpserver"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/reqlimit"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -57,6 +58,15 @@ func (h *harness) mapsService(t *testing.T) (*maps.Service, *httptest.Server) {
 	if err != nil {
 		t.Fatalf("rules.LoadSRD() error = %v", err)
 	}
+	msvc, server := h.mapsServiceOn(t, content)
+	t.Cleanup(server.Close)
+	return msvc, server
+}
+
+// mapsServiceOn is mapsService on the content a test chose.
+// The caller closes the server.
+func (h *harness) mapsServiceOn(t *testing.T, content *rules.Content) (*maps.Service, *httptest.Server) {
+	t.Helper()
 	msvc, err := maps.New(maps.Config{Pool: h.pool, Characters: h.chars, Live: h.svc, Rules: content, Combats: h.svc, Logger: slog.New(slog.DiscardHandler), HintAfter: h.hints.AfterTimer})
 	if err != nil {
 		t.Fatalf("maps.New() error = %v", err)
@@ -66,9 +76,7 @@ func (h *harness) mapsService(t *testing.T) (*maps.Service, *httptest.Server) {
 	h.svc.SetFog(msvc)
 	srv := httpserver.New(httpserver.Config{Logger: slog.New(slog.DiscardHandler)})
 	msvc.Mount(srv.Handle, mapsSessions{testSessions}, h.camps, reqlimit.HandlerOption())
-	server := httptest.NewServer(srv.Handler())
-	t.Cleanup(server.Close)
-	return msvc, server
+	return msvc, httptest.NewServer(srv.Handler())
 }
 
 // newFogCave builds the cave of the fight (see newCave) with the fog on: the actual

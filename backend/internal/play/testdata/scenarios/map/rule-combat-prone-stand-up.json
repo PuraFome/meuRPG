@@ -1,0 +1,165 @@
+{
+  "row": "rule:combat-prone-stand-up",
+  "rule": "A prone combatant who stands up spends movement equal to half its speed, and the prone condition ends. Standing up is only possible while prone.",
+  "setup": {
+    "combat": true,
+    "map": {
+      "columns": 20,
+      "rows": 10
+    },
+    "order": [
+      "hero",
+      "foe"
+    ],
+    "party": [
+      {
+        "label": "hero",
+        "classes": [
+          {
+            "class": "class:fighter",
+            "level": 1
+          }
+        ],
+        "race": "race:human",
+        "scores": {
+          "str": 15,
+          "dex": 14,
+          "con": 13,
+          "int": 12,
+          "wis": 10,
+          "cha": 8
+        },
+        "choices": {
+          "features": [
+            "feature:fighter-fighting-style-defense"
+          ]
+        },
+        "weapons": [
+          "equipment:longsword"
+        ],
+        "conditions": [
+          "condition:prone"
+        ],
+        "at": [
+          2,
+          2
+        ]
+      }
+    ],
+    "creatures": [
+      {
+        "label": "foe",
+        "basic": {
+          "hp": 40,
+          "ac": 12,
+          "speed_ft": 30,
+          "attacks": [
+            {
+              "name": "Claw",
+              "bonus": 2,
+              "dice": "1d4",
+              "damage_bonus": 0,
+              "type": "damage-type:slashing",
+              "range_ft": 5
+            }
+          ]
+        },
+        "at": [
+          15,
+          7
+        ]
+      }
+    ]
+  },
+  "act": {
+    "stand_up": {
+      "who": "hero"
+    }
+  },
+  "dice": [],
+  "expect": [
+    {
+      "read": "result",
+      "value": "accepted"
+    },
+    {
+      "read": "conditions",
+      "who": "hero",
+      "value": []
+    },
+    {
+      "read": "movement",
+      "who": "hero",
+      "which": "used",
+      "value": 150
+    },
+    {
+      "read": "movement",
+      "who": "hero",
+      "which": "left",
+      "value": 150
+    }
+  ],
+  "contrast": {
+    "setup": {
+      "party": [
+        {
+          "label": "hero",
+          "classes": [
+            {
+              "class": "class:fighter",
+              "level": 1
+            }
+          ],
+          "race": "race:human",
+          "scores": {
+            "str": 15,
+            "dex": 14,
+            "con": 13,
+            "int": 12,
+            "wis": 10,
+            "cha": 8
+          },
+          "choices": {
+            "features": [
+              "feature:fighter-fighting-style-defense"
+            ]
+          },
+          "weapons": [
+            "equipment:longsword"
+          ],
+          "at": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    "expect": [
+      {
+        "read": "result",
+        "value": "refused",
+        "reason": "not_prone"
+      },
+      {
+        "read": "conditions",
+        "who": "hero",
+        "value": []
+      },
+      {
+        "read": "movement",
+        "who": "hero",
+        "which": "used",
+        "value": 0
+      },
+      {
+        "read": "movement",
+        "who": "hero",
+        "which": "left",
+        "value": 300
+      }
+    ],
+    "why": "a hero who is not prone cannot stand up: the act is refused not_prone and costs no movement"
+  },
+  "notes": "Human fighter level 1; human walking speed 30 ft (SRD 5.1's Human; 300 dft). Standing up costs half the speed: 15 ft = 150 dft. Used is 150 and left is 300 - 150 = 150 (nothing spent before, hero first in order). Standing ends prone, so conditions is []. Dice is empty: the vocabulary says stand up rolls nothing. The defense style is named only to settle the fighter's choice; it adds nothing without armor. The foe is far away at [15,7], so no reach or opportunity is involved. The contrast removes only the prone condition (the party entry restated without `conditions`); the refusal reason not_prone is in the vocabulary's closed set and examples. Its movement stays used 0 and left 300 because nothing is spent. Position is not read, since standing does not move the hero. Prone's other effects (crawling, and the attack modes against and by a prone creature) are seen by other acts' reads, not by this row's act."
+}

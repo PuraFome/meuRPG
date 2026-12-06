@@ -122,7 +122,7 @@ monster-trait:gnome-cunning	wrong	issue=1038
 monster-trait:grappler	wrong	issue=1039
 monster-trait:grasping-tendrils	silent	issue=1052
 monster-trait:heated-body	silent	issue=1048
-monster-trait:heated-weapons	claimed
+monster-trait:heated-weapons	runs	proof=TestPlayScenariosCreatures
 monster-trait:hellish-rejuvenation	silent	issue=1049
 monster-trait:hellish-weapons	wrong	issue=1037
 monster-trait:hold-breath	silent	issue=1051

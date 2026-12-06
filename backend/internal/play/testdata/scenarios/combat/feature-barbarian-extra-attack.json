@@ -1,0 +1,303 @@
+{
+  "row": "feature:barbarian-extra-attack",
+  "rule": "From 5th level a barbarian who takes the Attack action makes two attacks with it instead of one. After the first, one attack is still left in the action and a second attack is accepted. Below 5th level the action holds one attack, so it is spent after the first.",
+  "cases": [
+    {
+      "rule": "After the first attack of the Attack action, a 5th-level barbarian has one attack left.",
+      "setup": {
+        "combat": true,
+        "map": {
+          "columns": 20,
+          "rows": 10
+        },
+        "order": [
+          "barbarian",
+          "dummy"
+        ],
+        "party": [
+          {
+            "label": "barbarian",
+            "classes": [
+              {
+                "class": "class:barbarian",
+                "level": 5
+              }
+            ],
+            "race": "race:human",
+            "scores": {
+              "str": 15,
+              "dex": 14,
+              "con": 13,
+              "int": 12,
+              "wis": 10,
+              "cha": 8
+            },
+            "weapons": [
+              "equipment:greataxe"
+            ],
+            "at": [
+              2,
+              2
+            ]
+          }
+        ],
+        "creatures": [
+          {
+            "label": "dummy",
+            "basic": {
+              "hp": 500,
+              "ac": 25,
+              "speed_ft": 30,
+              "attacks": [
+                {
+                  "name": "Slam",
+                  "bonus": 0,
+                  "dice": "1d4",
+                  "damage_bonus": 0,
+                  "type": "damage-type:bludgeoning",
+                  "range_ft": 5
+                }
+              ]
+            },
+            "at": [
+              3,
+              2
+            ]
+          }
+        ]
+      },
+      "act": {
+        "attack": {
+          "who": "barbarian",
+          "target": "dummy",
+          "weapon": "equipment:greataxe"
+        }
+      },
+      "dice": [
+        "d20:2"
+      ],
+      "expect": [
+        {
+          "read": "result",
+          "value": "accepted"
+        },
+        {
+          "read": "attacks_left",
+          "who": "barbarian",
+          "value": 1
+        },
+        {
+          "read": "economy",
+          "who": "barbarian",
+          "which": "action",
+          "value": true
+        }
+      ],
+      "contrast": {
+        "setup": {
+          "party": [
+            {
+              "label": "barbarian",
+              "classes": [
+                {
+                  "class": "class:barbarian",
+                  "level": 4
+                }
+              ],
+              "race": "race:human",
+              "scores": {
+                "str": 15,
+                "dex": 14,
+                "con": 13,
+                "int": 12,
+                "wis": 10,
+                "cha": 8
+              },
+              "weapons": [
+                "equipment:greataxe"
+              ],
+              "at": [
+                2,
+                2
+              ]
+            }
+          ]
+        },
+        "expect": [
+          {
+            "read": "result",
+            "value": "accepted"
+          },
+          {
+            "read": "attacks_left",
+            "who": "barbarian",
+            "value": 0
+          },
+          {
+            "read": "economy",
+            "who": "barbarian",
+            "which": "action",
+            "value": true
+          }
+        ],
+        "why": "at 4th level the barbarian has no Extra Attack, so its single attack spends the Attack action and none is left"
+      }
+    },
+    {
+      "rule": "A 5th-level barbarian's second attack in the same turn is accepted and uses up the Attack action. A 4th-level barbarian's second attack is refused because its one-attack action is spent.",
+      "setup": {
+        "combat": true,
+        "map": {
+          "columns": 20,
+          "rows": 10
+        },
+        "order": [
+          "barbarian",
+          "dummy"
+        ],
+        "party": [
+          {
+            "label": "barbarian",
+            "classes": [
+              {
+                "class": "class:barbarian",
+                "level": 5
+              }
+            ],
+            "race": "race:human",
+            "scores": {
+              "str": 15,
+              "dex": 14,
+              "con": 13,
+              "int": 12,
+              "wis": 10,
+              "cha": 8
+            },
+            "weapons": [
+              "equipment:greataxe"
+            ],
+            "at": [
+              2,
+              2
+            ]
+          }
+        ],
+        "creatures": [
+          {
+            "label": "dummy",
+            "basic": {
+              "hp": 500,
+              "ac": 25,
+              "speed_ft": 30,
+              "attacks": [
+                {
+                  "name": "Slam",
+                  "bonus": 0,
+                  "dice": "1d4",
+                  "damage_bonus": 0,
+                  "type": "damage-type:bludgeoning",
+                  "range_ft": 5
+                }
+              ]
+            },
+            "at": [
+              3,
+              2
+            ]
+          }
+        ]
+      },
+      "before": [
+        {
+          "attack": {
+            "who": "barbarian",
+            "target": "dummy",
+            "weapon": "equipment:greataxe"
+          }
+        }
+      ],
+      "act": {
+        "attack": {
+          "who": "barbarian",
+          "target": "dummy",
+          "weapon": "equipment:greataxe"
+        }
+      },
+      "dice": [
+        "d20:2",
+        "d20:2"
+      ],
+      "expect": [
+        {
+          "read": "result",
+          "value": "accepted"
+        },
+        {
+          "read": "attacks_left",
+          "who": "barbarian",
+          "value": 0
+        },
+        {
+          "read": "economy",
+          "who": "barbarian",
+          "which": "action",
+          "value": true
+        }
+      ],
+      "contrast": {
+        "setup": {
+          "party": [
+            {
+              "label": "barbarian",
+              "classes": [
+                {
+                  "class": "class:barbarian",
+                  "level": 4
+                }
+              ],
+              "race": "race:human",
+              "scores": {
+                "str": 15,
+                "dex": 14,
+                "con": 13,
+                "int": 12,
+                "wis": 10,
+                "cha": 8
+              },
+              "weapons": [
+                "equipment:greataxe"
+              ],
+              "at": [
+                2,
+                2
+              ]
+            }
+          ]
+        },
+        "dice": [
+          "d20:2"
+        ],
+        "expect": [
+          {
+            "read": "result",
+            "value": "refused",
+            "reason": "action_used"
+          },
+          {
+            "read": "attacks_left",
+            "who": "barbarian",
+            "value": 0
+          },
+          {
+            "read": "economy",
+            "who": "barbarian",
+            "which": "action",
+            "value": true
+          }
+        ],
+        "why": "at 4th level the action holds one attack, so the second is refused action_used (the vocabulary's reason for one attack per action); only the first attack's d20 is rolled"
+      }
+    }
+  ],
+  "notes": "Human barbarian, standard array placed str 15, dex 14, con 13, int 12, wis 10, cha 8; the human +1 makes Strength 16, modifier +3. Proficiency +3 at level 5 and +2 at level 4 (SRD 5.1's Barbarian table). Greataxe: heavy two-handed martial weapon, d12, no light property, and barbarians are proficient with martial weapons (SRD 5.1's Weapons table and the barbarian's proficiencies). So there is no bonus-action attack. Target: basic creature, 500 hp, AC 25, at [3,2] beside the barbarian at [2,2]. Face 2 gives 2+3+3 = 8 at level 5 and 2+3+2 = 7 at level 4, both below 25, so every attack misses, no damage die is rolled and the dummy is never dropped. Dice are therefore attack d20s only: case 1 has one (act only); case 2 has two (before and act); case 2's contrast refuses the second attack before any roll, so only the before's d20 is listed. The contrast changes only the level (5 to 4), the party entry restated whole. Level 4 has less hp and no Extra Attack; hp is not read. Subclass is none on both sides. In case 1 attacks_left differs (1 vs 0); in case 2 attacks_left is 0 on both sides and `result` differs. The economy reads the action as used from the first attack of the Attack action. The refusal reason action_used comes from the vocabulary's result section. The contrast's other differences touch no read in `expect`: the attack roll's modifier and total (proficiency +3 against +2; both miss armor class 25), the hit points and the hit dice (5 d12 against 4), and Fast Movement's 10 ft of speed at level 5."
+}
