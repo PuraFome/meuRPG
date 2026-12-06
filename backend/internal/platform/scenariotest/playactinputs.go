@@ -143,10 +143,16 @@ func checkActDuration(name string, d *EffectDuration, combat bool) error {
 	if d == nil {
 		return nil
 	}
-	if d.Kind != "" && !slices.Contains(playDurationKinds[combat], d.Kind) {
+	if d.Kind == "" {
+		return fmt.Errorf("%s: a duration needs its kind (name no duration for the default)", name)
+	}
+	if !slices.Contains(playDurationKinds[combat], d.Kind) {
 		return fmt.Errorf("%s: a duration of kind %q does not exist %s (the kinds are %s)", name, d.Kind, modeName(combat), takes(playDurationKinds[combat]))
 	}
-	return checkDurationFields(name, d, combat)
+	if err := checkDurationFields(name, d, combat); err != nil {
+		return err
+	}
+	return checkDurationRange(name, d, combat)
 }
 
 // checkDurationFields fails when the fields of a duration are not the ones the mode counts with.
@@ -158,8 +164,27 @@ func checkDurationFields(name string, d *EffectDuration, combat bool) error {
 		return fmt.Errorf("%s: a duration counts seconds outside a combat, with no rounds and no anchor", name)
 	case !combat && d.Kind == "rounds" && d.Seconds == 0:
 		return fmt.Errorf("%s: a duration of rounds needs its seconds outside a combat", name)
+	case combat && d.Kind == "rounds" && d.Rounds == 0:
+		return fmt.Errorf("%s: a duration of rounds needs its rounds in a combat", name)
 	case combat && strings.HasPrefix(d.Kind, "until_") && strings.HasSuffix(d.Kind, "_of") && d.Anchor == "":
 		return fmt.Errorf("%s: a duration of kind %q needs its anchor", name, d.Kind)
+	}
+	return nil
+}
+
+// Limits of a duration: 1 to 600 rounds in a combat, 1 second to 24 hours outside one.
+const (
+	maxDurationRounds  = 600
+	maxDurationSeconds = 24 * 60 * 60
+)
+
+// checkDurationRange fails when the rounds (in a combat) or the seconds (outside) of a duration are out of range.
+func checkDurationRange(name string, d *EffectDuration, combat bool) error {
+	if combat && d.Kind == "rounds" && (d.Rounds < 1 || d.Rounds > maxDurationRounds) {
+		return fmt.Errorf("%s: the rounds of a duration go from 1 to %d, not %d", name, maxDurationRounds, d.Rounds)
+	}
+	if !combat && d.Kind == "rounds" && (d.Seconds < 1 || d.Seconds > maxDurationSeconds) {
+		return fmt.Errorf("%s: the seconds of a duration go from 1 to %d (24 hours), not %d", name, maxDurationSeconds, d.Seconds)
 	}
 	return nil
 }

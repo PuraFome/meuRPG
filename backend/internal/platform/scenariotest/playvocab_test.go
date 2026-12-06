@@ -169,7 +169,13 @@ func TestPlayActRequiredFollowsActInputs(t *testing.T) {
 		}
 	}
 	for act := range playActInputs {
-		if _, ok := playActRequired[act]; !ok && act != "undo" && act != "dawn" {
+		_, ok := playActRequired[act]
+		switch {
+		case act == "undo" || act == "dawn":
+			if len(playActInputs[act]) != 0 {
+				t.Errorf("%s takes inputs %v, so it needs an entry in playActRequired", act, playActInputs[act])
+			}
+		case !ok:
 			t.Errorf("%s has no entry in playActRequired", act)
 		}
 	}

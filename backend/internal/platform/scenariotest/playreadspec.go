@@ -165,7 +165,7 @@ func checkSelectorShape(name string, v any) error {
 			return fmt.Errorf("%s is a square [column, row]", name)
 		}
 	case "index":
-		if !isWhole(v) || v.(float64) < 0 {
+		if f, ok := v.(float64); !ok || !isWhole(v) || f < 0 {
 			return fmt.Errorf("index is a whole number from 0")
 		}
 	default:

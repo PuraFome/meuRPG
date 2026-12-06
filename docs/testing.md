@@ -184,7 +184,7 @@ A top-level field it names replaces the case's whole, and each `setup` key it na
 At least one read of the contrast must differ from the case's, unless the contrast says `"same": true`, and then every read must be equal.
 Only the reads a scenario lists are checked.
 The parse refuses a scenario that breaks the format before any service runs:
-an act with an input it does not take, in a combat or outside one (a table of each act's inputs), an act that leaves out an input it needs (a null counts as left out), an act of the other table (an act outside a combat in a combat, an act of a combat outside one), an effect duration of a kind the mode does not have, a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, a `spell:` key, the shape of `count`), a wanted field the read does not answer, and a contrast that changes nothing of the case.
+an act with an input it does not take, in a combat or outside one (a table of each act's inputs), an act that leaves out an input it needs (a null counts as left out), an act of the other table (an act outside a combat in a combat, an act of a combat outside one), an effect duration of a kind or with fields the mode does not have (a duration needs its kind; rounds go from 1 to 600 in a combat, seconds from 1 s to 24 h outside one), a read with a selector it does not take or lacks, a selector with a value outside its closed set (a damage type, a condition, a sense, a `spell:` key, the shape of `count`), a wanted field the read does not answer, and a contrast that changes nothing of the case.
 The parse compares wanted values as decoded JSON, so `"1"` is not `1` and `["a b"]` is not `["a","b"]`.
 
 ##### The strict dice
