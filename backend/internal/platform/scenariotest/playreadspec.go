@@ -323,8 +323,13 @@ func shapeIf(ok bool, c, want string) error {
 // PlaySkills lists the skill keys a creature read's skill selector may have.
 func PlaySkills() []string { return slices.Clone(playSkills) }
 
-// checkCountItems fails on a quantity: or charges: count whose key is not among the magic_items keys the read's
-// `who` has in the setup (a creature has none).
+// isPartyLabel tells whether who is the label of a character of the setup's party.
+func isPartyLabel(setup PlaySetup, who string) bool {
+	return slices.ContainsFunc(setup.Party, func(m PartyMember) bool { return m.Label == who })
+}
+
+// checkCountItems fails on a count that only a party character has and the read's `who` is not one: coins, and a
+// quantity: or charges: count whose key is not among the magic_items keys of the `who` in the setup.
 func checkCountItems(expects []PlayExpect, setup PlaySetup) error {
 	for _, e := range expects {
 		if e.Read != "count" {
@@ -332,33 +337,29 @@ func checkCountItems(expects []PlayExpect, setup PlaySetup) error {
 		}
 		c, _ := e.Sel["count"].(string)
 		name, key, _ := strings.Cut(c, ":")
-		if name != "quantity" && name != "charges" {
-			continue
-		}
 		who, _ := e.Sel["who"].(string)
-		if err := checkItemKey(setup, who, c, key); err != nil {
-			return fmt.Errorf("read count: %w", err)
+		switch {
+		case name == "coins" && !isPartyLabel(setup, who):
+			return fmt.Errorf("read count: coins: %q is no character of the party", who)
+		case name == "quantity" || name == "charges":
+			if err := checkItemKey(setup, who, c, key); err != nil {
+				return fmt.Errorf("read count: %w", err)
+			}
 		}
 	}
 	return nil
 }
 
-// checkPartyReads fails on a read that only a party character answers and names a creature: death_saves and sees
-// (its `who`) and the coins of a count; and on a sees whose `target` is a party character, which no fog hides.
+// checkPartyReads fails on a death_saves or sees read whose `who` is no party character, and on a sees whose
+// `target` is one: no fog hides a character from a player.
 func checkPartyReads(expects []PlayExpect, setup PlaySetup) error {
-	party := map[string]bool{}
-	for _, m := range setup.Party {
-		party[m.Label] = true
-	}
 	for _, e := range expects {
 		who, _ := e.Sel["who"].(string)
 		target, _ := e.Sel["target"].(string)
-		count, _ := e.Sel["count"].(string)
 		switch {
-		case e.Read == "death_saves" && !party[who], e.Read == "sees" && !party[who],
-			e.Read == "count" && strings.HasPrefix(count, "coins:") && !party[who]:
-			return fmt.Errorf("read %s: %q is no character of the party, and only a character has it", e.Read, who)
-		case e.Read == "sees" && party[target]:
+		case (e.Read == "death_saves" || e.Read == "sees") && !isPartyLabel(setup, who):
+			return fmt.Errorf("read %s: %s: %q is no character of the party", e.Read, e.Read, who)
+		case e.Read == "sees" && isPartyLabel(setup, target):
 			return fmt.Errorf("read sees: target %q is a character of the party: only a creature can be hidden from a player", target)
 		}
 	}
@@ -366,6 +367,9 @@ func checkPartyReads(expects []PlayExpect, setup PlaySetup) error {
 }
 
 func checkItemKey(setup PlaySetup, who, count, key string) error {
+	if !isPartyLabel(setup, who) {
+		return fmt.Errorf("%s: %q is no character of the party, and only a character has magic items", count, who)
+	}
 	for _, m := range setup.Party {
 		if m.Label != who {
 			continue

@@ -19,7 +19,7 @@ var creatureFields = map[string]func(c *rulesv1.Creature, d rules.Derived, sel m
 	"hit_points":   func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any { return int(c.GetHitPoints()) },
 	"speed":        creatureSpeed,
 	"sense":        creatureSense,
-	"saving_throw": creatureSave,
+	"saving_throw": func(_ *rulesv1.Creature, d rules.Derived, sel map[string]any) any { return creatureSave(d, sel) },
 	"resistances": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
 		return damageTypeKeys(c.GetResistances())
 	},
@@ -32,7 +32,7 @@ var creatureFields = map[string]func(c *rulesv1.Creature, d rules.Derived, sel m
 	"condition_immunities": func(c *rulesv1.Creature, _ rules.Derived, _ map[string]any) any {
 		return conditionKeys(c.GetConditionImmunities())
 	},
-	"skill": creatureSkill,
+	"skill": func(_ *rulesv1.Creature, d rules.Derived, sel map[string]any) any { return creatureSkill(d, sel) },
 }
 
 // damageTypeKeys are the damage types of the stat block's modifiers, sorted.
@@ -76,14 +76,9 @@ func creatureAttack(c *rulesv1.Creature, sel map[string]any) observed {
 	return nil
 }
 
-// creatureSave is the saving throw the stat block lists, or else the one the app derives: the ability modifier.
-func creatureSave(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any {
+// creatureSave is the saving throw the app derives for the creature: the listed bonus, else the ability modifier.
+func creatureSave(d rules.Derived, sel map[string]any) any {
 	ability := selString(sel, "ability")
-	for _, b := range c.GetSavingThrows() {
-		if enumWord(b.GetAbility(), "ABILITY_") == ability {
-			return int(b.GetBonus())
-		}
-	}
 	for _, st := range d.SavingThrows {
 		if string(st.Ability) == ability {
 			return st.Bonus
@@ -93,14 +88,9 @@ func creatureSave(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any 
 	return nil
 }
 
-// creatureSkill is the skill bonus the stat block lists, or else the one the app derives.
-func creatureSkill(c *rulesv1.Creature, d rules.Derived, sel map[string]any) any {
+// creatureSkill is the skill bonus the app derives for the creature: the listed bonus, else the ability modifier.
+func creatureSkill(d rules.Derived, sel map[string]any) any {
 	key := selString(sel, "key")
-	for _, b := range c.GetSkills() {
-		if b.GetKey() == key {
-			return int(b.GetBonus())
-		}
-	}
 	for _, sk := range d.Skills {
 		if sk.Key == key {
 			return sk.Bonus
@@ -142,9 +132,12 @@ func playReadCreature(p *playRun, sel map[string]any) observed {
 	if which == "attack" {
 		return creatureAttack(c, sel)
 	}
-	derived, ok := p.h.content.MonsterDerived(selString(sel, "monster"))
-	if !ok {
-		playFail("%q is no creature of the content", selString(sel, "monster"))
+	var derived rules.Derived
+	if which == "saving_throw" || which == "skill" {
+		var ok bool
+		if derived, ok = p.h.content.MonsterDerived(selString(sel, "monster")); !ok {
+			playFail("%q is no creature of the content", selString(sel, "monster"))
+		}
 	}
 	return observed{"value": field(c, derived, sel)}
 }

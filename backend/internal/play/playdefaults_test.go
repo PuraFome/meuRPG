@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The reads answer what the app showed or fail the scenario: a selector that names nothing, or the wrong kind of
@@ -87,6 +88,26 @@ func TestPlayCountFailsOnAKeyThatIsNotTheCombatants(t *testing.T) {
 	}
 }
 
+// TestPlayCountAnswersZeroLeftWhenUsedUp checks that a used-up count still answers: left 0 of a total above 0.
+func TestPlayCountAnswersZeroLeftWhenUsedUp(t *testing.T) {
+	t.Parallel()
+	vitals := &playv1.CharacterVitals{
+		SpellSlots:       []*playv1.SpellSlotUsage{{Level: 1, Total: 2, Used: 2}},
+		HitDice:          []*rulesv1.HitDice{{Faces: 8, Count: 2}},
+		HitDiceUsedByDie: map[int32]int32{8: 2},
+	}
+	spent := &playv1.Combatant{Legendary: &playv1.LegendaryState{ResistancePerDay: 3, ResistanceLeft: 0}}
+	if left, total := spellSlotsOf(vitals, "hero", "1"); left != 0 || total != 2 {
+		t.Errorf("slots of level 1: %d of %d, want 0 of 2", left, total)
+	}
+	if left, total := hitDiceCount(vitals, "hero", "d8"); left != 0 || total != 2 {
+		t.Errorf("d8: %d of %d, want 0 of 2", left, total)
+	}
+	if left, total := legendaryResistanceOf(spent, "foe"); left != 0 || total != 3 {
+		t.Errorf("legendary resistance: %d of %d, want 0 of 3", left, total)
+	}
+}
+
 // TestPlayCreatureAnswersWhatTheAppDerives checks the Goblin: Strength 8 and Wisdom 8, with Stealth +6 the only listed bonus.
 func TestPlayCreatureAnswersWhatTheAppDerives(t *testing.T) {
 	t.Parallel()
@@ -113,6 +134,8 @@ func TestPlayCreatureAnswersWhatTheAppDerives(t *testing.T) {
 			t.Errorf("%s: %v, want %d", name, got, c.want)
 		}
 	}
+	wantFailure(t, "a save the derivation lacks", func() { creatureSave(rules.Derived{}, map[string]any{"ability": "str"}) }, "no saving throw")
+	wantFailure(t, "a skill the derivation lacks", func() { creatureSkill(rules.Derived{}, map[string]any{"key": "skill:stealth"}) }, "no skill")
 	wantFailure(t, "an unlisted sense", func() { creatureSense(listed, derived, map[string]any{"key": "darkvision"}) }, "no sense")
 }
 
