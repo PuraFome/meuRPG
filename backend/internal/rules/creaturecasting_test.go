@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -63,7 +64,7 @@ func TestMonsterSpellcastingKnowsEveryListedSpell(t *testing.T) {
 				continue
 			}
 			casters[e.Key] = true
-			listed := strings.Count(a.Desc, "\n- ") // one line per spell level and the cantrips
+			listed := len(spellLineRe.FindAllString(a.Desc, -1)) // one line per spell level and the cantrips, dash or not
 			if lines := len(castingSlotsRe.FindAllString(a.Desc, -1)) + len(castingCantrip.FindAllString(a.Desc, -1)); lines != listed {
 				t.Errorf("%s: %d lines of spells, %d read", e.Key, listed, lines)
 			}
@@ -197,6 +198,7 @@ func TestMonsterProblemReportsAnUnreadableCaster(t *testing.T) {
 		"innate unknown spell":  {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "Its spellcasting ability is Charisma.\n3/day each: misty step, no such spell"}, `Innate Spellcasting lists "no such spell", which is not a spell`},
 		"slots unknown spell":   {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma.\n- 1st level (2 slots): shield, no such spell"}, `Spellcasting lists "no such spell", which is not a spell`},
 		"cantrip unknown spell": {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma.\n- Cantrips (at will): nope"}, `Spellcasting lists "nope", which is not a spell`},
+		"at will unknown spell": {srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Charisma. It can cast misty step and nope at will.\n- 1st level (2 slots): shield"}, `Spellcasting lists "nope", which is not a spell`},
 		"no ability nor dc":     {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "At will: misty step"}, "Innate Spellcasting lists spells but gives no spellcasting ability, save DC or attack bonus"},
 		"no frequency":          {srd51.MonsterAbility{Name: "Innate Spellcasting", Desc: "The mephit can innately cast sleep, requiring no components."}, ""},
 	}
@@ -234,5 +236,159 @@ func TestSRDCreaturesCastingIsReadable(t *testing.T) {
 	}
 	if innate < 5 {
 		t.Errorf("%d SRD creatures with innate lists, want at least 5", innate)
+	}
+}
+
+// spellLineRe finds a spell line of a Spellcasting trait on its own, whatever the readers do: "<label> (at will|N slots): list",
+// with or without the leading dash.
+var spellLineRe = regexp.MustCompile(`(?mi)^(?:- )?[^\n:]+ \((?:at will|\d+ slots?)\): (.+)$`)
+
+// atWillTextRe finds, on its own, a sentence of a Spellcasting trait's line that says "at will".
+var atWillTextRe = regexp.MustCompile(`(?i)[^.]*\bat will\b[^.]*`)
+
+// holdsASpell says whether one of the comma, "and" or "or" separated names of list is a key of known.
+func holdsASpell(list string, known map[string]bool) bool {
+	list = strings.NewReplacer(" and ", ",", " or ", ",").Replace(list)
+	for _, name := range strings.Split(list, ",") {
+		if known["spell:"+slugOf(strings.Trim(name, "* \t."))] {
+			return true
+		}
+	}
+	return false
+}
+
+// namesASpell says whether a sentence names one of the spells of known, wherever it stands in the sentence.
+func namesASpell(sentence string, known map[string]bool) bool {
+	words := "-" + slugOf(sentence) + "-"
+	for k := range known {
+		if strings.Contains(words, "-"+strings.TrimPrefix(k, "spell:")+"-") {
+			return true
+		}
+	}
+	return false
+}
+
+// knownSpellKeys are the keys of the prepared and the granted spells of a caster.
+func knownSpellKeys(mc MonsterCaster) map[string]bool {
+	known := map[string]bool{}
+	for _, s := range mc.Spells {
+		known[s.Spell.Key] = true
+	}
+	for _, g := range mc.Granted {
+		known[g.Spell.Key] = true
+	}
+	return known
+}
+
+// unreadSpellLines are the parts of a Spellcasting text that list spells and give none of known: each spell line
+// ("<label> (at will|N slots): list", dash or not), and each other sentence that says "at will", in any wording.
+func unreadSpellLines(desc string, known map[string]bool) []string {
+	var out []string
+	for _, line := range strings.Split(desc, "\n") {
+		if l := spellLineRe.FindStringSubmatch(line); l != nil {
+			if !holdsASpell(l[1], known) {
+				out = append(out, l[0])
+			}
+			continue
+		}
+		for _, sentence := range atWillTextRe.FindAllString(line, -1) {
+			if !namesASpell(sentence, known) {
+				out = append(out, strings.TrimSpace(sentence))
+			}
+		}
+	}
+	return out
+}
+
+// TestUnreadSpellLinesFindsAnyAtWillWording: a sentence that says "at will" in a wording the reader does not know is
+// reported, and so are a spell line and a "can cast ... at will" sentence the reader missed.
+func TestUnreadSpellLinesFindsAnyAtWillWording(t *testing.T) {
+	t.Parallel()
+	known := map[string]bool{"spell:shield": true, "spell:invisibility": true}
+	for _, tc := range []struct{ desc, want string }{
+		{"Its spellcasting ability is Wisdom. It may cast light at will.\n- 1st level (2 slots): shield", "It may cast light at will"},
+		{"It casts mage hand at will and has these spells prepared:\n- 1st level (2 slots): shield", "It casts mage hand at will and has these spells prepared:"},
+		{"It can cast disguise self at will.\n- 1st level (2 slots): shield", "It can cast disguise self at will"},
+		{"Cantrips (at will): light, sacred flame\n1st level (2 slots): shield", "Cantrips (at will): light, sacred flame"},
+		{"It can cast invisibility at will.\n- Cantrips (at will): light, shield", ""},
+	} {
+		got := unreadSpellLines(tc.desc, known)
+		if want := []string{tc.want}; (tc.want == "" && len(got) != 0) || (tc.want != "" && !slices.Equal(got, want)) {
+			t.Errorf("%q: unread = %q, want %q", tc.desc, got, tc.want)
+		}
+	}
+}
+
+// TestMonsterSpellcastingReadsEverySpellLineOfTheContent: in every Spellcasting trait of the content, each spell line
+// (dash or not) and each other sentence that says "at will" gives at least one of the monster's spells, so a wording
+// the readers miss fails here. It does not count the names of a line: TestMonsterSpellcastingKnowsEveryListedSpell does.
+func TestMonsterSpellcastingReadsEverySpellLineOfTheContent(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, e := range c.c.monsterEntries {
+		mc, _ := c.MonsterCaster(e.Key)
+		for _, a := range c.c.monsters[e.Key].SpecialAbilities {
+			if a.Name != "Spellcasting" {
+				continue
+			}
+			for _, l := range unreadSpellLines(a.Desc, knownSpellKeys(mc)) {
+				t.Errorf("%s: %q gives no spell", e.Key, l)
+			}
+		}
+	}
+}
+
+// TestMonsterSpellcastingReadsTheCultFanatic: its cantrips line has no dash (SRD 5.1, Cult Fanatic).
+func TestMonsterSpellcastingReadsTheCultFanatic(t *testing.T) {
+	t.Parallel()
+	got, ok := loadForTest(t).MonsterSpellcasting("monster:cult-fanatic")
+	if !ok {
+		t.Fatal("the cult fanatic's Spellcasting was not read")
+	}
+	for _, want := range []string{"spell:sacred-flame", "spell:light", "spell:thaumaturgy"} {
+		if !slices.Contains(got.Spells, want) {
+			t.Errorf("cult fanatic spells = %v, want %s", got.Spells, want)
+		}
+	}
+}
+
+// TestMonsterCasterGrantsTheArchmagesAtWillSpells: "can cast disguise self and invisibility at will" (SRD 5.1, Archmage).
+func TestMonsterCasterGrantsTheArchmagesAtWillSpells(t *testing.T) {
+	t.Parallel()
+	mc, ok := loadForTest(t).MonsterCaster("monster:archmage")
+	if !ok {
+		t.Fatal("no archmage caster")
+	}
+	for _, want := range []string{"spell:disguise-self", "spell:invisibility"} {
+		i := slices.IndexFunc(mc.Granted, func(g GrantedSpell) bool { return g.Spell.Key == want })
+		if i < 0 || !mc.Granted[i].AtWill {
+			t.Errorf("archmage granted = %v, want %s at will", mc.Granted, want)
+		}
+	}
+}
+
+// TestMonsterCasterReadsDashlessLinesAndAtWillSentences: slot lines without a dash and a "can cast a, b or c at will"
+// sentence with a name the content lacks (skipped).
+func TestMonsterCasterReadsDashlessLinesAndAtWillSentences(t *testing.T) {
+	t.Parallel()
+	c := monsterWith(t, srd51.MonsterAbility{Name: "Spellcasting", Desc: "Its spellcasting ability is Wisdom. It can cast light, not a real spell or misty step at will and has these spells prepared:\n\n1st level (2 slots): shield, magic missile\nCantrips (at will): fire bolt"})
+	mc, ok := c.MonsterCaster("monster:x")
+	if !ok {
+		t.Fatal("no caster")
+	}
+	var prepared, granted []string
+	for _, s := range mc.Spells {
+		prepared = append(prepared, s.Spell.Key)
+	}
+	for _, g := range mc.Granted {
+		if g.AtWill {
+			granted = append(granted, g.Spell.Key)
+		}
+	}
+	if want := []string{"spell:shield", "spell:magic-missile", "spell:fire-bolt"}; !slices.Equal(prepared, want) {
+		t.Errorf("prepared = %v, want %v", prepared, want)
+	}
+	if want := []string{"spell:light", "spell:misty-step"}; !slices.Equal(granted, want) || mc.Slots[0] != 2 {
+		t.Errorf("at will = %v, slots %v, want %v and 2 first-level slots", granted, mc.Slots, want)
 	}
 }
