@@ -89,7 +89,9 @@ func TestPlayCountFailsOnAKeyThatIsNotTheCombatants(t *testing.T) {
 	}
 }
 
-// TestPlayCountAnswersZeroLeftWhenUsedUp checks that a used-up count still answers: left 0 of a total above 0.
+// TestPlayCountAnswersZeroLeftWhenUsedUp checks that a used-up count still answers: left 0 of a total above 0. The
+// charges and resource pins catch a guard written on what is left (`left > 0`) in chargesOf, resourceCount or
+// spellSlotsOf instead of on the total.
 func TestPlayCountAnswersZeroLeftWhenUsedUp(t *testing.T) {
 	t.Parallel()
 	vitals := &playv1.CharacterVitals{
@@ -113,6 +115,14 @@ func TestPlayCountAnswersZeroLeftWhenUsedUp(t *testing.T) {
 	}
 	if left, total := legendaryResistanceOf(spent, "foe"); left != 0 || total != 3 {
 		t.Errorf("legendary resistance: %d of %d, want 0 of 3", left, total)
+	}
+	vitals.Resources = []*playv1.ResourceUsage{{Key: "r:rage", Total: 3, Used: 3}}
+	items := []*charactersv1.SheetMagicItem{{Key: "item:wand", ChargesMax: 7, ChargesLeft: 0}}
+	if left, total := chargesOf(items, "hero", "item:wand"); left != 0 || total != 7 {
+		t.Errorf("spent wand: %d of %d, want 0 of 7", left, total)
+	}
+	if left, total := resourceCount(vitals, "hero", "r:rage"); left != 0 || total != 3 {
+		t.Errorf("used rage: %d of %d, want 0 of 3", left, total)
 	}
 }
 
@@ -185,7 +195,7 @@ func TestPlayConditionSourceNeedsAHeldCondition(t *testing.T) {
 }
 
 // TestPlayCountFailsOnAnItemOrResourceOfTotalZero checks that charges and resource counts of total 0 fail as slots
-// do, while ammunition, quantity and coins keep 0 as an answer.
+// do, while the quantity of an item the character lacks answers 0.
 func TestPlayCountFailsOnAnItemOrResourceOfTotalZero(t *testing.T) {
 	t.Parallel()
 	items := []*charactersv1.SheetMagicItem{{Key: "item:rope"}, {Key: "item:wand", ChargesMax: 7, ChargesLeft: 3}}
