@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -29,11 +29,9 @@ func (r *turnOptionsRoster) CombatTurnOptions(ctx context.Context, tx pgx.Tx, ca
 // ally and read each one's turn options.
 func TestCuttingWindowsReadNoTurnOptionsOfAnAllyWithoutCuttingWordsForAllies(t *testing.T) {
 	t.Parallel()
-	a := newArmed(t)
-	e := a.start(t, plan{
-		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{5},
-		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1}, reveal: []string{"Goblin"},
-	})
+	// Brisa is a Lore bard of the roller's side with Cutting Words and "Perguntar" at "todos"; her switch for allies is off (the default),
+	// so it is the only thing that skips her.
+	a, e := allyFight(t, newAllyPlan(charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL))
 	roster := &turnOptionsRoster{CombatRoster: a.h.svc.roster, turnOptions: map[string]int{}}
 	a.h.svc.roster = roster
 	toren := a.id(t, "Toren")
@@ -45,7 +43,7 @@ func TestCuttingWindowsReadNoTurnOptionsOfAnAllyWithoutCuttingWordsForAllies(t *
 		i := slices.IndexFunc(cs, func(r playdb.Combatant) bool { return r.ID == toren })
 		specs, err := a.h.svc.cuttingWindows(ctx, c, cs, cs[i], "attack", windowTrigger{Actor: toren})
 		if len(specs) != 0 {
-			t.Errorf("a party with no bard opened %d Cutting Words windows", len(specs))
+			t.Errorf("a bard whose switch for allies is off opened %d Cutting Words windows", len(specs))
 		}
 		return err
 	})
