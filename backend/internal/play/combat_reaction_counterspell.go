@@ -142,14 +142,18 @@ func (s *Service) counterspellWindows(ctx context.Context, c *combatTx, cs []pla
 }
 
 // withSpellAttackCuts adds to the windows of a cast the Cutting Words of each bard that sees the
-// caster, for the one spell attack roll of the cast. The master's check of "Sempre" is not needed
-// any more when one of the other side's bards waits (an own-side bard's window does not stand for it).
+// caster, for the one spell attack roll of the cast. A bard of the other side's window drops the "Sempre" master's check.
 func (s *Service) withSpellAttackCuts(ctx context.Context, c *combatTx, cs []playdb.Combatant, caster playdb.Combatant, spellKey string, target playdb.Combatant, specs []windowSpec) ([]windowSpec, error) {
 	cuts, err := s.cuttingWindows(ctx, c, cs, caster, "attack", windowTrigger{Actor: caster.ID, Target: target.ID, Key: spellKey})
 	if err != nil || len(cuts) == 0 {
 		return specs, err
 	}
-	specs = slices.DeleteFunc(specs, func(w windowSpec) bool { return w.kind == reaction.MasterCheck && !noOtherSideWindow(cuts, caster) })
+	if len(specs) == 1 && specs[0].kind == reaction.MasterCheck { // its only spec when present: after the cuts, unless the other side cut
+		if !noOtherSideWindow(cuts, caster) {
+			specs = nil
+		}
+		return append(cuts, specs...), nil
+	}
 	return append(specs, cuts...), nil
 }
 
@@ -158,12 +162,9 @@ func (s *Service) withSpellAttackCuts(ctx context.Context, c *combatTx, cs []pla
 // are answered (the replay in releaseHold). It returns the event that stands for
 // the held cast, or false when nothing waits.
 func (s *Service) holdCast(ctx context.Context, c *combatTx, m authz.Membership, req *playv1.CastSpellRequest, cs []playdb.Combatant, caster playdb.Combatant, spellKey string, level int32, targs []playdb.Combatant, attackRoll bool) (actionEvent, bool, error) {
-	if c.replay != nil {
-		return actionEvent{}, false, nil
-	}
 	// The answer to a question about the d20 comes after the windows: they were answered before the d20 was kept (a cast that
 	// the windows held asks its question in the replay, which the answer runs again).
-	if _, answering := heldReplyOf(ctx); answering {
+	if _, answering := heldReplyOf(ctx); c.replay != nil || answering {
 		return actionEvent{}, false, nil
 	}
 	specs, err := s.counterspellWindows(ctx, c, cs, caster, spellKey, level, targs)
