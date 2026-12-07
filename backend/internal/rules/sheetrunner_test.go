@@ -692,13 +692,13 @@ func TestSheetScenarioFailsOnAKeyOfNoContent(t *testing.T) {
 	}
 }
 
-// TestSheetScenarioKnownSpellsKeepTheirOrder checks that the order of the spells known is a difference: a tiefling
-// bard 10 who lists spell:darkness first spends a Magical Secret on it and is refused the last spell, one who lists it
-// last is refused Darkness (the issues name different spells; no trait's grant exempts the typed key).
+// TestSheetScenarioKnownSpellsKeepTheirOrder checks that the order of the spells known is a difference: a human bard
+// 10 spends its two Magical Secrets on the first two spells off its list and is refused the third, so the order names
+// the spell refused (the snapshot reads an issue by its code only, so the difference is pinned on the issue itself).
 func TestSheetScenarioKnownSpellsKeepTheirOrder(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	bard := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:bard", Level: 10}}, Race: "race:tiefling"}
+	bard := scenariotest.Setup{Classes: []scenariotest.Class{{Class: "class:bard", Level: 10}}, Race: "race:human"}
 	first, last := bard, bard
 	first.Choices.SpellsKnown = []string{"spell:darkness", "spell:fireball", "spell:counterspell"}
 	last.Choices.SpellsKnown = []string{"spell:fireball", "spell:counterspell", "spell:darkness"}
@@ -706,16 +706,17 @@ func TestSheetScenarioKnownSpellsKeepTheirOrder(t *testing.T) {
 	if text := strings.Join(got, "\n"); strings.Contains(text, "builds the same character") {
 		t.Errorf("the order of the known spells was treated as no difference: %q", text)
 	}
-	refused := func(s scenariotest.Setup) string {
-		b := sheetBuild(s)
-		for _, i := range Derive(b, c).Issues {
+	refused := func(s scenariotest.Setup) []string {
+		var out []string
+		for _, i := range Derive(sheetBuild(s), c).Issues {
 			if i.Code == IssueSpellNotOnList {
-				return i.Message
+				out = append(out, i.Field+": "+i.Message)
 			}
 		}
-		return ""
+		return out
 	}
-	if a, b := refused(first), refused(last); a == "" || b == "" || a == b {
-		t.Errorf("refused with darkness first %q, last %q: want a different spell refused each time", a, b)
+	if a, b := refused(first), refused(last); !slices.Equal(a, []string{"full.known_spell_keys[2]: Contramágica não está na lista de magias do personagem."}) ||
+		!slices.Equal(b, []string{"full.known_spell_keys[2]: Escuridão não está na lista de magias do personagem."}) {
+		t.Errorf("refused with darkness first %q, last %q: want Counterspell refused, then Darkness, both at [2]", a, b)
 	}
 }

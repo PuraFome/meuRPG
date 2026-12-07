@@ -175,9 +175,9 @@ type spellSheet struct {
 	c       *content
 	casters []caster
 
-	// granted are the spells an effect or a pick gives (Infernal Legacy's
-	// thaumaturgy, a Mystic Arcanum); they count against none of the class's
-	// numbers.
+	// granted are the spells an effect or a pick gives (a note's spells, a table
+	// race trait's cantrip); they count against none of the class's numbers. A key
+	// typed by hand is never in it: a typed copy counts against the class.
 	granted map[string]bool
 	// extraCantrips are the cantrips effects let the character choose from
 	// another list (the high elf's wizard cantrip), from extraCantripLists.

@@ -10375,7 +10375,7 @@ async function expectInfernalWay(p: Page, sheet: Locator, spell: string, uses: s
  * "Magias concedidas" with the three spells, then the same with the Darkness use spent, then the cast sheet outside a combat:
  * the list (Darkness off with its reason: its use was spent and a fighter has no slot to cast it with) and the way card of Thaumaturgy and of
  * Hellish Rebuke ("À vontade", "1 uso restante"). The Darkness way card ("sem usos") cannot be reached: a spell with no way
- * that works is off in the list.
+ * that works is off in the list. Last, the sheet with both uses spent (Hellish Rebuke and Darkness: "0 de 1" each).
  */
 async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const viewport = { width, height: width <= 390 ? 700 : 900 };

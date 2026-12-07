@@ -305,15 +305,15 @@ func TestNoGrantedSpellExemptsATypedKey(t *testing.T) {
 	for _, tc := range []struct {
 		name, field string
 		build       Build
-		key         string
+		key, code   string
 	}{
-		{"holder, cantrips", "full.cantrip_keys[0]", holder, hidden},
-		{"holder, known spells", "full.known_spell_keys[0]", holder, hidden},
-		{"holder, prepared spells", "full.prepared_spell_keys[0]", holder, hidden},
-		{"tiefling below level 3, known spells", "full.known_spell_keys[0]", tieflingAt(2), rebukeKey},
-		{"tiefling level 5, cantrips", "full.cantrip_keys[0]", tieflingAt(5), thaumaturgyKey},
-		{"tiefling level 5, known spells", "full.known_spell_keys[0]", tieflingAt(5), rebukeKey},
-		{"tiefling level 5, prepared spells", "full.prepared_spell_keys[0]", tieflingAt(5), darknessKey},
+		{"holder, cantrips", "full.cantrip_keys[0]", holder, hidden, IssueUnknownKey},
+		{"holder, known spells", "full.known_spell_keys[0]", holder, hidden, IssueUnknownKey},
+		{"holder, prepared spells", "full.prepared_spell_keys[0]", holder, hidden, IssueUnknownKey},
+		{"tiefling below level 3, known spells", "full.known_spell_keys[0]", tieflingAt(2), rebukeKey, IssueSpellNotOnList},
+		{"tiefling level 5, cantrips", "full.cantrip_keys[0]", tieflingAt(5), thaumaturgyKey, IssueSpellNotOnList},
+		{"tiefling level 5, known spells", "full.known_spell_keys[0]", tieflingAt(5), rebukeKey, IssueSpellNotOnList},
+		{"tiefling level 5, prepared spells", "full.prepared_spell_keys[0]", tieflingAt(5), darknessKey, IssueSpellNotOnList},
 	} {
 		b := tc.build
 		switch {
@@ -324,8 +324,9 @@ func TestNoGrantedSpellExemptsATypedKey(t *testing.T) {
 		default:
 			b.SpellsPrepared = []string{tc.key}
 		}
-		if got := issuesAt(Derive(b, c), tc.field); len(got) == 0 {
-			t.Errorf("%s: %s typed at %s raised no issue", tc.name, tc.key, tc.field)
+		got := issuesAt(Derive(b, c), tc.field)
+		if !slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, tc.code+": ") }) {
+			t.Errorf("%s: %s typed at %s raised %v, want a %s", tc.name, tc.key, tc.field, got, tc.code)
 		}
 	}
 }
