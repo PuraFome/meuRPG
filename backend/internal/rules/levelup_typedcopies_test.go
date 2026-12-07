@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber: a tiefling warlock 5 who typed Hellish Rebuke and
-// Darkness beside six known spells is over its number of spells known, and the level-up to 6 changes the number the
+// TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber is row d of the typed-copy rows: a
+// tiefling warlock 5 -> 6 who typed Hellish Rebuke and Darkness beside six known spells is over its number of spells known, and the level-up to 6 changes the number the
 // issue names, so checkNewIssues sees a new issue; it levels up once the two copies are removed. Its typed Thaumaturgy
 // raises the same off-list issue before and after, so it refuses nothing.
 func TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber(t *testing.T) {
@@ -70,11 +70,12 @@ func countOrLevelIssues(b Build, c *Content) []string {
 	return out
 }
 
-// TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise: the level-up of a stored sheet is refused when a
-// typed copy raises an issue the level changes and that still stands after it (a cantrip count, a spell level, a
-// first-time spells-known count, a first wizard level), and it passes once the copy is removed; it passes with the copy
-// still there when the level brings the sheet within its number (a prepared caster).
-func TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise(t *testing.T) {
+// TestATypedCopysIssueRefusesALevelUpThatChangesItAndPassesOneThatClearsIt: the level-up of a stored sheet is refused
+// when a typed copy raises an issue that the level changes or that it makes appear, and that still stands after it
+// (a cantrip count, a spell level, a first-time spells-known count, a first wizard level, a prepared count that
+// moves from 9 over 7 to 9 over 8), and it passes once the copy is removed. Only row a passes with the copy still there,
+// because the level clears its issue: it brings the sheet within its prepared number.
+func TestATypedCopysIssueRefusesALevelUpThatChangesItAndPassesOneThatClearsIt(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	cc, cw, cw2 := spellsAt(c, "class:cleric", 0), spellsAt(c, "class:cleric", 1), spellsAt(c, "class:cleric", 2)
@@ -125,6 +126,20 @@ func TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise(t *testi
 				b.SpellsPrepared = nil
 			},
 		},
+		{
+			// g. A prepared caster two over: the level grows the number by one, so the count issue stays and changes (9 over 8).
+			name: "cleric 5 -> 6, two prepared over",
+			before: spellBuild{
+				race: "race:tiefling", classes: one("class:cleric", "", 5), cantrips: cat(take(cc, 0, 3), []string{"spell:thaumaturgy"}),
+				prepared: cat(clericOwn, []string{"spell:hellish-rebuke", "spell:darkness"}),
+			}.build(),
+			ch:        LevelUpChoices{Class: "class:cleric", HitPoints: hp},
+			overField: "full.prepared_spell_keys", over: "Há 9 magias preparadas; o personagem prepara 7.",
+			want: "full.prepared_spell_keys", msg: "Há 9 magias preparadas; o personagem prepara 8.",
+			fixed: func(b *Build) {
+				b.SpellsPrepared = slices.DeleteFunc(b.SpellsPrepared, func(k string) bool { return k == "spell:darkness" })
+			},
+		},
 		rangerOneRow(c, hp),
 		fighterThreeRow(c, hp),
 	}
@@ -136,7 +151,7 @@ func TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise(t *testi
 	}
 }
 
-// rangerOneRow (d) is a first-time count: a ranger knows no spells at 1 (no count issue yet, only the copy's own
+// rangerOneRow (e) is a first-time count: a ranger knows no spells at 1 (no count issue yet, only the copy's own
 // spell-level and off-list issues); ranger 2 gives it two, so the copy makes 3 known over 2, a new issue.
 func rangerOneRow(c *Content, hp LevelUpHitPoints) typedCopyRow {
 	picks := []string{
@@ -159,7 +174,7 @@ func rangerOneRow(c *Content, hp LevelUpHitPoints) typedCopyRow {
 	}
 }
 
-// fighterThreeRow (e) is a multiclass: a fighter casts no spell, so a typed Darkness is "2nd level over the 0th" there;
+// fighterThreeRow (f) is a multiclass: a Champion fighter casts no spell, so a typed Darkness is "2nd level over the 0th" there;
 // the first wizard level lets it cast 1st level, and the issue names the 1st.
 func fighterThreeRow(c *Content, hp LevelUpHitPoints) typedCopyRow {
 	before := spellBuild{
@@ -367,6 +382,15 @@ func TestASwapThatMovesTheTypedCopyRefusesTheLevelUp(t *testing.T) {
 	}
 }
 
+// allIssues are all the issues of a derived sheet as field, code and message.
+func allIssues(d Derived) []string {
+	var out []string
+	for _, i := range d.Issues {
+		out = append(out, i.Field+" "+i.Code+": "+i.Message)
+	}
+	return out
+}
+
 // swampOrForestDruid is a tiefling Circle of the Land druid 3 of one land with five prepared spells (the number it prepares),
 // none of them a land's always-prepared spell, and a typed Darkness after them when typed is set.
 func swampOrForestDruid(c *Content, land string, typed bool) Build {
@@ -399,12 +423,44 @@ func TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCounts
 	if got := issuesAt(with, "full.prepared_spell_keys"); len(got) != 0 {
 		t.Errorf("prepared count issues with the copy = %v, want none", got)
 	}
-	if len(with.Issues) != len(without.Issues) {
-		t.Errorf("issues with the copy = %v, without it = %v, want the same", with.Issues, without.Issues)
+	// The issues themselves (code, field and message), not their number, must be the same with and without the copy.
+	if got, want := allIssues(with), allIssues(without); !slices.Equal(got, want) {
+		t.Errorf("issues with the copy = %q, without it = %q, want the same", got, want)
 	}
 	forest := Derive(swampOrForestDruid(c, "feature:circle-of-the-land-forest", true), c)
 	want := "spell_count: Há 6 magias preparadas; o personagem prepara 5."
 	if got := issuesAt(forest, "full.prepared_spell_keys"); !slices.Equal(got, []string{want}) {
 		t.Errorf("forest druid prepared count issues = %q, want %q", got, want)
+	}
+}
+
+// TestATableNoteThatGrantsDarknessExemptsAClericsTypedDarkness pins that the spell a table feat's note grants counts as
+// granted (collectGranted): a tiefling cleric 5 who typed Darkness as an 8th prepared spell over its 7 gets no
+// spell_count issue and no off-list issue at the copy, while the same sheet without the note is one over its number.
+func TestATableNoteThatGrantsDarknessExemptsAClericsTypedDarkness(t *testing.T) {
+	t.Parallel()
+	feat := inventedFeat("pacto-das-sombras", "Pacto das sombras", Effect{Type: "note", Spells: []string{"spell:darkness"}})
+	c := withOverlay(t, Overlay{Revision: 1, Feats: []TableFeat{feat}})
+	cc, cw, cw2 := spellsAt(c, "class:cleric", 0), spellsAt(c, "class:cleric", 1), spellsAt(c, "class:cleric", 2)
+	typed := func(k string) bool {
+		return k == "spell:darkness" || k == "spell:hellish-rebuke" || k == "spell:thaumaturgy"
+	}
+	cc, cw, cw2 = slices.DeleteFunc(cc, typed), slices.DeleteFunc(cw, typed), slices.DeleteFunc(cw2, typed)
+	b := spellBuild{
+		race: "race:tiefling", classes: one("class:cleric", "", 5), cantrips: cat(take(cc, 0, 3), []string{"spell:thaumaturgy"}),
+		prepared: cat(take(cw, 0, 4), take(cw2, 0, 3), []string{"spell:darkness"}),
+	}.build()
+	without := Derive(b, c)
+	want := []string{"spell_count: Há 8 magias preparadas; o personagem prepara 7."}
+	if got := issuesAt(without, "full.prepared_spell_keys"); !slices.Equal(got, want) {
+		t.Errorf("prepared count issues without the note = %q, want %q", got, want)
+	}
+	b.Feats = []string{feat.Key}
+	with := Derive(b, c)
+	if got := issuesAt(with, "full.prepared_spell_keys"); len(got) != 0 {
+		t.Errorf("prepared count issues with the note = %q, want none", got)
+	}
+	if got := issuesAt(with, "full.prepared_spell_keys[7]"); len(got) != 0 {
+		t.Errorf("issues at the typed Darkness with the note = %q, want none", got)
 	}
 }
