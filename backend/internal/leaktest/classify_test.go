@@ -120,6 +120,7 @@ var notReads = map[string]classified{
 	charactersv1connect.CharacterServiceSetAttunementProcedure:                  {playerAction, "a player attunes and ends the attunement of their own magic items"},
 	charactersv1connect.CharacterServiceSetEquippedProcedure:                    {playerAction, "a player equips and stows their own gear"},
 	charactersv1connect.CharacterServiceSetDailyChoiceProcedure:                 {playerAction, "a player picks the skill or tool of their own daily choice"},
+	charactersv1connect.CharacterServiceSetCuttingWordsProcedure:                {playerAction, "a player changes the Cutting Words settings of their own bard"},
 	charactersv1connect.CharacterServiceSetStoryEditingProcedure:                {masterWrite, masterOnlyWhy},
 	charactersv1connect.CharacterServiceUpdateCharacterProcedure:                {playerAction, "a player edits their own sheet"},
 	charactersv1connect.CharacterServiceUpdateCharacterStoryProcedure:           {playerAction, "a player edits their own story"},

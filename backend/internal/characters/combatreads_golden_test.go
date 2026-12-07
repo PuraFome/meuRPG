@@ -296,13 +296,21 @@ func TestFullReactionStatsOfHandMadeSheets(t *testing.T) {
 		Features: []rules.Feature{
 			{Key: "feature:uncanny-dodge"}, {Key: "feature:deflect-missiles"}, {Key: "feature:cutting-words"}, {Key: "trait:infernal-legacy"}, {Key: "feature:other"},
 		},
+		GrantedSpells: []rules.GrantedSpell{
+			{Spell: rules.SpellEntry{Key: "spell:thaumaturgy"}, Source: "trait:infernal-legacy", AtWill: true, SaveDC: 15},
+			{Spell: rules.SpellEntry{Key: "spell:hellish-rebuke"}, Source: "trait:infernal-legacy", Resource: "infernal_legacy_hellish_rebuke", Cost: 1, CastLevel: 2, SaveDC: 14},
+		},
 		Classes: []rules.DerivedClass{{ClassKey: "class:monk", Level: 2}, {ClassKey: "class:bard", Level: 1}, {ClassKey: "class:fighter", Level: 1}},
 		Maneuvers: []rules.Maneuver{
 			{Key: "feature:aparar@mesa", NamePT: "Aparar", Resource: "superiority", Sides: 8, Applies: rules.ManeuverReduceMelee, Ability: "str"},
 			{Key: "feature:golpe@mesa", NamePT: "Golpe", Resource: "superiority", Sides: 8, Applies: rules.ManeuverDamage},
 		},
 	}
-	youngTiefling := rules.Derived{TotalLevel: 2, Features: []rules.Feature{{Key: "trait:infernal-legacy"}}}
+	// What the derivation of a level 2 tiefling holds: the trait and its Thaumaturgy, with no Hellish Rebuke before level 3.
+	youngTiefling := rules.Derived{
+		TotalLevel: 2, Features: []rules.Feature{{Key: "trait:infernal-legacy"}},
+		GrantedSpells: []rules.GrantedSpell{{Spell: rules.SpellEntry{Key: "spell:thaumaturgy"}, Source: "trait:infernal-legacy", AtWill: true, SaveDC: 12}},
+	}
 	got := map[string]any{
 		"every branch, asking for every attack": fullReactionStats(everything, &charactersv1.FullSheet{CuttingWordsAsk: charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL}),
 		"a tiefling below the 3rd level":        fullReactionStats(youngTiefling, &charactersv1.FullSheet{}),

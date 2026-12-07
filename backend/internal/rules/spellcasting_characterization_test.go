@@ -185,10 +185,10 @@ func srdSpellScenarios(c *Content) map[string]spellBuild {
 	sc["high elf wizard too many cantrips"] = spellBuild{race: "race:elf", subrace: "subrace:high-elf", classes: wiz(1), cantrips: take(wc, 0, 6)}
 	sc["high elf cantrip from the wizard list on a cleric"] = spellBuild{race: "race:elf", subrace: "subrace:high-elf", classes: one("class:cleric", "", 1), cantrips: cat(take(cc, 0, 3), take(clericOnly0, 0, 0), []string{wc[3]})}
 	sc["high elf cantrip off every list"] = spellBuild{race: "race:elf", subrace: "subrace:high-elf", classes: one("class:cleric", "", 1), cantrips: cat(take(cc, 0, 3), []string{spellsOff(c, 0, "class:wizard", "class:cleric")[0]})}
-	sc["tiefling warlock granted"] = spellBuild{race: "race:tiefling", classes: wl(5, ""), cantrips: cat(take(l0, 0, 2), []string{"spell:thaumaturgy"}), known: cat(take(l1, 0, 2), []string{"spell:hellish-rebuke", "spell:darkness"}, take(l2, 0, 2), take(l3, 0, 2))}
-	sc["tiefling cleric prepares a granted spell"] = spellBuild{race: "race:tiefling", classes: one("class:cleric", "", 5), cantrips: cat(take(cc, 0, 3), []string{"spell:thaumaturgy"}), prepared: cat(take(cw, 0, 4), take(cw2, 0, 3), []string{"spell:hellish-rebuke"})}
+	sc["tiefling warlock types its granted spells"] = spellBuild{race: "race:tiefling", classes: wl(5, ""), cantrips: cat(take(l0, 0, 2), []string{"spell:thaumaturgy"}), known: cat(take(l1, 0, 2), []string{"spell:hellish-rebuke", "spell:darkness"}, take(l2, 0, 2), take(l3, 0, 2))}
+	sc["tiefling cleric types a granted spell, counted against the class"] = spellBuild{race: "race:tiefling", classes: one("class:cleric", "", 5), cantrips: cat(take(cc, 0, 3), []string{"spell:thaumaturgy"}), prepared: cat(take(cw, 0, 4), take(cw2, 0, 3), []string{"spell:hellish-rebuke"})}
 	sc["tiefling cleric prepares one over"] = spellBuild{race: "race:tiefling", classes: one("class:cleric", "", 5), cantrips: take(cc, 0, 3), prepared: cat(take(cw, 0, 4), take(cw2, 0, 4), []string{"spell:hellish-rebuke"})}
-	sc["tiefling granted spell above the slots"] = spellBuild{race: "race:tiefling", classes: wl(1, ""), cantrips: take(l0, 0, 2), known: []string{"spell:darkness", l1[0]}}
+	sc["a warlock 1 tiefling types darkness before its grant"] = spellBuild{race: "race:tiefling", classes: wl(1, ""), cantrips: take(l0, 0, 2), known: []string{"spell:darkness", l1[0]}}
 
 	// Other casting classes and no class at all.
 	pal := func(level int) []ClassLevel { return one("class:paladin", "", level) }

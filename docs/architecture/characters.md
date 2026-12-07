@@ -84,6 +84,7 @@ What a player may see and change is then decided from the character's row (`canS
 | `PreviewChoices` | Yes | A new sheet and their own character | `not_found` | `not_found` | `unauthenticated` | A new player sheet and their own pending character |
 | `CompleteCharacterChoices` | Yes | Yes, their own | `not_found` | `not_found` | `unauthenticated` | `not_found` |
 | `SetEquipped` | Yes | Yes, their own, locked sheet included | `not_found` | `not_found` | `unauthenticated` | `not_found` |
+| `SetCuttingWords` | Yes | Yes, their own, locked sheet and running combat included | `not_found` | `not_found` | `unauthenticated` | `not_found` |
 | `GetCampaignOpenChoices` | Yes | `not_found` | `not_found` | `not_found` | `unauthenticated` | `not_found` |
 | `GetAbilityRolls`, `RollAbilityScores` | `permission_denied` | Yes | Yes | `not_found` | `unauthenticated` | Yes |
 | `GetLevelUpOptions`, `PreviewLevelUp` (while `can_level_up`) | Yes | Yes | `not_found` | `not_found` | `unauthenticated` | `not_found` |

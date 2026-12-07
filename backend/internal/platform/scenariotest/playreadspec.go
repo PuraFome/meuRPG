@@ -35,7 +35,7 @@ var (
 	playResources = []string{
 		"action_surge", "arcane_recovery", "bardic_inspiration", "breath_weapon", "channel_divinity",
 		"cleansing_touch", "dark_ones_own_luck", "divine_sense", "hurl_through_hell", "indomitable",
-		"infernal_legacy", "ki", "lay_on_hands", "natural_recovery", "rage", "relentless_endurance", "second_wind",
+		"infernal_legacy_darkness", "infernal_legacy_hellish_rebuke", "ki", "lay_on_hands", "natural_recovery", "rage", "relentless_endurance", "second_wind",
 		"sorcery_points", "stroke_of_luck", "wholeness_of_body", "wild_shape",
 	}
 	playCoins = []string{"copper", "silver", "electrum", "gold", "platinum"}

@@ -319,7 +319,7 @@ type Effect struct {
 	CastLevel            int  `json:"cast_level,omitempty"`
 
 	// Spells are spells the effect grants, which then count as on the
-	// character's list (Infernal Legacy's thaumaturgy).
+	// character's list (a table race trait's note; no SRD entry uses it).
 	Spells []string `json:"spells,omitempty"`
 
 	// TextPT is an optional short Portuguese sentence for the sheet, in

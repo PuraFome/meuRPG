@@ -735,14 +735,19 @@ type ReactionStats struct {
 	// PactSlots the warlock's pact slots.
 	SlotsTotal           [9]int
 	PactLevel, PactSlots int
-	// CastingMod is the spellcasting ability modifier (what a Counterspell check
-	// adds), SaveDC the spell save DC.
+	// CastingMod is the spellcasting ability modifier, SaveDC the spell save DC.
 	CastingMod, SaveDC int
-	// InfernalLegacy says Hellish Rebuke can be cast through the tiefling's trait
-	// (level 3), once a long rest, as a 2nd-level spell; its DC is the Charisma one.
-	InfernalLegacy bool
+	// CheckMod is the sheet's ability check bonus for the spellcasting ability, Jack of
+	// All Trades included: what a Counterspell check adds. A stat block's is its
+	// spellcasting modifier.
+	CheckMod int
+	// LegacyResource is the resource key of the Hellish Rebuke the tiefling's trait grants
+	// (from level 3, once a long rest), "" when it grants none; LegacyDC is the DC of that grant
+	// (Charisma) and LegacyLevel the level it casts the spell at.
+	LegacyResource string
 	LegacyDC       int
-	// UncannyDodge says the combatant has the rogue's feature.
+	LegacyLevel    int
+	// UncannyDodge says the combatant has the rogue's Uncanny Dodge or the Hunter's pick of it.
 	UncannyDodge bool
 	// Deflect says it has Deflect Missiles; MonkLevel and DexMod are its numbers.
 	Deflect           bool
@@ -760,6 +765,8 @@ type ReactionStats struct {
 	CuttingWords bool
 	BardLevel    int
 	CuttingAsk   string
+	// CuttingAllies is the bard's switch "também nas jogadas de aliados": a roll of its own side opens the window too.
+	CuttingAllies bool
 	// CharmImmune says the stat block is immune to being charmed (Cutting Words
 	// does nothing to it).
 	CharmImmune bool
@@ -767,7 +774,7 @@ type ReactionStats struct {
 	// the trait and the combat counts them.
 	StatBlock bool
 	// ResourceMax are the uses its features give at its level, by resource key
-	// ("bardic_inspiration", "ki", "infernal_legacy"): the combat counts what an NPC
+	// ("bardic_inspiration", "ki", "infernal_legacy_hellish_rebuke"): the combat counts what an NPC
 	// spent; a player's character spends from its vitals.
 	ResourceMax map[string]int
 	// MonsterReactions are the reactions a stat block lists (SRD 5.1, "Reactions"):

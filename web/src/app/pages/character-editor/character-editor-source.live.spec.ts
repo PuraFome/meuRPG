@@ -155,6 +155,7 @@ function fullyPopulatedFullSheet(): FullSheet {
     contentBaselines: {},
     featureChoiceText: {},
     cuttingWordsAsk: CuttingWordsAsk.NEVER,
+    cuttingWordsAllies: true,
     size: '',
   };
 }
@@ -327,6 +328,7 @@ describe('FullSheet round-trips load → save unchanged (integrator fix, phase 2
       knownIssues: loaded.knownIssues,
       contentBaselines: loaded.contentBaselines,
       cuttingWordsAsk: loaded.cuttingWordsAsk,
+      cuttingWordsAllies: loaded.cuttingWordsAllies,
     });
   });
 

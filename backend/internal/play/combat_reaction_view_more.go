@@ -153,7 +153,7 @@ func (wv *windowView) hellishPrompt(f promptFacts, out *playv1.ReactionWindow) {
 	if left := k.legacyLeft(); left > 0 {
 		p.SaveDc = clamp32(max(k.st.LegacyDC, k.st.SaveDC), 0, math.MaxInt32)
 		p.Options = append(p.Options, &playv1.HellishRebukeOption{
-			Racial: true, Level: reaction.InfernalLegacyLevel, DiceCount: clamp32(reaction.HellishRebukeDice(reaction.InfernalLegacyLevel), 0, math.MaxInt32), UsesLeft: left,
+			Racial: true, Level: clamp32(k.st.LegacyLevel, 0, math.MaxInt32), DiceCount: clamp32(reaction.HellishRebukeDice(k.st.LegacyLevel), 0, math.MaxInt32), UsesLeft: left,
 		})
 	}
 	for _, sl := range k.slotsFor(spellHellishRebuke) {

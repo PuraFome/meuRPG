@@ -135,21 +135,25 @@ func (s *Service) counterspellWindows(ctx context.Context, c *combatTx, cs []pla
 			trigger: windowTrigger{Actor: caster.ID, Key: spellKey, Spell: spellKey, Level: level, Distance: dist, Roll: "cast"},
 		})
 	}
-	if len(specs) == 0 && c.rules.EnemyReactionsAlways && caster.Kind == kindPlayer && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return playerAgainstEnemy(caster, t) }) {
+	if noOtherSideWindow(specs, caster) && c.rules.EnemyReactionsAlways && caster.Kind == kindPlayer && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return playerAgainstEnemy(caster, t) }) {
 		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: windowTrigger{Actor: caster.ID, Key: spellKey, Spell: spellKey, Level: level, Roll: "cast"}})
 	}
 	return specs, nil
 }
 
 // withSpellAttackCuts adds to the windows of a cast the Cutting Words of each bard that sees the
-// caster, for the one spell attack roll of the cast. The master's check of "Sempre" is not needed
-// any more when one of them waits.
+// caster, for the one spell attack roll of the cast. A bard of the other side's window drops the "Sempre" master's check.
 func (s *Service) withSpellAttackCuts(ctx context.Context, c *combatTx, cs []playdb.Combatant, caster playdb.Combatant, spellKey string, target playdb.Combatant, specs []windowSpec) ([]windowSpec, error) {
 	cuts, err := s.cuttingWindows(ctx, c, cs, caster, "attack", windowTrigger{Actor: caster.ID, Target: target.ID, Key: spellKey})
 	if err != nil || len(cuts) == 0 {
 		return specs, err
 	}
-	specs = slices.DeleteFunc(specs, func(w windowSpec) bool { return w.kind == reaction.MasterCheck })
+	if len(specs) == 1 && specs[0].kind == reaction.MasterCheck { // its only spec when present: after the cuts, unless the other side cut
+		if !noOtherSideWindow(cuts, caster) {
+			specs = nil
+		}
+		return append(cuts, specs...), nil
+	}
 	return append(specs, cuts...), nil
 }
 
@@ -158,12 +162,9 @@ func (s *Service) withSpellAttackCuts(ctx context.Context, c *combatTx, cs []pla
 // are answered (the replay in releaseHold). It returns the event that stands for
 // the held cast, or false when nothing waits.
 func (s *Service) holdCast(ctx context.Context, c *combatTx, m authz.Membership, req *playv1.CastSpellRequest, cs []playdb.Combatant, caster playdb.Combatant, spellKey string, level int32, targs []playdb.Combatant, attackRoll bool) (actionEvent, bool, error) {
-	if c.replay != nil {
-		return actionEvent{}, false, nil
-	}
 	// The answer to a question about the d20 comes after the windows: they were answered before the d20 was kept (a cast that
 	// the windows held asks its question in the replay, which the answer runs again).
-	if _, answering := heldReplyOf(ctx); answering {
+	if _, answering := heldReplyOf(ctx); c.replay != nil || answering {
 		return actionEvent{}, false, nil
 	}
 	specs, err := s.counterspellWindows(ctx, c, cs, caster, spellKey, level, targs)
@@ -227,7 +228,7 @@ func (wv *windowView) counterspellSlots(reactor playdb.Combatant, t windowTrigge
 		for _, sl := range p.SlotOptions {
 			auto, dc := reaction.Counterspell(int(sl.GetLevel()), int(t.Level))
 			out.Trigger.SlotEffects = append(out.Trigger.SlotEffects, &playv1.SlotEffect{
-				Slot: sl, NoCheck: auto, CheckDc: clamp32(dc, 0, math.MaxInt32), CheckBonus: conv.Int32(k.st.CastingMod),
+				Slot: sl, NoCheck: auto, CheckDc: clamp32(dc, 0, math.MaxInt32), CheckBonus: conv.Int32(k.st.CheckMod),
 			})
 		}
 	}
@@ -364,15 +365,15 @@ func (s *Service) counterspellD20(ctx context.Context, c *combatTx, req *playv1.
 	if mayAsk := reactor.Kind == kindPlayer && backedByCharacter(reactor) && playedBy(reactor, m); mayAsk {
 		return s.heldGate(ctx, s.inspirationGate(c), rollSpec{
 			Kind: heldCounterspell, Key: req.GetIdempotencyKey(), Request: req, Roller: attackRoller(m, reactor, c.enc.Round),
-			In: in, Modifier: k.st.CastingMod, Mode: combat.ModeNormal, Floor: floor, Lucky: sheet.Traits.Lucky, MayAsk: true,
+			In: in, Modifier: k.st.CheckMod, Mode: combat.ModeNormal, Floor: floor, Lucky: sheet.Traits.Lucky, MayAsk: true,
 			Stroke: checkStrokeRule(dc, false), // the DC of the check is the log's: the reactor learns whether the spell was countered
 		})
 	}
-	face, roll, err := s.d20(in, k.st.CastingMod)
+	face, roll, err := s.d20(in, k.st.CheckMod)
 	if err != nil {
 		return gateResult{}, err
 	}
-	return gateResult{Settled: true, Roll: floorD20(d20Roll{Faces: []int{face}, Total: roll.Total, Physical: roll.Physical}, k.st.CastingMod, floor)}, nil
+	return gateResult{Settled: true, Roll: floorD20(d20Roll{Faces: []int{face}, Total: roll.Total, Physical: roll.Physical}, k.st.CheckMod, floor)}, nil
 }
 
 // closeGroup closes the other open windows of a window's group by themselves.

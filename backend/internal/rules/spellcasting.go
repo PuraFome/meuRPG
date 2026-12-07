@@ -175,9 +175,14 @@ type spellSheet struct {
 	c       *content
 	casters []caster
 
-	// granted are the spells an effect or a pick gives (Infernal Legacy's
-	// thaumaturgy, a Mystic Arcanum); they count against none of the class's
-	// numbers.
+	// granted are the spells an effect or a pick gives (a note's spells, a table
+	// race trait's cantrip, a picked spell such as the Pact of the Tome's cantrips);
+	// they count against none of the class's numbers, and a typed copy of one of them
+	// is exempt too. Not every pick gives: collectPicks skips the spell of a feature's
+	// hidden summon and keeps the Book of Ancient Secrets rituals out of it. A
+	// granted_spell grant puts nothing in it: its spell is in it only when a note or
+	// a pick gives the same spell (a tiefling warlock with the Tome who picks
+	// Thaumaturgy), and otherwise its typed copy counts against the class.
 	granted map[string]bool
 	// extraCantrips are the cantrips effects let the character choose from
 	// another list (the high elf's wizard cantrip), from extraCantripLists.
@@ -247,8 +252,8 @@ func (s *spellSheet) onClassList(sp *srd51.Spell) bool {
 	return false
 }
 
-// collectGranted reads what effects add: granted spells (Infernal Legacy) and
-// cantrip choices from another list (the high elf's wizard cantrip).
+// collectGranted reads what effects add: the spells of a note, and cantrip choices from another list (the high elf's
+// wizard cantrip). No granted_spell exempts a typed key: a typed copy of its spell is an ordinary typed spell.
 func (s *spellSheet) collectGranted() {
 	for _, a := range s.x.active {
 		e := a.effect

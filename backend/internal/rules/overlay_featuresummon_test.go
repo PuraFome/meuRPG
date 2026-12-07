@@ -290,3 +290,44 @@ func TestTheSpellOfAFeatureSummonReadsAsAnUnknownKeyInEveryListOfASheet(t *testi
 		}
 	}
 }
+
+// No granted_spell exempts a typed key. The rows assert that the holder of a summon who types its hidden key gets
+// the unknown-key issue, and that a tiefling who types Thaumaturgy, Hellish Rebuke or Darkness gets the off-list
+// issue: Hellish Rebuke at tiefling 2, below the level its grant covers, and the three spells at tiefling 5, at the
+// level their grants cover.
+func TestNoGrantedSpellExemptsATypedKey(t *testing.T) {
+	t.Parallel()
+	c := withOverlayOn(t, loadForTest(t), featureSummonOverlay(nil))
+	holder := Build{
+		BaseScores: standard("class:x", 1).BaseScores, Race: "race:human", Background: "background:acolyte", Languages: testLanguages,
+		Classes: []ClassLevel{{Class: "class:guardiao" + tableSuffix, Level: 1}},
+	}
+	hidden := FeatureSummonSpellKey(packFeature)
+	for _, tc := range []struct {
+		name, field string
+		build       Build
+		key, code   string
+	}{
+		{"holder, cantrips", "full.cantrip_keys[0]", holder, hidden, IssueUnknownKey},
+		{"holder, known spells", "full.known_spell_keys[0]", holder, hidden, IssueUnknownKey},
+		{"holder, prepared spells", "full.prepared_spell_keys[0]", holder, hidden, IssueUnknownKey},
+		{"tiefling below level 3, known spells", "full.known_spell_keys[0]", tieflingAt(2), rebukeKey, IssueSpellNotOnList},
+		{"tiefling level 5, cantrips", "full.cantrip_keys[0]", tieflingAt(5), thaumaturgyKey, IssueSpellNotOnList},
+		{"tiefling level 5, known spells", "full.known_spell_keys[0]", tieflingAt(5), rebukeKey, IssueSpellNotOnList},
+		{"tiefling level 5, prepared spells", "full.prepared_spell_keys[0]", tieflingAt(5), darknessKey, IssueSpellNotOnList},
+	} {
+		b := tc.build
+		switch {
+		case strings.Contains(tc.field, "cantrip"):
+			b.Cantrips = []string{tc.key}
+		case strings.Contains(tc.field, "known"):
+			b.SpellsKnown = []string{tc.key}
+		default:
+			b.SpellsPrepared = []string{tc.key}
+		}
+		got := issuesAt(Derive(b, c), tc.field)
+		if !slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, tc.code+": ") }) {
+			t.Errorf("%s: %s typed at %s raised %v, want a %s", tc.name, tc.key, tc.field, got, tc.code)
+		}
+	}
+}
