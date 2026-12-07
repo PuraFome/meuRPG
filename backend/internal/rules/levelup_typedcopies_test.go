@@ -74,7 +74,7 @@ func countOrLevelIssues(b Build, c *Content) []string {
 // when a typed copy raises an issue that the level changes or that it makes appear, and that still stands after it
 // (a cantrip count, a spell level, a first-time spells-known count, a first wizard level, a prepared count that
 // moves from 9 over 7 to 9 over 8), and it passes once the copy is removed. Only two cases pass with the copy still there:
-// row a, and row g after one of its two copies is removed (its typed Hellish Rebuke stays and cleric 6 passes). In both the
+// row a, and row g after one of its two prepared copies is removed (its typed Hellish Rebuke stays and cleric 6 passes). In both the
 // level clears the count: it brings the sheet within its prepared number.
 func TestATypedCopyRefusesALevelUpThatChangesOrBringsItsIssueAndPassesOneThatClearsIt(t *testing.T) {
 	t.Parallel()
