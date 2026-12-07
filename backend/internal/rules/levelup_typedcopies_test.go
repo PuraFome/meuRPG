@@ -182,11 +182,12 @@ func TestAPickOfAGrantedSpellExemptsItsTypedCopy(t *testing.T) {
 	}
 }
 
-// TestTheCantripSwapDoesNotLetATypedCopyOutOfItsRefusal pins what the level-up's cantrip swap does today with a typed
-// Thaumaturgy over a tiefling warlock's cantrip number. The swap gives the copy up, but it asks for one new cantrip
-// more than the level gives, so the sheet ends over its number again (s1); at a level with no swap offered the copy is
-// gone from the sheet yet the level-up is refused for the count (s2).
-func TestTheCantripSwapDoesNotLetATypedCopyOutOfItsRefusal(t *testing.T) {
+// TestTheCantripSwapAndATypedCopyOverTheCantripNumber pins what the level-up's cantrip swap does today with a typed
+// Thaumaturgy over a tiefling warlock's cantrip number. At a level that adds a cantrip the swap gives the copy up, but
+// it asks for one new cantrip more than the level gives, so the sheet ends over its number again and the level-up is
+// refused (s1). At an improvement level that adds none (warlock 7 -> 8) the level-up passes with the swap, which
+// trades the copy for another cantrip, and passes without it, the copy kept; the 4 over 3 is the issue the sheet already had (s2).
+func TestTheCantripSwapAndATypedCopyOverTheCantripNumber(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	typed := func(k string) bool {
@@ -216,21 +217,49 @@ func TestTheCantripSwapDoesNotLetATypedCopyOutOfItsRefusal(t *testing.T) {
 		}
 	})
 
-	t.Run("s2 warlock 4 -> 5, the copy given up at a level with no new cantrip", func(t *testing.T) {
+	t.Run("s2 warlock 7 -> 8, an improvement level with no new cantrip", func(t *testing.T) {
 		t.Parallel()
+		l4 := slices.DeleteFunc(spellsAt(c, "class:warlock", 4), typed)
+		invocations := append(slices.Clone(picks), "feature:eldritch-invocation-beast-speech", "feature:eldritch-invocation-fiendish-vigor")
 		before := spellBuild{
-			race: "race:tiefling", classes: one("class:warlock", "subclass:fiend", 4), cantrips: cat(take(l0, 0, 3), []string{"spell:thaumaturgy"}),
-			known: cat(take(l1, 0, 2), take(l2, 0, 3)), picks: picks,
+			race: "race:tiefling", classes: one("class:warlock", "subclass:fiend", 7), cantrips: cat(take(l0, 0, 3), []string{"spell:thaumaturgy"}),
+			known: cat(take(l1, 0, 2), take(l2, 0, 3), take(l3, 0, 2), take(l4, 0, 1)), picks: invocations,
 		}.build()
-		ch := LevelUpChoices{Class: "class:warlock", Spells: []string{l3[0]}, HitPoints: hp, Swap: swap}
-		after := mustApply(t, c, before, ch)
-		if slices.Contains(after.Cantrips, "spell:thaumaturgy") {
-			t.Errorf("cantrips after the swap = %v, want the typed copy gone", after.Cantrips)
-		}
-		err := CheckLevelUp(before, after, c)
-		wantRefusal(t, err, LevelUpReasonCantrips, "full.cantrip_keys")
-		if le, ok := errors.AsType[*LevelUpError](err); ok && le.Message != "the level gives 0 new cantrips, none removed" {
-			t.Errorf("refusal message = %q, want the level's own cantrip check", le.Message)
-		}
+		ch := LevelUpChoices{Class: "class:warlock", Spells: []string{l4[1]}, AbilityIncrease: map[Ability]int{CHA: 2}, HitPoints: hp}
+		swapped := ch
+		swapped.Swap = PickSwap{Group: SwapGroupCantrip, From: "spell:thaumaturgy", To: l0[4]}
+
+		checkSwapAtAnImprovementLevel(t, c, before, ch, swapped)
 	})
+}
+
+// checkSwapAtAnImprovementLevel runs s2's level-up with and without the swap: both pass, the swap removes the typed
+// copy, and either sheet still has 4 cantrips over its 3, an issue the sheet had before the level.
+func checkSwapAtAnImprovementLevel(t *testing.T, c *Content, before Build, ch, swapped LevelUpChoices) {
+	t.Helper()
+	wantOver := func(what string, b Build) {
+		t.Helper()
+		if left := countOrLevelIssues(b, c); len(left) != 1 || !strings.Contains(left[0], "Há 4 truques; o personagem conhece 3") {
+			t.Errorf("the leveled sheet %s has %v, want the 4 over 3 cantrip count", what, left)
+		}
+	}
+	after := mustApply(t, c, before, swapped)
+	if slices.Contains(after.Cantrips, "spell:thaumaturgy") {
+		t.Errorf("cantrips after the swap = %v, want the typed copy gone", after.Cantrips)
+	}
+	if err := CheckLevelUp(before, after, c); err != nil {
+		t.Errorf("CheckLevelUp() with the swap = %v, want nil", err)
+	}
+	// The swap trades one cantrip for another: the count does not move.
+	wantOver("after the swap", after)
+
+	kept := mustApply(t, c, before, ch)
+	if !slices.Contains(kept.Cantrips, "spell:thaumaturgy") {
+		t.Errorf("cantrips without the swap = %v, want the typed copy kept", kept.Cantrips)
+	}
+	if err := CheckLevelUp(before, kept, c); err != nil {
+		t.Errorf("CheckLevelUp() without the swap = %v, want nil", err)
+	}
+	// The copy's 4 over 3 stands unchanged across the level, so it is no new issue.
+	wantOver("without the swap", kept)
 }
