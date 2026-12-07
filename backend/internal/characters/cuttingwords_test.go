@@ -28,11 +28,12 @@ func TestSetCuttingWordsRefusals(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	master, player := h.newUser("Samuel"), h.newUser("Dona")
-	campaign := h.newCampaign(master, "Mirathel", player)
+	other, dying := h.newUser("Bia"), h.newUser("Caio")
+	campaign := h.newCampaign(master, "Mirathel", player, other, dying)
 	bard := player.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Lira", loreBardSheet())
-	fighter := player.createPensantus(t, campaign)
+	fighter := other.createPensantus(t, campaign)
 	basic := master.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_MINION, "Capanga", basicSheet())
-	dead := master.markDead(t, player.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Morta", loreBardSheet()))
+	dead := master.markDead(t, dying.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Morta", loreBardSheet()))
 	unspecified := charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_UNSPECIFIED
 	all := charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL
 	cases := []struct {
@@ -82,5 +83,26 @@ func TestSetCuttingWordsChangesOnALockedSheetAndASaveKeepsTheSwitch(t *testing.T
 	}
 	if !saved.GetSheet().GetFull().GetCuttingWordsAllies() {
 		t.Error("a save reset cutting_words_allies")
+	}
+}
+
+func TestAnOwnersSaveOfADraftSheetKeepsTheStoredCuttingWordsSwitch(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	master, player := h.newUser("Samuel"), h.newUser("Dona")
+	campaign := h.newCampaign(master, "Mirathel", player)
+	bard := player.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Lira", loreBardSheet())
+	if _, err := player.cutting(t, campaign, bard.GetId(), nil, proto.Bool(true)); err != nil {
+		t.Fatalf("SetCuttingWords on a draft error = %v", err)
+	}
+	stored := player.get(t, campaign, bard.GetId())
+	sheet := loreBardSheet()
+	sheet.GetFull().CuttingWordsAllies = false
+	saved, err := player.update(t, stored, "Lira", sheet)
+	if err != nil {
+		t.Fatalf("UpdateCharacter error = %v", err)
+	}
+	if !saved.GetSheet().GetFull().GetCuttingWordsAllies() {
+		t.Error("an owner's save of a draft sheet changed cutting_words_allies")
 	}
 }

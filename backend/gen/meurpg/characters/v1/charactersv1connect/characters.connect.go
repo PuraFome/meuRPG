@@ -365,6 +365,8 @@ type CharacterServiceClient interface {
 	// what the maximum gained, none ends above a lower maximum, and ones never
 	// set stay full.
 	//
+	// A save keeps the stored cutting_words_allies: only SetCuttingWords writes it.
+	//
 	// Errors:
 	//   - `invalid_argument`: revision is less than 1, the sheet's type does
 	//     not match the kind, or a field breaks its rules, including a
@@ -1790,6 +1792,8 @@ type CharacterServiceHandler interface {
 	// current hit points follow in the same transaction (RN-12): set ones gain
 	// what the maximum gained, none ends above a lower maximum, and ones never
 	// set stay full.
+	//
+	// A save keeps the stored cutting_words_allies: only SetCuttingWords writes it.
 	//
 	// Errors:
 	//   - `invalid_argument`: revision is less than 1, the sheet's type does
