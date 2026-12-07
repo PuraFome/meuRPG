@@ -1,7 +1,7 @@
 // Package cutting holds the rules of Cutting Words ("Palavras de Interrupção", SRD 5.1, College of Lore) on an ability check a creature
 // of the master's side makes outside a combat, over plain values: which bard is asked, whether it sees the creature, what the creature is
-// called to it, the order of the questions and what the check comes to. The questions, the dice and what they spend are the play
-// package's.
+// called to it, the order of the questions and what the check comes to. AsksRoll says which kinds of roll a bard's "Perguntar"
+// asks about in a combat, for an enemy's roll and an ally's. The questions, the dice and what they spend are the play package's.
 package cutting
 
 import (
@@ -37,6 +37,17 @@ func (b Bard) MayCut() bool {
 // reaction is spent, so none is asked about.
 func (b Bard) Asks() bool {
 	return b.MayCut() && b.UsesLeft > 0
+}
+
+// AsksRoll says the bard's "Perguntar" setting asks for this kind of roll ("attack" or another).
+func AsksRoll(ask, roll string) bool {
+	switch ask {
+	case "never":
+		return false
+	case "all":
+		return true
+	}
+	return roll == "attack" // "attacks", the default
 }
 
 // Die is the size of the bard's die at the bard level (the Bardic Inspiration die).

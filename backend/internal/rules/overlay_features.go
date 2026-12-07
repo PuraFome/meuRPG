@@ -447,8 +447,8 @@ func checkEffectType(site effectSite, e *Effect) error {
 }
 
 // checkGrantedSpells checks a spell the effect grants (a race that knows a
-// cantrip, a once-a-day spell): a note with the spells, as the SRD's Infernal
-// Legacy. The uses per rest are a resource effect of the same feature.
+// cantrip, a once-a-day spell): a note with the spells, as a table's race trait
+// can (no SRD entry does). The uses per rest are a resource effect of the same feature.
 func (b *overlayBuilder) checkGrantedSpells(site effectSite, e *Effect) error {
 	if e.Type != "note" {
 		return site.fail(".spells", ReasonEffect, "only a note grants spells in the table's content")

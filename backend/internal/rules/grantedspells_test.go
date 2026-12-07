@@ -339,3 +339,28 @@ func TestAGrantedSpellCastLevelIsAcceptedAndCarried(t *testing.T) {
 		}
 	}
 }
+
+// A granted_spell of a table feature is no note's `spells`: a spell it grants that the character types in a class's
+// list still counts against that class, as it does with no grant.
+func TestATableGrantedSpellTypedInAClassListStillCountsAgainstTheClass(t *testing.T) {
+	t.Parallel()
+	wizard := func(c *Content) Build {
+		b := graceBuild(1, nil)
+		b.Classes = []ClassLevel{{Class: "class:wizard", Level: 1}}
+		b.Cantrips = append(slices.Clone(spellsAt(c, "class:wizard", 0)[:3]), "spell:thaumaturgy") // not a wizard cantrip
+		b.SpellsKnown = spellsAt(c, "class:wizard", 1)[:6]
+		return b
+	}
+	with := withOverlay(t, graceOverlay(nil, []Effect{grant("spell:thaumaturgy", "int")}))
+	without := withOverlay(t, graceOverlay(nil, nil))
+	if _, ok := grantedOf(Derive(wizard(with), with), "spell:thaumaturgy"); !ok {
+		t.Fatal("the table trait granted no Thaumaturgy (the fixture is wrong)")
+	}
+	got, want := Derive(wizard(with), with).Issues, Derive(wizard(without), without).Issues
+	if len(want) == 0 {
+		t.Fatal("the control raised no issue (the fixture is wrong)")
+	}
+	if !slices.EqualFunc(got, want, func(a, b Issue) bool { return a.Code == b.Code && a.Field == b.Field && a.Message == b.Message }) {
+		t.Errorf("issues with the grant = %+v, without it = %+v; a table grant must not exempt a typed spell", got, want)
+	}
+}

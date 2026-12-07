@@ -198,6 +198,7 @@ function minimalFullSheet(overrides: Partial<FullSheet> = {}): FullSheet {
     contentBaselines: {},
     featureChoiceText: {},
     cuttingWordsAsk: CuttingWordsAsk.UNSPECIFIED,
+    cuttingWordsAllies: false,
     xpValue: 0,
     size: '',
     ammunition: [],

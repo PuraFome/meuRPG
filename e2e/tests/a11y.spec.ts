@@ -10120,6 +10120,20 @@ async function scanAttunementScreens(browser: Browser, colorScheme: 'light' | 'd
   }
 }
 
+/** Saves the viewport as `<issue>-<screen slug>-<width>-<scheme>.png` in `dir`. */
+async function saveViewportShot(page: Page, dir: string, issue: string, screen: string): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const slug = screen
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 70);
+  await page.screenshot({ path: join(dir, `${issue}-${slug}-${width}-${dark ? 'dark' : 'light'}.png`) });
+}
+
 /** Judges a screen of the charges and the ammunition like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as `563-<screen>-<width>-<scheme>.png`. */
 async function expectChargesScreen(page: Page, screen: string): Promise<void> {
   await expectScreenPasses(page, screen);
@@ -10134,16 +10148,7 @@ async function expectChargesScreen(page: Page, screen: string): Promise<void> {
     await gear.first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
-  const width = page.viewportSize()?.width ?? 0;
-  const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
-  const slug = screen
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 70);
-  await page.screenshot({ path: join(dir, `563-${slug}-${width}-${dark ? 'dark' : 'light'}.png`) });
+  await saveViewportShot(page, dir, '563', screen);
 }
 
 /**
@@ -10294,6 +10299,135 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
   test(`os itens com cargas e a munição passam no axe e nas conferências de layout no tema ${colorScheme === 'light' ? 'claro, no desktop' : 'escuro, no celular'}`, { tag: ['@a11y', '@563'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanChargesScreens(browser, colorScheme, width);
+  });
+}
+
+/** A level 5 tiefling fighter (no spells of its own): the sheet shows only what the Infernal Legacy grants. Charisma 14 (+2 from the race). */
+const infernalFighter = { ...levelUpToren, name: 'Asmodea', raceKey: 'race:tiefling', race: 'Tiefling', level: 5, scores: { for: 16, des: 12, con: 15, int: 10, sab: 12, car: 14 } };
+
+/** The "Recursos" box and "Magias concedidas" of the Infernal Legacy on the player's sheet, with the Darkness and Hellish Rebuke uses spent or whole. */
+async function expectInfernalSheet(p: Page, darknessSpent: boolean, rebukeSpent = false): Promise<void> {
+  const resources = p.getByRole('region', { name: 'Recursos' });
+  const rebukeUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' });
+  const darknessUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Escuridão' });
+  await expect(rebukeUse).toContainText(rebukeSpent ? '0 de 1' : '1 de 1');
+  await expect(rebukeUse).toContainText('Volta num descanso longo');
+  await expect(darknessUse).toContainText(darknessSpent ? '0 de 1' : '1 de 1');
+  await expect(darknessUse).toContainText('Volta num descanso longo');
+  const granted = p.getByRole('region', { name: 'Magias concedidas' });
+  const rowOf = (spell: string) => granted.getByRole('listitem').filter({ hasText: spell });
+  await expect(rowOf('Taumaturgia').getByText('À vontade', { exact: true })).toBeVisible();
+  await expect(rowOf('Repreensão Infernal').getByText('Gasta um uso de Legado Infernal: Repreensão Infernal', { exact: true })).toBeVisible();
+  await expect(rowOf('Escuridão').getByText('Gasta um uso de Legado Infernal: Escuridão', { exact: true })).toBeVisible();
+}
+
+/** Opens "Conjurar fora do combate" on the player's sheet of the session and waits for the list of spells. */
+async function openInfernalCastList(p: Page): Promise<Locator> {
+  await openSheetTab(p);
+  await p.getByRole('button', { name: 'Conjurar fora do combate', exact: true }).click();
+  const sheet = castSheet(p);
+  await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
+  return sheet;
+}
+
+/** Scrolls `region` to the top of the viewport, just below the app's sticky header, and waits for the page to settle. */
+async function scrollBelowHeader(page: Page, region: Locator): Promise<void> {
+  await region.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const header = await page.locator('header.app-bar').evaluate((el) => el.getBoundingClientRect().height);
+  await page.evaluate((by) => window.scrollBy(0, -by), header);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/**
+ * Judges a state of the Infernal Legacy (#966) like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as
+ * `966-<screen>-<width>-<scheme>.png`, with `region` (the sheet's "Recursos" box) just below the sticky header; at 390px it saves
+ * a second shot with "Magias concedidas" there, so the Darkness row is seen.
+ */
+async function expectInfernalScreen(page: Page, screen: string, region?: Locator): Promise<void> {
+  await expectScreenPasses(page, screen);
+  const dir = process.env.E2E_SHOTS_DIR;
+  if (!dir) {
+    return;
+  }
+  mkdirSync(dir, { recursive: true });
+  if (region) {
+    await scrollBelowHeader(page, region);
+  }
+  await saveViewportShot(page, dir, '966', screen);
+  if (region && (page.viewportSize()?.width ?? 0) <= 390) {
+    await scrollBelowHeader(page, page.getByRole('region', { name: 'Magias concedidas' }));
+    await saveViewportShot(page, dir, '966', `${screen}, Magias concedidas`);
+  }
+}
+
+/** Picks a spell of the cast sheet's list, shows the way card of its grant with the uses text, and goes back to the list. */
+async function expectInfernalWay(p: Page, sheet: Locator, spell: string, uses: string, screen: string): Promise<void> {
+  await choiceCard(sheet, spell).click();
+  await expect(sheet.locator('.frame__title')).toHaveText(spell);
+  await expect(choiceCard(sheet, 'Legado Infernal')).toContainText(uses);
+  await expectInfernalScreen(p, screen);
+  await sheet.getByRole('button', { name: 'Outra magia' }).click();
+  await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
+}
+
+/**
+ * The Infernal Legacy of a tiefling (#966), through the real stack: the sheet's "Recursos" box with one row for each use and
+ * "Magias concedidas" with the three spells, then the same with the Darkness use spent, then the cast sheet outside a combat:
+ * the list (Darkness off with its reason: its use was spent and a fighter has no slot to cast it with) and the way card of Thaumaturgy and of
+ * Hellish Rebuke ("À vontade", "1 uso restante"). The Darkness way card ("sem usos") cannot be reached: a spell with no way
+ * that works is off in the list. Last, the sheet with both uses spent (Hellish Rebuke and Darkness: "0 de 1" each).
+ */
+async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: width <= 390 ? 700 : 900 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade legado infernal ${Date.now()}`, { build: infernalFighter, milestone: false });
+    campaignId = table.campaignId;
+    const route = `/campaigns/${campaignId}/characters/${table.characterId}`;
+
+    await open(p, route);
+    await expectInfernalSheet(p, false);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal inteiro ${where}`, p.getByRole('region', { name: 'Recursos' }));
+
+    await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_darkness', used: 1 }] });
+    await open(p, route);
+    await expectInfernalSheet(p, true);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal com a Escuridão gasta ${where}`, p.getByRole('region', { name: 'Recursos' }));
+
+    await openSessionPage(p, campaignId);
+    const sheet = await openInfernalCastList(p);
+    await expect(sheet.getByRole('radio', { name: /^Taumaturgia/ })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: /^Repreensão Infernal/ })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: /^Escuridão/ })).toBeDisabled();
+    await expect(sheet.getByText('Sem espaço de magia nem usos livres.')).toBeVisible();
+    await expectInfernalScreen(p, `Conjurar fora do combate, as magias do Legado Infernal ${where}`);
+    await expectInfernalWay(p, sheet, 'Taumaturgia', 'À vontade', `Conjurar Taumaturgia pelo Legado Infernal ${where}`);
+    await expectInfernalWay(p, sheet, 'Repreensão Infernal', '1 uso restante', `Conjurar Repreensão Infernal pelo Legado Infernal ${where}`);
+
+    await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_hellish_rebuke', used: 1 }] });
+    await open(p, route);
+    await expectInfernalSheet(p, true, true);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal todo gasto ${where}`, p.getByRole('region', { name: 'Recursos' }));
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`a11y: as linhas do Legado Infernal e as entradas de conjuração passam no axe e no layout no tema ${colorScheme} a ${width}px`, { tag: ['@a11y', '@966'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanInfernalLegacyScreens(browser, colorScheme, width);
   });
 }
 

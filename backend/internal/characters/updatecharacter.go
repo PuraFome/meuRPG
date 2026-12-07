@@ -256,6 +256,7 @@ func refuseSheetChanges(content *rules.Content, m authz.Membership, current char
 	if sheet.GetFull() != nil {
 		keepAttunement(content, stored.GetFull(), sheet.GetFull())
 		keepDailyState(stored.GetFull(), sheet.GetFull())
+		sheet.GetFull().CuttingWordsAllies = stored.GetFull().GetCuttingWordsAllies() // only SetCuttingWords changes it
 	}
 	return nil
 }

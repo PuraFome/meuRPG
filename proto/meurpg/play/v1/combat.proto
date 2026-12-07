@@ -7398,7 +7398,8 @@ message SlotEffect {
   bool no_check = 2;
   // The DC of the check when there is one (10 + the spell's level).
   int32 check_dc = 3;
-  // The reactor's bonus on the check.
+  // The reactor's bonus on the check: its ability check bonus for its spellcasting ability, Jack of All Trades
+  // included; a stat block's spellcasting modifier.
   int32 check_bonus = 4;
 }
 

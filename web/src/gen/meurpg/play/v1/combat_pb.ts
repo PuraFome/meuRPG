@@ -13096,7 +13096,8 @@ export type SlotEffect = Message<"meurpg.play.v1.SlotEffect"> & {
   checkDc: number;
 
   /**
-   * The reactor's bonus on the check.
+   * The reactor's bonus on the check: its ability check bonus for its spellcasting ability, Jack of All Trades
+   * included; a stat block's spellcasting modifier.
    *
    * @generated from field: int32 check_bonus = 4;
    */

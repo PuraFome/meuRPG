@@ -63,9 +63,10 @@ func fill(ctx context.Context, raw charactersv1connect.CharacterServiceClient, c
 			return
 		}
 		added := false
+		taken := map[string]bool{}
 		for _, g := range res.Msg.GetGroups() {
 			for _, ch := range g.GetChoices() {
-				added = take(ch, full) || added
+				added = take(ch, full, taken) || added
 			}
 		}
 		if !added {
@@ -74,8 +75,11 @@ func fill(ctx context.Context, raw charactersv1connect.CharacterServiceClient, c
 	}
 }
 
-// take adds the picks of a choice that is open and reports whether it added any.
-func take(ch *charactersv1.Choice, full *charactersv1.FullSheet) bool {
+// take adds the picks of a choice that is open and reports whether it added any. An
+// option another choice took in the same round is left to the next round, whose preview
+// says whether the sheet can take it twice (a ranger's second favored enemy cannot repeat
+// the first).
+func take(ch *charactersv1.Choice, full *charactersv1.FullSheet, taken map[string]bool) bool {
 	need := int(ch.GetMissing())
 	if need == 0 {
 		return false
@@ -87,9 +91,10 @@ func take(ch *charactersv1.Choice, full *charactersv1.FullSheet) bool {
 		if need == 0 {
 			break
 		}
-		if o.GetReasonPt() != "" || o.GetNeedsText() || slices.Contains(ch.GetPicked(), o.GetKey()) || slices.Contains(full.FeatureChoiceKeys, o.GetStoredKey()) {
+		if o.GetReasonPt() != "" || o.GetNeedsText() || taken[o.GetKey()] || slices.Contains(ch.GetPicked(), o.GetKey()) || slices.Contains(full.FeatureChoiceKeys, o.GetStoredKey()) {
 			continue
 		}
+		taken[o.GetKey()] = true
 		full.FeatureChoiceKeys = append(full.FeatureChoiceKeys, o.GetStoredKey())
 		need--
 		added = true

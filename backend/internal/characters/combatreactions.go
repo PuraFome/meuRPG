@@ -53,6 +53,7 @@ func creatureReactionStats(content *rules.Content, monsterKey string) link.React
 	}
 	if c, ok := content.MonsterSpellcasting(monsterKey); ok {
 		out.Spells, out.SlotsTotal, out.CastingMod, out.SaveDC = c.Spells, c.Slots, c.AbilityMod, c.SaveDC
+		out.CheckMod = c.AbilityMod
 		for _, in := range c.Innate {
 			out.Innate = append(out.Innate, link.InnateUse{Spell: in.Spell, Resource: in.Resource, Max: in.Max})
 			if out.ResourceMax == nil {
@@ -71,18 +72,16 @@ func creatureReactionStats(content *rules.Content, monsterKey string) link.React
 
 // fullReactionStats reads a full sheet's reactions from what the rules derived.
 func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.ReactionStats {
-	out := link.ReactionStats{CuttingAsk: cuttingAskText(full.GetCuttingWordsAsk())}
+	out := link.ReactionStats{CuttingAsk: cuttingAskText(full.GetCuttingWordsAsk()), CuttingAllies: full.GetCuttingWordsAllies()}
 	reactionSpellcasting(&out, d)
 	for _, f := range d.Features {
 		switch f.Key {
-		case "feature:uncanny-dodge":
+		case "feature:uncanny-dodge", "feature:superior-hunters-defense-uncanny-dodge":
 			out.UncannyDodge = true
 		case "feature:deflect-missiles":
 			out.Deflect = true
 		case "feature:cutting-words":
 			out.CuttingWords = true
-		case "trait:infernal-legacy":
-			out.InfernalLegacy = d.TotalLevel >= infernalLegacyLevel
 		case "feature:fighter-fighting-style-protection", "feature:fighting-style-protection":
 			out.Protection = buildOf(full).ShieldCounts(d)
 		}
@@ -96,14 +95,13 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 		}
 	}
 	out.Proficiency = d.ProficiencyBonus
-	// Charisma is the spellcasting ability of the Infernal Legacy.
-	out.LegacyDC = 8 + d.ProficiencyBonus + abilityMod(d, rules.CHA)
+	out.LegacyResource, out.LegacyDC, out.LegacyLevel = infernalLegacyGrant(d)
 	return out
 }
 
 // reactionSpellcasting sets what a full sheet casts a reaction spell with: the
 // prepared spells, the slots and pact slots, the uses of each resource, the best
-// save DC and the spellcasting modifier.
+// save DC, the spellcasting modifier and the ability check bonus (CheckMod) of the spellcasting ability.
 func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	for _, sp := range d.Spells {
 		if sp.Prepared {
@@ -123,12 +121,24 @@ func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	}
 	if c := casterFor(d, nil); c != nil {
 		out.CastingMod = abilityMod(d, c.Ability)
+		out.CheckMod = rules.AbilityCheckBonus(d, c.Ability)
 	}
 }
 
-// infernalLegacyLevel is the character level the tiefling casts Hellish Rebuke
-// with its trait from (SRD, Infernal Legacy).
-const infernalLegacyLevel = 3
+// infernalLegacyTrait is the trait that lets the tiefling cast Hellish Rebuke once a long rest.
+const infernalLegacyTrait = "trait:infernal-legacy"
+
+// infernalLegacyGrant is the use and the save DC of the Hellish Rebuke the Infernal Legacy grants
+// (from the sheet's granted spells: the grant carries its level, its own use and its Charisma DC);
+// the use is "" when the character has no such grant.
+func infernalLegacyGrant(d rules.Derived) (resource string, dc, level int) {
+	for _, g := range d.GrantedSpells {
+		if g.Spell.Key == "spell:hellish-rebuke" && g.Source == infernalLegacyTrait && !g.AtWill {
+			return g.Resource, g.SaveDC, g.CastLevel
+		}
+	}
+	return "", 0, 0
+}
 
 // cuttingAskText is the bard's "Perguntar" setting as the combat reads it.
 func cuttingAskText(a charactersv1.CuttingWordsAsk) string {

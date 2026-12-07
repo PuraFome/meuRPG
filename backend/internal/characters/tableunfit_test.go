@@ -2,6 +2,7 @@ package characters
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -114,6 +115,70 @@ func TestAStoredSheetThatNoLongerFitsStillSaves(t *testing.T) {
 	if saved.GetName() != "Pensantus, o Sábio" {
 		t.Errorf("name = %q", saved.GetName())
 	}
+}
+
+// typedLegacySheet is a tiefling fighter of the 5th level who typed the Infernal Legacy's spells in the class's lists.
+func typedLegacySheet(typed bool) *charactersv1.CharacterSheet {
+	s := hillDwarfSheet(5)
+	f := s.GetFull()
+	f.RaceKey, f.SubraceKey, f.ToolProficiencies = "race:tiefling", "", nil
+	if typed {
+		f.CantripKeys = []string{"spell:thaumaturgy"}
+		f.KnownSpellKeys = []string{"spell:hellish-rebuke", "spell:darkness"}
+	}
+	return s
+}
+
+// wantTypedLegacyIssues says the sheet raises spell_not_on_list at the typed cantrip and the first typed known spell, and still
+// lists the three granted spells; or, with none, that no spell issue is left.
+func wantTypedLegacyIssues(t *testing.T, step string, c *charactersv1.Character, want bool) {
+	t.Helper()
+	at := map[string]bool{}
+	for _, is := range c.GetDerived().GetIssues() {
+		if is.GetCode() == "spell_not_on_list" {
+			at[is.GetField()] = true
+		}
+	}
+	for _, field := range []string{"full.cantrip_keys[0]", "full.known_spell_keys[0]"} {
+		if at[field] != want {
+			t.Errorf("%s: spell_not_on_list at %s = %v, want %v (issues %v)", step, field, at[field], want, c.GetDerived().GetIssues())
+		}
+	}
+	var granted []string
+	for _, g := range c.GetDerived().GetGrantedSpells() {
+		granted = append(granted, g.GetSpell().GetKey())
+	}
+	for _, key := range []string{"spell:thaumaturgy", "spell:hellish-rebuke", "spell:darkness"} {
+		if !slices.Contains(granted, key) {
+			t.Errorf("%s: granted spells %v lack %s", step, granted, key)
+		}
+	}
+}
+
+// TestASheetThatTypedTheInfernalLegacysSpellsShowsTheClassIssuesAndStillSavesUntilTheyGo: a typed copy of a granted spell is an
+// ordinary typed spell (RN-35), so the fighter's sheet reads the off-list issues; it still opens and saves under another name,
+// the issues staying, and a save without the typed keys clears them while the trait's three spells stay granted.
+func TestASheetThatTypedTheInfernalLegacysSpellsShowsTheClassIssuesAndStillSavesUntilTheyGo(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	master, player := h.newUser("Samuel"), h.newUser("Dona")
+	campaign := h.newCampaign(master, "Mirathel", player)
+	pc := player.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Zariel", typedLegacySheet(true))
+	got := player.get(t, campaign, pc.GetId())
+	wantTypedLegacyIssues(t, "the stored sheet", got, true)
+	saved, err := player.update(t, got, "Zariel, o Infernal", got.GetSheet())
+	if err != nil {
+		t.Fatalf("saving the untouched sheet under another name: %v", err)
+	}
+	if saved.GetName() != "Zariel, o Infernal" {
+		t.Errorf("name = %q", saved.GetName())
+	}
+	wantTypedLegacyIssues(t, "after the rename", saved, true)
+	cleared, err := player.update(t, saved, "Zariel, o Infernal", typedLegacySheet(false))
+	if err != nil {
+		t.Fatalf("saving the sheet without the typed spells: %v", err)
+	}
+	wantTypedLegacyIssues(t, "without the typed keys", player.get(t, campaign, cleared.GetId()), false)
 }
 
 func TestAPickThatFitsByMovingAHeldPickIsAccepted(t *testing.T) {
