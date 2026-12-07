@@ -276,15 +276,27 @@ func sceneAbilityOption(d Derived, key string, o *SceneOption) bool {
 	ok := false
 	for _, s := range d.Abilities {
 		if string(s.Ability) == key {
-			o.NamePT, o.Bonus, ok = "Teste de "+s.NamePT, s.Modifier, true
-			// A raw ability check includes no proficiency: Jack of All Trades adds half
-			// the bonus, rounded down (SRD 5.1, Bard).
-			if HasFeature(d, "feature:jack-of-all-trades") {
-				o.Bonus += d.ProficiencyBonus / 2
-			}
+			o.NamePT, o.Bonus, ok = "Teste de "+s.NamePT, AbilityCheckBonus(d, s.Ability), true
 		}
 	}
 	return ok
+}
+
+// AbilityCheckBonus is the bonus of a raw ability check with the ability: its modifier
+// and, with Jack of All Trades, half the proficiency bonus rounded down, as a raw
+// ability check includes no proficiency (SRD 5.1, Bard). It is 0 for an ability the
+// sheet does not list.
+func AbilityCheckBonus(d Derived, a Ability) int {
+	for _, s := range d.Abilities {
+		if s.Ability != a {
+			continue
+		}
+		if HasFeature(d, "feature:jack-of-all-trades") {
+			return s.Modifier + d.ProficiencyBonus/2
+		}
+		return s.Modifier
+	}
+	return 0
 }
 
 // sceneSaveOption fills a saving throw; false for an unknown ability.

@@ -735,14 +735,17 @@ type ReactionStats struct {
 	// PactSlots the warlock's pact slots.
 	SlotsTotal           [9]int
 	PactLevel, PactSlots int
-	// CastingMod is the spellcasting ability modifier (what a Counterspell check
-	// adds), SaveDC the spell save DC.
+	// CastingMod is the spellcasting ability modifier, SaveDC the spell save DC.
 	CastingMod, SaveDC int
+	// CheckMod is the sheet's ability check bonus for the spellcasting ability, Jack of
+	// All Trades included: what a Counterspell check adds. A stat block's is its
+	// spellcasting modifier.
+	CheckMod int
 	// InfernalLegacy says Hellish Rebuke can be cast through the tiefling's trait
 	// (level 3), once a long rest, as a 2nd-level spell; its DC is the Charisma one.
 	InfernalLegacy bool
 	LegacyDC       int
-	// UncannyDodge says the combatant has the rogue's feature.
+	// UncannyDodge says the combatant has the rogue's Uncanny Dodge or the Hunter's pick of it.
 	UncannyDodge bool
 	// Deflect says it has Deflect Missiles; MonkLevel and DexMod are its numbers.
 	Deflect           bool

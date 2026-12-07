@@ -227,7 +227,7 @@ func (wv *windowView) counterspellSlots(reactor playdb.Combatant, t windowTrigge
 		for _, sl := range p.SlotOptions {
 			auto, dc := reaction.Counterspell(int(sl.GetLevel()), int(t.Level))
 			out.Trigger.SlotEffects = append(out.Trigger.SlotEffects, &playv1.SlotEffect{
-				Slot: sl, NoCheck: auto, CheckDc: clamp32(dc, 0, math.MaxInt32), CheckBonus: conv.Int32(k.st.CastingMod),
+				Slot: sl, NoCheck: auto, CheckDc: clamp32(dc, 0, math.MaxInt32), CheckBonus: conv.Int32(k.st.CheckMod),
 			})
 		}
 	}
@@ -364,15 +364,15 @@ func (s *Service) counterspellD20(ctx context.Context, c *combatTx, req *playv1.
 	if mayAsk := reactor.Kind == kindPlayer && backedByCharacter(reactor) && playedBy(reactor, m); mayAsk {
 		return s.heldGate(ctx, s.inspirationGate(c), rollSpec{
 			Kind: heldCounterspell, Key: req.GetIdempotencyKey(), Request: req, Roller: attackRoller(m, reactor, c.enc.Round),
-			In: in, Modifier: k.st.CastingMod, Mode: combat.ModeNormal, Floor: floor, Lucky: sheet.Traits.Lucky, MayAsk: true,
+			In: in, Modifier: k.st.CheckMod, Mode: combat.ModeNormal, Floor: floor, Lucky: sheet.Traits.Lucky, MayAsk: true,
 			Stroke: checkStrokeRule(dc, false), // the DC of the check is the log's: the reactor learns whether the spell was countered
 		})
 	}
-	face, roll, err := s.d20(in, k.st.CastingMod)
+	face, roll, err := s.d20(in, k.st.CheckMod)
 	if err != nil {
 		return gateResult{}, err
 	}
-	return gateResult{Settled: true, Roll: floorD20(d20Roll{Faces: []int{face}, Total: roll.Total, Physical: roll.Physical}, k.st.CastingMod, floor)}, nil
+	return gateResult{Settled: true, Roll: floorD20(d20Roll{Faces: []int{face}, Total: roll.Total, Physical: roll.Physical}, k.st.CheckMod, floor)}, nil
 }
 
 // closeGroup closes the other open windows of a window's group by themselves.

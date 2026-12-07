@@ -53,6 +53,7 @@ func creatureReactionStats(content *rules.Content, monsterKey string) link.React
 	}
 	if c, ok := content.MonsterSpellcasting(monsterKey); ok {
 		out.Spells, out.SlotsTotal, out.CastingMod, out.SaveDC = c.Spells, c.Slots, c.AbilityMod, c.SaveDC
+		out.CheckMod = c.AbilityMod
 		for _, in := range c.Innate {
 			out.Innate = append(out.Innate, link.InnateUse{Spell: in.Spell, Resource: in.Resource, Max: in.Max})
 			if out.ResourceMax == nil {
@@ -75,7 +76,7 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 	reactionSpellcasting(&out, d)
 	for _, f := range d.Features {
 		switch f.Key {
-		case "feature:uncanny-dodge":
+		case "feature:uncanny-dodge", "feature:superior-hunters-defense-uncanny-dodge":
 			out.UncannyDodge = true
 		case "feature:deflect-missiles":
 			out.Deflect = true
@@ -123,6 +124,7 @@ func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	}
 	if c := casterFor(d, nil); c != nil {
 		out.CastingMod = abilityMod(d, c.Ability)
+		out.CheckMod = rules.AbilityCheckBonus(d, c.Ability)
 	}
 }
 
