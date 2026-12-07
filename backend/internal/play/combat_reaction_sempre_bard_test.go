@@ -148,8 +148,9 @@ func TestSempreAsksBrisaFirstOnASpellAttackAndTheMasterAfterHer(t *testing.T) {
 	}
 	a.wantBardAndMasterCheck(t, "the spell attack on the Goblin")
 	cut := a.cutWindowOfBrisa(t)
-	if check := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK); !cut.GetAnswerNow() || check.GetAnswerNow() {
-		t.Fatalf("answer_now: Brisa's cut = %v, the master's check = %v; want the cut first", cut.GetAnswerNow(), check.GetAnswerNow())
+	// answer_now is the master's to read: the master's view of both windows says which one is answered first.
+	if mcut, check := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS), a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK); !mcut.GetAnswerNow() || check.GetAnswerNow() {
+		t.Fatalf("answer_now: Brisa's cut = %v, the master's check = %v; want the cut first", mcut.GetAnswerNow(), check.GetAnswerNow())
 	}
 	a.mustAnswer(t, a.bia, e, cut.GetId(), passAnswer)
 	if check := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK); check == nil || !check.GetAnswerNow() {
