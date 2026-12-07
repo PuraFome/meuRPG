@@ -31,7 +31,7 @@ const (
 )
 
 // holdCheck holds the roll of a combatant's ability check when a Cutting Words can change it: it
-// opens the window of each bard of the other side that sees the roller, keeps the request and
+// opens the window of each bard that may cut the roll (a bard of the roller's own side only with its switch on), keeps the request and
 // answers the event that stands for the held roll. target is the other creature of a contest (nil
 // for a Hide). Nothing is rolled or spent until every window is answered. It says false when nothing
 // waits, and the check is rolled at once.
@@ -53,10 +53,9 @@ func (s *Service) holdCheck(ctx context.Context, c *combatTx, m authz.Membership
 	}
 	// "Sempre": a player's check against the enemy waits for the master's check also when no bard
 	// could cut it, so the pause tells the table nothing about a bard (RN-10).
-	if len(specs) == 0 && c.rules.EnemyReactionsAlways && playerChecksAgainstEnemy(cs, roller, target) {
-		t := base
-		t.Roll = "test"
-		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: t})
+	if noOtherSideWindow(specs, roller) && c.rules.EnemyReactionsAlways && playerChecksAgainstEnemy(cs, roller, target) {
+		base.Roll = "test"
+		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: base})
 	}
 	if len(specs) == 0 {
 		return actionEvent{}, false, nil

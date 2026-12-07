@@ -135,7 +135,7 @@ func (s *Service) counterspellWindows(ctx context.Context, c *combatTx, cs []pla
 			trigger: windowTrigger{Actor: caster.ID, Key: spellKey, Spell: spellKey, Level: level, Distance: dist, Roll: "cast"},
 		})
 	}
-	if len(specs) == 0 && c.rules.EnemyReactionsAlways && caster.Kind == kindPlayer && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return playerAgainstEnemy(caster, t) }) {
+	if noOtherSideWindow(specs, caster) && c.rules.EnemyReactionsAlways && caster.Kind == kindPlayer && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return playerAgainstEnemy(caster, t) }) {
 		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: windowTrigger{Actor: caster.ID, Key: spellKey, Spell: spellKey, Level: level, Roll: "cast"}})
 	}
 	return specs, nil
@@ -143,13 +143,13 @@ func (s *Service) counterspellWindows(ctx context.Context, c *combatTx, cs []pla
 
 // withSpellAttackCuts adds to the windows of a cast the Cutting Words of each bard that sees the
 // caster, for the one spell attack roll of the cast. The master's check of "Sempre" is not needed
-// any more when one of them waits.
+// any more when one of the other side's bards waits (an own-side bard's window does not stand for it).
 func (s *Service) withSpellAttackCuts(ctx context.Context, c *combatTx, cs []playdb.Combatant, caster playdb.Combatant, spellKey string, target playdb.Combatant, specs []windowSpec) ([]windowSpec, error) {
 	cuts, err := s.cuttingWindows(ctx, c, cs, caster, "attack", windowTrigger{Actor: caster.ID, Target: target.ID, Key: spellKey})
 	if err != nil || len(cuts) == 0 {
 		return specs, err
 	}
-	specs = slices.DeleteFunc(specs, func(w windowSpec) bool { return w.kind == reaction.MasterCheck })
+	specs = slices.DeleteFunc(specs, func(w windowSpec) bool { return w.kind == reaction.MasterCheck && !noOtherSideWindow(cuts, caster) })
 	return append(specs, cuts...), nil
 }
 

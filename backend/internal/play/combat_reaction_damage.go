@@ -56,6 +56,11 @@ func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, r
 	return err == nil && (!st.CuttingWords || !st.CuttingAllies)
 }
 
+// noOtherSideWindow: no window of a reactor of the actor's other side stands, so "Sempre" owes the master's check (a bard of the actor's own side does not stand for it).
+func noOtherSideWindow(specs []windowSpec, actor playdb.Combatant) bool {
+	return !slices.ContainsFunc(specs, func(w windowSpec) bool { return w.reactor != nil && w.reactor.Side != actor.Side })
+}
+
 // cuttingWindowOf is the Cutting Words window one bard opens for the roll, if it opens one: a bard
 // of the roller's own side opens it only with its switch on (allyWithoutCuttingWords: keep both tests in step).
 func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, roller playdb.Combatant, roll string, base windowTrigger) (windowSpec, bool, error) {
@@ -98,9 +103,9 @@ func (s *Service) holdAttackRoll(ctx context.Context, c *combatTx, m authz.Membe
 		return actionEvent{}, false, err
 	}
 	specs = append(specs, protect...)
-	// "Sempre": a player's attack on an enemy waits for the master's check also when no bard could
-	// cut the roll, so the pause (a miss included) tells the table nothing about a bard.
-	if len(specs) == 0 && c.rules.EnemyReactionsAlways && playerAgainstEnemy(attacker, target) {
+	// "Sempre": a player's attack on an enemy waits for the master's check also when no bard of the other side
+	// could cut the roll, so the pause (a miss included) tells the table nothing about a bard.
+	if noOtherSideWindow(specs, attacker) && c.rules.EnemyReactionsAlways && playerAgainstEnemy(attacker, target) {
 		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: windowTrigger{Actor: attacker.ID, Target: target.ID, Key: key, Roll: "attack"}})
 	}
 	if len(specs) == 0 {
@@ -130,22 +135,20 @@ func (s *Service) damageWindows(ctx context.Context, c *combatTx, cs []playdb.Co
 	}
 	base := windowTrigger{Actor: attacker.ID, Target: target.ID, Key: p.AttackKey, Damage: total, Pending: p.ID}
 	var specs []windowSpec
+	var err error
 	if isAttackHit(p) {
-		own, err := s.targetWindows(ctx, c, cs, p, attacker, target, base)
-		if err != nil {
+		if specs, err = s.targetWindows(ctx, c, cs, p, attacker, target, base); err != nil {
 			return nil, err
 		}
-		specs = own
 	}
 	cw, err := s.cuttingWindows(ctx, c, cs, attacker, "damage", base)
 	if err != nil {
 		return nil, err
 	}
 	specs = append(specs, cw...)
-	if len(specs) == 0 && c.rules.EnemyReactionsAlways && playerAgainstEnemy(attacker, target) {
-		t := base
-		t.Roll = "damage"
-		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: t})
+	if noOtherSideWindow(specs, attacker) && c.rules.EnemyReactionsAlways && playerAgainstEnemy(attacker, target) {
+		base.Roll = "damage"
+		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: base})
 	}
 	// The windows are answered in the order of the combat's initiative, but the
 	// target's own reactions come before a bard's: they change the damage taken.
@@ -206,10 +209,7 @@ func (s *Service) deflectsRanged(ctx context.Context, c *combatTx, k kit, attack
 
 // rankOf is the order windows of one damage are answered in: what changes the roll
 // (Cutting Words) first, then what changes the damage taken, then the master's check.
-const (
-	rankDeflect     = 2
-	rankMasterCheck = 3
-)
+const rankDeflect, rankMasterCheck = 2, 3
 
 func rankOf(k reaction.Kind) int {
 	switch k {
