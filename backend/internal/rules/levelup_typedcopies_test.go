@@ -53,6 +53,10 @@ type typedCopyRow struct {
 	// msg is a part of the refusal's message: the issue that changed, so the row pins its cause.
 	msg   string
 	fixed func(b *Build)
+	// over is the issue the sheet already has before the level-up, at overField ("" when there is none).
+	overField, over string
+	// keeps is a typed copy that the level-up leaves in the prepared spells.
+	keeps string
 }
 
 // countOrLevelIssues are the spell_count and spell_level issues the sheet of a build raises.
@@ -66,10 +70,11 @@ func countOrLevelIssues(b Build, c *Content) []string {
 	return out
 }
 
-// TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue: the level-up of a stored sheet is refused when a typed
-// copy raises an issue the level changes and that still stands after it; it passes when the level brings the sheet
-// within its number, with the copy still there, and it passes once the copy is removed.
-func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T) {
+// TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise: the level-up of a stored sheet is refused when a
+// typed copy raises an issue the level changes and that still stands after it (a cantrip count, a spell level, a
+// first-time spells-known count, a first wizard level), and it passes once the copy is removed; it passes with the copy
+// still there when the level brings the sheet within its number (a prepared caster).
+func TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	cc, cw, cw2 := spellsAt(c, "class:cleric", 0), spellsAt(c, "class:cleric", 1), spellsAt(c, "class:cleric", 2)
@@ -118,6 +123,8 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 				b.SpellsPrepared = nil
 			},
 		},
+		rangerOneRow(c, hp),
+		fighterThreeRow(c, hp),
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
@@ -127,11 +134,64 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 	}
 }
 
-// checkTypedCopyRow runs one row: the refusal with the copy, or the pass that leaves no count issue, and the pass with
-// the copy removed.
+// rangerOneRow (d) is a first-time count: a ranger knows no spells at 1 (no count issue yet, only the copy's own
+// spell-level and off-list issues); ranger 2 gives it two, so the copy makes 3 known over 2, a new issue.
+func rangerOneRow(c *Content, hp LevelUpHitPoints) typedCopyRow {
+	picks := []string{
+		ScopedChoice("feature:favored-enemy-1-type", "creature-type:giant"),
+		ScopedChoice("feature:favored-enemy-1-type#language", "language:giant"),
+		ScopedChoice("feature:natural-explorer-1-terrain-type", "terrain:forest"),
+	}
+	return typedCopyRow{
+		name: "ranger 1 -> 2, a typed spell at the first spells known",
+		before: spellBuild{
+			race: "race:tiefling", classes: one("class:ranger", "", 1), known: []string{"spell:hellish-rebuke"}, picks: picks,
+		}.build(),
+		ch: LevelUpChoices{
+			Class: "class:ranger", Spells: take(spellsAt(c, "class:ranger", 1), 0, 2),
+			FeatureChoices: []string{"feature:ranger-fighting-style-archery"}, HitPoints: hp,
+		},
+		want: "full.known_spell_keys", msg: "Há 3 magias conhecidas; o personagem conhece 2.",
+		overField: "full.known_spell_keys[0]", over: "conjura até o 0º",
+		fixed: func(b *Build) { b.SpellsKnown = nil },
+	}
+}
+
+// fighterThreeRow (e) is a multiclass: a fighter casts no spell, so a typed Darkness is "2nd level over the 0th" there;
+// the first wizard level lets it cast 1st level, and the issue names the 1st.
+func fighterThreeRow(c *Content, hp LevelUpHitPoints) typedCopyRow {
+	before := spellBuild{
+		race: "race:tiefling", classes: one("class:fighter", "subclass:champion", 3), known: []string{"spell:darkness"},
+		picks: []string{"feature:fighter-fighting-style-defense"},
+	}.build()
+	before.BaseScores[INT] = 13
+	w1 := spellsAt(c, "class:wizard", 1)
+	return typedCopyRow{
+		name:   "fighter 3 -> wizard 1, a typed 2nd-level spell",
+		before: before,
+		ch: LevelUpChoices{
+			Class: "class:wizard", Cantrips: take(spellsAt(c, "class:wizard", 0), 0, 3), Spells: take(w1, 0, 6), Prepared: take(w1, 0, 2), HitPoints: hp,
+		},
+		want: "full.known_spell_keys[0]", msg: "conjura até o 1º",
+		overField: "full.known_spell_keys[0]", over: "conjura até o 0º",
+		fixed: func(b *Build) { b.SpellsKnown = nil },
+	}
+}
+
+// checkTypedCopyRow runs one row: the issue before the level-up, the refusal with the copy, or the pass that leaves no
+// count issue, and the pass with the copy removed.
 func checkTypedCopyRow(t *testing.T, c *Content, r typedCopyRow) {
 	t.Helper()
+	if r.over != "" {
+		got := issuesAt(Derive(r.before, c), r.overField)
+		if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, r.over) }) {
+			t.Errorf("issues before the level-up at %s = %v, want one with %q", r.overField, got, r.over)
+		}
+	}
 	after := mustApply(t, c, r.before, r.ch)
+	if r.keeps != "" && !slices.Contains(after.SpellsPrepared, r.keeps) {
+		t.Errorf("prepared spells after the level-up = %v, want the typed copy %s kept", after.SpellsPrepared, r.keeps)
+	}
 	err := CheckLevelUp(r.before, after, c)
 	if r.want == "" {
 		if err != nil {
@@ -262,4 +322,81 @@ func checkSwapAtAnImprovementLevel(t *testing.T, c *Content, before Build, ch, s
 	}
 	// The copy's 4 over 3 stands unchanged across the level, so it is no new issue.
 	wantOver("without the swap", kept)
+}
+
+// TestASwapThatMovesTheTypedCopyRefusesTheLevelUp: applySwap deletes the cantrip given up and appends the new one, so a
+// swap of a cantrip listed before a tiefling warlock 7's typed Thaumaturgy moves the copy from cantrip_keys[3] to [2].
+// Its off-list issue is then a new one (another field), and the level-up 7 -> 8 is refused; without the swap the same
+// level-up passes.
+func TestASwapThatMovesTheTypedCopyRefusesTheLevelUp(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	typed := func(k string) bool {
+		return k == "spell:darkness" || k == "spell:hellish-rebuke" || k == "spell:thaumaturgy"
+	}
+	l0, l1, l2 := spellsAt(c, "class:warlock", 0), spellsAt(c, "class:warlock", 1), spellsAt(c, "class:warlock", 2)
+	l3, l4 := spellsAt(c, "class:warlock", 3), spellsAt(c, "class:warlock", 4)
+	l0, l1, l2 = slices.DeleteFunc(l0, typed), slices.DeleteFunc(l1, typed), slices.DeleteFunc(l2, typed)
+	l3, l4 = slices.DeleteFunc(l3, typed), slices.DeleteFunc(l4, typed)
+	picks := []string{
+		"feature:pact-of-the-chain", "feature:eldritch-invocation-armor-of-shadows", "feature:eldritch-invocation-devils-sight",
+		"feature:eldritch-invocation-beast-speech", "feature:eldritch-invocation-fiendish-vigor",
+	}
+	before := spellBuild{
+		race: "race:tiefling", classes: one("class:warlock", "subclass:fiend", 7), cantrips: cat(take(l0, 0, 3), []string{"spell:thaumaturgy"}),
+		known: cat(take(l1, 0, 2), take(l2, 0, 3), take(l3, 0, 2), take(l4, 0, 1)), picks: picks,
+	}.build()
+	ch := LevelUpChoices{
+		Class: "class:warlock", Spells: []string{l4[1]}, AbilityIncrease: map[Ability]int{CHA: 2}, HitPoints: LevelUpHitPoints{Average: true},
+	}
+
+	if err := CheckLevelUp(before, mustApply(t, c, before, ch), c); err != nil {
+		t.Errorf("CheckLevelUp() without the swap = %v, want nil", err)
+	}
+	ch.Swap = PickSwap{Group: SwapGroupCantrip, From: l0[0], To: l0[4]}
+	after := mustApply(t, c, before, ch)
+	if i := slices.Index(after.Cantrips, "spell:thaumaturgy"); i != 2 {
+		t.Errorf("cantrips after the swap = %v, want the typed copy at index 2", after.Cantrips)
+	}
+	err := CheckLevelUp(before, after, c)
+	wantRefusal(t, err, LevelUpReasonSheetIssue, "full.cantrip_keys[2]")
+	if le, ok := errors.AsType[*LevelUpError](err); ok && le.Code != IssueSpellNotOnList {
+		t.Errorf("refusal = %s (%s), want the off-list issue (%s)", le.Code, le.Message, IssueSpellNotOnList)
+	}
+}
+
+// swampOrForestDruid is a tiefling Circle of the Land druid 3 of one land with five prepared spells (the number it prepares),
+// none of them a land's always-prepared spell, and a typed Darkness after them when typed is set.
+func swampOrForestDruid(c *Content, land string, typed bool) Build {
+	own := func(k string) bool {
+		return k != "spell:acid-arrow" && k != "spell:barkskin" && k != "spell:spider-climb"
+	}
+	second := slices.DeleteFunc(spellsAt(c, "class:druid", 2), func(k string) bool { return !own(k) })
+	prepared := cat(take(spellsAt(c, "class:druid", 1), 0, 3), take(second, 0, 2))
+	if typed {
+		prepared = append(prepared, "spell:darkness")
+	}
+	return spellBuild{
+		race: "race:tiefling", classes: one("class:druid", "subclass:land", 3), cantrips: take(spellsAt(c, "class:druid", 0), 0, 2),
+		prepared: prepared, picks: []string{land},
+	}.build()
+}
+
+// TestASubclassSpellTypedAsACopyRaisesNoIssueAndCountsAgainstNothing: Darkness is always prepared for a swamp druid
+// (Circle of the Land, class level 3), so a typed Darkness in its prepared spells raises no off-list issue and no
+// spell_count issue, and the sheet has the issues of the same sheet without the copy.
+func TestASubclassSpellTypedAsACopyRaisesNoIssueAndCountsAgainstNothing(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	swamp := "feature:circle-of-the-land-swamp"
+	with, without := Derive(swampOrForestDruid(c, swamp, true), c), Derive(swampOrForestDruid(c, swamp, false), c)
+	if got := issuesAt(with, "full.prepared_spell_keys[5]"); len(got) != 0 {
+		t.Errorf("issues at the typed Darkness = %v, want none", got)
+	}
+	if got := issuesAt(with, "full.prepared_spell_keys"); len(got) != 0 {
+		t.Errorf("prepared count issues with the copy = %v, want none", got)
+	}
+	if len(with.Issues) != len(without.Issues) {
+		t.Errorf("issues with the copy = %v, without it = %v, want the same", with.Issues, without.Issues)
+	}
 }
