@@ -74,6 +74,7 @@ var infusionSites = map[string]string{
 	"Service.PreviewChoices":  "none: it reads the open choices",
 	"Service.PreviewClaim":    "none: it reads the class summary",
 	"Service.ownSheetKeys":    "none: it reads the keys of the sheet",
+	"Service.cuttingWordsIn":  "none: it asks whether the sheet has Cutting Words, which no infusion gives",
 	"affectedSheets":          "none: it reads the keys of the sheets",
 	"characterUses":           "none: it reads the keys of the sheets",
 	"applyChoicePicksFor":     "none: it reads the choice engine's keys (option keys and the kept-out list) and only appends feature-choice keys and texts; Choices() derives a Build with no Infusions, and applyInfusions only adds item bonuses to AC, attacks and the spell attack, which none of these helpers read",
