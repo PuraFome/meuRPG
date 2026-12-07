@@ -10305,12 +10305,13 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
 /** A level 5 tiefling fighter (no spells of its own): the sheet shows only what the Infernal Legacy grants. Charisma 14 (+2 from the race). */
 const infernalFighter = { ...levelUpToren, name: 'Asmodea', raceKey: 'race:tiefling', race: 'Tiefling', level: 5, scores: { for: 16, des: 12, con: 15, int: 10, sab: 12, car: 14 } };
 
-/** The "Recursos" box and "Magias concedidas" of the Infernal Legacy on the player's sheet, with the Darkness use spent or whole. */
-async function expectInfernalSheet(p: Page, darknessSpent: boolean): Promise<void> {
+/** The "Recursos" box and "Magias concedidas" of the Infernal Legacy on the player's sheet, with the Darkness and Hellish Rebuke uses spent or whole. */
+async function expectInfernalSheet(p: Page, darknessSpent: boolean, rebukeSpent = false): Promise<void> {
   const resources = p.getByRole('region', { name: 'Recursos' });
   const rebukeUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' });
   const darknessUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Escuridão' });
-  await expect(rebukeUse).toContainText('1 de 1');
+  await expect(rebukeUse).toContainText(rebukeSpent ? '0 de 1' : '1 de 1');
+  await expect(rebukeUse).toContainText('Volta num descanso longo');
   await expect(darknessUse).toContainText(darknessSpent ? '0 de 1' : '1 de 1');
   await expect(darknessUse).toContainText('Volta num descanso longo');
   const granted = p.getByRole('region', { name: 'Magias concedidas' });
@@ -10398,7 +10399,6 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
     await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_darkness', used: 1 }] });
     await open(p, route);
     await expectInfernalSheet(p, true);
-    await expect(p.getByRole('region', { name: 'Recursos' }).getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' })).toContainText('1 de 1');
     await expectInfernalScreen(p, `Ficha, o Legado Infernal com a Escuridão gasta ${where}`, p.getByRole('region', { name: 'Recursos' }));
 
     await openSessionPage(p, campaignId);
@@ -10410,6 +10410,11 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
     await expectInfernalScreen(p, `Conjurar fora do combate, as magias do Legado Infernal ${where}`);
     await expectInfernalWay(p, sheet, 'Taumaturgia', 'À vontade', `Conjurar Taumaturgia pelo Legado Infernal ${where}`);
     await expectInfernalWay(p, sheet, 'Repreensão Infernal', '1 uso restante', `Conjurar Repreensão Infernal pelo Legado Infernal ${where}`);
+
+    await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_hellish_rebuke', used: 1 }] });
+    await open(p, route);
+    await expectInfernalSheet(p, true, true);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal com a Escuridão e a Repreensão Infernal gastas ${where}`, p.getByRole('region', { name: 'Recursos' }));
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
