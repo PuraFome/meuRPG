@@ -1030,7 +1030,8 @@ export type FullSheet = Message<"meurpg.characters.v1.FullSheet"> & {
 
   /**
    * A College of Lore bard's "Perguntar" setting for Cutting Words: on which rolls
-   * of an enemy the combat asks whether to use it. Unspecified is ONLY_ATTACKS.
+   * the combat asks whether to use it: the kinds apply to a roll of an enemy and, with
+   * cutting_words_allies on, to a roll of an ally. Unspecified is ONLY_ATTACKS.
    * A play setting: the owner and the master change it on a locked sheet with SetCuttingWords.
    *
    * @generated from field: meurpg.characters.v1.CuttingWordsAsk cutting_words_ask = 40;
@@ -9827,7 +9828,8 @@ export const CharacterService: GenService<{
    * what the maximum gained, none ends above a lower maximum, and ones never
    * set stay full.
    *
-   * A save keeps the stored cutting_words_allies: only SetCuttingWords writes it.
+   * A save keeps the stored cutting_words_allies. CreateCharacter stores the one it is sent;
+   * afterwards only SetCuttingWords writes it.
    *
    * Errors:
    *   - `invalid_argument`: revision is less than 1, the sheet's type does
@@ -9975,11 +9977,13 @@ export const CharacterService: GenService<{
    * keeps the revision.
    *
    * Errors:
-   *   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
-   *     a basic one or has no Cutting Words.
+   *   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
+   *     member), or `character_id` is not a valid ID.
+   *   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
    *   - `not_found`: the character does not exist, the caller may not see it, or the caller is
    *     neither its owner nor the master.
    *   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+   *   - `invalid_argument`: the sheet is a basic one or has no Cutting Words.
    *
    * @generated from rpc meurpg.characters.v1.CharacterService.SetCuttingWords
    */

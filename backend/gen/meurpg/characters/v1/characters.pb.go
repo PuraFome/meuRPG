@@ -3505,7 +3505,8 @@ type FullSheet struct {
 	// sheet stored before the field means.
 	CarriedKeys []string `protobuf:"bytes,35,rep,name=carried_keys,json=carriedKeys,proto3" json:"carried_keys,omitempty"`
 	// A College of Lore bard's "Perguntar" setting for Cutting Words: on which rolls
-	// of an enemy the combat asks whether to use it. Unspecified is ONLY_ATTACKS.
+	// the combat asks whether to use it: the kinds apply to a roll of an enemy and, with
+	// cutting_words_allies on, to a roll of an ally. Unspecified is ONLY_ATTACKS.
 	// A play setting: the owner and the master change it on a locked sheet with SetCuttingWords.
 	CuttingWordsAsk CuttingWordsAsk `protobuf:"varint,40,opt,name=cutting_words_ask,json=cuttingWordsAsk,proto3,enum=meurpg.characters.v1.CuttingWordsAsk" json:"cutting_words_ask,omitempty"`
 	// The switch "também nas jogadas de aliados" of Cutting Words: whether a roll of a creature of the

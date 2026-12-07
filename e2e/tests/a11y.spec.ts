@@ -10329,7 +10329,19 @@ async function openInfernalCastList(p: Page): Promise<Locator> {
   return sheet;
 }
 
-/** Judges a state of the Infernal Legacy (#966) like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as `966-<screen>-<width>-<scheme>.png`, with `region` (the sheet's "Recursos" box) scrolled to the top. */
+/** Scrolls `region` to the top of the viewport, just below the app's sticky header, and waits for the page to settle. */
+async function scrollBelowHeader(page: Page, region: Locator): Promise<void> {
+  await region.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  const header = await page.locator('header.app-bar').evaluate((el) => el.getBoundingClientRect().height);
+  await page.evaluate((by) => window.scrollBy(0, -by), header);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/**
+ * Judges a state of the Infernal Legacy (#966) like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as
+ * `966-<screen>-<width>-<scheme>.png`, with `region` (the sheet's "Recursos" box) just below the sticky header; at 390px it saves
+ * a second shot with "Magias concedidas" there, so the Darkness row is seen.
+ */
 async function expectInfernalScreen(page: Page, screen: string, region?: Locator): Promise<void> {
   await expectScreenPasses(page, screen);
   const dir = process.env.E2E_SHOTS_DIR;
@@ -10338,10 +10350,13 @@ async function expectInfernalScreen(page: Page, screen: string, region?: Locator
   }
   mkdirSync(dir, { recursive: true });
   if (region) {
-    await region.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await scrollBelowHeader(page, region);
   }
   await saveViewportShot(page, dir, '966', screen);
+  if (region && (page.viewportSize()?.width ?? 0) <= 390) {
+    await scrollBelowHeader(page, page.getByRole('region', { name: 'Magias concedidas' }));
+    await saveViewportShot(page, dir, '966', `${screen}, Magias concedidas`);
+  }
 }
 
 /** Picks a spell of the cast sheet's list, shows the way card of its grant with the uses text, and goes back to the list. */
@@ -10357,7 +10372,7 @@ async function expectInfernalWay(p: Page, sheet: Locator, spell: string, uses: s
 /**
  * The Infernal Legacy of a tiefling (#966), through the real stack: the sheet's "Recursos" box with one row for each use and
  * "Magias concedidas" with the three spells, then the same with the Darkness use spent, then the cast sheet outside a combat:
- * the list (Darkness off with its reason, as a fighter has no slot to cast it with) and the way card of Thaumaturgy and of
+ * the list (Darkness off with its reason: its use was spent and a fighter has no slot to cast it with) and the way card of Thaumaturgy and of
  * Hellish Rebuke ("À vontade", "1 uso restante"). The Darkness way card ("sem usos") cannot be reached: a spell with no way
  * that works is off in the list.
  */
@@ -10405,7 +10420,7 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
 }
 
 for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
-  test(`a11y: the Infernal Legacy rows and cast entries pass axe and layout in the ${colorScheme} theme at ${width}px`, { tag: ['@a11y', '@966'] }, async ({ browser }) => {
+  test(`a11y: as linhas do Legado Infernal e as entradas de conjuração passam no axe e no layout no tema ${colorScheme} a ${width}px`, { tag: ['@a11y', '@966'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanInfernalLegacyScreens(browser, colorScheme, width);
   });

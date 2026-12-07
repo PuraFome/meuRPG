@@ -95,7 +95,7 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 		}
 	}
 	out.Proficiency = d.ProficiencyBonus
-	out.LegacyResource, out.LegacyDC = infernalLegacyGrant(d)
+	out.LegacyResource, out.LegacyDC, out.LegacyLevel = infernalLegacyGrant(d)
 	return out
 }
 
@@ -131,13 +131,13 @@ const infernalLegacyTrait = "trait:infernal-legacy"
 // infernalLegacyGrant is the use and the save DC of the Hellish Rebuke the Infernal Legacy grants
 // (from the sheet's granted spells: the grant carries its level, its own use and its Charisma DC);
 // the use is "" when the character has no such grant.
-func infernalLegacyGrant(d rules.Derived) (resource string, dc int) {
+func infernalLegacyGrant(d rules.Derived) (resource string, dc, level int) {
 	for _, g := range d.GrantedSpells {
 		if g.Spell.Key == "spell:hellish-rebuke" && g.Source == infernalLegacyTrait && !g.AtWill {
-			return g.Resource, g.SaveDC
+			return g.Resource, g.SaveDC, g.CastLevel
 		}
 	}
-	return "", 0
+	return "", 0, 0
 }
 
 // cuttingAskText is the bard's "Perguntar" setting as the combat reads it.

@@ -322,7 +322,7 @@ func rebukePayment(k kit, req *playv1.AnswerReactionRequest) (level int32, racia
 		if k.legacyLeft() == 0 {
 			return 0, true, nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "the Infernal Legacy has no use left")
 		}
-		return reaction.InfernalLegacyLevel, true, nil, nil
+		return clamp32(k.st.LegacyLevel, 0, math.MaxInt32), true, nil, nil
 	}
 	sl, err := pickSlot(req.GetSlot(), k.slotsFor(spellHellishRebuke))
 	if err != nil {

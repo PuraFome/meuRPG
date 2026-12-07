@@ -316,6 +316,12 @@
   }
 }
 
+// A granted spell's "?" sits in its own column, so a long tag never runs under it.
+.granted .spell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .granted__list {
   margin: 0;
   padding: 0;

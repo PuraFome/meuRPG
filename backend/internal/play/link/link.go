@@ -742,10 +742,11 @@ type ReactionStats struct {
 	// spellcasting modifier.
 	CheckMod int
 	// LegacyResource is the resource key of the Hellish Rebuke the tiefling's trait grants
-	// (from level 3, once a long rest, as a 2nd-level spell), "" when it grants none; LegacyDC
-	// is the DC of that grant (Charisma).
+	// (from level 3, once a long rest), "" when it grants none; LegacyDC is the DC of that grant
+	// (Charisma) and LegacyLevel the level it casts the spell at.
 	LegacyResource string
 	LegacyDC       int
+	LegacyLevel    int
 	// UncannyDodge says the combatant has the rogue's Uncanny Dodge or the Hunter's pick of it.
 	UncannyDodge bool
 	// Deflect says it has Deflect Missiles; MonkLevel and DexMod are its numbers.

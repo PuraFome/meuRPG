@@ -21,9 +21,6 @@ const (
 	CounterspellLevel = 3
 	// HellishRebukeBaseLevel is the level Hellish Rebuke's 2d10 is written for, 1st.
 	HellishRebukeBaseLevel = 1
-	// InfernalLegacyLevel is the level the tiefling's trait casts Hellish Rebuke at
-	// (SRD, Infernal Legacy): 2nd.
-	InfernalLegacyLevel = 2
 	// ProtectionReachFt is how close the target of an attack must be to the shield-bearer
 	// for the Protection fighting style (SRD, Fighter): 5 ft.
 	ProtectionReachFt = 5

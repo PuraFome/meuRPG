@@ -365,7 +365,8 @@ type CharacterServiceClient interface {
 	// what the maximum gained, none ends above a lower maximum, and ones never
 	// set stay full.
 	//
-	// A save keeps the stored cutting_words_allies: only SetCuttingWords writes it.
+	// A save keeps the stored cutting_words_allies. CreateCharacter stores the one it is sent;
+	// afterwards only SetCuttingWords writes it.
 	//
 	// Errors:
 	//   - `invalid_argument`: revision is less than 1, the sheet's type does
@@ -473,11 +474,13 @@ type CharacterServiceClient interface {
 	// keeps the revision.
 	//
 	// Errors:
-	//   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
-	//     a basic one or has no Cutting Words.
+	//   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
+	//     member), or `character_id` is not a valid ID.
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
 	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
 	//     neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+	//   - `invalid_argument`: the sheet is a basic one or has no Cutting Words.
 	SetCuttingWords(context.Context, *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error)
 	// SetAttunement attunes the character to a magic item, or ends it (SRD 5.1, attunement).
 	// The owner needs the window a short or long rest opens (one attunement or ending for each
@@ -1793,7 +1796,8 @@ type CharacterServiceHandler interface {
 	// what the maximum gained, none ends above a lower maximum, and ones never
 	// set stay full.
 	//
-	// A save keeps the stored cutting_words_allies: only SetCuttingWords writes it.
+	// A save keeps the stored cutting_words_allies. CreateCharacter stores the one it is sent;
+	// afterwards only SetCuttingWords writes it.
 	//
 	// Errors:
 	//   - `invalid_argument`: revision is less than 1, the sheet's type does
@@ -1901,11 +1905,13 @@ type CharacterServiceHandler interface {
 	// keeps the revision.
 	//
 	// Errors:
-	//   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
-	//     a basic one or has no Cutting Words.
+	//   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
+	//     member), or `character_id` is not a valid ID.
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
 	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
 	//     neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+	//   - `invalid_argument`: the sheet is a basic one or has no Cutting Words.
 	SetCuttingWords(context.Context, *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error)
 	// SetAttunement attunes the character to a magic item, or ends it (SRD 5.1, attunement).
 	// The owner needs the window a short or long rest opens (one attunement or ending for each
