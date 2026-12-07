@@ -33,6 +33,9 @@ type allyPlan struct {
 	ask    charactersv1.CuttingWordsAsk
 	bard   [2]int32
 	goblin [2]int32
+	// pensCastsAcidArrow makes Pensantus a wizard of the 3rd level with Acid Arrow known and prepared: a spell attack cast
+	// from a slot, at the same +3 to hit as at the 1st level (the proficiency bonus is +2 at both).
+	pensCastsAcidArrow bool
 }
 
 // newAllyPlan is the usual placing: Brisa and the Goblin next to Toren and Pensantus.
@@ -61,7 +64,12 @@ func allyFight(t *testing.T, p allyPlan) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
-		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
+		if p.pensCastsAcidArrow {
+			a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 3, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt},
+				[]string{acidArrow}, []string{acidArrow})
+		} else {
+			a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
+		}
 		a.bri = allyBard(t, a, p.ask)
 	})
 	e := a.start(t, plan{
@@ -433,19 +441,21 @@ func TestCuttingWordsAnOpenWindowKeepsThePerguntarItOpenedWith(t *testing.T) {
 	}
 }
 
-// With the switch on, an ally's spell attack goes through the same rule as a weapon attack (SRD: any attack roll):
-// Pensantus's Fire Bolt at the Goblin (a ranged spell attack, d20 11, Intelligence 12 and proficiency: +3, a 14
-// against armor class 12) waits for the bard, and the die 6 makes it an 8, a miss.
+// With the switch on, an ally's spell attack cast from a slot goes through the same rule as a weapon attack (SRD: any
+// attack roll). It is the CastSpell path; an attack cantrip is rolled with RollAttack, the weapon attack's path.
+// Pensantus, a wizard of the 3rd level, casts Acid Arrow at the Goblin (a ranged spell attack, d20 11, Intelligence 12
+// and proficiency: +3, a 14 against armor class 12); the cast waits for the bard, and the die 6 makes it an 8, a miss.
 func TestCuttingWordsSwitchOnTakesTheDieOffAnAlliesSpellAttack(t *testing.T) {
 	t.Parallel()
 	p := newAllyPlan(charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ONLY_ATTACKS)
 	p.goblin = [2]int32{9, 3} // 25 ft from Pensantus: no hostile within 5 ft to give the ranged attack disadvantage
+	p.pensCastsAcidArrow = true
 	a, e := allyFight(t, p)
 	a.changeBrisa(t, a.bia, alliesSwitch(true))
 	e = a.passTo(t, e, "Pensantus")
-	held, err := a.cast(t, a.ana, e, "Pensantus", fireBolt, nil, a.at(t, "Goblin"), d20Face(11))
+	held, err := a.cast(t, a.ana, e, "Pensantus", acidArrow, slotOfLevel(2), a.at(t, "Goblin"), d20Face(11))
 	if err != nil {
-		t.Fatalf("CastSpell(fire bolt) error = %v", err)
+		t.Fatalf("CastSpell(acid arrow) error = %v", err)
 	}
 	w := a.cutWindowOfBrisa(t)
 	if held.GetCast() != nil || w == nil || w.GetCuttingWords().GetRollKind() != playv1.ReactionRollKind_REACTION_ROLL_KIND_ATTACK {
