@@ -176,9 +176,11 @@ type spellSheet struct {
 	casters []caster
 
 	// granted are the spells an effect or a pick gives (a note's spells, a table
-	// race trait's cantrip); they count against none of the class's numbers, and
-	// a typed copy of a note's spell is exempt too. A granted_spell grant's spell
-	// is never in it, so its typed copy counts against the class.
+	// race trait's cantrip, a picked spell such as the Pact of the Tome's cantrips);
+	// they count against none of the class's numbers, and a typed copy of one of them
+	// is exempt too. A granted_spell grant puts nothing in it: its spell is in it only
+	// when a note or a pick gives the same spell (a tiefling warlock with the Tome who
+	// picks Thaumaturgy), and otherwise its typed copy counts against the class.
 	granted map[string]bool
 	// extraCantrips are the cantrips effects let the character choose from
 	// another list (the high elf's wizard cantrip), from extraCantripLists.

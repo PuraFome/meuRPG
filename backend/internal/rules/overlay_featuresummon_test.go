@@ -293,7 +293,8 @@ func TestTheSpellOfAFeatureSummonReadsAsAnUnknownKeyInEveryListOfASheet(t *testi
 
 // No granted_spell exempts a typed key. The rows assert that the holder of a summon who types its hidden key gets
 // the unknown-key issue, and that a tiefling who types Thaumaturgy, Hellish Rebuke or Darkness gets the off-list
-// issue, below a level its grant covers and at one.
+// issue: Hellish Rebuke at tiefling 2, below the level its grant covers, and the three spells at tiefling 5, at the
+// level their grants cover.
 func TestNoGrantedSpellExemptsATypedKey(t *testing.T) {
 	t.Parallel()
 	c := withOverlayOn(t, loadForTest(t), featureSummonOverlay(nil))
