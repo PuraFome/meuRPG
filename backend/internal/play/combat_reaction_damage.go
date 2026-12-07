@@ -47,7 +47,7 @@ func (s *Service) cuttingWindows(ctx context.Context, c *combatTx, cs []playdb.C
 	return specs, nil
 }
 
-// allyWithoutCuttingWords says r is of the roller's side and its stats alone (no kit) do not show the switch for allies on.
+// allyWithoutCuttingWords: r is of the roller's side and its stats alone (no kit) show no switch on; cuttingWindowOf's side test, early.
 func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, roller playdb.Combatant) bool {
 	if r.Side != roller.Side || isCreature(r) {
 		return false
@@ -57,7 +57,7 @@ func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, r
 }
 
 // cuttingWindowOf is the Cutting Words window one bard opens for the roll, if it opens one: a bard
-// of the roller's own side opens it only with its switch on.
+// of the roller's own side opens it only with its switch on (allyWithoutCuttingWords: keep both tests in step).
 func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, roller playdb.Combatant, roll string, base windowTrigger) (windowSpec, bool, error) {
 	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, r)
 	if err != nil {

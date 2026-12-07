@@ -27,7 +27,7 @@ func (r *turnOptionsRoster) CombatTurnOptions(ctx context.Context, tx pgx.Tx, ca
 // A roll loads no kit (turn options, vitals) for a combatant of the roller's own side whose reaction stats do not show
 // Cutting Words with the switch for allies on: its stats are read alone first. With the old order, kitOf ran for every
 // ally and read each one's turn options.
-func TestARollReadsNoTurnOptionsOfAnAllyWithoutCuttingWordsForAllies(t *testing.T) {
+func TestCuttingWindowsReadNoTurnOptionsOfAnAllyWithoutCuttingWordsForAllies(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.start(t, plan{
