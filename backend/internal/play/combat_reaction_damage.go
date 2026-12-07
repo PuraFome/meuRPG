@@ -33,7 +33,7 @@ import (
 func (s *Service) cuttingWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, roller playdb.Combatant, roll string, base windowTrigger) ([]windowSpec, error) {
 	var specs []windowSpec
 	for _, r := range cs {
-		if r.ID == roller.ID || r.Defeated {
+		if r.ID == roller.ID || r.Defeated || s.allyWithoutCuttingWords(ctx, c, r, roller) { // the stats alone, before any kit
 			continue
 		}
 		spec, ok, err := s.cuttingWindowOf(ctx, c, cs, r, roller, roll, base)
@@ -59,9 +59,6 @@ func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, r
 // cuttingWindowOf is the Cutting Words window one bard opens for the roll, if it opens one: a bard
 // of the roller's own side opens it only with its switch on.
 func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, roller playdb.Combatant, roll string, base windowTrigger) (windowSpec, bool, error) {
-	if s.allyWithoutCuttingWords(ctx, c, r, roller) {
-		return windowSpec{}, false, nil
-	}
 	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, r)
 	if err != nil {
 		return windowSpec{}, false, err
