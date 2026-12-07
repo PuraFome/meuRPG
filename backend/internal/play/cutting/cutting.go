@@ -39,6 +39,17 @@ func (b Bard) Asks() bool {
 	return b.MayCut() && b.UsesLeft > 0
 }
 
+// AsksRoll says the bard's "Perguntar" setting asks for this kind of roll ("attack" or another).
+func AsksRoll(ask, roll string) bool {
+	switch ask {
+	case "never":
+		return false
+	case "all":
+		return true
+	}
+	return roll == "attack" // "attacks", the default
+}
+
 // Die is the size of the bard's die at the bard level (the Bardic Inspiration die).
 func Die(bardLevel int) int { return reaction.CuttingWordsDie(bardLevel) }
 

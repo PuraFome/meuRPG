@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -46,14 +47,26 @@ func (s *Service) cuttingWindows(ctx context.Context, c *combatTx, cs []playdb.C
 	return specs, nil
 }
 
+// allyWithoutCuttingWords says r is of the roller's side and its stats alone (no kit) do not show the switch for allies on.
+func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, roller playdb.Combatant) bool {
+	if r.Side != roller.Side || isCreature(r) {
+		return false
+	}
+	st, err := s.roster.ReactionStats(ctx, c.tx, c.session.CampaignID, r.CharacterID)
+	return err == nil && !(st.CuttingWords && st.CuttingAllies)
+}
+
 // cuttingWindowOf is the Cutting Words window one bard opens for the roll, if it opens one: a bard
 // of the roller's own side opens it only with its switch on.
 func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, r, roller playdb.Combatant, roll string, base windowTrigger) (windowSpec, bool, error) {
+	if s.allyWithoutCuttingWords(ctx, c, r, roller) {
+		return windowSpec{}, false, nil
+	}
 	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, r)
 	if err != nil {
 		return windowSpec{}, false, err
 	}
-	if !ok || !k.st.CuttingWords || (r.Side == roller.Side && !k.st.CuttingAllies) || !k.canReact() || k.resourceLeft(resBardic) == 0 || !cuttingAsks(k.st.CuttingAsk, roll) {
+	if !ok || !k.st.CuttingWords || (r.Side == roller.Side && !k.st.CuttingAllies) || !k.canReact() || k.resourceLeft(resBardic) == 0 || !cutting.AsksRoll(k.st.CuttingAsk, roll) {
 		return windowSpec{}, false, nil
 	}
 	dist, sees, err := s.reactorSees(ctx, c, cs, r, roller)
@@ -69,17 +82,6 @@ func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.
 	t := base
 	t.Roll, t.Distance = roll, dist
 	return windowSpec{kind: reaction.CuttingWords, reactor: &r, trigger: t}, true, nil
-}
-
-// cuttingAsks says the bard's "Perguntar" setting asks for this kind of roll.
-func cuttingAsks(ask, roll string) bool {
-	switch ask {
-	case "never":
-		return false
-	case "all":
-		return true
-	}
-	return roll == "attack" // "attacks", the default
 }
 
 // holdAttackRoll holds an attack roll that Cutting Words can change: nothing is rolled
