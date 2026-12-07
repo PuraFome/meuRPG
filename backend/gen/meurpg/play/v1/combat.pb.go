@@ -25969,7 +25969,8 @@ type SlotEffect struct {
 	NoCheck bool `protobuf:"varint,2,opt,name=no_check,json=noCheck,proto3" json:"no_check,omitempty"`
 	// The DC of the check when there is one (10 + the spell's level).
 	CheckDc int32 `protobuf:"varint,3,opt,name=check_dc,json=checkDc,proto3" json:"check_dc,omitempty"`
-	// The reactor's bonus on the check.
+	// The reactor's bonus on the check: its ability check bonus for its spellcasting ability, Jack of All Trades
+	// included; a stat block's spellcasting modifier.
 	CheckBonus    int32 `protobuf:"varint,4,opt,name=check_bonus,json=checkBonus,proto3" json:"check_bonus,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
