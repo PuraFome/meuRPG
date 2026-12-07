@@ -28,13 +28,14 @@ func alliesSwitch(on bool) cuttingSettings { return cuttingSettings{Allies: prot
 // askSetting is cuttingSettings that set only "Perguntar".
 func askSetting(ask charactersv1.CuttingWordsAsk) cuttingSettings { return cuttingSettings{Ask: &ask} }
 
-// changeCuttingSettings has u change the Cutting Words play settings of the combatant labeled bard, in the
-// campaign of a, while its combat runs and the character's sheet is locked (the session is open).
+// changeCuttingSettings has u change the Cutting Words play settings of the bard of a (Brisa, a.bri: its one
+// caller, changeBrisa, passes her label, which the call does not need), in the campaign of a, while its combat
+// runs and the character's sheet is locked (the session is open).
 // It must do what the owning player's and the master's own control of the bard's reactions does, and
 // nothing else: the owning player and the master succeed (returning nil), any other user is refused (a
 // non-nil error) and changes nothing. The change applies to the next roll that opens a window; a window
 // that is already open keeps the settings it opened with.
-func changeCuttingSettings(t *testing.T, a *armed, u *user, bard string, s cuttingSettings) error {
+func changeCuttingSettings(t *testing.T, a *armed, u *user, _ string, s cuttingSettings) error {
 	t.Helper()
 	_, err := u.characters.SetCuttingWords(t.Context(), connect.NewRequest(&charactersv1.SetCuttingWordsRequest{CampaignId: a.campaignID, CharacterId: a.bri.GetId(), Ask: s.Ask, Allies: s.Allies}))
 	return err
