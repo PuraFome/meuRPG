@@ -10414,7 +10414,7 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
     await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_hellish_rebuke', used: 1 }] });
     await open(p, route);
     await expectInfernalSheet(p, true, true);
-    await expectInfernalScreen(p, `Ficha, o Legado Infernal com a Escuridão e a Repreensão Infernal gastas ${where}`, p.getByRole('region', { name: 'Recursos' }));
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal todo gasto ${where}`, p.getByRole('region', { name: 'Recursos' }));
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
