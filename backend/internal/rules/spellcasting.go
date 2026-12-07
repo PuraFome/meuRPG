@@ -247,9 +247,9 @@ func (s *spellSheet) onClassList(sp *srd51.Spell) bool {
 	return false
 }
 
-// replacedNoteSpells are the sources (GrantedSpell.Source) whose granted_spell grants replaced a note's `spells` on
-// main: a note's spells were exempt from the class numbers and lists, so these grants keep it. Every other
-// granted_spell (a table feature, a feat) is not exempt, as on main.
+// replacedNoteSpells are the sources (GrantedSpell.Source) whose granted_spell grants replaced a note's `spells`
+// (#966): a note's spells are exempt from the class numbers and lists, so these grants keep that. Every other
+// granted_spell (a table feature, a feat) exempts nothing.
 var replacedNoteSpells = map[string]bool{"trait:infernal-legacy": true}
 
 // collectGranted reads what effects add: the spells of a note and of the granted_spell grants that replaced a note's
