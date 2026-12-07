@@ -144,7 +144,7 @@ func shMovedReads(with, bare shSnap) []string {
 // has one feat, so no valid sheet lists two. These stay in the order of the sheet, because Derive reads the order: the
 // classes, the feature choices (a pick cap reads them in order), the magic items (the order reaches Derive through
 // activeItemKeys, which adds the items' effects in the order of the sheet) and the known spells (addKnown spends a
-// Magical Secret on each off-list spell it meets, so a tiefling bard 10 who lists spell:darkness first is
+// Magical Secret on each off-list spell it meets, so a bard 10 who lists an off-list spell first is
 // refused a spell that one who lists it last is not).
 func shNormalize(b Build) Build {
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)

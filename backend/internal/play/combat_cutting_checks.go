@@ -51,8 +51,8 @@ func (s *Service) holdCheck(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return actionEvent{}, false, err
 	}
-	// "Sempre": a player's check against the enemy waits for the master's check also when no bard
-	// could cut it, so the pause tells the table nothing about a bard (RN-10).
+	// "Sempre": the master's check comes unless a bard of the other side could cut the roll, so the
+	// pause tells the table nothing about a bard (RN-10).
 	if noOtherSideWindow(specs, roller) && c.rules.EnemyReactionsAlways && playerChecksAgainstEnemy(cs, roller, target) {
 		base.Roll = "test"
 		specs = append(specs, windowSpec{kind: reaction.MasterCheck, trigger: base})
