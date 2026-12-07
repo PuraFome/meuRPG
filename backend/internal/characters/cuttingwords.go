@@ -34,7 +34,7 @@ func (s *Service) SetCuttingWords(
 	if req.Msg.Ask == nil && req.Msg.Allies == nil {
 		return nil, invalidArgument(fieldErr("ask", "or allies is required"))
 	}
-	if req.Msg.Ask != nil && req.Msg.GetAsk() == charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_UNSPECIFIED {
+	if req.Msg.Ask != nil && !knownCuttingWordsAsk(req.Msg.GetAsk()) {
 		return nil, invalidArgument(fieldErr("ask", "must be one of the settings"))
 	}
 	var revision int32
@@ -48,6 +48,13 @@ func (s *Service) SetCuttingWords(
 	}
 	logging.Event(ctx, s.logger, "character.cutting_words", slog.String("character_id", id), slog.Bool("by_master", isMaster(m)))
 	return connect.NewResponse(&charactersv1.SetCuttingWordsResponse{Revision: revision}), nil
+}
+
+// knownCuttingWordsAsk says the ask is one of the settings: a number the enum does not name (99) is no setting, as
+// UNSPECIFIED is none.
+func knownCuttingWordsAsk(a charactersv1.CuttingWordsAsk) bool {
+	_, named := charactersv1.CuttingWordsAsk_name[int32(a)]
+	return named && a != charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_UNSPECIFIED
 }
 
 // cuttingWordsIn is the transaction of SetCuttingWords: the character locked, the sheet checked to be a full one with

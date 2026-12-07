@@ -36,6 +36,7 @@ func TestSetCuttingWordsRefusals(t *testing.T) {
 	dead := master.markDead(t, dying.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Morta", loreBardSheet()))
 	unspecified := charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_UNSPECIFIED
 	all := charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL
+	unnamed := charactersv1.CuttingWordsAsk(99)
 	cases := []struct {
 		name      string
 		character string
@@ -45,6 +46,7 @@ func TestSetCuttingWordsRefusals(t *testing.T) {
 	}{
 		{"neither field", bard.GetId(), nil, nil, connect.CodeInvalidArgument},
 		{"an unspecified ask", bard.GetId(), &unspecified, nil, connect.CodeInvalidArgument},
+		{"an ask no setting names", bard.GetId(), &unnamed, nil, connect.CodeInvalidArgument},
 		{"a sheet without Cutting Words", fighter.GetId(), &all, nil, connect.CodeInvalidArgument},
 		{"a basic sheet", basic.GetId(), nil, proto.Bool(true), connect.CodeInvalidArgument},
 		{"a dead character", dead.GetId(), nil, proto.Bool(true), connect.CodeFailedPrecondition},
