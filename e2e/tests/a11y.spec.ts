@@ -10297,6 +10297,100 @@ for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
   });
 }
 
+/** A level 5 tiefling fighter (no spells of its own): the sheet shows only what the Infernal Legacy grants. Charisma 14 (+2 from the race). */
+const infernalFighter = { ...levelUpToren, name: 'Asmodea', raceKey: 'race:tiefling', race: 'Tiefling', level: 5, scores: { for: 16, des: 12, con: 15, int: 10, sab: 12, car: 14 } };
+
+/** The "Recursos" box and "Magias concedidas" of the Infernal Legacy on the player's sheet, with the Darkness use spent or whole. */
+async function expectInfernalSheet(p: Page, darknessSpent: boolean): Promise<void> {
+  const resources = p.getByRole('region', { name: 'Recursos' });
+  const rebukeUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' });
+  const darknessUse = resources.getByRole('listitem').filter({ hasText: 'Legado Infernal: Escuridão' });
+  await expect(rebukeUse).toContainText('1 de 1');
+  await expect(darknessUse).toContainText(darknessSpent ? '0 de 1' : '1 de 1');
+  await expect(darknessUse).toContainText('Volta num descanso longo');
+  const granted = p.getByRole('region', { name: 'Magias concedidas' });
+  const rowOf = (spell: string) => granted.getByRole('listitem').filter({ hasText: spell });
+  await expect(rowOf('Taumaturgia').getByText('À vontade', { exact: true })).toBeVisible();
+  await expect(rowOf('Repreensão Infernal').getByText('Gasta um uso de Legado Infernal: Repreensão Infernal', { exact: true })).toBeVisible();
+  await expect(rowOf('Escuridão').getByText('Gasta um uso de Legado Infernal: Escuridão', { exact: true })).toBeVisible();
+}
+
+/** Opens "Conjurar fora do combate" on the player's sheet of the session and waits for the list of spells. */
+async function openInfernalCastList(p: Page): Promise<Locator> {
+  await openSheetTab(p);
+  await p.getByRole('button', { name: 'Conjurar fora do combate', exact: true }).click();
+  const sheet = castSheet(p);
+  await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
+  return sheet;
+}
+
+/** Picks a spell of the cast sheet's list, shows the way card of its grant with the uses text, and goes back to the list. */
+async function expectInfernalWay(p: Page, sheet: Locator, spell: string, uses: string, screen: string): Promise<void> {
+  await choiceCard(sheet, spell).click();
+  await expect(sheet.locator('.frame__title')).toHaveText(spell);
+  await expect(choiceCard(sheet, 'Legado Infernal')).toContainText(uses);
+  await expectScreenPasses(p, screen);
+  await sheet.getByRole('button', { name: 'Outra magia' }).click();
+  await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
+}
+
+/**
+ * The Infernal Legacy of a tiefling (#966), through the real stack: the sheet's "Recursos" box with one row for each use and
+ * "Magias concedidas" with the three spells, then the same with the Darkness use spent, then the cast sheet outside a combat:
+ * the list (Darkness off with its reason, as a fighter has no slot to cast it with) and the way card of Thaumaturgy and of
+ * Hellish Rebuke ("À vontade", "1 uso restante"). The Darkness way card ("sem usos") cannot be reached: a spell with no way
+ * that works is off in the list.
+ */
+async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: width <= 390 ? 700 : 900 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade legado infernal ${Date.now()}`, { build: infernalFighter, milestone: false });
+    campaignId = table.campaignId;
+    const route = `/campaigns/${campaignId}/characters/${table.characterId}`;
+
+    await open(p, route);
+    await expectInfernalSheet(p, false);
+    await expectScreenPasses(p, `Ficha, o Legado Infernal inteiro ${where}`);
+
+    await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_darkness', used: 1 }] });
+    await open(p, route);
+    await expectInfernalSheet(p, true);
+    await expect(p.getByRole('region', { name: 'Recursos' }).getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' })).toContainText('1 de 1');
+    await expectScreenPasses(p, `Ficha, o Legado Infernal com a Escuridão gasta ${where}`);
+
+    await openSessionPage(p, campaignId);
+    const sheet = await openInfernalCastList(p);
+    await expect(sheet.getByRole('radio', { name: /^Taumaturgia/ })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: /^Repreensão Infernal/ })).toBeEnabled();
+    await expect(sheet.getByRole('radio', { name: /^Escuridão/ })).toBeDisabled();
+    await expect(sheet.getByText('Sem espaço de magia nem usos livres.')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar fora do combate, as magias do Legado Infernal ${where}`);
+    await expectInfernalWay(p, sheet, 'Taumaturgia', 'À vontade', `Conjurar Taumaturgia pelo Legado Infernal ${where}`);
+    await expectInfernalWay(p, sheet, 'Repreensão Infernal', '1 uso restante', `Conjurar Repreensão Infernal pelo Legado Infernal ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`a11y: the Infernal Legacy rows and cast entries pass axe and layout in the ${colorScheme} theme at ${width}px`, { tag: ['@a11y', '@966'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanInfernalLegacyScreens(browser, colorScheme, width);
+  });
+}
+
 /**
  * The ammunition on the attack row (#563), through the real stack: the bow with no kind counted (no tag), counted with 7 (a tag),
  * at 3 (warning), at 0 (dashed tag, "Atacar" off with the reason) and the improvised melee row, which stays open and never carries
