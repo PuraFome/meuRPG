@@ -291,10 +291,10 @@ func TestTheSpellOfAFeatureSummonReadsAsAnUnknownKeyInEveryListOfASheet(t *testi
 	}
 }
 
-// A granted spell marks its key as granted only when the grant applies to the sheet and is not a feature's summon: a
-// holder of the feature typing the hidden key, or a tiefling below level 3 typing Hellish Rebuke, still gets the issue
-// of a key the sheet does not have.
-func TestAGrantedSpellExemptsATypedKeyOnlyWhenItAppliesAndIsNotASummon(t *testing.T) {
+// Only the Infernal Legacy's grants exempt a typed key (they replaced a note's spells, which did): a holder of a
+// feature typing its hidden summon key, or a tiefling below level 3 typing Hellish Rebuke, still gets the issue of a key
+// the sheet does not have.
+func TestOnlyTheInfernalLegacysGrantsExemptATypedKeyAndOnlyWhenTheyApply(t *testing.T) {
 	t.Parallel()
 	c := withOverlayOn(t, loadForTest(t), featureSummonOverlay(nil))
 	holder := Build{
