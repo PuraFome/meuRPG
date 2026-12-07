@@ -29,6 +29,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {},
@@ -75,6 +76,7 @@
     "CuttingWords": true,
     "BardLevel": 1,
     "CuttingAsk": "all",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -114,6 +116,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {},

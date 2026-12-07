@@ -29,6 +29,7 @@
     "CuttingWords": true,
     "BardLevel": 3,
     "CuttingAsk": "never",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -67,6 +68,7 @@
     "CuttingWords": true,
     "BardLevel": 3,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -105,6 +107,7 @@
     "CuttingWords": true,
     "BardLevel": 3,
     "CuttingAsk": "all",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -143,6 +146,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -181,6 +185,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {},
@@ -217,6 +222,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": true,
     "ResourceMax": null,
@@ -253,6 +259,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -292,6 +299,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {},
@@ -339,6 +347,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
@@ -394,6 +403,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": true,
     "ResourceMax": null,
@@ -430,6 +440,7 @@
     "CuttingWords": false,
     "BardLevel": 0,
     "CuttingAsk": "attacks",
+    "CuttingAllies": false,
     "CharmImmune": false,
     "StatBlock": false,
     "ResourceMax": {
