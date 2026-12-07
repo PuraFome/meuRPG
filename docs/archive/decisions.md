@@ -459,6 +459,10 @@ These decisions used to open and close the roadmap page.
 ### Product: rules RN-31 to RN-44
 
 - **RN-31** — The Ready tie inside a shared turn (a readier tied with its trigger acts until its own part ends, so its Ready waits) was decided by Vinicius on 14/11/2026 for #582.
+- **RN-31 (Cutting Words on an ally's roll)** — Decided for #1126 on the SRD reading that any creature can be cut.
+  The table asks the bard on an ally's roll only with the switch "também nas jogadas de aliados" on, off by default, to keep the table moving.
+  "Perguntar" and the switch are play settings: the owner and the master change them on a locked sheet, and the change applies to the next roll.
+  The control in the combat view is #1524.
 - **RN-31 (hidden creatures stay unoffered)** — Feather Fall's window, Misty Step onto a mount and Revivify's target leave out a creature hidden from the players, since offering it would reveal it. Kept under the standing rule of 24/11/2026 (question 130), named on Vinicius's status page log 24/11/2026.
 - **RN-34 (dragging on a map)** — A drag on a map needs a free square behind the grappler; the SRD says nothing of squares. Kept under the standing rule; Vinicius decided 24/11/2026 (question 130).
 - **RN-37 (Wall of Fire's line on a map)** — Wall of Fire's straight wall is placed in eight directions, as area shapes are; the SRD says nothing of squares. Kept under the standing rule of 24/11/2026 (question 130), named on Vinicius's status page log 24/11/2026.

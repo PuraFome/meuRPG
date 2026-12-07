@@ -72,7 +72,7 @@ func creatureReactionStats(content *rules.Content, monsterKey string) link.React
 
 // fullReactionStats reads a full sheet's reactions from what the rules derived.
 func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.ReactionStats {
-	out := link.ReactionStats{CuttingAsk: cuttingAskText(full.GetCuttingWordsAsk())}
+	out := link.ReactionStats{CuttingAsk: cuttingAskText(full.GetCuttingWordsAsk()), CuttingAllies: full.GetCuttingWordsAllies()}
 	reactionSpellcasting(&out, d)
 	for _, f := range d.Features {
 		switch f.Key {

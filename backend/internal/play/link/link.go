@@ -764,6 +764,8 @@ type ReactionStats struct {
 	CuttingWords bool
 	BardLevel    int
 	CuttingAsk   string
+	// CuttingAllies is the bard's switch "também nas jogadas de aliados": a roll of its own side opens the window too.
+	CuttingAllies bool
 	// CharmImmune says the stat block is immune to being charmed (Cutting Words
 	// does nothing to it).
 	CharmImmune bool

@@ -155,6 +155,7 @@ func TestEveryMethodNeedsASession(t *testing.T) {
 	_, calls["UpdateCharacter"] = c.UpdateCharacter(ctx, connect.NewRequest(&charactersv1.UpdateCharacterRequest{CampaignId: id, CharacterId: id}))
 	_, calls["UpdateCharacterStory"] = c.UpdateCharacterStory(ctx, connect.NewRequest(&charactersv1.UpdateCharacterStoryRequest{CampaignId: id, CharacterId: id}))
 	_, calls["SetDailyChoice"] = c.SetDailyChoice(ctx, connect.NewRequest(&charactersv1.SetDailyChoiceRequest{CampaignId: id, CharacterId: id}))
+	_, calls["SetCuttingWords"] = c.SetCuttingWords(ctx, connect.NewRequest(&charactersv1.SetCuttingWordsRequest{CampaignId: id, CharacterId: id}))
 	_, calls["SetEquipped"] = c.SetEquipped(ctx, connect.NewRequest(&charactersv1.SetEquippedRequest{CampaignId: id, CharacterId: id}))
 	_, calls["SetAttunement"] = c.SetAttunement(ctx, connect.NewRequest(&charactersv1.SetAttunementRequest{CampaignId: id, CharacterId: id}))
 	_, calls["SetStoryEditing"] = c.SetStoryEditing(ctx, connect.NewRequest(&charactersv1.SetStoryEditingRequest{CampaignId: id, CharacterId: id}))

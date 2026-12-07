@@ -368,6 +368,21 @@ service CharacterService {
   //   - `failed_precondition`: the character is dead.
   rpc SetDailyChoice(SetDailyChoiceRequest) returns (SetDailyChoiceResponse);
 
+  // SetCuttingWords changes the Cutting Words play settings of a College of Lore bard: "Perguntar"
+  // (`ask`) and "também nas jogadas de aliados" (`allies`). A field left unset stays as it is.
+  // The owner and the master may do it on a locked sheet and in a running combat: they are play
+  // settings, not an edit. The change applies to the next roll that opens a window; a window that is
+  // open keeps what it opened with. The settings last past the combat. A request that changes nothing
+  // keeps the revision.
+  //
+  // Errors:
+  //   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
+  //     a basic one or has no Cutting Words.
+  //   - `not_found`: the character does not exist, the caller may not see it, or the caller is
+  //     neither its owner nor the master.
+  //   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+  rpc SetCuttingWords(SetCuttingWordsRequest) returns (SetCuttingWordsResponse);
+
   // SetAttunement attunes the character to a magic item, or ends it (SRD 5.1, attunement).
   // The owner needs the window a short or long rest opens (one attunement or ending for each
   // window); the master needs none and may attune past a restriction. At most three items,
@@ -1623,7 +1638,13 @@ message FullSheet {
   repeated string carried_keys = 35;
   // A College of Lore bard's "Perguntar" setting for Cutting Words: on which rolls
   // of an enemy the combat asks whether to use it. Unspecified is ONLY_ATTACKS.
+  // A play setting: the owner and the master change it on a locked sheet with SetCuttingWords.
   CuttingWordsAsk cutting_words_ask = 40;
+  // The switch "também nas jogadas de aliados" of Cutting Words: whether a roll of a creature of the
+  // bard's own side, other than the bard, opens the window too, for the kinds of roll "Perguntar" picks.
+  // False by default. A play setting: the owner and the master change it on a locked sheet with
+  // SetCuttingWords, and a save of the sheet keeps the stored value.
+  bool cutting_words_allies = 49;
   // The size the player picked among the ones the race offers (Race.sizes: "Small" or
   // "Medium"); empty is the race's own size. A size the race does not offer is an issue
   // of the sheet (`race_size`), and the race's own counts.
@@ -2522,6 +2543,21 @@ message SetDailyChoiceRequest {
 
 // SetDailyChoiceResponse returns the sheet's revision after the call.
 message SetDailyChoiceResponse {
+  int32 revision = 1;
+}
+
+// SetCuttingWordsRequest changes the Cutting Words settings of one character.
+message SetCuttingWordsRequest {
+  string campaign_id = 1;
+  string character_id = 2;
+  // The "Perguntar" setting. Unset leaves it; UNSPECIFIED is refused.
+  optional CuttingWordsAsk ask = 3;
+  // The switch "também nas jogadas de aliados". Unset leaves it.
+  optional bool allies = 4;
+}
+
+// SetCuttingWordsResponse returns the sheet's revision after the call.
+message SetCuttingWordsResponse {
   int32 revision = 1;
 }
 

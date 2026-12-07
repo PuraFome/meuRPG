@@ -23,15 +23,16 @@ import (
 // the reactor decides with the number it would take (never an NPC's total, RN-20), and
 // the replay lands that very roll with what the answers changed.
 
-// cuttingWindows lists the Cutting Words windows an enemy's roll opens (SRD,
-// College of Lore): each bard of the other side that sees the roller within 60 feet,
-// has its reaction and a use of Bardic Inspiration, and whose "Perguntar" setting asks
-// for this kind of roll, and whose roller can be cut (it hears the bard and is not
-// immune to charm: the server never opens a window that would only say "sem efeito").
+// cuttingWindows lists the Cutting Words windows a roll opens (SRD, College of Lore): each
+// bard, other than the roller, that sees the roller within 60 feet, has its reaction and a use
+// of Bardic Inspiration, and whose "Perguntar" setting asks for this kind of roll. A bard of the
+// roller's own side counts only with its switch "também nas jogadas de aliados" on. The roller
+// can be cut (it hears the bard and is not immune to charm: the server never opens a window that
+// would only say "sem efeito").
 func (s *Service) cuttingWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, roller playdb.Combatant, roll string, base windowTrigger) ([]windowSpec, error) {
 	var specs []windowSpec
 	for _, r := range cs {
-		if r.ID == roller.ID || r.Side == roller.Side || r.Defeated {
+		if r.ID == roller.ID || r.Defeated {
 			continue
 		}
 		spec, ok, err := s.cuttingWindowOf(ctx, c, cs, r, roller, roll, base)
@@ -52,7 +53,7 @@ func (s *Service) cuttingWindowOf(ctx context.Context, c *combatTx, cs []playdb.
 	if err != nil {
 		return windowSpec{}, false, err
 	}
-	if !ok || !k.st.CuttingWords || !k.canReact() || k.resourceLeft(resBardic) == 0 || !cuttingAsks(k.st.CuttingAsk, roll) {
+	if !ok || !k.st.CuttingWords || (r.Side == roller.Side && !k.st.CuttingAllies) || !k.canReact() || k.resourceLeft(resBardic) == 0 || !cuttingAsks(k.st.CuttingAsk, roll) {
 		return windowSpec{}, false, nil
 	}
 	dist, sees, err := s.reactorSees(ctx, c, cs, r, roller)

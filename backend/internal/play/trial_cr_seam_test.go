@@ -3,6 +3,7 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -35,8 +36,6 @@ func askSetting(ask charactersv1.CuttingWordsAsk) cuttingSettings { return cutti
 // that is already open keeps the settings it opened with.
 func changeCuttingSettings(t *testing.T, a *armed, u *user, bard string, s cuttingSettings) error {
 	t.Helper()
-	_, _, _, _ = a, u, bard, s
-	t.Fatalf("seam: the fix must add the way the owning player (and the master) change the Cutting Words settings " +
-		"\"Perguntar\" and \"também nas jogadas de aliados\" of a bard in a running combat on a locked sheet; fill changeCuttingSettings with that call")
-	return nil
+	_, err := u.characters.SetCuttingWords(t.Context(), connect.NewRequest(&charactersv1.SetCuttingWordsRequest{CampaignId: a.campaignID, CharacterId: a.bri.GetId(), Ask: s.Ask, Allies: s.Allies}))
+	return err
 }

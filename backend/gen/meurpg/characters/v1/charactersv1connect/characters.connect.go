@@ -83,6 +83,9 @@ const (
 	// CharacterServiceSetDailyChoiceProcedure is the fully-qualified name of the CharacterService's
 	// SetDailyChoice RPC.
 	CharacterServiceSetDailyChoiceProcedure = "/meurpg.characters.v1.CharacterService/SetDailyChoice"
+	// CharacterServiceSetCuttingWordsProcedure is the fully-qualified name of the CharacterService's
+	// SetCuttingWords RPC.
+	CharacterServiceSetCuttingWordsProcedure = "/meurpg.characters.v1.CharacterService/SetCuttingWords"
 	// CharacterServiceSetAttunementProcedure is the fully-qualified name of the CharacterService's
 	// SetAttunement RPC.
 	CharacterServiceSetAttunementProcedure = "/meurpg.characters.v1.CharacterService/SetAttunement"
@@ -460,6 +463,20 @@ type CharacterServiceClient interface {
 	//   - `not_found`: the character does not exist, or the caller is neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead.
 	SetDailyChoice(context.Context, *connect.Request[v1.SetDailyChoiceRequest]) (*connect.Response[v1.SetDailyChoiceResponse], error)
+	// SetCuttingWords changes the Cutting Words play settings of a College of Lore bard: "Perguntar"
+	// (`ask`) and "também nas jogadas de aliados" (`allies`). A field left unset stays as it is.
+	// The owner and the master may do it on a locked sheet and in a running combat: they are play
+	// settings, not an edit. The change applies to the next roll that opens a window; a window that is
+	// open keeps what it opened with. The settings last past the combat. A request that changes nothing
+	// keeps the revision.
+	//
+	// Errors:
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
+	//     a basic one or has no Cutting Words.
+	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
+	//     neither its owner nor the master.
+	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+	SetCuttingWords(context.Context, *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error)
 	// SetAttunement attunes the character to a magic item, or ends it (SRD 5.1, attunement).
 	// The owner needs the window a short or long rest opens (one attunement or ending for each
 	// window); the master needs none and may attune past a restriction. At most three items,
@@ -1121,6 +1138,12 @@ func NewCharacterServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(characterServiceMethods.ByName("SetDailyChoice")),
 			connect.WithClientOptions(opts...),
 		),
+		setCuttingWords: connect.NewClient[v1.SetCuttingWordsRequest, v1.SetCuttingWordsResponse](
+			httpClient,
+			baseURL+CharacterServiceSetCuttingWordsProcedure,
+			connect.WithSchema(characterServiceMethods.ByName("SetCuttingWords")),
+			connect.WithClientOptions(opts...),
+		),
 		setAttunement: connect.NewClient[v1.SetAttunementRequest, v1.SetAttunementResponse](
 			httpClient,
 			baseURL+CharacterServiceSetAttunementProcedure,
@@ -1334,6 +1357,7 @@ type characterServiceClient struct {
 	setStoryEditing          *connect.Client[v1.SetStoryEditingRequest, v1.SetStoryEditingResponse]
 	setEquipped              *connect.Client[v1.SetEquippedRequest, v1.SetEquippedResponse]
 	setDailyChoice           *connect.Client[v1.SetDailyChoiceRequest, v1.SetDailyChoiceResponse]
+	setCuttingWords          *connect.Client[v1.SetCuttingWordsRequest, v1.SetCuttingWordsResponse]
 	setAttunement            *connect.Client[v1.SetAttunementRequest, v1.SetAttunementResponse]
 	markCharacterDead        *connect.Client[v1.MarkCharacterDeadRequest, v1.MarkCharacterDeadResponse]
 	getMasterNotes           *connect.Client[v1.GetMasterNotesRequest, v1.GetMasterNotesResponse]
@@ -1420,6 +1444,11 @@ func (c *characterServiceClient) SetEquipped(ctx context.Context, req *connect.R
 // SetDailyChoice calls meurpg.characters.v1.CharacterService.SetDailyChoice.
 func (c *characterServiceClient) SetDailyChoice(ctx context.Context, req *connect.Request[v1.SetDailyChoiceRequest]) (*connect.Response[v1.SetDailyChoiceResponse], error) {
 	return c.setDailyChoice.CallUnary(ctx, req)
+}
+
+// SetCuttingWords calls meurpg.characters.v1.CharacterService.SetCuttingWords.
+func (c *characterServiceClient) SetCuttingWords(ctx context.Context, req *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error) {
+	return c.setCuttingWords.CallUnary(ctx, req)
 }
 
 // SetAttunement calls meurpg.characters.v1.CharacterService.SetAttunement.
@@ -1860,6 +1889,20 @@ type CharacterServiceHandler interface {
 	//   - `not_found`: the character does not exist, or the caller is neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead.
 	SetDailyChoice(context.Context, *connect.Request[v1.SetDailyChoiceRequest]) (*connect.Response[v1.SetDailyChoiceResponse], error)
+	// SetCuttingWords changes the Cutting Words play settings of a College of Lore bard: "Perguntar"
+	// (`ask`) and "também nas jogadas de aliados" (`allies`). A field left unset stays as it is.
+	// The owner and the master may do it on a locked sheet and in a running combat: they are play
+	// settings, not an edit. The change applies to the next roll that opens a window; a window that is
+	// open keeps what it opened with. The settings last past the combat. A request that changes nothing
+	// keeps the revision.
+	//
+	// Errors:
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, `ask` is unspecified, or the sheet is
+	//     a basic one or has no Cutting Words.
+	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
+	//     neither its owner nor the master.
+	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
+	SetCuttingWords(context.Context, *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error)
 	// SetAttunement attunes the character to a magic item, or ends it (SRD 5.1, attunement).
 	// The owner needs the window a short or long rest opens (one attunement or ending for each
 	// window); the master needs none and may attune past a restriction. At most three items,
@@ -2517,6 +2560,12 @@ func NewCharacterServiceHandler(svc CharacterServiceHandler, opts ...connect.Han
 		connect.WithSchema(characterServiceMethods.ByName("SetDailyChoice")),
 		connect.WithHandlerOptions(opts...),
 	)
+	characterServiceSetCuttingWordsHandler := connect.NewUnaryHandler(
+		CharacterServiceSetCuttingWordsProcedure,
+		svc.SetCuttingWords,
+		connect.WithSchema(characterServiceMethods.ByName("SetCuttingWords")),
+		connect.WithHandlerOptions(opts...),
+	)
 	characterServiceSetAttunementHandler := connect.NewUnaryHandler(
 		CharacterServiceSetAttunementProcedure,
 		svc.SetAttunement,
@@ -2738,6 +2787,8 @@ func NewCharacterServiceHandler(svc CharacterServiceHandler, opts ...connect.Han
 			characterServiceSetEquippedHandler.ServeHTTP(w, r)
 		case CharacterServiceSetDailyChoiceProcedure:
 			characterServiceSetDailyChoiceHandler.ServeHTTP(w, r)
+		case CharacterServiceSetCuttingWordsProcedure:
+			characterServiceSetCuttingWordsHandler.ServeHTTP(w, r)
 		case CharacterServiceSetAttunementProcedure:
 			characterServiceSetAttunementHandler.ServeHTTP(w, r)
 		case CharacterServiceMarkCharacterDeadProcedure:
@@ -2851,6 +2902,10 @@ func (UnimplementedCharacterServiceHandler) SetEquipped(context.Context, *connec
 
 func (UnimplementedCharacterServiceHandler) SetDailyChoice(context.Context, *connect.Request[v1.SetDailyChoiceRequest]) (*connect.Response[v1.SetDailyChoiceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.characters.v1.CharacterService.SetDailyChoice is not implemented"))
+}
+
+func (UnimplementedCharacterServiceHandler) SetCuttingWords(context.Context, *connect.Request[v1.SetCuttingWordsRequest]) (*connect.Response[v1.SetCuttingWordsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.characters.v1.CharacterService.SetCuttingWords is not implemented"))
 }
 
 func (UnimplementedCharacterServiceHandler) SetAttunement(context.Context, *connect.Request[v1.SetAttunementRequest]) (*connect.Response[v1.SetAttunementResponse], error) {
