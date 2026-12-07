@@ -10120,6 +10120,20 @@ async function scanAttunementScreens(browser: Browser, colorScheme: 'light' | 'd
   }
 }
 
+/** Saves the viewport as `<issue>-<screen slug>-<width>-<scheme>.png` in `dir`. */
+async function saveViewportShot(page: Page, dir: string, issue: string, screen: string): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0;
+  const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const slug = screen
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 70);
+  await page.screenshot({ path: join(dir, `${issue}-${slug}-${width}-${dark ? 'dark' : 'light'}.png`) });
+}
+
 /** Judges a screen of the charges and the ammunition like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as `563-<screen>-<width>-<scheme>.png`. */
 async function expectChargesScreen(page: Page, screen: string): Promise<void> {
   await expectScreenPasses(page, screen);
@@ -10134,16 +10148,7 @@ async function expectChargesScreen(page: Page, screen: string): Promise<void> {
     await gear.first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
-  const width = page.viewportSize()?.width ?? 0;
-  const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
-  const slug = screen
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 70);
-  await page.screenshot({ path: join(dir, `563-${slug}-${width}-${dark ? 'dark' : 'light'}.png`) });
+  await saveViewportShot(page, dir, '563', screen);
 }
 
 /**
@@ -10324,12 +10329,27 @@ async function openInfernalCastList(p: Page): Promise<Locator> {
   return sheet;
 }
 
+/** Judges a state of the Infernal Legacy (#966) like every other and, when `E2E_SHOTS_DIR` names a folder, saves its viewport as `966-<screen>-<width>-<scheme>.png`, with `region` (the sheet's "Recursos" box) scrolled to the top. */
+async function expectInfernalScreen(page: Page, screen: string, region?: Locator): Promise<void> {
+  await expectScreenPasses(page, screen);
+  const dir = process.env.E2E_SHOTS_DIR;
+  if (!dir) {
+    return;
+  }
+  mkdirSync(dir, { recursive: true });
+  if (region) {
+    await region.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  await saveViewportShot(page, dir, '966', screen);
+}
+
 /** Picks a spell of the cast sheet's list, shows the way card of its grant with the uses text, and goes back to the list. */
 async function expectInfernalWay(p: Page, sheet: Locator, spell: string, uses: string, screen: string): Promise<void> {
   await choiceCard(sheet, spell).click();
   await expect(sheet.locator('.frame__title')).toHaveText(spell);
   await expect(choiceCard(sheet, 'Legado Infernal')).toContainText(uses);
-  await expectScreenPasses(p, screen);
+  await expectInfernalScreen(p, screen);
   await sheet.getByRole('button', { name: 'Outra magia' }).click();
   await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
 }
@@ -10358,13 +10378,13 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
 
     await open(p, route);
     await expectInfernalSheet(p, false);
-    await expectScreenPasses(p, `Ficha, o Legado Infernal inteiro ${where}`);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal inteiro ${where}`, p.getByRole('region', { name: 'Recursos' }));
 
     await adjustVitalsRPC(m, campaignId, table.characterId, { resourcesUsed: [{ key: 'infernal_legacy_darkness', used: 1 }] });
     await open(p, route);
     await expectInfernalSheet(p, true);
     await expect(p.getByRole('region', { name: 'Recursos' }).getByRole('listitem').filter({ hasText: 'Legado Infernal: Repreensão Infernal' })).toContainText('1 de 1');
-    await expectScreenPasses(p, `Ficha, o Legado Infernal com a Escuridão gasta ${where}`);
+    await expectInfernalScreen(p, `Ficha, o Legado Infernal com a Escuridão gasta ${where}`, p.getByRole('region', { name: 'Recursos' }));
 
     await openSessionPage(p, campaignId);
     const sheet = await openInfernalCastList(p);
@@ -10372,7 +10392,7 @@ async function scanInfernalLegacyScreens(browser: Browser, colorScheme: 'light' 
     await expect(sheet.getByRole('radio', { name: /^Repreensão Infernal/ })).toBeEnabled();
     await expect(sheet.getByRole('radio', { name: /^Escuridão/ })).toBeDisabled();
     await expect(sheet.getByText('Sem espaço de magia nem usos livres.')).toBeVisible();
-    await expectScreenPasses(p, `Conjurar fora do combate, as magias do Legado Infernal ${where}`);
+    await expectInfernalScreen(p, `Conjurar fora do combate, as magias do Legado Infernal ${where}`);
     await expectInfernalWay(p, sheet, 'Taumaturgia', 'À vontade', `Conjurar Taumaturgia pelo Legado Infernal ${where}`);
     await expectInfernalWay(p, sheet, 'Repreensão Infernal', '1 uso restante', `Conjurar Repreensão Infernal pelo Legado Infernal ${where}`);
   } finally {
