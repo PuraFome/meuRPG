@@ -53,7 +53,7 @@ func (s *Service) allyWithoutCuttingWords(ctx context.Context, c *combatTx, r, r
 		return false
 	}
 	st, err := s.roster.ReactionStats(ctx, c.tx, c.session.CampaignID, r.CharacterID)
-	return err == nil && !(st.CuttingWords && st.CuttingAllies)
+	return err == nil && (!st.CuttingWords || !st.CuttingAllies)
 }
 
 // cuttingWindowOf is the Cutting Words window one bard opens for the roll, if it opens one: a bard
