@@ -341,7 +341,7 @@ func TestAGrantedSpellCastLevelIsAcceptedAndCarried(t *testing.T) {
 }
 
 // A granted_spell of a table feature is no note's `spells`: a spell it grants that the character types in a class's
-// list still counts against that class, as it does with no grant (only the Infernal Legacy's grants are exempt).
+// list still counts against that class, as it does with no grant.
 func TestATableGrantedSpellTypedInAClassListStillCountsAgainstTheClass(t *testing.T) {
 	t.Parallel()
 	wizard := func(c *Content) Build {

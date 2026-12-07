@@ -693,8 +693,8 @@ func TestSheetScenarioFailsOnAKeyOfNoContent(t *testing.T) {
 }
 
 // TestSheetScenarioKnownSpellsKeepTheirOrder checks that the order of the spells known is a difference: a tiefling
-// bard 10 who lists spell:darkness (a spell the race grants) first spends a Magical Secret on it and is refused the
-// last spell, one who lists it last is not.
+// bard 10 who lists spell:darkness first spends a Magical Secret on it and is refused the last spell, one who lists it
+// last is refused Darkness (the issues name different spells; no trait's grant exempts the typed key).
 func TestSheetScenarioKnownSpellsKeepTheirOrder(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
@@ -706,7 +706,16 @@ func TestSheetScenarioKnownSpellsKeepTheirOrder(t *testing.T) {
 	if text := strings.Join(got, "\n"); strings.Contains(text, "builds the same character") {
 		t.Errorf("the order of the known spells was treated as no difference: %q", text)
 	}
-	if moved := shDifferent(sheetSide(c, first, ""), sheetSide(c, last, "")); !slices.Equal(moved, []string{"issue/spell_not_on_list"}) {
-		t.Errorf("the reorder moved %v, want the spell_not_on_list issue", moved)
+	refused := func(s scenariotest.Setup) string {
+		b := sheetBuild(s)
+		for _, i := range Derive(b, c).Issues {
+			if i.Code == IssueSpellNotOnList {
+				return i.Message
+			}
+		}
+		return ""
+	}
+	if a, b := refused(first), refused(last); a == "" || b == "" || a == b {
+		t.Errorf("refused with darkness first %q, last %q: want a different spell refused each time", a, b)
 	}
 }

@@ -339,7 +339,7 @@ A spell cast through a grant with no slot has the grant's cast level, or its own
 A cantrip has no cast level and scales with the character level.
 The material components are waived only with `no_material_components`.
 A `note` effect with `spells` also lists a cantrip (or, when the feature has a `resource`, a once-per-rest spell) on the sheet without counting in the class numbers, beside any `granted_spell` of the same entry.
-Only the Infernal Legacy's `granted_spell` grants (the ones that replaced a `note` with `spells`) also count as granted for the spell choices when they apply to the sheet (its level, its `when`): a typed cantrip or spell they grant is neither off the class list nor over the class numbers. Any other `granted_spell` exempts nothing: a spell it grants that is typed in a class list counts against the class as usual.
+No `granted_spell` exempts a typed key: a spell it grants that is typed in a class list counts against the class, its list and its numbers as usual, at every level.
 A feature's summon never counts so: its hidden spell typed on a sheet is refused.
 The effect fills `Derived.GrantedSpells`; `combat.Options` lists each one as a turn option with a `Grant` (no slots unless `also_with_slot`, disabled with `NO_USES` when the resource is spent), and `combat.OutsideSpells` as one more way to cast the spell. The players' catalog drops a hidden `spell` from the effect like it does for `spells`.
 `GrantedSpell`, `CastingGrant` and `SpellGrantOption` say the level of the cast as `cast_level`: the effect's, the spell's own level when it sets none, 0 for a cantrip.

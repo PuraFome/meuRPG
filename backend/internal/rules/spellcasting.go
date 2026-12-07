@@ -247,19 +247,9 @@ func (s *spellSheet) onClassList(sp *srd51.Spell) bool {
 	return false
 }
 
-// replacedNoteSpells are the sources (GrantedSpell.Source) whose granted_spell grants replaced a note's `spells`
-// (#966): a note's spells are exempt from the class numbers and lists, so these grants keep that. Every other
-// granted_spell (a table feature, a feat) exempts nothing.
-var replacedNoteSpells = map[string]bool{"trait:infernal-legacy": true}
-
-// collectGranted reads what effects add: the spells of a note and of the granted_spell grants that replaced a note's
-// spells (Infernal Legacy), and cantrip choices from another list (the high elf's wizard cantrip).
+// collectGranted reads what effects add: the spells of a note, and cantrip choices from another list (the high elf's
+// wizard cantrip). No granted_spell exempts a typed key: a typed copy of its spell is an ordinary typed spell.
 func (s *spellSheet) collectGranted() {
-	for _, g := range s.x.d.GrantedSpells {
-		if replacedNoteSpells[g.Source] && !g.FeatureSummon { // a grant that applies to the sheet
-			s.granted[g.Spell.Key] = true
-		}
-	}
 	for _, a := range s.x.active {
 		e := a.effect
 		for _, sp := range e.Spells {
