@@ -7,10 +7,10 @@ import (
 	"testing"
 )
 
-// TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber is row d of the typed-copy rows: a
-// tiefling warlock 5 -> 6 who typed Hellish Rebuke and Darkness beside six known spells is over its number of spells known, and the level-up to 6 changes the number the
-// issue names, so checkNewIssues sees a new issue; it levels up once the two copies are removed. Its typed Thaumaturgy
-// raises the same off-list issue before and after, so it refuses nothing.
+// TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber is row d (its own test): a tiefling warlock 5 -> 6 who
+// typed Hellish Rebuke and Darkness beside six known spells is over its number of spells known, and the level-up to 6
+// changes the number the issue names, so checkNewIssues sees a new issue; it levels up once the two copies are removed.
+// Its typed Thaumaturgy raises the same off-list issue before and after, so it refuses nothing.
 func TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
@@ -409,9 +409,12 @@ func swampOrForestDruid(c *Content, land string, typed bool) Build {
 }
 
 // TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCountsAgainstItsPreparedNumber:
-// Darkness is always prepared for a swamp druid (Circle of the Land, class level 3), so a typed Darkness in its prepared
-// spells raises no off-list issue and no spell_count issue, and the sheet has the issues of the same sheet without the
-// copy; for a forest druid the same typed Darkness is one more prepared spell and raises the spell_count issue.
+// Darkness is always prepared for a swamp druid (Circle of the Land, class level 3), so a typed Darkness in its
+// prepared spells adds no spell_count issue: the always-prepared rule exempts it from the prepared count, which is
+// what this pins. (Darkness is also on a Land druid's list through subclass:land, so the copy raises no off-list
+// issue either way; the row does not pin that.) The sheet has the same issues (code, field and message) with and
+// without the copy; for a forest druid the same typed Darkness is one more prepared spell and raises the spell_count
+// issue.
 func TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCountsAgainstItsPreparedNumber(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
@@ -434,7 +437,7 @@ func TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCounts
 	}
 }
 
-// TestATableNoteThatGrantsDarknessExemptsAClericsTypedDarkness pins that the spell a table feat's note grants counts as
+// TestATableNoteThatGrantsDarknessExemptsAClericsTypedDarkness is row h: it pins that the spell a table feat's note grants counts as
 // granted (collectGranted): a tiefling cleric 5 who typed Darkness as an 8th prepared spell over its 7 gets no
 // spell_count issue and no off-list issue at the copy, while the same sheet without the note is one over its number.
 func TestATableNoteThatGrantsDarknessExemptsAClericsTypedDarkness(t *testing.T) {
