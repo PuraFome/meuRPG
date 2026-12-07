@@ -297,7 +297,7 @@ func (s *Service) answerHellishRebuke(ctx context.Context, c *combatTx, m authz.
 	if err != nil {
 		return err
 	}
-	if err := s.spendRebuke(ctx, c, reactor, racial, slot, got); err != nil {
+	if err := s.spendRebuke(ctx, c, reactor, racial, slot, k.st.LegacyResource, got); err != nil {
 		return err
 	}
 	t.CastLevel, t.Racial, t.Dice = level, racial, int32(reaction.HellishRebukeDice(int(level))) //nolint:gosec // 2 to 10 dice
@@ -331,12 +331,12 @@ func rebukePayment(k kit, req *playv1.AnswerReactionRequest) (level int32, racia
 	return sl.Level, false, &sl, nil
 }
 
-// spendRebuke spends what rebukePayment chose, and the reactor's reaction.
-func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.Combatant, racial bool, slot *slotRef, got *answered) error {
+// spendRebuke spends what rebukePayment chose (the Infernal Legacy spends its own use, legacyUse), and the reactor's reaction.
+func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.Combatant, racial bool, slot *slotRef, legacyUse string, got *answered) error {
 	var vit *playv1.CharacterVitals
 	var err error
 	if racial {
-		vit, err = s.spendResourceOf(ctx, c, reactor, resInfernalLegacy)
+		vit, err = s.spendResourceOf(ctx, c, reactor, legacyUse)
 	} else {
 		vit, err = s.spendSlotOf(ctx, c, reactor, *slot)
 	}

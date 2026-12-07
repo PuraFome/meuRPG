@@ -161,7 +161,7 @@ func TestHellishRebukeThroughTheInfernalLegacyAsksTheMastersSave(t *testing.T) {
 func (a *armed) legacyLeft(t *testing.T, characterID string) int32 {
 	t.Helper()
 	var used *string
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT resources_used->>'infernal_legacy' FROM character_vitals WHERE character_id = $1`, characterID).Scan(&used); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT resources_used->>'infernal_legacy_hellish_rebuke' FROM character_vitals WHERE character_id = $1`, characterID).Scan(&used); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("read the legacy: %v", err)
 	}
 	n := int32(0)

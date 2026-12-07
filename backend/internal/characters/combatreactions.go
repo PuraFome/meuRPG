@@ -82,8 +82,6 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 			out.Deflect = true
 		case "feature:cutting-words":
 			out.CuttingWords = true
-		case "trait:infernal-legacy":
-			out.InfernalLegacy = d.TotalLevel >= infernalLegacyLevel
 		case "feature:fighter-fighting-style-protection", "feature:fighting-style-protection":
 			out.Protection = buildOf(full).ShieldCounts(d)
 		}
@@ -97,8 +95,7 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 		}
 	}
 	out.Proficiency = d.ProficiencyBonus
-	// Charisma is the spellcasting ability of the Infernal Legacy.
-	out.LegacyDC = 8 + d.ProficiencyBonus + abilityMod(d, rules.CHA)
+	out.LegacyResource, out.LegacyDC = infernalLegacyGrant(d)
 	return out
 }
 
@@ -128,9 +125,20 @@ func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	}
 }
 
-// infernalLegacyLevel is the character level the tiefling casts Hellish Rebuke
-// with its trait from (SRD, Infernal Legacy).
-const infernalLegacyLevel = 3
+// infernalLegacyTrait is the trait that lets the tiefling cast Hellish Rebuke once a long rest.
+const infernalLegacyTrait = "trait:infernal-legacy"
+
+// infernalLegacyGrant is the use and the save DC of the Hellish Rebuke the Infernal Legacy grants
+// (from the sheet's granted spells: the grant carries its level, its own use and its Charisma DC);
+// the use is "" when the character has no such grant.
+func infernalLegacyGrant(d rules.Derived) (resource string, dc int) {
+	for _, g := range d.GrantedSpells {
+		if g.Spell.Key == "spell:hellish-rebuke" && g.Source == infernalLegacyTrait && !g.AtWill {
+			return g.Resource, g.SaveDC
+		}
+	}
+	return "", 0
+}
 
 // cuttingAskText is the bard's "Perguntar" setting as the combat reads it.
 func cuttingAskText(a charactersv1.CuttingWordsAsk) string {

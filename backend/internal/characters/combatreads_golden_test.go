@@ -296,6 +296,10 @@ func TestFullReactionStatsOfHandMadeSheets(t *testing.T) {
 		Features: []rules.Feature{
 			{Key: "feature:uncanny-dodge"}, {Key: "feature:deflect-missiles"}, {Key: "feature:cutting-words"}, {Key: "trait:infernal-legacy"}, {Key: "feature:other"},
 		},
+		GrantedSpells: []rules.GrantedSpell{
+			{Spell: rules.SpellEntry{Key: "spell:thaumaturgy"}, Source: "trait:infernal-legacy", AtWill: true, SaveDC: 15},
+			{Spell: rules.SpellEntry{Key: "spell:hellish-rebuke"}, Source: "trait:infernal-legacy", Resource: "infernal_legacy_hellish_rebuke", Cost: 1, CastLevel: 2, SaveDC: 14},
+		},
 		Classes: []rules.DerivedClass{{ClassKey: "class:monk", Level: 2}, {ClassKey: "class:bard", Level: 1}, {ClassKey: "class:fighter", Level: 1}},
 		Maneuvers: []rules.Maneuver{
 			{Key: "feature:aparar@mesa", NamePT: "Aparar", Resource: "superiority", Sides: 8, Applies: rules.ManeuverReduceMelee, Ability: "str"},

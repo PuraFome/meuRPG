@@ -29,9 +29,8 @@ const (
 	spellHellishRebuke = "spell:hellish-rebuke"
 	spellFeatherFall   = "spell:feather-fall"
 
-	resInfernalLegacy = "infernal_legacy"
-	resBardic         = "bardic_inspiration"
-	resKi             = "ki"
+	resBardic = "bardic_inspiration"
+	resKi     = "ki"
 
 	// usedPact and usedResource name the keys of slots_used besides the slot levels.
 	usedPact     = "pact"
@@ -191,10 +190,10 @@ func (k kit) resourceLeft(key string) int32 {
 
 // legacyLeft is how many uses of the Infernal Legacy the combatant has left.
 func (k kit) legacyLeft() int32 {
-	if !k.st.InfernalLegacy {
+	if k.st.LegacyResource == "" {
 		return 0
 	}
-	return k.resourceLeft(resInfernalLegacy)
+	return k.resourceLeft(k.st.LegacyResource)
 }
 
 // spendSlotOf spends a slot of a spell (a reaction, a cast, Revivify): a player's through its

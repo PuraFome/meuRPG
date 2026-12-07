@@ -83,7 +83,7 @@ A table feature has effects of these types only; anything else is `forbidden_eff
 | `modifier` with another table-only target | `passive.perception`, `passive.investigation` and `passive.insight` add to the sheet's passive value (10 plus the skill bonus), not to the check. `reach.melee` is the creature's melee reach in feet (5 without a rule, up to 60); a weapon with a longer reach keeps its own. `hitdie.minimum` is the least a hit die heals on a short rest, with the Constitution modifier in (0 to 40, `Derived.HitDieMinimum`). `carry.capacity` is the carrying capacity in pounds, 15 times the Strength score without a rule, 0 to 10,000 (`Derived.CarryCapacityLb`). `damage.reduction.weapon` and `damage.reduction.nonmagical_weapon` are a flat reduction of each weapon attack that hits the character, 0 to 100 for each feature (`Derived.DamageReductions`, one entry per feature and kind); see [Damage reduction](play/attacks-and-damage.md#damage-reduction). |
 | `spell_modifier` | See [Spell modifier](#spell-modifier). |
 | `superiority_die` | See [Maneuvers](#maneuvers). |
-| Spells in a `note` | A `note` with `spells` (like the SRD's Infernal Legacy): the character knows the cantrip, or a spell once per day when the same feature has a `resource`. The spell is on the sheet's list and does not count in the class numbers. Only a `note` carries `spells`. The structured way is [`granted_spell`](#granted-spells). |
+| Spells in a `note` | A `note` with `spells` (a table race trait written before `granted_spell`): the character knows the cantrip, or a spell once per day when the same feature has a `resource`. The spell is on the sheet's list and does not count in the class numbers. Only a `note` carries `spells`. The structured way is [`granted_spell`](#granted-spells), which the SRD's Infernal Legacy uses: Thaumaturgy at will, Hellish Rebuke from level 3 (cast level 2) and Darkness from level 5, each limited spell with its own long-rest `resource` in the same entry. |
 
 **Sources of skill, expertise and tool picks.**
 The sources of a sheet are those of the entries it holds or gets after the change, for every reader and on every path.
@@ -339,6 +339,7 @@ A spell cast through a grant with no slot has the grant's cast level, or its own
 A cantrip has no cast level and scales with the character level.
 The material components are waived only with `no_material_components`.
 A `note` effect with `spells` also lists a cantrip (or, when the feature has a `resource`, a once-per-rest spell) on the sheet without counting in the class numbers, beside any `granted_spell` of the same entry.
+A `granted_spell` also counts as granted for the spell choices: a typed cantrip or spell it grants is neither off the class list nor over the class numbers.
 The effect fills `Derived.GrantedSpells`; `combat.Options` lists each one as a turn option with a `Grant` (no slots unless `also_with_slot`, disabled with `NO_USES` when the resource is spent), and `combat.OutsideSpells` as one more way to cast the spell. The players' catalog drops a hidden `spell` from the effect like it does for `spells`.
 `GrantedSpell`, `CastingGrant` and `SpellGrantOption` say the level of the cast as `cast_level`: the effect's, the spell's own level when it sets none, 0 for a cantrip.
 

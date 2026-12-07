@@ -741,9 +741,10 @@ type ReactionStats struct {
 	// All Trades included: what a Counterspell check adds. A stat block's is its
 	// spellcasting modifier.
 	CheckMod int
-	// InfernalLegacy says Hellish Rebuke can be cast through the tiefling's trait
-	// (level 3), once a long rest, as a 2nd-level spell; its DC is the Charisma one.
-	InfernalLegacy bool
+	// LegacyResource is the resource key of the Hellish Rebuke the tiefling's trait grants
+	// (from level 3, once a long rest, as a 2nd-level spell), "" when it grants none; LegacyDC
+	// is the DC of that grant (Charisma).
+	LegacyResource string
 	LegacyDC       int
 	// UncannyDodge says the combatant has the rogue's Uncanny Dodge or the Hunter's pick of it.
 	UncannyDodge bool
@@ -770,7 +771,7 @@ type ReactionStats struct {
 	// the trait and the combat counts them.
 	StatBlock bool
 	// ResourceMax are the uses its features give at its level, by resource key
-	// ("bardic_inspiration", "ki", "infernal_legacy"): the combat counts what an NPC
+	// ("bardic_inspiration", "ki", "infernal_legacy_hellish_rebuke"): the combat counts what an NPC
 	// spent; a player's character spends from its vitals.
 	ResourceMax map[string]int
 	// MonsterReactions are the reactions a stat block lists (SRD 5.1, "Reactions"):
