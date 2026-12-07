@@ -96,6 +96,8 @@ func TestATypedCopyRefusesALevelUpThatChangesItsIssueAndPassesOtherwise(t *testi
 			}.build(),
 			ch: LevelUpChoices{Class: "class:cleric", HitPoints: hp},
 			// The level grows the prepared number to the sheet's eight, so no count issue is left.
+			overField: "full.prepared_spell_keys", over: "Há 8 magias preparadas; o personagem prepara 7.",
+			keeps: "spell:hellish-rebuke",
 		},
 		{
 			// b. A cantrip count: the level adds exactly its new cantrips, so 4 over 3 is a new issue.
