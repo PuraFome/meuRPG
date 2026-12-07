@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -24,11 +25,21 @@ func TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber(t *testing.T) {
 	}.build()
 	ch := LevelUpChoices{Class: "class:warlock", Spells: []string{l3[2]}, HitPoints: LevelUpHitPoints{Average: true}}
 
-	wantRefusal(t, CheckLevelUp(before, mustApply(t, c, before, ch), c), LevelUpReasonSheetIssue, "full.known_spell_keys")
+	err := CheckLevelUp(before, mustApply(t, c, before, ch), c)
+	wantRefusal(t, err, LevelUpReasonSheetIssue, "full.known_spell_keys")
+	if le, ok := errors.AsType[*LevelUpError](err); ok && le.Code != IssueSpellCount {
+		t.Errorf("refusal = %s (%s), want the known count (%s)", le.Code, le.Message, IssueSpellCount)
+	} else if ok && !strings.Contains(le.Message, "magias conhecidas") {
+		t.Errorf("refusal message = %q, want the known count", le.Message)
+	}
 
 	before.SpellsKnown = own
-	if err := CheckLevelUp(before, mustApply(t, c, before, ch), c); err != nil {
+	after := mustApply(t, c, before, ch)
+	if err := CheckLevelUp(before, after, c); err != nil {
 		t.Errorf("CheckLevelUp() after removing the typed copies = %v, want nil", err)
+	}
+	if left := countOrLevelIssues(after, c); len(left) != 0 {
+		t.Errorf("the leveled sheet without the copies has %v, want none", left)
 	}
 }
 
@@ -39,7 +50,20 @@ type typedCopyRow struct {
 	before Build
 	ch     LevelUpChoices
 	want   string
-	fixed  func(b *Build)
+	// msg is a part of the refusal's message: the issue that changed, so the row pins its cause.
+	msg   string
+	fixed func(b *Build)
+}
+
+// countOrLevelIssues are the spell_count and spell_level issues the sheet of a build raises.
+func countOrLevelIssues(b Build, c *Content) []string {
+	var out []string
+	for _, i := range Derive(b, c).Issues {
+		if i.Code == IssueSpellCount || i.Code == IssueSpellLevel {
+			out = append(out, i.Field+" "+i.Code+": "+i.Message)
+		}
+	}
+	return out
 }
 
 // TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue: the level-up of a stored sheet is refused when a typed
@@ -66,6 +90,7 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 				prepared: cat(clericOwn, []string{"spell:hellish-rebuke"}),
 			}.build(),
 			ch: LevelUpChoices{Class: "class:cleric", HitPoints: hp},
+			// The level grows the prepared number to the sheet's eight, so no count issue is left.
 		},
 		{
 			// b. A cantrip count: the level adds exactly its new cantrips, so 4 over 3 is a new issue.
@@ -76,7 +101,7 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 				picks: []string{"feature:pact-of-the-chain", "feature:eldritch-invocation-armor-of-shadows", "feature:eldritch-invocation-devils-sight"},
 			}.build(),
 			ch:   LevelUpChoices{Class: "class:warlock", Cantrips: []string{l0[2]}, Spells: []string{l2[2]}, AbilityIncrease: map[Ability]int{CHA: 2}, HitPoints: hp},
-			want: "full.cantrip_keys",
+			want: "full.cantrip_keys", msg: "Há 4 truques; o personagem conhece 3",
 			fixed: func(b *Build) {
 				b.Cantrips = take(l0, 0, 2)
 			},
@@ -88,7 +113,7 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 				race: "race:tiefling", classes: one("class:paladin", "", 1), prepared: []string{"spell:darkness"},
 			}.build(),
 			ch:   LevelUpChoices{Class: "class:paladin", FeatureChoices: []string{"feature:fighting-style-defense"}, HitPoints: hp},
-			want: "full.prepared_spell_keys[0]",
+			want: "full.prepared_spell_keys[0]", msg: "conjura até o 1º",
 			fixed: func(b *Build) {
 				b.SpellsPrepared = nil
 			},
@@ -97,19 +122,38 @@ func TestATypedCopyRefusesALevelUpOnlyWhereTheLevelChangesItsIssue(t *testing.T)
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
 			t.Parallel()
-			err := CheckLevelUp(r.before, mustApply(t, c, r.before, r.ch), c)
-			if r.want == "" {
-				if err != nil {
-					t.Errorf("CheckLevelUp() with the copy = %v, want nil", err)
-				}
-				return
-			}
-			wantRefusal(t, err, LevelUpReasonSheetIssue, r.want)
-			r.fixed(&r.before)
-			if err := CheckLevelUp(r.before, mustApply(t, c, r.before, r.ch), c); err != nil {
-				t.Errorf("CheckLevelUp() with the copy removed = %v, want nil", err)
-			}
+			checkTypedCopyRow(t, c, r)
 		})
+	}
+}
+
+// checkTypedCopyRow runs one row: the refusal with the copy, or the pass that leaves no count issue, and the pass with
+// the copy removed.
+func checkTypedCopyRow(t *testing.T, c *Content, r typedCopyRow) {
+	t.Helper()
+	after := mustApply(t, c, r.before, r.ch)
+	err := CheckLevelUp(r.before, after, c)
+	if r.want == "" {
+		if err != nil {
+			t.Errorf("CheckLevelUp() with the copy = %v, want nil", err)
+		}
+		// The level brought the sheet within its number: it has no count issue left.
+		if left := countOrLevelIssues(after, c); len(left) != 0 {
+			t.Errorf("the leveled sheet with the copy has %v, want none", left)
+		}
+		return
+	}
+	wantRefusal(t, err, LevelUpReasonSheetIssue, r.want)
+	if le, ok := errors.AsType[*LevelUpError](err); ok && !strings.Contains(le.Message, r.msg) {
+		t.Errorf("refusal message = %q, want it to contain %q", le.Message, r.msg)
+	}
+	r.fixed(&r.before)
+	after = mustApply(t, c, r.before, r.ch)
+	if err := CheckLevelUp(r.before, after, c); err != nil {
+		t.Errorf("CheckLevelUp() with the copy removed = %v, want nil", err)
+	}
+	if left := countOrLevelIssues(after, c); len(left) != 0 {
+		t.Errorf("the leveled sheet with the copy removed has %v, want none", left)
 	}
 }
 
@@ -136,4 +180,57 @@ func TestAPickOfAGrantedSpellExemptsItsTypedCopy(t *testing.T) {
 	if !offList(build()) {
 		t.Errorf("a typed Thaumaturgy without the pick raised %v, want the off-list issue", issuesAt(Derive(build(), c), "full.cantrip_keys[2]"))
 	}
+}
+
+// TestTheCantripSwapDoesNotLetATypedCopyOutOfItsRefusal pins what the level-up's cantrip swap does today with a typed
+// Thaumaturgy over a tiefling warlock's cantrip number. The swap gives the copy up, but it asks for one new cantrip
+// more than the level gives, so the sheet ends over its number again (s1); at a level with no swap offered the copy is
+// gone from the sheet yet the level-up is refused for the count (s2).
+func TestTheCantripSwapDoesNotLetATypedCopyOutOfItsRefusal(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	typed := func(k string) bool {
+		return k == "spell:darkness" || k == "spell:hellish-rebuke" || k == "spell:thaumaturgy"
+	}
+	l0, l1, l2, l3 := spellsAt(c, "class:warlock", 0), spellsAt(c, "class:warlock", 1), spellsAt(c, "class:warlock", 2), spellsAt(c, "class:warlock", 3)
+	l0, l1, l2, l3 = slices.DeleteFunc(l0, typed), slices.DeleteFunc(l1, typed), slices.DeleteFunc(l2, typed), slices.DeleteFunc(l3, typed)
+	picks := []string{"feature:pact-of-the-chain", "feature:eldritch-invocation-armor-of-shadows", "feature:eldritch-invocation-devils-sight"}
+	hp := LevelUpHitPoints{Average: true}
+	swap := PickSwap{Group: SwapGroupCantrip, From: "spell:thaumaturgy", To: l0[4]}
+
+	t.Run("s1 warlock 3 -> 4, the copy given up with the level's cantrip taken", func(t *testing.T) {
+		t.Parallel()
+		before := spellBuild{
+			race: "race:tiefling", classes: one("class:warlock", "subclass:fiend", 3), cantrips: cat(take(l0, 0, 2), []string{"spell:thaumaturgy"}),
+			known: cat(take(l1, 0, 2), take(l2, 0, 2)), picks: picks,
+		}.build()
+		ch := LevelUpChoices{Class: "class:warlock", Cantrips: []string{l0[2]}, Spells: []string{l2[2]}, AbilityIncrease: map[Ability]int{CHA: 2}, HitPoints: hp, Swap: swap}
+		after := mustApply(t, c, before, ch)
+		if slices.Contains(after.Cantrips, "spell:thaumaturgy") {
+			t.Errorf("cantrips after the swap = %v, want the typed copy gone", after.Cantrips)
+		}
+		err := CheckLevelUp(before, after, c)
+		wantRefusal(t, err, LevelUpReasonSheetIssue, "full.cantrip_keys")
+		if le, ok := errors.AsType[*LevelUpError](err); ok && le.Message != "Há 4 truques; o personagem conhece 3." {
+			t.Errorf("refusal message = %q, want the 4 over 3 cantrip count", le.Message)
+		}
+	})
+
+	t.Run("s2 warlock 4 -> 5, the copy given up at a level with no new cantrip", func(t *testing.T) {
+		t.Parallel()
+		before := spellBuild{
+			race: "race:tiefling", classes: one("class:warlock", "subclass:fiend", 4), cantrips: cat(take(l0, 0, 3), []string{"spell:thaumaturgy"}),
+			known: cat(take(l1, 0, 2), take(l2, 0, 3)), picks: picks,
+		}.build()
+		ch := LevelUpChoices{Class: "class:warlock", Spells: []string{l3[0]}, HitPoints: hp, Swap: swap}
+		after := mustApply(t, c, before, ch)
+		if slices.Contains(after.Cantrips, "spell:thaumaturgy") {
+			t.Errorf("cantrips after the swap = %v, want the typed copy gone", after.Cantrips)
+		}
+		err := CheckLevelUp(before, after, c)
+		wantRefusal(t, err, LevelUpReasonCantrips, "full.cantrip_keys")
+		if le, ok := errors.AsType[*LevelUpError](err); ok && le.Message != "the level gives 0 new cantrips, none removed" {
+			t.Errorf("refusal message = %q, want the level's own cantrip check", le.Message)
+		}
+	})
 }
