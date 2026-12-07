@@ -320,6 +320,24 @@
 .granted .spell {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+
+  .spell__tags {
+    max-width: 100%;
+  }
+
+  // A long tag ("Gasta um uso de …") wraps inside its column instead of running past it.
+  .spell__tag {
+    display: inline-block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    min-height: 22px;
+    padding-block: 3px;
+    line-height: 1.2;
+  }
 }
 
 .granted__list {
