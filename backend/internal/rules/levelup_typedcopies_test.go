@@ -7,7 +7,8 @@ import (
 
 // TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber: a tiefling warlock 5 who typed Hellish Rebuke and
 // Darkness beside six known spells is over its number of spells known, and the level-up to 6 changes the number the
-// issue names, so checkNewIssues sees a new issue; it levels up once the two copies are removed.
+// issue names, so checkNewIssues sees a new issue; it levels up once the two copies are removed. Its typed Thaumaturgy
+// raises the same off-list issue before and after, so it refuses nothing.
 func TestLevelUpRefusedWhileTypedCopiesPutTheClassOverItsNumber(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
