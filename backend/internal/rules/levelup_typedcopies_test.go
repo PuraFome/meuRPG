@@ -382,10 +382,11 @@ func swampOrForestDruid(c *Content, land string, typed bool) Build {
 	}.build()
 }
 
-// TestASubclassSpellTypedAsACopyRaisesNoIssueAndCountsAgainstNothing: Darkness is always prepared for a swamp druid
-// (Circle of the Land, class level 3), so a typed Darkness in its prepared spells raises no off-list issue and no
-// spell_count issue, and the sheet has the issues of the same sheet without the copy.
-func TestASubclassSpellTypedAsACopyRaisesNoIssueAndCountsAgainstNothing(t *testing.T) {
+// TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCountsAgainstItsPreparedNumber:
+// Darkness is always prepared for a swamp druid (Circle of the Land, class level 3), so a typed Darkness in its prepared
+// spells raises no off-list issue and no spell_count issue, and the sheet has the issues of the same sheet without the
+// copy; for a forest druid the same typed Darkness is one more prepared spell and raises the spell_count issue.
+func TestASwampDruidsDarknessTypedAsACopyCountsAgainstNothingAForestDruidsCountsAgainstItsPreparedNumber(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	swamp := "feature:circle-of-the-land-swamp"
@@ -398,5 +399,10 @@ func TestASubclassSpellTypedAsACopyRaisesNoIssueAndCountsAgainstNothing(t *testi
 	}
 	if len(with.Issues) != len(without.Issues) {
 		t.Errorf("issues with the copy = %v, without it = %v, want the same", with.Issues, without.Issues)
+	}
+	forest := Derive(swampOrForestDruid(c, "feature:circle-of-the-land-forest", true), c)
+	want := "spell_count: Há 6 magias preparadas; o personagem prepara 5."
+	if got := issuesAt(forest, "full.prepared_spell_keys"); !slices.Equal(got, []string{want}) {
+		t.Errorf("forest druid prepared count issues = %q, want %q", got, want)
 	}
 }
