@@ -250,11 +250,13 @@ func (s *spellSheet) onClassList(sp *srd51.Spell) bool {
 // collectGranted reads what effects add: the spells of a note and of a granted_spell (Infernal Legacy) and
 // cantrip choices from another list (the high elf's wizard cantrip).
 func (s *spellSheet) collectGranted() {
+	for _, g := range s.x.d.GrantedSpells {
+		if !g.FeatureSummon { // the grants that apply to the sheet; a feature's summon is never typed in a list
+			s.granted[g.Spell.Key] = true
+		}
+	}
 	for _, a := range s.x.active {
 		e := a.effect
-		if e.Type == "granted_spell" {
-			s.granted[e.Spell] = true
-		}
 		for _, sp := range e.Spells {
 			s.granted[sp] = true
 		}

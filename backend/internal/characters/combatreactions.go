@@ -101,7 +101,7 @@ func fullReactionStats(d rules.Derived, full *charactersv1.FullSheet) link.React
 
 // reactionSpellcasting sets what a full sheet casts a reaction spell with: the
 // prepared spells, the slots and pact slots, the uses of each resource, the best
-// save DC and the spellcasting modifier.
+// save DC, the spellcasting modifier and the ability check bonus (CheckMod) of the spellcasting ability.
 func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	for _, sp := range d.Spells {
 		if sp.Prepared {

@@ -1208,7 +1208,7 @@ Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou
 | Reação | O que faz (SRD 5.1) |
 | --- | --- |
 | Escudo Arcano | Um acerto em quem conjura, ou Mísseis Mágicos: +5 de CA até o início do próximo turno dele; os mísseis não causam dano. |
-| Esquiva Sobrenatural (ladino 5) | Reduz à metade o dano de um ataque que o ladino vê, arredondando para baixo. Também vem da escolha Defesa Superior do Caçador. Uma ficha com as duas tem uma só janela. |
+| Esquiva Sobrenatural (ladino 5) | Reduz à metade o dano de um ataque que o ladino vê, arredondando para baixo. Também vem da escolha Defesa de Caçador Superior. Uma ficha com as duas tem uma só janela. |
 | Defletir Projéteis (monge 3) | Reduz um acerto de arma à distância em 1d10 + Destreza + nível de monge; em 0 o monge pega o projétil e, por 1 ki, o arremessa de volta. |
 | Repreensão Infernal | 2d10 de fogo (+1d10 por nível do espaço acima do 1º), teste de resistência de Destreza para metade; o Legado Infernal do tiefling a conjura a partir do nível 3, como magia de 2º nível, uma vez por descanso longo com um uso próprio (RN-35). O teste do agressor é do mestre e não pode ser passado. |
 | Contramágica | Uma magia do nível do espaço ou menor falha; uma maior pede um teste de habilidade de conjuração contra 10 + o nível da magia. O teste soma o bônus de teste de habilidade da ficha para essa habilidade, com Versatilidade incluída. O espaço é gasto. O aviso a um jogador nunca nomeia a magia nem o nível dela. |

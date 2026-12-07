@@ -290,3 +290,39 @@ func TestTheSpellOfAFeatureSummonReadsAsAnUnknownKeyInEveryListOfASheet(t *testi
 		}
 	}
 }
+
+// A granted spell marks its key as granted only when the grant applies to the sheet and is not a feature's summon: a
+// holder of the feature typing the hidden key, or a tiefling below level 3 typing Hellish Rebuke, still gets the issue
+// of a key the sheet does not have.
+func TestAGrantedSpellExemptsATypedKeyOnlyWhenItAppliesAndIsNotASummon(t *testing.T) {
+	t.Parallel()
+	c := withOverlayOn(t, loadForTest(t), featureSummonOverlay(nil))
+	holder := Build{
+		BaseScores: standard("class:x", 1).BaseScores, Race: "race:human", Background: "background:acolyte", Languages: testLanguages,
+		Classes: []ClassLevel{{Class: "class:guardiao" + tableSuffix, Level: 1}},
+	}
+	hidden := FeatureSummonSpellKey(packFeature)
+	for _, tc := range []struct {
+		name, field string
+		build       Build
+		key         string
+	}{
+		{"holder, cantrips", "full.cantrip_keys[0]", holder, hidden},
+		{"holder, known spells", "full.known_spell_keys[0]", holder, hidden},
+		{"holder, prepared spells", "full.prepared_spell_keys[0]", holder, hidden},
+		{"tiefling below level 3, known spells", "full.known_spell_keys[0]", tieflingAt(2), rebukeKey},
+	} {
+		b := tc.build
+		switch {
+		case strings.Contains(tc.field, "cantrip"):
+			b.Cantrips = []string{tc.key}
+		case strings.Contains(tc.field, "known"):
+			b.SpellsKnown = []string{tc.key}
+		default:
+			b.SpellsPrepared = []string{tc.key}
+		}
+		if got := issuesAt(Derive(b, c), tc.field); len(got) == 0 {
+			t.Errorf("%s: %s typed at %s raised no issue", tc.name, tc.key, tc.field)
+		}
+	}
+}
