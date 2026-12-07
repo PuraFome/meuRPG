@@ -476,7 +476,8 @@ type CharacterServiceClient interface {
 	// Errors:
 	//   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
 	//     member), or `character_id` is not a valid ID.
-	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is not one of the named settings
+	//     (unspecified, or a number the enum does not name).
 	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
 	//     neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
@@ -1907,7 +1908,8 @@ type CharacterServiceHandler interface {
 	// Errors:
 	//   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
 	//     member), or `character_id` is not a valid ID.
-	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
+	//   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is not one of the named settings
+	//     (unspecified, or a number the enum does not name).
 	//   - `not_found`: the character does not exist, the caller may not see it, or the caller is
 	//     neither its owner nor the master.
 	//   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).

@@ -7460,7 +7460,8 @@ type SetCuttingWordsRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	CharacterId string                 `protobuf:"bytes,2,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
-	// The "Perguntar" setting. Unset leaves it; UNSPECIFIED is refused.
+	// The "Perguntar" setting. Unset leaves it; UNSPECIFIED or a number the enum does not name is
+	// refused with invalid_argument.
 	Ask *CuttingWordsAsk `protobuf:"varint,3,opt,name=ask,proto3,enum=meurpg.characters.v1.CuttingWordsAsk,oneof" json:"ask,omitempty"`
 	// The switch "também nas jogadas de aliados". Unset leaves it.
 	Allies        *bool `protobuf:"varint,4,opt,name=allies,proto3,oneof" json:"allies,omitempty"`

@@ -3204,7 +3204,8 @@ export type SetCuttingWordsRequest = Message<"meurpg.characters.v1.SetCuttingWor
   characterId: string;
 
   /**
-   * The "Perguntar" setting. Unset leaves it; UNSPECIFIED is refused.
+   * The "Perguntar" setting. Unset leaves it; UNSPECIFIED or a number the enum does not name is
+   * refused with invalid_argument.
    *
    * @generated from field: optional meurpg.characters.v1.CuttingWordsAsk ask = 3;
    */
@@ -9979,7 +9980,8 @@ export const CharacterService: GenService<{
    * Errors:
    *   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending
    *     member), or `character_id` is not a valid ID.
-   *   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is unspecified.
+   *   - `invalid_argument`: neither `ask` nor `allies` is set, or `ask` is not one of the named settings
+   *     (unspecified, or a number the enum does not name).
    *   - `not_found`: the character does not exist, the caller may not see it, or the caller is
    *     neither its owner nor the master.
    *   - `failed_precondition`: the character is dead (CharacterBlocked with reason CHARACTER_DEAD).
