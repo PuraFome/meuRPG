@@ -15,13 +15,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 
 import {
   type Combatant,
   CombatantSide,
-  CombatantState,
   CoverDegree,
   CoverSource,
   type Encounter,
@@ -40,14 +40,16 @@ import {
 import { FavorChip } from '../../../../shared/favor-chip/favor-chip';
 import { FavorState } from '../../../../core/play/favor-state';
 import { RowFavor } from './row-favor';
+import { RowStateLine } from './row-state-line';
+import { RowCuttingWordsLine } from './row-cutting-words-line';
+import { rowCuttingWords } from './row-cutting-words';
 import { NudgeButton } from '../../nudge-button/nudge-button';
-import { tieNumbers } from '../../../../core/format/text';
-import { joinDots } from '../../../../core/format/text';
+import { joinDots, tieNumbers } from '../../../../core/format/text';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
 import { type Pool, combatPool } from '../../../../core/combat/form-pool';
 import { labelTags } from '../../../../core/effects/effects';
-import { coverMark, coverText, sideTags } from '../../../../core/combat/cover';
+import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import {
@@ -70,7 +72,7 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { downText, isDown, isDying, rowDetail, rowFacts, rowState, stateWordOf } from './row-words';
+import { isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -105,8 +107,11 @@ function concentrationOf(c: Combatant): string {
     CombatantToken,
     OrderLegend,
     RowCover,
+    RowStateLine,
+    RowCuttingWordsLine,
     DeathRow,
     MatButtonModule,
+    MatDividerModule,
     MatIconModule,
     MatMenuModule,
     NgTemplateOutlet,
@@ -170,7 +175,6 @@ export class OrderList {
   /** The head says "Ordem" (not where a tab above already does: the phone's "Ordem" tab). */
   readonly titled = input(true);
 
-  protected readonly Stable = CombatantState.STABLE;
   /** The sun note of a row shows only for a combatant with the sun trait that stands in the light. */
   protected readonly NoSunTrait = SunlightTrait.UNSPECIFIED;
   protected readonly holdsReadied = holdsReadied;
@@ -321,11 +325,6 @@ export class OrderList {
 
   protected readonly creature = isCreature;
 
-  /** An NPC the master marked "Aliado": a side, said apart from the conditions. */
-  protected ally(c: Combatant): boolean {
-    return sideTags(c).length > 0;
-  }
-
   protected tags(c: Combatant): string[] {
     // The master's list says the cover in the line under the name; "Aliado" is a side, shown apart.
     return labelTags(conditionTags(c), c.effectLabels);
@@ -333,10 +332,9 @@ export class OrderList {
 
   protected readonly down = isDown;
   protected readonly dying = isDying;
-  protected readonly downText = downText;
   protected readonly player = isPlayer;
   protected readonly favor = new RowFavor(inject(FavorState));
-  protected readonly word = stateWordOf;
+  protected readonly cutting = rowCuttingWords(this.campaignId, this.encounter);
 
   /** The legend of the three shapes, once a player's creature is in the order. */
   protected readonly hasCreatures = computed(() => this.rows().some(isCreature));

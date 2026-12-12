@@ -4,6 +4,8 @@ import {
   type ReactionWindow,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { SlotChoice } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { ALLIES_SWITCH } from '../characters/cutting-words';
+import { article } from '../format/article';
 import { dcLabel } from '../format/save-dc';
 import { joinDots, upFirst } from '../format/text';
 import { metersText } from '../units';
@@ -98,27 +100,58 @@ function counterspellPrompt(c: PromptOf<'counterspell'>, rodada: string): Prompt
   };
 }
 
-function cuttingWordsPrompt(c: PromptOf<'cuttingWords'>, rodada: string): PromptView {
+/** Who rolls and against whom, as the window says it: a player's character is named as it is ("Tor"), a creature of the master's with its article. */
+function cuttingWho(
+  c: PromptOf<'cuttingWords'>,
+  players: ReadonlySet<string>,
+): { roller: string; rollerOf: string; target: string } {
+  const named = (label: string) => (players.has(label) ? label : theName(label));
+  const of = (label: string) =>
+    players.has(label) ? `de ${label}` : `${article(label) === 'a' ? 'da' : 'do'} ${label}`;
+  return {
+    roller: named(c.rollerLabel),
+    rollerOf: of(c.rollerLabel),
+    target: c.targetLabel ? named(c.targetLabel) : '',
+  };
+}
+
+const CUTTING_NOTE =
+  'O total da rolagem e a CA do alvo não aparecem. Vale para uma jogada de ataque, um teste de habilidade ou uma jogada de dano de uma criatura que você vê e que pode ouvir você.';
+
+function cuttingWordsPrompt(
+  c: PromptOf<'cuttingWords'>,
+  rodada: string,
+  players: ReadonlySet<string>,
+): PromptView {
   const name = REACTION_NAMES.cuttingWords;
   const what = ofRollKind(c.rollKind);
+  const who = cuttingWho(c, players);
+  const against = who.target ? ` contra ${who.target}` : '';
+  const distance = c.distanceFt !== undefined ? [`${reach(c.distanceFt)} de você`] : [];
+  const attacks = c.targetLabel
+    ? `${c.rollerLabel} ataca ${theName(c.targetLabel)}`
+    : c.rollerLabel;
+  const rolled = c.rollerAlly
+    ? `da rolagem ${what.noun} ${who.rollerOf}${against}`
+    : `da rolagem ${what.noun}`;
   return {
-    title: `${upFirst(theName(c.rollerLabel))} ${what.verb}`,
-    subtitle: joinDots([
-      c.targetLabel ? `${c.rollerLabel} ataca ${theName(c.targetLabel)}` : c.rollerLabel,
-      ...(c.distanceFt !== undefined ? [`${reach(c.distanceFt)} de você`] : []),
-      rodada,
-    ]),
+    title: `${upFirst(c.rollerAlly ? who.roller : theName(c.rollerLabel))} ${what.verb}`,
+    subtitle: c.rollerAlly
+      ? `${upFirst(who.roller)}, do seu lado${c.targetLabel ? `, ataca ${who.target}` : ''}`
+      : joinDots([attacks, ...distance, rodada]),
+    ...(c.rollerAlly ? { allyLine: joinDots([...distance, rodada]) } : {}),
     icon: 'record_voice_over',
     name,
-    question: `Usar ${name}? Você subtrai o dado de Inspiração de Bardo (d${c.dieSides}) da rolagem ${what.noun}. O resultado ainda não foi dito. ${REACTION_SPENT}`,
+    question: `Usar ${name}? Você subtrai o dado de Inspiração de Bardo (d${c.dieSides}) ${rolled}. O resultado ainda não foi dito. ${REACTION_SPENT}`,
     costs: [
       'Reação',
       `Inspiração de Bardo: ${c.usesLeft} ${c.usesLeft === 1 ? 'uso' : 'usos'}`,
       reachChip(c.distanceFt),
     ],
-    note: 'O total e a CA do NPC não aparecem. Vale para uma jogada de ataque, um teste de habilidade ou uma jogada de dano de uma criatura que você vê e que pode ouvir você.',
+    note: CUTTING_NOTE,
+    ...(c.rollerAlly ? { quiet: `Pergunta ligada em "${ALLIES_SWITCH}".` } : {}),
     useLabel: `Usar ${name}`,
-    ariaLabel: `${upFirst(theName(c.rollerLabel))} ${what.verb}: usar ${name}?`,
+    ariaLabel: `${upFirst(c.rollerAlly ? who.roller : theName(c.rollerLabel))} ${what.verb}: usar ${name}?`,
   };
 }
 
@@ -234,7 +267,13 @@ function concentrationSavePrompt(c: PromptOf<'concentrationSave'>, rodada: strin
   };
 }
 
-const PROMPTS: { [K in PromptCase]?: (value: PromptOf<K>, rodada: string) => PromptView } = {
+type Builder<K extends PromptCase> = (
+  value: PromptOf<K>,
+  rodada: string,
+  players: ReadonlySet<string>,
+) => PromptView;
+
+const PROMPTS: { [K in PromptCase]?: Builder<K> } = {
   shield: shieldPrompt,
   uncannyDodge: uncannyDodgePrompt,
   hellishRebuke: hellishRebukePrompt,
@@ -248,13 +287,19 @@ const PROMPTS: { [K in PromptCase]?: (value: PromptOf<K>, rodada: string) => Pro
   concentrationSave: concentrationSavePrompt,
 };
 
-/** The prompt of a window, or `null` for a kind the player has no sheet for (the master's check). */
-export function promptView(w: ReactionWindow, round: number): PromptView | null {
+/** The prompt of a window, or `null` for a kind the player has no sheet for (the master's check). `players` holds the labels of
+ * the encounter's player characters: a player's character takes no article, a creature of the master's does. */
+export function promptView(
+  w: ReactionWindow,
+  round: number,
+  players: ReadonlySet<string> = new Set(),
+): PromptView | null {
   const p = w.prompt;
   const build = p.case
-    ? (PROMPTS[p.case] as ((v: unknown, r: string) => PromptView) | undefined)
+    ? (PROMPTS[p.case] as
+        ((v: unknown, r: string, players: ReadonlySet<string>) => PromptView) | undefined)
     : undefined;
-  return build ? build(p.value, roundWord(round)) : null;
+  return build ? build(p.value, roundWord(round), players) : null;
 }
 
 /** The slots a window offers, as the server lists them (Shield's, Counterspell's, Feather Fall's). */

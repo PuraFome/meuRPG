@@ -7,6 +7,7 @@ import { test } from './diagnostics';
 import { canvasJpeg, newCampaign, uploadThroughPicker } from './gallery-support';
 import { saveDocumentRPC, tableWithDocumentParts } from './document-support';
 import { exportThroughScreen, joinAsPlayer, tableForPackage, zipWithManifest } from './campaign-package-support';
+import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
 import { expectAligned } from './layout';
 import { expectLoaded } from './loaded';
 import { diceTable, openDice, stepModifier } from './free-dice-support';
@@ -122,6 +123,7 @@ import {
   lockAndMilestone,
   skillTraitRaceBody,
 } from './table-sheet-support';
+import { bardTable, cuttingBardDies, passWindow, setCuttingWords, type BardTable } from './cutting-words-support';
 import { masterLog, openCombatPanel, openMap, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { fireReadied, freezeLiveUpdates, heldSpell, longReactor, masterQueue, mapSquares, moveWindow, pickFireballPoint, placeFireball, readyMapTable, releaseSheet, releaseTexts, scrollToLegend, spellWindow, undoFire } from './ready-map-support';
@@ -172,7 +174,13 @@ async function expectScreenPasses(page: Page, screen: string): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(wcag).analyze();
   const serious = results.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${screen}: ${v.id} (${v.impact}) ${v.help}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    .map(
+      (v) =>
+        `${screen}: ${v.id} (${v.impact}) ${v.help}: ${v.nodes
+          .slice(0, 3)
+          .map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)} ${JSON.stringify([...n.any, ...n.all, ...n.none].map((c) => c.data))}`)
+          .join(' | ')}`,
+    );
   expect(serious).toEqual([]);
   await expectAligned(page, screen);
 }
@@ -1166,6 +1174,18 @@ for (const [scheme, width] of [['light', 1440], ['dark', 1728]] as const) {
   });
 }
 
+/** The scan of the master's card with what would explain a red one: the roll buttons and the reads' answers, before and after. */
+async function expectScreenPassesExplained(page: Page, screen: string, reads: ReadAges): Promise<void> {
+  const before = { buttons: await pickerState(page), readAgesMs: reads() };
+  try {
+    await expectScreenPasses(page, screen);
+  } catch (error) {
+    const after = { buttons: await pickerState(page), readAgesMs: reads() };
+    await test.info().attach('roll-picker-state', { body: JSON.stringify({ screen, before, after }, null, 2), contentType: 'application/json' });
+    throw error;
+  }
+}
+
 /** Acting in a combat (Etapa 6, slice 6.5b; E6-06, E6-07, E6-08, E6-15, E6-11):
  * the player's "Sua vez" groups, the end-turn question, every step of the
  * attack sheet (typed roll empty, wrong, valid; the result), the log sheet on a
@@ -1176,6 +1196,7 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
+  const reads = watchReads(m);
   const p = await player.newPage();
   const where = `(${colorScheme}, ${width}px)`;
   let campaignId = '';
@@ -1273,7 +1294,7 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await expect(m.getByText(/Dano de \d+ aplicado\./).first()).toBeVisible();
     // "Mais do combate": the rows open in place in the rail.
     await openCombatPanel(m, 'Efeitos');
-    await expectScreenPasses(m, `Mais do combate, Efeitos aberto ${where}`);
+    await expectScreenPassesExplained(m, `Mais do combate, Efeitos aberto ${where}`, reads);
     await openCombatPanel(m, 'Registro');
     await expectScreenPasses(m, `Mais do combate, Registro aberto ${where}`);
     // One "Desfazer última ação" in the open log, and its title on one line.
@@ -18420,4 +18441,188 @@ for (const [colorScheme, theme] of [
     test.setTimeout(600_000);
     await scanCastResult(browser, colorScheme);
   });
+}
+
+// #1524: the bard's control of Palavras de Interrupção in a running combat. The player's row (at rest, busy, refused, no window possible,
+// a window open, the master's change, dead), the settings sheet, the master's "Mais" menu with its group, the ally window and the editor's
+// subsection, in both themes at 390 and 1280. One table per scan: the first scan reads the player's page, the second the master's and the window.
+const CUTTING_CALL = '**/meurpg.characters.v1.CharacterService/SetCuttingWords';
+
+/** Scans a screen of the bard's control. */
+function cuttingScanner(colorScheme: 'light' | 'dark', width: number): (page: Page, screen: string) => Promise<void> {
+  return (page, screen) => expectScreenPasses(page, `Palavras de Interrupção no combate, ${screen} (${colorScheme}, ${width}px)`);
+}
+
+/** The sheet open, a change held on the way (busy) and a change refused (the control goes back, the notice at the top). */
+async function cuttingSheetStates(p: Page, scan: (page: Page, screen: string) => Promise<void>): Promise<void> {
+  await p.getByRole('button', { name: 'Ajustes de Palavras de Interrupção' }).click();
+  const sheet = p.getByRole('dialog', { name: 'Palavras de Interrupção' });
+  await expect(sheet).toBeVisible();
+  await scan(p, 'a folha de ajustes');
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await p.route(CUTTING_CALL, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await sheet.getByText('Nunca', { exact: true }).click();
+  await expect(sheet.locator('[aria-busy="true"]')).toBeVisible();
+  await expect(sheet.getByRole('status')).toContainText('Salvando...');
+  await scan(p, 'a folha, o ajuste em andamento');
+  release();
+  await expect(sheet.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(sheet.getByRole('status')).toContainText('Com "Nunca", nenhuma janela abre.');
+  await scan(p, 'a folha com "Nunca"');
+  await p.unroute(CUTTING_CALL);
+  await p.route(CUTTING_CALL, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'down' }) }));
+  await sheet.getByText('Em ataques, testes e dano', { exact: true }).click();
+  await expect(sheet.getByRole('alert')).toContainText('Não deu para salvar.');
+  await expect(sheet.getByRole('alert')).toContainText('voltou a "Nunca"');
+  await scan(p, 'a folha, o ajuste recusado');
+  await p.unroute(CUTTING_CALL);
+  // Two changes at once: the late echo of the first is not read as the master's change.
+  await sheet.getByText('Em ataques, testes e dano', { exact: true }).click();
+  await sheet.getByText('Só em ataques', { exact: true }).click();
+  await expect(sheet.getByRole('status')).toContainText('Salvo. Vale a partir da próxima jogada.');
+  await sheet.getByRole('button', { name: 'Fechar' }).first().click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** A window of the bard's open while the sheet is: the status says the open window keeps what it opened with. */
+async function cuttingWindowOpenStates(t: BardTable, scan: (page: Page, screen: string) => Promise<void>, phone: boolean): Promise<void> {
+  await t.p.getByRole('button', { name: 'Ajustes de Palavras de Interrupção' }).click();
+  const sheet = t.p.getByRole('dialog', { name: 'Palavras de Interrupção' });
+  await sheet.getByRole('switch', { name: 'Também nas jogadas de aliados' }).click();
+  await expect(sheet.getByRole('status')).toContainText('Salvo. Vale a partir da próxima jogada.');
+  await t.attack();
+  const window = t.p.getByRole('alertdialog');
+  await expect(window).toContainText('do seu lado');
+  // The phone's bottom sheet gives way to the window; the anchored panel stays under it, with the status of the open window.
+  if (phone) {
+    await expect(sheet).toHaveCount(0);
+  } else {
+    await expect(t.p.locator('.cw__status')).toContainText('A janela aberta agora fica como abriu');
+  }
+  await scan(t.p, 'a janela aberta');
+  await passWindow(t.p, window);
+  if (!phone) {
+    await sheet.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(sheet).toHaveCount(0);
+  }
+}
+
+/** Brisa's own turn: her row in the "Bardo" tab, where the Reação mark and the sentence sit with the other features. */
+async function cuttingBardOnTurn(t: BardTable, scan: (page: Page, screen: string) => Promise<void>): Promise<void> {
+  await passTurnsToAndWait(t.m, t.campaignId, 'Brisa', t.p);
+  const tab = await openActionTab(t.p, 'Bardo');
+  await expect(tab).toContainText('Pergunta só em ataques');
+  await scan(t.p, 'a linha de Palavras de Interrupção na vez, na aba Bardo');
+  await combatRPC(t.m, 'EndTurn', { campaignId: t.campaignId, encounterId: t.encounterId, expectedCombatantId: t.id('Brisa'), discardPendingDamage: true });
+}
+
+/** The master's change refused (the warning in the row) and made while a window of the bard's is open (the line says it counts from the next roll). */
+async function cuttingMasterChanges(t: BardTable, scan: (page: Page, screen: string) => Promise<void>): Promise<void> {
+  await t.m.route(CUTTING_CALL, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'down' }) }));
+  await t.m.getByRole('button', { name: 'Mais ações para Brisa' }).click();
+  await t.m.getByRole('menuitemradio', { name: 'Nunca' }).click();
+  await expect(t.m.getByRole('alert').filter({ hasText: 'não mudou. O servidor não respondeu' })).toBeVisible();
+  await scan(t.m, 'a recusa da mudança do mestre');
+  await t.m.unroute(CUTTING_CALL);
+  await t.attack();
+  const window = t.p.getByRole('alertdialog');
+  await expect(window).toContainText('do seu lado');
+  await t.m.getByRole('button', { name: 'Mais ações para Brisa' }).click();
+  await t.m.getByRole('menuitemradio', { name: 'Em ataques, testes e dano' }).click();
+  await expect(t.m.getByTestId('order-cutting-words')).toContainText('vale na próxima jogada');
+  await scan(t.m, 'a linha do mestre com a janela aberta');
+  await passWindow(t.p, window);
+}
+
+/** An enemy rolls against the bard: the window keeps its copy, with the note. */
+async function cuttingEnemyWindow(t: BardTable, scan: (page: Page, screen: string) => Promise<void>): Promise<void> {
+  await t.attack('Goblin 2', 'Brisa');
+  const window = t.p.getByRole('alertdialog');
+  await expect(window).toContainText('Goblin 2 ataca');
+  await scan(t.p, 'a janela da jogada de um inimigo');
+  await passWindow(t.p, window);
+}
+
+async function scanCuttingWordsPlayer(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await bardTable(browser, { colorScheme, masterWidth: width, playerWidth: width });
+  const scan = cuttingScanner(colorScheme, width);
+  const row = t.p.locator('app-cutting-words-row').filter({ has: t.p.locator('app-action-row') });
+  try {
+    await expect(row).toContainText('Pergunta só em ataques');
+    await scan(t.p, 'a linha em repouso');
+    await cuttingBardOnTurn(t, scan);
+    await cuttingSheetStates(t.p, scan);
+    await setCuttingWords(t, { ask: 'CUTTING_WORDS_ASK_ALL' }, t.m);
+    await expect(t.p.locator('app-cutting-words-row [role="status"]')).toContainText('O mestre mudou Palavras de Interrupção: pergunta em ataques, testes e dano.');
+    await scan(t.p, 'a mudança do mestre');
+    await cuttingWindowOpenStates(t, scan, width < 768);
+    await adjustVitalsRPC(t.m, t.campaignId, t.table.characterId, { resourcesUsed: [{ key: 'bardic_inspiration', used: 3 }] });
+    await expect(row).toContainText('Sem usos de Inspiração de Bardo: nenhuma janela abre até um descanso.');
+    await expect(row).not.toContainText('0 usos');
+    await expect(t.p.getByRole('button', { name: 'Ajustes de Palavras de Interrupção' })).not.toHaveAttribute('aria-disabled', 'true');
+    await scan(t.p, 'sem janela possível');
+    await cuttingBardDies(t);
+    await expect(row).toContainText('Brisa morreu: os ajustes não mudam.');
+    await expect(row).not.toContainText('0 usos');
+    await expect(t.p.getByRole('button', { name: 'Ajustes de Palavras de Interrupção' })).toHaveAttribute('aria-disabled', 'true');
+    await scan(t.p, 'a linha de quem morreu');
+    await openSessionPage(t.m, t.campaignId);
+    await openOrderRow(t.m, 'Brisa');
+    await expect(t.m.getByRole('button', { name: 'Mais ações para Brisa' })).toHaveCount(0);
+    await expect(t.m.getByRole('button', { name: 'Condições de Brisa' })).toHaveCount(0);
+    await scan(t.m, 'a linha do bardo morto na ordem do mestre, sem "Mais" nem "Condições"');
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanCuttingWordsMaster(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await bardTable(browser, { colorScheme, masterWidth: width, playerWidth: width });
+  const scan = cuttingScanner(colorScheme, width);
+  try {
+    await setCuttingWords(t, { allies: true });
+    await openSessionPage(t.m, t.campaignId);
+    await openOrderRow(t.m, 'Brisa');
+    await expect(t.m.getByTestId('order-cutting-words')).toContainText('Palavras de Interrupção: pergunta só em ataques · aliados também');
+    await t.m.getByRole('button', { name: 'Mais ações para Brisa' }).click();
+    await expect(t.m.getByRole('group', { name: 'Palavras de Interrupção · Perguntar' })).toBeVisible();
+    await scan(t.m, 'o menu Mais do mestre');
+    await t.m.keyboard.press('Escape');
+    await cuttingMasterChanges(t, scan);
+    await t.attack();
+    const window = t.p.getByRole('alertdialog');
+    await expect(window).toContainText('do seu lado');
+    await scan(t.p, 'a janela da jogada de um aliado');
+    await window.getByRole('button', { name: 'Deixar passar' }).click();
+    await cuttingEnemyWindow(t, scan);
+    await t.m.goto(`/campaigns/${t.campaignId}/characters/${t.table.characterId}/edit`);
+    const subsection = t.m.getByRole('heading', { level: 3, name: 'Palavras de Interrupção' });
+    await subsection.scrollIntoViewIfNeeded();
+    await expect(subsection).toBeVisible();
+    await scan(t.m, 'a subseção do editor');
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [colorScheme, theme] of [
+  ['light', 'claro'],
+  ['dark', 'escuro'],
+] as const) {
+  for (const width of [390, 1280]) {
+    test(`a linha de Palavras de Interrupção do jogador, a folha de ajustes e os estados da linha passam no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@PM-04', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(400_000);
+      await scanCuttingWordsPlayer(browser, colorScheme, width);
+    });
+    test(`o menu Mais do mestre, a janela da jogada de um aliado e a subseção do editor de Palavras de Interrupção passam no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@PM-04', '@RN-31'] }, async ({ browser }) => {
+      test.setTimeout(400_000);
+      await scanCuttingWordsMaster(browser, colorScheme, width);
+    });
+  }
 }

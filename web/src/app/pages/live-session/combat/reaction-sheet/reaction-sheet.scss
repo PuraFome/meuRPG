@@ -12,6 +12,23 @@
   }
 }
 
+.quiet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &[hidden] {
+    display: none;
+  }
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
 .small {
   margin: 0;
   font-size: var(--mr-font-14);
