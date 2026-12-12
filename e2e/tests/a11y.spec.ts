@@ -1272,6 +1272,8 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     await m.getByRole('button', { name: 'Voltar' }).click();
     await m.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
     await expect(m.getByText(/Dano de \d+ aplicado\./).first()).toBeVisible();
+    // The card's roll button stays busy (aria-disabled) until the damage reread lands; axe must not run while it flips.
+    await expect(m.locator('app-npc-card app-roll-picker button[aria-disabled="true"]')).toHaveCount(0);
     // "Mais do combate": the rows open in place in the rail.
     await openCombatPanel(m, 'Efeitos');
     await expectScreenPasses(m, `Mais do combate, Efeitos aberto ${where}`);
