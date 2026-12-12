@@ -230,6 +230,23 @@ func (s *Service) PublishEncounterChanged(ctx context.Context, campaignID, encou
 	s.tellEncounterByID(ctx, s.sayNow, campaignID, encounterID)
 }
 
+// PublishOpenEncounterChanged implements characters.ReviewHost: tells every stream of the campaign's open combat, if any, to
+// read it again. The settings it follows do not move the combat's revision, so the hint says 0 ("no number to compare", as
+// playersHintOf's): a screen reads again at once, and the hint holds no data, so one copy to everyone tells nobody anything.
+func (s *Service) PublishOpenEncounterChanged(ctx context.Context, campaignID string) {
+	session, err := s.queries.GetOpenGameSession(ctx, campaignID) // a read outside a tx: no lock
+	if err == nil {
+		var enc playdb.Encounter
+		if enc, err = s.queries.GetOpenEncounter(ctx, session.ID); err == nil {
+			s.sayNow(campaignID, live.Event{Audience: live.Audience{Everyone: true}, Message: encounterChangedMessage(playdb.Encounter{ID: enc.ID, Mode: enc.Mode})})
+			return
+		}
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		s.logger.WarnContext(ctx, "tell the open combat", "campaign", campaignID, "err", err)
+	}
+}
+
 // tellEncounterByID is PublishEncounterChanged through say: an after-commit step of Service.tx tells it with the session's number.
 func (s *Service) tellEncounterByID(ctx context.Context, say sayFn, campaignID, encounterID string) {
 	enc, err := s.queries.GetEncounterByID(ctx, encounterID)

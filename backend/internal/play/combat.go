@@ -193,6 +193,9 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 	if err := s.effectsToCharacters(ctx, c, cs, nil); err != nil {
 		return err
 	}
+	if err := s.resetCuttingWords(ctx, c, cs); err != nil {
+		return err
+	}
 	// The concentration the combatants carried goes back to the casts (casting_combat.go).
 	return s.endCarriedCasts(ctx, c, cs)
 }
@@ -246,4 +249,28 @@ func (s *Service) endOpenEncounter(ctx context.Context, tx pgx.Tx, q *playdb.Que
 		visionMap = conv.OrZero(c.enc.MapID)
 	}
 	return cs, c.told, visionMap, insertEvent(ctx, c, eventEncounterEnded, &actorUserID, nil, map[string]any{"round": c.enc.Round, "reason": "session_ended"})
+}
+
+// resetCuttingWords turns the allies switch off on each character among who, whoever controls it: the switch lasts while the combat holds the bard.
+func (s *Service) resetCuttingWords(ctx context.Context, c *combatTx, who []playdb.Combatant) error {
+	for _, w := range who {
+		if !backedByCharacter(w) {
+			continue
+		}
+		if err := s.roster.ResetCuttingWordsAllies(ctx, c.tx, c.session.CampaignID, w.CharacterID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resetWhenLast resets the switch of the character behind target, unless another copy of the same NPC stays: it goes off with the
+// last combatant of the character.
+func (s *Service) resetWhenLast(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) error {
+	if slices.ContainsFunc(cs, func(o playdb.Combatant) bool {
+		return o.ID != target.ID && backedByCharacter(o) && o.CharacterID == target.CharacterID
+	}) {
+		return nil
+	}
+	return s.resetCuttingWords(ctx, c, []playdb.Combatant{target})
 }

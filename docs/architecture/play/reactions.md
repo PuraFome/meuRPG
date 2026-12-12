@@ -155,6 +155,16 @@ The prompt carries the attacker and the protected creature only when the reader 
 The replayed attack's event keeps `protected_by`; the undo of that attack (the used window's own event never closes the undo chain, `chainProtection`) gives the bearers' reaction back, and the master can make the attack again.
 A spell attack cast from a slot (`CastSpell`) opens no Protection window.
 
+## The bard's Cutting Words settings
+
+The bard's Cutting Words settings are `Combatant.cutting_words` (`ask`, `allies`, `uses_left`).
+A player's character with the feature has the field, dead or alive (`ReactionStatsWithDead`), in the copy of its owner and of the master (`cuttingWordsView`).
+Another player's copy never has the field.
+`CuttingWordsPrompt.roller_ally` is true when the roller is on the reactor's side.
+The allies switch ends with the combat: `resetCuttingWords` calls `CombatRoster.ResetCuttingWordsAllies` for each combatant backed by a character, a player's or an NPC's, when the combat ends (the master ends it or the game session ends) and when the combatant leaves.
+"Perguntar" is not touched: it lasts past a combat.
+A change of the settings by the owner or the master tells the open combat (`PublishOpenEncounterChanged`), with a revision-0 hint (the combat's own revision does not change), so every view reads it again live.
+
 ## Cutting Words on a check
 
 A check is held as an attack roll is (`combat_cutting_checks.go`): `holdCheck` opens the Cutting Words windows with `Roll: "test"`, keeps the request in a hold of kind `contest`, `contest_answer` or `hide`, and the handler returns before anything is spent or rolled.

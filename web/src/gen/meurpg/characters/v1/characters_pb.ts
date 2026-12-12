@@ -1042,7 +1042,9 @@ export type FullSheet = Message<"meurpg.characters.v1.FullSheet"> & {
    * The switch "também nas jogadas de aliados" of Cutting Words: whether a roll of a creature of the
    * bard's own side, other than the bard, opens the window too, for the kinds of roll "Perguntar" picks.
    * False by default. A play setting: the owner and the master change it on a locked sheet with
-   * SetCuttingWords, and a save of the sheet keeps the stored value.
+   * SetCuttingWords, and a save of the sheet keeps the stored value. It goes off by itself when a
+   * combat that held the bard ends or the bard leaves it (the play module writes it then), for a
+   * player's bard and for an NPC's; "Perguntar" stays.
    *
    * @generated from field: bool cutting_words_allies = 49;
    */
@@ -9830,7 +9832,8 @@ export const CharacterService: GenService<{
    * set stay full.
    *
    * A save keeps the stored cutting_words_allies. CreateCharacter stores the one it is sent;
-   * afterwards only SetCuttingWords writes it.
+   * afterwards SetCuttingWords writes it, and so does the play module when a combat that held the
+   * bard ends or the bard leaves it (the switch goes off).
    *
    * Errors:
    *   - `invalid_argument`: revision is less than 1, the sheet's type does
@@ -9974,8 +9977,9 @@ export const CharacterService: GenService<{
    * (`ask`) and "também nas jogadas de aliados" (`allies`). A field left unset stays as it is.
    * The owner and the master may do it on a locked sheet and in a running combat: they are play
    * settings, not an edit. The change applies to the next roll that opens a window; a window that is
-   * open keeps what it opened with. The settings last past the combat. A request that changes nothing
-   * keeps the revision.
+   * open keeps what it opened with. "Perguntar" lasts past a combat; the allies switch goes off when a combat that held the bard
+   * ends or the bard leaves it (the play module writes that, besides this call). A request that
+   * changes nothing keeps the revision.
    *
    * Errors:
    *   - `not_found`: the caller is not an active member of the campaign (a stranger or a pending

@@ -230,6 +230,11 @@ describe('the prompt of each reaction', () => {
     )!;
     expect(v.title).toBe('O Hobgoblin vai atacar');
     expect(v.subtitle).toContain('Hobgoblin ataca o Toren');
+    expect(v.note).toMatch(
+      /^O total da rolagem e a CA do alvo não aparecem\. Vale para uma jogada/,
+    );
+    expect(v.note).not.toContain('Pergunta ligada');
+    expect(v.question).toContain('da rolagem de ataque. O resultado');
     expect(v.question).toContain('dado de Inspiração de Bardo (d8) da rolagem de ataque');
     expect(v.costs).toContain('Inspiração de Bardo: 3 usos');
     const test = promptView(
@@ -243,6 +248,67 @@ describe('the prompt of each reaction', () => {
     )!;
     expect(test.title).toBe('O Goblin 2 vai fazer um teste');
     expect(test.costs).toContain('Inspiração de Bardo: 1 uso');
+  });
+
+  it("Palavras de Interrupção on an ally's roll: who rolls, against whom, and the switch it came from", () => {
+    const v = promptView(
+      win('cuttingWords', {
+        rollKind: ReactionRollKind.ATTACK,
+        rollerLabel: 'Tor',
+        targetLabel: 'Pensantus',
+        distanceFt: 30,
+        dieSides: 8,
+        usesLeft: 2,
+        rollerAlly: true,
+      }),
+      3,
+      new Set(['Tor', 'Pensantus']),
+    )!;
+    expect(v.title).toBe('Tor vai atacar');
+    expect(v.subtitle).toBe('Tor, do seu lado, ataca Pensantus');
+    expect(v.allyLine?.replace(/\u00a0/g, ' ')).toBe('a 9 m de você · Rodada 3');
+    expect(v.subtitle).not.toContain('Aliado');
+    expect(v.question).toContain('(d8) da rolagem de ataque de Tor contra Pensantus.');
+    expect(v.quiet).toBe('Pergunta ligada em "Também nas jogadas de aliados".');
+    expect(v.note).toContain('O total da rolagem e a CA do alvo não aparecem.');
+    const test = promptView(
+      win('cuttingWords', {
+        rollKind: ReactionRollKind.TEST,
+        rollerLabel: 'Tor',
+        dieSides: 6,
+        usesLeft: 1,
+        rollerAlly: true,
+      }),
+      1,
+      new Set(['Tor']),
+    )!;
+    expect(test.subtitle).toBe('Tor, do seu lado');
+    expect(test.question).toContain('do teste de Tor. O resultado');
+  });
+
+  it('Palavras de Interrupção: a player character takes no article, a creature of the master does', () => {
+    const players = new Set(['Tor', 'Pensantus']);
+    const w = (rollerLabel: string, targetLabel: string, rollerAlly: boolean) =>
+      win('cuttingWords', {
+        rollKind: ReactionRollKind.ATTACK,
+        rollerLabel,
+        targetLabel,
+        dieSides: 8,
+        usesLeft: 2,
+        rollerAlly,
+      });
+    const npcAlly = promptView(w('Goblin 2', 'Goblin 1', true), 1, players)!;
+    expect(npcAlly.title).toBe('O Goblin 2 vai atacar');
+    expect(npcAlly.subtitle).toBe('O Goblin 2, do seu lado, ataca o Goblin 1');
+    expect(npcAlly.question).toContain('da rolagem de ataque do Goblin 2 contra o Goblin 1.');
+    const pcAlly = promptView(w('Tor', 'Goblin 1', true), 1, players)!;
+    expect(pcAlly.title).toBe('Tor vai atacar');
+    expect(pcAlly.subtitle).toBe('Tor, do seu lado, ataca o Goblin 1');
+    const pcTarget = promptView(w('Goblin 1', 'Pensantus', false), 1, players)!;
+    expect(pcTarget.title).toBe('O Goblin 1 vai atacar');
+    expect(pcTarget.subtitle).toContain('Goblin 1 ataca o Pensantus');
+    const npcTarget = promptView(w('Tor', 'Goblin 1', true), 1, new Set(['Tor']))!;
+    expect(npcTarget.subtitle).toContain('ataca o Goblin 1');
   });
 
   it('Defletir Projéteis: 1d10 plus the Destreza and the monk level', () => {

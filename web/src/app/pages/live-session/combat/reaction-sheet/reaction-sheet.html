@@ -1,6 +1,8 @@
     <app-sheet-frame
       [title]="title()"
       [subtitle]="subtitle()"
+      [subtitleIcon]="view()?.allyLine ? 'handshake' : ''"
+      [subtitleMore]="view()?.allyLine ?? ''"
       [icon]="icon()"
       [phone]="inSheet"
       [closable]="false"
@@ -73,6 +75,7 @@
             @if (v.note) {
               <p class="small">{{ v.note }}</p>
             }
+            <p class="small quiet" [hidden]="!v.quiet"><mat-icon aria-hidden="true">tune</mat-icon>{{ v.quiet }}</p>
             @if (concentrating()) {
               <app-favor-spend [control]="fav" [busy]="busy()" />
             }
