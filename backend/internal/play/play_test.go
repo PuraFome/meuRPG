@@ -738,6 +738,10 @@ func (noRoster) ReactionStats(context.Context, pgx.Tx, string, string) (link.Rea
 	return link.ReactionStats{}, errors.New("not in this test")
 }
 
+func (noRoster) ReactionStatsWithDead(context.Context, string, string) (link.ReactionStats, error) {
+	return link.ReactionStats{}, errors.New("not in this test")
+}
+
 func (noRoster) MarkDead(context.Context, pgx.Tx, string, string, time.Time) error {
 	return errors.New("not in this test")
 }
@@ -757,6 +761,8 @@ func (noRoster) ReviveDead(context.Context, pgx.Tx, string, string, time.Time) (
 func (noRoster) MarkRevivifyBlocked(context.Context, pgx.Tx, string, string, bool) error {
 	return errors.New("not in this test")
 }
+
+func (noRoster) ResetCuttingWordsAllies(context.Context, pgx.Tx, string, string) error { return nil }
 
 func (noRoster) Conditions() []link.Named { return nil }
 

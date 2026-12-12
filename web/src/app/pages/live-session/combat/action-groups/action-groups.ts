@@ -1,3 +1,4 @@
+import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
 import { MASTER_WAIT_NOTE_ID, isMasterWait } from '../../../../core/combat/reactions';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
@@ -46,6 +47,7 @@ import {
   type SpentGroups,
   actionCounts,
   actionTabs,
+  CUTTING_WORDS_FEATURE,
   WILD_SHAPE_TAB,
   classTabName,
   featureGroup,
@@ -112,12 +114,12 @@ import { offersWeaponAttack } from './weapon-offer';
  * "Usar" (`feature`, a TakeAction); Escudo, a reaction, has none: it asks when a
  * hit lands, and on the character's own turn it says "Só fora da sua vez".
  * With Extra Attack the Ação header says how many attacks are left and the
- * attacks stay enabled. Disabled options keep their place with the reason, by
- * code (`reasonText`).
+ * attacks stay enabled. Disabled options keep their place with the reason (`reasonText`).
  */
 @Component({
   selector: 'app-action-groups',
   imports: [
+    CuttingWordsRow,
     EconomyMark,
     EconomyShapes,
     ActionRow,
@@ -140,6 +142,10 @@ import { offersWeaponAttack } from './weapon-offer';
 })
 export class ActionGroups {
   readonly options = input.required<TurnOptions>();
+  /** The combat's campaign and whether a Cutting Words window of this bard is open, for its row. */
+  readonly campaignId = input('');
+  readonly cuttingWindow = input(false);
+  protected readonly cuttingWordsKey = CUTTING_WORDS_FEATURE;
   /** The player's gear in the combat (`GearFlow`), for "Sacar ou guardar" under the attacks; none outside the player's own turn screen. */
   readonly gearFlow = input<GearFlow | null>(null);
 
@@ -482,9 +488,7 @@ export class ActionGroups {
   }
 
   /** A reaction (Escudo) keeps a dashed, disabled "Conjurar": it asks when its trigger happens. */
-  protected spellButton(): string {
-    return 'Conjurar';
-  }
+  protected readonly spellButton = () => 'Conjurar';
 
   /** "Usar" on a bonus action feature: Fúria of a Berserker asks about the frenzy first (in place); the others act. */
   protected pressFeature(f: ActionOption): void {
@@ -528,7 +532,5 @@ export class ActionGroups {
   }
 
   /** A save cantrip (Chama Sagrada) is in the attacks, but it is cast. */
-  protected asksSave(a: Attack): boolean {
-    return a.saveDc > 0;
-  }
+  protected readonly asksSave = (a: Attack): boolean => a.saveDc > 0;
 }

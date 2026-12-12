@@ -150,28 +150,12 @@
 
       @if (isOpen(c)) {
         <div class="row__open" [id]="'row-' + c.id">
-          @if (c.defeated || down(c) || c.hidden || ally(c)) {
-            <span class="row__state-line">
-              @if (c.defeated && player(c)) {
-                <span class="row__state row__state--out"><mat-icon aria-hidden="true">close</mat-icon>{{ word(c) }}</span>
-              } @else if (c.defeated) {
-                <span class="row__state row__state--out"><mat-icon aria-hidden="true">close</mat-icon>Derrotado</span>
-              } @else if (down(c)) {
-                <span class="row__state" [class.row__state--out]="c.state !== Stable">
-                  <mat-icon aria-hidden="true">{{ dying(c) ? 'skull' : 'favorite_border' }}</mat-icon>{{ downText(c) }}
-                </span>
-              } @else if (c.hidden) {
-                <span class="row__state"><mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
-              }
-              @if (ally(c)) {
-                <span class="row__state"><mat-icon aria-hidden="true">handshake</mat-icon>Aliado</span>
-              }
-            </span>
-          }
+          <app-row-state-line [c]="c" />
           <!-- The board's first line of an opened row: "CA 13 · 14 de 24 PV". -->
           @if (facts(c); as line) {
             <span class="row__facts">{{ line }}</span>
           }
+          <app-row-cutting-words [text]="cutting.has(c) ? cutting.line(c) : ''" [name]="cutting.name" [refused]="cutting.refused().has(c.id)" />
           @if (limits(c); as lines) {
             @for (l of lines; track l.key) {
               <span class="row__limit" data-testid="order-limit"><mat-icon aria-hidden="true">{{ l.icon }}</mat-icon>{{ l.text }}</span>
@@ -364,12 +348,21 @@
                       <mat-icon aria-hidden="true">{{ c.parryAsk ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>Aparar: perguntar a cada golpe
                     </button>
                   }
+                  @if (cutting.has(c)) {
+                    <mat-divider />
+                    <div role="group" [attr.aria-labelledby]="'cw-cap-' + c.id">
+                      <span class="row__menu-caption" [id]="'cw-cap-' + c.id">{{ cutting.name }} · Perguntar</span>
+                      @for (i of cutting.items(c); track i.label) {
+                        <button mat-menu-item type="button" [role]="i.role" [attr.aria-checked]="i.checked" (click)="i.run()">
+                          <mat-icon aria-hidden="true">{{ i.icon }}</mat-icon>{{ i.label }}
+                        </button>
+                      }
+                    </div>
+                  }
                   @if (npc(c)) {
                     <button mat-menu-item type="button" (click)="side.emit({ id: c.id, side: c.side === Party ? Enemy : Party })">
                       <mat-icon aria-hidden="true">{{ c.side === Party ? 'undo' : 'handshake' }}</mat-icon>{{ c.side === Party ? 'Voltar a ser inimigo' : 'Marcar como aliado' }}
                     </button>
-                  }
-                  @if (npc(c)) {
                     <button mat-menu-item type="button" (click)="ask(c.id)">
                       <mat-icon aria-hidden="true">close</mat-icon>Remover do combate
                     </button>
