@@ -63,9 +63,15 @@ describe('CuttingWordsRow fed by a host input', () => {
       fixture.detectChanges();
       return Promise.resolve(true);
     });
+    // The spec files share one document, so the panel is the radio group this click added, not the first one on the page.
+    const before = new Set(document.querySelectorAll('[role="radiogroup"]'));
     el.querySelector<HTMLButtonElement>('button.row__gear')!.click();
     fixture.detectChanges();
-    document.querySelectorAll<HTMLInputElement>('[role="radiogroup"] input')[0].click();
+    const group = [...document.querySelectorAll('[role="radiogroup"]')].find(
+      (g) => !before.has(g),
+    )!;
+    expect(group).toBeTruthy();
+    group.querySelectorAll<HTMLInputElement>('input')[0].click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="row-sentence"] > span')!.textContent!.trim()).toBe(
