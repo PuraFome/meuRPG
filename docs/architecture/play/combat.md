@@ -300,13 +300,13 @@ The template is cut into OnPush child components in the same folder:
 
 - `combat-master-page`: the master's page (setup, the three columns, the phone's tabs through `combat-master-tabbed`).
 - `combat-master-tabbed`: the master's phone layout, with its tabs, bar and next-turn button.
-- `combat-master-turn`: the master's turn card (the acting creature's questions, offers and queues).
+- `combat-master-turn`: the master's "Turno": the answers that wait, the card of whoever is on turn, the readied actions, the zones, the order between 1024 and 1279 px and the deaths.
 - `combat-master-map`: the master's map and its list of unplaced combatants.
 - `combat-master-npc`: the NPC's card, its offers and its legendary note.
-- `combat-more`: the fold with the log and the effects.
+- `combat-more`: "Mais do combate", one fold per panel: the log, the effects and the panels the page projects.
 - `combat-order-block`: the order list with the master's per-combatant actions.
 - `combat-actions`: the action groups and the off-turn blocks of the one acting.
-- `combat-player-turn`: the player's turn panel, with its questions and tabs.
+- `combat-player-turn`: the rage question, the hit rider card and the player's turn card with its tabs.
 - `combat-player-board`: the player's page (map, order, actions, log and bar).
 
 The parent template keeps the live regions (the alert, the notices, the held count and the player's notice regions) and chooses the page.
