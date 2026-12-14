@@ -2,6 +2,8 @@ import type { Signal, TemplateRef, WritableSignal } from '@angular/core';
 import type { TurnAlert } from '../../../core/combat/turn-alert';
 import type { TurnOptionsState } from '../../../core/combat/turn-options-state';
 import type { opportunityAttacks, trapNote } from '../../../core/combat/combat-derived';
+import type { TabItem } from '../../../shared/tab-list/tab-list';
+import type { FogView } from '../../../core/maps/fog-view';
 import type { CombatNotices } from './combat-notices';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type {
@@ -169,4 +171,11 @@ export interface CombatViewReads {
   readonly orderBelow: Signal<boolean>;
   readonly armorClass: Signal<number | null>;
   readonly notices: CombatNotices;
+  readonly railOn: Signal<boolean>;
+  readonly railTab: WritableSignal<string>;
+  readonly railTabItems: Signal<readonly TabItem[]>;
+  readonly moveRowOn: Signal<Combatant | null>;
+  readonly jointOthers: Signal<string[] | null>;
+  readonly deathNote: Signal<boolean>;
+  readonly fogVision: Signal<ReturnType<FogView['vision']> | null>;
 }

@@ -158,6 +158,13 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     orderBelow: this.orderBelow,
     armorClass: this.armorClass,
     notices: this.notices,
+    railOn: this.railOn,
+    railTab: this.railTab,
+    railTabItems: this.railTabItems,
+    moveRowOn: this.moveRowOn,
+    jointOthers: this.jointOthers,
+    deathNote: this.deathNote,
+    fogVision: this.fogVision,
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

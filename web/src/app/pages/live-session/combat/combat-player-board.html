@@ -1,0 +1,142 @@
+@let r = reads();
+@let e = encounter();
+<div class="player" [class.player--mine]="r.railOn()" [class.player--bar]="r.stickyTurn()">
+  @if (r.wideLayout()) {
+    <app-order-column
+      class="player__order"
+      [encounter]="e"
+      [hitPoints]="r.ownHitPoints()"
+    />
+  }
+  @if (r.railOn()) {
+    <!-- The actions column (from 1024px a sticky rail): "Ações", and in a player's combat "Conversa" beside it (C6-07). -->
+    <app-session-rail
+      class="player__actions"
+      label="Ações"
+      [tabs]="r.railTabItems()"
+      [showSingle]="r.laptop() || !!r.offRail()"
+      [(selected)]="r.railTab"
+    >
+      <div appRailPanel="actions">
+        <app-combat-actions
+        [reads]="r"
+        [encounter]="e"
+        (nextTurn)="nextTurn.emit()"
+        (rollCreatureDamage)="rollCreatureDamage.emit($event)"
+        (openCreatureAttack)="openCreatureAttack.emit($event)"
+        (creatureAction)="creatureAction.emit($event)"
+        (standUpCreature)="standUpCreature.emit($event)"
+        (standUp)="standUp.emit()"
+        (openAttack)="openAttack.emit($event)"
+        (openExtraAttack)="openExtraAttack.emit($event)"
+        (takeExtra)="takeExtra.emit($event)"
+        (askFamiliarEyes)="askFamiliarEyes.emit()"
+        (useFeature)="useFeature.emit($event)"
+        (useRage)="useRage.emit($event)"
+        (standardAction)="standardAction.emit($event)"
+        (rollPendingDamage)="rollPendingDamage.emit()"
+        (leaveForm)="leaveForm.emit()"
+        (stayForm)="stayForm.emit()"
+      />
+      </div>
+      @if (r.chat(); as chatTemplate) {
+        <div appRailPanel="chat"><ng-container *ngTemplateOutlet="chatTemplate" /></div>
+      }
+    </app-session-rail>
+  }
+  @if (r.orderBelow()) {
+    <app-order-strip class="player__strip" [encounter]="e" />
+  }
+  @if (r.theatre()) {
+    <app-no-map-panel class="player__map" />
+  } @else if (r.image(); as img) {
+    <app-combat-map-card
+      class="player__map"
+      [encounter]="e"
+      [image]="img"
+      [mapName]="r.mapName()"
+      [title]="r.mapName()"
+      [fog]="r.fogVision()"
+      [layers]="r.layers()"
+      [offers]="r.offerMarks()"
+      [compact]="true"
+      [legend]="false"
+      [pick]="r.targeting.mode.marks()"
+      [pickNote]="r.targeting.mode.note()"
+      (pickTap)="r.targeting.mode.tap($event)"
+      [ownMovable]="r.myTurn() && !!r.own()?.placed && !r.phone()"
+      (tokenDrop)="r.moves.drop($event)"
+      (openMap)="r.state().mapOpen.set(true)"
+    >
+      @if (r.moveRowOn(); as me) {
+        <app-move-row
+          mapFoot
+          [own]="me"
+          [grappled]="r.contestFacts()?.grappled === true"
+          [locked]="r.waiting()?.title ?? ''"
+          [busy]="r.busy()"
+          [button]="false"
+          [drag]="r.laptop() && !!me.placed"
+          (move)="r.moves.open()"
+        />
+      }
+    </app-combat-map-card>
+  } @else {
+    <p class="mr-muted player__map" role="status">Carregando o mapa...</p>
+  }
+  <app-combat-log-panel
+    class="player__log"
+    [log]="r.log"
+    [encounter]="e"
+    [campaignId]="r.campaignId()"
+    [state]="r.state()"
+    [deathNote]="r.deathNote()"
+    [ownLabel]="r.own()?.label ?? ''"
+    [fold]="true"
+  />
+  <div class="player__side">
+    <ng-content />
+    <!-- The per-device switch of the turn alert: sound and vibration only; the shake and the title stay. -->
+    <app-check-row
+      class="turn-alert-switch"
+      label="Avisar na minha vez (som e vibração)"
+      [checked]="r.turnAlert.enabled()"
+      (toggled)="r.turnAlert.setEnabled($event)"
+    />
+    <app-zones-panel [zones]="r.zoneFlow.views()" />
+    @if (r.theatre() && r.own() && !r.ownDown(); as me) {
+      <app-theatre-reaction [used]="r.own()!.reactionUsed" />
+    }
+  </div>
+  @if (r.targeting.mode.active() && !r.laptop()) {
+    <!-- Choosing a target on the map (C7-04): the bar takes the place of the turn's bar until the choice is made or cancelled. -->
+    <app-target-bar class="player__bar" variant="bar" [mode]="r.targeting.mode" />
+  } @else if (r.creatureTab(); as ct) {
+    <app-creature-bar
+      class="player__bar"
+      [tabs]="r.tabs()"
+      [tab]="ct"
+      [busy]="r.busy()"
+      [waiting]="r.creatureLocked()"
+      (select)="r.tabId.set($event)"
+      (endPart)="endTab.emit(ct)"
+    />
+  } @else if (r.showTabs() || (r.myTurn() && r.own() && !r.ownDown())) {
+    <app-turn-bar
+      class="player__bar"
+      [own]="r.myTurn() && !r.ownDown() ? r.own() : null"
+      [tabs]="r.tabs()"
+      [selected]="r.tab()?.id ?? ''"
+      [attacksLeft]="r.attacksLeft()"
+      [attacksPerAction]="r.attacksPerAction()"
+      [optionsSettling]="r.turn.settling()"
+      [busy]="r.busy()"
+      [waiting]="r.waiting()?.title ?? ''"
+      [surprised]="r.contestFacts()?.surprised === true"
+      [theatre]="r.theatre()"
+      [joint]="r.jointOthers()"
+      (endTurn)="nextTurn.emit()"
+      (select)="r.tabId.set($event)"
+    />
+  }
+</div>

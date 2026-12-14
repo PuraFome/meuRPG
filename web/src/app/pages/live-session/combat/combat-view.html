@@ -264,127 +264,29 @@
                 <app-inspiration-card class="player__die" [die]="die" [round]="e.round" />
               }
             </div>
-            <div class="player" [class.player--mine]="railOn()" [class.player--bar]="stickyTurn()">
-              @if (wideLayout()) {
-                <app-order-column
-                  class="player__order"
-                  [encounter]="e"
-                  [hitPoints]="ownHitPoints()"
-                />
-              }
-              @if (railOn()) {
-                <!-- The actions column (from 1024px a sticky rail): "Ações", and in a player's combat "Conversa" beside it (C6-07). -->
-                <app-session-rail
-                  class="player__actions"
-                  label="Ações"
-                  [tabs]="railTabItems()"
-                  [showSingle]="laptop() || !!offRail()"
-                  [(selected)]="railTab"
-                >
-                  <div appRailPanel="actions">
-                    <ng-container *ngTemplateOutlet="actionsBody" />
-                  </div>
-                  @if (chat(); as chatTemplate) {
-                    <div appRailPanel="chat"><ng-container *ngTemplateOutlet="chatTemplate" /></div>
-                  }
-                </app-session-rail>
-              }
-              @if (orderBelow()) {
-                <app-order-strip class="player__strip" [encounter]="e" />
-              }
-              @if (theatre()) {
-                <app-no-map-panel class="player__map" />
-              } @else if (image(); as img) {
-                <app-combat-map-card
-                  class="player__map"
-                  [encounter]="e"
-                  [image]="img"
-                  [mapName]="mapName()"
-                  [title]="mapName()"
-                  [fog]="fogVision()"
-                  [layers]="layers()"
-                  [offers]="offerMarks()"
-                  [compact]="true"
-                  [legend]="false"
-                  [pick]="targeting.mode.marks()"
-                  [pickNote]="targeting.mode.note()"
-                  (pickTap)="targeting.mode.tap($event)"
-                  [ownMovable]="myTurn() && !!own()?.placed && !phone()"
-                  (tokenDrop)="moves.drop($event)"
-                  (openMap)="state().mapOpen.set(true)"
-                >
-                  @if (moveRowOn(); as me) {
-                    <app-move-row
-                      mapFoot
-                      [own]="me"
-                      [grappled]="contestFacts()?.grappled === true"
-                      [locked]="waiting()?.title ?? ''"
-                      [busy]="busy()"
-                      [button]="false"
-                      [drag]="laptop() && !!me.placed"
-                      (move)="moves.open()"
-                    />
-                  }
-                </app-combat-map-card>
-              } @else {
-                <p class="mr-muted player__map" role="status">Carregando o mapa...</p>
-              }
-              <app-combat-log-panel
-                class="player__log"
-                [log]="log"
-                [encounter]="e"
-                [campaignId]="campaignId()"
-                [state]="state()"
-                [deathNote]="deathNote()"
-                [ownLabel]="own()?.label ?? ''"
-                [fold]="true"
-              />
-              <div class="player__side">
-                <ng-content />
-                <!-- The per-device switch of the turn alert: sound and vibration only; the shake and the title stay. -->
-                <app-check-row
-                  class="turn-alert-switch"
-                  label="Avisar na minha vez (som e vibração)"
-                  [checked]="turnAlert.enabled()"
-                  (toggled)="turnAlert.setEnabled($event)"
-                />
-                <app-zones-panel [zones]="zoneFlow.views()" />
-                @if (theatre() && own() && !ownDown(); as me) {
-                  <app-theatre-reaction [used]="own()!.reactionUsed" />
-                }
-              </div>
-              @if (targeting.mode.active() && !laptop()) {
-                <!-- Choosing a target on the map (C7-04): the bar takes the place of the turn's bar until the choice is made or cancelled. -->
-                <app-target-bar class="player__bar" variant="bar" [mode]="targeting.mode" />
-              } @else if (creatureTab(); as ct) {
-                <app-creature-bar
-                  class="player__bar"
-                  [tabs]="tabs()"
-                  [tab]="ct"
-                  [busy]="busy()"
-                  [waiting]="creatureLocked()"
-                  (select)="tabId.set($event)"
-                  (endPart)="endTab(ct)"
-                />
-              } @else if (showTabs() || (myTurn() && own() && !ownDown())) {
-                <app-turn-bar
-                  class="player__bar"
-                  [own]="myTurn() && !ownDown() ? own() : null"
-                  [tabs]="tabs()"
-                  [selected]="tab()?.id ?? ''"
-                  [attacksLeft]="attacksLeft()"
-                  [attacksPerAction]="attacksPerAction()"
-                  [optionsSettling]="turn.settling()"
-                  [busy]="busy()"
-                  [waiting]="waiting()?.title ?? ''"
-                  [surprised]="contestFacts()?.surprised === true"
-                  [theatre]="theatre()"
-                  [joint]="jointOthers()"
-                  (endTurn)="nextTurn()"
-                  (select)="tabId.set($event)"
-                />
-              }
-            </div>
+            <app-combat-player-board
+              [reads]="childReads"
+              [encounter]="e"
+              (nextTurn)="nextTurn()"
+              (endTab)="endTab($event)"
+              (rollCreatureDamage)="rollCreatureDamage($event)"
+              (openCreatureAttack)="openCreatureAttack($event.id, $event.key, $event.asReaction)"
+              (creatureAction)="creatureAction($event.id, $event.key)"
+              (standUpCreature)="standUp($event)"
+              (standUp)="standUp()"
+              (openAttack)="openAttack($event)"
+              (openExtraAttack)="openAttack($event, false, true)"
+              (takeExtra)="takeExtra($event)"
+              (askFamiliarEyes)="askFamiliarEyes()"
+              (useFeature)="useFeature($event)"
+              (useRage)="useFeature($event.key, $event.frenzy)"
+              (standardAction)="standardAction($event)"
+              (rollPendingDamage)="rollPendingDamage()"
+              (leaveForm)="leaveForm()"
+              (stayForm)="stayForm()"
+            >
+              <ng-content />
+            </app-combat-player-board>
           </div>
         }
       }
@@ -405,29 +307,3 @@
 <ng-template #trapsTab><ng-content select="[appMapTab=traps]" /></ng-template>
 <ng-template #treasureTab><ng-content select="[appMapTab=treasure]" /></ng-template>
 <ng-template #puzzlesTab><ng-content select="[appMapTab=puzzles]" /></ng-template>
-
-<!-- What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. -->
-<ng-template #actionsBody>
-  @if (encounter(); as e) {
-    <app-combat-actions
-      [reads]="childReads"
-      [encounter]="e"
-      (nextTurn)="nextTurn()"
-      (rollCreatureDamage)="rollCreatureDamage($event)"
-      (openCreatureAttack)="openCreatureAttack($event.id, $event.key, $event.asReaction)"
-      (creatureAction)="creatureAction($event.id, $event.key)"
-      (standUpCreature)="standUp($event)"
-      (standUp)="standUp()"
-      (openAttack)="openAttack($event)"
-      (openExtraAttack)="openAttack($event, false, true)"
-      (takeExtra)="takeExtra($event)"
-      (askFamiliarEyes)="askFamiliarEyes()"
-      (useFeature)="useFeature($event)"
-      (useRage)="useFeature($event.key, $event.frenzy)"
-      (standardAction)="standardAction($event)"
-      (rollPendingDamage)="rollPendingDamage()"
-      (leaveForm)="leaveForm()"
-      (stayForm)="stayForm()"
-    />
-  }
-</ng-template>

@@ -20,12 +20,6 @@
   gap: var(--mr-space-4);
 }
 
-.player {
-  display: contents;
-  // Where the actions rail sticks when no turn bar sticks above it (off turn, a creature's page, the bard down): under the app bar.
-  --rail-top-bare: calc(var(--mr-app-bar-height) + var(--mr-space-4));
-}
-
 // The turn alert's switch, the notices that wait for an answer and the Bardic Inspiration die: under the card, not in the sticky bar.
 .player__notes {
   display: flex;
@@ -45,87 +39,8 @@
 }
 
 @media (max-width: 1023.98px) {
-  .player__map {
-    order: 1;
-  }
-
   .player__notes {
     order: 2;
-  }
-
-  .player__actions {
-    order: 3;
-  }
-
-  .player__strip {
-    order: 4;
-  }
-
-  .player__log {
-    order: 5;
-  }
-
-  .player__side {
-    order: 6;
-  }
-
-  .player__bar {
-    order: 7;
-  }
-}
-
-@media (min-width: 1024px) {
-  .player {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-areas:
-      'map side'
-      'log side';
-    grid-template-rows: auto 1fr;
-    align-items: start;
-    gap: var(--mr-space-6);
-    // The actions rail sticks under the turn bar: the page's bars and the bar itself (two rows when it wraps).
-    --mr-rail-top: 270px;
-  }
-
-  .player:not(.player--bar) {
-    --mr-rail-top: var(--rail-top-bare);
-  }
-
-  .player--mine {
-    grid-template-areas:
-      'map actions'
-      'log actions'
-      'side actions';
-    grid-template-rows: auto auto 1fr;
-  }
-}
-
-// From 1280px the order is a column on the left (E6-14): order | map and log | the actions rail (or the vitals, off turn).
-@media (min-width: 1280px) {
-  .player {
-    grid-template-columns: 232px minmax(0, 1fr) 400px;
-    grid-template-areas:
-      'order map side'
-      'order log side';
-    grid-template-rows: auto 1fr;
-    --mr-rail-top: 216px;
-  }
-
-  .player:not(.player--bar) {
-    --mr-rail-top: var(--rail-top-bare);
-  }
-
-  .player--mine {
-    grid-template-areas:
-      'order map actions'
-      'order log actions'
-      'order side actions';
-    grid-template-rows: auto auto 1fr;
-  }
-
-  .player__order {
-    grid-area: order;
   }
 }
 
@@ -153,33 +68,6 @@
 .notice__ok {
   --mat-button-text-label-text-color: var(--mr-accent-text);
   margin-right: -12px;
-}
-
-.player__actions {
-  grid-area: actions;
-  min-width: 0;
-}
-
-.player__strip {
-  min-width: 0;
-}
-
-.player__map {
-  grid-area: map;
-  min-width: 0;
-}
-
-.player__log {
-  grid-area: log;
-  min-width: 0;
-}
-
-.player__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-4);
-  grid-area: side;
-  min-width: 0;
 }
 
 // The Bardic Inspiration die card under the turn bar.
