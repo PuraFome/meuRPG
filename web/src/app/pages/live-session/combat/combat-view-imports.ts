@@ -35,7 +35,7 @@ import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { NpcCard } from './npc-card/npc-card';
 import { DeathsBlock } from './deaths-block/deaths-block';
 import { RollModeQueue } from './roll-mode/roll-mode-queue';
-import { OrderList } from './order-list/order-list';
+import { CombatOrderBlock } from './combat-order-block';
 import { PlayerInitiative } from './player-initiative/player-initiative';
 import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { CreatureBar } from './creature-turn/creature-bar';
@@ -115,7 +115,7 @@ export const COMBAT_VIEW_IMPORTS = [
   OrderColumn,
   DeathsBlock,
   OrderStrip,
-  OrderList,
+  CombatOrderBlock,
   PlayerInitiative,
   RollModeQueue,
   TheatreReaction,

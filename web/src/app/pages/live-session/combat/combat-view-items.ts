@@ -7,6 +7,8 @@ import { openUseConsumable } from '../../../shared/consumable-use/use-consumable
 import { tabId } from '../../../shared/tab-list/tab-list';
 import { CombatItems } from './combat-items';
 import { CombatViewPartsDirective } from './combat-view-parts';
+import type { CombatViewReads } from './combat-view-reads';
+import type { MasterLayout } from './master-layout';
 
 /** The combat's "Itens" tab: the potions and scrolls of the character on turn and the "Usar" sheet. */
 @Directive()
@@ -42,6 +44,84 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
         { injector: this.injector },
       ),
   });
+
+  /** The tabs of the master's combat: the view builds it (it needs the page's projected panels). */
+  protected abstract readonly layout: MasterLayout;
+
+  /** What the children read of the view, the very same instances (the view's `layout` joins them in `childReads`). */
+  private readonly viewReads: Omit<CombatViewReads, 'layout'> = {
+    campaignId: this.campaignId,
+    state: this.state,
+    diceMode: this.diceMode,
+    dicePreference: this.dicePreference,
+    info: this.info,
+    adjustable: this.adjustable,
+    formTimes: this.formTimes,
+    busy: this.busy,
+    deathsHidden: this.deathsHidden,
+    theatre: this.theatre,
+    wideLayout: this.wideLayout,
+    laptop: this.laptop,
+    coverRequest: this.coverRequest,
+    coverAgainst: this.coverAgainst,
+    turnLabel: this.turnLabel,
+    turnSide: this.turnSide,
+    options: this.options,
+    reactionStopped: this.reactionStopped,
+    rechargeRolls: this.rechargeRolls,
+    npcCardOn: this.npcCardOn,
+    image: this.image,
+    mapName: this.mapName,
+    layers: this.layers,
+    offerMarks: this.offerMarks,
+    acting: this.acting,
+    sunPainting: this.sunPainting,
+    unplaced: this.unplaced,
+    creatureTab: this.creatureTab,
+    creatureLocked: this.creatureLocked,
+    creaturePending: (id) => this.creaturePending(id),
+    creatureTrapNotes: this.creatureTrapNotes,
+    myTurn: this.myTurn,
+    own: this.own,
+    ownDown: this.ownDown,
+    cuttingWindow: this.cuttingWindow,
+    attacksLeft: this.attacksLeft,
+    attacksPerAction: this.attacksPerAction,
+    ownSlots: this.ownSlots,
+    spellDetails: this.spellDetails,
+    actionNote: this.actionNote,
+    ownPendingRoll: this.ownPendingRoll,
+    waiting: this.waiting,
+    familiar: this.familiar,
+    wild: this.wild,
+    ownVitals: this.ownVitals,
+    stay: this.stay,
+    contestAttacks: this.contestAttacks,
+    contestFacts: this.contestFacts,
+    beastBlock: this.beastBlock,
+    offRail: this.offRail,
+    offReaction: this.offReaction,
+    sheets: this.sheets,
+    deaths: this.deaths,
+    offers: this.offers,
+    rage: this.rage,
+    moves: this.moves,
+    targeting: this.targeting,
+    sunFlow: this.sunFlow,
+    log: this.log,
+    legendary: this.legendary,
+    creatureOptions: this.creatureOptions,
+    gearFlow: this.gearFlow,
+    items: this.items,
+    contest: this.contest,
+  };
+
+  private cachedReads?: CombatViewReads;
+
+  /** What the children read of the view: one object, so an OnPush child sees the same input until the view is gone. */
+  protected get childReads(): CombatViewReads {
+    return (this.cachedReads ??= { ...this.viewReads, layout: this.layout });
+  }
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 

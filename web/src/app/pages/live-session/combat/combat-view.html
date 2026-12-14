@@ -943,36 +943,18 @@
 
 <ng-template #orderBlock>
   @if (encounter(); as e) {
-    <app-order-list
+    <app-combat-order-block
+      [reads]="childReads"
       [encounter]="e"
-      [campaignId]="campaignId()"
-      [info]="info()"
-      [adjustable]="adjustable()"
-      [formTimes]="formTimes()"
-      [busy]="busy()"
-      [deathsHidden]="deathsHidden()"
-      [theatre]="theatre()"
-      [foldable]="wideLayout()"
-      [titled]="laptop()"
-      [folded]="wideLayout() && layout.orderFolded()"
-      (foldedChange)="layout.orderFolded.set($event)"
-      (coverEdit)="coverRequest.set({ id: $event, n: (coverRequest()?.n ?? 0) + 1 })"
-      (adjust)="adjustFor($event)"
-      (adjustNpc)="sheets.actions.adjustNpc($event)"
-      (conditions)="sheets.actions.conditions($event)"
-      [deathDismissed]="deaths.later()"
-      (askDeath)="deaths.askAgain($event)"
+      (adjustFor)="adjustFor($event)"
       (reveal)="reveal($event)"
       (remove)="remove($event)"
-      (endConcentration)="loseConcentration($event)"
+      (loseConcentration)="loseConcentration($event)"
       (endAid)="endAid($event)"
-      (add)="addCombatants()"
-      [coverAgainst]="coverAgainst()"
-      [turnLabel]="turnLabel()"
-      [turnSide]="turnSide()"
-      (side)="setSide($event)"
-      (cover)="setCover($event)"
-      (parryAsk)="setParryAsk($event)"
+      (addCombatants)="addCombatants()"
+      (setSide)="setSide($event)"
+      (setCover)="setCover($event)"
+      (setParryAsk)="setParryAsk($event)"
     />
   }
 </ng-template>
