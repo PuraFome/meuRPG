@@ -57,7 +57,7 @@ test(
 );
 
 // The server keeps one import upload per account at a time (a new file drops the first one), so the tests that import
-// run one after the other, in this order. The a11y scans import as other accounts (a11y.spec.ts, scanPackage).
+// run one after the other, in this order. The a11y scans import as other accounts (a11y-campaign.spec.ts, scanPackage).
 test.describe('importar um pacote', () => {
   test.describe.configure({ mode: 'serial' });
 

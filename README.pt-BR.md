@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="e2e/tests/a11y.spec.ts"><img alt="Acessibilidade: axe, WCAG 2.1 AA" src="https://img.shields.io/badge/a11y-axe%20%C2%B7%20WCAG%202.1%20AA-1F6FEB"></a>
+  <a href="e2e/tests/"><img alt="Acessibilidade: axe, WCAG 2.1 AA" src="https://img.shields.io/badge/a11y-axe%20%C2%B7%20WCAG%202.1%20AA-1F6FEB"></a>
   <a href="NOTICE"><img alt="Regras: SRD 5.1, CC BY 4.0" src="https://img.shields.io/badge/rules-SRD%205.1%20%C2%B7%20CC%20BY%204.0-555555"></a>
   <a href="LICENSE"><img alt="Licença: Apache 2.0" src="https://img.shields.io/github/license/PuraFome/meuRPG?label=license&amp;color=D22128"></a>
 </p>

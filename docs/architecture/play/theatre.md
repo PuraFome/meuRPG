@@ -65,4 +65,4 @@ The theatre screen only draws what the server sends: it branches on `Encounter.m
 
 - A "Gastar movimento" refusal that means "the screen is stale" reads the combat again before speaking, and `TOO_FAR` uses the already-updated number.
 - The log (`combat-log.ts`) knows the mode: a move is "gastou 6,0 m de movimento", the start says "sem mapa (teatro da mente)" and the master's offer is "Goblin saiu do alcance de Toren".
-- Tests: Vitest (`theatre.spec.ts`, `critical.spec.ts`, `start-combat-dialog.spec.ts`, `hidden-death-saves.spec.ts`, `opportunity-card.spec.ts`, `action-groups.spec.ts`, `pending-damages.spec.ts`); e2e `theatre.spec.ts` and the screens in `a11y.spec.ts`.
+- Tests: Vitest (`theatre.spec.ts`, `critical.spec.ts`, `start-combat-dialog.spec.ts`, `hidden-death-saves.spec.ts`, `opportunity-card.spec.ts`, `action-groups.spec.ts`, `pending-damages.spec.ts`); e2e `theatre.spec.ts` and the screens in `a11y-live-session.spec.ts`.
