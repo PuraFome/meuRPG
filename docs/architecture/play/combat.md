@@ -286,7 +286,7 @@ The grid has its own page (`/campaigns/:id/maps/:mapId/grid`, `MapService.SetMap
 
 `CombatClient` (`core/combat/combat-client.ts`) holds five parts built on one `CombatClientBase` (the generated client and the keyed sender): `turn` (setting up, turns, actions, undo, log, highlights), `moves` (movement, sides, cover, opportunities, roster), `attacks` (attacks, damage, roll modes, reactions, concentration), `casts` (spells, hidden reveals) and `combatants` (death saves, conditions, effects, hit points). Screens call `api.attacks.rollAttack(...)`, never a forwarder on the client.
 
-**How `CombatView` is put together.** The component (`combat-view.ts`) holds the effects and the calls of the turn, on top of a chain of five abstract classes that hold the inputs, the derived values, the acting calls, the parts and the items (`combat-view-state.ts`, `-derived.ts`, `-acting.ts`, `-parts.ts`, `-items.ts`); the logic is in parts it builds in field initializers, each a plain class that reads the screen through a few getters, so each is tested with the same fake `CombatClient`:
+**How `CombatView` is put together.** The component (`combat-view.ts`) holds the effects and the calls of the turn, on top of a chain of five abstract classes that hold the inputs, the derived values, the master's acting reads, the parts and the items (`combat-view-state.ts`, `-derived.ts`, `-acting.ts`, `-parts.ts`, `-items.ts`); the logic is in parts it builds in field initializers, each a plain class that reads the screen through a few getters, so each is tested with the same fake `CombatClient`:
 
 - `CombatCalls` (`core/combat`): the one call at a time with its `busy` and `error`, the answer applied and the combat read again after a stale refusal; every other part shares it.
 - `MoveFlow`: the "Mover" page, the jump, the master's drag and the reach.
@@ -298,23 +298,28 @@ The grid has its own page (`/campaigns/:id/maps/:mapId/grid`, `MapService.SetMap
 
 The template is cut into OnPush child components in the same folder:
 
-- `combat-master-page`: the master's page (setup, the three columns, the phone's tabs through `combat-master-tabbed`).
+- `combat-master-page`: the master's page (setup, the running combat's columns, two from 1024 px and three from 1280 px, the phone's tabs through `combat-master-tabbed`, the summary).
 - `combat-master-tabbed`: the master's phone layout, with its tabs, bar and next-turn button.
 - `combat-master-turn`: the master's "Turno": the answers that wait, the card of whoever is on turn, the readied actions, the zones, the order between 1024 and 1279 px and the deaths.
 - `combat-master-map`: the master's map and its list of unplaced combatants.
 - `combat-master-npc`: the NPC's card, its offers and its legendary note.
 - `combat-more`: "Mais do combate", one fold per panel: the log, the effects and the panels the page projects.
 - `combat-order-block`: the order list with the master's per-combatant actions.
-- `combat-actions`: the action groups and the off-turn blocks of the one acting.
+- `combat-actions`: a creature's blocks, the death saves, the action tabs and, off turn, the reaction.
 - `combat-player-turn`: the rage question, the hit rider card and the player's turn card with its tabs.
-- `combat-player-board`: the player's page (map, order, actions, log and bar).
+- `combat-player-board`: the player's board under the turn card (order, actions rail, map, log, side column, bar).
 
 The parent template keeps the live regions (the alert, the notices, the held count and the player's notice regions) and chooses the page.
-Each child reads the view through one input, `reads`, the view's `childReads` (`CombatViewReads` in `combat-view-reads.ts`).
-`reads` holds the view's own signals and flow holders, the same instances, so nothing is copied.
-A child types it as a `Pick` of the names its template reads, plus `encounter` and, where needed, `layout`.
-The view's methods are the children's outputs; a child that sits inside another re-emits them.
+The player's page is the parent's notices, `combat-player-turn` and `combat-player-board`.
+Each child reads the view through one input, `reads`, the view's `childReads`.
+`childReads` (`combat-view-items.ts`) holds the view's own signals and flow holders, the same instances, so nothing is copied, and the actions the children call.
+An action is an entry that calls the view's method, as `nextTurn: (discard?: boolean) => this.nextTurn(discard)`; a variant of a call with other arguments is its own entry (`openOpportunity`, `openExtraAttack`).
+No child declares an output.
 A call on a flow holder stays a call on the holder, as `r.deaths.roll($event)` for a template that names `reads` as `r`.
+`CombatViewReads` (`combat-view-reads.ts`) is the type of `childReads`, so a new entry is one line in `combat-view-items.ts`.
+Each child exports its own reads type, a `Pick` of the names its template uses.
+A child that places other children types its input as its own `Pick` intersected with theirs.
+Every child takes `encounter`; `layout` goes to the master page, the tabbed page, the master turn, `combat-more` and the order block, `mapTabs` to the master page, the tabbed page and `combat-more`, and `heading` to `combat-more`.
 
 A new branch of the screen goes in the child that shows it.
 A template over 20 on the cyclomatic rule is cut into another child.

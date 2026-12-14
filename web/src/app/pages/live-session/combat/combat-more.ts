@@ -8,7 +8,7 @@ import { CombatLogPanel } from './combat-log/combat-log-panel';
 import type { CombatViewReads } from './combat-view-reads';
 import type { MasterLayout } from './master-layout';
 
-/** The slots the page projects under the map (fog, traps, treasure, puzzles), each a template the view keeps. */
+/** The slots of the panels the page projects into "Mais do combate" (fog, traps, treasure, puzzles), each a template the view keeps. */
 export interface CombatMapTabs {
   readonly fog: TemplateRef<unknown>;
   readonly traps: TemplateRef<unknown>;

@@ -19,7 +19,10 @@ import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import type { RiderPick } from './hit-rider/hit-rider-card';
 
-/** The combat's "Itens" tab: the potions and scrolls of the character on turn and the "Usar" sheet. */
+/**
+ * The combat's "Itens" tab: the potions and scrolls of the character on turn and the "Usar" sheet.
+ * It also holds what the children use of the view (`childReads`: its signals, holders and the actions they call).
+ */
 @Directive()
 export abstract class CombatViewItemsDirective extends CombatViewPartsDirective {
   /** The potions and scrolls of the character on turn: the "Itens" tab and the "Usar" sheet of the combat (`CombatItems`). */
