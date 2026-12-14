@@ -105,7 +105,8 @@ function auditLayout(): LayoutIssue[] {
   };
 
   // Every check below is one inner function per element, called in the order of the header comment, except the floating
-  // label (5), which runs last. It returns the findings of that element; `collect` runs it on every element a selector matches and keeps them in order.
+  // label (5), which runs last. It returns the findings of that element; `collect` runs it on every element a selector
+  // matches and keeps them in order.
   const collect = (selector: string, check: (el: Element) => LayoutIssue[]): void => {
     for (const el of document.querySelectorAll(selector)) issues.push(...check(el));
   };
