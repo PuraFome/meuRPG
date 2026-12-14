@@ -120,11 +120,6 @@
       "count": 2
     }
   },
-  "tests/layout.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "tests/levelup.spec.ts": {
     "playwright/no-force-option": {
       "count": 1

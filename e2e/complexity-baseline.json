@@ -8,9 +8,6 @@
     "parseGo": 33,
     "parsePlaywright > eachTest callback": 20
   },
-  "e2e/tests/layout.ts": {
-    "auditLayout": 147
-  },
   "e2e/tests/support.ts": {
     "withDefaultChoices": 22
   },
