@@ -7,7 +7,7 @@ import { layoutIssues } from './layout';
 // in these lines. The pages have no web app behind them.
 
 const css = `
-  body { margin: 0; padding: 8px; font: 16px/22px sans-serif; }
+  body { margin: 0; padding: 8px; font: 16px/22px 'Liberation Sans'; }
   .mat-icon { display: block; flex: none; width: 20px; height: 20px; overflow: hidden; font-size: 12px; line-height: 20px; }
   .btn { display: inline-flex; align-items: center; gap: 8px; height: 80px; padding: 0 12px; border: 1px solid #555; background: none; font: inherit; }
   mat-form-field { display: block; position: relative; height: 40px; border: 1px solid #555; }
@@ -45,14 +45,14 @@ test('um ícone fora do meio das maiúsculas das palavras do botão é achado de
     html('<button class="btn" aria-label="Salvar"><span class="mat-icon" style="position: relative; top: 6px">save</span>Salvar</button>'),
   );
   expect(await layoutIssues(p, 'Ícone deslocado')).toEqual([
-    "Ícone deslocado: icon-text <button> \"Salvar\": the icon's middle is 6.4px below the middle of the capitals",
+    "Ícone deslocado: icon-text <button> \"Salvar\": the icon's middle is 7.0px below the middle of the capitals",
   ]);
 });
 
 test('o rótulo flutuante de um campo a menos de 4px das palavras acima é achado de label-touch', async ({ page: p }) => {
   await p.setContent(html('<div>Dados</div><mat-form-field><span class="mdc-floating-label--float-above">Dano a mais</span><input /></mat-form-field>'));
   expect(await layoutIssues(p, 'Rótulo colado')).toEqual([
-    'Rótulo colado: label-touch <mat-form-field> "Dano a mais": the label "Dano a mais" is 2.5px under "Dados" (at least 4px)',
+    'Rótulo colado: label-touch <mat-form-field> "Dano a mais": the label "Dano a mais" is 3.0px under "Dados" (at least 4px)',
   ]);
 });
 
