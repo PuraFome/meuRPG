@@ -6,9 +6,9 @@
       <app-combat-bar
         [encounter]="e"
         [busy]="r.busy()"
-        (begin)="begin.emit()"
-        (cancelCombat)="endCombat.emit()"
-        (sunlight)="setSunlight.emit($event)"
+        (begin)="r.begin()"
+        (cancelCombat)="r.endCombat()"
+        (sunlight)="r.setSunlight($event)"
       />
       <div class="setup-wrap">
         <div class="setup">
@@ -48,7 +48,7 @@
                 <div class="unplaced">
                   <p><strong>Sem quadrado no mapa.</strong> Coloque cada um onde ele começa.</p>
                   @for (c of r.unplaced(); track c.id) {
-                    <button matButton="outlined" type="button" (click)="place.emit(c.id)">
+                    <button matButton="outlined" type="button" (click)="r.place(c.id)">
                       Colocar {{ c.label }}
                     </button>
                   }
@@ -105,9 +105,9 @@
             [theatre]="r.theatre()"
             [actingFor]="r.acting()?.label ?? ''"
             [quiet]="r.offers.offering()"
-            (next)="nextTurn.emit($event)"
-            (end)="endCombat.emit()"
-            (sunlight)="setSunlight.emit($event)"
+            (next)="r.nextTurn($event)"
+            (end)="r.endCombat()"
+            (sunlight)="r.setSunlight($event)"
           />
         }
         @if (r.traps(); as board) {
@@ -135,30 +135,21 @@
                   [reads]="r"
                   [encounter]="e"
                   [layout]="layout()"
-                  (adjustFor)="adjustFor.emit($event)"
-                  (reveal)="reveal.emit($event)"
-                  (remove)="remove.emit($event)"
-                  (loseConcentration)="loseConcentration.emit($event)"
-                  (endAid)="endAid.emit($event)"
-                  (addCombatants)="addCombatants.emit()"
-                  (setSide)="setSide.emit($event)"
-                  (setCover)="setCover.emit($event)"
-                  (setParryAsk)="setParryAsk.emit($event)"
                 />
               </div>
             }
             <div class="tri__main">
               @if (r.theatre()) {
-                <app-combat-master-npc [reads]="r" [encounter]="e" (settled)="settled.emit()" />
+                <app-combat-master-npc [reads]="r" [encounter]="e" />
                 <app-cover-panel
                   [targets]="r.coverTargets()"
                   [everyone]="r.everyone()"
                   [request]="r.coverRequest()"
                   [busy]="r.busy()"
-                  (cover)="setCover.emit($event)"
+                  (cover)="r.setCover($event)"
                 />
               } @else {
-                <app-combat-master-map [reads]="r" [encounter]="e" (place)="place.emit($event)" />
+                <app-combat-master-map [reads]="r" [encounter]="e" />
               }
             </div>
             <app-session-rail
@@ -174,37 +165,6 @@
                   [reads]="r"
                   [encounter]="e"
                   [layout]="layout()"
-                  (answerReveal)="answerReveal.emit($event)"
-                  (focusOrder)="focusOrder.emit()"
-                  (undoMove)="undoMove.emit()"
-                  (answerRider)="answerRider.emit($event)"
-                  (endPart)="endPart.emit($event)"
-                  (settled)="settled.emit()"
-                  (rollCreatureDamage)="rollCreatureDamage.emit($event)"
-                  (openCreatureAttack)="openCreatureAttack.emit($event)"
-                  (creatureAction)="creatureAction.emit($event)"
-                  (standUpCreature)="standUpCreature.emit($event)"
-                  (standUp)="standUp.emit()"
-                  (openAttack)="openAttack.emit($event)"
-                  (openExtraAttack)="openExtraAttack.emit($event)"
-                  (takeExtra)="takeExtra.emit($event)"
-                  (askFamiliarEyes)="askFamiliarEyes.emit()"
-                  (useFeature)="useFeature.emit($event)"
-                  (useRage)="useRage.emit($event)"
-                  (standardAction)="standardAction.emit($event)"
-                  (rollPendingDamage)="rollPendingDamage.emit()"
-                  (leaveForm)="leaveForm.emit()"
-                  (stayForm)="stayForm.emit()"
-                  (adjustFor)="adjustFor.emit($event)"
-                  (reveal)="reveal.emit($event)"
-                  (remove)="remove.emit($event)"
-                  (loseConcentration)="loseConcentration.emit($event)"
-                  (endAid)="endAid.emit($event)"
-                  (addCombatants)="addCombatants.emit()"
-                  (setSide)="setSide.emit($event)"
-                  (setCover)="setCover.emit($event)"
-                  (setParryAsk)="setParryAsk.emit($event)"
-                  (nextTurn)="nextTurn.emit(false)"
                 />
                 <app-combat-more
                   [reads]="r"
@@ -212,7 +172,6 @@
                   [layout]="layout()"
                   [heading]="true"
                   [mapTabs]="mapTabs()"
-                  (counted)="counted.emit($event)"
                 />
               </div>
               @if (r.chat(); as chatTemplate) {
@@ -228,41 +187,6 @@
             [encounter]="e"
             [layout]="layout()"
             [mapTabs]="mapTabs()"
-            (answerReveal)="answerReveal.emit($event)"
-            (focusOrder)="focusOrder.emit()"
-            (undoMove)="undoMove.emit()"
-            (answerRider)="answerRider.emit($event)"
-            (endPart)="endPart.emit($event)"
-            (settled)="settled.emit()"
-            (rollCreatureDamage)="rollCreatureDamage.emit($event)"
-            (openCreatureAttack)="openCreatureAttack.emit($event)"
-            (creatureAction)="creatureAction.emit($event)"
-            (standUpCreature)="standUpCreature.emit($event)"
-            (standUp)="standUp.emit()"
-            (openAttack)="openAttack.emit($event)"
-            (openExtraAttack)="openExtraAttack.emit($event)"
-            (takeExtra)="takeExtra.emit($event)"
-            (askFamiliarEyes)="askFamiliarEyes.emit()"
-            (useFeature)="useFeature.emit($event)"
-            (useRage)="useRage.emit($event)"
-            (standardAction)="standardAction.emit($event)"
-            (rollPendingDamage)="rollPendingDamage.emit()"
-            (leaveForm)="leaveForm.emit()"
-            (stayForm)="stayForm.emit()"
-            (adjustFor)="adjustFor.emit($event)"
-            (reveal)="reveal.emit($event)"
-            (remove)="remove.emit($event)"
-            (loseConcentration)="loseConcentration.emit($event)"
-            (endAid)="endAid.emit($event)"
-            (addCombatants)="addCombatants.emit()"
-            (setSide)="setSide.emit($event)"
-            (setCover)="setCover.emit($event)"
-            (setParryAsk)="setParryAsk.emit($event)"
-            (nextTurn)="nextTurn.emit($event)"
-            (setSunlight)="setSunlight.emit($event)"
-            (endCombat)="endCombat.emit($event)"
-            (place)="place.emit($event)"
-            (counted)="counted.emit($event)"
           />
         }
       </div>
@@ -276,7 +200,7 @@
       [sessionNumber]="r.sessionNumber()"
       [info]="r.info()"
       [vitals]="r.vitals()"
-      (leave)="leave.emit()"
+      (leave)="r.leave()"
     />
   }
 }

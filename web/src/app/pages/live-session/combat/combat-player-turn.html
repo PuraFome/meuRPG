@@ -11,7 +11,7 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
-  (answer)="answerRider.emit($event)"
+  (answer)="r.answerRider($event)"
 />
 <!-- The turn bar (the card on a phone, the sticky bar of 1280): first in the DOM, so the keyboard reads the card, the actions, the map, the bar; the map comes first on a phone by `order`. -->
 <div
@@ -36,7 +36,7 @@
       [waiting]="r.creatureLocked()"
       [note]="r.moves.moveNote()"
       (asked)="r.partAsking.set($event)"
-      (endPart)="endTab.emit(ct)"
+      (endPart)="r.endTab(ct)"
     />
   } @else {
     <app-turn-panel
@@ -60,10 +60,10 @@
       [slots]="r.ownSlots()"
       [hitPoints]="r.ownHitPoints()"
       [effectNotes]="r.options()?.effectNotes ?? []"
-      (endTurn)="nextTurn.emit()"
+      (endTurn)="r.nextTurn()"
       [formTime]="r.ownVitals()?.wildShape?.timeLeftPt ?? ''"
       (endRage)="r.rage.end($event)"
-      (opportunity)="openAttack.emit($event)"
+      (opportunity)="r.openOpportunity($event)"
       (endConcentration)="r.notices.endOwnConcentration()"
     />
   }

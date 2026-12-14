@@ -20,7 +20,7 @@
         class="phone__sun"
         [encounter]="e"
         [busy]="r.busy()"
-        (flip)="setSunlight.emit($event)"
+        (flip)="r.setSunlight($event)"
       />
     }
   </p>
@@ -42,37 +42,6 @@
       [reads]="r"
       [encounter]="e"
       [layout]="layout()"
-      (answerReveal)="answerReveal.emit($event)"
-      (focusOrder)="focusOrder.emit()"
-      (undoMove)="undoMove.emit()"
-      (answerRider)="answerRider.emit($event)"
-      (endPart)="endPart.emit($event)"
-      (settled)="settled.emit()"
-      (rollCreatureDamage)="rollCreatureDamage.emit($event)"
-      (openCreatureAttack)="openCreatureAttack.emit($event)"
-      (creatureAction)="creatureAction.emit($event)"
-      (standUpCreature)="standUpCreature.emit($event)"
-      (standUp)="standUp.emit()"
-      (openAttack)="openAttack.emit($event)"
-      (openExtraAttack)="openExtraAttack.emit($event)"
-      (takeExtra)="takeExtra.emit($event)"
-      (askFamiliarEyes)="askFamiliarEyes.emit()"
-      (useFeature)="useFeature.emit($event)"
-      (useRage)="useRage.emit($event)"
-      (standardAction)="standardAction.emit($event)"
-      (rollPendingDamage)="rollPendingDamage.emit()"
-      (leaveForm)="leaveForm.emit()"
-      (stayForm)="stayForm.emit()"
-      (adjustFor)="adjustFor.emit($event)"
-      (reveal)="reveal.emit($event)"
-      (remove)="remove.emit($event)"
-      (loseConcentration)="loseConcentration.emit($event)"
-      (endAid)="endAid.emit($event)"
-      (addCombatants)="addCombatants.emit()"
-      (setSide)="setSide.emit($event)"
-      (setCover)="setCover.emit($event)"
-      (setParryAsk)="setParryAsk.emit($event)"
-      (nextTurn)="nextTurn.emit(false)"
     />
     @if (r.theatre()) {
       <app-cover-panel
@@ -80,7 +49,7 @@
         [everyone]="r.everyone()"
         [request]="r.coverRequest()"
         [busy]="r.busy()"
-        (cover)="setCover.emit($event)"
+        (cover)="r.setCover($event)"
       />
     }
     <app-fold title="Mais" appearance="row" icon="more_horiz">
@@ -91,7 +60,6 @@
         [layout]="layout()"
         [heading]="false"
         [mapTabs]="mapTabs()"
-        (counted)="counted.emit($event)"
       />
     </app-fold>
     <app-combat-bar
@@ -99,8 +67,8 @@
       [endOnly]="true"
       [theatre]="r.theatre()"
       [busy]="r.busy()"
-      (end)="endCombat.emit()"
-      (sunlight)="setSunlight.emit($event)"
+      (end)="r.endCombat()"
+      (sunlight)="r.setSunlight($event)"
     />
   </div>
   <div
@@ -114,15 +82,6 @@
       [reads]="r"
       [encounter]="e"
       [layout]="layout()"
-      (adjustFor)="adjustFor.emit($event)"
-      (reveal)="reveal.emit($event)"
-      (remove)="remove.emit($event)"
-      (loseConcentration)="loseConcentration.emit($event)"
-      (endAid)="endAid.emit($event)"
-      (addCombatants)="addCombatants.emit()"
-      (setSide)="setSide.emit($event)"
-      (setCover)="setCover.emit($event)"
-      (setParryAsk)="setParryAsk.emit($event)"
     />
   </div>
   @if (!r.theatre()) {
@@ -133,7 +92,7 @@
       aria-labelledby="ptab-tab-map"
       [hidden]="layout().shownPhoneTab() !== 'map'"
     >
-      <app-combat-master-map [reads]="r" [encounter]="e" (place)="place.emit($event)" />
+      <app-combat-master-map [reads]="r" [encounter]="e" />
     </div>
   }
 </div>
@@ -173,7 +132,7 @@
       [idle]="r.acting() ? '' : r.idleOnTurn()"
       [joint]="!!r.joint()"
       [quiet]="r.offers.offering()"
-      (next)="nextTurn.emit($event)"
+      (next)="r.nextTurn($event)"
     />
   }
 </div>

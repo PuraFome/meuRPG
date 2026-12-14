@@ -1,13 +1,23 @@
-import { afterNextRender, computed, Directive, effect, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  Directive,
+  effect,
+  untracked,
+  type WritableSignal,
+} from '@angular/core';
 
 import { turnBlockOf } from '../../../core/characters/consumables';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { ChargesClient } from '../../../core/play/charges-client';
 import { openUseConsumable } from '../../../shared/consumable-use/use-consumable-sheet';
 import { tabId } from '../../../shared/tab-list/tab-list';
+import type { CombatantSide, CoverDegree } from '../../../../gen/meurpg/play/v1/combat_pb';
+import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
 import { CombatViewPartsDirective } from './combat-view-parts';
-import type { CombatViewReads } from './combat-view-reads';
+import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
+import type { RiderPick } from './hit-rider/hit-rider-card';
 
 /** The combat's "Itens" tab: the potions and scrolls of the character on turn and the "Usar" sheet. */
 @Directive()
@@ -44,8 +54,28 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       ),
   });
 
-  /** What the children read of the view, the very same instances: one object, so an OnPush child sees the same input until the view is gone. */
-  protected readonly childReads: CombatViewReads = {
+  // Declared on the view itself (combat-view.ts, at its line cap): the entries of `childReads` call them.
+  protected abstract readonly effectsCount: WritableSignal<number>;
+  protected abstract answerRider(pick: RiderPick): Promise<boolean>;
+  protected abstract endTab(tab: MineTab): Promise<void>;
+  protected abstract settled(): void;
+  protected abstract endCombat(): Promise<boolean>;
+  protected abstract reveal(change: { id: string; hidden: boolean }): Promise<boolean>;
+  protected abstract loseConcentration(id: string): Promise<boolean>;
+  protected abstract endAid(id: string): Promise<boolean>;
+  protected abstract remove(id: string): Promise<boolean>;
+  protected abstract adjustFor(characterId: string): void;
+  protected abstract addCombatants(): void;
+  protected abstract undoMove(): Promise<boolean>;
+  protected abstract setSide(change: { id: string; side: CombatantSide }): Promise<boolean>;
+  protected abstract setCover(change: { id: string; cover: CoverDegree }): Promise<boolean>;
+  protected abstract standUp(id?: string): Promise<boolean>;
+  protected abstract place(id: string): Promise<void>;
+  protected abstract askFamiliarEyes(): void;
+  protected abstract leave(): void;
+
+  /** What the children read of the view, the very same instances, and the actions they trigger: one object, so an OnPush child sees the same input until the view is gone. */
+  protected readonly childReads = {
     campaignId: this.campaignId,
     state: this.state,
     diceMode: this.diceMode,
@@ -75,7 +105,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     unplaced: this.unplaced,
     creatureTab: this.creatureTab,
     creatureLocked: this.creatureLocked,
-    creaturePending: (id) => this.creaturePending(id),
+    creaturePending: (id: string) => this.creaturePending(id),
     creatureTrapNotes: this.creatureTrapNotes,
     myTurn: this.myTurn,
     own: this.own,
@@ -165,6 +195,47 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     jointOthers: this.jointOthers,
     deathNote: this.deathNote,
     fogVision: this.fogVision,
+    // What the children do through the view: each entry calls the view's method with the arguments the template has always passed.
+    answerReveal: (a: RevealAnswer) => this.answerReveal(a),
+    focusOrder: () => this.focusOrder(),
+    undoMove: () => this.undoMove(),
+    answerRider: (pick: RiderPick) => this.answerRider(pick),
+    endPart: (id: string) => this.endPart(id),
+    settled: () => this.settled(),
+    nextTurn: (discard?: boolean) => this.nextTurn(discard),
+    endTab: (tab: MineTab) => this.endTab(tab),
+    rollCreatureDamage: (id: string) => this.rollCreatureDamage(id),
+    openCreatureAttack: (id: string, key: string) => this.openCreatureAttack(id, key),
+    openCreatureReaction: (id: string, key: string) => this.openCreatureAttack(id, key, true),
+    creatureAction: (id: string, key: string) => this.creatureAction(id, key),
+    standUp: () => this.standUp(),
+    standUpCreature: (id: string) => this.standUp(id),
+    openAttack: (key: string) => this.openAttack(key),
+    openOpportunity: (key: string) => this.openAttack(key, true),
+    openExtraAttack: (key: string) => this.openAttack(key, false, true),
+    takeExtra: (key: string) => this.takeExtra(key),
+    askFamiliarEyes: () => this.askFamiliarEyes(),
+    useFeature: (key: string) => this.useFeature(key),
+    useRage: (key: string, frenzy: boolean) => this.useFeature(key, frenzy),
+    standardAction: (key: string) => this.standardAction(key),
+    rollPendingDamage: () => this.rollPendingDamage(),
+    leaveForm: () => this.leaveForm(),
+    stayForm: () => this.stayForm(),
+    adjustFor: (id: string) => this.adjustFor(id),
+    reveal: (change: { id: string; hidden: boolean }) => this.reveal(change),
+    remove: (id: string) => this.remove(id),
+    loseConcentration: (id: string) => this.loseConcentration(id),
+    endAid: (id: string) => this.endAid(id),
+    addCombatants: () => this.addCombatants(),
+    setSide: (change: { id: string; side: CombatantSide }) => this.setSide(change),
+    setCover: (change: { id: string; cover: CoverDegree }) => this.setCover(change),
+    setParryAsk: (change: { id: string; ask: boolean }) => this.setParryAsk(change),
+    setSunlight: (on: boolean) => this.setSunlight(on),
+    endCombat: () => this.endCombat(),
+    place: (id: string) => this.place(id),
+    counted: (n: number) => this.effectsCount.set(n),
+    begin: () => this.begin(),
+    leave: () => this.leave(),
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

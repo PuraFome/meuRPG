@@ -22,8 +22,8 @@
   [encounter]="e"
   [spellNames]="r.revealSpellNames()"
   [busy]="r.busy()"
-  (answer)="answerReveal.emit($event)"
-  (answered)="focusOrder.emit()"
+  (answer)="r.answerReveal($event)"
+  (answered)="r.focusOrder()"
 />
 <app-opportunity-card
   [encounter]="e"
@@ -37,7 +37,7 @@
   (skip)="r.offers.skip($event)"
   (withdraw)="r.offers.withdraw($event)"
   (retry)="r.offers.loadReactor($event)"
-  (undo)="undoMove.emit()"
+  (undo)="r.undoMove()"
 />
 <app-death-save-due
   [due]="r.deathDue()"
@@ -68,9 +68,9 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
-  (answer)="answerRider.emit($event)"
+  (answer)="r.answerRider($event)"
 />
-<app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="endPart.emit($event)" />
+<app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />
 @if (r.queueFirst()) {
   <!-- A window that blocks the table is answered from the first screen: it stands above the card. -->
   <ng-container *ngTemplateOutlet="masterAfter" />
@@ -90,22 +90,6 @@
   <app-combat-actions
     [reads]="r"
     [encounter]="e"
-    (nextTurn)="nextTurn.emit()"
-    (rollCreatureDamage)="rollCreatureDamage.emit($event)"
-    (openCreatureAttack)="openCreatureAttack.emit($event)"
-    (creatureAction)="creatureAction.emit($event)"
-    (standUpCreature)="standUpCreature.emit($event)"
-    (standUp)="standUp.emit()"
-    (openAttack)="openAttack.emit($event)"
-    (openExtraAttack)="openExtraAttack.emit($event)"
-    (takeExtra)="takeExtra.emit($event)"
-    (askFamiliarEyes)="askFamiliarEyes.emit()"
-    (useFeature)="useFeature.emit($event)"
-    (useRage)="useRage.emit($event)"
-    (standardAction)="standardAction.emit($event)"
-    (rollPendingDamage)="rollPendingDamage.emit()"
-    (leaveForm)="leaveForm.emit()"
-    (stayForm)="stayForm.emit()"
   />
 } @else {
   @if (r.actCard(); as who) {
@@ -130,7 +114,7 @@
     }
   }
   @if (!r.theatre() || !r.laptop()) {
-    <app-combat-master-npc [reads]="r" [encounter]="e" (settled)="settled.emit()" />
+    <app-combat-master-npc [reads]="r" [encounter]="e" />
   }
 }
 @if (!r.queueFirst()) {
@@ -156,15 +140,6 @@
     [reads]="r"
     [encounter]="e"
     [layout]="layout()"
-    (adjustFor)="adjustFor.emit($event)"
-    (reveal)="reveal.emit($event)"
-    (remove)="remove.emit($event)"
-    (loseConcentration)="loseConcentration.emit($event)"
-    (endAid)="endAid.emit($event)"
-    (addCombatants)="addCombatants.emit()"
-    (setSide)="setSide.emit($event)"
-    (setCover)="setCover.emit($event)"
-    (setParryAsk)="setParryAsk.emit($event)"
   />
 }
 <app-deaths-block [campaignId]="r.campaignId()" [encounter]="e" [info]="r.info()" />

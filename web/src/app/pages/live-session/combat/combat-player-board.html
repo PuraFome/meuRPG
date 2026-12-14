@@ -21,22 +21,6 @@
         <app-combat-actions
         [reads]="r"
         [encounter]="e"
-        (nextTurn)="nextTurn.emit()"
-        (rollCreatureDamage)="rollCreatureDamage.emit($event)"
-        (openCreatureAttack)="openCreatureAttack.emit($event)"
-        (creatureAction)="creatureAction.emit($event)"
-        (standUpCreature)="standUpCreature.emit($event)"
-        (standUp)="standUp.emit()"
-        (openAttack)="openAttack.emit($event)"
-        (openExtraAttack)="openExtraAttack.emit($event)"
-        (takeExtra)="takeExtra.emit($event)"
-        (askFamiliarEyes)="askFamiliarEyes.emit()"
-        (useFeature)="useFeature.emit($event)"
-        (useRage)="useRage.emit($event)"
-        (standardAction)="standardAction.emit($event)"
-        (rollPendingDamage)="rollPendingDamage.emit()"
-        (leaveForm)="leaveForm.emit()"
-        (stayForm)="stayForm.emit()"
       />
       </div>
       @if (r.chat(); as chatTemplate) {
@@ -119,7 +103,7 @@
       [busy]="r.busy()"
       [waiting]="r.creatureLocked()"
       (select)="r.tabId.set($event)"
-      (endPart)="endTab.emit(ct)"
+      (endPart)="r.endTab(ct)"
     />
   } @else if (r.showTabs() || (r.myTurn() && r.own() && !r.ownDown())) {
     <app-turn-bar
@@ -135,7 +119,7 @@
       [surprised]="r.contestFacts()?.surprised === true"
       [theatre]="r.theatre()"
       [joint]="r.jointOthers()"
-      (endTurn)="nextTurn.emit()"
+      (endTurn)="r.nextTurn()"
       (select)="r.tabId.set($event)"
     />
   }

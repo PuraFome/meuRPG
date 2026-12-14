@@ -1,12 +1,52 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
-import type { MineTab } from '../../../core/combat/mine';
-import { HitRiderCard, type RiderPick } from './hit-rider/hit-rider-card';
+import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { CreatureHero } from './creature-turn/creature-hero';
 import type { CombatViewReads } from './combat-view-reads';
 import { MineTabs } from './mine-tabs/mine-tabs';
 import { RageQuestion } from './rage-end/rage-question';
 import { TurnPanel } from './turn-panel/turn-panel';
+
+/** What `CombatPlayerTurn` reads of the view and the actions it calls. */
+export type CombatPlayerTurnReads = Pick<
+  CombatViewReads,
+  | 'answerRider'
+  | 'armorClass'
+  | 'attacksLeft'
+  | 'attacksPerAction'
+  | 'busy'
+  | 'campaignId'
+  | 'contestFacts'
+  | 'creatureLocked'
+  | 'creatureTab'
+  | 'cuttingWindow'
+  | 'endTab'
+  | 'laptop'
+  | 'moves'
+  | 'nextTurn'
+  | 'notices'
+  | 'openOpportunity'
+  | 'opportunities'
+  | 'options'
+  | 'orderBelow'
+  | 'ownConcentration'
+  | 'ownHitPoints'
+  | 'ownMaxHp'
+  | 'ownSlots'
+  | 'ownVitals'
+  | 'partAsking'
+  | 'rage'
+  | 'showTabs'
+  | 'stickyTurn'
+  | 'tab'
+  | 'tabId'
+  | 'tabs'
+  | 'theatre'
+  | 'trapNote'
+  | 'turn'
+  | 'turnAlert'
+  | 'waiting'
+>;
 
 /** The player's turn: the rage question, the hit riders, and the card (the tabs, a creature's page or the turn panel). */
 @Component({
@@ -17,48 +57,6 @@ import { TurnPanel } from './turn-panel/turn-panel';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CombatPlayerTurn {
-  readonly reads =
-    input.required<
-      Pick<
-        CombatViewReads,
-        | 'armorClass'
-        | 'attacksLeft'
-        | 'attacksPerAction'
-        | 'busy'
-        | 'campaignId'
-        | 'contestFacts'
-        | 'creatureLocked'
-        | 'creatureTab'
-        | 'cuttingWindow'
-        | 'laptop'
-        | 'moves'
-        | 'notices'
-        | 'options'
-        | 'orderBelow'
-        | 'ownConcentration'
-        | 'ownHitPoints'
-        | 'ownMaxHp'
-        | 'ownSlots'
-        | 'ownVitals'
-        | 'partAsking'
-        | 'rage'
-        | 'showTabs'
-        | 'stickyTurn'
-        | 'tab'
-        | 'tabId'
-        | 'tabs'
-        | 'theatre'
-        | 'trapNote'
-        | 'turn'
-        | 'turnAlert'
-        | 'waiting'
-        | 'opportunities'
-      >
-    >();
+  readonly reads = input.required<CombatPlayerTurnReads>();
   readonly encounter = input.required<Encounter>();
-
-  readonly nextTurn = output<void>();
-  readonly openAttack = output<string>();
-  readonly answerRider = output<RiderPick>();
-  readonly endTab = output<MineTab>();
 }

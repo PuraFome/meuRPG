@@ -41,7 +41,7 @@
     <div class="unplaced">
       <p><strong>Sem quadrado no mapa.</strong> Coloque cada um onde ele entra.</p>
       @for (c of r.unplaced(); track c.id) {
-        <button matButton="outlined" type="button" (click)="place.emit(c.id)">
+        <button matButton="outlined" type="button" (click)="r.place(c.id)">
           Colocar {{ c.label }}
         </button>
       }

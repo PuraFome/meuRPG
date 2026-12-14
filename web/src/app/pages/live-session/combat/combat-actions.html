@@ -13,12 +13,12 @@
         [locked]="r.creatureLocked()"
         [pending]="r.creaturePending(m.id)"
         [trapNote]="r.creatureTrapNotes().get(m.id) ?? null"
-        (rollDamage)="rollCreatureDamage.emit(m.id)"
-        (attack)="openCreatureAttack.emit({ id: m.id, key: $event, asReaction: false })"
-        (reactionAttack)="openCreatureAttack.emit({ id: m.id, key: $event, asReaction: true })"
-        (action)="creatureAction.emit({ id: m.id, key: $event })"
+        (rollDamage)="r.rollCreatureDamage(m.id)"
+        (attack)="r.openCreatureAttack(m.id, $event)"
+        (reactionAttack)="r.openCreatureReaction(m.id, $event)"
+        (action)="r.creatureAction(m.id, $event)"
         (move)="r.moves.openCreature(m.id)"
-        (standUp)="standUpCreature.emit(m.id)"
+        (standUp)="r.standUpCreature(m.id)"
       />
     }
   </div>
@@ -35,7 +35,7 @@
         [held]="r.deaths.held.offer()"
         (roll)="r.deaths.roll($event)"
         (answer)="r.deaths.held.answer($event)"
-        (endTurn)="nextTurn.emit()"
+        (endTurn)="r.nextTurn()"
       />
     </div>
   } @else if (r.options(); as opts) {
@@ -73,23 +73,23 @@
           (contestAttack)="r.contest.openAttack($event)"
           (escape)="r.contest.openEscape()"
           [extraAction]="opts.extraAction ?? null"
-          (extraAttack)="openExtraAttack.emit($event)"
-          (extraStandard)="takeExtra.emit($event)"
-          (familiarEyes)="askFamiliarEyes.emit()"
-          (attack)="openAttack.emit($event)"
+          (extraAttack)="r.openExtraAttack($event)"
+          (extraStandard)="r.takeExtra($event)"
+          (familiarEyes)="r.askFamiliarEyes()"
+          (attack)="r.openAttack($event)"
           (cast)="r.sheets.cast($event)"
           (describe)="r.sheets.actions.describeSpell($event.key, $event.name)"
-          (feature)="useFeature.emit($event)"
-          (rage)="useRage.emit($event)"
-          (action)="standardAction.emit($event)"
+          (feature)="r.useFeature($event)"
+          (rage)="r.useRage($event.key, $event.frenzy)"
+          (action)="r.standardAction($event)"
           (ready)="r.sheets.actions.openReady()"
           (giveUp)="r.sheets.actions.giveUp($event)"
           (move)="r.moves.open()"
-          (standUp)="standUp.emit()"
-          (rollDamage)="rollPendingDamage.emit()"
+          (standUp)="r.standUp()"
+          (rollDamage)="r.rollPendingDamage()"
           (transform)="r.sheets.actions.wildShape()"
-          (leaveForm)="leaveForm.emit()"
-          (stayForm)="stayForm.emit()"
+          (leaveForm)="r.leaveForm()"
+          (stayForm)="r.stayForm()"
         >
           @if (r.targeting.mode.active() && r.laptop()) {
             <app-target-bar pending variant="card" [mode]="r.targeting.mode" />

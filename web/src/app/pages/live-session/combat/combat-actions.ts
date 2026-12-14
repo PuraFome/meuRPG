@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { EconomyMark } from '../../../shared/economy-shapes/economy-shapes';
@@ -8,6 +8,69 @@ import { CreatureBlock } from './creature-turn/creature-block';
 import { CuttingWordsRow } from './cutting-words/cutting-words-row';
 import { DeathSaves } from './death-saves/death-saves';
 import { TargetBar } from './target-mode/target-bar';
+
+/** What `CombatActions` reads of the view and the actions it calls. */
+export type CombatActionsReads = Pick<
+  CombatViewReads,
+  | 'acting'
+  | 'actionNote'
+  | 'askFamiliarEyes'
+  | 'attacksLeft'
+  | 'attacksPerAction'
+  | 'beastBlock'
+  | 'busy'
+  | 'campaignId'
+  | 'contest'
+  | 'contestAttacks'
+  | 'contestFacts'
+  | 'creatureAction'
+  | 'creatureLocked'
+  | 'creatureOptions'
+  | 'creaturePending'
+  | 'creatureTab'
+  | 'creatureTrapNotes'
+  | 'cuttingWindow'
+  | 'deaths'
+  | 'deathsHidden'
+  | 'diceMode'
+  | 'dicePreference'
+  | 'familiar'
+  | 'gearFlow'
+  | 'items'
+  | 'laptop'
+  | 'leaveForm'
+  | 'moves'
+  | 'myTurn'
+  | 'nextTurn'
+  | 'offRail'
+  | 'offReaction'
+  | 'openAttack'
+  | 'openCreatureAttack'
+  | 'openCreatureReaction'
+  | 'openExtraAttack'
+  | 'options'
+  | 'own'
+  | 'ownDown'
+  | 'ownPendingRoll'
+  | 'ownSlots'
+  | 'ownVitals'
+  | 'rollCreatureDamage'
+  | 'rollPendingDamage'
+  | 'sheets'
+  | 'spellDetails'
+  | 'standUp'
+  | 'standUpCreature'
+  | 'standardAction'
+  | 'stay'
+  | 'stayForm'
+  | 'takeExtra'
+  | 'targeting'
+  | 'theatre'
+  | 'useFeature'
+  | 'useRage'
+  | 'waiting'
+  | 'wild'
+>;
 
 /** What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. */
 @Component({
@@ -26,69 +89,6 @@ import { TargetBar } from './target-mode/target-bar';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CombatActions {
-  readonly reads =
-    input.required<
-      Pick<
-        CombatViewReads,
-        | 'acting'
-        | 'actionNote'
-        | 'attacksLeft'
-        | 'attacksPerAction'
-        | 'beastBlock'
-        | 'busy'
-        | 'campaignId'
-        | 'contest'
-        | 'contestAttacks'
-        | 'contestFacts'
-        | 'creatureLocked'
-        | 'creatureOptions'
-        | 'creaturePending'
-        | 'creatureTab'
-        | 'creatureTrapNotes'
-        | 'cuttingWindow'
-        | 'deaths'
-        | 'deathsHidden'
-        | 'diceMode'
-        | 'dicePreference'
-        | 'familiar'
-        | 'gearFlow'
-        | 'items'
-        | 'laptop'
-        | 'moves'
-        | 'myTurn'
-        | 'offRail'
-        | 'offReaction'
-        | 'options'
-        | 'own'
-        | 'ownDown'
-        | 'ownPendingRoll'
-        | 'ownSlots'
-        | 'ownVitals'
-        | 'sheets'
-        | 'spellDetails'
-        | 'stay'
-        | 'targeting'
-        | 'theatre'
-        | 'waiting'
-        | 'wild'
-      >
-    >();
+  readonly reads = input.required<CombatActionsReads>();
   readonly encounter = input.required<Encounter>();
-
-  readonly nextTurn = output<void>();
-  readonly rollCreatureDamage = output<string>();
-  readonly openCreatureAttack = output<{ id: string; key: string; asReaction: boolean }>();
-  readonly creatureAction = output<{ id: string; key: string }>();
-  readonly standUpCreature = output<string>();
-  readonly standUp = output<void>();
-  readonly openAttack = output<string>();
-  readonly openExtraAttack = output<string>();
-  readonly takeExtra = output<string>();
-  readonly askFamiliarEyes = output<void>();
-  readonly useFeature = output<string>();
-  readonly useRage = output<{ readonly key: string; readonly frenzy: boolean }>();
-  readonly standardAction = output<string>();
-  readonly rollPendingDamage = output<void>();
-  readonly leaveForm = output<void>();
-  readonly stayForm = output<void>();
 }

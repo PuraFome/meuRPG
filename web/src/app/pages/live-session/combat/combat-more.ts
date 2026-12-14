@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, type TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, type TemplateRef } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { Fold } from '../../../shared/fold/fold';
@@ -16,6 +16,12 @@ export interface CombatMapTabs {
   readonly puzzles: TemplateRef<unknown>;
 }
 
+/** What `CombatMore` reads of the view and the actions it calls. */
+export type CombatMoreReads = Pick<
+  CombatViewReads,
+  'campaignId' | 'counted' | 'legendary' | 'log' | 'sheets' | 'state'
+>;
+
 /** "Mais do combate": one fold per panel under the "Turno" content: "Registro", "Efeitos" and what the page projects. */
 @Component({
   selector: 'app-combat-more',
@@ -25,16 +31,10 @@ export interface CombatMapTabs {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CombatMore {
-  readonly reads =
-    input.required<
-      Pick<CombatViewReads, 'log' | 'campaignId' | 'state' | 'legendary' | 'sheets'>
-    >();
+  readonly reads = input.required<CombatMoreReads>();
   readonly encounter = input.required<Encounter>();
   readonly layout = input.required<MasterLayout>();
   /** The title "Mais do combate" shows in the rail, not inside the phone's "Mais" fold. */
   readonly heading = input.required<boolean>();
   readonly mapTabs = input.required<CombatMapTabs>();
-
-  /** How many effects the combat has, said by the effects panel once it has read them. */
-  readonly counted = output<number>();
 }

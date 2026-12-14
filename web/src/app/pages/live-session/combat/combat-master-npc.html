@@ -18,7 +18,7 @@
     (creatureArea)="r.sheets.creatureArea($event)"
     (offer)="r.offers.open()"
     (endRage)="r.rage.end($event)"
-    (settledNote)="settled.emit()"
+    (settledNote)="r.settled()"
   >
     <app-legendary-note legendary-slot [encounter]="e" [subject]="who" />
     @if (r.offers.offering()) {

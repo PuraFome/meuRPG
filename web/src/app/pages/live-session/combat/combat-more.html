@@ -40,7 +40,7 @@
               [campaignId]="r.campaignId()"
               [state]="r.state()"
               [compact]="true"
-              (counted)="counted.emit($event)"
+              (counted)="r.counted($event)"
             />
           }
           @case ('fog') {
