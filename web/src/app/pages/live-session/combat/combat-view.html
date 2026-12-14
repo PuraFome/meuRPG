@@ -702,127 +702,46 @@
 <!-- Under 1024 px: "Turno · Ordem · Mapa", the other panels in "Mais" at the end of "Turno", and the fixed bar with "Próximo turno". -->
 <ng-template #tabbed>
   @if (encounter(); as e) {
-    <div class="phone">
-      <p class="phone__line">
-        <mat-icon aria-hidden="true">swords</mat-icon>
-        <span
-          ><b>{{ layout.roundText() }}</b>
-          @if (acting(); as who) {
-            · você age por {{ who.label }}
-          } @else {
-            · {{ e.name }}
-            @if (layout.nextName(); as next) {
-              · em seguida: {{ next }}
-            }
-          }
-        </span>
-        @if (phone()) {
-          <!-- The master's sun switch, in the header on a phone (a tablet and up have it in the bar). -->
-          <app-sun-switch
-            class="phone__sun"
-            [encounter]="e"
-            [busy]="busy()"
-            (flip)="setSunlight($event)"
-          />
-        }
-      </p>
-      <app-tab-list
-        label="Combate"
-        idPrefix="ptab"
-        [tabs]="layout.phoneTabs()"
-        [selected]="layout.phoneTab()"
-        (selectedChange)="layout.phoneTab.set($event)"
-      />
-      <div
-        class="phone__panel"
-        role="tabpanel"
-        id="ptab-panel-turn"
-        aria-labelledby="ptab-tab-turn"
-        [hidden]="layout.shownPhoneTab() !== 'turn'"
-      >
-        <ng-container *ngTemplateOutlet="turnBlock" />
-        @if (theatre()) {
-          <app-cover-panel
-            [targets]="coverTargets()"
-            [everyone]="everyone()"
-            [request]="coverRequest()"
-            [busy]="busy()"
-            (cover)="setCover($event)"
-          />
-        }
-        <app-fold title="Mais" appearance="row" icon="more_horiz">
-          <span foldNote class="phone__more">{{ layout.panels().length }} painéis</span>
-          <ng-container *ngTemplateOutlet="morePanels; context: { heading: false }" />
-        </app-fold>
-        <app-combat-bar
-          [encounter]="e"
-          [endOnly]="true"
-          [theatre]="theatre()"
-          [busy]="busy()"
-          (end)="endCombat()"
-          (sunlight)="setSunlight($event)"
-        />
-      </div>
-      <div
-        class="phone__panel"
-        role="tabpanel"
-        id="ptab-panel-order"
-        aria-labelledby="ptab-tab-order"
-        [hidden]="layout.shownPhoneTab() !== 'order'"
-      >
-        <ng-container *ngTemplateOutlet="orderBlock" />
-      </div>
-      @if (!theatre()) {
-        <div
-          class="phone__panel"
-          role="tabpanel"
-          id="ptab-panel-map"
-          aria-labelledby="ptab-tab-map"
-          [hidden]="layout.shownPhoneTab() !== 'map'"
-        >
-          <ng-container *ngTemplateOutlet="mapBlock" />
-        </div>
-      }
-    </div>
-    <!-- Fixed above the pinned nav: what the turn still owes, and the page's one filled button (the card has none of its own). -->
-    <div class="phone__bar">
-      @if (targeting.mode.active() && acting()) {
-        <!-- Choosing a target on the map for the character (C7-04): the bar takes the place of the turn's bar. -->
-        <app-target-bar
-          class="phone__target"
-          variant="bar"
-          [mode]="targeting.mode"
-          [by]="acting()?.label ?? ''"
-        />
-      } @else {
-        @if (owed(); as note) {
-          <span class="mr-tag mr-tag--pending"
-            ><mat-icon aria-hidden="true">warning</mat-icon>{{ note }}</span
-          >
-        } @else if (waitNote(); as wait) {
-          <span class="mr-tag mr-tag--pending"
-            ><mat-icon aria-hidden="true">hourglass_top</mat-icon>{{ wait }}</span
-          >
-        } @else if (actCard(); as who) {
-          <span class="mr-tag mr-tag--pending"
-            ><mat-icon aria-hidden="true">hourglass_top</mat-icon>Esperando {{ who.label }}</span
-          >
-        }
-        <app-next-turn
-          class="phone__next"
-          [turn]="turnKey()"
-          [pendingNote]="owed()"
-          [busy]="busy()"
-          [waiting]="!!waitNote()"
-          [why]="waitWhy()"
-          [legendary]="legendaryLeft()"
-          [label]="acting() ? 'Encerrar o turno de ' + acting()!.label : 'Próximo turno'"
-          [idle]="acting() ? '' : idleOnTurn()"
-          [joint]="!!joint()"
-          [quiet]="offers.offering()"
-          (next)="nextTurn($event)"
-        />
-      }
-    </div>
+    <app-combat-master-tabbed
+      [reads]="childReads"
+      [encounter]="e"
+      [layout]="layout"
+      [mapTabs]="{ fog: fogTab, traps: trapsTab, treasure: treasureTab, puzzles: puzzlesTab }"
+      (answerReveal)="answerReveal($event)"
+      (focusOrder)="focusOrder()"
+      (undoMove)="undoMove()"
+      (answerRider)="answerRider($event)"
+      (endPart)="endPart($event)"
+      (settled)="settled()"
+      (nextTurn)="nextTurn($event)"
+      (rollCreatureDamage)="rollCreatureDamage($event)"
+      (openCreatureAttack)="openCreatureAttack($event.id, $event.key, $event.asReaction)"
+      (creatureAction)="creatureAction($event.id, $event.key)"
+      (standUpCreature)="standUp($event)"
+      (standUp)="standUp()"
+      (openAttack)="openAttack($event)"
+      (openExtraAttack)="openAttack($event, false, true)"
+      (takeExtra)="takeExtra($event)"
+      (askFamiliarEyes)="askFamiliarEyes()"
+      (useFeature)="useFeature($event)"
+      (useRage)="useFeature($event.key, $event.frenzy)"
+      (standardAction)="standardAction($event)"
+      (rollPendingDamage)="rollPendingDamage()"
+      (leaveForm)="leaveForm()"
+      (stayForm)="stayForm()"
+      (adjustFor)="adjustFor($event)"
+      (reveal)="reveal($event)"
+      (remove)="remove($event)"
+      (loseConcentration)="loseConcentration($event)"
+      (endAid)="endAid($event)"
+      (addCombatants)="addCombatants()"
+      (setSide)="setSide($event)"
+      (setCover)="setCover($event)"
+      (setParryAsk)="setParryAsk($event)"
+      (setSunlight)="setSunlight($event)"
+      (endCombat)="endCombat()"
+      (place)="place($event)"
+      (counted)="effectsCount.set($event)"
+    />
   }
 </ng-template>

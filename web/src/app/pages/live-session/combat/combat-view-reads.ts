@@ -13,6 +13,8 @@ import type {
   ContestTurnState,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { Creature, SpellDetails } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import type { jointTurn } from '../../../core/combat/joint-turn';
+import type { coverTargets, everyoneStanding } from '../../../core/combat/theatre';
 import type { vitalsPool } from '../../../core/combat/form-pool';
 import type { HeldQuestions } from '../../../core/held-rolls/held-questions';
 import type { EconomyShape } from '../../../shared/economy-shapes/economy-shapes';
@@ -130,4 +132,14 @@ export interface CombatViewReads {
   readonly dying: Signal<Combatant[]>;
   readonly vitals: Signal<readonly VitalsVm[]>;
   readonly zoneFlow: ZoneFlow;
+  readonly coverTargets: Signal<ReturnType<typeof coverTargets>>;
+  readonly everyone: Signal<ReturnType<typeof everyoneStanding>>;
+  readonly owed: Signal<string | null>;
+  readonly waitNote: Signal<string>;
+  readonly waitWhy: Signal<string>;
+  readonly legendaryLeft: Signal<string>;
+  readonly turnKey: Signal<string>;
+  readonly idleOnTurn: Signal<string>;
+  readonly joint: Signal<ReturnType<typeof jointTurn>>;
+  readonly phone: Signal<boolean>;
 }

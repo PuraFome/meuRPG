@@ -127,6 +127,16 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     dying: this.dying,
     vitals: this.vitals,
     zoneFlow: this.zoneFlow,
+    coverTargets: this.coverTargets,
+    everyone: this.everyone,
+    owed: this.owed,
+    waitNote: this.waitNote,
+    waitWhy: this.waitWhy,
+    legendaryLeft: this.legendaryLeft,
+    turnKey: this.turnKey,
+    idleOnTurn: this.idleOnTurn,
+    joint: this.joint,
+    phone: this.phone,
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

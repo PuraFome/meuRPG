@@ -1,0 +1,180 @@
+@let r = reads();
+@let e = encounter();
+<div class="phone">
+  <p class="phone__line">
+    <mat-icon aria-hidden="true">swords</mat-icon>
+    <span
+      ><b>{{ layout().roundText() }}</b>
+      @if (r.acting(); as who) {
+        · você age por {{ who.label }}
+      } @else {
+        · {{ e.name }}
+        @if (layout().nextName(); as next) {
+          · em seguida: {{ next }}
+        }
+      }
+    </span>
+    @if (r.phone()) {
+      <!-- The master's sun switch, in the header on a phone (a tablet and up have it in the bar). -->
+      <app-sun-switch
+        class="phone__sun"
+        [encounter]="e"
+        [busy]="r.busy()"
+        (flip)="setSunlight.emit($event)"
+      />
+    }
+  </p>
+  <app-tab-list
+    label="Combate"
+    idPrefix="ptab"
+    [tabs]="layout().phoneTabs()"
+    [selected]="layout().phoneTab()"
+    (selectedChange)="layout().phoneTab.set($event)"
+  />
+  <div
+    class="phone__panel"
+    role="tabpanel"
+    id="ptab-panel-turn"
+    aria-labelledby="ptab-tab-turn"
+    [hidden]="layout().shownPhoneTab() !== 'turn'"
+  >
+    <app-combat-master-turn
+      [reads]="r"
+      [encounter]="e"
+      [layout]="layout()"
+      (answerReveal)="answerReveal.emit($event)"
+      (focusOrder)="focusOrder.emit()"
+      (undoMove)="undoMove.emit()"
+      (answerRider)="answerRider.emit($event)"
+      (endPart)="endPart.emit($event)"
+      (settled)="settled.emit()"
+      (nextTurn)="nextTurn.emit($event)"
+      (rollCreatureDamage)="rollCreatureDamage.emit($event)"
+      (openCreatureAttack)="openCreatureAttack.emit($event)"
+      (creatureAction)="creatureAction.emit($event)"
+      (standUpCreature)="standUpCreature.emit($event)"
+      (standUp)="standUp.emit()"
+      (openAttack)="openAttack.emit($event)"
+      (openExtraAttack)="openExtraAttack.emit($event)"
+      (takeExtra)="takeExtra.emit($event)"
+      (askFamiliarEyes)="askFamiliarEyes.emit()"
+      (useFeature)="useFeature.emit($event)"
+      (useRage)="useRage.emit($event)"
+      (standardAction)="standardAction.emit($event)"
+      (rollPendingDamage)="rollPendingDamage.emit()"
+      (leaveForm)="leaveForm.emit()"
+      (stayForm)="stayForm.emit()"
+      (adjustFor)="adjustFor.emit($event)"
+      (reveal)="reveal.emit($event)"
+      (remove)="remove.emit($event)"
+      (loseConcentration)="loseConcentration.emit($event)"
+      (endAid)="endAid.emit($event)"
+      (addCombatants)="addCombatants.emit()"
+      (setSide)="setSide.emit($event)"
+      (setCover)="setCover.emit($event)"
+      (setParryAsk)="setParryAsk.emit($event)"
+      (nextTurn)="nextTurn.emit(false)"
+    />
+    @if (r.theatre()) {
+      <app-cover-panel
+        [targets]="r.coverTargets()"
+        [everyone]="r.everyone()"
+        [request]="r.coverRequest()"
+        [busy]="r.busy()"
+        (cover)="setCover.emit($event)"
+      />
+    }
+    <app-fold title="Mais" appearance="row" icon="more_horiz">
+      <span foldNote class="phone__more">{{ layout().panels().length }} painéis</span>
+      <app-combat-more
+        [reads]="r"
+        [encounter]="e"
+        [layout]="layout()"
+        [heading]="false"
+        [mapTabs]="mapTabs()"
+        (counted)="counted.emit($event)"
+      />
+    </app-fold>
+    <app-combat-bar
+      [encounter]="e"
+      [endOnly]="true"
+      [theatre]="r.theatre()"
+      [busy]="r.busy()"
+      (end)="endCombat.emit()"
+      (sunlight)="setSunlight.emit($event)"
+    />
+  </div>
+  <div
+    class="phone__panel"
+    role="tabpanel"
+    id="ptab-panel-order"
+    aria-labelledby="ptab-tab-order"
+    [hidden]="layout().shownPhoneTab() !== 'order'"
+  >
+    <app-combat-order-block
+      [reads]="r"
+      [encounter]="e"
+      [layout]="layout()"
+      (adjustFor)="adjustFor.emit($event)"
+      (reveal)="reveal.emit($event)"
+      (remove)="remove.emit($event)"
+      (loseConcentration)="loseConcentration.emit($event)"
+      (endAid)="endAid.emit($event)"
+      (addCombatants)="addCombatants.emit()"
+      (setSide)="setSide.emit($event)"
+      (setCover)="setCover.emit($event)"
+      (setParryAsk)="setParryAsk.emit($event)"
+    />
+  </div>
+  @if (!r.theatre()) {
+    <div
+      class="phone__panel"
+      role="tabpanel"
+      id="ptab-panel-map"
+      aria-labelledby="ptab-tab-map"
+      [hidden]="layout().shownPhoneTab() !== 'map'"
+    >
+      <app-combat-master-map [reads]="r" [encounter]="e" (place)="place.emit($event)" />
+    </div>
+  }
+</div>
+<!-- Fixed above the pinned nav: what the turn still owes, and the page's one filled button (the card has none of its own). -->
+<div class="phone__bar">
+  @if (r.targeting.mode.active() && r.acting()) {
+    <!-- Choosing a target on the map for the character (C7-04): the bar takes the place of the turn's bar. -->
+    <app-target-bar
+      class="phone__target"
+      variant="bar"
+      [mode]="r.targeting.mode"
+      [by]="r.acting()?.label ?? ''"
+    />
+  } @else {
+    @if (r.owed(); as note) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">warning</mat-icon>{{ note }}</span
+      >
+    } @else if (r.waitNote(); as wait) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">hourglass_top</mat-icon>{{ wait }}</span
+      >
+    } @else if (r.actCard(); as who) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">hourglass_top</mat-icon>Esperando {{ who.label }}</span
+      >
+    }
+    <app-next-turn
+      class="phone__next"
+      [turn]="r.turnKey()"
+      [pendingNote]="r.owed()"
+      [busy]="r.busy()"
+      [waiting]="!!r.waitNote()"
+      [why]="r.waitWhy()"
+      [legendary]="r.legendaryLeft()"
+      [label]="r.acting() ? 'Encerrar o turno de ' + r.acting()!.label : 'Próximo turno'"
+      [idle]="r.acting() ? '' : r.idleOnTurn()"
+      [joint]="!!r.joint()"
+      [quiet]="r.offers.offering()"
+      (next)="nextTurn.emit($event)"
+    />
+  }
+</div>
