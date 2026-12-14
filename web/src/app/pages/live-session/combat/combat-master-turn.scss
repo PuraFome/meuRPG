@@ -1,0 +1,9 @@
+:host {
+  display: contents;
+}
+
+// It renders inside `.tri__turn` and `.phone__panel`, whose `> :empty { display: none; }` does not reach through this `display: contents`
+// host: a card with nothing to say still draws nothing, and takes no gap.
+:host > :empty {
+  display: none;
+}

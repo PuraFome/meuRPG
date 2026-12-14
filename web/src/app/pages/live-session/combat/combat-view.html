@@ -635,177 +635,48 @@
 <!-- "Turno": the answers that wait first (the held questions of the rolls too), then the card, the zones, the order when it is not a column, the deaths. -->
 <ng-template #turnBlock>
   @if (encounter(); as e) {
-    <ng-container *ngTemplateOutlet="masterWaiting" />
-    @if (queueFirst()) {
-      <!-- A window that blocks the table is answered from the first screen: it stands above the card. -->
-      <ng-container *ngTemplateOutlet="masterAfter" />
-    }
-    @if (acting(); as who) {
-      <ng-container *ngTemplateOutlet="actingBody; context: { who: who }" />
-    } @else {
-      @if (actCard(); as who) {
-        <!-- A player character's turn (C8-01): its card with "Agir por", on every one, with no "absent" mode to switch on first. -->
-        <app-act-as-card
-          [who]="who"
-          [title]="actCardTitle()"
-          [classLine]="info().get(who.characterId)?.classSummary ?? ''"
-          [hitPoints]="actCardHitPoints()"
-          [time]="formTimes().get(who.characterId) ?? ''"
-          [busy]="busy()"
-          (act)="actFor.set(who.id)"
-        />
-        @if (theatre()) {
-          <!-- No map: the movement is a number the master spends for the character, as the NPC's card has it (RN-25). -->
-          <app-master-spend
-            [campaignId]="campaignId()"
-            [encounterId]="e.id"
-            [subject]="who"
-            [state]="state()"
-          />
-        }
-      }
-      @if (!theatre() || !laptop()) {
-        <ng-container *ngTemplateOutlet="npcCardTpl" />
-      }
-    }
-    @if (!queueFirst()) {
-      <ng-container *ngTemplateOutlet="masterAfter" />
-    }
-    <!-- The readied actions that wait (#582, board 582-04): "Disparar" says the trigger happened; the fold shows while the table holds one. -->
-    <app-readied-fold [encounter]="e" [campaignId]="campaignId()" [busy]="busy()" (fire)="sheets.actions.fire($event)" />
-    <app-zones-panel
-      [zones]="zoneFlow.views()"
-      [master]="true"
-      [busy]="busy()"
-      [error]="zoneFlow.error()"
-      (end)="zoneFlow.end($event)"
-      (move)="zoneFlow.move($event)"
-    />
-    @if (laptop() && !wideLayout()) {
-      <ng-container *ngTemplateOutlet="orderBlock" />
-    }
-    <app-deaths-block [campaignId]="campaignId()" [encounter]="e" [info]="info()" />
-  }
-</ng-template>
-
-<ng-template #masterWaiting>
-  @if (encounter(); as e) {
-    <!-- A player's reaction nobody answered in 10 s (C8-04): the question comes to the master, at the top. -->
-    <app-reaction-queue
+    <app-combat-master-turn
+      [reads]="childReads"
       [encounter]="e"
-      [campaignId]="campaignId()"
-      [state]="state()"
-      [autoLeft]="autoLeft()"
-      part="late"
-      (release)="sheets.release.open($event.window.id)"
+      [layout]="layout"
+      (answerReveal)="answerReveal($event)"
+      (focusOrder)="focusOrder()"
+      (undoMove)="undoMove()"
+      (answerRider)="answerRider($event)"
+      (endPart)="endPart($event)"
+      (settled)="settled()"
+      (nextTurn)="nextTurn()"
+      (rollCreatureDamage)="rollCreatureDamage($event)"
+      (openCreatureAttack)="openCreatureAttack($event.id, $event.key, $event.asReaction)"
+      (creatureAction)="creatureAction($event.id, $event.key)"
+      (standUpCreature)="standUp($event)"
+      (standUp)="standUp()"
+      (openAttack)="openAttack($event)"
+      (openExtraAttack)="openAttack($event, false, true)"
+      (takeExtra)="takeExtra($event)"
+      (askFamiliarEyes)="askFamiliarEyes()"
+      (useFeature)="useFeature($event)"
+      (useRage)="useFeature($event.key, $event.frenzy)"
+      (standardAction)="standardAction($event)"
+      (rollPendingDamage)="rollPendingDamage()"
+      (leaveForm)="leaveForm()"
+      (stayForm)="stayForm()"
+      (adjustFor)="adjustFor($event)"
+      (reveal)="reveal($event)"
+      (remove)="remove($event)"
+      (loseConcentration)="loseConcentration($event)"
+      (endAid)="endAid($event)"
+      (addCombatants)="addCombatants()"
+      (setSide)="setSide($event)"
+      (setCover)="setCover($event)"
+      (setParryAsk)="setParryAsk($event)"
     />
-    @for (q of held.entries(); track q.holdId) {
-      <app-held-question
-        layout="card"
-        [question]="q"
-        [canType]="heldCanType()"
-        [target]="layout.heldTarget(q)"
-      />
-    }
-    <app-roll-mode-queue [encounter]="e" [campaignId]="campaignId()" [state]="state()" />
-    <app-hidden-reveal-card
-      [encounter]="e"
-      [spellNames]="revealSpellNames()"
-      [busy]="busy()"
-      (answer)="answerReveal($event)"
-      (answered)="focusOrder()"
-    />
-    <app-opportunity-card
-      [encounter]="e"
-      [attacksByOffer]="offers.attacks()"
-      [info]="info()"
-      [busy]="busy()"
-      [autoLeft]="offerLeft()"
-      [failed]="offers.failed()"
-      [canUndo]="canUndoMove()"
-      (answer)="offers.answer($event)"
-      (skip)="offers.skip($event)"
-      (withdraw)="offers.withdraw($event)"
-      (retry)="offers.loadReactor($event)"
-      (undo)="undoMove()"
-    />
-    <app-death-save-due
-      [due]="deathDue()"
-      [busy]="busy()"
-      [diceMode]="diceMode()"
-      [dicePreference]="dicePreference()"
-      [result]="deaths.masterResult()"
-      [info]="info()"
-      [vitals]="vitals()"
-      (roll)="deaths.rollMaster($event)"
-    />
-    <app-death-question
-      [dying]="dying()"
-      [dismissed]="deaths.later()"
-      [busy]="busy()"
-      (confirm)="deaths.confirm($event)"
-      (later)="deaths.postpone($event)"
-    />
-    <app-rage-question
-      [subject]="rage.asked()"
-      [master]="true"
-      [busy]="busy()"
-      (back)="rage.answer($event, false)"
-      (letEnd)="rage.answer($event, true)"
-    />
-    <app-hit-rider-card
-      [offers]="e.hitRiders"
-      [campaignId]="campaignId()"
-      [combatants]="e.combatants"
-      [busy]="busy()"
-      (answer)="answerRider($event)"
-    />
-    <app-joint-card [encounter]="e" [info]="info()" [busy]="busy()" (endPart)="endPart($event)" />
   }
 </ng-template>
 
 <ng-template #npcCardTpl>
   @if (encounter(); as e) {
     <app-combat-master-npc [reads]="childReads" [encounter]="e" (settled)="settled()" />
-  }
-</ng-template>
-
-<ng-template #masterAfter>
-  @if (encounter(); as e) {
-    <!-- The reaction windows the master answers (PM-04): below the card, in the order the server answers them. -->
-    <app-reaction-queue
-      [encounter]="e"
-      [campaignId]="campaignId()"
-      [state]="state()"
-      [autoLeft]="autoLeft()"
-      part="rest"
-      (release)="sheets.release.open($event.window.id)"
-    >
-      <!-- The legendary creatures' cards: after the windows the master answers; "Opcional" when nothing holds the table. -->
-      <app-legendary-offers
-        [encounter]="e"
-        [campaignId]="campaignId()"
-        [state]="state()"
-        [log]="log"
-        [names]="legendary.names()"
-        [theatre]="theatre()"
-        [armed]="moves.legendaryMove()"
-        [opening]="legendary.opening()"
-        [mapElsewhere]="!laptop() && layout.shownPhoneTab() !== 'map'"
-        (attack)="legendary.attack($event)"
-        (move)="legendary.move($event)"
-        (cancelMove)="moves.legendaryMove.set(null)"
-      />
-    </app-reaction-queue>
-    <!-- The contests that wait for the master (W7-X): CONTEST windows, Hide, grapples; never answered with AnswerReaction. -->
-    <app-contest-master
-      [encounter]="e"
-      [campaignId]="campaignId()"
-      [state]="state()"
-      [diceMode]="diceMode()"
-      [preference]="dicePreference()"
-      [options]="options()"
-    />
   }
 </ng-template>
 
@@ -953,45 +824,5 @@
         />
       }
     </div>
-  }
-</ng-template>
-
-<!-- The master acts for a player character (C8-01, C8-02): the band, the character's economy and numbers, then its own action tabs. -->
-<ng-template #actingBody let-who="who">
-  <app-acting-band [name]="who.label" (back)="actFor.set(null)" />
-  <app-economy-shapes [shapes]="actingShapes()" />
-  <app-own-numbers
-    class="acting__numbers"
-    [own]="who"
-    [armorClass]="who.armorClass ?? null"
-    [slots]="ownSlots()"
-    [hitPoints]="ownHitPoints()"
-  />
-  <ng-container *ngTemplateOutlet="actionsBody" />
-</ng-template>
-
-<!-- What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. -->
-<ng-template #actionsBody>
-  @if (encounter(); as e) {
-    <app-combat-actions
-      [reads]="childReads"
-      [encounter]="e"
-      (nextTurn)="nextTurn()"
-      (rollCreatureDamage)="rollCreatureDamage($event)"
-      (openCreatureAttack)="openCreatureAttack($event.id, $event.key, $event.asReaction)"
-      (creatureAction)="creatureAction($event.id, $event.key)"
-      (standUpCreature)="standUp($event)"
-      (standUp)="standUp()"
-      (openAttack)="openAttack($event)"
-      (openExtraAttack)="openAttack($event, false, true)"
-      (takeExtra)="takeExtra($event)"
-      (askFamiliarEyes)="askFamiliarEyes()"
-      (useFeature)="useFeature($event)"
-      (useRage)="useFeature($event.key, $event.frenzy)"
-      (standardAction)="standardAction($event)"
-      (rollPendingDamage)="rollPendingDamage()"
-      (leaveForm)="leaveForm()"
-      (stayForm)="stayForm()"
-    />
   }
 </ng-template>

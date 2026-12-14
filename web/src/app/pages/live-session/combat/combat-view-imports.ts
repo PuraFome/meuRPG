@@ -3,15 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { CheckRow } from '../../../shared/form-fields/check-row';
 import { RailPanel, SessionRail } from '../../../shared/session-rail/session-rail';
-import { DeathQuestion } from './death-question/death-question';
-import { DeathSaveDue } from './death-save-due/death-save-due';
 import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { RageQuestion } from './rage-end/rage-question';
 import { InspirationCard } from './inspiration-card/inspiration-card';
-import { ContestMaster } from './contest-master/contest-master';
-import { ReadiedFold } from './readied-fold/readied-fold';
-import { ReactionQueue } from './reaction-queue/reaction-queue';
-import { LegendaryOffers } from './legendary-card/legendary-offers';
 import { SurpriseCard } from './surprise-card/surprise-card';
 import { CombatLogPanel } from './combat-log/combat-log-panel';
 import { CombatBar } from './combat-bar/combat-bar';
@@ -19,19 +13,14 @@ import { SunSwitch } from './combat-bar/sun-switch';
 import { NextTurn } from './combat-bar/next-turn';
 import { CombatMapCard } from './combat-map-card/combat-map-card';
 import { CombatSummary } from './combat-summary/combat-summary';
-import { JointCard } from './joint-turn/joint-card';
 import { InitiativeSetup } from './initiative-setup/initiative-setup';
 import { InitiativeSide } from './initiative-side/initiative-side';
 import { MovePage } from './move-page/move-page';
 import { MoveRow } from './move-row/move-row';
-import { OpportunityCard } from './opportunity/opportunity-card';
-import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { CombatMasterNpc } from './combat-master-npc';
 import { CombatMasterMap } from './combat-master-map';
 import { CombatMore } from './combat-more';
-import { CombatActions } from './combat-actions';
-import { DeathsBlock } from './deaths-block/deaths-block';
-import { RollModeQueue } from './roll-mode/roll-mode-queue';
+import { CombatMasterTurn } from './combat-master-turn';
 import { CombatOrderBlock } from './combat-order-block';
 import { PlayerInitiative } from './player-initiative/player-initiative';
 import { CreatureBar } from './creature-turn/creature-bar';
@@ -40,18 +29,12 @@ import { MineTabs } from './mine-tabs/mine-tabs';
 import { TrapDamages } from '../traps/trap-damages/trap-damages';
 import { OrderColumn } from './turn-panel/order-column';
 import { OrderStrip } from './turn-panel/order-strip';
-import { MasterSpend } from './theatre/master-spend';
-import { ActAsCard } from './master-acts/act-as-card';
-import { ActingBand } from './master-acts/acting-band';
-import { EconomyShapes } from '../../../shared/economy-shapes/economy-shapes';
-import { OwnNumbers } from './turn-panel/own-numbers';
 import { TargetBar } from './target-mode/target-bar';
 import { TurnBar } from './turn-panel/turn-bar';
 import { TurnPanel } from './turn-panel/turn-panel';
 import { CoverPanel } from './theatre/cover-panel';
 import { NoMapPanel, TheatreReaction } from './theatre/no-map-panel';
 import { ZonesPanel } from './zones-panel/zones-panel';
-import { HeldQuestion } from '../held-questions/held-question';
 import { Fold } from '../../../shared/fold/fold';
 import { TabList } from '../../../shared/tab-list/tab-list';
 import { MapTab } from './map-tabs/map-tab';
@@ -59,13 +42,7 @@ import { MapTab } from './map-tabs/map-tab';
 /** The components, directives and pipes the combat screen's template uses. */
 export const COMBAT_VIEW_IMPORTS = [
   TargetBar,
-  ActAsCard,
-  MasterSpend,
-  ActingBand,
-  EconomyShapes,
-  OwnNumbers,
   Fold,
-  HeldQuestion,
   MapTab,
   RailPanel,
   SessionRail,
@@ -73,21 +50,17 @@ export const COMBAT_VIEW_IMPORTS = [
   CheckRow,
   CreatureBar,
   CreatureHero,
-  DeathQuestion,
-  DeathSaveDue,
   RageQuestion,
   HitRiderCard,
   InspirationCard,
   CombatBar,
   SunSwitch,
-  HiddenRevealCard,
   CombatLogPanel,
   CombatMapCard,
   CombatSummary,
   CoverPanel,
   InitiativeSetup,
   InitiativeSide,
-  JointCard,
   MatButtonModule,
   MatIconModule,
   MineTabs,
@@ -99,19 +72,12 @@ export const COMBAT_VIEW_IMPORTS = [
   CombatMasterNpc,
   CombatMasterMap,
   CombatMore,
-  CombatActions,
-  OpportunityCard,
+  CombatMasterTurn,
   OrderColumn,
-  DeathsBlock,
   OrderStrip,
   CombatOrderBlock,
   PlayerInitiative,
-  RollModeQueue,
   TheatreReaction,
-  ReactionQueue,
-  LegendaryOffers,
-  ContestMaster,
-  ReadiedFold,
   SurpriseCard,
   TurnBar,
   TrapDamages,

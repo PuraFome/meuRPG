@@ -110,6 +110,23 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     gearFlow: this.gearFlow,
     items: this.items,
     contest: this.contest,
+    actCard: this.actCard,
+    actCardTitle: this.actCardTitle,
+    actCardHitPoints: this.actCardHitPoints,
+    actFor: this.actFor,
+    actingShapes: this.actingShapes,
+    ownHitPoints: this.ownHitPoints,
+    queueFirst: this.queueFirst,
+    held: this.held,
+    heldCanType: this.heldCanType,
+    autoLeft: this.autoLeft,
+    offerLeft: this.offerLeft,
+    revealSpellNames: this.revealSpellNames,
+    canUndoMove: this.canUndoMove,
+    deathDue: this.deathDue,
+    dying: this.dying,
+    vitals: this.vitals,
+    zoneFlow: this.zoneFlow,
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

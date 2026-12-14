@@ -13,6 +13,10 @@ import type {
   ContestTurnState,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { Creature, SpellDetails } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import type { vitalsPool } from '../../../core/combat/form-pool';
+import type { HeldQuestions } from '../../../core/held-rolls/held-questions';
+import type { EconomyShape } from '../../../shared/economy-shapes/economy-shapes';
+import type { ZoneFlow } from './zone-flow';
 import type { CombatLogState } from '../../../core/combat/combat-log-state';
 import type { CombatState } from '../../../core/combat/combat-state';
 import type { RechargeRoll } from '../../../core/combat/combat-derived';
@@ -109,4 +113,21 @@ export interface CombatViewReads {
   readonly gearFlow: GearFlow;
   readonly items: CombatItems;
   readonly contest: ContestHost;
+  readonly actCard: Signal<Combatant | null>;
+  readonly actCardTitle: Signal<string>;
+  readonly actCardHitPoints: Signal<ReturnType<typeof vitalsPool> | null>;
+  readonly actFor: WritableSignal<string | null>;
+  readonly actingShapes: Signal<EconomyShape[]>;
+  readonly ownHitPoints: Signal<ReturnType<typeof vitalsPool> | null>;
+  readonly queueFirst: Signal<boolean>;
+  readonly held: HeldQuestions;
+  readonly heldCanType: Signal<boolean>;
+  readonly autoLeft: Signal<Readonly<Record<string, number>>>;
+  readonly offerLeft: Signal<Readonly<Record<string, number>>>;
+  readonly revealSpellNames: Signal<ReadonlyMap<string, string>>;
+  readonly canUndoMove: Signal<boolean>;
+  readonly deathDue: Signal<Combatant[]>;
+  readonly dying: Signal<Combatant[]>;
+  readonly vitals: Signal<readonly VitalsVm[]>;
+  readonly zoneFlow: ZoneFlow;
 }
