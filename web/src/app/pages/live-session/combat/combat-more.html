@@ -6,7 +6,7 @@
       <mat-icon aria-hidden="true">more_horiz</mat-icon>Mais do combate
     </h3>
   }
-  @for (p of r.layout.panels(); track p.id) {
+  @for (p of layout().panels(); track p.id) {
     <app-fold
       class="more__row"
       appearance="row"
@@ -14,8 +14,8 @@
       [icon]="p.icon"
       [level]="4"
       [keep]="true"
-      [open]="r.layout.isRowOpen(p.id)"
-      (openChange)="r.layout.setRowOpen(p.id, $event)"
+      [open]="layout().isRowOpen(p.id)"
+      (openChange)="layout().setRowOpen(p.id, $event)"
     >
       @if (p.count) {
         <span foldNote class="more__count">{{ p.count }}</span>

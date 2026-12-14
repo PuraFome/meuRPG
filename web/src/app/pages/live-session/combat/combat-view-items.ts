@@ -8,7 +8,6 @@ import { tabId } from '../../../shared/tab-list/tab-list';
 import { CombatItems } from './combat-items';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { CombatViewReads } from './combat-view-reads';
-import type { MasterLayout } from './master-layout';
 
 /** The combat's "Itens" tab: the potions and scrolls of the character on turn and the "Usar" sheet. */
 @Directive()
@@ -45,11 +44,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
       ),
   });
 
-  /** The tabs of the master's combat: the view builds it (it needs the page's projected panels). */
-  protected abstract readonly layout: MasterLayout;
-
-  /** What the children read of the view, the very same instances (the view's `layout` joins them in `childReads`). */
-  private readonly viewReads: Omit<CombatViewReads, 'layout'> = {
+  /** What the children read of the view, the very same instances: one object, so an OnPush child sees the same input until the view is gone. */
+  protected readonly childReads: CombatViewReads = {
     campaignId: this.campaignId,
     state: this.state,
     diceMode: this.diceMode,
@@ -115,13 +111,6 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     items: this.items,
     contest: this.contest,
   };
-
-  private cachedReads?: CombatViewReads;
-
-  /** What the children read of the view: one object, so an OnPush child sees the same input until the view is gone. */
-  protected get childReads(): CombatViewReads {
-    return (this.cachedReads ??= { ...this.viewReads, layout: this.layout });
-  }
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');
 

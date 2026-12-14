@@ -32,7 +32,6 @@ import type { CombatRage } from './combat-rage';
 import type { CombatSheets } from './combat-sheets';
 import type { ContestHost } from './contest-host';
 import type { LegendaryFlow } from './legendary-card/legendary-flow';
-import type { MasterLayout } from './master-layout';
 import type { MoveFlow } from './move-flow';
 import type { SunlightFlow } from './sunlight-flow';
 import type { TargetFlow } from './target-mode/target-flow';
@@ -97,7 +96,6 @@ export interface CombatViewReads {
   readonly beastBlock: Signal<Creature | null>;
   readonly offRail: Signal<Combatant | null>;
   readonly offReaction: Signal<Combatant | null>;
-  readonly layout: MasterLayout;
   readonly sheets: CombatSheets;
   readonly deaths: CombatDeaths;
   readonly offers: CombatOffers;

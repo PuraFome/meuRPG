@@ -6,6 +6,7 @@ import { Fold } from '../../../shared/fold/fold';
 import { EffectsPanel } from '../effects/effects-panel';
 import { CombatLogPanel } from './combat-log/combat-log-panel';
 import type { CombatViewReads } from './combat-view-reads';
+import type { MasterLayout } from './master-layout';
 
 /** The slots the page projects under the map (fog, traps, treasure, puzzles), each a template the view keeps. */
 export interface CombatMapTabs {
@@ -26,9 +27,10 @@ export interface CombatMapTabs {
 export class CombatMore {
   readonly reads =
     input.required<
-      Pick<CombatViewReads, 'layout' | 'log' | 'campaignId' | 'state' | 'legendary' | 'sheets'>
+      Pick<CombatViewReads, 'log' | 'campaignId' | 'state' | 'legendary' | 'sheets'>
     >();
   readonly encounter = input.required<Encounter>();
+  readonly layout = input.required<MasterLayout>();
   /** The title "Mais do combate" shows in the rail, not inside the phone's "Mais" fold. */
   readonly heading = input.required<boolean>();
   readonly mapTabs = input.required<CombatMapTabs>();

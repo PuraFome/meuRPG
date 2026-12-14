@@ -620,6 +620,7 @@
     <app-combat-more
       [reads]="childReads"
       [encounter]="e"
+      [layout]="layout"
       [heading]="heading"
       [mapTabs]="{ fog: fogTab, traps: trapsTab, treasure: treasureTab, puzzles: puzzlesTab }"
       (counted)="effectsCount.set($event)"
@@ -813,6 +814,7 @@
     <app-combat-order-block
       [reads]="childReads"
       [encounter]="e"
+      [layout]="layout"
       (adjustFor)="adjustFor($event)"
       (reveal)="reveal($event)"
       (remove)="remove($event)"

@@ -5,6 +5,7 @@ import type {
   Encounter,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatViewReads } from './combat-view-reads';
+import type { MasterLayout } from './master-layout';
 import { OrderList } from './order-list/order-list';
 
 /** The order of the combat (the master's column, tab or fold): the list, with the master's calls on it. */
@@ -29,7 +30,6 @@ export class CombatOrderBlock {
         | 'theatre'
         | 'wideLayout'
         | 'laptop'
-        | 'layout'
         | 'coverRequest'
         | 'sheets'
         | 'deaths'
@@ -39,6 +39,7 @@ export class CombatOrderBlock {
       >
     >();
   readonly encounter = input.required<Encounter>();
+  readonly layout = input.required<MasterLayout>();
 
   readonly adjustFor = output<string>();
   readonly reveal = output<{ id: string; hidden: boolean }>();
