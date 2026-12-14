@@ -2,12 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { CheckRow } from '../../../shared/form-fields/check-row';
-import { EconomyMark } from '../../../shared/economy-shapes/economy-shapes';
 import { RailPanel, SessionRail } from '../../../shared/session-rail/session-rail';
-import { ActionGroups } from './action-groups/action-groups';
-import { CuttingWordsRow } from './cutting-words/cutting-words-row';
 import { DeathQuestion } from './death-question/death-question';
-import { DeathSaves } from './death-saves/death-saves';
 import { DeathSaveDue } from './death-save-due/death-save-due';
 import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { RageQuestion } from './rage-end/rage-question';
@@ -33,13 +29,12 @@ import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { CombatMasterNpc } from './combat-master-npc';
 import { CombatMasterMap } from './combat-master-map';
 import { CombatMore } from './combat-more';
+import { CombatActions } from './combat-actions';
 import { DeathsBlock } from './deaths-block/deaths-block';
 import { RollModeQueue } from './roll-mode/roll-mode-queue';
 import { CombatOrderBlock } from './combat-order-block';
 import { PlayerInitiative } from './player-initiative/player-initiative';
-import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { CreatureBar } from './creature-turn/creature-bar';
-import { CreatureBlock } from './creature-turn/creature-block';
 import { CreatureHero } from './creature-turn/creature-hero';
 import { MineTabs } from './mine-tabs/mine-tabs';
 import { TrapDamages } from '../traps/trap-damages/trap-damages';
@@ -76,15 +71,9 @@ export const COMBAT_VIEW_IMPORTS = [
   SessionRail,
   TabList,
   CheckRow,
-  EconomyMark,
-  ActionGroups,
-  CuttingWordsRow,
-  BeastTraits,
   CreatureBar,
-  CreatureBlock,
   CreatureHero,
   DeathQuestion,
-  DeathSaves,
   DeathSaveDue,
   RageQuestion,
   HitRiderCard,
@@ -110,6 +99,7 @@ export const COMBAT_VIEW_IMPORTS = [
   CombatMasterNpc,
   CombatMasterMap,
   CombatMore,
+  CombatActions,
   OpportunityCard,
   OrderColumn,
   DeathsBlock,

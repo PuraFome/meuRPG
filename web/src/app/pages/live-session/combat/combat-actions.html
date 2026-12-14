@@ -1,0 +1,120 @@
+@let r = reads();
+@let e = encounter();
+@if (r.creatureTab(); as ct) {
+  <div class="player__blocks">
+    @for (m of ct.members; track m.id) {
+      <app-creature-block
+        [campaignId]="r.campaignId()"
+        [creature]="m"
+        [options]="r.creatureOptions.data().get(m.id) ?? null"
+        [acting]="ct.acting.includes(m)"
+        [joint]="ct.members.length > 1"
+        [busy]="r.busy()"
+        [locked]="r.creatureLocked()"
+        [pending]="r.creaturePending(m.id)"
+        [trapNote]="r.creatureTrapNotes().get(m.id) ?? null"
+        (rollDamage)="rollCreatureDamage.emit(m.id)"
+        (attack)="openCreatureAttack.emit({ id: m.id, key: $event, asReaction: false })"
+        (reactionAttack)="openCreatureAttack.emit({ id: m.id, key: $event, asReaction: true })"
+        (action)="creatureAction.emit({ id: m.id, key: $event })"
+        (move)="r.moves.openCreature(m.id)"
+        (standUp)="standUpCreature.emit(m.id)"
+      />
+    }
+  </div>
+} @else if (r.myTurn() && r.own(); as me) {
+  @if (r.ownDown()) {
+    <div>
+      <app-death-saves
+        [ownerOnly]="r.deathsHidden()"
+        [own]="me"
+        [busy]="r.busy()"
+        [diceMode]="r.diceMode()"
+        [dicePreference]="r.dicePreference()"
+        [result]="r.deaths.result()"
+        [held]="r.deaths.held.offer()"
+        (roll)="r.deaths.roll($event)"
+        (answer)="r.deaths.held.answer($event)"
+        (endTurn)="nextTurn.emit()"
+      />
+    </div>
+  } @else if (r.options(); as opts) {
+    @if (opts.options; as turnOptions) {
+      <div class="player__blocks">
+        <app-action-groups
+          [options]="turnOptions"
+          [gearFlow]="r.gearFlow"
+          [choosing]="r.targeting.mode.session()?.key ?? ''"
+          [own]="me"
+          [campaignId]="r.campaignId()"
+          [cuttingWindow]="r.cuttingWindow()"
+          [combatants]="e.combatants"
+          [attacksLeft]="r.attacksLeft()"
+          [attacksPerAction]="r.attacksPerAction()"
+          [slots]="r.ownSlots()"
+          [details]="r.spellDetails()"
+          [note]="r.actionNote()"
+          [pendingRoll]="r.ownPendingRoll()"
+          [locked]="r.waiting()?.title ?? ''"
+          [busy]="r.busy()"
+          [familiar]="r.theatre() ? null : r.familiar()"
+          [wild]="r.wild()"
+          [resources]="r.ownVitals()?.resources ?? []"
+          [beast]="me.wildShapeBeastNamePt"
+          [stay]="r.stay()"
+          [moveAside]="!!r.acting()"
+          [theatre]="r.theatre()"
+          [contestAttacks]="r.contestAttacks()"
+          [contest]="r.contestFacts()"
+          [maneuverDice]="opts.maneuverDice"
+          [items]="r.items.rows()"
+          [itemsNotice]="r.items.notice()"
+          (useItem)="r.items.open($event)"
+          (contestAttack)="r.contest.openAttack($event)"
+          (escape)="r.contest.openEscape()"
+          [extraAction]="opts.extraAction ?? null"
+          (extraAttack)="openExtraAttack.emit($event)"
+          (extraStandard)="takeExtra.emit($event)"
+          (familiarEyes)="askFamiliarEyes.emit()"
+          (attack)="openAttack.emit($event)"
+          (cast)="r.sheets.cast($event)"
+          (describe)="r.sheets.actions.describeSpell($event.key, $event.name)"
+          (feature)="useFeature.emit($event)"
+          (rage)="useRage.emit($event)"
+          (action)="standardAction.emit($event)"
+          (ready)="r.sheets.actions.openReady()"
+          (giveUp)="r.sheets.actions.giveUp($event)"
+          (move)="r.moves.open()"
+          (standUp)="standUp.emit()"
+          (rollDamage)="rollPendingDamage.emit()"
+          (transform)="r.sheets.actions.wildShape()"
+          (leaveForm)="leaveForm.emit()"
+          (stayForm)="stayForm.emit()"
+        >
+          @if (r.targeting.mode.active() && r.laptop()) {
+            <app-target-bar pending variant="card" [mode]="r.targeting.mode" />
+          }
+        </app-action-groups>
+        @if (r.beastBlock(); as block) {
+          <app-beast-traits [creature]="block" [beast]="me.wildShapeBeastNamePt" />
+        }
+      </div>
+    }
+  }
+} @else if (r.offRail(); as me) {
+  <!-- Off turn, from 1024px: the rail says what the player still has (C6-07). -->
+  <div class="player__blocks">
+    <p class="offturn" [hidden]="!r.offReaction()">
+      <app-economy-mark kind="reaction" [spent]="me.reactionUsed" />
+      Reação · {{ me.reactionUsed ? 'Usada' : 'Disponível' }}
+    </p>
+    <p class="offturn__note" [hidden]="!r.offReaction()">
+      {{
+        me.reactionUsed
+          ? 'Volta no começo da sua próxima vez.'
+          : 'Se algo acontecer, você escolhe se reage.'
+      }}
+    </p>
+    <app-cutting-words-row [own]="me" [campaignId]="r.campaignId()" [windowOpen]="r.cuttingWindow()" [show]="r.laptop()" />
+  </div>
+}
