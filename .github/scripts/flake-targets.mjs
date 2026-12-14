@@ -372,4 +372,6 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
+// exitCode, not exit(): process.exit() ends the process before a piped stdout drains, which cut the JSON at 64 KiB when a
+// diff named many tests.
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

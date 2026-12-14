@@ -197,4 +197,4 @@ The page never shows an e-mail or a rule id ([Campaigns](campaigns.md#claim-link
 
 - **Unit tests** (Vitest, `web/src/**/*.spec.ts`) cover error mapping, the fragment cut (`replaceState` called, no storage touched), the sign-in form fields, and the approval flow.
 - **End to end** (Playwright, in `e2e/tests`): `campaigns.spec.ts`, `invite.spec.ts` (including the invite sign-in path), `character-approval.spec.ts`, `claim-links.spec.ts`, `login.spec.ts` and `sessions.spec.ts`, tagged by story (`@MR-001`...).
-- **Accessibility:** `a11y.spec.ts` runs axe on the main screens ([CONTRIBUTING](../testing.md#end-to-end-tests-playwright)).
+- **Accessibility:** the `e2e/tests/a11y-<area>.spec.ts` files run axe on the main screens ([CONTRIBUTING](../testing.md#end-to-end-tests-playwright)).

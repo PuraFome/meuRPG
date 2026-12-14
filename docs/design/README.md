@@ -104,7 +104,7 @@ Every new screen, and every visible change to a screen, goes through five steps 
 4. **Review on screen:** screenshots at 390, 768 and 1280 px, light and dark, every state, against the design and the PR checklist (hierarchy, alignment, overlap, touch targets, focus, contrast, text).
    Look at each piece up close in a 2x screenshot: an icon 1 px off its words or text glued to a border does not show in a shrunken screenshot.
    The PR carries before and after screenshots.
-5. **Automatic check:** `e2e/tests/a11y.spec.ts` runs axe (WCAG 2.1 A and AA, serious and critical fail) and `expectAligned` from `e2e/tests/layout.ts` on every screen and state it visits. Every new screen goes into it.
+5. **Automatic check:** the `e2e/tests/a11y-<area>.spec.ts` of the screen's area runs axe (WCAG 2.1 A and AA, serious and critical fail) and `expectAligned` from `e2e/tests/layout.ts` on every screen and state it visits. Every new screen goes into the file of its area, and a new area gets its own file (the helpers are in `e2e/tests/a11y-support.ts`).
 
 `layout.ts` does not demand that everything be centred (the design decides).
 It catches what is never right:

@@ -104,169 +104,186 @@ function auditLayout(): LayoutIssue[] {
     };
   };
 
+  // Every check below is one inner function per element, called in the order of the header comment, except the floating
+  // label (5), which runs last. It returns the findings of that element; `collect` runs it on every element a selector
+  // matches and keeps them in order.
+  const collect = (selector: string, check: (el: Element) => LayoutIssue[]): void => {
+    for (const el of document.querySelectorAll(selector)) issues.push(...check(el));
+  };
+  type Caps = NonNullable<ReturnType<typeof capitals>>;
+  const textsOf = (el: Element): Caps[] =>
+    textNodesOf(el)
+      .map(capitals)
+      .filter((t) => t !== null);
+  const isOneLine = (texts: Caps[]): boolean => texts.every((t) => t.lines === 1) && new Set(texts.map((t) => Math.round(t.top))).size === 1;
+  const firstOf = (texts: Caps[]): Caps => texts.reduce((a, b) => (b.top < a.top ? b : a));
+  const rectsOf = (n: Text): DOMRect[] => {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    return [...range.getClientRects()];
+  };
+
   // 1a. Every icon with words in the same row: the icon's middle lines up
   //     with the middle of the capitals. In a row centred on its cross axis
   //     (a button, a tag, "Salvo."), only when the words fit on one line; in
   //     a row aligned to the top (a notice), with the first line.
   // A badge pinned to a corner (position: absolute) is placed on purpose.
   const inFlow = (el: Element) => !['absolute', 'fixed'].includes(getComputedStyle(el).position);
-  for (const icon of document.querySelectorAll('mat-icon, .mat-icon')) {
-    if (!visible(icon) || !inFlow(icon) || !inFlow(icon.parentElement!)) continue;
-    if (icon.closest('.mat-mdc-form-field-icon-prefix, .mat-mdc-form-field-icon-suffix')) continue;
+  // The row of an icon that is checked in 1a and 1a': in flow, not in a field's prefix or suffix, in a row that is not a column.
+  const flexRowOf = (icon: Element): Element | null => {
+    if (!visible(icon) || !inFlow(icon) || !inFlow(icon.parentElement!)) return null;
+    if (icon.closest('.mat-mdc-form-field-icon-prefix, .mat-mdc-form-field-icon-suffix')) return null;
     const row = icon.parentElement;
-    if (!row) continue;
+    if (!row) return null;
     const cs = getComputedStyle(row);
-    if (!cs.display.includes('flex') || cs.flexDirection.startsWith('column')) continue;
+    if (!cs.display.includes('flex') || cs.flexDirection.startsWith('column')) return null;
+    return row;
+  };
+  const iconMiddle = (icon: Element): LayoutIssue[] => {
+    const row = flexRowOf(icon);
+    if (!row) return [];
+    const cs = getComputedStyle(row);
     const align = getComputedStyle(icon).alignSelf === 'auto' ? cs.alignItems : getComputedStyle(icon).alignSelf;
-    const texts = textNodesOf(row)
-      .map(capitals)
-      .filter((t) => t !== null);
-    if (texts.length === 0) continue;
+    const texts = textsOf(row);
+    if (texts.length === 0) return [];
     const topAligned = align === 'flex-start' || align === 'start';
-    const oneLine = texts.every((t) => t.lines === 1) && new Set(texts.map((t) => Math.round(t.top))).size === 1;
-    if (!topAligned && (!oneLine || align !== 'center')) continue;
-    const first = texts.reduce((a, b) => (b.top < a.top ? b : a));
+    if (!topAligned && (!isOneLine(texts) || align !== 'center')) return [];
+    const first = firstOf(texts);
     const r = icon.getBoundingClientRect();
     const d = r.top + r.height / 2 - (first.top + first.bottom) / 2;
-    if (Math.abs(d) > 1) {
-      issues.push({
+    if (Math.abs(d) <= 1) return [];
+    return [
+      {
         kind: 'icon-text',
         where: describeEl(row),
         detail: `the icon's middle is ${Math.abs(d).toFixed(1)}px ${d > 0 ? 'below' : 'above'} the middle of the capitals`,
-      });
-    }
-  }
+      },
+    ];
+  };
 
   // 1a'. An icon and its words share a line: in a row that is not a column, the words' first line starts beside the
   //      icon, not under it (a wrapping row whose text cannot shrink leaves the icon alone on a line of its own).
-  for (const icon of document.querySelectorAll('mat-icon, .mat-icon')) {
-    if (!visible(icon) || !inFlow(icon) || !inFlow(icon.parentElement!)) continue;
-    if (icon.closest('.mat-mdc-form-field-icon-prefix, .mat-mdc-form-field-icon-suffix')) continue;
-    const row = icon.parentElement;
-    if (!row) continue;
-    const cs = getComputedStyle(row);
-    if (!cs.display.includes('flex') || cs.flexDirection.startsWith('column')) continue;
-    const texts = textNodesOf(row)
-      .map(capitals)
-      .filter((t) => t !== null);
-    if (texts.length === 0) continue;
-    const first = texts.reduce((a, b) => (b.top < a.top ? b : a));
+  const iconBesideWords = (icon: Element): LayoutIssue[] => {
+    const row = flexRowOf(icon);
+    if (!row) return [];
+    const texts = textsOf(row);
+    if (texts.length === 0) return [];
+    const first = firstOf(texts);
     const r = icon.getBoundingClientRect();
-    if (first.top > r.bottom - 1) {
-      issues.push({
+    if (first.top <= r.bottom - 1) return [];
+    return [
+      {
         kind: 'icon-text',
         where: describeEl(row),
         detail: 'the icon has a line of its own: the words start under it, not beside it',
-      });
-    }
-  }
+      },
+    ];
+  };
 
   // 1b. A control's content (icon and one line of words) sits in the middle
   //     of the control.
-  for (const c of document.querySelectorAll('button, a.mat-mdc-button-base, .mat-mdc-chip')) {
-    if (!visible(c)) continue;
+  const controlCentre = (c: Element): LayoutIssue[] => {
+    if (!visible(c)) return [];
     const box = c.getBoundingClientRect();
-    if (box.height > 72) continue;
+    if (box.height > 72) return [];
     const icons = [...c.querySelectorAll('mat-icon, .mat-icon')].filter(
       (i) => visible(i) && inFlow(i) && inFlow(i.parentElement!),
     );
-    const texts = textNodesOf(c)
-      .map(capitals)
-      .filter((t) => t !== null);
-    if (texts.length === 0) continue;
-    const oneLine = texts.every((t) => t.lines === 1) && new Set(texts.map((t) => Math.round(t.top))).size === 1;
-    if (!oneLine) continue;
+    const texts = textsOf(c);
+    if (texts.length === 0 || !isOneLine(texts)) return [];
     const tops = [texts[0].top, ...icons.map((i) => i.getBoundingClientRect().top)];
     const bottoms = [texts[0].bottom, ...icons.map((i) => i.getBoundingClientRect().bottom)];
     const d = (Math.min(...tops) + Math.max(...bottoms)) / 2 - (box.top + box.height / 2);
-    if (Math.abs(d) > 2) {
-      issues.push({
+    if (Math.abs(d) <= 2) return [];
+    return [
+      {
         kind: 'off-centre',
         where: describeEl(c),
         detail: `the content is ${Math.abs(d).toFixed(1)}px ${d > 0 ? 'below' : 'above'} the middle`,
-      });
-    }
-  }
+      },
+    ];
+  };
 
   // 2. Text over an icon.
-  for (const icon of document.querySelectorAll('mat-icon, .mat-icon')) {
-    if (!visible(icon)) continue;
-    const ir = icon.getBoundingClientRect();
-    const scope = icon.closest('mat-form-field, button, label, li') ?? icon.parentElement;
-    if (!scope) continue;
-    for (const n of textNodesOf(scope)) {
-      const range = document.createRange();
-      range.selectNodeContents(n);
-      // Words clipped by an ancestor (an ellipsized name) are not drawn past its edge.
-      let clip: DOMRect | null = null;
-      for (let a = n.parentElement; a && a !== scope.parentElement; a = a.parentElement) {
-        if (getComputedStyle(a).overflowX !== 'visible') {
-          clip = a.getBoundingClientRect();
-          break;
-        }
-      }
-      for (const r of range.getClientRects()) {
-        const left = clip ? Math.max(r.left, clip.left) : r.left;
-        const right = clip ? Math.min(r.right, clip.right) : r.right;
-        const x = Math.min(right, ir.right) - Math.max(left, ir.left);
-        const y = Math.min(r.bottom, ir.bottom) - Math.max(r.top, ir.top);
-        if (x > 2 && y > 2) {
-          issues.push({
-            kind: 'overlap',
-            where: describeEl(scope),
-            detail: `"${n.textContent!.trim().slice(0, 30)}" runs ${x.toFixed(0)}px over the icon "${icon.textContent!.trim()}"`,
-          });
-        }
+  // Words clipped by an ancestor (an ellipsized name) are not drawn past its edge.
+  const clipOf = (n: Text, scope: Element): DOMRect | null => {
+    for (let a = n.parentElement; a && a !== scope.parentElement; a = a.parentElement) {
+      if (getComputedStyle(a).overflowX !== 'visible') return a.getBoundingClientRect();
+    }
+    return null;
+  };
+  const overIcon = (n: Text, scope: Element, icon: Element, ir: DOMRect): LayoutIssue[] => {
+    const clip = clipOf(n, scope);
+    const out: LayoutIssue[] = [];
+    for (const r of rectsOf(n)) {
+      const left = clip ? Math.max(r.left, clip.left) : r.left;
+      const right = clip ? Math.min(r.right, clip.right) : r.right;
+      const x = Math.min(right, ir.right) - Math.max(left, ir.left);
+      const y = Math.min(r.bottom, ir.bottom) - Math.max(r.top, ir.top);
+      if (x > 2 && y > 2) {
+        out.push({
+          kind: 'overlap',
+          where: describeEl(scope),
+          detail: `"${n.textContent!.trim().slice(0, 30)}" runs ${x.toFixed(0)}px over the icon "${icon.textContent!.trim()}"`,
+        });
       }
     }
-  }
+    return out;
+  };
+  const textOverIcon = (icon: Element): LayoutIssue[] => {
+    if (!visible(icon)) return [];
+    const ir = icon.getBoundingClientRect();
+    const scope = icon.closest('mat-form-field, button, label, li') ?? icon.parentElement;
+    if (!scope) return [];
+    return textNodesOf(scope).flatMap((n) => overIcon(n, scope, icon, ir));
+  };
 
   // 3. Radio and checkbox tiles: the words keep clear of the edges. Measured
   //    on the words' lines (the radio's 40px touch area may reach closer, by
   //    design). PR #56 had them 2px from the top and 25px from the bottom.
-  for (const tile of document.querySelectorAll('mat-radio-button, mat-checkbox')) {
-    if (!visible(tile) || parseFloat(getComputedStyle(tile).borderTopWidth) === 0) continue;
-    const lines = textNodesOf(tile).flatMap((n) => {
-      const range = document.createRange();
-      range.selectNodeContents(n);
-      return [...range.getClientRects()].filter((r) => r.height > 0);
-    });
-    if (lines.length === 0) continue;
+  const tileEdges = (tile: Element): LayoutIssue[] => {
+    if (!visible(tile) || parseFloat(getComputedStyle(tile).borderTopWidth) === 0) return [];
+    const lines = textNodesOf(tile).flatMap((n) => rectsOf(n).filter((r) => r.height > 0));
+    if (lines.length === 0) return [];
     const t = tile.getBoundingClientRect();
     const top = Math.min(...lines.map((r) => r.top)) - t.top;
     const bottom = t.bottom - Math.max(...lines.map((r) => r.bottom));
-    if (top < 6 || bottom < 6) {
-      issues.push({
+    if (top >= 6 && bottom >= 6) return [];
+    return [
+      {
         kind: 'tile',
         where: describeEl(tile),
         detail: `the words are ${top.toFixed(0)}px from the top edge and ${bottom.toFixed(0)}px from the bottom one (at least 6px each)`,
-      });
-    }
-  }
+      },
+    ];
+  };
 
   // 4. Controls stay inside their card. A card that scrolls on purpose is
   //    left out, and so is a control that is not on screen.
-  for (const card of document.querySelectorAll('.mr-panel')) {
-    if (!visible(card)) continue;
+  const inScrollStrip = (c: Element): boolean => {
+    // A strip that scrolls sideways on purpose (the tabs of a narrow card) clips its own controls.
+    // The same goes for the kinds list of the table's content (a nav with a list), which scrolls inside its card.
+    const strip = c.closest('[role="tablist"], .menu__list');
+    return !!strip && ['auto', 'scroll'].includes(getComputedStyle(strip).overflowX);
+  };
+  const controlOutside = (c: Element, card: Element, cb: DOMRect): LayoutIssue[] => {
+    if (!visible(c) || !inFlow(c) || c.closest('.cdk-visually-hidden, .mr-visually-hidden')) return [];
+    if (c.closest('.mr-panel') !== card || inScrollStrip(c)) return [];
+    const r = c.getBoundingClientRect();
+    if (r.right <= cb.right + 1 && r.left >= cb.left - 1) return [];
+    return [
+      {
+        kind: 'outside-card',
+        where: describeEl(c),
+        detail: `sticks out of its card by ${Math.max(r.right - cb.right, cb.left - r.left).toFixed(0)}px`,
+      },
+    ];
+  };
+  const controlsInCard = (card: Element): LayoutIssue[] => {
+    if (!visible(card)) return [];
     const cb = card.getBoundingClientRect();
-    for (const c of card.querySelectorAll('button, a[href]')) {
-      if (!visible(c) || !inFlow(c) || c.closest('.cdk-visually-hidden, .mr-visually-hidden')) continue;
-      const nearest = c.closest('.mr-panel');
-      if (nearest !== card) continue;
-      // A strip that scrolls sideways on purpose (the tabs of a narrow card) clips its own controls.
-      // The same goes for the kinds list of the table's content (a nav with a list), which scrolls inside its card.
-      const strip = c.closest('[role="tablist"], .menu__list');
-      if (strip && ['auto', 'scroll'].includes(getComputedStyle(strip).overflowX)) continue;
-      const r = c.getBoundingClientRect();
-      if (r.right > cb.right + 1 || r.left < cb.left - 1) {
-        issues.push({
-          kind: 'outside-card',
-          where: `<${c.tagName.toLowerCase()}> "${(c.getAttribute('aria-label') || c.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50)}"`,
-          detail: `sticks out of its card by ${Math.max(r.right - cb.right, cb.left - r.left).toFixed(0)}px`,
-        });
-      }
-    }
-  }
+    return [...card.querySelectorAll('button, a[href]')].flatMap((c) => controlOutside(c, card, cb));
+  };
 
   // 5. A floating label keeps clear of the words above it. Measured from the
   //    baseline of those words to the top of the label's capitals (the label
@@ -275,244 +292,42 @@ function auditLayout(): LayoutIssue[] {
   //    (words beside it or under it are not "above"); the field's own words,
   //    an open menu and a bar that floats over the page are left out.
   const MIN_LABEL_GAP = 4;
-  // 6. A gear row's attunement chip is on the line of the other members of its marks group.
-  for (const chip of document.querySelectorAll('.gear-row__att')) {
-    if (!visible(chip)) continue;
-    const c = chip.getBoundingClientRect();
-    const middle = c.top + c.height / 2;
-    const apart = [...(chip.parentElement?.children ?? [])]
-      .filter((m) => m !== chip && visible(m) && inFlow(m))
-      .map((m) => m.getBoundingClientRect())
-      .find((r) => middle > r.bottom + 1 || middle < r.top - 1);
-    if (apart) {
-      issues.push({
-        kind: 'chip-alone',
-        where: describeEl(chip.closest('.gear-row') ?? chip),
-        detail: `the chip's middle is at ${middle.toFixed(0)}px and a member of its group sits on a line from ${apart.top.toFixed(0)}px to ${apart.bottom.toFixed(0)}px: the chip sits on a line of its own`,
-      });
-    }
-  }
-
-  // 7. The heading and the count of a section head share a baseline.
-  for (const head of document.querySelectorAll('.att__head')) {
-    if (!visible(head)) continue;
-    const title = head.querySelector('.att__title');
-    const count = head.querySelector('.att__count');
-    if (!title || !count) continue;
-    const baselineOf = (el: Element): number | null => {
-      const node = textNodesOf(el).filter((n) => n.parentElement!.closest('.mat-icon') === null)[0];
-      if (!node) return null;
-      return capitals(node)?.bottom ?? null;
-    };
-    const a = baselineOf(title);
-    const b = baselineOf(count);
-    if (a !== null && b !== null && Math.abs(a - b) > 1) {
-      issues.push({
-        kind: 'head-baseline',
-        where: describeEl(head),
-        detail: `the heading's baseline is at ${a.toFixed(1)}px and the count's at ${b.toFixed(1)}px (within 1px)`,
-      });
-    }
-  }
-
-  // 8. A row marked data-one-line is one line.
-  for (const row of document.querySelectorAll('[data-one-line]')) {
-    if (!visible(row)) continue;
-    const boxes = [...row.children].filter((c) => visible(c) && inFlow(c));
-    if (boxes.length === 0) continue;
-    const first = boxes[0].getBoundingClientRect();
-    const wraps = textNodesOf(row).filter((n) => {
-      const r = document.createRange();
-      r.selectNodeContents(n);
-      return new Set([...r.getClientRects()].filter((q) => q.width > 0 && q.height > 0).map((q) => Math.round(q.top))).size > 1;
-    });
-    // A wrap group that dropped to the second line is allowed; underName judges where it sits.
-    const off = boxes.filter((b) => {
-      const r = b.getBoundingClientRect();
-      return !b.hasAttribute('data-wrap-group') && (r.top > first.bottom - 1 || r.bottom < first.top + 1);
-    });
-    // A name squeezed is clipped by its own box, so the overlap check never sees it; 96px is its floor.
-    const squeezed = [...row.querySelectorAll('[data-chip-ref]')].filter((n) => visible(n) && n.getBoundingClientRect().width < Math.min(96, n.scrollWidth) - 0.5);
-    // What sits under the name's line: only wrap groups; the first starts at the name's x and the rest follow it on its line.
-    const underName = [...row.querySelectorAll('[data-chip-ref]')].flatMap((n) => {
-      const line = n.getBoundingClientRect();
-      const below = [...(n.parentElement?.children ?? [])].filter((c) => c !== n && visible(c) && inFlow(c) && c.getBoundingClientRect().top >= line.bottom - 1);
-      const groups = below.filter((c) => c.hasAttribute('data-wrap-group'));
-      const lead = groups[0];
-      const strays = [
-        ...below.filter((c) => !c.hasAttribute('data-wrap-group')),
-        ...(lead && Math.abs(lead.getBoundingClientRect().left - line.left) > 1 ? [lead] : []),
-        ...groups.slice(1).filter((c) => c.getBoundingClientRect().top >= lead.getBoundingClientRect().bottom - 1),
-      ];
-      return strays.map((c) => ({ c, line }));
-    });
-    const button = row.closest('[data-equal-width]')
-      ? [...row.querySelectorAll(row.closest('[data-equal-width]')!.getAttribute('data-equal-width')!)].find(visible)
-      : undefined;
-    // The main box's edge and the right edge of what it holds (a box that does not shrink would stick out of it).
-    const main = { right: Math.max(boxes[0].getBoundingClientRect().right, ...[...boxes[0].children].filter(visible).map((c) => c.getBoundingClientRect().right)) };
-    const underButton = button && main.right > button.getBoundingClientRect().left + 0.5 ? button : undefined;
-    if (squeezed.length > 0) {
-      issues.push({
-        kind: 'one-line',
-        where: describeEl(row),
-        detail: `the name "${squeezed[0].textContent!.trim().slice(0, 30)}" is ${squeezed[0].getBoundingClientRect().width.toFixed(0)}px wide (at least 96px, or its whole text)`,
-      });
-    }
-    if (underName.length > 0) {
-      issues.push({
-        kind: 'one-line',
-        where: describeEl(row),
-        detail: `${describeEl(underName[0].c)} is under the name's line and is not a wrap group that starts at the name's x (${underName[0].line.left.toFixed(0)}px) with the rest of them on its line`,
-      });
-    }
-    if (underButton) {
-      issues.push({
-        kind: 'one-line',
-        where: describeEl(row),
-        detail: `the row's words end at ${main.right.toFixed(0)}px, over ${describeEl(underButton)} that starts at ${underButton.getBoundingClientRect().left.toFixed(0)}px`,
-      });
-    }
-    if (wraps.length > 0 || off.length > 0) {
-      issues.push({
-        kind: 'one-line',
-        where: describeEl(row),
-        detail: wraps.length > 0 ? `the words "${wraps[0].textContent!.trim().slice(0, 30)}" wrap onto a second line` : `${describeEl(off[0])} sits on another line than ${describeEl(boxes[0])}`,
-      });
-    }
-  }
-
-  // 9. A box marked data-whole shows each item whole or not at all.
-  for (const box of document.querySelectorAll('[data-whole]')) {
-    if (!visible(box)) continue;
-    const edge = box.getBoundingClientRect();
-    for (const item of box.children) {
-      const r = item.getBoundingClientRect();
-      if (r.top < edge.bottom - 1 && (r.right > edge.right + 0.5 || r.left < edge.left - 0.5)) {
-        issues.push({
-          kind: 'cut',
-          where: describeEl(box),
-          detail: `"${(item.textContent ?? '').trim().slice(0, 30) || item.tagName.toLowerCase()}" spans ${r.left.toFixed(0)}px to ${r.right.toFixed(0)}px in a box from ${edge.left.toFixed(0)}px to ${edge.right.toFixed(0)}px: it is drawn cut`,
-        });
-      }
-    }
-  }
-
-  // 10. The elements a group marks have one width.
-  for (const group of document.querySelectorAll('[data-equal-width]')) {
-    if (!visible(group)) continue;
-    const widths = [...group.querySelectorAll(group.getAttribute('data-equal-width')!)]
-      .filter(visible)
-      .map((el) => ({ el, w: el.getBoundingClientRect().width }));
-    if (widths.length < 2) continue;
-    const min = widths.reduce((a, b) => (b.w < a.w ? b : a));
-    const max = widths.reduce((a, b) => (b.w > a.w ? b : a));
-    if (max.w - min.w > 1) {
-      issues.push({
-        kind: 'unequal-width',
-        where: describeEl(group),
-        detail: `${describeEl(max.el)} is ${max.w.toFixed(1)}px wide and ${describeEl(min.el)} ${min.w.toFixed(1)}px (equal within 1px)`,
-      });
-    }
-  }
-
-  // 11. A marked chip is on the middle of the capitals of its row's words.
-  for (const chip of document.querySelectorAll('[data-chip]')) {
-    if (!visible(chip)) continue;
-    const ref = chip.closest('[data-chip-row]')?.querySelector('[data-chip-ref]');
-    const node = ref && visible(ref) ? textNodesOf(ref)[0] : null;
-    const cap = node ? capitals(node) : null;
-    if (!cap) continue;
-    const c = chip.getBoundingClientRect();
-    if (!ref || c.top >= ref.getBoundingClientRect().bottom - 1) continue;
-    const diff = Math.abs(c.top + c.height / 2 - (cap.top + cap.bottom) / 2);
-    if (diff > 2) {
-      issues.push({
-        kind: 'chip-baseline',
-        where: describeEl(chip),
-        detail: `the chip's middle is ${diff.toFixed(1)}px from the middle of the capitals of its row's words (within 2px)`,
-      });
-    }
-  }
-
-  // 12. A name cut with an ellipsis while the row's main box has room left.
-  for (const row of document.querySelectorAll('[data-one-line]')) {
-    if (!visible(row)) continue;
-    const cut = [...row.querySelectorAll('[data-chip-ref]')].find((n) => visible(n) && n.scrollWidth > n.clientWidth);
-    const main = cut?.parentElement;
-    if (!cut || !main) continue;
-    const box = main.getBoundingClientRect();
-    const line = cut.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(main).columnGap) || 0;
-    const items = [...main.children]
-      .filter((c) => visible(c) && inFlow(c) && c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().top < line.bottom - 1)
-      .map((c) => c.getBoundingClientRect())
-      .sort((a, b) => a.left - b.left);
-    const free = Math.max(
-      ...items.map((r, i) => (i === 0 ? 0 : r.left - items[i - 1].right - gap)),
-      items.length > 0 ? box.right - items[items.length - 1].right : 0,
-    );
-    if (free > 4) {
-      issues.push({
-        kind: 'name-cut-with-room',
-        where: describeEl(row),
-        detail: `the name "${cut.textContent!.trim().slice(0, 30)}" is cut with an ellipsis while its row has ${free.toFixed(1)}px free (at most 4px)`,
-      });
-    }
-  }
-
-  // 13. A chip legend wraps by whole items.
-  for (const legend of document.querySelectorAll('[data-chip-legend]')) {
-    if (!visible(legend)) continue;
-    const box = legend.getBoundingClientRect();
-    for (const item of legend.children) {
-      const r = item.getBoundingClientRect();
-      const chip = item.querySelector('.legend__chip, .bonus-chip, [data-legend-chip]');
-      const oneLine = chip ? chip.getBoundingClientRect().height + 4 : 28;
-      if (r.height > oneLine || r.right > box.right + 1 || r.left < box.left - 1) {
-        issues.push({
-          kind: 'legend-broken',
-          where: describeEl(item),
-          detail: `the legend's item is ${r.height.toFixed(1)}px tall (at most ${oneLine.toFixed(1)}px) and spans ${r.left.toFixed(1)}-${r.right.toFixed(1)}px in a legend that spans ${box.left.toFixed(1)}-${box.right.toFixed(1)}px: a legend wraps by whole items`,
-        });
-      }
-    }
-  }
-
+  type Line = { node: Text; left: number; right: number; baseline: number };
   // Every line of words on the page, once: its columns and the baseline of its capitals.
-  let all: { node: Text; left: number; right: number; baseline: number }[] | null = null;
-  const lines = () => {
+  let all: Line[] | null = null;
+  // Words in an open menu or in a bar that stays on the screen while the page scrolls lie over the form, not above a field.
+  const isFloating = (node: Text): boolean => {
+    if (node.parentElement!.closest('.cdk-overlay-container')) return true;
+    let floating = false;
+    for (let e: Element | null = node.parentElement; e && !floating; e = e.parentElement) floating = ['fixed', 'sticky'].includes(getComputedStyle(e).position);
+    return floating;
+  };
+  const linesOf = (node: Text): Line[] => {
+    const cap = capitals(node);
+    if (!cap) return [];
+    const rects = rectsOf(node).filter((r) => r.width > 0 && r.height > 0);
+    return rects.map((r) => ({ node, left: r.left, right: r.right, baseline: r.top + (cap.bottom - rects[0].top) }));
+  };
+  const lines = (): Line[] => {
     if (all) return all;
-    all = [];
-    for (const node of textNodesOf(document.body)) {
-      // Words in an open menu or in a bar that stays on the screen while the page scrolls lie over the form, not above a field.
-      if (node.parentElement!.closest('.cdk-overlay-container')) continue;
-      let floating = false;
-      for (let e: Element | null = node.parentElement; e && !floating; e = e.parentElement) floating = ['fixed', 'sticky'].includes(getComputedStyle(e).position);
-      if (floating) continue;
-      const cap = capitals(node);
-      if (!cap) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
-      for (const r of rects) all.push({ node, left: r.left, right: r.right, baseline: r.top + (cap.bottom - rects[0].top) });
-    }
+    all = textNodesOf(document.body)
+      .filter((node) => !isFloating(node))
+      .flatMap(linesOf);
     return all;
   };
-  for (const label of document.querySelectorAll('.mdc-floating-label--float-above')) {
-    const field = label.closest('mat-form-field, .mat-mdc-form-field');
-    if (!field || !visible(label) || !label.textContent?.trim()) continue;
+  // The label's first box and the top of its capitals, or null when it shows no words.
+  const labelBand = (label: Element): { lrect: DOMRect; capTop: number } | null => {
     const lnode = textNodesOf(label)[0];
-    if (!lnode) continue;
-    const lr = document.createRange();
-    lr.selectNodeContents(lnode);
-    const lrect = [...lr.getClientRects()].find((r) => r.width > 0 && r.height > 0);
-    if (!lrect) continue;
+    if (!lnode) return null;
+    const lrect = rectsOf(lnode).find((r) => r.width > 0 && r.height > 0);
+    if (!lrect) return null;
     const lcs = getComputedStyle(lnode.parentElement!);
     ctx.font = `${lcs.fontStyle} ${lcs.fontWeight} ${lcs.fontSize} ${lcs.fontFamily}`;
     const lh = ctx.measureText('H');
     const scale = lrect.height / (lh.fontBoundingBoxAscent + lh.fontBoundingBoxDescent);
-    const capTop = lrect.top + (lh.fontBoundingBoxAscent - lh.actualBoundingBoxAscent) * scale;
+    return { lrect, capTop: lrect.top + (lh.fontBoundingBoxAscent - lh.actualBoundingBoxAscent) * scale };
+  };
+  const nearestAbove = (field: Element, lrect: DOMRect, capTop: number): { baseline: number; text: string } | null => {
     let nearest: { baseline: number; text: string } | null = null;
     for (const l of lines()) {
       if (field.contains(l.node)) continue;
@@ -520,14 +335,265 @@ function auditLayout(): LayoutIssue[] {
       if (l.baseline > capTop) continue;
       if (!nearest || l.baseline > nearest.baseline) nearest = { baseline: l.baseline, text: l.node.textContent!.trim().slice(0, 30) };
     }
-    if (nearest && capTop - nearest.baseline < MIN_LABEL_GAP) {
-      issues.push({
+    return nearest;
+  };
+  const labelTouch = (label: Element): LayoutIssue[] => {
+    const field = label.closest('mat-form-field, .mat-mdc-form-field');
+    if (!field || !visible(label) || !label.textContent?.trim()) return [];
+    const band = labelBand(label);
+    if (!band) return [];
+    const { lrect, capTop } = band;
+    const nearest = nearestAbove(field, lrect, capTop);
+    if (!nearest || capTop - nearest.baseline >= MIN_LABEL_GAP) return [];
+    return [
+      {
         kind: 'label-touch',
         where: `<${field.tagName.toLowerCase()}> "${(field.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50)}"`,
         detail: `the label "${label.textContent!.trim()}" is ${(capTop - nearest.baseline).toFixed(1)}px under "${nearest.text}" (at least ${MIN_LABEL_GAP}px)`,
+      },
+    ];
+  };
+
+  // 6. A gear row's attunement chip is on the line of the other members of its marks group.
+  const gearChipAlone = (chip: Element): LayoutIssue[] => {
+    if (!visible(chip)) return [];
+    const c = chip.getBoundingClientRect();
+    const middle = c.top + c.height / 2;
+    const apart = [...(chip.parentElement?.children ?? [])]
+      .filter((m) => m !== chip && visible(m) && inFlow(m))
+      .map((m) => m.getBoundingClientRect())
+      .find((r) => middle > r.bottom + 1 || middle < r.top - 1);
+    if (!apart) return [];
+    return [
+      {
+        kind: 'chip-alone',
+        where: describeEl(chip.closest('.gear-row') ?? chip),
+        detail: `the chip's middle is at ${middle.toFixed(0)}px and a member of its group sits on a line from ${apart.top.toFixed(0)}px to ${apart.bottom.toFixed(0)}px: the chip sits on a line of its own`,
+      },
+    ];
+  };
+
+  // 7. The heading and the count of a section head share a baseline.
+  const baselineOf = (el: Element): number | null => {
+    const node = textNodesOf(el).filter((n) => n.parentElement!.closest('.mat-icon') === null)[0];
+    if (!node) return null;
+    return capitals(node)?.bottom ?? null;
+  };
+  const headBaseline = (head: Element): LayoutIssue[] => {
+    if (!visible(head)) return [];
+    const title = head.querySelector('.att__title');
+    const count = head.querySelector('.att__count');
+    if (!title || !count) return [];
+    const a = baselineOf(title);
+    const b = baselineOf(count);
+    if (a === null || b === null || Math.abs(a - b) <= 1) return [];
+    return [
+      {
+        kind: 'head-baseline',
+        where: describeEl(head),
+        detail: `the heading's baseline is at ${a.toFixed(1)}px and the count's at ${b.toFixed(1)}px (within 1px)`,
+      },
+    ];
+  };
+
+  // 8. A row marked data-one-line is one line.
+  const wrappingTexts = (row: Element): Text[] =>
+    textNodesOf(row).filter((n) => new Set(rectsOf(n).filter((q) => q.width > 0 && q.height > 0).map((q) => Math.round(q.top))).size > 1);
+  // A wrap group that dropped to the second line is allowed; underName judges where it sits.
+  const offLine = (boxes: Element[], first: DOMRect): Element[] =>
+    boxes.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return !b.hasAttribute('data-wrap-group') && (r.top > first.bottom - 1 || r.bottom < first.top + 1);
+    });
+  // A name squeezed is clipped by its own box, so the overlap check never sees it; 96px is its floor.
+  const squeezedNames = (row: Element): Element[] =>
+    [...row.querySelectorAll('[data-chip-ref]')].filter((n) => visible(n) && n.getBoundingClientRect().width < Math.min(96, n.scrollWidth) - 0.5);
+  // What sits under the name's line: only wrap groups; the first starts at the name's x and the rest follow it on its line.
+  const strayUnder = (n: Element): { c: Element; line: DOMRect }[] => {
+    const line = n.getBoundingClientRect();
+    const below = [...(n.parentElement?.children ?? [])].filter((c) => c !== n && visible(c) && inFlow(c) && c.getBoundingClientRect().top >= line.bottom - 1);
+    const groups = below.filter((c) => c.hasAttribute('data-wrap-group'));
+    const lead = groups[0];
+    const strays = [
+      ...below.filter((c) => !c.hasAttribute('data-wrap-group')),
+      ...(lead && Math.abs(lead.getBoundingClientRect().left - line.left) > 1 ? [lead] : []),
+      ...groups.slice(1).filter((c) => c.getBoundingClientRect().top >= lead.getBoundingClientRect().bottom - 1),
+    ];
+    return strays.map((c) => ({ c, line }));
+  };
+  const underName = (row: Element) => [...row.querySelectorAll('[data-chip-ref]')].flatMap(strayUnder);
+  const buttonOf = (row: Element): Element | undefined => {
+    const group = row.closest('[data-equal-width]');
+    return group ? [...row.querySelectorAll(group.getAttribute('data-equal-width')!)].find(visible) : undefined;
+  };
+  // The main box's edge and the right edge of what it holds (a box that does not shrink would stick out of it).
+  const mainRight = (main: Element): number => Math.max(main.getBoundingClientRect().right, ...[...main.children].filter(visible).map((c) => c.getBoundingClientRect().right));
+  const oneLineRow = (row: Element): LayoutIssue[] => {
+    if (!visible(row)) return [];
+    const boxes = [...row.children].filter((c) => visible(c) && inFlow(c));
+    if (boxes.length === 0) return [];
+    const first = boxes[0].getBoundingClientRect();
+    const wraps = wrappingTexts(row);
+    const off = offLine(boxes, first);
+    const squeezed = squeezedNames(row);
+    const under = underName(row);
+    const button = buttonOf(row);
+    const right = mainRight(boxes[0]);
+    const underButton = button && right > button.getBoundingClientRect().left + 0.5 ? button : undefined;
+    const where = describeEl(row);
+    const out: LayoutIssue[] = [];
+    if (squeezed.length > 0) {
+      out.push({
+        kind: 'one-line',
+        where,
+        detail: `the name "${squeezed[0].textContent!.trim().slice(0, 30)}" is ${squeezed[0].getBoundingClientRect().width.toFixed(0)}px wide (at least 96px, or its whole text)`,
       });
     }
-  }
+    if (under.length > 0) {
+      out.push({
+        kind: 'one-line',
+        where,
+        detail: `${describeEl(under[0].c)} is under the name's line and is not a wrap group that starts at the name's x (${under[0].line.left.toFixed(0)}px) with the rest of them on its line`,
+      });
+    }
+    if (underButton) {
+      out.push({
+        kind: 'one-line',
+        where,
+        detail: `the row's words end at ${right.toFixed(0)}px, over ${describeEl(underButton)} that starts at ${underButton.getBoundingClientRect().left.toFixed(0)}px`,
+      });
+    }
+    if (wraps.length > 0 || off.length > 0) {
+      out.push({
+        kind: 'one-line',
+        where,
+        detail: wraps.length > 0 ? `the words "${wraps[0].textContent!.trim().slice(0, 30)}" wrap onto a second line` : `${describeEl(off[0])} sits on another line than ${describeEl(boxes[0])}`,
+      });
+    }
+    return out;
+  };
+
+  // 9. A box marked data-whole shows each item whole or not at all.
+  const cutItem = (item: Element, box: Element, edge: DOMRect): LayoutIssue[] => {
+    const r = item.getBoundingClientRect();
+    if (r.top >= edge.bottom - 1 || (r.right <= edge.right + 0.5 && r.left >= edge.left - 0.5)) return [];
+    return [
+      {
+        kind: 'cut',
+        where: describeEl(box),
+        detail: `"${(item.textContent ?? '').trim().slice(0, 30) || item.tagName.toLowerCase()}" spans ${r.left.toFixed(0)}px to ${r.right.toFixed(0)}px in a box from ${edge.left.toFixed(0)}px to ${edge.right.toFixed(0)}px: it is drawn cut`,
+      },
+    ];
+  };
+  const wholeBox = (box: Element): LayoutIssue[] => {
+    if (!visible(box)) return [];
+    const edge = box.getBoundingClientRect();
+    return [...box.children].flatMap((item) => cutItem(item, box, edge));
+  };
+
+  // 10. The elements a group marks have one width.
+  const equalWidth = (group: Element): LayoutIssue[] => {
+    if (!visible(group)) return [];
+    const widths = [...group.querySelectorAll(group.getAttribute('data-equal-width')!)]
+      .filter(visible)
+      .map((el) => ({ el, w: el.getBoundingClientRect().width }));
+    if (widths.length < 2) return [];
+    const min = widths.reduce((a, b) => (b.w < a.w ? b : a));
+    const max = widths.reduce((a, b) => (b.w > a.w ? b : a));
+    if (max.w - min.w <= 1) return [];
+    return [
+      {
+        kind: 'unequal-width',
+        where: describeEl(group),
+        detail: `${describeEl(max.el)} is ${max.w.toFixed(1)}px wide and ${describeEl(min.el)} ${min.w.toFixed(1)}px (equal within 1px)`,
+      },
+    ];
+  };
+
+  // 11. A marked chip is on the middle of the capitals of its row's words.
+  const chipOnCapitals = (chip: Element): LayoutIssue[] => {
+    if (!visible(chip)) return [];
+    const ref = chip.closest('[data-chip-row]')?.querySelector('[data-chip-ref]');
+    const node = ref && visible(ref) ? textNodesOf(ref)[0] : null;
+    const cap = node ? capitals(node) : null;
+    if (!cap) return [];
+    const c = chip.getBoundingClientRect();
+    if (!ref || c.top >= ref.getBoundingClientRect().bottom - 1) return [];
+    const diff = Math.abs(c.top + c.height / 2 - (cap.top + cap.bottom) / 2);
+    if (diff <= 2) return [];
+    return [
+      {
+        kind: 'chip-baseline',
+        where: describeEl(chip),
+        detail: `the chip's middle is ${diff.toFixed(1)}px from the middle of the capitals of its row's words (within 2px)`,
+      },
+    ];
+  };
+
+  // 12. A name cut with an ellipsis while the row's main box has room left.
+  const freeRoom = (main: Element, line: DOMRect): number => {
+    const box = main.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(main).columnGap) || 0;
+    const items = [...main.children]
+      .filter((c) => visible(c) && inFlow(c) && c.getBoundingClientRect().width > 0 && c.getBoundingClientRect().top < line.bottom - 1)
+      .map((c) => c.getBoundingClientRect())
+      .sort((a, b) => a.left - b.left);
+    return Math.max(
+      ...items.map((r, i) => (i === 0 ? 0 : r.left - items[i - 1].right - gap)),
+      items.length > 0 ? box.right - items[items.length - 1].right : 0,
+    );
+  };
+  const nameCutWithRoom = (row: Element): LayoutIssue[] => {
+    if (!visible(row)) return [];
+    const cut = [...row.querySelectorAll('[data-chip-ref]')].find((n) => visible(n) && n.scrollWidth > n.clientWidth);
+    const main = cut?.parentElement;
+    if (!cut || !main) return [];
+    const free = freeRoom(main, cut.getBoundingClientRect());
+    if (free <= 4) return [];
+    return [
+      {
+        kind: 'name-cut-with-room',
+        where: describeEl(row),
+        detail: `the name "${cut.textContent!.trim().slice(0, 30)}" is cut with an ellipsis while its row has ${free.toFixed(1)}px free (at most 4px)`,
+      },
+    ];
+  };
+
+  // 13. A chip legend wraps by whole items.
+  const legendItem = (item: Element, box: DOMRect): LayoutIssue[] => {
+    const r = item.getBoundingClientRect();
+    const chip = item.querySelector('.legend__chip, .bonus-chip, [data-legend-chip]');
+    const oneLine = chip ? chip.getBoundingClientRect().height + 4 : 28;
+    if (r.height <= oneLine && r.right <= box.right + 1 && r.left >= box.left - 1) return [];
+    return [
+      {
+        kind: 'legend-broken',
+        where: describeEl(item),
+        detail: `the legend's item is ${r.height.toFixed(1)}px tall (at most ${oneLine.toFixed(1)}px) and spans ${r.left.toFixed(1)}-${r.right.toFixed(1)}px in a legend that spans ${box.left.toFixed(1)}-${box.right.toFixed(1)}px: a legend wraps by whole items`,
+      },
+    ];
+  };
+  const legendWraps = (legend: Element): LayoutIssue[] => {
+    if (!visible(legend)) return [];
+    const box = legend.getBoundingClientRect();
+    return [...legend.children].flatMap((item) => legendItem(item, box));
+  };
+
+  collect('mat-icon, .mat-icon', iconMiddle);
+  collect('mat-icon, .mat-icon', iconBesideWords);
+  collect('button, a.mat-mdc-button-base, .mat-mdc-chip', controlCentre);
+  collect('mat-icon, .mat-icon', textOverIcon);
+  collect('mat-radio-button, mat-checkbox', tileEdges);
+  collect('.mr-panel', controlsInCard);
+  collect('.gear-row__att', gearChipAlone);
+  collect('.att__head', headBaseline);
+  collect('[data-one-line]', oneLineRow);
+  collect('[data-whole]', wholeBox);
+  collect('[data-equal-width]', equalWidth);
+  collect('[data-chip]', chipOnCapitals);
+  collect('[data-one-line]', nameCutWithRoom);
+  collect('[data-chip-legend]', legendWraps);
+  collect('.mdc-floating-label--float-above', labelTouch);
   return issues;
 }
 

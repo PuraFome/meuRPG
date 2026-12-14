@@ -388,7 +388,7 @@ The panel is a lazy part of the session page (an `@defer` block opened by `Conve
 - **Typing.** The master's composer calls `SignalMasterTyping` at most once in two seconds (the server limits it too); the hint on the players' screens expires by itself.
 - **No Web Storage.** Nothing of the conversation, the voice or a draft goes to `localStorage`, `sessionStorage` or IndexedDB (`web/src/no-web-storage.spec.ts` guards it).
 
-The e2e specs are `conversa.spec.ts` (who reads a line, RN-36) and the conversation scans in `a11y.spec.ts`.
+The e2e specs are `conversa.spec.ts` (who reads a line, RN-36) and the conversation scans in `a11y-live-session.spec.ts`.
 
 ### The voice ("Ouvir")
 
