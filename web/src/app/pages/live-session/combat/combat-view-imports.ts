@@ -32,6 +32,7 @@ import { MoveRow } from './move-row/move-row';
 import { OpportunityCard } from './opportunity/opportunity-card';
 import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { CombatMasterNpc } from './combat-master-npc';
+import { CombatMasterMap } from './combat-master-map';
 import { DeathsBlock } from './deaths-block/deaths-block';
 import { RollModeQueue } from './roll-mode/roll-mode-queue';
 import { CombatOrderBlock } from './combat-order-block';
@@ -108,6 +109,7 @@ export const COMBAT_VIEW_IMPORTS = [
   NgTemplateOutlet,
   NoMapPanel,
   CombatMasterNpc,
+  CombatMasterMap,
   OpportunityCard,
   OrderColumn,
   DeathsBlock,

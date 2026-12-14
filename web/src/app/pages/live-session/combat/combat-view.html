@@ -609,54 +609,7 @@
 
 <ng-template #mapBlock>
   @if (encounter(); as e) {
-    @if (image(); as img) {
-      <!-- The offer's rings need an NPC on turn and a target pick needs a player's turn: the two never run together. -->
-      <app-combat-map-card
-        [encounter]="e"
-        [image]="img"
-        [mapName]="mapName()"
-        [isMaster]="true"
-        [cropOnPhone]="true"
-        [layers]="layers()"
-        [reach]="moves.masterReach()"
-        [reachSwitch]="moves.reachSwitch()"
-        [offers]="offerMarks()"
-        [doorTaps]="true"
-        [forcedSwitch]="true"
-        [forced]="moves.forcedMove()"
-        [forcedNote]="moves.forcedNote()"
-        [overAsk]="moves.overAsk()"
-        [pick]="offers.marks() ?? targeting.mode.marks()"
-        [pickNote]="targeting.mode.note()"
-        [actingFor]="acting()?.label ?? ''"
-        (pickTap)="offers.marks() ? offers.tap($event) : targeting.mode.tap($event)"
-        (move)="moves.open()"
-        (doorPick)="sheets.actions.door($event)"
-        (reachChange)="moves.reachOn.set($event)"
-        (forcedChange)="moves.forcedMove.set($event)"
-        (overAskConfirm)="moves.moveAnyway()"
-        (overAskCancel)="moves.dropOverAsk()"
-        [(painting)]="sunPainting"
-        (sunlightChange)="sunFlow.ask($event)"
-        (tokenDrop)="moves.drop($event)"
-        (openMap)="state().mapOpen.set(true)"
-      />
-    } @else {
-      <p class="mr-muted" role="status">Carregando o mapa...</p>
-    }
-    @if (unplaced().length > 0) {
-      <div class="mr-notice mr-notice--warning">
-        <mat-icon aria-hidden="true">warning</mat-icon>
-        <div class="unplaced">
-          <p><strong>Sem quadrado no mapa.</strong> Coloque cada um onde ele entra.</p>
-          @for (c of unplaced(); track c.id) {
-            <button matButton="outlined" type="button" (click)="place(c.id)">
-              Colocar {{ c.label }}
-            </button>
-          }
-        </div>
-      </div>
-    }
+    <app-combat-master-map [reads]="childReads" [encounter]="e" (place)="place($event)" />
   }
 </ng-template>
 
