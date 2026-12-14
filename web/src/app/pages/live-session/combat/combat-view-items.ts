@@ -137,6 +137,12 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     idleOnTurn: this.idleOnTurn,
     joint: this.joint,
     phone: this.phone,
+    heldCanRoll: this.heldCanRoll,
+    initiative: this.initiative,
+    refreshed: this.refreshed,
+    sessionNumber: this.sessionNumber,
+    traps: this.traps,
+    chat: this.chat,
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

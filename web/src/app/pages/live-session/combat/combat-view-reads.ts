@@ -1,4 +1,4 @@
-import type { Signal, WritableSignal } from '@angular/core';
+import type { Signal, TemplateRef, WritableSignal } from '@angular/core';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type {
   Combatant,
@@ -28,10 +28,12 @@ import type { MineTab } from '../../../core/combat/mine';
 import type { MapLayers } from '../../../core/maps/layers';
 import type { VitalsVm } from '../../../core/play/live-session.types';
 import type { PactSlotsVm, SlotUsageVm } from '../../../core/play/resource-usage.types';
+import type { TrapBoard } from '../../../core/traps/trap-board';
 import type { FallNote } from '../../../core/traps/trap-log';
 import type { OfferMark } from '../../../shared/combat-map/combat-map';
 import type { CombatDeaths } from './combat-deaths';
 import type { CombatantInfo } from './combat-info';
+import type { CombatInitiative } from './combat-initiative';
 import type { CombatItems } from './combat-items';
 import type { CombatOffers } from './combat-offers';
 import type { CombatRage } from './combat-rage';
@@ -142,4 +144,10 @@ export interface CombatViewReads {
   readonly idleOnTurn: Signal<string>;
   readonly joint: Signal<ReturnType<typeof jointTurn>>;
   readonly phone: Signal<boolean>;
+  readonly heldCanRoll: Signal<boolean>;
+  readonly initiative: CombatInitiative;
+  readonly refreshed: Signal<string>;
+  readonly sessionNumber: Signal<number>;
+  readonly traps: Signal<TrapBoard | null>;
+  readonly chat: Signal<TemplateRef<unknown> | null>;
 }
