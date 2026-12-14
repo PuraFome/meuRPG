@@ -1,4 +1,8 @@
 import type { Signal, TemplateRef, WritableSignal } from '@angular/core';
+import type { TurnAlert } from '../../../core/combat/turn-alert';
+import type { TurnOptionsState } from '../../../core/combat/turn-options-state';
+import type { opportunityAttacks, trapNote } from '../../../core/combat/combat-derived';
+import type { CombatNotices } from './combat-notices';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type {
   Combatant,
@@ -150,4 +154,19 @@ export interface CombatViewReads {
   readonly sessionNumber: Signal<number>;
   readonly traps: Signal<TrapBoard | null>;
   readonly chat: Signal<TemplateRef<unknown> | null>;
+  readonly stickyTurn: Signal<boolean>;
+  readonly turnAlert: TurnAlert;
+  readonly showTabs: Signal<boolean>;
+  readonly tabs: Signal<readonly MineTab[]>;
+  readonly tab: Signal<MineTab | null>;
+  readonly tabId: WritableSignal<string>;
+  readonly partAsking: WritableSignal<boolean>;
+  readonly turn: TurnOptionsState;
+  readonly ownMaxHp: Signal<number | null>;
+  readonly opportunities: Signal<ReturnType<typeof opportunityAttacks>>;
+  readonly trapNote: Signal<ReturnType<typeof trapNote>>;
+  readonly ownConcentration: Signal<string>;
+  readonly orderBelow: Signal<boolean>;
+  readonly armorClass: Signal<number | null>;
+  readonly notices: CombatNotices;
 }

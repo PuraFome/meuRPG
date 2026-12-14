@@ -1,0 +1,22 @@
+:host {
+  display: contents;
+}
+
+.player__turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-4);
+  min-width: 0;
+}
+
+@media (max-width: 1023.98px) {
+  .player__turn {
+    order: 2;
+  }
+}
+
+@media (min-width: 1024px) {
+  .player__turn--sticky {
+    display: contents;
+  }
+}

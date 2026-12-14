@@ -1,0 +1,70 @@
+@let r = reads();
+@let e = encounter();
+<app-rage-question
+  [subject]="r.rage.asked()"
+  [busy]="r.busy()"
+  (back)="r.rage.answer($event, false)"
+  (letEnd)="r.rage.answer($event, true)"
+/>
+<app-hit-rider-card
+  [offers]="e.hitRiders"
+  [campaignId]="r.campaignId()"
+  [combatants]="e.combatants"
+  [busy]="r.busy()"
+  (answer)="answerRider.emit($event)"
+/>
+<!-- The turn bar (the card on a phone, the sticky bar of 1280): first in the DOM, so the keyboard reads the card, the actions, the map, the bar; the map comes first on a phone by `order`. -->
+<div
+  class="player__turn"
+  [class.player__turn--sticky]="r.stickyTurn()"
+  [class.mr-nudge]="r.turnAlert.shaking()"
+  [class.mr-nudge--still]="r.turnAlert.highlighted()"
+>
+  @if (r.laptop() && r.showTabs()) {
+    <app-mine-tabs
+      [tabs]="r.tabs()"
+      [selected]="r.tab()?.id ?? ''"
+      [inert]="r.partAsking()"
+      (select)="r.tabId.set($event)"
+    />
+  }
+  @if (r.creatureTab(); as ct) {
+    <app-creature-hero
+      [encounter]="e"
+      [tab]="ct"
+      [busy]="r.busy()"
+      [waiting]="r.creatureLocked()"
+      [note]="r.moves.moveNote()"
+      (asked)="r.partAsking.set($event)"
+      (endPart)="endTab.emit(ct)"
+    />
+  } @else {
+    <app-turn-panel
+      [encounter]="e"
+      [campaignId]="r.campaignId()"
+      [cuttingWindow]="r.cuttingWindow()"
+      [busy]="r.busy()"
+      [attacksLeft]="r.attacksLeft()"
+      [optionsSettling]="r.turn.settling()"
+      [attacksPerAction]="r.attacksPerAction()"
+      [hitPointsMax]="r.ownMaxHp()"
+      [opportunities]="r.theatre() ? [] : r.opportunities()"
+      [waiting]="r.waiting()"
+      [moveNote]="r.moves.moveNote()"
+      [trapNote]="r.trapNote()"
+      [concentration]="r.ownConcentration()"
+      [theatre]="r.theatre()"
+      [orderBelow]="r.orderBelow()"
+      [contest]="r.contestFacts()"
+      [armorClass]="r.armorClass()"
+      [slots]="r.ownSlots()"
+      [hitPoints]="r.ownHitPoints()"
+      [effectNotes]="r.options()?.effectNotes ?? []"
+      (endTurn)="nextTurn.emit()"
+      [formTime]="r.ownVitals()?.wildShape?.timeLeftPt ?? ''"
+      (endRage)="r.rage.end($event)"
+      (opportunity)="openAttack.emit($event)"
+      (endConcentration)="r.notices.endOwnConcentration()"
+    />
+  }
+</div>

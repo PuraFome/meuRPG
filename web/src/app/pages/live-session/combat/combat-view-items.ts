@@ -143,6 +143,21 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     sessionNumber: this.sessionNumber,
     traps: this.traps,
     chat: this.chat,
+    stickyTurn: this.stickyTurn,
+    turnAlert: this.turnAlert,
+    showTabs: this.showTabs,
+    tabs: this.tabs,
+    tab: this.tab,
+    tabId: this.tabId,
+    partAsking: this.partAsking,
+    turn: this.turn,
+    ownMaxHp: this.ownMaxHp,
+    opportunities: this.opportunities,
+    trapNote: this.trapNote,
+    ownConcentration: this.ownConcentration,
+    orderBelow: this.orderBelow,
+    armorClass: this.armorClass,
+    notices: this.notices,
   };
 
   private readonly turnOf = computed(() => this.encounter()?.currentCombatantId ?? '');

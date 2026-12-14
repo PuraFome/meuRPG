@@ -26,13 +26,6 @@
   --rail-top-bare: calc(var(--mr-app-bar-height) + var(--mr-space-4));
 }
 
-.player__turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-4);
-  min-width: 0;
-}
-
 // The turn alert's switch, the notices that wait for an answer and the Bardic Inspiration die: under the card, not in the sticky bar.
 .player__notes {
   display: flex;
@@ -56,7 +49,6 @@
     order: 1;
   }
 
-  .player__turn,
   .player__notes {
     order: 2;
   }
@@ -83,10 +75,6 @@
 }
 
 @media (min-width: 1024px) {
-  .player__turn--sticky {
-    display: contents;
-  }
-
   .player {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
