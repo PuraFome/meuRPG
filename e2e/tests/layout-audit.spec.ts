@@ -3,8 +3,9 @@ import { test } from './diagnostics';
 import { layoutIssues } from './layout';
 
 // What auditLayout (layout.ts) reports on fixed pages: one page per kind of finding, with its exact lines, and a clean page that
-// reports none. The pages carry their own CSS (a fixed font and fixed pixel sizes), so a change in the checks shows as a change
-// in these lines. The pages have no web app behind them.
+// reports none. The pages carry their own CSS (the font Liberation Sans, which Playwright's Linux dependencies install, and fixed
+// pixel sizes), so a change in the checks shows as a change in these lines; without that font the measured lines differ.
+// The pages have no web app behind them.
 
 const css = `
   body { margin: 0; padding: 8px; font: 16px/22px 'Liberation Sans'; }

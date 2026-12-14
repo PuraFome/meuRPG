@@ -3,9 +3,10 @@ import { expect, type Page } from '@playwright/test';
 import { expectAligned } from './layout';
 import { expectLoaded } from './loaded';
 
-// docs/design/README.md#how-a-screen-is-made: every screen passes axe with no
-// serious or critical violation of WCAG 2.1 A and AA, in the light and the
-// dark theme (contrast is checked per theme), at desktop and phone widths.
+// What the a11y-<area>.spec.ts files share. Those files check, as
+// docs/design/README.md#how-a-screen-is-made says, that every screen passes axe
+// with no serious or critical violation of WCAG 2.1 A and AA, in the light and
+// the dark theme (contrast is checked per theme), at desktop and phone widths.
 //
 // Each test builds its own campaign and NPC through the API, so the screens
 // have real content, and reuses the saved sign-in (no /auth/login hit).
@@ -66,6 +67,5 @@ export async function open(page: Page, route: string): Promise<void> {
   await expectLoaded(page);
 }
 
-// ---- Ajuda, Crítico Brutal, Talento Confiável and the jump that leaves a reach (PM-03a, PM-03b, PM-03c) ----
-
+// The viewport of a scan at a width: phone, tablet or desktop height.
 export const sizeOf = (width: number) => ({ width, height: width >= 768 ? 900 : width <= 320 ? 568 : 844 });

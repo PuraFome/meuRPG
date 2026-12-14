@@ -23,7 +23,7 @@ import {
 } from './npc-check-support';
 
 // The screens and states of the NPC check outside a combat (#591), as flows: each takes a table and a view, asserts what the
-// boards say and, when the view has them, scans and shoots each screen. The flow spec runs them with an empty view, the a11y spec
+// boards say and, when the view has them, scans and shoots each screen. The flow spec runs them with an empty view, `a11y-live-session.spec.ts`
 // with the axe scan and the shots at every width and theme.
 
 const CUT = /Você cortou: −\d/;

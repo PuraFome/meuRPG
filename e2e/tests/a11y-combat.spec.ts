@@ -1494,6 +1494,8 @@ test('a fúria passa no axe e nas conferências de layout no tema escuro, no cel
   await scanRageScreens(browser, 'dark', 390);
 });
 
+// ---- Ajuda, Crítico Brutal, Talento Confiável and the jump that leaves a reach (PM-03a, PM-03b, PM-03c) ----
+
 // Ajuda on a character at 0 hit points: the player's two pills, the awake one with the tag and the banner, the sheet page,
 // and the master's row with its menu and the question that ends the spell.
 async function scanAidScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
