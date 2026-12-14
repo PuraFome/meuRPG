@@ -1349,7 +1349,7 @@ async function scanCuttingWordsMaster(browser: Browser, colorScheme: 'light' | '
     const window = t.p.getByRole('alertdialog');
     await expect(window).toContainText('do seu lado');
     await scan(t.p, 'a janela da jogada de um aliado');
-    await window.getByRole('button', { name: 'Deixar passar' }).click();
+    await passWindow(t.p, window);
     await cuttingEnemyWindow(t, scan);
     await t.m.goto(`/campaigns/${t.campaignId}/characters/${t.table.characterId}/edit`);
     const subsection = t.m.getByRole('heading', { level: 3, name: 'Palavras de Interrupção' });
