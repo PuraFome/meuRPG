@@ -1,0 +1,62 @@
+@let r = reads();
+@let e = encounter();
+<section class="more" aria-label="Mais do combate">
+  @if (heading()) {
+    <h3 class="more__title">
+      <mat-icon aria-hidden="true">more_horiz</mat-icon>Mais do combate
+    </h3>
+  }
+  @for (p of r.layout.panels(); track p.id) {
+    <app-fold
+      class="more__row"
+      appearance="row"
+      [title]="p.label"
+      [icon]="p.icon"
+      [level]="4"
+      [keep]="true"
+      [open]="r.layout.isRowOpen(p.id)"
+      (openChange)="r.layout.setRowOpen(p.id, $event)"
+    >
+      @if (p.count) {
+        <span foldNote class="more__count">{{ p.count }}</span>
+      }
+      <div class="more__body">
+        @switch (p.id) {
+          @case ('log') {
+            <app-combat-log-panel
+              [log]="r.log"
+              [encounter]="e"
+              [campaignId]="r.campaignId()"
+              [state]="r.state()"
+              [master]="true"
+              [inTab]="true"
+              [legendaryNames]="r.legendary.names()"
+              (conditions)="r.sheets.actions.conditions($event)"
+            />
+          }
+          @case ('effects') {
+            <!-- The effects that last and the clock of the turns (W7-E board 4): the master only. -->
+            <app-effects-panel
+              [campaignId]="r.campaignId()"
+              [state]="r.state()"
+              [compact]="true"
+              (counted)="counted.emit($event)"
+            />
+          }
+          @case ('fog') {
+            <ng-container *ngTemplateOutlet="mapTabs().fog" />
+          }
+          @case ('traps') {
+            <ng-container *ngTemplateOutlet="mapTabs().traps" />
+          }
+          @case ('treasure') {
+            <ng-container *ngTemplateOutlet="mapTabs().treasure" />
+          }
+          @case ('puzzles') {
+            <ng-container *ngTemplateOutlet="mapTabs().puzzles" />
+          }
+        }
+      </div>
+    </app-fold>
+  }
+</section>

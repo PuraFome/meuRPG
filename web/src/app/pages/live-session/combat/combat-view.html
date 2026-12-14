@@ -617,68 +617,19 @@
      treasure, puzzles: a row shows only when it applies). Each row opens in place. -->
 <ng-template #morePanels let-heading="heading">
   @if (encounter(); as e) {
-    <section class="more" aria-label="Mais do combate">
-      @if (heading) {
-        <h3 class="more__title">
-          <mat-icon aria-hidden="true">more_horiz</mat-icon>Mais do combate
-        </h3>
-      }
-      @for (p of layout.panels(); track p.id) {
-        <app-fold
-          class="more__row"
-          appearance="row"
-          [title]="p.label"
-          [icon]="p.icon"
-          [level]="4"
-          [keep]="true"
-          [open]="layout.isRowOpen(p.id)"
-          (openChange)="layout.setRowOpen(p.id, $event)"
-        >
-          @if (p.count) {
-            <span foldNote class="more__count">{{ p.count }}</span>
-          }
-          <div class="more__body">
-            @switch (p.id) {
-              @case ('log') {
-                <app-combat-log-panel
-                  [log]="log"
-                  [encounter]="e"
-                  [campaignId]="campaignId()"
-                  [state]="state()"
-                  [master]="true"
-                  [inTab]="true"
-                  [legendaryNames]="legendary.names()"
-                  (conditions)="sheets.actions.conditions($event)"
-                />
-              }
-              @case ('effects') {
-                <!-- The effects that last and the clock of the turns (W7-E board 4): the master only. -->
-                <app-effects-panel
-                  [campaignId]="campaignId()"
-                  [state]="state()"
-                  [compact]="true"
-                  (counted)="effectsCount.set($event)"
-                />
-              }
-              @case ('fog') {
-                <ng-content select="[appMapTab=fog]" />
-              }
-              @case ('traps') {
-                <ng-content select="[appMapTab=traps]" />
-              }
-              @case ('treasure') {
-                <ng-content select="[appMapTab=treasure]" />
-              }
-              @case ('puzzles') {
-                <ng-content select="[appMapTab=puzzles]" />
-              }
-            }
-          </div>
-        </app-fold>
-      }
-    </section>
+    <app-combat-more
+      [reads]="childReads"
+      [encounter]="e"
+      [heading]="heading"
+      [mapTabs]="{ fog: fogTab, traps: trapsTab, treasure: treasureTab, puzzles: puzzlesTab }"
+      (counted)="effectsCount.set($event)"
+    />
   }
 </ng-template>
+<ng-template #fogTab><ng-content select="[appMapTab=fog]" /></ng-template>
+<ng-template #trapsTab><ng-content select="[appMapTab=traps]" /></ng-template>
+<ng-template #treasureTab><ng-content select="[appMapTab=treasure]" /></ng-template>
+<ng-template #puzzlesTab><ng-content select="[appMapTab=puzzles]" /></ng-template>
 
 <!-- "Turno": the answers that wait first (the held questions of the rolls too), then the card, the zones, the order when it is not a column, the deaths. -->
 <ng-template #turnBlock>

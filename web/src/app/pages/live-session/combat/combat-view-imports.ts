@@ -9,7 +9,6 @@ import { CuttingWordsRow } from './cutting-words/cutting-words-row';
 import { DeathQuestion } from './death-question/death-question';
 import { DeathSaves } from './death-saves/death-saves';
 import { DeathSaveDue } from './death-save-due/death-save-due';
-import { EffectsPanel } from '../effects/effects-panel';
 import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { RageQuestion } from './rage-end/rage-question';
 import { InspirationCard } from './inspiration-card/inspiration-card';
@@ -33,6 +32,7 @@ import { OpportunityCard } from './opportunity/opportunity-card';
 import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { CombatMasterNpc } from './combat-master-npc';
 import { CombatMasterMap } from './combat-master-map';
+import { CombatMore } from './combat-more';
 import { DeathsBlock } from './deaths-block/deaths-block';
 import { RollModeQueue } from './roll-mode/roll-mode-queue';
 import { CombatOrderBlock } from './combat-order-block';
@@ -86,7 +86,6 @@ export const COMBAT_VIEW_IMPORTS = [
   DeathQuestion,
   DeathSaves,
   DeathSaveDue,
-  EffectsPanel,
   RageQuestion,
   HitRiderCard,
   InspirationCard,
@@ -110,6 +109,7 @@ export const COMBAT_VIEW_IMPORTS = [
   NoMapPanel,
   CombatMasterNpc,
   CombatMasterMap,
+  CombatMore,
   OpportunityCard,
   OrderColumn,
   DeathsBlock,
