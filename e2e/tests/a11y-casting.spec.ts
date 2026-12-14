@@ -1249,9 +1249,11 @@ async function cuttingWindowOpenStates(t: BardTable, scan: (page: Page, screen: 
   await t.attack();
   const window = t.p.getByRole('alertdialog');
   await expect(window).toContainText('do seu lado');
-  // The phone's bottom sheet gives way to the window; the anchored panel stays under it, with the status of the open window.
+  // The phone's bottom sheet gives way to the window, which says its own line.
+  // The anchored panel stays under the window, with the status of the open window.
   if (phone) {
     await expect(sheet).toHaveCount(0);
+    await expect(window.locator('.quiet')).toContainText('Pergunta ligada em "Também nas jogadas de aliados".');
   } else {
     await expect(t.p.locator('.cw__status')).toContainText('A janela aberta agora fica como abriu');
   }
