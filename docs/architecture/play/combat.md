@@ -286,15 +286,38 @@ The grid has its own page (`/campaigns/:id/maps/:mapId/grid`, `MapService.SetMap
 
 `CombatClient` (`core/combat/combat-client.ts`) holds five parts built on one `CombatClientBase` (the generated client and the keyed sender): `turn` (setting up, turns, actions, undo, log, highlights), `moves` (movement, sides, cover, opportunities, roster), `attacks` (attacks, damage, roll modes, reactions, concentration), `casts` (spells, hidden reveals) and `combatants` (death saves, conditions, effects, hit points). Screens call `api.attacks.rollAttack(...)`, never a forwarder on the client.
 
-**How `CombatView` is put together.** The component (`combat-view.ts`) holds the effects and the calls of the turn, on top of three abstract classes that hold the inputs, the derived values and the parts (`combat-view-state.ts`, `combat-view-derived.ts`, `combat-view-parts.ts`); the logic is in parts it builds in field initializers, each a plain class that reads the screen through a few getters, so each is tested with the same fake `CombatClient`:
+**How `CombatView` is put together.** The component (`combat-view.ts`) holds the effects and the calls of the turn, on top of a chain of five abstract classes that hold the inputs, the derived values, the acting calls, the parts and the items (`combat-view-state.ts`, `-derived.ts`, `-acting.ts`, `-parts.ts`, `-items.ts`); the logic is in parts it builds in field initializers, each a plain class that reads the screen through a few getters, so each is tested with the same fake `CombatClient`:
 
 - `CombatCalls` (`core/combat`): the one call at a time with its `busy` and `error`, the answer applied and the combat read again after a stale refusal; every other part shares it.
 - `MoveFlow`: the "Mover" page, the jump, the master's drag and the reach.
 - `CombatSheets`: opens every sheet and dialog and knows which are open.
-- `CombatNotices`, `CombatDeaths`, `CombatRage`, `CombatInitiative` and `CombatOffers`: the notices of a form or a concentration that ended, the death saves, the rage question, the initiative and the master's opportunity offers; the template binds them (and `sheets`, `moves`) directly, as `deaths.roll($event)` or `moves.confirmMove($event)`.
+- `CombatNotices`, `CombatDeaths`, `CombatRage`, `CombatInitiative` and `CombatOffers`: the notices of a form or a concentration that ended, the death saves, the rage question, the initiative and the master's opportunity offers.
 - `CombatReads`: what the screen reads from the services around the combat (death-save rule, spell details, roster, beast, familiar).
 - `MasterAutoPass` (`core/combat`): the master's reaction clock (see [Reactions](reactions.md)).
 - What a sheet is handed is built by pure functions next to it (`attack-sheet/attack-sheet-data.ts`, `cast-sheet/cast-sheet-data.ts`) and what the screen derives by `core/combat/combat-derived.ts`.
+
+The template is cut into OnPush child components in the same folder:
+
+- `combat-master-page`: the master's page (setup, the three columns, the phone's tabs through `combat-master-tabbed`).
+- `combat-master-tabbed`: the master's phone layout, with its tabs, bar and next-turn button.
+- `combat-master-turn`: the master's turn card (the acting creature's questions, offers and queues).
+- `combat-master-map`: the master's map and its list of unplaced combatants.
+- `combat-master-npc`: the NPC's card, its offers and its legendary note.
+- `combat-more`: the fold with the log and the effects.
+- `combat-order-block`: the order list with the master's per-combatant actions.
+- `combat-actions`: the action groups and the off-turn blocks of the one acting.
+- `combat-player-turn`: the player's turn panel, with its questions and tabs.
+- `combat-player-board`: the player's page (map, order, actions, log and bar).
+
+The parent template keeps the live regions (the alert, the notices, the held count and the player's notice regions) and chooses the page.
+Each child reads the view through one input, `reads`, the view's `childReads` (`CombatViewReads` in `combat-view-reads.ts`).
+`reads` holds the view's own signals and flow holders, the same instances, so nothing is copied.
+A child types it as a `Pick` of the names its template reads, plus `encounter` and, where needed, `layout`.
+The view's methods are the children's outputs; a child that sits inside another re-emits them.
+A call on a flow holder stays a call on the holder, as `r.deaths.roll($event)` for a template that names `reads` as `r`.
+
+A new branch of the screen goes in the child that shows it.
+A template over 20 on the cyclomatic rule is cut into another child.
 
 The cast sheet and the attack sheet follow the same pattern one level down: `cast-sheet-view.ts`, `cast-result-view.ts` and `attack-sheet-view.ts` are pure; the state several parts share lives in plain classes (`CastDamage`, `CastQuestions`, `ModeRequests`, `AttackQuestions`).
 Sheets live in one frame (`sheet-frame`, scrolling inside with a fixed footer) and open through `openSheet` (a sheet on the phone, a dialog from the tablet up).
