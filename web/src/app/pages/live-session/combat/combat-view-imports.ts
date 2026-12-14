@@ -17,7 +17,6 @@ import { ContestMaster } from './contest-master/contest-master';
 import { ReadiedFold } from './readied-fold/readied-fold';
 import { ReactionQueue } from './reaction-queue/reaction-queue';
 import { LegendaryOffers } from './legendary-card/legendary-offers';
-import { LegendaryNote } from './legendary-card/legendary-note';
 import { SurpriseCard } from './surprise-card/surprise-card';
 import { CombatLogPanel } from './combat-log/combat-log-panel';
 import { CombatBar } from './combat-bar/combat-bar';
@@ -32,7 +31,7 @@ import { MovePage } from './move-page/move-page';
 import { MoveRow } from './move-row/move-row';
 import { OpportunityCard } from './opportunity/opportunity-card';
 import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
-import { NpcCard } from './npc-card/npc-card';
+import { CombatMasterNpc } from './combat-master-npc';
 import { DeathsBlock } from './deaths-block/deaths-block';
 import { RollModeQueue } from './roll-mode/roll-mode-queue';
 import { CombatOrderBlock } from './combat-order-block';
@@ -55,7 +54,6 @@ import { TurnBar } from './turn-panel/turn-bar';
 import { TurnPanel } from './turn-panel/turn-panel';
 import { CoverPanel } from './theatre/cover-panel';
 import { NoMapPanel, TheatreReaction } from './theatre/no-map-panel';
-import { OfferPanel } from './theatre/offer-panel';
 import { ZonesPanel } from './zones-panel/zones-panel';
 import { HeldQuestion } from '../held-questions/held-question';
 import { Fold } from '../../../shared/fold/fold';
@@ -109,8 +107,7 @@ export const COMBAT_VIEW_IMPORTS = [
   NextTurn,
   NgTemplateOutlet,
   NoMapPanel,
-  NpcCard,
-  OfferPanel,
+  CombatMasterNpc,
   OpportunityCard,
   OrderColumn,
   DeathsBlock,
@@ -121,7 +118,6 @@ export const COMBAT_VIEW_IMPORTS = [
   TheatreReaction,
   ReactionQueue,
   LegendaryOffers,
-  LegendaryNote,
   ContestMaster,
   ReadiedFold,
   SurpriseCard,

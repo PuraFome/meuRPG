@@ -861,44 +861,7 @@
 
 <ng-template #npcCardTpl>
   @if (encounter(); as e) {
-    @if (npcCardOn(); as who) {
-      <app-npc-card
-        [campaignId]="campaignId()"
-        [encounter]="e"
-        [subject]="who"
-        [options]="options()"
-        [state]="state()"
-        [framed]="theatre() || !laptop()"
-        [reactionStopped]="reactionStopped()"
-        [rechargeRolls]="rechargeRolls()"
-        [turnBusy]="busy()"
-        [theatre]="theatre()"
-        [offerWhy]="offers.why()"
-        [offerOpen]="offers.offering()"
-        (castArea)="sheets.masterArea($event)"
-        (creatureArea)="sheets.creatureArea($event)"
-        (offer)="offers.open()"
-        (endRage)="rage.end($event)"
-        (settledNote)="settled()"
-      >
-        <app-legendary-note legendary-slot [encounter]="e" [subject]="who" />
-        @if (offers.offering()) {
-          <app-offer-panel
-            offer-slot
-            [rows]="offers.rows()"
-            [grid]="!theatre()"
-            [mapBeside]="laptop()"
-            [focusAsk]="offers.focusAsk()"
-            [hints]="offers.hints()"
-            [(picked)]="offers.picked"
-            [busy]="busy()"
-            [error]="offers.error()"
-            (offer)="offers.make($event)"
-            (cancel)="offers.offering.set(false)"
-          />
-        }
-      </app-npc-card>
-    }
+    <app-combat-master-npc [reads]="childReads" [encounter]="e" (settled)="settled()" />
   }
 </ng-template>
 
