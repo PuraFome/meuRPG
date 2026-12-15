@@ -817,155 +817,234 @@ func TestShieldTurnsAHitIntoAMiss(t *testing.T) {
 	// Pensantus has AC 12 (10 + Dexterity 2); with Escudo, 17. The Capitão attacks
 	// with +4.
 	t.Run("the new armor class stops the attack", func(t *testing.T) {
-		a := newCasters(t)
-		e := a.castersFightNPCFirst(t)
-		hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9)) // 9 + 4 = 13: a hit
-		pending := hit.GetPendingDamage()
-		if hit.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT || pending.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_REACTION {
-			t.Fatalf("the attack = %v / %v, want a hit that waits for the reaction", hit.GetRoll(), pending)
-		}
-		// Who sees the prompt: the target's player and the master.
-		if prompts := a.get(t, a.ana).GetReactionPrompts(); len(prompts) != 1 || prompts[0].GetPendingDamageId() != pending.GetId() || prompts[0].GetAttackerId() != "" ||
-			prompts[0].GetTargetId() != a.id(t, "Pensantus") || prompts[0].GetSpellKey() != shieldSpell || len(prompts[0].GetSlots()) != 2 {
-			t.Errorf("Ana's prompts = %v, want the hit on Pensantus, with two slot levels and no attacker", a.get(t, a.ana).GetReactionPrompts())
-		}
-		if prompts := a.get(t, a.master).GetReactionPrompts(); len(prompts) != 1 || prompts[0].GetAttackerId() != a.id(t, "Capitão Goblin") {
-			t.Errorf("the master's prompts = %v, want the hit, with the attacker", prompts)
-		}
-		for name, u := range map[string]*user{"Toren's player": a.caio, "Brisa's player": a.bia} {
-			if p := a.get(t, u).GetReactionPrompts(); len(p) != 0 {
-				t.Errorf("%s got the prompt %v: it is the target's and the master's", name, p)
-			}
-		}
-		// The attacker's side waits; the damage cannot be rolled, and the turn is held.
-		_, err := a.damage(t, a.master, e, pending.GetId(), inAppDamage)
-		wantBlockedBy(t, "RollDamage while the hit waits", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
-		_, err = a.endTurn(t, a.master, e, false)
-		wantBlockedBy(t, "EndTurn while the hit waits", err, blockedPendingDamage)
-		_, err = a.settle(t, a.master, e, pending.GetId(), true)
-		wantBlockedBy(t, "ApplyPendingDamage while the hit waits", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
-
-		// Only the target's player or the master answers.
-		_, err = a.useReaction(t, a.caio, e, pending.GetId(), slotOfLevel(1))
-		wantCode(t, "UseReaction by another player", err, connect.CodePermissionDenied)
-		_, err = a.declineReaction(t, a.bia, e, pending.GetId())
-		wantCode(t, "DeclineReaction by another player", err, connect.CodePermissionDenied)
-		_, err = a.useReaction(t, a.ana, e, pending.GetId(), slotOfLevel(3))
-		wantCode(t, "Escudo with a slot she does not have free", err, connect.CodeInvalidArgument)
-
-		res, err := a.useReaction(t, a.ana, e, pending.GetId(), slotOfLevel(1))
-		if err != nil {
-			t.Fatalf("UseReaction() error = %v", err)
-		}
-		if res.GetOutcome() != playv1.ReactionOutcome_REACTION_OUTCOME_STOPPED || res.GetPendingDamage() != nil {
-			t.Errorf("UseReaction() = %v, want the attack stopped, and nothing about the pending damage for the player", res)
-		}
-		c := byLabel(t, res.GetEncounter(), "Pensantus")
-		if !c.GetReactionUsed() || c.GetArmorClassBonus() != 5 || len(res.GetEncounter().GetReactionPrompts()) != 0 {
-			t.Errorf("Pensantus after Escudo = reaction used %v, bonus %d, prompts %v; want the reaction used, +5 and no prompt left", c.GetReactionUsed(), c.GetArmorClassBonus(), res.GetEncounter().GetReactionPrompts())
-		}
-		if got := usedSlots(a.vitals(t, a.pens), 1); got != 1 {
-			t.Errorf("1st-level slots used = %d, want 1", got)
-		}
-		if cb := byLabel(t, a.get(t, a.caio), "Pensantus"); cb.GetArmorClassBonus() != 0 {
-			t.Errorf("another player sees Pensantus's armor class bonus %d, want it hidden", cb.GetArmorClassBonus())
-		}
-		// The pending damage was stopped, and the log says Escudo did it.
-		var attack, reaction *playv1.CombatLogEntry
-		for _, en := range a.log(t, a.caio, e).GetRounds()[0].GetEntries() {
-			switch en.GetKind() {
-			case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:
-				attack = en
-			case playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION:
-				reaction = en
-			}
-		}
-		if attack == nil || attack.GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || !attack.GetStoppedByReaction() || attack.GetDamage() != nil {
-			t.Errorf("the attack's entry = %v, want a miss stopped by the reaction, with no damage", attack)
-		}
-		if reaction == nil || reaction.GetActorLabel() != "Pensantus" || reaction.GetKey() != shieldSpell || reaction.GetSpell().GetSlot().GetLevel() != 1 || reaction.GetTargetId() != "" {
-			t.Errorf("the reaction's entry = %v, want Pensantus's Escudo with its slot and no attacker", reaction)
-		}
-
-		// Every attack meanwhile uses the +5: a second hit with the same total (13)
-		// misses at once, and no prompt rises (the reaction is used).
-		again := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
-		if again.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || again.GetPendingDamage() != nil {
-			t.Errorf("the second attack = %v, want a miss against the armor class of 17", again.GetRoll())
-		}
-		// At the start of Pensantus's next turn the bonus ends and the reaction is back.
-		e = a.mustEndTurn(t, a.master, e)
-		if c := byLabel(t, e, "Pensantus"); c.GetArmorClassBonus() != 0 || c.GetReactionUsed() {
-			t.Errorf("Pensantus at the start of his turn = bonus %d, reaction used %v; want 0 and available", c.GetArmorClassBonus(), c.GetReactionUsed())
-		}
-		// The log says the Escudo ended, to the master and to its caster; another player
-		// does not read it (the Escudo may have answered an attack they do not see).
-		for name, u := range map[string]*user{"master": a.master, "the caster": a.ana} {
-			ended := effectEndedLines(a.log(t, u, e))
-			if len(ended) != 1 || ended[0].GetActorLabel() != "Pensantus" || ended[0].GetEffectEnd().GetEffect() != playv1.CombatEffect_COMBAT_EFFECT_SHIELD {
-				t.Errorf("%s reads the effect lines %v, want one: Pensantus's Escudo ended", name, ended)
-			}
-		}
-		if ended := effectEndedLines(a.log(t, a.caio, e)); len(ended) != 0 {
-			t.Errorf("another player reads %v, want no line about an Escudo they may not know of", ended)
-		}
+		shieldMissStopsTheAttack(t)
 	})
 
 	t.Run("a total that still reaches the new armor class is still a hit", func(t *testing.T) {
-		a := newCasters(t)
-		e := a.castersFightNPCFirst(t)
-		hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(14)) // 18 >= 17
-		res, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(2))
-		if err != nil {
-			t.Fatalf("UseReaction() error = %v", err)
-		}
-		if res.GetOutcome() != playv1.ReactionOutcome_REACTION_OUTCOME_STILL_HIT {
-			t.Errorf("outcome = %v, want still hit", res.GetOutcome())
-		}
-		if got := usedSlots(a.vitals(t, a.pens), 2); got != 1 {
-			t.Errorf("2nd-level slots used = %d, want 1 (the slot is spent either way)", got)
-		}
-		// The damage goes on: the master rolls it, and it waits for him to apply it.
-		a.h.roller.queue(3)
-		if d := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage(); d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED || d.GetAmount() != 5 {
-			t.Errorf("the damage = %v, want 5 rolled, waiting for the master", d)
-		}
-		// With the reaction spent, Escudo cannot be used again, and a master's try is refused too.
-		again := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(18))
-		if again.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
-			t.Errorf("a hit with the reaction used = %v, want it to wait for its roll, with no prompt", again.GetPendingDamage())
-		}
+		shieldMissStillAHit(t)
 	})
 
 	t.Run("declining lets the hit go, and a critical hit has no prompt", func(t *testing.T) {
-		a := newCasters(t)
-		e := a.castersFightNPCFirst(t)
-		crit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(20))
-		if crit.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL || len(a.get(t, a.ana).GetReactionPrompts()) != 0 {
-			t.Errorf("a critical hit = %v, want no prompt: it goes straight to its damage", crit.GetPendingDamage())
-		}
-		if _, err := a.settle(t, a.master, e, crit.GetPendingDamage().GetId(), false); err != nil {
-			t.Fatalf("DiscardPendingDamage() error = %v", err)
-		}
-		hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
-		if _, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId()); err != nil {
-			t.Fatalf("DeclineReaction() error = %v", err)
-		}
-		if c := byLabel(t, a.get(t, a.ana), "Pensantus"); c.GetReactionUsed() || len(a.get(t, a.ana).GetReactionPrompts()) != 0 {
-			t.Errorf("Pensantus after declining = reaction used %v; want it available", c.GetReactionUsed())
-		}
-		if got := usedSlots(a.vitals(t, a.pens), 1); got != 0 {
-			t.Errorf("slots used after declining = %d, want 0", got)
-		}
-		if d := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage(); d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
-			t.Errorf("the declined hit's damage = %v, want it rolled", d)
-		}
-		// Answering twice: the hit no longer waits.
-		_, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId())
-		wantBlockedBy(t, "DeclineReaction after the answer", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION)
-		_, err = a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(1))
-		wantBlockedBy(t, "UseReaction after the answer", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION)
+		shieldMissDeclining(t)
 	})
+}
+
+func shieldMissStopsTheAttack(t *testing.T) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.castersFightNPCFirst(t)
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9)) // 9 + 4 = 13: a hit
+	pending := hit.GetPendingDamage()
+	if hit.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT || pending.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_REACTION {
+		t.Fatalf("the attack = %v / %v, want a hit that waits for the reaction", hit.GetRoll(), pending)
+	}
+	shieldMissPromptOfTheTarget(t, a, pending)
+	shieldMissPromptOfTheMaster(t, a)
+	shieldMissPromptHiddenFromOthers(t, a)
+	shieldMissHitWaiting(t, a, e, pending)
+	shieldMissOnlyTheirsAnswer(t, a, e, pending)
+
+	res, err := a.useReaction(t, a.ana, e, pending.GetId(), slotOfLevel(1))
+	if err != nil {
+		t.Fatalf("UseReaction() error = %v", err)
+	}
+	shieldMissStopped(t, res)
+	shieldMissAfterEscudo(t, a, res)
+	shieldMissLog(t, a, e)
+
+	// Every attack meanwhile uses the +5: a second hit with the same total (13)
+	// misses at once, and no prompt rises (the reaction is used).
+	again := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+	if again.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || again.GetPendingDamage() != nil {
+		t.Errorf("the second attack = %v, want a miss against the armor class of 17", again.GetRoll())
+	}
+	// At the start of Pensantus's next turn the bonus ends and the reaction is back.
+	e = a.mustEndTurn(t, a.master, e)
+	if c := byLabel(t, e, "Pensantus"); c.GetArmorClassBonus() != 0 || c.GetReactionUsed() {
+		t.Errorf("Pensantus at the start of his turn = bonus %d, reaction used %v; want 0 and available", c.GetArmorClassBonus(), c.GetReactionUsed())
+	}
+	shieldMissEndedLinesOfTheReaders(t, a, e)
+	shieldMissEndedLinesOfAnotherPlayer(t, a, e)
+}
+
+// shieldMissPromptOfTheTarget: who sees the prompt: the target's player.
+func shieldMissPromptOfTheTarget(t *testing.T, a *armed, pending *playv1.PendingDamage) {
+	t.Helper()
+	if prompts := a.get(t, a.ana).GetReactionPrompts(); len(prompts) != 1 || prompts[0].GetPendingDamageId() != pending.GetId() || prompts[0].GetAttackerId() != "" ||
+		prompts[0].GetTargetId() != a.id(t, "Pensantus") || prompts[0].GetSpellKey() != shieldSpell || len(prompts[0].GetSlots()) != 2 {
+		t.Errorf("Ana's prompts = %v, want the hit on Pensantus, with two slot levels and no attacker", a.get(t, a.ana).GetReactionPrompts())
+	}
+}
+
+// shieldMissPromptOfTheMaster: the master sees the prompt, with the attacker.
+func shieldMissPromptOfTheMaster(t *testing.T, a *armed) {
+	t.Helper()
+	if prompts := a.get(t, a.master).GetReactionPrompts(); len(prompts) != 1 || prompts[0].GetAttackerId() != a.id(t, "Capitão Goblin") {
+		t.Errorf("the master's prompts = %v, want the hit, with the attacker", prompts)
+	}
+}
+
+// shieldMissPromptHiddenFromOthers: no other player gets the prompt.
+func shieldMissPromptHiddenFromOthers(t *testing.T, a *armed) {
+	t.Helper()
+	for name, u := range map[string]*user{"Toren's player": a.caio, "Brisa's player": a.bia} {
+		if p := a.get(t, u).GetReactionPrompts(); len(p) != 0 {
+			t.Errorf("%s got the prompt %v: it is the target's and the master's", name, p)
+		}
+	}
+}
+
+// shieldMissHitWaiting: the attacker's side waits; the damage cannot be rolled, and the turn is held.
+func shieldMissHitWaiting(t *testing.T, a *armed, e *playv1.Encounter, pending *playv1.PendingDamage) {
+	t.Helper()
+	_, err := a.damage(t, a.master, e, pending.GetId(), inAppDamage)
+	wantBlockedBy(t, "RollDamage while the hit waits", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+	_, err = a.endTurn(t, a.master, e, false)
+	wantBlockedBy(t, "EndTurn while the hit waits", err, blockedPendingDamage)
+	_, err = a.settle(t, a.master, e, pending.GetId(), true)
+	wantBlockedBy(t, "ApplyPendingDamage while the hit waits", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+}
+
+// shieldMissOnlyTheirsAnswer: only the target's player or the master answers.
+func shieldMissOnlyTheirsAnswer(t *testing.T, a *armed, e *playv1.Encounter, pending *playv1.PendingDamage) {
+	t.Helper()
+	_, err := a.useReaction(t, a.caio, e, pending.GetId(), slotOfLevel(1))
+	wantCode(t, "UseReaction by another player", err, connect.CodePermissionDenied)
+	_, err = a.declineReaction(t, a.bia, e, pending.GetId())
+	wantCode(t, "DeclineReaction by another player", err, connect.CodePermissionDenied)
+	_, err = a.useReaction(t, a.ana, e, pending.GetId(), slotOfLevel(3))
+	wantCode(t, "Escudo with a slot she does not have free", err, connect.CodeInvalidArgument)
+}
+
+// shieldMissStopped: the answer stopped the attack and told the player nothing about the pending damage.
+func shieldMissStopped(t *testing.T, res *playv1.UseReactionResponse) {
+	t.Helper()
+	if res.GetOutcome() != playv1.ReactionOutcome_REACTION_OUTCOME_STOPPED || res.GetPendingDamage() != nil {
+		t.Errorf("UseReaction() = %v, want the attack stopped, and nothing about the pending damage for the player", res)
+	}
+}
+
+// shieldMissAfterEscudo: Pensantus after Escudo, the slot spent, and what another player sees.
+func shieldMissAfterEscudo(t *testing.T, a *armed, res *playv1.UseReactionResponse) {
+	t.Helper()
+	c := byLabel(t, res.GetEncounter(), "Pensantus")
+	if !c.GetReactionUsed() || c.GetArmorClassBonus() != 5 || len(res.GetEncounter().GetReactionPrompts()) != 0 {
+		t.Errorf("Pensantus after Escudo = reaction used %v, bonus %d, prompts %v; want the reaction used, +5 and no prompt left", c.GetReactionUsed(), c.GetArmorClassBonus(), res.GetEncounter().GetReactionPrompts())
+	}
+	if got := usedSlots(a.vitals(t, a.pens), 1); got != 1 {
+		t.Errorf("1st-level slots used = %d, want 1", got)
+	}
+	if cb := byLabel(t, a.get(t, a.caio), "Pensantus"); cb.GetArmorClassBonus() != 0 {
+		t.Errorf("another player sees Pensantus's armor class bonus %d, want it hidden", cb.GetArmorClassBonus())
+	}
+}
+
+// shieldMissLog: the pending damage was stopped, and the log says Escudo did it.
+func shieldMissLog(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	var attack, reaction *playv1.CombatLogEntry
+	for _, en := range a.log(t, a.caio, e).GetRounds()[0].GetEntries() {
+		switch en.GetKind() {
+		case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:
+			attack = en
+		case playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION:
+			reaction = en
+		}
+	}
+	if attack == nil || attack.GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || !attack.GetStoppedByReaction() || attack.GetDamage() != nil {
+		t.Errorf("the attack's entry = %v, want a miss stopped by the reaction, with no damage", attack)
+	}
+	if reaction == nil || reaction.GetActorLabel() != "Pensantus" || reaction.GetKey() != shieldSpell || reaction.GetSpell().GetSlot().GetLevel() != 1 || reaction.GetTargetId() != "" {
+		t.Errorf("the reaction's entry = %v, want Pensantus's Escudo with its slot and no attacker", reaction)
+	}
+}
+
+// shieldMissEndedLinesOfTheReaders: the log says the Escudo ended, to the master and to its caster.
+func shieldMissEndedLinesOfTheReaders(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	for name, u := range map[string]*user{"master": a.master, "the caster": a.ana} {
+		ended := effectEndedLines(a.log(t, u, e))
+		if len(ended) != 1 || ended[0].GetActorLabel() != "Pensantus" || ended[0].GetEffectEnd().GetEffect() != playv1.CombatEffect_COMBAT_EFFECT_SHIELD {
+			t.Errorf("%s reads the effect lines %v, want one: Pensantus's Escudo ended", name, ended)
+		}
+	}
+}
+
+// shieldMissEndedLinesOfAnotherPlayer: another player does not read it (the Escudo may have answered an attack they do not see).
+func shieldMissEndedLinesOfAnotherPlayer(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	if ended := effectEndedLines(a.log(t, a.caio, e)); len(ended) != 0 {
+		t.Errorf("another player reads %v, want no line about an Escudo they may not know of", ended)
+	}
+}
+
+func shieldMissStillAHit(t *testing.T) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.castersFightNPCFirst(t)
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(14)) // 18 >= 17
+	res, err := a.useReaction(t, a.ana, e, hit.GetPendingDamage().GetId(), slotOfLevel(2))
+	if err != nil {
+		t.Fatalf("UseReaction() error = %v", err)
+	}
+	if res.GetOutcome() != playv1.ReactionOutcome_REACTION_OUTCOME_STILL_HIT {
+		t.Errorf("outcome = %v, want still hit", res.GetOutcome())
+	}
+	if got := usedSlots(a.vitals(t, a.pens), 2); got != 1 {
+		t.Errorf("2nd-level slots used = %d, want 1 (the slot is spent either way)", got)
+	}
+	// The damage goes on: the master rolls it, and it waits for him to apply it.
+	a.h.roller.queue(3)
+	if d := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage(); d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED || d.GetAmount() != 5 {
+		t.Errorf("the damage = %v, want 5 rolled, waiting for the master", d)
+	}
+	// With the reaction spent, Escudo cannot be used again, and a master's try is refused too.
+	again := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(18))
+	if again.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
+		t.Errorf("a hit with the reaction used = %v, want it to wait for its roll, with no prompt", again.GetPendingDamage())
+	}
+}
+
+func shieldMissDeclining(t *testing.T) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.castersFightNPCFirst(t)
+	crit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(20))
+	if crit.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL || len(a.get(t, a.ana).GetReactionPrompts()) != 0 {
+		t.Errorf("a critical hit = %v, want no prompt: it goes straight to its damage", crit.GetPendingDamage())
+	}
+	if _, err := a.settle(t, a.master, e, crit.GetPendingDamage().GetId(), false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+	if _, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId()); err != nil {
+		t.Fatalf("DeclineReaction() error = %v", err)
+	}
+	shieldMissAfterDeclining(t, a)
+	if d := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage(); d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
+		t.Errorf("the declined hit's damage = %v, want it rolled", d)
+	}
+	shieldMissAnsweredTwice(t, a, e, hit.GetPendingDamage().GetId())
+}
+
+// shieldMissAfterDeclining: Pensantus keeps the reaction and the slot after declining.
+func shieldMissAfterDeclining(t *testing.T, a *armed) {
+	t.Helper()
+	if c := byLabel(t, a.get(t, a.ana), "Pensantus"); c.GetReactionUsed() || len(a.get(t, a.ana).GetReactionPrompts()) != 0 {
+		t.Errorf("Pensantus after declining = reaction used %v; want it available", c.GetReactionUsed())
+	}
+	if got := usedSlots(a.vitals(t, a.pens), 1); got != 0 {
+		t.Errorf("slots used after declining = %d, want 0", got)
+	}
+}
+
+// shieldMissAnsweredTwice: answering twice: the hit no longer waits.
+func shieldMissAnsweredTwice(t *testing.T, a *armed, e *playv1.Encounter, pendingID string) {
+	t.Helper()
+	_, err := a.declineReaction(t, a.ana, e, pendingID)
+	wantBlockedBy(t, "DeclineReaction after the answer", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION)
+	_, err = a.useReaction(t, a.ana, e, pendingID, slotOfLevel(1))
+	wantBlockedBy(t, "UseReaction after the answer", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION)
 }
 
 // TestOpportunityAttackSpendsTheReaction: a melee attack off turn, with
