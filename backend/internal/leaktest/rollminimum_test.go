@@ -451,7 +451,7 @@ func (s *minimumScenario) streamAudit(t *testing.T, p *person, sw *streamWatcher
 		if p == rt.master {
 			continue
 		}
-		for _, f := range rt.world.inspect(p, r, nil) {
+		for _, f := range rt.inspect(p, r, nil) {
 			t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
 		}
 	}

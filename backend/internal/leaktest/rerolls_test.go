@@ -126,7 +126,7 @@ func (s *rerollScenario) holdStep(t *testing.T) string {
 	if offer == nil || offer.GetReroll() == nil || offer.GetKind() != playv1.HeldRollKind_HELD_ROLL_KIND_WEAPON_ATTACK || offer.GetCombatantId() != rt.ids[labelToren] {
 		t.Fatalf("Toren's attack = %v, want the reroll question of his weapon attack", held)
 	}
-	hold := rt.world.secrets.id("reroll-hold", offer.GetHoldId(), rt.caio)
+	hold := rt.secrets.id("reroll-hold", offer.GetHoldId(), rt.caio)
 	rt.ask(t, "the attack waits for the reroll")
 	s.holdReadersAudit(t, hold)
 	s.holdAnaAudit(t)
@@ -166,7 +166,7 @@ func (s *rerollScenario) holdAnaAnswerAudit(t *testing.T, hold string) {
 	t.Helper()
 	rt := s.rt
 	_, err := rt.ana.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
-		CampaignId: rt.world.campaign, HoldId: hold, IdempotencyKey: newKey(),
+		CampaignId: rt.campaign, HoldId: hold, IdempotencyKey: newKey(),
 		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: true}},
 	}))
 	if connect.CodeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), hold) {
@@ -220,8 +220,8 @@ func (s *rerollScenario) rerolledLogAnaAudit(t *testing.T) {
 func (s *rerollScenario) smiteOn(t *testing.T, target string, pending string) {
 	t.Helper()
 	rt := s.rt
-	rt.world.dice.ScriptFor(t, 4, 1, 3)
-	rt.world.dice.ScriptFor(t, 8, 1, 1, 1, 6, 4, 2)
+	rt.dice.ScriptFor(t, 4, 1, 3)
+	rt.dice.ScriptFor(t, 8, 1, 1, 1, 6, 4, 2)
 	rt.damage(rt.caio, pending, func(r *playv1.RollDamageRequest) {
 		r.ExtrasChosen = true
 		r.SelectedExtras = []*playv1.SelectedExtra{{Key: "divine-smite", SlotLevel: 1}}
@@ -338,7 +338,7 @@ func (s *rerollScenario) groupCheckStep(t *testing.T) {
 func (s *rerollScenario) retireStep(t *testing.T) {
 	t.Helper()
 	rt := s.rt
-	must(rt.master.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: rt.world.campaign, Key: s.feat})))
+	must(rt.master.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: rt.campaign, Key: s.feat})))
 	rt.ask(t, "the feat was retired")
 	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		lines := rt.attackLines(p, "Esqueleto")
@@ -361,7 +361,7 @@ func (s *rerollScenario) retiredStep(t *testing.T) {
 		t.Errorf("Ana reads %v on Toren, want nothing", got)
 	}
 	must(rt.caio.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
-		CampaignId: rt.world.campaign, HoldId: again.GetHoldId(), IdempotencyKey: newKey(),
+		CampaignId: rt.campaign, HoldId: again.GetHoldId(), IdempotencyKey: newKey(),
 		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: false}},
 	})))
 }
@@ -420,7 +420,7 @@ func (s *rerollScenario) streamAudit(t *testing.T, p *person, sw *streamWatcher)
 		if p == rt.master {
 			continue
 		}
-		for _, f := range rt.world.inspect(p, r, nil) {
+		for _, f := range rt.inspect(p, r, nil) {
 			t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
 		}
 	}
