@@ -65,7 +65,7 @@ export class CombatView extends CombatViewItemsDirective {
   /** Set the first time the combat is read: "Combate atualizado agora." only follows a reload. */
   private refreshChecked = false;
 
-  /** The panels the page projects under the map (fog, traps, treasure, puzzles). */
+  /** The panels the page projects into "Mais do combate" (fog, traps, treasure, puzzles). */
   protected readonly projected = contentChildren(MapTab);
 
   /** How many effects the combat has, said by the effects panel once it has read them (it stays mounted, folded). */

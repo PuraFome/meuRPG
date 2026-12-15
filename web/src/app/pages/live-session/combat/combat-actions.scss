@@ -1,0 +1,34 @@
+:host {
+  display: contents;
+}
+
+// The blocks of a creature's turn, or the actions and the beast's traits: one under the other.
+.player__blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-4);
+}
+
+// Off turn, the rail's one line: what the player still has (C6-07).
+.offturn {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-2);
+  margin: 0;
+  padding: var(--mr-space-3) 0 0;
+  font-size: var(--mr-font-16);
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.offturn[hidden],
+.offturn__note[hidden] {
+  display: none;
+}
+
+.offturn__note {
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
+  color: var(--mr-ink-muted);
+}

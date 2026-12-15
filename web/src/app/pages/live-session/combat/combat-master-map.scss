@@ -1,0 +1,14 @@
+:host {
+  display: contents;
+}
+
+.unplaced {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mr-space-2);
+
+  p {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}

@@ -1,0 +1,63 @@
+:host {
+  display: contents;
+}
+
+// "Mais do combate": under the content of "Turno", one fold per panel (the rail scrolls inside itself, so a row that opens never moves the map).
+.more {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.more__title {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-2);
+  margin: var(--mr-space-2) 0 0;
+  font: 700 22px/28px var(--mr-font-display);
+
+  .mat-icon {
+    color: var(--mr-ink-muted);
+  }
+}
+
+.more__row {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: none;
+}
+
+.more__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--mr-line);
+  border-radius: var(--mr-radius-pill);
+  background: var(--mr-ground);
+  color: var(--mr-ink-muted);
+  font-size: var(--mr-font-13);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.more__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-4);
+  min-width: 0;
+  padding: 0 0 var(--mr-space-4);
+}
+
+// The panels the page projects (fog, traps, treasure, puzzles) and the log draw a card of their own; in a row they are its content, so the
+// frame, the ground and the padding of the card go (not the cards inside it) and every row indents the same.
+.more__body ::ng-deep .mr-panel:not(.mr-panel .mr-panel) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}

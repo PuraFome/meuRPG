@@ -1,0 +1,138 @@
+@let r = reads();
+@let e = encounter();
+<div class="phone">
+  <p class="phone__line">
+    <mat-icon aria-hidden="true">swords</mat-icon>
+    <span
+      ><b>{{ layout().roundText() }}</b>
+      @if (r.acting(); as who) {
+        · você age por {{ who.label }}
+      } @else {
+        · {{ e.name }}
+        @if (layout().nextName(); as next) {
+          · em seguida: {{ next }}
+        }
+      }
+    </span>
+    @if (r.phone()) {
+      <!-- The master's sun switch, in the header on a phone (a tablet and up have it in the bar). -->
+      <app-sun-switch
+        class="phone__sun"
+        [encounter]="e"
+        [busy]="r.busy()"
+        (flip)="r.setSunlight($event)"
+      />
+    }
+  </p>
+  <app-tab-list
+    label="Combate"
+    idPrefix="ptab"
+    [tabs]="layout().phoneTabs()"
+    [selected]="layout().phoneTab()"
+    (selectedChange)="layout().phoneTab.set($event)"
+  />
+  <div
+    class="phone__panel"
+    role="tabpanel"
+    id="ptab-panel-turn"
+    aria-labelledby="ptab-tab-turn"
+    [hidden]="layout().shownPhoneTab() !== 'turn'"
+  >
+    <app-combat-master-turn
+      [reads]="r"
+      [encounter]="e"
+      [layout]="layout()"
+    />
+    @if (r.theatre()) {
+      <app-cover-panel
+        [targets]="r.coverTargets()"
+        [everyone]="r.everyone()"
+        [request]="r.coverRequest()"
+        [busy]="r.busy()"
+        (cover)="r.setCover($event)"
+      />
+    }
+    <app-fold title="Mais" appearance="row" icon="more_horiz">
+      <span foldNote class="phone__more">{{ layout().panels().length }} painéis</span>
+      <app-combat-more
+        [reads]="r"
+        [encounter]="e"
+        [layout]="layout()"
+        [heading]="false"
+        [mapTabs]="mapTabs()"
+      />
+    </app-fold>
+    <app-combat-bar
+      [encounter]="e"
+      [endOnly]="true"
+      [theatre]="r.theatre()"
+      [busy]="r.busy()"
+      (end)="r.endCombat()"
+      (sunlight)="r.setSunlight($event)"
+    />
+  </div>
+  <div
+    class="phone__panel"
+    role="tabpanel"
+    id="ptab-panel-order"
+    aria-labelledby="ptab-tab-order"
+    [hidden]="layout().shownPhoneTab() !== 'order'"
+  >
+    <app-combat-order-block
+      [reads]="r"
+      [encounter]="e"
+      [layout]="layout()"
+    />
+  </div>
+  @if (!r.theatre()) {
+    <div
+      class="phone__panel"
+      role="tabpanel"
+      id="ptab-panel-map"
+      aria-labelledby="ptab-tab-map"
+      [hidden]="layout().shownPhoneTab() !== 'map'"
+    >
+      <app-combat-master-map [reads]="r" [encounter]="e" />
+    </div>
+  }
+</div>
+<!-- Fixed above the pinned nav: what the turn still owes, and the page's one filled button (the card has none of its own). -->
+<div class="phone__bar">
+  @if (r.targeting.mode.active() && r.acting()) {
+    <!-- Choosing a target on the map for the character (C7-04): the bar takes the place of the turn's bar. -->
+    <app-target-bar
+      class="phone__target"
+      variant="bar"
+      [mode]="r.targeting.mode"
+      [by]="r.acting()?.label ?? ''"
+    />
+  } @else {
+    @if (r.owed(); as note) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">warning</mat-icon>{{ note }}</span
+      >
+    } @else if (r.waitNote(); as wait) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">hourglass_top</mat-icon>{{ wait }}</span
+      >
+    } @else if (r.actCard(); as who) {
+      <span class="mr-tag mr-tag--pending"
+        ><mat-icon aria-hidden="true">hourglass_top</mat-icon>Esperando {{ who.label }}</span
+      >
+    }
+    <app-next-turn
+      class="phone__next"
+      [turn]="r.turnKey()"
+      [pendingNote]="r.owed()"
+      [busy]="r.busy()"
+      [waiting]="!!r.waitNote()"
+      [why]="r.waitWhy()"
+      [legendary]="r.legendaryLeft()"
+      [label]="r.acting() ? 'Encerrar o turno de ' + r.acting()!.label : 'Próximo turno'"
+      [idle]="r.acting() ? '' : r.idleOnTurn()"
+      [joint]="!!r.joint()"
+      [quiet]="r.offers.offering()"
+      (next)="r.nextTurn($event)"
+    />
+  }
+</div>

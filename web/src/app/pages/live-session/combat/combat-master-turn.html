@@ -1,0 +1,182 @@
+@let r = reads();
+@let e = encounter();
+<!-- A player's reaction nobody answered in 10 s (C8-04): the question comes to the master, at the top. -->
+<app-reaction-queue
+  [encounter]="e"
+  [campaignId]="r.campaignId()"
+  [state]="r.state()"
+  [autoLeft]="r.autoLeft()"
+  part="late"
+  (release)="r.sheets.release.open($event.window.id)"
+/>
+@for (q of r.held.entries(); track q.holdId) {
+  <app-held-question
+    layout="card"
+    [question]="q"
+    [canType]="r.heldCanType()"
+    [target]="layout().heldTarget(q)"
+  />
+}
+<app-roll-mode-queue [encounter]="e" [campaignId]="r.campaignId()" [state]="r.state()" />
+<app-hidden-reveal-card
+  [encounter]="e"
+  [spellNames]="r.revealSpellNames()"
+  [busy]="r.busy()"
+  (answer)="r.answerReveal($event)"
+  (answered)="r.focusOrder()"
+/>
+<app-opportunity-card
+  [encounter]="e"
+  [attacksByOffer]="r.offers.attacks()"
+  [info]="r.info()"
+  [busy]="r.busy()"
+  [autoLeft]="r.offerLeft()"
+  [failed]="r.offers.failed()"
+  [canUndo]="r.canUndoMove()"
+  (answer)="r.offers.answer($event)"
+  (skip)="r.offers.skip($event)"
+  (withdraw)="r.offers.withdraw($event)"
+  (retry)="r.offers.loadReactor($event)"
+  (undo)="r.undoMove()"
+/>
+<app-death-save-due
+  [due]="r.deathDue()"
+  [busy]="r.busy()"
+  [diceMode]="r.diceMode()"
+  [dicePreference]="r.dicePreference()"
+  [result]="r.deaths.masterResult()"
+  [info]="r.info()"
+  [vitals]="r.vitals()"
+  (roll)="r.deaths.rollMaster($event)"
+/>
+<app-death-question
+  [dying]="r.dying()"
+  [dismissed]="r.deaths.later()"
+  [busy]="r.busy()"
+  (confirm)="r.deaths.confirm($event)"
+  (later)="r.deaths.postpone($event)"
+/>
+<app-rage-question
+  [subject]="r.rage.asked()"
+  [master]="true"
+  [busy]="r.busy()"
+  (back)="r.rage.answer($event, false)"
+  (letEnd)="r.rage.answer($event, true)"
+/>
+<app-hit-rider-card
+  [offers]="e.hitRiders"
+  [campaignId]="r.campaignId()"
+  [combatants]="e.combatants"
+  [busy]="r.busy()"
+  (answer)="r.answerRider($event)"
+/>
+<app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />
+@if (r.queueFirst()) {
+  <!-- A window that blocks the table is answered from the first screen: it stands above the card. -->
+  <ng-container *ngTemplateOutlet="masterAfter" />
+}
+@if (r.acting(); as who) {
+  <!-- The master acts for a player character (C8-01, C8-02): the band, the character's economy and numbers, then its own action tabs. -->
+  <app-acting-band [name]="who.label" (back)="r.actFor.set(null)" />
+  <app-economy-shapes [shapes]="r.actingShapes()" />
+  <app-own-numbers
+    class="acting__numbers"
+    [own]="who"
+    [armorClass]="who.armorClass ?? null"
+    [slots]="r.ownSlots()"
+    [hitPoints]="r.ownHitPoints()"
+  />
+  <!-- What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. -->
+  <app-combat-actions
+    [reads]="r"
+    [encounter]="e"
+  />
+} @else {
+  @if (r.actCard(); as who) {
+    <!-- A player character's turn (C8-01): its card with "Agir por", on every one, with no "absent" mode to switch on first. -->
+    <app-act-as-card
+      [who]="who"
+      [title]="r.actCardTitle()"
+      [classLine]="r.info().get(who.characterId)?.classSummary ?? ''"
+      [hitPoints]="r.actCardHitPoints()"
+      [time]="r.formTimes().get(who.characterId) ?? ''"
+      [busy]="r.busy()"
+      (act)="r.actFor.set(who.id)"
+    />
+    @if (r.theatre()) {
+      <!-- No map: the movement is a number the master spends for the character, as the NPC's card has it (RN-25). -->
+      <app-master-spend
+        [campaignId]="r.campaignId()"
+        [encounterId]="e.id"
+        [subject]="who"
+        [state]="r.state()"
+      />
+    }
+  }
+  @if (!r.theatre() || !r.laptop()) {
+    <app-combat-master-npc [reads]="r" [encounter]="e" />
+  }
+}
+@if (!r.queueFirst()) {
+  <ng-container *ngTemplateOutlet="masterAfter" />
+}
+<!-- The readied actions that wait (#582, board 582-04): "Disparar" says the trigger happened; the fold shows while the table holds one. -->
+<app-readied-fold
+  [encounter]="e"
+  [campaignId]="r.campaignId()"
+  [busy]="r.busy()"
+  (fire)="r.sheets.actions.fire($event)"
+/>
+<app-zones-panel
+  [zones]="r.zoneFlow.views()"
+  [master]="true"
+  [busy]="r.busy()"
+  [error]="r.zoneFlow.error()"
+  (end)="r.zoneFlow.end($event)"
+  (move)="r.zoneFlow.move($event)"
+/>
+@if (r.laptop() && !r.wideLayout()) {
+  <app-combat-order-block
+    [reads]="r"
+    [encounter]="e"
+    [layout]="layout()"
+  />
+}
+<app-deaths-block [campaignId]="r.campaignId()" [encounter]="e" [info]="r.info()" />
+
+<ng-template #masterAfter>
+  <!-- The reaction windows the master answers (PM-04): below the card, in the order the server answers them. -->
+  <app-reaction-queue
+    [encounter]="e"
+    [campaignId]="r.campaignId()"
+    [state]="r.state()"
+    [autoLeft]="r.autoLeft()"
+    part="rest"
+    (release)="r.sheets.release.open($event.window.id)"
+  >
+    <!-- The legendary creatures' cards: after the windows the master answers; "Opcional" when nothing holds the table. -->
+    <app-legendary-offers
+      [encounter]="e"
+      [campaignId]="r.campaignId()"
+      [state]="r.state()"
+      [log]="r.log"
+      [names]="r.legendary.names()"
+      [theatre]="r.theatre()"
+      [armed]="r.moves.legendaryMove()"
+      [opening]="r.legendary.opening()"
+      [mapElsewhere]="!r.laptop() && layout().shownPhoneTab() !== 'map'"
+      (attack)="r.legendary.attack($event)"
+      (move)="r.legendary.move($event)"
+      (cancelMove)="r.moves.legendaryMove.set(null)"
+    />
+  </app-reaction-queue>
+  <!-- The contests that wait for the master (W7-X): CONTEST windows, Hide, grapples; never answered with AnswerReaction. -->
+  <app-contest-master
+    [encounter]="e"
+    [campaignId]="r.campaignId()"
+    [state]="r.state()"
+    [diceMode]="r.diceMode()"
+    [preference]="r.dicePreference()"
+    [options]="r.options()"
+  />
+</ng-template>

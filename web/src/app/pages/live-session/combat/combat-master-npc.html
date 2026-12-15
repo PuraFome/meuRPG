@@ -1,0 +1,40 @@
+@let r = reads();
+@let e = encounter();
+@if (r.npcCardOn(); as who) {
+  <app-npc-card
+    [campaignId]="r.campaignId()"
+    [encounter]="e"
+    [subject]="who"
+    [options]="r.options()"
+    [state]="r.state()"
+    [framed]="r.theatre() || !r.laptop()"
+    [reactionStopped]="r.reactionStopped()"
+    [rechargeRolls]="r.rechargeRolls()"
+    [turnBusy]="r.busy()"
+    [theatre]="r.theatre()"
+    [offerWhy]="r.offers.why()"
+    [offerOpen]="r.offers.offering()"
+    (castArea)="r.sheets.masterArea($event)"
+    (creatureArea)="r.sheets.creatureArea($event)"
+    (offer)="r.offers.open()"
+    (endRage)="r.rage.end($event)"
+    (settledNote)="r.settled()"
+  >
+    <app-legendary-note legendary-slot [encounter]="e" [subject]="who" />
+    @if (r.offers.offering()) {
+      <app-offer-panel
+        offer-slot
+        [rows]="r.offers.rows()"
+        [grid]="!r.theatre()"
+        [mapBeside]="r.laptop()"
+        [focusAsk]="r.offers.focusAsk()"
+        [hints]="r.offers.hints()"
+        [(picked)]="r.offers.picked"
+        [busy]="r.busy()"
+        [error]="r.offers.error()"
+        (offer)="r.offers.make($event)"
+        (cancel)="r.offers.offering.set(false)"
+      />
+    }
+  </app-npc-card>
+}
