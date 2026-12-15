@@ -83,7 +83,7 @@ The backlog is the repository's issues and the "MeuRPG" board (https://github.co
 
 - An epic is an issue labelled `epic`; its tasks are its sub-issues.
 - The labels are `area: rules`, `area: play`, `area: characters`, `area: maps`, `area: web`, `ops` and `code-health`, next to GitHub's own `bug`, `enhancement` and `documentation`.
-- The milestones are "Sessão zero" and "Antes de outra mesa".
+- The milestones are one version per character level: "Sessão zero" is v0.3, then v0.4 to v0.12, and "Antes de outra mesa" is v1.0, the rest. The [roadmap](docs/roadmap.md#next) says what each holds.
 - The board's Status is A fazer, Fazendo, Bloqueado, Em revisão and Feito.
 
 ## Keeping the docs current
