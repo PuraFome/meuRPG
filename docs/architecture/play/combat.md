@@ -284,7 +284,10 @@ Dragging a token saves one move at a time per combatant (`MoveSaves`); if the se
 The combat code loads only with the session page.
 The grid has its own page (`/campaigns/:id/maps/:mapId/grid`, `MapService.SetMapGrid`) and printing the map another (`/campaigns/:id/maps/:mapId/print`, MR-033, web only; see [Design](../../design/maps.md#printing-pagesmapsmap-print)).
 
-`CombatClient` (`core/combat/combat-client.ts`) holds five parts built on one `CombatClientBase` (the generated client and the keyed sender): `turn` (setting up, turns, actions, undo, log, highlights), `moves` (movement, sides, cover, opportunities, roster), `attacks` (attacks, damage, roll modes, reactions, concentration), `casts` (spells, hidden reveals) and `combatants` (death saves, conditions, effects, hit points). Screens call `api.attacks.rollAttack(...)`, never a forwarder on the client.
+`CombatClient` (`core/combat/combat-client.ts`) holds seven parts.
+Five are built on one `CombatClientBase` (the generated client and the keyed sender): `turn` (setting up, turns, actions, undo, log, highlights), `moves` (movement, sides, cover, opportunities, roster), `attacks` (attacks, damage, roll modes, reactions, concentration), `casts` (spells, hidden reveals) and `combatants` (death saves, conditions, effects, hit points).
+`features` and `ready` make their own clients of `FeatureService` and `ReadyService`.
+Screens call `api.attacks.rollAttack(...)`, never a forwarder on the client.
 
 **How `CombatView` is put together.** The component (`combat-view.ts`) holds the effects and the calls of the turn, on top of a chain of five abstract classes that hold the inputs, the derived values, the master's acting reads, the parts and the items (`combat-view-state.ts`, `-derived.ts`, `-acting.ts`, `-parts.ts`, `-items.ts`); the logic is in parts it builds in field initializers, each a plain class that reads the screen through a few getters, so each is tested with the same fake `CombatClient`:
 
@@ -324,7 +327,7 @@ Every child takes `encounter`; `layout` goes to the master page, the tabbed page
 A new branch of the screen goes in the child that shows it.
 A template over 20 on the cyclomatic rule is cut into another child.
 
-The cast sheet and the attack sheet follow the same pattern one level down: `cast-sheet-view.ts`, `cast-result-view.ts` and `attack-sheet-view.ts` are pure; the state several parts share lives in plain classes (`CastDamage`, `CastQuestions`, `ModeRequests`, `AttackQuestions`).
+The cast sheet and the attack sheet follow the same pattern one level down: `cast-sheet-view.ts`, `cast-result-view.ts` and `attack-sheet-view.ts` are pure; the state several parts share lives in plain classes (`CastDamage`, `CastQuestions`, `ModeRequests`, `AttackState`).
 Sheets live in one frame (`sheet-frame`, scrolling inside with a fixed footer) and open through `openSheet` (a sheet on the phone, a dialog from the tablet up).
 While a sheet's own request is in the air it cannot be dismissed, so its answer is always shown and a second sheet never starts a second spend.
 Each action carries its own `idempotency_key`, made once and resent on the retry; the key follows the request, not the sheet (`ActionKey`): the same values again are a retry and keep it, while another die, slot or target is a new request with a new key.
