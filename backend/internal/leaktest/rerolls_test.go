@@ -93,30 +93,20 @@ func partLines(en *playv1.CombatLogEntry) []string {
 	return out
 }
 
-func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
-	var feat string
-	rt := newRollsTableOf(t, true, true, func(rt *rollsTable) { feat = rt.rerollFeat() })
-	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
-	rt.buildRows()
-	rt.rows = append(rt.rows,
-		read{
-			procedure: playv1connect.ResourceServiceListHeldRollsProcedure, allow: members,
-			req: func(w *world) proto.Message { return &playv1.ListHeldRollsRequest{CampaignId: w.campaign} },
-		},
-		read{
-			procedure: playv1connect.ResourceServiceGetOutsideInspirationProcedure, allow: members,
-			why: "a player reads the die of their own character; the master reads every die held",
-			req: func(w *world) proto.Message { return &playv1.GetOutsideInspirationRequest{CampaignId: w.campaign} },
-		},
-	)
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("the table: %v", r)
-		}
-	}()
-	// What the rule holds: the feature, the pool it spends, its limit and the face the attack shows are Caio's and the
-	// master's while the roll waits.
-	w.secrets.add(&canary{needle: feat, kind: kindRerollSrc, readers: names([]*person{caio})})
+// rerollScenario is what the steps of TestRerollQuestionsReachOnlyWhoMayReadThem share: the table, the key of the feat and the
+// streams watched from the first turn.
+type rerollScenario struct {
+	rt       *rollsTable
+	feat     string
+	watchers map[*person]*streamWatcher
+}
+
+// addCanaries registers what the rule holds: the feature, the pool it spends, its limit and the face the attack shows are
+// Caio's and the master's while the roll waits.
+func (s *rerollScenario) addCanaries() {
+	rt := s.rt
+	w, ana, caio := rt.world, rt.ana, rt.caio
+	w.secrets.add(&canary{needle: s.feat, kind: kindRerollSrc, readers: names([]*person{caio})})
 	w.secrets.add(&canary{needle: rerollFeatName, kind: kindRerollName, readers: names([]*person{caio})})
 	w.secrets.add(&canary{needle: rerollPool, kind: kindRerollRes, readers: names([]*person{caio})})
 	w.secrets.add(&canary{needle: "17", kind: kindRerollMax, numeric: true, value: rerollAtMost, fields: []string{"at_most"}, readers: names([]*person{caio})})
@@ -124,44 +114,74 @@ func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
 	for _, label := range []string{labelToren, labelPens, "Esqueleto", "Arbusto", "Bandido", "Lobo"} {
 		w.secrets.id("held-combatant", rt.ids[label], ana, caio)
 	}
-	watchers := map[*person]*streamWatcher{m: w.watchStream(m), ana: w.watchStream(ana), caio: w.watchStream(caio)}
-	rt.toTurn(labelToren)
-	rt.ask(t, "the combat begins")
+}
 
-	// 1. Toren's attack shows a 5, which the rule covers: the question is Caio's and the master's.
-	held := rt.mustAttack(caio, labelToren, dagger, "Esqueleto", []int32{rerollHeldFace}, nil)
+// holdStep is step 1: Toren's attack shows a 5, which the rule covers: the question is Caio's and the master's. It returns the
+// hold's id.
+func (s *rerollScenario) holdStep(t *testing.T) string {
+	t.Helper()
+	rt := s.rt
+	held := rt.mustAttack(rt.caio, labelToren, dagger, "Esqueleto", []int32{rerollHeldFace}, nil)
 	offer := held.GetHeldRollOffer()
 	if offer == nil || offer.GetReroll() == nil || offer.GetKind() != playv1.HeldRollKind_HELD_ROLL_KIND_WEAPON_ATTACK || offer.GetCombatantId() != rt.ids[labelToren] {
 		t.Fatalf("Toren's attack = %v, want the reroll question of his weapon attack", held)
 	}
-	hold := w.secrets.id("reroll-hold", offer.GetHoldId(), caio)
+	hold := rt.secrets.id("reroll-hold", offer.GetHoldId(), rt.caio)
 	rt.ask(t, "the attack waits for the reroll")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
-		if got := rt.combatantOf(p, labelToren).GetHeldRollOffer(); got.GetHoldId() != hold || got.GetReroll().GetSourceKey() != feat || got.GetReroll().GetResource() != rerollPool || got.GetReroll().GetAtMost() != rerollAtMost || got.GetReroll().GetSourceName() != rerollFeatName || got.GetReroll().GetSides() != 20 {
+	s.holdReadersAudit(t, hold)
+	s.holdAnaAudit(t)
+	s.holdAnaAnswerAudit(t, hold)
+	rt.ask(t, "Ana tried to answer")
+	return hold
+}
+
+// holdReadersAudit checks that the master and Caio read the question with its rule.
+func (s *rerollScenario) holdReadersAudit(t *testing.T, hold string) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
+		if got := rt.combatantOf(p, labelToren).GetHeldRollOffer(); got.GetHoldId() != hold || got.GetReroll().GetSourceKey() != s.feat || got.GetReroll().GetResource() != rerollPool || got.GetReroll().GetAtMost() != rerollAtMost || got.GetReroll().GetSourceName() != rerollFeatName || got.GetReroll().GetSides() != 20 {
 			t.Errorf("%s reads %v on Toren, want the reroll question with its rule (the positive control)", who, got)
 		}
 		if got := rt.listHeld(p); len(got) != 1 || got[0].GetHoldId() != hold {
 			t.Errorf("%s lists %v, want Toren's question", who, got)
 		}
 	}
-	if got := rt.combatantOf(ana, labelToren).GetHeldRollOffer(); got != nil {
+}
+
+// holdAnaAudit checks that Ana reads and lists nothing of the question.
+func (s *rerollScenario) holdAnaAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	if got := rt.combatantOf(rt.ana, labelToren).GetHeldRollOffer(); got != nil {
 		t.Errorf("Ana reads %v on Toren, want nothing", got)
 	}
-	if got := rt.listHeld(ana); len(got) != 0 {
+	if got := rt.listHeld(rt.ana); len(got) != 0 {
 		t.Errorf("Ana lists %v, want nothing", got)
 	}
-	_, err := ana.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
-		CampaignId: w.campaign, HoldId: hold, IdempotencyKey: newKey(),
+}
+
+// holdAnaAnswerAudit checks that Ana's try at answering the question is not_found, without the id.
+func (s *rerollScenario) holdAnaAnswerAudit(t *testing.T, hold string) {
+	t.Helper()
+	rt := s.rt
+	_, err := rt.ana.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
+		CampaignId: rt.campaign, HoldId: hold, IdempotencyKey: newKey(),
 		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: true}},
 	}))
 	if connect.CodeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), hold) {
 		t.Errorf("Ana's answer = %v, want not_found without the id", err)
 	}
-	rt.ask(t, "Ana tried to answer")
+}
 
-	// 2. Caio rolls it again: the new d20 (16) hits, and the log tells everyone the rerolled face and its source.
+// rerollStep is step 2: Caio rolls it again: the new d20 (16) hits, and the log tells everyone the rerolled face and its
+// source. It returns the answer.
+func (s *rerollScenario) rerollStep(t *testing.T, hold string) *playv1.AnswerHeldRollResponse {
+	t.Helper()
+	rt := s.rt
+	w := rt.world
 	w.dice.ScriptFor(t, 20, 16)
-	res := must(caio.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
+	res := must(rt.caio.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
 		CampaignId: w.campaign, HoldId: hold, IdempotencyKey: newKey(),
 		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: true}},
 	})))
@@ -169,65 +189,116 @@ func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
 		t.Fatalf("Caio's answer = %v, want the 5 rolled again to 16 and a hit", res)
 	}
 	rt.ask(t, "the attack was rolled again")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
+	s.rerolledLogAudit(t)
+	s.rerolledLogAnaAudit(t)
+	return res
+}
+
+// rerolledLogAudit checks that the master and Caio read the d20 rolled again, with its source, in the log.
+func (s *rerollScenario) rerolledLogAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		lines := rt.attackLines(p, "Esqueleto")
-		if len(lines) != 1 || len(lines[0].GetAttackRoll().GetRerolled()) != 1 || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceKey() != feat || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceName() != rerollFeatName {
+		if len(lines) != 1 || len(lines[0].GetAttackRoll().GetRerolled()) != 1 || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceKey() != s.feat || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceName() != rerollFeatName {
 			t.Errorf("%s reads %v, want the d20 rolled again with its source in the log (the positive control)", who, lines)
 		}
 	}
-	for _, en := range rt.attackLines(ana, "Esqueleto") {
+}
+
+// rerolledLogAnaAudit checks that Ana reads nothing of the d20 rolled again.
+func (s *rerollScenario) rerolledLogAnaAudit(t *testing.T) {
+	t.Helper()
+	for _, en := range s.rt.attackLines(s.rt.ana, "Esqueleto") {
 		if len(en.GetAttackRoll().GetRerolled()) != 0 {
 			t.Errorf("Ana reads the d20 rolled again %v, want nothing of another player's roll", en.GetAttackRoll().GetRerolled())
 		}
 	}
+}
 
-	// 3. The smite against the skeleton and, a turn later, against the bandit: the dice show 1, the rule rolls every one
-	// of them again, the extra die too, whether it counts or not.
-	damage := func(target string, pending string) {
-		w.dice.ScriptFor(t, 4, 1, 3)
-		w.dice.ScriptFor(t, 8, 1, 1, 1, 6, 4, 2)
-		rt.damage(caio, pending, func(r *playv1.RollDamageRequest) {
-			r.ExtrasChosen = true
-			r.SelectedExtras = []*playv1.SelectedExtra{{Key: "divine-smite", SlotLevel: 1}}
-			r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true}
-		})
-		rt.ask(t, "the damage rolled again on "+target)
-	}
-	damage("the skeleton", res.GetAttack().GetPendingDamage().GetId())
-	rt.endTurn(caio)
+// smiteOn rolls the smite's damage of the pending attack on the target and asks the reads.
+func (s *rerollScenario) smiteOn(t *testing.T, target string, pending string) {
+	t.Helper()
+	rt := s.rt
+	rt.dice.ScriptFor(t, 4, 1, 3)
+	rt.dice.ScriptFor(t, 8, 1, 1, 1, 6, 4, 2)
+	rt.damage(rt.caio, pending, func(r *playv1.RollDamageRequest) {
+		r.ExtrasChosen = true
+		r.SelectedExtras = []*playv1.SelectedExtra{{Key: "divine-smite", SlotLevel: 1}}
+		r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true}
+	})
+	rt.ask(t, "the damage rolled again on "+target)
+}
+
+// smitesStep is step 3: the smite against the skeleton and, a turn later, against the bandit: the dice show 1, the rule rolls
+// every one of them again, the extra die too, whether it counts or not.
+func (s *rerollScenario) smitesStep(t *testing.T, res *playv1.AnswerHeldRollResponse) {
+	t.Helper()
+	rt := s.rt
+	s.smiteOn(t, "the skeleton", res.GetAttack().GetPendingDamage().GetId())
+	rt.endTurn(rt.caio)
 	rt.toTurn(labelToren)
-	strike := rt.mustAttack(caio, labelToren, dagger, "Bandido", []int32{18}, nil)
+	strike := rt.mustAttack(rt.caio, labelToren, dagger, "Bandido", []int32{18}, nil)
 	if strike.GetPendingDamage() == nil || strike.GetHeldRollOffer() != nil {
 		t.Fatalf("the attack on the bandit = %v, want a hit with no question: the 18 is above the limit", strike)
 	}
-	damage("the bandit", strike.GetPendingDamage().GetId())
-	rt.endTurn(caio)
-	// What the roller's player reads of the two damages is the same lines, the extra die among them, rolled again in both;
-	// only the master reads which one counted. Another player reads no part of either.
-	for _, p := range []*person{caio, m} {
+	s.smiteOn(t, "the bandit", strike.GetPendingDamage().GetId())
+	rt.endTurn(rt.caio)
+	s.smitePartsAudit(t)
+	s.smitePartsAnaAudit(t)
+}
+
+// smitePartsAudit checks what the roller's player and the master read of the two damages: the same lines, the extra die among
+// them, rolled again in both; only the master reads which one counted.
+func (s *rerollScenario) smitePartsAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for _, p := range []*person{rt.caio, rt.master} {
 		skeleton, bandit := rt.attackLines(p, "Esqueleto"), rt.attackLines(p, "Bandido")
 		if len(skeleton) != 1 || len(bandit) != 1 {
 			t.Fatalf("%s's log has %d lines for the skeleton and %d for the bandit, want one each", p.name, len(skeleton), len(bandit))
 		}
 		a, b := partLines(skeleton[0]), partLines(bandit[0])
-		if p == caio && (strings.ReplaceAll(strings.Join(a, "|"), " NOT-COUNTED", "") != strings.ReplaceAll(strings.Join(b, "|"), " NOT-COUNTED", "") || strings.Contains(strings.Join(a, "|")+strings.Join(b, "|"), "NOT-COUNTED") ||
-			!strings.Contains(strings.Join(a, "|"), "divine-smite-extra") || !strings.Contains(strings.Join(a, "|"), "@"+feat)) {
-			t.Errorf("Caio reads the parts %v for the skeleton and %v for the bandit, want the same lines and rerolled faces, every die counted, the extra die among them", a, b)
-		}
-		if p == m && (strings.Contains(strings.Join(a, "|"), "NOT-COUNTED") || !strings.Contains(strings.Join(b, "|"), "divine-smite-extra [") || !strings.Contains(strings.Join(b, "|"), "NOT-COUNTED")) {
-			t.Errorf("the master reads the parts %v for the skeleton and %v for the bandit, want the extra die counted against the skeleton alone", a, b)
-		}
+		s.smitePartsCaioAudit(t, p, a, b)
+		s.smitePartsMasterAudit(t, p, a, b)
 	}
+}
+
+// smitePartsCaioAudit checks the parts Caio reads for the skeleton (a) and the bandit (b).
+func (s *rerollScenario) smitePartsCaioAudit(t *testing.T, p *person, a, b []string) {
+	t.Helper()
+	if p == s.rt.caio && (strings.ReplaceAll(strings.Join(a, "|"), " NOT-COUNTED", "") != strings.ReplaceAll(strings.Join(b, "|"), " NOT-COUNTED", "") || strings.Contains(strings.Join(a, "|")+strings.Join(b, "|"), "NOT-COUNTED") ||
+		!strings.Contains(strings.Join(a, "|"), "divine-smite-extra") || !strings.Contains(strings.Join(a, "|"), "@"+s.feat)) {
+		t.Errorf("Caio reads the parts %v for the skeleton and %v for the bandit, want the same lines and rerolled faces, every die counted, the extra die among them", a, b)
+	}
+}
+
+// smitePartsMasterAudit checks the parts the master reads for the skeleton (a) and the bandit (b).
+func (s *rerollScenario) smitePartsMasterAudit(t *testing.T, p *person, a, b []string) {
+	t.Helper()
+	if p == s.rt.master && (strings.Contains(strings.Join(a, "|"), "NOT-COUNTED") || !strings.Contains(strings.Join(b, "|"), "divine-smite-extra [") || !strings.Contains(strings.Join(b, "|"), "NOT-COUNTED")) {
+		t.Errorf("the master reads the parts %v for the skeleton and %v for the bandit, want the extra die counted against the skeleton alone", a, b)
+	}
+}
+
+// smitePartsAnaAudit checks that Ana reads no part of either damage.
+func (s *rerollScenario) smitePartsAnaAudit(t *testing.T) {
+	t.Helper()
 	for _, target := range []string{"Esqueleto", "Bandido"} {
-		for _, en := range rt.attackLines(ana, target) {
+		for _, en := range s.rt.attackLines(s.rt.ana, target) {
 			if len(en.GetDamage().GetParts()) != 0 {
 				t.Errorf("Ana reads the parts %v of an attack on %s, want nothing of another player's damage", partLines(en), target)
 			}
 		}
 	}
+}
 
-	// 4. The master rolls a group check for Toren on a 4: the question is Caio's, the master answers for him once his own
-	// chance has passed, and nothing of it reaches Ana.
+// groupCheckStep is step 4: the master rolls a group check for Toren on a 4: the question is Caio's, the master answers for
+// him once his own chance has passed, and nothing of it reaches Ana.
+func (s *rerollScenario) groupCheckStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
 	view := must(m.contests.RequestGroupCheck(t.Context(), rq(&playv1.RequestGroupCheckRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), SkillKey: "skill:stealth", Dc: groupCheckDC,
 	}))).GetGroupCheck()
@@ -260,26 +331,48 @@ func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
 	if got := rt.listHeld(caio); len(got) != 0 {
 		t.Errorf("Caio lists %v after the answer, want nothing", got)
 	}
+}
 
-	// 5. The master retires the feat: the roller's sheet keeps it, the roll still lists its key, and nobody is told its name
-	// any more (RN-23), not the roller and not the master.
-	must(m.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: feat})))
+// retireStep is step 5: the master retires the feat: the roller's sheet keeps it, the roll still lists its key, and nobody is
+// told its name any more (RN-23), not the roller and not the master.
+func (s *rerollScenario) retireStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	must(rt.master.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: rt.campaign, Key: s.feat})))
 	rt.ask(t, "the feat was retired")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		lines := rt.attackLines(p, "Esqueleto")
-		if len(lines) != 1 || len(lines[0].GetAttackRoll().GetRerolled()) != 1 || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceKey() != feat || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceName() != "" {
+		if len(lines) != 1 || len(lines[0].GetAttackRoll().GetRerolled()) != 1 || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceKey() != s.feat || lines[0].GetAttackRoll().GetRerolled()[0].GetSourceName() != "" {
 			t.Errorf("%s reads %v after the feat was retired, want the key kept and no name", who, lines)
 		}
 	}
+}
 
-	// 6. The retired feat still serves the sheet that has it: a new low attack asks the question with the key and no name, to
-	// the roller and to the master, and not at all to Ana.
+// retiredStep is step 6: the retired feat still serves the sheet that has it: a new low attack asks the question with the key
+// and no name, to the roller and to the master, and not at all to Ana.
+func (s *rerollScenario) retiredStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
 	rt.toTurn(labelToren)
-	again := rt.mustAttack(caio, labelToren, dagger, "Lobo", []int32{rerollHeldFace}, nil).GetHeldRollOffer()
+	again := rt.mustAttack(rt.caio, labelToren, dagger, "Lobo", []int32{rerollHeldFace}, nil).GetHeldRollOffer()
 	rt.ask(t, "the retired feat asks its question")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
+	s.retiredReadersAudit(t, again)
+	if got := rt.combatantOf(rt.ana, labelToren).GetHeldRollOffer(); got != nil {
+		t.Errorf("Ana reads %v on Toren, want nothing", got)
+	}
+	must(rt.caio.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
+		CampaignId: rt.campaign, HoldId: again.GetHoldId(), IdempotencyKey: newKey(),
+		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: false}},
+	})))
+}
+
+// retiredReadersAudit checks that the master and Caio read the question of the retired feat with its key and no name.
+func (s *rerollScenario) retiredReadersAudit(t *testing.T, again *playv1.HeldRollOffer) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		got := rt.combatantOf(p, labelToren).GetHeldRollOffer().GetReroll()
-		if again == nil || got.GetSourceKey() != feat || got.GetSourceName() != "" || got.GetSides() != 20 {
+		if again == nil || got.GetSourceKey() != s.feat || got.GetSourceName() != "" || got.GetSides() != 20 {
 			t.Errorf("%s reads the question %v of the retired feat, want its key, no name and a d20", who, got)
 		}
 		for _, o := range rt.listHeld(p) {
@@ -288,51 +381,100 @@ func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
 			}
 		}
 	}
-	if got := rt.combatantOf(ana, labelToren).GetHeldRollOffer(); got != nil {
-		t.Errorf("Ana reads %v on Toren, want nothing", got)
-	}
-	must(caio.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
-		CampaignId: w.campaign, HoldId: again.GetHoldId(), IdempotencyKey: newKey(),
-		Answer: &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: false}},
-	})))
+}
 
-	// The end: the stream told the master and the roller of the steps, and carried no question to Ana.
+// endStep is the end: the stream told the master and the roller of the steps, and carried no question to Ana.
+func (s *rerollScenario) endStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	w, m := rt.world, rt.master
 	must(m.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey()})))
 	must(m.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
-	for p, sw := range watchers {
+	for p, sw := range s.watchers {
 		select {
 		case <-sw.done:
 		case <-time.After(30 * time.Second):
 			t.Fatalf("%s's stream did not end with the session", p.name)
 		}
-		var hints int
-		for _, ev := range sw.events {
-			body, err := protojson.Marshal(ev)
-			if err != nil {
-				t.Fatalf("marshal an event: %v", err)
-			}
-			if eventCase(ev) == "held_rolls_changed" {
-				hints++
-			}
-			r := reply{status: 200, body: body, msg: ev}
-			rt.got.keep(p, r)
-			if p == m {
-				continue
-			}
-			for _, f := range w.inspect(p, r, nil) {
-				t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
-			}
+		hints := s.streamAudit(t, p, sw)
+		s.hintsAudit(t, p, hints)
+	}
+}
+
+// streamAudit keeps the events of p's stream, checks that every player but the master reads no leak in them and returns how
+// many hints of the held rolls p's stream heard.
+func (s *rerollScenario) streamAudit(t *testing.T, p *person, sw *streamWatcher) int {
+	t.Helper()
+	rt := s.rt
+	var hints int
+	for _, ev := range sw.events {
+		body, err := protojson.Marshal(ev)
+		if err != nil {
+			t.Fatalf("marshal an event: %v", err)
 		}
-		switch p {
-		case ana:
-			if hints != 0 {
-				t.Errorf("Ana's stream heard %d hints of the held rolls, want none: none was hers", hints)
-			}
-		case caio, m:
-			if hints == 0 {
-				t.Errorf("%s's stream heard no hint of the held rolls, want one (the positive control)", p.name)
-			}
+		if eventCase(ev) == "held_rolls_changed" {
+			hints++
+		}
+		r := reply{status: 200, body: body, msg: ev}
+		rt.got.keep(p, r)
+		if p == rt.master {
+			continue
+		}
+		for _, f := range rt.inspect(p, r, nil) {
+			t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
 		}
 	}
+	return hints
+}
+
+// hintsAudit checks that Ana's stream heard no hint of the held rolls and that the roller's and the master's heard one.
+func (s *rerollScenario) hintsAudit(t *testing.T, p *person, hints int) {
+	t.Helper()
+	switch p {
+	case s.rt.ana:
+		if hints != 0 {
+			t.Errorf("Ana's stream heard %d hints of the held rolls, want none: none was hers", hints)
+		}
+	case s.rt.caio, s.rt.master:
+		if hints == 0 {
+			t.Errorf("%s's stream heard no hint of the held rolls, want one (the positive control)", p.name)
+		}
+	}
+}
+
+func TestRerollQuestionsReachOnlyWhoMayReadThem(t *testing.T) {
+	var s rerollScenario
+	s.rt = newRollsTableOf(t, true, true, func(rt *rollsTable) { s.feat = rt.rerollFeat() })
+	rt := s.rt
+	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
+	rt.buildRows()
+	rt.rows = append(rt.rows,
+		read{
+			procedure: playv1connect.ResourceServiceListHeldRollsProcedure, allow: members,
+			req: func(w *world) proto.Message { return &playv1.ListHeldRollsRequest{CampaignId: w.campaign} },
+		},
+		read{
+			procedure: playv1connect.ResourceServiceGetOutsideInspirationProcedure, allow: members,
+			why: "a player reads the die of their own character; the master reads every die held",
+			req: func(w *world) proto.Message { return &playv1.GetOutsideInspirationRequest{CampaignId: w.campaign} },
+		},
+	)
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the table: %v", r)
+		}
+	}()
+	s.addCanaries()
+	s.watchers = map[*person]*streamWatcher{m: w.watchStream(m), ana: w.watchStream(ana), caio: w.watchStream(caio)}
+	rt.toTurn(labelToren)
+	rt.ask(t, "the combat begins")
+
+	hold := s.holdStep(t)
+	res := s.rerollStep(t, hold)
+	s.smitesStep(t, res)
+	s.groupCheckStep(t)
+	s.retireStep(t)
+	s.retiredStep(t)
+	s.endStep(t)
 	t.Run("canaries are reachable", func(t *testing.T) { checkCanariesAreReachable(t, w, rt.got) })
 }

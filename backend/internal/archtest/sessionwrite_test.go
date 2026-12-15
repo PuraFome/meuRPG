@@ -449,6 +449,19 @@ func hasWithTx(e ast.Expr) bool {
 // field F that is an interface declared in the package or a type of another package, a call recv.F.M(...) with M the name
 // of the method itself is renamed to a name nothing declares.
 func dropDelegations(files []sessionFile) {
+	ifaces := declaredInterfaces(files)
+	embedded := embeddedFields(files, ifaces)
+	for _, f := range files {
+		for _, decl := range f.ast.Decls {
+			if d, ok := decl.(*ast.FuncDecl); ok {
+				renameDelegationsIn(d, embedded)
+			}
+		}
+	}
+}
+
+// declaredInterfaces maps each type name declared in the files to whether it is an interface.
+func declaredInterfaces(files []sessionFile) map[string]bool {
 	ifaces := map[string]bool{}
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
@@ -462,83 +475,103 @@ func dropDelegations(files []sessionFile) {
 			}
 		}
 	}
-	// embedded[T][F]: T embeds F, which is an interface of the package or a type of another package.
+	return ifaces
+}
+
+// embeddedFields returns embedded[T][F]: T embeds F, which is an interface of the package or a type of another package.
+func embeddedFields(files []sessionFile, ifaces map[string]bool) map[string]map[string]bool {
 	embedded := map[string]map[string]bool{}
 	for _, f := range files {
 		for _, decl := range f.ast.Decls {
-			gd, ok := decl.(*ast.GenDecl)
-			if !ok {
-				continue
-			}
-			for _, spec := range gd.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok {
-					continue
-				}
-				st, ok := ts.Type.(*ast.StructType)
-				if !ok {
-					continue
-				}
-				for _, fld := range st.Fields.List {
-					if len(fld.Names) != 0 {
-						continue
-					}
-					t := fld.Type
-					if star, ok := t.(*ast.StarExpr); ok {
-						t = star.X
-					}
-					name, foreign := "", false
-					switch x := t.(type) {
-					case *ast.Ident:
-						name = x.Name
-					case *ast.SelectorExpr:
-						name, foreign = x.Sel.Name, true
-					}
-					if name != "" && (foreign || ifaces[name]) {
-						if embedded[ts.Name.Name] == nil {
-							embedded[ts.Name.Name] = map[string]bool{}
-						}
-						embedded[ts.Name.Name][name] = true
-					}
-				}
+			if gd, ok := decl.(*ast.GenDecl); ok {
+				recordEmbeddedIn(embedded, ifaces, gd)
 			}
 		}
 	}
-	for _, f := range files {
-		for _, decl := range f.ast.Decls {
-			d, ok := decl.(*ast.FuncDecl)
-			if !ok || d.Body == nil || d.Recv == nil || len(d.Recv.List) != 1 || len(d.Recv.List[0].Names) != 1 {
-				continue
+	return embedded
+}
+
+// recordEmbeddedIn records the embedded fields of the struct types the declaration gd declares.
+func recordEmbeddedIn(embedded map[string]map[string]bool, ifaces map[string]bool, gd *ast.GenDecl) {
+	for _, spec := range gd.Specs {
+		ts, ok := spec.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+		st, ok := ts.Type.(*ast.StructType)
+		if !ok {
+			continue
+		}
+		recordEmbedded(embedded, ifaces, ts.Name.Name, st)
+	}
+}
+
+// recordEmbedded adds to embedded the fields that the struct st (the type typeName) embeds and that count.
+func recordEmbedded(embedded map[string]map[string]bool, ifaces map[string]bool, typeName string, st *ast.StructType) {
+	for _, fld := range st.Fields.List {
+		if len(fld.Names) != 0 {
+			continue
+		}
+		name, foreign := embeddedFieldName(fld)
+		if name != "" && (foreign || ifaces[name]) {
+			if embedded[typeName] == nil {
+				embedded[typeName] = map[string]bool{}
 			}
-			recvType := d.Recv.List[0].Type
-			if star, ok := recvType.(*ast.StarExpr); ok {
-				recvType = star.X
-			}
-			tid, ok := recvType.(*ast.Ident)
-			if !ok {
-				continue
-			}
-			recv := d.Recv.List[0].Names[0].Name
-			ast.Inspect(d.Body, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				m, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok || m.Sel.Name != d.Name.Name {
-					return true
-				}
-				fld, ok := m.X.(*ast.SelectorExpr)
-				if !ok || !embedded[tid.Name][fld.Sel.Name] {
-					return true
-				}
-				if id, ok := fld.X.(*ast.Ident); ok && id.Name == recv {
-					call.Fun = ast.NewIdent("forwarded")
-				}
-				return true
-			})
+			embedded[typeName][name] = true
 		}
 	}
+}
+
+// embeddedFieldName is the name of an embedded field's type, and whether it comes from another package.
+func embeddedFieldName(fld *ast.Field) (name string, foreign bool) {
+	t := fld.Type
+	if star, ok := t.(*ast.StarExpr); ok {
+		t = star.X
+	}
+	switch x := t.(type) {
+	case *ast.Ident:
+		name = x.Name
+	case *ast.SelectorExpr:
+		name, foreign = x.Sel.Name, true
+	}
+	return name, foreign
+}
+
+// renameDelegationsIn renames, in the body of the method d, the calls recv.F.M(...) that forward to an embedded field.
+func renameDelegationsIn(d *ast.FuncDecl, embedded map[string]map[string]bool) {
+	if d.Body == nil || d.Recv == nil || len(d.Recv.List) != 1 || len(d.Recv.List[0].Names) != 1 {
+		return
+	}
+	recvType := d.Recv.List[0].Type
+	if star, ok := recvType.(*ast.StarExpr); ok {
+		recvType = star.X
+	}
+	tid, ok := recvType.(*ast.Ident)
+	if !ok {
+		return
+	}
+	recv := d.Recv.List[0].Names[0].Name
+	ast.Inspect(d.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if ok && isDelegation(call, d.Name.Name, recv, embedded[tid.Name]) {
+			call.Fun = ast.NewIdent("forwarded")
+		}
+		return true
+	})
+}
+
+// isDelegation reports whether call is recv.F.method(...) with F one of the embedded fields.
+func isDelegation(call *ast.CallExpr, method, recv string, embedded map[string]bool) bool {
+	m, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || m.Sel.Name != method {
+		return false
+	}
+	fld, ok := m.X.(*ast.SelectorExpr)
+	if !ok || !embedded[fld.Sel.Name] {
+		return false
+	}
+	id, ok := fld.X.(*ast.Ident)
+	return ok && id.Name == recv
 }
 
 // callName is the name a call is made by: f(...) or x.f(...).
