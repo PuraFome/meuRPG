@@ -384,7 +384,7 @@ func TestCombatWriteRacingEndGameSessionIsConsistentWhicheverWins(t *testing.T) 
 	}
 }
 
-// A write only the master hears of stores one number, and the master's events carry that number.
+// A combatant's hide stores one hint number, and every event the master hears of it carries that number.
 func TestAHiddenWriteNumbersTheMastersEventsWithTheStoredNumber(t *testing.T) {
 	t.Parallel()
 	x := newCoreFixture(t)
