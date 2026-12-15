@@ -104,22 +104,19 @@ func (rt *rollsTable) shotFeat() string {
 	return entry.GetKey()
 }
 
-func TestRollMinimumReachesOnlyWhoMayReadIt(t *testing.T) {
-	var feat, shotFeat, contestFeat, initiativeFeat, saveFeat string
-	rt := newRollsTableOf(t, true, true, func(rt *rollsTable) {
-		feat, shotFeat = rt.minimumFeat(), rt.shotFeat()
-		contestFeat = rt.gift(&rt.toren, nameContestFeat, "check", "16")
-		initiativeFeat = rt.gift(&rt.pens, nameInitiativeFeat, "check", "18")
-		saveFeat = rt.gift(&rt.pens, nameSaveFeat, "save", "15")
-	})
-	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
-	rt.buildRows()
-	defer func() {
-		if r := recover(); r != nil {
-			t.Fatalf("the table: %v", r)
-		}
-	}()
-	w.secrets.add(&canary{needle: feat, kind: kindMinimumSrc, readers: names([]*person{caio})})
+// minimumScenario is what the steps of TestRollMinimumReachesOnlyWhoMayReadIt share: the table, the keys of the five feats and
+// the streams watched from the first turn.
+type minimumScenario struct {
+	rt                                                    *rollsTable
+	feat, shotFeat, contestFeat, initiativeFeat, saveFeat string
+	watchers                                              map[*person]*streamWatcher
+}
+
+// addCanaries registers the needles of the feats' keys and names and of the numbers the minimums counted.
+func (s *minimumScenario) addCanaries() {
+	rt := s.rt
+	w, ana, caio := rt.world, rt.ana, rt.caio
+	w.secrets.add(&canary{needle: s.feat, kind: kindMinimumSrc, readers: names([]*person{caio})})
 	for _, n := range []struct {
 		needle string
 		reader *person
@@ -128,68 +125,95 @@ func TestRollMinimumReachesOnlyWhoMayReadIt(t *testing.T) {
 	}
 	w.secrets.add(&canary{needle: "12", kind: kindMinimumD20, numeric: true, value: minimumAttack, fields: []string{"treated_as"}, readers: names([]*person{caio})})
 	w.secrets.add(&canary{needle: "7", kind: kindMinimumDamage, numeric: true, value: minimumDamage, fields: []string{"counted_as"}, readers: names([]*person{caio})})
-	w.secrets.add(&canary{needle: shotFeat, kind: kindMinimumShotSrc, readers: names([]*person{ana})})
+	w.secrets.add(&canary{needle: s.shotFeat, kind: kindMinimumShotSrc, readers: names([]*person{ana})})
 	w.secrets.add(&canary{needle: "6", kind: kindMinimumShot, numeric: true, value: minimumShot, fields: []string{"counted_as"}, readers: names([]*person{ana})})
 	for _, label := range []string{labelToren, labelPens, "Esqueleto", "Arbusto", "Bandido", "Lobo"} {
 		w.secrets.id("minimum-combatant", rt.ids[label], ana, caio)
 	}
-	w.secrets.add(&canary{needle: contestFeat, kind: kindContestSrc, readers: names([]*person{caio})})
+	w.secrets.add(&canary{needle: s.contestFeat, kind: kindContestSrc, readers: names([]*person{caio})})
 	w.secrets.add(&canary{needle: "16", kind: kindContestD20, numeric: true, value: minimumContest, fields: []string{"treated_as"}, readers: names([]*person{caio})})
-	w.secrets.add(&canary{needle: initiativeFeat, kind: kindInitiativeSrc, readers: names([]*person{ana})})
+	w.secrets.add(&canary{needle: s.initiativeFeat, kind: kindInitiativeSrc, readers: names([]*person{ana})})
 	w.secrets.add(&canary{needle: "18", kind: kindInitiativeD20, numeric: true, value: minimumInitiative, fields: []string{"treated_as"}, readers: names([]*person{ana})})
-	w.secrets.add(&canary{needle: saveFeat, kind: kindSaveSrc, readers: names([]*person{ana})})
+	w.secrets.add(&canary{needle: s.saveFeat, kind: kindSaveSrc, readers: names([]*person{ana})})
 	w.secrets.add(&canary{needle: "15", kind: kindSaveD20, numeric: true, value: minimumSave, fields: []string{"treated_as"}, readers: names([]*person{ana})})
-	rt.rows = append(rt.rows, read{
-		procedure: playv1connect.ContestServiceGetContestStateProcedure, allow: members,
-		req: func(w *world) proto.Message {
-			return &playv1.GetContestStateRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}
-		},
-	})
-	watchers := map[*person]*streamWatcher{m: w.watchStream(m), ana: w.watchStream(ana), caio: w.watchStream(caio)}
-	rt.toTurn(labelToren)
-	rt.ask(t, "the combat begins")
+}
 
-	// 0. Pensantus's initiative d20 shows a 10 and counts as 18: the master's and his player's; Caio reads none of it.
-	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
+// initiativeStep is step 0: Pensantus's initiative d20 shows a 10 and counts as 18: the master's and his player's; Caio reads
+// none of it.
+func (s *minimumScenario) initiativeStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Ana": rt.ana} {
 		c := rt.combatantOf(p, labelPens)
-		if c.GetInitiativeTreatedAs() != minimumInitiative || c.GetInitiativeTreatedAsSource() != initiativeFeat || c.GetInitiativeTreatedAsSourceName() != nameInitiativeFeat {
+		if c.GetInitiativeTreatedAs() != minimumInitiative || c.GetInitiativeTreatedAsSource() != s.initiativeFeat || c.GetInitiativeTreatedAsSourceName() != nameInitiativeFeat {
 			t.Errorf("%s reads Pensantus's initiative counted as %d by %q, want %d by the feat (the positive control)", who, c.GetInitiativeTreatedAs(), c.GetInitiativeTreatedAsSource(), minimumInitiative)
 		}
 	}
-	if c := rt.combatantOf(caio, labelPens); c.InitiativeTreatedAs != nil || c.GetInitiativeTreatedAsSource() != "" || c.GetInitiativeTreatedAsSourceName() != "" {
+	if c := rt.combatantOf(rt.caio, labelPens); c.InitiativeTreatedAs != nil || c.GetInitiativeTreatedAsSource() != "" || c.GetInitiativeTreatedAsSourceName() != "" {
 		t.Errorf("Caio reads Pensantus's initiative counted as %d by %q, want nothing of another player's roll", c.GetInitiativeTreatedAs(), c.GetInitiativeTreatedAsSource())
 	}
+}
 
-	// 1. Toren's attack shows a 2, which counts as 12 and hits the skeleton: the d20 counted is the roller's and the master's.
-	hit := rt.mustAttack(caio, labelToren, dagger, "Esqueleto", []int32{2}, nil)
+// attackStep is step 1: Toren's attack shows a 2, which counts as 12 and hits the skeleton: the d20 counted is the roller's
+// and the master's. It returns the attack's answer.
+func (s *minimumScenario) attackStep(t *testing.T) *playv1.RollAttackResponse {
+	t.Helper()
+	rt := s.rt
+	hit := rt.mustAttack(rt.caio, labelToren, dagger, "Esqueleto", []int32{2}, nil)
 	roll := hit.GetRoll().GetD20()
-	if hit.GetPendingDamage() == nil || roll.GetTreatedAs() != minimumAttack || roll.GetTreatedAsSource() != feat || roll.GetTreatedAsSourceName() != nameAttackFeat {
+	if hit.GetPendingDamage() == nil || roll.GetTreatedAs() != minimumAttack || roll.GetTreatedAsSource() != s.feat || roll.GetTreatedAsSourceName() != nameAttackFeat {
 		t.Fatalf("Toren's attack = %v, want the 2 counted as %d by the feat, and a hit", hit.GetRoll(), minimumAttack)
 	}
 	rt.ask(t, "the attack counted the minimum")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
+	s.attackLogAudit(t)
+	s.attackLogAnaAudit(t)
+	return hit
+}
+
+// attackLogAudit checks that the master and Caio read the d20 counted, with its source, in the log.
+func (s *minimumScenario) attackLogAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		lines := rt.attackLines(p, "Esqueleto")
-		if len(lines) != 1 || lines[0].GetAttackRoll().GetTreatedAs() != minimumAttack || lines[0].GetAttackRoll().GetTreatedAsSource() != feat || lines[0].GetAttackRoll().GetTreatedAsSourceName() != nameAttackFeat {
+		if len(lines) != 1 || lines[0].GetAttackRoll().GetTreatedAs() != minimumAttack || lines[0].GetAttackRoll().GetTreatedAsSource() != s.feat || lines[0].GetAttackRoll().GetTreatedAsSourceName() != nameAttackFeat {
 			t.Errorf("%s reads %v, want the d20 counted as %d by the feat in the log (the positive control)", who, lines, minimumAttack)
 		}
 	}
-	for _, en := range rt.attackLines(ana, "Esqueleto") {
+}
+
+// attackLogAnaAudit checks that Ana reads nothing of the d20 counted.
+func (s *minimumScenario) attackLogAnaAudit(t *testing.T) {
+	t.Helper()
+	for _, en := range s.rt.attackLines(s.rt.ana, "Esqueleto") {
 		if en.GetAttackRoll() != nil && (en.GetAttackRoll().TreatedAs != nil || en.GetAttackRoll().GetTreatedAsSource() != "" || en.GetAttackRoll().GetTreatedAsSourceName() != "") {
 			t.Errorf("Ana reads the d20 counted as %v by %q, want nothing of another player's roll", en.GetAttackRoll().GetTreatedAs(), en.GetAttackRoll().GetTreatedAsSource())
 		}
 	}
+}
 
-	// 2. The damage is a Divine Smite: the weapon's d4 shows a 1 and counts as its highest face, the smite's d8 dice and the
-	// extra die (against an undead, so it counts) show 1 and count as the minimum.
-	w.dice.ScriptFor(t, 4, 1)
-	w.dice.ScriptFor(t, 8, 1, 1, 1)
-	rt.damage(caio, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
+// smiteStep is step 2: the damage is a Divine Smite: the weapon's d4 shows a 1 and counts as its highest face, the smite's d8
+// dice and the extra die (against an undead, so it counts) show 1 and count as the minimum.
+func (s *minimumScenario) smiteStep(t *testing.T, hit *playv1.RollAttackResponse) {
+	t.Helper()
+	rt := s.rt
+	rt.dice.ScriptFor(t, 4, 1)
+	rt.dice.ScriptFor(t, 8, 1, 1, 1)
+	rt.damage(rt.caio, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
 		r.ExtrasChosen = true
 		r.SelectedExtras = []*playv1.SelectedExtra{{Key: "divine-smite", SlotLevel: 1}}
 		r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true}
 	})
 	rt.ask(t, "the damage counted the minimum")
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
+	s.smiteLogAudit(t)
+	s.smiteLogAnaAudit(t)
+}
+
+// smiteLogAudit checks that the master and Caio read the smite's dice counted, with their source, in the log.
+func (s *minimumScenario) smiteLogAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
 		lines := rt.attackLines(p, "Esqueleto")
 		var smite *playv1.DamagePartRoll
 		if len(lines) == 1 {
@@ -199,32 +223,49 @@ func TestRollMinimumReachesOnlyWhoMayReadIt(t *testing.T) {
 				}
 			}
 		}
-		if smite == nil || len(smite.GetCountedDice()) != 2 || smite.GetCountedDice()[0].GetCountedAs() != minimumDamage || smite.GetCountedDice()[0].GetSourceKey() != feat || smite.GetCountedDice()[0].GetSourceName() != nameAttackFeat {
+		if smite == nil || len(smite.GetCountedDice()) != 2 || smite.GetCountedDice()[0].GetCountedAs() != minimumDamage || smite.GetCountedDice()[0].GetSourceKey() != s.feat || smite.GetCountedDice()[0].GetSourceName() != nameAttackFeat {
 			t.Errorf("%s reads the smite %v, want its dice counted as %d by the feat in the log (the positive control)", who, smite, minimumDamage)
 		}
 	}
-	for _, en := range rt.attackLines(ana, "Esqueleto") {
+}
+
+// smiteLogAnaAudit checks that Ana reads no part of the damage.
+func (s *minimumScenario) smiteLogAnaAudit(t *testing.T) {
+	t.Helper()
+	for _, en := range s.rt.attackLines(s.rt.ana, "Esqueleto") {
 		if len(en.GetDamage().GetParts()) != 0 {
 			t.Errorf("Ana reads the parts %v, want nothing of another player's damage", partLines(en))
 		}
 	}
+}
 
-	// 3. Pensantus's shortbow has no parts: the d6 shows a 1 and counts as 6. The plain roll's counted die is Ana's (the roller)
-	// and the master's, in the answer, the pending damage and the log; Caio reads none of it.
-	rt.endTurn(caio)
+// shotStep is step 3: Pensantus's shortbow has no parts: the d6 shows a 1 and counts as 6. The plain roll's counted die is
+// Ana's (the roller) and the master's, in the answer, the pending damage and the log; Caio reads none of it.
+func (s *minimumScenario) shotStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	rt.endTurn(rt.caio)
 	rt.toTurn(labelPens)
-	shot := rt.mustAttack(ana, labelPens, shortbow, "Bandido", []int32{15, 15}, nil)
+	shot := rt.mustAttack(rt.ana, labelPens, shortbow, "Bandido", []int32{15, 15}, nil)
 	if shot.GetPendingDamage() == nil {
 		t.Fatalf("Pensantus's shot = %v, want a hit", shot.GetRoll())
 	}
-	w.dice.ScriptFor(t, 6, 1)
-	dealt := rt.damage(ana, shot.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true} }).GetPendingDamage()
+	rt.dice.ScriptFor(t, 6, 1)
+	dealt := rt.damage(rt.ana, shot.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true} }).GetPendingDamage()
 	counted := dealt.GetRoll().GetCountedDice()
-	if len(counted) != 1 || counted[0].GetCountedAs() != minimumShot || counted[0].GetSourceKey() != shotFeat || counted[0].GetSourceName() != nameShotFeat {
+	if len(counted) != 1 || counted[0].GetCountedAs() != minimumShot || counted[0].GetSourceKey() != s.shotFeat || counted[0].GetSourceName() != nameShotFeat {
 		t.Fatalf("Ana's damage = %v, want the 1 counted as %d by her feat", dealt.GetRoll(), minimumShot)
 	}
 	rt.ask(t, "the shot counted the minimum")
-	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
+	s.shotLogAudit(t)
+	s.shotLogCaioAudit(t)
+}
+
+// shotLogAudit checks that the master and Ana read the shot's counted die, with its source, in the log.
+func (s *minimumScenario) shotLogAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Ana": rt.ana} {
 		lines := rt.attackLines(p, "Bandido")
 		var roll *playv1.DiceRoll
 		for _, en := range lines {
@@ -232,131 +273,224 @@ func TestRollMinimumReachesOnlyWhoMayReadIt(t *testing.T) {
 				roll = en.GetDamage().GetRoll()
 			}
 		}
-		if roll == nil || len(roll.GetCountedDice()) != 1 || roll.GetCountedDice()[0].GetSourceKey() != shotFeat || roll.GetCountedDice()[0].GetSourceName() != nameShotFeat {
+		if roll == nil || len(roll.GetCountedDice()) != 1 || roll.GetCountedDice()[0].GetSourceKey() != s.shotFeat || roll.GetCountedDice()[0].GetSourceName() != nameShotFeat {
 			t.Errorf("%s reads the shot's roll %v, want the counted die with its source in the log (the positive control)", who, roll)
 		}
 	}
-	for _, en := range rt.attackLines(caio, "Bandido") {
+}
+
+// shotLogCaioAudit checks that Caio reads no counted die of the shot.
+func (s *minimumScenario) shotLogCaioAudit(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	for _, en := range rt.attackLines(rt.caio, "Bandido") {
 		if en.GetActorId() == rt.ids[labelPens] && len(en.GetDamage().GetRoll().GetCountedDice()) != 0 {
 			t.Errorf("Caio reads the counted dice %v of another player's shot, want none", en.GetDamage().GetRoll().GetCountedDice())
 		}
 	}
+}
 
-	// 4. The master fires a trap at Pensantus: the d20 of his saving throw shows a 2 and counts as 15. The save is his player's and
-	// the master's, in the log; Caio reads the outcome alone.
+// trapSave is the save of Pensantus in the trap line of the log, as p reads it.
+func (s *minimumScenario) trapSave(p *person) *playv1.TrapSaveRoll {
+	var save *playv1.TrapSaveRoll
+	for _, r := range s.rt.logOf(p).GetRounds() {
+		for _, en := range r.GetEntries() {
+			for _, c := range en.GetTrap().GetCaught() {
+				if c.GetTargetLabel() == labelPens {
+					save = c.GetSave()
+				}
+			}
+		}
+	}
+	return save
+}
+
+// trapStep is step 4: the master fires a trap at Pensantus: the d20 of his saving throw shows a 2 and counts as 15. The save is
+// his player's and the master's, in the log; Caio reads the outcome alone.
+func (s *minimumScenario) trapStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	w, m := rt.world, rt.master
 	trap := rt.point(rt.fogMap, mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, "Fosso", "Um fosso.", 10, 12, func(r *mapsv1.CreateMapPointRequest) { r.Trap = rt.trapSpec() })
 	w.dice.ScriptFor(t, 20, 2)
 	must(m.play.FireTrap(t.Context(), rq(&playv1.FireTrapRequest{
 		CampaignId: w.campaign, MapId: w.fogMap, PointId: trap.GetId(), TargetIds: []string{rt.ids[labelPens]}, IdempotencyKey: newKey(),
 	})))
 	rt.ask(t, "the trap save counted the minimum")
-	trapSave := func(p *person) *playv1.TrapSaveRoll {
-		var save *playv1.TrapSaveRoll
-		for _, r := range rt.logOf(p).GetRounds() {
-			for _, en := range r.GetEntries() {
-				for _, c := range en.GetTrap().GetCaught() {
-					if c.GetTargetLabel() == labelPens {
-						save = c.GetSave()
-					}
-				}
-			}
-		}
-		return save
-	}
-	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
-		if roll := trapSave(p).GetRoll(); roll.GetTreatedAs() != minimumSave || roll.GetTreatedAsSource() != saveFeat || roll.GetTreatedAsSourceName() != nameSaveFeat {
-			t.Errorf("%s reads the save %v, want the 2 counted as %d by the feat (the positive control)", who, trapSave(p), minimumSave)
+	for who, p := range map[string]*person{"the master": m, "Ana": rt.ana} {
+		if roll := s.trapSave(p).GetRoll(); roll.GetTreatedAs() != minimumSave || roll.GetTreatedAsSource() != s.saveFeat || roll.GetTreatedAsSourceName() != nameSaveFeat {
+			t.Errorf("%s reads the save %v, want the 2 counted as %d by the feat (the positive control)", who, s.trapSave(p), minimumSave)
 		}
 	}
-	if save := trapSave(caio); save == nil || save.GetRoll() != nil {
+	if save := s.trapSave(rt.caio); save == nil || save.GetRoll() != nil {
 		t.Errorf("Caio reads the save %v, want the outcome alone", save)
 	}
+}
 
-	// 5. Toren grapples Pensantus on the next round: the Athletics d20 of the grappler shows a 2 and counts as 16, and Pensantus's
-	// shows a 1 and counts as 18 (the same table minimum as his initiative). Each is its roller's and the master's: the other
-	// player is a party to the contest and reads the outcome, and none of the dice.
+// grappleFaces is a check of one face of the d20.
+func grappleFaces(f int32) *playv1.CheckRollInput {
+	return &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_D20Faces{D20Faces: &playv1.D20Faces{Faces: []int32{f}}}}
+}
+
+// contestOf is the contest of the id in the state of the contests as p reads it, or nil.
+func (s *minimumScenario) contestOf(t *testing.T, p *person, id string) *playv1.ContestView {
+	t.Helper()
+	w := s.rt.world
+	for _, c := range must(p.contests.GetContestState(t.Context(), rq(&playv1.GetContestStateRequest{CampaignId: w.campaign, EncounterId: s.rt.encounter.GetId()}))).GetContests() {
+		if c.GetId() == id {
+			return c
+		}
+	}
+	return nil
+}
+
+// contestStep is step 5: Toren grapples Pensantus on the next round: the Athletics d20 of the grappler shows a 2 and counts as
+// 16, and Pensantus's shows a 1 and counts as 18 (the same table minimum as his initiative). Each is its roller's and the
+// master's: the other player is a party to the contest and reads the outcome, and none of the dice. It returns the contest's id.
+func (s *minimumScenario) contestStep(t *testing.T) string {
+	t.Helper()
+	rt := s.rt
+	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
 	rt.endTurn(ana)
 	rt.toTurn(labelToren)
 	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[labelPens], IdempotencyKey: newKey(), Col: 4, Row: 4, Forced: true})))
-	faces := func(f int32) *playv1.CheckRollInput {
-		return &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_D20Faces{D20Faces: &playv1.D20Faces{Faces: []int32{f}}}}
-	}
 	started := must(caio.contests.StartContest(t.Context(), rq(&playv1.StartContestRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), InitiatorId: rt.ids[labelToren], TargetId: rt.ids[labelPens],
-		Purpose: playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, Roll: faces(2),
+		Purpose: playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, Roll: grappleFaces(2),
 	}))).GetContest()
-	if roll := started.GetInitiatorRoll(); roll.GetTreatedAs() != minimumContest || roll.GetTreatedAsSource() != contestFeat || roll.GetTreatedAsSourceName() != nameContestFeat {
+	if roll := started.GetInitiatorRoll(); roll.GetTreatedAs() != minimumContest || roll.GetTreatedAsSource() != s.contestFeat || roll.GetTreatedAsSourceName() != nameContestFeat {
 		t.Fatalf("Toren's grapple = %v, want the 2 counted as %d by the feat", started.GetInitiatorRoll(), minimumContest)
 	}
 	rt.ask(t, "the contest waits for the defender")
-	contestOf := func(p *person) *playv1.ContestView {
-		for _, c := range must(p.contests.GetContestState(t.Context(), rq(&playv1.GetContestStateRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId()}))).GetContests() {
-			if c.GetId() == started.GetId() {
-				return c
-			}
-		}
-		return nil
-	}
-	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
-		if roll := contestOf(p).GetInitiatorRoll(); roll.GetTreatedAs() != minimumContest || roll.GetTreatedAsSource() != contestFeat || roll.GetTreatedAsSourceName() != nameContestFeat {
-			t.Errorf("%s reads the contest %v, want the grappler's 2 counted as %d by the feat (the positive control)", who, contestOf(p), minimumContest)
-		}
-	}
-	if v := contestOf(ana); v == nil || v.GetInitiatorRoll() != nil {
-		t.Errorf("Ana reads the contest %v, want a party to it that reads the outcome and not the grappler's roll", v)
-	}
+	s.contestWaitingAudit(t, started.GetId())
 	must(ana.contests.RespondContest(t.Context(), rq(&playv1.RespondContestRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), ContestId: started.GetId(),
-		Skill: playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, Roll: faces(1),
+		Skill: playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, Roll: grappleFaces(1),
 	})))
 	rt.ask(t, "the contest is settled")
-	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
-		if roll := contestOf(p).GetDefenderRoll(); roll.GetTreatedAs() != minimumInitiative || roll.GetTreatedAsSource() != initiativeFeat || roll.GetTreatedAsSourceName() != nameInitiativeFeat {
-			t.Errorf("%s reads the contest %v, want the defender's 1 counted as %d by the feat (the positive control)", who, contestOf(p), minimumInitiative)
+	s.contestSettledAudit(t, started.GetId())
+	return started.GetId()
+}
+
+// contestWaitingAudit checks who reads the grappler's roll while the contest waits for the defender.
+func (s *minimumScenario) contestWaitingAudit(t *testing.T, id string) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Caio": rt.caio} {
+		if roll := s.contestOf(t, p, id).GetInitiatorRoll(); roll.GetTreatedAs() != minimumContest || roll.GetTreatedAsSource() != s.contestFeat || roll.GetTreatedAsSourceName() != nameContestFeat {
+			t.Errorf("%s reads the contest %v, want the grappler's 2 counted as %d by the feat (the positive control)", who, s.contestOf(t, p, id), minimumContest)
 		}
 	}
-	if v := contestOf(caio); v == nil || v.GetDefenderRoll() != nil {
+	if v := s.contestOf(t, rt.ana, id); v == nil || v.GetInitiatorRoll() != nil {
+		t.Errorf("Ana reads the contest %v, want a party to it that reads the outcome and not the grappler's roll", v)
+	}
+}
+
+// contestSettledAudit checks who reads the defender's roll once the contest is settled.
+func (s *minimumScenario) contestSettledAudit(t *testing.T, id string) {
+	t.Helper()
+	rt := s.rt
+	for who, p := range map[string]*person{"the master": rt.master, "Ana": rt.ana} {
+		if roll := s.contestOf(t, p, id).GetDefenderRoll(); roll.GetTreatedAs() != minimumInitiative || roll.GetTreatedAsSource() != s.initiativeFeat || roll.GetTreatedAsSourceName() != nameInitiativeFeat {
+			t.Errorf("%s reads the contest %v, want the defender's 1 counted as %d by the feat (the positive control)", who, s.contestOf(t, p, id), minimumInitiative)
+		}
+	}
+	if v := s.contestOf(t, rt.caio, id); v == nil || v.GetDefenderRoll() != nil {
 		t.Errorf("Caio reads the contest %v, want the outcome and not the defender's roll", v)
 	}
+}
 
-	// 6. The master retires the attack's feat and the grapple's: the rolls keep their keys and name nothing, to the roller and
-	// to the master alike (RN-23).
-	must(m.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: feat})))
-	must(m.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: contestFeat})))
+// retireStep is step 6: the master retires the attack's feat and the grapple's: the rolls keep their keys and name nothing, to
+// the roller and to the master alike (RN-23).
+func (s *minimumScenario) retireStep(t *testing.T, contestID string) {
+	t.Helper()
+	rt := s.rt
+	w, m, caio := rt.world, rt.master, rt.caio
+	must(m.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: s.feat})))
+	must(m.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: s.contestFeat})))
 	rt.ask(t, "the feats were retired")
 	for who, p := range map[string]*person{"the master": m, "Caio": caio} {
 		lines := rt.attackLines(p, "Esqueleto")
-		if len(lines) != 1 || lines[0].GetAttackRoll().GetTreatedAsSource() != feat || lines[0].GetAttackRoll().GetTreatedAsSourceName() != "" {
+		if len(lines) != 1 || lines[0].GetAttackRoll().GetTreatedAsSource() != s.feat || lines[0].GetAttackRoll().GetTreatedAsSourceName() != "" {
 			t.Errorf("%s reads %v after the feat was retired, want the key kept and no name", who, lines)
 		}
-		if roll := contestOf(p).GetInitiatorRoll(); roll.GetTreatedAsSource() != contestFeat || roll.GetTreatedAsSourceName() != "" {
+		if roll := s.contestOf(t, p, contestID).GetInitiatorRoll(); roll.GetTreatedAsSource() != s.contestFeat || roll.GetTreatedAsSourceName() != "" {
 			t.Errorf("%s reads the grapple %v after the feat was retired, want the key kept and no name", who, roll)
 		}
 	}
+}
 
-	// The end: the stream told the master and the roller of the steps, and carried none of the minimum to Ana.
+// endStep is the end: the stream told the master and the roller of the steps, and carried none of the minimum to Ana.
+func (s *minimumScenario) endStep(t *testing.T) {
+	t.Helper()
+	rt := s.rt
+	w, m := rt.world, rt.master
 	must(m.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey()})))
 	must(m.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
-	for p, sw := range watchers {
+	for p, sw := range s.watchers {
 		select {
 		case <-sw.done:
 		case <-time.After(30 * time.Second):
 			t.Fatalf("%s's stream did not end with the session", p.name)
 		}
-		for _, ev := range sw.events {
-			body, err := protojson.Marshal(ev)
-			if err != nil {
-				t.Fatalf("marshal an event: %v", err)
-			}
-			r := reply{status: 200, body: body, msg: ev}
-			rt.got.keep(p, r)
-			if p == m {
-				continue
-			}
-			for _, f := range w.inspect(p, r, nil) {
-				t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
-			}
+		s.streamAudit(t, p, sw)
+	}
+}
+
+// streamAudit keeps the events of p's stream and checks that every player but the master reads no leak in them.
+func (s *minimumScenario) streamAudit(t *testing.T, p *person, sw *streamWatcher) {
+	t.Helper()
+	rt := s.rt
+	for _, ev := range sw.events {
+		body, err := protojson.Marshal(ev)
+		if err != nil {
+			t.Fatalf("marshal an event: %v", err)
+		}
+		r := reply{status: 200, body: body, msg: ev}
+		rt.got.keep(p, r)
+		if p == rt.master {
+			continue
+		}
+		for _, f := range rt.inspect(p, r, nil) {
+			t.Errorf("%s: event %s: %s\n\tevent: %s", p.name, eventCase(ev), f, shorten(body))
 		}
 	}
+}
+
+func TestRollMinimumReachesOnlyWhoMayReadIt(t *testing.T) {
+	var s minimumScenario
+	s.rt = newRollsTableOf(t, true, true, func(rt *rollsTable) {
+		s.feat, s.shotFeat = rt.minimumFeat(), rt.shotFeat()
+		s.contestFeat = rt.gift(&rt.toren, nameContestFeat, "check", "16")
+		s.initiativeFeat = rt.gift(&rt.pens, nameInitiativeFeat, "check", "18")
+		s.saveFeat = rt.gift(&rt.pens, nameSaveFeat, "save", "15")
+	})
+	rt := s.rt
+	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
+	rt.buildRows()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the table: %v", r)
+		}
+	}()
+	s.addCanaries()
+	rt.rows = append(rt.rows, read{
+		procedure: playv1connect.ContestServiceGetContestStateProcedure, allow: members,
+		req: func(w *world) proto.Message {
+			return &playv1.GetContestStateRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}
+		},
+	})
+	s.watchers = map[*person]*streamWatcher{m: w.watchStream(m), ana: w.watchStream(ana), caio: w.watchStream(caio)}
+	rt.toTurn(labelToren)
+	rt.ask(t, "the combat begins")
+
+	s.initiativeStep(t)
+	hit := s.attackStep(t)
+	s.smiteStep(t, hit)
+	s.shotStep(t)
+	s.trapStep(t)
+	contestID := s.contestStep(t)
+	s.retireStep(t, contestID)
+	s.endStep(t)
 	t.Run("canaries are reachable", func(t *testing.T) { checkCanariesAreReachable(t, w, rt.got) })
 }

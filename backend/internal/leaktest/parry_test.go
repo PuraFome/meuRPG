@@ -206,77 +206,139 @@ func attackShape(t *testing.T, r reply) (string, *playv1.RollAttackResponse) {
 // same answer, no wait, no window, no reaction status, no line and no event of a window on the stream. The master
 // reads the mode (the positive control) and the player never does.
 func TestAnAutomaticParryThatDoesNotTriggerLooksLikeNoParry(t *testing.T) {
-	// 19 + 4 = 23 against the Knight's 18 (and 20 with Parry) and against the Bandit's 12.
-	const face = 19
 	shapes := map[string]string{}
 	for name, creature := range map[string]string{"knight": "monster:knight", "bandit": "monster:bandit"} {
-		t.Run(name, func(t *testing.T) {
-			w := newWorld(t)
-			target := w.reactionFightOf(creature, w.secrets.public("duel-"+name+"-name"))
-			for _, word := range parryWords {
-				w.secrets.add(&canary{needle: word, kind: "parry"})
-			}
-			// What the players read is read inside the act: the stream's check ends the session.
-			heard := w.hiddenOnlyEvents(func() {
-				hit := w.daggerHit(target, face)
-				if !hit.ok() {
-					t.Fatalf("Toren's attack: status %d %s", hit.status, hit.body)
-				}
-				shape, res := attackShape(t, hit)
-				shapes[name] = shape
-				if res.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL || res.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT {
-					t.Errorf("Caio's answer = %v / %v, want a hit whose damage waits for its roll", res.GetRoll().GetOutcome(), res.GetPendingDamage().GetStatus())
-				}
-				if res.GetEncounter().GetReactionWait() != nil || len(res.GetEncounter().GetReactionWindows()) != 0 {
-					t.Errorf("Caio's answer holds the wait %v and windows %v", res.GetEncounter().GetReactionWait(), res.GetEncounter().GetReactionWindows())
-				}
-				for _, p := range []*person{w.ana, w.caio} {
-					enc := p.currentEncounter(w)
-					if enc.GetReactionWait() != nil || len(enc.GetReactionWindows()) != 0 || len(enc.GetReactionPrompts()) != 0 {
-						t.Errorf("%s reads the wait %v windows %v prompts %v after the hit", p.name, enc.GetReactionWait(), enc.GetReactionWindows(), enc.GetReactionPrompts())
-					}
-					rs := w.reads(p)
-					if p == w.caio {
-						rs = append(rs, hit)
-					}
-					for _, r := range rs {
-						for _, f := range w.inspect(p, r, nil) {
-							t.Errorf("%s: %s", p.name, f)
-						}
-					}
-					for _, e := range w.logOfPerson(p) {
-						if e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW || e.GetReactionTextPt() != "" {
-							t.Errorf("%s reads the reaction line %q", p.name, e.GetReactionTextPt())
-						}
-					}
-				}
-				if windowOfKind(w.master, w, playv1.ReactionKind_REACTION_KIND_PARRY) != nil {
-					t.Error("the master reads a Parry window: none should open")
-				}
-				// The positive control: the master reads the mode of the Knight and of nobody else.
-				var mode *bool
-				for _, c := range w.master.currentEncounter(w).GetCombatants() {
-					if c.GetId() == target.GetId() {
-						mode = c.ParryAsk
-					}
-				}
-				if (creature == "monster:knight") != (mode != nil) || (mode != nil && *mode) {
-					t.Errorf("the master reads parry_ask %v for %s, want false for the Knight and none for the Bandit", mode, creature)
-				}
-			})
-			for _, p := range []*person{w.master, w.ana, w.caio} {
-				for _, ev := range heard[p.name] {
-					if strings.HasPrefix(ev, "reaction_window") {
-						t.Errorf("%s heard %s", p.name, ev)
-					}
-				}
-			}
-		})
+		t.Run(name, func(t *testing.T) { noParryHitSubtest(t, name, creature, shapes) })
 	}
 	// The two answers are the same but for the names and the numbers that are public.
 	k, b := ids.ReplaceAllString(shapes["knight"], "ID"), ids.ReplaceAllString(shapes["bandit"], "ID")
 	if k != b {
 		t.Errorf("the answer on the Knight is %s, on the Bandit %s; want the same", k, b)
+	}
+}
+
+// noParryScenario is the world of one subtest of the test above: one fight on one creature, and the hit that does not
+// trigger a Parry.
+type noParryScenario struct {
+	t        *testing.T
+	w        *world
+	name     string
+	creature string
+	shapes   map[string]string
+	target   *playv1.Combatant
+	hit      reply
+	res      *playv1.RollAttackResponse
+}
+
+// noParryHitSubtest is the body of one subtest: the world, then the steps of the hit in order.
+func noParryHitSubtest(t *testing.T, name, creature string, shapes map[string]string) {
+	t.Helper()
+	// 19 + 4 = 23 against the Knight's 18 (and 20 with Parry) and against the Bandit's 12.
+	const face = 19
+	w := newWorld(t)
+	s := &noParryScenario{t: t, w: w, name: name, creature: creature, shapes: shapes}
+	s.target = w.reactionFightOf(creature, w.secrets.public("duel-"+name+"-name"))
+	for _, word := range parryWords {
+		w.secrets.add(&canary{needle: word, kind: "parry"})
+	}
+	// What the players read is read inside the act: the stream's check ends the session.
+	heard := w.hiddenOnlyEvents(func() {
+		s.hitStep(face)
+		s.answerStep()
+		s.playersAudit()
+		s.masterWindowStep()
+		s.masterModeStep()
+	})
+	s.heardAudit(heard)
+}
+
+// hitStep is Toren's attack, the shape of its answer and its outcome.
+func (s *noParryScenario) hitStep(face int32) {
+	s.t.Helper()
+	s.hit = s.w.daggerHit(s.target, face)
+	if !s.hit.ok() {
+		s.t.Fatalf("Toren's attack: status %d %s", s.hit.status, s.hit.body)
+	}
+	shape, res := attackShape(s.t, s.hit)
+	s.res = res
+	s.shapes[s.name] = shape
+	if res.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL || res.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT {
+		s.t.Errorf("Caio's answer = %v / %v, want a hit whose damage waits for its roll", res.GetRoll().GetOutcome(), res.GetPendingDamage().GetStatus())
+	}
+}
+
+// answerStep is the answer to the attack: no wait and no window.
+func (s *noParryScenario) answerStep() {
+	s.t.Helper()
+	res := s.res
+	if res.GetEncounter().GetReactionWait() != nil || len(res.GetEncounter().GetReactionWindows()) != 0 {
+		s.t.Errorf("Caio's answer holds the wait %v and windows %v", res.GetEncounter().GetReactionWait(), res.GetEncounter().GetReactionWindows())
+	}
+}
+
+// playersAudit is what each player reads after the hit: no wait, window, prompt or line, and nothing a canary holds.
+func (s *noParryScenario) playersAudit() {
+	s.t.Helper()
+	for _, p := range []*person{s.w.ana, s.w.caio} {
+		s.playerReads(p)
+	}
+}
+
+// playerReads is the audit of one player.
+func (s *noParryScenario) playerReads(p *person) {
+	s.t.Helper()
+	t, w := s.t, s.w
+	enc := p.currentEncounter(w)
+	if enc.GetReactionWait() != nil || len(enc.GetReactionWindows()) != 0 || len(enc.GetReactionPrompts()) != 0 {
+		t.Errorf("%s reads the wait %v windows %v prompts %v after the hit", p.name, enc.GetReactionWait(), enc.GetReactionWindows(), enc.GetReactionPrompts())
+	}
+	rs := w.reads(p)
+	if p == w.caio {
+		rs = append(rs, s.hit)
+	}
+	for _, r := range rs {
+		for _, f := range w.inspect(p, r, nil) {
+			t.Errorf("%s: %s", p.name, f)
+		}
+	}
+	for _, e := range w.logOfPerson(p) {
+		if e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW || e.GetReactionTextPt() != "" {
+			t.Errorf("%s reads the reaction line %q", p.name, e.GetReactionTextPt())
+		}
+	}
+}
+
+// masterWindowStep is the master's read of the windows: none opens.
+func (s *noParryScenario) masterWindowStep() {
+	s.t.Helper()
+	if windowOfKind(s.w.master, s.w, playv1.ReactionKind_REACTION_KIND_PARRY) != nil {
+		s.t.Error("the master reads a Parry window: none should open")
+	}
+}
+
+// masterModeStep is the positive control: the master reads the mode of the Knight and of nobody else.
+func (s *noParryScenario) masterModeStep() {
+	s.t.Helper()
+	var mode *bool
+	for _, c := range s.w.master.currentEncounter(s.w).GetCombatants() {
+		if c.GetId() == s.target.GetId() {
+			mode = c.ParryAsk
+		}
+	}
+	if (s.creature == "monster:knight") != (mode != nil) || (mode != nil && *mode) {
+		s.t.Errorf("the master reads parry_ask %v for %s, want false for the Knight and none for the Bandit", mode, s.creature)
+	}
+}
+
+// heardAudit is the stream of each person: no event of a window.
+func (s *noParryScenario) heardAudit(heard map[string][]string) {
+	s.t.Helper()
+	for _, p := range []*person{s.w.master, s.w.ana, s.w.caio} {
+		for _, ev := range heard[p.name] {
+			if strings.HasPrefix(ev, "reaction_window") {
+				s.t.Errorf("%s heard %s", p.name, ev)
+			}
+		}
 	}
 }
 

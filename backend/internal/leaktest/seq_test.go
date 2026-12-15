@@ -542,130 +542,244 @@ func normalized(s string) string {
 // what it was before the write.
 func hiddenWriteWorld(t *testing.T, row *hiddenWrite, variant int, made bool) seqSnapshot {
 	t.Helper()
-	write := row
+	r := &hiddenWriteRun{t: t, row: row, variant: variant, write: row}
 	if !made {
-		write = nil
+		r.write = nil
 	}
-	w := newWorld(t)
-	players := []*person{w.ana, w.caio}
-	if row.before != nil {
-		row.before(w)
+	r.openStep()
+	r.baseStep()
+	r.writeStep()
+	r.numberAudit()
+	r.masterLineStep()
+	r.logsAudit()
+	r.masterLogStep()
+	r.streamsAudit()
+	return r.snap
+}
+
+// hiddenWriteViews are the two answers of the combat log a person reads: the whole log and the one from a number.
+type hiddenWriteViews struct{ plain, since *playv1.ListCombatLogResponse }
+
+// hiddenWriteRun is the world of hiddenWriteWorld and what its steps read, in order.
+type hiddenWriteRun struct {
+	t            *testing.T
+	row          *hiddenWrite
+	variant      int
+	write        *hiddenWrite // nil: no write
+	w            *world
+	players      []*person
+	watchers     map[*person]*streamWatcher
+	snap         seqSnapshot
+	doWrite      func()
+	base         map[*person]hiddenWriteViews
+	masterBefore *playv1.ListCombatLogResponse
+	want         int64
+	beforeEnd    map[*person]int
+}
+
+// read is what a person reads of the log now, the second answer since the number given.
+func (r *hiddenWriteRun) read(p *person, from int64) hiddenWriteViews {
+	return hiddenWriteViews{plain: r.w.seqLog(p, 0), since: r.w.seqLog(p, from)}
+}
+
+// openStep builds the world and the three streams, which all open at one number.
+func (r *hiddenWriteRun) openStep() {
+	r.t.Helper()
+	r.w = newWorld(r.t)
+	w := r.w
+	r.players = []*person{w.ana, w.caio}
+	if r.row.before != nil {
+		r.row.before(w)
 	}
 	// The world's setup ends with writes whose hints go out on a timer: let them go first, or they pass for the write's.
 	w.hints.Settle(w.t)
-	watchers := map[*person]*streamWatcher{w.master: w.watchStream(w.master), w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
-	snap := seqSnapshot{start: watchers[w.ana].number(), players: map[string]string{}}
-	for p, sw := range watchers {
-		if sw.number() != snap.start {
-			t.Fatalf("%s's stream opened at number %d, Ana's at %d", p.name, sw.number(), snap.start)
+	r.watchers = map[*person]*streamWatcher{w.master: w.watchStream(w.master), w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
+	r.snap = seqSnapshot{start: r.watchers[w.ana].number(), players: map[string]string{}}
+	r.openAudit()
+}
+
+// openAudit is the number each stream opened at.
+func (r *hiddenWriteRun) openAudit() {
+	r.t.Helper()
+	for p, sw := range r.watchers {
+		if sw.number() != r.snap.start {
+			r.t.Fatalf("%s's stream opened at number %d, Ana's at %d", p.name, sw.number(), r.snap.start)
 		}
 	}
-	type views struct{ plain, since *playv1.ListCombatLogResponse }
-	read := func(p *person, from int64) views {
-		return views{plain: w.seqLog(p, 0), since: w.seqLog(p, from)}
+}
+
+// baseStep prepares the write and reads what the players and the master read before it.
+func (r *hiddenWriteRun) baseStep() {
+	r.t.Helper()
+	w := r.w
+	if r.write != nil {
+		r.doWrite = r.write.prepare(w, r.variant)
 	}
-	var doWrite func()
-	if write != nil {
-		doWrite = write.prepare(w, variant)
-	}
-	base := map[*person]views{}
-	for _, p := range players {
+	r.base = map[*person]hiddenWriteViews{}
+	for _, p := range r.players {
 		first := w.seqLog(p, 0)
-		base[p] = views{plain: first, since: w.seqLog(p, first.GetLastSeq())}
+		r.base[p] = hiddenWriteViews{plain: first, since: w.seqLog(p, first.GetLastSeq())}
 	}
-	masterBefore := w.seqLog(w.master, 0)
-	if n := len(masterBefore.GetRounds()[0].GetEntries()); n == 0 || masterBefore.GetRounds()[0].GetEntries()[0].GetSeq() == 0 {
-		t.Fatalf("the master's entries carry no number (%d entries): the control is gone", n)
+	r.masterBefore = w.seqLog(w.master, 0)
+	if n := len(r.masterBefore.GetRounds()[0].GetEntries()); n == 0 || r.masterBefore.GetRounds()[0].GetEntries()[0].GetSeq() == 0 {
+		r.t.Fatalf("the master's entries carry no number (%d entries): the control is gone", n)
 	}
+}
 
-	if write != nil {
-		doWrite()
+// writeStep makes the write.
+func (r *hiddenWriteRun) writeStep() {
+	if r.write != nil {
+		r.doWrite()
 	}
+}
 
-	// The number: a heartbeat of every stream reads what the write left (one more than before, or the same without a write).
-	want := snap.start
-	if write != nil {
-		want++
+// numberAudit: a heartbeat of every stream reads what the write left (one more than before, or the same without a write).
+func (r *hiddenWriteRun) numberAudit() {
+	r.t.Helper()
+	t := r.t
+	r.want = r.snap.start
+	if r.write != nil {
+		r.want++
 	}
-	for _, sw := range watchers {
-		snap.end = sw.beatAfter(t, 1, func(got int64) bool { return got == want })
+	want := r.want
+	for _, sw := range r.watchers {
+		r.snap.end = sw.beatAfter(t, 1, func(got int64) bool { return got == want })
 		// and it stays there: a beat after that one reads the same (the end of the stream checks that none read more)
 		sw.beatAfter(t, sw.count(), func(got int64) bool { return got == want })
 	}
-	if write != nil && write.masterLine {
-		if masterAfter := w.seqLog(w.master, 0); proto.Equal(masterBefore, masterAfter) {
-			t.Errorf("%s: the master's log did not change: the write was not made", write.name)
-		}
-	}
-	for _, p := range players {
-		after := read(p, base[p].plain.GetLastSeq())
-		if !proto.Equal(base[p].plain, after.plain) {
-			t.Errorf("a player read another whole log after a write only the master sees (%s):\n before %s\n after  %s", p.name, jsonOf(base[p].plain), jsonOf(after.plain))
-		}
-		if !proto.Equal(base[p].since, after.since) {
-			t.Errorf("a player read another answer to since_seq after a write only the master sees (%s):\n before %s\n after  %s", p.name, jsonOf(base[p].since), jsonOf(after.since))
-		}
-		for _, v := range []*playv1.ListCombatLogResponse{after.plain, after.since} {
-			requireNoEntrySeq(t, p.name, v)
-			for _, f := range w.inspect(p, asReply(v), nil) {
-				t.Errorf("%s: the combat log: %s", p.name, f)
-			}
-		}
-		snap.players[p.name] = normalized(jsonOf(after.plain) + "\n" + jsonOf(after.since))
-	}
-	snap.masterLog = normalized(jsonOf(w.seqLog(w.master, 0)))
+}
 
-	// The streams until the session ends: a player heard no event, the master heard the write. Ending the session is a write too, and moves
-	// the number once: a heartbeat that goes out after the call reads the number of the end, so the number of the heartbeats is
-	// checked up to the event each stream had when the call was made.
-	beforeEnd := map[*person]int{}
-	for p, sw := range watchers {
-		beforeEnd[p] = sw.count()
+// masterLineStep: the master's log changed, for a write the master reads in it.
+func (r *hiddenWriteRun) masterLineStep() {
+	r.t.Helper()
+	if r.write != nil && r.write.masterLine {
+		if masterAfter := r.w.seqLog(r.w.master, 0); proto.Equal(r.masterBefore, masterAfter) {
+			r.t.Errorf("%s: the master's log did not change: the write was not made", r.write.name)
+		}
+	}
+}
+
+// logsAudit: the logs of each player are what they were, and read no number nor canary.
+func (r *hiddenWriteRun) logsAudit() {
+	r.t.Helper()
+	for _, p := range r.players {
+		r.playerLogAudit(p)
+	}
+}
+
+// playerLogAudit is the audit of the logs of one player.
+func (r *hiddenWriteRun) playerLogAudit(p *person) {
+	r.t.Helper()
+	t, w := r.t, r.w
+	base := r.base
+	after := r.read(p, base[p].plain.GetLastSeq())
+	if !proto.Equal(base[p].plain, after.plain) {
+		t.Errorf("a player read another whole log after a write only the master sees (%s):\n before %s\n after  %s", p.name, jsonOf(base[p].plain), jsonOf(after.plain))
+	}
+	if !proto.Equal(base[p].since, after.since) {
+		t.Errorf("a player read another answer to since_seq after a write only the master sees (%s):\n before %s\n after  %s", p.name, jsonOf(base[p].since), jsonOf(after.since))
+	}
+	for _, v := range []*playv1.ListCombatLogResponse{after.plain, after.since} {
+		requireNoEntrySeq(t, p.name, v)
+		for _, f := range w.inspect(p, asReply(v), nil) {
+			t.Errorf("%s: the combat log: %s", p.name, f)
+		}
+	}
+	r.snap.players[p.name] = normalized(jsonOf(after.plain) + "\n" + jsonOf(after.since))
+}
+
+// masterLogStep reads the master's log for the snapshot.
+func (r *hiddenWriteRun) masterLogStep() {
+	r.snap.masterLog = normalized(jsonOf(r.w.seqLog(r.w.master, 0)))
+}
+
+// streamsAudit: the streams until the session ends: a player heard no event, the master heard the write. Ending the session is a write too, and moves
+// the number once: a heartbeat that goes out after the call reads the number of the end, so the number of the heartbeats is
+// checked up to the event each stream had when the call was made.
+func (r *hiddenWriteRun) streamsAudit() {
+	r.t.Helper()
+	t, w := r.t, r.w
+	r.beforeEnd = map[*person]int{}
+	for p, sw := range r.watchers {
+		r.beforeEnd[p] = sw.count()
 	}
 	must(w.master.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
-	for p, sw := range watchers {
-		select {
-		case <-sw.done:
-		case <-time.After(30 * time.Second):
-			t.Fatalf("%s's stream did not end", p.name)
+	for p, sw := range r.watchers {
+		r.streamAudit(p, sw)
+	}
+}
+
+// streamAudit is the audit of the stream of one person, once the session ended.
+func (r *hiddenWriteRun) streamAudit(p *person, sw *streamWatcher) {
+	r.t.Helper()
+	select {
+	case <-sw.done:
+	case <-time.After(30 * time.Second):
+		r.t.Fatalf("%s's stream did not end", p.name)
+	}
+	heard := 0
+	for i, ev := range sw.since(1) {
+		if r.eventAudit(p, i, ev) {
+			heard++
 		}
-		heard := 0
-		for i, ev := range sw.since(1) {
-			switch c := eventCase(ev); c {
-			case "heartbeat":
-				n := ev.GetHeartbeat().GetSessionSeq()
-				if i+1 < beforeEnd[p] && n != snap.start && n != want {
-					t.Errorf("%s: a heartbeat says %d, want %d or %d (one write, one bump)", p.name, n, snap.start, want)
-				}
-				if p != w.master && !proto.Equal(ev, &playv1.WatchGameSessionResponse{SessionSeq: n, Event: &playv1.WatchGameSessionResponse_Heartbeat_{Heartbeat: &playv1.WatchGameSessionResponse_Heartbeat{SessionSeq: n}}}) {
-					t.Errorf("%s: a heartbeat holds more than the number: %s", p.name, jsonOf(ev))
-				}
-			case "session_ended":
-			case "encounter_changed":
-				if write == nil || !write.roster || p == w.master { // the roster hint of a roster write is allowed (hiddenWrite.roster)
-					heard++
-					if p != w.master {
-						t.Errorf("%s heard %q after a write only the master sees: %s", p.name, c, shorten(mustJSON(ev)))
-					}
-				}
-			default:
-				heard++
-				if p != w.master {
-					t.Errorf("%s heard %q after a write only the master sees: %s", p.name, c, shorten(mustJSON(ev)))
-				}
-			}
-			if p != w.master {
-				body, _ := protojson.Marshal(ev)
-				for _, f := range w.inspect(p, reply{status: 200, body: body, msg: ev}, nil) {
-					t.Errorf("%s: event %s: %s", p.name, eventCase(ev), f)
-				}
-			}
-		}
-		if p == w.master && write != nil && heard == 0 && !silentWrites[write.name] {
-			t.Errorf("%s: the master heard nothing of the write: the control is gone", write.name)
+		if p != r.w.master {
+			r.eventInspect(p, ev)
 		}
 	}
-	return snap
+	if p == r.w.master && r.write != nil && heard == 0 && !silentWrites[r.write.name] {
+		r.t.Errorf("%s: the master heard nothing of the write: the control is gone", r.write.name)
+	}
+}
+
+// eventAudit reads one event of a stream and says whether it counts as heard.
+func (r *hiddenWriteRun) eventAudit(p *person, i int, ev *playv1.WatchGameSessionResponse) bool {
+	r.t.Helper()
+	c := eventCase(ev)
+	switch c {
+	case "heartbeat":
+		r.heartbeatAudit(p, i, ev)
+		return false
+	case "session_ended":
+		return false
+	case "encounter_changed":
+		if r.write == nil || !r.write.roster || p == r.w.master { // the roster hint of a roster write is allowed (hiddenWrite.roster)
+			r.heardAudit(p, c, ev)
+			return true
+		}
+		return false
+	}
+	r.heardAudit(p, c, ev)
+	return true
+}
+
+// heartbeatAudit: a heartbeat says the number before or after the write, and holds nothing else for a player.
+func (r *hiddenWriteRun) heartbeatAudit(p *person, i int, ev *playv1.WatchGameSessionResponse) {
+	r.t.Helper()
+	t, snap, want := r.t, r.snap, r.want
+	n := ev.GetHeartbeat().GetSessionSeq()
+	if i+1 < r.beforeEnd[p] && n != snap.start && n != want {
+		t.Errorf("%s: a heartbeat says %d, want %d or %d (one write, one bump)", p.name, n, snap.start, want)
+	}
+	if p != r.w.master && !proto.Equal(ev, &playv1.WatchGameSessionResponse{SessionSeq: n, Event: &playv1.WatchGameSessionResponse_Heartbeat_{Heartbeat: &playv1.WatchGameSessionResponse_Heartbeat{SessionSeq: n}}}) {
+		t.Errorf("%s: a heartbeat holds more than the number: %s", p.name, jsonOf(ev))
+	}
+}
+
+// heardAudit: an event of a stream that only the master may hear.
+func (r *hiddenWriteRun) heardAudit(p *person, c string, ev *playv1.WatchGameSessionResponse) {
+	r.t.Helper()
+	if p != r.w.master {
+		r.t.Errorf("%s heard %q after a write only the master sees: %s", p.name, c, shorten(mustJSON(ev)))
+	}
+}
+
+// eventInspect: nothing a canary holds is in an event a player reads.
+func (r *hiddenWriteRun) eventInspect(p *person, ev *playv1.WatchGameSessionResponse) {
+	r.t.Helper()
+	body, _ := protojson.Marshal(ev)
+	for _, f := range r.w.inspect(p, reply{status: 200, body: body, msg: ev}, nil) {
+		r.t.Errorf("%s: event %s: %s", p.name, eventCase(ev), f)
+	}
 }
 
 // requireNoEntrySeq fails for an entry of a player's log that carries a number: the numbers of the entries a player reads would have

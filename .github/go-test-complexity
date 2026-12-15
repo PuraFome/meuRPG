@@ -34,7 +34,6 @@ internal/archtest	archtest	countReaderPlaces	18	23
 internal/archtest	archtest	cyclesOf	12	18
 internal/archtest	archtest	declaredType	15	24
 internal/archtest	archtest	deletesBeforeForgetting	16	27
-internal/archtest	archtest	dropDelegations	37	96
 internal/archtest	archtest	funcLiterals	10	32
 internal/archtest	archtest	goStatementKeys	14	27
 internal/archtest	archtest	importersOf	16	25
@@ -332,7 +331,6 @@ internal/leaktest	leaktest	TestAnArchivedClassFeatureTheCharacterGetsIsASourceOf
 internal/leaktest	leaktest	TestAnArchivedOrSwitchedOffCreatureOfASpellIsNotOfferedToThePlayer	14	20
 internal/leaktest	leaktest	TestAnArchivedTableCreatureInTheCombatShowsAThirdPlayerItsIdentityAndNothingElse	23	36
 internal/leaktest	leaktest	TestAnAreaSpellThatHitsAHiddenCreatureNamesItToNoPlayerBeforeTheReveal	59	78
-internal/leaktest	leaktest	TestAnAutomaticParryThatDoesNotTriggerLooksLikeNoParry	28	88
 internal/leaktest	leaktest	TestAnAutomaticParryThatTurnsAHitReadsAsAMissWithOneLine	23	30
 internal/leaktest	leaktest	TestAnEffectLineListsTheTargetsOfTheMomentItWasWritten	11	21
 internal/leaktest	leaktest	TestAnEffectLineOfTargetsAReaderMayNotReadIsNeitherHeardNorCounted	12	41
@@ -367,8 +365,6 @@ internal/leaktest	leaktest	TestRN10_AHiddenStageNPCIsTheMastersAlone	24	33
 internal/leaktest	leaktest	TestRN10_APlayerOutOfAJoinableSceneReadsOnlyItsName	16	21
 internal/leaktest	leaktest	TestRN10_APlayerOutsideAnOpenSceneReadsNoScene	29	35
 internal/leaktest	leaktest	TestRN10_AnImageLeftWithThePlayersKeepsItsAudience	16	21
-internal/leaktest	leaktest	TestRerollQuestionsReachOnlyWhoMayReadThem	81	91
-internal/leaktest	leaktest	TestRollMinimumReachesOnlyWhoMayReadIt	92	114
 internal/leaktest	leaktest	TestRollMinimumsOnTheSheetReachOnlyWhoMayReadTheFeature	27	40
 internal/leaktest	leaktest	TestSettlingTheDamageOfAFiringNamesNoCreatureThePlayersAreNotGiven	13	18
 internal/leaktest	leaktest	TestTheClosedChoiceIsAnsweredBeforeTheFitOfANewPick	16	24
@@ -407,7 +403,6 @@ internal/leaktest	leaktest	checkTableScreen	30	36
 internal/leaktest	leaktest	damageLinesOf	12	28
 internal/leaktest	leaktest	heldCastRun	13	25
 internal/leaktest	leaktest	hiddenSpellOfAFeatureSummon	19	31
-internal/leaktest	leaktest	hiddenWriteWorld	44	69
 internal/leaktest	leaktest	hitEffectTable	38	37
 internal/leaktest	leaktest	joinedHostWorld	17	27
 internal/leaktest	leaktest	newEffTable	12	16
@@ -756,7 +751,6 @@ internal/play	play	TestFavorAddsNothingIsJudgedOnWhatTheRollerReadsOnASave	13	32
 internal/play	play	TestFavorAddsNothingIsJudgedOnWhatTheRollerReadsOnAnAttack	11	27
 internal/play	play	TestFavorAgainstIsJudgedOnWhatTheRollerReads	11	30
 internal/play	play	TestFavorLineOfACombatRoll	10	24
-internal/play	play	TestFavorOnACombatSave	35	72
 internal/play	play	TestFavorOnAHeldCheck	17	20
 internal/play	play	TestFavorOnAHeldCombatRoll	19	28
 internal/play	play	TestFavorOnASpellAttackAWindowHeldThatAsksForTheDie	29	55
@@ -1087,7 +1081,6 @@ internal/play	play	TestSecondWindAndActionSurge	29	21
 internal/play	play	TestSessionEventsAreOrderedPerSession	13	16
 internal/play	play	TestSetShownImage_ShowKeepReplaceAndStop	21	17
 internal/play	play	TestShieldOpensAfterCuttingWords	23	22
-internal/play	play	TestShieldTurnsAHitIntoAMiss	56	76
 internal/play	play	TestShoveKnocksProneOrPushesOneSquareAndABlockedPushStays	17	16
 internal/play	play	TestSlotsForListsSlotsAndInnateUsesApart	16	12
 internal/play	play	TestSlowFallAsksTheMonkAndNobodyElse	21	23
@@ -1261,7 +1254,6 @@ internal/rules	rules	TestDeriveTableCharacterGolden	24	25
 internal/rules	rules	TestDuelingAddsTwoDamageToEveryOneHandedMeleeWeapon	19	18
 internal/rules	rules	TestEachMagicItemGivesItsResistanceAndImmunityToTheSheet	16	17
 internal/rules	rules	TestEffectMenuFormulaHelpers	15	19
-internal/rules	rules	TestEffectMenuIsWhatTheValidatorAccepts	77	108
 internal/rules	rules	TestEffectMenuNamesArePortuguese	14	18
 internal/rules	rules	TestEffectMenuRequiredFieldsAreRequired	68	48
 internal/rules	rules	TestEntryViolationPaths	9	22
@@ -1295,7 +1287,6 @@ internal/rules	rules	TestMagicItemValuesOfAllItems	17	19
 internal/rules	rules	TestMarkedTargetNeedsOneCreature	10	30
 internal/rules	rules	TestMetamagicEligibilityOfRealSpells	9	16
 internal/rules	rules	TestMonsterCasterReadsBothTraits	33	29
-internal/rules	rules	TestMonsterDerived	60	70
 internal/rules	rules	TestMonsterDerivedMinInt	15	17
 internal/rules	rules	TestMonsterPlanEveryCreature	17	26
 internal/rules	rules	TestMonsterPlanReadsTheActionsAsWritten	84	71

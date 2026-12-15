@@ -19,24 +19,27 @@ func monsterDerived(t *testing.T, c *Content, key string) Derived {
 	return d
 }
 
+// monsterDerivedCase is one row of the table of TestMonsterDerived.
+type monsterDerivedCase struct {
+	key                          string
+	ac, hp, walk, fly            int
+	size                         string
+	attack                       string
+	bonus                        int
+	damage, damageType           string
+	darkvision                   int
+	abilityOfAttack              Ability
+	reach                        int
+	passive, strMod, dexMod, ini int
+}
+
 // TestMonsterDerived: a stat block becomes the Derived that combat reads. The
 // numbers are the ones of the designs (the wolves and the raven).
 func TestMonsterDerived(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 
-	tests := []struct {
-		key                          string
-		ac, hp, walk, fly            int
-		size                         string
-		attack                       string
-		bonus                        int
-		damage, damageType           string
-		darkvision                   int
-		abilityOfAttack              Ability
-		reach                        int
-		passive, strMod, dexMod, ini int
-	}{
+	tests := []monsterDerivedCase{
 		{"monster:wolf", 13, 11, 40, 0, "Medium", "Bite", 4, "2d4+2", "damage-type:piercing", 0, DEX, 5, 13, 1, 2, 2},
 		{"monster:dire-wolf", 14, 37, 50, 0, "Large", "Bite", 5, "2d6+3", "damage-type:piercing", 0, STR, 5, 13, 3, 2, 2},
 		{"monster:raven", 12, 1, 10, 50, "Tiny", "Beak", 4, "1", "damage-type:piercing", 0, DEX, 5, 13, -4, 2, 2},
@@ -44,102 +47,143 @@ func TestMonsterDerived(t *testing.T) {
 		{"monster:skeleton", 13, 13, 30, 0, "Medium", "Shortsword", 4, "1d6+2", "damage-type:piercing", 60, DEX, 5, 9, 0, 2, 2},
 	}
 	for _, tt := range tests {
-		d := monsterDerived(t, c, tt.key)
-		if d.ArmorClass != tt.ac || d.HitPointsMax != tt.hp || d.SpeedWalkFt != tt.walk || d.SpeedFlyFt != tt.fly {
-			t.Errorf("%s: AC %d, HP %d, walk %d, fly %d; want %d, %d, %d, %d", tt.key, d.ArmorClass, d.HitPointsMax, d.SpeedWalkFt, d.SpeedFlyFt, tt.ac, tt.hp, tt.walk, tt.fly)
-		}
-		if e, _ := c.CreatureByKey(tt.key); e.Size != tt.size {
-			t.Errorf("%s: size %q, want %q", tt.key, e.Size, tt.size)
-		}
-		if len(d.Attacks) == 0 {
-			t.Fatalf("%s has no attacks", tt.key)
-		}
-		a := d.Attacks[0]
-		if a.Name != tt.attack || a.AttackBonus != tt.bonus || a.Damage != tt.damage || a.DamageType != tt.damageType || a.Ability != tt.abilityOfAttack || a.RangeFt != tt.reach || !a.Melee {
-			t.Errorf("%s: attack %+v, want %s +%d %s %s (%s)", tt.key, a, tt.attack, tt.bonus, tt.damage, tt.damageType, tt.abilityOfAttack)
-		}
-		if a.DamageDice.Bonus == 0 && a.DamageDice.Count == 0 {
-			t.Errorf("%s: the damage dice were not read from %q", tt.key, a.Damage)
-		}
-		if a.Notes == "" {
-			t.Errorf("%s: the rest of the action's text was lost", tt.key)
-		}
-		dv := 0
-		for _, s := range d.Senses {
-			if s.Key == "darkvision" {
-				dv = s.RangeFt
-			}
-		}
-		if dv != tt.darkvision {
-			t.Errorf("%s: darkvision %d, want %d", tt.key, dv, tt.darkvision)
-		}
-		if d.PassivePerception != tt.passive || abilityOf(d, STR).Modifier != tt.strMod || abilityOf(d, DEX).Modifier != tt.dexMod || d.Initiative != tt.ini {
-			t.Errorf("%s: passive %d, STR %+d, DEX %+d, initiative %+d", tt.key, d.PassivePerception, abilityOf(d, STR).Modifier, abilityOf(d, DEX).Modifier, d.Initiative)
-		}
-		if d.AttacksPerAction != 1 || len(d.SpellSlots) != 9 || len(d.Spellcasting) != 0 {
-			t.Errorf("%s: attacks per action %d, slots %v, spellcasting %v", tt.key, d.AttacksPerAction, d.SpellSlots, d.Spellcasting)
-		}
+		checkMonsterDerivedCase(t, c, tt)
 	}
 
 	t.Run("the wolf's bite and its Strength save", func(t *testing.T) {
 		t.Parallel()
-		d := monsterDerived(t, c, "monster:wolf")
-		if len(d.SaveActions) != 1 || d.SaveActions[0].Ability != STR || d.SaveActions[0].DC != 11 || d.SaveActions[0].Key != "monster:wolf#bite" {
-			t.Errorf("SaveActions = %+v, want the bite's Strength save, DC 11", d.SaveActions)
-		}
-		if got := skillOf(d, "skill:stealth"); got.Bonus != 4 || got.Proficiency != ProficiencyFull {
-			t.Errorf("stealth = %+v, want the stat block's +4", got)
-		}
-		if got := skillOf(d, "skill:athletics"); got.Bonus != 1 || got.Proficiency != ProficiencyNone {
-			t.Errorf("athletics = %+v, want the Strength modifier", got)
-		}
-		if got := saveOf(d, DEX); got.Bonus != 2 || got.Proficient {
-			t.Errorf("Dex save = %+v, want the modifier", got)
-		}
+		checkWolfBiteAndSave(t, c)
 	})
 	t.Run("a stat block's saves and a Multiattack", func(t *testing.T) {
 		t.Parallel()
-		dragon := monsterDerived(t, c, "monster:adult-black-dragon")
-		if got := saveOf(dragon, CON); got.Bonus != 10 || !got.Proficient {
-			t.Errorf("dragon Con save = %+v, want the stat block's +10", got)
-		}
-		if dragon.AttacksPerAction != 3 || dragon.SpeedFlyFt != 80 || dragon.SpeedSwimFt != 40 {
-			t.Errorf("dragon: %d attacks per action, fly %d, swim %d; want 3, 80, 40", dragon.AttacksPerAction, dragon.SpeedFlyFt, dragon.SpeedSwimFt)
-		}
-		var breath *SaveAction
-		for i, s := range dragon.SaveActions {
-			if s.Name == "Acid Breath" {
-				breath = &dragon.SaveActions[i]
-			}
-		}
-		if breath == nil || breath.Ability != DEX || breath.OnSuccess != "half" || breath.Usage != "Recharge 5-6" {
-			t.Errorf("acid breath = %+v, want a Dexterity save for half, Recharge 5-6", breath)
-		}
-		captain := monsterDerived(t, c, "monster:bandit-captain")
-		if captain.AttacksPerAction != 3 {
-			t.Errorf("the bandit captain makes %d attacks, want 3 (the longest routine)", captain.AttacksPerAction)
-		}
-		// A choice of damage keeps the first option; the text has the rest.
-		gnoll := monsterDerived(t, c, "monster:gnoll")
-		for _, a := range gnoll.Attacks {
-			if a.Name == "Spear" && a.Damage != "1d6+2" {
-				t.Errorf("gnoll spear damage = %q, want the one-handed 1d6+2", a.Damage)
-			}
-		}
+		checkSavesAndMultiattack(t, c)
 	})
 	t.Run("a ranged attack and the traits", func(t *testing.T) {
 		t.Parallel()
-		d := monsterDerived(t, c, "monster:goblin")
-		bow := d.Attacks[1]
-		if bow.Name != "Shortbow" || bow.Melee || bow.RangeFt != 80 || bow.LongRangeFt != 320 {
-			t.Errorf("shortbow = %+v, want ranged 80/320", bow)
-		}
-		if len(d.Features) != 1 || d.Features[0].Name != "Nimble Escape" {
-			t.Errorf("features = %+v, want Nimble Escape", d.Features)
-		}
+		checkRangedAttackAndTraits(t, c)
 	})
 	if _, ok := c.MonsterDerived("monster:unicorn-of-doom"); ok {
 		t.Error("an unknown creature has no stat block")
+	}
+}
+
+// checkMonsterDerivedCase checks one row of the table of TestMonsterDerived.
+func checkMonsterDerivedCase(t *testing.T, c *Content, tt monsterDerivedCase) {
+	t.Helper()
+	d := monsterDerived(t, c, tt.key)
+	if d.ArmorClass != tt.ac || d.HitPointsMax != tt.hp || d.SpeedWalkFt != tt.walk || d.SpeedFlyFt != tt.fly {
+		t.Errorf("%s: AC %d, HP %d, walk %d, fly %d; want %d, %d, %d, %d", tt.key, d.ArmorClass, d.HitPointsMax, d.SpeedWalkFt, d.SpeedFlyFt, tt.ac, tt.hp, tt.walk, tt.fly)
+	}
+	if e, _ := c.CreatureByKey(tt.key); e.Size != tt.size {
+		t.Errorf("%s: size %q, want %q", tt.key, e.Size, tt.size)
+	}
+	if len(d.Attacks) == 0 {
+		t.Fatalf("%s has no attacks", tt.key)
+	}
+	checkMonsterFirstAttack(t, tt, d.Attacks[0])
+	checkMonsterDarkvision(t, tt, d)
+	if d.PassivePerception != tt.passive || abilityOf(d, STR).Modifier != tt.strMod || abilityOf(d, DEX).Modifier != tt.dexMod || d.Initiative != tt.ini {
+		t.Errorf("%s: passive %d, STR %+d, DEX %+d, initiative %+d", tt.key, d.PassivePerception, abilityOf(d, STR).Modifier, abilityOf(d, DEX).Modifier, d.Initiative)
+	}
+	if d.AttacksPerAction != 1 || len(d.SpellSlots) != 9 || len(d.Spellcasting) != 0 {
+		t.Errorf("%s: attacks per action %d, slots %v, spellcasting %v", tt.key, d.AttacksPerAction, d.SpellSlots, d.Spellcasting)
+	}
+}
+
+// checkMonsterFirstAttack checks the first attack of a row of the table.
+func checkMonsterFirstAttack(t *testing.T, tt monsterDerivedCase, a Attack) {
+	t.Helper()
+	if a.Name != tt.attack || a.AttackBonus != tt.bonus || a.Damage != tt.damage || a.DamageType != tt.damageType || a.Ability != tt.abilityOfAttack || a.RangeFt != tt.reach || !a.Melee {
+		t.Errorf("%s: attack %+v, want %s +%d %s %s (%s)", tt.key, a, tt.attack, tt.bonus, tt.damage, tt.damageType, tt.abilityOfAttack)
+	}
+	if a.DamageDice.Bonus == 0 && a.DamageDice.Count == 0 {
+		t.Errorf("%s: the damage dice were not read from %q", tt.key, a.Damage)
+	}
+	if a.Notes == "" {
+		t.Errorf("%s: the rest of the action's text was lost", tt.key)
+	}
+}
+
+// checkMonsterDarkvision checks the darkvision range of a row of the table.
+func checkMonsterDarkvision(t *testing.T, tt monsterDerivedCase, d Derived) {
+	t.Helper()
+	dv := 0
+	for _, s := range d.Senses {
+		if s.Key == "darkvision" {
+			dv = s.RangeFt
+		}
+	}
+	if dv != tt.darkvision {
+		t.Errorf("%s: darkvision %d, want %d", tt.key, dv, tt.darkvision)
+	}
+}
+
+func checkWolfBiteAndSave(t *testing.T, c *Content) {
+	t.Helper()
+	d := monsterDerived(t, c, "monster:wolf")
+	if len(d.SaveActions) != 1 || d.SaveActions[0].Ability != STR || d.SaveActions[0].DC != 11 || d.SaveActions[0].Key != "monster:wolf#bite" {
+		t.Errorf("SaveActions = %+v, want the bite's Strength save, DC 11", d.SaveActions)
+	}
+	if got := skillOf(d, "skill:stealth"); got.Bonus != 4 || got.Proficiency != ProficiencyFull {
+		t.Errorf("stealth = %+v, want the stat block's +4", got)
+	}
+	if got := skillOf(d, "skill:athletics"); got.Bonus != 1 || got.Proficiency != ProficiencyNone {
+		t.Errorf("athletics = %+v, want the Strength modifier", got)
+	}
+	if got := saveOf(d, DEX); got.Bonus != 2 || got.Proficient {
+		t.Errorf("Dex save = %+v, want the modifier", got)
+	}
+}
+
+func checkSavesAndMultiattack(t *testing.T, c *Content) {
+	t.Helper()
+	dragon := monsterDerived(t, c, "monster:adult-black-dragon")
+	if got := saveOf(dragon, CON); got.Bonus != 10 || !got.Proficient {
+		t.Errorf("dragon Con save = %+v, want the stat block's +10", got)
+	}
+	if dragon.AttacksPerAction != 3 || dragon.SpeedFlyFt != 80 || dragon.SpeedSwimFt != 40 {
+		t.Errorf("dragon: %d attacks per action, fly %d, swim %d; want 3, 80, 40", dragon.AttacksPerAction, dragon.SpeedFlyFt, dragon.SpeedSwimFt)
+	}
+	checkAcidBreath(t, dragon)
+	captain := monsterDerived(t, c, "monster:bandit-captain")
+	if captain.AttacksPerAction != 3 {
+		t.Errorf("the bandit captain makes %d attacks, want 3 (the longest routine)", captain.AttacksPerAction)
+	}
+	checkGnollSpear(t, monsterDerived(t, c, "monster:gnoll"))
+}
+
+func checkAcidBreath(t *testing.T, dragon Derived) {
+	t.Helper()
+	var breath *SaveAction
+	for i, s := range dragon.SaveActions {
+		if s.Name == "Acid Breath" {
+			breath = &dragon.SaveActions[i]
+		}
+	}
+	if breath == nil || breath.Ability != DEX || breath.OnSuccess != "half" || breath.Usage != "Recharge 5-6" {
+		t.Errorf("acid breath = %+v, want a Dexterity save for half, Recharge 5-6", breath)
+	}
+}
+
+// checkGnollSpear: a choice of damage keeps the first option; the text has the rest.
+func checkGnollSpear(t *testing.T, gnoll Derived) {
+	t.Helper()
+	for _, a := range gnoll.Attacks {
+		if a.Name == "Spear" && a.Damage != "1d6+2" {
+			t.Errorf("gnoll spear damage = %q, want the one-handed 1d6+2", a.Damage)
+		}
+	}
+}
+
+func checkRangedAttackAndTraits(t *testing.T, c *Content) {
+	t.Helper()
+	d := monsterDerived(t, c, "monster:goblin")
+	bow := d.Attacks[1]
+	if bow.Name != "Shortbow" || bow.Melee || bow.RangeFt != 80 || bow.LongRangeFt != 320 {
+		t.Errorf("shortbow = %+v, want ranged 80/320", bow)
+	}
+	if len(d.Features) != 1 || d.Features[0].Name != "Nimble Escape" {
+		t.Errorf("features = %+v, want Nimble Escape", d.Features)
 	}
 }
 
