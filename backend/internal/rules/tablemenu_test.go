@@ -75,50 +75,103 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 	srd := loadForTest(t)
 	m := srd.EffectMenu()
 
+	checkMenuTypes(t, m)
+	checkMenuLists(t, m)
+	checkMenuClosedSets(t, m)
+	checkMenuAbilityIncreases(t, srd, m)
+	checkMenuPicks(t, srd)
+
+	// Every value of every list is accepted, in the field it goes in.
+	effects := menuModifierTargetEffects(t, srd, m)
+	effects = append(effects, menuRollEffects(t, m)...)
+	effects = append(effects, menuGrantEffects(t, m)...)
+	effects = append(effects, menuAttackEffects(t, m)...)
+	effects = append(effects, menuStateEffects(t, m)...)
+	effects = append(effects, menuWeaponEffects(t, m)...)
+	effects = append(effects, menuOptionSetEffects(t, m)...)
+	// The tags: a prefix and something after it.
+	for _, p := range menuList(t, m, ListTagPrefixes) {
+		effects = append(effects, Effect{Type: "roll_mode", Roll: "advantage", Targets: []string{"attack"}, Tags: []string{p.Key + "teste"}})
+	}
+	if len(effects) < 100 {
+		t.Fatalf("only %d effects built from the menu", len(effects))
+	}
+	o := Overlay{Revision: 1}
+	// The same effect is only worth offering once; the budget counts the distinct
+	// formulas, which here are "1".
+	o.Classes = append(o.Classes, classWithEffects(effects))
+	if _, err := srd.With(o); err != nil {
+		t.Fatalf("the menu offers what With refuses: %v", err)
+	}
+}
+
+// checkMenuTypes: the menu's types are the table's and their fields the validator's.
+func checkMenuTypes(t *testing.T, m EffectMenu) {
+	t.Helper()
 	var types []string
 	for _, mt := range m.Types {
 		types = append(types, mt.Type)
-		if mt.NamePT == "" || mt.HintPT == "" {
-			t.Errorf("type %s has no Portuguese name or hint", mt.Type)
-		}
-		var own []string
-		for _, f := range mt.Fields {
-			if f.Name != "when" && f.Name != "tags" && f.Name != "text_pt" {
-				own = append(own, f.Name)
-			}
-			if f.List != "" {
-				menuList(t, m, f.List) // the list exists
-			}
-		}
-		want := slices.DeleteFunc(slices.Clone(ownFields[mt.Type]), func(f string) bool { return slices.Contains(packageOnlyFields, f) })
-		slices.Sort(want)
-		slices.Sort(own)
-		if !slices.Equal(own, want) {
-			t.Errorf("type %s: menu fields %v, validator reads %v", mt.Type, own, want)
-		}
+		checkMenuType(t, m, mt)
 	}
 	if !slices.Equal(types, overlayEffectTypes) {
 		t.Errorf("menu types = %v, the table's menu is %v", types, overlayEffectTypes)
 	}
+}
+
+// checkMenuType checks the names and the fields of one type of the menu.
+func checkMenuType(t *testing.T, m EffectMenu, mt MenuType) {
+	t.Helper()
+	if mt.NamePT == "" || mt.HintPT == "" {
+		t.Errorf("type %s has no Portuguese name or hint", mt.Type)
+	}
+	var own []string
+	for _, f := range mt.Fields {
+		if f.Name != "when" && f.Name != "tags" && f.Name != "text_pt" {
+			own = append(own, f.Name)
+		}
+		if f.List != "" {
+			menuList(t, m, f.List) // the list exists
+		}
+	}
+	want := slices.DeleteFunc(slices.Clone(ownFields[mt.Type]), func(f string) bool { return slices.Contains(packageOnlyFields, f) })
+	slices.Sort(want)
+	slices.Sort(own)
+	if !slices.Equal(own, want) {
+		t.Errorf("type %s: menu fields %v, validator reads %v", mt.Type, own, want)
+	}
+}
+
+// checkMenuLists: no list is empty and no value repeats or lacks a key or a name.
+func checkMenuLists(t *testing.T, m EffectMenu) {
+	t.Helper()
 	for _, l := range m.Lists {
 		if len(l.Values) == 0 {
 			t.Errorf("list %s is empty", l.Name)
 		}
-		seen := map[string]bool{}
-		for _, v := range l.Values {
-			if v.Key == "" || v.NamePT == "" {
-				t.Errorf("list %s has a value without a key or a Portuguese name: %+v", l.Name, v)
-			}
-			// A value is unique by its key within its group (several races share the trait Darkvision).
-			if id := v.Group + "/" + v.Key; seen[id] {
-				t.Errorf("list %s repeats %q in %q", l.Name, v.Key, v.Group)
-			} else {
-				seen[id] = true
-			}
+		checkMenuListValues(t, l)
+	}
+}
+
+// checkMenuListValues checks the values of one list of the menu.
+func checkMenuListValues(t *testing.T, l MenuList) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, v := range l.Values {
+		if v.Key == "" || v.NamePT == "" {
+			t.Errorf("list %s has a value without a key or a Portuguese name: %+v", l.Name, v)
+		}
+		// A value is unique by its key within its group (several races share the trait Darkvision).
+		if id := v.Group + "/" + v.Key; seen[id] {
+			t.Errorf("list %s repeats %q in %q", l.Name, v.Key, v.Group)
+		} else {
+			seen[id] = true
 		}
 	}
+}
 
-	// The closed sets are the engine's.
+// checkMenuClosedSets: the closed sets are the engine's.
+func checkMenuClosedSets(t *testing.T, m EffectMenu) {
+	t.Helper()
 	for name, want := range map[string][]string{
 		ListModifierModes: modifierModes, ListProficiencyLevels: proficiencyLevels, ListRollModes: rollModes,
 		ListSenses: senses, ListRecharges: recharges, ListEconomies: economies, ListChoiceKinds: overlayChoiceKinds,
@@ -129,8 +182,11 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 			t.Errorf("list %s = %v, want %v", name, got, want)
 		}
 	}
+}
 
-	// The ability list and the amounts of an ability_increase, hosted by a feat.
+// checkMenuAbilityIncreases: the ability list and the amounts of an ability_increase, hosted by a feat.
+func checkMenuAbilityIncreases(t *testing.T, srd *Content, m EffectMenu) {
+	t.Helper()
 	var increases []Effect
 	for _, a := range menuList(t, m, ListAbilities) {
 		for _, amount := range menuList(t, m, ListIncreaseAmounts) {
@@ -149,8 +205,11 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 			t.Errorf("the menu offers an ability_increase %+v that With refuses: %v", e, err)
 		}
 	}
+}
 
-	// The picks of abilities and damage types are a feat's, as the choice kinds list says.
+// checkMenuPicks: the picks of abilities and damage types are a feat's, as the choice kinds list says.
+func checkMenuPicks(t *testing.T, srd *Content) {
+	t.Helper()
 	for _, kind := range []string{pickAbility, pickDamageType} {
 		key := "feat:pick-" + strings.ReplaceAll(kind, "_", "-") + tableSuffix
 		o := Overlay{Revision: 1, Feats: []TableFeat{{TableEntry: TableEntry{Key: key, NamePT: "Pick"}, Effects: []Effect{{Type: "choice", Choice: kind, Name: "escolha", Count: 1}}}}}
@@ -158,33 +217,51 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 			t.Errorf("the menu offers the choice %s, which a feat is refused: %v", kind, err)
 		}
 	}
+}
 
-	// Every value of every list is accepted, in the field it goes in.
+// menuModifierTargetEffects builds a modifier for each target and mode the menu offers, and checks the ones it refuses.
+func menuModifierTargetEffects(t *testing.T, srd *Content, m EffectMenu) []Effect {
+	t.Helper()
 	var effects []Effect
 	for _, v := range menuList(t, m, ListModifierTargets) {
-		// What the menu says the target takes: its modes (every one by default) and a value within its bounds.
-		value := "1"
-		if v.Max > 0 {
-			value = strconv.Itoa(v.Max)
+		effects = append(effects, menuModifierTarget(t, srd, m, v)...)
+	}
+	return effects
+}
+
+// menuModifierTarget builds the modifiers of one target, checks the modes it does not take and its bound.
+func menuModifierTarget(t *testing.T, srd *Content, m EffectMenu, v MenuValue) []Effect {
+	t.Helper()
+	var effects []Effect
+	// What the menu says the target takes: its modes (every one by default) and a value within its bounds.
+	value := "1"
+	if v.Max > 0 {
+		value = strconv.Itoa(v.Max)
+	}
+	for _, mode := range menuList(t, m, ListModifierModes) {
+		e := Effect{Type: "modifier", Target: v.Key, Mode: mode.Key, Value: value}
+		if strings.HasPrefix(v.Key, "score.") {
+			e.Cap = 24 // a score modifier asks for its cap
 		}
-		for _, mode := range menuList(t, m, ListModifierModes) {
-			e := Effect{Type: "modifier", Target: v.Key, Mode: mode.Key, Value: value}
-			if strings.HasPrefix(v.Key, "score.") {
-				e.Cap = 24 // a score modifier asks for its cap
-			}
-			if len(v.OnlyModes) == 0 || slices.Contains(v.OnlyModes, mode.Key) {
-				effects = append(effects, e)
-			} else if _, err := srd.With(Overlay{Revision: 1, Classes: []TableClass{classWithEffects([]Effect{e})}}); err == nil {
-				t.Errorf("target %s takes only %v, yet mode %s is accepted", v.Key, v.OnlyModes, mode.Key)
-			}
-		}
-		if v.Max > 0 {
-			over := Effect{Type: "modifier", Target: v.Key, Mode: "set", Value: strconv.Itoa(v.Max + 1)}
-			if _, err := srd.With(Overlay{Revision: 1, Classes: []TableClass{classWithEffects([]Effect{over})}}); err == nil {
-				t.Errorf("target %s is bounded to %d..%d, yet %s is accepted", v.Key, v.Min, v.Max, over.Value)
-			}
+		if len(v.OnlyModes) == 0 || slices.Contains(v.OnlyModes, mode.Key) {
+			effects = append(effects, e)
+		} else if _, err := srd.With(Overlay{Revision: 1, Classes: []TableClass{classWithEffects([]Effect{e})}}); err == nil {
+			t.Errorf("target %s takes only %v, yet mode %s is accepted", v.Key, v.OnlyModes, mode.Key)
 		}
 	}
+	if v.Max > 0 {
+		over := Effect{Type: "modifier", Target: v.Key, Mode: "set", Value: strconv.Itoa(v.Max + 1)}
+		if _, err := srd.With(Overlay{Revision: 1, Classes: []TableClass{classWithEffects([]Effect{over})}}); err == nil {
+			t.Errorf("target %s is bounded to %d..%d, yet %s is accepted", v.Key, v.Min, v.Max, over.Value)
+		}
+	}
+	return effects
+}
+
+// menuRollEffects builds the effects of the rolls, the flags, the modifiers by mode and the proficiencies.
+func menuRollEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	for _, v := range menuList(t, m, ListRollApplies) {
 		effects = append(effects, Effect{Type: "reroll", Rolls: []string{v.Key}, AtMost: 2})
 	}
@@ -212,6 +289,13 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 	for _, v := range menuList(t, m, ListRollTargets) {
 		effects = append(effects, Effect{Type: "roll_mode", Roll: "advantage", Targets: []string{v.Key}})
 	}
+	return effects
+}
+
+// menuGrantEffects builds the effects of the senses, the resources, the actions, the events and the choices.
+func menuGrantEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	for _, v := range menuList(t, m, ListSenses) {
 		effects = append(effects, Effect{Type: "sense", Sense: v.Key, RangeFt: 30})
 	}
@@ -239,6 +323,13 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 		}
 		effects = append(effects, Effect{Type: "choice", Choice: kind.Key, Count: 1, From: nil})
 	}
+	return effects
+}
+
+// menuAttackEffects builds the effects of the extra attacks and the ranged attacks.
+func menuAttackEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	for n := m.ExtraAttackMin; n <= m.ExtraAttackMax; n++ {
 		effects = append(effects, Effect{Type: "extra_attack", Count: n})
 	}
@@ -249,6 +340,13 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 		effects = append(effects, Effect{Type: "ranged_attack", Applies: RangedAttackSpell, RangeMultiplier: n})
 	}
 	effects = append(effects, Effect{Type: "ranged_attack", Applies: RangedAttackWeapon, NoLongRangeDisadvantage: true})
+	return effects
+}
+
+// menuStateEffects builds the states: each way to end and each economy.
+func menuStateEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	// The states: each way to end and each economy, the weapon filters and the kinds of a pseudo-weapon.
 	for _, v := range menuList(t, m, ListStateEnds) {
 		effects = append(effects, Effect{Type: "state", StateName: "fim_" + v.Key, EndsOn: []string{v.Key}, Economy: EconomyFree})
@@ -256,6 +354,13 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 	for _, v := range menuList(t, m, ListStateEconomies) {
 		effects = append(effects, Effect{Type: "state", StateName: "custo_" + v.Key, EndsOn: []string{StateEndsDismiss}, Economy: v.Key})
 	}
+	return effects
+}
+
+// menuWeaponEffects builds the weapon filters, the kinds of a pseudo-weapon and the natural attacks.
+func menuWeaponEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	for _, v := range menuList(t, m, ListWeaponFilters) {
 		e := Effect{Type: "weapon_rule", Weapon: v.Key, AttackBonus: 1}
 		if v.Key == WeaponNamed {
@@ -273,38 +378,37 @@ func TestEffectMenuIsWhatTheValidatorAccepts(t *testing.T) {
 	for _, v := range menuList(t, m, ListNaturalAbilities) {
 		effects = append(effects, Effect{Type: "natural_attack", AttackName: "Mordida " + v.Key, DamageDice: "1d6", DamageType: "damage-type:piercing", Ability: v.Key})
 	}
-	// The option sets: each option of each set, offered by a feature choice.
+	return effects
+}
+
+// menuOptionSetEffects checks the option sets and builds each option of each set, offered by a feature choice.
+func menuOptionSetEffects(t *testing.T, m EffectMenu) []Effect {
+	t.Helper()
+	var effects []Effect
 	if len(m.OptionSets) == 0 {
 		t.Fatal("the menu has no option set (fighting styles...)")
 	}
 	for _, set := range m.OptionSets {
-		if set.NamePT == "" || set.Choose < 0 || len(set.Options) == 0 {
-			t.Errorf("option set %+v is incomplete", set)
-		}
-		for _, o := range set.Options {
-			if o.NamePT == "" {
-				t.Errorf("option %s of %s has no name", o.Key, set.Key)
-			}
-		}
+		checkMenuOptionSet(t, set)
 		for keys := valueKeys(set.Options); len(keys) > 0; {
 			n := min(len(keys), maxEffectList)
 			effects = append(effects, Effect{Type: "choice", Choice: "feature", Count: 1, From: keys[:n]})
 			keys = keys[n:]
 		}
 	}
-	// The tags: a prefix and something after it.
-	for _, p := range menuList(t, m, ListTagPrefixes) {
-		effects = append(effects, Effect{Type: "roll_mode", Roll: "advantage", Targets: []string{"attack"}, Tags: []string{p.Key + "teste"}})
+	return effects
+}
+
+// checkMenuOptionSet checks that an option set and its options are complete.
+func checkMenuOptionSet(t *testing.T, set MenuOptionSet) {
+	t.Helper()
+	if set.NamePT == "" || set.Choose < 0 || len(set.Options) == 0 {
+		t.Errorf("option set %+v is incomplete", set)
 	}
-	if len(effects) < 100 {
-		t.Fatalf("only %d effects built from the menu", len(effects))
-	}
-	o := Overlay{Revision: 1}
-	// The same effect is only worth offering once; the budget counts the distinct
-	// formulas, which here are "1".
-	o.Classes = append(o.Classes, classWithEffects(effects))
-	if _, err := srd.With(o); err != nil {
-		t.Fatalf("the menu offers what With refuses: %v", err)
+	for _, o := range set.Options {
+		if o.NamePT == "" {
+			t.Errorf("option %s of %s has no name", o.Key, set.Key)
+		}
 	}
 }
 
