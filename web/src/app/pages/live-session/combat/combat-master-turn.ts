@@ -1,0 +1,117 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { EconomyShapes } from '../../../shared/economy-shapes/economy-shapes';
+import { HeldQuestion } from '../held-questions/held-question';
+import { CombatActions, type CombatActionsReads } from './combat-actions';
+import { CombatMasterNpc, type CombatMasterNpcReads } from './combat-master-npc';
+import { CombatOrderBlock, type CombatOrderBlockReads } from './combat-order-block';
+import type { CombatViewReads } from './combat-view-reads';
+import { ContestMaster } from './contest-master/contest-master';
+import { DeathQuestion } from './death-question/death-question';
+import { DeathSaveDue } from './death-save-due/death-save-due';
+import { DeathsBlock } from './deaths-block/deaths-block';
+import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
+import { HitRiderCard } from './hit-rider/hit-rider-card';
+import { JointCard } from './joint-turn/joint-card';
+import { LegendaryOffers } from './legendary-card/legendary-offers';
+import { ActAsCard } from './master-acts/act-as-card';
+import { ActingBand } from './master-acts/acting-band';
+import type { MasterLayout } from './master-layout';
+import { OpportunityCard } from './opportunity/opportunity-card';
+import { RageQuestion } from './rage-end/rage-question';
+import { ReactionQueue } from './reaction-queue/reaction-queue';
+import { ReadiedFold } from './readied-fold/readied-fold';
+import { RollModeQueue } from './roll-mode/roll-mode-queue';
+import { MasterSpend } from './theatre/master-spend';
+import { OwnNumbers } from './turn-panel/own-numbers';
+import { ZonesPanel } from './zones-panel/zones-panel';
+
+/** What `CombatMasterTurn` reads of the view and the actions it calls. */
+export type CombatMasterTurnReads = Pick<
+  CombatViewReads,
+  | 'actCard'
+  | 'actCardHitPoints'
+  | 'actCardTitle'
+  | 'actFor'
+  | 'acting'
+  | 'actingShapes'
+  | 'answerReveal'
+  | 'answerRider'
+  | 'autoLeft'
+  | 'busy'
+  | 'campaignId'
+  | 'canUndoMove'
+  | 'deathDue'
+  | 'deaths'
+  | 'diceMode'
+  | 'dicePreference'
+  | 'dying'
+  | 'endPart'
+  | 'focusOrder'
+  | 'formTimes'
+  | 'held'
+  | 'heldCanType'
+  | 'info'
+  | 'laptop'
+  | 'legendary'
+  | 'log'
+  | 'moves'
+  | 'offerLeft'
+  | 'offers'
+  | 'options'
+  | 'ownHitPoints'
+  | 'ownSlots'
+  | 'queueFirst'
+  | 'rage'
+  | 'revealSpellNames'
+  | 'sheets'
+  | 'state'
+  | 'theatre'
+  | 'undoMove'
+  | 'vitals'
+  | 'wideLayout'
+  | 'zoneFlow'
+> &
+  CombatActionsReads &
+  CombatOrderBlockReads &
+  CombatMasterNpcReads;
+
+/** "Turno": the answers that wait first (the held questions of the rolls too), then the card, the zones, the order when it is not a column, the deaths. */
+@Component({
+  selector: 'app-combat-master-turn',
+  imports: [
+    ActAsCard,
+    ActingBand,
+    CombatActions,
+    CombatMasterNpc,
+    CombatOrderBlock,
+    ContestMaster,
+    DeathQuestion,
+    DeathSaveDue,
+    DeathsBlock,
+    EconomyShapes,
+    HeldQuestion,
+    HiddenRevealCard,
+    HitRiderCard,
+    JointCard,
+    LegendaryOffers,
+    MasterSpend,
+    NgTemplateOutlet,
+    OpportunityCard,
+    OwnNumbers,
+    RageQuestion,
+    ReactionQueue,
+    ReadiedFold,
+    RollModeQueue,
+    ZonesPanel,
+  ],
+  templateUrl: './combat-master-turn.html',
+  styleUrl: './combat-master-turn.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CombatMasterTurn {
+  readonly reads = input.required<CombatMasterTurnReads>();
+  readonly encounter = input.required<Encounter>();
+  readonly layout = input.required<MasterLayout>();
+}

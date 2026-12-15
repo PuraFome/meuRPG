@@ -1180,11 +1180,6 @@
       "count": 1
     }
   },
-  "src/app/pages/live-session/combat/combat-view.html": {
-    "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 68
-    }
-  },
   "src/app/pages/live-session/combat/combat-view.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
