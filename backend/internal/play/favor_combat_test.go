@@ -661,87 +661,143 @@ func TestFavorOnACombatSave(t *testing.T) {
 			t.Parallel()
 			t.Run("spend", func(t *testing.T) {
 				t.Parallel()
-				f, w, u, who := p.setup(t)
-				f.give(t, who)
-				f.h.roller.queue(4, 20)
-				before := f.seq(t)
-				got, err := p.send(t, f, w, u, newKey(), true)
-				if err != nil || len(got.faces) != 2 {
-					t.Fatalf("the spend = %+v, %v, want the pair of dice", got, err)
-				}
-				if f.favorHolds(t) || f.eventFavor(t, p.kind) != "true" || f.seq(t) != before+1 {
-					t.Errorf("the Inspiration is there = %v, the event says %q, the number went %d -> %d, want it spent, said by the event and one step", f.favorHolds(t), f.eventFavor(t, p.kind), before, f.seq(t))
-				}
-				want := p.actor + " usou a Inspiração."
-				for name, reader := range map[string]*user{"the master": f.master, "the roller's player": u} {
-					if line := f.lineOf(t, reader, p.log); line == nil || line.GetFavorTextPt() != want {
-						t.Errorf("%s reads %q, want %q", name, line.GetFavorTextPt(), want)
-					}
-				}
-				for name, reader := range map[string]*user{"another player": f.bia, "a third player": f.ana} {
-					if reader == u {
-						continue
-					}
-					if line := f.lineOf(t, reader, p.log); line != nil && line.GetFavorTextPt() != "" {
-						t.Errorf("%s reads %q, want no line of the Inspiration", name, line.GetFavorTextPt())
-					}
-				}
+				favorSaveSpend(t, p)
 			})
 			t.Run("refusals", func(t *testing.T) {
 				t.Parallel()
-				f, w, u, who := p.setup(t)
-				f.h.roller.queue(4, 20, 9, 12)
-				before := f.seq(t)
-				_, err := p.send(t, f, w, u, newKey(), true)
-				wantFavorBlocked(t, p.name+" with none", err, playv1.FavorBlockedReason_FAVOR_BLOCKED_REASON_HAS_NONE)
-				f.give(t, who)
-				_, err = p.send(t, f, w, f.master, newKey(), true)
-				wantFavorBlocked(t, p.name+" rolled by the master", err, playv1.FavorBlockedReason_FAVOR_BLOCKED_REASON_NOT_THE_HOLDER)
-				if !f.favorHolds(t) || f.seq(t) != before+1 { // the grant is the one step
-					t.Errorf("the refusals left the Inspiration there = %v and the number at %d (from %d), want it there and one step for the grant", f.favorHolds(t), f.seq(t), before)
-				}
+				favorSaveRefusals(t, p)
 			})
 			t.Run("retry", func(t *testing.T) {
 				t.Parallel()
-				f, w, u, who := p.setup(t)
-				f.give(t, who)
-				key := newKey()
-				f.h.roller.queue(4, 20)
-				first, err := p.send(t, f, w, u, key, true)
-				if err != nil || f.favorHolds(t) {
-					t.Fatalf("the spend error = %v (Inspiration there %v), want it spent", err, f.favorHolds(t))
-				}
-				f.give(t, who)
-				before := f.seq(t)
-				again, err := p.send(t, f, w, u, key, true)
-				if err != nil || len(first.faces) != 2 || len(again.faces) > 0 && again.faces[0] != first.faces[0] || !f.favorHolds(t) || f.seq(t) != before {
-					t.Errorf("the retry = %+v, %v (Inspiration there %v, number %d -> %d), want a settled save and nothing spent", again, err, f.favorHolds(t), before, f.seq(t))
-				}
+				favorSaveRetry(t, p)
 			})
 			t.Run("held", func(t *testing.T) {
 				t.Parallel()
-				f, w, u, who := p.setup(t)
-				f.giveCombatantDie(t, p.actor, f.e)
-				f.give(t, who)
-				key := newKey()
-				f.h.roller.queue(4, 20)
-				held, err := p.send(t, f, w, u, key, true)
-				if err != nil || held.holdID == "" || f.favorHolds(t) || !f.holdFavorOf(t, held.holdID) {
-					t.Fatalf("the spend on a save that holds a die = %+v, %v (Inspiration there %v), want the question, with the Inspiration kept in the hold", held, err, f.favorHolds(t))
-				}
-				f.give(t, who)
-				if again, err := p.send(t, f, w, u, key, true); err != nil || again.holdID != held.holdID || !f.favorHolds(t) {
-					t.Errorf("the retry = %+v, %v (Inspiration there %v), want the same question and nothing spent", again, err, f.favorHolds(t))
-				}
-				out, err := f.answerHeldRoll(t, u, held.holdID, dieAnswer(false))
-				if err != nil {
-					t.Fatalf("AnswerHeldRoll() error = %v", err)
-				}
-				if got := p.answered(out); len(got.faces) != 2 || !f.favorHolds(t) || f.eventFavor(t, p.kind) != "true" {
-					t.Errorf("the answer wrote %+v (Inspiration there %v, event says %q), want the pair kept, the new Inspiration untouched and the event to say it was spent", got, f.favorHolds(t), f.eventFavor(t, p.kind))
-				}
+				favorSaveHeld(t, p)
 			})
 		})
+	}
+}
+
+func favorSaveSpend(t *testing.T, p favorSavePath) {
+	t.Helper()
+	f, w, u, who := p.setup(t)
+	f.give(t, who)
+	f.h.roller.queue(4, 20)
+	before := f.seq(t)
+	got, err := p.send(t, f, w, u, newKey(), true)
+	if err != nil || len(got.faces) != 2 {
+		t.Fatalf("the spend = %+v, %v, want the pair of dice", got, err)
+	}
+	favorSaveSpendEvent(t, f, p, before)
+	favorSaveSpendLineOfTheReaders(t, f, p, u)
+	favorSaveSpendLineHiddenFromOthers(t, f, p, u)
+}
+
+// favorSaveSpendEvent: the Inspiration is spent, the event says so, and the number takes one step.
+func favorSaveSpendEvent(t *testing.T, f *favorFight, p favorSavePath, before int64) {
+	t.Helper()
+	if f.favorHolds(t) || f.eventFavor(t, p.kind) != "true" || f.seq(t) != before+1 {
+		t.Errorf("the Inspiration is there = %v, the event says %q, the number went %d -> %d, want it spent, said by the event and one step", f.favorHolds(t), f.eventFavor(t, p.kind), before, f.seq(t))
+	}
+}
+
+// favorSaveSpendLineOfTheReaders: the master and the roller's player read the line of the Inspiration.
+func favorSaveSpendLineOfTheReaders(t *testing.T, f *favorFight, p favorSavePath, u *user) {
+	t.Helper()
+	want := p.actor + " usou a Inspiração."
+	for name, reader := range map[string]*user{"the master": f.master, "the roller's player": u} {
+		if line := f.lineOf(t, reader, p.log); line == nil || line.GetFavorTextPt() != want {
+			t.Errorf("%s reads %q, want %q", name, line.GetFavorTextPt(), want)
+		}
+	}
+}
+
+// favorSaveSpendLineHiddenFromOthers: the other players read no line of the Inspiration.
+func favorSaveSpendLineHiddenFromOthers(t *testing.T, f *favorFight, p favorSavePath, u *user) {
+	t.Helper()
+	for name, reader := range map[string]*user{"another player": f.bia, "a third player": f.ana} {
+		if reader == u {
+			continue
+		}
+		if line := f.lineOf(t, reader, p.log); line != nil && line.GetFavorTextPt() != "" {
+			t.Errorf("%s reads %q, want no line of the Inspiration", name, line.GetFavorTextPt())
+		}
+	}
+}
+
+func favorSaveRefusals(t *testing.T, p favorSavePath) {
+	t.Helper()
+	f, w, u, who := p.setup(t)
+	f.h.roller.queue(4, 20, 9, 12)
+	before := f.seq(t)
+	_, err := p.send(t, f, w, u, newKey(), true)
+	wantFavorBlocked(t, p.name+" with none", err, playv1.FavorBlockedReason_FAVOR_BLOCKED_REASON_HAS_NONE)
+	f.give(t, who)
+	_, err = p.send(t, f, w, f.master, newKey(), true)
+	wantFavorBlocked(t, p.name+" rolled by the master", err, playv1.FavorBlockedReason_FAVOR_BLOCKED_REASON_NOT_THE_HOLDER)
+	favorSaveRefusalsTookNothing(t, f, before)
+}
+
+// favorSaveRefusalsTookNothing: the refusals left the Inspiration there and only the grant took a step.
+func favorSaveRefusalsTookNothing(t *testing.T, f *favorFight, before int64) {
+	t.Helper()
+	if !f.favorHolds(t) || f.seq(t) != before+1 { // the grant is the one step
+		t.Errorf("the refusals left the Inspiration there = %v and the number at %d (from %d), want it there and one step for the grant", f.favorHolds(t), f.seq(t), before)
+	}
+}
+
+func favorSaveRetry(t *testing.T, p favorSavePath) {
+	t.Helper()
+	f, w, u, who := p.setup(t)
+	f.give(t, who)
+	key := newKey()
+	f.h.roller.queue(4, 20)
+	first, err := p.send(t, f, w, u, key, true)
+	if err != nil || f.favorHolds(t) {
+		t.Fatalf("the spend error = %v (Inspiration there %v), want it spent", err, f.favorHolds(t))
+	}
+	f.give(t, who)
+	before := f.seq(t)
+	again, err := p.send(t, f, w, u, key, true)
+	if err != nil || len(first.faces) != 2 || len(again.faces) > 0 && again.faces[0] != first.faces[0] || !f.favorHolds(t) || f.seq(t) != before {
+		t.Errorf("the retry = %+v, %v (Inspiration there %v, number %d -> %d), want a settled save and nothing spent", again, err, f.favorHolds(t), before, f.seq(t))
+	}
+}
+
+func favorSaveHeld(t *testing.T, p favorSavePath) {
+	t.Helper()
+	f, w, u, who := p.setup(t)
+	f.giveCombatantDie(t, p.actor, f.e)
+	f.give(t, who)
+	key := newKey()
+	f.h.roller.queue(4, 20)
+	held, err := p.send(t, f, w, u, key, true)
+	if err != nil || held.holdID == "" || f.favorHolds(t) || !f.holdFavorOf(t, held.holdID) {
+		t.Fatalf("the spend on a save that holds a die = %+v, %v (Inspiration there %v), want the question, with the Inspiration kept in the hold", held, err, f.favorHolds(t))
+	}
+	f.give(t, who)
+	favorSaveHeldRetry(t, f, p, w, u, key, held)
+	out, err := f.answerHeldRoll(t, u, held.holdID, dieAnswer(false))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	favorSaveHeldAnswer(t, f, p, out)
+}
+
+// favorSaveHeldRetry: the retry gets the same question and spends nothing.
+func favorSaveHeldRetry(t *testing.T, f *favorFight, p favorSavePath, w *playv1.ReactionWindow, u *user, key string, held favorRolled) {
+	t.Helper()
+	if again, err := p.send(t, f, w, u, key, true); err != nil || again.holdID != held.holdID || !f.favorHolds(t) {
+		t.Errorf("the retry = %+v, %v (Inspiration there %v), want the same question and nothing spent", again, err, f.favorHolds(t))
+	}
+}
+
+// favorSaveHeldAnswer: the answer wrote the pair, kept the new Inspiration and the event says it was spent.
+func favorSaveHeldAnswer(t *testing.T, f *favorFight, p favorSavePath, out *playv1.AnswerHeldRollResponse) {
+	t.Helper()
+	if got := p.answered(out); len(got.faces) != 2 || !f.favorHolds(t) || f.eventFavor(t, p.kind) != "true" {
+		t.Errorf("the answer wrote %+v (Inspiration there %v, event says %q), want the pair kept, the new Inspiration untouched and the event to say it was spent", got, f.favorHolds(t), f.eventFavor(t, p.kind))
 	}
 }
 
