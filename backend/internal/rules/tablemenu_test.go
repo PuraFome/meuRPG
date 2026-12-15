@@ -347,7 +347,7 @@ func menuAttackEffects(t *testing.T, m EffectMenu) []Effect {
 func menuStateEffects(t *testing.T, m EffectMenu) []Effect {
 	t.Helper()
 	var effects []Effect
-	// The states: each way to end and each economy, the weapon filters and the kinds of a pseudo-weapon.
+	// The states: each way to end and each economy.
 	for _, v := range menuList(t, m, ListStateEnds) {
 		effects = append(effects, Effect{Type: "state", StateName: "fim_" + v.Key, EndsOn: []string{v.Key}, Economy: EconomyFree})
 	}
