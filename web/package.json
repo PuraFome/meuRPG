@@ -16,7 +16,7 @@
   "private": true,
   "packageManager": "npm@11.20.0",
   "dependencies": {
-    "@angular/animations": "21.2.26",
+    "@angular/animations": "21.2.27",
     "@angular/cdk": "21.2.14",
     "@angular/common": "21.2.27",
     "@angular/compiler": "21.2.27",
@@ -52,9 +52,6 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "@angular/build": {
-      "vite": "^7.3.7"
-    },
     "@angular/cli": {
       "@modelcontextprotocol/sdk": "^1.32.0",
       "zod": "^4.6.6"
@@ -91,6 +88,7 @@
     },
     "beasties": {
       "css-what": "^8.1.0"
-    }
+    },
+    "semver@7.7.4": "^7.8.6"
   }
 }
