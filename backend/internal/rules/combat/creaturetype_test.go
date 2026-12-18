@@ -69,6 +69,13 @@ func TestSpellTypeRuleReadsTheTable(t *testing.T) {
 		{"spell:regenerate", "undead", false, TypeRule{}},
 		{"spell:cure-wounds", "undead", false, TypeRule{NoEffect: true, Cause: CauseUndeadConstruct, CreatureType: "undead"}},
 		{"spell:cure-wounds", "plant", false, TypeRule{CreatureType: "plant"}},
+		{"spell:command", "undead", false, TypeRule{NoEffect: true, Cause: CauseUndead, CreatureType: "undead"}},
+		{"spell:command", "construct", false, TypeRule{CreatureType: "construct"}},
+		{"spell:command", "humanoid", false, TypeRule{CreatureType: "humanoid"}},
+		{"spell:vicious-mockery", "humanoid", true, TypeRule{NoEffect: true, Cause: CauseCannotHear, CreatureType: "humanoid"}},
+		{"spell:vicious-mockery", "humanoid", false, TypeRule{CreatureType: "humanoid"}},
+		{"spell:fireball", "humanoid", true, TypeRule{}},
+		{"spell:command", "humanoid", true, TypeRule{CreatureType: "humanoid"}},
 	} {
 		if got := SpellTypeRule(tc.spell, tc.typ, tc.deaf); got != tc.want {
 			t.Errorf("SpellTypeRule(%q, %q) = %+v, want %+v", tc.spell, tc.typ, got, tc.want)

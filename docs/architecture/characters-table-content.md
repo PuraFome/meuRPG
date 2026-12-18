@@ -161,7 +161,7 @@ flowchart LR
 - **The casting subclass at level-up.** `LevelUpSubclass` carries what a third caster adds on choosing the subclass: `spells`, `spells_kind`, `spell_list_class_key`, `max_spell_level`, and for one that prepares, `prepares` and `prepared_max_after`.
   The subclass's always-prepared spells enter the sheet at their level and do not count against the limit.
 - **A table spell in combat** goes through the same `CombatSpell` and the campaign's content: attack, save (half or nothing), damage per level or per cantrip tier, healing with the modifier, concentration, slots and the log work as for an SRD spell.
-  `link.Spell` carries `TargetCount` and `TargetPerLevel` and `maxTargetsOf` uses them before the spell's type.
+  `link.Spell` carries `TargetCount` and `TargetPerLevel` and `MaxTargetsAt` uses them before the spell's type.
   `GetTurnOptions` carries `SpellTargets.targets_per_level`.
 
 ## The other speeds

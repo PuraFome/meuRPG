@@ -601,13 +601,13 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	targetSheet, creature, against, rule, err := s.spellSaveScene(ctx, c, m.CampaignID, sp, target, modes)
+	targetSheet, creature, against, err := s.spellSaveScene(ctx, c, m.CampaignID, sp, target, modes)
 	if err != nil {
 		return err
 	}
-	if rule.NoEffect { // no save and no damage: the master reads why (SRD 5.1)
-		hit.Lasting, hit.NoEffectWhy = lastingNoEffect, rule.Cause.Why()
-		return nil
+	rule, err := s.spellTypeRule(ctx, c, sp, target, targetSheet, hit)
+	if err != nil || rule.NoEffect { // no save and no damage: the master reads why (SRD 5.1)
+		return err
 	}
 	sources := combat.SaveMode(combat.SaveScene{
 		Creature: creature, Ability: sp.SaveAbility, EffectVisible: true, Against: against, TypeMode: rule.Mode, CreatureType: rule.CreatureType,
@@ -624,7 +624,7 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	if len(sp.Damages) == 0 || (saved && sp.SaveOnSuccess != "half" && sp.SaveOnSuccess != "other") {
+	if !spellSaveHurts(sp, saved) {
 		return nil
 	}
 	share := combat.ShareFull
@@ -638,6 +638,11 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	// One pending damage for each damage type, all of the cast: each is its own
 	// roll, and the resistance of the target is read for its type when it lands.
 	return s.openSavePendings(ctx, c, sp.Damages, sp, caster, target, share == combat.ShareHalf, hit)
+}
+
+// spellSaveHurts says the save leaves damage to open: the spell has some and the target failed, or it deals part on a pass.
+func spellSaveHurts(sp link.Spell, saved bool) bool {
+	return len(sp.Damages) > 0 && (!saved || sp.SaveOnSuccess == "half" || sp.SaveOnSuccess == "other")
 }
 
 // settleSpellSave is the outcome of the target's save against the spell, written into the hit: the roll (or
@@ -767,20 +772,14 @@ func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spe
 }
 
 // spellSaveScene is what the saving throw of a target against a spell needs: the target's sheet, what the combat
-// knows of it, what the save is against and the rule its type and hearing give the spell (the one that may stop the roll).
-func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID string, sp link.Spell, target playdb.Combatant, modes *spellModes) (link.Sheet, combat.Creature, []string, combat.TypeRule, error) {
-	var rule combat.TypeRule
+// knows of it and what the save is against.
+func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID string, sp link.Spell, target playdb.Combatant, modes *spellModes) (link.Sheet, combat.Creature, []string, error) {
 	targetSheet, err := s.sheetOf(ctx, c.tx, campaignID, target)
 	if err != nil {
-		return targetSheet, combat.Creature{}, nil, rule, err
+		return targetSheet, combat.Creature{}, nil, err
 	}
 	against, err := s.spellSaveAgainst(ctx, c, sp)
-	if err == nil {
-		var deaf bool
-		deaf, err = s.cannotHear(ctx, c, sp.Key, target)
-		rule = combat.SpellTypeRule(sp.Key, creatureTypeOf(targetSheet), deaf)
-	}
-	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, rule, err
+	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, err
 }
 
 // spellSaveAgainst is what the saving throw against a spell is against: its own kinds (spellAgainst) and the

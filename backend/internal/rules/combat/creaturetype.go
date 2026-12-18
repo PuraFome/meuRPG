@@ -83,20 +83,22 @@ const (
 
 // The master's reasons for a spell the table stops (a player reads none: RN-20).
 const (
-	WhyUndeadConstruct = "Sem efeito em construtos e mortos-vivos"
-	WhyUndead          = "Sem efeito em mortos-vivos"
-	WhyCannotHear      = "o alvo não ouve o conjurador"
+	whyUndeadConstruct = "Sem efeito em construtos e mortos-vivos"
+	whyUndead          = "Sem efeito em mortos-vivos"
+	whyCannotHear      = "o alvo não ouve o conjurador"
 )
 
-// Why is the one writer of the master's reason for the cause: what the rule says, and no more.
+// Why is the one writer of the master's reason for the cause: what the rule says, and no more ("" for CauseNone).
 func (c NoEffectCause) Why() string {
 	switch c {
+	case CauseUndeadConstruct:
+		return whyUndeadConstruct
 	case CauseUndead:
-		return WhyUndead
+		return whyUndead
 	case CauseCannotHear:
-		return WhyCannotHear
+		return whyCannotHear
 	}
-	return WhyUndeadConstruct
+	return ""
 }
 
 // TypeRule is what the target's creature type changes in a spell that saves.
@@ -117,7 +119,7 @@ func (e spellTypeEntry) noEffectCause(creatureType string, cannotHear bool) NoEf
 	switch {
 	case e.noUndeadConstruct && rules.LayOnHandsNoEffect(creatureType):
 		return CauseUndeadConstruct
-	case e.noUndead && creatureType == "undead":
+	case e.noUndead && rules.IsUndead(creatureType):
 		return CauseUndead
 	case e.hearing && cannotHear:
 		return CauseCannotHear

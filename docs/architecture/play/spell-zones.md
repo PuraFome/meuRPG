@@ -111,6 +111,7 @@ Creatures occupy one square, so "entirely inside" is the creature's square in th
   `afterResistance` (the damage of zones, effects, traps and reactions) adds thunder to the immunities of a target inside.
   Both read the zones when the damage lands, so a creature pushed in or out by the same cast counts where it stands then.
 - **Deafened.** The condition is derived, not stored: `loadEncounter` gives the combatants inside a Silence the `condition:deafened` key (`withSilenceDeaf`), so every read of the combat shows it and nothing is written.
+  Vicious Mockery's check of a target that cannot hear (`cannotHear`) reads the zone too, and a stored `condition:deafened`.
   It ends with the step out or with the zone, and it stays while another Silence covers the creature.
   A deafness a creature already has from another source is left as it is.
   `deafened` is an owner-only condition (`ownerOnlyConditions`): only the master and the creature's player read it.

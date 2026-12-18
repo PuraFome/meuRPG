@@ -87,3 +87,18 @@ func TestIssue1324_CommandAtAConstructOrAGoblinRollsTheSave(t *testing.T) {
 		})
 	}
 }
+
+// Command at a higher slot takes a second target: cast at a zombie and a goblin together, the zombie is spared (no save,
+// no damage) and the goblin rolls its Wisdom save.
+func TestIssue1324_CommandAtAnUndeadAndAGoblinTogether(t *testing.T) {
+	t.Parallel()
+	a, e := commandTable(t)
+	res := a.mustCast(t, a.master, e, "Brisa", commandSpell, slotOfLevel(2), a.at(t, "Zumbi", "Goblin"), noCastRoll)
+	zombie, goblin := a.targetOf(t, e, res, "Zumbi"), a.targetOf(t, e, res, "Goblin")
+	if zombie.GetSave() != nil || zombie.GetLastingEffect() != playv1.LastingEffectOutcome_LASTING_EFFECT_OUTCOME_NO_EFFECT {
+		t.Errorf("the zombie = %v, want spared: no save and no effect", zombie)
+	}
+	if goblin.GetSave() == nil || goblin.GetNoEffectReasonMaster() != "" {
+		t.Errorf("the goblin = %v, want the save rolled", goblin)
+	}
+}

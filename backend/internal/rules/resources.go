@@ -32,8 +32,11 @@ func LayOnHandsAmount(amount, poolLeft int) error {
 // LayOnHandsNoEffect says whether the touch does nothing to a creature of the type:
 // "This feature has no effect on undead and constructs" (SRD 5.1, Paladin).
 func LayOnHandsNoEffect(creatureType string) bool {
-	return creatureType == "undead" || creatureType == "construct"
+	return IsUndead(creatureType) || creatureType == "construct"
 }
+
+// IsUndead says the creature type is undead.
+func IsUndead(creatureType string) bool { return creatureType == "undead" }
 
 // SorceryPointsKey is the resource of the sorcerer's points.
 const SorceryPointsKey = "sorcery_points"
