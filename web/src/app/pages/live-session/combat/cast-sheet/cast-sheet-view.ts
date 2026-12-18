@@ -53,22 +53,11 @@ export function damageTypeOf(choices: readonly { key: string }[], picked: string
   return choices.find((c) => c.key === picked)?.key ?? choices[0]?.key ?? '';
 }
 
-/** How far a ranged spell reaches, `null` for any other. With Distant Spell chosen (`distant`) it is the range Distant
- * Spell gives (SRD 5.1: double, 30 ft for a spell of touch), for the words of a blocked row only: the server decides who is
- * too far (`TargetInReach.tooFarDistant`). */
-export function reachFtOf(details: SpellDetails | null, distant = false): number | null {
+/** How far a ranged spell reaches, `null` for any other. */
+export function reachFtOf(details: SpellDetails | null): number | null {
   const r = details?.range;
-  if (distant && r?.kind === SpellRangeKind.TOUCH) {
-    return DISTANT_TOUCH_FT;
-  }
-  if (r?.kind !== SpellRangeKind.RANGED) {
-    return null;
-  }
-  return distant ? r.distanceFt * 2 : r.distanceFt;
+  return r?.kind === SpellRangeKind.RANGED ? r.distanceFt : null;
 }
-
-/** What Distant Spell makes of a spell of touch. */
-const DISTANT_TOUCH_FT = 30;
 
 /** The caster is a target of a heal, of a spell the app has no effect for (a blessing) and of a spell attack (SRD 5.1,
  * "Targeting Yourself": #1210); a dart, a ray or a fireball at oneself is never the choice. */

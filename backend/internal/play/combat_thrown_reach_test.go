@@ -151,10 +151,10 @@ func TestAThrownWeaponWithALongReachProvokesWhereItLeavesTheReach(t *testing.T) 
 		t.Errorf("a target leaving 10 ft of a 10 ft spear provokes %d, want 1", len(got))
 	}
 	if got := reach.Attack(spear(10), true); got != 10 {
-		t.Errorf("attackReach of the opportunity attack = %d, want 10", got)
+		t.Errorf("reach.Attack of the opportunity attack = %d, want 10", got)
 	}
 	if got := reach.Attack(spear(0), true); got != 5 {
-		t.Errorf("attackReach of the opportunity attack with no rule = %d, want 5", got)
+		t.Errorf("reach.Attack of the opportunity attack with no rule = %d, want 5", got)
 	}
 	// The opportunity attack is melee at the reach, not back at 5 ft.
 	f := &attackFlow{attack: spear(10), call: attackCall{asReaction: true}}
@@ -192,7 +192,7 @@ func TestAGlaiveMakesItsOpportunityAttackAtItsReach(t *testing.T) {
 		t.Errorf("meleeReachOf = %d, want 10", got)
 	}
 	if got := reach.Attack(glaive, true); got != 10 {
-		t.Errorf("attackReach of the opportunity attack = %d, want 10: the target 10 ft away is in reach", got)
+		t.Errorf("reach.Attack of the opportunity attack = %d, want 10: the target 10 ft away is in reach", got)
 	}
 	f := &attackFlow{attack: glaive, call: attackCall{asReaction: true}}
 	shape := f.modeShape()

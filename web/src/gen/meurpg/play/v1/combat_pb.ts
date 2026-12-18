@@ -5942,8 +5942,10 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   /**
    * True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
    * range, 30 ft for a touch spell), counted as too_far is, with the same slack. Set only in a SpellTargets entry. Equal to
-   * too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left, a range that does not
-   * double) and where the distance is unknown. Always false in THEATRE mode: the master judges the range, as for too_far.
+   * too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left for Distant's own cost, a
+   * range that does not double, a readied spell: its release takes no Metamagic) and where the distance is unknown. It assumes
+   * Distant Spell alone: another option chosen with it adds its cost, and the cast refuses it if the points do not cover both.
+   * Always false in THEATRE mode: the master judges the range, as for too_far.
    *
    * @generated from field: bool too_far_distant = 13;
    */

@@ -265,7 +265,7 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
     expect(radio('Goblin 1').disabled).toBe(false);
     expect(radio('Goblin 2').disabled).toBe(true);
     expect(flat(radio('Goblin 2').closest('label'))).toContain(
-      'Longe demais: alcance de 36 m com Magia Distante',
+      'Longe demais, mesmo com Magia Distante',
     );
     pickRadio(targets, 'Goblin 1');
     expect(radio('Goblin 1').checked).toBe(true);

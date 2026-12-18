@@ -158,7 +158,7 @@ func (s *Service) checkSorceryPoints(ctx context.Context, c *combatTx, m authz.M
 	if err != nil {
 		return err
 	}
-	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); int(left) < meta.cost {
+	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); !rules.CanSpend(int(left), meta.cost) {
 		return resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NOT_ENOUGH_POINTS, "there are not enough sorcery points",
 			func(b *playv1.ResourceBlocked) { b.Needed, b.Available = clamp32(meta.cost, 0, 1<<20), left })
 	}
@@ -265,9 +265,8 @@ func (s *Service) checkMetaTargets(meta *castMeta, v combatViewer, terrain grid.
 	return nil
 }
 
-// metamagicOptionsOf lists, for each spell of the turn options, the Metamagic options
-// the caster knows and whether the spell takes them, at the spell's own level. Only a
-// player's character has them.
+// attachMetamagic lists, for each spell of the turn options, the Metamagic options the caster knows and whether the
+// spell takes them, at the spell's own level, and marks the Distant spells (markDistantSpells). Only a player has them.
 func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who playdb.Combatant, opts *rulesv1.TurnOptions) error {
 	if who.Kind != kindPlayer || len(opts.GetSpells()) == 0 {
 		return nil
@@ -302,8 +301,9 @@ func (s *Service) markDistantSpells(ctx context.Context, reads *turnReads, sheet
 		return nil
 	}
 	vitals, err := reads.vitalsOf(ctx)
-	left, _ := poolLeft(vitals, rules.SorceryPointsKey)
-	reads.distant = reach.DistantSpells(opts.GetSpells(), left)
+	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); err == nil {
+		reads.distant = reach.DistantSpells(opts.GetSpells(), left)
+	}
 	return err
 }
 

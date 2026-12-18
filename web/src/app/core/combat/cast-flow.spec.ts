@@ -209,7 +209,7 @@ describe('the target step', () => {
     expect(plain.map((r) => r.blocked !== '')).toEqual([true, true]);
     const distant = castTargetRows(targets, 'me', 120, true);
     expect(distant[0].blocked).toBe('');
-    expect(distant[1].blocked).toBe('Longe demais: alcance de\u00a036\u00a0m com Magia Distante');
+    expect(distant[1].blocked).toBe('Longe demais, mesmo com Magia Distante');
   });
 });
 

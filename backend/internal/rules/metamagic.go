@@ -246,6 +246,10 @@ func CarefulCreatures(charismaModifier int) int { return max(charismaModifier, 1
 // Charisma modifier, and at least one.
 func EmpoweredDice(charismaModifier int) int { return max(charismaModifier, 1) }
 
+// CanSpend says whether a sorcerer with left sorcery points can pay a Metamagic cost: the one check of the cast and of the
+// lists of the turn.
+func CanSpend(left, cost int) bool { return left >= cost }
+
 // DistantRangeFt is the range of a spell made Distant: double, or 30 feet for a
 // spell of touch (SRD 5.1, Distant Spell).
 func DistantRangeFt(kind string, distanceFt int) int {

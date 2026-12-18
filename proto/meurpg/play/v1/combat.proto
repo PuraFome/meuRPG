@@ -4512,8 +4512,10 @@ message TargetInReach {
   bool too_far = 5;
   // True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
   // range, 30 ft for a touch spell), counted as too_far is, with the same slack. Set only in a SpellTargets entry. Equal to
-  // too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left, a range that does not
-  // double) and where the distance is unknown. Always false in THEATRE mode: the master judges the range, as for too_far.
+  // too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left for Distant's own cost, a
+  // range that does not double, a readied spell: its release takes no Metamagic) and where the distance is unknown. It assumes
+  // Distant Spell alone: another option chosen with it adds its cost, and the cast refuses it if the points do not cover both.
+  // Always false in THEATRE mode: the master judges the range, as for too_far.
   bool too_far_distant = 13;
   // The cover it has against this attacker (D4): the larger of what the map
   // gives along the line (a painted cover square, a creature in between, a wall)

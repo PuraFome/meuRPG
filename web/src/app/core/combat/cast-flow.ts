@@ -287,8 +287,8 @@ export interface CastTargetRow {
 }
 
 /** The rows of the target step. `reach` is "Longe demais: alcance de 36 m"
- * for a target the spell cannot reach; with Distant Spell chosen (`distant`) the server's `tooFarDistant` decides and
- * `reachFt` is the doubled range: "Longe demais: alcance de 72 m com Magia Distante". */
+ * for a target the spell cannot reach; with Distant Spell chosen (`distant`) the server's `tooFarDistant` decides and the
+ * row has no range of its own: "Longe demais, mesmo com Magia Distante". */
 export function castTargetRows(
   targets: readonly TargetInReach[],
   casterId: string,
@@ -330,12 +330,15 @@ export function castTargetRows(
   });
 }
 
-/** Why a target is too far: the reach in meters, and Distant Spell when the reach is the doubled one. */
+/** Why a target is too far: the reach in meters, or with Distant Spell, that even it does not reach. */
 function tooFarText(reachFt: number | null, distant: boolean): string {
+  if (distant) {
+    return 'Longe demais, mesmo com Magia Distante';
+  }
   if (!reachFt) {
     return 'Longe demais';
   }
-  return `Longe demais: alcance de ${metersText(reachFt)}${distant ? ' com Magia Distante' : ''}`;
+  return `Longe demais: alcance de ${metersText(reachFt)}`;
 }
 
 /** Whether choosing `id` is allowed on top of the ones already chosen. */

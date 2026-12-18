@@ -16,7 +16,7 @@ func DistantSpells(spells []*rulesv1.SpellOption, points int32) map[string]bool 
 	out := map[string]bool{}
 	for _, sp := range spells {
 		for _, o := range sp.GetMetamagicOptions() {
-			if o.GetKey() == rules.MetamagicDistant && o.GetAllowed() && o.GetCost() <= points {
+			if o.GetKey() == rules.MetamagicDistant && o.GetAllowed() && rules.CanSpend(int(points), int(o.GetCost())) {
 				out[sp.GetSpell().GetKey()] = true
 			}
 		}
@@ -39,7 +39,7 @@ func MarkTooFarDistant(targets []*playv1.TargetInReach, casterID string, d Doubl
 	for _, t := range targets {
 		t.TooFarDistant = t.GetTooFar()
 		if d.Can && t.DistanceFt != nil {
-			t.TooFarDistant = d.Limited && t.GetCombatantId() != casterID && t.GetDistanceFt() > d.Limit+d.Slack
+			t.TooFarDistant = d.Limited && t.GetCombatantId() != casterID && Beyond(t.GetDistanceFt(), d.Limit, d.Slack)
 		}
 	}
 }

@@ -105,15 +105,6 @@ describe('reachFtOf', () => {
     expect(reachFtOf(null)).toBeNull();
   });
 
-  it('is the doubled range with Distant Spell, 30 ft for a spell of touch (#1103)', () => {
-    const ranged = details({ range: { kind: SpellRangeKind.RANGED, distanceFt: 60 } });
-    expect(reachFtOf(ranged, true)).toBe(120);
-    expect(reachFtOf(details({ range: { kind: SpellRangeKind.TOUCH, distanceFt: 5 } }), true)).toBe(
-      30,
-    );
-    expect(reachFtOf(details(), true)).toBeNull();
-  });
-
   it('has no distance for a spell of range Self that picks its creature at a distance on the server (Vampiric Touch, Produce Flame, Eyebite)', () => {
     expect(reachFtOf(details({ range: { kind: SpellRangeKind.SELF, distanceFt: 0 } }))).toBeNull();
   });

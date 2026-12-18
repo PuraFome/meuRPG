@@ -88,3 +88,26 @@ func TestIssue1103_WithoutDistantSpellTooFarDistantEqualsTooFar(t *testing.T) {
 		t.Errorf("the goblin at 120 ft: too_far = %v, too_far_distant = %v, want both true without Distant Spell", tg.GetTooFar(), distant)
 	}
 }
+
+// A readied spell's release takes no Metamagic (ReadyAction), so the held entry of the options is never Distant:
+// too_far_distant equals too_far for it, though the sorcerer knows Distant Spell and has the point.
+func TestIssue1103_AHeldSpellIsNeverTooFarDistantApart(t *testing.T) {
+	t.Parallel()
+	a, e := distantTable(t, rules.MetamagicDistant, rules.MetamagicSubtle)
+	a.mustReady(t, a.ana, a.readySpell(t, e, "Nael", holdPerson, 2, ""))
+	e = a.mustEndTurn(t, a.master, e)
+	var held *playv1.SpellTargets
+	for _, st := range a.mustOptions(t, a.ana, e, "Nael").GetSpellTargets() {
+		if st.GetSpellKey() == holdPerson {
+			held = st // the held entry is the last of the key
+		}
+	}
+	if held == nil {
+		t.Fatalf("the options list no targets for the held Hold Person")
+	}
+	for _, tg := range held.GetTargets() {
+		if seamTooFarDistant(t, tg) != tg.GetTooFar() {
+			t.Errorf("%s of the held Hold Person: too_far = %v, too_far_distant = %v, want them equal", tg.GetLabel(), tg.GetTooFar(), seamTooFarDistant(t, tg))
+		}
+	}
+}

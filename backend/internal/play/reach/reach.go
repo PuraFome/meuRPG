@@ -1,5 +1,6 @@
-// Package reach is how far a spell cast outside a combat reaches (SRD 5.1, "Spell Range"), and the words that say why a
-// target is not in reach, over plain values.
+// Package reach is how far a spell or an attack reaches (SRD 5.1, "Spell Range"), in a combat and out of one, over plain
+// values: the limit of a range, whether a target is beyond it, the words that say why a target is not in reach, and the
+// marking of the targets a Distant Spell would bring back in reach.
 package reach
 
 import (
@@ -34,6 +35,10 @@ func Limit(kind string, ft int32, casterOnly bool) (int32, bool) {
 	}
 	return 0, false
 }
+
+// Beyond says whether a target at dist feet is farther than a range of limit feet and slack more: the one comparison of the
+// lists of targets, of the Distant marking and of the check of a cast.
+func Beyond(dist, limit, slack int32) bool { return dist > limit+slack }
 
 // Meters writes feet as the app does, in meters at 1,5 m a square: "1,5 m", "9 m".
 func Meters(ft int32) string {

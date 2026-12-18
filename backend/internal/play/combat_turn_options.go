@@ -280,7 +280,7 @@ func (s *Service) listHeldTargets(ctx context.Context, m authz.Membership, res *
 	if err != nil {
 		return s.dbError(ctx, "work out what the readier sees", err)
 	}
-	scene.v = eyes
+	scene.v, scene.distant = eyes, nil // a release takes no Metamagic (ready_spell.go): no Distant range
 	held, err := s.spellTargetsFor(ctx, m.CampaignID, scene, entries)
 	if err != nil {
 		return s.dbError(ctx, "work out the held spell's targets", err)

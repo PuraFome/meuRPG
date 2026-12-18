@@ -89,9 +89,9 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
-  /** Distant Spell is chosen: the targets are listed by the doubled range (`tooFarDistant`). */
+  /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   private readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
-  private readonly reachFt = computed(() => reachFtOf(this.s.details(), this.distant()));
+  private readonly reachFt = computed(() => reachFtOf(this.s.details()));
   readonly targetRows = computed(() =>
     castRowsOf(
       this.s.data.targets,
