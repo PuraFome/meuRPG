@@ -7,10 +7,8 @@ import (
 )
 
 // seamTooFarDistant reads TargetInReach.too_far_distant: whether the target is beyond the spell's range doubled by
-// Distant Spell (rules.DistantRangeFt). The field does not exist on main; the fix fills the body with the read and
-// nothing more, and the body starts with t.Helper().
+// Distant Spell (rules.DistantRangeFt). The body is the read and nothing more, after t.Helper().
 func seamTooFarDistant(t *testing.T, target *playv1.TargetInReach) bool {
 	t.Helper()
-	t.Fatalf("seam: the target has no too_far_distant yet; the fix must read TargetInReach.too_far_distant here")
-	return false
+	return target.GetTooFarDistant()
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -142,17 +143,17 @@ func TestAThrownWeaponWithALongReachProvokesWhereItLeavesTheReach(t *testing.T) 
 			t.Errorf("%s: meleeReachOf = %d, want %d", tc.name, got, tc.reach)
 		}
 	}
-	reach := meleeReachOf(link.Sheet{Attacks: []link.Attack{spear(10)}})
+	ft := meleeReachOf(link.Sheet{Attacks: []link.Attack{spear(10)}})
 	from, to := grid.Square{Col: 2, Row: 0}, grid.Square{Col: 3, Row: 0} // 10 ft to 15 ft from the spear at 0,0
 	zero := int32(0)
-	cands := []candidate{{who: playdb.Combatant{ID: "r", GridCol: &zero, GridRow: &zero}, reachFt: reach}}
+	cands := []candidate{{who: playdb.Combatant{ID: "r", GridCol: &zero, GridRow: &zero}, reachFt: ft}}
 	if got := provokedBy(cands, from, to); len(got) != 1 {
 		t.Errorf("a target leaving 10 ft of a 10 ft spear provokes %d, want 1", len(got))
 	}
-	if got := attackReach(spear(10), true); got != 10 {
+	if got := reach.Attack(spear(10), true); got != 10 {
 		t.Errorf("attackReach of the opportunity attack = %d, want 10", got)
 	}
-	if got := attackReach(spear(0), true); got != 5 {
+	if got := reach.Attack(spear(0), true); got != 5 {
 		t.Errorf("attackReach of the opportunity attack with no rule = %d, want 5", got)
 	}
 	// The opportunity attack is melee at the reach, not back at 5 ft.
@@ -184,13 +185,13 @@ func TestThrownAtRangeFollowsTheShapeOfTheAttack(t *testing.T) {
 func TestAGlaiveMakesItsOpportunityAttackAtItsReach(t *testing.T) {
 	t.Parallel()
 	glaive := link.Attack{Key: "weapon:glaive", Weapon: true, Melee: true, Ability: "str", RangeFt: 10}
-	if got := attackMeleeReach(glaive); got != 10 {
-		t.Errorf("attackMeleeReach(glaive) = %d, want 10", got)
+	if got := reach.AttackMelee(glaive); got != 10 {
+		t.Errorf("reach.AttackMelee(glaive) = %d, want 10", got)
 	}
 	if got := meleeReachOf(link.Sheet{Attacks: []link.Attack{glaive}}); got != 10 {
 		t.Errorf("meleeReachOf = %d, want 10", got)
 	}
-	if got := attackReach(glaive, true); got != 10 {
+	if got := reach.Attack(glaive, true); got != 10 {
 		t.Errorf("attackReach of the opportunity attack = %d, want 10: the target 10 ft away is in reach", got)
 	}
 	f := &attackFlow{attack: glaive, call: attackCall{asReaction: true}}

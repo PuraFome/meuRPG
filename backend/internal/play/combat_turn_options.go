@@ -91,7 +91,7 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 		return err
 	}
 	listAttackTargets(res, d, v, who, terrain, modes)
-	if err := s.listSpellTargets(ctx, m, res, d, v, sight, who, terrain, modes); err != nil {
+	if err := s.listSpellTargets(ctx, m, res, d, v, sight, who, terrain, modes, reads.distant); err != nil {
 		return err
 	}
 	if err := s.listPendingDamage(ctx, m, res, d, v, who); err != nil {
@@ -254,8 +254,8 @@ func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v c
 
 // listSpellTargets lists who each spell can target, and the targets of the resources. The held spell of a readier is
 // listed as its release picks: under the sight of the readier's player, the master's too.
-func (s *Service) listSpellTargets(ctx context.Context, m authz.Membership, res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer, sight *fogSight, who playdb.Combatant, terrain grid.Terrain, modes turnModes) error {
-	scene := spellTargetScene{terrain: terrain, who: who, cs: d.cs, v: v, theatre: isTheatre(d.enc), modes: modes}
+func (s *Service) listSpellTargets(ctx context.Context, m authz.Membership, res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer, sight *fogSight, who playdb.Combatant, terrain grid.Terrain, modes turnModes, distant map[string]bool) error {
+	scene := spellTargetScene{terrain: terrain, who: who, cs: d.cs, v: v, theatre: isTheatre(d.enc), modes: modes, distant: distant}
 	var err error
 	if res.SpellTargets, err = s.spellTargetsFor(ctx, m.CampaignID, scene, spellsToList(res.GetOptions())); err != nil {
 		return s.dbError(ctx, "work out the spell targets", err)

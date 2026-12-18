@@ -13880,6 +13880,11 @@ type TargetInReach struct {
 	// Always false in THEATRE mode, where the server never checks the reach: the
 	// master judges, and the list holds every target the rules allow.
 	TooFar bool `protobuf:"varint,5,opt,name=too_far,json=tooFar,proto3" json:"too_far,omitempty"`
+	// True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
+	// range, 30 ft for a touch spell), counted as too_far is, with the same slack. Set only in a SpellTargets entry. Equal to
+	// too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left, a range that does not
+	// double) and where the distance is unknown. Always false in THEATRE mode: the master judges the range, as for too_far.
+	TooFarDistant bool `protobuf:"varint,13,opt,name=too_far_distant,json=tooFarDistant,proto3" json:"too_far_distant,omitempty"`
 	// The cover it has against this attacker (D4): the larger of what the map
 	// gives along the line (a painted cover square, a creature in between, a wall)
 	// and the master's mark. TOTAL means it cannot be targeted (RollAttack and
@@ -13973,6 +13978,13 @@ func (x *TargetInReach) GetDistanceFt() int32 {
 func (x *TargetInReach) GetTooFar() bool {
 	if x != nil {
 		return x.TooFar
+	}
+	return false
+}
+
+func (x *TargetInReach) GetTooFarDistant() bool {
+	if x != nil {
+		return x.TooFarDistant
 	}
 	return false
 }
@@ -31349,14 +31361,15 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\rAttackTargets\x12\x1d\n" +
 	"\n" +
 	"attack_key\x18\x01 \x01(\tR\tattackKey\x127\n" +
-	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\"\x99\x04\n" +
+	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\"\xc1\x04\n" +
 	"\rTargetInReach\x12!\n" +
 	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x124\n" +
 	"\x05state\x18\x03 \x01(\x0e2\x1e.meurpg.play.v1.CombatantStateR\x05state\x12$\n" +
 	"\vdistance_ft\x18\x04 \x01(\x05H\x00R\n" +
 	"distanceFt\x88\x01\x01\x12\x17\n" +
-	"\atoo_far\x18\x05 \x01(\bR\x06tooFar\x121\n" +
+	"\atoo_far\x18\x05 \x01(\bR\x06tooFar\x12&\n" +
+	"\x0ftoo_far_distant\x18\r \x01(\bR\rtooFarDistant\x121\n" +
 	"\x05cover\x18\x06 \x01(\x0e2\x1b.meurpg.play.v1.CoverDegreeR\x05cover\x12>\n" +
 	"\fcover_source\x18\a \x01(\x0e2\x1b.meurpg.play.v1.CoverSourceR\vcoverSource\x12\"\n" +
 	"\funtargetable\x18\b \x01(\bR\funtargetable\x125\n" +

@@ -199,6 +199,18 @@ describe('the target step', () => {
     expect(rows[1].sub).toBe('Ferido\u00a0· a\u00a07,5\u00a0m');
     expect(rows[1].blocked).toBe('Longe demais: alcance de\u00a036\u00a0m');
   });
+
+  it('reads tooFarDistant, not tooFar, once Distant Spell is chosen: Hold Person at 120 ft (#1103)', () => {
+    const targets = [
+      { combatantId: 'a', label: 'A', distanceFt: 120, tooFar: true, tooFarDistant: false },
+      { combatantId: 'b', label: 'B', distanceFt: 130, tooFar: true, tooFarDistant: true },
+    ] as never;
+    const plain = castTargetRows(targets, 'me', 60);
+    expect(plain.map((r) => r.blocked !== '')).toEqual([true, true]);
+    const distant = castTargetRows(targets, 'me', 120, true);
+    expect(distant[0].blocked).toBe('');
+    expect(distant[1].blocked).toBe('Longe demais: alcance de\u00a036\u00a0m com Magia Distante');
+  });
 });
 
 describe("Magic Missile's darts", () => {

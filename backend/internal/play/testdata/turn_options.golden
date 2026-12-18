@@ -37,12 +37,14 @@ options as options of Brisa to her player
 + .spellTargets[0].targets[Goblin 1].label = "Goblin 1"
 + .spellTargets[0].targets[Goblin 1].state = "COMBATANT_STATE_UNHURT"
 + .spellTargets[0].targets[Goblin 1].tooFar = true
++ .spellTargets[0].targets[Goblin 1].tooFarDistant = true
 + .spellTargets[0].targets[Goblin 2].combatantId = "Goblin 2"
 + .spellTargets[0].targets[Goblin 2].cover = "COVER_DEGREE_NONE"
 + .spellTargets[0].targets[Goblin 2].distanceFt = 10
 + .spellTargets[0].targets[Goblin 2].label = "Goblin 2"
 + .spellTargets[0].targets[Goblin 2].state = "COMBATANT_STATE_UNHURT"
 + .spellTargets[0].targets[Goblin 2].tooFar = true
++ .spellTargets[0].targets[Goblin 2].tooFarDistant = true
 + .spellTargets[1].targets[Goblin 1].combatantId = "Goblin 1"
 + .spellTargets[1].targets[Goblin 1].cover = "COVER_DEGREE_HALF"
 + .spellTargets[1].targets[Goblin 1].coverSource = "COVER_SOURCE_MAP"
@@ -101,6 +103,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Goblin].label
 - .spellTargets[0].targets[Goblin].state
 - .spellTargets[0].targets[Goblin].tooFar
+- .spellTargets[0].targets[Goblin].tooFarDistant
 - .spellTargets[1].targets[Goblin].combatantId
 - .spellTargets[1].targets[Goblin].cover
 - .spellTargets[1].targets[Goblin].coverSource
@@ -361,6 +364,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Capitão Goblin].label
 - .spellTargets[0].targets[Capitão Goblin].state
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[0].targets[Goblin].combatantId
 - .spellTargets[0].targets[Goblin].cover
 - .spellTargets[0].targets[Goblin].coverSource
@@ -368,6 +372,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Goblin].label
 - .spellTargets[0].targets[Goblin].state
 - .spellTargets[0].targets[Goblin].tooFar
+- .spellTargets[0].targets[Goblin].tooFarDistant
 - .spellTargets[0].targets[Pensantus].combatantId
 - .spellTargets[0].targets[Pensantus].cover
 - .spellTargets[0].targets[Pensantus].distanceFt
@@ -725,6 +730,7 @@ options
 .spellTargets[0].targets[Capitão Goblin].label = "Capitão Goblin"
 .spellTargets[0].targets[Capitão Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Capitão Goblin].tooFar = true
+.spellTargets[0].targets[Capitão Goblin].tooFarDistant = true
 .spellTargets[0].targets[Goblin].combatantId = "Goblin"
 .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_HALF"
 .spellTargets[0].targets[Goblin].coverSource = "COVER_SOURCE_MAP"
@@ -732,6 +738,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 5
@@ -1101,6 +1108,7 @@ options
 .spellTargets[0].targets[Capitão Goblin].label = "Capitão Goblin"
 .spellTargets[0].targets[Capitão Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Capitão Goblin].tooFar = true
+.spellTargets[0].targets[Capitão Goblin].tooFarDistant = true
 .spellTargets[0].targets[Goblin].combatantId = "Goblin"
 .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_HALF"
 .spellTargets[0].targets[Goblin].coverSource = "COVER_SOURCE_MAP"
@@ -1108,6 +1116,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 5
@@ -1247,6 +1256,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Capitão Goblin].label
 - .spellTargets[0].targets[Capitão Goblin].state
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[1].targets[Capitão Goblin].combatantId
 - .spellTargets[1].targets[Capitão Goblin].cover
 - .spellTargets[1].targets[Capitão Goblin].coverSource
@@ -1298,6 +1308,7 @@ options as options of Brisa to her player
 - .attackTargets[equipment:mace].targets[Capitão Goblin].tooFar
 - .spellTargets[0].targets[Capitão Goblin].coverSource
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[1].targets[Capitão Goblin].coverSource
 - .spellTargets[2].targets[Capitão Goblin].coverSource
 - .spellTargets[3].targets[Capitão Goblin].coverSource
@@ -1322,7 +1333,9 @@ state unchanged
 == options of Brisa with the goblin far away ==
 options as options of Brisa to her player
 + .spellTargets[1].targets[Goblin].tooFar = true
++ .spellTargets[1].targets[Goblin].tooFarDistant = true
 + .spellTargets[3].targets[Goblin].tooFar = true
++ .spellTargets[3].targets[Goblin].tooFarDistant = true
 - .attackTargets[attack:unarmed-strike].targets[Goblin].coverSource
 - .attackTargets[equipment:mace].targets[Goblin].coverSource
 - .spellTargets[0].targets[Goblin].coverSource
@@ -2194,6 +2207,7 @@ options as options of Pensantus in the sniper table without the feat
 - .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind
 - .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt
 - .spellTargets[1].targets[Goblin].tooFar
+- .spellTargets[1].targets[Goblin].tooFarDistant
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .options.attacks[spell:fire-bolt].attack.rangeFt = 240
@@ -2401,6 +2415,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 0
@@ -2431,6 +2446,7 @@ options
 .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
 .spellTargets[1].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[1].targets[Goblin].tooFar = true
+.spellTargets[1].targets[Goblin].tooFarDistant = true
 .spellTargets[1].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[1].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[1].targets[Pensantus].distanceFt = 0
@@ -3833,8 +3849,10 @@ options as options of Pensantus to her player
 + .spellTargets[2].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[3].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[3].targets[Capitão Goblin].tooFar = true
++ .spellTargets[3].targets[Capitão Goblin].tooFarDistant = true
 + .spellTargets[4].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[4].targets[Capitão Goblin].tooFar = true
++ .spellTargets[4].targets[Capitão Goblin].tooFarDistant = true
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
@@ -3881,7 +3899,9 @@ state unchanged
 == options of Pensantus with the Goblin far away ==
 options as options of Pensantus to her player
 + .spellTargets[3].targets[Goblin].tooFar = true
++ .spellTargets[3].targets[Goblin].tooFarDistant = true
 + .spellTargets[4].targets[Goblin].tooFar = true
++ .spellTargets[4].targets[Goblin].tooFarDistant = true
 ~ .attackTargets[attack:unarmed-strike].targets[Goblin].distanceFt = 70
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].distanceFt = 70
 ~ .spellTargets[0].targets[Goblin].distanceFt = 70

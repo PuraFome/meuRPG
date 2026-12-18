@@ -4510,6 +4510,11 @@ message TargetInReach {
   // Always false in THEATRE mode, where the server never checks the reach: the
   // master judges, and the list holds every target the rules allow.
   bool too_far = 5;
+  // True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
+  // range, 30 ft for a touch spell), counted as too_far is, with the same slack. Set only in a SpellTargets entry. Equal to
+  // too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left, a range that does not
+  // double) and where the distance is unknown. Always false in THEATRE mode: the master judges the range, as for too_far.
+  bool too_far_distant = 13;
   // The cover it has against this attacker (D4): the larger of what the map
   // gives along the line (a painted cover square, a creature in between, a wall)
   // and the master's mark. TOTAL means it cannot be targeted (RollAttack and

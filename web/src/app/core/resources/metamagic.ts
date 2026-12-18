@@ -5,6 +5,7 @@ import { type Pool, pointsText } from './pools';
 export const EMPOWERED_KEY = 'feature:metamagic-empowered-spell';
 export const TWINNED_KEY = 'feature:metamagic-twinned-spell';
 export const CAREFUL_KEY = 'feature:metamagic-careful-spell';
+export const DISTANT_KEY = 'feature:metamagic-distant-spell';
 export const HEIGHTENED_KEY = 'feature:metamagic-heightened-spell';
 
 /** A Metamagic option as the cast sheet lists it. */
@@ -149,7 +150,7 @@ export function metamagicSpentLine(
 /** The Portuguese name of each Metamagic option, for the log (the log carries only the keys). */
 const METAMAGIC_NAMES: Readonly<Record<string, string>> = {
   'feature:metamagic-careful-spell': 'Magia Cuidadosa',
-  'feature:metamagic-distant-spell': 'Magia Distante',
+  [DISTANT_KEY]: 'Magia Distante',
   'feature:metamagic-empowered-spell': 'Magia Potencializada',
   'feature:metamagic-extended-spell': 'Magia Estendida',
   'feature:metamagic-heightened-spell': 'Magia Aumentada',

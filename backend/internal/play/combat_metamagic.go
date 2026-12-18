@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -292,7 +293,18 @@ func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who pla
 			})
 		}
 	}
-	return nil
+	return s.markDistantSpells(ctx, reads, sheet, opts)
+}
+
+// markDistantSpells works out which spells the caster can make Distant now, for the lists of targets.
+func (s *Service) markDistantSpells(ctx context.Context, reads *turnReads, sheet link.Sheet, opts *rulesv1.TurnOptions) error {
+	if !slices.Contains(sheet.Metamagic, rules.MetamagicDistant) {
+		return nil
+	}
+	vitals, err := reads.vitalsOf(ctx)
+	left, _ := poolLeft(vitals, rules.SorceryPointsKey)
+	reads.distant = reach.DistantSpells(opts.GetSpells(), left)
+	return err
 }
 
 // sculptedOf checks the creatures a cast spares with Sculpt Spells (SRD 5.1, School of

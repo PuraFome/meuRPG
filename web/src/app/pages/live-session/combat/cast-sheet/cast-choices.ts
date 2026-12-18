@@ -18,6 +18,7 @@ import { isCreature } from '../../../../core/combat/creature-names';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import {
+  DISTANT_KEY,
   type MetamagicPicks,
   NO_PICKS,
   chosenLine,
@@ -88,9 +89,17 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
-  private readonly reachFt = computed(() => reachFtOf(this.s.details()));
+  /** Distant Spell is chosen: the targets are listed by the doubled range (`tooFarDistant`). */
+  private readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
+  private readonly reachFt = computed(() => reachFtOf(this.s.details(), this.distant()));
   readonly targetRows = computed(() =>
-    castRowsOf(this.s.data.targets, this.kind(), this.s.data.casterId, this.reachFt()),
+    castRowsOf(
+      this.s.data.targets,
+      this.kind(),
+      this.s.data.casterId,
+      this.reachFt(),
+      this.distant(),
+    ),
   );
   readonly npcs = computed(() =>
     idsWhere(this.s.data.state.encounter()?.combatants ?? [], (c) => !isPlayer(c)),

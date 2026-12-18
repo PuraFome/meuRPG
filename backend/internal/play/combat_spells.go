@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -207,18 +208,7 @@ func slotOf(in *playv1.SpellSlot, c castable) (*slotRef, error) {
 // table feat has a ranged_attack that says so); sight, unlimited and special
 // ranges leave it to the table.
 func reachOf(sp link.Spell) (ft int32, limited bool) {
-	switch sp.RangeKind {
-	case rules.RangeSelf:
-		if sp.ReachFt > 0 {
-			return clamp32(sp.ReachFt, 0, math.MaxInt32), true
-		}
-		return 0, !sp.Area
-	case rules.RangeTouch:
-		return meleeReachFt, true
-	case rules.RangeRanged:
-		return clamp32(sp.RangeFt, 0, math.MaxInt32), true
-	}
-	return 0, false
+	return reach.Of(sp.RangeKind, sp.RangeFt, sp.ReachFt, sp.Area)
 }
 
 // CastSpell implements playv1connect.CombatServiceHandler.
@@ -254,7 +244,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 	if err := checkTargetsClose(sp, targs, theatre); err != nil {
 		return err
 	}
-	reach, limited := reachOf(sp)
+	limit, limited := reachOf(sp)
 	for i, t := range targs {
 		// A target behind total cover (a wall on the line, or the master's mark)
 		// cannot be targeted directly; an area spell may still include it and the
@@ -265,7 +255,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
 		}
-		if err := checkTargetReach(caster, t, reach+clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
+		if err := checkTargetReach(caster, t, limit+clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
 			return err
 		}
 	}
