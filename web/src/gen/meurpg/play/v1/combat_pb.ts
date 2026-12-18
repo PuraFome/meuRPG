@@ -5882,7 +5882,7 @@ export type AttackTargets = Message<"meurpg.play.v1.AttackTargets"> & {
   /**
    * The combatants the caller sees, except the defeated, in turn order. The
    * attacker is left out of a weapon attack's list and listed in a spell
-   * attack's (a cantrip's spell line): a caster may target itself.
+   * attack's (any spell attack): a caster may target itself.
    *
    * @generated from field: repeated meurpg.play.v1.TargetInReach targets = 2;
    */
@@ -20381,7 +20381,7 @@ export const CombatService: GenService<{
    *     is not 1 to 20, the attack_key is not one of the attacker's attacks
    *     or asks for a saving throw (that is CastSpell, with no slot for a
    *     cantrip such as Chama Sagrada), the attacker is the target of a weapon
-   *     attack (a cantrip's spell line may take its caster), or
+   *     attack (a spell attack may take its caster), or
    *     as_reaction is set for an attack that is not melee or on the
    *     attacker's own turn.
    *   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN

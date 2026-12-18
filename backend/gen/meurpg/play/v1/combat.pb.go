@@ -13813,7 +13813,7 @@ type AttackTargets struct {
 	AttackKey string `protobuf:"bytes,1,opt,name=attack_key,json=attackKey,proto3" json:"attack_key,omitempty"`
 	// The combatants the caller sees, except the defeated, in turn order. The
 	// attacker is left out of a weapon attack's list and listed in a spell
-	// attack's (a cantrip's spell line): a caster may target itself.
+	// attack's (any spell attack): a caster may target itself.
 	Targets       []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

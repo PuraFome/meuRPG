@@ -60,14 +60,14 @@ export class TargetFlow {
 
   /** An attack with a weapon or a spell attack roll. `open` is the attack sheet (with the target, or without). */
   attack(data: AttackSheetData, open: (target: string | null) => void): boolean {
-    const rows = attackPickRows(data.targets, data.attack);
+    const rows = attackPickRows(data.targets, data.attack, data.attackerId);
     return this.begin({
       key: data.attack.key,
       name: attackName(data.attack),
       rows,
       rule: ONE,
       detail: attackNumbers(data.attack),
-      foe: true,
+      foe: !rows.some((r) => r.id === data.attackerId),
       open: (picks) => open(picks?.[0] ?? null),
     });
   }
@@ -90,7 +90,7 @@ export class TargetFlow {
       rows: castPickRows(targets.targets, data.casterId, keepCaster),
       rule,
       detail: castNumbers(data, kind),
-      foe: !self,
+      foe: !keepCaster,
       open: (picks) =>
         open(
           picks

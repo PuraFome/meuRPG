@@ -728,7 +728,8 @@ The master's undo gives the concentration and the same creatures back.
 A spell that forces a saving throw later (Flaming Sphere, Sleet Storm, Earthquake) rolls its saves and damage when it is cast; the master calls for the later ones. Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Stinking Cloud, Spike Growth and Wall of Fire are the exception: the app keeps their area and calls for the later saves by itself (RN-37).
 Vampiric Touch attacks a creature in reach when it is cast, and heals the caster half the damage dealt.
 The log shows the heal, and the master's undo takes it back.
-The cast result says what the master applies on later turns, such as the attacks of Flame Blade and Vampiric Touch, made as an action, the bite of Faithful Hound, Eyebite's new target, and what Gate and Demiplane leave to the master (the portal, the plane and the named creature; the door, the room and what stays in it).
+The cast result says what the master applies on later turns, such as the attacks of Flame Blade and Vampiric Touch, made as an action, the bite of Faithful Hound and Eyebite's new target.
+Gate and Demiplane leave to the master the portal, the plane and the named creature (Gate), the door, the room and what stays in it (Demiplane).
 The app does not repeat them.
 
 Conditions are public or owner-class.
@@ -1039,9 +1040,11 @@ Seeming and Wall of Ice take up to 10 creatures, and the master applies the rest
 Slow takes up to 6 and Water Breathing up to 10.
 A spell with no creature to pick (a point, an object, a place) takes no target.
 Fire Shield and Dimension Door take the caster only.
-The caster may be the target of its own spell attack, on a map or without one: Fire Bolt or Guiding Bolt may be aimed at the caster, and the roll is made against the caster's own armor class.
-A weapon attack at oneself stays refused, and a cast with no target is never aimed at the caster by itself.
 The master is not held to the number.
+The caster may be the target of its own spell attack, on a map or without one.
+Fire Bolt or Guiding Bolt may be aimed at the caster, and the roll is made against the caster's own armor class.
+A weapon attack at oneself stays refused.
+A cast with no target is never aimed at the caster by itself.
 Moving, jumping, putting on the map, the reach preview, traps, fog, doors, summoned creatures' places and the familiar's eyes do not exist in this mode, and ask for a map.
 Everything else (initiative, turns, actions, attacks, spells, damage, reactions, conditions, death saves, highlights, log, undo, XP) is the same.
 See ADR-0017, [Architecture](../architecture/play/theatre.md) and [Design](../design/README.md).

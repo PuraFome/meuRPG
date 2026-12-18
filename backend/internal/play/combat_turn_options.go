@@ -3,7 +3,6 @@ package play
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -245,7 +244,8 @@ func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v c
 		if a.GetAttack().GetSaveDc() > 0 {
 			continue // a saving throw, not an attack roll: the spells list
 		}
-		targets := targetsFor(terrain, d.cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()), isTheatre(d.enc), strings.HasPrefix(a.GetAttack().GetKey(), "spell:"))
+		targets := targetsFor(terrain, d.cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
+			targetScope{theatre: isTheatre(d.enc), ownCaster: a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL})
 		modes.annotate(a.GetAttack().GetKey(), targets)
 		modes.dropIgnoredCover(a.GetAttack().GetKey(), targets)
 		res.AttackTargets = append(res.AttackTargets, &playv1.AttackTargets{AttackKey: a.GetAttack().GetKey(), Targets: targets})
@@ -368,23 +368,27 @@ func disableAll(o *rulesv1.TurnOptions, code rulesv1.DisabledReasonCode) {
 	}
 }
 
+// targetScope says where an attack's targets are listed: in a theatre (no grid), and whether the attack is a spell attack,
+// which may take its own caster (SRD 5.1, Targeting Yourself: a cantrip's line or a creature's Spell Attack action).
+type targetScope struct{ theatre, ownCaster bool }
+
 // targetsFor lists who the combatant's attack of the given reach can target,
 // as the viewer sees them: not itself (but for a spell attack, which may take its caster), not a defeated one, not a hidden one
 // for a player (RN-10), in turn order, each with the distance and whether it
 // is too far. In a combat without a grid (theatre) there is no distance and
 // nothing is too far: every combatant the rules allow is a target, and the master
 // judges the reach (RN-25).
-func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Combatant, v combatViewer, reach int32, theatre, self bool) []*playv1.TargetInReach {
+func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Combatant, v combatViewer, reach int32, scope targetScope) []*playv1.TargetInReach {
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if (t.ID == attacker.ID && !self) || t.Defeated || !v.sees(t) {
+		if (t.ID == attacker.ID && !scope.ownCaster) || t.Defeated || !v.sees(t) {
 			continue
 		}
 		cover := coverAgainst(terrain, attacker, t, pool)
 		target := withCover(&playv1.TargetInReach{CombatantId: t.ID, Label: t.Label, State: stateOf(t)}, cover)
 		target.Untargetable = cover.total() && !v.master
-		if theatre {
+		if scope.theatre {
 			out = append(out, target)
 			continue
 		}

@@ -182,11 +182,13 @@ export function isHostile(of: CombatantSide, to: CombatantSide): boolean {
 /**
  * The creature an attack starts aimed at: the nearest hostile creature in reach (a player's character, for an NPC); then the
  * nearest hostile out of reach; never an ally, unless no other creature exists, and then the nearest of the others
- * (`nearestInReach`). `isFoe` says whether the creature with that id is hostile to the attacker.
+ * (`nearestInReach`), the attacker itself (`attackerId`: a spell attack lists it) only when it is the only one left.
+ * `isFoe` says whether the creature with that id is hostile to the attacker.
  */
 export function defaultTarget(
   targets: readonly TargetInReach[],
   isFoe: (combatantId: string) => boolean,
+  attackerId = '',
 ): string {
   const foes = targets.filter((t) => isFoe(t.combatantId));
   const open = foes.filter((t) => !t.untargetable);
@@ -197,7 +199,10 @@ export function defaultTarget(
   const byDistance = (a: TargetInReach, b: TargetInReach) =>
     (a.distanceFt ?? Infinity) - (b.distanceFt ?? Infinity);
   const out = [...(open.length > 0 ? open : foes)].sort(byDistance)[0];
-  return out?.combatantId ?? nearestInReach(targets);
+  return (
+    out?.combatantId ??
+    (nearestInReach(targets.filter((t) => t.combatantId !== attackerId)) || nearestInReach(targets))
+  );
 }
 
 /** The line about the target after the damage is rolled: "Goblin 2

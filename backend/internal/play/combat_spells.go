@@ -299,9 +299,7 @@ func badTargets(msg string) error {
 func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int) error {
 	switch {
 	case sp.SelfOnly():
-		if slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID != caster.ID }) {
-			return badTargets("this spell reaches the caster alone: leave the targets out")
-		}
+		return checkSelfOnly(sp, caster, targs)
 	case sp.Key == scorchingRay:
 		return checkRays(v, sp, targs, darts, slotLevel)
 	case dartsTotal > 0:
@@ -316,6 +314,18 @@ func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, ta
 		if limit := sp.MaxTargetsAt(slotLevel); limit > 0 && len(targs) > limit && !v.master {
 			return badTargets(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
 		}
+	}
+	return nil
+}
+
+// checkSelfOnly checks the targets of a spell that reaches the caster alone: no other creature, and an attack spell names its
+// caster (the cast does not aim it by itself: aimAtCaster).
+func checkSelfOnly(sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant) error {
+	if slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID != caster.ID }) {
+		return badTargets("this spell reaches the caster alone: leave the targets out")
+	}
+	if sp.AttackType != "" && len(targs) == 0 {
+		return badTargets("this spell needs a target")
 	}
 	return nil
 }

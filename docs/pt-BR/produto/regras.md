@@ -728,7 +728,8 @@ O "desfazer" do mestre devolve a concentração e as mesmas criaturas.
 Uma magia que força um teste de resistência mais tarde (Esfera Flamejante, Nevasca, Terremoto) rola os testes e o dano quando é conjurada; o mestre chama os testes seguintes. Espíritos Guardiões, Raio Lunar, Névoa Mortal, Teia, Área Escorregadia, Constrição, Névoa Fétida, Crescer Espinhos e Muralha de Fogo são a exceção: o app mantém a área delas e chama os testes seguintes sozinho (RN-37).
 O Toque Vampírico ataca uma criatura ao alcance quando é conjurado, e cura quem conjura em metade do dano causado.
 O registro mostra a cura, e o desfazer do mestre a devolve.
-O resultado da conjuração diz o que o mestre aplica nos turnos seguintes, como os ataques da Lâmina Flamejante e do Toque Vampírico, feitos como uma ação, a mordida do Cão Fiel e o novo alvo do Ataque Visual, e o que Portal e Semiplano deixam ao mestre (o portal, o plano e a criatura chamada pelo nome; a porta, a sala e o que fica nela).
+O resultado da conjuração diz o que o mestre aplica nos turnos seguintes, como os ataques da Lâmina Flamejante e do Toque Vampírico, feitos como uma ação, a mordida do Cão Fiel e o novo alvo do Ataque Visual.
+Portal e Semiplano deixam ao mestre o portal, o plano e a criatura chamada pelo nome (Portal), a porta, a sala e o que fica nela (Semiplano).
 O app não os repete.
 
 As condições são públicas ou da classe do dono.
@@ -1039,9 +1040,11 @@ Similaridade e Muralha de Gelo pedem até 10 criaturas, e o mestre aplica as dem
 Lentidão pede até 6 e Respirar na Água até 10.
 Uma magia sem criatura para escolher (um ponto, um objeto, um lugar) não pede alvo.
 Escudo de Fogo e Porta Dimensional pedem só quem conjura.
-Quem conjura pode ser o alvo do próprio ataque de magia, com mapa ou sem ele: Raio de Fogo ou Raio Guia podem ser mirados em quem conjura, e a jogada é feita contra a Classe de Armadura de quem conjura.
-Um ataque com arma contra si mesmo continua recusado, e uma conjuração sem alvo nunca mira quem conjura por conta própria.
 O mestre não é limitado pelo número.
+Quem conjura pode ser o alvo do próprio ataque de magia, com mapa ou sem ele.
+Raio de Fogo ou Raio Guiador podem ser mirados em quem conjura, e a jogada é feita contra a Classe de Armadura de quem conjura.
+Um ataque com arma contra si mesmo continua recusado.
+Uma conjuração sem alvo nunca mira quem conjura por conta própria.
 Mover, pular, pôr no mapa, a prévia de alcance, armadilhas, névoa, portas, os lugares das criaturas invocadas e os olhos do familiar não existem nesse modo, e pedem um mapa.
 Tudo o mais (iniciativa, turnos, ações, ataques, magias, dano, reações, condições, testes contra a morte, destaques, registro, desfazer, XP) é igual.
 Veja a ADR-0017, a [Arquitetura](../../architecture/play/theatre.md) e o [Design](../../design/README.md).

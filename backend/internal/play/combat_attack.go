@@ -306,7 +306,8 @@ func (f *attackFlow) findAttacker(ctx context.Context) error {
 }
 
 // findTarget reads the target. A weapon attack cannot be aimed at its attacker (pickAttack refuses it once the attack
-// is known); a cantrip's spell line may be (SRD 5.1, Targeting Yourself).
+// is known); a spell attack may be (SRD 5.1, Targeting Yourself): a cantrip's line or a creature's Spell Attack action,
+// as the turn options list it (listAttackTargets).
 func (f *attackFlow) findTarget(ctx context.Context) error {
 	target, err := findCombatant(f.cs, f.call.targetID, f.sees)
 	if err != nil && f.call.offerID != "" && connect.CodeOf(err) == connect.CodeNotFound {

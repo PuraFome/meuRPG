@@ -71,11 +71,10 @@ func TestEverySRDSpellHasATarget(t *testing.T) {
 			areas++
 		}
 	}
-	// 88 in the database, minus:
-	// 7 that are not areas for us;
-	// 4 that the database lacks;
-	// 5 that name their creatures;
-	// Move Earth, which reaches no creature.
+	// 88 in the database, minus 7 that are not areas for us,
+	// plus 4 that the database lacks,
+	// minus 5 that name their creatures,
+	// minus Move Earth, which reaches no creature: 88 - 7 + 4 - 5 - 1 = 79.
 	if areas != 79 {
 		t.Errorf("%d SRD spells are areas, want 79", areas)
 	}

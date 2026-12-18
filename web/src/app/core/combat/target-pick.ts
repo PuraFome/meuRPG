@@ -50,14 +50,16 @@ export function farNote(t: TargetInReach, attack: Pick<Attack, 'rangeFt' | 'long
   return far ? 'Longe: desvantagem' : '';
 }
 
-/** The rows of an attack's targets, in the order the server sent them. */
+/** The rows of an attack's targets, in the order the server sent them; a spell attack lists its caster (`casterId`), as "(você)". */
 export function attackPickRows(
   targets: readonly TargetInReach[],
   attack: Pick<Attack, 'rangeFt' | 'longRangeFt'>,
+  casterId = '',
 ): PickRow[] {
   return targets.map((t) => {
     const reason = reasonOf(t);
-    return { id: t.combatantId, label: t.label, reason, note: reason ? '' : farNote(t, attack) };
+    const label = t.combatantId === casterId ? `${t.label} (você)` : t.label;
+    return { id: t.combatantId, label, reason, note: reason ? '' : farNote(t, attack) };
   });
 }
 

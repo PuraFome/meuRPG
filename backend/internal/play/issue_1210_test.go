@@ -1,12 +1,15 @@
 package play
 
 import (
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // #1210: a spell attack may take its own caster as the target. SRD 5.1, Spellcasting, "Targeting Yourself": a spell
@@ -48,7 +51,12 @@ func TestIssue1210_FireBoltAtItsOwnCaster(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fire Bolt at its own caster error = %v, want the attack rolled", err)
 	}
-	if got, want := res.GetRoll().GetTargetArmorClass(), a.armorClassOf(t, "Pensantus"); got != want {
+	// Only the master reads the armor class the roll was compared with (RN-20): its log entry of the attack.
+	entry := a.logEntryWith(t, a.master, e, func(en *playv1.CombatLogEntry) bool { return en.GetAttackRoll() != nil && en.TargetArmorClass != nil })
+	if entry == nil {
+		t.Fatalf("the master's log has no attack roll with an armor class")
+	}
+	if got, want := entry.GetTargetArmorClass(), a.armorClassOf(t, "Pensantus"); got != want {
 		t.Errorf("the roll is against armor class %d, want the caster's own %d", got, want)
 	}
 	if res.GetRoll().GetD20() == nil {
@@ -97,19 +105,35 @@ func TestIssue1210_AWeaponAttackAtItsWielderStaysRefused(t *testing.T) {
 	wantCode(t, "a battleaxe attack at its wielder", err, connect.CodeInvalidArgument)
 }
 
-// Contrast: a cast of an attack spell with no target is not aimed at its caster by itself: it is refused, or it
-// names nobody, but the caster is never the target of the attack unless named.
-func TestIssue1210_AnAttackSpellWithNoTargetIsNotAimedAtItsCaster(t *testing.T) {
+// A spell that reaches its caster alone and makes an attack roll is not aimed at its caster by itself, and a cast that
+// names nobody is refused with the usual reason; a spell with no attack roll still is aimed at its caster. Naming the
+// caster is allowed. These checks need no database.
+func TestIssue1210_ACasterOnlyAttackSpellWithNoTargetIsRefusedNotAimed(t *testing.T) {
 	t.Parallel()
-	a, _ := ownTargetTable(t)
-	e := a.turnOf(t, "Brisa")
-	res, err := a.cast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), nil, noCastRoll)
-	if err != nil {
-		return
+	caster := playdb.Combatant{ID: "c"}
+	attackSpell := link.Spell{CasterOnly: true, AttackType: "ranged"}
+	plainSpell := link.Spell{CasterOnly: true}
+
+	f := &castFlow{caster: caster, sp: attackSpell}
+	f.aimAtCaster()
+	if len(f.targs) != 0 || len(f.targets) != 0 {
+		t.Errorf("an attack spell with no target was aimed at its caster: %v", f.targs)
 	}
-	for _, tg := range res.GetCast().GetTargets() {
-		if tg.GetCombatantId() == a.id(t, "Brisa") {
-			t.Errorf("a Guiding Bolt cast with no target hit its caster: %v", tg)
-		}
+	f = &castFlow{caster: caster, sp: plainSpell}
+	f.aimAtCaster()
+	if len(f.targs) != 1 || f.targs[0].ID != caster.ID {
+		t.Errorf("a spell with no attack roll was not aimed at its caster: %v", f.targs)
+	}
+
+	err := checkTargetCount(combatViewer{}, attackSpell, caster, nil, nil, 0, 1)
+	wantCode(t, "a caster-only attack spell with no target", err, connect.CodeInvalidArgument)
+	if err == nil || !strings.Contains(err.Error(), "needs a target") {
+		t.Errorf("error = %v, want the reason \"this spell needs a target\"", err)
+	}
+	if err := checkTargetCount(combatViewer{}, attackSpell, caster, []playdb.Combatant{caster}, nil, 0, 1); err != nil {
+		t.Errorf("a caster-only attack spell that names its caster = %v, want it taken", err)
+	}
+	if err := checkTargetCount(combatViewer{}, plainSpell, caster, nil, nil, 0, 1); err != nil {
+		t.Errorf("a caster-only spell with no attack roll and no target = %v, want it taken", err)
 	}
 }

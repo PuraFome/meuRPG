@@ -151,6 +151,20 @@ describe('target-pick: the words', () => {
   });
 });
 
+describe('the rows of a spell attack', () => {
+  it('name the caster "(você)", as the cast rows do', () => {
+    const rows = attackPickRows(
+      [
+        target({ combatantId: 'g', label: 'Goblin' }),
+        target({ combatantId: 'me', label: 'Pensantus' }),
+      ],
+      { rangeFt: 120, longRangeFt: 0 },
+      'me',
+    );
+    expect(rows.map((r) => r.label)).toEqual(['Goblin', 'Pensantus (você)']);
+  });
+});
+
 describe('a target the acted-for character does not see', () => {
   it('is listed with the reason "não vê este alvo"', () => {
     const row = attackPickRows(
