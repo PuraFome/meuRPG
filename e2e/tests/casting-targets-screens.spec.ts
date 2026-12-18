@@ -2,11 +2,15 @@ import { type Browser, expect, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 
 import { expectScreenPasses } from './a11y-support';
+import { tableForFog } from './fog-support';
 import { attackCombatSquares, beginAttackCombatRPC, setGridRPC, tableForCombat } from './combat-support';
 import { openCastOf, pickSlotRadio, pickTargetOf, tableForCasting } from './casting-support';
 import {
+  BEFORE,
   distantNael,
   distantNaelSheet,
+  gateNael,
+  gateNaelSheet,
   shootTargets,
   sizeTo,
   targetsShotScale,
@@ -57,7 +61,7 @@ async function casterTargets(p: Page, campaignId: string, width: number, scheme:
   const cast = await openCombatSheet(p, campaignId, width, 'Magias', 'Conjurar Raio Guiador');
   await pickSlotIfAsked(cast);
   await whenNew(async () => {
-    await expect(cast.locator('label.target', { hasText: 'Nael (você)' })).toBeVisible();
+    await expect(cast.locator('label.target', { hasText: 'Nael' }).getByText('você')).toBeVisible();
   });
   await expectScreenPasses(p, `Raio Guiador, os alvos (${scheme}, ${width}px)`);
   await shootTargets(p, 1210, 'raio-guiador-alvos', width, scheme, cast.locator('label.target', { hasText: 'Nael' }), cast.locator('label.target', { hasText: 'Capitão Goblin' }));
@@ -218,6 +222,150 @@ for (const scheme of ['light', 'dark'] as const) {
     async ({ browser }) => {
       test.setTimeout(420_000);
       await outsideCastScreens(browser, scheme);
+    },
+  );
+}
+
+/** #1180: outside a fight, a spell at a player who stands behind a wall of the cave the caster knows: the target reads "Atrás de cobertura total.". */
+async function behindWall(browser: Browser, scheme: Scheme): Promise<void> {
+  const contexts = await Promise.all(
+    (["Mestre Teste", "Jogador Teste", "E-mail Não Verificado"] as const).map(
+      (user) =>
+        browser.newContext({
+          storageState: authStatePath(user),
+          colorScheme: scheme,
+          viewport: { width: 390, height: 844 },
+          ...targetsShotScale,
+        }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  let campaignId = "";
+  try {
+    await Promise.all([m.goto("/"), p.goto("/"), t.goto("/")]);
+    // Pensantus at (6, 10) and Toren at (8, 10): the wall of the cave at (7, 10) stands between them, in a map with no fog.
+    const table = await tableForFog(
+      m,
+      p,
+      t,
+      `Telas atrás da parede ${Date.now()}`,
+      {
+        noFog: true,
+        pensantusAt: { col: 6, row: 10 },
+        torenAt: { col: 8, row: 10 },
+        spells: ["spell:magic-missile"],
+      },
+    );
+    campaignId = table.campaignId;
+    for (const width of targetsWidths) {
+      await sizeTo(p, width);
+      await openSessionPage(p, campaignId);
+      const sheet = await openCastOf(p, "Mísseis Mágicos");
+      await pickSlotRadio(sheet, "1º nível");
+      const toren = sheet.locator("label", { hasText: "Toren" });
+      await whenNew(async () => {
+        await expect(
+          toren.getByText("Atrás de cobertura total."),
+        ).toBeVisible();
+      });
+      await expectScreenPasses(
+        p,
+        `Conjurar fora do combate, um alvo atrás da parede (${scheme}, ${width}px)`,
+      );
+      await shootTargets(p, 1180, "fora-cobertura", width, scheme, toren);
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+/** #1360: Gate's cast sheet at each width, then its result with the master's note. */
+async function gateWidths(t: Awaited<ReturnType<typeof theatreTable>>, scheme: Scheme): Promise<void> {
+  const openGate = async (width: number): Promise<Locator> => {
+    await sizeTo(t.p, width);
+    await openSessionPage(t.p, t.campaignId);
+    await expect(
+      t.p.getByRole("heading", { name: "Sua vez, Nael" }),
+    ).toBeVisible();
+    await openActionTab(t.p, "Magias");
+    await t.p.getByRole("button", { name: "Conjurar Portal" }).click();
+    const sheet = t.p.getByRole("dialog", { name: "Conjurar Portal" });
+    await pickSlotIfAsked(sheet);
+    await expect(sheet).toBeVisible();
+    return sheet;
+  };
+  // The sheet before the cast, at each width: the cast spends the action, so it is cast once, below.
+  for (const width of targetsWidths) {
+    const sheet = await openGate(width);
+    await expectScreenPasses(
+      t.p,
+      `Portal, a tela de conjurar (${scheme}, ${width}px)`,
+    );
+    await shootTargets(t.p, 1360, "portal", width, scheme, sheet);
+    await sheet.getByRole("button", { name: "Cancelar" }).click();
+  }
+  if (BEFORE) {
+    // Before the change the Cast button of Gate stays off (it asks for a creature): the sheets above are the state.
+    return;
+  }
+  const sheet = await openGate(targetsWidths[0]);
+  await sheet.getByRole("button", { name: /^Conjurar Portal/ }).click();
+  const note = sheet.getByText(
+    "O portal, o plano e a criatura chamada pelo nome são do mestre.",
+  );
+  for (const width of targetsWidths) {
+    await sizeTo(t.p, width);
+    await whenNew(async () => {
+      await expect(note).toBeVisible();
+    });
+    await expectScreenPasses(
+      t.p,
+      `Portal, o aviso do mestre (${scheme}, ${width}px)`,
+    );
+    await shootTargets(t.p, 1360, "portal-nota", width, scheme, note);
+  }
+}
+
+/** #1360: the combat cast sheet of Gate (Portal): the spell asks no creature, and the sheet says what is the master's. */
+async function gateScreens(browser: Browser, scheme: Scheme): Promise<void> {
+  const t = await theatreTable(
+    browser,
+    `Telas do Portal ${Date.now()}`,
+    { build: gateNael, sheet: gateNaelSheet },
+    false,
+  );
+  try {
+    await t.p.emulateMedia({ colorScheme: scheme });
+    await t.m.emulateMedia({ colorScheme: scheme });
+    const enc = await startTheatreRPC(t.m, t.table, [
+      { characterId: t.table.captainId, count: 1, hidden: false },
+    ]);
+    await beginTheatreRPC(t.m, t.table, enc, { Nael: 20, "Capitão Goblin": 5 });
+    await gateWidths(t, scheme);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  const theme = scheme === "light" ? "claro" : "escuro";
+  test(
+    `a tela do alvo atrás da parede fora do combate, no tema ${theme}`,
+    { tag: ["@a11y", "@MR-048"] },
+    async ({ browser }) => {
+      test.setTimeout(420_000);
+      await behindWall(browser, scheme);
+    },
+  );
+  test(
+    `a tela de conjurar Portal em combate, no tema ${theme}`,
+    { tag: ["@a11y", "@MR-048"] },
+    async ({ browser }) => {
+      test.setTimeout(420_000);
+      await gateScreens(browser, scheme);
     },
   );
 }

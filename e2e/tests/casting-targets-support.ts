@@ -69,3 +69,11 @@ export const distantNaelSheet = {
   preparedSpellKeys: ['spell:burning-hands', 'spell:guiding-bolt', 'spell:magic-missile', 'spell:hold-person'],
   featureChoiceKeys: ['feature:dragon-ancestor-red---fire-damage', 'feature:metamagic-careful-spell', 'feature:metamagic-distant-spell'],
 };
+
+/** Nael as a Sorcerer 17, who has a 9th-level slot, and knows Gate (Portal): a spell that asks no creature (#1360). */
+export const gateNael: CharacterBuild = { ...nael, level: 17 };
+export const gateNaelSheet = {
+  ...naelSheet,
+  knownSpellKeys: ['spell:gate', 'spell:demiplane', ...naelSheet.knownSpellKeys],
+  preparedSpellKeys: ['spell:gate', 'spell:demiplane', ...naelSheet.preparedSpellKeys],
+};
