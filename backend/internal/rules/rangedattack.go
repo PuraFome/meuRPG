@@ -95,6 +95,39 @@ func (d Derived) SpellRangeFt(attackType, rangeKind string, rangeFt int) int {
 	return rangeFt * d.SpellAttackRangeMultiplier
 }
 
+// SpellReachFt is how far the spell with this key reaches when this character casts it,
+// in feet, and the one place that says so: a spell that needs an attack roll with a range
+// in feet takes the range a `range.spell.<spell>` modifier sets (Eldritch Spear), then
+// SpellRangeFt applies the multiplier of a ranged_attack effect. The attack row, the
+// combat spell list and the cast outside a combat all call it.
+func (d Derived) SpellReachFt(key, attackType, rangeKind string, rangeFt int) int {
+	if set, ok := d.SpellRanges[key]; ok && attackType != "" && rangeKind == RangeRanged && rangeFt > 0 {
+		rangeFt = set
+	}
+	return d.SpellRangeFt(attackType, rangeKind, rangeFt)
+}
+
+// spellRanges fills Derived.SpellRanges: for each spell a `range.spell.<spell>` modifier
+// names, its own range in feet after the modifiers. It runs before attacks, whose cantrip
+// lines read it.
+func (x *deriver) spellRanges() {
+	for _, a := range x.active {
+		spell, ok := strings.CutPrefix(a.effect.Target, "range.spell.")
+		if a.effect.Type != "modifier" || !ok {
+			continue
+		}
+		key := "spell:" + spell
+		if s, found := x.c.spells[key]; found {
+			if base := feet(s.Range); base > 0 {
+				if x.d.SpellRanges == nil {
+					x.d.SpellRanges = map[string]int{}
+				}
+				x.d.SpellRanges[key] = x.modifiers(a.effect.Target, base)
+			}
+		}
+	}
+}
+
 // rangedAttackErrorAttr is effectError for what compileEffect says of the ranged_attack
 // fields: one set on an effect of another type, or what checkRangedAttack refuses. ok
 // is false for any other message (a broken `when`, an empty tag), which effectError

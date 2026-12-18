@@ -78,6 +78,9 @@ func effectCases() map[string]string {
 	for _, t := range []string{"skill.nope", "save.luck", "score.luck", "damage.spell.nope", "damage.weapon.thrown", "ac.", "skill.", "save."} {
 		add("bad: modifier target "+t, `{"type":"modifier","target":"`+t+`","mode":"add","value":"1"}`)
 	}
+	add("ok: modifier target range.spell.eldritch-blast", `{"type":"modifier","target":"range.spell.eldritch-blast","mode":"set","value":"300"}`)
+	add("bad: modifier target range.spell.nope", `{"type":"modifier","target":"range.spell.nope","mode":"set","value":"300"}`)
+	add("bad: range.spell modifier that sets 0", `{"type":"modifier","target":"range.spell.eldritch-blast","mode":"set","value":"0"}`)
 	add("ok: score modifier with a cap", `{"type":"modifier","target":"score.str","mode":"add","value":"4","cap":24}`)
 	add("ok: score modifier with the highest cap", `{"type":"modifier","target":"score.str","mode":"add","value":"4","cap":30}`)
 	add("bad: score modifier without a cap", `{"type":"modifier","target":"score.str","mode":"add","value":"4"}`)

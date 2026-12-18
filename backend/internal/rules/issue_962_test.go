@@ -51,3 +51,47 @@ func TestIssue962_EldritchSpearLeavesAnotherCantripsRangeAlone(t *testing.T) {
 		}
 	}
 }
+
+// The range every reader of the spell takes is the one of the attack row: the cast outside a combat and the
+// combat's spell list call SpellReachFt with the spell's own data, so Eldritch Blast reaches 300 ft with the
+// invocation and 120 ft without, whatever the reader.
+func TestIssue962_EveryReaderOfEldritchBlastTakesTheSpearsRange(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	det, ok := c.SpellDetails("spell:eldritch-blast")
+	if !ok {
+		t.Fatal("no details for Eldritch Blast")
+	}
+	for _, spear := range []bool{false, true} {
+		b := standard("class:warlock", 5)
+		b.Cantrips = []string{"spell:eldritch-blast"}
+		if spear {
+			b.FeatureChoices = []string{eldritchSpearKey}
+		}
+		d := Derive(b, c)
+		want := map[bool]int{false: 120, true: 300}[spear]
+		if got := d.SpellReachFt(det.Spell.Key, det.AttackType, det.Range.Kind, det.Range.DistanceFt); got != want {
+			t.Errorf("with Eldritch Spear = %v: the cast reaches %d ft, want %d", spear, got, want)
+		}
+		if row, _ := attackOf(d, "spell:eldritch-blast"); row.RangeFt != want {
+			t.Errorf("with Eldritch Spear = %v: the attack row reaches %d ft, want %d", spear, row.RangeFt, want)
+		}
+	}
+}
+
+// Another source's range multiplier still applies on top: the invocation sets 300 ft, a feat that doubles the
+// range of spell attacks makes it 600, and another cantrip is doubled from its own 120 ft.
+func TestIssue962_ARangeMultiplierStillAppliesOnTopOfTheSpear(t *testing.T) {
+	t.Parallel()
+	c := sniperTable(t)
+	b := standard("class:warlock", 5)
+	b.Cantrips = []string{"spell:eldritch-blast", "spell:chill-touch"}
+	b.FeatureChoices = []string{eldritchSpearKey}
+	b.Feats = []string{spellSniperFeat}
+	d := Derive(b, c)
+	for key, want := range map[string]int{"spell:eldritch-blast": 600, "spell:chill-touch": 240} {
+		if row, ok := attackOf(d, key); !ok || row.RangeFt != want {
+			t.Errorf("%s: range %d ft (found %v), want %d", key, row.RangeFt, ok, want)
+		}
+	}
+}

@@ -290,14 +290,15 @@ func (x *deriver) cantripAttack(key string) {
 	switch {
 	case s.AttackType != "":
 		a.AttackBonus = sc.AttackBonus
-		// A ranged_attack effect may multiply the range of a spell that needs an
-		// attack roll (a range in feet only: feet gives 0 for touch and self).
+		// A `range.spell.<spell>` modifier may set the range of the spell and a
+		// ranged_attack effect may multiply it (a range in feet only: feet gives 0
+		// for touch and self).
 		// A Self spell that picks a creature (Produce Flame) reaches as far as
 		// its target says, and nothing multiplies it.
 		if reach := c.srdTargets[key].ReachFt; reach > 0 {
 			a.RangeFt = reach
 		} else {
-			a.RangeFt = x.cantripRangeFt(key, s.AttackType, a.RangeFt)
+			a.RangeFt = x.d.SpellReachFt(key, s.AttackType, RangeRanged, a.RangeFt)
 		}
 	case s.SaveAbility != "":
 		a.SaveDC = sc.SaveDC
@@ -305,17 +306,6 @@ func (x *deriver) cantripAttack(key string) {
 	}
 	a.DamageDice, _ = ParseDice(a.Damage)
 	x.d.Attacks = append(x.d.Attacks, a)
-}
-
-// cantripRangeFt is the range in feet of the attack row of a cantrip that needs an
-// attack roll: the spell's own range, set by a `range.spell.<spell>` modifier
-// (Eldritch Spear), then multiplied by a ranged_attack effect. The row, the
-// sheet and the combat all read it from the row.
-func (x *deriver) cantripRangeFt(key, attackType string, rangeFt int) int {
-	if rangeFt > 0 {
-		rangeFt = x.modifiers("range.spell."+strings.TrimPrefix(key, "spell:"), rangeFt)
-	}
-	return x.d.SpellRangeFt(attackType, RangeRanged, rangeFt)
 }
 
 // wieldingOneMeleeWeapon is the tag of a damage bonus that holds while the

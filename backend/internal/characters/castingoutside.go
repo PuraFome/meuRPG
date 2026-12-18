@@ -60,8 +60,8 @@ func (s *Service) CastingOptions(ctx context.Context, tx pgx.Tx, campaignID, cha
 			Lasts: det.Duration.Lasts(), DurationSeconds: durationSeconds(det.Duration), RestEnds: restToProto[rules.EndedByRest(det.Duration)],
 			MaxTargets: i32(det.Target.MaxTargets(o.Spell.Level, o.Spell.Level)), TargetsPerLevel: i32(det.Target.PerSlotLevel),
 			CasterOnly: det.Target.CasterOnly(), RangeKind: det.Range.Kind,
-			// The reach as the caster casts it (a table feat may multiply a spell attack's), as OutsideSpell checks it.
-			RangeFt: i32(d.SpellRangeFt(det.AttackType, det.Range.Kind, det.Range.DistanceFt)),
+			// The reach as the caster casts it (Eldritch Spear sets it, a table feat may multiply it), as OutsideSpell checks it.
+			RangeFt: i32(d.SpellReachFt(det.Spell.Key, det.AttackType, det.Range.Kind, det.Range.DistanceFt)),
 		}
 		for _, c := range o.Slots {
 			cs.Slots = append(cs.Slots, &rulesv1.SlotChoice{Level: i32(c.Level), Pact: c.Pact, Free: i32(c.Free), Total: i32(c.Total)})

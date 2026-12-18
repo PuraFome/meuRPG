@@ -872,6 +872,10 @@ type Derived struct {
 	SpellAttackIgnoresCover             bool `json:",omitempty"`
 	RangedWeaponIgnoresCover            bool `json:",omitempty"`
 	RangedWeaponNoLongRangeDisadvantage bool `json:",omitempty"`
+	// SpellRanges is the range in feet that the `range.spell.<spell>` modifiers give a
+	// spell of the character, by spell key (Eldritch Spear: Eldritch Blast, 300), before
+	// any range multiplier. SpellReachFt reads it.
+	SpellRanges map[string]int `json:"-"`
 	// SaveActions are a creature's actions that ask for a saving throw
 	// (a breath, a bite that knocks prone), with their DC. Empty for a
 	// character.
