@@ -1033,7 +1033,10 @@ A 1 m square does not exist.
 **Combat without a grid** is "teatro da mente".
 The master starts combat as "Com mapa" or "Sem mapa (teatro da mente)"; the default comes from the table rule (RN-24), and a map without a grid counts as without a map.
 In it there is no position and no map.
-The master judges reach, distance and spell range, and the lists of targets hold every combatant the rules allow (a hidden NPC never enters, RN-10).
+The master judges reach, distance and spell range for his own casts and for anything the app cannot measure.
+A player's ranged or touch spell with no attack roll asks, for each target other than the caster, whether it is beyond the spell's reach, and a target marked beyond reach refuses the cast.
+The mark is read only where no map gives the distance; where it does, the measured distance decides.
+The lists of targets hold every combatant the rules allow (a hidden NPC never enters, RN-10).
 The player spends movement by number ("Gastar movimento"), never more than the turn has, and reads what remains ("Restam 6 m"); the master spends for anyone.
 The opportunity attack is an offer from the master, who sees who left whose reach and may withdraw it or go on without waiting.
 Cover is what the master marks; total cover puts the target out of reach.
@@ -1327,7 +1330,7 @@ In a combat the spells are cast there.
 - **Duration** is game time, never the wall clock. A lasting spell ends when the master ends it, when the caster stops concentrating or casts another concentration spell, or when a rest covers the whole duration (a short rest is 1 hour, a long rest 8). After damage outside a combat, the master's hit point correction returns the concentration DC (RN-22), and 0 hit points ends the concentration.
 - **What the app applies:** healing with one roll for the whole cast (app dice or the typed sum, RN-18), plus the Life Domain features; the temporary hit points of False Life, which do not stack; Mage Armor; Aid, which raises the maximum and current hit points of each player character it reaches and takes the bonus back when it ends; and summons, as in a combat. Every other effect is recorded and the master narrates it.
 - **NPCs** have no hit points or slots outside a combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
-- **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Without a map, a grid or a token, the master judges and nothing is refused. The master is never held to the reach.
+- **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused; that mark is read only where the distance is unknown. The master is never held to the reach.
 - **Cover.** A player cannot target a creature behind total cover with a spell that is not an area, as in a combat (SRD 5.1, "A Clear Path to the Target"); the cast is refused and the cast sheet marks the target as out of reach. Only the walls the player knows of the map count (RN-10), and the master's cast is not checked.
 - **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice.
 - **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach, a player's target behind total cover, a class that cannot cast rituals.

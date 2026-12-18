@@ -2,7 +2,7 @@
 
 A combat has a mode, chosen when it starts and never changing (`encounters.mode`: `grid` or `theatre`; MR-025, RN-25, ADR-0017).
 In `grid` the server knows where everyone is.
-In `theatre`, the "teatro da mente", it knows no place at all: no combatant has a square, the combat has no map or grid (0 by 0), the server never checks a player's reach, distance or spell range (the master judges), movement is a number and the opportunity attack is an offer from the master.
+In `theatre`, the "teatro da mente", it knows no place at all: no combatant has a square, the combat has no map or grid (0 by 0), the server never measures a player's reach, distance or spell range (a player's ranged or touch spell with no attack roll carries a mark "beyond reach" per target, `SpellTarget.beyond_reach`, and a marked target is refused; the master judges the rest), movement is a number and the opportunity attack is an offer from the master.
 The code is `combat_theatre.go`.
 
 ```mermaid
