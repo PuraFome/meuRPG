@@ -28,8 +28,8 @@ func healerCave(t *testing.T) *cave {
 	return newCaveFrom(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2,
 			&rulesv1.AbilityScores{Strength: 15, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
-		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
-			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
+			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, []string{burningHands}, []string{burningHands})
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey},
 			nil, nil, []string{healingWord, cureWounds})
@@ -115,5 +115,76 @@ func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
 	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(wallBetween.Col), Row: int32(wallBetween.Row)})
 	if _, err := f.healToren(t); err != nil {
 		t.Errorf("Healing Word at Toren behind a wall Brisa has not seen error = %v, want it accepted", err)
+	}
+}
+
+// walledPair is the cave with Brisa and Toren on their squares and the wall between them.
+func walledPair(t *testing.T) *cave {
+	t.Helper()
+	c := healerCave(t)
+	c.standOn(t, c.bri, brisaSquare)
+	c.standOn(t, c.toren, torenSquare)
+	c.terrain.addWalls(wallBetween)
+	return c
+}
+
+// The cast sheet on a fog map marks Toren in reach when the wall is one Brisa has not seen, and says nothing that gives it away.
+func TestIssue1180_TheCastSheetOnTheFogMapDoesNotRevealAnUnseenWall(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, healerCave(t))
+	f.torch(t, false)
+	f.groupVision(t, false)
+	f.standOn(t, f.bri, brisaSquare)
+	f.standOn(t, f.toren, torenSquare)
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(wallBetween.Col), Row: int32(wallBetween.Row)})
+	if r := f.torenReach(t); !r.GetInRange() || r.GetReasonPt() != "" {
+		t.Errorf("the hint for Toren behind an unseen wall is %v, want in reach and no reason", r)
+	}
+}
+
+// The master is not held to cover: the same cast through the wall is accepted when the master makes it.
+func TestIssue1180_TheMastersCastThroughAWallIsNotRefused(t *testing.T) {
+	t.Parallel()
+	c := walledPair(t)
+	_, err := c.castOut(t, c.master, c.bri, healingWord, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
+	if err != nil {
+		t.Errorf("the master's Healing Word through a wall error = %v, want it accepted", err)
+	}
+}
+
+// An area spell is not a target pick: Burning Hands through the wall is not refused for cover.
+func TestIssue1180_AnAreaSpellThroughAWallIsNotRefused(t *testing.T) {
+	t.Parallel()
+	c := walledPair(t)
+	c.standOn(t, c.pens, grid.Square{Col: 3, Row: 6})
+	_, err := c.castOut(t, c.ana, c.pens, burningHands, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
+	if err != nil {
+		t.Errorf("Burning Hands through a wall error = %v, want it accepted", err)
+	}
+}
+
+// With no token for the target nothing is refused: the master judges what the map does not show.
+func TestIssue1180_ATargetWithNoTokenIsNotRefused(t *testing.T) {
+	t.Parallel()
+	c := healerCave(t)
+	c.standOn(t, c.bri, brisaSquare)
+	c.terrain.addWalls(wallBetween)
+	if _, err := c.healToren(t); err != nil {
+		t.Errorf("Healing Word at a target with no token error = %v, want it accepted", err)
+	}
+}
+
+// A session with no map refuses nothing for cover, and the sheet marks Toren in reach.
+func TestIssue1180_ASessionWithNoMapRefusesNothing(t *testing.T) {
+	t.Parallel()
+	c := walledPair(t)
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE game_sessions SET current_map_id = NULL WHERE campaign_id = $1 AND ended_at IS NULL`, c.campaignID); err != nil {
+		t.Fatal(err)
+	}
+	if r := c.torenReach(t); !r.GetInRange() {
+		t.Errorf("the hint with no map is %v, want in reach", r)
+	}
+	if _, err := c.healToren(t); err != nil {
+		t.Errorf("Healing Word with no map error = %v, want it accepted", err)
 	}
 }

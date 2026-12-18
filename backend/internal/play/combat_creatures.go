@@ -16,6 +16,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -239,7 +240,7 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 // creatureRow is the row of a creature that joins as the n-th combatant: its label made
 // unique among the taken ones, its stat block, and the initiative of its group.
 func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, groupBonus map[string]int32, rolls map[string]groupRoll) playdb.InsertCreatureCombatantParams {
-	label := copyLabels(cr.Name, 1, taken)[0]
+	label := copies.Labels(cr.Name, 1, taken)[0]
 	row := playdb.InsertCreatureCombatantParams{
 		EncounterID: c.enc.ID, CharacterID: cr.CharacterID, Label: label,
 		InitiativeBonus: clamp32(cr.InitiativeBonus, -20, 40), OrderIndex: clamp32(n, 0, math.MaxInt32),

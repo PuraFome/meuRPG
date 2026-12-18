@@ -1329,7 +1329,7 @@ In a combat the spells are cast there.
 - **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Without a map, a grid or a token, the master judges and nothing is refused. The master is never held to the reach.
 - **Cover.** A player cannot target a creature behind total cover with a spell that is not an area, as in a combat (SRD 5.1, "A Clear Path to the Target"); the cast is refused and the cast sheet marks the target as out of reach. Only the walls the player knows of the map count (RN-10), and the master's cast is not checked.
 - **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice.
-- **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach, a class that cannot cast rituals.
+- **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach, a player's target behind total cover, a class that cannot cast rituals.
 
 See [MR-048](stories.md#mr-048-cast-spells-outside-combat) and [Architecture](../architecture/play/casting.md#casting-outside-combat).
 

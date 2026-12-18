@@ -1329,7 +1329,7 @@ Num combate as magias são conjuradas lá.
 - **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Sem mapa, sem grade ou sem token, o mestre julga e nada é recusado. O mestre nunca é limitado pelo alcance.
 - **Cobertura.** Um jogador não pode mirar numa criatura atrás de cobertura total com uma magia que não é de área, como num combate (SRD 5.1, "Um caminho livre até o alvo"); a conjuração é recusada e a ficha de conjuração marca o alvo como fora de alcance. Só contam as paredes que o jogador conhece do mapa (RN-10), e a conjuração do mestre não é verificada.
 - **O que cada pessoa vê (RN-10, RN-20).** Um jogador nomeia um NPC no palco pelo lugar dele no palco. Uma conjuração de um NPC que não está no palco, e qualquer alvo que não é mostrado, nunca chega a um jogador. O que uma conjuração fez a um alvo (o efeito, a cura, pontos de vida, classe de armadura) vai só ao mestre e ao jogador do alvo; todos os outros leem a magia, quem a conjurou, sobre quem, e os dados.
-- **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance, uma classe que não conjura rituais.
+- **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance, um alvo de jogador atrás de cobertura total, uma classe que não conjura rituais.
 
 Veja [MR-048](historias.md#mr-048-conjurar-magias-fora-do-combate) e a [Arquitetura](../../architecture/play/casting.md#casting-outside-combat).
 

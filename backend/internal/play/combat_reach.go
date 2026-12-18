@@ -4,13 +4,14 @@ import (
 	"math"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // How far an attack or a spell reaches on the grid.
 
-// meleeReachFt is the reach of a melee attack that says none: 5 ft.
-const meleeReachFt = 5
+// meleeReachFt is the reach of a melee attack that says none: 5 ft, the reach of a Touch spell.
+const meleeReachFt = reach.TouchFt
 
 // reachFt is how far an attack reaches: its range, its long range, or 5 ft
 // for a melee attack that says none.

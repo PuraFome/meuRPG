@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 )
 
 // What the casts outside a combat show each person (RN-10, RN-20): the master reads
@@ -478,14 +479,14 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 		return nil, nil, s.dbError(ctx, "read the tokens", err)
 	}
 	master := m.Role == authz.RoleMaster
-	cover, err := s.coverFrom(ctx, nil, session, master, m.UserID, casterID, pos)
+	cover, err := s.coverOnSheet(ctx, session, master, m.UserID, casterID, pos)
 	if err != nil {
 		return nil, nil, err
 	}
 	behind := map[string]bool{}
 	add := func(out []*playv1.CastingTarget, publicID string, ch link.Character) []*playv1.CastingTarget {
 		t := &playv1.CastingTarget{CharacterId: publicID, Name: ch.Name, Npc: !ch.Player}
-		t.DistanceFt, t.DistanceKnown = between(pos, casterID, ch.ID)
+		t.DistanceFt, t.DistanceKnown = reach.Between(pos, casterID, ch.ID)
 		behind[publicID] = cover(ch.ID)
 		return append(out, t)
 	}

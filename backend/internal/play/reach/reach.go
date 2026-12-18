@@ -6,7 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // TouchFt is the reach of a Touch spell.
@@ -46,4 +48,11 @@ func OutOfReach(kind string, limit int32) string {
 		return "Fora do alcance do toque (" + Meters(limit) + ")."
 	}
 	return "Fora do alcance da magia (" + Meters(limit) + ")."
+}
+
+// Between is the distance in feet between two characters on the map, false when either has no square.
+func Between(pos map[string]grid.Square, a, b string) (int32, bool) {
+	pa, okA := pos[a]
+	pb, okB := pos[b]
+	return conv.Int32(max(grid.RangeFt(pa, pb), 0)), okA && okB
 }

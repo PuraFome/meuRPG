@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -42,16 +43,6 @@ func (s *Service) tokenSquares(ctx context.Context, tx pgx.Tx, session playdb.Ga
 		out[t.CharacterID] = grid.Square{Col: int(col), Row: int(row)}
 	}
 	return out, nil
-}
-
-// between is the distance in feet between two characters, false when either has no square.
-func between(pos map[string]grid.Square, a, b string) (int32, bool) {
-	pa, okA := pos[a]
-	pb, okB := pos[b]
-	if !okA || !okB {
-		return 0, false
-	}
-	return clamp32(grid.RangeFt(pa, pb), 0, math.MaxInt32), true
 }
 
 // hintLimit is how far a spell is listed as reaching and whether it is limited at all.
@@ -114,27 +105,35 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 	return out, nil
 }
 
-// checkReach refuses, for a player, a target beyond the spell's reach on the map. The
-// master is never held to it (the master judges, RN-25 for a combat without a map).
-func (s *Service) checkReach(ctx context.Context, c *combatTx, plan castPlan, master bool) error {
-	if master {
+// checkOnMap refuses, for a player, a target beyond the spell's reach or behind total cover on the map. The master is never
+// held to either (the master judges, RN-25 for a combat without a map). The squares are read once.
+func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
+	if m.Role == authz.RoleMaster {
 		return nil
 	}
+	pos, err := s.tokenSquares(ctx, c.tx, c.session)
+	if err != nil {
+		return err
+	}
+	if err := checkReach(plan, pos); err != nil {
+		return err
+	}
+	return s.checkCover(ctx, c, m.UserID, plan, pos)
+}
+
+// checkReach refuses a target beyond the spell's reach on the map.
+func checkReach(plan castPlan, pos map[string]grid.Square) error {
 	sp := plan.osp.Spell
 	limit, limited := reachOf(sp)
 	if !limited {
 		return nil
 	}
 	limit += clamp32(sp.RangeExtraFt, 0, math.MaxInt32)
-	pos, err := s.tokenSquares(ctx, c.tx, c.session)
-	if err != nil {
-		return err
-	}
 	for i, t := range plan.g.targets {
 		if t.ID == plan.g.caster.ID || !sp.HoldsToRange(i) {
 			continue
 		}
-		if dist, ok := between(pos, plan.g.caster.ID, t.ID); ok && dist > limit {
+		if dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID); ok && dist > limit {
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
 				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
 		}

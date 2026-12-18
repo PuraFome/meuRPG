@@ -327,7 +327,7 @@ func (s *Service) CastSpellOutsideCombat(
 		return nil, err
 	}
 	var made castOutcome
-	res, err := s.write(ctx, combatWrite{
+	res, err := s.writeOutside(ctx, combatWrite{
 		m: m, key: key, hash: idem.Hash(req.Msg), kind: eventSpellCastOutside, altKind: eventSpellCastStarted,
 	}, func(c *combatTx) (any, error) {
 		made = castOutcome{}
@@ -449,11 +449,7 @@ func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Mem
 	if err := s.checkCastTargets(ctx, c, m, plan); err != nil {
 		return err
 	}
-	master := m.Role == authz.RoleMaster
-	if err := s.checkReach(ctx, c, plan, master); err != nil {
-		return err
-	}
-	if err := s.checkCover(ctx, c, master, m.UserID, plan); err != nil {
+	if err := s.checkOnMap(ctx, c, m, plan); err != nil {
 		return err
 	}
 	if long {

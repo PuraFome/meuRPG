@@ -375,6 +375,7 @@ var playSubpackages = map[string][]string{
 	"cutting":     {}, // the rules of Cutting Words on an NPC check over plain values: the bards asked, their sight, the asks and the settled total
 	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
+	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"reach":       {}, // how far a spell cast outside a combat reaches, over plain values, and the words that say a target is not in reach
 }
 
