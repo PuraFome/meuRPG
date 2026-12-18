@@ -548,7 +548,9 @@ type CastingSpell struct {
 	// A client reads the entry of the slot's level, else of the grant's `cast_level`, else of the spell's own.
 	// Empty when the cast rolls none.
 	DiceByLevel []*CastingDice `protobuf:"bytes,23,rep,name=dice_by_level,json=diceByLevel,proto3" json:"dice_by_level,omitempty"`
-	// Whether the spell needs an attack roll (a spell attack): the reach mark is not asked for it (CastSpellOutsideCombatRequest.beyond_reach_ids).
+	// Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
+	// spell attack). The cast sheet outside a fight reads it to hide the reach mark
+	// (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
 	AttackRoll    bool `protobuf:"varint,24,opt,name=attack_roll,json=attackRoll,proto3" json:"attack_roll,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

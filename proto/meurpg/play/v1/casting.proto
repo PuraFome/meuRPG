@@ -377,7 +377,9 @@ message CastingSpell {
   // A client reads the entry of the slot's level, else of the grant's `cast_level`, else of the spell's own.
   // Empty when the cast rolls none.
   repeated CastingDice dice_by_level = 23;
-  // Whether the spell needs an attack roll (a spell attack): the reach mark is not asked for it (CastSpellOutsideCombatRequest.beyond_reach_ids).
+  // Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
+  // spell attack). The cast sheet outside a fight reads it to hide the reach mark
+  // (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
   bool attack_roll = 24;
 }
 

@@ -228,7 +228,9 @@ export type CastingSpell = Message<"meurpg.play.v1.CastingSpell"> & {
   diceByLevel: CastingDice[];
 
   /**
-   * Whether the spell needs an attack roll (a spell attack): the reach mark is not asked for it (CastSpellOutsideCombatRequest.beyond_reach_ids).
+   * Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
+   * spell attack). The cast sheet outside a fight reads it to hide the reach mark
+   * (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
    *
    * @generated from field: bool attack_roll = 24;
    */
