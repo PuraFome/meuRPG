@@ -571,10 +571,12 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
   const [m, p] = await Promise.all(contexts.map((c) => c.newPage()));
   const where = `(${colorScheme}, ${width}px)`;
   let campaignId = '';
+  let friend: Awaited<ReturnType<typeof secondPlayer>> | null = null;
   try {
     await Promise.all([m.goto('/'), p.goto('/')]);
     const table = await tableForCasting(m, p, `Acessibilidade conjuração ${Date.now()}`);
     campaignId = table.campaignId;
+    friend = await secondPlayer(browser, m, campaignId, orla, orlaSheet);
     await openSessionPage(p, campaignId);
     await openSessionPage(m, campaignId, 'grupo');
     // The player's "Magias" are in "Ficha" (the rail's tab from 1024 px, the pinned nav's panel on a phone): it stays open for the whole scan.
@@ -589,6 +591,13 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
     await choiceCard(castSheet(p), 'Armadura Arcana').click();
     await expect(castSheet(p).locator('.frame__title')).toHaveText('Armadura Arcana');
     await pickSlotRadio(castSheet(p), '1º nível');
+    // Without a map the sheet asks whether a target other than the caster is beyond reach (#1475): "Ao alcance" is the default.
+    await pickTargetOf(castSheet(p), 'Orla');
+    await expect(castSheet(p).getByRole('radiogroup', { name: 'Distância de Orla' })).toBeVisible();
+    await expectScreenPasses(p, `Conjurar Armadura Arcana, a distância de um alvo sem mapa ${where}`);
+    await castSheet(p).getByRole('radiogroup', { name: 'Distância de Orla' }).getByRole('radio', { name: 'A mais de 1,5 m' }).click();
+    await expect(castSheet(p).getByRole('radio', { name: 'A mais de 1,5 m' })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(p, `Conjurar Armadura Arcana, o alvo a mais de 1,5 m ${where}`);
     await pickTargetOf(castSheet(p), 'Pensantus');
     await expectScreenPasses(p, `Conjurar Armadura Arcana, espaço e alvo ${where}`);
     await castSheet(p).getByRole('button', { name: 'Conjurar Armadura Arcana em Pensantus' }).click();
@@ -623,6 +632,7 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
     }
+    await friend?.close();
     await Promise.all(contexts.map((c) => c.close()));
   }
 }

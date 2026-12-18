@@ -159,6 +159,31 @@ describe('CastOutSheet (MR-048)', () => {
     expect(plain(el.textContent)).toContain('Toren recuperou 9 PV.');
   });
 
+  it('asks whether a chosen target is beyond reach where the distance is unknown, and sends the mark (#1475)', async () => {
+    const { el, api, click } = await setup(withSpells(cure), {});
+    api.cast_ = outsideCast({ spellNamePt: 'Curar Ferimentos', status: OutsideCastStatus.ENDED });
+    await click('label.row', 'Curar Ferimentos');
+    await click('label.row', '1º nível');
+    expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
+    await click('label.row', 'Toren');
+    const group = el.querySelector('[role="radiogroup"][aria-label="Distância de Toren"]');
+    expect(group, 'the mark of Toren').toBeTruthy();
+    expect(plain(group?.textContent)).toMatch(/Ao alcance.*A mais de 1,5 m/);
+    await click('[aria-label="Distância de Toren"] [role="radio"]', 'A mais de 1,5 m');
+    await click('.roll-picker, button', 'Conjurar e rolar no app');
+    expect(api.casts[0].req).toMatchObject({ targetIds: ['toren'], beyondIds: ['toren'] });
+  });
+
+  it('sends no mark for a target left "ao alcance"', async () => {
+    const { api, click } = await setup(withSpells(cure), {});
+    api.cast_ = outsideCast({ spellNamePt: 'Curar Ferimentos', status: OutsideCastStatus.ENDED });
+    await click('label.row', 'Curar Ferimentos');
+    await click('label.row', '1º nível');
+    await click('label.row', 'Toren');
+    await click('.roll-picker, button', 'Conjurar e rolar no app');
+    expect(api.casts[0].req.beyondIds).toBeUndefined();
+  });
+
   it('a summoning spell (Convocar Familiar) asks for no target and hands over to the creature sheet', async () => {
     const familiar = castingSpell('spell:find-familiar', 'Convocar Familiar', 1, {
       summons: true,

@@ -183,6 +183,10 @@
           [npcs]="ch.npcs()"
           [creatures]="ch.creatures()"
           [area]="ch.hpArea()"
+          [reachAsk]="ch.reachAsk()"
+          [reachRows]="ch.reachRows()"
+          [beyond]="s.beyond()"
+          (mark)="ch.markBeyond($event)"
           (toggle)="ch.toggle($event)"
           (deal)="ch.deal($event)"
         />

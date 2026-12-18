@@ -15,6 +15,7 @@ import {
 import type { Square } from '../../../../core/combat/combat-grid';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
+import { withMark } from '../../../../core/combat/reach-mark';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import {
@@ -38,6 +39,7 @@ import {
   idsWhere,
   keptTargets,
   picksAfterTargets,
+  reachAskOf,
   reachFtOf,
   sculptRowsOf,
   sculptedIdsOf,
@@ -101,6 +103,25 @@ export class CastChoices {
       this.distant(),
     ),
   );
+  /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
+  readonly reachAsk = computed(() =>
+    this.rule().kind === 'darts' || this.hpArea()
+      ? null
+      : reachAskOf(this.s.details(), this.kind(), !!this.s.data.map, !!this.s.data.master),
+  );
+  /** The targets that get the mark: the ones the spell can reach, not the caster. */
+  readonly reachRows = computed(
+    () =>
+      new Set(
+        this.reachAsk()
+          ? this.targetRows()
+              .filter((t) => !t.blocked && t.id !== this.s.data.casterId)
+              .map((t) => t.id)
+          : [],
+      ),
+  );
+  /** The marks the cast sends: only of a target that gets the mark. */
+  readonly beyondIds = computed(() => this.s.beyond().filter((id) => this.reachRows().has(id)));
   readonly npcs = computed(() =>
     idsWhere(this.s.data.state.encounter()?.combatants ?? [], (c) => !isPlayer(c)),
   );
@@ -220,6 +241,11 @@ export class CastChoices {
   private chose(): void {
     this.hooks.changed();
     this.s.error.set('');
+  }
+
+  markBeyond(m: { id: string; beyond: boolean }): void {
+    this.s.beyond.set(withMark(this.s.beyond(), m.id, m.beyond));
+    this.chose();
   }
 
   toggleSculpt(id: string): void {

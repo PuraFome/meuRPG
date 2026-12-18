@@ -115,6 +115,7 @@ export class CastCaller {
             this.choices.rule(),
             () => dartTargets(this.s.dealt()),
             this.s.chosen(),
+            this.choices.beyondIds(),
           ),
           // A pool is always rolled by someone: the server does it when the app rolls every die.
           roll,

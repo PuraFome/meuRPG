@@ -8,6 +8,8 @@ import {
   dartsPlaced,
 } from '../../../../core/combat/cast-flow';
 import { combatantInitial } from '../../../../core/combat/combat-view';
+import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
+import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 
 let nextId = 0;
@@ -22,7 +24,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-cast-targets',
-  imports: [CombatantToken, MatIconModule],
+  imports: [ChoiceRow, CombatantToken, MatIconModule],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
     @if (rule().kind === 'darts') {
@@ -98,6 +100,15 @@ let nextId = 0;
               <mat-icon class="mark" [class.mark--on]="chosen().includes(t.id)" aria-hidden="true">{{ chosen().includes(t.id) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
             }
           </label>
+          @if (reachAsk() && reachRows().has(t.id) && chosen().includes(t.id)) {
+            <app-choice-row
+              class="reach"
+              [label]="reachLabel(t.label)"
+              [choices]="reachChoices()"
+              [value]="beyond().includes(t.id)"
+              (valueChange)="mark.emit({ id: t.id, beyond: $event })"
+            />
+          }
         } @empty {
           <p class="note">Não há ninguém ao alcance.</p>
         }
@@ -124,10 +135,20 @@ export class CastTargets {
    * is told why there is no hit point on the list. */
   readonly area = input(false);
 
+  /** #1475: without a map, a ranged or touch spell with no attack roll asks, for each target chosen, whether it is beyond reach. */
+  readonly reachAsk = input<ReachAsk>(null);
+  /** The targets that get the mark. */
+  readonly reachRows = input<ReadonlySet<string>>(new Set());
+  /** The targets marked beyond reach. */
+  readonly beyond = input<readonly string[]>([]);
+
   readonly toggle = output<string>();
+  readonly mark = output<{ id: string; beyond: boolean }>();
   readonly deal = output<{ id: string; delta: 1 | -1 }>();
 
   protected readonly id = `cast-targets-${nextId++}`;
+  protected readonly reachLabel = reachLabel;
+  protected readonly reachChoices = computed(() => reachChoices(this.reachAsk() ?? 'ranged'));
   protected readonly rays = computed(() => this.rule().rays === true);
   protected readonly placed = computed(() => dartsPlaced(this.dealt()));
   protected readonly full = computed(

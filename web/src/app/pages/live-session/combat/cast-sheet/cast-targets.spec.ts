@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import type { CastTargetRow, Dealt, TargetRule } from '../../../../core/combat/cast-flow';
+import type { ReachAsk } from '../../../../core/combat/reach-mark';
 import { CastTargets } from './cast-targets';
 
 const row = (id: string, label: string, blocked = ''): CastTargetRow => ({
@@ -80,5 +81,70 @@ describe('CastTargets: the dart steppers', () => {
     const { button } = mount();
     expect(button('Pôr um dardo em Beta').disabled).toBe(true);
     expect(button('Tirar um dardo de Beta').disabled).toBe(true);
+  });
+});
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CastTargets],
+  template: `<app-cast-targets
+    [rows]="rows"
+    [rule]="rule"
+    [chosen]="chosen()"
+    [reachAsk]="ask()"
+    [reachRows]="reachRows"
+    [beyond]="beyond()"
+    (mark)="marks.push($event)"
+  />`,
+})
+class ReachHost {
+  readonly rows = [row('a', 'Alfa'), row('b', 'Beta'), row('c', 'Gama (você)')];
+  readonly rule: TargetRule = { kind: 'multi', max: 3, min: 1 };
+  readonly chosen = signal<string[]>(['a', 'c']);
+  readonly ask = signal<ReachAsk>('ranged');
+  readonly beyond = signal<string[]>([]);
+  readonly reachRows = new Set(['a', 'b']);
+  readonly marks: { id: string; beyond: boolean }[] = [];
+}
+
+/** The words of a chip: its check icon is a ligature, read as text. */
+const words = (e: Element) => (e.textContent ?? '').trim().replace(/^check/, '');
+
+describe('CastTargets: the mark "beyond reach" without a map (#1475)', () => {
+  function mount() {
+    const fixture = TestBed.createComponent(ReachHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, host: fixture.componentInstance, el };
+  }
+
+  it('offers "ao alcance" and "além do alcance" in a group of its own for each target chosen that gets the mark', () => {
+    const { el } = mount();
+    const groups = Array.from(
+      el.querySelectorAll('[role="radiogroup"][aria-label^="Distância de"]'),
+    );
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Distância de Alfa']);
+    const radios = Array.from(groups[0].querySelectorAll('[role="radio"]'));
+    expect(radios.map((r) => words(r))).toEqual(['Ao alcance', 'Além do alcance']);
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+  });
+
+  it('says "a mais de 1,5 m" for a touch spell, and tells which target was marked', () => {
+    const { fixture, host, el } = mount();
+    host.ask.set('touch');
+    fixture.detectChanges();
+    const beyond = el.querySelectorAll<HTMLElement>(
+      '[aria-label="Distância de Alfa"] [role="radio"]',
+    )[1];
+    expect(words(beyond)).toBe('A mais de 1,5 m');
+    beyond.click();
+    expect(host.marks).toEqual([{ id: 'a', beyond: true }]);
+  });
+
+  it('asks nothing when the spell does not ask', () => {
+    const { fixture, host, el } = mount();
+    host.ask.set(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
   });
 });

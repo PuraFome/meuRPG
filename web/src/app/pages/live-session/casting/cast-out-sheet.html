@@ -104,6 +104,7 @@
           (choose)="toggle($event)"
         />
       }
+      <app-reach-marks [rows]="reachRows()" [beyond]="beyond()" (mark)="markBeyond($event)" />
       @if (asksAbility()) {
         <app-ability-picker [chosen]="ability()" (pick)="ability.set($event)" />
       }

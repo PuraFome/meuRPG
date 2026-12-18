@@ -28,6 +28,7 @@ import {
   castTargetsOf,
   castTitle,
   concentrationEnd,
+  reachAskOf,
   coverNoteOf,
   damageChoicesOf,
   damageTypeOf,
@@ -750,5 +751,32 @@ describe('castTargetsOf', () => {
       { combatantId: 'a', darts: 0 },
       { combatantId: 'b', darts: 0 },
     ]);
+  });
+});
+
+describe('the mark "beyond reach" (#1475)', () => {
+  const rule = (kind: TargetRule['kind']): TargetRule => ({ kind, min: 1, max: 3 });
+  const spell = (kind: SpellRangeKind) => details({ range: { kind, distanceFt: 60 } });
+
+  it('names the targets marked beyond reach among the ones ticked, and only those', () => {
+    expect(castTargetsOf(false, rule('multi'), () => [], ['a', 'b'], ['b', 'z'])).toEqual([
+      { combatantId: 'a', darts: 0 },
+      { combatantId: 'b', darts: 0, beyondReach: true },
+    ]);
+  });
+
+  it('asks a player in a combat without a map, for a ranged or touch spell with no attack roll', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, false)).toBe('ranged');
+    expect(reachAskOf(spell(SpellRangeKind.TOUCH), 'heal', false, false)).toBe('touch');
+  });
+
+  it('asks nothing on a map, for the master, for a spell attack, darts, or any other range', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', true, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, true)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'attack', false, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', false, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.SELF), 'plain', false, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.SIGHT), 'plain', false, false)).toBeNull();
+    expect(reachAskOf(null, 'plain', false, false)).toBeNull();
   });
 });

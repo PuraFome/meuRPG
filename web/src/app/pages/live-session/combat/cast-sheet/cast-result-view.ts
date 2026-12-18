@@ -242,11 +242,16 @@ export function castTargetsOf(
   rule: TargetRule,
   dartTargets: () => { combatantId: string; darts: number }[],
   chosen: readonly string[],
-): { combatantId: string; darts: number }[] {
+  beyond: readonly string[] = [],
+): { combatantId: string; darts: number; beyondReach?: boolean }[] {
   if (placedArea || rule.kind === 'none') {
     return [];
   }
   return rule.kind === 'darts'
     ? dartTargets()
-    : chosen.map((combatantId) => ({ combatantId, darts: 0 }));
+    : chosen.map((combatantId) => ({
+        combatantId,
+        darts: 0,
+        ...(beyond.includes(combatantId) ? { beyondReach: true } : {}),
+      }));
 }

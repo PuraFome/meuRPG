@@ -151,6 +151,8 @@ export interface MetamagicSpec {
 export interface CastTarget {
   readonly combatantId: string;
   readonly darts: number;
+  /** The player marks the target as beyond the spell's reach, where no map says how far it is (#1475). */
+  readonly beyondReach?: boolean;
 }
 
 /** What a cast answers: the combat and what the spell did. */
