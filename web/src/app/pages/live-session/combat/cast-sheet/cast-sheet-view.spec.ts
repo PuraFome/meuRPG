@@ -13,7 +13,9 @@ import {
   Ability,
   ActionEconomy,
   SpellDamageChoice,
+  SpellDetailsSchema,
   SpellRangeKind,
+  SpellTargetKind,
   type SpellDetails,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { SlotRow, TargetRule } from '../../../../core/combat/cast-flow';
@@ -40,6 +42,7 @@ import {
   nextRollOf,
   picksAfterTargets,
   reachFtOf,
+  resultRowsOf,
   resumedCastOf,
   sculptRowsOf,
   sculptedIdsOf,
@@ -782,5 +785,20 @@ describe('the mark "beyond reach" (#1475)', () => {
     expect(reachAskOf(spell(SpellRangeKind.SELF), 'plain', false, false)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.SIGHT), 'plain', false, false)).toBeNull();
     expect(reachAskOf(null, 'plain', false, false)).toBeNull();
+  });
+});
+
+describe('resultRowsOf', () => {
+  const gate = create(SpellDetailsSchema, { target: { kind: SpellTargetKind.NONE } });
+  const ray = create(SpellDetailsSchema, { target: { kind: SpellTargetKind.CREATURE } });
+
+  it('lists no row for a plain spell with no creature to target: the caster is not its target (#1360)', () => {
+    expect(resultRowsOf(['Nael'], gate, true)).toEqual([]);
+  });
+
+  it('keeps the rows of any other cast', () => {
+    expect(resultRowsOf(['Nael'], gate, false)).toEqual(['Nael']);
+    expect(resultRowsOf(['Goblin'], ray, true)).toEqual(['Goblin']);
+    expect(resultRowsOf(['Goblin'], null, true)).toEqual(['Goblin']);
   });
 });

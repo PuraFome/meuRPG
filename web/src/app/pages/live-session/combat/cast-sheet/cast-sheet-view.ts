@@ -34,6 +34,7 @@ export {
   shieldLostText,
   castNotes,
   isPlainCast,
+  resultRowsOf,
   nextRollOf,
   resumedCastOf,
   castShow,

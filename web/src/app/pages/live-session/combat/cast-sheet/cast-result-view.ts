@@ -9,6 +9,7 @@ import {
   ActionEconomy,
   type MetamagicOption,
   type SpellDetails,
+  SpellTargetKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
@@ -146,6 +147,12 @@ export function castNotes(
   out.push(spentLine(spell.economy));
   out.push(...spellNotes(c.spellKey));
   return out;
+}
+
+/** The rows the result lists: a plain spell with no creature to target (Gate, Demiplane) lists none, the caster the server
+ * names is not its target. */
+export function resultRowsOf<R>(rows: R[], details: SpellDetails | null, plain: boolean): R[] {
+  return plain && details?.target?.kind === SpellTargetKind.NONE ? [] : rows;
 }
 
 /** The spell is plain: nothing to roll, hit or save. */

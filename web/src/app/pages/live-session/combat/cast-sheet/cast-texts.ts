@@ -16,6 +16,7 @@ import {
   doneSubtitle,
   isPlainCast,
   nextRollOf,
+  resultRowsOf,
   resumedCastOf,
   shieldLostText,
   slotAfter,
@@ -93,7 +94,11 @@ export class CastTexts {
   });
   readonly resultRows = computed(() => {
     const pendings = this.damage.pendings();
-    return castRows(this.s.cast() ?? resumedCastOf(pendings.values()), pendings, this.labels());
+    return resultRowsOf(
+      castRows(this.s.cast() ?? resumedCastOf(pendings.values()), pendings, this.labels()),
+      this.s.details(),
+      this.plain(),
+    );
   });
   /** The live sentence of a spell that reads hit points ("O Goblin 1 adormeceu. ..."), and the caster's
    * own roll of the pool: the server sends it only to the master and to the caster's player. */
