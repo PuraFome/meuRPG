@@ -224,6 +224,9 @@ The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token the master judges and nothing is refused (`TARGET_OUT_OF_REACH` carries `missing_ft`).
 The master is never held to reach.
+A player's spell that is not an area is also refused for total cover between the two squares (`casting_cover.go`, `checkCover`, `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat), measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
+The cast sheet marks such a target not in range with the reason `play/reach.Behind`.
+The master is not checked.
 The options' reach hint reads the same data (`link.Spell`) for a Self or ranged spell, one roster read each, and never shuts out a legal pick.
 
 **How a lasting spell ends.** The master or the caster ends it (`EndActiveSpell`, `dismissed`), the caster's concentration moves on or stops (`concentration`), the caster is gone (`caster_gone`), or a rest covers the whole duration: a short rest is 1 hour, a long rest 8 hours.

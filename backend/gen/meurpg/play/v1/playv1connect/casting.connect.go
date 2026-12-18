@@ -145,7 +145,9 @@ type CastingServiceClient interface {
 	//     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
 	//     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
 	//     level (NO_SLOT), is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS), or a Mage Armor
-	//     target wears armor (TARGET_WEARS_ARMOR).
+	//     target wears armor (TARGET_WEARS_ARMOR), or a player's target of a spell that is not an area
+	//     is behind total cover on the session's map, on the walls the player knows (EncounterBlocked,
+	//     TARGET_COVER_TOTAL; the master is not checked).
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets
@@ -387,7 +389,9 @@ type CastingServiceHandler interface {
 	//     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
 	//     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
 	//     level (NO_SLOT), is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS), or a Mage Armor
-	//     target wears armor (TARGET_WEARS_ARMOR).
+	//     target wears armor (TARGET_WEARS_ARMOR), or a player's target of a spell that is not an area
+	//     is behind total cover on the session's map, on the walls the player knows (EncounterBlocked,
+	//     TARGET_COVER_TOTAL; the master is not checked).
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets

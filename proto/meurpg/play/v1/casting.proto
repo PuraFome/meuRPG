@@ -154,7 +154,9 @@ service CastingService {
   //     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
   //     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
   //     level (NO_SLOT), is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS), or a Mage Armor
-  //     target wears armor (TARGET_WEARS_ARMOR).
+  //     target wears armor (TARGET_WEARS_ARMOR), or a player's target of a spell that is not an area
+  //     is behind total cover on the session's map, on the walls the player knows (EncounterBlocked,
+  //     TARGET_COVER_TOTAL; the master is not checked).
   rpc CastSpellOutsideCombat(CastSpellOutsideCombatRequest) returns (CastSpellOutsideCombatResponse);
 
   // ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
@@ -425,7 +427,7 @@ enum CastingEffectKind {
 message CastingReach {
   string character_id = 1;
   bool in_range = 2;
-  // Why not, in Portuguese ("Fora do alcance do toque (1,5 m)."); empty when it is.
+  // Why not, in Portuguese ("Fora do alcance do toque (1,5 m).", "Atrás de cobertura total."); empty when it is.
   string reason_pt = 3;
 }
 

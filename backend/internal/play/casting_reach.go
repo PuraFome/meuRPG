@@ -4,14 +4,12 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -56,47 +54,12 @@ func between(pos map[string]grid.Square, a, b string) (int32, bool) {
 	return clamp32(grid.RangeFt(pa, pb), 0, math.MaxInt32), true
 }
 
-// reachLimit is how far a spell of this range reaches, and whether it has a limit at
-// all: the caster alone for a spell that stays on the caster, 5 ft for touch, the
-// distance for a ranged spell, and no limit for sight, unlimited and special ranges, which
-// are the table's to judge.
-func reachLimit(kind string, ft int32, casterOnly bool) (int32, bool) {
-	switch kind {
-	case rules.RangeSelf:
-		return 0, casterOnly
-	case rules.RangeTouch:
-		return meleeReachFt, true
-	case rules.RangeRanged:
-		return ft, true
-	}
-	return 0, false
-}
-
-// metersPT writes feet as the app does, in meters at 1,5 m a square: "1,5 m", "9 m".
-func metersPT(ft int32) string {
-	m := float64(ft) * 0.3
-	text := strconv.FormatFloat(m, 'f', 1, 64)
-	text = strings.TrimSuffix(text, ".0")
-	return strings.Replace(text, ".", ",", 1) + " m"
-}
-
-// outOfReachPT is the reason a target is too far, in Portuguese.
-func outOfReachPT(kind string, limit int32) string {
-	if kind == rules.RangeTouch {
-		return "Fora do alcance do toque (" + metersPT(limit) + ")."
-	}
-	return "Fora do alcance da magia (" + metersPT(limit) + ")."
-}
-
-// wearsArmorPT is the reason Mage Armor refuses a target.
-const wearsArmorPT = "Está de armadura: a Armadura Arcana não funciona."
-
 // hintLimit is how far a spell is listed as reaching and whether it is limited at all.
 // The spell's own target data (the reach of a Self spell, the creatures a spell stretches past its range) wins over the
 // proto's range, so a hint never shuts out a pick the cast would accept (link.Spell.ListedSlackFt). Touch and a
 // caster-only spell are exact in the proto and cost no read.
 func (s *Service) hintLimit(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string) (int32, bool, error) {
-	limit, limited := reachLimit(spell.GetRangeKind(), spell.GetRangeFt(), spell.GetCasterOnly())
+	limit, limited := reach.Limit(spell.GetRangeKind(), spell.GetRangeFt(), spell.GetCasterOnly())
 	if kind := spell.GetRangeKind(); spell.GetCasterOnly() || (kind != rules.RangeSelf && kind != rules.RangeRanged) {
 		return limit, limited, nil
 	}
@@ -120,7 +83,7 @@ func (s *Service) wearsMageArmor(ctx context.Context, campaignID string, spell *
 }
 
 // reachOfTargets says, for each target, whether the spell reaches it from the caster.
-func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget) ([]*playv1.CastingReach, error) {
+func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget, behind map[string]bool) ([]*playv1.CastingReach, error) {
 	limit, limited, err := s.hintLimit(ctx, campaignID, spell, casterID)
 	if err != nil {
 		return nil, err
@@ -133,7 +96,9 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 		case limited && spell.GetCasterOnly():
 			r.InRange, r.ReasonPt = false, "Só quem conjura."
 		case limited && t.GetDistanceKnown() && t.GetDistanceFt() > limit:
-			r.InRange, r.ReasonPt = false, outOfReachPT(spell.GetRangeKind(), limit)
+			r.InRange, r.ReasonPt = false, reach.OutOfReach(spell.GetRangeKind(), limit)
+		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
+			r.InRange, r.ReasonPt = false, reach.Behind
 		}
 		if r.InRange {
 			wears, err := s.wearsMageArmor(ctx, campaignID, spell, t)
@@ -141,7 +106,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 				return nil, err
 			}
 			if wears {
-				r.InRange, r.ReasonPt = false, wearsArmorPT
+				r.InRange, r.ReasonPt = false, reach.WearsArmor
 			}
 		}
 		out = append(out, r)
@@ -176,5 +141,3 @@ func (s *Service) checkReach(ctx context.Context, c *combatTx, plan castPlan, ma
 	}
 	return nil
 }
-
-var _ = link.EffectHeal

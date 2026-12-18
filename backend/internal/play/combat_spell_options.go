@@ -5,7 +5,6 @@ import (
 	"errors"
 	"math"
 	"slices"
-	"strings"
 
 	"connectrpc.com/connect"
 
@@ -21,9 +20,6 @@ import (
 // The options without a resource that only add (bonus damage, extra dice) are always on and apply by
 // themselves; the others are ticked on the cast sheet (CastSpellRequest.spell_options), and spend a use of
 // their resource with the slot. Everything is worked out on link.Spell, so the damage rolls as the spell's own.
-
-// damageTypePrefix starts the key of an SRD damage type.
-const damageTypePrefix = "damage-type:"
 
 // spellFacts is what an option reads of a spell: its level and school and the damage types it deals.
 type spellFacts struct {
@@ -89,7 +85,7 @@ func applyTableOptions(sp link.Spell, mods []link.SpellModifier, ticks []tableTi
 	sp.Damages = slices.Clone(sp.Damages)
 	for _, t := range ticks {
 		if t.mod.Change == rules.SpellChangeDamageTypeSwap && f.fits(t.mod) {
-			swapDamage(&sp, t.mod, t.pick)
+			sp.SwapDamage(t.mod, t.pick)
 		}
 	}
 	for _, m := range mods {
@@ -99,45 +95,9 @@ func applyTableOptions(sp link.Spell, mods []link.SpellModifier, ticks []tableTi
 		if !alwaysOn(m) && !slices.ContainsFunc(ticks, func(t tableTick) bool { return t.mod.Key == m.Key }) {
 			continue
 		}
-		addDamage(&sp, m, slotLevel)
+		sp.AddDamage(m, slotLevel)
 	}
 	return sp
-}
-
-// swapDamage turns the damage of the swap's types into the picked one.
-func swapDamage(sp *link.Spell, m link.SpellModifier, pick string) {
-	for i, d := range sp.Damages {
-		if slices.Contains(m.From, d.DamageType) {
-			sp.Damages[i].DamageType = pick
-		}
-	}
-}
-
-// addDamage adds a bonus damage or the extra dice of a higher slot to the spell's damage of the type it names.
-func addDamage(sp *link.Spell, m link.SpellModifier, slotLevel int) {
-	switch m.Change {
-	case rules.SpellChangeBonusDamage:
-		typ := m.BonusType
-		if typ == "" {
-			typ = sp.Damages[0].DamageType
-		}
-		if i := slices.IndexFunc(sp.Damages, func(d link.Dice) bool { return d.DamageType == typ }); i >= 0 {
-			sp.Damages[i].Bonus += m.Bonus
-			return
-		}
-		sp.Damages = append(sp.Damages, link.Dice{Bonus: m.Bonus, DamageType: typ})
-	case rules.SpellChangeExtraDice:
-		over := slotLevel - sp.Level
-		if sp.Level == 0 || over <= 0 {
-			return
-		}
-		i := slices.IndexFunc(sp.Damages, func(d link.Dice) bool {
-			return d.Count > 0 && d.Sides > 0 && (!strings.HasPrefix(m.AppliesTo, damageTypePrefix) || d.DamageType == m.AppliesTo)
-		})
-		if i >= 0 {
-			sp.Damages[i].Count += m.ExtraDice * over
-		}
-	}
 }
 
 // tickedOptions reads and checks the options the caster ticked: each one the spell offers, ticked once, a swap

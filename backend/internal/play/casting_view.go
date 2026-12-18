@@ -432,11 +432,12 @@ func (s *Service) fillCastOptions(ctx context.Context, m authz.Membership, sessi
 		out.WildShape = noSpellsIn(v, caster.CastsInBeastForm) != nil
 	}
 	out.ArmorNotProficient = caster.ArmorUntrained
-	if out.Targets, err = s.castTargetsFor(ctx, m, session, id); err != nil {
+	var behind map[string]bool
+	if out.Targets, behind, err = s.castTargetsFor(ctx, m, session, id); err != nil {
 		return err
 	}
 	for _, sp := range out.Spells {
-		if sp.Reach, err = s.reachOfTargets(ctx, m.CampaignID, sp, id, out.Targets); err != nil {
+		if sp.Reach, err = s.reachOfTargets(ctx, m.CampaignID, sp, id, out.Targets, behind); err != nil {
 			return err
 		}
 	}
@@ -467,18 +468,25 @@ func (s *Service) fillLiveCasts(ctx context.Context, m authz.Membership, id stri
 // castTargetsFor lists the characters a caller may pick as targets: the player characters of
 // the party and the NPCs on the stage, an NPC named by its place on the stage for a player
 // (RN-20), with the distance from the caster on the map when both stand on it.
-func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, session playdb.GameSession, casterID string) ([]*playv1.CastingTarget, error) {
+func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, session playdb.GameSession, casterID string) ([]*playv1.CastingTarget, map[string]bool, error) {
 	party, err := s.roster.CombatParty(ctx, nil, m.CampaignID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	pos, err := s.tokenSquares(ctx, nil, session)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the tokens", err)
+		return nil, nil, s.dbError(ctx, "read the tokens", err)
 	}
+	master := m.Role == authz.RoleMaster
+	cover, err := s.coverFrom(ctx, nil, session, master, m.UserID, casterID, pos)
+	if err != nil {
+		return nil, nil, err
+	}
+	behind := map[string]bool{}
 	add := func(out []*playv1.CastingTarget, publicID string, ch link.Character) []*playv1.CastingTarget {
 		t := &playv1.CastingTarget{CharacterId: publicID, Name: ch.Name, Npc: !ch.Player}
 		t.DistanceFt, t.DistanceKnown = between(pos, casterID, ch.ID)
+		behind[publicID] = cover(ch.ID)
 		return append(out, t)
 	}
 	var out []*playv1.CastingTarget
@@ -487,10 +495,10 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 	}
 	sm, err := stageMapOf(ctx, s.queries, session.ID, stageViewer(m))
 	if err != nil {
-		return nil, s.dbError(ctx, "list the stage", err)
+		return nil, nil, s.dbError(ctx, "list the stage", err)
 	}
 	if len(sm.byChar) == 0 {
-		return out, nil
+		return out, behind, nil
 	}
 	ids := make([]string, 0, len(sm.byChar))
 	for id := range sm.byChar {
@@ -499,17 +507,17 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 	slices.Sort(ids)
 	npcs, err := s.roster.CombatCharacters(ctx, nil, m.CampaignID, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, n := range npcs {
 		if n.Player || n.CombatOnly {
 			continue
 		}
 		public := sm.byChar[n.ID]
-		if m.Role == authz.RoleMaster {
+		if master {
 			public = n.ID
 		}
 		out = add(out, public, n)
 	}
-	return out, nil
+	return out, behind, nil
 }

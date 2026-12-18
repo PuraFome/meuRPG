@@ -379,7 +379,7 @@ export type CastingReach = Message<"meurpg.play.v1.CastingReach"> & {
   inRange: boolean;
 
   /**
-   * Why not, in Portuguese ("Fora do alcance do toque (1,5 m)."); empty when it is.
+   * Why not, in Portuguese ("Fora do alcance do toque (1,5 m).", "Atrás de cobertura total."); empty when it is.
    *
    * @generated from field: string reason_pt = 3;
    */
@@ -1706,7 +1706,9 @@ export const CastingService: GenService<{
    *     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
    *     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
    *     level (NO_SLOT), is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS), or a Mage Armor
-   *     target wears armor (TARGET_WEARS_ARMOR).
+   *     target wears armor (TARGET_WEARS_ARMOR), or a player's target of a spell that is not an area
+   *     is behind total cover on the session's map, on the walls the player knows (EncounterBlocked,
+   *     TARGET_COVER_TOTAL; the master is not checked).
    *
    * @generated from rpc meurpg.play.v1.CastingService.CastSpellOutsideCombat
    */

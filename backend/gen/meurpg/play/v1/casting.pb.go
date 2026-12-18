@@ -960,7 +960,7 @@ type CastingReach struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CharacterId string                 `protobuf:"bytes,1,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
 	InRange     bool                   `protobuf:"varint,2,opt,name=in_range,json=inRange,proto3" json:"in_range,omitempty"`
-	// Why not, in Portuguese ("Fora do alcance do toque (1,5 m)."); empty when it is.
+	// Why not, in Portuguese ("Fora do alcance do toque (1,5 m).", "Atrás de cobertura total."); empty when it is.
 	ReasonPt      string `protobuf:"bytes,3,opt,name=reason_pt,json=reasonPt,proto3" json:"reason_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

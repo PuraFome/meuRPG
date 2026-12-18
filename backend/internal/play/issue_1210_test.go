@@ -16,7 +16,7 @@ import (
 // whose target is "a creature" may be aimed at the caster unless it names a hostile creature or one other than the caster.
 // Fire Bolt and Guiding Bolt say only "a creature", so the caster is a target they can take, and the attack is rolled
 // against the caster's own armor class. A weapon attack on oneself is a different matter and stays refused. These tests
-// need the database (MEURPG_TEST_DATABASE_URL).
+// need the database (MEURPG_TEST_DATABASE_URL), except TestIssue1210_ACasterOnlyAttackSpellWithNoTargetIsRefusedNotAimed (aimAtCaster), which needs none.
 
 // ownTargetTable is a sorcerer (Pensantus, Fire Bolt), a cleric (Brisa, Guiding Bolt) and a fighter (Toren, a battleaxe)
 // in the usual start of threeAndAGoblin: Toren, Pensantus, the goblin, then Brisa.

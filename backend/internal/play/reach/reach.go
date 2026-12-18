@@ -1,0 +1,49 @@
+// Package reach is how far a spell cast outside a combat reaches (SRD 5.1, "Spell Range"), and the words that say why a
+// target is not in reach, over plain values.
+package reach
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+)
+
+// TouchFt is the reach of a Touch spell.
+const TouchFt = 5
+
+// Behind is the reason a target behind total cover is not in reach, in Portuguese; WearsArmor the one Mage Armor gives.
+const (
+	Behind     = "Atrás de cobertura total."
+	WearsArmor = "Está de armadura: a Armadura Arcana não funciona."
+)
+
+// Limit is how far a spell of this range reaches, and whether it has a limit at all: the caster alone for a spell that stays
+// on the caster, 5 ft for touch, the distance for a ranged spell, and no limit for sight, unlimited and special ranges, which
+// are the table's to judge.
+func Limit(kind string, ft int32, casterOnly bool) (int32, bool) {
+	switch kind {
+	case rules.RangeSelf:
+		return 0, casterOnly
+	case rules.RangeTouch:
+		return TouchFt, true
+	case rules.RangeRanged:
+		return ft, true
+	}
+	return 0, false
+}
+
+// Meters writes feet as the app does, in meters at 1,5 m a square: "1,5 m", "9 m".
+func Meters(ft int32) string {
+	text := strconv.FormatFloat(float64(ft)*0.3, 'f', 1, 64)
+	text = strings.TrimSuffix(text, ".0")
+	return strings.Replace(text, ".", ",", 1) + " m"
+}
+
+// OutOfReach is the reason a target is too far, in Portuguese.
+func OutOfReach(kind string, limit int32) string {
+	if kind == rules.RangeTouch {
+		return "Fora do alcance do toque (" + Meters(limit) + ")."
+	}
+	return "Fora do alcance da magia (" + Meters(limit) + ")."
+}

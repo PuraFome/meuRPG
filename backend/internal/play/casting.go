@@ -436,7 +436,7 @@ func (s *Service) planOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	return plan, s.checkOutsideCast(ctx, c, m, plan)
 }
 
-// checkOutsideCast checks the targets, the reach and, for a cast that takes effect at once, what
+// checkOutsideCast checks the targets, the reach, the cover and, for a cast that takes effect at once, what
 // the spell needs from the request.
 func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
 	if err := s.checkNotAHitSpell(ctx, c, plan); err != nil {
@@ -449,7 +449,11 @@ func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Mem
 	if err := s.checkCastTargets(ctx, c, m, plan); err != nil {
 		return err
 	}
-	if err := s.checkReach(ctx, c, plan, m.Role == authz.RoleMaster); err != nil {
+	master := m.Role == authz.RoleMaster
+	if err := s.checkReach(ctx, c, plan, master); err != nil {
+		return err
+	}
+	if err := s.checkCover(ctx, c, master, m.UserID, plan); err != nil {
 		return err
 	}
 	if long {
