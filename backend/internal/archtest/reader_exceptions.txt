@@ -11,10 +11,7 @@ internal/play/casting.go (*Service).guardCast role 2
 internal/play/casting.go mayCastFor role 1
 internal/play/casting.go stageMapOf scene 1
 internal/play/casting.go stageViewer role 1
-internal/play/casting_cover.go (*Service).castSight role 1
-internal/play/casting_cover.go (*Service).writeOutside role 1
 internal/play/casting_end.go (*Service).castRowFor role 1
-internal/play/casting_reach.go (*Service).checkOnMap role 1
 internal/play/casting_view.go (*Service).castTargetsFor role 1
 internal/play/casting_view.go (*Service).castsAbout role 1
 internal/play/casting_view.go (*Service).lensFor role 1
@@ -341,6 +338,7 @@ internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: 
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).saveDCFor flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).sees flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).seesAtAction flag 1 # permanent: a combatViewer question

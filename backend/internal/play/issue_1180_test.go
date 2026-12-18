@@ -20,6 +20,8 @@ var (
 	brisaSquare = grid.Square{Col: 3, Row: 7}
 	torenSquare = grid.Square{Col: 6, Row: 7}
 	wallBetween = grid.Square{Col: 4, Row: 7}
+	// fogWall crosses the line from Brisa to Toren and touches no square Brisa sees (she sees her own square and its neighbours).
+	fogWall = grid.Square{Col: 5, Row: 7}
 )
 
 // healerCave is the cave with Brisa a cleric of level 3 who prepared Healing Word and Cure Wounds, and no combat.
@@ -112,7 +114,7 @@ func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
 	f.torch(t, false)
 	f.groupVision(t, false)
 	f.standOn(t, f.bri, brisaSquare)
-	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(wallBetween.Col), Row: int32(wallBetween.Row)})
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
 	if _, err := f.healToren(t); err != nil {
 		t.Errorf("Healing Word at Toren behind a wall Brisa has not seen error = %v, want it accepted", err)
 	}
@@ -135,8 +137,7 @@ func TestIssue1180_TheCastSheetOnTheFogMapDoesNotRevealAnUnseenWall(t *testing.T
 	f.torch(t, false)
 	f.groupVision(t, false)
 	f.standOn(t, f.bri, brisaSquare)
-	f.standOn(t, f.toren, torenSquare)
-	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(wallBetween.Col), Row: int32(wallBetween.Row)})
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
 	if r := f.torenReach(t); !r.GetInRange() || r.GetReasonPt() != "" {
 		t.Errorf("the hint for Toren behind an unseen wall is %v, want in reach and no reason", r)
 	}
@@ -156,7 +157,7 @@ func TestIssue1180_TheMastersCastThroughAWallIsNotRefused(t *testing.T) {
 func TestIssue1180_AnAreaSpellThroughAWallIsNotRefused(t *testing.T) {
 	t.Parallel()
 	c := walledPair(t)
-	c.standOn(t, c.pens, grid.Square{Col: 3, Row: 6})
+	c.standOn(t, c.pens, grid.Square{Col: 2, Row: 7}) // the line to Toren crosses the wall
 	_, err := c.castOut(t, c.ana, c.pens, burningHands, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
 	if err != nil {
 		t.Errorf("Burning Hands through a wall error = %v, want it accepted", err)

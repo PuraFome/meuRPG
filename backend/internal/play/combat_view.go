@@ -111,6 +111,9 @@ func viewerOf(m authz.Membership) combatViewer {
 	return combatViewer{master: m.Role == authz.RoleMaster, userID: m.UserID}
 }
 
+// readsKnownWalls says the viewer reads the walls the player knows of; the master judges, and reads none.
+func (v combatViewer) readsKnownWalls() bool { return !v.master }
+
 // sees says whether the viewer sees the combatant.
 func (v combatViewer) sees(c playdb.Combatant) bool {
 	return v.master || (!c.Hidden && !v.unseen[c.ID])

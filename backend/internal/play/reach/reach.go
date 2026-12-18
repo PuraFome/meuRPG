@@ -59,5 +59,18 @@ func OutOfReach(kind string, limit int32) string {
 func Between(pos map[string]grid.Square, a, b string) (int32, bool) {
 	pa, okA := pos[a]
 	pb, okB := pos[b]
-	return conv.Int32(max(grid.RangeFt(pa, pb), 0)), okA && okB
+	if !okA || !okB {
+		return 0, false
+	}
+	return conv.Int32(max(grid.RangeFt(pa, pb), 0)), true
+}
+
+// BehindCover says, for each character, whether it stands behind total cover from the caster on the terrain; false for the
+// caster and for a character with no square.
+func BehindCover(t grid.Terrain, pos map[string]grid.Square, casterID string) func(string) bool {
+	from, placed := pos[casterID]
+	return func(id string) bool {
+		to, ok := pos[id]
+		return placed && ok && id != casterID && t.CoverBetween(from, to, nil) == grid.CoverTotal
+	}
 }

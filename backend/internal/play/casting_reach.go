@@ -108,7 +108,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 // checkOnMap refuses, for a player, a target beyond the spell's reach or behind total cover on the map. The master is never
 // held to either (the master judges, RN-25 for a combat without a map). The squares are read once.
 func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
-	if m.Role == authz.RoleMaster {
+	if !viewerOf(m).readsKnownWalls() {
 		return nil
 	}
 	pos, err := s.tokenSquares(ctx, c.tx, c.session)
