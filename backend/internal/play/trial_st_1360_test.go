@@ -99,6 +99,28 @@ func TestST1360_ASpellOfAPlaceListsOnlyTheCaster(t *testing.T) {
 	}
 }
 
+// checkAccepted checks what the accepted cast of the row did: the action and the slot spent, the concentration held and the
+// only target, the caster.
+func (c noCreatureSpell) checkAccepted(t *testing.T, a *armed, res *playv1.CastSpellResponse, ch *charactersv1.Character) {
+	t.Helper()
+	who := byLabel(t, res.GetEncounter(), c.caster)
+	if !who.GetActionUsed() {
+		t.Errorf("%s: the action is not spent", c.spell)
+	}
+	if got := usedSlots(a.vitals(t, ch), c.slot); got != 1 {
+		t.Errorf("%s: slots of level %d used = %d, want 1", c.spell, c.slot, got)
+	}
+	if got := res.GetCast().GetConcentrating(); got != c.concentrates {
+		t.Errorf("%s: concentrating = %v, want %v", c.spell, got, c.concentrates)
+	}
+	if got := who.GetConcentrationSpell() == c.spell; got != c.concentrates {
+		t.Errorf("%s: the caster concentrates on it = %v, want %v", c.spell, got, c.concentrates)
+	}
+	if got := res.GetCast().GetTargets(); len(got) != 1 || got[0].GetCombatantId() != a.id(t, c.caster) {
+		t.Errorf("%s: the cast lists %v, want exactly one target, the caster", c.spell, got)
+	}
+}
+
 // TestST1360_ACastWithNoTargetIsAccepted: a cast with no target is accepted, spends the slot and the action, holds
 // the concentration of the spells that need it and names no creature but the caster. The rule: SRD 5.1, Gate "no
 // creature is a target of the spell" and the same for the others.
@@ -110,22 +132,7 @@ func TestST1360_ACastWithNoTargetIsAccepted(t *testing.T) {
 			a, e := c.fight(t)
 			u, ch := c.character(a)
 			res := a.mustCast(t, u, e, c.caster, c.spell, slotOfLevel(c.slot), nil, noCastRoll)
-			who := byLabel(t, res.GetEncounter(), c.caster)
-			if !who.GetActionUsed() {
-				t.Errorf("%s: the action is not spent", c.spell)
-			}
-			if got := usedSlots(a.vitals(t, ch), c.slot); got != 1 {
-				t.Errorf("%s: slots of level %d used = %d, want 1", c.spell, c.slot, got)
-			}
-			if got := res.GetCast().GetConcentrating(); got != c.concentrates {
-				t.Errorf("%s: concentrating = %v, want %v", c.spell, got, c.concentrates)
-			}
-			if got := who.GetConcentrationSpell() == c.spell; got != c.concentrates {
-				t.Errorf("%s: the caster concentrates on it = %v, want %v", c.spell, got, c.concentrates)
-			}
-			if got := res.GetCast().GetTargets(); len(got) != 1 || got[0].GetCombatantId() != a.id(t, c.caster) {
-				t.Errorf("%s: the cast lists %v, want exactly one target, the caster", c.spell, got)
-			}
+			c.checkAccepted(t, a, res, ch)
 		})
 	}
 }
