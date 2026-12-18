@@ -14,7 +14,7 @@ The spell, the level (`slot`: level or pact, none for a cantrip) and the targets
   The master is never limited.
   Without a grid a player marks a target beyond reach (`SpellTarget.beyond_reach`) and the cast is refused with `TARGET_OUT_OF_REACH`; where the grid gives the distance the mark is ignored (`play/reach/mark.go`).
   With Distant Spell the range doubles (`rules.DistantRangeFt`: 30 ft for touch).
-  In the turn options each target of a spell's list carries `too_far` by the spell's own range and `too_far_distant` by the doubled one, equal to `too_far` when the caster cannot make the spell Distant (no Distant Spell, no sorcery point, a range that does not double).
+  In the turn options each target of a spell's list carries `too_far` by the spell's own range and `too_far_distant` by the doubled one, equal to `too_far` when the caster cannot make the spell Distant (no Distant Spell, fewer sorcery points than Distant's own cost of 1, a range that does not double); a readied spell is never marked, as its release takes no Metamagic (see [Readying](readying.md#readied-spells)).
 - **How many targets.** `SpellDetails.Target` says whether a spell hits an area and how many it takes: what the master wrote on a table spell, the 5e-database's structured area on an SRD one and, for one without a structured area, the SRD text read with two patterns (`rules/spelltarget.go`).
   A spell attack takes one target, so a wrong guess never blocks the master.
   A table spell goes through the same `CombatSpell`, with the campaign's content (see [Architecture](../characters-table-content.md#spell-targets-and-the-magias-page)).
