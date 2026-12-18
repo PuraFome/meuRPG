@@ -22,7 +22,7 @@ type Effect struct {
 
 	// modifier: changes a derived number. Target is one of the targets in
 	// modifierTargets (or "skill.<skill>", "save.<ability>",
-	// "damage.spell.<spell>"); Mode is add, max or set; Value is an Int
+	// "damage.spell.<spell>", "range.spell.<spell>"); Mode is add, max or set; Value is an Int
 	// formula.
 	Target string `json:"target,omitempty"`
 	Mode   string `json:"mode,omitempty"`
@@ -1148,9 +1148,11 @@ func (c *content) validModifierTarget(t string) bool {
 		_, found := abilityIndex[Ability(ab)]
 		return found
 	}
-	if spell, ok := strings.CutPrefix(t, "damage.spell."); ok {
-		_, found := c.spells["spell:"+spell]
-		return found
+	for _, prefix := range []string{"damage.spell.", "range.spell."} {
+		if spell, ok := strings.CutPrefix(t, prefix); ok {
+			_, found := c.spells["spell:"+spell]
+			return found
+		}
 	}
 	return false
 }

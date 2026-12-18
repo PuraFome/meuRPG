@@ -36,7 +36,7 @@
       {"type": "note"}
     ],
     "feature:eldritch-invocation-eldritch-spear": [
-      {"type": "note"}
+      {"type": "modifier", "target": "range.spell.eldritch-blast", "mode": "set", "value": "300"}
     ],
     "feature:eldritch-invocation-eyes-of-the-rune-keeper": [
       {"type": "note"}

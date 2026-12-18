@@ -297,7 +297,7 @@ func (x *deriver) cantripAttack(key string) {
 		if reach := c.srdTargets[key].ReachFt; reach > 0 {
 			a.RangeFt = reach
 		} else {
-			a.RangeFt = x.d.SpellRangeFt(s.AttackType, RangeRanged, a.RangeFt)
+			a.RangeFt = x.cantripRangeFt(key, s.AttackType, a.RangeFt)
 		}
 	case s.SaveAbility != "":
 		a.SaveDC = sc.SaveDC
@@ -305,6 +305,17 @@ func (x *deriver) cantripAttack(key string) {
 	}
 	a.DamageDice, _ = ParseDice(a.Damage)
 	x.d.Attacks = append(x.d.Attacks, a)
+}
+
+// cantripRangeFt is the range in feet of the attack row of a cantrip that needs an
+// attack roll: the spell's own range, set by a `range.spell.<spell>` modifier
+// (Eldritch Spear), then multiplied by a ranged_attack effect. The row, the
+// sheet and the combat all read it from the row.
+func (x *deriver) cantripRangeFt(key, attackType string, rangeFt int) int {
+	if rangeFt > 0 {
+		rangeFt = x.modifiers("range.spell."+strings.TrimPrefix(key, "spell:"), rangeFt)
+	}
+	return x.d.SpellRangeFt(attackType, RangeRanged, rangeFt)
 }
 
 // wieldingOneMeleeWeapon is the tag of a damage bonus that holds while the
