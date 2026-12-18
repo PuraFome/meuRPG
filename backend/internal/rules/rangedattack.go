@@ -83,11 +83,12 @@ func (x *deriver) rangedAttacks() {
 	}
 }
 
-// SpellRangeFt is how far a spell reaches when this character casts it, in feet: a
-// spell that needs an attack roll (attackType "melee" or "ranged") and has a range in
-// feet (rangeKind RangeRanged) reaches SpellAttackRangeMultiplier times its rangeFt;
-// any other spell, and a character with no multiplier, its own rangeFt. Touch, self
-// and sight ranges never change.
+// SpellRangeFt is only the multiplier of a ranged_attack effect, and no reader calls it
+// alone: SpellReachFt does, after the range a `range.spell.<spell>` modifier sets. A spell
+// that needs an attack roll (attackType "melee" or "ranged") and has a range in feet
+// (rangeKind RangeRanged) reaches SpellAttackRangeMultiplier times its rangeFt; any other
+// spell, and a character with no multiplier, its own rangeFt. Touch, self and sight ranges
+// never change.
 func (d Derived) SpellRangeFt(attackType, rangeKind string, rangeFt int) int {
 	if attackType == "" || rangeKind != RangeRanged || d.SpellAttackRangeMultiplier < MinSpellRangeMultiplier {
 		return rangeFt
@@ -118,7 +119,8 @@ func (x *deriver) spellRanges() {
 		}
 		key := "spell:" + spell
 		if s, found := x.c.spells[key]; found {
-			if base := feet(s.Range); base > 0 {
+			// The base is read as the readers of SpellReachFt read it: the DistanceFt of the spell's parsed range.
+			if base := parseRange(s.Range).DistanceFt; base > 0 {
 				if x.d.SpellRanges == nil {
 					x.d.SpellRanges = map[string]int{}
 				}

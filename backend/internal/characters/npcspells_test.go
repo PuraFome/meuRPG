@@ -113,3 +113,37 @@ func TestNPCCantripsRollTheirDiceAtTheStatBlocksCasterLevel(t *testing.T) {
 		}
 	}
 }
+
+// Eldritch Spear makes Eldritch Blast reach 300 ft and without it the cantrip reaches 120 ft, in the outside cast list and in the
+// combat's spell list alike (#962): each reader takes the reach of SpellReachFt, so reverting either fails this.
+func TestEldritchSpearSetsTheReachInBothSpellLists(t *testing.T) {
+	t.Parallel()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("LoadSRD: %v", err)
+	}
+	det, ok := srd.SpellDetails("spell:eldritch-blast")
+	if !ok {
+		t.Fatal("no details for Eldritch Blast")
+	}
+	for _, tc := range []struct {
+		spear bool
+		want  int
+	}{{false, 120}, {true, 300}} {
+		b := rules.Build{
+			BaseScores: map[rules.Ability]int{rules.STR: 10, rules.DEX: 14, rules.CON: 13, rules.INT: 12, rules.WIS: 10, rules.CHA: 16},
+			Race:       "race:human", Background: "background:acolyte", Languages: []string{"Anão", "Élfico", "Gnômico"},
+			Classes: []rules.ClassLevel{{Class: "class:warlock", Level: 5}}, Cantrips: []string{"spell:eldritch-blast"},
+		}
+		if tc.spear {
+			b.FeatureChoices = []string{"feature:eldritch-invocation-eldritch-spear"}
+		}
+		d := rules.Derive(b, srd)
+		if got := spellBasics(d, det).RangeFt; got != tc.want {
+			t.Errorf("with Eldritch Spear = %v: the combat spell list reaches %d ft, want %d", tc.spear, got, tc.want)
+		}
+		if got := outsideSpellHead(d, combat.OutsideSpell{}, det).GetRangeFt(); int(got) != tc.want {
+			t.Errorf("with Eldritch Spear = %v: the outside cast list reaches %d ft, want %d", tc.spear, got, tc.want)
+		}
+	}
+}

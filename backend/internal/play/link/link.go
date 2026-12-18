@@ -602,7 +602,7 @@ type Spell struct {
 	// RangeKind is "self", "touch", "ranged", "sight", "unlimited" or "special",
 	// and RangeFt the distance of a ranged spell as this caster casts it: a spell
 	// that needs an attack roll reaches farther when a table feat multiplies its
-	// range (rules.Derived.SpellRangeFt).
+	// range, and Eldritch Spear sets Eldritch Blast's (rules.Derived.SpellReachFt).
 	RangeKind string
 	RangeFt   int
 	// AttackType is "melee", "ranged" or "": a spell attack, with ToHit added to
