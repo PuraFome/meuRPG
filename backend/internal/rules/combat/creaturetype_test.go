@@ -72,6 +72,7 @@ func TestSpellTypeRuleReadsTheTable(t *testing.T) {
 		{"spell:command", "undead", false, TypeRule{NoEffect: true, Cause: CauseUndead, CreatureType: "undead"}},
 		{"spell:command", "construct", false, TypeRule{CreatureType: "construct"}},
 		{"spell:command", "humanoid", false, TypeRule{CreatureType: "humanoid"}},
+		{"spell:command", "", false, TypeRule{}},
 		{"spell:vicious-mockery", "humanoid", true, TypeRule{NoEffect: true, Cause: CauseCannotHear, CreatureType: "humanoid"}},
 		{"spell:vicious-mockery", "humanoid", false, TypeRule{CreatureType: "humanoid"}},
 		{"spell:fireball", "humanoid", true, TypeRule{}},

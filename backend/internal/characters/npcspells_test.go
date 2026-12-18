@@ -147,3 +147,30 @@ func TestEldritchSpearSetsTheReachInBothSpellLists(t *testing.T) {
 		}
 	}
 }
+
+// The outside cast list says a spell attack has an attack roll (Fire Bolt) and a save spell has none (Hold Person): the cast
+// sheet reads it to hide the reach mark of a spell attack (#1475).
+func TestOutsideCastListSaysWhichSpellsHaveAnAttackRoll(t *testing.T) {
+	t.Parallel()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("LoadSRD: %v", err)
+	}
+	d := rules.Derive(rules.Build{
+		BaseScores: map[rules.Ability]int{rules.STR: 10, rules.DEX: 14, rules.CON: 13, rules.INT: 16, rules.WIS: 10, rules.CHA: 10},
+		Race:       "race:human", Background: "background:acolyte", Languages: []string{"Anão", "Élfico", "Gnômico"},
+		Classes: []rules.ClassLevel{{Class: "class:wizard", Level: 3}},
+	}, srd)
+	for _, tc := range []struct {
+		spell string
+		want  bool
+	}{{"spell:fire-bolt", true}, {"spell:hold-person", false}} {
+		det, ok := srd.SpellDetails(tc.spell)
+		if !ok {
+			t.Fatalf("no details for %s", tc.spell)
+		}
+		if got := outsideSpellHead(d, combat.OutsideSpell{}, det).GetAttackRoll(); got != tc.want {
+			t.Errorf("%s: attack_roll = %v, want %v", tc.spell, got, tc.want)
+		}
+	}
+}

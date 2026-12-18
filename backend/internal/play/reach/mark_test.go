@@ -45,3 +45,37 @@ func TestMarksOf(t *testing.T) {
 		t.Errorf("a mark outside the targets was accepted")
 	}
 }
+
+func TestReadTargets(t *testing.T) {
+	t.Parallel()
+	same := func(s string) (string, bool) { return s, s != "" && s != "ghost" }
+	cases := []struct {
+		name      string
+		raw, mark []string
+		most      int
+		want      string
+		marked    int // the index marked, -1 for none
+	}{
+		{"a good list", []string{"a", "b"}, []string{"b"}, 2, "", 1},
+		{"no mark", []string{"a"}, nil, 2, "", -1},
+		{"too many", []string{"a", "b", "c"}, nil, 2, "target_ids must have at most 2 entries", -1},
+		{"a repeat", []string{"a", "b", "a"}, nil, 3, "target_ids[2] repeats a character", -1},
+		{"not a character", []string{"a", "ghost"}, nil, 3, NotFound, -1},
+		{"a mark outside the targets", []string{"a"}, []string{"b"}, 2, "beyond_reach_ids must be among the target_ids", -1},
+	}
+	for _, c := range cases {
+		ids, m, got := ReadTargets(c.raw, c.mark, c.most, same)
+		if got != c.want {
+			t.Errorf("%s: reason = %q, want %q", c.name, got, c.want)
+			continue
+		}
+		if got == "" && len(ids) != len(c.raw) {
+			t.Errorf("%s: ids = %v, want %v", c.name, ids, c.raw)
+		}
+		for i := range c.raw {
+			if got == "" && m.At(i) != (i == c.marked) {
+				t.Errorf("%s: At(%d) = %v", c.name, i, m.At(i))
+			}
+		}
+	}
+}

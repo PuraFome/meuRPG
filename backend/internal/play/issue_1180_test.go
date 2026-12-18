@@ -20,7 +20,7 @@ var (
 	brisaSquare = grid.Square{Col: 3, Row: 7}
 	torenSquare = grid.Square{Col: 6, Row: 7}
 	wallBetween = grid.Square{Col: 4, Row: 7}
-	// fogWall crosses the line from Brisa to Toren and touches no square Brisa sees (she sees her own square and its neighbours).
+	// fogWall crosses the line from Brisa to Toren and touches no square Brisa sees (with no light and no darkvision she sees her own square only).
 	fogWall = grid.Square{Col: 5, Row: 7}
 )
 
@@ -117,6 +117,22 @@ func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
 	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
 	if _, err := f.healToren(t); err != nil {
 		t.Errorf("Healing Word at Toren behind a wall Brisa has not seen error = %v, want it accepted", err)
+	}
+}
+
+// The wall of a fog map that the player has seen does refuse the cast, and the cast sheet marks Toren out of reach: Toren's
+// torch lights the wall and the group sees what he lights.
+func TestIssue1180_AWallThePlayerHasSeenRefusesTheCast(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, healerCave(t))
+	f.torch(t, true)
+	f.groupVision(t, true)
+	f.standOn(t, f.bri, brisaSquare)
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
+	_, err := f.healToren(t)
+	wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_COVER_TOTAL)
+	if r := f.torenReach(t); r.GetInRange() || r.GetReasonPt() == "" {
+		t.Errorf("the hint for Toren behind a seen wall is %v, want not in reach and a reason", r)
 	}
 }
 
