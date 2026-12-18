@@ -27,7 +27,8 @@ func TestMarkHolds(t *testing.T) {
 		{"sight", link.Spell{RangeKind: rules.RangeSight}, true, false, false},
 		{"unlimited", link.Spell{RangeKind: rules.RangeUnlimited}, true, false, false},
 		{"self", link.Spell{RangeKind: rules.RangeSelf}, true, false, false},
-		{"an area spell", link.Spell{RangeKind: rules.RangeRanged, RangeFt: 150, Area: true}, true, false, false},
+		{"an area spell", link.Spell{RangeKind: rules.RangeRanged, RangeFt: 150, Area: true, AreaTarget: true}, true, false, false},
+		{"creatures of your choice", link.Spell{RangeKind: rules.RangeRanged, RangeFt: 60, Area: true}, true, false, true},
 		{"self with a reach", link.Spell{RangeKind: rules.RangeSelf, ReachFt: 5}, true, false, true},
 	}
 	for _, c := range cases {

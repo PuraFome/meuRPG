@@ -12,9 +12,11 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   ActionEconomy,
+  MetamagicOptionSchema,
   SpellAttackType,
   SpellDetailsSchema,
   SpellRangeKind,
+  SpellTargetKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -38,7 +40,15 @@ const reach = (id: string, label: string, feet: number) =>
 describe('CastSheet: the mark "beyond reach" (#1475)', () => {
   const castSpell = vi.fn();
 
-  function open(over: { theatre?: boolean; attack?: SpellAttackType } = {}) {
+  function open(
+    over: {
+      theatre?: boolean;
+      attack?: SpellAttackType;
+      range?: SpellRangeKind;
+      target?: SpellTargetKind;
+      distant?: boolean;
+    } = {},
+  ) {
     TestBed.resetTestingModule();
     const nael = combatant({ id: 'n', label: 'Nael', mine: true, characterId: 'nc' });
     const data = {
@@ -66,8 +76,18 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state: { encounter: signal(encounter({ combatants: [nael] })), apply: vi.fn() },
-      metamagic: [],
-      sorceryPoints: null,
+      metamagic: over.distant
+        ? [
+            create(MetamagicOptionSchema, {
+              key: 'feature:metamagic-distant-spell',
+              namePt: 'Magia Distante',
+              cost: 1,
+              summaryPt: 'Magia Distante: efeito',
+              allowed: true,
+            }),
+          ]
+        : [],
+      sorceryPoints: over.distant ? { left: 5, total: 5 } : null,
       ...(over.theatre === undefined ? {} : { theatre: over.theatre }),
     } as unknown as CastSheetData;
     TestBed.configureTestingModule({
@@ -79,7 +99,8 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
             details: () =>
               Promise.resolve(
                 create(SpellDetailsSchema, {
-                  range: { kind: SpellRangeKind.RANGED, distanceFt: 60 },
+                  range: { kind: over.range ?? SpellRangeKind.RANGED, distanceFt: 60 },
+                  ...(over.target === undefined ? {} : { target: { kind: over.target } }),
                   ...(over.attack ? { attackType: over.attack } : {}),
                 }),
               ),
@@ -108,7 +129,15 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
     };
     const button = (text: string) =>
       Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes(text));
-    return { el, fixture, settle, pick, button };
+    const tick = (label: string) => {
+      const box = Array.from(
+        el.querySelectorAll<HTMLInputElement>('app-metamagic-picker input[type=checkbox]'),
+      ).find((c) => flat(c.closest('label')).includes(label))!;
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    return { el, fixture, settle, pick, button, tick };
   }
 
   beforeEach(() => castSpell.mockReset());
@@ -157,5 +186,31 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       pick(el.querySelector('app-cast-targets')!, 'Goblin 1');
       expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
     }
+  });
+
+  it('asks nothing for an area spell in a theatre combat, though the server sends no area shape (#1475)', async () => {
+    const asked = async (target: SpellTargetKind) => {
+      const { el, settle, pick } = open({ theatre: true, target });
+      await settle();
+      pick(el.querySelector('app-cast-targets')!, 'Goblin 1');
+      return el.querySelector('[aria-label^="Distância de"]') !== null;
+    };
+    expect(await asked(SpellTargetKind.AREA)).toBe(false);
+    expect(await asked(SpellTargetKind.CREATURE)).toBe(true);
+  });
+
+  it('words the touch mark by the range Distant Spell doubles (#1103)', async () => {
+    const { el, settle, pick, tick } = open({
+      theatre: true,
+      range: SpellRangeKind.TOUCH,
+      distant: true,
+    });
+    await settle();
+    pick(el.querySelector('app-cast-targets')!, 'Goblin 1');
+    const group = () => flat(el.querySelector('[aria-label^="Distância de"]'));
+    expect(group()).toContain('A mais de 1,5 m');
+    tick('Magia Distante');
+    expect(group()).toContain('A mais de 9 m');
+    expect(group()).not.toContain('A mais de 1,5 m');
   });
 });

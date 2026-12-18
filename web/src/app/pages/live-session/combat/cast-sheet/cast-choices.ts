@@ -1,6 +1,6 @@
 import { computed, effect, untracked } from '@angular/core';
 
-import { SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 import {
   type SlotRow,
@@ -117,10 +117,10 @@ export class CastChoices {
           this.hasArea(),
         ),
   );
-  /** The spell has an area: the server's data names its shape. */
+  /** The spell's target is an area. A combat without a map sends no area shape (nothing is placed), so the spell's own
+   * target says it. */
   private readonly hasArea = computed(
-    () =>
-      (this.s.data.targets?.areaShape ?? SpellAreaShape.UNSPECIFIED) !== SpellAreaShape.UNSPECIFIED,
+    () => this.s.details()?.target?.kind === SpellTargetKind.AREA,
   );
   /** The targets that get the mark: the ones the spell can reach, not the caster. */
   readonly reachRows = computed(

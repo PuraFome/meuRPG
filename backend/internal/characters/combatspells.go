@@ -172,7 +172,7 @@ func spellKinds(out *link.Spell, content *rules.Content, d rules.Derived, det *r
 // spellTargets sets whom it reaches: the table spell's own target, or the SRD
 // spell's (the structured area, then the text; see rules.SpellTarget).
 func spellTargets(out *link.Spell, det *rules.SpellDetails) {
-	out.Area = det.Target.AnyNumber()
+	out.Area, out.AreaTarget = det.Target.AnyNumber(), det.Target.Kind == rules.TargetArea
 	if det.Target.Kind == rules.TargetArea {
 		out.AreaShape, out.AreaSizeFt, out.AreaWidthFt = det.Target.Shape, det.Target.SizeFt, det.AreaWidthFt()
 		out.SpreadsAroundCorners = det.SpreadsAroundCorners()

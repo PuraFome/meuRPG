@@ -635,6 +635,8 @@ type Spell struct {
 	// above its own.
 	Area                bool
 	ExtraTargetPerLevel bool
+	// AreaTarget says the spell's target is an area itself (Area also holds for "creatures of your choice" with no count).
+	AreaTarget bool
 	// Evocation says the spell is of the school of evocation, and Sculpts that the
 	// caster has Sculpt Spells (SRD 5.1, School of Evocation): together they let the
 	// cast spare 1 + the cast level creatures.
