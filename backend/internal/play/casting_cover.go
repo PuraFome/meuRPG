@@ -74,7 +74,7 @@ func (s *Service) knownTerrain(ctx context.Context, tx pgx.Tx, session playdb.Ga
 		return grid.Terrain{}, false, nil
 	}
 	t, err := s.terrain.Terrain(ctx, tx, session.CampaignID, *session.CurrentMapID)
-	if connect.CodeOf(err) == connect.CodeNotFound || (err == nil && t.Validate() != nil) {
+	if connect.CodeOf(err) == connect.CodeNotFound || (err == nil && errors.Is(t.Validate(), grid.ErrBadGrid)) { // no map, or no usable grid
 		return grid.Terrain{}, false, nil
 	}
 	if err != nil {

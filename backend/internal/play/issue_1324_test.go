@@ -43,7 +43,8 @@ func commandTable(t *testing.T) (*armed, *playv1.Encounter) {
 		a.put(t, name, sq[0], sq[1])
 	}
 	e = a.begin(t, e)
-	return a, a.passTo(t, e, "Brisa")
+	out := a.passTo(t, e, "Brisa")
+	return a, out
 }
 
 // A cleric casts Command at a zombie: the slot is spent, no save is rolled and no damage opened, and the player of the

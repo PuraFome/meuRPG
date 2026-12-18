@@ -32,7 +32,8 @@ func ownTargetTable(t *testing.T) (*armed, *playv1.Encounter) {
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey},
 			nil, nil, []string{guidingBolt})
 	})
-	return a, a.threeAndAGoblin(t)
+	e := a.threeAndAGoblin(t)
+	return a, e
 }
 
 // armorClassOf is the armor class the master reads on a combatant.

@@ -7,6 +7,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -106,6 +107,11 @@ func TestIssue1180_TheCastSheetMarksATargetBehindAWall(t *testing.T) {
 	}
 }
 
+// fogWallSquare is fogWall as the map writes a square.
+func fogWallSquare() *mapsv1.MapSquare {
+	return &mapsv1.MapSquare{Col: conv.Int32(fogWall.Col), Row: conv.Int32(fogWall.Row)}
+}
+
 // The wall of a fog map that the player has not seen is not read: the cast is not refused, so the refusal never tells
 // the player of a wall they do not know (RN-10). The torch is out and Brisa has no darkvision, so she knows no square.
 func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
@@ -114,7 +120,7 @@ func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
 	f.torch(t, false)
 	f.groupVision(t, false)
 	f.standOn(t, f.bri, brisaSquare)
-	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, fogWallSquare())
 	if _, err := f.healToren(t); err != nil {
 		t.Errorf("Healing Word at Toren behind a wall Brisa has not seen error = %v, want it accepted", err)
 	}
@@ -128,7 +134,7 @@ func TestIssue1180_AWallThePlayerHasSeenRefusesTheCast(t *testing.T) {
 	f.torch(t, true)
 	f.groupVision(t, true)
 	f.standOn(t, f.bri, brisaSquare)
-	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, fogWallSquare())
 	_, err := f.healToren(t)
 	wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_COVER_TOTAL)
 	if r := f.torenReach(t); r.GetInRange() || r.GetReasonPt() == "" {
@@ -153,7 +159,7 @@ func TestIssue1180_TheCastSheetOnTheFogMapDoesNotRevealAnUnseenWall(t *testing.T
 	f.torch(t, false)
 	f.groupVision(t, false)
 	f.standOn(t, f.bri, brisaSquare)
-	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(fogWall.Col), Row: int32(fogWall.Row)})
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, fogWallSquare())
 	if r := f.torenReach(t); !r.GetInRange() || r.GetReasonPt() != "" {
 		t.Errorf("the hint for Toren behind an unseen wall is %v, want in reach and no reason", r)
 	}

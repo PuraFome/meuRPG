@@ -207,5 +207,6 @@ func (sp Spell) DartsAt(slotLevel int) int {
 const (
 	// MagicMissile and ScorchingRay are the spells that share darts or rays among the targets.
 	MagicMissile = "spell:magic-missile"
+	// ScorchingRay is the SRD spell that shoots one ray at each target, as Magic Missile shoots darts.
 	ScorchingRay = "spell:scorching-ray"
 )

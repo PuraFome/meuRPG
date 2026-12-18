@@ -39,9 +39,13 @@ type hearingCase struct {
 // theGoblinCannotHear are the two ways of the issue: a deafened condition and a Silence over the goblin (the bard stands outside it).
 var theGoblinCannotHear = []hearingCase{
 	{"deafened", func(t *testing.T, c *cave) {
+		t.Helper()
 		c.setConditions(t, c.zoneFight(t), "Goblin", conditionDeafened)
 	}},
-	{"inside a Silence", func(t *testing.T, c *cave) { c.castSilence(t, 20, 7) }},
+	{"inside a Silence", func(t *testing.T, c *cave) {
+		t.Helper()
+		c.castSilence(t, 20, 7)
+	}},
 }
 
 // mockeryFight starts the combat as start says (zoneFight when nil) and brings the bard's turn.
@@ -53,7 +57,8 @@ func mockeryFight(t *testing.T, start func(t *testing.T, c *cave)) (*cave, *play
 	} else {
 		start(t, c)
 	}
-	return c, c.passTo(t, c.get(t, c.master), "Pensantus")
+	e := c.passTo(t, c.get(t, c.master), "Pensantus")
+	return c, e
 }
 
 // wantSparedForThePlayer checks what the bard's player reads of a goblin that cannot hear: no save, no damage, no effect

@@ -95,6 +95,7 @@ func outsideParty(t *testing.T) *armed {
 
 // markToren is the edit of an outside cast that marks Toren as beyond the spell's reach.
 func (a *armed) markToren(t *testing.T) func(*playv1.CastSpellOutsideCombatRequest) {
+	t.Helper()
 	return func(r *playv1.CastSpellOutsideCombatRequest) { seamMarkOutsideBeyondReach(t, r, a.toren.GetId()) }
 }
 
