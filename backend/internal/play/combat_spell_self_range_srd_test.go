@@ -100,13 +100,14 @@ func TestSRDVampiricTouchReach(t *testing.T) {
 			t.Error("the cast rolled no attack")
 		}
 	})
-	t.Run("refuses the caster", func(t *testing.T) {
+	t.Run("takes the caster when named, and none when no target is named", func(t *testing.T) {
 		t.Parallel()
 		a := newSrdParty(t)
 		e := a.rangeFight(t, "Mago", map[string][2]int32{"Goblin 1": {2, 4}, "Goblin 2": {3, 4}, "Capitão Goblin": {14, 8}})
-		_, err := a.cast(t, a.ana, e, "Mago", vampiricTouch, slotOfLevel(3), a.at(t, "Mago"), spellAttackHits)
-		wantCode(t, "Vampiric Touch at the caster", err, connect.CodeInvalidArgument)
-		_, err = a.cast(t, a.ana, e, "Mago", vampiricTouch, slotOfLevel(3), nil, spellAttackHits)
+		if _, err := a.cast(t, a.ana, e, "Mago", vampiricTouch, slotOfLevel(3), a.at(t, "Mago"), spellAttackHits); err != nil {
+			t.Errorf("Vampiric Touch at the caster error = %v, want it accepted (SRD Targeting Yourself)", err)
+		}
+		_, err := a.cast(t, a.ana, e, "Mago", vampiricTouch, slotOfLevel(3), nil, spellAttackHits)
 		wantCode(t, "Vampiric Touch with no target", err, connect.CodeInvalidArgument)
 	})
 }
