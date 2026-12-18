@@ -8,11 +8,11 @@ import {
   type TargetInReach,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { asksLucky } from '../held-rolls/held-roll-offer';
-import { metersFixed, metersText } from '../units';
+import { metersText } from '../units';
 import { joinDots, tight } from '../format/text';
 import { listing } from './cover';
 import { diceNaturalMark, type NaturalMark } from './natural-mark';
-import { stateWord } from './combat-view';
+import { targetSubParts } from './state-word';
 
 /**
  * The steps of the attack sheet (E6-07): Alvo, Rolar, Dano. The sheet's
@@ -118,26 +118,22 @@ export interface TargetRow {
 
 /** The rows of the target list. `rangeFt` is the attack's reach, said when
  * a target is beyond it. */
-export function targetRows(targets: readonly TargetInReach[], rangeFt: number): TargetRow[] {
+export function targetRows(
+  targets: readonly TargetInReach[],
+  rangeFt: number,
+  casterId = '',
+): TargetRow[] {
   return targets.flatMap((t) => {
     const cover = listing(t);
     // Total cover from the map leaves the target out: the list never says what stands in the way.
     if (cover.kind === 'left-out') {
       return [];
     }
-    const parts: string[] = [];
-    const word = stateWord(t.state);
-    if (word) {
-      parts.push(word);
-    }
-    if (t.distanceFt !== undefined) {
-      parts.push(`a ${metersFixed(t.distanceFt)}`);
-    }
     return [
       {
         id: t.combatantId,
         label: t.label,
-        sub: tight(joinDots(parts)),
+        sub: tight(joinDots(targetSubParts(t, casterId))),
         blocked:
           cover.kind === 'blocked'
             ? cover.text

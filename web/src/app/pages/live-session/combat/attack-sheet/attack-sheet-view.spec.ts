@@ -466,3 +466,25 @@ describe('signedBonus', () => {
     expect(signedBonus(-1)).toBe('−1');
   });
 });
+
+describe('the caster as a target of its own spell attack', () => {
+  it('says "você" in the sub-line, with no distance and no "Aliado" tag', () => {
+    const rows = withAllies(
+      attackTargetRows({
+        opportunity: undefined,
+        thrown: false,
+        asReaction: false,
+        targets: [reach('n', { distanceFt: 0, label: 'Nael' }), reach('b', { distanceFt: 10 })],
+        attack: { rangeFt: 120, longRangeFt: 0 },
+        casterId: 'n',
+      }),
+      [
+        combatant({ id: 'n', label: 'Nael' }),
+        combatant({ id: 'b', label: 'Brisa', side: CombatantSide.PARTY }),
+      ],
+      'n',
+    );
+    expect(rows[0].sub).toBe('você');
+    expect(plain(rows[1].sub)).toContain('Aliada');
+  });
+});

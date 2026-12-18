@@ -8,12 +8,12 @@ import {
   type SpellDetails,
   SpellAttackType,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { metersFixed, metersText } from '../units';
+import { metersText } from '../units';
 import { joinDots, tight } from '../format/text';
 import { circleLabel } from './combat-options';
 import { listing } from './cover';
 import { hpSpellKind } from './hp-effects';
-import { stateWord } from './combat-view';
+import { targetSubParts } from './state-word';
 import type { SpellKind } from './cast-flow-text';
 
 /**
@@ -300,23 +300,11 @@ export function castTargetRows(
     if (cover.kind === 'left-out') {
       return [];
     }
-    const parts: string[] = [];
-    if (t.combatantId === casterId) {
-      parts.push('você');
-    } else {
-      const word = stateWord(t.state, t.label);
-      if (word) {
-        parts.push(word);
-      }
-      if (t.distanceFt !== undefined) {
-        parts.push(`a ${metersFixed(t.distanceFt)}`);
-      }
-    }
     return [
       {
         id: t.combatantId,
-        label: t.combatantId === casterId ? `${t.label} (você)` : t.label,
-        sub: tight(joinDots(parts)),
+        label: t.label,
+        sub: tight(joinDots(targetSubParts(t, casterId, true))),
         blocked:
           cover.kind === 'blocked'
             ? cover.text

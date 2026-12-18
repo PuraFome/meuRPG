@@ -195,7 +195,8 @@ describe('the target step', () => {
       'me',
       120,
     );
-    expect(rows[0].label).toBe('Pensantus (você)');
+    expect(rows[0].label).toBe('Pensantus');
+    expect(rows[0].sub).toBe('você');
     expect(rows[1].sub).toBe('Ferido\u00a0· a\u00a07,5\u00a0m');
     expect(rows[1].blocked).toBe('Longe demais: alcance de\u00a036\u00a0m');
   });
