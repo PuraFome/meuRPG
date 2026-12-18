@@ -438,7 +438,7 @@ func (s *Service) namedAtReady(ctx context.Context, campaignID, encID string, ro
 	if err != nil {
 		return nil, s.dbError(ctx, "read the spell", err)
 	}
-	if selfOnly(sp) || sp.Area {
+	if sp.SelfOnly() || sp.Area {
 		return nil, nil
 	}
 	return []*playv1.SpellTarget{{CombatantId: *row.TargetID}}, nil

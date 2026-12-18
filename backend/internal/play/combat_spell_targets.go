@@ -82,7 +82,7 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 		SpellKey: e.key, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
 		Placement: placementFor(sp, sc.theatre), AreaShape: areaShapeProto(sp, sc.theatre), AreaSizeFt: areaSizeFor(sp, sc.theatre),
 		AreaWidthFt: areaWidthFor(sp, sc.theatre), RangeFt: placedRangeFor(sp, sc.theatre),
-		MaxTargets: clamp32(maxTargetsOf(sp, e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,
+		MaxTargets: clamp32(sp.MaxTargetsAt(e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,
 		TargetsPerLevel: clamp32(sp.TargetPerLevel, 0, maxCombatants),
 	}
 	if reach := teleportReachFt[sp.Key]; reach > 0 && !sc.theatre {
@@ -123,7 +123,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if t.Defeated || !v.sees(t) || (selfOnly(sp) && t.ID != caster.ID) {
+		if t.Defeated || !v.sees(t) || (sp.SelfOnly() && t.ID != caster.ID) {
 			continue
 		}
 		cover := coverAgainst(terrain, caster, t, pool)

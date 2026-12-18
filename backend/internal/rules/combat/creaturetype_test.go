@@ -56,20 +56,21 @@ func TestSpellTypeRuleReadsTheTable(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		spell, typ string
+		deaf       bool
 		want       TypeRule
 	}{
-		{SpellBlight, "undead", TypeRule{NoEffect: true, CreatureType: "undead"}},
-		{SpellBlight, "construct", TypeRule{NoEffect: true, CreatureType: "construct"}},
-		{SpellBlight, "plant", TypeRule{Mode: ModeDisadvantage, CreatureType: "plant", Plant: true}},
-		{SpellBlight, "humanoid", TypeRule{CreatureType: "humanoid"}},
-		{SpellBlight, "", TypeRule{}},
-		{"spell:fireball", "plant", TypeRule{}},
-		{"spell:fireball", "undead", TypeRule{}},
-		{"spell:regenerate", "undead", TypeRule{}},
-		{"spell:cure-wounds", "undead", TypeRule{NoEffect: true, CreatureType: "undead"}},
-		{"spell:cure-wounds", "plant", TypeRule{CreatureType: "plant"}},
+		{SpellBlight, "undead", false, TypeRule{NoEffect: true, Cause: CauseUndeadConstruct, CreatureType: "undead"}},
+		{SpellBlight, "construct", false, TypeRule{NoEffect: true, Cause: CauseUndeadConstruct, CreatureType: "construct"}},
+		{SpellBlight, "plant", false, TypeRule{Mode: ModeDisadvantage, CreatureType: "plant", Plant: true}},
+		{SpellBlight, "humanoid", false, TypeRule{CreatureType: "humanoid"}},
+		{SpellBlight, "", false, TypeRule{}},
+		{"spell:fireball", "plant", false, TypeRule{}},
+		{"spell:fireball", "undead", false, TypeRule{}},
+		{"spell:regenerate", "undead", false, TypeRule{}},
+		{"spell:cure-wounds", "undead", false, TypeRule{NoEffect: true, Cause: CauseUndeadConstruct, CreatureType: "undead"}},
+		{"spell:cure-wounds", "plant", false, TypeRule{CreatureType: "plant"}},
 	} {
-		if got := SpellTypeRule(tc.spell, tc.typ); got != tc.want {
+		if got := SpellTypeRule(tc.spell, tc.typ, tc.deaf); got != tc.want {
 			t.Errorf("SpellTypeRule(%q, %q) = %+v, want %+v", tc.spell, tc.typ, got, tc.want)
 		}
 	}

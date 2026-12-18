@@ -583,7 +583,7 @@ func (f *castFlow) checkTargetList(context.Context) error {
 	for i, t := range f.targets {
 		dartList[i] = t.darts
 	}
-	return f.s.checkMetaTargets(f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, dartsOf(f.sp, f.slotLevel), f.slotLevel, isTheatre(f.c.enc))
+	return f.s.checkMetaTargets(f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, f.sp.DartsAt(f.slotLevel), f.slotLevel, isTheatre(f.c.enc))
 }
 
 // planSummon works out the creatures a summoning spell brings.
@@ -598,7 +598,7 @@ func (f *castFlow) planSummon(ctx context.Context) error {
 
 // aimAtCaster makes the caster the target of a spell that reaches the caster alone and makes no attack roll.
 func (f *castFlow) aimAtCaster() {
-	if len(f.targs) == 0 && selfOnly(f.sp) && f.sp.AttackType == "" { // an attack spell hits its caster only when named (#1210)
+	if len(f.targs) == 0 && f.sp.SelfOnly() && f.sp.AttackType == "" { // an attack spell hits its caster only when named (#1210)
 		f.targs, f.targets = []playdb.Combatant{f.caster}, []castAim{{id: f.caster.ID}}
 	}
 }

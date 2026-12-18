@@ -35,13 +35,13 @@ import (
 // Magic Missile is the one spell whose darts the caster shares out: three, and
 // one more for each slot level above the 1st; each dart is its own damage
 // divided by the number of darts at the spell's level (1d4 + 1).
-const magicMissile = "spell:magic-missile"
+const magicMissile = link.MagicMissile
 
 // scorchingRay makes three rays at the 2nd level and one more for each level
 // above. The caster shares them out as they like, all at one creature if they
 // want: a target's darts field is how many rays it gets (none counts as one),
 // and each ray is its own spell attack with its own damage.
-const scorchingRay = "spell:scorching-ray"
+const scorchingRay = link.ScorchingRay
 
 // sharesAt is how many darts or rays a slot level gives the caster to share out among the targets: 0 for a
 // spell that shares none.
@@ -49,7 +49,7 @@ func sharesAt(sp link.Spell, slotLevel int) int {
 	if sp.Key == scorchingRay {
 		return sp.ScorchingRays(slotLevel)
 	}
-	return dartsOf(sp, slotLevel)
+	return sp.DartsAt(slotLevel)
 }
 
 // raysAt lists the target (an index of targets) each attack of a cast is made at, in the order the targets
@@ -221,51 +221,6 @@ func reachOf(sp link.Spell) (ft int32, limited bool) {
 	return 0, false
 }
 
-// selfOnly says the spell reaches the caster alone: Self, and not an area that
-// comes out of the caster (Mãos Flamejantes) or picks a creature at a ReachFt.
-func selfOnly(sp link.Spell) bool {
-	return sp.CasterOnly || (sp.RangeKind == rules.RangeSelf && !sp.Area && sp.ReachFt == 0)
-}
-
-// maxTargetsOf is how many targets a spell takes at a slot level for a player:
-// 0 means any number. An area takes any; a spell that says how many it takes (a
-// table spell's target, or an SRD spell's worked out by the rules) takes that many
-// and the extra ones of each slot level above its own, one attack roll for each
-// when it is a spell attack (Raio Ardente a ray for each target); one that says
-// nothing takes one, and one more for each level when the text says "an
-// additional creature".
-func maxTargetsOf(sp link.Spell, slotLevel int) int {
-	switch {
-	case selfOnly(sp):
-		return 0
-	case sp.Key == magicMissile:
-		return dartsOf(sp, slotLevel) // a dart each, at most
-	case sp.Key == scorchingRay:
-		return sp.ScorchingRays(slotLevel)
-	case sp.Area:
-		return 0
-	case sp.TargetCount > 0:
-		// What the spell says itself (a table spell's target, or an SRD spell's
-		// worked out from its text): a spell attack takes that many too, one roll
-		// for each.
-		return sp.TargetCount + sp.TargetPerLevel*max(slotLevel-sp.Level, 0)
-	case sp.AttackType != "":
-		return 1
-	case sp.ExtraTargetPerLevel:
-		return 1 + max(slotLevel-sp.Level, 0)
-	}
-	return 1
-}
-
-// dartsOf is how many darts a slot level makes for the spell: Magic Missile's
-// 3 + (level - 1), 0 for any other spell.
-func dartsOf(sp link.Spell, slotLevel int) int {
-	if sp.Key != magicMissile {
-		return 0
-	}
-	return combat.MissileDarts(slotLevel)
-}
-
 // CastSpell implements playv1connect.CombatServiceHandler.
 func (s *Service) CastSpell(
 	ctx context.Context,
@@ -343,7 +298,7 @@ func badTargets(msg string) error {
 // checkTargetCount checks how many targets a spell takes and how the darts of Magic Missile are shared.
 func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int) error {
 	switch {
-	case selfOnly(sp):
+	case sp.SelfOnly():
 		if slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID != caster.ID }) {
 			return badTargets("this spell reaches the caster alone: leave the targets out")
 		}
@@ -358,7 +313,7 @@ func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, ta
 		if !sp.Area && len(targs) == 0 {
 			return badTargets("this spell needs a target")
 		}
-		if limit := maxTargetsOf(sp, slotLevel); limit > 0 && len(targs) > limit && !v.master {
+		if limit := sp.MaxTargetsAt(slotLevel); limit > 0 && len(targs) > limit && !v.master {
 			return badTargets(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
 		}
 	}
@@ -431,7 +386,7 @@ func (s *Service) resolveOnTarget(ctx context.Context, c *combatTx, m authz.Memb
 		return s.spellAttack(ctx, c, m, sp, caster, target, in, cover, hit, modes, made)
 	case sp.SaveAbility != "":
 		return s.spellSave(ctx, c, m, sp, caster, target, cover, hit, modes)
-	case dartsOf(sp, slotLevel) > 0:
+	case sp.DartsAt(slotLevel) > 0:
 		return s.openDarts(ctx, c, sp, caster, target, hit)
 	case sp.Heal != nil:
 		if why, err := s.noLifeMagic(ctx, c, sp.Key, target); err != nil || why != "" { // no effect on undead or constructs (SRD 5.1)
@@ -636,13 +591,12 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	targetSheet, creature, against, err := s.spellSaveScene(ctx, c, m.CampaignID, sp, target, modes)
+	targetSheet, creature, against, rule, err := s.spellSaveScene(ctx, c, m.CampaignID, sp, target, modes)
 	if err != nil {
 		return err
 	}
-	rule := combat.SpellTypeRule(sp.Key, creatureTypeOf(targetSheet))
 	if rule.NoEffect { // no save and no damage: the master reads why (SRD 5.1)
-		hit.Lasting, hit.NoEffectWhy = lastingNoEffect, whyNoLifeMagic
+		hit.Lasting, hit.NoEffectWhy = lastingNoEffect, rule.Cause.Why()
 		return nil
 	}
 	sources := combat.SaveMode(combat.SaveScene{
@@ -803,14 +757,20 @@ func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spe
 }
 
 // spellSaveScene is what the saving throw of a target against a spell needs: the target's sheet, what the combat
-// knows of it and what the save is against.
-func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID string, sp link.Spell, target playdb.Combatant, modes *spellModes) (link.Sheet, combat.Creature, []string, error) {
+// knows of it, what the save is against and the rule its type and hearing give the spell (the one that may stop the roll).
+func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID string, sp link.Spell, target playdb.Combatant, modes *spellModes) (link.Sheet, combat.Creature, []string, combat.TypeRule, error) {
+	var rule combat.TypeRule
 	targetSheet, err := s.sheetOf(ctx, c.tx, campaignID, target)
 	if err != nil {
-		return link.Sheet{}, combat.Creature{}, nil, err
+		return targetSheet, combat.Creature{}, nil, rule, err
 	}
 	against, err := s.spellSaveAgainst(ctx, c, sp)
-	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, err
+	if err == nil {
+		var deaf bool
+		deaf, err = s.cannotHear(ctx, c, sp.Key, target)
+		rule = combat.SpellTypeRule(sp.Key, creatureTypeOf(targetSheet), deaf)
+	}
+	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, rule, err
 }
 
 // spellSaveAgainst is what the saving throw against a spell is against: its own kinds (spellAgainst) and the

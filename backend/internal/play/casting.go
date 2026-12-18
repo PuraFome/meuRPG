@@ -769,7 +769,7 @@ func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membe
 		if len(plan.g.targets) > 0 {
 			return badCast("a summoning spell takes no targets: the creatures appear next to the caster")
 		}
-	case selfOnly(sp):
+	case sp.SelfOnly():
 		if slices.ContainsFunc(plan.g.targets, func(t link.Character) bool { return t.ID != plan.g.caster.ID }) {
 			return badCast("this spell reaches the caster alone: leave the targets out")
 		}
@@ -777,7 +777,7 @@ func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membe
 		if !sp.Area && len(plan.g.targets) == 0 && plan.osp.Effect != link.EffectNarrated {
 			return badCast("this spell needs a target")
 		}
-		if limit := maxTargetsOf(sp, levelOf(plan)); limit > 0 && len(plan.g.targets) > limit && m.Role != authz.RoleMaster {
+		if limit := sp.MaxTargetsAt(levelOf(plan)); limit > 0 && len(plan.g.targets) > limit && m.Role != authz.RoleMaster {
 			return badCast(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
 		}
 	}
@@ -838,7 +838,7 @@ func rollsDice(osp link.OutsideSpell) bool {
 // outside a combat), and the caster for a spell that reaches only the caster.
 func (s *Service) effectTargets(plan castPlan) []link.Character {
 	targets := plan.g.targets
-	if len(targets) == 0 && selfOnly(plan.osp.Spell) {
+	if len(targets) == 0 && plan.osp.Spell.SelfOnly() {
 		targets = []link.Character{plan.g.caster}
 	}
 	return slices.DeleteFunc(slices.Clone(targets), func(t link.Character) bool { return !t.Player })

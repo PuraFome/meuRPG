@@ -123,6 +123,7 @@ A druid in a beast form has the beast's hit points for these spells: Sleep and t
 A spell reads its target's creature type only through `typeOfTarget` and `creatureTypeOf` (`combat_spells_type.go`).
 The spells that change with the type are the one table `spellTypeRules` in `rules/combat`.
 A spell outside the table has no type rule.
+The table also holds Command (no effect on an undead alone) and Vicious Mockery (no effect on a target that cannot hear: deafened, or inside a Silence read from its zone by `cannotHear`), and `SpellTypeRule` stops the save before the roll.
 Regenerate is outside it, and a fight refuses it for its casting time.
 
 **Who receives what (RN-20).** `SpellCast` and `CombatLogSpell` carry typed fields; the app never reads text.

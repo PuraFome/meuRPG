@@ -1,6 +1,11 @@
 package link
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+)
 
 // The reads casting outside a combat needs from the characters module (SRD 5.1,
 // "Spellcasting"). Like the rest of this package they are plain types: the module
@@ -153,3 +158,54 @@ type MageArmor struct {
 	Wears   bool
 	AC      int
 }
+
+// SelfOnly says the spell reaches the caster alone: Self, and not an area that
+// comes out of the caster (Mãos Flamejantes) or picks a creature at a ReachFt.
+func (sp Spell) SelfOnly() bool {
+	return sp.CasterOnly || (sp.RangeKind == rules.RangeSelf && !sp.Area && sp.ReachFt == 0)
+}
+
+// MaxTargetsAt is how many targets a spell takes at a slot level for a player:
+// 0 means any number. An area takes any; a spell that says how many it takes (a
+// table spell's target, or an SRD spell's worked out by the rules) takes that many
+// and the extra ones of each slot level above its own, one attack roll for each
+// when it is a spell attack (Raio Ardente a ray for each target); one that says
+// nothing takes one, and one more for each level when the text says "an
+// additional creature".
+func (sp Spell) MaxTargetsAt(slotLevel int) int {
+	switch {
+	case sp.SelfOnly():
+		return 0
+	case sp.Key == MagicMissile:
+		return sp.DartsAt(slotLevel) // a dart each, at most
+	case sp.Key == ScorchingRay:
+		return sp.ScorchingRays(slotLevel)
+	case sp.Area:
+		return 0
+	case sp.TargetCount > 0:
+		// What the spell says itself (a table spell's target, or an SRD spell's
+		// worked out from its text): a spell attack takes that many too, one roll
+		// for each.
+		return sp.TargetCount + sp.TargetPerLevel*max(slotLevel-sp.Level, 0)
+	case sp.AttackType != "":
+		return 1
+	case sp.ExtraTargetPerLevel:
+		return 1 + max(slotLevel-sp.Level, 0)
+	}
+	return 1
+}
+
+// DartsAt is how many darts a slot level makes for the spell: Magic Missile's
+// 3 + (level - 1), 0 for any other spell.
+func (sp Spell) DartsAt(slotLevel int) int {
+	if sp.Key != MagicMissile {
+		return 0
+	}
+	return combat.MissileDarts(slotLevel)
+}
+
+const (
+	// MagicMissile and ScorchingRay are the spells that share darts or rays among the targets.
+	MagicMissile = "spell:magic-missile"
+	ScorchingRay = "spell:scorching-ray"
+)

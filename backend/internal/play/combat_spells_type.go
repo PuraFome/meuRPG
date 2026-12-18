@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -35,4 +36,14 @@ func (s *Service) noLifeMagic(ctx context.Context, c *combatTx, spellKey string,
 		return "", err
 	}
 	return whyNoLifeMagic, nil
+}
+
+// cannotHear says the target of a spell that needs hearing (combat.SpellNeedsHearing) is deafened or inside a Silence: the
+// only rule that reads the Silence's deafness, which is a view (withSilenceDeaf) for every other.
+func (s *Service) cannotHear(ctx context.Context, c *combatTx, spellKey string, t playdb.Combatant) (bool, error) {
+	if !combat.SpellNeedsHearing(spellKey) {
+		return false, nil
+	}
+	zs, err := listZones(ctx, c)
+	return slices.Contains(t.Conditions, conditionDeafened) || silencedBy(zs, t), err
 }
