@@ -59,7 +59,7 @@ func (s *Service) writeOutside(ctx context.Context, w combatWrite, do func(c *co
 		})
 		if errors.Is(err, errMapStale) {
 			if try >= maxSightTries {
-				return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))
+				return combatResult{}, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 			}
 			continue
 		}

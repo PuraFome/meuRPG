@@ -265,8 +265,7 @@ func (s *Service) checkMetaTargets(meta *castMeta, v combatViewer, terrain grid.
 	return nil
 }
 
-// attachMetamagic lists, for each spell of the turn options, the Metamagic options the caster knows and whether the
-// spell takes them, at the spell's own level, and marks the Distant spells (markDistantSpells). Only a player has them.
+// attachMetamagic lists, for each spell, the Metamagic options the caster knows and whether it takes them at its own level, and marks the Distant ones.
 func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who playdb.Combatant, opts *rulesv1.TurnOptions) error {
 	if who.Kind != kindPlayer || len(opts.GetSpells()) == 0 {
 		return nil
@@ -301,7 +300,8 @@ func (s *Service) markDistantSpells(ctx context.Context, reads *turnReads, sheet
 		return nil
 	}
 	vitals, err := reads.vitalsOf(ctx)
-	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); err == nil {
+	if err == nil {
+		left, _ := poolLeft(vitals, rules.SorceryPointsKey)
 		reads.distant = reach.DistantSpells(opts.GetSpells(), left)
 	}
 	return err

@@ -86,7 +86,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 		case t.GetCharacterId() == casterID:
 		case limited && spell.GetCasterOnly():
 			r.InRange, r.ReasonPt = false, "Só quem conjura."
-		case limited && t.GetDistanceKnown() && t.GetDistanceFt() > limit:
+		case limited && t.GetDistanceKnown() && reach.Beyond(t.GetDistanceFt(), limit, 0):
 			r.InRange, r.ReasonPt = false, reach.OutOfReach(spell.GetRangeKind(), limit)
 		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
 			r.InRange, r.ReasonPt = false, reach.Behind
@@ -134,7 +134,7 @@ func checkReach(plan castPlan, pos map[string]grid.Square) error {
 			continue
 		}
 		dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID)
-		if ok && dist > limit {
+		if ok && reach.Beyond(dist, limit, 0) {
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
 				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
 		}

@@ -36,8 +36,8 @@ func Limit(kind string, ft int32, casterOnly bool) (int32, bool) {
 	return 0, false
 }
 
-// Beyond says whether a target at dist feet is farther than a range of limit feet and slack more: the one comparison of the
-// lists of targets, of the Distant marking and of the check of a cast.
+// Beyond says whether a target at dist feet is farther than a range of limit feet and slack more: the comparison of the lists of
+// targets, of the Distant marking and of the map check of a cast.
 func Beyond(dist, limit, slack int32) bool { return dist > limit+slack }
 
 // Meters writes feet as the app does, in meters at 1,5 m a square: "1,5 m", "9 m".

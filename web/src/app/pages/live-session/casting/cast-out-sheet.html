@@ -101,7 +101,7 @@
           [rows]="targetChoices()"
           [chosen]="chosen()"
           [mode]="rule().kind === 'one' ? 'radio' : 'check'"
-          [under]="reachUnder"
+          [under]="reachRows().length ? reachUnder : null"
           (choose)="toggle($event)"
         />
       }
