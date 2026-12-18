@@ -156,7 +156,9 @@ service CastingService {
   //     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
   //     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
   //     not an area is behind total cover on the session's map, on the walls the player knows
-  //     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked).
+  //     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
+  //     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
+  //     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
   rpc CastSpellOutsideCombat(CastSpellOutsideCombatRequest) returns (CastSpellOutsideCombatResponse);
 
   // ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
@@ -513,6 +515,13 @@ message CastSpellOutsideCombatRequest {
   // allow (also_with_slot) and which spends no use. A grant that is only for rituals
   // takes `as_ritual`. Empty for a spell of the character's classes.
   string granted_by = 12;
+  // The targets (a subset of `target_ids`) the player marks as beyond the spell's range (for Touch, more than 5 ft). Read
+  // only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
+  // tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
+  // is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
+  // spell attack is not refused by it. A Self, Sight, unlimited or special range ignores it. An id that is not in
+  // `target_ids` is `invalid_argument`.
+  repeated string beyond_reach_ids = 14;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.

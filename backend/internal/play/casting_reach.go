@@ -133,9 +133,13 @@ func checkReach(plan castPlan, pos map[string]grid.Square) error {
 		if t.ID == plan.g.caster.ID || !sp.HoldsToRange(i) {
 			continue
 		}
-		if dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID); ok && dist > limit {
+		dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID)
+		if ok && dist > limit {
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
 				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
+		}
+		if !ok && reach.MarkHolds(sp, i, plan.beyond.At(i), false) { // no distance known: the player's mark holds (#1475)
+			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is marked beyond the spell's reach")
 		}
 	}
 	return nil

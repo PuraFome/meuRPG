@@ -1294,9 +1294,16 @@ type CastSpellOutsideCombatRequest struct {
 	// the grant's. With a `slot` it casts through the slot instead, which the grant must
 	// allow (also_with_slot) and which spends no use. A grant that is only for rituals
 	// takes `as_ritual`. Empty for a spell of the character's classes.
-	GrantedBy     string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GrantedBy string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
+	// The targets (a subset of `target_ids`) the player marks as beyond the spell's range (for Touch, more than 5 ft). Read
+	// only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
+	// tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
+	// is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
+	// spell attack is not refused by it. A Self, Sight, unlimited or special range ignores it. An id that is not in
+	// `target_ids` is `invalid_argument`.
+	BeyondReachIds []string `protobuf:"bytes,14,rep,name=beyond_reach_ids,json=beyondReachIds,proto3" json:"beyond_reach_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CastSpellOutsideCombatRequest) Reset() {
@@ -1422,6 +1429,13 @@ func (x *CastSpellOutsideCombatRequest) GetGrantedBy() string {
 		return x.GrantedBy
 	}
 	return ""
+}
+
+func (x *CastSpellOutsideCombatRequest) GetBeyondReachIds() []string {
+	if x != nil {
+		return x.BeyondReachIds
+	}
+	return nil
 }
 
 type isCastSpellOutsideCombatRequest_Roll interface {
@@ -2542,7 +2556,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"wild_shape\x18\x04 \x01(\bR\twildShape\x125\n" +
 	"\acasting\x18\x05 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\acasting\x12A\n" +
 	"\rconcentrating\x18\x06 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\rconcentrating\x120\n" +
-	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\xe0\x03\n" +
+	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\x8a\x04\n" +
 	"\x1dCastSpellOutsideCombatRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12.\n" +
@@ -2560,7 +2574,8 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\vability_key\x18\v \x01(\tR\n" +
 	"abilityKey\x12\x1d\n" +
 	"\n" +
-	"granted_by\x18\f \x01(\tR\tgrantedByB\x06\n" +
+	"granted_by\x18\f \x01(\tR\tgrantedBy\x12(\n" +
+	"\x10beyond_reach_ids\x18\x0e \x03(\tR\x0ebeyondReachIdsB\x06\n" +
 	"\x04roll\"\x80\x02\n" +
 	"\x1cConfirmCastTimePassedRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +

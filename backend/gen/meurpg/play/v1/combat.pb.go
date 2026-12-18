@@ -17439,7 +17439,13 @@ type SpellTarget struct {
 	// seen by the caster and not marked by the master. A target that is not valid is
 	// `failed_precondition` with no reason, or `not_found` for a combatant the caller may
 	// not see, and nothing is spent.
-	DeadTargetId  string `protobuf:"bytes,3,opt,name=dead_target_id,json=deadTargetId,proto3" json:"dead_target_id,omitempty"`
+	DeadTargetId string `protobuf:"bytes,3,opt,name=dead_target_id,json=deadTargetId,proto3" json:"dead_target_id,omitempty"`
+	// The player marks the target as beyond the spell's range (for Touch, more than 5 ft). Read only when the distance is
+	// unknown: a combat without a grid. Where the grid knows both squares the measured distance decides and the mark is
+	// ignored. A player's spell without an attack roll at a marked target is refused with TARGET_OUT_OF_REACH (EncounterBlocked,
+	// no missing_ft) and nothing is spent. The master is not refused, and a spell attack is not refused by it (the attack's
+	// own range rule holds it). A Self, Sight, unlimited or special range ignores it, and so does the caster as target.
+	BeyondReach   bool `protobuf:"varint,4,opt,name=beyond_reach,json=beyondReach,proto3" json:"beyond_reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17493,6 +17499,13 @@ func (x *SpellTarget) GetDeadTargetId() string {
 		return x.DeadTargetId
 	}
 	return ""
+}
+
+func (x *SpellTarget) GetBeyondReach() bool {
+	if x != nil {
+		return x.BeyondReach
+	}
+	return false
 }
 
 // CastSpellRequest casts a spell.
@@ -31662,11 +31675,12 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\tSpellSlot\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x12\n" +
 	"\x04pact\x18\x02 \x01(\bR\x04pact\x12\x1a\n" +
-	"\bresource\x18\x03 \x01(\tR\bresource\"l\n" +
+	"\bresource\x18\x03 \x01(\tR\bresource\"\x8f\x01\n" +
 	"\vSpellTarget\x12!\n" +
 	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12\x14\n" +
 	"\x05darts\x18\x02 \x01(\x05R\x05darts\x12$\n" +
-	"\x0edead_target_id\x18\x03 \x01(\tR\fdeadTargetId\"\x8e\n" +
+	"\x0edead_target_id\x18\x03 \x01(\tR\fdeadTargetId\x12!\n" +
+	"\fbeyond_reach\x18\x04 \x01(\bR\vbeyondReach\"\x8e\n" +
 	"\n" +
 	"\x10CastSpellRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +

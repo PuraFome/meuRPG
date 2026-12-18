@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 )
 
 // Casting outside a combat (SRD 5.1, "Spellcasting"): rituals, spells that take
@@ -429,7 +430,7 @@ func (s *Service) planOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return castPlan{}, err
 	}
-	plan.in, plan.rolled, plan.pick = in.roll, in.rolled, msg.GetSummon()
+	plan.in, plan.rolled, plan.pick, plan.beyond = in.roll, in.rolled, msg.GetSummon(), in.beyond
 	if plan.ability, err = s.abilityChoiceOf(ctx, c, in.spell, msg.GetAbilityKey()); err != nil {
 		return castPlan{}, err
 	}
@@ -622,6 +623,8 @@ type castPlan struct {
 	// ability is the ability an Enhance Ability is cast for (ability_key).
 	ability string
 	row     playdb.SpellCast
+	// beyond marks, by position of g.targets, the targets the player says are beyond the spell's reach.
+	beyond reach.Marks
 }
 
 // planCast checks the spell and the slot against the caster's sheet: the spell is one
@@ -848,6 +851,7 @@ func (s *Service) effectTargets(plan castPlan) []link.Character {
 type castRequest struct {
 	casterID, spell string
 	targetIDs       []string
+	beyond          reach.Marks // the targets the player marks beyond reach (#1475)
 	ritual, rolled  bool
 	roll            rollInput
 	// grantedBy is the source of the granted_spell effect that casts the spell ("" for a spell
@@ -879,6 +883,9 @@ func readCastRequest(msg *playv1.CastSpellOutsideCombatRequest) (castRequest, er
 			return in, badCast(fmt.Sprintf("target_ids[%d] repeats a character", i))
 		}
 		in.targetIDs = append(in.targetIDs, id)
+	}
+	if in.beyond, ok = reach.MarksOf(in.targetIDs, msg.GetBeyondReachIds(), uid.Canonical); !ok {
+		return in, badCast("beyond_reach_ids must be among the target_ids")
 	}
 	var inApp *bool
 	var typed *int32

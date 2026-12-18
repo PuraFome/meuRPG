@@ -1128,7 +1128,8 @@ service CombatService {
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN,
   //     COMBATANT_DOWN, ACTION_USED or BONUS_ACTION_USED (a player),
   //     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
-  //     missing_ft; a player), TARGET_DEFEATED and WRONG_DICE_MODE.
+  //     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
+  //     is), TARGET_DEFEATED and WRONG_DICE_MODE.
   //
   // The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
   // cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to
@@ -5286,6 +5287,12 @@ message SpellTarget {
   // `failed_precondition` with no reason, or `not_found` for a combatant the caller may
   // not see, and nothing is spent.
   string dead_target_id = 3;
+  // The player marks the target as beyond the spell's range (for Touch, more than 5 ft). Read only when the distance is
+  // unknown: a combat without a grid. Where the grid knows both squares the measured distance decides and the mark is
+  // ignored. A player's spell without an attack roll at a marked target is refused with TARGET_OUT_OF_REACH (EncounterBlocked,
+  // no missing_ft) and nothing is spent. The master is not refused, and a spell attack is not refused by it (the attack's
+  // own range rule holds it). A Self, Sight, unlimited or special range ignores it, and so does the caster as target.
+  bool beyond_reach = 4;
 }
 
 // CastSpellRequest casts a spell.

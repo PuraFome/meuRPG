@@ -147,7 +147,9 @@ type CastingServiceClient interface {
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked).
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
+	//     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
+	//     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets
@@ -391,7 +393,9 @@ type CastingServiceHandler interface {
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked).
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
+	//     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
+	//     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets
