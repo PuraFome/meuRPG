@@ -101,10 +101,13 @@
           [rows]="targetChoices()"
           [chosen]="chosen()"
           [mode]="rule().kind === 'one' ? 'radio' : 'check'"
+          [under]="reachUnder"
           (choose)="toggle($event)"
         />
       }
-      <app-reach-marks [rows]="reachRows()" [beyond]="beyond()" (mark)="markBeyond($event)" />
+      <ng-template #reachUnder let-id>
+        <app-reach-marks [rows]="reachRows()" [only]="id" [beyond]="beyond()" (mark)="markBeyond($event)" />
+      </ng-template>
       @if (asksAbility()) {
         <app-ability-picker [chosen]="ability()" (pick)="ability.set($event)" />
       }

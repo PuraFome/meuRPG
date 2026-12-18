@@ -48,7 +48,7 @@ func outsideSpellHead(d rules.Derived, o combat.OutsideSpell, det *rules.SpellDe
 		CastingMinutes: i32(o.Minutes), RitualMinutes: i32(o.RitualMinutes), CastingTimePt: castingTimePT(det.CastingTime),
 		Lasts: det.Duration.Lasts(), DurationSeconds: durationSeconds(det.Duration), RestEnds: restToProto[rules.EndedByRest(det.Duration)],
 		MaxTargets: i32(det.Target.MaxTargets(o.Spell.Level, o.Spell.Level)), TargetsPerLevel: i32(det.Target.PerSlotLevel),
-		CasterOnly: det.Target.CasterOnly(), RangeKind: det.Range.Kind,
+		CasterOnly: det.Target.CasterOnly(), RangeKind: det.Range.Kind, AttackRoll: det.AttackType != "",
 		// The reach as the caster casts it (Eldritch Spear sets it, a table feat may multiply it), as OutsideSpell checks it.
 		RangeFt: i32(d.SpellReachFt(det.Spell.Key, det.AttackType, det.Range.Kind, det.Range.DistanceFt)),
 	}

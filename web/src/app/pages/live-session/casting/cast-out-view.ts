@@ -106,7 +106,7 @@ export function targetChoicesOf(
   }));
 }
 
-/** The chosen targets that get the mark "beyond reach" (#1475): a player's ranged or touch spell, a target other than the caster
+/** The chosen targets that get the mark "beyond reach" (#1475): a player's ranged or touch spell with no attack roll, a target other than the caster
  * whose distance the map does not know. Each is a row for `app-choice-row`. */
 export function reachRowsOf(
   spell: CastingSpell | null,
@@ -116,7 +116,7 @@ export function reachRowsOf(
   master: boolean,
 ): { id: string; name: string; ask: 'touch' | 'ranged' }[] {
   const ask = spell?.rangeKind;
-  if (master || (ask !== 'touch' && ask !== 'ranged')) {
+  if (master || spell?.attackRoll || (ask !== 'touch' && ask !== 'ranged')) {
     return [];
   }
   return targets

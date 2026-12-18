@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { reachChoices, reachLabel } from '../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../shared/choice-row/choice-row';
@@ -20,7 +20,7 @@ export interface ReachMarkRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChoiceRow],
   template: `
-    @for (r of rows(); track r.id) {
+    @for (r of shown(); track r.id) {
       <app-choice-row
         [label]="label(r.name)"
         [choices]="choices(r.ask)"
@@ -35,8 +35,13 @@ export class ReachMarks {
   readonly rows = input.required<readonly ReachMarkRow[]>();
   /** The targets marked beyond reach. */
   readonly beyond = input<readonly string[]>([]);
+  /** Only the row of this target, when it is set (the mark in the row of its target). */
+  readonly only = input('');
   readonly mark = output<{ id: string; beyond: boolean }>();
 
+  protected readonly shown = computed(() =>
+    this.rows().filter((r) => !this.only() || r.id === this.only()),
+  );
   protected readonly label = reachLabel;
   protected readonly choices = reachChoices;
 }

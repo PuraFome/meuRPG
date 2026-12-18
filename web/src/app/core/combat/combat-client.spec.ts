@@ -351,3 +351,34 @@ describe('CombatClient Revivify', () => {
     });
   });
 });
+
+describe('CombatClient.casts.castSpell, the mark "beyond reach" (#1475)', () => {
+  it('sends beyondReach for the target marked, and none for the other', async () => {
+    TestBed.configureTestingModule({
+      providers: [CombatClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
+    });
+    const client = TestBed.inject(CombatClient);
+    let sent: { targets: Record<string, unknown>[] } | undefined;
+    (client as unknown as { base: { client: unknown } }).base.client = {
+      castSpell: (req: { targets: Record<string, unknown>[] }) => {
+        sent = req;
+        return Promise.resolve({ encounter: { id: 'enc' }, cast: {}, summonedCombatantIds: [] });
+      },
+    };
+    await client.casts.castSpell(
+      'c',
+      'e',
+      'p',
+      'spell:hold-person',
+      { level: 2, pact: false },
+      [
+        { combatantId: 'g1', darts: 0, beyondReach: true },
+        { combatantId: 'g2', darts: 0 },
+      ],
+      null,
+      'k',
+    );
+    expect(sent?.targets[0]).toMatchObject({ combatantId: 'g1', beyondReach: true });
+    expect(sent?.targets[1]['beyondReach']).toBeUndefined();
+  });
+});

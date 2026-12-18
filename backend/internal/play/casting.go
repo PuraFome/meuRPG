@@ -871,21 +871,14 @@ func readCastRequest(msg *playv1.CastSpellOutsideCombatRequest) (castRequest, er
 	if in.spell == "" || len(in.spell) > 100 {
 		return in, badCast("spell_key must name one of the caster's spells")
 	}
-	if len(msg.GetTargetIds()) > maxSpellTargets {
-		return in, badCast(fmt.Sprintf("target_ids must have at most %d entries", maxSpellTargets))
-	}
-	for i, raw := range msg.GetTargetIds() {
-		id, ok := uid.Canonical(raw)
-		if !ok {
-			return in, errCharacterNotFound()
-		}
-		if slices.Contains(in.targetIDs, id) {
-			return in, badCast(fmt.Sprintf("target_ids[%d] repeats a character", i))
-		}
-		in.targetIDs = append(in.targetIDs, id)
-	}
-	if in.beyond, ok = reach.MarksOf(in.targetIDs, msg.GetBeyondReachIds(), uid.Canonical); !ok {
-		return in, badCast("beyond_reach_ids must be among the target_ids")
+	ids, marks, why := reach.ReadTargets(msg.GetTargetIds(), msg.GetBeyondReachIds(), maxSpellTargets, uid.Canonical)
+	switch why {
+	case "":
+		in.targetIDs, in.beyond = ids, marks
+	case reach.NotFound:
+		return in, errCharacterNotFound()
+	default:
+		return in, badCast(why)
 	}
 	var inApp *bool
 	var typed *int32

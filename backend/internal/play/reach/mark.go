@@ -1,6 +1,9 @@
 package reach
 
 import (
+	"fmt"
+	"slices"
+
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -40,4 +43,31 @@ func MarkHolds(sp link.Spell, i int, marked, isCaster bool) bool {
 	}
 	_, limited := Of(sp.RangeKind, sp.RangeFt, sp.ReachFt, sp.Area)
 	return limited && (sp.RangeKind != rules.RangeSelf || sp.ReachFt > 0)
+}
+
+// NotFound is what ReadTargets answers for an id that names no character.
+const NotFound = "not found"
+
+// ReadTargets reads the target ids of a cast (canonical, no more than most, none repeated) and the marks among them. It
+// answers "" for a good list, NotFound for an id that is not a character's, and else the reason the list is refused.
+func ReadTargets(raw, beyond []string, most int, canon func(string) (string, bool)) ([]string, Marks, string) {
+	if len(raw) > most {
+		return nil, nil, fmt.Sprintf("target_ids must have at most %d entries", most)
+	}
+	var ids []string
+	for i, r := range raw {
+		id, ok := canon(r)
+		if !ok {
+			return nil, nil, NotFound
+		}
+		if slices.Contains(ids, id) {
+			return nil, nil, fmt.Sprintf("target_ids[%d] repeats a character", i)
+		}
+		ids = append(ids, id)
+	}
+	marks, ok := MarksOf(ids, beyond, canon)
+	if !ok {
+		return nil, nil, "beyond_reach_ids must be among the target_ids"
+	}
+	return ids, marks, ""
 }

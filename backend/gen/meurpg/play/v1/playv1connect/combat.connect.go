@@ -238,7 +238,9 @@ type CombatServiceClient interface {
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
 	// mente": it needs no map, no combatant ever has a square, the server never
-	// checks a player's reach, range or distance (the master judges), and there is
+	// measures a player's reach, range or distance (the master judges; a player's
+	// spell without an attack roll at a target the player marks beyond its range is
+	// refused, SpellTarget.beyond_reach), and there is
 	// no fog, no trap, no door and no placement of summoned creatures. Movement is
 	// spent by number (SpendMovement) and the opportunity attack is offered by the
 	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
@@ -2530,7 +2532,9 @@ type CombatServiceHandler interface {
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
 	// mente": it needs no map, no combatant ever has a square, the server never
-	// checks a player's reach, range or distance (the master judges), and there is
+	// measures a player's reach, range or distance (the master judges; a player's
+	// spell without an attack roll at a target the player marks beyond its range is
+	// refused, SpellTarget.beyond_reach), and there is
 	// no fog, no trap, no door and no placement of summoned creatures. Movement is
 	// spent by number (SpendMovement) and the opportunity attack is offered by the
 	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule

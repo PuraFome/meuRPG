@@ -50,6 +50,8 @@ export interface CastSheetRequest {
   /** The damage of a cast whose sheet was closed before it was rolled. */
   readonly resume?: readonly PendingDamage[];
   readonly map: CastMapData | null;
+  /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
+  readonly theatre?: boolean;
 }
 
 /** The spell attack bonus, for a typed d20: the one of a spell attack in the options, or a save cantrip's DC minus 8
@@ -144,6 +146,7 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     state: req.state,
     resume: req.resume,
     map: req.map,
+    ...(req.theatre === undefined ? {} : { theatre: req.theatre }),
   };
 }
 

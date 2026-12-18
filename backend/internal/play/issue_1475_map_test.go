@@ -5,6 +5,8 @@ import (
 
 	"connectrpc.com/connect"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -34,5 +36,29 @@ func TestIssue1475_OnAGridTheMeasuredDistanceDecidesAndTheMarkIsIgnored(t *testi
 	seamMarkBeyondReach(t, near[0])
 	if _, err := a.castWith(t, a.ana, e, "Nael", holdPerson, slotOfLevel(2), near); err != nil {
 		t.Errorf("Hold Person at 16 ft marked beyond reach on a grid error = %v, want the measured distance to decide", err)
+	}
+}
+
+// Outside a combat with both tokens on the session's map the measured distance decides, as in a combat: Hold Person (60 ft)
+// at Toren 40 ft away is accepted though marked beyond reach; at 100 ft, unmarked, it is refused with the missing feet.
+func TestIssue1475_OutsideACombatOnAMapTheMeasuredDistanceDecidesAndTheMarkIsIgnored(t *testing.T) {
+	t.Parallel()
+	a := outsideParty(t)
+	wide := a.h.newMap(a.campaignID, 40)
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE game_sessions SET current_map_id = $2 WHERE campaign_id = $1 AND ended_at IS NULL`, a.campaignID, wide); err != nil {
+		t.Fatal(err)
+	}
+	step := 10000 / 40
+	at := func(col int) int { return col*step + step/2 }
+	a.h.placeToken(wide, a.pens.GetId(), at(0), 5000)
+	a.h.placeToken(wide, a.toren.GetId(), at(8), 5000)
+	a.mustCastOut(t, a.ana, a.pens, holdPerson, slotOfLevel(2), false, []*charactersv1.Character{a.toren}, a.markToren(t))
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE map_tokens SET x_bp = $3 WHERE map_id = $1 AND character_id = $2`, wide, a.toren.GetId(), at(20)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := a.castOut(t, a.ana, a.pens, holdPerson, slotOfLevel(2), false, []*charactersv1.Character{a.toren})
+	b := wantCastingBlocked(t, "Hold Person at 100 ft, unmarked", err, playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH)
+	if b.GetMissingFt() != 40 {
+		t.Errorf("missing = %d ft, want 40", b.GetMissingFt())
 	}
 }

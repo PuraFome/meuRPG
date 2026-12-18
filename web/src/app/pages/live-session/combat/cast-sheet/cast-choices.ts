@@ -107,7 +107,12 @@ export class CastChoices {
   readonly reachAsk = computed(() =>
     this.rule().kind === 'darts' || this.hpArea()
       ? null
-      : reachAskOf(this.s.details(), this.kind(), !!this.s.data.map, !!this.s.data.master),
+      : reachAskOf(
+          this.s.details(),
+          this.kind(),
+          this.s.data.theatre === undefined ? !!this.s.data.map : !this.s.data.theatre,
+          !!this.s.data.master,
+        ),
   );
   /** The targets that get the mark: the ones the spell can reach, not the caster. */
   readonly reachRows = computed(
