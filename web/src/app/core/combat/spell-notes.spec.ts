@@ -4,10 +4,12 @@ describe('the notes of a spell', () => {
   it('has the notes the master applies, for each spell that needs them', () => {
     expect(Object.keys(SPELL_NOTES).sort()).toEqual([
       'spell:blight',
+      'spell:demiplane',
       'spell:disintegrate',
       'spell:eyebite',
       'spell:faithful-hound',
       'spell:flame-blade',
+      'spell:gate',
       'spell:heal',
       'spell:vampiric-touch',
     ]);
