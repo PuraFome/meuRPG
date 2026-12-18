@@ -770,6 +770,10 @@ describe('the mark "beyond reach" (#1475)', () => {
     expect(reachAskOf(spell(SpellRangeKind.TOUCH), 'heal', false, false)).toBe('touch');
   });
 
+  it('asks nothing for a spell with an area: its range is to the point of origin (#1475)', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, false, true)).toBeNull();
+  });
+
   it('asks nothing on a map, for the master, for a spell attack, darts, or any other range', () => {
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', true, false)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, true)).toBeNull();

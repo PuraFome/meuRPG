@@ -199,6 +199,21 @@ describe('CastOutSheet (MR-048)', () => {
     expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
   });
 
+  it('draws nothing under the targets when no row gets the mark (#1475)', async () => {
+    const bolt = castingSpell('spell:guiding-bolt', 'Raio Guia', 1, {
+      maxTargets: 1,
+      rangeKind: 'ranged',
+      rangeFt: 120,
+      attackRoll: true,
+      reach: [create(CastingReachSchema, { characterId: 'toren', inRange: true })],
+    });
+    const { el, click } = await setup(withSpells(bolt), {});
+    await click('label.row', 'Raio Guia');
+    await click('label.row', '1º nível');
+    await click('label.row', 'Toren');
+    expect(el.querySelector('app-reach-marks')).toBeNull();
+  });
+
   it("draws the mark in the target's row, under the chosen target (#1475)", async () => {
     const { el, click } = await setup(withSpells(cure), {});
     await click('label.row', 'Curar Ferimentos');

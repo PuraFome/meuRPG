@@ -92,6 +92,7 @@ describe('CastTargets: the dart steppers', () => {
     [rule]="rule"
     [chosen]="chosen()"
     [reachAsk]="ask()"
+    [distant]="distant()"
     [reachRows]="reachRows"
     [beyond]="beyond()"
     (mark)="marks.push($event)"
@@ -103,6 +104,7 @@ class ReachHost {
   readonly chosen = signal<string[]>(['a', 'c']);
   readonly ask = signal<ReachAsk>('ranged');
   readonly beyond = signal<string[]>([]);
+  readonly distant = signal(false);
   readonly reachRows = new Set(['a', 'b']);
   readonly marks: { id: string; beyond: boolean }[] = [];
 }
@@ -139,6 +141,17 @@ describe('CastTargets: the mark "beyond reach" without a map (#1475)', () => {
     expect(words(beyond)).toBe('A mais de 1,5 m');
     beyond.click();
     expect(host.marks).toEqual([{ id: 'a', beyond: true }]);
+  });
+
+  it('says "a mais de 9 m" for a touch spell made Distant (#1475)', () => {
+    const { fixture, host, el } = mount();
+    host.ask.set('touch');
+    host.distant.set(true);
+    fixture.detectChanges();
+    const beyond = el.querySelectorAll<HTMLElement>(
+      '[aria-label="Distância de Alfa"] [role="radio"]',
+    )[1];
+    expect(words(beyond)).toBe('A mais de 9 m');
   });
 
   it('asks nothing when the spell does not ask', () => {

@@ -9,6 +9,11 @@ describe('the mark "beyond reach" of a cast without a map (#1475)', () => {
     expect(reachChoices('touch')[1]).toEqual({ value: true, label: 'A mais de 1,5 m' });
   });
 
+  it('says 9 m for a Touch spell made Distant, and keeps "além do alcance" for a ranged one', () => {
+    expect(reachChoices('touch', true)[1]).toEqual({ value: true, label: 'A mais de 9 m' });
+    expect(reachChoices('ranged', true)[1]).toEqual({ value: true, label: 'Além do alcance' });
+  });
+
   it('names the group of a target', () => {
     expect(reachLabel('Toren')).toBe('Distância de Toren');
   });

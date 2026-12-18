@@ -137,6 +137,8 @@ export class CastTargets {
 
   /** #1475: without a map, a ranged or touch spell with no attack roll asks, for each target chosen, whether it is beyond reach. */
   readonly reachAsk = input<ReachAsk>(null);
+  /** Distant Spell is chosen: the mark says the doubled reach. */
+  readonly distant = input(false);
   /** The targets that get the mark. */
   readonly reachRows = input<ReadonlySet<string>>(new Set());
   /** The targets marked beyond reach. */
@@ -148,7 +150,9 @@ export class CastTargets {
 
   protected readonly id = `cast-targets-${nextId++}`;
   protected readonly reachLabel = reachLabel;
-  protected readonly reachChoices = computed(() => reachChoices(this.reachAsk() ?? 'ranged'));
+  protected readonly reachChoices = computed(() =>
+    reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
+  );
   protected readonly rays = computed(() => this.rule().rays === true);
   protected readonly placed = computed(() => dartsPlaced(this.dealt()));
   protected readonly full = computed(

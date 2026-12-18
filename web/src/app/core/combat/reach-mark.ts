@@ -7,11 +7,19 @@
 /** The spell's range, for the words of the mark: Touch says "a mais de 1,5 m"; `null` asks nothing. */
 export type ReachAsk = 'touch' | 'ranged' | null;
 
-/** The two choices of one target's mark: the default, within reach, and beyond it. */
-export function reachChoices(ask: 'touch' | 'ranged'): { value: boolean; label: string }[] {
+/** Touch spell made Distant: 30 ft, 9 m (SRD 5.1, Metamagic, Distant Spell). */
+const DISTANT_TOUCH_WORDS = 'A mais de 9 m';
+
+/** The two choices of one target's mark: the default, within reach, and beyond it. With Distant Spell (`distant`) the reach is
+ * the doubled one: a touch spell says 9 m; a ranged spell keeps "Além do alcance", which is the cast's own reach. */
+export function reachChoices(
+  ask: 'touch' | 'ranged',
+  distant = false,
+): { value: boolean; label: string }[] {
+  const touch = distant ? DISTANT_TOUCH_WORDS : 'A mais de 1,5 m';
   return [
     { value: false, label: 'Ao alcance' },
-    { value: true, label: ask === 'touch' ? 'A mais de 1,5 m' : 'Além do alcance' },
+    { value: true, label: ask === 'touch' ? touch : 'Além do alcance' },
   ];
 }
 

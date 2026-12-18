@@ -1,5 +1,7 @@
 import { computed, effect, untracked } from '@angular/core';
 
+import { SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+
 import {
   type SlotRow,
   dartsAt,
@@ -92,7 +94,7 @@ export class CastChoices {
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
-  private readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
+  readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
   readonly targetRows = computed(() =>
     castRowsOf(
@@ -112,7 +114,13 @@ export class CastChoices {
           this.kind(),
           this.s.data.theatre === undefined ? !!this.s.data.map : !this.s.data.theatre,
           !!this.s.data.master,
+          this.hasArea(),
         ),
+  );
+  /** The spell has an area: the server's data names its shape. */
+  private readonly hasArea = computed(
+    () =>
+      (this.s.data.targets?.areaShape ?? SpellAreaShape.UNSPECIFIED) !== SpellAreaShape.UNSPECIFIED,
   );
   /** The targets that get the mark: the ones the spell can reach, not the caster. */
   readonly reachRows = computed(

@@ -75,14 +75,15 @@ export function castRowsOf(
 }
 
 /** Whether the sheet asks, for each target, if it is beyond the spell's reach (#1475): a player's ranged or touch spell with no
- * attack roll in a combat without a map. `null` asks nothing. */
+ * attack roll and no area (an area's range is to its origin, not to each creature) in a combat without a map. `null` asks nothing. */
 export function reachAskOf(
   details: SpellDetails | null,
   kind: SpellKind,
   mapped: boolean,
   master: boolean,
+  area = false,
 ): ReachAsk {
-  if (mapped || master || kind === 'attack' || kind === 'darts') {
+  if (mapped || master || area || kind === 'attack' || kind === 'darts') {
     return null;
   }
   const k = details?.range?.kind;
