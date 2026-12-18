@@ -910,7 +910,7 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 
 - **Given** a map drawn with 3 m squares, **when** the game master says "cada quadrado deste desenho vale 3 m" ("Calibrar o quadrado": 1.5 m, 3 m, 4.5 m, 6 m or another multiple of 1.5 m up to 30 m), **then** the app counts four 1.5 m squares in each, and movement, range and fog follow the usual rules.
   "Mudar a grade?" asks first only when the change erases what was painted.
-- **Given** a combat the game master starts without a map ("theatre of the mind"), **when** a player moves, **then** they spend movement by number ("Restam 6 m"), with no grid position, **and** the game master judges the range.
+- **Given** a combat the game master starts without a map ("theatre of the mind"), **when** a player moves, **then** they spend movement by number ("Restam 6 m"), with no grid position, **and** the game master judges the range (a player's spell without an attack roll at a target the player marks as beyond its range is refused).
   - "Iniciar combate" asks "Como este combate é jogado": "Com mapa" or "Sem mapa (teatro da mente)", with the table rule "combate com mapa" as the default ("Sem mapa" when the session has no current map).
     While the app reads the current map it waits ("Lendo o mapa atual…"); if the read fails, the button stays off with "Não deu para ler o mapa atual" and "Tentar de novo".
   - The mode belongs to the combat and does not change until it ends.

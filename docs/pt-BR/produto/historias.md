@@ -909,7 +909,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 
 - **Dado** um mapa desenhado com quadrados de 3 m, **quando** o mestre diz "cada quadrado deste desenho vale 3 m" ("Calibrar o quadrado": 1,5 m, 3 m, 4,5 m, 6 m ou outro múltiplo de 1,5 m até 30 m), **então** o app conta quatro quadrados de 1,5 m em cada um, e o movimento, o alcance e a névoa seguem as regras de sempre.
   "Mudar a grade?" pergunta antes só quando a mudança apaga o que foi pintado.
-- **Dado** um combate que o mestre começa sem mapa ("teatro da mente"), **quando** um jogador se move, **então** ele gasta movimento por número ("Restam 6 m"), sem posição na grade, **e** o mestre julga o alcance.
+- **Dado** um combate que o mestre começa sem mapa ("teatro da mente"), **quando** um jogador se move, **então** ele gasta movimento por número ("Restam 6 m"), sem posição na grade, **e** o mestre julga o alcance (a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada).
   - "Iniciar combate" pergunta "Como este combate é jogado": "Com mapa" ou "Sem mapa (teatro da mente)", com a regra da mesa "combate com mapa" como padrão ("Sem mapa" quando a sessão não tem mapa atual).
     Enquanto o app lê o mapa atual, ele espera ("Lendo o mapa atual…"); se a leitura falha, o botão fica desligado com "Não deu para ler o mapa atual" e "Tentar de novo".
   - O modo pertence ao combate e não muda até ele acabar.

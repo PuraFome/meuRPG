@@ -43,7 +43,8 @@ const (
 	// the traps and the doors all count. What every combat was before RN-25.
 	EncounterMode_ENCOUNTER_MODE_GRID EncounterMode = 1
 	// Without a map, the "teatro da mente": no combatant has a square, the server
-	// never checks reach, range or distance (the master judges), movement is spent
+	// never measures reach, range or distance (the master judges; a player's mark
+	// "beyond reach" on a spell target is refused, SpellTarget.beyond_reach), movement is spent
 	// by number (SpendMovement), the opportunity attack is offered by the master
 	// (OfferOpportunity), cover is what the master marks (SetCombatantCover), and
 	// there is no fog, no trap and no placement of summoned creatures. Everything
@@ -13877,7 +13878,7 @@ type TargetInReach struct {
 	// True when the attack cannot reach it: the distance is beyond its range,
 	// or unknown for a player (RollAttack refuses it). Never true for the
 	// master when the distance is unknown: the master is not held to the reach.
-	// Always false in THEATRE mode, where the server never checks the reach: the
+	// Always false in THEATRE mode, where the server never measures the reach: the
 	// master judges, and the list holds every target the rules allow.
 	TooFar bool `protobuf:"varint,5,opt,name=too_far,json=tooFar,proto3" json:"too_far,omitempty"`
 	// True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
@@ -13885,7 +13886,7 @@ type TargetInReach struct {
 	// too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left for Distant's own cost, a
 	// range that does not double, a readied spell: its release takes no Metamagic) and where the distance is unknown. It assumes
 	// Distant Spell alone: another option chosen with it adds its cost, and the cast refuses it if the points do not cover both.
-	// Always false in THEATRE mode: the master judges the range, as for too_far.
+	// Always false in THEATRE mode: the server never measures the range, as for too_far.
 	TooFarDistant bool `protobuf:"varint,13,opt,name=too_far_distant,json=tooFarDistant,proto3" json:"too_far_distant,omitempty"`
 	// The cover it has against this attacker (D4): the larger of what the map
 	// gives along the line (a painted cover square, a creature in between, a wall)
