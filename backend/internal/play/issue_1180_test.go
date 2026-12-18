@@ -1,0 +1,119 @@
+package play
+
+import (
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// #1180: outside a combat, on the session's map, a player cannot target a creature behind total cover (SRD 5.1,
+// Spellcasting, Targets, "A Clear Path to the Target"), as in a combat; the wall counts only when the player knows it
+// (RN-10). The cast sheet's hint marks such a target with a reason. These tests need the database
+// (MEURPG_TEST_DATABASE_URL). The fixture is the cave: Brisa the cleric stands at (3,7), Toren 15 ft east of her at
+// (6,7) on the open strip of row 7, and the wall of a test goes at (4,7).
+
+var (
+	brisaSquare = grid.Square{Col: 3, Row: 7}
+	torenSquare = grid.Square{Col: 6, Row: 7}
+	wallBetween = grid.Square{Col: 4, Row: 7}
+)
+
+// healerCave is the cave with Brisa a cleric of level 3 who prepared Healing Word and Cure Wounds, and no combat.
+func healerCave(t *testing.T) *cave {
+	t.Helper()
+	return newCaveFrom(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2,
+			&rulesv1.AbilityScores{Strength: 15, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
+			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
+			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey},
+			nil, nil, []string{healingWord, cureWounds})
+	})
+}
+
+// standOn puts the character's token on the square of the session's map.
+func (c *cave) standOn(t *testing.T, ch *charactersv1.Character, sq grid.Square) {
+	t.Helper()
+	x, y := atBP(sq)
+	c.h.placeToken(c.mapID, ch.GetId(), int(x), int(y))
+}
+
+// healToren is Brisa's Healing Word at Toren outside a combat.
+func (c *cave) healToren(t *testing.T) (*playv1.CastSpellOutsideCombatResponse, error) {
+	t.Helper()
+	return c.castOut(t, c.bia, c.bri, healingWord, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
+}
+
+// torenReach is the cast sheet's hint for Healing Word at Toren, as Brisa's player reads it.
+func (c *cave) torenReach(t *testing.T) *playv1.CastingReach {
+	t.Helper()
+	o, err := c.casting(t, c.bia, c.bri)
+	if err != nil {
+		t.Fatalf("GetCastOptions() error = %v", err)
+	}
+	for _, s := range o.GetSpells() {
+		if s.GetSpell().GetKey() != healingWord {
+			continue
+		}
+		for _, r := range s.GetReach() {
+			if r.GetCharacterId() == c.toren.GetId() {
+				return r
+			}
+		}
+	}
+	t.Fatal("the cast sheet lists no reach of Healing Word at Toren")
+	return nil
+}
+
+// A wall between two player tokens: Brisa's Healing Word at Toren is refused for total cover, with the combat's reason,
+// and costs no slot (on main the cast heals).
+func TestIssue1180_AHealingWordBehindAWallIsRefused(t *testing.T) {
+	t.Parallel()
+	c := healerCave(t)
+	c.standOn(t, c.bri, brisaSquare)
+	c.standOn(t, c.toren, torenSquare)
+	c.terrain.addWalls(wallBetween)
+	_, err := c.healToren(t)
+	wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_COVER_TOTAL)
+	if used := usedSlots(c.vitals(t, c.bri), 1); used != 0 {
+		t.Errorf("the refused cast spent %d 1st-level slots", used)
+	}
+}
+
+// The cast sheet's hint marks the target behind the wall as not reachable, with a reason, and the same pair with no wall
+// as reachable (and a cast accepted).
+func TestIssue1180_TheCastSheetMarksATargetBehindAWall(t *testing.T) {
+	t.Parallel()
+	c := healerCave(t)
+	c.standOn(t, c.bri, brisaSquare)
+	c.standOn(t, c.toren, torenSquare)
+	if r := c.torenReach(t); !r.GetInRange() || r.GetReasonPt() != "" {
+		t.Errorf("with no wall the hint for Toren is %v, want in reach and no reason", r)
+	}
+	if _, err := c.healToren(t); err != nil {
+		t.Fatalf("Healing Word at Toren with no wall error = %v, want it accepted", err)
+	}
+	c.terrain.addWalls(wallBetween)
+	if r := c.torenReach(t); r.GetInRange() || r.GetReasonPt() == "" {
+		t.Errorf("with a wall the hint for Toren is %v, want not in reach and a reason", r)
+	}
+}
+
+// The wall of a fog map that the player has not seen is not read: the cast is not refused, so the refusal never tells
+// the player of a wall they do not know (RN-10). The torch is out and Brisa has no darkvision, so she knows no square.
+func TestIssue1180_AWallThePlayerHasNotSeenDoesNotRefuseTheCast(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, healerCave(t))
+	f.torch(t, false)
+	f.groupVision(t, false)
+	f.standOn(t, f.bri, brisaSquare)
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, &mapsv1.MapSquare{Col: int32(wallBetween.Col), Row: int32(wallBetween.Row)})
+	if _, err := f.healToren(t); err != nil {
+		t.Errorf("Healing Word at Toren behind a wall Brisa has not seen error = %v, want it accepted", err)
+	}
+}
