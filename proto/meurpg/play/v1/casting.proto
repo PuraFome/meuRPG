@@ -520,12 +520,15 @@ message CastSpellOutsideCombatRequest {
   // allow (also_with_slot) and which spends no use. A grant that is only for rituals
   // takes `as_ritual`. Empty for a spell of the character's classes.
   string granted_by = 12;
-  // The targets (a subset of `target_ids`) the player marks as beyond the spell's range (for Touch, more than 5 ft). Read
+  // The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; with Distant
+  // Spell, the doubled range). Read
   // only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
   // tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
   // is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
-  // spell attack is not refused by it. A Self, Sight, unlimited or special range ignores it. An id that is not in
-  // `target_ids` is `invalid_argument`.
+  // spell attack is not refused by it. A spell with an area ignores it (its range is measured to the point of origin; the
+  // CastingSpell does not say whether a spell has one, so the server decides and the sheet may still offer the mark). A Self
+  // range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
+  // An id that is not in `target_ids` is `invalid_argument`.
   repeated string beyond_reach_ids = 14;
 }
 

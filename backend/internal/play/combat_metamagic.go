@@ -265,7 +265,7 @@ func (s *Service) checkMetaTargets(meta *castMeta, v combatViewer, terrain grid.
 	return nil
 }
 
-// attachMetamagic lists, for each spell, the Metamagic options the caster knows and whether it takes them at its own level, and marks the Distant ones.
+// attachMetamagic lists, for each spell, the Metamagic options the caster knows and whether it takes them at its own level (only a player has them), and marks the Distant ones (markDistantSpells).
 func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who playdb.Combatant, opts *rulesv1.TurnOptions) error {
 	if who.Kind != kindPlayer || len(opts.GetSpells()) == 0 {
 		return nil

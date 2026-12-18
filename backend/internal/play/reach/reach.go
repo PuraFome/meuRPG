@@ -36,6 +36,9 @@ func Limit(kind string, ft int32, casterOnly bool) (int32, bool) {
 	return 0, false
 }
 
+// NoSlack is the slack of a limit that already holds every foot the spell may stretch.
+const NoSlack int32 = 0
+
 // Beyond says whether a target at dist feet is farther than a range of limit feet and slack more: the comparison of the lists of
 // targets, of the Distant marking and of the map check of a cast.
 func Beyond(dist, limit, slack int32) bool { return dist > limit+slack }

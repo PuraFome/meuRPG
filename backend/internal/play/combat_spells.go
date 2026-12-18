@@ -766,7 +766,7 @@ func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spe
 func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID string, sp link.Spell, target playdb.Combatant, modes *spellModes) (link.Sheet, combat.Creature, []string, error) {
 	targetSheet, err := s.sheetOf(ctx, c.tx, campaignID, target)
 	if err != nil {
-		return targetSheet, combat.Creature{}, nil, err
+		return link.Sheet{}, combat.Creature{}, nil, err
 	}
 	against, err := s.spellSaveAgainst(ctx, c, sp)
 	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, err

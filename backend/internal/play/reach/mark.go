@@ -35,10 +35,11 @@ func MarksOf(targets, marked []string, canon func(string) (string, bool)) (m Mar
 }
 
 // MarkHolds says a player's mark holds the cast back at the target at index i: the target is marked, it is not the caster, the
-// spell has a range to hold (Self, Touch or ranged: reachOf) and no attack roll (a spell attack has its own rule), and the
-// target is held to the range (link.Spell.HoldsToRange). The caller reads it only where no distance is known, for a player.
+// spell has a range to hold (Self with a reach, Touch or ranged: reachOf), no attack roll (a spell attack has its own rule) and
+// no area (the SRD measures an area's range to its point of origin, not to each creature in it), and the target is held to
+// the range (link.Spell.HoldsToRange). The caller reads it only where no distance is known, for a player.
 func MarkHolds(sp link.Spell, i int, marked, isCaster bool) bool {
-	if !marked || isCaster || sp.AttackType != "" || !sp.HoldsToRange(i) {
+	if !marked || isCaster || sp.Area || sp.AttackType != "" || !sp.HoldsToRange(i) {
 		return false
 	}
 	_, limited := Of(sp.RangeKind, sp.RangeFt, sp.ReachFt, sp.Area)

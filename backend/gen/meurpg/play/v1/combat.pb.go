@@ -17441,11 +17441,13 @@ type SpellTarget struct {
 	// `failed_precondition` with no reason, or `not_found` for a combatant the caller may
 	// not see, and nothing is spent.
 	DeadTargetId string `protobuf:"bytes,3,opt,name=dead_target_id,json=deadTargetId,proto3" json:"dead_target_id,omitempty"`
-	// The player marks the target as beyond the spell's range (for Touch, more than 5 ft). Read only when the distance is
+	// The player marks the target as beyond this cast's reach (for Touch, more than 5 ft; with Distant Spell, the doubled range). Read only when the distance is
 	// unknown: a combat without a grid. Where the grid knows both squares the measured distance decides and the mark is
 	// ignored. A player's spell without an attack roll at a marked target is refused with TARGET_OUT_OF_REACH (EncounterBlocked,
 	// no missing_ft) and nothing is spent. The master is not refused, and a spell attack is not refused by it (the attack's
-	// own range rule holds it). A Self, Sight, unlimited or special range ignores it, and so does the caster as target.
+	// own range rule holds it). A spell with an area ignores it (its range is measured to the point of origin). A Self range
+	// ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it, and so
+	// does the caster as target.
 	BeyondReach   bool `protobuf:"varint,4,opt,name=beyond_reach,json=beyondReach,proto3" json:"beyond_reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

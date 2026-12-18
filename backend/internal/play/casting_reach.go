@@ -86,7 +86,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 		case t.GetCharacterId() == casterID:
 		case limited && spell.GetCasterOnly():
 			r.InRange, r.ReasonPt = false, "Só quem conjura."
-		case limited && t.GetDistanceKnown() && reach.Beyond(t.GetDistanceFt(), limit, 0):
+		case limited && t.GetDistanceKnown() && reach.Beyond(t.GetDistanceFt(), limit, reach.NoSlack):
 			r.InRange, r.ReasonPt = false, reach.OutOfReach(spell.GetRangeKind(), limit)
 		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
 			r.InRange, r.ReasonPt = false, reach.Behind
@@ -108,7 +108,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 // checkOnMap refuses, for a player, a target beyond the spell's reach or behind total cover on the map. The master is never
 // held to either (the master judges, RN-25 for a combat without a map). The squares are read once.
 func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
-	if !viewerOf(m).readsKnownWalls() {
+	if !viewerOf(m).readsKnownWalls() { // here it stands for "the caller is a player", not for the walls
 		return nil
 	}
 	pos, err := s.tokenSquares(ctx, c.tx, c.session)
@@ -134,7 +134,7 @@ func checkReach(plan castPlan, pos map[string]grid.Square) error {
 			continue
 		}
 		dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID)
-		if ok && reach.Beyond(dist, limit, 0) {
+		if ok && reach.Beyond(dist, limit, reach.NoSlack) {
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
 				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
 		}

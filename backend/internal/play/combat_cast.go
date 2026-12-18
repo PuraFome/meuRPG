@@ -594,7 +594,7 @@ func (f *castFlow) checkTargetList(context.Context) error {
 
 // checkMarks refuses a player's spell without an attack roll at a target the table marks beyond its reach, where no grid says how far it is (#1475); the master is not held (readsKnownWalls: the player).
 func (f *castFlow) checkMarks(theatre bool) error {
-	for i, t := range f.targets {
+	for i, t := range f.targets { // readsKnownWalls stands for "the caller is a player": the mark needs no wall
 		if theatre && f.v.readsKnownWalls() && i < len(f.targs) && reach.MarkHolds(f.sp, i, t.beyond, f.targs[i].ID == f.caster.ID) {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is marked beyond the spell's range")
 		}

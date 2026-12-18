@@ -1,6 +1,8 @@
 package reach
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -25,6 +27,7 @@ func TestMarkHolds(t *testing.T) {
 		{"sight", link.Spell{RangeKind: rules.RangeSight}, true, false, false},
 		{"unlimited", link.Spell{RangeKind: rules.RangeUnlimited}, true, false, false},
 		{"self", link.Spell{RangeKind: rules.RangeSelf}, true, false, false},
+		{"an area spell", link.Spell{RangeKind: rules.RangeRanged, RangeFt: 150, Area: true}, true, false, false},
 		{"self with a reach", link.Spell{RangeKind: rules.RangeSelf, ReachFt: 5}, true, false, true},
 	}
 	for _, c := range cases {
@@ -36,19 +39,19 @@ func TestMarkHolds(t *testing.T) {
 
 func TestMarksOf(t *testing.T) {
 	t.Parallel()
-	same := func(s string) (string, bool) { return s, s != "" }
-	m, ok := MarksOf([]string{"a", "b"}, []string{"b"}, same)
+	canon := func(s string) (string, bool) { return strings.ToLower(s), s != "" }
+	m, ok := MarksOf([]string{"a", "b"}, []string{"B"}, canon)
 	if !ok || m.At(0) || !m.At(1) || m.At(2) {
 		t.Errorf("MarksOf = %v, %v, want b marked", m, ok)
 	}
-	if _, ok := MarksOf([]string{"a"}, []string{"c"}, same); ok {
+	if _, ok := MarksOf([]string{"a"}, []string{"C"}, canon); ok {
 		t.Errorf("a mark outside the targets was accepted")
 	}
 }
 
 func TestReadTargets(t *testing.T) {
 	t.Parallel()
-	same := func(s string) (string, bool) { return s, s != "" && s != "ghost" }
+	canon := func(s string) (string, bool) { return strings.ToLower(s), s != "" && s != "ghost" }
 	cases := []struct {
 		name      string
 		raw, mark []string
@@ -56,7 +59,7 @@ func TestReadTargets(t *testing.T) {
 		want      string
 		marked    int // the index marked, -1 for none
 	}{
-		{"a good list", []string{"a", "b"}, []string{"b"}, 2, "", 1},
+		{"a good list", []string{"A", "b"}, []string{"B"}, 2, "", 1},
 		{"no mark", []string{"a"}, nil, 2, "", -1},
 		{"too many", []string{"a", "b", "c"}, nil, 2, "target_ids must have at most 2 entries", -1},
 		{"a repeat", []string{"a", "b", "a"}, nil, 3, "target_ids[2] repeats a character", -1},
@@ -64,13 +67,13 @@ func TestReadTargets(t *testing.T) {
 		{"a mark outside the targets", []string{"a"}, []string{"b"}, 2, "beyond_reach_ids must be among the target_ids", -1},
 	}
 	for _, c := range cases {
-		ids, m, got := ReadTargets(c.raw, c.mark, c.most, same)
+		ids, m, got := ReadTargets(c.raw, c.mark, c.most, canon)
 		if got != c.want {
 			t.Errorf("%s: reason = %q, want %q", c.name, got, c.want)
 			continue
 		}
-		if got == "" && len(ids) != len(c.raw) {
-			t.Errorf("%s: ids = %v, want %v", c.name, ids, c.raw)
+		if want := lowered(c.raw); got == "" && !slices.Equal(ids, want) {
+			t.Errorf("%s: ids = %v, want %v", c.name, ids, want)
 		}
 		for i := range c.raw {
 			if got == "" && m.At(i) != (i == c.marked) {
@@ -78,4 +81,13 @@ func TestReadTargets(t *testing.T) {
 			}
 		}
 	}
+}
+
+// lowered is the ids as the test's canon writes them.
+func lowered(raw []string) []string {
+	var out []string
+	for _, r := range raw {
+		out = append(out, strings.ToLower(r))
+	}
+	return out
 }
