@@ -287,7 +287,7 @@ func (s *Service) CastSpell(
 // checkTargets checks, for a player, who a spell may touch.
 // The number of targets is checked for everyone but the master, and Magic Missile's darts must add up.
 // Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose); the master is never held to the range, and nobody is without a grid (RN-25).
-// A player's spell attack is never aimed at its caster, and no target of a single-target spell may have total cover (D4).
+// A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total cover (D4).
 // It does not read the database.
 func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
 	if err := checkTargetCount(v, sp, caster, targs, darts, dartsTotal, slotLevel); err != nil {
@@ -295,9 +295,6 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 	}
 	if v.master {
 		return nil
-	}
-	if sp.AttackType != "" && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID == caster.ID }) {
-		return badTargets("a spell attack is not aimed at its caster")
 	}
 	if err := checkTargetsClose(sp, targs, theatre); err != nil {
 		return err

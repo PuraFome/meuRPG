@@ -38,6 +38,15 @@ describe('the notes of a spell', () => {
     ]);
   });
 
+  it('says what Gate and Demiplane leave to the master', () => {
+    expect(spellNotes('spell:gate')).toEqual([
+      'O portal, o plano e a criatura chamada pelo nome são do mestre.',
+    ]);
+    expect(spellNotes('spell:demiplane')).toEqual([
+      'A porta, a sala e o que fica nela são do mestre.',
+    ]);
+  });
+
   it('says Heal also ends diseases and leaves it to the master', () => {
     expect(spellNotes('spell:heal')).toEqual(['Também encerra doenças: o mestre aplica isso.']);
   });

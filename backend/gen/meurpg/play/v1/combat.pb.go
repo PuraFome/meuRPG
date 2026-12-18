@@ -13811,8 +13811,9 @@ type AttackTargets struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The attack, as in rules.v1.Attack.key.
 	AttackKey string `protobuf:"bytes,1,opt,name=attack_key,json=attackKey,proto3" json:"attack_key,omitempty"`
-	// The combatants the caller sees, except the attacker and the defeated, in
-	// turn order.
+	// The combatants the caller sees, except the defeated, in turn order. The
+	// attacker is left out of a weapon attack's list and listed in a spell
+	// attack's (a cantrip's spell line): a caster may target itself.
 	Targets       []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

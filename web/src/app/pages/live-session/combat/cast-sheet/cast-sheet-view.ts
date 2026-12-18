@@ -59,15 +59,15 @@ export function reachFtOf(details: SpellDetails | null): number | null {
   return r?.kind === SpellRangeKind.RANGED ? r.distanceFt : null;
 }
 
-/** The caster is a target only of a heal or a spell the app has no effect for (a blessing): a dart, a ray or a
- * fireball at oneself is never the choice. */
+/** The caster is a target of a heal, of a spell the app has no effect for (a blessing) and of a spell attack (SRD 5.1,
+ * "Targeting Yourself": #1210); a dart, a ray or a fireball at oneself is never the choice. */
 export function castRowsOf(
   targets: SpellTargets | undefined,
   kind: SpellKind,
   casterId: string,
   reachFt: number | null,
 ): CastTargetRow[] {
-  const self = kind === 'heal' || kind === 'plain';
+  const self = kind === 'heal' || kind === 'plain' || kind === 'attack';
   const list = (targets?.targets ?? []).filter((t) => self || t.combatantId !== casterId);
   return castTargetRows(list, casterId, reachFt);
 }

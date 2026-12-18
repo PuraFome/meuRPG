@@ -71,7 +71,7 @@ describe('target-pick: the rows', () => {
     ]);
   });
 
-  it('leaves the caster out of a spell’s rows unless it is a heal, and then calls it "(você)"', () => {
+  it('leaves the caster out of a spell’s rows unless it may be a target (a heal, a spell attack), and then calls it "(você)"', () => {
     const list = [target({ combatantId: 'me', label: 'Pensantus' }), target()];
     expect(castPickRows(list, 'me', false).map((r) => r.id)).toEqual(['g1']);
     expect(castPickRows(list, 'me', true).map((r) => r.label)).toEqual([

@@ -61,7 +61,7 @@ export function attackPickRows(
   });
 }
 
-/** The rows of a spell's targets; the caster is a row only when `self` (a heal, a blessing). */
+/** The rows of a spell's targets; the caster is a row only when `self` (a heal, a blessing, a spell attack: #1210). */
 export function castPickRows(
   targets: readonly TargetInReach[],
   casterId: string,

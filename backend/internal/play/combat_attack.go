@@ -305,7 +305,8 @@ func (f *attackFlow) findAttacker(ctx context.Context) error {
 	return f.v.mayAct(f.attacker)
 }
 
-// findTarget reads the target, who cannot be the attacker.
+// findTarget reads the target. A weapon attack cannot be aimed at its attacker (pickAttack refuses it once the attack
+// is known); a cantrip's spell line may be (SRD 5.1, Targeting Yourself).
 func (f *attackFlow) findTarget(ctx context.Context) error {
 	target, err := findCombatant(f.cs, f.call.targetID, f.sees)
 	if err != nil && f.call.offerID != "" && connect.CodeOf(err) == connect.CodeNotFound {
@@ -315,9 +316,6 @@ func (f *attackFlow) findTarget(ctx context.Context) error {
 	}
 	if err != nil {
 		return err
-	}
-	if target.ID == f.attacker.ID {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attacker cannot be its own target"))
 	}
 	f.target = target
 	return nil
@@ -401,6 +399,9 @@ func (f *attackFlow) pickAttack(ctx context.Context) error {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key is not one of the attacker's attacks"))
 	}
 	f.attack = f.sheet.Attacks[i]
+	if f.target.ID == f.attacker.ID && !f.attack.Spell {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attacker cannot be its own target"))
+	}
 	if f.c.replay != nil {
 		f.attack.ToHit -= int(f.c.replay.reduction)
 	}

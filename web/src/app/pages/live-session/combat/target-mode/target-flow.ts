@@ -83,10 +83,11 @@ export class TargetFlow {
       return false;
     }
     const self = kind === 'heal' || kind === 'plain';
+    const keepCaster = self || kind === 'attack';
     return this.begin({
       key: data.spellKey,
       name: data.name,
-      rows: castPickRows(targets.targets, data.casterId, self),
+      rows: castPickRows(targets.targets, data.casterId, keepCaster),
       rule,
       detail: castNumbers(data, kind),
       foe: !self,

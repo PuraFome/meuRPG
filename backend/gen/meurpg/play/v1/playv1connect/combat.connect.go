@@ -915,7 +915,8 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the face
 	//     is not 1 to 20, the attack_key is not one of the attacker's attacks
 	//     or asks for a saving throw (that is CastSpell, with no slot for a
-	//     cantrip such as Chama Sagrada), the attacker is the target, or
+	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
+	//     attack (a cantrip's spell line may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
 	//     attacker's own turn.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
@@ -3205,7 +3206,8 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the face
 	//     is not 1 to 20, the attack_key is not one of the attacker's attacks
 	//     or asks for a saving throw (that is CastSpell, with no slot for a
-	//     cantrip such as Chama Sagrada), the attacker is the target, or
+	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
+	//     attack (a cantrip's spell line may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
 	//     attacker's own turn.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN

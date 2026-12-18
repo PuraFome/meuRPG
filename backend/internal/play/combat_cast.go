@@ -596,9 +596,9 @@ func (f *castFlow) planSummon(ctx context.Context) error {
 	return err
 }
 
-// aimAtCaster makes the caster the target of a spell that reaches the caster alone.
+// aimAtCaster makes the caster the target of a spell that reaches the caster alone and makes no attack roll.
 func (f *castFlow) aimAtCaster() {
-	if len(f.targs) == 0 && selfOnly(f.sp) {
+	if len(f.targs) == 0 && selfOnly(f.sp) && f.sp.AttackType == "" { // an attack spell hits its caster only when named (#1210)
 		f.targs, f.targets = []playdb.Combatant{f.caster}, []castAim{{id: f.caster.ID}}
 	}
 }
