@@ -80,5 +80,5 @@ func Attack(a link.Attack, asReaction bool) int32 {
 	if asReaction {
 		return conv.Int32(min(AttackMelee(a), math.MaxInt32))
 	}
-	return conv.Int32(min(max(TouchFt, a.RangeFt, a.LongRangeFt, a.ReachFt), math.MaxInt32))
+	return conv.Int32(min(max(a.RangeFt, a.LongRangeFt, a.ReachFt, TouchFt), math.MaxInt32))
 }

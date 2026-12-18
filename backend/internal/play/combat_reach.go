@@ -3,6 +3,7 @@ package play
 import (
 	"math"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -13,10 +14,9 @@ import (
 // meleeReachFt is the reach of a melee attack that says none: 5 ft, the reach of a Touch spell.
 const meleeReachFt = reach.TouchFt
 
-// reachFt is how far an attack reaches: its range, its long range, or 5 ft
-// for a melee attack that says none.
+// reachFt is how far an attack reaches: its range, its long range, or 5 ft for a melee attack that says none (reach.Attack).
 func reachFt(rangeFt, longRangeFt int32) int32 {
-	return max(rangeFt, longRangeFt, meleeReachFt)
+	return reach.Attack(link.Attack{RangeFt: int(rangeFt), LongRangeFt: int(longRangeFt)}, false)
 }
 
 // distanceFt is the distance between two combatants on the grid for an attack's

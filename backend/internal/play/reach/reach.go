@@ -23,17 +23,9 @@ const (
 
 // Limit is how far a spell of this range reaches, and whether it has a limit at all: the caster alone for a spell that stays
 // on the caster, 5 ft for touch, the distance for a ranged spell, and no limit for sight, unlimited and special ranges, which
-// are the table's to judge.
+// are the table's to judge. It is Of for a spell with no reach of its own: a Self spell is limited when it is caster only.
 func Limit(kind string, ft int32, casterOnly bool) (int32, bool) {
-	switch kind {
-	case rules.RangeSelf:
-		return 0, casterOnly
-	case rules.RangeTouch:
-		return TouchFt, true
-	case rules.RangeRanged:
-		return ft, true
-	}
-	return 0, false
+	return Of(kind, int(ft), 0, !casterOnly)
 }
 
 // NoSlack is the slack of a limit that already holds every foot the spell may stretch.
