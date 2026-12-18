@@ -113,8 +113,12 @@ describe('reachFtOf', () => {
 describe('castRowsOf', () => {
   const targets = create(SpellTargetsSchema, { targets: [reach('s'), reach('g1')] } as never);
 
-  it('leaves the caster out for a spell aimed at others', () => {
-    expect(castRowsOf(targets, 'attack', 's', null).map((r) => r.id)).toEqual(['g1']);
+  it('lists the caster for a spell attack: it may take itself as a target (#1210)', () => {
+    expect(castRowsOf(targets, 'attack', 's', null).map((r) => r.id)).toEqual(['s', 'g1']);
+  });
+
+  it('leaves the caster out for a save spell aimed at others', () => {
+    expect(castRowsOf(targets, 'save', 's', null).map((r) => r.id)).toEqual(['g1']);
   });
 
   it('keeps the caster for a heal and for a spell the app has no effect for', () => {
