@@ -77,3 +77,11 @@ export const gateNaelSheet = {
   knownSpellKeys: ['spell:gate', 'spell:demiplane', ...naelSheet.knownSpellKeys],
   preparedSpellKeys: ['spell:gate', 'spell:demiplane', ...naelSheet.preparedSpellKeys],
 };
+
+/** Nael with Careful and Twinned Spell (his own choices) who knows Hold Person: a ranged spell with no attack roll, for the second target (#1475). */
+export const twinnedNael: CharacterBuild = nael;
+export const twinnedNaelSheet = {
+  ...naelSheet,
+  knownSpellKeys: [...naelSheet.knownSpellKeys, 'spell:hold-person'],
+  preparedSpellKeys: [...naelSheet.preparedSpellKeys, 'spell:hold-person'],
+};

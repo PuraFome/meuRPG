@@ -2,7 +2,7 @@ import { type Browser, expect, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 
 import { expectScreenPasses } from './a11y-support';
-import { tableForFog } from './fog-support';
+import { moveTo, tableForFog } from './fog-support';
 import { attackCombatSquares, beginAttackCombatRPC, setGridRPC, tableForCombat } from './combat-support';
 import { openCastOf, pickSlotRadio, pickTargetOf, tableForCasting } from './casting-support';
 import {
@@ -15,6 +15,8 @@ import {
   sizeTo,
   targetsShotScale,
   targetsWidths,
+  twinnedNael,
+  twinnedNaelSheet,
   whenNew,
 } from './casting-targets-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
@@ -135,6 +137,25 @@ async function theatreReach(p: Page, campaignId: string, width: number, scheme: 
   await shootTargets(p, 1475, 'teatro-alem', width, scheme, group, sheet.locator('label.target', { hasText: 'Capitão Goblin' }));
 }
 
+/** #1475: Magic Missile in a combat with no map: each dart row that has a dart asks the same mark (a ranged spell with no attack roll). */
+async function theatreDarts(p: Page, campaignId: string, width: number, scheme: Scheme): Promise<void> {
+  const sheet = await openCombatSheet(p, campaignId, width, 'Magias', 'Conjurar Mísseis Mágicos');
+  await pickSlotIfAsked(sheet);
+  const group = sheet.getByRole('radiogroup', { name: 'Distância de Capitão Goblin' });
+  await sheet.getByRole('button', { name: 'Pôr um dardo em Capitão Goblin' }).click();
+  await whenNew(async () => {
+    await expect(group.getByRole('radio', { name: 'Ao alcance' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'Além do alcance' })).not.toBeChecked();
+  });
+  await expectScreenPasses(p, `Mísseis Mágicos sem mapa, a distância do alvo (${scheme}, ${width}px)`);
+  await shootTargets(p, 1475, 'teatro-dardos', width, scheme, group, sheet.getByRole('group', { name: 'Dardos em Capitão Goblin' }));
+  await whenNew(async () => {
+    await group.getByRole('radio', { name: 'Além do alcance' }).click();
+    await expect(group.getByRole('radio', { name: 'Além do alcance' })).toBeChecked();
+  });
+  await shootTargets(p, 1475, 'teatro-dardos-alem', width, scheme, group, sheet.getByRole('group', { name: 'Dardos em Capitão Goblin' }));
+}
+
 /** #1475 (a): a combat with no map, a spell with no attack roll at another creature. */
 async function theatreCastScreens(browser: Browser, scheme: Scheme): Promise<void> {
   const t = await theatreTable(browser, `Telas do alcance ${Date.now()}`, { build: distantNael, sheet: distantNaelSheet }, false);
@@ -145,6 +166,7 @@ async function theatreCastScreens(browser: Browser, scheme: Scheme): Promise<voi
     await beginTheatreRPC(t.m, t.table, enc, { Nael: 20, 'Capitão Goblin': 5 });
     for (const width of targetsWidths) {
       await theatreReach(t.p, t.campaignId, width, scheme);
+      await theatreDarts(t.p, t.campaignId, width, scheme);
     }
   } finally {
     await t.done();
@@ -366,6 +388,111 @@ for (const scheme of ['light', 'dark'] as const) {
     async ({ browser }) => {
       test.setTimeout(420_000);
       await gateScreens(browser, scheme);
+    },
+  );
+}
+
+/** #1475: Hold Person with Twinned Spell in a combat with no map: the second target asks the mark of the first. */
+async function twinnedReach(p: Page, campaignId: string, width: number, scheme: Scheme): Promise<void> {
+  const sheet = await openCombatSheet(p, campaignId, width, 'Magias', 'Conjurar Imobilizar Pessoa');
+  await pickSlotIfAsked(sheet);
+  await sheet.locator('label.target', { hasText: 'Capitão Goblin' }).click();
+  await sheet.locator('label', { hasText: 'Magia Duplicada' }).click();
+  const second = sheet.getByRole('group', { name: 'Segundo alvo da Magia Duplicada' });
+  await second.locator('label', { hasText: 'Goblin 1' }).click();
+  const group = sheet.getByRole('radiogroup', { name: 'Distância de Goblin 1' });
+  await whenNew(async () => {
+    await expect(group.getByRole('radio', { name: 'Ao alcance' })).toBeChecked();
+  });
+  await expectScreenPasses(p, `Magia Duplicada sem mapa, a distância do segundo alvo (${scheme}, ${width}px)`);
+  await shootTargets(p, 1475, 'teatro-gemea', width, scheme, group, second);
+  await whenNew(async () => {
+    await group.getByRole('radio', { name: 'Além do alcance' }).click();
+    await expect(group.getByRole('radio', { name: 'Além do alcance' })).toBeChecked();
+  });
+  await shootTargets(p, 1475, 'teatro-gemea-alem', width, scheme, group, second);
+}
+
+async function twinnedScreens(browser: Browser, scheme: Scheme): Promise<void> {
+  const t = await theatreTable(browser, `Telas da Magia Duplicada ${Date.now()}`, { build: twinnedNael, sheet: twinnedNaelSheet }, false);
+  try {
+    await t.p.emulateMedia({ colorScheme: scheme });
+    await t.m.emulateMedia({ colorScheme: scheme });
+    const enc = await startTheatreRPC(t.m, t.table, [
+      { characterId: t.table.captainId, count: 1, hidden: false },
+      { characterId: t.table.goblinId, count: 2, hidden: false },
+    ]);
+    await beginTheatreRPC(t.m, t.table, enc, { Nael: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    for (const width of targetsWidths) {
+      await twinnedReach(t.p, t.campaignId, width, scheme);
+    }
+  } finally {
+    await t.done();
+  }
+}
+
+/**
+ * #1180: outside a fight, the player picked Toren while the cave let him be seen, then the master moved Toren behind the wall before the
+ * cast: the sheet's list is the one it loaded on opening, so the server refuses, and the refusal says why.
+ */
+async function coverRefused(browser: Browser, scheme: Scheme): Promise<void> {
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), colorScheme: scheme, viewport: { width: 390, height: 844 }, ...targetsShotScale }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
+    const table = await tableForFog(m, p, t, `Telas da recusa por cobertura ${Date.now()}`, {
+      noFog: true,
+      pensantusAt: { col: 6, row: 10 },
+      torenAt: { col: 5, row: 10 },
+      spells: ['spell:hold-person'],
+    });
+    campaignId = table.campaignId;
+    for (const width of targetsWidths) {
+      await moveTo(m, table, table.torenId, 5, 10);
+      await sizeTo(p, width);
+      await openSessionPage(p, campaignId);
+      const sheet = await openCastOf(p, 'Imobilizar Pessoa');
+      await pickSlotRadio(sheet, '2º nível');
+      await pickTargetOf(sheet, 'Toren');
+      await moveTo(m, table, table.torenId, 8, 10);
+      await sheet.getByRole('button', { name: /^Conjurar Imobilizar Pessoa em Toren/ }).click();
+      const refusal = sheet.getByRole('alert');
+      await whenNew(async () => {
+        await expect(refusal.getByText('O alvo está atrás de cobertura total.')).toBeVisible();
+      });
+      await expect(refusal).toBeVisible();
+      await expectScreenPasses(p, `Conjurar fora do combate, a recusa por cobertura total (${scheme}, ${width}px)`);
+      await shootTargets(p, 1180, 'fora-recusa', width, scheme, refusal);
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  const theme = scheme === 'light' ? 'claro' : 'escuro';
+  test(
+    `a tela da Magia Duplicada em combate sem mapa, no tema ${theme}`,
+    { tag: ['@a11y', '@MR-048'] },
+    async ({ browser }) => {
+      test.setTimeout(420_000);
+      await twinnedScreens(browser, scheme);
+    },
+  );
+  test(
+    `a recusa por cobertura total fora do combate, no tema ${theme}`,
+    { tag: ['@a11y', '@MR-048'] },
+    async ({ browser }) => {
+      test.setTimeout(420_000);
+      await coverRefused(browser, scheme);
     },
   );
 }
