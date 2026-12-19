@@ -441,6 +441,10 @@ async function twinnedScreens(browser: Browser, scheme: Scheme): Promise<void> {
  * cast: the sheet's list is the one it loaded on opening, so the server refuses, and the refusal says why.
  */
 async function coverRefused(browser: Browser, scheme: Scheme): Promise<void> {
+  if (BEFORE) {
+    // After-only: main accepts the cast at a target behind total cover, so there is no refusal to show.
+    return;
+  }
   const contexts = await Promise.all(
     (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
       browser.newContext({ storageState: authStatePath(user), colorScheme: scheme, viewport: { width: 390, height: 844 }, ...targetsShotScale }),
