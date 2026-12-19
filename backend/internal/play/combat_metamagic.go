@@ -36,6 +36,8 @@ type castMeta struct {
 	cost int
 	// second is the target Twinned Spell adds; zero without it.
 	second playdb.Combatant
+	// secondBeyond is the player's mark that the second target is beyond the spell's range, where no map says (#1475).
+	secondBeyond bool
 	// careful are the combatants that pass the saving throw on their own, heightened
 	// the one that has disadvantage on its first.
 	careful    map[string]bool
@@ -206,7 +208,7 @@ func (m *castMeta) takeTwinned(ch *playv1.MetamagicChoice, v combatViewer, targs
 	if second.Defeated {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED, "a target is defeated")
 	}
-	m.second = second
+	m.second, m.secondBeyond = second, ch.GetBeyondReach()
 	return nil
 }
 

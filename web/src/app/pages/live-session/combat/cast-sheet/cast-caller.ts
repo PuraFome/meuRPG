@@ -125,7 +125,7 @@ export class CastCaller {
           this.choices.kind() === 'attack' && picked !== null && !spend
             ? { mode: picked, reason: this.s.reason().trim() }
             : undefined,
-          metamagicChoices(this.s.chosenMeta(), this.s.picks()),
+          metamagicChoices(this.s.chosenMeta(), this.s.picks(), this.choices.beyondIds()),
           this.extras(sculpted, destination, spend),
         );
         this.host.fav?.spent();

@@ -84,7 +84,7 @@ export function reachAskOf(
   master: boolean,
   area = false,
 ): ReachAsk {
-  if (mapped || master || area || kind === 'attack' || kind === 'darts') {
+  if (mapped || master || area || kind === 'attack') {
     return null;
   }
   const k = details?.range?.kind;

@@ -255,7 +255,7 @@ export function castTargetsOf(
     return [];
   }
   return rule.kind === 'darts'
-    ? dartTargets()
+    ? dartTargets().map((t) => (beyond.includes(t.combatantId) ? { ...t, beyondReach: true } : t))
     : chosen.map((combatantId) => ({
         combatantId,
         darts: 0,

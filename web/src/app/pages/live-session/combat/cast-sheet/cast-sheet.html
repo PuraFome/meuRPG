@@ -231,12 +231,16 @@
           [rows]="ch.metaRows()"
           [points]="ch.sorceryPoints"
           [picks]="s.picks()"
+          [reachAsk]="ch.reachAsk()"
+          [reachRows]="ch.reachRows()"
+          [beyond]="s.beyond()"
           [candidates]="ch.metaCandidates()"
           [firstTarget]="s.chosen()[0]"
           [targetIds]="s.chosen()"
           [line]="ch.metaLine()"
           (flip)="ch.toggleMeta($event)"
           (picked)="ch.setPicks($event)"
+          (mark)="ch.markBeyond($event)"
         />
         @if (ch.metaCost() > 0) {
           <button matButton="text" type="button" class="nometa" [disabled]="s.busy()" (click)="ch.noMetamagic()">

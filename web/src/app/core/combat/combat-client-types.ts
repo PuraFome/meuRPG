@@ -145,6 +145,8 @@ export interface MetamagicSpec {
   readonly targetIds: readonly string[];
   readonly carefulIds: readonly string[];
   readonly heightenedId: string;
+  /** Twinned: the player marks the second target as beyond the spell's reach, where no map says how far it is (#1475). */
+  readonly beyondReach?: boolean;
 }
 
 /** One target of a cast; `darts` is Magic Missile's, 0 for any other spell. */

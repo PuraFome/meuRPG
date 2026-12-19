@@ -476,7 +476,7 @@ func (f *castFlow) applyMetamagic(ctx context.Context) error {
 	}
 	f.sp, f.c.meta, f.meta = meta.apply(f.sp), meta, meta
 	if meta != nil && meta.second.ID != "" {
-		f.targs, f.targets = append(f.targs, meta.second), append(f.targets, castAim{id: meta.second.ID})
+		f.targs, f.targets = append(f.targs, meta.second), append(f.targets, castAim{id: meta.second.ID, beyond: meta.secondBeyond})
 	}
 	return nil
 }

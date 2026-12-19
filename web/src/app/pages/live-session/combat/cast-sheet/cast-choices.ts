@@ -107,7 +107,7 @@ export class CastChoices {
   );
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
-    this.rule().kind === 'darts' || this.hpArea()
+    this.hpArea()
       ? null
       : reachAskOf(
           this.s.details(),

@@ -1,4 +1,5 @@
 import type { MetamagicOption } from '../../../gen/meurpg/rules/v1/rules_pb';
+import type { MetamagicSpec } from '../combat/combat-client-types';
 import { type Pool, pointsText } from './pools';
 
 /** Empowered Spell may join another option on the same casting (SRD 5.1, Metamagic); every other option stands alone. */
@@ -124,16 +125,20 @@ export function metamagicMissing(
   return '';
 }
 
-/** The `CastSpellRequest.metamagic` entries of the choice. */
+/** The `CastSpellRequest.metamagic` entries of the choice; `beyond` are the ids the player marked beyond reach (#1475). */
 export function metamagicChoices(
   chosen: readonly string[],
   picks: MetamagicPicks,
-): { key: string; targetIds: string[]; carefulIds: string[]; heightenedId: string }[] {
+  beyond: readonly string[] = [],
+): MetamagicSpec[] {
   return chosen.map((key) => ({
     key,
     targetIds: key === TWINNED_KEY && picks.twinned ? [picks.twinned] : [],
     carefulIds: key === CAREFUL_KEY ? [...picks.careful] : [],
     heightenedId: key === HEIGHTENED_KEY ? picks.heightened : '',
+    ...(key === TWINNED_KEY && picks.twinned && beyond.includes(picks.twinned)
+      ? { beyondReach: true }
+      : {}),
   }));
 }
 

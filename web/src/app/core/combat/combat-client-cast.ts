@@ -65,6 +65,7 @@ export class CombatCastCalls {
         targetIds: [...m.targetIds],
         carefulIds: [...m.carefulIds],
         heightenedId: m.heightenedId,
+        ...(m.beyondReach ? { beyondReach: true } : {}),
       })),
       summon: summon
         ? {

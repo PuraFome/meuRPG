@@ -63,6 +63,17 @@ let nextId = 0;
               </button>
             </span>
           </li>
+          @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
+            <li>
+              <app-choice-row
+                class="reach"
+                [label]="reachLabel(t.label)"
+                [choices]="reachChoices()"
+                [value]="beyond().includes(t.id)"
+                (valueChange)="mark.emit({ id: t.id, beyond: $event })"
+              />
+            </li>
+          }
         } @empty {
           <li class="note">Não há ninguém ao alcance.</li>
         }
