@@ -64,7 +64,7 @@ let nextId = 0;
             </span>
           </li>
           @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
-            <li>
+            <li class="dart-reach">
               <app-choice-row
                 class="reach"
                 [label]="reachLabel(t.label)"

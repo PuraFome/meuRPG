@@ -126,6 +126,20 @@
   }
 }
 
+// The mark of a dart row belongs to that row: the rule goes under the mark, none on the last one.
+.dart:has(+ .dart-reach) {
+  border-bottom: 0;
+}
+
+.dart-reach {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mr-rule);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
 .step {
   display: flex;
   flex: none;

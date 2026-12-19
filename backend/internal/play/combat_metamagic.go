@@ -34,9 +34,8 @@ const resMetamagic = "metamagic"
 type castMeta struct {
 	keys []string
 	cost int
-	// second is the target Twinned Spell adds; zero without it.
-	second playdb.Combatant
-	// secondBeyond is the player's mark that the second target is beyond the spell's range, where no map says (#1475).
+	// second is the target Twinned Spell adds (zero without it); secondBeyond is the player's mark that it is beyond range (#1475).
+	second       playdb.Combatant
 	secondBeyond bool
 	// careful are the combatants that pass the saving throw on their own, heightened
 	// the one that has disadvantage on its first.

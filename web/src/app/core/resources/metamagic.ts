@@ -1,5 +1,4 @@
 import type { MetamagicOption } from '../../../gen/meurpg/rules/v1/rules_pb';
-import type { MetamagicSpec } from '../combat/combat-client-types';
 import { type Pool, pointsText } from './pools';
 
 /** Empowered Spell may join another option on the same casting (SRD 5.1, Metamagic); every other option stands alone. */
@@ -123,6 +122,17 @@ export function metamagicMissing(
     return 'Escolha o alvo da Magia Aumentada.';
   }
   return '';
+}
+
+/** One Metamagic option of a cast (`MetamagicChoice`): the creatures it needs (Twinned: the second target, Careful: who
+ * passes on its own, Heightened: who has disadvantage). */
+export interface MetamagicSpec {
+  readonly key: string;
+  readonly targetIds: readonly string[];
+  readonly carefulIds: readonly string[];
+  readonly heightenedId: string;
+  /** Twinned: the player marks the second target as beyond the spell's reach, where no map says how far it is (#1475). */
+  readonly beyondReach?: boolean;
 }
 
 /** The `CastSpellRequest.metamagic` entries of the choice; `beyond` are the ids the player marked beyond reach (#1475). */

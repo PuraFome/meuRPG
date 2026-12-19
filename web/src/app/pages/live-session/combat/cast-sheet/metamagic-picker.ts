@@ -75,6 +75,7 @@ let nextId = 0;
         />
         @if (reachAsk() && reachRows().has(picks().twinned)) {
           <app-choice-row
+            class="reach"
             [label]="reachLabel(secondName())"
             [choices]="reachChoices()"
             [value]="beyond().includes(picks().twinned)"
@@ -120,6 +121,10 @@ let nextId = 0;
       display: flex;
       flex-direction: column;
       gap: var(--mr-space-2);
+    }
+
+    .reach {
+      margin: -4px 0 0 12px;
     }
 
     .mm__title {
