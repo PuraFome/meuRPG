@@ -731,8 +731,8 @@ Uma magia que força um teste de resistência mais tarde (Esfera Flamejante, Nev
 O Toque Vampírico ataca uma criatura ao alcance quando é conjurado, e cura quem conjura em metade do dano causado.
 O registro mostra a cura, e o desfazer do mestre a devolve.
 O resultado da conjuração diz o que o mestre aplica nos turnos seguintes, como os ataques da Lâmina Flamejante e do Toque Vampírico, feitos como uma ação, a mordida do Cão Fiel e o novo alvo do Ataque Visual.
-Portal e Semiplano deixam ao mestre o portal, o plano e a criatura chamada pelo nome (Portal), a porta, a sala e o que fica nela (Semiplano).
 O app não os repete.
+Portal e Semiplano deixam ao mestre o portal, o plano e a criatura chamada pelo nome (Portal), a porta, a sala e o que fica nela (Semiplano).
 
 As condições são públicas ou da classe do dono.
 As públicas são legíveis por todos.
@@ -1336,7 +1336,7 @@ Num combate as magias são conjuradas lá.
 - **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Onde o mapa não dá a distância (sem mapa, sem grade ou token fora do mapa), o jogador marca cada alvo de uma magia à distância ou de toque, sem jogada de ataque, como "ao alcance" (o padrão) ou "além do alcance", e uma conjuração com um alvo marcado além é recusada, salvo a de uma magia de área (o alcance de uma área é medido até a origem): fora de um combate a ficha ainda oferece a marca para uma área e o servidor a ignora; a marca só vale onde a distância é desconhecida. O mestre nunca é limitado pelo alcance.
 - **Cobertura.** Um jogador não pode mirar numa criatura atrás de cobertura total com uma magia que não é de área, como num combate (SRD 5.1, "Um caminho livre até o alvo"); a conjuração é recusada e a ficha de conjuração marca o alvo como fora de alcance. Só contam as paredes que o jogador conhece do mapa (RN-10), e a conjuração do mestre não é verificada.
 - **O que cada pessoa vê (RN-10, RN-20).** Um jogador nomeia um NPC no palco pelo lugar dele no palco. Uma conjuração de um NPC que não está no palco, e qualquer alvo que não é mostrado, nunca chega a um jogador. O que uma conjuração fez a um alvo (o efeito, a cura, pontos de vida, classe de armadura) vai só ao mestre e ao jogador do alvo; todos os outros leem a magia, quem a conjurou, sobre quem, e os dados.
-- **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance, um alvo de jogador atrás de cobertura total, uma classe que não conjura rituais.
+- **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance (quantos metros faltam, onde o mapa mediu), um alvo de jogador atrás de cobertura total ("O alvo está atrás de cobertura total.", as palavras do combate), uma classe que não conjura rituais.
 
 Veja [MR-048](historias.md#mr-048-conjurar-magias-fora-do-combate) e a [Arquitetura](../../architecture/play/casting.md#casting-outside-combat).
 

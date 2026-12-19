@@ -1307,8 +1307,8 @@ type CastSpellOutsideCombatRequest struct {
 	// allow (also_with_slot) and which spends no use. A grant that is only for rituals
 	// takes `as_ritual`. Empty for a spell of the character's classes.
 	GrantedBy string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
-	// The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; with Distant
-	// Spell, the doubled range). Read
+	// The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; for a ranged spell, more than its
+	// range). A cast outside a fight takes no Metamagic, so the range is never doubled. Read
 	// only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
 	// tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
 	// is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a

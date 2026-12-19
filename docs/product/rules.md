@@ -731,8 +731,8 @@ A spell that forces a saving throw later (Flaming Sphere, Sleet Storm, Earthquak
 Vampiric Touch attacks a creature in reach when it is cast, and heals the caster half the damage dealt.
 The log shows the heal, and the master's undo takes it back.
 The cast result says what the master applies on later turns, such as the attacks of Flame Blade and Vampiric Touch, made as an action, the bite of Faithful Hound and Eyebite's new target.
-Gate and Demiplane leave to the master the portal, the plane and the named creature (Gate), the door, the room and what stays in it (Demiplane).
 The app does not repeat them.
+Gate and Demiplane leave to the master the portal, the plane and the named creature (Gate), the door, the room and what stays in it (Demiplane).
 
 Conditions are public or owner-class.
 Public conditions are readable by everyone.
@@ -1033,7 +1033,7 @@ A 1 m square does not exist.
 **Combat without a grid** is "teatro da mente".
 The master starts combat as "Com mapa" or "Sem mapa (teatro da mente)"; the default comes from the table rule (RN-24), and a map without a grid counts as without a map.
 In it there is no position and no map.
-The master judges reach, distance and spell range for his own casts and for anything the app cannot measure.
+The master judges reach, distance and spell range for casts of their own and for anything the app cannot measure.
 A player's ranged or touch spell with no attack roll and no area asks, for each target other than the caster, whether it is beyond the spell's reach, and a target marked beyond reach refuses the cast.
 The marks are asked for every kind of target such a spell takes: the one target, each of several, each creature that gets a dart of Magic Missile, and the second target of Twinned Spell.
 A spell attack is never asked: it has its own rule.
@@ -1336,7 +1336,7 @@ In a combat the spells are cast there.
 - **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell with no attack roll as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused, except for an area spell (its range is measured to its origin): outside a combat the sheet still offers the mark for an area and the server ignores it; that mark is read only where the distance is unknown. The master is never held to the reach.
 - **Cover.** A player cannot target a creature behind total cover with a spell that is not an area, as in a combat (SRD 5.1, "A Clear Path to the Target"); the cast is refused and the cast sheet marks the target as out of reach. Only the walls the player knows of the map count (RN-10), and the master's cast is not checked.
 - **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice.
-- **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach, a player's target behind total cover, a class that cannot cast rituals.
+- **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach (how many metres are missing where the map measured it), a player's target behind total cover ("O alvo está atrás de cobertura total.", the words the combat uses), a class that cannot cast rituals.
 
 See [MR-048](stories.md#mr-048-cast-spells-outside-combat) and [Architecture](../architecture/play/casting.md#casting-outside-combat).
 

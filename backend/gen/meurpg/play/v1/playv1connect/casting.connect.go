@@ -140,16 +140,19 @@ type CastingServiceClient interface {
 	//     not a ritual or a caster that cannot cast it as one, a ritual with a slot, no
 	//     roll for a spell that rolls dice, more targets than the spell takes (the
 	//     master is not held to the number) or a repeated one, more than 10 targets,
-	//     `summon` for a spell that does not summon, or not for one that does.
+	//     `summon` for a spell that does not summon, or not for one that does; a
+	//     `beyond_reach_ids` id that is not among the `target_ids`.
+	//   - `aborted`: the session's map kept changing while the cast was written: try again.
 	//   - `failed_precondition`: no open session (GameSessionBlocked,
 	//     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
 	//     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
-	//     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
-	//     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+	//     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
+	//     missing_ft); or, where the map does not know the distance, a player's spell without an attack roll
+	//     and without an area at a target marked in `beyond_reach_ids` (the same reason, with no missing_ft).
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets
@@ -386,16 +389,19 @@ type CastingServiceHandler interface {
 	//     not a ritual or a caster that cannot cast it as one, a ritual with a slot, no
 	//     roll for a spell that rolls dice, more targets than the spell takes (the
 	//     master is not held to the number) or a repeated one, more than 10 targets,
-	//     `summon` for a spell that does not summon, or not for one that does.
+	//     `summon` for a spell that does not summon, or not for one that does; a
+	//     `beyond_reach_ids` id that is not among the `target_ids`.
+	//   - `aborted`: the session's map kept changing while the cast was written: try again.
 	//   - `failed_precondition`: no open session (GameSessionBlocked,
 	//     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
 	//     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
-	//     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
-	//     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+	//     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
+	//     missing_ft); or, where the map does not know the distance, a player's spell without an attack roll
+	//     and without an area at a target marked in `beyond_reach_ids` (the same reason, with no missing_ft).
 	CastSpellOutsideCombat(context.Context, *connect.Request[v1.CastSpellOutsideCombatRequest]) (*connect.Response[v1.CastSpellOutsideCombatResponse], error)
 	// ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
 	// time has passed ("Concluir conjuração"). Only the master may call it: a player gets

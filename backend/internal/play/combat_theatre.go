@@ -25,8 +25,9 @@ import (
 // In `grid` mode (what every combat was) the server knows where everybody stands.
 // In `theatre` mode it knows nothing about places: no combatant ever has a square
 // (grid_col and grid_row stay NULL), the encounter has no map and a grid of 0 by 0,
-// and the server never checks a player's reach, range or distance, because the
-// master judges them. What is left of movement is a number (SpendMovement), and
+// and the server measures no player's reach, range or distance: the master judges
+// them. The one exception is the player's own mark of a target as beyond the spell's reach, which
+// refuses the cast (reach.MarkHolds). What is left of movement is a number (SpendMovement), and
 // the opportunity attack is something the master offers (OfferOpportunity).
 //
 // The paths that read positions each know the mode, and say so where they do:

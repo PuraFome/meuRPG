@@ -15,7 +15,7 @@ import (
 // distance decides, so a target marked beyond reach but within the spell's range on the map is accepted. These tests need
 // the database (MEURPG_TEST_DATABASE_URL).
 
-// Hold Person (60 ft) at a goblin 16 ft away on the map is accepted though the player marked it beyond reach; at 120 ft it
+// Hold Person (60 ft) at a goblin 20 ft away on the map is accepted though the player marked it beyond reach; at 130 ft it
 // is still refused with the measured distance, mark or not.
 func TestIssue1475_OnAGridTheMeasuredDistanceDecidesAndTheMarkIsIgnored(t *testing.T) {
 	t.Parallel()

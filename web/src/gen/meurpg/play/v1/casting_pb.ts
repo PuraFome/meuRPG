@@ -650,8 +650,8 @@ export type CastSpellOutsideCombatRequest = Message<"meurpg.play.v1.CastSpellOut
   grantedBy: string;
 
   /**
-   * The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; with Distant
-   * Spell, the doubled range). Read
+   * The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; for a ranged spell, more than its
+   * range). A cast outside a fight takes no Metamagic, so the range is never doubled. Read
    * only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
    * tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
    * is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
@@ -1726,16 +1726,19 @@ export const CastingService: GenService<{
    *     not a ritual or a caster that cannot cast it as one, a ritual with a slot, no
    *     roll for a spell that rolls dice, more targets than the spell takes (the
    *     master is not held to the number) or a repeated one, more than 10 targets,
-   *     `summon` for a spell that does not summon, or not for one that does.
+   *     `summon` for a spell that does not summon, or not for one that does; a
+   *     `beyond_reach_ids` id that is not among the `target_ids`.
+   *   - `aborted`: the session's map kept changing while the cast was written: try again.
    *   - `failed_precondition`: no open session (GameSessionBlocked,
    *     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
    *     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
    *     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
    *     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
    *     not an area is behind total cover on the session's map, on the walls the player knows
-   *     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell without an
-   *     attack roll at a target beyond its reach, on the map (CastingBlocked, TARGET_OUT_OF_REACH, with
-   *     missing_ft) or marked in `beyond_reach_ids` where the map does not know the distance.
+   *     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+   *     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
+   *     missing_ft); or, where the map does not know the distance, a player's spell without an attack roll
+   *     and without an area at a target marked in `beyond_reach_ids` (the same reason, with no missing_ft).
    *
    * @generated from rpc meurpg.play.v1.CastingService.CastSpellOutsideCombat
    */
