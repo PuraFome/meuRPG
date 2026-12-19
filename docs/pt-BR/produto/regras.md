@@ -1035,6 +1035,8 @@ O mestre começa o combate "Com mapa" ou "Sem mapa (teatro da mente)"; o padrão
 Nele não há posição nem mapa.
 O mestre julga alcance, distância e alcance de magia nas suas próprias conjurações e no que o app não consegue medir.
 A magia à distância ou de toque de um jogador, sem jogada de ataque e sem área, pergunta, para cada alvo que não seja o conjurador, se ele está além do alcance da magia, e um alvo marcado além do alcance recusa a conjuração.
+A marca é pedida para todo tipo de alvo que essa magia tem: o alvo único, cada um dos vários, cada criatura que recebe um dardo de Mísseis Mágicos e o segundo alvo da Magia Duplicada.
+Um ataque de magia nunca é perguntado: ele tem regra própria.
 Uma magia com área nunca é contida pela marca: o alcance dela é medido até o ponto onde ela começa, não até cada criatura nela.
 A marca só vale onde nenhum mapa dá a distância; onde dá, a distância medida decide.
 As listas de alvos trazem todo combatente que as regras permitem (um NPC escondido nunca entra, RN-10).
