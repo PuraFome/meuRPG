@@ -777,11 +777,26 @@ describe('the mark "beyond reach" (#1475)', () => {
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, false, true)).toBeNull();
   });
 
-  it('asks nothing on a map, for the master, for a spell attack, darts, or any other range', () => {
+  it('asks the dart rows of Magic Missile, a ranged spell with no attack roll (#1475)', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', false, false)).toBe('ranged');
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', true, false)).toBeNull();
+  });
+
+  it('names the darts and the mark of the dart rows that carry it (#1475)', () => {
+    const darts = () => [
+      { combatantId: 'a', darts: 2 },
+      { combatantId: 'b', darts: 1 },
+    ];
+    expect(castTargetsOf(false, rule('darts'), darts, [], ['b', 'z'])).toEqual([
+      { combatantId: 'a', darts: 2 },
+      { combatantId: 'b', darts: 1, beyondReach: true },
+    ]);
+  });
+
+  it('asks nothing on a map, for the master, for a spell attack, or any other range', () => {
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', true, false)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, true)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.RANGED), 'attack', false, false)).toBeNull();
-    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', false, false)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.SELF), 'plain', false, false)).toBeNull();
     expect(reachAskOf(spell(SpellRangeKind.SIGHT), 'plain', false, false)).toBeNull();
     expect(reachAskOf(null, 'plain', false, false)).toBeNull();

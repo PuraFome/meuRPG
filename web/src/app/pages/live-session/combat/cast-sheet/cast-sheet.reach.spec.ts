@@ -37,6 +37,15 @@ const reach = (id: string, label: string, feet: number) =>
     distanceFt: feet,
   });
 
+const meta = (key: string, namePt: string) =>
+  create(MetamagicOptionSchema, {
+    key,
+    namePt,
+    cost: 1,
+    summaryPt: `${namePt}: efeito`,
+    allowed: true,
+  });
+
 describe('CastSheet: the mark "beyond reach" (#1475)', () => {
   const castSpell = vi.fn();
 
@@ -47,6 +56,10 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       range?: SpellRangeKind;
       target?: SpellTargetKind;
       distant?: boolean;
+      /** Magic Missile: three darts to share, with one slot of the first level. */
+      missile?: boolean;
+      /** Twinned Spell is known. */
+      twinned?: boolean;
     } = {},
   ) {
     TestBed.resetTestingModule();
@@ -56,18 +69,19 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       encounterId: 'enc',
       casterId: 'n',
       round: 2,
-      spellKey: 'spell:ray-of-frost',
-      name: 'Raio de Gelo',
-      level: 0,
+      spellKey: over.missile ? 'spell:magic-missile' : 'spell:ray-of-frost',
+      name: over.missile ? 'Mísseis Mágicos' : 'Raio de Gelo',
+      level: over.missile ? 1 : 0,
       concentration: false,
       cantripDice: '1d8',
       economy: ActionEconomy.ACTION,
-      slots: [],
+      slots: over.missile ? [{ level: 1, free: 2, pact: false }] : [],
       usage: [],
       pact: null,
       targets: create(SpellTargetsSchema, {
-        spellKey: 'spell:ray-of-frost',
-        maxTargets: 1,
+        spellKey: over.missile ? 'spell:magic-missile' : 'spell:ray-of-frost',
+        maxTargets: over.missile ? 0 : 1,
+        ...(over.missile ? { darts: [{ slotLevel: 1, darts: 3 }] } : {}),
         targets: [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)],
       }),
       shieldFree: null,
@@ -76,18 +90,11 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       diceMode: DiceMode.PLAYERS_CHOOSE,
       preference: DicePreference.APP,
       state: { encounter: signal(encounter({ combatants: [nael] })), apply: vi.fn() },
-      metamagic: over.distant
-        ? [
-            create(MetamagicOptionSchema, {
-              key: 'feature:metamagic-distant-spell',
-              namePt: 'Magia Distante',
-              cost: 1,
-              summaryPt: 'Magia Distante: efeito',
-              allowed: true,
-            }),
-          ]
-        : [],
-      sorceryPoints: over.distant ? { left: 5, total: 5 } : null,
+      metamagic: [
+        ...(over.distant ? [meta('feature:metamagic-distant-spell', 'Magia Distante')] : []),
+        ...(over.twinned ? [meta('feature:metamagic-twinned-spell', 'Magia Duplicada')] : []),
+      ],
+      sorceryPoints: over.distant || over.twinned ? { left: 5, total: 5 } : null,
       ...(over.theatre === undefined ? {} : { theatre: over.theatre }),
     } as unknown as CastSheetData;
     TestBed.configureTestingModule({
@@ -137,7 +144,19 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
       box.dispatchEvent(new Event('change'));
       fixture.detectChanges();
     };
-    return { el, fixture, settle, pick, button, tick };
+    const press = (label: string) => {
+      Array.from(el.querySelectorAll<HTMLElement>('button'))
+        .find((b) => b.getAttribute('aria-label') === label)!
+        .click();
+      fixture.detectChanges();
+    };
+    const markBeyond = (scope: Element) => {
+      Array.from(scope.querySelectorAll<HTMLElement>('[role="radio"]'))
+        .find((r) => flat(r).includes('Além do alcance'))!
+        .click();
+      fixture.detectChanges();
+    };
+    return { el, fixture, settle, pick, button, tick, press, markBeyond };
   }
 
   beforeEach(() => castSpell.mockReset());
@@ -212,5 +231,81 @@ describe('CastSheet: the mark "beyond reach" (#1475)', () => {
     tick('Magia Distante');
     expect(group()).toContain('A mais de 9 m');
     expect(group()).not.toContain('A mais de 1,5 m');
+  });
+  it('asks the mark for each dart row that gets a dart, and sends it with that target (Magic Missile)', async () => {
+    castSpell.mockResolvedValue({
+      encounter: encounter(),
+      cast: create(SpellCastSchema, { spellKey: 'spell:magic-missile', targets: [] }),
+      summoned: [],
+    });
+    const { el, fixture, settle, press, markBeyond, button } = open({
+      theatre: true,
+      missile: true,
+    });
+    await settle();
+    const groups = () => el.querySelectorAll('[role="radiogroup"][aria-label^="Distância de"]');
+    expect(groups().length).toBe(0);
+    press('Pôr um dardo em Goblin 1');
+    press('Pôr um dardo em Goblin 1');
+    press('Pôr um dardo em Goblin 2');
+    expect(groups().length).toBe(2);
+    expect(flat(groups()[0])).toMatch(/Ao alcance.*Além do alcance/);
+    markBeyond(groups()[1]);
+    fixture.detectChanges();
+    button('Conjurar Mísseis Mágicos')!.click();
+    await settle();
+    expect(castSpell.mock.calls[0][5]).toEqual([
+      { combatantId: 'g1', darts: 2 },
+      { combatantId: 'g2', darts: 1, beyondReach: true },
+    ]);
+  });
+
+  it('asks the dart rows nothing on a grid combat (#1475)', async () => {
+    const { el, settle, press } = open({ theatre: false, missile: true });
+    await settle();
+    press('Pôr um dardo em Goblin 1');
+    expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
+  });
+
+  it('asks the mark for the second target of Twinned Spell and sends it in the Metamagic choice (#1475)', async () => {
+    castSpell.mockResolvedValue({
+      encounter: encounter(),
+      cast: create(SpellCastSchema, { spellKey: 'spell:ray-of-frost', targets: [] }),
+      summoned: [],
+    });
+    const { el, fixture, settle, pick, tick, markBeyond, button } = open({
+      theatre: true,
+      twinned: true,
+    });
+    await settle();
+    pick(el.querySelector('app-cast-targets')!, 'Goblin 1');
+    tick('Magia Duplicada');
+    const second = el.querySelector('app-metamagic-picker app-resource-pick')!;
+    pick(second, 'Goblin 2');
+    const group = el.querySelector('app-metamagic-picker [aria-label^="Distância de Goblin 2"]')!;
+    expect(flat(group)).toMatch(/Ao alcance.*Além do alcance/);
+    markBeyond(group);
+    fixture.detectChanges();
+    button('Conjurar e gastar 1 ponto')!.click();
+    await settle();
+    expect(castSpell.mock.calls[0][5]).toEqual([{ combatantId: 'g1', darts: 0 }]);
+    expect(castSpell.mock.calls[0][11]).toEqual([
+      {
+        key: 'feature:metamagic-twinned-spell',
+        targetIds: ['g2'],
+        carefulIds: [],
+        heightenedId: '',
+        beyondReach: true,
+      },
+    ]);
+  });
+
+  it('asks the second target of Twinned Spell nothing on a grid combat', async () => {
+    const { el, settle, pick, tick } = open({ theatre: false, twinned: true });
+    await settle();
+    pick(el.querySelector('app-cast-targets')!, 'Goblin 1');
+    tick('Magia Duplicada');
+    pick(el.querySelector('app-metamagic-picker app-resource-pick')!, 'Goblin 2');
+    expect(el.querySelector('[aria-label^="Distância de"]')).toBeNull();
   });
 });
