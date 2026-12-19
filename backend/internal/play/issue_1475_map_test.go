@@ -35,7 +35,7 @@ func TestIssue1475_OnAGridTheMeasuredDistanceDecidesAndTheMarkIsIgnored(t *testi
 	near := a.at(t, "Goblin")
 	seamMarkBeyondReach(t, near[0])
 	if _, err := a.castWith(t, a.ana, e, "Nael", holdPerson, slotOfLevel(2), near); err != nil {
-		t.Errorf("Hold Person at 16 ft marked beyond reach on a grid error = %v, want the measured distance to decide", err)
+		t.Errorf("Hold Person at 20 ft marked beyond reach on a grid error = %v, want the measured distance to decide", err)
 	}
 }
 

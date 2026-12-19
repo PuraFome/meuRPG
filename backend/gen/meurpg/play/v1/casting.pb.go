@@ -1315,7 +1315,7 @@ type CastSpellOutsideCombatRequest struct {
 	// spell attack is not refused by it. A spell with an area ignores it (its range is measured to the point of origin; the
 	// CastingSpell does not say whether a spell has one, so the server decides and the sheet may still offer the mark). A Self
 	// range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
-	// An id that is not in `target_ids` is `invalid_argument`.
+	// For a spell whose other targets hang off the first (Chain Lightning) only the first target's mark holds. An id that is not in `target_ids` is `invalid_argument`.
 	BeyondReachIds []string `protobuf:"bytes,14,rep,name=beyond_reach_ids,json=beyondReachIds,proto3" json:"beyond_reach_ids,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

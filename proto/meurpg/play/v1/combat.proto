@@ -5296,7 +5296,8 @@ message SpellTarget {
   // no missing_ft) and nothing is spent. The master is not refused, and a spell attack is not refused by it (the attack's
   // own range rule holds it). A spell with an area ignores it (its range is measured to the point of origin). A Self range
   // ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it, and so
-  // does the caster as target.
+  // does the caster as target. For a spell whose other targets hang off the first (Chain Lightning) only the first
+  // target's mark holds.
   bool beyond_reach = 4;
 }
 

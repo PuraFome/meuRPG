@@ -29,7 +29,7 @@ import (
 // which refuses the cast: reach.MarkHolds). Movement is a number (SpendMovement); the opportunity attack is something the master offers.
 //
 // The paths that read positions each know the mode, and say so where they do:
-// RollAttack and CastSpell skip the reach checks, the target lists carry no
+// RollAttack and CastSpell skip the measured reach checks, the target lists carry no
 // distance and no "too far", GetMoveOptions answers empty, MoveCombatant, the traps
 // and the placement of summoned creatures are refused or left out. This file has
 // the new calls and the helpers the others share.

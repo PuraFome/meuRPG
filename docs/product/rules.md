@@ -1036,6 +1036,8 @@ In it there is no position and no map.
 The master judges reach, distance and spell range for casts of their own and for anything the app cannot measure.
 A player's ranged or touch spell with no attack roll and no area asks, for each target other than the caster, whether it is beyond the spell's reach, and a target marked beyond reach refuses the cast.
 The marks are asked for every kind of target such a spell takes: the one target, each of several, each creature that gets a dart of Magic Missile, and the second target of Twinned Spell.
+A spell whose other targets are measured from the first, such as Chain Lightning, is held to its range only at the first target.
+So only the first target's mark refuses the cast, and the marks of the others are ignored.
 A spell attack is never asked: it has its own rule.
 A spell with an area is never held by the mark: its range is measured to the point where it starts, not to each creature in it.
 The mark is read only where no map gives the distance; where it does, the measured distance decides.
