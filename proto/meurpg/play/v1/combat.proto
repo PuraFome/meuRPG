@@ -5470,6 +5470,12 @@ message MetamagicChoice {
   repeated string careful_ids = 3;
   // Heightened Spell: the target with disadvantage on its first saving throw.
   string heightened_id = 4;
+  // Twinned Spell: the player's mark that the second target (target_ids) is beyond the spell's range, in a fight without a
+  // map where no distance says it (#1475; SRD 5.1, Twinned Spell: the second creature must be within range). The cast
+  // refuses a player's marked second target as it does a marked first one (SpellTarget.beyond_reach), with
+  // TARGET_OUT_OF_REACH, before the points or the slot are spent. Read only for Twinned Spell, only for a player, and
+  // only for a spell with a range to hold; false (the default) is within reach.
+  bool beyond_reach = 5;
 }
 
 // SpellOrigin is a square of the grid the caster chose as the point of origin of an

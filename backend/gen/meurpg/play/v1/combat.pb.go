@@ -18067,7 +18067,13 @@ type MetamagicChoice struct {
 	// the Charisma modifier (at least one).
 	CarefulIds []string `protobuf:"bytes,3,rep,name=careful_ids,json=carefulIds,proto3" json:"careful_ids,omitempty"`
 	// Heightened Spell: the target with disadvantage on its first saving throw.
-	HeightenedId  string `protobuf:"bytes,4,opt,name=heightened_id,json=heightenedId,proto3" json:"heightened_id,omitempty"`
+	HeightenedId string `protobuf:"bytes,4,opt,name=heightened_id,json=heightenedId,proto3" json:"heightened_id,omitempty"`
+	// Twinned Spell: the player's mark that the second target (target_ids) is beyond the spell's range, in a fight without a
+	// map where no distance says it (#1475; SRD 5.1, Twinned Spell: the second creature must be within range). The cast
+	// refuses a player's marked second target as it does a marked first one (SpellTarget.beyond_reach), with
+	// TARGET_OUT_OF_REACH, before the points or the slot are spent. Read only for Twinned Spell, only for a player, and
+	// only for a spell with a range to hold; false (the default) is within reach.
+	BeyondReach   bool `protobuf:"varint,5,opt,name=beyond_reach,json=beyondReach,proto3" json:"beyond_reach,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18128,6 +18134,13 @@ func (x *MetamagicChoice) GetHeightenedId() string {
 		return x.HeightenedId
 	}
 	return ""
+}
+
+func (x *MetamagicChoice) GetBeyondReach() bool {
+	if x != nil {
+		return x.BeyondReach
+	}
+	return false
 }
 
 // SpellOrigin is a square of the grid the caster chose as the point of origin of an
@@ -31729,14 +31742,15 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\td20_faces\x18\x01 \x03(\x05R\bd20Faces\"M\n" +
 	"\x11SpellOptionChoice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12&\n" +
-	"\x0fdamage_type_key\x18\x02 \x01(\tR\rdamageTypeKey\"\x88\x01\n" +
+	"\x0fdamage_type_key\x18\x02 \x01(\tR\rdamageTypeKey\"\xab\x01\n" +
 	"\x0fMetamagicChoice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1d\n" +
 	"\n" +
 	"target_ids\x18\x02 \x03(\tR\ttargetIds\x12\x1f\n" +
 	"\vcareful_ids\x18\x03 \x03(\tR\n" +
 	"carefulIds\x12#\n" +
-	"\rheightened_id\x18\x04 \x01(\tR\fheightenedId\"1\n" +
+	"\rheightened_id\x18\x04 \x01(\tR\fheightenedId\x12!\n" +
+	"\fbeyond_reach\x18\x05 \x01(\bR\vbeyondReach\"1\n" +
 	"\vSpellOrigin\x12\x10\n" +
 	"\x03col\x18\x01 \x01(\x05R\x03col\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x05R\x03row\"0\n" +
