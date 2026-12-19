@@ -142,7 +142,12 @@ async function theatreDarts(p: Page, campaignId: string, width: number, scheme: 
   const sheet = await openCombatSheet(p, campaignId, width, 'Magias', 'Conjurar Mísseis Mágicos');
   await pickSlotIfAsked(sheet);
   const group = sheet.getByRole('radiogroup', { name: 'Distância de Capitão Goblin' });
-  await sheet.getByRole('button', { name: 'Pôr um dardo em Capitão Goblin' }).click();
+  // The sheet may already have dealt every dart to the only target (its plus button is then aria-disabled).
+  const plus = sheet.getByRole('button', { name: 'Pôr um dardo em Capitão Goblin' });
+  if ((await plus.getAttribute('aria-disabled')) !== 'true' && (await plus.isEnabled())) {
+    await plus.click();
+  }
+  await expect(sheet.getByRole('group', { name: 'Dardos em Capitão Goblin' })).toBeVisible();
   await whenNew(async () => {
     await expect(group.getByRole('radio', { name: 'Ao alcance' })).toBeChecked();
     await expect(group.getByRole('radio', { name: 'Além do alcance' })).not.toBeChecked();
