@@ -1076,7 +1076,7 @@ test('a clériga conjura Curar Ferimentos em si mesma: a cura rola e vale na hor
     const sheet = p.getByRole('dialog', { name: 'Conjurar Curar Ferimentos' });
     await viaTargetList(p, sheet);
     // A heal may be aimed at oneself, and only a heal.
-    await sheet.locator('label', { hasText: 'Brisa (você)' }).click();
+    await sheet.locator('label', { hasText: /Brisa\s*você/ }).click();
     await sheet.getByRole('button', { name: 'Conjurar Curar Ferimentos' }).click();
     await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
     await sheet.getByLabel(/Role 1d8/).fill('5');

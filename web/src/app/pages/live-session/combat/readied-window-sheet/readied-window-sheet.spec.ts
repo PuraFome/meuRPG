@@ -352,7 +352,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       ).click();
     add('Zumbi 1');
     add('Zumbi 1');
-    add('Tor (você)');
+    add('Tor');
     await settle();
     expect(use().getAttribute('aria-disabled')).toBeNull();
     use().click();
@@ -400,7 +400,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       expect(flat(el.querySelector('.foot__clock'))).toMatch(/^Se você não responder/);
       add(el, 'Zumbi 1');
       add(el, 'Zumbi 1');
-      add(el, 'Tor (você)');
+      add(el, 'Tor');
       await settle();
       expect(markReactionRolling).toHaveBeenCalledTimes(1);
       expect(markReactionRolling).toHaveBeenCalledWith('c', 'enc', 'w1');
