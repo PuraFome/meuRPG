@@ -62,6 +62,7 @@ describe('StagePlayer', () => {
 
   const figures = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>('.stage__btn'));
   afterEach(() => {
+    vi.unstubAllGlobals();
     document.body.querySelectorAll('app-stage-player').forEach((e) => e.remove());
   });
 
@@ -141,6 +142,11 @@ describe('StagePlayer', () => {
   });
 
   it('follows the stage: an NPC comes in, the speaker changes, one leaves', async () => {
+    // Reduced motion: a figure that leaves is gone at once, with no leaving animation to wait for (jsdom says "no preference").
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: !query.includes('no-preference'),
+      media: query,
+    }));
     const { el, state, fixture } = setup([mira]);
     state.apply(playerScene([], [mira, capitao]));
     await settle(fixture);

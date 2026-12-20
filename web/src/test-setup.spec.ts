@@ -13,6 +13,23 @@ describe('the global test setup', () => {
     expect(window.matchMedia).toBe(original);
   });
 
+  it('lets a test delete matchMedia, which jsdom defines on the window itself', () => {
+    delete (window as unknown as Record<string, unknown>)['matchMedia'];
+    expect(window.matchMedia).toBeUndefined();
+  });
+
+  it('gives the next test the matchMedia of jsdom back', () => {
+    expect(window.matchMedia).toBe(original);
+  });
+
+  // The setup finishes jsdom's frames through this private scheduler; without it a fake clock could leave a frame behind.
+  it("finds jsdom's rendering scheduler, which the setup watches before the real clock comes back", () => {
+    const view = document.defaultView as unknown as { _renderingScheduler?: object };
+    expect(view._renderingScheduler).toEqual(
+      expect.objectContaining({ requestFrame: expect.any(Function) }),
+    );
+  });
+
   it('gives every test a scrollIntoView, which jsdom lacks and components call', () => {
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();
   });
@@ -45,8 +62,46 @@ describe('the global test setup', () => {
     field.remove();
   });
 
+  // Same set-up step, with a clock that fakes only the timeout pair: jsdom's frame is a setTimeout, so it is on this clock.
+  it('lets a test fake only setTimeout and start a frame', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    field.style.color = 'red';
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('gives the next test a requestAnimationFrame that still fires', async () => {
-    // A frame that never comes means jsdom kept the fake clock's interval handle.
+    // A frame that never comes means jsdom kept the fake clock's timeout handle.
+    const frame = await new Promise<boolean>((resolve) =>
+      requestAnimationFrame(() => resolve(true)),
+    );
+    expect(frame).toBe(true);
+  });
+
+  // A frame that changes the page asks jsdom for the next one, as a component's change detection does.
+  it('lets a test end on a fake setTimeout with a frame that asks for the next one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    requestAnimationFrame(() => requestAnimationFrame(() => undefined));
+  });
+
+  it('gives the next test a requestAnimationFrame that still fires after a chain of frames', async () => {
+    const frame = await new Promise<boolean>((resolve) =>
+      requestAnimationFrame(() => resolve(true)),
+    );
+    expect(frame).toBe(true);
+  });
+
+  // Vitest drops the first clock when a test fakes it again: the frames on it must finish first.
+  it('lets a test fake the clock again while a frame waits on the first one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    requestAnimationFrame(() => undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  it('gives the next test a requestAnimationFrame that still fires after a clock faked twice', async () => {
     const frame = await new Promise<boolean>((resolve) =>
       requestAnimationFrame(() => resolve(true)),
     );
