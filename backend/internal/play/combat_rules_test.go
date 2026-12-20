@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -238,26 +239,26 @@ func TestMR013_GridSquares(t *testing.T) {
 func TestRN19_CopyLabels(t *testing.T) {
 	t.Parallel()
 	taken := map[string]bool{}
-	if got := copyLabels("Goblin", 1, taken); !slices.Equal(got, []string{"Goblin"}) {
+	if got := copies.Labels("Goblin", 1, taken); !slices.Equal(got, []string{"Goblin"}) {
 		t.Errorf("one copy = %v, want [Goblin]", got)
 	}
-	if got := copyLabels("Goblin", 2, taken); !slices.Equal(got, []string{"Goblin 2", "Goblin 3"}) {
+	if got := copies.Labels("Goblin", 2, taken); !slices.Equal(got, []string{"Goblin 2", "Goblin 3"}) {
 		t.Errorf("reinforcements = %v, want [Goblin 2 Goblin 3]", got)
 	}
-	if got := copyLabels("Orc", 3, map[string]bool{}); !slices.Equal(got, []string{"Orc 1", "Orc 2", "Orc 3"}) {
+	if got := copies.Labels("Orc", 3, map[string]bool{}); !slices.Equal(got, []string{"Orc 1", "Orc 2", "Orc 3"}) {
 		t.Errorf("three copies = %v", got)
 	}
 	// A name that only begins with the other's ("Goblin Boss") is not a copy of it.
-	if got := copyLabels("Goblin", 1, map[string]bool{"Goblin Boss": true}); !slices.Equal(got, []string{"Goblin"}) {
+	if got := copies.Labels("Goblin", 1, map[string]bool{"Goblin Boss": true}); !slices.Equal(got, []string{"Goblin"}) {
 		t.Errorf("one Goblin beside a Goblin Boss = %v, want [Goblin]", got)
 	}
-	if got := copyLabels("Goblin", 1, map[string]bool{"Goblin 1": true, "Goblin 2": true}); !slices.Equal(got, []string{"Goblin 3"}) {
+	if got := copies.Labels("Goblin", 1, map[string]bool{"Goblin 1": true, "Goblin 2": true}); !slices.Equal(got, []string{"Goblin 3"}) {
 		t.Errorf("one Goblin beside numbered ones = %v, want [Goblin 3]", got)
 	}
 	long := "Um nome de monstro absurdamente comprido que passa do limite"
-	for _, l := range copyLabels(long, 10, map[string]bool{}) {
-		if n := len([]rune(l)); n > maxLabelLength {
-			t.Errorf("label %q has %d characters, want at most %d", l, n, maxLabelLength)
+	for _, l := range copies.Labels(long, 10, map[string]bool{}) {
+		if n := len([]rune(l)); n > copies.MaxLabel {
+			t.Errorf("label %q has %d characters, want at most %d", l, n, copies.MaxLabel)
 		}
 	}
 }

@@ -3,9 +3,6 @@ package play
 import (
 	"cmp"
 	"slices"
-	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -51,8 +48,6 @@ const (
 	maxCombatants = 40
 	// maxNPCCopies is how many copies of one NPC a participant may ask for.
 	maxNPCCopies = 10
-	// maxLabelLength is the longest combatant label, in characters.
-	maxLabelLength = 40
 	// maxEncounterName is the longest combat name, in characters.
 	maxEncounterName = 80
 )
@@ -160,50 +155,4 @@ func centerOf(g link.Grid, col, row int32) (xBP, yBP int32) {
 // inGrid says whether a square is inside the encounter's grid.
 func inGrid(e playdb.Encounter, col, row int32) bool {
 	return col >= 0 && col < e.GridColumns && row >= 0 && row < e.GridRows
-}
-
-// isNumberedCopy says whether label is base and a number, "Goblin 2": another
-// creature whose name only begins with base ("Goblin Boss") is not a copy.
-func isNumberedCopy(label, base string) bool {
-	n, ok := strings.CutPrefix(label, base+" ")
-	if !ok || n == "" {
-		return false
-	}
-	_, err := strconv.ParseUint(n, 10, 32)
-	return err == nil
-}
-
-// copyLabels gives the labels of count copies of an NPC called name: the
-// plain name for a single one that stands alone, "Goblin 1", "Goblin 2"...
-// otherwise, continuing after the labels the combat already has (taken) so
-// two never share one. It adds what it gives to taken. A long name is cut to
-// leave room for the number.
-func copyLabels(name string, count int, taken map[string]bool) []string {
-	base := name
-	if utf8.RuneCountInString(base) > maxLabelLength-4 {
-		base = string([]rune(base)[:maxLabelLength-4])
-	}
-	// A single copy keeps the plain name only when no other copy is there.
-	others := false
-	for label := range taken {
-		if label == base || isNumberedCopy(label, base) {
-			others = true
-		}
-	}
-	if count == 1 && !others {
-		taken[base] = true
-		return []string{base}
-	}
-	n := 1
-	if taken[base] {
-		n = 2 // "Goblin" is there already: the next one is "Goblin 2"
-	}
-	out := make([]string, 0, count)
-	for ; len(out) < count; n++ {
-		if label := base + " " + strconv.Itoa(n); !taken[label] {
-			out = append(out, label)
-			taken[label] = true
-		}
-	}
-	return out
 }

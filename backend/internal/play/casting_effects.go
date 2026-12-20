@@ -164,7 +164,7 @@ func narratedTargets(plan castPlan) []castTarget {
 	for _, t := range plan.g.targets {
 		out = append(out, castTarget{ID: t.ID, Effect: castNarrated})
 	}
-	if len(out) == 0 && selfOnly(plan.osp.Spell) {
+	if len(out) == 0 && plan.osp.Spell.SelfOnly() {
 		out = append(out, castTarget{ID: plan.g.caster.ID, Effect: castNarrated})
 	}
 	return out
@@ -209,7 +209,7 @@ func (s *Service) healTargets(ctx context.Context, c *combatTx, plan castPlan, o
 		targets = append(targets, ct)
 		healedOther = healedOther || (t.ID != plan.g.caster.ID && ct.Amount > 0)
 	}
-	if len(plan.g.targets) == 0 && selfOnly(osp.Spell) && plan.g.caster.Player {
+	if len(plan.g.targets) == 0 && osp.Spell.SelfOnly() && plan.g.caster.Player {
 		ct, err := s.healCastTarget(ctx, c, plan.g.caster, amount, extra, out)
 		if err != nil {
 			return rolled, nil, err
@@ -357,7 +357,7 @@ func (s *Service) tempHPTargets(ctx context.Context, c *combatTx, plan castPlan,
 // effectTargetsAll are the targets of an effect, the caster standing in for a spell that
 // reaches only the caster: the NPCs too, which the effect passes over.
 func (s *Service) effectTargetsAll(plan castPlan) []link.Character {
-	if len(plan.g.targets) == 0 && selfOnly(plan.osp.Spell) {
+	if len(plan.g.targets) == 0 && plan.osp.Spell.SelfOnly() {
 		return []link.Character{plan.g.caster}
 	}
 	return plan.g.targets

@@ -138,19 +138,14 @@ export interface SlotRef {
   readonly resource?: string;
 }
 
-/** One Metamagic option of a cast (`MetamagicChoice`): the creatures it needs (Twinned: the second target, Careful: who
- * passes on its own, Heightened: who has disadvantage). */
-export interface MetamagicSpec {
-  readonly key: string;
-  readonly targetIds: readonly string[];
-  readonly carefulIds: readonly string[];
-  readonly heightenedId: string;
-}
+export type { MetamagicSpec } from '../resources/metamagic';
 
 /** One target of a cast; `darts` is Magic Missile's, 0 for any other spell. */
 export interface CastTarget {
   readonly combatantId: string;
   readonly darts: number;
+  /** The player marks the target as beyond the spell's reach, where no map says how far it is (#1475). */
+  readonly beyondReach?: boolean;
 }
 
 /** What a cast answers: the combat and what the spell did. */

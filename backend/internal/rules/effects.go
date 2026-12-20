@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/formula"
@@ -22,7 +23,7 @@ type Effect struct {
 
 	// modifier: changes a derived number. Target is one of the targets in
 	// modifierTargets (or "skill.<skill>", "save.<ability>",
-	// "damage.spell.<spell>"); Mode is add, max or set; Value is an Int
+	// "damage.spell.<spell>", "range.spell.<spell>"); Mode is add, max or set; Value is an Int
 	// formula.
 	Target string `json:"target,omitempty"`
 	Mode   string `json:"mode,omitempty"`
@@ -761,12 +762,25 @@ func (x effectCompiler) modifier() error {
 	if e.Value == "" {
 		return x.fail("value is required")
 	}
+	if rangeSetsNothing(e) {
+		return x.fail("a range.spell modifier must not set a range of 0 or less")
+	}
 	if !scoreCapFits(e) {
 		return x.fail("a score modifier is an add with a cap from %d to %d, and nothing else has a cap", MaxNormalScore, MaxScore)
 	}
 	var err error
 	e.value, err = x.compile(e.Value, formula.Int)
 	return err
+}
+
+// rangeSetsNothing says a `range.spell.<spell>` modifier sets a range of 0 feet or less
+// with a plain number: the spell would reach no target at all. A formula is not judged.
+func rangeSetsNothing(e *Effect) bool {
+	if !strings.HasPrefix(e.Target, "range.spell.") || e.Mode != "set" {
+		return false
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(e.Value))
+	return err == nil && v <= 0
 }
 
 // scoreCapFits: a modifier of a score is an add with a cap between the normal
@@ -1148,9 +1162,11 @@ func (c *content) validModifierTarget(t string) bool {
 		_, found := abilityIndex[Ability(ab)]
 		return found
 	}
-	if spell, ok := strings.CutPrefix(t, "damage.spell."); ok {
-		_, found := c.spells["spell:"+spell]
-		return found
+	for _, prefix := range []string{"damage.spell.", "range.spell."} {
+		if spell, ok := strings.CutPrefix(t, prefix); ok {
+			_, found := c.spells["spell:"+spell]
+			return found
+		}
 	}
 	return false
 }

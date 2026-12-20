@@ -12,6 +12,10 @@ The spell, the level (`slot`: level or pact, none for a cantrip) and the targets
 
 - **Range.** Self only the caster (except Vampiric Touch, Produce Flame and Eyebite, which pick a creature within their `reach_ft`: 5, 30 and 60 ft), Touch 5 ft, otherwise the spell's range plus its `range_extra_ft` (Mass Cure Wounds, 30 ft); multiplied for a spell attack when the caster's table feat has a `ranged_attack` with `range_multiplier`.
   The master is never limited.
+  Without a grid a player marks a target beyond reach (`SpellTarget.beyond_reach`; `MetamagicChoice.beyond_reach` for Twinned Spell's second target) and the cast is refused with `TARGET_OUT_OF_REACH`; for a spell whose other targets are measured from the first (Chain Lightning) only the first target's mark is read; where the grid gives the distance the mark is ignored (`play/reach/mark.go`).
+  The mark holds a spell with a range (Touch, ranged, or Self with a reach such as Eyebite), no attack roll and no area target: `MarkHolds` returns false when the spell's target kind is an area (`link.Spell.AreaTarget`; not for "creatures of your choice", `Area` alone), whose range is measured to its origin. The combat sheet hides the mark for an area spell (`details().target.kind`); the sheet outside a fight cannot tell the area, so it still offers the mark and the server ignores it.
+  With Distant Spell the range doubles (`rules.DistantRangeFt`: 30 ft for touch).
+  In the turn options each target of a spell's list carries `too_far` by the spell's own range and `too_far_distant` by the doubled one, equal to `too_far` when the caster cannot make the spell Distant (no Distant Spell, fewer sorcery points than Distant's own cost of 1, a range that does not double); a readied spell is never marked, as its release takes no Metamagic (see [Readying](readying.md#readied-spells)).
 - **How many targets.** `SpellDetails.Target` says whether a spell hits an area and how many it takes: what the master wrote on a table spell, the 5e-database's structured area on an SRD one and, for one without a structured area, the SRD text read with two patterns (`rules/spelltarget.go`).
   A spell attack takes one target, so a wrong guess never blocks the master.
   A table spell goes through the same `CombatSpell`, with the campaign's content (see [Architecture](../characters-table-content.md#spell-targets-and-the-magias-page)).
@@ -122,6 +126,10 @@ The cast event stores, per target, the HP before, what was affected and what the
 A druid in a beast form has the beast's hit points for these spells: Sleep and the Power Words judge the beast's pool, and Power Word Kill takes the beast to 0 (the form ends, nothing carries over).
 A spell reads its target's creature type only through `typeOfTarget` and `creatureTypeOf` (`combat_spells_type.go`).
 The spells that change with the type are the one table `spellTypeRules` in `rules/combat`.
+Command is in it: no effect on an undead alone.
+Vicious Mockery is in it: no effect on a target that cannot hear.
+`cannotHear` reads a stored deafened and the zone of a Silence.
+`SpellTypeRule` stops the save before the roll.
 A spell outside the table has no type rule.
 Regenerate is outside it, and a fight refuses it for its casting time.
 
@@ -216,11 +224,18 @@ An NPC has no hit points or slots outside combat, so a cast on an NPC changes no
 Reach is measured on the session's current map, 5 ft a square.
 Touch is 5 ft and a ranged spell its distance.
 A Self spell with a `reach_ft` reaches that far.
+Where the map does not give the distance, the player marks a target beyond reach (`beyond_reach_ids`) and a marked target is refused with `TARGET_OUT_OF_REACH`, except a later target of a spell whose other targets are measured from the first (Chain Lightning); the measured distance wins where it is known.
 The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
-Without a map, grid or token the master judges and nothing is refused (`TARGET_OUT_OF_REACH` carries `missing_ft`).
+Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
 The master is never held to reach.
-The options' reach hint reads the same data (`link.Spell`) for a Self or ranged spell, one roster read each, and never shuts out a legal pick.
+A player's spell that is not an area is also refused for total cover between the two squares.
+The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
+Cover is measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
+The sight is read before the transaction (`writeOutside`), as a combat does, and read again when the session's map changed meanwhile.
+The cast sheet marks such a target not in range with the reason `play/reach.Behind`.
+The master is not checked for cover.
+The options' reach hint reads the spell's data (`link.Spell`) for a Self or ranged spell, one roster read each, and never shuts out a legal pick.
 
 **How a lasting spell ends.** The master or the caster ends it (`EndActiveSpell`, `dismissed`), the caster's concentration moves on or stops (`concentration`), the caster is gone (`caster_gone`), or a rest covers the whole duration: a short rest is 1 hour, a long rest 8 hours.
 Durations are game time, never the wall clock.

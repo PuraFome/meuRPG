@@ -507,7 +507,7 @@ func (f *damageFlow) plantMaximum(ctx context.Context, g playdb.PendingDamage, t
 		return f.total, false, nil
 	}
 	typ, err := f.s.typeOfTarget(ctx, f.c, tgt)
-	if err != nil || !combat.SpellTypeRule(g.AttackKey, typ).Plant {
+	if err != nil || !combat.SpellTypeRule(g.AttackKey, typ, false).Plant {
 		return f.total, false, err
 	}
 	return combat.MaxRoll(int(g.DiceCount), int(g.DiceSides), int(g.DiceBonus)), true, nil

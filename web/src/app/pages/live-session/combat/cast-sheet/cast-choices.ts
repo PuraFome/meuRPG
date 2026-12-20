@@ -1,5 +1,7 @@
 import { computed, effect, untracked } from '@angular/core';
 
+import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+
 import {
   type SlotRow,
   dartsAt,
@@ -15,9 +17,11 @@ import {
 import type { Square } from '../../../../core/combat/combat-grid';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
+import { withMark } from '../../../../core/combat/reach-mark';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import {
+  DISTANT_KEY,
   type MetamagicPicks,
   NO_PICKS,
   chosenLine,
@@ -37,6 +41,7 @@ import {
   idsWhere,
   keptTargets,
   picksAfterTargets,
+  reachAskOf,
   reachFtOf,
   sculptRowsOf,
   sculptedIdsOf,
@@ -88,10 +93,48 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
+  /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
+  readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
   readonly targetRows = computed(() =>
-    castRowsOf(this.s.data.targets, this.kind(), this.s.data.casterId, this.reachFt()),
+    castRowsOf(
+      this.s.data.targets,
+      this.kind(),
+      this.s.data.casterId,
+      this.reachFt(),
+      this.distant(),
+    ),
   );
+  /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
+  readonly reachAsk = computed(() =>
+    this.hpArea()
+      ? null
+      : reachAskOf(
+          this.s.details(),
+          this.kind(),
+          this.s.data.theatre === undefined ? !!this.s.data.map : !this.s.data.theatre,
+          !!this.s.data.master,
+          this.hasArea(),
+        ),
+  );
+  /** The spell's target is an area. A combat without a map sends no area shape (nothing is placed), so the spell's own
+   * target says it. */
+  private readonly hasArea = computed(
+    () => this.s.details()?.target?.kind === SpellTargetKind.AREA,
+  );
+  /** The targets that get the mark: the ones the spell can reach, not the caster. */
+  readonly reachRows = computed(
+    () =>
+      new Set(
+        this.reachAsk()
+          ? this.targetRows()
+              .filter((t) => !t.blocked && t.id !== this.s.data.casterId)
+              .map((t) => t.id)
+          : [],
+      ),
+  );
+  /** The marks the cast sends: only of a target that gets the mark. */
+  readonly beyondIds = computed(() => this.s.beyond().filter((id) => this.reachRows().has(id)));
   readonly npcs = computed(() =>
     idsWhere(this.s.data.state.encounter()?.combatants ?? [], (c) => !isPlayer(c)),
   );
@@ -211,6 +254,11 @@ export class CastChoices {
   private chose(): void {
     this.hooks.changed();
     this.s.error.set('');
+  }
+
+  markBeyond(m: { id: string; beyond: boolean }): void {
+    this.s.beyond.set(withMark(this.s.beyond(), m.id, m.beyond));
+    this.chose();
   }
 
   toggleSculpt(id: string): void {

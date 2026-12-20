@@ -1,4 +1,5 @@
-import { CombatantState } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CombatantState, type TargetInReach } from '../../../gen/meurpg/play/v1/combat_pb';
+import { metersFixed } from '../units';
 import { article } from '../format/article';
 
 /** How hurt an NPC is, as a word a player may read (RN-20), and where a
@@ -28,4 +29,17 @@ export function stateWord(state: CombatantState, label = ''): string {
     default:
       return '';
   }
+}
+
+/** What a target's row says of it: "você" for the creature acting (a spell's own caster, with no distance), else its state and its
+ * distance ("Ferido", "a 7,5 m"). `gendered` writes the state word with the gender of the name. */
+export function targetSubParts(t: TargetInReach, casterId: string, gendered = false): string[] {
+  if (t.combatantId === casterId) {
+    return ['você'];
+  }
+  const word = stateWord(t.state, gendered ? t.label : '');
+  return [
+    ...(word ? [word] : []),
+    ...(t.distanceFt !== undefined ? [`a ${metersFixed(t.distanceFt)}`] : []),
+  ];
 }

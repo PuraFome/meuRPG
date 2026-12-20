@@ -18,6 +18,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
@@ -230,6 +231,9 @@ type combatTx struct {
 	// transaction opened (nil without the fog of war): it filters what the change
 	// tells its caller and stamps who could see the event (combat_fog.go).
 	sight *fogSight
+	// mapSight is what the players see of the session's map, read before a player's cast outside a combat opened its transaction
+	// (nil for the master and for a map without the fog).
+	mapSight maplink.CombatSight
 	// unseated are the riders the dismissals of the change took off their mounts; the next event that names the dismissed creatures
 	// keeps them for the undo (insertEventID).
 	unseated []unseat

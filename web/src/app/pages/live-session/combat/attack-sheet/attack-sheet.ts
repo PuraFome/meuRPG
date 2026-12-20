@@ -241,8 +241,10 @@ export class AttackSheet {
         asReaction: this.data.asReaction ?? false,
         targets: this.data.targets,
         attack: this.attack,
+        casterId: this.data.attackerId,
       }),
       this.data.state.encounter()?.combatants ?? [],
+      this.data.attackerId,
     ),
   );
   protected readonly d20Fields: readonly RollField[] = [

@@ -40,6 +40,20 @@ func (s *Service) outsideCaster(ctx context.Context, tx pgx.Tx, campaignID, char
 	return kind, d, u, content, nil
 }
 
+// outsideSpellHead is the part of a spell of the outside cast list that comes from the spell's own data and the caster's
+// derived numbers; CastingOptions adds its slots, grants and effect.
+func outsideSpellHead(d rules.Derived, o combat.OutsideSpell, det *rules.SpellDetails) *playv1.CastingSpell {
+	return &playv1.CastingSpell{
+		Spell: spellToProto(o.Spell), CanCast: o.CanCast, RitualAllowed: o.CanRitual, Reason: reasonProto(o.Reason),
+		CastingMinutes: i32(o.Minutes), RitualMinutes: i32(o.RitualMinutes), CastingTimePt: castingTimePT(det.CastingTime),
+		Lasts: det.Duration.Lasts(), DurationSeconds: durationSeconds(det.Duration), RestEnds: restToProto[rules.EndedByRest(det.Duration)],
+		MaxTargets: i32(det.Target.MaxTargets(o.Spell.Level, o.Spell.Level)), TargetsPerLevel: i32(det.Target.PerSlotLevel),
+		CasterOnly: det.Target.CasterOnly(), RangeKind: det.Range.Kind, AttackRoll: det.AttackType != "",
+		// The reach as the caster casts it (Eldritch Spear sets it, a table feat may multiply it), as OutsideSpell checks it.
+		RangeFt: i32(d.SpellReachFt(det.Spell.Key, det.AttackType, det.Range.Kind, det.Range.DistanceFt)),
+	}
+}
+
 // CastingOptions implements play.CombatRoster: the spells the character can cast
 // outside a combat, each with its slots, its times and what the server applies.
 // `not_found` for a character that is not one of the campaign's living ones.
@@ -54,15 +68,7 @@ func (s *Service) CastingOptions(ctx context.Context, tx pgx.Tx, campaignID, cha
 		if !ok {
 			continue
 		}
-		cs := &playv1.CastingSpell{
-			Spell: spellToProto(o.Spell), CanCast: o.CanCast, RitualAllowed: o.CanRitual, Reason: reasonProto(o.Reason),
-			CastingMinutes: i32(o.Minutes), RitualMinutes: i32(o.RitualMinutes), CastingTimePt: castingTimePT(det.CastingTime),
-			Lasts: det.Duration.Lasts(), DurationSeconds: durationSeconds(det.Duration), RestEnds: restToProto[rules.EndedByRest(det.Duration)],
-			MaxTargets: i32(det.Target.MaxTargets(o.Spell.Level, o.Spell.Level)), TargetsPerLevel: i32(det.Target.PerSlotLevel),
-			CasterOnly: det.Target.CasterOnly(), RangeKind: det.Range.Kind,
-			// The reach as the caster casts it (a table feat may multiply a spell attack's), as OutsideSpell checks it.
-			RangeFt: i32(d.SpellRangeFt(det.AttackType, det.Range.Kind, det.Range.DistanceFt)),
-		}
+		cs := outsideSpellHead(d, o, det)
 		for _, c := range o.Slots {
 			cs.Slots = append(cs.Slots, &rulesv1.SlotChoice{Level: i32(c.Level), Pact: c.Pact, Free: i32(c.Free), Total: i32(c.Total)})
 		}

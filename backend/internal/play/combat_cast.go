@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -39,8 +40,9 @@ const (
 
 // castAim is a target of the request: the combatant and the darts it gets (Magic Missile).
 type castAim struct {
-	id    string
-	darts int
+	id     string
+	darts  int
+	beyond bool // the player's mark "beyond reach" (#1475)
 }
 
 // castCall is what CastSpell reads from its request, checked.
@@ -103,7 +105,7 @@ func (call *castCall) readTargets(req *playv1.CastSpellRequest) error {
 		if t.GetDarts() < 0 || t.GetDarts() > maxDartsPerTarget {
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("targets[%d].darts must be 0 to %d", i, maxDartsPerTarget))
 		}
-		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts())})
+		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts()), beyond: t.GetBeyondReach()})
 	}
 	return nil
 }
@@ -474,7 +476,7 @@ func (f *castFlow) applyMetamagic(ctx context.Context) error {
 	}
 	f.sp, f.c.meta, f.meta = meta.apply(f.sp), meta, meta
 	if meta != nil && meta.second.ID != "" {
-		f.targs, f.targets = append(f.targs, meta.second), append(f.targets, castAim{id: meta.second.ID})
+		f.targs, f.targets = append(f.targs, meta.second), append(f.targets, castAim{id: meta.second.ID, beyond: meta.secondBeyond})
 	}
 	return nil
 }
@@ -583,7 +585,21 @@ func (f *castFlow) checkTargetList(context.Context) error {
 	for i, t := range f.targets {
 		dartList[i] = t.darts
 	}
-	return f.s.checkMetaTargets(f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, dartsOf(f.sp, f.slotLevel), f.slotLevel, isTheatre(f.c.enc))
+	theatre := isTheatre(f.c.enc)
+	if err := f.s.checkMetaTargets(f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, f.sp.DartsAt(f.slotLevel), f.slotLevel, theatre); err != nil {
+		return err
+	}
+	return f.checkMarks(theatre)
+}
+
+// checkMarks refuses a player's spell without an attack roll at a target the table marks beyond its reach, where no grid says how far it is (#1475); the master is not held (readsKnownWalls: the player).
+func (f *castFlow) checkMarks(theatre bool) error {
+	for i, t := range f.targets { // readsKnownWalls stands for "the caller is a player": the mark needs no wall
+		if theatre && f.v.readsKnownWalls() && i < len(f.targs) && reach.MarkHolds(f.sp, i, t.beyond, f.targs[i].ID == f.caster.ID) {
+			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is marked beyond the spell's range")
+		}
+	}
+	return nil
 }
 
 // planSummon works out the creatures a summoning spell brings.
@@ -596,9 +612,9 @@ func (f *castFlow) planSummon(ctx context.Context) error {
 	return err
 }
 
-// aimAtCaster makes the caster the target of a spell that reaches the caster alone.
+// aimAtCaster makes the caster the target of a spell that reaches the caster alone and makes no attack roll.
 func (f *castFlow) aimAtCaster() {
-	if len(f.targs) == 0 && selfOnly(f.sp) {
+	if len(f.targs) == 0 && f.sp.SelfOnly() && f.sp.AttackType == "" { // an attack spell hits its caster only when named (#1210)
 		f.targs, f.targets = []playdb.Combatant{f.caster}, []castAim{{id: f.caster.ID}}
 	}
 }

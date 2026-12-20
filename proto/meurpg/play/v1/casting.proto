@@ -149,12 +149,19 @@ service CastingService {
   //     not a ritual or a caster that cannot cast it as one, a ritual with a slot, no
   //     roll for a spell that rolls dice, more targets than the spell takes (the
   //     master is not held to the number) or a repeated one, more than 10 targets,
-  //     `summon` for a spell that does not summon, or not for one that does.
+  //     `summon` for a spell that does not summon, or not for one that does; a
+  //     `beyond_reach_ids` id that is not among the `target_ids`.
+  //   - `aborted`: the session's map kept changing while the cast was written: try again.
   //   - `failed_precondition`: no open session (GameSessionBlocked,
   //     NO_OPEN_SESSION); the caster is in a combat (CastingBlocked, IN_COMBAT:
   //     cast there), has a cast going (CAST_IN_PROGRESS), has no free slot of that
-  //     level (NO_SLOT), is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS), or a Mage Armor
-  //     target wears armor (TARGET_WEARS_ARMOR).
+  //     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
+  //     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
+  //     not an area is behind total cover on the session's map, on the walls the player knows
+  //     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+  //     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
+  //     missing_ft); or, where the map does not know the distance, a player's spell without an attack roll
+  //     and without an area at a target marked in `beyond_reach_ids` (the same reason, with no missing_ft).
   rpc CastSpellOutsideCombat(CastSpellOutsideCombatRequest) returns (CastSpellOutsideCombatResponse);
 
   // ConfirmCastTimePassed ends a cast that is in the CASTING state: the master confirms the game
@@ -295,7 +302,8 @@ enum CastingBlockedReason {
   CASTING_BLOCKED_REASON_CAST_NOT_GOING = 5;
   // EndActiveSpell on a cast that is still being cast.
   CASTING_BLOCKED_REASON_CAST_NOT_ACTIVE = 6;
-  // A target is beyond the spell's reach on the map (see missing_ft).
+  // A target is beyond the spell's reach on the map (see missing_ft), or the player marked it beyond reach where no map
+  // says how far it is (beyond_reach_ids; no missing_ft).
   CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH = 7;
   // as_ritual: the caster's class has no Ritual Casting that reaches the spell.
   CASTING_BLOCKED_REASON_CLASS_CANNOT_RITUAL = 8;
@@ -313,7 +321,7 @@ message CastingBlocked {
   CastingBlockedReason reason = 1;
   // For NO_SLOT: the lowest slot level that would do.
   int32 min_level = 2;
-  // For TARGET_OUT_OF_REACH: how many feet too far.
+  // For TARGET_OUT_OF_REACH: how many feet too far, where the map measured it; 0 for a refused mark.
   int32 missing_ft = 3;
 }
 
@@ -358,8 +366,8 @@ message CastingSpell {
   string range_kind = 19;
   int32 range_ft = 20;
   // For each target the caller may pick: whether it is within the spell's reach and
-  // why not. Without a map the master judges the distance and every target is in range;
-  // a target the spell refuses (Mage Armor on a creature in armor) is out with its reason.
+  // why not. Without a map the server measures nothing and every target is in range
+  // here (the cast refuses a target the player marks beyond reach); a target the spell refuses (Mage Armor on a creature in armor) is out with its reason.
   repeated CastingReach reach = 21;
   // Whether it brings creatures: cast it with `summon` (CharacterService.GetSummonOptions
   // has the choices).
@@ -372,6 +380,10 @@ message CastingSpell {
   // A client reads the entry of the slot's level, else of the grant's `cast_level`, else of the spell's own.
   // Empty when the cast rolls none.
   repeated CastingDice dice_by_level = 23;
+  // Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
+  // spell attack). The cast sheet outside a fight reads it to hide the reach mark
+  // (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
+  bool attack_roll = 24;
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".
@@ -425,7 +437,7 @@ enum CastingEffectKind {
 message CastingReach {
   string character_id = 1;
   bool in_range = 2;
-  // Why not, in Portuguese ("Fora do alcance do toque (1,5 m)."); empty when it is.
+  // Why not, in Portuguese ("Fora do alcance do toque (1,5 m).", "Atrás de cobertura total."); empty when it is.
   string reason_pt = 3;
 }
 
@@ -511,6 +523,16 @@ message CastSpellOutsideCombatRequest {
   // allow (also_with_slot) and which spends no use. A grant that is only for rituals
   // takes `as_ritual`. Empty for a spell of the character's classes.
   string granted_by = 12;
+  // The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; for a ranged spell, more than its
+  // range). A cast outside a fight takes no Metamagic, so the range is never doubled. Read
+  // only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
+  // tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
+  // is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
+  // spell attack is not refused by it. A spell with an area ignores it (its range is measured to the point of origin; the
+  // CastingSpell does not say whether a spell has one, so the server decides and the sheet may still offer the mark). A Self
+  // range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
+  // For a spell whose other targets hang off the first (Chain Lightning) only the first target's mark holds. An id that is not in `target_ids` is `invalid_argument`.
+  repeated string beyond_reach_ids = 14;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.

@@ -5,6 +5,7 @@ import { type Pool, pointsText } from './pools';
 export const EMPOWERED_KEY = 'feature:metamagic-empowered-spell';
 export const TWINNED_KEY = 'feature:metamagic-twinned-spell';
 export const CAREFUL_KEY = 'feature:metamagic-careful-spell';
+export const DISTANT_KEY = 'feature:metamagic-distant-spell';
 export const HEIGHTENED_KEY = 'feature:metamagic-heightened-spell';
 
 /** A Metamagic option as the cast sheet lists it. */
@@ -123,16 +124,31 @@ export function metamagicMissing(
   return '';
 }
 
-/** The `CastSpellRequest.metamagic` entries of the choice. */
+/** One Metamagic option of a cast (`MetamagicChoice`): the creatures it needs (Twinned: the second target, Careful: who
+ * passes on its own, Heightened: who has disadvantage). */
+export interface MetamagicSpec {
+  readonly key: string;
+  readonly targetIds: readonly string[];
+  readonly carefulIds: readonly string[];
+  readonly heightenedId: string;
+  /** Twinned: the player marks the second target as beyond the spell's reach, where no map says how far it is (#1475). */
+  readonly beyondReach?: boolean;
+}
+
+/** The `CastSpellRequest.metamagic` entries of the choice; `beyond` are the ids the player marked beyond reach (#1475). */
 export function metamagicChoices(
   chosen: readonly string[],
   picks: MetamagicPicks,
-): { key: string; targetIds: string[]; carefulIds: string[]; heightenedId: string }[] {
+  beyond: readonly string[] = [],
+): MetamagicSpec[] {
   return chosen.map((key) => ({
     key,
     targetIds: key === TWINNED_KEY && picks.twinned ? [picks.twinned] : [],
     carefulIds: key === CAREFUL_KEY ? [...picks.careful] : [],
     heightenedId: key === HEIGHTENED_KEY ? picks.heightened : '',
+    ...(key === TWINNED_KEY && picks.twinned && beyond.includes(picks.twinned)
+      ? { beyondReach: true }
+      : {}),
   }));
 }
 
@@ -149,7 +165,7 @@ export function metamagicSpentLine(
 /** The Portuguese name of each Metamagic option, for the log (the log carries only the keys). */
 const METAMAGIC_NAMES: Readonly<Record<string, string>> = {
   'feature:metamagic-careful-spell': 'Magia Cuidadosa',
-  'feature:metamagic-distant-spell': 'Magia Distante',
+  [DISTANT_KEY]: 'Magia Distante',
   'feature:metamagic-empowered-spell': 'Magia Potencializada',
   'feature:metamagic-extended-spell': 'Magia Estendida',
   'feature:metamagic-heightened-spell': 'Magia Aumentada',

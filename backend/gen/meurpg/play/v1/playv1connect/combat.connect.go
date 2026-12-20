@@ -238,7 +238,9 @@ type CombatServiceClient interface {
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
 	// mente": it needs no map, no combatant ever has a square, the server never
-	// checks a player's reach, range or distance (the master judges), and there is
+	// measures a player's reach, range or distance (the master judges; a player's
+	// spell without an attack roll at a target the player marks beyond its range is
+	// refused, SpellTarget.beyond_reach), and there is
 	// no fog, no trap, no door and no placement of summoned creatures. Movement is
 	// spent by number (SpendMovement) and the opportunity attack is offered by the
 	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
@@ -915,7 +917,8 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the face
 	//     is not 1 to 20, the attack_key is not one of the attacker's attacks
 	//     or asks for a saving throw (that is CastSpell, with no slot for a
-	//     cantrip such as Chama Sagrada), the attacker is the target, or
+	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
+	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
 	//     attacker's own turn.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
@@ -1209,7 +1212,8 @@ type CombatServiceClient interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN,
 	//     COMBATANT_DOWN, ACTION_USED or BONUS_ACTION_USED (a player),
 	//     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
-	//     missing_ft; a player), TARGET_DEFEATED and WRONG_DICE_MODE.
+	//     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
+	//     is), TARGET_DEFEATED and WRONG_DICE_MODE.
 	//
 	// The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
 	// cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to
@@ -2528,7 +2532,9 @@ type CombatServiceHandler interface {
 	// revealed to the players, as PlayService.SetCurrentMap does) and must
 	// have the grid instead. THEATRE is the fight without a map, the "teatro da
 	// mente": it needs no map, no combatant ever has a square, the server never
-	// checks a player's reach, range or distance (the master judges), and there is
+	// measures a player's reach, range or distance (the master judges; a player's
+	// spell without an attack roll at a target the player marks beyond its range is
+	// refused, SpellTarget.beyond_reach), and there is
 	// no fog, no trap, no door and no placement of summoned creatures. Movement is
 	// spent by number (SpendMovement) and the opportunity attack is offered by the
 	// master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
@@ -3205,7 +3211,8 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the face
 	//     is not 1 to 20, the attack_key is not one of the attacker's attacks
 	//     or asks for a saving throw (that is CastSpell, with no slot for a
-	//     cantrip such as Chama Sagrada), the attacker is the target, or
+	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
+	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
 	//     attacker's own turn.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
@@ -3499,7 +3506,8 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN,
 	//     COMBATANT_DOWN, ACTION_USED or BONUS_ACTION_USED (a player),
 	//     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
-	//     missing_ft; a player), TARGET_DEFEATED and WRONG_DICE_MODE.
+	//     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
+	//     is), TARGET_DEFEATED and WRONG_DICE_MODE.
 	//
 	// The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
 	// cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to

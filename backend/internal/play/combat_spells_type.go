@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -28,11 +29,35 @@ func (s *Service) typeOfTarget(ctx context.Context, c *combatTx, t playdb.Combat
 }
 
 // noLifeMagic says why the spell does nothing to the target ("" when it may) when it has no effect on undead or constructs
-// (combat.LifeMagicNoEffect): the slot is spent anyway, a player is told only that nothing happened and the master reads the reason (whyNoLifeMagic).
+// (combat.LifeMagicNoEffect): the slot is spent anyway, a player is told only that nothing happened and the master reads the reason (combat.CauseUndeadConstruct.Why()).
 func (s *Service) noLifeMagic(ctx context.Context, c *combatTx, spellKey string, t playdb.Combatant) (string, error) {
 	typ, err := s.typeOfTarget(ctx, c, t)
 	if err != nil || !combat.LifeMagicNoEffect(spellKey, typ) {
 		return "", err
 	}
-	return whyNoLifeMagic, nil
+	return combat.CauseUndeadConstruct.Why(), nil
+}
+
+// cannotHear says the target of a spell that needs hearing (combat.SpellNeedsHearing) is deafened or inside a Silence: the
+// only rule that reads the Silence's deafness, which is a view (withSilenceDeaf) for every other.
+func (s *Service) cannotHear(ctx context.Context, c *combatTx, spellKey string, t playdb.Combatant) (bool, error) {
+	if !combat.SpellNeedsHearing(spellKey) {
+		return false, nil
+	}
+	zs, err := listZones(ctx, c)
+	return slices.Contains(t.Conditions, conditionDeafened) || silencedBy(zs, t), err
+}
+
+// spellTypeRule is the rule the target's creature type and hearing give the spell (combat.SpellTypeRule), the one that may
+// stop the save before the roll: a spell it stops leaves the hit with no effect and the master's reason.
+func (s *Service) spellTypeRule(ctx context.Context, c *combatTx, sp link.Spell, target playdb.Combatant, sheet link.Sheet, hit *castHit) (combat.TypeRule, error) {
+	deaf, err := s.cannotHear(ctx, c, sp.Key, target)
+	if err != nil {
+		return combat.TypeRule{}, err
+	}
+	rule := combat.SpellTypeRule(sp.Key, creatureTypeOf(sheet), deaf)
+	if rule.NoEffect {
+		hit.Lasting, hit.NoEffectWhy = lastingNoEffect, rule.Cause.Why()
+	}
+	return rule, nil
 }

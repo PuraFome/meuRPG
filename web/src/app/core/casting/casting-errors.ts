@@ -6,7 +6,7 @@ import {
   CastingBlockedSchema,
 } from '../../../gen/meurpg/play/v1/casting_pb';
 import { EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
-import { sessionClosed, encounterBlocked } from '../combat/combat-errors';
+import { blockedMessage, sessionClosed, encounterBlocked } from '../combat/combat-errors';
 import { describeConnectError } from '../connect/connect-errors';
 import { metersText } from '../units';
 
@@ -40,6 +40,9 @@ export function castingErrorText(err: unknown): string {
   }
   if (encounter?.reason === EncounterBlockedReason.WRONG_DICE_MODE) {
     return 'A campanha mudou a forma de rolar os dados. Recarregue a página.';
+  }
+  if (encounter?.reason === EncounterBlockedReason.TARGET_COVER_TOTAL) {
+    return blockedMessage(encounter);
   }
   if (encounter) {
     return 'Esta magia não pode ser conjurada agora.';

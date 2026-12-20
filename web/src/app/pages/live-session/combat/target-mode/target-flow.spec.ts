@@ -147,6 +147,36 @@ describe('TargetFlow: a spell', () => {
     expect(open).toHaveBeenCalledWith({ chosen: ['me'], dealt: new Map() });
   });
 
+  it('lists the caster, as "(você)", among the rows of a spell attack (#1210)', () => {
+    const { flow: f, mode } = flow();
+    const data = castData({
+      spellKey: 'spell:guiding-bolt',
+      targets: create(SpellTargetsSchema, {
+        spellKey: 'spell:guiding-bolt',
+        maxTargets: 1,
+        targets: [who('1'), who('me', { label: 'Pensantus' })],
+      }),
+    });
+    expect(f.cast(data, 'attack', vi.fn())).toBe(true);
+    expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
+  });
+
+  it('lists the caster, as "(você)", among the rows of a cantrip attack, and the hint no longer says "inimigo"', () => {
+    const { flow: f, mode } = flow();
+    const data = { ...attackData([who('1'), who('me', { label: 'Pensantus' })]), attackerId: 'me' };
+    expect(f.attack(data as unknown as AttackSheetData, vi.fn())).toBe(true);
+    expect(mode.marks()?.map((m) => m.label)).toEqual(['Goblin 1', 'Pensantus (você)']);
+    expect(mode.session()?.foe).toBe(false);
+  });
+
+  it('says "inimigo" for a spell attack whose caster row is not listed', () => {
+    const { flow: f, mode } = flow();
+    expect(
+      f.attack({ ...attackData(), attackerId: 'me' } as unknown as AttackSheetData, vi.fn()),
+    ).toBe(true);
+    expect(mode.session()?.foe).toBe(true);
+  });
+
   it('keeps the sheet for an area, a teleport and a spell on the caster', () => {
     const { flow: f } = flow();
     const area = create(SpellTargetsSchema, {

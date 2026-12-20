@@ -63,6 +63,10 @@ The first reason that applies wins: what the spell is, then the economy, then th
 Shield can never be cast on the character's own turn, so it goes among the others and the screen shows "Só fora da sua vez".
 Each spell carries the levels it can be cast at (`slots`: from its own level up, only with a free slot, plus the warlock's pact slot with how many are free).
 Damage cantrips stay only in `attacks`, not in `spells`.
+The range in feet of a spell that needs an attack roll comes from one function, `Derived.SpellReachFt` in `rangedattack.go`.
+The attack row, the combat's spell list and the cast outside a combat all call it.
+It starts from the spell's range, applies the `range.spell.<spell>` modifiers (Eldritch Spear sets Eldritch Blast to 300 ft), then the range multiplier of a `ranged_attack` effect.
+The sheet, `RollAttack`'s reach and the turn options read the attack row and compute no range of their own.
 
 **Bonus action attacks and beams.**
 `TurnOptions` is returned by `CombatService.GetTurnOptions`, with the economy including `attacks_per_action` and `attacks_left`.

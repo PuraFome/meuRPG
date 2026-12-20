@@ -13,7 +13,9 @@ import {
   Ability,
   ActionEconomy,
   SpellDamageChoice,
+  SpellDetailsSchema,
   SpellRangeKind,
+  SpellTargetKind,
   type SpellDetails,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { SlotRow, TargetRule } from '../../../../core/combat/cast-flow';
@@ -28,6 +30,7 @@ import {
   castTargetsOf,
   castTitle,
   concentrationEnd,
+  reachAskOf,
   coverNoteOf,
   damageChoicesOf,
   damageTypeOf,
@@ -39,6 +42,7 @@ import {
   nextRollOf,
   picksAfterTargets,
   reachFtOf,
+  resultRowsOf,
   resumedCastOf,
   sculptRowsOf,
   sculptedIdsOf,
@@ -113,8 +117,12 @@ describe('reachFtOf', () => {
 describe('castRowsOf', () => {
   const targets = create(SpellTargetsSchema, { targets: [reach('s'), reach('g1')] } as never);
 
-  it('leaves the caster out for a spell aimed at others', () => {
-    expect(castRowsOf(targets, 'attack', 's', null).map((r) => r.id)).toEqual(['g1']);
+  it('lists the caster for a spell attack: it may take itself as a target (#1210)', () => {
+    expect(castRowsOf(targets, 'attack', 's', null).map((r) => r.id)).toEqual(['s', 'g1']);
+  });
+
+  it('leaves the caster out for a save spell aimed at others', () => {
+    expect(castRowsOf(targets, 'save', 's', null).map((r) => r.id)).toEqual(['g1']);
   });
 
   it('keeps the caster for a heal and for a spell the app has no effect for', () => {
@@ -746,5 +754,66 @@ describe('castTargetsOf', () => {
       { combatantId: 'a', darts: 0 },
       { combatantId: 'b', darts: 0 },
     ]);
+  });
+});
+
+describe('the mark "beyond reach" (#1475)', () => {
+  const rule = (kind: TargetRule['kind']): TargetRule => ({ kind, min: 1, max: 3 });
+  const spell = (kind: SpellRangeKind) => details({ range: { kind, distanceFt: 60 } });
+
+  it('names the targets marked beyond reach among the ones ticked, and only those', () => {
+    expect(castTargetsOf(false, rule('multi'), () => [], ['a', 'b'], ['b', 'z'])).toEqual([
+      { combatantId: 'a', darts: 0 },
+      { combatantId: 'b', darts: 0, beyondReach: true },
+    ]);
+  });
+
+  it('asks a player in a combat without a map, for a ranged or touch spell with no attack roll', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, false)).toBe('ranged');
+    expect(reachAskOf(spell(SpellRangeKind.TOUCH), 'heal', false, false)).toBe('touch');
+  });
+
+  it('asks nothing for a spell with an area: its range is to the point of origin (#1475)', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, false, true)).toBeNull();
+  });
+
+  it('asks the dart rows of Magic Missile, a ranged spell with no attack roll (#1475)', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', false, false)).toBe('ranged');
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'darts', true, false)).toBeNull();
+  });
+
+  it('names the darts and the mark of the dart rows that carry it (#1475)', () => {
+    const darts = () => [
+      { combatantId: 'a', darts: 2 },
+      { combatantId: 'b', darts: 1 },
+    ];
+    expect(castTargetsOf(false, rule('darts'), darts, [], ['b', 'z'])).toEqual([
+      { combatantId: 'a', darts: 2 },
+      { combatantId: 'b', darts: 1, beyondReach: true },
+    ]);
+  });
+
+  it('asks nothing on a map, for the master, for a spell attack, or any other range', () => {
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', true, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'save', false, true)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.RANGED), 'attack', false, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.SELF), 'plain', false, false)).toBeNull();
+    expect(reachAskOf(spell(SpellRangeKind.SIGHT), 'plain', false, false)).toBeNull();
+    expect(reachAskOf(null, 'plain', false, false)).toBeNull();
+  });
+});
+
+describe('resultRowsOf', () => {
+  const gate = create(SpellDetailsSchema, { target: { kind: SpellTargetKind.NONE } });
+  const ray = create(SpellDetailsSchema, { target: { kind: SpellTargetKind.CREATURE } });
+
+  it('lists no row for a plain spell with no creature to target: the caster is not its target (#1360)', () => {
+    expect(resultRowsOf(['Nael'], gate, true)).toEqual([]);
+  });
+
+  it('keeps the rows of any other cast', () => {
+    expect(resultRowsOf(['Nael'], gate, false)).toEqual(['Nael']);
+    expect(resultRowsOf(['Goblin'], ray, true)).toEqual(['Goblin']);
+    expect(resultRowsOf(['Goblin'], null, true)).toEqual(['Goblin']);
   });
 });

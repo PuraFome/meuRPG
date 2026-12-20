@@ -71,7 +71,7 @@ describe('target-pick: the rows', () => {
     ]);
   });
 
-  it('leaves the caster out of a spell’s rows unless it is a heal, and then calls it "(você)"', () => {
+  it('leaves the caster out of a spell’s rows unless it may be a target (a heal, a spell attack), and then calls it "(você)"', () => {
     const list = [target({ combatantId: 'me', label: 'Pensantus' }), target()];
     expect(castPickRows(list, 'me', false).map((r) => r.id)).toEqual(['g1']);
     expect(castPickRows(list, 'me', true).map((r) => r.label)).toEqual([
@@ -148,6 +148,20 @@ describe('target-pick: the words', () => {
     expect(pickWords({ ...base, rule: { ...DARTS, rays: true }, picks: [] }).title).toContain(
       '0 de 3 raios',
     );
+  });
+});
+
+describe('the rows of a spell attack', () => {
+  it('name the caster "(você)", as the cast rows do', () => {
+    const rows = attackPickRows(
+      [
+        target({ combatantId: 'g', label: 'Goblin' }),
+        target({ combatantId: 'me', label: 'Pensantus' }),
+      ],
+      { rangeFt: 120, longRangeFt: 0 },
+      'me',
+    );
+    expect(rows.map((r) => r.label)).toEqual(['Goblin', 'Pensantus (você)']);
   });
 });
 

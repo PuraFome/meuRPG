@@ -29,7 +29,7 @@ import (
 // attacks go through RollAttack and its XP counts by the creature's CR (RN-09).
 
 // maxMonsterName is the longest base name: a label is the name, a space and a
-// number up to 10, and a label never passes maxLabelLength.
+// number up to 10, and a label never passes copies.MaxLabel.
 const maxMonsterName = 30
 
 // monstersEvent is what the event of an add keeps, ids and numbers only (never a

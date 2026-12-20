@@ -225,6 +225,7 @@ export class CombatSheets {
       state: this.ctx.state(),
       resume,
       map: this.castMap(),
+      theatre: this.ctx.theatre(),
     });
   }
 

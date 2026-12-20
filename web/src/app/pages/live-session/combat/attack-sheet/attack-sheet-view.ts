@@ -54,12 +54,16 @@ export const EFFECT_DIE_FACES = 4;
 /** An opportunity attack, and any reaction, reaches 5 ft: whatever range the weapon has when thrown. */
 const REACTION_REACH_FT = 5;
 
-/** An ally is tagged ("Aliada"), so a table of friends does not misread the list. */
+/** An ally is tagged ("Aliada"), so a table of friends does not misread the list; the caster's own row (`casterId`) says "você". */
 export function withAllies(
   rows: ReturnType<typeof targetRows>,
   combatants: readonly Combatant[],
+  casterId = '',
 ): ReturnType<typeof targetRows> {
   return rows.map((r) => {
+    if (r.id === casterId) {
+      return r;
+    }
     const c = combatants.find((x) => x.id === r.id);
     const ally =
       c && (isPlayer(c) || c.side === CombatantSide.PARTY)
@@ -79,6 +83,8 @@ export function attackTargetRows(i: {
   readonly asReaction: boolean;
   readonly targets: readonly TargetInReach[];
   readonly attack: Pick<Attack, 'rangeFt' | 'longRangeFt'>;
+  /** The attacker, listed as a target of its own spell attack. */
+  readonly casterId?: string;
 }): ReturnType<typeof targetRows> {
   if (i.opportunity) {
     return [
@@ -103,6 +109,7 @@ export function attackTargetRows(i: {
           }) as typeof t,
       ),
       long,
+      i.casterId,
     );
   }
   if (i.asReaction) {
@@ -115,9 +122,10 @@ export function attackTargetRows(i: {
           }) as typeof t,
       ),
       REACTION_REACH_FT,
+      i.casterId,
     );
   }
-  return targetRows(i.targets, i.attack.rangeFt);
+  return targetRows(i.targets, i.attack.rangeFt, i.casterId);
 }
 
 /** The request of this attack as the combat shows it now (waiting, answered), or none. */
