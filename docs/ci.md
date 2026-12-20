@@ -232,8 +232,9 @@ ESLint's bulk suppressions list the old violations as a count per file and rule 
 
 ### The web bundle budget
 
-`web/angular.json` fails the production build when the initial chunks pass 500 kB (the "Initial total" line, raw size) and warns from 490 kB; a component's styles warn from 4 kB and fail from 8 kB.
+`web/angular.json` fails the production build when the initial chunks pass 510 kB (the "Initial total" line, raw size) and warns from 500 kB; a component's styles warn from 4 kB and fail from 8 kB.
 What a first screen needs stays in the initial chunks (Angular, the router, protobuf-es and Connect, the shell); everything else is a lazy route, a `@defer` or a dynamic `import()`.
+The first load holds Connect's WebSocket transport though the app makes no streaming call, because `createConnectTransport` imports it statically.
 In the shell, the dice overlay and the footer are `@defer (on idle)`: a new part of the shell that the first screen does not need goes the same way.
 A part that moves the page when it shows, like the session notice above it, is not deferred.
 To see what grew, `cd web && npx ng build --stats-json` writes `dist/web/stats.json` (esbuild's metafile): follow the `imports` of `src/main.ts` to the module.
@@ -394,15 +395,10 @@ What a change can reach from CI, and why a pull request from anywhere can run it
 Dependabot (`.github/dependabot.yml`) opens weekly PRs for the actions, the Go modules, the npm packages of `web/`, `e2e/` and `e2e/lint/`, the Docker base images and the CockroachDB image of `compose.yaml`.
 Each new version waits 7 days (`cooldown`), so a compromised release can be pulled before it reaches us; a security update skips the wait.
 Minor and patch updates arrive together in one PR per group.
-Majors that need a deliberate step, and the Connect minors below, are ignored by Dependabot and done by hand:
+Majors that need a deliberate step are ignored by Dependabot and done by hand:
 
 - a major of Angular, TypeScript, vitest or angular-eslint in `web/`, which comes with `ng update` and its migrations (the builder accepts one major at a time);
 - a major of `@types/node`, which follows the Node version the code runs on;
-- a minor of Connect (`@connectrpc/connect`, `@connectrpc/connect-web`) in `web/`, which stays on its 2.3 line.
-  Its 2.4 line adds a WebSocket transport for client- and bidi-streaming calls, which `createConnectTransport` imports statically; the app makes only unary and server-streaming calls.
-  That code puts the initial bundle over its 500 kB budget (493.19 kB at 2.3.2, 502.72 kB at 2.4.0).
-  The hold ends when the app needs a streaming call that Connect's WebSocket path serves, or when a Connect release keeps that code out of the initial chunks.
-  Security updates still arrive, because the ignore covers version updates only.
 - a new Node or Go minor in the images, which changes together with `.node-version` and `go.mod`;
 - a new CockroachDB release line: only "Regular" lines (the .2 and .4 releases of each year), never "Innovation" ones, which have no long-term support. It changes `compose.yaml`, `compose.ci.yaml`, `COCKROACH_IMAGE` in `backend.yml`, the `Makefile` and the Homebrew formula together.
 

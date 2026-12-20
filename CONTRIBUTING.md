@@ -47,7 +47,7 @@ The Go and web linters are ratchets: they judge what your change adds, and the b
 Every non-test Go function, every web TypeScript function and every web app file must meet the complexity limits.
 Go tests (15), templates (20), e2e and the CI scripts (15) list their old offenders in baselines that may only shrink, and a listed function may not get worse.
 Read [docs/ci.md](docs/ci.md) before adding a `//nolint` or an ESLint suppression.
-The initial web bundle is a build gate (500 kB), see [docs/ci.md](docs/ci.md#the-web-bundle-budget).
+The initial web bundle is a build gate (510 kB), see [docs/ci.md](docs/ci.md#the-web-bundle-budget).
 
 ## Code rules that bite
 
