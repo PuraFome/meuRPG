@@ -12,6 +12,7 @@ import {
 import {
   ActionEconomy,
   SpellHitPointEffectKind,
+  SpellTargetKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -438,5 +439,27 @@ describe('CastSheet: the result and the damage still to roll', () => {
     expect(s.rollDamage).toHaveBeenCalledTimes(1);
     expect(s.el.querySelector('[role="alert"]')).not.toBeNull();
     expect(s.play).not.toHaveBeenCalled();
+  });
+
+  it('lists no target row for a plain spell with no creature to target, though the server names the caster', async () => {
+    const gate = { ...plainSpell, target: { kind: SpellTargetKind.NONE } };
+    const withTarget = open({
+      details: { ...plainSpell, target: { kind: SpellTargetKind.CREATURE } },
+      answer: castAnswer({
+        targets: [{ combatantId: 's', outcome: AttackOutcome.UNSPECIFIED, darts: 0 }],
+      }),
+    });
+    await withTarget.cast();
+    expect(withTarget.el.querySelectorAll('section.tg')).toHaveLength(1);
+    const s = open({
+      details: gate,
+      answer: castAnswer({
+        targets: [{ combatantId: 's', outcome: AttackOutcome.UNSPECIFIED, darts: 0 }],
+      }),
+    });
+    await s.cast();
+    expect(title(s.el)).toBe('Você conjurou Bênção');
+    expect(s.el.querySelectorAll('section.tg')).toHaveLength(0);
+    expect(s.text()).not.toContain('Sálvia');
   });
 });

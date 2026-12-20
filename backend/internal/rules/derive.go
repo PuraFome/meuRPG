@@ -219,6 +219,7 @@ func deriverOf(b Build, c *content, lost map[string]*LostPrerequisite) *deriver 
 	x.grantedSpells()
 	x.spellcasting()
 	x.rangedAttacks()
+	x.spellRanges()
 	x.attacks()
 	x.itemModifiers()
 	x.infusionStatuses()

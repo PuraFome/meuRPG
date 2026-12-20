@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -125,11 +126,11 @@ func damageDiceText(d rules.DiceFormula) string {
 // attackReachPT is a melee attack's reach in meters, or a ranged attack's range ("18 m / 72 m").
 func attackReachPT(a *rules.ActionAttack) string {
 	if a.Melee {
-		return metersPT(conv.Int32(a.ReachFt))
+		return reach.Meters(conv.Int32(a.ReachFt))
 	}
-	text := metersPT(conv.Int32(a.RangeFt))
+	text := reach.Meters(conv.Int32(a.RangeFt))
 	if a.LongRangeFt > 0 {
-		text += " / " + metersPT(conv.Int32(a.LongRangeFt))
+		text += " / " + reach.Meters(conv.Int32(a.LongRangeFt))
 	}
 	return text
 }

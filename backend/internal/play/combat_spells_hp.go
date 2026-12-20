@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/aid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -487,7 +488,7 @@ func (s *Service) raiseMaxHP(ctx context.Context, c *combatTx, t fxTarget, amoun
 // raiseCombatantMaxHP is raiseMaxHP for an NPC or a creature, whose hit points are on the combatant.
 func (s *Service) raiseCombatantMaxHP(ctx context.Context, c *combatTx, t fxTarget, bonus int32, h *castHit) error {
 	bonusBefore := t.c.HpMaxBonus
-	stronger, rose := aidRaise(bonusBefore, bonus)
+	stronger, rose := aid.Raise(bonusBefore, bonus)
 	before, maxBefore := hpOf(t.c), conv.OrZero(t.c.HpMax)
 	h.Healed, h.Gain, h.Restore, h.MaxBefore, h.BonusBefore = &rose, gainMaximum, &before, &maxBefore, &bonusBefore
 	now := before
@@ -508,7 +509,7 @@ func (s *Service) raiseCombatantMaxHP(ctx context.Context, c *combatTx, t fxTarg
 
 // raiseCharacterMaxHP is raiseMaxHP for a player's character, whose bonus is kept on its vitals.
 func (s *Service) raiseCharacterMaxHP(ctx context.Context, c *combatTx, t fxTarget, bonus int32, h *castHit) (*playv1.CharacterVitals, error) {
-	stronger, _ := aidRaise(clamp32(t.bonus, 0, math.MaxInt32), bonus)
+	stronger, _ := aid.Raise(clamp32(t.bonus, 0, math.MaxInt32), bonus)
 	b, a, err := s.vitals.SetHitPointsMaxBonus(ctx, c.tx, c.session.CampaignID, t.c.CharacterID, stronger)
 	if err != nil {
 		return nil, err

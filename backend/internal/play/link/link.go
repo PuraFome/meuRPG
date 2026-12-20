@@ -602,7 +602,7 @@ type Spell struct {
 	// RangeKind is "self", "touch", "ranged", "sight", "unlimited" or "special",
 	// and RangeFt the distance of a ranged spell as this caster casts it: a spell
 	// that needs an attack roll reaches farther when a table feat multiplies its
-	// range (rules.Derived.SpellRangeFt).
+	// range, and Eldritch Spear sets Eldritch Blast's (rules.Derived.SpellReachFt).
 	RangeKind string
 	RangeFt   int
 	// AttackType is "melee", "ranged" or "": a spell attack, with ToHit added to
@@ -635,6 +635,8 @@ type Spell struct {
 	// above its own.
 	Area                bool
 	ExtraTargetPerLevel bool
+	// AreaTarget says the spell's target is an area itself (Area also holds for "creatures of your choice" with no count).
+	AreaTarget bool
 	// Evocation says the spell is of the school of evocation, and Sculpts that the
 	// caster has Sculpt Spells (SRD 5.1, School of Evocation): together they let the
 	// cast spare 1 + the cast level creatures.

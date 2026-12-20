@@ -32,6 +32,8 @@ export interface OutsideCastRequest {
   /** The slot; `null` for a cantrip and a ritual. */
   readonly slot: { readonly level: number; readonly pact: boolean } | null;
   readonly targetIds: readonly string[];
+  /** The targets the player marks as beyond the spell's reach, where no map says how far they are (#1475). */
+  readonly beyondIds?: readonly string[];
   readonly dice: CastDice | null;
   readonly summon?: CastSummon;
   /** Aprimorar Habilidade only: the ability it is cast for ("str" to "cha"). */
@@ -69,6 +71,7 @@ export class CastingClient {
       asRitual: req.asRitual,
       ...(req.slot ? { slot: { level: req.slot.level, pact: req.slot.pact } } : {}),
       targetIds: [...req.targetIds],
+      ...(req.beyondIds?.length ? { beyondReachIds: [...req.beyondIds] } : {}),
       idempotencyKey,
       ...(req.dice ? { roll: diceOf(req.dice) } : {}),
       ...(req.abilityKey ? { abilityKey: req.abilityKey } : {}),

@@ -99,6 +99,8 @@ export interface CastSheetData {
   /** The battle map, in a combat with a grid: an area spell is placed on it. Absent without a map (theatre of the mind),
    * where every area spell keeps the list of who it hits. */
   readonly map?: CastMapData | null;
+  /** The combat is played without a map (the server's mode, not whether a picture is there); absent, the sheet reads `map`. */
+  readonly theatre?: boolean;
   /** The sheet releases a readied spell: the slot is the held one, the band says what was prepared, "Voltar" shows the window again. */
   readonly release?: CastRelease;
 }

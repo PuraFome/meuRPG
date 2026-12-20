@@ -50,7 +50,11 @@ export class CombatCastCalls {
       casterId,
       spellKey,
       slot: slot ?? undefined,
-      targets: targets.map((t) => ({ combatantId: t.combatantId, darts: t.darts })),
+      targets: targets.map((t) => ({
+        combatantId: t.combatantId,
+        darts: t.darts,
+        ...(t.beyondReach ? { beyondReach: true } : {}),
+      })),
       idempotencyKey: key,
       damageTypeKey,
       roll: castRollOneof(die),
@@ -61,6 +65,7 @@ export class CombatCastCalls {
         targetIds: [...m.targetIds],
         carefulIds: [...m.carefulIds],
         heightenedId: m.heightenedId,
+        ...(m.beyondReach ? { beyondReach: true } : {}),
       })),
       summon: summon
         ? {

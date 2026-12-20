@@ -352,7 +352,7 @@ export class NpcCard {
           return;
         }
         this.pickedByHand = false;
-        const next = defaultTarget(targets, (id) => foes.has(id));
+        const next = defaultTarget(targets, (id) => foes.has(id), this.subject().id);
         if (next !== current) {
           this.targetId.set(next);
           this.mode.reset();

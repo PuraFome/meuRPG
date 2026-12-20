@@ -267,6 +267,12 @@ describe('the target an attack starts on, by who is hostile (G3)', () => {
     expect(defaultTarget(list, foes())).toBe('near');
     expect(defaultTarget([], foes())).toBe('');
   });
+
+  it('never defaults to the attacker itself while another creature can be targeted (a spell attack lists its caster)', () => {
+    const list = [at('me', 0), at('ally', 10)];
+    expect(defaultTarget(list, foes(), 'me')).toBe('ally');
+    expect(defaultTarget([at('me', 0)], foes(), 'me')).toBe('me');
+  });
 });
 
 describe('who is hostile', () => {

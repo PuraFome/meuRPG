@@ -46,3 +46,37 @@ describe('the refusal of a granted spell with no use left', () => {
     expect(castingErrorText(err)).toBe('A concessão não tem mais usos.');
   });
 });
+
+describe('the refusal of a cast at a target behind total cover', () => {
+  it('says why, in the words the combat uses for the same reason', () => {
+    const err = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.TARGET_COVER_TOTAL,
+        }),
+      },
+    ]);
+    expect(castingErrorText(err)).toBe('O alvo está atrás de cobertura total.');
+  });
+
+  it('says how far a target out of reach is, and that a marked one is out of reach', () => {
+    const far = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      {
+        desc: CastingBlockedSchema,
+        value: create(CastingBlockedSchema, {
+          reason: CastingBlockedReason.TARGET_OUT_OF_REACH,
+          missingFt: 10,
+        }),
+      },
+    ]);
+    const marked = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      {
+        desc: CastingBlockedSchema,
+        value: create(CastingBlockedSchema, { reason: CastingBlockedReason.TARGET_OUT_OF_REACH }),
+      },
+    ]);
+    expect(castingErrorText(far)).toContain('faltam');
+    expect(castingErrorText(marked)).toBe('Um alvo está fora do alcance.');
+  });
+});

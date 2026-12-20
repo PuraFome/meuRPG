@@ -58,6 +58,7 @@ import {
 import { ChoiceCards } from './choice-cards';
 import {
   castRequestOf,
+  reachRowsOf,
   casterRowsOf,
   diceOf,
   diceTextAt,
@@ -68,6 +69,8 @@ import {
   targetChoicesOf,
   wayCardsOf,
 } from './cast-out-view';
+import { withMark } from '../../../core/combat/reach-mark';
+import { ReachMarks } from './reach-marks';
 import { openCastConfirm } from './confirm-sheet';
 
 /** What the page hands the sheet: whose cast it is and how the table rolls. */
@@ -114,6 +117,7 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
     ChoiceCards,
     MatButtonModule,
     MatIconModule,
+    ReachMarks,
     RollPicker,
     SheetFrame,
     SlotPicker,
@@ -140,6 +144,7 @@ export class CastOutSheet {
   protected readonly slot = signal<SlotRow | null>(null);
   protected readonly chosen = signal<string[]>([]);
   protected readonly ability = signal('');
+  protected readonly beyond = signal<string[]>([]); // marked beyond the spell's reach (#1475)
   protected readonly typing = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -224,6 +229,9 @@ export class CastOutSheet {
     const s = this.spell();
     return s ? targetChoicesOf(targetRows(s, this.targets(), this.casterId())) : [];
   });
+  protected readonly reachRows = computed(() =>
+    reachRowsOf(this.spell(), this.targets(), this.chosen(), this.casterId(), this.data.master),
+  );
   protected readonly targetTitle = computed(() => {
     const s = this.spell();
     return s ? targetHeading(s, this.rule()) : '';
@@ -339,6 +347,10 @@ export class CastOutSheet {
     this.chosen.update((c) => c.slice(0, this.rule().max));
   }
 
+  protected markBeyond(m: { id: string; beyond: boolean }): void {
+    this.beyond.set(withMark(this.beyond(), m.id, m.beyond));
+  }
+
   protected toggle(id: string): void {
     this.chosen.set(toggledTarget(this.rule(), this.chosen(), id));
   }
@@ -366,6 +378,7 @@ export class CastOutSheet {
       spell: this.spell(),
       slot: this.slot(),
       chosen: this.chosen(),
+      beyond: this.reachRows().length ? this.beyond() : [],
       dice: this.rollsDice() ? (dice ?? { inApp: true as const }) : null,
       ability: this.asksAbility() ? this.ability() : null,
     });

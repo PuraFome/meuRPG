@@ -290,14 +290,15 @@ func (x *deriver) cantripAttack(key string) {
 	switch {
 	case s.AttackType != "":
 		a.AttackBonus = sc.AttackBonus
-		// A ranged_attack effect may multiply the range of a spell that needs an
-		// attack roll (a range in feet only: feet gives 0 for touch and self).
+		// A `range.spell.<spell>` modifier may set the range of the spell and a
+		// ranged_attack effect may multiply it (a range in feet only: feet gives 0
+		// for touch and self).
 		// A Self spell that picks a creature (Produce Flame) reaches as far as
 		// its target says, and nothing multiplies it.
 		if reach := c.srdTargets[key].ReachFt; reach > 0 {
 			a.RangeFt = reach
 		} else {
-			a.RangeFt = x.d.SpellRangeFt(s.AttackType, RangeRanged, a.RangeFt)
+			a.RangeFt = x.d.SpellReachFt(key, s.AttackType, RangeRanged, a.RangeFt)
 		}
 	case s.SaveAbility != "":
 		a.SaveDC = sc.SaveDC

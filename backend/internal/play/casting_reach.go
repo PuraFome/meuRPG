@@ -4,22 +4,21 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // How far a spell cast outside a combat reaches (SRD 5.1, "Spell Range": Touch is within
-// reach, 5 ft; a ranged spell its distance). On the session's current map the server
-// measures the squares between the tokens (5 ft a square); without a map, a grid or a
-// token the master judges the distance and nothing is refused (as in a combat without a map).
+// reach, 5 ft; a ranged spell its distance). On the session's current map the server measures the squares between the
+// tokens (5 ft a square); without a map, a grid or a token the master judges the distance, and a player's mark of a target
+// as beyond reach refuses a spell with no attack roll and no area (reach.MarkHolds; as in a combat without a map).
 
 // tokenSquares are the squares where the characters' tokens stand on the session's current
 // map; empty without a map, a grid or tokens.
@@ -46,57 +45,12 @@ func (s *Service) tokenSquares(ctx context.Context, tx pgx.Tx, session playdb.Ga
 	return out, nil
 }
 
-// between is the distance in feet between two characters, false when either has no square.
-func between(pos map[string]grid.Square, a, b string) (int32, bool) {
-	pa, okA := pos[a]
-	pb, okB := pos[b]
-	if !okA || !okB {
-		return 0, false
-	}
-	return clamp32(grid.RangeFt(pa, pb), 0, math.MaxInt32), true
-}
-
-// reachLimit is how far a spell of this range reaches, and whether it has a limit at
-// all: the caster alone for a spell that stays on the caster, 5 ft for touch, the
-// distance for a ranged spell, and no limit for sight, unlimited and special ranges, which
-// are the table's to judge.
-func reachLimit(kind string, ft int32, casterOnly bool) (int32, bool) {
-	switch kind {
-	case rules.RangeSelf:
-		return 0, casterOnly
-	case rules.RangeTouch:
-		return meleeReachFt, true
-	case rules.RangeRanged:
-		return ft, true
-	}
-	return 0, false
-}
-
-// metersPT writes feet as the app does, in meters at 1,5 m a square: "1,5 m", "9 m".
-func metersPT(ft int32) string {
-	m := float64(ft) * 0.3
-	text := strconv.FormatFloat(m, 'f', 1, 64)
-	text = strings.TrimSuffix(text, ".0")
-	return strings.Replace(text, ".", ",", 1) + " m"
-}
-
-// outOfReachPT is the reason a target is too far, in Portuguese.
-func outOfReachPT(kind string, limit int32) string {
-	if kind == rules.RangeTouch {
-		return "Fora do alcance do toque (" + metersPT(limit) + ")."
-	}
-	return "Fora do alcance da magia (" + metersPT(limit) + ")."
-}
-
-// wearsArmorPT is the reason Mage Armor refuses a target.
-const wearsArmorPT = "Está de armadura: a Armadura Arcana não funciona."
-
 // hintLimit is how far a spell is listed as reaching and whether it is limited at all.
 // The spell's own target data (the reach of a Self spell, the creatures a spell stretches past its range) wins over the
 // proto's range, so a hint never shuts out a pick the cast would accept (link.Spell.ListedSlackFt). Touch and a
 // caster-only spell are exact in the proto and cost no read.
 func (s *Service) hintLimit(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string) (int32, bool, error) {
-	limit, limited := reachLimit(spell.GetRangeKind(), spell.GetRangeFt(), spell.GetCasterOnly())
+	limit, limited := reach.Limit(spell.GetRangeKind(), spell.GetRangeFt(), spell.GetCasterOnly())
 	if kind := spell.GetRangeKind(); spell.GetCasterOnly() || (kind != rules.RangeSelf && kind != rules.RangeRanged) {
 		return limit, limited, nil
 	}
@@ -120,7 +74,7 @@ func (s *Service) wearsMageArmor(ctx context.Context, campaignID string, spell *
 }
 
 // reachOfTargets says, for each target, whether the spell reaches it from the caster.
-func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget) ([]*playv1.CastingReach, error) {
+func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget, behind map[string]bool) ([]*playv1.CastingReach, error) {
 	limit, limited, err := s.hintLimit(ctx, campaignID, spell, casterID)
 	if err != nil {
 		return nil, err
@@ -132,8 +86,10 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 		case t.GetCharacterId() == casterID:
 		case limited && spell.GetCasterOnly():
 			r.InRange, r.ReasonPt = false, "Só quem conjura."
-		case limited && t.GetDistanceKnown() && t.GetDistanceFt() > limit:
-			r.InRange, r.ReasonPt = false, outOfReachPT(spell.GetRangeKind(), limit)
+		case limited && t.GetDistanceKnown() && reach.Beyond(t.GetDistanceFt(), limit, reach.NoSlack):
+			r.InRange, r.ReasonPt = false, reach.OutOfReach(spell.GetRangeKind(), limit)
+		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
+			r.InRange, r.ReasonPt = false, reach.Behind
 		}
 		if r.InRange {
 			wears, err := s.wearsMageArmor(ctx, campaignID, spell, t)
@@ -141,7 +97,7 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 				return nil, err
 			}
 			if wears {
-				r.InRange, r.ReasonPt = false, wearsArmorPT
+				r.InRange, r.ReasonPt = false, reach.WearsArmor
 			}
 		}
 		out = append(out, r)
@@ -149,32 +105,42 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 	return out, nil
 }
 
-// checkReach refuses, for a player, a target beyond the spell's reach on the map. The
-// master is never held to it (the master judges, RN-25 for a combat without a map).
-func (s *Service) checkReach(ctx context.Context, c *combatTx, plan castPlan, master bool) error {
-	if master {
+// checkOnMap refuses, for a player, a target beyond the spell's reach or behind total cover on the map. The master is never
+// held to either (the master judges, RN-25 for a combat without a map). The squares are read once.
+func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
+	if !viewerOf(m).readsKnownWalls() { // here it stands for "the caller is a player", not for the walls
 		return nil
 	}
+	pos, err := s.tokenSquares(ctx, c.tx, c.session)
+	if err != nil {
+		return err
+	}
+	if err := checkReach(plan, pos); err != nil {
+		return err
+	}
+	return s.checkCover(ctx, c, m.UserID, plan, pos)
+}
+
+// checkReach refuses a target beyond the spell's reach on the map.
+func checkReach(plan castPlan, pos map[string]grid.Square) error {
 	sp := plan.osp.Spell
 	limit, limited := reachOf(sp)
 	if !limited {
 		return nil
 	}
 	limit += clamp32(sp.RangeExtraFt, 0, math.MaxInt32)
-	pos, err := s.tokenSquares(ctx, c.tx, c.session)
-	if err != nil {
-		return err
-	}
 	for i, t := range plan.g.targets {
 		if t.ID == plan.g.caster.ID || !sp.HoldsToRange(i) {
 			continue
 		}
-		if dist, ok := between(pos, plan.g.caster.ID, t.ID); ok && dist > limit {
+		dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID)
+		if ok && reach.Beyond(dist, limit, reach.NoSlack) {
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
 				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
+		}
+		if !ok && reach.MarkHolds(sp, i, plan.beyond.At(i), false) { // no distance known: the player's mark holds (#1475)
+			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is marked beyond the spell's reach")
 		}
 	}
 	return nil
 }
-
-var _ = link.EffectHeal

@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -305,7 +306,9 @@ func (f *attackFlow) findAttacker(ctx context.Context) error {
 	return f.v.mayAct(f.attacker)
 }
 
-// findTarget reads the target, who cannot be the attacker.
+// findTarget reads the target. A weapon attack cannot be aimed at its attacker (pickAttack refuses it once the attack
+// is known); a spell attack may be (SRD 5.1, Targeting Yourself): a cantrip's line or a creature's Spell Attack action,
+// as the turn options list it (listAttackTargets).
 func (f *attackFlow) findTarget(ctx context.Context) error {
 	target, err := findCombatant(f.cs, f.call.targetID, f.sees)
 	if err != nil && f.call.offerID != "" && connect.CodeOf(err) == connect.CodeNotFound {
@@ -315,9 +318,6 @@ func (f *attackFlow) findTarget(ctx context.Context) error {
 	}
 	if err != nil {
 		return err
-	}
-	if target.ID == f.attacker.ID {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attacker cannot be its own target"))
 	}
 	f.target = target
 	return nil
@@ -401,6 +401,9 @@ func (f *attackFlow) pickAttack(ctx context.Context) error {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key is not one of the attacker's attacks"))
 	}
 	f.attack = f.sheet.Attacks[i]
+	if f.target.ID == f.attacker.ID && !f.attack.Spell {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attacker cannot be its own target"))
+	}
 	if f.c.replay != nil {
 		f.attack.ToHit -= int(f.c.replay.reduction)
 	}
@@ -526,9 +529,9 @@ func (f *attackFlow) checkReach() error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the attacker and the target must be on the map")
 	}
 	dist, _ := distanceFt(f.attacker, f.target)
-	if reach := attackReach(f.attack, f.call.opportunity()); f.call.offerID == "" && dist > reach {
+	if limit := reach.Attack(f.attack, f.call.opportunity()); f.call.offerID == "" && dist > limit {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the attack's range",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - reach })
+			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit })
 	}
 	return nil
 }
