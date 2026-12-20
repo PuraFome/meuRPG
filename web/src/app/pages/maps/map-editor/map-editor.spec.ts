@@ -173,12 +173,13 @@ describe('MapEditor', () => {
     await settle();
   }
   // Fake `setTimeout`: the paint queue (150 ms) and the counts read (250 ms) are waited for by moving the
-  // clock, not by sleeping. `requestAnimationFrame` stays real (see `frame`).
+  // clock, not by sleeping. jsdom runs `requestAnimationFrame` on `setTimeout`, so a frame is a step of the same clock (see `frame`).
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
   afterEach(() => vi.useRealTimers());
   const settle = async () => {
     fixture.detectChanges();
-    await vi.advanceTimersByTimeAsync(0);
+    // Angular's scheduler waits on a timeout or a frame, both on the fake clock: move it before waiting.
+    await vi.advanceTimersByTimeAsync(1000 / 60 + 1);
     await fixture.whenStable();
     fixture.detectChanges();
   };
@@ -196,10 +197,14 @@ describe('MapEditor', () => {
   const surface = () =>
     fixture.debugElement.query(By.directive(PaintSurface))?.componentInstance as
       PaintSurface | undefined;
-  /** The painted squares are drawn once a frame: let one go by. */
-  const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
-  // The paint queue and the counts run on the fake clock; the painted squares are drawn on a real animation frame,
-  // so wait for one too (with the clock alone, a fast machine checked the text before any frame was drawn).
+  /** The painted squares are drawn once a frame: move the clock one frame, which jsdom runs on `setTimeout`. */
+  const frame = async () => {
+    const drawn = new Promise((r) => requestAnimationFrame(() => r(null)));
+    await vi.advanceTimersByTimeAsync(1000 / 60 + 1);
+    await drawn;
+  };
+  // The paint queue, the counts and the animation frame all run on the fake clock: move it past each, then settle
+  // (with the paint queue alone, the text could be checked before any frame was drawn).
   const flush = async () => {
     await vi.advanceTimersByTimeAsync(400);
     await frame();

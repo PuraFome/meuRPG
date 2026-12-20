@@ -14,7 +14,21 @@ import { CombatantCuttingWordsSchema } from '../../../../../gen/meurpg/play/v1/c
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
 
+/** A phone: no `min-width` query matches, so the page has no rail and the card keeps the whole turn (jsdom answers for 1024px). */
+function onPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: !query.includes('min-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 describe('TurnPanel', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  beforeEach(onPhone);
   const order = [
     combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
     combatant({ id: 'cap', label: 'Capitão Goblin', state: CombatantState.HURT }),
@@ -256,6 +270,10 @@ describe('TurnPanel as a beast (MR-037, E9-11 state 3)', () => {
 });
 
 describe('TurnPanel, the wait line (PM-04)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  beforeEach(onPhone);
   const order = [
     combatant({ id: 'cap', label: 'Capitão Goblin' }),
     combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true }),

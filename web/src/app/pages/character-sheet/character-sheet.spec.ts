@@ -795,7 +795,14 @@ describe('CharacterSheetPage', () => {
       );
 
     const el = await render();
-    const headings = Array.from(el.querySelectorAll('h2')).map((h) => h.textContent?.trim());
+    // jsdom's window is 1024 px wide: the sheet runs its phone-and-tablet layout (under 1200 px), where the notes are a
+    // row whose h2 holds a button with the count. A heading is read as a reader hears it: the aria-hidden icon is out.
+    const heard = (h: Element) => {
+      const copy = h.cloneNode(true) as Element;
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((icon) => icon.remove());
+      return copy.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    const headings = Array.from(el.querySelectorAll('h2')).map(heard);
     // Document order is the order of a phone, which is the order of use: the
     // medallions, then the numbers used in play (combat and spells),
     // then saves and skills, the equipment, the features and the player's notes, and the story.
@@ -814,7 +821,7 @@ describe('CharacterSheetPage', () => {
       'Equipamento',
       'Características e traços',
       // The player's own notes: after the game numbers and the features; the first block of the fourth column from 1200px (E8-07).
-      'Anotações',
+      'Anotações (0)',
       'História',
     ]);
   });

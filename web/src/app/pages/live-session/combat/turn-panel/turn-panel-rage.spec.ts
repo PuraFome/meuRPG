@@ -9,7 +9,21 @@ import {
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
 
+/** A phone: no `min-width` query matches, so the card keeps the chips (jsdom answers for 1024px). A local copy of `onPhone` in turn-panel.spec.ts, which does not export it. */
+function onPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: !query.includes('min-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 describe("TurnPanel: the player's own states and rage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  beforeEach(onPhone);
   function setup(rage: boolean) {
     const toren = combatant({
       id: 'toren',

@@ -4,16 +4,16 @@ Every acceptance criterion of a story becomes an automatic test, and a story is 
 Tests run in layers, and none depends on an outside identity provider.
 This page says what each layer proves, how to run it and what CI runs; the CI jobs themselves are in [CI](ci.md).
 
-| Layer                     | Tool                                                   | Proves                                                             |
-| ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| Unit                      | `go test`, case tables                                 | The `rules` maths and each business rule alone, with no database   |
-| Characterization (golden) | `go test`, golden files under `testdata/`              | What a function answers, refuses and writes stays as reviewed      |
-| Integration               | `go test` with `MEURPG_TEST_DATABASE_URL`              | Queries, migrations, the retry on error `40001`, who may do what   |
+| Layer                     | Tool                                                   | Proves                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit                      | `go test`, case tables                                 | The `rules` maths and each business rule alone, with no database                                                                         |
+| Characterization (golden) | `go test`, golden files under `testdata/`              | What a function answers, refuses and writes stays as reviewed                                                                            |
+| Integration               | `go test` with `MEURPG_TEST_DATABASE_URL`              | Queries, migrations, the retry on error `40001`, who may do what                                                                         |
 | Architecture              | `go test`, `backend/internal/archtest`                 | Module boundaries, no production import of the test dice, and the other conventions (it reads the source and the SQL files, no database) |
-| Leak (RN-10)              | `go test` with a database, `backend/internal/leaktest` | What the master hid never reaches a player                         |
-| Web unit                  | Vitest through `ng test`                               | Components and services                                            |
-| End to end                | Playwright in `e2e/`, against the local stack          | Acceptance criteria through the screen                             |
-| Accessibility             | axe in Playwright                                      | No serious or critical WCAG 2.1 A/AA violation on each main screen |
+| Leak (RN-10)              | `go test` with a database, `backend/internal/leaktest` | What the master hid never reaches a player                                                                                               |
+| Web unit                  | Vitest through `ng test`                               | Components and services                                                                                                                  |
+| End to end                | Playwright in `e2e/`, against the local stack          | Acceptance criteria through the screen                                                                                                   |
+| Accessibility             | axe in Playwright                                      | No serious or critical WCAG 2.1 A/AA violation on each main screen                                                                       |
 
 ## Go unit and characterization tests
 
@@ -64,16 +64,16 @@ A file names the row, one of two fixed characters (an unarmored wizard, an armor
 Its `expect` lists the reads the item must change, and `expect_inactive` lists the setups in which it must change none.
 The test derives the character with and without the item and compares these reads:
 
-| Read | Taken from |
-| --- | --- |
-| `armor_class`, `initiative` | `ArmorClass`, `Initiative` |
-| `saving_throw` (one ability or `all`) | `SavingThrows[].Bonus` |
-| `skill` (one key or `all`) | `Skills[].Bonus` |
-| `passive` (perception, investigation or insight) | `PassivePerception`, `PassiveInvestigation`, `PassiveInsight` |
-| `speed` (walk, fly, swim, climb or burrow) | `SpeedWalkFt` to `SpeedBurrowFt` |
-| `sense` (a key and `range_ft`) | `Senses[].RangeFt`: the sense is at that range or more with the item and absent without it |
-| `hint` | a `Hints` entry of the item with the read's target and mode (a `note` has no target) |
-| `resistance`, `condition_immunity` | `Content.Resistances`, `Content.ConditionImmunities` |
+| Read                                             | Taken from                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `armor_class`, `initiative`                      | `ArmorClass`, `Initiative`                                                                 |
+| `saving_throw` (one ability or `all`)            | `SavingThrows[].Bonus`                                                                     |
+| `skill` (one key or `all`)                       | `Skills[].Bonus`                                                                           |
+| `passive` (perception, investigation or insight) | `PassivePerception`, `PassiveInvestigation`, `PassiveInsight`                              |
+| `speed` (walk, fly, swim, climb or burrow)       | `SpeedWalkFt` to `SpeedBurrowFt`                                                           |
+| `sense` (a key and `range_ft`)                   | `Senses[].RangeFt`: the sense is at that range or more with the item and absent without it |
+| `hint`                                           | a `Hints` entry of the item with the read's target and mode (a `note` has no target)       |
+| `resistance`, `condition_immunity`               | `Content.Resistances`, `Content.ConditionImmunities`                                       |
 
 Without items, neither fixed character has a resistance, a condition immunity, a swim or climb speed, or darkvision.
 Nor has it an advantage hint on Stealth, Perception, Investigation or all saving throws.
@@ -112,20 +112,20 @@ The known spells keep their order: the Magical Secrets of a bard go to the off-l
 
 The test derives both sides with `rules.Derive` and reads these:
 
-| Read | Taken from |
-| --- | --- |
-| `armor_class`, `initiative`, `hit_points_max`, `hover` | `ArmorClass`, `Initiative`, `HitPointsMax`, `Hover` |
-| `ability_score`, `saving_throw`, `skill` | `Abilities[].Score`, `SavingThrows[].Bonus`, `Skills[].Bonus` (`all` names each one) |
-| `passive`, `speed`, `sense` | the passives, the speeds, `Senses[].RangeFt` (the largest) |
-| `weapon_attack`, `weapon_damage` | every weapon line of `Attacks`, `melee` or `ranged`: `AttackBonus`, `DamageDice.Bonus` |
-| `weapon`, `ammunition` | one weapon line by key: its bonus, dice, flat damage, versatile dice and damage type; `AmmunitionKey` |
-| `damage_reduction`, `resistance`, `condition_immunity` | `DamageReductions[].Amount` by source and nonmagical; `Content.Resistances`, `Content.ConditionImmunities` |
-| `hint`, `flag` | `Hints[]` by mode, target and source, a `bonus` one also by its value; `Flags` |
-| `spellcasting`, `spell`, `granted_spell` | `Spellcasting[]` by class; `Spells[]` and whether prepared; `GrantedSpells[]` |
-| `count_total` | `resource:<key>` (99 reads `unlimited`), `hit_dice:d<N>`, `spell_slots:<level>`, `pact_slots`, `pact_slot_level` |
-| `language`, `issue` | `Languages[]`, `Issues[]` by code |
-| `choice_offered` | `Content.Choices(b)`: a choice by its feature or its group's source, kind and picks |
-| `level_up` | `LevelUpOptions` toward the setup's `level_up_to`: `subclass_due`, `ability_score_improvement` |
+| Read                                                   | Taken from                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `armor_class`, `initiative`, `hit_points_max`, `hover` | `ArmorClass`, `Initiative`, `HitPointsMax`, `Hover`                                                              |
+| `ability_score`, `saving_throw`, `skill`               | `Abilities[].Score`, `SavingThrows[].Bonus`, `Skills[].Bonus` (`all` names each one)                             |
+| `passive`, `speed`, `sense`                            | the passives, the speeds, `Senses[].RangeFt` (the largest)                                                       |
+| `weapon_attack`, `weapon_damage`                       | every weapon line of `Attacks`, `melee` or `ranged`: `AttackBonus`, `DamageDice.Bonus`                           |
+| `weapon`, `ammunition`                                 | one weapon line by key: its bonus, dice, flat damage, versatile dice and damage type; `AmmunitionKey`            |
+| `damage_reduction`, `resistance`, `condition_immunity` | `DamageReductions[].Amount` by source and nonmagical; `Content.Resistances`, `Content.ConditionImmunities`       |
+| `hint`, `flag`                                         | `Hints[]` by mode, target and source, a `bonus` one also by its value; `Flags`                                   |
+| `spellcasting`, `spell`, `granted_spell`               | `Spellcasting[]` by class; `Spells[]` and whether prepared; `GrantedSpells[]`                                    |
+| `count_total`                                          | `resource:<key>` (99 reads `unlimited`), `hit_dice:d<N>`, `spell_slots:<level>`, `pact_slots`, `pact_slot_level` |
+| `language`, `issue`                                    | `Languages[]`, `Issues[]` by code                                                                                |
+| `choice_offered`                                       | `Content.Choices(b)`: a choice by its feature or its group's source, kind and picks                              |
+| `level_up`                                             | `LevelUpOptions` toward the setup's `level_up_to`: `subclass_due`, `ability_score_improvement`                   |
 
 An `expect` entry has one mode.
 `delta` is the case minus the contrast.
@@ -321,17 +321,17 @@ A self-test sets a state up, reads it back through the runner's own read code an
 Its comment names the engine test.
 Nine exist:
 
-| Self-test | Read it checks | Engine test it follows |
-| --- | --- | --- |
-| `TestPlayReadEffectsMatchesLastingEffectsTest` | `effects` | the rounds left of a lasting effect, and its replacement by the same spell |
-| `TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest` | `terrain`, `move_cost` | `TestCrawlingAddsToTheOtherExtras` |
-| `TestPlayReadZoneMatchesTheSpiritGuardiansTests` | `zone` | the Spirit Guardians zone tests |
-| `TestPlayReadDeathSavesMatchTheHealingSpellTest` | `death_saves`, `roll`, `state` | `TestHealingSpellRevivesAndResetsDeathSaves` |
-| `TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest` | `door`, `position`, `movement` | `TestMR010_AMoveOpensAClosedDoor` |
-| `TestPlayReadHiddenMatchesTheRevealHiderTest` | `hidden`, `roll` | the reveal-hider test |
-| `TestPlayReadDamageMatchesTheSmiteExtraDieTest` | `damage` | the Divine Smite extra die test |
-| `TestSheetReadSpellcastingMatchesTestDerive` | the sheet's `spellcasting` | `TestDerive` |
-| `TestSheetReadAmmunitionMatchesTheImprovisedMeleeLineTest` | the sheet's `ammunition` | `TestAnAmmunitionWeaponHasAnImprovisedMeleeLine` |
+| Self-test                                                   | Read it checks                 | Engine test it follows                                                     |
+| ----------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------- |
+| `TestPlayReadEffectsMatchesLastingEffectsTest`              | `effects`                      | the rounds left of a lasting effect, and its replacement by the same spell |
+| `TestPlayReadTerrainAndMoveCostMatchTheCrawlOverRubbleTest` | `terrain`, `move_cost`         | `TestCrawlingAddsToTheOtherExtras`                                         |
+| `TestPlayReadZoneMatchesTheSpiritGuardiansTests`            | `zone`                         | the Spirit Guardians zone tests                                            |
+| `TestPlayReadDeathSavesMatchTheHealingSpellTest`            | `death_saves`, `roll`, `state` | `TestHealingSpellRevivesAndResetsDeathSaves`                               |
+| `TestPlayReadDoorMatchesTheMoveThroughAClosedDoorTest`      | `door`, `position`, `movement` | `TestMR010_AMoveOpensAClosedDoor`                                          |
+| `TestPlayReadHiddenMatchesTheRevealHiderTest`               | `hidden`, `roll`               | the reveal-hider test                                                      |
+| `TestPlayReadDamageMatchesTheSmiteExtraDieTest`             | `damage`                       | the Divine Smite extra die test                                            |
+| `TestSheetReadSpellcastingMatchesTestDerive`                | the sheet's `spellcasting`     | `TestDerive`                                                               |
+| `TestSheetReadAmmunitionMatchesTheImprovisedMeleeLineTest`  | the sheet's `ammunition`       | `TestAnAmmunitionWeaponHasAnImprovisedMeleeLine`                           |
 
 The first seven (those that go through `selfRun`) also check the strict dice as a scenario does, and fail for a die the side lists and nothing rolls.
 The first seven are in `backend/internal/play/playselftest_test.go` and need the database.
@@ -564,7 +564,14 @@ It follows plain function calls of the same package, not method calls (names col
 The spec files are not isolated from one another, so the shared setup keeps tests independent of file order:
 
 - `web/src/test-setup.ts` undoes every `vi.stubGlobal` and restores real timers after each test, and gives each test fresh `scrollIntoView` and `window.scrollTo` mocks (jsdom has none).
-- `vi.useRealTimers` first advances a fake clock that fakes `setInterval` by one frame: jsdom runs its frame loop on the global `setInterval`, and a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
+- It also puts jsdom's own `window.matchMedia` back after each test, as a backstop: with `--coverage` it reaches only the first file of each worker, so a spec that stubs it undoes it itself.
+- `vi.useRealTimers` first advances a fake clock that fakes `setTimeout` frame by frame, until a frame asks jsdom for no other.
+- `vi.useFakeTimers` does the same before it replaces a fake clock that is already on.
+- A test whose every frame asks for the next one fails after 10 frames with "Every one of 10 frames asked jsdom for the next one": stop the animation before the test ends.
+- jsdom runs its frame loop on the global `setTimeout`, so a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
+- A frame is on the fake clock when a spec fakes `setTimeout`: the spec moves the clock by `1000 / 60 + 1` ms to let one go by.
+- `setPointerCapture` and `releasePointerCapture` are no-ops installed once per worker, because jsdom throws for any pointer but the mouse.
+- `matchMedia` answers for a 1024 px window, so `max-width: 1199.98px` is true and `max-width: 767.98px` is false.
 - `web/src/test-providers.ts` turns off the Material animations.
 - `fakeCombatClient({ rollAttack, ... })` (`web/src/app/core/combat/combat-client-testing.ts`) builds a `CombatClient` from the calls a spec answers, each placed in the part that owns it; `anyCallCombatClient` answers every call by name.
 - A spec settles a component with `settle(fixture)` or waits one turn with `nextTurn()` from `web/src/test-settle.ts`, never with its own `setTimeout` (ESLint fails a `setTimeout(` in a `*.spec.ts`): under a fake clock the turn advances that clock instead of waiting for a timer that would never fire.
@@ -632,9 +639,13 @@ A click in that gap acts on the old screen.
 So a spec waits until the page shows the change before its next page action:
 
 ```ts
-const enc = await combatRPC(m, 'EndTurn', { campaignId, encounterId, expectedCombatantId });
+const enc = await combatRPC(m, "EndTurn", {
+  campaignId,
+  encounterId,
+  expectedCombatantId,
+});
 await waitForEncounterRevision(m, enc);
-await m.getByRole('button', { name: 'Próximo turno' }).click();
+await m.getByRole("button", { name: "Próximo turno" }).click();
 ```
 
 - `waitForEncounterRevision(pages, encounter)` is in `e2e/tests/revision-support.ts`.

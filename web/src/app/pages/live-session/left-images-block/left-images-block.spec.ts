@@ -15,16 +15,16 @@ const tower: ShownImageVm = {
 const hall: ShownImageVm = { ...tower, id: 'img-3', name: 'O porão', url: '/images/img-3' };
 
 describe('LeftImagesBlock (C5-02, C6-08)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
   const asPhone = (matches: boolean) => {
-    window.matchMedia = (() => ({
+    vi.stubGlobal('matchMedia', () => ({
       matches,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
+    }));
   };
-  afterEach(() => {
-    delete (window as unknown as Record<string, unknown>)['matchMedia'];
-  });
 
   function mount(images: readonly ShownImageVm[], phone: boolean, embedded = false) {
     asPhone(phone);
