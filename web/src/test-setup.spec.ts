@@ -45,8 +45,19 @@ describe('the global test setup', () => {
     field.remove();
   });
 
+  // Same set-up step, with a clock that fakes only the timeout pair: jsdom's frame is a setTimeout, so it is on this clock.
+  it('lets a test fake only setTimeout and start a frame', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    field.style.color = 'red';
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('gives the next test a requestAnimationFrame that still fires', async () => {
-    // A frame that never comes means jsdom kept the fake clock's interval handle.
+    // A frame that never comes means jsdom kept the fake clock's timeout handle.
     const frame = await new Promise<boolean>((resolve) =>
       requestAnimationFrame(() => resolve(true)),
     );

@@ -564,7 +564,11 @@ It follows plain function calls of the same package, not method calls (names col
 The spec files are not isolated from one another, so the shared setup keeps tests independent of file order:
 
 - `web/src/test-setup.ts` undoes every `vi.stubGlobal` and restores real timers after each test, and gives each test fresh `scrollIntoView` and `window.scrollTo` mocks (jsdom has none).
-- `vi.useRealTimers` first advances a fake clock that fakes `setInterval` by one frame: jsdom runs its frame loop on the global `setInterval`, and a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
+- `vi.useRealTimers` first advances a fake clock that fakes `setTimeout` by one frame.
+- jsdom runs its frame loop on the global `setTimeout`, so a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
+- A frame is on the fake clock when a spec fakes `setTimeout`: the spec moves the clock by `1000 / 60 + 1` ms to let one go by.
+- `setPointerCapture` and `releasePointerCapture` are per-test mocks, because jsdom throws for any pointer but the mouse.
+- `matchMedia` answers for a 1024 px window, so `max-width: 1199.98px` is true and `max-width: 767.98px` is false.
 - `web/src/test-providers.ts` turns off the Material animations.
 - `fakeCombatClient({ rollAttack, ... })` (`web/src/app/core/combat/combat-client-testing.ts`) builds a `CombatClient` from the calls a spec answers, each placed in the part that owns it; `anyCallCombatClient` answers every call by name.
 - A spec settles a component with `settle(fixture)` or waits one turn with `nextTurn()` from `web/src/test-settle.ts`, never with its own `setTimeout` (ESLint fails a `setTimeout(` in a `*.spec.ts`): under a fake clock the turn advances that clock instead of waiting for a timer that would never fire.
