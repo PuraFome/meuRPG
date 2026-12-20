@@ -30,6 +30,7 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
 // Started on a fake clock, its handle outlives that clock, and no later requestAnimationFrame in the worker fires.
 // So `vi.useRealTimers` first advances a clock that fakes setTimeout one frame at a time, until a frame goes by in which
 // nothing asked jsdom for another: a frame can change the page, and the change asks for the next one.
+// It watches jsdom's `_renderingScheduler`, which is private jsdom API: test-setup.spec.ts fails if a jsdom release drops it.
 // Wrapping the function covers a spec's own afterEach as well as the one below.
 const FRAME_MS = 1000 / 60 + 1;
 const MAX_FRAMES = 10;

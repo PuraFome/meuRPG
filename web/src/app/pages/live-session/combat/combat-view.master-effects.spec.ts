@@ -30,7 +30,7 @@ async function settle(fixture: { detectChanges: () => void; whenStable: () => Pr
   fixture.detectChanges();
 }
 
-/** A phone: no `min-width` query matches (jsdom answers for a 1024px window, which would draw the laptop's combat bar). */
+/** A phone: no `min-width` query matches (jsdom answers for a 1024px window, which would draw the laptop layout, without the "Mais" row). */
 function onPhone() {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: !query.includes('min-width'),

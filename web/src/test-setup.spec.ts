@@ -22,6 +22,14 @@ describe('the global test setup', () => {
     expect(window.matchMedia).toBe(original);
   });
 
+  // The setup finishes jsdom's frames through this private scheduler; without it a fake clock could leave a frame behind.
+  it("finds jsdom's rendering scheduler, which the setup watches before the real clock comes back", () => {
+    const view = document.defaultView as unknown as { _renderingScheduler?: object };
+    expect(view._renderingScheduler).toEqual(
+      expect.objectContaining({ requestFrame: expect.any(Function) }),
+    );
+  });
+
   it('gives every test a scrollIntoView, which jsdom lacks and components call', () => {
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();
   });
