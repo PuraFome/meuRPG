@@ -7,7 +7,9 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
  * The Angular unit-test builder runs Vitest without isolation between spec files (`isolate: false`), so a global that one
  * file stubs (`vi.stubGlobal('matchMedia', …)`) stays in place for the next file the same worker runs: a test that passes
  * alone fails after another one, depending on which files share a worker. Every test ends with the stubbed globals
- * restored, so no spec depends on the order the files run in.
+ * restored, so no spec depends on the order the files run in. jsdom's own `window.matchMedia` is captured once per
+ * worker and put back after every test: a spec that assigns or deletes it (jsdom 31 defines it, as a 1024 px window)
+ * does not take it from the files that follow.
  *
  * jsdom has no `Element.prototype.scrollIntoView`, which components call (a question brought into view, the field a
  * refusal points at). Every test starts with a fresh no-op mock of it: a spec never depends on another file having
@@ -46,6 +48,12 @@ if (!scope[marker]) {
   };
 }
 
+// jsdom defines matchMedia on the window itself, so `delete window.matchMedia` removes it for the rest of the worker.
+const matchMediaMarker = Symbol.for('meurpg.test-setup.jsdom-match-media');
+const worker = globalThis as unknown as Record<symbol, typeof window.matchMedia | undefined>;
+worker[matchMediaMarker] ??= window.matchMedia;
+const jsdomMatchMedia = worker[matchMediaMarker];
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn();
@@ -56,6 +64,9 @@ beforeEach(() => {
 afterEach(() => {
   noShadowedScrollIntoView();
   vi.unstubAllGlobals();
+  if (jsdomMatchMedia && window.matchMedia !== jsdomMatchMedia) {
+    window.matchMedia = jsdomMatchMedia;
+  }
   // A fake clock one test turns on (vi.useFakeTimers) never reaches the next file either.
   vi.useRealTimers();
 });

@@ -13,6 +13,15 @@ describe('the global test setup', () => {
     expect(window.matchMedia).toBe(original);
   });
 
+  it('lets a test delete matchMedia, which jsdom defines on the window itself', () => {
+    delete (window as unknown as Record<string, unknown>)['matchMedia'];
+    expect(window.matchMedia).toBeUndefined();
+  });
+
+  it('gives the next test the matchMedia of jsdom back', () => {
+    expect(window.matchMedia).toBe(original);
+  });
+
   it('gives every test a scrollIntoView, which jsdom lacks and components call', () => {
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();
   });

@@ -564,6 +564,7 @@ It follows plain function calls of the same package, not method calls (names col
 The spec files are not isolated from one another, so the shared setup keeps tests independent of file order:
 
 - `web/src/test-setup.ts` undoes every `vi.stubGlobal` and restores real timers after each test, and gives each test fresh `scrollIntoView` and `window.scrollTo` mocks (jsdom has none).
+- It also puts jsdom's own `window.matchMedia` back after each test, so a spec that assigns or deletes it does not change the files that follow.
 - `vi.useRealTimers` first advances a fake clock that fakes `setTimeout` by one frame.
 - jsdom runs its frame loop on the global `setTimeout`, so a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
 - A frame is on the fake clock when a spec fakes `setTimeout`: the spec moves the clock by `1000 / 60 + 1` ms to let one go by.

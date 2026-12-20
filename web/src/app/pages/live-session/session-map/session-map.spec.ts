@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MapState, tokenKey } from '../../../core/maps/map-state';
 import { MapsClient } from '../../../core/maps/maps-client';
@@ -370,11 +370,11 @@ describe("SessionMap: the master's tool tabs (C6-05)", () => {
 
 describe('SessionMap, the player on a phone (C5-01)', () => {
   const asPhone = (matches: boolean) => {
-    window.matchMedia = (() => ({
+    vi.stubGlobal('matchMedia', () => ({
       matches,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
+    }));
   };
 
   async function mount(searchable: boolean) {
@@ -401,9 +401,6 @@ describe('SessionMap, the player on a phone (C5-01)', () => {
       ],
     }),
   );
-  afterEach(() => {
-    delete (window as unknown as Record<string, unknown>)['matchMedia'];
-  });
 
   it('is one row, "Mapa · Cripta do Corvo" with "Ver mapa" to the whole map, and no preview', async () => {
     asPhone(true);

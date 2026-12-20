@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ShownImageVm } from '../../../core/play/live-session.types';
 import { LeftImagesBlock } from './left-images-block';
@@ -16,15 +16,12 @@ const hall: ShownImageVm = { ...tower, id: 'img-3', name: 'O porão', url: '/ima
 
 describe('LeftImagesBlock (C5-02, C6-08)', () => {
   const asPhone = (matches: boolean) => {
-    window.matchMedia = (() => ({
+    vi.stubGlobal('matchMedia', () => ({
       matches,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
-    })) as unknown as typeof window.matchMedia;
+    }));
   };
-  afterEach(() => {
-    delete (window as unknown as Record<string, unknown>)['matchMedia'];
-  });
 
   function mount(images: readonly ShownImageVm[], phone: boolean, embedded = false) {
     asPhone(phone);

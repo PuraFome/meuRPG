@@ -130,6 +130,16 @@ function setup(
 }
 
 describe('MovePage', () => {
+  beforeEach(() => {
+    // A phone: jsdom answers for a 1024px window, where the page has its rail and the map fits the width.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  });
+
   it("draws the server's reach: one tinted square for each reachable one, the ring and the layers", () => {
     const { el } = setup();
     expect(el.querySelectorAll('.cm__cell').length).toBe(3);
