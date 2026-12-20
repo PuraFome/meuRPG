@@ -73,6 +73,19 @@ describe('the global test setup', () => {
     expect(frame).toBe(true);
   });
 
+  // A frame that changes the page asks jsdom for the next one, as a component's change detection does.
+  it('lets a test end on a fake setTimeout with a frame that asks for the next one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    requestAnimationFrame(() => requestAnimationFrame(() => undefined));
+  });
+
+  it('gives the next test a requestAnimationFrame that still fires after a chain of frames', async () => {
+    const frame = await new Promise<boolean>((resolve) =>
+      requestAnimationFrame(() => resolve(true)),
+    );
+    expect(frame).toBe(true);
+  });
+
   it('gives the next test a fresh one', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.calls).toHaveLength(0);
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();

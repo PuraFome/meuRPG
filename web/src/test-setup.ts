@@ -28,8 +28,56 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
  */
 // jsdom runs its rendering update (its focus fixup among it) on a global setTimeout, one frame after it is asked for.
 // Started on a fake clock, its handle outlives that clock, and no later requestAnimationFrame in the worker fires.
-// So `vi.useRealTimers` first advances a clock that fakes setTimeout by one frame: jsdom then finishes and clears it.
+// So `vi.useRealTimers` first advances a clock that fakes setTimeout one frame at a time, until a frame goes by in which
+// nothing asked jsdom for another: a frame can change the page, and the change asks for the next one.
 // Wrapping the function covers a spec's own afterEach as well as the one below.
+const FRAME_MS = 1000 / 60 + 1;
+const MAX_FRAMES = 10;
+
+interface RenderingScheduler {
+  requestFrame(document: unknown): void;
+  requestStyleUpdate(): void;
+}
+
+/** Advances the fake clock one frame, and says whether anything asked jsdom for a frame meanwhile. */
+function advanceOneFrame(scheduler: RenderingScheduler | undefined): boolean {
+  if (!scheduler) {
+    vi.advanceTimersByTime(FRAME_MS);
+    return false;
+  }
+  let asked = false;
+  const { requestFrame, requestStyleUpdate } = scheduler;
+  scheduler.requestFrame = (document) => {
+    asked = true;
+    requestFrame.call(scheduler, document);
+  };
+  scheduler.requestStyleUpdate = () => {
+    asked = true;
+    requestStyleUpdate.call(scheduler);
+  };
+  try {
+    vi.advanceTimersByTime(FRAME_MS);
+  } finally {
+    scheduler.requestFrame = requestFrame;
+    scheduler.requestStyleUpdate = requestStyleUpdate;
+  }
+  return asked;
+}
+
+function finishFrames(): void {
+  const view = document.defaultView as unknown as {
+    _renderingScheduler?: RenderingScheduler;
+  } | null;
+  const scheduler = view?._renderingScheduler;
+  for (let frame = 1; advanceOneFrame(scheduler); frame++) {
+    if (frame === MAX_FRAMES) {
+      throw new Error(
+        `Every one of ${MAX_FRAMES} frames asked jsdom for the next one: stop the animation before the test ends.`,
+      );
+    }
+  }
+}
+
 const marker = Symbol.for('meurpg.test-setup.frame-before-real-timers');
 const scope = globalThis as unknown as Record<symbol, true | undefined>;
 if (!scope[marker]) {
@@ -39,7 +87,7 @@ if (!scope[marker]) {
   vi.useRealTimers = () => {
     try {
       if (vi.isFakeTimers() && globalThis.setTimeout !== realSetTimeout) {
-        vi.advanceTimersByTime(1000 / 60 + 1);
+        finishFrames();
       }
     } finally {
       useRealTimers();
