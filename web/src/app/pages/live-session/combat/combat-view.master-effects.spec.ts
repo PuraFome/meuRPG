@@ -30,8 +30,19 @@ async function settle(fixture: { detectChanges: () => void; whenStable: () => Pr
   fixture.detectChanges();
 }
 
+/** A phone: no `min-width` query matches (jsdom answers for a 1024px window, which would draw the laptop's combat bar). */
+function onPhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: !query.includes('min-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 describe('the panel of effects in the combat page', () => {
   const list = vi.fn();
+  beforeEach(onPhone);
 
   function render(isMaster: boolean, status: EncounterStatus) {
     list.mockReset().mockResolvedValue(boardEffects());
