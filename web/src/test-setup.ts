@@ -28,10 +28,11 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
  */
 // jsdom runs its rendering update (its focus fixup among it) on a global setTimeout, one frame after it is asked for.
 // Started on a fake clock, its handle outlives that clock, and no later requestAnimationFrame in the worker fires.
-// So `vi.useRealTimers` first advances a clock that fakes setTimeout one frame at a time, until a frame goes by in which
-// nothing asked jsdom for another: a frame can change the page, and the change asks for the next one.
+// So before a clock that fakes setTimeout goes away, the setup advances it one frame at a time, until a frame goes by in
+// which nothing asked jsdom for another: a frame can change the page, and the change asks for the next one.
+// A clock goes away on `vi.useRealTimers`, and on `vi.useFakeTimers` while a fake clock is on (Vitest replaces it).
 // It watches jsdom's `_renderingScheduler`, which is private jsdom API: test-setup.spec.ts fails if a jsdom release drops it.
-// Wrapping the function covers a spec's own afterEach as well as the one below.
+// Wrapping both functions covers a spec's own calls as well as the afterEach below.
 const FRAME_MS = 1000 / 60 + 1;
 const MAX_FRAMES = 10;
 
@@ -84,14 +85,26 @@ const scope = globalThis as unknown as Record<symbol, true | undefined>;
 if (!scope[marker]) {
   scope[marker] = true;
   const realSetTimeout = globalThis.setTimeout;
+  const finishFramesOfAFakeTimeout = () => {
+    if (vi.isFakeTimers() && globalThis.setTimeout !== realSetTimeout) {
+      finishFrames();
+    }
+  };
   const useRealTimers = vi.useRealTimers.bind(vi);
   vi.useRealTimers = () => {
     try {
-      if (vi.isFakeTimers() && globalThis.setTimeout !== realSetTimeout) {
-        finishFrames();
-      }
+      finishFramesOfAFakeTimeout();
     } finally {
       useRealTimers();
+    }
+    return vi;
+  };
+  const useFakeTimers = vi.useFakeTimers.bind(vi);
+  vi.useFakeTimers = (config) => {
+    try {
+      finishFramesOfAFakeTimeout();
+    } finally {
+      useFakeTimers(config);
     }
     return vi;
   };

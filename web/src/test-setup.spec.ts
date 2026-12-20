@@ -94,6 +94,20 @@ describe('the global test setup', () => {
     expect(frame).toBe(true);
   });
 
+  // Vitest drops the first clock when a test fakes it again: the frames on it must finish first.
+  it('lets a test fake the clock again while a frame waits on the first one', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    requestAnimationFrame(() => undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  it('gives the next test a requestAnimationFrame that still fires after a clock faked twice', async () => {
+    const frame = await new Promise<boolean>((resolve) =>
+      requestAnimationFrame(() => resolve(true)),
+    );
+    expect(frame).toBe(true);
+  });
+
   it('gives the next test a fresh one', () => {
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.calls).toHaveLength(0);
     expect(() => document.createElement('div').scrollIntoView()).not.toThrow();

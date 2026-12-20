@@ -566,6 +566,7 @@ The spec files are not isolated from one another, so the shared setup keeps test
 - `web/src/test-setup.ts` undoes every `vi.stubGlobal` and restores real timers after each test, and gives each test fresh `scrollIntoView` and `window.scrollTo` mocks (jsdom has none).
 - It also puts jsdom's own `window.matchMedia` back after each test, so a spec that assigns or deletes it does not change the files that follow.
 - `vi.useRealTimers` first advances a fake clock that fakes `setTimeout` frame by frame, until a frame asks jsdom for no other.
+- `vi.useFakeTimers` does the same before it replaces a fake clock that is already on.
 - A test whose every frame asks for the next one fails after 10 frames with "Every one of 10 frames asked jsdom for the next one": stop the animation before the test ends.
 - jsdom runs its frame loop on the global `setTimeout`, so a handle left on a fake clock stops every later `requestAnimationFrame` in the worker.
 - A frame is on the fake clock when a spec fakes `setTimeout`: the spec moves the clock by `1000 / 60 + 1` ms to let one go by.
