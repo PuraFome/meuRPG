@@ -14,25 +14,29 @@ import { noShadowedScrollIntoView } from './test-setup-guard';
  * defined it first, and a mock one test changes never reaches the next. The same goes for `window.scrollTo`, which jsdom
  * only answers with a "Not implemented" line that buried the real output of a run.
  *
+ * jsdom has no touch screen and no pen: only the mouse pointer is active, so `setPointerCapture` and
+ * `releasePointerCapture` throw for the touch and pen pointers the specs dispatch. In a browser the pointer of a real
+ * event is always active. Every test starts with a fresh no-op mock of both, as for `scrollIntoView`.
+ *
  * With `--coverage` this file runs once per worker instead of once per spec file (measured on 07/10/2026: 9 runs for 381
  * files, so these hooks reached 358 of 4,757 tests), and `test-setup.spec.ts` fails. That is why CI decides with a plain
  * `npm test` and runs the coverage only for its report (see `.github/workflows/web.yml`).
  *
  * Going back to the real clock first lets jsdom finish a frame it started on a fake one (below).
  */
-// jsdom runs its rendering update (its focus fixup among it) on the global setInterval, once a frame.
+// jsdom runs its rendering update (its focus fixup among it) on a global setTimeout, one frame after it is asked for.
 // Started on a fake clock, its handle outlives that clock, and no later requestAnimationFrame in the worker fires.
-// So `vi.useRealTimers` first advances a clock that fakes setInterval by one frame: jsdom then finishes and clears it.
+// So `vi.useRealTimers` first advances a clock that fakes setTimeout by one frame: jsdom then finishes and clears it.
 // Wrapping the function covers a spec's own afterEach as well as the one below.
 const marker = Symbol.for('meurpg.test-setup.frame-before-real-timers');
 const scope = globalThis as unknown as Record<symbol, true | undefined>;
 if (!scope[marker]) {
   scope[marker] = true;
-  const realSetInterval = globalThis.setInterval;
+  const realSetTimeout = globalThis.setTimeout;
   const useRealTimers = vi.useRealTimers.bind(vi);
   vi.useRealTimers = () => {
     try {
-      if (vi.isFakeTimers() && globalThis.setInterval !== realSetInterval) {
+      if (vi.isFakeTimers() && globalThis.setTimeout !== realSetTimeout) {
         vi.advanceTimersByTime(1000 / 60 + 1);
       }
     } finally {
@@ -45,6 +49,8 @@ if (!scope[marker]) {
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   window.scrollTo = vi.fn();
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
 });
 
 afterEach(() => {
