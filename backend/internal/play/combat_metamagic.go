@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -33,8 +34,9 @@ const resMetamagic = "metamagic"
 type castMeta struct {
 	keys []string
 	cost int
-	// second is the target Twinned Spell adds; zero without it.
-	second playdb.Combatant
+	// second is the target Twinned Spell adds (zero without it); secondBeyond is the player's mark that it is beyond range (#1475).
+	second       playdb.Combatant
+	secondBeyond bool
 	// careful are the combatants that pass the saving throw on their own, heightened
 	// the one that has disadvantage on its first.
 	careful    map[string]bool
@@ -157,7 +159,7 @@ func (s *Service) checkSorceryPoints(ctx context.Context, c *combatTx, m authz.M
 	if err != nil {
 		return err
 	}
-	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); int(left) < meta.cost {
+	if left, _ := poolLeft(vitals, rules.SorceryPointsKey); !rules.CanSpend(int(left), meta.cost) {
 		return resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NOT_ENOUGH_POINTS, "there are not enough sorcery points",
 			func(b *playv1.ResourceBlocked) { b.Needed, b.Available = clamp32(meta.cost, 0, 1<<20), left })
 	}
@@ -205,7 +207,7 @@ func (m *castMeta) takeTwinned(ch *playv1.MetamagicChoice, v combatViewer, targs
 	if second.Defeated {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED, "a target is defeated")
 	}
-	m.second = second
+	m.second, m.secondBeyond = second, ch.GetBeyondReach()
 	return nil
 }
 
@@ -264,9 +266,7 @@ func (s *Service) checkMetaTargets(meta *castMeta, v combatViewer, terrain grid.
 	return nil
 }
 
-// metamagicOptionsOf lists, for each spell of the turn options, the Metamagic options
-// the caster knows and whether the spell takes them, at the spell's own level. Only a
-// player's character has them.
+// attachMetamagic lists, for each spell, the Metamagic options the caster knows and whether it takes them at its own level (only a player has them), and marks the Distant ones (markDistantSpells).
 func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who playdb.Combatant, opts *rulesv1.TurnOptions) error {
 	if who.Kind != kindPlayer || len(opts.GetSpells()) == 0 {
 		return nil
@@ -292,7 +292,20 @@ func (s *Service) attachMetamagic(ctx context.Context, reads *turnReads, who pla
 			})
 		}
 	}
-	return nil
+	return s.markDistantSpells(ctx, reads, sheet, opts)
+}
+
+// markDistantSpells works out which spells the caster can make Distant now, for the lists of targets.
+func (s *Service) markDistantSpells(ctx context.Context, reads *turnReads, sheet link.Sheet, opts *rulesv1.TurnOptions) error {
+	if !slices.Contains(sheet.Metamagic, rules.MetamagicDistant) {
+		return nil
+	}
+	vitals, err := reads.vitalsOf(ctx)
+	if err == nil {
+		left, _ := poolLeft(vitals, rules.SorceryPointsKey)
+		reads.distant = reach.DistantSpells(opts.GetSpells(), left)
+	}
+	return err
 }
 
 // sculptedOf checks the creatures a cast spares with Sculpt Spells (SRD 5.1, School of

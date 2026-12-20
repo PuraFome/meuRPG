@@ -9,6 +9,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -34,6 +35,8 @@ type spellTargetScene struct {
 	v       combatViewer
 	theatre bool
 	modes   turnModes
+	// distant are the spells the caster can make Distant now (reach.DistantSpells).
+	distant map[string]bool
 }
 
 // spellsToList are the spells the options list targets for: the ones that can be cast now, then the save
@@ -82,11 +85,12 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 		SpellKey: e.key, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
 		Placement: placementFor(sp, sc.theatre), AreaShape: areaShapeProto(sp, sc.theatre), AreaSizeFt: areaSizeFor(sp, sc.theatre),
 		AreaWidthFt: areaWidthFor(sp, sc.theatre), RangeFt: placedRangeFor(sp, sc.theatre),
-		MaxTargets: clamp32(maxTargetsOf(sp, e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,
+		MaxTargets: clamp32(sp.MaxTargetsAt(e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,
 		TargetsPerLevel: clamp32(sp.TargetPerLevel, 0, maxCombatants),
 	}
-	if reach := teleportReachFt[sp.Key]; reach > 0 && !sc.theatre {
-		st.TeleportRangeFt = clamp32(reach, 0, math.MaxInt32)
+	sc.markDistant(st, e.key, sp)
+	if tele := teleportReachFt[sp.Key]; tele > 0 && !sc.theatre {
+		st.TeleportRangeFt = clamp32(tele, 0, math.MaxInt32)
 	}
 	if sp.AttackType != "" { // a spell attack roll: the target's mode, as CastSpell settles it (SRD 5.1)
 		shape := shapeOfSpell(sp)
@@ -99,6 +103,16 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 	}
 	st.Darts = dartsOfSlots(sp, e.slots)
 	return st
+}
+
+// markDistant sets, for the targets of a spell, whether each is beyond the range Distant Spell doubles it to.
+func (sc *spellTargetScene) markDistant(st *playv1.SpellTargets, key string, sp link.Spell) {
+	d := reach.Doubled{Can: sc.distant[key], Slack: clamp32(sp.ListedSlackFt(), 0, math.MaxInt32)}
+	if d.Can {
+		sp = (&castMeta{distant: true}).apply(sp)
+	}
+	d.Limit, d.Limited = reachOf(sp)
+	reach.MarkTooFarDistant(st.Targets, sc.who.ID, d)
 }
 
 // dartsOfSlots lists the darts of each slot level a spell can be cast with, once for each level.
@@ -119,11 +133,11 @@ func dartsOfSlots(sp link.Spell, slots []*rulesv1.SlotChoice) []*playv1.DartsAtS
 // combat without a grid (theatre) there is no distance and nothing is too far: the
 // master judges the range (RN-25).
 func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.Combatant, v combatViewer, sp link.Spell, theatre bool) []*playv1.TargetInReach {
-	reach, limited := reachOf(sp)
+	limit, limited := reachOf(sp)
 	pool := coverPool(cs, v)
 	var out []*playv1.TargetInReach
 	for _, t := range cs {
-		if t.Defeated || !v.sees(t) || (selfOnly(sp) && t.ID != caster.ID) {
+		if t.Defeated || !v.sees(t) || (sp.SelfOnly() && t.ID != caster.ID) {
 			continue
 		}
 		cover := coverAgainst(terrain, caster, t, pool)
@@ -135,7 +149,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 		}
 		if dist, ok := distanceFt(caster, t); ok {
 			target.DistanceFt = &dist
-			target.TooFar = limited && t.ID != caster.ID && dist > reach+clamp32(sp.ListedSlackFt(), 0, math.MaxInt32)
+			target.TooFar = limited && t.ID != caster.ID && reach.Beyond(dist, limit, clamp32(sp.ListedSlackFt(), 0, math.MaxInt32))
 		} else if t.ID == caster.ID {
 			dist := int32(0)
 			target.DistanceFt = &dist

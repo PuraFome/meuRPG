@@ -14,6 +14,7 @@ import {
   ActionEconomy,
   MetamagicOptionSchema,
   SpellDetailsSchema,
+  SpellRangeKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -65,6 +66,8 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
     over: {
       points?: { left: number; total: number } | null;
       options?: CastSheetData['metamagic'];
+      /** A target between the range and the doubled range (120 ft, Hold Person at 60 ft) and one beyond both (130 ft). */
+      holdPerson?: boolean;
     } = {},
   ) {
     TestBed.resetTestingModule();
@@ -86,7 +89,16 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       targets: create(SpellTargetsSchema, {
         spellKey: 'spell:ray-of-frost',
         maxTargets: 1,
-        targets: [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)],
+        targets: over.holdPerson
+          ? [
+              create(TargetInReachSchema, { ...reach('g1', 'Goblin 1', 120), tooFar: true }),
+              create(TargetInReachSchema, {
+                ...reach('g2', 'Goblin 2', 130),
+                tooFar: true,
+                tooFarDistant: true,
+              }),
+            ]
+          : [reach('g1', 'Goblin 1', 20), reach('g2', 'Goblin 2', 25)],
       }),
       shieldFree: null,
       shieldName: '',
@@ -113,7 +125,15 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
         { provide: CombatClient, useValue: fakeCombatClient({ castSpell }) },
         {
           provide: SpellCatalog,
-          useValue: { details: () => Promise.resolve(create(SpellDetailsSchema, {})) },
+          useValue: {
+            details: () =>
+              Promise.resolve(
+                create(
+                  SpellDetailsSchema,
+                  over.holdPerson ? { range: { kind: SpellRangeKind.RANGED, distanceFt: 60 } } : {},
+                ),
+              ),
+          },
         },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close, disableClose: false } },
@@ -226,6 +246,29 @@ describe('CastSheet: Metamagic (PM-07c 11)', () => {
       },
     ]);
     expect(flat(el)).toContain('Magia Duplicada · gastou 1 ponto de feitiçaria (restam 4 de 5).');
+  });
+
+  it('lists the targets by the doubled range once Distant Spell is chosen (#1103)', async () => {
+    const { el, settle, check, pickRadio } = open({
+      holdPerson: true,
+      options: [option('feature:metamagic-distant-spell', 'Magia Distante', 1)],
+    });
+    await settle();
+    const targets = el.querySelector('app-cast-targets')!;
+    const radio = (label: string) =>
+      Array.from(targets.querySelectorAll<HTMLInputElement>('input[type=radio]')).find((x) =>
+        flat(x.closest('label')).includes(label),
+      )!;
+    expect(radio('Goblin 1').disabled).toBe(true);
+    expect(flat(radio('Goblin 1').closest('label'))).toContain('Longe demais: alcance de 18 m');
+    check('Magia Distante');
+    expect(radio('Goblin 1').disabled).toBe(false);
+    expect(radio('Goblin 2').disabled).toBe(true);
+    expect(flat(radio('Goblin 2').closest('label'))).toContain(
+      'Longe demais, mesmo com Magia Distante',
+    );
+    pickRadio(targets, 'Goblin 1');
+    expect(radio('Goblin 1').checked).toBe(true);
   });
 
   it('"Sem Metamagia" unmarks the option and the cast goes without it', async () => {

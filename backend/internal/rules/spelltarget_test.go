@@ -71,9 +71,12 @@ func TestEverySRDSpellHasATarget(t *testing.T) {
 			areas++
 		}
 	}
-	// 88 in the database, 7 of them not areas for us, 4 that the database lacks, and 5 that name their creatures.
-	if areas != 80 {
-		t.Errorf("%d SRD spells are areas, want 80", areas)
+	// 88 in the database, minus 7 that are not areas for us,
+	// plus 4 that the database lacks,
+	// minus 5 that name their creatures,
+	// minus Move Earth, which reaches no creature: 88 - 7 + 4 - 5 - 1 = 79.
+	if areas != 79 {
+		t.Errorf("%d SRD spells are areas, want 79", areas)
 	}
 }
 
@@ -135,7 +138,9 @@ func TestSpellTargetOverrides(t *testing.T) {
 	want(TargetNone, "spell:arcane-eye", "spell:magnificent-mansion", "spell:dancing-lights", "spell:druidcraft", "spell:fabricate",
 		"spell:light", "spell:major-image", "spell:minor-illusion", "spell:animate-objects", "spell:passwall", "spell:wall-of-force", "spell:wall-of-stone",
 		"spell:stone-shape", "spell:secret-chest", "spell:giant-insect", "spell:mage-hand", "spell:mending", "spell:prestidigitation", "spell:shillelagh",
-		"spell:thaumaturgy", "spell:faithful-hound")
+		"spell:thaumaturgy", "spell:faithful-hound", "spell:gate", "spell:demiplane", "spell:floating-disk", "spell:goodberry",
+		"spell:illusory-script", "spell:instant-summons", "spell:magic-mouth", "spell:move-earth", "spell:rope-trick", "spell:sending",
+		"spell:transport-via-plants")
 	want(TargetArea, "spell:flame-strike", "spell:forbiddance", "spell:mirage-arcane", "spell:teleportation-circle", "spell:guards-and-wards",
 		"spell:fire-storm", "spell:hypnotic-pattern", "spell:plant-growth", "spell:purify-food-and-drink", "spell:glyph-of-warding")
 	want(TargetCreatures, "spell:aid", "spell:bless", "spell:bane", "spell:mass-healing-word", "spell:prayer-of-healing", "spell:mass-suggestion",

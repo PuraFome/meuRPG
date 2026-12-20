@@ -246,6 +246,23 @@ describe('throwBackAttack', () => {
     expect(thrown?.targets.map((t) => t.combatantId)).toEqual(['g', 't']);
   });
 
+  it('leaves out the targets of a spell attack: its caster is listed there, a weapon never aims at itself', () => {
+    const w = window({ case: 'deflectThrow', value: { missileNamePt: 'Arco curto' } });
+    const options = turn(
+      {
+        attackTargets: [
+          { attackKey: 'spell:fire-bolt', targets: [inReach('monk'), inReach('g')] },
+          { attackKey: 'a', targets: [inReach('g')] },
+        ] as never,
+      },
+      [
+        { attack: { key: 'spell:fire-bolt', kind: AttackKind.SPELL } },
+        { attack: { key: 'a', kind: AttackKind.WEAPON } },
+      ] as never,
+    );
+    expect(throwBackAttack(w, options)?.targets.map((t) => t.combatantId)).toEqual(['g']);
+  });
+
   it('calls a missile with no name a "Projétil" and has no targets without options', () => {
     const w = window({ case: 'deflectThrow', value: { missileNamePt: '' } });
     const thrown = throwBackAttack(w, null);

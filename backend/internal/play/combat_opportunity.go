@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -62,20 +63,20 @@ type provoker struct {
 
 // meleeReachOf is how far a sheet's melee attacks reach: the largest of their reaches
 // (a sheet that gives none reaches 5 ft). An attack with a long range is a thrown
-// weapon, whose range is not a reach (`attackMeleeReach`).
+// weapon, whose range is not a reach (`reach.AttackMelee`).
 func meleeReachOf(sheet link.Sheet) int {
-	reach, found := meleeReachFt, false
+	ft, found := meleeReachFt, false
 	for _, a := range sheet.Attacks {
 		if !meleeAttack(a) {
 			continue
 		}
 		found = true
-		reach = max(reach, attackMeleeReach(a))
+		ft = max(ft, reach.AttackMelee(a))
 	}
 	if !found {
 		return 0
 	}
-	return reach
+	return ft
 }
 
 // meleeAttack says an attack can be an opportunity attack: a melee weapon, rolled

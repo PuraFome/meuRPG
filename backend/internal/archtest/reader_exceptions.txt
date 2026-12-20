@@ -7,7 +7,6 @@
 #   permanent: "# permanent: <reason>" is the reader's own function. It is still listed, so that a new place in it is noticed.
 # A line whose count no longer matches fails the test, new place or fewer: the count is part of the entry.
 internal/play/casting.go (*Service).checkCastTargets role 1
-internal/play/casting.go (*Service).checkOutsideCast role 1
 internal/play/casting.go (*Service).guardCast role 2
 internal/play/casting.go mayCastFor role 1
 internal/play/casting.go stageMapOf scene 1
@@ -339,6 +338,7 @@ internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: 
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).saveDCFor flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).sees flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).seesAtAction flag 1 # permanent: a combatViewer question

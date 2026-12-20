@@ -293,7 +293,8 @@ const (
 	CastingBlockedReason_CASTING_BLOCKED_REASON_CAST_NOT_GOING CastingBlockedReason = 5
 	// EndActiveSpell on a cast that is still being cast.
 	CastingBlockedReason_CASTING_BLOCKED_REASON_CAST_NOT_ACTIVE CastingBlockedReason = 6
-	// A target is beyond the spell's reach on the map (see missing_ft).
+	// A target is beyond the spell's reach on the map (see missing_ft), or the player marked it beyond reach where no map
+	// says how far it is (beyond_reach_ids; no missing_ft).
 	CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH CastingBlockedReason = 7
 	// as_ritual: the caster's class has no Ritual Casting that reaches the spell.
 	CastingBlockedReason_CASTING_BLOCKED_REASON_CLASS_CANNOT_RITUAL CastingBlockedReason = 8
@@ -434,7 +435,7 @@ type CastingBlocked struct {
 	Reason CastingBlockedReason   `protobuf:"varint,1,opt,name=reason,proto3,enum=meurpg.play.v1.CastingBlockedReason" json:"reason,omitempty"`
 	// For NO_SLOT: the lowest slot level that would do.
 	MinLevel int32 `protobuf:"varint,2,opt,name=min_level,json=minLevel,proto3" json:"min_level,omitempty"`
-	// For TARGET_OUT_OF_REACH: how many feet too far.
+	// For TARGET_OUT_OF_REACH: how many feet too far, where the map measured it; 0 for a refused mark.
 	MissingFt     int32 `protobuf:"varint,3,opt,name=missing_ft,json=missingFt,proto3" json:"missing_ft,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -533,8 +534,8 @@ type CastingSpell struct {
 	RangeKind string `protobuf:"bytes,19,opt,name=range_kind,json=rangeKind,proto3" json:"range_kind,omitempty"`
 	RangeFt   int32  `protobuf:"varint,20,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
 	// For each target the caller may pick: whether it is within the spell's reach and
-	// why not. Without a map the master judges the distance and every target is in range;
-	// a target the spell refuses (Mage Armor on a creature in armor) is out with its reason.
+	// why not. Without a map the server measures nothing and every target is in range
+	// here (the cast refuses a target the player marks beyond reach); a target the spell refuses (Mage Armor on a creature in armor) is out with its reason.
 	Reach []*CastingReach `protobuf:"bytes,21,rep,name=reach,proto3" json:"reach,omitempty"`
 	// Whether it brings creatures: cast it with `summon` (CharacterService.GetSummonOptions
 	// has the choices).
@@ -546,7 +547,11 @@ type CastingSpell struct {
 	// The dice a cast rolls at each level it can be cast at: the spell's own level to 9th, a cantrip's own only.
 	// A client reads the entry of the slot's level, else of the grant's `cast_level`, else of the spell's own.
 	// Empty when the cast rolls none.
-	DiceByLevel   []*CastingDice `protobuf:"bytes,23,rep,name=dice_by_level,json=diceByLevel,proto3" json:"dice_by_level,omitempty"`
+	DiceByLevel []*CastingDice `protobuf:"bytes,23,rep,name=dice_by_level,json=diceByLevel,proto3" json:"dice_by_level,omitempty"`
+	// Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
+	// spell attack). The cast sheet outside a fight reads it to hide the reach mark
+	// (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
+	AttackRoll    bool `protobuf:"varint,24,opt,name=attack_roll,json=attackRoll,proto3" json:"attack_roll,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -740,6 +745,13 @@ func (x *CastingSpell) GetDiceByLevel() []*CastingDice {
 		return x.DiceByLevel
 	}
 	return nil
+}
+
+func (x *CastingSpell) GetAttackRoll() bool {
+	if x != nil {
+		return x.AttackRoll
+	}
+	return false
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".
@@ -960,7 +972,7 @@ type CastingReach struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CharacterId string                 `protobuf:"bytes,1,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
 	InRange     bool                   `protobuf:"varint,2,opt,name=in_range,json=inRange,proto3" json:"in_range,omitempty"`
-	// Why not, in Portuguese ("Fora do alcance do toque (1,5 m)."); empty when it is.
+	// Why not, in Portuguese ("Fora do alcance do toque (1,5 m).", "Atrás de cobertura total."); empty when it is.
 	ReasonPt      string `protobuf:"bytes,3,opt,name=reason_pt,json=reasonPt,proto3" json:"reason_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1294,9 +1306,19 @@ type CastSpellOutsideCombatRequest struct {
 	// the grant's. With a `slot` it casts through the slot instead, which the grant must
 	// allow (also_with_slot) and which spends no use. A grant that is only for rituals
 	// takes `as_ritual`. Empty for a spell of the character's classes.
-	GrantedBy     string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	GrantedBy string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
+	// The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; for a ranged spell, more than its
+	// range). A cast outside a fight takes no Metamagic, so the range is never doubled. Read
+	// only when the distance is unknown: outside a fight, without both tokens on the session's map. Where the map has both
+	// tokens the measured distance decides and the mark is ignored. A player's spell without an attack roll at a marked target
+	// is refused with TARGET_OUT_OF_REACH (CastingBlocked, no missing_ft) and nothing is spent. The master is not refused, and a
+	// spell attack is not refused by it. A spell with an area ignores it (its range is measured to the point of origin; the
+	// CastingSpell does not say whether a spell has one, so the server decides and the sheet may still offer the mark). A Self
+	// range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
+	// For a spell whose other targets hang off the first (Chain Lightning) only the first target's mark holds. An id that is not in `target_ids` is `invalid_argument`.
+	BeyondReachIds []string `protobuf:"bytes,14,rep,name=beyond_reach_ids,json=beyondReachIds,proto3" json:"beyond_reach_ids,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CastSpellOutsideCombatRequest) Reset() {
@@ -1422,6 +1444,13 @@ func (x *CastSpellOutsideCombatRequest) GetGrantedBy() string {
 		return x.GrantedBy
 	}
 	return ""
+}
+
+func (x *CastSpellOutsideCombatRequest) GetBeyondReachIds() []string {
+	if x != nil {
+		return x.BeyondReachIds
+	}
+	return nil
 }
 
 type isCastSpellOutsideCombatRequest_Roll interface {
@@ -2467,7 +2496,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\x06reason\x18\x01 \x01(\x0e2$.meurpg.play.v1.CastingBlockedReasonR\x06reason\x12\x1b\n" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x12\x1d\n" +
 	"\n" +
-	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xc2\a\n" +
+	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xe3\a\n" +
 	"\fCastingSpell\x12,\n" +
 	"\x05spell\x18\x01 \x01(\v2\x16.meurpg.rules.v1.SpellR\x05spell\x12\x19\n" +
 	"\bcan_cast\x18\x02 \x01(\bR\acanCast\x12%\n" +
@@ -2496,7 +2525,9 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\x05reach\x18\x15 \x03(\v2\x1c.meurpg.play.v1.CastingReachR\x05reach\x12\x18\n" +
 	"\asummons\x18\x12 \x01(\bR\asummons\x124\n" +
 	"\x06grants\x18\x16 \x03(\v2\x1c.meurpg.play.v1.CastingGrantR\x06grants\x12?\n" +
-	"\rdice_by_level\x18\x17 \x03(\v2\x1b.meurpg.play.v1.CastingDiceR\vdiceByLevel\"7\n" +
+	"\rdice_by_level\x18\x17 \x03(\v2\x1b.meurpg.play.v1.CastingDiceR\vdiceByLevel\x12\x1f\n" +
+	"\vattack_roll\x18\x18 \x01(\bR\n" +
+	"attackRoll\"7\n" +
 	"\vCastingDice\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x12\n" +
 	"\x04dice\x18\x02 \x01(\tR\x04dice\"\xca\x03\n" +
@@ -2542,7 +2573,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"wild_shape\x18\x04 \x01(\bR\twildShape\x125\n" +
 	"\acasting\x18\x05 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\acasting\x12A\n" +
 	"\rconcentrating\x18\x06 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\rconcentrating\x120\n" +
-	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\xe0\x03\n" +
+	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\x8a\x04\n" +
 	"\x1dCastSpellOutsideCombatRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12.\n" +
@@ -2560,7 +2591,8 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\vability_key\x18\v \x01(\tR\n" +
 	"abilityKey\x12\x1d\n" +
 	"\n" +
-	"granted_by\x18\f \x01(\tR\tgrantedByB\x06\n" +
+	"granted_by\x18\f \x01(\tR\tgrantedBy\x12(\n" +
+	"\x10beyond_reach_ids\x18\x0e \x03(\tR\x0ebeyondReachIdsB\x06\n" +
 	"\x04roll\"\x80\x02\n" +
 	"\x1cConfirmCastTimePassedRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +

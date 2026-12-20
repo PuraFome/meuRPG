@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 )
 
 // Casting outside a combat (SRD 5.1, "Spellcasting"): rituals, spells that take
@@ -327,7 +328,7 @@ func (s *Service) CastSpellOutsideCombat(
 		return nil, err
 	}
 	var made castOutcome
-	res, err := s.write(ctx, combatWrite{
+	res, err := s.writeOutside(ctx, combatWrite{
 		m: m, key: key, hash: idem.Hash(req.Msg), kind: eventSpellCastOutside, altKind: eventSpellCastStarted,
 	}, func(c *combatTx) (any, error) {
 		made = castOutcome{}
@@ -429,14 +430,14 @@ func (s *Service) planOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return castPlan{}, err
 	}
-	plan.in, plan.rolled, plan.pick = in.roll, in.rolled, msg.GetSummon()
+	plan.in, plan.rolled, plan.pick, plan.beyond = in.roll, in.rolled, msg.GetSummon(), in.beyond
 	if plan.ability, err = s.abilityChoiceOf(ctx, c, in.spell, msg.GetAbilityKey()); err != nil {
 		return castPlan{}, err
 	}
 	return plan, s.checkOutsideCast(ctx, c, m, plan)
 }
 
-// checkOutsideCast checks the targets, the reach and, for a cast that takes effect at once, what
+// checkOutsideCast checks the targets, the reach, the cover and, for a cast that takes effect at once, what
 // the spell needs from the request.
 func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
 	if err := s.checkNotAHitSpell(ctx, c, plan); err != nil {
@@ -449,7 +450,7 @@ func (s *Service) checkOutsideCast(ctx context.Context, c *combatTx, m authz.Mem
 	if err := s.checkCastTargets(ctx, c, m, plan); err != nil {
 		return err
 	}
-	if err := s.checkReach(ctx, c, plan, m.Role == authz.RoleMaster); err != nil {
+	if err := s.checkOnMap(ctx, c, m, plan); err != nil {
 		return err
 	}
 	if long {
@@ -622,6 +623,8 @@ type castPlan struct {
 	// ability is the ability an Enhance Ability is cast for (ability_key).
 	ability string
 	row     playdb.SpellCast
+	// beyond marks, by position of g.targets, the targets the player says are beyond the spell's reach.
+	beyond reach.Marks
 }
 
 // planCast checks the spell and the slot against the caster's sheet: the spell is one
@@ -769,7 +772,7 @@ func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membe
 		if len(plan.g.targets) > 0 {
 			return badCast("a summoning spell takes no targets: the creatures appear next to the caster")
 		}
-	case selfOnly(sp):
+	case sp.SelfOnly():
 		if slices.ContainsFunc(plan.g.targets, func(t link.Character) bool { return t.ID != plan.g.caster.ID }) {
 			return badCast("this spell reaches the caster alone: leave the targets out")
 		}
@@ -777,7 +780,7 @@ func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membe
 		if !sp.Area && len(plan.g.targets) == 0 && plan.osp.Effect != link.EffectNarrated {
 			return badCast("this spell needs a target")
 		}
-		if limit := maxTargetsOf(sp, levelOf(plan)); limit > 0 && len(plan.g.targets) > limit && m.Role != authz.RoleMaster {
+		if limit := sp.MaxTargetsAt(levelOf(plan)); limit > 0 && len(plan.g.targets) > limit && m.Role != authz.RoleMaster {
 			return badCast(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
 		}
 	}
@@ -838,7 +841,7 @@ func rollsDice(osp link.OutsideSpell) bool {
 // outside a combat), and the caster for a spell that reaches only the caster.
 func (s *Service) effectTargets(plan castPlan) []link.Character {
 	targets := plan.g.targets
-	if len(targets) == 0 && selfOnly(plan.osp.Spell) {
+	if len(targets) == 0 && plan.osp.Spell.SelfOnly() {
 		targets = []link.Character{plan.g.caster}
 	}
 	return slices.DeleteFunc(slices.Clone(targets), func(t link.Character) bool { return !t.Player })
@@ -848,6 +851,7 @@ func (s *Service) effectTargets(plan castPlan) []link.Character {
 type castRequest struct {
 	casterID, spell string
 	targetIDs       []string
+	beyond          reach.Marks // the targets the player marks beyond reach (#1475)
 	ritual, rolled  bool
 	roll            rollInput
 	// grantedBy is the source of the granted_spell effect that casts the spell ("" for a spell
@@ -867,18 +871,14 @@ func readCastRequest(msg *playv1.CastSpellOutsideCombatRequest) (castRequest, er
 	if in.spell == "" || len(in.spell) > 100 {
 		return in, badCast("spell_key must name one of the caster's spells")
 	}
-	if len(msg.GetTargetIds()) > maxSpellTargets {
-		return in, badCast(fmt.Sprintf("target_ids must have at most %d entries", maxSpellTargets))
-	}
-	for i, raw := range msg.GetTargetIds() {
-		id, ok := uid.Canonical(raw)
-		if !ok {
-			return in, errCharacterNotFound()
-		}
-		if slices.Contains(in.targetIDs, id) {
-			return in, badCast(fmt.Sprintf("target_ids[%d] repeats a character", i))
-		}
-		in.targetIDs = append(in.targetIDs, id)
+	ids, marks, why := reach.ReadTargets(msg.GetTargetIds(), msg.GetBeyondReachIds(), maxSpellTargets, uid.Canonical)
+	switch why {
+	case "":
+		in.targetIDs, in.beyond = ids, marks
+	case reach.NotFound:
+		return in, errCharacterNotFound()
+	default:
+		return in, badCast(why)
 	}
 	var inApp *bool
 	var typed *int32

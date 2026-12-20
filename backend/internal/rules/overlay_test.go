@@ -1366,6 +1366,6 @@ func TestReactionSpellKeepsItsTrigger(t *testing.T) {
 		t.Errorf("entry casting time = %+v", e.CastingTime)
 	}
 	if self := (SpellTarget{Kind: TargetSelf}); self.MaxTargets(1, 1) != 0 {
-		t.Error("a self spell takes 0 targets, as play's maxTargetsOf says")
+		t.Error("a self spell takes 0 targets, as link.Spell.MaxTargetsAt says")
 	}
 }

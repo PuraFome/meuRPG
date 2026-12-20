@@ -2,10 +2,10 @@ package play
 
 import (
 	"context"
-	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mount"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -13,9 +13,6 @@ import (
 // Dash, Disengage and Dodge actions. Every action of the combat goes through mustActNow, which refuses the others; TakeAction knows the
 // action it is asked for and lets the three through. A reaction is not an action: it stays free (mustReactNow does not ask). The movement
 // is the mount's own, on its own counter. An independent mount, or a controlled one with no rider, acts as any creature does.
-
-// mountLimitText is the reason the options give for an action of a mount that carries a rider.
-const mountLimitText = "A montaria que leva alguém só pode usar Disparada, Desengajar ou Esquivar."
 
 // mountActionAllowed says the action is one a controlled mount that carries a rider takes.
 func mountActionAllowed(key string) bool {
@@ -76,60 +73,17 @@ func mountLimit(cs []playdb.Combatant, who playdb.Combatant, key string) error {
 		func(b *playv1.EncounterBlocked) { b.CombatantIds = []string{who.ID} })
 }
 
-// limitForDriver is limitMountOptions for the player who directs the mount without owning it: only the three actions and the economy.
-func limitForDriver(res *playv1.GetTurnOptionsResponse, o *rulesv1.TurnOptions, keep func(*rulesv1.ActionOption) bool, riderDown bool) {
-	o.Attacks, o.Spells, o.FeatureActions = nil, nil, nil
-	o.StandardActions = slices.DeleteFunc(o.StandardActions, func(a *rulesv1.ActionOption) bool { return !keep(a) })
-	res.AttackTargets, res.SpellTargets, res.ResourceTargets, res.FeatureTargets = nil, nil, nil, nil
-	res.ContestAttackOptions, res.ManeuverDice, res.ExtraAction = nil, nil, nil
-	// What is left is the mount's economy and the three actions: the dice of its pending damage, the rolls of its contests, its notes and
-	// its jumps are the master's (RN-20).
-	res.PendingDamages, res.ContestState, res.EffectNotes, o.Jumps = nil, nil, nil, nil
-	if riderDown {
-		for _, a := range o.GetStandardActions() {
-			a.Enabled, a.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMBATANT_DOWN}
-		}
-	}
-}
-
-// limitMountOptions shows the turn options of a mount that carries a rider as it takes them: Dash, Disengage and Dodge stay as they were,
-// and every other row is disabled with the words that say why (the three too, for a rider that is down, to its player). The player who directs the mount without owning it (the rider's, for a
-// creature of the master's) reads the three actions and the mount's economy, and nothing else: the rest of an NPC's stat block is not
-// theirs to read (RN-20).
+// limitMountOptions shows the turn options of a mount that carries a rider as it takes them (mount.Limit), and to the player who
+// directs it without owning it the three actions and its economy alone (mount.ForDriver; RN-20).
 func limitMountOptions(res *playv1.GetTurnOptionsResponse, cs []playdb.Combatant, v combatViewer, who playdb.Combatant, riderDown bool) {
 	o := res.GetOptions()
 	if o == nil || !carriesRider(cs, who) {
 		return
 	}
-	no := func() *rulesv1.DisabledReason {
-		return &rulesv1.DisabledReason{TextPt: mountLimitText, TextMasterPt: mountLimitText}
-	}
 	keep := func(a *rulesv1.ActionOption) bool { return mountActionAllowed(a.GetAction().GetKey()) }
 	if !v.master && !v.owns(who) {
-		limitForDriver(res, o, keep, riderDown)
+		mount.ForDriver(res, o, keep, riderDown)
 		return
 	}
-	for _, a := range o.GetAttacks() {
-		a.Enabled, a.Reason = false, no()
-	}
-	for _, sp := range o.GetSpells() {
-		sp.Enabled, sp.Reason = false, no()
-	}
-	for _, a := range slices.Concat(o.GetStandardActions(), o.GetFeatureActions()) {
-		switch {
-		case !keep(a):
-			a.Enabled, a.Reason = false, no()
-		case riderDown: // the rider directs the three actions, and it is down
-			a.Enabled, a.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMBATANT_DOWN}
-		}
-	}
-	for _, co := range res.GetContestAttackOptions() {
-		co.Enabled, co.Reason = false, no()
-	}
-	for _, a := range res.GetContestState().GetHideActions() {
-		a.Enabled, a.Reason = false, no()
-	}
-	if h := res.GetContestState().GetHelpAction(); h != nil {
-		h.Enabled, h.Reason = false, no()
-	}
+	mount.Limit(res, o, keep, riderDown)
 }

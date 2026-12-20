@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -131,7 +132,7 @@ func (s attackShape) physical() bool { return combat.ArmorSpoilsAbility(s.Abilit
 func shapeOfAttack(a link.Attack) attackShape {
 	shape := attackShape{
 		Melee: a.Melee, Weapon: a.Weapon || (!a.Spell && !a.Save), UsesStrength: a.Ability == "str", Ability: a.Ability,
-		RangeFt: a.RangeFt, LongRangeFt: a.LongRangeFt, MeleeReachFt: attackMeleeReach(a),
+		RangeFt: a.RangeFt, LongRangeFt: a.LongRangeFt, MeleeReachFt: reach.AttackMelee(a),
 	}
 	switch {
 	case a.Spell:

@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/aid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -17,36 +18,6 @@ import (
 // one (maxHPTargets, takeBackMaxHP) share this arithmetic and the two functions that move a
 // character's bonus (raiseCharacterMaxHP, lowerCharacterAid), so one place owns "raise the
 // maximum" and "take it back".
-
-// aidRaise is what a new Aid does to a target that already has bonusBefore from an
-// earlier one: casts of the same spell do not combine, the stronger bonus applies, and
-// the maximum (and the current hit points) rise by the difference.
-func aidRaise(bonusBefore, amount int32) (stronger, rose int32) {
-	stronger = max(bonusBefore, amount)
-	return stronger, stronger - bonusBefore
-}
-
-// aidEnd is the hit points and the maximum of a target whose bonus ends: the maximum
-// falls back (never below 1) and the current hit points lose only what is above it,
-// never the last one of a target that still has some.
-func aidEnd(hp, maxBefore, bonus int32) (hpAfter, maxAfter int32) {
-	maxAfter = max(maxBefore-bonus, 1)
-	hpAfter = hp
-	if hp > 0 {
-		hpAfter = max(min(hp, maxAfter), 1)
-	}
-	return hpAfter, maxAfter
-}
-
-// aidLeft is the bonus a target keeps when one Aid ends: the strongest bonus of the
-// other Aids still on it (0 for none), never more than the bonus it has.
-func aidLeft(bonus int32, others []int32) int32 {
-	left := int32(0)
-	for _, o := range others {
-		left = max(left, o)
-	}
-	return min(bonus, left)
-}
 
 // aidTargetsOf lists the targets a cast raised the maximum of.
 func aidTargetsOf(r playdb.SpellCast) []castTarget {
@@ -111,7 +82,7 @@ func (s *Service) takeBackMaxHP(ctx context.Context, c *combatTx, r playdb.Spell
 		if err != nil {
 			return nil, err
 		}
-		_, after, err := s.lowerCharacterAid(ctx, c, t.ID, aidLeft(now.GetHitPointsMaxBonus(), others))
+		_, after, err := s.lowerCharacterAid(ctx, c, t.ID, aid.Left(now.GetHitPointsMaxBonus(), others))
 		if err != nil {
 			return nil, err
 		}

@@ -50,6 +50,8 @@ Before a revision gets traffic, `migrate up` runs every campaign's entries throu
 Read that log after a change to `effects/`, and fix or archive the entries it names.
 
 - **Effect types are closed**, and loading refuses everything else. The effect types, modifier targets, modes, senses and handlers are the `effectTypes` and neighbouring lists in `backend/internal/rules/effects.go`; the limits are the constants below them. Content can only name a handler; it never brings code.
+- **`range.spell.<spell>`** sets or changes the range in feet of one spell that needs an attack roll (Eldritch Spear sets Eldritch Blast to 300 ft).
+  Loading refuses a spell that does not exist and a `set` of 0 or less.
 - **Formulas** use only `level()`, `classLevel("wizard")`, `mod("int")`, `score("int")`, `prof()`, `armor()`, `shield()`, `floor`, `ceil`, `min` and `max`, and, in a condition of table content, `active("name")` (`backend/internal/rules/formula`). `FuzzCompileFormula` guards the compiler.
 - **Resources** recharge as `short_rest`, `long_rest`, `dawn`, `none`, `initiative`, `restore_one_on_short_rest` or `restore_one_on_long_rest`, and may carry `recharge_if` (a Bool formula) and `recharge_then` together, to recharge differently from a level on. A `modifier` on a score (`score.str`...) is an `add` with a `cap` from 20 to 30. `save.all` is a modifier target.
 - **`replaces`**, on a higher tier of a scaling feature (Channel Divinity twice between rests, Extra Attack 2, the Bardic Inspiration die...), names the lower tier's feature key: the sheet lists only the newest tier, while the lower one's effects still count. It takes that key and nothing else.

@@ -188,7 +188,7 @@ func (t SpellTarget) CasterOnly() bool { return t.Kind == TargetSelf || t.Kind =
 
 // MaxTargets is the most creatures the spell takes when cast with a slot of
 // slotLevel (spellLevel is the spell's own level), or 0 for any number (see
-// AnyNumber) and for a spell that only affects the caster: play's maxTargetsOf
+// AnyNumber) and for a spell that only affects the caster: link.Spell.MaxTargetsAt
 // answers 0 for a self-only spell, because the caster is not a target the player
 // picks.
 func (t SpellTarget) MaxTargets(slotLevel, spellLevel int) int {

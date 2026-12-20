@@ -8,12 +8,12 @@ import {
   type SpellDetails,
   SpellAttackType,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { metersFixed, metersText } from '../units';
+import { metersText } from '../units';
 import { joinDots, tight } from '../format/text';
 import { circleLabel } from './combat-options';
 import { listing } from './cover';
 import { hpSpellKind } from './hp-effects';
-import { stateWord } from './combat-view';
+import { targetSubParts } from './state-word';
 import type { SpellKind } from './cast-flow-text';
 
 /**
@@ -287,45 +287,46 @@ export interface CastTargetRow {
 }
 
 /** The rows of the target step. `reach` is "Longe demais: alcance de 36 m"
- * for a target the spell cannot reach. */
+ * for a target the spell cannot reach; with Distant Spell chosen (`distant`) the server's `tooFarDistant` decides and the
+ * row has no range of its own: "Longe demais, mesmo com Magia Distante". */
 export function castTargetRows(
   targets: readonly TargetInReach[],
   casterId: string,
   reachFt: number | null,
+  distant = false,
 ): CastTargetRow[] {
   return targets.flatMap((t) => {
     const cover = listing(t);
     if (cover.kind === 'left-out') {
       return [];
     }
-    const parts: string[] = [];
-    if (t.combatantId === casterId) {
-      parts.push('você');
-    } else {
-      const word = stateWord(t.state, t.label);
-      if (word) {
-        parts.push(word);
-      }
-      if (t.distanceFt !== undefined) {
-        parts.push(`a ${metersFixed(t.distanceFt)}`);
-      }
-    }
     return [
       {
         id: t.combatantId,
-        label: t.combatantId === casterId ? `${t.label} (você)` : t.label,
-        sub: tight(joinDots(parts)),
+        label: t.label,
+        sub: tight(joinDots(targetSubParts(t, casterId, true))),
         blocked:
           cover.kind === 'blocked'
             ? cover.text
-            : t.tooFar
-              ? tight(reachFt ? `Longe demais: alcance de ${metersText(reachFt)}` : 'Longe demais')
+            : (distant ? t.tooFarDistant : t.tooFar)
+              ? tight(tooFarText(reachFt, distant))
               : '',
         cover: cover.kind === 'listed' ? cover.text : '',
         coverMark: cover.kind === 'listed' ? cover.mark : null,
       },
     ];
   });
+}
+
+/** Why a target is too far: the reach in meters, or with Distant Spell, that even it does not reach. */
+function tooFarText(reachFt: number | null, distant: boolean): string {
+  if (distant) {
+    return 'Longe demais, mesmo com Magia Distante';
+  }
+  if (!reachFt) {
+    return 'Longe demais';
+  }
+  return `Longe demais: alcance de ${metersText(reachFt)}`;
 }
 
 /** Whether choosing `id` is allowed on top of the ones already chosen. */

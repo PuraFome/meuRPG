@@ -9,6 +9,7 @@ import {
   ActionEconomy,
   type MetamagicOption,
   type SpellDetails,
+  SpellTargetKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
@@ -148,6 +149,12 @@ export function castNotes(
   return out;
 }
 
+/** The rows the result lists: a plain spell with no creature to target (Gate, Demiplane) lists none, the caster the server
+ * names is not its target. */
+export function resultRowsOf<R>(rows: R[], details: SpellDetails | null, plain: boolean): R[] {
+  return plain && details?.target?.kind === SpellTargetKind.NONE ? [] : rows;
+}
+
 /** The spell is plain: nothing to roll, hit or save. */
 export function isPlainCast(c: SpellCast | null, kind: SpellKind): boolean {
   return (
@@ -242,11 +249,16 @@ export function castTargetsOf(
   rule: TargetRule,
   dartTargets: () => { combatantId: string; darts: number }[],
   chosen: readonly string[],
-): { combatantId: string; darts: number }[] {
+  beyond: readonly string[] = [],
+): { combatantId: string; darts: number; beyondReach?: boolean }[] {
   if (placedArea || rule.kind === 'none') {
     return [];
   }
   return rule.kind === 'darts'
-    ? dartTargets()
-    : chosen.map((combatantId) => ({ combatantId, darts: 0 }));
+    ? dartTargets().map((t) => (beyond.includes(t.combatantId) ? { ...t, beyondReach: true } : t))
+    : chosen.map((combatantId) => ({
+        combatantId,
+        darts: 0,
+        ...(beyond.includes(combatantId) ? { beyondReach: true } : {}),
+      }));
 }

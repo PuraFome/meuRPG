@@ -10,6 +10,8 @@ import {
   TWINNED_KEY,
 } from '../../../../core/resources/metamagic';
 import { type Pool } from '../../../../core/resources/pools';
+import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
+import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { type PickRow, ResourcePick } from '../resource-pick/resource-pick';
 
 let nextId = 0;
@@ -25,7 +27,7 @@ let nextId = 0;
 @Component({
   selector: 'app-metamagic-picker',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, ResourcePick],
+  imports: [ChoiceRow, MatIconModule, ResourcePick],
   template: `
     <section class="mm" [attr.aria-labelledby]="id + '-t'">
       <h3 class="mm__title" [id]="id + '-t'">
@@ -71,6 +73,15 @@ let nextId = 0;
           empty="Não há outro alvo no alcance."
           (pick)="picked.emit({ ...picks(), twinned: $event })"
         />
+        @if (reachAsk() && reachRows().has(picks().twinned)) {
+          <app-choice-row
+            class="reach"
+            [label]="reachLabel(secondName())"
+            [choices]="reachChoices()"
+            [value]="beyond().includes(picks().twinned)"
+            (valueChange)="mark.emit({ id: picks().twinned, beyond: $event })"
+          />
+        }
       }
       @if (has(carefulKey)) {
         <fieldset class="careful">
@@ -110,6 +121,10 @@ let nextId = 0;
       display: flex;
       flex-direction: column;
       gap: var(--mr-space-2);
+    }
+
+    .reach {
+      margin: -4px 0 0 12px;
     }
 
     .mm__title {
@@ -260,7 +275,14 @@ export class MetamagicPicker {
   /** The targets already chosen for the spell, for Heightened Spell's target. */
   readonly targetIds = input<readonly string[]>([]);
   readonly line = input('');
+  /** #1475: without a map, the second target of Twinned Spell gets the same mark as the first: is it beyond the spell's reach? */
+  readonly reachAsk = input<ReachAsk>(null);
+  /** The targets that get the mark. */
+  readonly reachRows = input<ReadonlySet<string>>(new Set());
+  /** The targets marked beyond reach. */
+  readonly beyond = input<readonly string[]>([]);
 
+  readonly mark = output<{ id: string; beyond: boolean }>();
   readonly flip = output<string>();
   readonly picked = output<MetamagicPicks>();
 
@@ -268,6 +290,11 @@ export class MetamagicPicker {
   protected readonly twinnedKey = TWINNED_KEY;
   protected readonly carefulKey = CAREFUL_KEY;
   protected readonly heightenedKey = HEIGHTENED_KEY;
+  protected readonly reachLabel = reachLabel;
+  protected readonly reachChoices = computed(() => reachChoices(this.reachAsk() ?? 'ranged'));
+  protected readonly secondName = computed(
+    () => this.candidates().find((t) => t.id === this.picks().twinned)?.label ?? '',
+  );
 
   protected has(key: string): boolean {
     return this.rows().some((r) => r.key === key && r.checked);

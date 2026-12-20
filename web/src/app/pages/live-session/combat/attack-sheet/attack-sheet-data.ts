@@ -166,10 +166,18 @@ export function attackAriaLabel(attack: Attack, asReaction: boolean, creature?: 
     : `Atacar com ${name}${creature ? `: ${creature.label}` : ''}`;
 }
 
-/** The monk's targets for the throw-back: the ones any attack of the options lists, once each. */
+/** The monk's targets for the throw-back: the ones any weapon attack of the options lists, once each (a spell attack lists its caster, a weapon never). */
 function throwBackTargets(options: GetTurnOptionsResponse | null | undefined): TargetInReach[] {
   const seen = new Map<string, TargetInReach>();
+  const spellKeys = new Set(
+    (options?.options?.attacks ?? [])
+      .filter((a) => a.attack?.kind === AttackKind.SPELL)
+      .map((a) => a.attack?.key),
+  );
   for (const list of options?.attackTargets ?? []) {
+    if (spellKeys.has(list.attackKey)) {
+      continue;
+    }
     for (const t of list.targets) {
       if (!seen.has(t.combatantId)) {
         seen.set(t.combatantId, t);

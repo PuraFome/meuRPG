@@ -116,7 +116,9 @@ service CombatService {
   // revealed to the players, as PlayService.SetCurrentMap does) and must
   // have the grid instead. THEATRE is the fight without a map, the "teatro da
   // mente": it needs no map, no combatant ever has a square, the server never
-  // checks a player's reach, range or distance (the master judges), and there is
+  // measures a player's reach, range or distance (the master judges; a player's
+  // spell without an attack roll at a target the player marks beyond its range is
+  // refused, SpellTarget.beyond_reach), and there is
   // no fog, no trap, no door and no placement of summoned creatures. Movement is
   // spent by number (SpendMovement) and the opportunity attack is offered by the
   // master (OfferOpportunity). Left UNSPECIFIED, the mode is the table's rule
@@ -826,7 +828,8 @@ service CombatService {
   //   - `invalid_argument`: neither roll_in_app nor d20_face is set, the face
   //     is not 1 to 20, the attack_key is not one of the attacker's attacks
   //     or asks for a saving throw (that is CastSpell, with no slot for a
-  //     cantrip such as Chama Sagrada), the attacker is the target, or
+  //     cantrip such as Chama Sagrada), the attacker is the target of a weapon
+  //     attack (a spell attack may take its caster), or
   //     as_reaction is set for an attack that is not melee or on the
   //     attacker's own turn.
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
@@ -1127,7 +1130,8 @@ service CombatService {
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN,
   //     COMBATANT_DOWN, ACTION_USED or BONUS_ACTION_USED (a player),
   //     NO_SLOT (with min_level), NOT_PLACED and TARGET_OUT_OF_REACH (with
-  //     missing_ft; a player), TARGET_DEFEATED and WRONG_DICE_MODE.
+  //     missing_ft; a player, also for a target marked `beyond_reach` where no grid says how far it
+  //     is), TARGET_DEFEATED and WRONG_DICE_MODE.
   //
   // The off-turn release of a readied spell (ReadyService.ReadyAction, kind SPELL): off the caster's turn, a
   // cast of the spell its own open READIED window holds is the release, as the reaction. It is the way to
@@ -1705,7 +1709,8 @@ enum EncounterMode {
   // the traps and the doors all count. What every combat was before RN-25.
   ENCOUNTER_MODE_GRID = 1;
   // Without a map, the "teatro da mente": no combatant has a square, the server
-  // never checks reach, range or distance (the master judges), movement is spent
+  // never measures reach, range or distance (the master judges; a player's mark
+  // "beyond reach" on a spell target is refused, SpellTarget.beyond_reach), movement is spent
   // by number (SpendMovement), the opportunity attack is offered by the master
   // (OfferOpportunity), cover is what the master marks (SetCombatantCover), and
   // there is no fog, no trap and no placement of summoned creatures. Everything
@@ -4487,8 +4492,9 @@ message DartsAtSlot {
 message AttackTargets {
   // The attack, as in rules.v1.Attack.key.
   string attack_key = 1;
-  // The combatants the caller sees, except the attacker and the defeated, in
-  // turn order.
+  // The combatants the caller sees, except the defeated, in turn order. The
+  // attacker is left out of a weapon attack's list and listed in a spell
+  // attack's (any spell attack): a caster may target itself.
   repeated TargetInReach targets = 2;
 }
 
@@ -4505,9 +4511,16 @@ message TargetInReach {
   // True when the attack cannot reach it: the distance is beyond its range,
   // or unknown for a player (RollAttack refuses it). Never true for the
   // master when the distance is unknown: the master is not held to the reach.
-  // Always false in THEATRE mode, where the server never checks the reach: the
+  // Always false in THEATRE mode, where the server never measures the reach: the
   // master judges, and the list holds every target the rules allow.
   bool too_far = 5;
+  // True when the spell cannot reach it even at the range Distant Spell gives it (SRD 5.1, Sorcerer, Metamagic: double the
+  // range, 30 ft for a touch spell), counted as too_far is, with the same slack. Set only in a SpellTargets entry. Equal to
+  // too_far when the caster cannot make this spell Distant (no Distant Spell, no sorcery point left for Distant's own cost, a
+  // range that does not double, a readied spell: its release takes no Metamagic) and where the distance is unknown. It assumes
+  // Distant Spell alone: another option chosen with it adds its cost, and the cast refuses it if the points do not cover both.
+  // Always false in THEATRE mode: the server never measures the range, as for too_far.
+  bool too_far_distant = 13;
   // The cover it has against this attacker (D4): the larger of what the map
   // gives along the line (a painted cover square, a creature in between, a wall)
   // and the master's mark. TOTAL means it cannot be targeted (RollAttack and
@@ -5277,6 +5290,15 @@ message SpellTarget {
   // `failed_precondition` with no reason, or `not_found` for a combatant the caller may
   // not see, and nothing is spent.
   string dead_target_id = 3;
+  // The player marks the target as beyond this cast's reach (for Touch, more than 5 ft; with Distant Spell, the doubled range). Read only when the distance is
+  // unknown: a combat without a grid. Where the grid knows both squares the measured distance decides and the mark is
+  // ignored. A player's spell without an attack roll at a marked target is refused with TARGET_OUT_OF_REACH (EncounterBlocked,
+  // no missing_ft) and nothing is spent. The master is not refused, and a spell attack is not refused by it (the attack's
+  // own range rule holds it). A spell with an area ignores it (its range is measured to the point of origin). A Self range
+  // ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it, and so
+  // does the caster as target. For a spell whose other targets hang off the first (Chain Lightning) only the first
+  // target's mark holds.
+  bool beyond_reach = 4;
 }
 
 // CastSpellRequest casts a spell.
@@ -5449,6 +5471,12 @@ message MetamagicChoice {
   repeated string careful_ids = 3;
   // Heightened Spell: the target with disadvantage on its first saving throw.
   string heightened_id = 4;
+  // Twinned Spell: the player's mark that the second target (target_ids) is beyond the spell's range, in a fight without a
+  // map where no distance says it (#1475; SRD 5.1, Twinned Spell: the second creature must be within range). The cast
+  // refuses a player's marked second target as it does a marked first one (SpellTarget.beyond_reach), with
+  // TARGET_OUT_OF_REACH, before the points or the slot are spent. Read only for Twinned Spell, only for a player, and
+  // only for a spell with a range to hold; false (the default) is within reach.
+  bool beyond_reach = 5;
 }
 
 // SpellOrigin is a square of the grid the caster chose as the point of origin of an

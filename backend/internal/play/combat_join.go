@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -219,11 +220,11 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 func participantLabels(p planned, taken map[string]bool) []string {
 	switch {
 	case p.char.Player:
-		return copyLabels(p.char.Name, 1, taken)
+		return copies.Labels(p.char.Name, 1, taken)
 	case p.name != "":
-		return copyLabels(p.name, p.count, taken)
+		return copies.Labels(p.name, p.count, taken)
 	}
-	return copyLabels(p.char.Name, p.count, taken)
+	return copies.Labels(p.char.Name, p.count, taken)
 }
 
 // joinParticipant inserts the copies of one participant.

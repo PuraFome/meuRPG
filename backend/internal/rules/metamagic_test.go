@@ -193,3 +193,15 @@ func TestMetamagicNumbersFollowTheCharismaModifier(t *testing.T) {
 		t.Error("Distant doubles a range and makes touch 30 ft")
 	}
 }
+
+func TestCanSpendNeedsTheCostInPoints(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		left, cost int
+		want       bool
+	}{{1, 1, true}, {2, 1, true}, {0, 1, false}, {1, 2, false}, {0, 0, true}} {
+		if got := CanSpend(c.left, c.cost); got != c.want {
+			t.Errorf("CanSpend(%d, %d) = %v, want %v", c.left, c.cost, got, c.want)
+		}
+	}
+}

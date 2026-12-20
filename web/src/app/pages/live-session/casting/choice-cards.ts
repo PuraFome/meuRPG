@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input, output, type TemplateRef } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 let nextId = 0;
@@ -22,7 +23,7 @@ export interface ChoiceRow {
 @Component({
   selector: 'app-choice-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
+  imports: [MatIconModule, NgTemplateOutlet],
   template: `
     @if (label()) {
       <span class="cap" [id]="id + '-l'">{{ label() }}</span>
@@ -53,6 +54,9 @@ export interface ChoiceRow {
             <mat-icon class="row__mark" aria-hidden="true">{{ mode() === 'radio' ? 'radio_button_unchecked' : 'check_box_outline_blank' }}</mat-icon>
           }
         </label>
+        @if (under() && chosen().includes(r.id)) {
+          <ng-container [ngTemplateOutlet]="under()" [ngTemplateOutletContext]="{ $implicit: r.id }" />
+        }
       }
     </div>
   `,
@@ -63,6 +67,8 @@ export class ChoiceCards {
   readonly chosen = input<readonly string[]>([]);
   readonly mode = input<'radio' | 'check'>('radio');
   readonly label = input('');
+  /** What goes under a chosen card, in its row (the reach mark of the target); gets the card's id. */
+  readonly under = input<TemplateRef<{ $implicit: string }> | null>(null);
   readonly choose = output<string>();
 
   protected readonly id = `choice-cards-${nextId++}`;

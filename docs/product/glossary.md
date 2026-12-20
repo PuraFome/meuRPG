@@ -270,7 +270,7 @@ Where a spell level could be confused with the character's level, the text says 
 | Lado | Side | Party or enemies. It decides who can pass through whom and who provokes. The master marks an NPC "Aliado" to put it on the party's side (MR-034). |
 | Salto | Jump | Distance by Strength with a run-up of at least 3 m; it costs its length in movement (MR-034). |
 | Movimento forçado | Forced movement | A move the master makes for a teleport, push or pull; it provokes nothing. The box "Movimento forçado" turns it on for one drag. |
-| Teatro da mente | Theatre of the mind | Combat without a map or grid, chosen at the start: the master judges range, movement is a number ("Gastar movimento"), and the opportunity attack is offered by the master ("Oferecer ataque de oportunidade"). No fog, traps or summoned-creature position (RN-25). |
+| Teatro da mente | Theatre of the mind | Combat without a map or grid, chosen at the start: the master judges range (a player's spell without an attack roll is refused at a target marked as beyond its range), movement is a number ("Gastar movimento"), and the opportunity attack is offered by the master ("Oferecer ataque de oportunidade"). No fog, traps or summoned-creature position (RN-25). |
 
 ## Puzzles
 

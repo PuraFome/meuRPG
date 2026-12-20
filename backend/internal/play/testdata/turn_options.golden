@@ -37,12 +37,14 @@ options as options of Brisa to her player
 + .spellTargets[0].targets[Goblin 1].label = "Goblin 1"
 + .spellTargets[0].targets[Goblin 1].state = "COMBATANT_STATE_UNHURT"
 + .spellTargets[0].targets[Goblin 1].tooFar = true
++ .spellTargets[0].targets[Goblin 1].tooFarDistant = true
 + .spellTargets[0].targets[Goblin 2].combatantId = "Goblin 2"
 + .spellTargets[0].targets[Goblin 2].cover = "COVER_DEGREE_NONE"
 + .spellTargets[0].targets[Goblin 2].distanceFt = 10
 + .spellTargets[0].targets[Goblin 2].label = "Goblin 2"
 + .spellTargets[0].targets[Goblin 2].state = "COMBATANT_STATE_UNHURT"
 + .spellTargets[0].targets[Goblin 2].tooFar = true
++ .spellTargets[0].targets[Goblin 2].tooFarDistant = true
 + .spellTargets[1].targets[Goblin 1].combatantId = "Goblin 1"
 + .spellTargets[1].targets[Goblin 1].cover = "COVER_DEGREE_HALF"
 + .spellTargets[1].targets[Goblin 1].coverSource = "COVER_SOURCE_MAP"
@@ -101,6 +103,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Goblin].label
 - .spellTargets[0].targets[Goblin].state
 - .spellTargets[0].targets[Goblin].tooFar
+- .spellTargets[0].targets[Goblin].tooFarDistant
 - .spellTargets[1].targets[Goblin].combatantId
 - .spellTargets[1].targets[Goblin].cover
 - .spellTargets[1].targets[Goblin].coverSource
@@ -361,6 +364,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Capitão Goblin].label
 - .spellTargets[0].targets[Capitão Goblin].state
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[0].targets[Goblin].combatantId
 - .spellTargets[0].targets[Goblin].cover
 - .spellTargets[0].targets[Goblin].coverSource
@@ -368,6 +372,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Goblin].label
 - .spellTargets[0].targets[Goblin].state
 - .spellTargets[0].targets[Goblin].tooFar
+- .spellTargets[0].targets[Goblin].tooFarDistant
 - .spellTargets[0].targets[Pensantus].combatantId
 - .spellTargets[0].targets[Pensantus].cover
 - .spellTargets[0].targets[Pensantus].distanceFt
@@ -725,6 +730,7 @@ options
 .spellTargets[0].targets[Capitão Goblin].label = "Capitão Goblin"
 .spellTargets[0].targets[Capitão Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Capitão Goblin].tooFar = true
+.spellTargets[0].targets[Capitão Goblin].tooFarDistant = true
 .spellTargets[0].targets[Goblin].combatantId = "Goblin"
 .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_HALF"
 .spellTargets[0].targets[Goblin].coverSource = "COVER_SOURCE_MAP"
@@ -732,6 +738,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 5
@@ -1101,6 +1108,7 @@ options
 .spellTargets[0].targets[Capitão Goblin].label = "Capitão Goblin"
 .spellTargets[0].targets[Capitão Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Capitão Goblin].tooFar = true
+.spellTargets[0].targets[Capitão Goblin].tooFarDistant = true
 .spellTargets[0].targets[Goblin].combatantId = "Goblin"
 .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_HALF"
 .spellTargets[0].targets[Goblin].coverSource = "COVER_SOURCE_MAP"
@@ -1108,6 +1116,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 5
@@ -1247,6 +1256,7 @@ options as options of Brisa to her player
 - .spellTargets[0].targets[Capitão Goblin].label
 - .spellTargets[0].targets[Capitão Goblin].state
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[1].targets[Capitão Goblin].combatantId
 - .spellTargets[1].targets[Capitão Goblin].cover
 - .spellTargets[1].targets[Capitão Goblin].coverSource
@@ -1298,6 +1308,7 @@ options as options of Brisa to her player
 - .attackTargets[equipment:mace].targets[Capitão Goblin].tooFar
 - .spellTargets[0].targets[Capitão Goblin].coverSource
 - .spellTargets[0].targets[Capitão Goblin].tooFar
+- .spellTargets[0].targets[Capitão Goblin].tooFarDistant
 - .spellTargets[1].targets[Capitão Goblin].coverSource
 - .spellTargets[2].targets[Capitão Goblin].coverSource
 - .spellTargets[3].targets[Capitão Goblin].coverSource
@@ -1322,7 +1333,9 @@ state unchanged
 == options of Brisa with the goblin far away ==
 options as options of Brisa to her player
 + .spellTargets[1].targets[Goblin].tooFar = true
++ .spellTargets[1].targets[Goblin].tooFarDistant = true
 + .spellTargets[3].targets[Goblin].tooFar = true
++ .spellTargets[3].targets[Goblin].tooFarDistant = true
 - .attackTargets[attack:unarmed-strike].targets[Goblin].coverSource
 - .attackTargets[equipment:mace].targets[Goblin].coverSource
 - .spellTargets[0].targets[Goblin].coverSource
@@ -1344,6 +1357,9 @@ options as options of Brisa to her player
 state unchanged
 == options of Pensantus after her action ==
 options as options of Pensantus to her player
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_DODGING_TARGET].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_DODGING_TARGET].kind = "ADVANTAGE_SOURCE_KIND_DODGING_TARGET"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_DODGING_TARGET].textPt = "Alvo Esquivando e vendo o atacante: desvantagem"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestState.helpAction.reason.code = "DISABLED_REASON_CODE_ACTION_USED"
@@ -1552,6 +1568,12 @@ options as options of Pensantus to her player
 + .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
 + .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER"
 + .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].textPt = "Você está Cego: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].textPt = "Você está Cego: desvantagem"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_TARGET].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_TARGET].kind = "ADVANTAGE_SOURCE_KIND_BLINDED_TARGET"
++ .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_BLINDED_TARGET].textPt = "Alvo Cego: vantagem"
 + .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
 + .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER"
 + .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_BLINDED_ATTACKER].textPt = "Você está Cego: desvantagem"
@@ -1559,6 +1581,7 @@ options as options of Pensantus to her player
 ~ .attackTargets[attack:unarmed-strike].targets[Capitão Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
 ~ .attackTargets[attack:unarmed-strike].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
 ~ .attackTargets[attack:unarmed-strike].targets[Toren].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 state unchanged
 == options of Pensantus concentrating ==
 options as options of Pensantus to her player (no difference)
@@ -1590,6 +1613,10 @@ options as options of Pensantus to her player
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].distanceFt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
@@ -1642,6 +1669,7 @@ options as options of Pensantus to her player
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .spellTargets[1].targets[Goblin].cover = "COVER_DEGREE_NONE"
@@ -1676,6 +1704,10 @@ options as options of Pensantus to her player
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].distanceFt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
@@ -1728,6 +1760,7 @@ options as options of Pensantus to her player
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .spellTargets[1].targets[Goblin].cover = "COVER_DEGREE_NONE"
@@ -1756,6 +1789,10 @@ options as options of Pensantus to the master
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].distanceFt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
@@ -1812,6 +1849,7 @@ options as options of Pensantus to the master
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .spellTargets[0].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .spellTargets[1].targets[Goblin].cover = "COVER_DEGREE_NONE"
@@ -1922,6 +1960,9 @@ options as options of Pensantus to her player
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Goblin].state
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
@@ -1967,6 +2008,7 @@ options as options of Pensantus to her player
 ~ .attackTargets[spell:fire-bolt].targets[Brisa].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].distanceFt = 15
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .spellTargets[0].targets[Capitão Goblin].distanceFt = 15
 ~ .spellTargets[1].targets[Capitão Goblin].distanceFt = 15
@@ -2093,6 +2135,9 @@ options as options of Pensantus to the master
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Goblin].state
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
@@ -2140,6 +2185,7 @@ options as options of Pensantus to the master
 ~ .attackTargets[spell:fire-bolt].targets[Brisa].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].distanceFt = 15
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].targets[Capitão Goblin].distanceFt = 15
 ~ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].targets[Capitão Goblin].distanceFt = 15
@@ -2161,6 +2207,7 @@ options as options of Pensantus in the sniper table without the feat
 - .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].kind
 - .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt
 - .spellTargets[1].targets[Goblin].tooFar
+- .spellTargets[1].targets[Goblin].tooFarDistant
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].cover = "COVER_DEGREE_NONE"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .options.attacks[spell:fire-bolt].attack.rangeFt = 240
@@ -2207,6 +2254,11 @@ options
 .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
 .attackTargets[spell:fire-bolt].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .attackTargets[spell:fire-bolt].targets[Goblin].tooFar = true
+.attackTargets[spell:fire-bolt].targets[Pensantus].combatantId = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].cover = "COVER_DEGREE_NONE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt = 0
+.attackTargets[spell:fire-bolt].targets[Pensantus].label = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 .attackTargets[spell:fire-bolt].targets[Toren].combatantId = "Toren"
 .attackTargets[spell:fire-bolt].targets[Toren].cover = "COVER_DEGREE_NONE"
 .attackTargets[spell:fire-bolt].targets[Toren].distanceFt = 50
@@ -2363,6 +2415,7 @@ options
 .spellTargets[0].targets[Goblin].label = "Goblin"
 .spellTargets[0].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[0].targets[Goblin].tooFar = true
+.spellTargets[0].targets[Goblin].tooFarDistant = true
 .spellTargets[0].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[0].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[0].targets[Pensantus].distanceFt = 0
@@ -2393,6 +2446,7 @@ options
 .spellTargets[1].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_LONG_RANGE].textPt = "Além do alcance normal: desvantagem"
 .spellTargets[1].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
 .spellTargets[1].targets[Goblin].tooFar = true
+.spellTargets[1].targets[Goblin].tooFarDistant = true
 .spellTargets[1].targets[Pensantus].combatantId = "Pensantus"
 .spellTargets[1].targets[Pensantus].cover = "COVER_DEGREE_NONE"
 .spellTargets[1].targets[Pensantus].distanceFt = 0
@@ -2440,6 +2494,11 @@ options
 .attackTargets[spell:fire-bolt].targets[Goblin].label = "Goblin"
 .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
 .attackTargets[spell:fire-bolt].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
+.attackTargets[spell:fire-bolt].targets[Pensantus].combatantId = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].cover = "COVER_DEGREE_NONE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt = 0
+.attackTargets[spell:fire-bolt].targets[Pensantus].label = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 .attackTargets[spell:fire-bolt].targets[Toren].combatantId = "Toren"
 .attackTargets[spell:fire-bolt].targets[Toren].cover = "COVER_DEGREE_HALF"
 .attackTargets[spell:fire-bolt].targets[Toren].coverSource = "COVER_SOURCE_MAP"
@@ -2632,6 +2691,14 @@ options
 .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
 .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
 .attackTargets[spell:fire-bolt].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
+.attackTargets[spell:fire-bolt].targets[Pensantus].combatantId = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].cover = "COVER_DEGREE_NONE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt = 0
+.attackTargets[spell:fire-bolt].targets[Pensantus].label = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect = "ROLL_MODE_DISADVANTAGE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
 .attackTargets[spell:fire-bolt].targets[Toren].combatantId = "Toren"
 .attackTargets[spell:fire-bolt].targets[Toren].cover = "COVER_DEGREE_NONE"
 .attackTargets[spell:fire-bolt].targets[Toren].distanceFt = 5
@@ -3059,6 +3126,14 @@ options
 .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
 .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
 .attackTargets[spell:fire-bolt].targets[Goblin].state = "COMBATANT_STATE_UNHURT"
+.attackTargets[spell:fire-bolt].targets[Pensantus].combatantId = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].cover = "COVER_DEGREE_NONE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].distanceFt = 0
+.attackTargets[spell:fire-bolt].targets[Pensantus].label = "Pensantus"
+.attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect = "ROLL_MODE_DISADVANTAGE"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind = "ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY"
+.attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt = "Um inimigo a 1,5 m de quem ataca à distância: desvantagem"
 .attackTargets[spell:fire-bolt].targets[Toren].combatantId = "Toren"
 .attackTargets[spell:fire-bolt].targets[Toren].cover = "COVER_DEGREE_NONE"
 .attackTargets[spell:fire-bolt].targets[Toren].distanceFt = 5
@@ -3774,8 +3849,10 @@ options as options of Pensantus to her player
 + .spellTargets[2].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[3].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[3].targets[Capitão Goblin].tooFar = true
++ .spellTargets[3].targets[Capitão Goblin].tooFarDistant = true
 + .spellTargets[4].targets[Capitão Goblin].coverSource = "COVER_SOURCE_MAP"
 + .spellTargets[4].targets[Capitão Goblin].tooFar = true
++ .spellTargets[4].targets[Capitão Goblin].tooFarDistant = true
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
@@ -3785,6 +3862,9 @@ options as options of Pensantus to her player
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
+- .attackTargets[spell:fire-bolt].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].effect
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].kind
 - .attackTargets[spell:fire-bolt].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY].textPt
@@ -3803,6 +3883,7 @@ options as options of Pensantus to her player
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].distanceFt = 70
 ~ .attackTargets[spell:fire-bolt].targets[Capitão Goblin].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].rollMode = "ROLL_MODE_NORMAL"
+~ .attackTargets[spell:fire-bolt].targets[Pensantus].rollMode = "ROLL_MODE_NORMAL"
 ~ .attackTargets[spell:fire-bolt].targets[Toren].rollMode = "ROLL_MODE_NORMAL"
 ~ .spellTargets[0].targets[Capitão Goblin].cover = "COVER_DEGREE_HALF"
 ~ .spellTargets[0].targets[Capitão Goblin].distanceFt = 70
@@ -3818,7 +3899,9 @@ state unchanged
 == options of Pensantus with the Goblin far away ==
 options as options of Pensantus to her player
 + .spellTargets[3].targets[Goblin].tooFar = true
++ .spellTargets[3].targets[Goblin].tooFarDistant = true
 + .spellTargets[4].targets[Goblin].tooFar = true
++ .spellTargets[4].targets[Goblin].tooFarDistant = true
 ~ .attackTargets[attack:unarmed-strike].targets[Goblin].distanceFt = 70
 ~ .attackTargets[spell:fire-bolt].targets[Goblin].distanceFt = 70
 ~ .spellTargets[0].targets[Goblin].distanceFt = 70

@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -35,13 +36,13 @@ import (
 // Magic Missile is the one spell whose darts the caster shares out: three, and
 // one more for each slot level above the 1st; each dart is its own damage
 // divided by the number of darts at the spell's level (1d4 + 1).
-const magicMissile = "spell:magic-missile"
+const magicMissile = link.MagicMissile
 
 // scorchingRay makes three rays at the 2nd level and one more for each level
 // above. The caster shares them out as they like, all at one creature if they
 // want: a target's darts field is how many rays it gets (none counts as one),
 // and each ray is its own spell attack with its own damage.
-const scorchingRay = "spell:scorching-ray"
+const scorchingRay = link.ScorchingRay
 
 // sharesAt is how many darts or rays a slot level gives the caster to share out among the targets: 0 for a
 // spell that shares none.
@@ -49,7 +50,7 @@ func sharesAt(sp link.Spell, slotLevel int) int {
 	if sp.Key == scorchingRay {
 		return sp.ScorchingRays(slotLevel)
 	}
-	return dartsOf(sp, slotLevel)
+	return sp.DartsAt(slotLevel)
 }
 
 // raysAt lists the target (an index of targets) each attack of a cast is made at, in the order the targets
@@ -207,63 +208,7 @@ func slotOf(in *playv1.SpellSlot, c castable) (*slotRef, error) {
 // table feat has a ranged_attack that says so); sight, unlimited and special
 // ranges leave it to the table.
 func reachOf(sp link.Spell) (ft int32, limited bool) {
-	switch sp.RangeKind {
-	case rules.RangeSelf:
-		if sp.ReachFt > 0 {
-			return clamp32(sp.ReachFt, 0, math.MaxInt32), true
-		}
-		return 0, !sp.Area
-	case rules.RangeTouch:
-		return meleeReachFt, true
-	case rules.RangeRanged:
-		return clamp32(sp.RangeFt, 0, math.MaxInt32), true
-	}
-	return 0, false
-}
-
-// selfOnly says the spell reaches the caster alone: Self, and not an area that
-// comes out of the caster (Mãos Flamejantes) or picks a creature at a ReachFt.
-func selfOnly(sp link.Spell) bool {
-	return sp.CasterOnly || (sp.RangeKind == rules.RangeSelf && !sp.Area && sp.ReachFt == 0)
-}
-
-// maxTargetsOf is how many targets a spell takes at a slot level for a player:
-// 0 means any number. An area takes any; a spell that says how many it takes (a
-// table spell's target, or an SRD spell's worked out by the rules) takes that many
-// and the extra ones of each slot level above its own, one attack roll for each
-// when it is a spell attack (Raio Ardente a ray for each target); one that says
-// nothing takes one, and one more for each level when the text says "an
-// additional creature".
-func maxTargetsOf(sp link.Spell, slotLevel int) int {
-	switch {
-	case selfOnly(sp):
-		return 0
-	case sp.Key == magicMissile:
-		return dartsOf(sp, slotLevel) // a dart each, at most
-	case sp.Key == scorchingRay:
-		return sp.ScorchingRays(slotLevel)
-	case sp.Area:
-		return 0
-	case sp.TargetCount > 0:
-		// What the spell says itself (a table spell's target, or an SRD spell's
-		// worked out from its text): a spell attack takes that many too, one roll
-		// for each.
-		return sp.TargetCount + sp.TargetPerLevel*max(slotLevel-sp.Level, 0)
-	case sp.AttackType != "":
-		return 1
-	case sp.ExtraTargetPerLevel:
-		return 1 + max(slotLevel-sp.Level, 0)
-	}
-	return 1
-}
-
-// dartsOf is how many darts a slot level makes for the spell: Magic Missile's
-// 3 + (level - 1), 0 for any other spell.
-func dartsOf(sp link.Spell, slotLevel int) int {
-	if sp.Key != magicMissile {
-		return 0
-	}
-	return combat.MissileDarts(slotLevel)
+	return reach.Of(sp.RangeKind, sp.RangeFt, sp.ReachFt, sp.Area)
 }
 
 // CastSpell implements playv1connect.CombatServiceHandler.
@@ -287,7 +232,7 @@ func (s *Service) CastSpell(
 // checkTargets checks, for a player, who a spell may touch.
 // The number of targets is checked for everyone but the master, and Magic Missile's darts must add up.
 // Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose); the master is never held to the range, and nobody is without a grid (RN-25).
-// A player's spell attack is never aimed at its caster, and no target of a single-target spell may have total cover (D4).
+// A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total cover (D4).
 // It does not read the database.
 func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
 	if err := checkTargetCount(v, sp, caster, targs, darts, dartsTotal, slotLevel); err != nil {
@@ -296,13 +241,10 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 	if v.master {
 		return nil
 	}
-	if sp.AttackType != "" && slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID == caster.ID }) {
-		return badTargets("a spell attack is not aimed at its caster")
-	}
 	if err := checkTargetsClose(sp, targs, theatre); err != nil {
 		return err
 	}
-	reach, limited := reachOf(sp)
+	limit, limited := reachOf(sp)
 	for i, t := range targs {
 		// A target behind total cover (a wall on the line, or the master's mark)
 		// cannot be targeted directly; an area spell may still include it and the
@@ -313,7 +255,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
 		}
-		if err := checkTargetReach(caster, t, reach+clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
+		if err := checkTargetReach(caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
 			return err
 		}
 	}
@@ -346,10 +288,8 @@ func badTargets(msg string) error {
 // checkTargetCount checks how many targets a spell takes and how the darts of Magic Missile are shared.
 func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int) error {
 	switch {
-	case selfOnly(sp):
-		if slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID != caster.ID }) {
-			return badTargets("this spell reaches the caster alone: leave the targets out")
-		}
+	case sp.SelfOnly():
+		return checkSelfOnly(sp, caster, targs)
 	case sp.Key == scorchingRay:
 		return checkRays(v, sp, targs, darts, slotLevel)
 	case dartsTotal > 0:
@@ -361,9 +301,21 @@ func checkTargetCount(v combatViewer, sp link.Spell, caster playdb.Combatant, ta
 		if !sp.Area && len(targs) == 0 {
 			return badTargets("this spell needs a target")
 		}
-		if limit := maxTargetsOf(sp, slotLevel); limit > 0 && len(targs) > limit && !v.master {
+		if limit := sp.MaxTargetsAt(slotLevel); limit > 0 && len(targs) > limit && !v.master {
 			return badTargets(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
 		}
+	}
+	return nil
+}
+
+// checkSelfOnly checks the targets of a spell that reaches the caster alone: no other creature, and an attack spell names its
+// caster (the cast does not aim it by itself: aimAtCaster).
+func checkSelfOnly(sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant) error {
+	if slices.ContainsFunc(targs, func(t playdb.Combatant) bool { return t.ID != caster.ID }) {
+		return badTargets("this spell reaches the caster alone: leave the targets out")
+	}
+	if sp.AttackType != "" && len(targs) == 0 {
+		return badTargets("this spell needs a target")
 	}
 	return nil
 }
@@ -404,13 +356,13 @@ func checkDarts(targs []playdb.Combatant, darts []int, dartsTotal int) error {
 }
 
 // checkTargetReach checks that the caster and the target are on the map and that the target is in reach.
-func checkTargetReach(caster, t playdb.Combatant, reach int32) error {
+func checkTargetReach(caster, t playdb.Combatant, limit, slack int32) error {
 	if !placed(caster) || !placed(t) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster and the target must be on the map")
 	}
-	if dist, _ := distanceFt(caster, t); dist > reach {
+	if dist, _ := distanceFt(caster, t); reach.Beyond(dist, limit, slack) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the spell's range",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - reach })
+			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit - slack })
 	}
 	return nil
 }
@@ -434,7 +386,7 @@ func (s *Service) resolveOnTarget(ctx context.Context, c *combatTx, m authz.Memb
 		return s.spellAttack(ctx, c, m, sp, caster, target, in, cover, hit, modes, made)
 	case sp.SaveAbility != "":
 		return s.spellSave(ctx, c, m, sp, caster, target, cover, hit, modes)
-	case dartsOf(sp, slotLevel) > 0:
+	case sp.DartsAt(slotLevel) > 0:
 		return s.openDarts(ctx, c, sp, caster, target, hit)
 	case sp.Heal != nil:
 		if why, err := s.noLifeMagic(ctx, c, sp.Key, target); err != nil || why != "" { // no effect on undead or constructs (SRD 5.1)
@@ -643,10 +595,9 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	rule := combat.SpellTypeRule(sp.Key, creatureTypeOf(targetSheet))
-	if rule.NoEffect { // no save and no damage: the master reads why (SRD 5.1)
-		hit.Lasting, hit.NoEffectWhy = lastingNoEffect, whyNoLifeMagic
-		return nil
+	rule, err := s.spellTypeRule(ctx, c, sp, target, targetSheet, hit)
+	if err != nil || rule.NoEffect { // no save and no damage: the master reads why (SRD 5.1)
+		return err
 	}
 	sources := combat.SaveMode(combat.SaveScene{
 		Creature: creature, Ability: sp.SaveAbility, EffectVisible: true, Against: against, TypeMode: rule.Mode, CreatureType: rule.CreatureType,
@@ -663,7 +614,7 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	if len(sp.Damages) == 0 || (saved && sp.SaveOnSuccess != "half" && sp.SaveOnSuccess != "other") {
+	if !spellSaveHurts(sp, saved) {
 		return nil
 	}
 	share := combat.ShareFull
@@ -677,6 +628,11 @@ func (s *Service) spellSave(ctx context.Context, c *combatTx, m authz.Membership
 	// One pending damage for each damage type, all of the cast: each is its own
 	// roll, and the resistance of the target is read for its type when it lands.
 	return s.openSavePendings(ctx, c, sp.Damages, sp, caster, target, share == combat.ShareHalf, hit)
+}
+
+// spellSaveHurts says the save leaves damage to open: the spell has some and the target failed, or it deals part on a pass.
+func spellSaveHurts(sp link.Spell, saved bool) bool {
+	return len(sp.Damages) > 0 && (!saved || sp.SaveOnSuccess == "half" || sp.SaveOnSuccess == "other")
 }
 
 // settleSpellSave is the outcome of the target's save against the spell, written into the hit: the roll (or

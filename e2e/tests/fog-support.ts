@@ -127,6 +127,8 @@ export interface FogOptions {
   torenOffMap?: boolean;
   /** Pensantus has Nanquim, a raven familiar (Convocar Familiar, a ritual), on this square. */
   familiar?: { col: number; row: number };
+  /** Pensantus knows and has prepared these spells (keys). */
+  spells?: string[];
 }
 
 /**
@@ -144,6 +146,9 @@ export async function tableForFog(master: Page, pensantusPlayer: Page, torenPlay
 
   await join(master, pensantusPlayer, campaignId);
   const pensantusBody = characterRpcBody('PLAYER', pensantus) as { sheet: { full: object } };
+  if (options.spells) {
+    pensantusBody.sheet.full = { ...pensantusBody.sheet.full, knownSpellKeys: options.spells, preparedSpellKeys: options.spells };
+  }
   if (options.familiar) {
     // The spell is in the book and prepared: Convocar Familiar is a ritual, so it costs no slot.
     pensantusBody.sheet.full = { ...pensantusBody.sheet.full, knownSpellKeys: ['spell:find-familiar'], preparedSpellKeys: ['spell:find-familiar'] };

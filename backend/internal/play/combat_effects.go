@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/aid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -134,7 +135,7 @@ func (s *Service) endAid(ctx context.Context, c *combatTx, target playdb.Combata
 			return nil, nil, nil
 		}
 		before, maxBefore := hpOf(target), conv.OrZero(target.HpMax)
-		hp, maxAfter := aidEnd(before.HP, maxBefore, bonus)
+		hp, maxAfter := aid.End(before.HP, maxBefore, bonus)
 		// The current hit points first: they never pass the maximum (the table says so).
 		if hp != before.HP {
 			if err := c.q.SetCombatantHitPoints(ctx, playdb.SetCombatantHitPointsParams{ID: target.ID, HpCurrent: &hp, HpTemp: &before.Temp, Defeated: before.Defeated}); err != nil {

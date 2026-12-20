@@ -4,10 +4,12 @@ describe('the notes of a spell', () => {
   it('has the notes the master applies, for each spell that needs them', () => {
     expect(Object.keys(SPELL_NOTES).sort()).toEqual([
       'spell:blight',
+      'spell:demiplane',
       'spell:disintegrate',
       'spell:eyebite',
       'spell:faithful-hound',
       'spell:flame-blade',
+      'spell:gate',
       'spell:heal',
       'spell:vampiric-touch',
     ]);
@@ -33,6 +35,15 @@ describe('the notes of a spell', () => {
   it('says when the Faithful Hound bites, what it reaches and how hard', () => {
     expect(spellNotes('spell:faithful-hound')).toEqual([
       'No início de cada turno de quem conjura, enquanto a magia durar, o cão tenta morder uma criatura hostil a até 1,5 m dele (4d8 perfurante, se acertar). O mestre aplica a mordida.',
+    ]);
+  });
+
+  it('says what Gate and Demiplane leave to the master', () => {
+    expect(spellNotes('spell:gate')).toEqual([
+      'O portal, o plano e a criatura chamada pelo nome são do mestre.',
+    ]);
+    expect(spellNotes('spell:demiplane')).toEqual([
+      'A porta, a sala e o que fica nela são do mestre.',
     ]);
   });
 

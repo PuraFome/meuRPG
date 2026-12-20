@@ -1,4 +1,8 @@
-import type { CastingGrant, CastingSpell } from '../../../../gen/meurpg/play/v1/casting_pb';
+import type {
+  CastingGrant,
+  CastingSpell,
+  CastingTarget,
+} from '../../../../gen/meurpg/play/v1/casting_pb';
 import {
   type CastWay,
   minutesWords,
@@ -102,6 +106,24 @@ export function targetChoicesOf(
   }));
 }
 
+/** The chosen targets that get the mark "beyond reach" (#1475): a player's ranged or touch spell with no attack roll, a target other than the caster
+ * whose distance the map does not know. Each is a row for `app-choice-row`. */
+export function reachRowsOf(
+  spell: CastingSpell | null,
+  targets: readonly CastingTarget[],
+  chosen: readonly string[],
+  casterId: string,
+  master: boolean,
+): { id: string; name: string; ask: 'touch' | 'ranged' }[] {
+  const ask = spell?.rangeKind;
+  if (master || spell?.attackRoll || (ask !== 'touch' && ask !== 'ranged')) {
+    return [];
+  }
+  return targets
+    .filter((t) => chosen.includes(t.characterId) && t.characterId !== casterId && !t.distanceKnown)
+    .map((t) => ({ id: t.characterId, name: t.name, ask }));
+}
+
 /** The dice a spell rolls ("2d6"); one d4 when the text is not a dice expression. */
 export function diceOf(rollDice: string): { readonly count: number; readonly sides: number } {
   const m = /^(\d+)d(\d+)$/.exec(rollDice);
@@ -149,6 +171,8 @@ export interface CastRequestParts {
   readonly spell: CastingSpell | null;
   readonly slot: SlotRow | null;
   readonly chosen: readonly string[];
+  /** The chosen targets the player marked beyond reach (#1475). */
+  readonly beyond?: readonly string[];
   /** `null`: the spell rolls nothing here. */
   readonly dice: CastDice | null;
   /** `null`: the spell asks for no ability. */
@@ -169,6 +193,7 @@ export function castRequestOf(p: CastRequestParts): OutsideCastRequest {
     asRitual: p.way === 'ritual',
     slot: slot ? { level: slot.level, pact: slot.pact } : null,
     targetIds: p.chosen,
+    ...(p.beyond?.length ? { beyondIds: p.beyond.filter((id) => p.chosen.includes(id)) } : {}),
     dice: p.dice,
     ...(p.ability === null ? {} : { abilityKey: p.ability }),
     ...(grant ? { grantedBy: grant.sourceKey } : {}),

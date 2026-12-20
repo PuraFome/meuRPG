@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The creature type in the spells (SRD 5.1): Cure Wounds, Healing Word, Heal and Mass Cure Wounds have no effect on undead or
@@ -129,8 +130,8 @@ func TestHealingSpellsHaveNoEffectOnUndeadAndConstructs(t *testing.T) {
 				}
 				master := a.mustCast(t, a.master, e, "Brisa", tc.spell, slotOfLevel(tc.slot), a.at(t, targets...), noCastRoll)
 				for _, target := range targets {
-					if why := a.targetOf(t, e, master, target).GetNoEffectReasonMaster(); why != whyNoLifeMagic {
-						t.Errorf("%s: the master reads %q, want %q", target, why, whyNoLifeMagic)
+					if why := a.targetOf(t, e, master, target).GetNoEffectReasonMaster(); why != combat.CauseUndeadConstruct.Why() {
+						t.Errorf("%s: the master reads %q, want %q", target, why, combat.CauseUndeadConstruct.Why())
 					}
 				}
 			})
@@ -174,8 +175,8 @@ func TestSpareTheDyingStabilisesNoUndeadAndNoConstruct(t *testing.T) {
 				t.Fatalf("UndoLastAction() error = %v", err)
 			}
 			master := a.targetOf(t, e, a.mustCast(t, a.master, e, "Brisa", spareDying, nil, a.at(t, target), noCastRoll), target)
-			if master.GetNoEffectReasonMaster() != whyNoLifeMagic || master.GetEffect().GetOutcome() != playv1.SpellEffectOutcome_SPELL_EFFECT_OUTCOME_NOT_AFFECTED {
-				t.Errorf("the master reads %v, want not affected: %q", master, whyNoLifeMagic)
+			if master.GetNoEffectReasonMaster() != combat.CauseUndeadConstruct.Why() || master.GetEffect().GetOutcome() != playv1.SpellEffectOutcome_SPELL_EFFECT_OUTCOME_NOT_AFFECTED {
+				t.Errorf("the master reads %v, want not affected: %q", master, combat.CauseUndeadConstruct.Why())
 			}
 		})
 	}
@@ -205,8 +206,8 @@ func TestBlightSkipsUndeadAndConstructs(t *testing.T) {
 				t.Fatalf("UndoLastAction() error = %v", err)
 			}
 			master := a.targetOf(t, e, a.mustCast(t, a.master, e, "Pensantus", blightSpell, slotOfLevel(4), a.at(t, target), noCastRoll), target)
-			if master.GetNoEffectReasonMaster() != whyNoLifeMagic || master.GetSave() != nil {
-				t.Errorf("the master reads %v, want no save and %q", master, whyNoLifeMagic)
+			if master.GetNoEffectReasonMaster() != combat.CauseUndeadConstruct.Why() || master.GetSave() != nil {
+				t.Errorf("the master reads %v, want no save and %q", master, combat.CauseUndeadConstruct.Why())
 			}
 		})
 	}
