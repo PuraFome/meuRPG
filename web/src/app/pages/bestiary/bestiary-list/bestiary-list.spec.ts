@@ -102,8 +102,9 @@ describe('BestiaryList (MR-042, E10-08 states 1, 2 and 7)', () => {
     const settle = async () => {
       for (let i = 0; i < 4; i++) {
         harness.detectChanges();
+        // Angular's scheduler waits on a timeout or a frame, both on the fake clock: move it before waiting.
+        await vi.advanceTimersByTimeAsync(1000 / 60 + 1);
         await harness.fixture.whenStable();
-        await vi.advanceTimersByTimeAsync(0);
       }
       harness.detectChanges();
     };
