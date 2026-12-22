@@ -200,14 +200,15 @@ func TestAMoveWithNoModeStaysOnFootAfterAWalk(t *testing.T) {
 }
 
 // Red on foot, control in the air: Spike Growth hurts a creature that walks
-// through it and not one that flies over it.
+// through it and not one that flies over it. Pensantus stands on the line, and the
+// space of a creature costs 5 ft more in the air too.
 func TestSpikeGrowthHurtsTheWayOnFootOnly(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		mode  playv1.MoveMode
 		cost  int32
 		hurts bool
-	}{"on foot": {modeWalk, 200, true}, "in the air": {modeFly, 100, false}} {
+	}{"on foot": {modeWalk, 200, true}, "in the air": {modeFly, 150, false}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			c := spikeCave(t)

@@ -255,7 +255,7 @@ func TestAPlainSpendWithoutAMapHasNoJump(t *testing.T) {
 	a, e := jumpTheatre(t)
 	a.mustSpend(t, a.caio, e, "Toren", 15)
 	wantSpent(t, a, 150, 150)
-	if got := lastMove(t, a.log(t, a.caio, e)); got.GetJump() != playv1.JumpKind_JUMP_KIND_UNSPECIFIED || got.GetSpentDft() != 150 {
-		t.Errorf("the log = %v, want a plain spend of 150", got)
+	if got := lastMove(t, a.log(t, a.caio, e)); got.GetJump() != playv1.JumpKind_JUMP_KIND_UNSPECIFIED || got.GetDistanceDft() != 150 || got.GetSpentDft() != 0 {
+		t.Errorf("the log = %v, want 150 gone and no other cost named", got)
 	}
 }
