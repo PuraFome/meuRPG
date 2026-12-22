@@ -89,6 +89,24 @@ func (f *fight) answerWindows(ctx context.Context) bool {
 	return answered
 }
 
+// rollDamage rolls a damage as the attacker's player. A player who no longer
+// sees the target is refused not_found, and the master rolls it then.
+func (f *fight) rollDamage(ctx context.Context, attacker *playv1.Combatant, id string) (*playv1.RollDamageResponse, error) {
+	roll := func() *playv1.RollDamageRequest {
+		return &playv1.RollDamageRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), PendingDamageId: id, IdempotencyKey: uuid.NewString(),
+			Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
+		}
+	}
+	if player := f.person(attacker); player != f.t.Master {
+		res, err := sendExpecting(ctx, f, connect.CodeNotFound, "RollDamage", f.clients[player].RollDamage, roll())
+		if connect.CodeOf(err) != connect.CodeNotFound {
+			return res, err
+		}
+	}
+	return send(ctx, f, "RollDamage", f.master().RollDamage, roll())
+}
+
 // damage rolls the damage the attacker's hits left waiting, as its player, and
 // applies it, as the master. It says whether it did anything.
 func (f *fight) damage(ctx context.Context, attacker *playv1.Combatant) bool {
@@ -101,10 +119,7 @@ func (f *fight) damage(ctx context.Context, attacker *playv1.Combatant) bool {
 	did := false
 	for _, d := range res.GetPendingDamages() {
 		if d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
-			rolled, err := send(ctx, f, "RollDamage", f.clients[f.person(attacker)].RollDamage, &playv1.RollDamageRequest{
-				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), PendingDamageId: d.GetId(), IdempotencyKey: uuid.NewString(),
-				Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
-			})
+			rolled, err := f.rollDamage(ctx, attacker, d.GetId())
 			if err != nil {
 				continue
 			}

@@ -135,6 +135,12 @@ func wait(ctx context.Context, d time.Duration) {
 // send calls, retries what the page retries (aborted and unavailable) with the
 // same request, and counts any other refusal by its reason.
 func send[Q, A any](ctx context.Context, f *fight, what string, call func(context.Context, *connect.Request[Q]) (*connect.Response[A], error), q *Q) (*A, error) {
+	return sendExpecting(ctx, f, 0, what, call, q)
+}
+
+// sendExpecting is send for a call the server may refuse with a code the
+// caller handles: that refusal is not counted. No code is 0.
+func sendExpecting[Q, A any](ctx context.Context, f *fight, expected connect.Code, what string, call func(context.Context, *connect.Request[Q]) (*connect.Response[A], error), q *Q) (*A, error) {
 	for attempt := 0; ; attempt++ {
 		res, err := call(ctx, connect.NewRequest(q))
 		if err == nil {
@@ -146,7 +152,7 @@ func send[Q, A any](ctx context.Context, f *fight, what string, call func(contex
 			wait(ctx, retryAfter)
 			continue
 		}
-		if ctx.Err() == nil {
+		if ctx.Err() == nil && code != expected {
 			f.stats.Unplanned[what+" "+code.String()+": "+message(err)]++
 		}
 		return nil, fmt.Errorf("%s: %w", what, err)

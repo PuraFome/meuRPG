@@ -42,6 +42,12 @@ type server struct {
 	// lucky holds the next roll of a player; armed gives every combatant an
 	// attack on the other.
 	lucky, armed bool
+	// casts gives the pc a spell against the npc.
+	casts bool
+	// unseen are the targets the player no longer sees, and movers the mover
+	// of the offer that made each damage.
+	unseen map[string]bool
+	movers map[string]string
 	// reachable are the squares a move may go to, and moved the columns it
 	// went to.
 	reachable []*playv1.ReachableSquare
@@ -88,6 +94,10 @@ func (s *server) GetTurnOptions(_ context.Context, r *connect.Request[playv1.Get
 		res.Options = &rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{{Attack: &rulesv1.Attack{Key: "w"}, Enabled: true}}}
 		res.AttackTargets = []*playv1.AttackTargets{{AttackKey: "w", Targets: []*playv1.TargetInReach{{CombatantId: other}}}}
 	}
+	if s.casts {
+		res.Options = &rulesv1.TurnOptions{Spells: []*rulesv1.SpellOption{{Spell: &rulesv1.Spell{Key: "spell:fire-bolt"}, Enabled: true}}}
+		res.SpellTargets = []*playv1.SpellTargets{{SpellKey: "spell:fire-bolt", Targets: []*playv1.TargetInReach{{CombatantId: "npc"}}}}
+	}
 	for _, d := range s.pending {
 		if d.GetAttackerId() == r.Msg.GetCombatantId() {
 			res.PendingDamages = append(res.PendingDamages, proto.CloneOf(d))
@@ -128,22 +138,76 @@ func (s *server) DeclineOpportunity(_ context.Context, r *connect.Request[playv1
 
 func (s *server) RollDeathSave(_ context.Context, r *connect.Request[playv1.RollDeathSaveRequest]) (*connect.Response[playv1.RollDeathSaveResponse], error) {
 	s.note(who(r.Header()), "RollDeathSave")
-	return connect.NewResponse(&playv1.RollDeathSaveResponse{}), nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res := &playv1.RollDeathSaveResponse{}
+	if s.lucky {
+		s.lucky = false
+		s.held = lucky()
+		res.HeldRollOffer = s.held
+	} else {
+		s.saved(r.Msg.GetCombatantId())
+	}
+	return connect.NewResponse(res), nil
+}
+
+// saved notes that the combatant's death save was rolled.
+func (s *server) saved(id string) {
+	for _, c := range s.encounter.GetCombatants() {
+		if c.GetId() == id {
+			c.DeathSaveDue = false
+		}
+	}
 }
 
 func (s *server) TakeAction(context.Context, *connect.Request[playv1.TakeActionRequest]) (*connect.Response[playv1.TakeActionResponse], error) {
 	return connect.NewResponse(&playv1.TakeActionResponse{}), nil
 }
 
+// turnGate is why the damage or the death save holds the turn, or nothing.
+func (s *server) turnGate(current string, discard bool) string {
+	for _, d := range s.pending {
+		mover, offered := s.movers[d.GetId()]
+		switch {
+		case d.GetAttackerId() == current && !discard:
+			return "PENDING_DAMAGE"
+		case d.GetAttackerId() != current && offered && mover != current:
+			return "OPPORTUNITY_PENDING"
+		}
+	}
+	for _, c := range s.encounter.GetCombatants() {
+		if c.GetId() == current && c.GetDeathSaveDue() {
+			return "DEATH_SAVE_DUE"
+		}
+	}
+	return ""
+}
+
+// EndTurn refuses what the real one does: the player's own roll that is held
+// (the master's end drops it), a damage of who is on turn (the master may
+// discard it), the damage of an offer whose mover's turn passed and a death
+// save not rolled.
 func (s *server) EndTurn(_ context.Context, r *connect.Request[playv1.EndTurnRequest]) (*connect.Response[playv1.EndTurnResponse], error) {
 	s.note(who(r.Header()), "EndTurn")
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Msg.GetDiscardPendingDamage() {
-		s.pending = slices.DeleteFunc(s.pending, func(d *playv1.PendingDamage) bool { return d.GetAttackerId() == s.encounter.GetCurrentCombatantId() })
+	current, master := s.encounter.GetCurrentCombatantId(), who(r.Header()) == "master"
+	refuse := func(why string) (*connect.Response[playv1.EndTurnResponse], error) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New(why))
 	}
-	if s.held != nil || len(s.pending) > 0 {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("something waits"))
+	ownHeld := s.held != nil && s.held.GetCombatantId() == current
+	if ownHeld && !master {
+		return refuse("LUCKY_PENDING")
+	}
+	discard := master && r.Msg.GetDiscardPendingDamage()
+	if why := s.turnGate(current, discard); why != "" {
+		return refuse(why)
+	}
+	if ownHeld {
+		s.held = nil
+	}
+	if discard {
+		s.pending = slices.DeleteFunc(s.pending, func(d *playv1.PendingDamage) bool { return d.GetAttackerId() == current })
 	}
 	return connect.NewResponse(&playv1.EndTurnResponse{Encounter: s.encounter}), nil
 }

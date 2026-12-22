@@ -29,8 +29,12 @@ func (s *server) RollAttack(_ context.Context, r *connect.Request[playv1.RollAtt
 	case r.Msg.GetOpportunityOfferId() != "":
 		s.encounter.OpportunityOffers = nil
 		s.pending = append(s.pending, &playv1.PendingDamage{
-			Id: "d", AttackerId: r.Msg.GetAttackerId(), Status: playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL,
+			Id: "d", AttackerId: r.Msg.GetAttackerId(), TargetId: r.Msg.GetTargetId(), Status: playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL,
 		})
+		if s.movers == nil {
+			s.movers = map[string]string{}
+		}
+		s.movers["d"] = r.Msg.GetTargetId()
 	}
 	return connect.NewResponse(res), nil
 }
@@ -45,6 +49,9 @@ func (s *server) RollDamage(_ context.Context, r *connect.Request[playv1.RollDam
 	defer s.mu.Unlock()
 	for _, d := range s.pending {
 		if d.GetId() == r.Msg.GetPendingDamageId() {
+			if who(r.Header()) != "master" && s.unseen[d.GetTargetId()] {
+				return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("combatant not found"))
+			}
 			d.Status = playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 			return connect.NewResponse(&playv1.RollDamageResponse{PendingDamage: d}), nil
 		}
@@ -64,6 +71,9 @@ func (s *server) AnswerHeldRoll(_ context.Context, r *connect.Request[playv1.Ans
 	s.note(who(r.Header()), fmt.Sprintf("AnswerHeldRoll %v", r.Msg.GetLucky().GetReroll()))
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.held != nil {
+		s.saved(s.held.GetCombatantId()) // the death save's roll goes on
+	}
 	s.held = nil
 	return connect.NewResponse(&playv1.AnswerHeldRollResponse{}), nil
 }
@@ -83,6 +93,33 @@ func (s *server) SubmitInitiative(_ context.Context, r *connect.Request[playv1.S
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	res := &playv1.SubmitInitiativeResponse{}
+	if s.lucky {
+		s.lucky = false
+		s.held = lucky()
+		res.HeldRollOffer = s.held
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *server) CastSpell(_ context.Context, r *connect.Request[playv1.CastSpellRequest]) (*connect.Response[playv1.CastSpellResponse], error) {
+	s.note(who(r.Header()), "CastSpell "+r.Msg.GetCasterId())
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res := &playv1.CastSpellResponse{}
+	if s.lucky {
+		s.lucky = false
+		s.held = lucky()
+		res.HeldRollOffer = s.held
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (s *server) ResolveConcentrationSave(_ context.Context, r *connect.Request[playv1.ResolveConcentrationSaveRequest]) (*connect.Response[playv1.ResolveConcentrationSaveResponse], error) {
+	s.note(who(r.Header()), "ResolveConcentrationSave")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.encounter.ReactionWindows = nil
+	res := &playv1.ResolveConcentrationSaveResponse{}
 	if s.lucky {
 		s.lucky = false
 		s.held = lucky()
@@ -153,6 +190,78 @@ func TestAHeldAttackIsAnsweredBeforeItCounts(t *testing.T) {
 	}
 }
 
+// answeredAHeldRoll plays one turn whose first roll of a player is held, and
+// expects the answer and no refusal.
+func answeredAHeldRoll(t *testing.T, s *server, turn script.Turn, rolled string) *fight {
+	t.Helper()
+	s.lucky = true
+	f := newFightOn(t, s)
+	if err := f.turn(t.Context(), turn); err != nil {
+		t.Fatal(err)
+	}
+	at, answer := s.position(rolled), s.position("player AnswerHeldRoll false")
+	if at < 0 || answer < at || f.unplanned() != "" {
+		t.Errorf("unplanned %q, calls %v", f.unplanned(), s.calls)
+	}
+	return f
+}
+
+func TestAHeldDeathSaveIsAnswered(t *testing.T) {
+	down := pc(0)
+	down.DeathSaveDue = true
+	answeredAHeldRoll(t, &server{encounter: combat("pc", down, npc())}, script.Turn{}, "player RollDeathSave")
+}
+
+func TestAHeldConcentrationSaveIsAnswered(t *testing.T) {
+	e := combat("npc", pc(20), npc())
+	e.ReactionWindows = []*playv1.ReactionWindow{{
+		Id: "w", ReactorId: "pc", Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN,
+		Prompt: &playv1.ReactionWindow_ConcentrationSave{ConcentrationSave: &playv1.ConcentrationSavePrompt{}},
+	}}
+	s := &server{encounter: e, offer: &playv1.OpportunityOffer{}}
+	answeredAHeldRoll(t, s, script.Turn{}, "player ResolveConcentrationSave")
+}
+
+func TestAHeldSpellIsAnsweredBeforeItCounts(t *testing.T) {
+	s := &server{encounter: combat("pc", pc(20), npc()), casts: true}
+	f := answeredAHeldRoll(t, s, script.Turn{Cast: true}, "player CastSpell pc")
+	if f.stats.Spells != 1 {
+		t.Errorf("spells = %d", f.stats.Spells)
+	}
+}
+
+func TestAHeldOpportunityAttackIsAnswered(t *testing.T) {
+	s := &server{
+		encounter: combat("npc", pc(20), npc()),
+		offer:     &playv1.OpportunityOffer{Id: "o", MoverId: "npc", ReactorId: "pc", Attacks: []*playv1.OpportunityAttack{{Key: "w"}}},
+	}
+	f := answeredAHeldRoll(t, s, script.Turn{TakeOpportunity: true}, "player RollAttack pc")
+	if f.stats.Attacks != 1 {
+		t.Errorf("attacks = %d", f.stats.Attacks)
+	}
+}
+
+// An offer taken by a player who no longer sees the mover where it ended: the
+// damage is the master's to roll.
+func TestAnOfferTakenOnATargetOutOfSightIsRolledByTheMaster(t *testing.T) {
+	s := &server{
+		encounter: combat("npc", pc(20), npc()),
+		offer:     &playv1.OpportunityOffer{Id: "o", MoverId: "npc", ReactorId: "pc", Attacks: []*playv1.OpportunityAttack{{Key: "w"}}},
+		armed:     true,
+		unseen:    map[string]bool{"npc": true},
+	}
+	f := newFightOn(t, s)
+	if err := f.turn(t.Context(), script.Turn{TakeOpportunity: true}); err != nil {
+		t.Fatal(err)
+	}
+	s.encounter.CurrentCombatantId = "pc"
+	f.read(t.Context())
+	err := f.endTurn(t.Context(), f.combatant("pc"))
+	if err != nil || !s.did("master RollDamage") || len(s.pending) != 0 || f.stats.Turns != 2 || f.unplanned() != "" {
+		t.Errorf("err %v, turns %d, unplanned %q, calls %v", err, f.stats.Turns, f.unplanned(), s.calls)
+	}
+}
+
 func TestAHeldInitiativeIsAnswered(t *testing.T) {
 	s := &server{lucky: true}
 	f := newFightOn(t, s)
@@ -171,6 +280,7 @@ func TestARefusedEndOfTurnSettlesEveryoneAndTriesAgain(t *testing.T) {
 	s := &server{encounter: combat("pc", pc(20), npc(), other)}
 	s.pending = []*playv1.PendingDamage{{Id: "d", AttackerId: "other", Status: playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL}}
 	s.held = lucky()
+	s.movers = map[string]string{"d": "gone"} // an offer's, its mover's turn passed
 	f := newFightOn(t, s)
 	f.read(t.Context())
 	if err := f.endTurn(t.Context(), f.combatant("pc")); err != nil {

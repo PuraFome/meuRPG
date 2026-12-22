@@ -188,7 +188,7 @@ What is played:
 - A combat with everyone in it, on a map with fog and bright light, so the whole party sees; the initiatives are rolled over some seconds.
   Each turn starts from the master's read, the actor moves towards the closest foe and attacks or casts (a damage cantrip, a leveled damage spell or a heal), dashes or dodges when nobody is in reach, and ends the turn.
   The master shows the creatures to the party, plays them, applies the damage that waits, passes reactions, rolls concentration saves and, after each turn, brings back the hit points of anyone under half of them, the fallen included; a death save that is due is rolled if it comes.
-  An opportunity offer is declined, and now and then taken; a taken one's damage is rolled and applied before anything else happens.
+  An opportunity offer is declined, and now and then taken; a taken one's damage is rolled and applied before anything else happens, and the master rolls it when the player who took it no longer sees the target.
   A roll that waits for the halfling's Lucky is answered at once, rolled again or kept as the seed says.
   If the master cannot end a turn either, the driver settles everything that waits and tries once more; each refusal is in the report.
   Now and then a player tries to end somebody else's turn and is refused.
