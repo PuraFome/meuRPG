@@ -11,7 +11,7 @@ import (
 // How much of a blow the temporary hit points of a character at 0 took is the master's and its own player's: another player reads
 // the line with the field empty, and the table screen reads nothing of it.
 func TestWhatTemporaryHitPointsTookIsTheOwnersAndTheMasters(t *testing.T) {
-	const temp, blow = 4327, 4331
+	const temp, blow = 817, 821
 	w := newWorld(t)
 	w.withoutFog()
 	toren, bandit := w.banditsTurn()
