@@ -158,13 +158,52 @@ func TestZeroHPGuardAWrongNumberOfTypedFacesIsRefused(t *testing.T) {
 	}
 }
 
-// A halfling's Lucky asks about the 1 that counts.
+// A halfling's Lucky asks about the 1 that counts, and the answer keeps the other die: the 1 rolled
+// again to 18 leaves the 5 to count.
 func TestZeroHPLuckyAsksAboutTheCountedOne(t *testing.T) {
 	t.Parallel()
 	a, e := exhaustedDying(t, "race:halfling", 3)
-	res := rollInApp(t, a, e, 2, 15, 1)
+	res := rollInApp(t, a, e, 2, 5, 1)
 	if res.GetHeldRollOffer().GetLucky() == nil {
-		t.Errorf("RollDeathSave() = %v, want Lucky's question", res)
+		t.Fatalf("RollDeathSave() = %v, want Lucky's question", res)
+	}
+	out, err := a.answerHeldRoll(t, a.caio, res.GetHeldRollOffer().GetHoldId(), luckyAnswer(18))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	if ds := out.GetDeathSave().GetDeathSave(); ds.GetOutcome() != playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_FAILURE || ds.GetFailures() != 1 {
+		t.Errorf("the save = %v, want a failure of the 5", ds)
+	}
+}
+
+// The Bardic die adds to the die that counts of the pair.
+func TestZeroHPABardicDieAddsToTheCountedDie(t *testing.T) {
+	t.Parallel()
+	a, e := exhaustedDying(t, "", 3)
+	a.giveCombatantDie(t, "Toren", e)
+	res := rollInApp(t, a, e, 2, 9, 4)
+	if res.GetHeldRollOffer().GetDie() == nil {
+		t.Fatalf("RollDeathSave() = %v, want the die's question", res)
+	}
+	a.h.roller.queue(3)
+	out, err := a.answerHeldRoll(t, a.caio, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	if ds := out.GetDeathSave().GetDeathSave(); ds.GetOutcome() != playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_FAILURE || ds.GetRoll().GetTotal() != 7 {
+		t.Errorf("the save = %v, want a failure of 4 + the die 3", ds)
+	}
+}
+
+// Guard: the death save has no ability, so what gives disadvantage on Dexterity saves alone does not
+// reach it.
+func TestZeroHPGuardARestrainedCharactersDeathSaveRollsOneDie(t *testing.T) {
+	t.Parallel()
+	a, e := dyingToren(t, "")
+	a.setConditions(t, e, "Toren", "condition:restrained")
+	ds := rollInApp(t, a, e, 1, 15).GetDeathSave()
+	if ds.GetOutcome() != playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_SUCCESS {
+		t.Errorf("the save = %v, want a success of the 15", ds)
 	}
 }
 

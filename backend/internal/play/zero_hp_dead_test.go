@@ -348,6 +348,9 @@ func TestZeroHPInstantDeathMarkOfACastIsTheMastersAlone(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
+	// Brisa stands in line behind Toren, so that one cone holds the two and nobody else.
+	a.put(t, "Goblin", 12, 9)
+	a.put(t, "Brisa", 7, 5)
 	a.h.roller.queue(1, 1) // both saves fail
 	cast := a.mustCast(t, a.ana, e, "Pensantus", burningHands, slotOfLevel(1), a.at(t, "Toren", "Brisa"), noCastRoll)
 	id := cast.GetCast().GetTargets()[0].GetPendingDamageId()

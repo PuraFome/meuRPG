@@ -22,7 +22,7 @@ func atZero(t *testing.T, a *armed, stable bool) {
 	}
 }
 
-// dyingAndStable are the two states of a character at 0, with the failures it has after a damage.
+// dyingAndStable are the two states of a character at 0: each name and whether it is stable.
 func dyingAndStable() map[string]bool { return map[string]bool{"dying": false, "stable": true} }
 
 // ---- the spell area ----
@@ -39,6 +39,20 @@ func burnToren(t *testing.T, prepare func(a *armed)) (*armed, *playv1.Encounter,
 	return a, e, res, a.h.roller.taken() - taken
 }
 
+// masterSave is Toren's save against the cast as the master's log reads it.
+func masterSave(t *testing.T, a *armed, e *playv1.Encounter) *playv1.SaveResult {
+	t.Helper()
+	for _, en := range logEntries(a.log(t, a.master, e)) {
+		for _, tg := range en.GetSpell().GetTargets() {
+			if tg.GetTargetLabel() == "Toren" {
+				return tg.GetSave()
+			}
+		}
+	}
+	t.Fatal("no spell on Toren in the log")
+	return nil
+}
+
 func TestZeroHPADexteritySaveOfASpellAreaFailsWithNoDie(t *testing.T) {
 	t.Parallel()
 	for name, stable := range dyingAndStable() {
@@ -46,7 +60,7 @@ func TestZeroHPADexteritySaveOfASpellAreaFailsWithNoDie(t *testing.T) {
 			t.Parallel()
 			a, e, res, drawn := burnToren(t, func(a *armed) { atZero(t, a, stable) })
 			tg := res.GetCast().GetTargets()[0]
-			if save := tg.GetSave(); save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || save.GetRoll() != nil || drawn != 0 {
+			if save := masterSave(t, a, e); save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || save.GetRoll() != nil || drawn != 0 {
 				t.Errorf("the save = %v with %d dice, want failed with no die", save, drawn)
 			}
 			a.mustDamage(t, a.ana, e, tg.GetPendingDamageId(), inAppDamage)
@@ -64,9 +78,9 @@ func TestZeroHPGuardOtherSpellSavesAreRolled(t *testing.T) {
 	t.Parallel()
 	t.Run("Dexterity above 0", func(t *testing.T) {
 		t.Parallel()
-		_, _, res, drawn := burnToren(t, func(*armed) {})
-		if res.GetCast().GetTargets()[0].GetSave().GetRoll() == nil || drawn != 1 {
-			t.Errorf("the save = %v with %d dice, want one die", res.GetCast().GetTargets()[0].GetSave(), drawn)
+		a, e, _, drawn := burnToren(t, func(*armed) {})
+		if save := masterSave(t, a, e); save.GetRoll() == nil || drawn != 1 {
+			t.Errorf("the save = %v with %d dice, want one die", save, drawn)
 		}
 	})
 	t.Run("Wisdom at 0", func(t *testing.T) {
@@ -162,6 +176,45 @@ func TestZeroHPATrapsAttackOnACharacterAtZeroHasAdvantage(t *testing.T) {
 			atk := caught.GetAttacks()[0]
 			if atk.GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE || !slices.Equal(atk.GetRoll().GetFaces(), []int32{2, 18}) {
 				t.Errorf("the attack = %v, want advantage with 2 and 18", atk)
+			}
+		})
+	}
+}
+
+func strengthSaveTrap(s *mapsv1.TrapSpec) {
+	dexSaveTrap(s)
+	s.Effect.Save.Ability = rulesv1.Ability_ABILITY_STRENGTH
+}
+
+// Outside a fight a trap's save fails with no die on a Strength save at 0, and on a Dexterity save of
+// a character with one of the conditions.
+func TestZeroHPATrapOutsideAFightFailsASaveByStrengthAndByCondition(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		effect  func(*mapsv1.TrapSpec)
+		prepare func(t *testing.T, a *armed)
+	}{
+		"Strength at 0":       {strengthSaveTrap, func(t *testing.T, a *armed) { t.Helper(); a.correct(t, a.toren, hpIs(0)) }},
+		"Dexterity paralyzed": {dexSaveTrap, func(t *testing.T, a *armed) { t.Helper(); paralyzedByRow(t, a, true) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newTrapRig(t)
+			p := r.trap(t, "Poço", 12, 7, manualTrap, c.effect)
+			r.place(t, r.toren.GetId(), 12, 7)
+			c.prepare(t, r.armed)
+			taken := r.h.roller.taken()
+			r.h.roller.queue(3)
+			res, err := r.fireByHand(t, p, r.toren.GetId())
+			if err != nil {
+				t.Fatalf("FireTrap() error = %v", err)
+			}
+			caught := res.GetFiring().GetCaught()
+			if len(caught) != 1 {
+				t.Fatalf("caught = %v, want Toren alone", caught)
+			}
+			if save := caught[0].GetSave(); save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || save.GetRoll() != nil || r.h.roller.taken()-taken != 1 {
+				t.Errorf("the save = %v with %d dice, want failed with no die and the damage die alone", save, r.h.roller.taken()-taken)
 			}
 		})
 	}

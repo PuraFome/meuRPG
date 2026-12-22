@@ -272,7 +272,7 @@ func TestZeroHPGuardARevivalClearsTheCounts(t *testing.T) {
 	}
 }
 
-// keptInFight are the ways a fight gives a character back its hit points, after two failures.
+// keptInFight are the ways a fight gives a character back its hit points, after a failed death save.
 func keptInFight() map[string]func(t *testing.T, a *armed, e *playv1.Encounter) {
 	return map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
 		"a heal": func(t *testing.T, a *armed, e *playv1.Encounter) {
@@ -356,8 +356,8 @@ func TestZeroHPSpareTheDyingBetweenFightsLeavesTheCharacterStable(t *testing.T) 
 
 // ---- the undo ----
 
-// keptUndos are changes the master takes back after Toren's first failure, and the counts that
-// stand then and at the start of the next fight.
+// keptUndos are changes the master takes back from a dying Toren with failures, and the failures
+// that stand then and at the start of the next fight.
 func keptUndos() map[string]func(t *testing.T, a *armed, e *playv1.Encounter) int32 {
 	return map[string]func(t *testing.T, a *armed, e *playv1.Encounter) int32{
 		"a heal": func(t *testing.T, a *armed, e *playv1.Encounter) int32 {
@@ -467,6 +467,58 @@ func deadBetweenFights(t *testing.T) *armed {
 	return a
 }
 
+// Guard: the master's correction is never refused: it is how the master overrules a death.
+func TestZeroHPGuardTheMasterOverrulesThreeFailures(t *testing.T) {
+	t.Parallel()
+	a := deadBetweenFights(t)
+	a.correct(t, a.toren, hpIs(5))
+	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != 5 {
+		t.Fatalf("Toren has %d hit points after the correction, want 5", got)
+	}
+	a.correct(t, a.toren, hpIs(0))
+	e := a.castersFight(t, 1)
+	wantCounts(t, a, 0, 0)
+	wantSaveDue(t, a, e, true)
+}
+
+// Guard: a level gained at 0 hit points gives some back, and the counts go with them.
+func TestZeroHPGuardALevelGainedAtZeroClearsTheCounts(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		sheet := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, RaceKey: "race:human",
+			Classes:    []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 1}},
+			WeaponKeys: []string{battleaxe}, FeatureChoiceKeys: styleOf("class:fighter", 1, nil), ExperiencePoints: 300,
+		}}}
+		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren", Sheet: sheet,
+		}))
+		if err != nil {
+			t.Fatalf("CreateCharacter(Toren) error = %v", err)
+		}
+		a.toren = res.Msg.GetCharacter()
+	})
+	e := a.castersFight(t, 1)
+	torenSaves(t, a, e, 5, 5)
+	a.endCombat(t, e)
+	if _, err := a.caio.characters.LevelUpCharacter(t.Context(), connect.NewRequest(&charactersv1.LevelUpCharacterRequest{
+		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), Revision: a.caio.character(t, a.toren).GetRevision(),
+		Choices: &charactersv1.LevelUpChoices{
+			ClassKey:  "class:fighter",
+			HitPoints: &charactersv1.LevelUpHitPoints{Method: charactersv1.LevelUpHitPointsMethod_LEVEL_UP_HIT_POINTS_METHOD_AVERAGE},
+		},
+	})); err != nil {
+		t.Fatalf("LevelUpCharacter() error = %v", err)
+	}
+	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got == 0 {
+		t.Fatal("Toren has 0 hit points after the level")
+	}
+	a.correct(t, a.toren, hpIs(0))
+	e = a.castersFight(t, 1)
+	wantCounts(t, a, 0, 0)
+	wantSaveDue(t, a, e, true)
+}
+
 // A character with three failures regains nothing between fights, and nothing is spent on it.
 func TestZeroHPHealingBetweenFightsRefusesThreeFailures(t *testing.T) {
 	t.Parallel()
@@ -496,9 +548,8 @@ func TestZeroHPATableRestGivesThreeFailuresNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := keptParty(t)
-			a.correct(t, a.toren, func(r *playv1.AdjustCharacterVitalsRequest) {
-				r.ResourcesUsed = []*playv1.ResourceUsed{{Key: "second_wind", Used: 1}}
-			})
+			a.setResourceUsed(t, a.toren, "second_wind", 1)
+			a.setResourceUsed(t, a.bri, "channel_divinity", 1)
 			e := a.castersFight(t, 1)
 			torenSaves(t, a, e, 1, 5)
 			a.endCombat(t, e)
@@ -509,6 +560,9 @@ func TestZeroHPATableRestGivesThreeFailuresNothing(t *testing.T) {
 			}
 			if kind == playv1.RestKind_REST_KIND_LONG && a.vitals(t, a.pens).GetHitPointsCurrent() == 1 {
 				t.Error("the long rest healed nobody else")
+			}
+			if got := usedOf(a.vitals(t, a.bri), "channel_divinity"); got != 0 {
+				t.Errorf("Brisa's Channel Divinity used = %d, want 0: the rest goes on for the others", got)
 			}
 			a.castersFight(t, 1)
 			wantCounts(t, a, 0, 3)
