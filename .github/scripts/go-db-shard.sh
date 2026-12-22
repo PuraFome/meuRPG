@@ -106,7 +106,7 @@ split_tests_compiled() {
 # The tests of a split package that are pinned to a part: "<test> <part>" lines. A pinned part runs its pinned tests and no hashed
 # one, and may hold several. Pin a test that takes over about a sixth of the 25-minute -timeout on CockroachDB (hashed with the
 # package's other tests, two or three such tests can meet in one part and fill its budget); any other test is hashed over the parts
-# that are not pinned. A test's time is in the nightly hunt's JSON (docs/ci.md, "What each job checks").
+# that are not pinned. A test's time is in the nightly hunt's JSON (docs/ci.md, "Backend").
 pinned_tests() {
   case "$1" in
     play) printf '%s\n' "TestRollDamageIsFrozen 9" "TestRollAttackIsFrozen 9" "TestActionsRestIsFrozen 9" "TestCastSpellIsFrozen 10" "TestTurnOptionsAreFrozen 10" "TestTakeActionIsFrozen 10" "TestCastEndProtoIsFrozen 10" ;;
