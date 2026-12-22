@@ -20,6 +20,7 @@ type Memory struct {
 	Peak, Median int64
 	Over         bool          // a sample passed MemoryLimit
 	OverAt       time.Duration // when the first one did
+	Failed       string        // why a sample could not be taken
 }
 
 // SummarizeMemory returns the peak and the median of the samples.

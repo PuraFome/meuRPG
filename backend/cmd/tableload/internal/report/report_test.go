@@ -124,3 +124,19 @@ func TestText(t *testing.T) {
 		}
 	}
 }
+
+// A line that says zero is a number; only a missing line prints "-".
+func TestAZeroIsNotAMissingLine(t *testing.T) {
+	calls := []wire.Call{{Procedure: "S/M", RequestID: "a", Outcome: "ok"}, {Procedure: "S/N", RequestID: "b", Outcome: "ok"}}
+	lines := map[string]report.Line{"a": {HasDB: true}}
+	text := report.Text(report.Input{Summary: report.Summarize(calls, lines)})
+	for _, line := range strings.Split(text, "\n") {
+		f := strings.Fields(line)
+		switch {
+		case len(f) == 10 && f[0] == "S/M" && (f[3] != "0.0" || f[7] != "0%" || f[8] != "0.0"):
+			t.Errorf("zeros: %q", line)
+		case len(f) == 10 && f[0] == "S/N" && (f[3] != "-" || f[7] != "-" || f[8] != "-"):
+			t.Errorf("no line: %q", line)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -141,5 +142,29 @@ func TestExtraUsers(t *testing.T) {
 		if _, err := parseSettings(nil, env(map[string]string{"DEVIDP_EXTRA_USERS": bad})); err == nil {
 			t.Errorf("DEVIDP_EXTRA_USERS=%s was accepted", bad)
 		}
+	}
+}
+
+// TestProviderOffersExtraUsers covers that what devidp serves has the invented
+// accounts, which `make load-table` signs in with.
+func TestProviderOffersExtraUsers(t *testing.T) {
+	t.Parallel()
+
+	s, err := parseSettings([]string{"-extra-users", "2"}, env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := newProvider(s, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := url.Values{
+		"client_id": {s.clientID}, "redirect_uri": {s.redirectURIs[0]}, "response_type": {"code"}, "scope": {"openid"},
+		"state": {"s"}, "nonce": {"n"}, "code_challenge": {"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"}, "code_challenge_method": {"S256"},
+	}
+	rec := httptest.NewRecorder()
+	provider.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/authorize?"+query.Encode(), nil))
+	if !strings.Contains(rec.Body.String(), "devidp-mesa-2") {
+		t.Errorf("status %d, the login page lacks devidp-mesa-2", rec.Code)
 	}
 }

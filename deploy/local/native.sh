@@ -142,11 +142,12 @@ up() {
   DATABASE_URL=$DATABASE_URL "$BIN_DIR/migrate" up
 
   # nohup and a PID file per process: they outlive this script, and `down`
-  # stops exactly them.
+  # stops exactly them. MEURPG_NEW_SESSION=1 also gives each its own session,
+  # so a Ctrl-C at the terminal does not reach them.
   DEVIDP_ISSUER=$ISSUER DEVIDP_LISTEN=127.0.0.1:$IDP_PORT DEVIDP_CLIENT_ID=$CLIENT_ID \
     DEVIDP_CLIENT_SECRET=$CLIENT_SECRET DEVIDP_REDIRECT_URIS=$REDIRECT_URL \
     DEVIDP_EXTRA_USERS=${DEVIDP_EXTRA_USERS:-0} \
-    nohup "$BIN_DIR/devidp" >"$RUN_DIR/devidp.log" 2>&1 &
+    ${MEURPG_NEW_SESSION:+setsid} nohup "$BIN_DIR/devidp" >"$RUN_DIR/devidp.log" 2>&1 &
   echo $! >"$RUN_DIR/devidp.pid"
   wait_for "http://localhost:$IDP_PORT/.well-known/openid-configuration" devidp 30
 
@@ -154,7 +155,7 @@ up() {
     OIDC_ISSUER=$ISSUER OIDC_CLIENT_ID=$CLIENT_ID OIDC_CLIENT_SECRET=$CLIENT_SECRET \
     OIDC_REDIRECT_URL=$REDIRECT_URL OIDC_MAX_AGE=1h \
     BLOB_DIR=$BLOB_DIR WEB_DIR=$WEB_DIR IMAGE_GENERATOR=fake TTS_GENERATOR=fake RATE_LIMIT_MULTIPLIER=${RATE_LIMIT_MULTIPLIER:-10} \
-    nohup "$BIN_DIR/api" >"$RUN_DIR/api.log" 2>&1 &
+    ${MEURPG_NEW_SESSION:+setsid} nohup "$BIN_DIR/api" >"$RUN_DIR/api.log" 2>&1 &
   echo $! >"$RUN_DIR/api.pid"
   wait_for "http://localhost:$API_PORT/readyz" api 60
 

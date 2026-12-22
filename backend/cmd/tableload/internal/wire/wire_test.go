@@ -1,10 +1,12 @@
 package wire_test
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/wire"
@@ -89,5 +91,55 @@ func TestOutcomeOfARefusal(t *testing.T) {
 	_ = resp.Body.Close()
 	if got := tr.Calls()[0].Outcome; got != "http 429" {
 		t.Errorf("outcome = %q", got)
+	}
+}
+
+type broken struct{}
+
+func (broken) RoundTrip(*http.Request) (*http.Response, error) { return nil, io.ErrUnexpectedEOF }
+
+func TestATransportErrorFreesTheSlot(t *testing.T) {
+	tr := wire.NewTransport(broken{}, 1)
+	for range 2 { // the second would block forever on a held slot
+		resp, err := tr.RoundTrip(request(t, "/a.v1.S/M", "application/json"))
+		if err == nil {
+			_ = resp.Body.Close()
+			t.Fatal("no error")
+		}
+	}
+	if calls := tr.Calls(); len(calls) != 2 || calls[0].Outcome != "transport error" {
+		t.Errorf("calls = %+v", calls)
+	}
+}
+
+func TestACanceledWaitIsCounted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := wire.NewTransport(fake{status: 200, header: http.Header{}}, 1)
+		first := send(t, tr, request(t, "/a.v1.S/M", "application/connect+json"))
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		resp, err := tr.RoundTrip(request(t, "/a.v1.S/N", "application/json").WithContext(ctx))
+		if err == nil {
+			_ = resp.Body.Close()
+			t.Fatal("got a slot")
+		}
+		s := tr.Stats()
+		if s.Abandoned != 1 || s.Waited != 1 || s.MaxWait != time.Second || s.TotalWait != time.Second {
+			t.Errorf("stats = %+v", s)
+		}
+		_ = first.Body.Close()
+	})
+}
+
+func TestTheStreamCountGoesDown(t *testing.T) {
+	tr := wire.NewTransport(fake{status: 200, header: http.Header{}}, 4)
+	for range 2 {
+		resp := send(t, tr, request(t, "/a.v1.S/Watch", "application/connect+json"))
+		_ = resp.Body.Close()
+	}
+	other := send(t, tr, request(t, "/a.v1.S/M", "application/json"))
+	_ = other.Body.Close()
+	if s := tr.Stats(); s.PeakStreams != 1 || s.PeakSlotStreams != 1 {
+		t.Errorf("stats = %+v", s)
 	}
 }

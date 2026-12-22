@@ -3,6 +3,7 @@ package memory
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -25,30 +26,38 @@ func PID(path string) (int, error) {
 }
 
 // Watch samples the process every interval until the returned function is
-// called, which returns the samples.
-func Watch(ctx context.Context, logger *slog.Logger, pid int, interval time.Duration) func() []report.Sample {
+// called, which returns the samples and, when a sample failed, the last reason.
+func Watch(ctx context.Context, logger *slog.Logger, pid int, interval time.Duration) func() ([]report.Sample, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	done := make(chan []report.Sample, 1)
+	type result struct {
+		samples []report.Sample
+		err     error
+	}
+	done := make(chan result, 1)
 	safego.Go(logger, "sample the API's memory", func() {
-		var samples []report.Sample
+		var got result
 		start := time.Now()
 		tick := time.NewTicker(interval)
 		defer tick.Stop()
 		for {
-			if rss, err := RSS(ctx, pid); err == nil {
-				samples = append(samples, report.Sample{At: time.Since(start), RSS: rss})
+			switch rss, err := RSS(ctx, pid); {
+			case err == nil:
+				got.samples = append(got.samples, report.Sample{At: time.Since(start), RSS: rss})
+			case ctx.Err() == nil:
+				got.err = err
 			}
 			select {
 			case <-ctx.Done():
-				done <- samples
+				done <- got
 				return
 			case <-tick.C:
 			}
 		}
-	}, func() { done <- nil })
-	return func() []report.Sample {
+	}, func() { done <- result{err: errors.New("the sampler panicked")} })
+	return func() ([]report.Sample, error) {
 		cancel()
-		return <-done
+		got := <-done
+		return got.samples, got.err
 	}
 }
 

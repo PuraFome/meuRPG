@@ -98,7 +98,11 @@ func run(ctx context.Context, s settings, out io.Writer) error {
 	played := play(ctx, s, api)
 
 	took := time.Since(start)
-	samples := stopMemory()
+	samples, sampled := stopMemory()
+	mem := report.SummarizeMemory(samples)
+	if sampled != nil {
+		mem.Failed = sampled.Error()
+	}
 	calls := api.Calls()
 	lines, err := readLines(s.logFile, logStart, calls)
 	if err != nil {
@@ -106,7 +110,7 @@ func run(ctx context.Context, s settings, out io.Writer) error {
 	}
 	_, err = io.WriteString(out, report.Text(report.Input{
 		Seed: s.seed, Took: took, Summary: report.Summarize(calls, lines),
-		Memory: report.SummarizeMemory(samples), Wire: api.Stats(),
+		Memory: mem, Wire: api.Stats(),
 	}))
 	return errors.Join(played, err)
 }

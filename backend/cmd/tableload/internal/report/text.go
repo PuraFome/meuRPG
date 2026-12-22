@@ -47,14 +47,14 @@ func writeRows(b *strings.Builder, rows []Row) {
 	fmt.Fprintln(w, "procedure\tcalls\trefused\tserver p50\tp95\tclient p50\tp95\tdb share\tqueries/call\ttx retries")
 	for _, r := range rows {
 		fmt.Fprintf(w, "%s\t%d\t%d\t%s\t%s\t%.1f\t%.1f\t%s\t%s\t%d\n", r.Procedure, r.Calls, r.Refused,
-			number("%.1f", r.ServerP50), number("%.1f", r.ServerP95), r.ClientP50, r.ClientP95,
-			number("%.0f%%", 100*r.DBShare), number("%.1f", r.QueriesPerCall), r.TxRetries)
+			number("%.1f", r.ServerP50, r.Joined), number("%.1f", r.ServerP95, r.Joined), r.ClientP50, r.ClientP95,
+			number("%.0f%%", 100*r.DBShare, r.HasDB), number("%.1f", r.QueriesPerCall, r.HasDB), r.TxRetries)
 	}
 	_ = w.Flush() // a strings.Builder takes every write
 }
 
-func number(format string, v float64) string {
-	if v == 0 {
+func number(format string, v float64, known bool) string {
+	if !known {
 		return "-"
 	}
 	return fmt.Sprintf(format, v)
@@ -75,13 +75,23 @@ func writeRefusals(b *strings.Builder, refusals map[Refusal]int) {
 
 func writeMemory(b *strings.Builder, m Memory) {
 	if m.Samples == 0 {
-		b.WriteString("\nMemory of the API process: not sampled\n")
+		fmt.Fprintf(b, "\nMemory of the API process: not sampled%s\n", reason(m.Failed))
 		return
 	}
 	fmt.Fprintf(b, "\nMemory of the API process (RSS, %d samples): peak %d MiB, median %d MiB\n", m.Samples, m.Peak/mib, m.Median/mib)
+	if m.Failed != "" {
+		fmt.Fprintf(b, "Some samples failed%s\n", reason(m.Failed))
+	}
 	if m.Over {
 		fmt.Fprintf(b, "BUDGET: it passed 1 GiB %s into the run (Cloud Run would have stopped the instance)\n", m.OverAt.Round(time.Second))
 	}
+}
+
+func reason(failed string) string {
+	if failed == "" {
+		return ""
+	}
+	return ": " + failed
 }
 
 func writeNoLine(b *strings.Builder, noLine map[string]int) {

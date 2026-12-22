@@ -29,6 +29,8 @@ type Stats struct {
 	Slots, PeakSlots, Waited int
 	TotalWait, MaxWait       time.Duration
 	PeakStreams              int
+	PeakSlotStreams          int // of the slots at the peak, how many held a stream
+	Abandoned                int // canceled while waiting for a slot; counted in Waited too
 }
 
 // Transport is an http.RoundTripper with slots. It is safe for concurrent use.
@@ -78,12 +80,9 @@ func (t *Transport) Calls() []Call {
 // RoundTrip waits for a slot and sends the request. The slot is held until the
 // response body is closed, so an open stream holds one.
 func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if err := t.acquire(r); err != nil {
-		return nil, err
-	}
 	call := Call{Procedure: Procedure(r.URL.Path), Stream: strings.HasPrefix(r.Header.Get("Content-Type"), "application/connect+")}
-	if call.Stream {
-		t.openStream()
+	if err := t.acquire(r, call.Stream); err != nil {
+		return nil, err
 	}
 	start := time.Now()
 	resp, err := t.base.RoundTrip(r)
@@ -101,7 +100,7 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func (t *Transport) acquire(r *http.Request) error {
+func (t *Transport) acquire(r *http.Request, stream bool) error {
 	var waited time.Duration
 	select {
 	case t.slots <- struct{}{}:
@@ -111,6 +110,7 @@ func (t *Transport) acquire(r *http.Request) error {
 		case t.slots <- struct{}{}:
 			waited = time.Since(start)
 		case <-r.Context().Done():
+			t.abandon(time.Since(start))
 			if r.Body != nil {
 				_ = r.Body.Close()
 			}
@@ -120,20 +120,31 @@ func (t *Transport) acquire(r *http.Request) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.inUse++
-	t.stats.PeakSlots = max(t.stats.PeakSlots, t.inUse)
+	if stream {
+		t.streams++
+		t.stats.PeakStreams = max(t.stats.PeakStreams, t.streams)
+	}
+	if t.inUse > t.stats.PeakSlots {
+		t.stats.PeakSlots, t.stats.PeakSlotStreams = t.inUse, t.streams
+	}
 	if waited > 0 {
-		t.stats.Waited++
-		t.stats.TotalWait += waited
-		t.stats.MaxWait = max(t.stats.MaxWait, waited)
+		t.wait(waited)
 	}
 	return nil
 }
 
-func (t *Transport) openStream() {
+func (t *Transport) abandon(waited time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.streams++
-	t.stats.PeakStreams = max(t.stats.PeakStreams, t.streams)
+	t.stats.Abandoned++
+	t.wait(waited)
+}
+
+// wait counts a wait for a slot; t.mu is held.
+func (t *Transport) wait(waited time.Duration) {
+	t.stats.Waited++
+	t.stats.TotalWait += waited
+	t.stats.MaxWait = max(t.stats.MaxWait, waited)
 }
 
 func (t *Transport) finish(call Call, start time.Time) {

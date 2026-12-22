@@ -30,7 +30,14 @@ echo "go: building tableload"
 
 trap 'bash "$ROOT/deploy/local/native.sh" down' EXIT
 trap 'exit 130' INT TERM
-GOMEMLIMIT=400MiB GOMAXPROCS=2 LOG_LEVEL=info RATE_LIMIT_MULTIPLIER=1 MAX_CAMPAIGNS_PER_USER=10 DEVIDP_EXTRA_USERS=7 \
+
+# An empty database each time, so a seed repeats the same table on the same
+# data. meurpg_load and its images are this script's alone. The stack of an
+# earlier run that was killed is stopped first.
+bash "$ROOT/deploy/local/native.sh" down
+cockroach sql --insecure --host=localhost:26257 -e "DROP DATABASE IF EXISTS $DB_NAME CASCADE" >/dev/null
+rm -rf "$BLOB_DIR"
+GOMEMLIMIT=400MiB GOMAXPROCS=2 LOG_LEVEL=info RATE_LIMIT_MULTIPLIER=1 MAX_CAMPAIGNS_PER_USER=10 DEVIDP_EXTRA_USERS=7 MEURPG_NEW_SESSION=1 \
   bash "$ROOT/deploy/local/native.sh" up
 
 "$BIN" -base-url "http://localhost:$API_PORT" -log "$MEURPG_RUN_DIR/api.log" -pid "$MEURPG_RUN_DIR/api.pid" \

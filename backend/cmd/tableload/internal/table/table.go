@@ -7,12 +7,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/plan"
-	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1/campaignsv1connect"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1/charactersv1connect"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1/mapsv1connect"
@@ -20,10 +18,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1/rulesv1connect"
 )
-
-// maxMasteredCampaigns is the deployed cap of campaigns per master, which the
-// load test runs under.
-const maxMasteredCampaigns = 10
 
 // Person is one of the seven, signed in.
 type Person struct {
@@ -117,46 +111,23 @@ func (t *Table) Close(ctx context.Context) error {
 	return err
 }
 
-// signIn signs the seven in and takes as the master the first who may still
-// create a campaign, so that the same database serves many runs: the API has
-// no way to delete one.
+// signIn signs the seven in; the first is the master.
 func (t *Table) signIn(ctx context.Context, cfg Config) error {
 	s := newSigner(cfg.BaseURL, cfg.API, cfg.IDP)
-	var people []*Person
 	for i := 1; i <= plan.Players+1; i++ {
 		cookie, err := s.signIn(ctx, fmt.Sprintf("devidp-mesa-%d", i))
 		if err != nil {
 			return fmt.Errorf("account %d: %w", i, err)
 		}
-		people = append(people, &Person{
+		p := &Person{
 			Name: fmt.Sprintf("Mesa %d", i), base: cfg.BaseURL,
 			HTTP: &http.Client{Transport: cookieTransport{cookie: cookie, next: cfg.API}},
-		})
-	}
-	for i, p := range people {
-		mastered, err := mastered(ctx, p)
-		if err != nil {
-			return err
 		}
-		if mastered < maxMasteredCampaigns {
+		if t.Master == nil {
 			t.Master = p
-			t.Players = slices.Delete(slices.Clone(people), i, i+1)
-			return nil
+		} else {
+			t.Players = append(t.Players, p)
 		}
 	}
-	return fmt.Errorf("all %d accounts are masters of %d campaigns: run on another database (DB_NAME)", len(people), maxMasteredCampaigns)
-}
-
-func mastered(ctx context.Context, p *Person) (int, error) {
-	list, err := p.Campaigns().ListMyCampaigns(ctx, connect.NewRequest(&campaignsv1.ListMyCampaignsRequest{}))
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, c := range list.Msg.GetCampaigns() {
-		if c.GetMyRole() == campaignsv1.Role_ROLE_MASTER {
-			n++
-		}
-	}
-	return n, nil
+	return nil
 }

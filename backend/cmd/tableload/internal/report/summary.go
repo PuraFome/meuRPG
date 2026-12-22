@@ -26,6 +26,7 @@ type Row struct {
 	Calls, Refused       int
 	ServerP50, ServerP95 float64
 	ClientP50, ClientP95 float64
+	Joined, HasDB        bool    // some call had a line; some line had database fields
 	DBShare              float64 // sum of db_ms over sum of duration_ms
 	QueriesPerCall       float64
 	TxRetries            int
@@ -69,6 +70,7 @@ func (t *tally) finish() Row {
 	slices.Sort(t.server)
 	slices.Sort(t.client)
 	r := t.row
+	r.Joined, r.HasDB = len(t.server) > 0, t.dbLinesCount > 0
 	r.ServerP50, r.ServerP95 = Percentile(t.server, 50), Percentile(t.server, 95)
 	r.ClientP50, r.ClientP95 = Percentile(t.client, 50), Percentile(t.client, 95)
 	if t.dbDurationMS > 0 {
