@@ -418,9 +418,10 @@ So does `reaction_windows.seq`, which the database numbers.
 
 `TestEveryWrittenTableIsOnOneList` (no database) reads the `.sql` files of `play`, `characters` and `maps`, and fails for a table they write that is on no list.
 A write in a statement of the Go code is not seen.
-Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.
+Add the table to `Read`, or to `LeftOut` with the reason a picture does not need it.
 
 To compare around the undos of the tests, name a file for the records; every undo a test of `play` or `leaktest` makes through the server of its harness gets a line, so choose with `-run` which tests run.
+The random player, below, writes its own file.
 The example runs the tests named after the undo; other tests undo as part of what they check.
 The run needs `MEURPG_TEST_DATABASE_URL`, and `-count=1`, since a cached run writes nothing.
 
@@ -439,6 +440,7 @@ Calls to a separate server that a test starts, such as one of its own for the ma
 The random player plays fights with random choices, undoes what it does and writes what the watch saw to a file; the same seed plays the same fight.
 `MEURPG_UNDO_PLAYER_SEEDS` is a seed or a range (`1` when unset), `MEURPG_UNDO_PLAYER_STEPS` the steps of a fight (60), and `MEURPG_UNDO_PLAYER_FIGHT` the name of one fight (all of them).
 Use at most five seeds in a run of all the fights: the watch keeps every picture in memory.
+The run needs `MEURPG_TEST_DATABASE_URL` too.
 
 ```bash
 cd backend && MEURPG_UNDO_PLAYER=/path/player.jsonl MEURPG_UNDO_PLAYER_SEEDS=1-5 go test -count=1 -timeout 60m -run TestUndoRandomPlayer ./internal/play
