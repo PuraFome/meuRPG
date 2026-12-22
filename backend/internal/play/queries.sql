@@ -75,6 +75,16 @@ ORDER BY started_at DESC, id;
 SELECT id, seq, kind, actor_user_id, character_id, payload, created_at, idempotency_hash FROM session_events
 WHERE game_session_id = $1 AND idempotency_key = $2;
 
+-- name: HasAskedCut :one
+-- Whether a Cutting Words answer of the group took a die off a held roll of the combat.
+SELECT EXISTS (
+    SELECT 1 FROM session_events
+    WHERE encounter_id = $1 AND kind = 'reaction_answered'
+      AND payload->'reaction'->>'group' = sqlc.arg(group_id)::TEXT
+      AND payload->'reaction'->>'kind' = 'cutting_words'
+      AND payload->'reaction'->>'asked' = 'true'
+);
+
 -- name: NextSessionEventSeq :one
 -- Events count from 1 in each session. The caller holds the session's row
 -- lock (GetOpenGameSessionForUpdate), so no other change reads the same
@@ -640,9 +650,10 @@ ORDER BY seq DESC
 LIMIT $2;
 
 -- name: ListRecentSessionEvents :many
--- The session's latest events, newest first (the undo looks for the last action).
+-- The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
+-- is written just before the event of the change that made it, and no walk over these rows may stop on it.
 SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
-WHERE game_session_id = $1
+WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2;
 

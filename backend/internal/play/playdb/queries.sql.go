@@ -4178,6 +4178,29 @@ func (q *Queries) GetTrapDamageBySettleKey(ctx context.Context, settleKey *strin
 	return i, err
 }
 
+const hasAskedCut = `-- name: HasAskedCut :one
+SELECT EXISTS (
+    SELECT 1 FROM session_events
+    WHERE encounter_id = $1 AND kind = 'reaction_answered'
+      AND payload->'reaction'->>'group' = $2::TEXT
+      AND payload->'reaction'->>'kind' = 'cutting_words'
+      AND payload->'reaction'->>'asked' = 'true'
+)
+`
+
+type HasAskedCutParams struct {
+	EncounterID *string
+	GroupID     string
+}
+
+// Whether a Cutting Words answer of the group took a die off a held roll of the combat.
+func (q *Queries) HasAskedCut(ctx context.Context, arg HasAskedCutParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAskedCut, arg.EncounterID, arg.GroupID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const hasCharacterFavor = `-- name: HasCharacterFavor :one
 SELECT EXISTS (SELECT 1 FROM character_favor WHERE character_id = $1 AND campaign_id = $2)
 `
@@ -9117,7 +9140,7 @@ func (q *Queries) ListRecentPuzzleHintTries(ctx context.Context, runID string) (
 
 const listRecentSessionEvents = `-- name: ListRecentSessionEvents :many
 SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
-WHERE game_session_id = $1
+WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2
 `
@@ -9136,7 +9159,8 @@ type ListRecentSessionEventsRow struct {
 	IdempotencyKey *string
 }
 
-// The session's latest events, newest first (the undo looks for the last action).
+// The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
+// is written just before the event of the change that made it, and no walk over these rows may stop on it.
 func (q *Queries) ListRecentSessionEvents(ctx context.Context, arg ListRecentSessionEventsParams) ([]ListRecentSessionEventsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentSessionEvents, arg.GameSessionID, arg.Limit)
 	if err != nil {

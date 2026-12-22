@@ -67,15 +67,6 @@ func heldEventOf(ctx context.Context, q *playdb.Queries, sessionID, key string) 
 	return held, held.Reaction.Group, nil
 }
 
-// groupCut is what the windows of a group took off their roll, 0 when none did.
-func groupCut(ctx context.Context, q *playdb.Queries, encounterID, group string) (int, error) {
-	windows, err := q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: encounterID, GroupID: group})
-	if err != nil {
-		return 0, fmt.Errorf("list the windows of a held roll: %w", err)
-	}
-	return int(replayStateOf(playdb.ReactionHold{}, windows).reduction), nil
-}
-
 // noteCheckCut keeps the total of a check a die came off, for the check's event: group is the answer's, "" for a replay, whose
 // hold says it. A check nothing came off is not noted.
 func (c *combatTx) noteCheckCut(group string, total int32) {
@@ -102,9 +93,13 @@ func (s *Service) answeredCut(ctx context.Context, c *combatTx) (string, int, er
 	if err != nil || group == "" {
 		return "", 0, err
 	}
-	cut, err := groupCut(ctx, c.q, c.enc.ID, group)
-	if err != nil || cut == 0 {
-		return "", 0, err
+	windows, err := c.q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: c.enc.ID, GroupID: group})
+	if err != nil {
+		return "", 0, fmt.Errorf("list the windows of a held roll: %w", err)
+	}
+	cut := int(replayStateOf(playdb.ReactionHold{}, windows).reduction)
+	if cut == 0 {
+		return "", 0, nil
 	}
 	return group, cut, nil
 }

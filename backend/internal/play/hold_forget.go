@@ -108,11 +108,15 @@ func endCutWait(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHold
 	if err != nil || group == "" {
 		return err
 	}
-	cut, err := groupCut(ctx, env.q, deref(r.EncounterID), group)
-	if err != nil || cut == 0 {
-		return err
+	// The answers say a die came off: the windows go with a bard who leaves the combat.
+	cut, err := env.q.HasAskedCut(ctx, playdb.HasAskedCutParams{EncounterID: r.EncounterID, GroupID: group})
+	if err != nil {
+		return fmt.Errorf("find the cut of a held roll: %w", err)
 	}
-	body, err := json.Marshal(actionEvent{Round: held.Round, Secret: true, Reaction: &reactionEvent{Kind: reactionHeldDropped, Group: group}})
+	if !cut {
+		return nil
+	}
+	body, err := json.Marshal(actionEvent{Round: held.Round, Secret: true, Fogged: true, Reaction: &reactionEvent{Kind: reactionHeldDropped, Group: group}})
 	if err != nil {
 		return fmt.Errorf("encode the drop of a held roll: %w", err)
 	}
