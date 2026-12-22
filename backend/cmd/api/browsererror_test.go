@@ -40,7 +40,7 @@ func TestBrowserErrorsRoute(t *testing.T) {
 	}
 	const body = `{"class":"Error","route":"/","build":"main-ABCD1234.js","browser":"chrome","browser_major":150,"frames":[]}`
 	send := func(addr, site string) int {
-		req := httptest.NewRequest(http.MethodPost, "/browser-errors", strings.NewReader(body))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/browser-errors", strings.NewReader(body))
 		req.RemoteAddr = addr + ":5000"
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Cookie", "__Host-meurpg_session=Zorvak4321")

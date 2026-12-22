@@ -1,4 +1,4 @@
-import { ErrorHandler } from '@angular/core';
+import { ErrorHandler, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -12,8 +12,9 @@ import {
   parseFrames,
   routePattern,
 } from './browser-report';
-import { BROWSER_REPORTER, BROWSER_REPORTS } from './browser-report-loader';
+import { BROWSER_REPORTER, BROWSER_REPORTS, ErrorReporter } from './browser-report-loader';
 import { ChunkReloadErrorHandler, PAGE_RELOAD } from './chunk-reload';
+import { nextTurn } from '../../../test-settle';
 
 const ORIGIN = 'https://x.test';
 const CHUNK = `${ORIGIN}/chunk-ABCD1234.js`;
@@ -183,8 +184,8 @@ describe('isNotCounted', () => {
 });
 
 describe('the report', () => {
-  let send: ReturnType<typeof vi.fn>;
-  let load: ReturnType<typeof vi.fn>;
+  let send: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>;
+  let load: ReturnType<typeof vi.fn<() => Promise<Type<ErrorReporter>>>>;
   let enabled: boolean;
   let script: HTMLScriptElement;
 
@@ -201,7 +202,6 @@ describe('the report', () => {
     return TestBed.inject(ErrorHandler);
   }
 
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
   const bodies = () => send.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string));
   const failure = (n = 0) =>
     Object.assign(new TypeError(TYPED), {
@@ -230,7 +230,7 @@ describe('the report', () => {
 
   it('sends the fields and no text of the error, with no cookie', async () => {
     setup().handleError(failure());
-    await settle();
+    await nextTurn();
     expect(send).toHaveBeenCalledTimes(1);
     const [url, init] = send.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('/browser-errors');
@@ -252,7 +252,7 @@ describe('the report', () => {
     handler.handleError(undefined);
     handler.handleError({ [TYPED]: TYPED });
     handler.handleError({ rejection: new RangeError(TYPED) });
-    await settle();
+    await nextTurn();
     // The first three are the same report.
     expect(bodies().map((b) => b.class)).toEqual(['other', 'RangeError']);
   });
@@ -261,12 +261,12 @@ describe('the report', () => {
     const handler = setup();
     handler.handleError(failure());
     handler.handleError(failure());
-    await settle();
+    await nextTurn();
     expect(send).toHaveBeenCalledTimes(1);
     for (let n = 1; n < 15; n++) {
       handler.handleError(failure(n));
     }
-    await settle();
+    await nextTurn();
     expect(send).toHaveBeenCalledTimes(10);
   });
 
@@ -274,10 +274,10 @@ describe('the report', () => {
     const handler = setup();
     const chunk = () => new TypeError('Failed to fetch dynamically imported module: x');
     handler.handleError(chunk());
-    await settle();
+    await nextTurn();
     expect(send).not.toHaveBeenCalled();
     handler.handleError(chunk());
-    await settle();
+    await nextTurn();
     expect(send).toHaveBeenCalledTimes(1);
   });
 
@@ -286,7 +286,7 @@ describe('the report', () => {
     handler.handleError(new ConnectError(TYPED, Code.Unavailable));
     window.dispatchEvent(new Event('beforeunload'));
     handler.handleError(failure());
-    await settle();
+    await nextTurn();
     expect(send).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledTimes(2);
   });
@@ -294,7 +294,7 @@ describe('the report', () => {
   it('sends nothing in a development build', async () => {
     enabled = false;
     setup().handleError(failure());
-    await settle();
+    await nextTurn();
     expect(load).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledTimes(1);
@@ -304,12 +304,12 @@ describe('the report', () => {
     send.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
     const handler = setup();
     handler.handleError(failure());
-    await settle();
+    await nextTurn();
     load.mockImplementation(() =>
       Promise.reject(new TypeError('Importing a module script failed.')),
     );
     handler.handleError(failure(1));
-    await settle();
+    await nextTurn();
     expect(send).toHaveBeenCalledTimes(1);
     expect(console.error).toHaveBeenCalledTimes(2);
   });

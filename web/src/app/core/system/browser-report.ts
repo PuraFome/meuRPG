@@ -3,8 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Router } from '@angular/router';
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import type { ErrorReporter } from './browser-report-loader';
-import { isChunkLoadError } from './chunk-reload';
+import { isChunkLoadError } from './chunk-load-error';
 
 // The closed values of a report. The server takes no other (backend/internal/platform/browsererror/lists.json).
 export const ERROR_CLASSES: readonly string[] = [
@@ -50,6 +49,7 @@ const MAX_FRAMES = 10;
 const MAX_DEPTH = 8;
 const MAX_NG_CODE = 99999;
 const MAX_POSITION = 10_000_000;
+const MAX_MAJOR = 999;
 
 /** Calls that end this way are the network's or the session's doing, not a bug of the app. */
 const TRANSIENT_CODES = new Set([
@@ -234,7 +234,7 @@ export function browserOf(agent: string): { browser: string; browser_major: numb
   for (const [browser, pattern] of AGENTS) {
     const found = pattern.exec(agent);
     if (found) {
-      return { browser, browser_major: Math.min(Number(found[1]), 999) };
+      return { browser, browser_major: Math.min(Number(found[1]), MAX_MAJOR) };
     }
   }
   return { browser: 'other', browser_major: 0 };
@@ -259,7 +259,7 @@ export function routePattern(root: ActivatedRouteSnapshot): string {
  * ten of them, and a failed one is dropped.
  */
 @Injectable({ providedIn: 'root' })
-export class BrowserReporter implements ErrorReporter {
+export class BrowserReporter {
   private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly sent = new Set<string>();

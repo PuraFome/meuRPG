@@ -81,7 +81,7 @@ func encode(t *testing.T, v any) string {
 
 // send posts body from addr as contentType.
 func (r *rig) send(addr, contentType, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, Path, strings.NewReader(body))
+	req := httptest.NewRequestWithContext(r.t.Context(), http.MethodPost, Path, strings.NewReader(body))
 	req.RemoteAddr = addr + ":5000"
 	req.Header.Set("Content-Type", contentType)
 	rec := httptest.NewRecorder()
@@ -282,7 +282,7 @@ func TestOnlyJSONByPostWithinTheSize(t *testing.T) {
 	if rec.Code != http.StatusRequestEntityTooLarge || rec.Body.Len() != 0 {
 		t.Errorf("a large body: answer = %d %q", rec.Code, rec.Body.String())
 	}
-	req := httptest.NewRequest(http.MethodGet, Path, nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, Path, nil)
 	got := httptest.NewRecorder()
 	r.handler.ServeHTTP(got, req)
 	if got.Code != http.StatusMethodNotAllowed || got.Body.Len() != 0 {
