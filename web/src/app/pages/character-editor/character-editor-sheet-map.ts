@@ -13,6 +13,7 @@ import {
   SheetMagicItem,
   WeaponMark,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
+import type { AbilityScores } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { damageTypeFromGen, damageTypeToGen } from '../../core/characters/damage-type-gen';
 import {
   AlignmentKey,
@@ -194,6 +195,8 @@ export function toFullSheetInit(v: CharacterFormValue) {
     // Nor for the magic items and their attunement: a new sheet has none, and a save of a loaded one keeps the list
     // as it was read (`SetAttunement` is the one call that changes who is attuned).
     magicItems: [] as SheetMagicItem[],
+    // Nor for the scores worn items give: a new sheet has none, and a save of a loaded one keeps them as read.
+    itemAbilityScores: undefined as AbilityScores | undefined,
     ammunition: [] as SheetAmmunition[],
     // Nor for the infusions: the server fills them on every read and a save ignores them.
     infusions: [] as SheetInfusion[],
@@ -270,6 +273,7 @@ export function mergeFullSheetInit(original: GenFullSheet | undefined, v: Charac
     weaponMarks,
     itemBonuses,
     magicItems: original.magicItems,
+    itemAbilityScores: original.itemAbilityScores,
     // Nor for the ammunition: the server fills it on every read and a save ignores it, so the loaded list goes back as it
     // was read and the editor never drops or invents a count.
     ammunition: original.ammunition,

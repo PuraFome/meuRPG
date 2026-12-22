@@ -276,14 +276,14 @@ func (c *content) lostFeats(b Build, d Derived) map[string]*LostPrerequisite {
 	return lost
 }
 
-// cappedAbilities are the abilities of an increase's list that would pass 20 with it.
+// cappedAbilities are the abilities of an increase's list that would pass their ceiling with it.
 func cappedAbilities(inc *FeatIncrease, d Derived) []Ability {
 	if inc == nil {
 		return nil
 	}
 	var out []Ability
 	for _, s := range d.Abilities {
-		if slices.Contains(inc.From, s.Ability) && s.Score+inc.Value > MaxNormalScore {
+		if own, ceiling := s.ownAndCeiling(); slices.Contains(inc.From, s.Ability) && own+inc.Value > ceiling {
 			out = append(out, s.Ability)
 		}
 	}

@@ -793,12 +793,13 @@ func asiFeatureKey(row *srd51.Level) string {
 }
 
 // fixedIncrease is what a feat that raises every ability it lists adds to a sheet: its value
-// to each, and no more than the room left under 20.
+// to each, and no more than the room left under the ability's ceiling.
 func fixedIncrease(inc *FeatIncrease, d Derived) map[Ability]int {
 	out := map[Ability]int{}
 	for _, s := range d.Abilities {
 		if slices.Contains(inc.From, s.Ability) {
-			if n := min(inc.Value, MaxNormalScore-s.Score); n > 0 {
+			own, ceiling := s.ownAndCeiling()
+			if n := min(inc.Value, ceiling-own); n > 0 {
 				out[s.Ability] = n
 			}
 		}
@@ -1610,15 +1611,26 @@ func levelUpClassOf(before, after Build, c *content) (int, *LevelUpError) {
 	return idx, nil
 }
 
+// changedScore is the field of the first base or item score that differs, or "".
+func changedScore(before, after Build) string {
+	for _, a := range AllAbilities() {
+		if before.BaseScores[a] != after.BaseScores[a] {
+			return "full.base_scores." + protoAbility[a]
+		}
+		if before.ItemAbilityScores[a] != after.ItemAbilityScores[a] {
+			return "full.item_ability_scores." + protoAbility[a]
+		}
+	}
+	return ""
+}
+
 // checkLocked refuses a difference in anything the level does not touch.
 func checkLocked(before, after Build) *LevelUpError {
 	locked := func(field string) *LevelUpError {
 		return refuse(field, LevelUpReasonLocked, "the sheet is locked: only the master changes this")
 	}
-	for _, a := range AllAbilities() {
-		if before.BaseScores[a] != after.BaseScores[a] {
-			return locked("full.base_scores." + protoAbility[a])
-		}
+	if field := changedScore(before, after); field != "" {
+		return locked(field)
 	}
 	switch {
 	case before.Race != after.Race:
@@ -1730,7 +1742,7 @@ func checkAbilities(before, after Build, dBefore, dAfter Derived, asi bool, feat
 	case total != abilityScoreImprovementPoints:
 		return refuse(field, LevelUpReasonAbilityShape, "+2 in one ability or +1 in two")
 	}
-	return checkRaisedTo20(raised, dAfter)
+	return checkRaisedTo20(raised, before, after, dBefore, dAfter)
 }
 
 // maxAbilityStep is the most one ability goes up in one level.
@@ -1759,16 +1771,28 @@ func abilityIncrease(before, after Build) (raised []Ability, total int, lerr *Le
 	return raised, total, nil
 }
 
-// checkRaisedTo20 refuses a raised ability whose score after passes 20.
-func checkRaisedTo20(raised []Ability, dAfter Derived) *LevelUpError {
+// checkRaisedTo20 refuses a raised ability whose own score passes its ceiling (20,
+// or a feature's limit) with the increase. A feature's limit holds the sheet's score
+// down to it, so the score before plus the increase is judged too.
+func checkRaisedTo20(raised []Ability, before, after Build, dBefore, dAfter Derived) *LevelUpError {
 	for _, a := range raised {
-		for _, s := range dAfter.Abilities {
-			if s.Ability == a && s.Score > MaxNormalScore {
-				return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
-			}
+		was, _ := abilityOfSheet(dBefore, a).ownAndCeiling()
+		own, ceiling := abilityOfSheet(dAfter, a).ownAndCeiling()
+		if max(own, was+after.ExtraAbilityBonuses[a]-before.ExtraAbilityBonuses[a]) > ceiling {
+			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
 		}
 	}
 	return nil
+}
+
+// abilityOfSheet is the ability a of the sheet, or the zero score when it is not listed.
+func abilityOfSheet(d Derived, a Ability) AbilityScore {
+	for _, s := range d.Abilities {
+		if s.Ability == a {
+			return s
+		}
+	}
+	return AbilityScore{}
 }
 
 // checkHitPoints checks the hit points of the new level: the new entry is in
@@ -1895,15 +1919,17 @@ func checkDuplicates(b Build) *LevelUpError {
 }
 
 // checkFeatIncrease checks the increase a feat gave. A feat that raises every ability it lists
-// raises each by its value, no more than the room under 20 (nothing on an ability already at
-// 20). A feat that lets the player choose raises as many different abilities of its list as it
-// asks, or as many as still have room when fewer do, each by its value and none above 20
-// (SRD 5.1, Ability Score Improvement: an ability score cannot be raised above 20 by it).
+// raises each by its value, no more than the room under its ceiling (nothing on an ability
+// already there). A feat that lets the player choose raises as many different abilities of its
+// list as it asks, or as many as still have room when fewer do, each by its value and none above
+// its ceiling (SRD 5.1, Ability Score Improvement: an ability score cannot be raised above 20 by
+// it). The room is read from the character's own score, never from an item's.
 func checkFeatIncrease(inc *FeatIncrease, before, after Build, dBefore Derived) *LevelUpError {
 	const field = "full.extra_ability_bonuses"
-	score := map[Ability]int{}
+	room := map[Ability]int{}
 	for _, s := range dBefore.Abilities {
-		score[s.Ability] = s.Score
+		own, ceiling := s.ownAndCeiling()
+		room[s.Ability] = ceiling - own
 	}
 	delta := func(a Ability) int { return after.ExtraAbilityBonuses[a] - before.ExtraAbilityBonuses[a] }
 	for _, a := range AllAbilities() {
@@ -1912,16 +1938,16 @@ func checkFeatIncrease(inc *FeatIncrease, before, after Build, dBefore Derived) 
 		}
 	}
 	if inc.Count == len(inc.From) {
-		return checkFixedFeatIncrease(inc, score, delta)
+		return checkFixedFeatIncrease(inc, room, delta)
 	}
-	return checkChosenFeatIncrease(inc, score, delta)
+	return checkChosenFeatIncrease(inc, room, delta)
 }
 
 // checkFixedFeatIncrease checks the increase of a feat that raises every ability
-// it lists: each by its value, no more than the room under 20.
-func checkFixedFeatIncrease(inc *FeatIncrease, score map[Ability]int, delta func(Ability) int) *LevelUpError {
+// it lists: each by its value, no more than the room under its ceiling.
+func checkFixedFeatIncrease(inc *FeatIncrease, room map[Ability]int, delta func(Ability) int) *LevelUpError {
 	for _, a := range inc.From {
-		if want := max(min(inc.Value, MaxNormalScore-score[a]), 0); delta(a) != want {
+		if want := max(min(inc.Value, room[a]), 0); delta(a) != want {
 			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityShape, "the feat raises %s by %d, to 20 at most", protoAbility[a], want)
 		}
 	}
@@ -1930,26 +1956,26 @@ func checkFixedFeatIncrease(inc *FeatIncrease, score map[Ability]int, delta func
 
 // checkChosenFeatIncrease checks the increase of a feat that lets the player
 // choose: as many different abilities of its list as it asks (or as still have
-// room), each by its value and none above 20.
-func checkChosenFeatIncrease(inc *FeatIncrease, score map[Ability]int, delta func(Ability) int) *LevelUpError {
+// room), each by its value and none above its ceiling.
+func checkChosenFeatIncrease(inc *FeatIncrease, room map[Ability]int, delta func(Ability) int) *LevelUpError {
 	const field = "full.extra_ability_bonuses"
-	room, picked := 0, 0
+	open, picked := 0, 0
 	for _, a := range inc.From {
-		if score[a]+inc.Value <= MaxNormalScore {
-			room++
+		if inc.Value <= room[a] {
+			open++
 		}
 		switch d := delta(a); {
 		case d == 0:
 		case d != inc.Value:
 			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityShape, "the feat raises each ability it picks by %d", inc.Value)
-		case score[a]+d > MaxNormalScore:
+		case d > room[a]:
 			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
 		default:
 			picked++
 		}
 	}
-	if picked != min(inc.Count, room) {
-		return refuse(field, LevelUpReasonAbilityShape, "the feat raises %d different abilities by %d each", min(inc.Count, room), inc.Value)
+	if picked != min(inc.Count, open) {
+		return refuse(field, LevelUpReasonAbilityShape, "the feat raises %d different abilities by %d each", min(inc.Count, open), inc.Value)
 	}
 	return nil
 }

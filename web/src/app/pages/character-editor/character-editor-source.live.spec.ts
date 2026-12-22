@@ -29,7 +29,7 @@ import { create } from '@bufbuild/protobuf';
 import { Role, XpMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 
 import { CONNECT_TRANSPORT } from '../../core/connect/transport';
-import { CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { AbilityScoresSchema, CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
 
 /**
  * A fully populated `FullSheet` — every field set, including the two the
@@ -258,11 +258,10 @@ describe('FullSheet round-trips load → save unchanged (integrator fix, phase 2
   it('keeps the ability scores an item gives when another field changes', () => {
     expect(FullSheetSchema.fields.map((f) => f.localName)).toContain('itemAbilityScores');
     const scores = { strength: 19 };
-    // The cast goes away once the message has the field.
     const loaded = create(FullSheetSchema, {
       ...fullyPopulatedFullSheet(),
-      itemAbilityScores: scores,
-    } as object);
+      itemAbilityScores: create(AbilityScoresSchema, scores),
+    });
     const form = { ...toFormFullSheet('Pensantus', loaded), experiencePoints: 1234 };
     const saved = create(FullSheetSchema, mergeFullSheetInit(loaded, form));
     expect(saved).toMatchObject({ experiencePoints: 1234, itemAbilityScores: scores });

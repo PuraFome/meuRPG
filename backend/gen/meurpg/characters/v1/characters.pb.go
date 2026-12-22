@@ -1332,11 +1332,13 @@ const (
 	// RollAbilityScores with typed dice, when other sets are already stored: the
 	// dice are typed once.
 	AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_ROLLS_ALREADY_STORED AbilityScoresRefusalReason = 9
-	// The manual ability bonuses (`extra_ability_bonuses`) add up, in their positive
-	// values, to more than the race lets the player place (the half-elf's +1 to two
-	// abilities, a table race's choice) plus 2 for each Ability Score Improvement the
-	// classes reached: they would get around the way the scores were made. Negative
-	// values are free; the master's edits too.
+	// The manual ability bonuses (`extra_ability_bonuses`), in their positive values,
+	// plus what each item score (`item_ability_scores`) lifts an ability over the
+	// character's own score, add up to more than the race lets the player place (the
+	// half-elf's +1 to two abilities, a table race's choice) plus 2 for each Ability
+	// Score Improvement the classes reached: they would get around the way the scores
+	// were made. A penalty, or an item under the own score, gives nothing back; the
+	// master's edits are free.
 	AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES AbilityScoresRefusalReason = 10
 )
 
