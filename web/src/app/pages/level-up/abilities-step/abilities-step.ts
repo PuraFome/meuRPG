@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { LevelUpRefusalReason } from '../../../../gen/meurpg/characters/v1/characters_pb';
-import { Ability } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { Ability, type DerivedAbility } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { ABILITY_LABELS, formatModifier } from '../../../core/characters/character-labels';
 import { ABILITY_KEYS, type AbilityKey } from '../../../core/characters/characters.types';
 import { FeatPicker } from '../../../shared/feat-picker/feat-picker';
@@ -23,11 +23,38 @@ const WIRE: Record<AbilityKey, Ability> = {
 interface AbilityRow {
   readonly key: AbilityKey;
   readonly label: string;
-  /** "18", or "18 → 20" once it is picked. */
+  /** The character's own score: "18", or "18 → 20" once it is picked. */
   readonly score: string;
+  /** What the sheet shows, for an ability a worn item gives a score to ("na ficha continua 19, com o item"), empty otherwise. */
+  readonly item: string;
   /** "modificador +4 → +5" for a picked one, empty otherwise. */
   readonly modifier: string;
   readonly picked: boolean;
+}
+
+/** One ability's row, from the sheet before the level and the preview of it after. */
+function abilityRow(
+  key: AbilityKey,
+  picked: boolean,
+  was: DerivedAbility | undefined,
+  now: DerivedAbility | undefined,
+): AbilityRow {
+  const row = { key, label: ABILITY_LABELS[key], picked, modifier: '', item: '' };
+  if (!was || !now) {
+    return { ...row, score: String(was?.ownScore ?? 0) };
+  }
+  const moved = picked && now.ownScore !== was.ownScore;
+  const score = moved ? `${was.ownScore} → ${now.ownScore}` : String(was.ownScore);
+  if (picked && now.score !== was.score) {
+    return {
+      ...row,
+      score,
+      item: now.itemScore ? `na ficha, ${was.score} → ${now.score}` : '',
+      modifier: `modificador ${formatModifier(was.modifier)} → ${formatModifier(now.modifier)}`,
+    };
+  }
+  const covered = was.itemScore > 0 && (moved || was.itemScore > was.ownScore);
+  return { ...row, score, item: covered ? `na ficha continua ${was.score}, com o item` : '' };
 }
 
 /** The changes the step shows under "O que muda com ...": what an ability moves, not the level's own. */
@@ -64,22 +91,14 @@ export class AbilitiesStep {
     const d = s.draft;
     const picked = d.pickedKeys();
     const after = s.after();
-    return ABILITY_KEYS.map((key) => {
-      const was = s.before.abilities.find((a) => a.ability === WIRE[key]);
-      const now = after.abilities.find((a) => a.ability === WIRE[key]);
-      const score = was?.score ?? 0;
-      const on = picked.includes(key);
-      const moved = on && was && now && now.score !== was.score;
-      return {
+    return ABILITY_KEYS.map((key) =>
+      abilityRow(
         key,
-        label: ABILITY_LABELS[key],
-        score: moved ? `${was.score} → ${now.score}` : String(score),
-        modifier: moved
-          ? `modificador ${formatModifier(was.modifier)} → ${formatModifier(now.modifier)}`
-          : '',
-        picked: on,
-      };
-    });
+        picked.includes(key),
+        s.before.abilities.find((a) => a.ability === WIRE[key]),
+        after.abilities.find((a) => a.ability === WIRE[key]),
+      ),
+    );
   });
 
   /** "Inteligência 20", or "Inteligência 19 e Sabedoria 14": the abilities picked, as they will be. */
@@ -87,16 +106,39 @@ export class AbilitiesStep {
     const s = this.s();
     const names = s.draft.pickedKeys().map((key) => {
       const now = s.after().abilities.find((a) => a.ability === WIRE[key]);
-      return `${ABILITY_LABELS[key]} ${now?.score ?? ''}`;
+      return `${ABILITY_LABELS[key]} ${now?.ownScore ?? ''}`;
     });
     return names.length === 0
       ? ''
       : new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(names);
   });
 
-  /** The "O que muda" panel when there is nothing to show yet. */
+  /**
+   * "com o item, Força continua 19": the pick raises own scores a worn item still covers, so the sheet keeps its
+   * numbers; empty when any picked ability moves on the sheet, or the server has not answered for it yet.
+   */
+  private readonly coveredByItem = computed(() => {
+    const s = this.s();
+    const covered = s.draft.pickedKeys().map((key) => {
+      const was = s.before.abilities.find((a) => a.ability === WIRE[key]);
+      const now = s.after().abilities.find((a) => a.ability === WIRE[key]);
+      return was && now?.itemScore && now.ownScore !== was.ownScore && now.score === was.score
+        ? `${ABILITY_LABELS[key]} continua ${now.score}`
+        : '';
+    });
+    if (covered.length === 0 || covered.includes('')) {
+      return '';
+    }
+    const list = new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(covered);
+    return `com ${covered.length === 1 ? 'o item' : 'os itens'}, ${list}`;
+  });
+
+  /** The "O que muda" panel when there is nothing to show. */
   protected readonly noChange = computed(() => {
     const d = this.s().draft;
+    if (this.coveredByItem()) {
+      return `Nada muda na ficha por enquanto: ${this.coveredByItem()}.`;
+    }
     if (!d.taking()) {
       return 'Escolha uma habilidade para ver o que muda.';
     }

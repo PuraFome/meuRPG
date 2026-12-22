@@ -167,21 +167,21 @@ function levelRows(
   return [total, classes];
 }
 
-/** The ability scores that moved, with the modifier under them. */
+/** The character's own scores that moved (an item's score can hide the increase on the sheet), with the sheet's modifier under them. */
 function abilityRows(before: DerivedSheet, after: DerivedSheet): (ChangeRow | null)[] {
   const was = new Map(before.abilities.map((a) => [a.ability, a]));
   return after.abilities.flatMap((a) => {
     const b = was.get(a.ability);
     const key = ABILITY_KEY[a.ability];
-    if (!b || !key || b.score === a.score) {
+    if (!b || !key || b.ownScore === a.ownScore) {
       return [];
     }
     return [
       row(
         `ability-${key}`,
         abilityLabel(key),
-        String(b.score),
-        String(a.score),
+        String(b.ownScore),
+        String(a.ownScore),
         `Modificador ${formatModifier(b.modifier)} → ${formatModifier(a.modifier)}`,
       ),
     ];

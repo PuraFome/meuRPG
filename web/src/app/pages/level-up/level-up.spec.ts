@@ -265,6 +265,116 @@ describe('LevelUpPage', () => {
     );
   });
 
+  describe('an ability a worn item gives a score to', () => {
+    type Numbers = { own: number; score: number; modifier: number; item?: number };
+    /** Pensantus with those numbers on the abilities at `index` (0 is Força, 1 Destreza, 2 Constituição). */
+    function holding(by: Record<number, Numbers>) {
+      const derived = pensantus();
+      for (const [index, n] of Object.entries(by)) {
+        Object.assign(derived.abilities[Number(index)], {
+          score: n.score,
+          ownScore: n.own,
+          itemScore: n.item ?? 0,
+          modifier: n.modifier,
+        });
+      }
+      return derived;
+    }
+    const strength = (own: number, score: number, modifier: number) =>
+      holding({ 0: { own, score, modifier, item: 19 } });
+
+    /** The step with `before` on the sheet and `after` from the preview, then the named rows tapped. */
+    async function pick(
+      before: ReturnType<typeof pensantus>,
+      after: ReturnType<typeof pensantus>,
+      names: string[] = ['Força'],
+      options = wizardOptions({ preparedMaxAfter: 3 }),
+    ) {
+      const f = await setup(options, character({}, before));
+      client.preview.mockResolvedValue({ after, afterAverage: after, refusal: undefined });
+      if (names.length > 1) {
+        await click(f, el(f).querySelectorAll('input[name="asi-mode"]')[1]);
+      }
+      for (const name of names) {
+        await click(f, pickRow(f, name).querySelector('input'));
+      }
+      return f;
+    }
+    /** The row's name, score and small lines, in the order they are read. */
+    const rowText = (f: ComponentFixture<LevelUpPage>, name: string) =>
+      Array.from(pickRow(f, name).querySelectorAll('.row__name, .row__n, .row__mod')).map((e) =>
+        e.textContent!.trim(),
+      );
+    const panel = (f: ComponentFixture<LevelUpPage>) =>
+      el(f).querySelector('[aria-labelledby="asi-effect"]')!.textContent!.replace(/\s+/g, ' ');
+
+    it('shows the own score and, before anything is picked, what the sheet shows', async () => {
+      const f = await setup(undefined, character({}, strength(15, 19, 4)));
+
+      expect(rowText(f, 'Força')).toEqual(['Força', '15', 'na ficha continua 19, com o item']);
+      expect(rowText(f, 'Destreza')).toEqual(['Destreza', '16']);
+    });
+
+    it('shows the own change while the item is still the higher, and says nothing changes', async () => {
+      const f = await pick(strength(15, 19, 4), strength(17, 19, 4));
+
+      expect(rowText(f, 'Força')).toEqual(['Força', '15 → 17', 'na ficha continua 19, com o item']);
+      expect(panel(f)).toContain('O que muda com Força 17');
+      expect(panel(f)).toContain('Nada muda na ficha por enquanto: com o item, Força continua 19.');
+    });
+
+    it("shows the sheet's change above the modifier when the own score passes the item's", async () => {
+      const f = await pick(strength(18, 19, 4), strength(20, 20, 5));
+
+      expect(rowText(f, 'Força')).toEqual([
+        'Força',
+        '18 → 20',
+        'na ficha, 19 → 20',
+        'modificador +4 → +5',
+      ]);
+      expect(panel(f)).toContain('O que muda com Força 20');
+      expect(panel(f)).not.toContain('Nada muda');
+    });
+
+    it('names each ability when two items cover the two increases', async () => {
+      const two = (str: number, dex: number) =>
+        holding({
+          0: { own: str, score: 19, modifier: 4, item: 19 },
+          1: { own: dex, score: 19, modifier: 4, item: 19 },
+        });
+      const f = await pick(two(15, 13), two(16, 14), ['Força', 'Destreza']);
+
+      expect(panel(f)).toContain(
+        'Nada muda na ficha por enquanto: com os itens, Força continua 19 e Destreza continua 19.',
+      );
+    });
+
+    it('follows the same rows for a feat that raises the ability', async () => {
+      const feats = featOptions();
+      const f = await setup(
+        wizardOptions({ preparedMaxAfter: 3, feats }),
+        character({}, strength(15, 19, 4)),
+      );
+      client.preview.mockResolvedValue({ after: strength(16, 19, 4), refusal: undefined });
+      await click(f, el(f).querySelector('input[name="asi-take"][type="radio"]:not(:checked)'));
+      await click(f, el(f).querySelectorAll('app-feat-picker input[type="radio"]')[1]);
+      await click(f, el(f).querySelector('.ability input'));
+      await vi.advanceTimersByTimeAsync(QUIET_MS);
+      await load(f);
+
+      expect(panel(f)).toContain('Nada muda na ficha por enquanto: com o item, Força continua 19.');
+    });
+
+    it("keeps the sheet's Constitution, item included, on the hit points card", async () => {
+      const con = (own: number) => holding({ 2: { own, score: 19, modifier: 4, item: 19 } });
+      const f = await pick(con(16), con(18), ['Constituição']);
+      await click(f, button(f, 'Próximo'));
+
+      expect(text(f)).toContain('Com Constituição 19');
+      expect(text(f)).toContain('19 → 19 (+4 → +4)');
+    });
+  });
+
   it('keeps the step as it is today when the server lists no feats', async () => {
     const f = await setup();
     expect(text(f)).toContain('Incremento no Valor de Habilidade');
