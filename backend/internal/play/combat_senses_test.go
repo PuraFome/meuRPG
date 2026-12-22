@@ -231,6 +231,51 @@ func runTremor(t *testing.T, watcher, mover string, want bool) {
 	c.wantOffered(t, mover+" leaving "+watcher, offered...)
 }
 
+// SRD 5.1, "Tremorsense" and "Mounted Combat": a pair is in the air when its mount is, whatever the speeds of its rider, so
+// a blinded creature with tremorsense feels neither of a pair on a flying mount and both of a pair on a walking one.
+func TestTremorsenseFeelsAPairByItsMount(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, mount string
+		want        bool
+	}{
+		{"a walking mount", "monster:riding-horse", true},
+		{"a flying mount", "monster:griffon", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			runPairTremor(t, tc.mount, tc.want)
+		})
+	}
+}
+
+// runPairTremor has an orc on the mount leave the reach of a blinded bulette.
+func runPairTremor(t *testing.T, mount string, want bool) {
+	t.Helper()
+	c := newCave(t)
+	e := c.start(t, plan{
+		npcs: []*playv1.Participant{
+			{CharacterId: c.bestiaryNPC(t, "monster:orc", "Alvo").GetId()},
+			{CharacterId: c.bestiaryNPC(t, mount, "Montaria").GetId()},
+			{CharacterId: c.bestiaryNPC(t, "monster:bulette", "Vigia").GetId()},
+		},
+		npcRolls: []int{20, 19, 2},
+		players:  map[string]int32{"Toren": 5, "Pensantus": 4, "Brisa": 3},
+		reveal:   []string{"Alvo", "Montaria", "Vigia"},
+		at:       map[string][2]int32{"Toren": {1, 7}, "Pensantus": {2, 7}, "Brisa": {3, 7}, "Vigia": {9, 7}, "Montaria": {10, 7}, "Alvo": {12, 8}},
+	})
+	c.side(t, "Vigia", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
+	c.setConditions(t, e, "Vigia", "condition:blinded")
+	c.sitOn(t, "Alvo", "Montaria")
+	c.passTo(t, e, "Montaria")
+	c.moveOffering(t, "Montaria", 14, 7)
+	var offered []string
+	if want {
+		offered = []string{"Vigia"}
+	}
+	c.wantOffered(t, "an orc on a "+mount+" leaving the bulette", offered...)
+}
+
 // Devil's Sight (SRD 5.1): a devil sees within its darkvision in magical Darkness, whether it stands in
 // it or looks into it; plain darkvision does not.
 func TestADevilSeesInMagicalDarkness(t *testing.T) {
