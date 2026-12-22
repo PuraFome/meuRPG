@@ -349,6 +349,10 @@ With it, `GrantedCombatSpell` reads the spell with the grant's numbers (`rules.G
 Outside a combat a use is spent when the casting starts, so a long casting through a grant has spent it before it ends; a ritual-only grant casts with `as_ritual`.
 A summoning spell is cast with the classes, not through a grant.
 
+A `choice` of kind `cantrip` may name an `ability` (`int`, `wis` or `cha`): each cantrip picked for it is a grant of this kind, at will, with that ability and the choice's owner as source (the high elf's cantrip).
+The cantrip is on the sheet's list, not prepared, so only the grant offers it unless the sheet has it another way, and it does not count in the class's cantrips.
+Only the SRD effects write it: the table's menu has no `ability` on a choice.
+
 ### Spell modifier
 
 `spell_modifier` (menu name "Opção de magia"; fields `applies_to`, `spell_change`, `from`, `value`, `damage_type`, `count`, `resource`, `cost`, `when`, `text_pt`; `rules/spellmodifier.go`) is a cast option a feature offers for the spells it fits.
