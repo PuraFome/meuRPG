@@ -274,5 +274,7 @@ A move that a creature the player does not see stops before its first square tak
 Only getting off a mount writes a rider's `airborne`: it is in the air when the mount is and it has a fly speed of its own (`LandRiders`, `dismounting`).
 That holds for a dismount, a rider thrown off, and a mount removed or dismissed, and Misty Step puts the rider on the ground.
 Mounting and the mount's moves and landing leave it alone, and the undo gives back what it was.
+While it rides, a reader who sees the mount reads the rider where it would stand off it (`asRidden`: airborne, speed, movement left); one who does not reads what the row keeps.
+Standing up charges what the creature's own player reads.
 A way that is none of `WALK` and `FLY` is `invalid_argument` (`moving.Known`).
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.

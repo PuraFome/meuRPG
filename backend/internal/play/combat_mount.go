@@ -168,8 +168,8 @@ func carryRider(ctx context.Context, q *playdb.Queries, mountID string) error {
 type unseat struct {
 	Rider string `json:"rider"`
 	Mount string `json:"mount"`
-	// Air says the rider was in the air, which getting off changes.
-	Air bool `json:"air,omitempty"`
+	// Air says whether the rider was in the air, which getting off changes; nil when the event does not say, and the row stays.
+	Air *bool `json:"air,omitempty"`
 }
 
 // setRiderLink writes the mount the rider sits on (nil: none) and leaves the rest of the row as it is.
@@ -202,7 +202,10 @@ func seatRiders(ctx context.Context, q *playdb.Queries, cs []playdb.Combatant, u
 		if err := setRiderLink(ctx, q, *rider, &mount.ID); err != nil {
 			return err
 		}
-		if err := q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID, Airborne: u.Air}); err != nil {
+		if u.Air == nil {
+			continue
+		}
+		if err := q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID, Airborne: *u.Air}); err != nil {
 			return fmt.Errorf("put back where the rider was: %w", err)
 		}
 	}
@@ -213,6 +216,15 @@ func seatRiders(ctx context.Context, q *playdb.Queries, cs []playdb.Combatant, u
 func dismounting(rider, mount playdb.Combatant) playdb.Combatant {
 	rider.Airborne = mount.Airborne && rider.SpeedFlyFt > 0
 	return rider
+}
+
+// asRidden is the rider as the viewer reads where it is: with a mount the viewer sees, as it would stand off it (dismounting);
+// with no mount, or one the viewer does not see, as the row keeps it. Nothing is written.
+func (v combatViewer) asRidden(cs []playdb.Combatant, c playdb.Combatant) playdb.Combatant {
+	if mount := ridingOn(cs, c); mount != nil && v.sees(*mount) {
+		return dismounting(c, *mount)
+	}
+	return c
 }
 
 // landRiders writes where the rider of the mount stands once off it (dismounting). It runs before the link goes.

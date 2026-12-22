@@ -92,10 +92,10 @@ internal/play/combat_fog.go (*Service).actorSightFor mint 1 # permanent: builds 
 internal/play/combat_fog.go (*Service).publishTurnChangedToPlayers mint 2
 internal/play/combat_fog.go (*Service).viewerAfter flag 1
 internal/play/combat_fog.go (*Service).viewerWith flag 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).actorSight flag 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).actorSight mint 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*combatTx).coverOf flag 1
 internal/play/combat_fog.go (*combatTx).coverOf mint 2
+internal/play/combat_fog.go (*combatTx).ownSight flag 1 # permanent: builds the combat's reader
+internal/play/combat_fog.go (*combatTx).ownSight mint 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*combatTx).stampDoor mint 1
 internal/play/combat_fog.go (*combatTx).viewer flag 3 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*fogSight).knownTerrain flag 1

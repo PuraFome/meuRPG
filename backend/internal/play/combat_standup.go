@@ -120,7 +120,8 @@ func (s *Service) standUpWrite(ctx context.Context, c *combatTx, call standUpCal
 	if err != nil {
 		return nil, fmt.Errorf("read the surface the combatant stands on: %w", err)
 	}
-	cost, err := standUpCostOf(target, standing)
+	// The cost is what the creature's own player reads, so it never tells of a mount that player does not see.
+	cost, err := standUpCostOf(c.ownSight(v, cs, target).asRidden(cs, target), standing)
 	if err != nil {
 		return nil, err
 	}

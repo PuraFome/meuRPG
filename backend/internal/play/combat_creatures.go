@@ -430,7 +430,7 @@ func unseatRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, mount 
 	if err := setRiderLink(ctx, c.q, *rider, nil); err != nil {
 		return err
 	}
-	c.unseated = append(c.unseated, unseat{Rider: rider.ID, Mount: mount.ID, Air: rider.Airborne})
+	c.unseated = append(c.unseated, unseat{Rider: rider.ID, Mount: mount.ID, Air: new(rider.Airborne)})
 	if len(mount.MountPriorInit) == 0 {
 		return nil
 	}

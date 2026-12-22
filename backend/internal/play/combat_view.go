@@ -489,6 +489,7 @@ type combatantReader struct {
 // read builds the copy of a combatant the viewer sees.
 func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	d, v, e := r.d, r.v, r.d.enc
+	c = v.asRidden(d.cs, c) // a mounted rider is in the air when the mount the viewer sees is
 	var vit *playv1.CharacterVitals
 	if c.Kind == kindPlayer { // a creature's character_id is its owner's: never the owner's vitals
 		vit = r.vitals[c.CharacterID]
