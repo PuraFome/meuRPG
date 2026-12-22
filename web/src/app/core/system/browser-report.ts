@@ -59,11 +59,15 @@ const TRANSIENT_CODES = new Set([
   Code.Unauthenticated,
 ]);
 
-/** What each engine says when `fetch` cannot reach the server. */
-const FAILED_FETCH = [
+/** What each engine says when `fetch` cannot reach the server, or the connection is lost while a body is read. */
+const LOST_CONNECTION = [
   /^Failed to fetch( \(.*\))?$/,
   /^NetworkError when attempting to fetch resource\.?$/,
   /^Load failed( \(.*\))?$/,
+  // A body: Chrome, Firefox and WebKit.
+  /^network error$/,
+  /^Error in input stream$/,
+  /^The network connection was lost\.?$/,
 ];
 
 interface Frame {
@@ -119,11 +123,11 @@ function isTransient(err: unknown): boolean {
   }
   return (
     err.name === 'AbortError' ||
-    (err.name === 'TypeError' && FAILED_FETCH.some((known) => known.test(err.message)))
+    (err.name === 'TypeError' && LOST_CONNECTION.some((known) => known.test(err.message)))
   );
 }
 
-/** Whether `error` is one that is not reported: an abort, a transient call or a failed fetch. */
+/** Whether `error` is one that is not reported: an abort, a transient call or a lost connection. */
 export function isNotCounted(error: unknown): boolean {
   // A lazy file that cannot load again after the reload counts, whatever it wraps.
   return !isChunkLoadError(unwrap(error)) && chain(error).some(isTransient);
@@ -158,7 +162,8 @@ const AT_LINE = /^\s+at /;
 
 /**
  * The part of a V8 stack after `Name: message`. The message may be several lines and look like frames, so it is
- * skipped as a whole, and nothing is kept when its end cannot be told.
+ * skipped as a whole, and nothing is kept when it is not found. A message changed after the stack was captured can
+ * leave an old line that reads as a frame: the server takes only the names of its own files, and numbers.
  */
 function afterHeader(stack: string, name: string, message: string): string[] {
   let end = stack.indexOf('\n');

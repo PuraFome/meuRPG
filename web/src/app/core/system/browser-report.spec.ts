@@ -12,7 +12,12 @@ import {
   parseFrames,
   routePattern,
 } from './browser-report';
-import { BROWSER_REPORTER, BROWSER_REPORTS, ErrorReporter } from './browser-report-loader';
+import {
+  BROWSER_REPORTER,
+  BROWSER_REPORTS,
+  ErrorReporter,
+  preloadBrowserReporter,
+} from './browser-report-loader';
 import { ChunkReloadErrorHandler, PAGE_RELOAD } from './chunk-reload';
 import { nextTurn } from '../../../test-settle';
 
@@ -166,6 +171,11 @@ describe('isNotCounted', () => {
       new TypeError('Failed to fetch (x.test)'),
       new TypeError('NetworkError when attempting to fetch resource.'),
       new TypeError('Load failed'),
+      // The connection lost while a body is read.
+      new TypeError('network error'),
+      new TypeError('Error in input stream'),
+      new TypeError('The network connection was lost.'),
+      new ConnectError('a', Code.Unknown, undefined, undefined, new TypeError('network error')),
     ];
     for (const err of dropped) {
       expect(isNotCounted(err)).toBe(true);
@@ -291,6 +301,62 @@ describe('the report', () => {
     expect(console.error).toHaveBeenCalledTimes(2);
   });
 
+  describe('loaded ahead of any error', () => {
+    let idle: (() => void)[];
+
+    beforeEach(() => {
+      idle = [];
+      vi.stubGlobal('requestIdleCallback', (run: () => void) => idle.push(run));
+    });
+
+    async function start() {
+      const handler = setup();
+      TestBed.runInInjectionContext(() => preloadBrowserReporter());
+      expect(load).not.toHaveBeenCalled();
+      await TestBed.inject(Router).navigateByUrl('/');
+      idle.forEach((run) => run());
+      await nextTurn();
+      return handler;
+    }
+
+    it('loads once the first page has settled and the browser is idle', async () => {
+      const handler = await start();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(send).not.toHaveBeenCalled();
+      handler.handleError(failure());
+      await nextTurn();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('is silent when that load fails, and loads again at the error', async () => {
+      load.mockImplementationOnce(() => Promise.reject(new TypeError(TYPED)));
+      const handler = await start();
+      expect(console.error).not.toHaveBeenCalled();
+      handler.handleError(failure());
+      await nextTurn();
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits a moment where there is no idle callback', async () => {
+      vi.stubGlobal('requestIdleCallback', undefined);
+      vi.useFakeTimers();
+      setup();
+      TestBed.runInInjectionContext(() => preloadBrowserReporter());
+      await TestBed.inject(Router).navigateByUrl('/');
+      expect(load).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads nothing in a development build', async () => {
+      enabled = false;
+      await start();
+      expect(load).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends nothing in a development build', async () => {
     enabled = false;
     setup().handleError(failure());
@@ -302,12 +368,12 @@ describe('the report', () => {
 
   it('is silent when the send or the reporter itself fails', async () => {
     send.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+    load.mockImplementationOnce(() =>
+      Promise.reject(new TypeError('Importing a module script failed.')),
+    );
     const handler = setup();
     handler.handleError(failure());
     await nextTurn();
-    load.mockImplementation(() =>
-      Promise.reject(new TypeError('Importing a module script failed.')),
-    );
     handler.handleError(failure(1));
     await nextTurn();
     expect(send).toHaveBeenCalledTimes(1);

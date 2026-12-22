@@ -8,7 +8,7 @@ import {
   inject,
 } from '@angular/core';
 
-import { BROWSER_REPORTER, BROWSER_REPORTS } from './browser-report-loader';
+import { BROWSER_REPORTS, ReporterLoad } from './browser-report-loader';
 import { isChunkLoadError } from './chunk-load-error';
 
 export { isChunkLoadError };
@@ -101,7 +101,7 @@ export class ChunkReloadErrorHandler extends ErrorHandler {
   private readonly chunkReload = inject(ChunkReload);
   private readonly injector = inject(Injector);
   private readonly reports = inject(BROWSER_REPORTS);
-  private readonly loadReporter = inject(BROWSER_REPORTER);
+  private readonly reporterLoad = inject(ReporterLoad);
 
   override handleError(error: unknown): void {
     if (this.chunkReload.reloadOnce(error)) {
@@ -110,7 +110,8 @@ export class ChunkReloadErrorHandler extends ErrorHandler {
     super.handleError(error);
     if (this.reports && !this.chunkReload.leaving) {
       // Nothing about reporting may raise an error of its own: the handler would take it again.
-      this.loadReporter()
+      this.reporterLoad
+        .get()
         .then((reporter) => this.injector.get(reporter).report(error))
         .catch(() => undefined);
     }

@@ -27,11 +27,15 @@ The API paths (`isAPIPath`) are `/meurpg.*`, `/auth/*`, `/images/*`, `/uploads/*
 ### Errors the app reports
 
 The error handler (`core/system/chunk-reload.ts`) logs each error to the console and, in a production build, hands it to the reporter (`core/system/browser-report.ts`).
-The reporter is a lazy chunk, and a failure to load it or to send is ignored.
+The reporter is a lazy chunk, loaded once after the first navigation settles and the browser is idle (`preloadBrowserReporter`, `browser-report-loader.ts`).
+So a tab older than the last deploy, whose lazy files are gone, can still report.
+A failure to load it or to send is ignored, and the next error tries the load again.
 It posts to `/browser-errors` with `credentials: omit` and `keepalive`, and sends [closed values only](logs.md#browser-errors).
 Each distinct report goes once per page load, at most 10 per page load, and is never retried.
-These are not reported: a chunk error that reloads the page, an `AbortError`, a `ConnectError` that is `canceled`, `unavailable`, `deadline_exceeded` or `unauthenticated`, a failed `fetch`, and anything while the page is leaving.
-A stack with a message the reporter cannot skip with certainty is sent with no frames.
+These are not reported: a chunk error that reloads the page, an `AbortError`, a `ConnectError` that is `canceled`, `unavailable`, `deadline_exceeded` or `unauthenticated`, a failed `fetch`, a connection lost while a body is read, and anything while the page is leaving.
+The reporter skips the message before it reads the frames, and sends none when it does not find the message in the stack.
+A message changed after the stack was captured can leave a line of it read as a frame.
+The server takes only the names of its own files, and numbers, so no text of the message travels.
 
 ### Content Security Policy
 
