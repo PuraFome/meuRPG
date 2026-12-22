@@ -119,6 +119,7 @@ type sourceRec struct {
 	Kind      string `json:"k"`
 	Effect    int    `json:"e"`
 	Condition string `json:"c,omitempty"`
+	Hidden    bool   `json:"h,omitempty"` // a player reads "Outra fonte": the master hides the effect (RN-10)
 }
 
 func sourceRecs(sources []combat.Source) []sourceRec {
@@ -132,10 +133,13 @@ func sourceRecs(sources []combat.Source) []sourceRec {
 // shownRecs writes the circumstances for the viewer who may read them.
 func shownRecs(recs []sourceRec, names func(string) string, master bool) []*playv1.AdvantageSource {
 	var sources []combat.Source
+	hidden := map[combat.Source]bool{}
 	for _, r := range recs {
-		sources = append(sources, combat.Source{Kind: r.Kind, Effect: combat.RollMode(r.Effect), Condition: r.Condition})
+		src := combat.Source{Kind: r.Kind, Effect: combat.RollMode(r.Effect), Condition: r.Condition}
+		sources, hidden[src] = append(sources, src), r.Hidden
 	}
-	return advantage.ShownSources(sources, names, master)
+	hide := func(src combat.Source) bool { return !master && (hidden[src] || advantage.HidesFromPlayers(src)) }
+	return advantage.ShownSourcesHiding(sources, names, hide)
 }
 
 // trapDamageEvent is one damage part rolled for a creature: the roll, and what it
@@ -175,15 +179,8 @@ func (s *Service) trapDice(e dice.Expr) (dice.Result, error) {
 func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant, states map[string][]playdb.CombatantState) ([]trapTarget, error) {
 	ability := trapSaveAbility(effect)
 	out := make([]trapTarget, len(caught))
-	var sun sunlight // the caught are all in one combat; a trap that catches nobody needs none
-	if len(caught) > 0 {
-		var err error
-		if sun, err = s.sunlightRead(ctx, s.queriesIn(tx), caught[0].EncounterID); err != nil {
-			return nil, err
-		}
-	}
 	for i, c := range caught {
-		if err := s.trapTargetOf(ctx, tx, campaignID, trap, effect, c, sun, states, ability, &out[i]); err != nil {
+		if err := s.trapTargetOf(ctx, tx, campaignID, trap, effect, c, states, ability, &out[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -191,9 +188,9 @@ func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID strin
 }
 
 // trapTargetOf is what the trap's roll needs of one caught combatant: its modes, its armor class and its save.
-func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, sun sunlight, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
+func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
 	out.id = c.ID
-	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, sun, states, ability, trapSaveAgainst(effect), out); err != nil {
+	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, states, ability, trapSaveAgainst(effect), out); err != nil {
 		return err
 	}
 	if trapNeedsAC(effect) {
@@ -317,7 +314,7 @@ func (s *Service) trapFallWindows(ctx context.Context, c *combatTx, prev maplink
 func (s *Service) caughtInCombat(ctx context.Context, c *combatTx, pointID string, who playdb.Combatant, o trapOutcome, hold bool) (trapCaughtEvent, error) {
 	cc := trapCaughtEvent{Target: who.ID, Character: who.CharacterID, Player: who.Kind == kindPlayer, Hidden: who.Hidden}
 	for _, a := range o.attacks {
-		cc.Attacks = append(cc.Attacks, trapAttackEventInCombat(a, o.target.attackSources))
+		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.target.attackSources, nil))
 	}
 	cc.Saves = savesEventOf(o.saves)
 	cc.SaveSources = sourceRecs(o.target.saveSources)
@@ -379,17 +376,16 @@ func attackOutcome(a trapAttackRoll) string {
 	return outcomeMiss
 }
 
-// trapAttackEventOf is an attack roll as the event keeps it outside a combat: the dice and the result.
-func trapAttackEventOf(a trapAttackRoll) trapAttackEvent {
-	return trapAttackEvent{D20: conv.Int32(a.d20), Modifier: conv.Int32(a.bonus), Total: conv.Int32(a.total), Outcome: attackOutcome(a), TargetAC: conv.Int32(a.armorClass)}
-}
-
-// trapAttackEventInCombat is trapAttackEventOf with the other d20 of a roll with advantage or
-// disadvantage, which of the two came first, the mode and the circumstances.
-func trapAttackEventInCombat(a trapAttackRoll, sources []combat.Source) trapAttackEvent {
-	ev := trapAttackEventOf(a)
-	ev.D20B, ev.Counted, ev.Mode, ev.Sources = conv.Int32(a.other), conv.Int32(a.counted), advantage.ModeKey(a.mode), sourceRecs(sources)
-	return ev
+// trapAttackEventOf is an attack roll as the event keeps it; hidden are the conditions whose origin no player reads.
+func trapAttackEventOf(a trapAttackRoll, sources []combat.Source, hidden []string) trapAttackEvent {
+	recs := sourceRecs(sources)
+	for i := range recs {
+		recs[i].Hidden = slices.Contains(hidden, recs[i].Condition)
+	}
+	return trapAttackEvent{
+		D20: conv.Int32(a.d20), Modifier: conv.Int32(a.bonus), Total: conv.Int32(a.total), Outcome: attackOutcome(a), TargetAC: conv.Int32(a.armorClass),
+		D20B: conv.Int32(a.other), Counted: conv.Int32(a.counted), Mode: advantage.ModeKey(a.mode), Sources: recs,
+	}
 }
 
 // fallDepth is the depth in feet of the pit a trap is, 0 for any other trap.
@@ -914,12 +910,15 @@ func (v trapView) statusOf(pendingID string) (playv1.PendingDamageStatus, bool) 
 // throw (SRD 5.1): the combatant's conditions and states count, and so does Danger
 // Sense, but only against a trap the character knew before it fired: a hidden trap
 // is no effect it sees, and the source is not even named (RN-10).
-func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, sun sunlight, states map[string][]playdb.CombatantState, ability string, against []string, out *trapTarget) error {
+func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, states map[string][]playdb.CombatantState, ability string, against []string, out *trapTarget) error {
 	sheet, err := s.sheetOf(ctx, tx, campaignID, c)
 	if err != nil {
 		return err
 	}
-	creature := sun.facts(creatureFacts(c, states, sheet.Traits), c)
+	creature, err := s.saveCreature(ctx, tx, campaignID, c, states, sheet.Traits)
+	if err != nil {
+		return err
+	}
 	out.facts = creature
 	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
 	out.attackSources = attack.Sources

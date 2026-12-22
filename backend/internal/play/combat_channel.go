@@ -305,11 +305,10 @@ func (f *takeActionFlow) creatureSave(ctx context.Context, target playdb.Combata
 	if err != nil {
 		return nil, err
 	}
-	sun, err := f.s.sunlightOf(ctx, f.c.q, f.c.enc)
+	creature, err := f.s.saveCreature(ctx, f.c.tx, f.m.CampaignID, target, states, sheet.Traits)
 	if err != nil {
 		return nil, err
 	}
-	creature := sun.facts(creatureFacts(target, states, sheet.Traits), target)
 	mode := combat.Resolve(combat.SaveMode(combat.SaveScene{Creature: creature, Ability: "wis", EffectVisible: true}))
 	d20, err := f.s.d20With(rollInput{inApp: true}, save.Bonus, mode)
 	if err != nil {

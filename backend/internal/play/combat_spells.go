@@ -768,8 +768,12 @@ func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID st
 	if err != nil {
 		return link.Sheet{}, combat.Creature{}, nil, err
 	}
+	creature, err := s.saveCreature(ctx, c.tx, campaignID, target, modes.in.states, targetSheet.Traits)
+	if err != nil {
+		return link.Sheet{}, combat.Creature{}, nil, err
+	}
 	against, err := s.spellSaveAgainst(ctx, c, sp)
-	return targetSheet, modes.in.sun.facts(creatureFacts(target, modes.in.states, targetSheet.Traits), target), against, err
+	return targetSheet, creature, against, err
 }
 
 // spellSaveAgainst is what the saving throw against a spell is against: its own kinds (spellAgainst) and the

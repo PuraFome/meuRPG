@@ -80,11 +80,10 @@ func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, reactor playdb.Com
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the sheet", err)
 	}
-	sun, err := wv.s.sunlightOf(wv.ctx, wv.s.queries, wv.d.enc)
+	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, reactor, states, sheet.Traits)
 	if err != nil {
-		return wv.s.dbError(wv.ctx, "read the sunlight", err)
+		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}
-	creature := sun.facts(creatureFacts(reactor, states, sheet.Traits), reactor)
 	sources := combat.SaveMode(combat.SaveScene{Creature: creature, Ability: ability, EffectVisible: true, Against: against})
 	if onDamage {
 		sources = append(sources, combat.Source{Kind: combat.SourceEffectSave, Effect: combat.ModeAdvantage})

@@ -27,20 +27,48 @@ func (s *Service) outsideModeOf(ctx context.Context, tx pgx.Tx, campaignID, char
 	if err != nil {
 		return checkMode{}, fmt.Errorf("list the character's effects: %w", err)
 	}
-	level := 0
-	if v, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID); err == nil {
-		level = int(v.GetExhaustionLevel())
-	} else if connect.CodeOf(err) != connect.CodeNotFound {
+	level, down, err := s.outsideVitals(ctx, tx, campaignID, characterID)
+	if err != nil {
 		return checkMode{}, err
 	}
 	untrained := s.wearsUntrainedArmor(ctx, tx, campaignID, characterID)
-	if len(rows) == 0 && level == 0 && !untrained {
+	down = down && !check
+	if len(rows) == 0 && level == 0 && !untrained && !down {
 		return checkMode{}, nil
 	}
 	of := outsideEffectsOf(rows, skillKey, check)
 	of.creature.Exhaustion, of.creature.ArmorUntrained = level, untrained
+	of.creature = advantage.Down(of.creature, down)
 	sources := combat.SaveMode(combat.SaveScene{Creature: of.creature, Ability: ability, Check: check, EffectVisible: true})
 	return checkMode{Mode: combat.Resolve(sources), Sources: sources, Dice: of.dice, Bonuses: of.bonuses, hide: hideFor(of.hiddenConds, of.hiddenAny)}, nil
+}
+
+// outsideVitals are a character's exhaustion level and whether it is at 0 hit points; no vitals, neither.
+func (s *Service) outsideVitals(ctx context.Context, tx pgx.Tx, campaignID, characterID string) (int, bool, error) {
+	v, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return int(v.GetExhaustionLevel()), isDownIn(v), nil
+}
+
+// outsideTrapCreature is what a trap reads about a character out of a combat: its effects' conditions
+// and the down fact, with the conditions a hidden effect gives (never the unconscious of 0 hit points).
+func (s *Service) outsideTrapCreature(ctx context.Context, tx pgx.Tx, campaignID, characterID string) (combat.Creature, []string, error) {
+	rows, err := s.queriesIn(tx).ListCharacterEffects(ctx, []string{characterID})
+	if err != nil {
+		return combat.Creature{}, nil, fmt.Errorf("list the character's effects: %w", err)
+	}
+	_, down, err := s.outsideVitals(ctx, tx, campaignID, characterID)
+	if err != nil {
+		return combat.Creature{}, nil, err
+	}
+	of := outsideEffectsOf(rows, "", false)
+	of.hiddenConds = slices.DeleteFunc(of.hiddenConds, func(k string) bool { return down && k == unconscious })
+	return advantage.Down(of.creature, down), of.hiddenConds, nil
 }
 
 // wearsUntrainedArmor says the character wears armor or a shield it is not proficient with, which

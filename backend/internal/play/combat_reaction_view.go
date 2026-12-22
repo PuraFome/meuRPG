@@ -570,11 +570,11 @@ func (wv *windowView) concentrationMode(reactor *playdb.Combatant, p *playv1.Con
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read a sheet", err)
 	}
-	sun, err := wv.s.sunlightOf(wv.ctx, wv.s.queries, wv.d.enc)
+	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, *reactor, wv.statesAtRoll(), sheet.Traits)
 	if err != nil {
-		return wv.s.dbError(wv.ctx, "read the sunlight", err)
+		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}
-	sources := concentrationSources(sun.facts(creatureFacts(*reactor, wv.statesAtRoll(), sheet.Traits), *reactor))
+	sources := concentrationSources(creature)
 	p.Mode = advantage.ModeKey(combat.Resolve(sources))
 	for _, src := range advantage.ShownSources(sources, wv.names, wv.v.master) {
 		p.ModeSourcesPt = append(p.ModeSourcesPt, src.GetTextPt())

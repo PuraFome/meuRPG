@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -420,7 +421,7 @@ func (s *Service) rollConcentration(
 	if err != nil {
 		return false, err
 	}
-	fv, err := s.concentrationFavor(ctx, c, call, reactor, states, creatureFacts(reactor, states, sheet.Traits))
+	fv, err := s.concentrationFavor(ctx, c, call, reactor, states, sheet.Traits)
 	if err != nil {
 		return false, err
 	}
@@ -463,12 +464,12 @@ func (s *Service) rollConcentration(
 }
 
 // concentrationFavor spends the Inspiration the save asked for, over the modes the save has before it.
-func (s *Service) concentrationFavor(ctx context.Context, c *combatTx, call concentrationCall, reactor playdb.Combatant, states map[string][]playdb.CombatantState, facts combat.Creature) (favorUse, error) {
-	sun, err := s.sunlightOf(ctx, c.q, c.enc)
+func (s *Service) concentrationFavor(ctx context.Context, c *combatTx, call concentrationCall, reactor playdb.Combatant, states map[string][]playdb.CombatantState, traits link.Traits) (favorUse, error) {
+	creature, err := s.saveCreature(ctx, c.tx, c.session.CampaignID, reactor, states, traits)
 	if err != nil {
 		return favorUse{}, err
 	}
-	return s.favorOnSave(ctx, s.inspirationGate(c), call.m, reactor, heldConcentrationSave, call.key, call.msg.GetSpendFavor(), states, concentrationSources(sun.facts(facts, reactor)), true)
+	return s.favorOnSave(ctx, s.inspirationGate(c), call.m, reactor, heldConcentrationSave, call.key, call.msg.GetSpendFavor(), states, concentrationSources(creature), true)
 }
 
 // recordConcentrationRoll writes what the save showed in the event and the result, and answers

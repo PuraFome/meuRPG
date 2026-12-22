@@ -125,3 +125,16 @@ func TestFiringProtoGoldenOfEveryViewer(t *testing.T) {
 		})
 	}
 }
+
+// What an effect the master hides gives to a trap's roll reads "Outra fonte" to a player.
+func TestTheTrapsHiddenSourceReadsOtherSourceToAPlayer(t *testing.T) {
+	t.Parallel()
+	names := func(k string) string { return k }
+	recs := []sourceRec{{Kind: combat.SourceEffectSave, Effect: int(combat.ModeAdvantage), Condition: conditionParalyzed, Hidden: true}}
+	if got := shownRecs(recs, names, false); len(got) != 1 || got[0].GetTextPt() != otherSourceTx+": vantagem" {
+		t.Errorf("a player reads %v", got)
+	}
+	if got := shownRecs(recs, names, true); len(got) != 1 || got[0].GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE {
+		t.Errorf("the master reads %v", got)
+	}
+}

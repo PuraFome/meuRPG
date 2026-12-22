@@ -78,6 +78,20 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 	}
 }
 
+// saveCreature is what a saving throw reads about a combatant: its facts, the combat's sunlight and
+// the down fact (advantage.Down). tx is nil for a read through the pool.
+func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, states map[string][]playdb.CombatantState, traits link.Traits) (combat.Creature, error) {
+	sun, err := s.sunlightRead(ctx, s.queriesIn(tx), c.EncounterID)
+	if err != nil {
+		return combat.Creature{}, err
+	}
+	down, err := s.isDown(ctx, tx, campaignID, c)
+	if err != nil {
+		return combat.Creature{}, err
+	}
+	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), nil
+}
+
 // taggedSavesOf are the racial advantages on saves against a kind of source the sheet has.
 func taggedSavesOf(saves []link.TaggedSave) []combat.TaggedSave {
 	out := make([]combat.TaggedSave, 0, len(saves))
@@ -232,9 +246,7 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 		NoLongRangeDisadvantage:   shape.Weapon && traits.RangedWeaponNoLongRangeDisadvantage,
 		StrengthOrDexterityWeapon: shape.Weapon && shape.physical(),
 	}
-	if slices.Contains(f.down, target.ID) {
-		s.Target.Conditions = append(slices.Clone(s.Target.Conditions), unconscious)
-	}
+	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
 	s.AttackerUnseen = f.unseen(target, attacker)
 	s.TargetUnseen = f.unseen(attacker, target)
