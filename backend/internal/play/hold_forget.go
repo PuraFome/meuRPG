@@ -236,7 +236,7 @@ func forgetHold(ctx context.Context, env gateEnv, id string) error {
 }
 
 // pruneQuestions forgets every open question of the combat that waits for nothing any more (heldmsg.Waits), giving back the
-// Inspiration it spent. It runs with every change of a combat, so whatever ends what a question waits for ends the question.
+// Inspiration it spent. It runs at the end of every settling of a combat.
 func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 	open, cs, err := questionsOf(ctx, c)
 	if err != nil || len(open) == 0 {

@@ -126,7 +126,7 @@ In a combat (the hold has a `round`) a `not_found` that is not final keeps it, s
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
 
 A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
-A kept question is answered again. In a combat it also ends as soon as it waits for nothing any more (below), or with the master's end of the turn.
+A kept question is answered again. In a combat it also ends with the settling that finds it waits for nothing any more (below), or with the master's end of the turn.
 
 ### The end of the turn
 
@@ -148,10 +148,8 @@ The master can always answer that question himself (after the player's first 10 
 Every delete of `inspiration_holds` goes through `hold_forget.go`, before the row is gone.
 A hold that spent the master's Inspiration (`favor_spent`) and has no answer gives it back there, once ([favor](favor.md#the-spend)); an answered one gives nothing.
 
-In a combat the rule is one: whatever ends what a question waits for ends the question, and the Inspiration it spent comes back.
-What each kind of roll waits for is `heldmsg.Waits` (a kind it does not know fails its test).
+In a combat the rule is one: what each kind of roll waits for is `heldmsg.Waits` (a kind it does not know fails its test), and a question that waits for nothing any more ends, the Inspiration it spent coming back.
 `pruneQuestions` applies it at the end of every settling: inside a combat's write, and for a change made outside that write by `settleAndTell` (run inside `SettlingSight`, see [fog](fog.md)).
-A question ends as soon as its answer would be refused for good and stays while the answer can still be given.
 A window left to the master ends its player's question, though the window stays open (leaving a save to the master runs `pruneQuestions` itself), and the question of the master's own roll of that save, or of that contest's defense, stays.
 No delete of an `inspiration_holds` row is left to the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
 `byKey` finds a hold by the campaign, the key and the roller (its character or its combatant), so the members of a group check, which send one key, never read each other's holds.
