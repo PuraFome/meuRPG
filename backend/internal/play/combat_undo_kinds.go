@@ -636,7 +636,7 @@ func (u *undoer) combatantMoved(ctx context.Context, ev actionEvent) error {
 	// is undone, so they are all still pending: an answer comes after it, and has
 	// to be undone first (which makes the offer wait again).
 	if ev.MoveID != "" {
-		if err := forgetHoldsOfMove(ctx, u.c.q, u.c.enc.ID, ev.MoveID); err != nil {
+		if err := forgetHoldsOfOffersMade(ctx, u.c.q, u.c.enc.ID, ev.MoveID, ""); err != nil {
 			return err
 		}
 		if err := u.c.q.DeleteOpportunityOffersOfMove(ctx, ev.MoveID); err != nil {

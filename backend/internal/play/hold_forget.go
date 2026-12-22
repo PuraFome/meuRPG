@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -102,6 +100,9 @@ func deleteCombatant(ctx context.Context, q *playdb.Queries, who playdb.Combatan
 	if err := forgetHoldsOf(ctx, q, holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
+	if err := forgetHoldsOfOffersMade(ctx, q, who.EncounterID, "", who.ID); err != nil {
+		return err
+	}
 	if err := q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}
@@ -142,34 +143,32 @@ func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID str
 }
 
 // forgetHoldsOfOffer drops the question kept for the attack of opportunity offers that are over with no attack (nobody can answer
-// them, or their move is undone), giving back the Inspiration it spent.
+// them, their move is undone or their mover left), giving back the Inspiration it spent.
 func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID string, offerIDs ...string) error {
 	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
 	if err != nil {
 		return fmt.Errorf("list the held rolls: %w", err)
 	}
 	for _, h := range holds {
-		var req playv1.RollAttackRequest
-		if heldKind(h.Kind) != heldWeaponAttack || proto.Unmarshal(h.Request, &req) != nil ||
-			!slices.ContainsFunc(offerIDs, func(id string) bool { return heldmsg.OnOffer(&req, id, "") }) {
-			continue
-		}
-		if err := forgetHold(ctx, q, h.ID); err != nil {
-			return err
+		if heldKind(h.Kind) == heldWeaponAttack && heldmsg.OnAnyOffer(h.Request, offerIDs) {
+			if err := forgetHold(ctx, q, h.ID); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// forgetHoldsOfMove drops the questions of the attacks on the offers a move made, before the undo of the move deletes them.
-func forgetHoldsOfMove(ctx context.Context, q *playdb.Queries, encounterID, moveID string) error {
+// forgetHoldsOfOffersMade drops the questions of the attacks on the pending offers of a move (moveID) or of a mover (moverID), before
+// the undo of the move or the mover's leaving the combat takes the offers away. The id that is not asked is empty.
+func forgetHoldsOfOffersMade(ctx context.Context, q *playdb.Queries, encounterID, moveID, moverID string) error {
 	pending, err := q.ListPendingOpportunityOffers(ctx, encounterID)
 	if err != nil {
 		return fmt.Errorf("list the opportunity offers: %w", err)
 	}
 	var offers []string
 	for _, o := range pending {
-		if o.MoveID == moveID {
+		if o.MoveID == moveID || o.MoverID == moverID {
 			offers = append(offers, o.ID)
 		}
 	}

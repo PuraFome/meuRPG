@@ -407,6 +407,12 @@ func dismissCombatant(ctx context.Context, c *combatTx, rest []playdb.Combatant,
 	if _, err := c.q.SetCreatureCombatantsDismissed(ctx, playdb.SetCreatureCombatantsDismissedParams{EncounterID: c.enc.ID, CreatureIds: []string{conv.OrZero(who.CreatureID)}, Dismissed: true}); err != nil {
 		return fmt.Errorf("dismiss the combatant: %w", err)
 	}
+	if err := forgetHoldsOf(ctx, c.q, holdOwnerOfCombatant(who)); err != nil {
+		return err
+	}
+	if err := forgetHoldsOfOffersMade(ctx, c.q, who.EncounterID, "", who.ID); err != nil {
+		return err
+	}
 	return unseatRider(ctx, c, rest, who)
 }
 

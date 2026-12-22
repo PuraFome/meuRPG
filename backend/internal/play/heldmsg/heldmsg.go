@@ -4,6 +4,7 @@ package heldmsg
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -39,6 +40,13 @@ func PinFaces(req proto.Message, faces []int32) {
 // replay). An ownKey of "" counts every attack on the offer.
 func OnOffer(req *playv1.RollAttackRequest, offerID, ownKey string) bool {
 	return strings.EqualFold(req.GetOpportunityOfferId(), offerID) && (ownKey == "" || req.GetIdempotencyKey() != ownKey)
+}
+
+// OnAnyOffer says the kept request of a weapon attack answers one of the opportunity offers; one that does not read answers none.
+func OnAnyOffer(request []byte, offerIDs []string) bool {
+	var req playv1.RollAttackRequest
+	return proto.Unmarshal(request, &req) == nil &&
+		slices.ContainsFunc(offerIDs, func(id string) bool { return OnOffer(&req, id, "") })
 }
 
 // OutsideDie is the response of the path that was run again for the die of a roll out of a combat, in the arm of the oneof it
