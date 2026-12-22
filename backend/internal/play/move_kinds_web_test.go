@@ -107,3 +107,22 @@ func TestAFlierPaysNothingForTheMapsRubble(t *testing.T) {
 		t.Errorf("flying 10 ft over rubble spent %d, want 100", got)
 	}
 }
+
+// Control: the web of a caster the master hid costs the flier the same.
+func TestAFlierPaysForTheWebOfAHiddenCaster(t *testing.T) {
+	t.Parallel()
+	c := webFlier(t)
+	c.hide(t, "Pensantus")
+	opts, err := c.options(t, c.caio, "Toren")
+	if err != nil {
+		t.Fatalf("GetMoveOptions error = %v", err)
+	}
+	if r := reachableAt(opts, 18, 5); r == nil || r.GetCostDft() != 200 {
+		t.Errorf("the line through two web squares = %v, want cost 200", r)
+	}
+	c.h.roller.queue(20)
+	c.mustMove(t, c.caio, "Toren", 18, 5)
+	if got := c.rideRowOf(t, "Toren").UsedDft; got != 200 {
+		t.Errorf("spent %d, want 200", got)
+	}
+}
