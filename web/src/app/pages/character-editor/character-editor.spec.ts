@@ -20,6 +20,7 @@ import { fakeContentWatcher } from '../../core/content/content-testing';
 import { GalleryClient } from '../../core/images/gallery-client';
 import { galleryImage, galleryUsage } from '../../core/images/gallery-testing';
 import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
+import type { FullForm } from './full-form';
 import { CharacterEditor } from './character-editor';
 import { createAttackGroup } from './npc-short-form/basic-form';
 import {
@@ -1179,6 +1180,7 @@ describe('CharacterEditor', () => {
           expertiseSkillKeys: [],
           abilities: { str: 8, dex: 14, con: 16, int: 18, wis: 12, cha: 10 },
           extraAbilityBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+          itemAbilityScores: { str: null, dex: null, con: null, int: null, wis: null, cha: null },
           hitPointsMethod: 'average',
           hitPointsRolls: [],
           isCaster: true,
@@ -1581,7 +1583,7 @@ describe('CharacterEditor', () => {
       await openStep(fixture, 'Habilidades');
 
       const summary = el.querySelector('.bonuses__summary');
-      expect(summary?.textContent).toContain('Incremento no Valor de Habilidade, item mágico.');
+      expect(summary?.textContent).toContain('Incremento no Valor de Habilidade, talento.');
       expect(el.querySelector('.bonuses__state')?.textContent).toContain('Nenhum em uso');
 
       cmp.fullForm.patchValue({
@@ -1591,6 +1593,107 @@ describe('CharacterEditor', () => {
 
       expect(el.querySelector('.bonuses__state')?.textContent).toContain(
         'Em uso: Constituição +1, Inteligência +2',
+      );
+    });
+
+    /** The editor on "Habilidades", with what the two folds show read from the DOM. */
+    async function renderFolds() {
+      configure({ id: 'camp-1' });
+      const { fixture, el } = await render();
+      const cmp = fixture.componentInstance as unknown as {
+        fullForm: FullForm;
+        bonusesOpen(): boolean;
+        itemScoresOpen(): boolean;
+        submitting: { submit(): Promise<void> };
+      };
+      await openStep(fixture, 'Habilidades');
+      const folds = () => [...el.querySelectorAll<HTMLDetailsElement>('details.bonuses')];
+      const text = (node: Element | null | undefined) =>
+        node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      const states = () => folds().map((fold) => text(fold.querySelector('.bonuses__state')));
+      const note = () => folds()[0].querySelector<HTMLElement>('.bonuses__note')!;
+      const type = (bonuses: Record<string, number>, items: Record<string, number | null> = {}) => {
+        cmp.fullForm.controls.extraAbilityBonuses.patchValue(bonuses);
+        cmp.fullForm.controls.itemAbilityScores.patchValue(items);
+        fixture.detectChanges();
+      };
+      return { fixture, el, cmp, folds, text, states, note, type };
+    }
+
+    it('has "Valor com item" right under "Bônus manuais", both closed and empty on a new sheet', async () => {
+      const { folds, text, states, note } = await renderFolds();
+
+      expect(folds().map((f) => text(f.querySelector('.bonuses__title')))).toEqual([
+        'Bônus manuais',
+        'Valor com item',
+      ]);
+      expect(folds().map((f) => f.open)).toEqual([false, false]);
+      expect(text(folds()[1].querySelector('.bonuses__sub'))).toBe(
+        'O valor que um item equipado dá.',
+      );
+      expect(states()).toEqual(['Nenhum em uso.', 'Nenhum em uso.']);
+      expect(note().hidden).toBe(true);
+    });
+
+    it('says in each open fold what goes there, and in each summary what is in use', async () => {
+      const { folds, text, states, note, type } = await renderFolds();
+
+      type({ str: 2 }, { str: 19 });
+
+      expect(states()).toEqual(['Em uso: Força +2.', 'Em uso: Força 19.']);
+      expect(text(folds()[0].querySelector('.step-lead'))).toBe(
+        'Aumentos que são do próprio personagem, como o Incremento no Valor de Habilidade ou um talento: contam para o máximo de 20. De −10 a +10. Os +1 que o meio-elfo escolhe ficam no passo Escolhas.',
+      );
+      expect(text(folds()[1].querySelector('.step-lead'))).toBe(
+        'O valor que a habilidade tem com um item equipado: na ficha vale o maior entre ele e o valor do próprio personagem. De 1 a 30; vazio sem item.',
+      );
+      const labels = [...folds()[1].querySelectorAll('mat-label')].map(text);
+      expect(labels).toEqual(
+        ['Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma'].map(
+          (name) => `${name} (valor com item)`,
+        ),
+      );
+      const inputs = [...folds()[1].querySelectorAll('input')];
+      expect(inputs.map((i) => i.value)).toEqual(['19', '', '', '', '', '']);
+      expect(note().hidden).toBe(true);
+    });
+
+    it('asks a sheet saved before to split the item out of the bonus, while no item score is typed', async () => {
+      const { states, text, note, type } = await renderFolds();
+
+      type({ str: 6 });
+      expect(states()).toEqual(['Em uso: Força +6.', 'Nenhum em uso.']);
+      expect(note().hidden).toBe(false);
+      expect(text(note().querySelector('span'))).toBe(
+        'Se parte de um bônus daqui vem de um item equipado, tire essa parte do número e escreva em “Valor com item”, logo abaixo, o valor que o item dá. O app não separa sozinho.',
+      );
+
+      type({ str: 6 }, { dex: 19 });
+      expect(note().hidden).toBe(true);
+      type({ str: 0 }, { dex: null });
+      expect(note().hidden).toBe(true);
+    });
+
+    it('opens "Valor com item" for a number out of range, and names it', async () => {
+      const { fixture, el, cmp, folds, text, states, type } = await renderFolds();
+      cmp.fullForm.patchValue({
+        name: 'Pensantus',
+        race: 'race:gnome',
+        className: 'class:wizard',
+        background: 'background:acolyte',
+      });
+      type({}, { str: 31 });
+
+      await cmp.submitting.submit();
+      fixture.detectChanges();
+
+      expect(fake.createCharacterCalls.length).toBe(0);
+      expect(cmp.itemScoresOpen()).toBe(true);
+      expect(cmp.bonusesOpen()).toBe(false);
+      expect(states()[1]).toBe('Em uso: Força 31.');
+      expect(text(folds()[1].querySelector('mat-error'))).toBe('De 1 a 30.');
+      expect(el.querySelector('.mr-notice--danger')?.textContent).toContain(
+        'Habilidades: valor com item de Força.',
       );
     });
 
@@ -2171,6 +2274,7 @@ describe('CharacterEditor: what an NPC gives when defeated (E7-11, MR-016)', () 
       expertiseSkillKeys: [],
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
       extraAbilityBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+      itemAbilityScores: { str: null, dex: null, con: null, int: null, wis: null, cha: null },
       hitPointsMethod: 'average',
       hitPointsRolls: [],
       isCaster: false,
@@ -2510,6 +2614,7 @@ describe('CharacterEditor, the NPC portrait', () => {
           expertiseSkillKeys: [],
           abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
           extraAbilityBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+          itemAbilityScores: { str: null, dex: null, con: null, int: null, wis: null, cha: null },
           hitPointsMethod: 'average',
           hitPointsRolls: [],
           isCaster: false,
@@ -3036,6 +3141,7 @@ function fullSheetFor(over: object = {}): CharacterForEdit {
       expertiseSkillKeys: [],
       abilities: { str: 8, dex: 14, con: 16, int: 18, wis: 12, cha: 10 },
       extraAbilityBonuses: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+      itemAbilityScores: { str: null, dex: null, con: null, int: null, wis: null, cha: null },
       hitPointsMethod: 'average',
       hitPointsRolls: [],
       isCaster: true,

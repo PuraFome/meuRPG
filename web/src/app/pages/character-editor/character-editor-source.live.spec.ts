@@ -267,6 +267,22 @@ describe('FullSheet round-trips load → save unchanged (integrator fix, phase 2
     expect(saved).toMatchObject({ experiencePoints: 1234, itemAbilityScores: scores });
   });
 
+  it('reads an item score of 0 as an empty field, saves the one typed and sends nothing for six empty', () => {
+    const loaded = create(FullSheetSchema, {
+      ...fullyPopulatedFullSheet(),
+      itemAbilityScores: create(AbilityScoresSchema, { strength: 19 }),
+    });
+    const form = toFormFullSheet('Pensantus', loaded);
+    const none = { str: null, dex: null, con: null, int: null, wis: null, cha: null };
+    expect(form.itemAbilityScores).toEqual({ ...none, str: 19 });
+
+    const saved = (itemAbilityScores: typeof form.itemAbilityScores) =>
+      create(FullSheetSchema, mergeFullSheetInit(loaded, { ...form, itemAbilityScores }))
+        .itemAbilityScores;
+    expect(saved({ ...none, con: 21 })).toMatchObject({ strength: 0, constitution: 21 });
+    expect(saved(none)).toBeUndefined();
+  });
+
   it('a fully populated FullSheet survives toFormFullSheet → mergeFullSheetInit, coins and feature_choice_keys included', () => {
     const loaded = fullyPopulatedFullSheet();
 
