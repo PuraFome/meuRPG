@@ -2466,6 +2466,9 @@ message JumpLimits {
   // True when the move this combatant made just before, this turn, was 10 ft or
   // more on foot: a jump now may use the running numbers.
   bool running_start = 5;
+  // True when a player may not jump until the creature stands up: it is prone, with or without a map, in the air or
+  // not. The master is never refused, so it is false for the master's call.
+  bool stand_up_first = 6;
 }
 
 // CreatureSize is a creature's size in the SRD's order. It decides whether a

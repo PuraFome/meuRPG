@@ -10496,10 +10496,13 @@ type GetMoveOptionsResponse struct {
 	ModeChoice bool `protobuf:"varint,23,opt,name=mode_choice,json=modeChoice,proto3" json:"mode_choice,omitempty"`
 	// What is left to move on foot and in the air, in tenths of a foot, each less what was already moved: the screen
 	// shows them under each choice.
-	WalkLeftDft   int32 `protobuf:"varint,24,opt,name=walk_left_dft,json=walkLeftDft,proto3" json:"walk_left_dft,omitempty"`
-	FlyLeftDft    int32 `protobuf:"varint,25,opt,name=fly_left_dft,json=flyLeftDft,proto3" json:"fly_left_dft,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	WalkLeftDft int32 `protobuf:"varint,24,opt,name=walk_left_dft,json=walkLeftDft,proto3" json:"walk_left_dft,omitempty"`
+	FlyLeftDft  int32 `protobuf:"varint,25,opt,name=fly_left_dft,json=flyLeftDft,proto3" json:"fly_left_dft,omitempty"`
+	// True when a player's creature may not take off: it is prone on the ground and may choose a way. The master is never
+	// refused, so it is false for the master's call, and false for a creature in the air.
+	TakeOffBlocked bool `protobuf:"varint,26,opt,name=take_off_blocked,json=takeOffBlocked,proto3" json:"take_off_blocked,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetMoveOptionsResponse) Reset() {
@@ -10600,6 +10603,13 @@ func (x *GetMoveOptionsResponse) GetFlyLeftDft() int32 {
 		return x.FlyLeftDft
 	}
 	return 0
+}
+
+func (x *GetMoveOptionsResponse) GetTakeOffBlocked() bool {
+	if x != nil {
+		return x.TakeOffBlocked
+	}
+	return false
 }
 
 // DraggedSquare is the square a dragged creature ends on: the one the grappler left
@@ -22229,7 +22239,10 @@ type CombatLogEntry struct {
 	// `undoable_event_id`; the app derives the flag from it.
 	Seq int64 `protobuf:"varint,116,opt,name=seq,proto3" json:"seq,omitempty"`
 	// MOUNT_SAVE and RIDER_THROWN: the cause, the outcome and where the rider landed.
-	MountSave     *CombatLogMountSave `protobuf:"bytes,123,opt,name=mount_save,json=mountSave,proto3" json:"mount_save,omitempty"`
+	MountSave *CombatLogMountSave `protobuf:"bytes,123,opt,name=mount_save,json=mountSave,proto3" json:"mount_save,omitempty"`
+	// COMBATANT_MOVED: the creature was in the air and landed where it stands, with no distance ("pousou"). Whoever
+	// reads that creature's moves gets it; a creature the reader takes for hidden lands with no line at all.
+	Landed        bool `protobuf:"varint,133,opt,name=landed,proto3" json:"landed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -22752,6 +22765,13 @@ func (x *CombatLogEntry) GetMountSave() *CombatLogMountSave {
 		return x.MountSave
 	}
 	return nil
+}
+
+func (x *CombatLogEntry) GetLanded() bool {
+	if x != nil {
+		return x.Landed
+	}
+	return false
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -31284,7 +31304,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fcombatant_id\x18\x03 \x01(\tR\vcombatantId\x12,\n" +
 	"\x04jump\x18\x04 \x01(\x0e2\x18.meurpg.play.v1.JumpKindR\x04jump\x12,\n" +
 	"\x12jump_running_start\x18\x05 \x01(\bR\x10jumpRunningStart\x12,\n" +
-	"\x04mode\x18\x06 \x01(\x0e2\x18.meurpg.play.v1.MoveModeR\x04mode\"\xc4\x03\n" +
+	"\x04mode\x18\x06 \x01(\x0e2\x18.meurpg.play.v1.MoveModeR\x04mode\"\xee\x03\n" +
 	"\x16GetMoveOptionsResponse\x12*\n" +
 	"\x11movement_left_dft\x18\x01 \x01(\x05R\x0fmovementLeftDft\x12=\n" +
 	"\treachable\x18\x02 \x03(\v2\x1f.meurpg.play.v1.ReachableSquareR\treachable\x127\n" +
@@ -31297,7 +31317,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"modeChoice\x12\"\n" +
 	"\rwalk_left_dft\x18\x18 \x01(\x05R\vwalkLeftDft\x12 \n" +
 	"\ffly_left_dft\x18\x19 \x01(\x05R\n" +
-	"flyLeftDft\"3\n" +
+	"flyLeftDft\x12(\n" +
+	"\x10take_off_blocked\x18\x1a \x01(\bR\x0etakeOffBlocked\"3\n" +
 	"\rDraggedSquare\x12\x10\n" +
 	"\x03col\x18\x01 \x01(\x05R\x03col\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x05R\x03row\"\xae\x04\n" +
@@ -32249,7 +32270,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xa8\x1b\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xc1\x1b\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -32335,7 +32356,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fpower_attack\x18z \x01(\v2$.meurpg.play.v1.CombatLogPowerAttackR\vpowerAttack\x12\x10\n" +
 	"\x03seq\x18t \x01(\x03R\x03seq\x12A\n" +
 	"\n" +
-	"mount_save\x18{ \x01(\v2\".meurpg.play.v1.CombatLogMountSaveR\tmountSaveB\x13\n" +
+	"mount_save\x18{ \x01(\v2\".meurpg.play.v1.CombatLogMountSaveR\tmountSave\x12\x17\n" +
+	"\x06landed\x18\x85\x01 \x01(\bR\x06landedB\x13\n" +
 	"\x11_hit_points_afterB\x15\n" +
 	"\x13_target_armor_class\"\xa3\x02\n" +
 	"\x12CombatLogMountSave\x124\n" +

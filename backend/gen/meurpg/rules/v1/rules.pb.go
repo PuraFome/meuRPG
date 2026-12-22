@@ -11771,7 +11771,10 @@ type JumpLimits struct {
 	HighStandingDft int32 `protobuf:"varint,4,opt,name=high_standing_dft,json=highStandingDft,proto3" json:"high_standing_dft,omitempty"`
 	// True when the move this combatant made just before, this turn, was 10 ft or
 	// more on foot: a jump now may use the running numbers.
-	RunningStart  bool `protobuf:"varint,5,opt,name=running_start,json=runningStart,proto3" json:"running_start,omitempty"`
+	RunningStart bool `protobuf:"varint,5,opt,name=running_start,json=runningStart,proto3" json:"running_start,omitempty"`
+	// True when a player may not jump until the creature stands up: it is prone, with or without a map, in the air or
+	// not. The master is never refused, so it is false for the master's call.
+	StandUpFirst  bool `protobuf:"varint,6,opt,name=stand_up_first,json=standUpFirst,proto3" json:"stand_up_first,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11837,6 +11840,13 @@ func (x *JumpLimits) GetHighStandingDft() int32 {
 func (x *JumpLimits) GetRunningStart() bool {
 	if x != nil {
 		return x.RunningStart
+	}
+	return false
+}
+
+func (x *JumpLimits) GetStandUpFirst() bool {
+	if x != nil {
+		return x.StandUpFirst
 	}
 	return false
 }
@@ -15619,14 +15629,15 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\aleft_ft\x18\x03 \x01(\x05R\x06leftFt\x12\x1b\n" +
 	"\tspeed_dft\x18\x04 \x01(\x05R\bspeedDft\x12\x19\n" +
 	"\bused_dft\x18\x05 \x01(\x05R\ausedDft\x12\x19\n" +
-	"\bleft_dft\x18\x06 \x01(\x05R\aleftDft\"\xdd\x01\n" +
+	"\bleft_dft\x18\x06 \x01(\x05R\aleftDft\"\x83\x02\n" +
 	"\n" +
 	"JumpLimits\x12(\n" +
 	"\x10long_running_dft\x18\x01 \x01(\x05R\x0elongRunningDft\x12*\n" +
 	"\x11long_standing_dft\x18\x02 \x01(\x05R\x0flongStandingDft\x12(\n" +
 	"\x10high_running_dft\x18\x03 \x01(\x05R\x0ehighRunningDft\x12*\n" +
 	"\x11high_standing_dft\x18\x04 \x01(\x05R\x0fhighStandingDft\x12#\n" +
-	"\rrunning_start\x18\x05 \x01(\bR\frunningStart\"\xdc\x01\n" +
+	"\rrunning_start\x18\x05 \x01(\bR\frunningStart\x12$\n" +
+	"\x0estand_up_first\x18\x06 \x01(\bR\fstandUpFirst\"\xdc\x01\n" +
 	"\x0eDisabledReason\x127\n" +
 	"\x04code\x18\x01 \x01(\x0e2#.meurpg.rules.v1.DisabledReasonCodeR\x04code\x12\x1b\n" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x125\n" +

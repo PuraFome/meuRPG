@@ -3806,6 +3806,9 @@ message GetMoveOptionsResponse {
   // shows them under each choice.
   int32 walk_left_dft = 24;
   int32 fly_left_dft = 25;
+  // True when a player's creature may not take off: it is prone on the ground and may choose a way. The master is never
+  // refused, so it is false for the master's call, and false for a creature in the air.
+  bool take_off_blocked = 26;
 }
 
 // SurfaceExtra is what the extra cost of a move is for (SRD 5.1, "Climbing, Swimming, and Crawling").
@@ -6645,6 +6648,9 @@ message CombatLogEntry {
   int64 seq = 116;
   // MOUNT_SAVE and RIDER_THROWN: the cause, the outcome and where the rider landed.
   CombatLogMountSave mount_save = 123;
+  // COMBATANT_MOVED: the creature was in the air and landed where it stands, with no distance ("pousou"). Whoever
+  // reads that creature's moves gets it; a creature the reader takes for hidden lands with no line at all.
+  bool landed = 133;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
