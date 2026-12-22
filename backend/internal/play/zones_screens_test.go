@@ -9,6 +9,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -21,9 +22,9 @@ import (
 const noSaveSpell = "spell:silent-image"
 
 func init() {
-	zoneDefs[noSaveSpell] = zoneDef{
-		kind: zoneDamage, shape: grid.ShapeCube, sizeFt: 5, dice: "4d4", dtype: "damage-type:slashing", onEnter: true, onStart: true,
-		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
+	zonedef.Defs[noSaveSpell] = zonedef.Def{
+		Kind: zonedef.Damage, Shape: grid.ShapeCube, SizeFt: 5, Dice: "4d4", DType: "damage-type:slashing", OnEnter: true, OnStart: true,
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	}
 }
 
@@ -385,18 +386,18 @@ func (c *cave) passRaw(t *testing.T, label string) {
 func TestZoneDefsNameTheMastersCalls(t *testing.T) {
 	t.Parallel()
 	for key, want := range map[string]string{"spell:darkness": "master_light", "spell:fog-cloud": "master_wind", "spell:stinking-cloud": "master_breath"} {
-		if !slices.Contains(zoneDefs[key].notes(true), want) {
-			t.Errorf("%s notes = %v, want %s", key, zoneDefs[key].notes(true), want)
+		if !slices.Contains(zonedef.Defs[key].Notes(true), want) {
+			t.Errorf("%s notes = %v, want %s", key, zonedef.Defs[key].Notes(true), want)
 		}
 	}
 	for key := range map[string]bool{"spell:darkness": true, "spell:fog-cloud": true, "spell:stinking-cloud": true} {
-		for _, n := range zoneDefs[key].notes(false) {
+		for _, n := range zonedef.Defs[key].Notes(false) {
 			if strings.HasPrefix(n, "master_") {
-				t.Errorf("%s notes for a player = %v, want no master call", key, zoneDefs[key].notes(false))
+				t.Errorf("%s notes for a player = %v, want no master call", key, zonedef.Defs[key].Notes(false))
 			}
 		}
 	}
-	if slices.Contains(zoneDefs["spell:silence"].notes(true), "master_wind") || len(zoneDefs["spell:silence"].notes(true)) != 0 {
-		t.Errorf("silence notes = %v, want none", zoneDefs["spell:silence"].notes(true))
+	if slices.Contains(zonedef.Defs["spell:silence"].Notes(true), "master_wind") || len(zonedef.Defs["spell:silence"].Notes(true)) != 0 {
+		t.Errorf("silence notes = %v, want none", zonedef.Defs["spell:silence"].Notes(true))
 	}
 }

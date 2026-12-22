@@ -13,6 +13,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -412,8 +413,8 @@ func TestAPreviewOfTheWallShowsTheSquaresTheCastLays(t *testing.T) {
 	if got, want := squaresOf(res.Msg.GetBurningSquares()), squaresOf(z.GetBurningSquares()); len(want) == 0 || !slices.Equal(got, want) {
 		t.Errorf("preview burning squares = %v, want the zone's %v", got, want)
 	}
-	if res.Msg.GetLengthFt() != wallLineFt || z.GetWallSide() != playv1.WallSide_WALL_SIDE_LEFT {
-		t.Errorf("length_ft = %d, wall_side = %v, want the full %d and LEFT", res.Msg.GetLengthFt(), z.GetWallSide(), wallLineFt)
+	if res.Msg.GetLengthFt() != zonedef.WallLineFt || z.GetWallSide() != playv1.WallSide_WALL_SIDE_LEFT {
+		t.Errorf("length_ft = %d, wall_side = %v, want the full %d and LEFT", res.Msg.GetLengthFt(), z.GetWallSide(), zonedef.WallLineFt)
 	}
 	_, err = c.ana.combat.PreviewSpellArea(t.Context(), connect.NewRequest(&playv1.PreviewSpellAreaRequest{
 		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CasterId: c.id(t, "Pensantus"), SpellKey: wallOfFireKey,
@@ -927,15 +928,15 @@ func TestTheMasterCannotMoveAWall(t *testing.T) {
 // turn options say so, so the cast sheet asks "Onde fica" before the cast (the cast itself sets ZoneLaid).
 func TestAWallSpellIsPlacedOnAPointInTheTurnOptions(t *testing.T) {
 	t.Parallel()
-	sp := link.Spell{Key: wallOfFireKey, AreaShape: string(grid.ShapeLine), AreaSizeFt: wallLineFt, RangeKind: rules.RangeRanged}
+	sp := link.Spell{Key: wallOfFireKey, AreaShape: string(grid.ShapeLine), AreaSizeFt: zonedef.WallLineFt, RangeKind: rules.RangeRanged}
 	if got := placementFor(sp, false); got != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
 		t.Errorf("placementFor(Wall of Fire) = %v, want POINT", got)
 	}
 	if got, want := areaShapeProto(sp, false), rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE; got != want {
 		t.Errorf("areaShapeProto = %v, want %v", got, want)
 	}
-	if got := areaSizeFor(sp, false); got != wallLineFt {
-		t.Errorf("areaSizeFor = %d, want %d", got, wallLineFt)
+	if got := areaSizeFor(sp, false); got != zonedef.WallLineFt {
+		t.Errorf("areaSizeFor = %d, want %d", got, zonedef.WallLineFt)
 	}
 	if got := placementFor(sp, true); got != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		t.Errorf("placementFor(Wall of Fire) in a combat with no map = %v, want UNSPECIFIED", got)

@@ -104,6 +104,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/mount` | The turn options of a mount that carries a rider, over plain values: the rows it disables, the ones its driver does not read and the reason it gives for an action of the mount |
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
 | `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
+| `play/zonedef` | The catalog of the spells that keep an area on the map (spell zones): what each zone does, its size, how it is placed and moves, the zone of a table spell and the form a zone row stores |
 | `play/tablescreen` | What the TV of the table shows, over plain values: which screen (the mirror order, the master's pin and its fallbacks), whether a map may go to the TV, the items the master can pick and the column value of each |
 | `play/spellreason` | The sentence of a disabled spell of a turn's options, with the spell's name in it, and the reasons that keep the screen's short words |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach and the marking of the targets that Distant Spell range leaves in reach |

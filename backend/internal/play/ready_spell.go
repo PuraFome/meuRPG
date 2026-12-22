@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -79,7 +80,7 @@ func (f *readyFlow) checkReadyReleasable(cf *castFlow) func(context.Context) err
 // laysZoneOnMap says casting the spell lays a zone on the map: it keeps one and the combat has a map. The answer of a
 // window refuses such a spell (it carries no point); CastSpell lays it.
 func laysZoneOnMap(sp link.Spell, enc playdb.Encounter) bool {
-	_, keepsZone := zoneDefOfSpell(sp)
+	_, keepsZone := zonedef.OfSpell(sp)
 	return keepsZone && !isTheatre(enc)
 }
 

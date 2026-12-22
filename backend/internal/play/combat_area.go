@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -45,8 +46,8 @@ import (
 // with a range of sight or Touch) stays on the caster's list: the SRD gives the
 // shape a point of origin the table does not lay out here.
 func placementOf(sp link.Spell) playv1.AreaPlacement {
-	if z, ok := zoneDefOfSpell(sp); ok && laidAsZone(sp, z) { // a cast that lays its area on the map as a zone: laid out as the zone says
-		return z.placement
+	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) { // a cast that lays its area on the map as a zone: laid out as the zone says
+		return z.Placement
 	}
 	shape := grid.Shape(sp.AreaShape)
 	switch shape {
@@ -67,12 +68,12 @@ func placementOf(sp link.Spell) playv1.AreaPlacement {
 
 // laidAsZone says whether the spell's area is the zone's: a cast that lays it on the map, and always a spell that lays a
 // wall, whose line is not the one the spell's own data give (the turn options must say it is placed on a point).
-func laidAsZone(sp link.Spell, z zoneDef) bool { return sp.ZoneLaid || z.kind == zoneWall }
+func laidAsZone(sp link.Spell, z zonedef.Def) bool { return sp.ZoneLaid || z.Kind == zonedef.Wall }
 
 // areaOf is the grid shape of a spell's area.
 func areaOf(sp link.Spell) grid.Area {
-	if z, ok := zoneDefOfSpell(sp); ok && laidAsZone(sp, z) {
-		a := z.area()
+	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) {
+		a := z.Area()
 		if sp.ZoneSizeFt > 0 {
 			a.SizeFt = sp.ZoneSizeFt
 		}
@@ -390,9 +391,9 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 	if err != nil {
 		return link.Spell{}, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zoneDefOfSpell(sp); ok && msg.GetOrigin() != nil {
+	if _, ok := zonedef.OfSpell(sp); ok && msg.GetOrigin() != nil {
 		sp.ZoneLaid = true // the preview of a cast that would lay the area as a zone
-		sp = withZoneSize(sp, slotLevel)
+		sp = zonedef.WithSize(sp, slotLevel)
 	}
 	return sp, nil
 }
@@ -492,9 +493,9 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 	if err != nil {
 		return nil, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zoneDefOfSpell(sp); ok && ev.Placed {
+	if _, ok := zonedef.OfSpell(sp); ok && ev.Placed {
 		sp.ZoneLaid = true // a placed cast of a spell that keeps its area laid it out as the zone says
-		sp = withZoneSize(sp, slotLevelOf(ev))
+		sp = zonedef.WithSize(sp, slotLevelOf(ev))
 	}
 	terrain, err := s.terrainOf(ctx, nil, res.session.CampaignID, enc)
 	if err != nil {

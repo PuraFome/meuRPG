@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -13,11 +14,8 @@ import (
 // They are not a shape of the spell's area.
 // A creature is inside the wall when its square is one of them.
 
-// The largest a wall is, in feet: a straight wall's length and a ring's diameter.
-const (
-	wallLineFt = 60
-	wallRingFt = 20
-)
+// wallRingFt is the diameter of a ring of fire, the largest it is, in feet (the straight line is zonedef.WallLineFt).
+const wallRingFt = 20
 
 // wallReachFt is how far from the damaging side the wall hurts.
 const wallReachFt = 10
@@ -44,8 +42,8 @@ var wallSideNames = map[playv1.WallSide]string{
 
 // needsWall says the spell lays a wall: the cast must say its shape and its damaging side.
 func needsWall(sp link.Spell) bool {
-	d, ok := zoneDefOfSpell(sp)
-	return ok && d.kind == zoneWall
+	d, ok := zonedef.OfSpell(sp)
+	return ok && d.Kind == zonedef.Wall
 }
 
 // wallFor reads the wall of a cast or a preview on a map.
@@ -82,7 +80,7 @@ func errWallPlacementRequired() error {
 func readWall(w *playv1.SpellWall) (wallSpec, error) {
 	side := w.GetSide()
 	spec := wallSpec{Ring: w.GetRing(), Side: side}
-	size, sideOK := wallLineFt, side == playv1.WallSide_WALL_SIDE_LEFT || side == playv1.WallSide_WALL_SIDE_RIGHT
+	size, sideOK := zonedef.WallLineFt, side == playv1.WallSide_WALL_SIDE_LEFT || side == playv1.WallSide_WALL_SIDE_RIGHT
 	if w.GetRing() {
 		size, sideOK = wallRingFt, side == playv1.WallSide_WALL_SIDE_INNER || side == playv1.WallSide_WALL_SIDE_OUTER
 		if w.GetDirection() != nil {

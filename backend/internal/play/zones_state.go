@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -21,7 +22,7 @@ import (
 // zone is a spell_zones row with its parts read.
 type zone struct {
 	row     playdb.SpellZone
-	def     zoneDef
+	def     zonedef.Def
 	squares []grid.Square
 	in      map[grid.Square]bool
 	marks   map[string]string
@@ -40,9 +41,9 @@ func (z *zone) has(sq grid.Square) bool { return z.in[sq] }
 
 // readZone reads a row; ok is false for a zone of a spell the catalog no longer knows.
 func readZone(row playdb.SpellZone) (*zone, bool) {
-	def, ok := zoneDefOf(row.SpellKey)
+	def, ok := zonedef.Of(row.SpellKey)
 	if !ok {
-		def, ok = defOfStored(row.Def) // the table's own spell
+		def, ok = zonedef.FromStored(row.Def) // the table's own spell
 	}
 	if !ok {
 		return nil, false
@@ -56,13 +57,13 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 // zoneChanged notes that the change put, moved or took away the zone: when it changes what is seen, write tells the
 // fog after the commit.
 func (c *combatTx) zoneChanged(z *zone) {
-	if z != nil && z.def.sight != sightNone {
+	if z != nil && z.def.Sight != zonedef.SightNone {
 		c.zonesMoved = true
 	}
 }
 
 // sizeFt is the size of the zone as it was cast: the catalog's, grown by the slot.
-func (z *zone) sizeFt() int { return z.def.sizeAt(z.def.level, int(z.row.SlotLevel)) }
+func (z *zone) sizeFt() int { return z.def.SizeAt(z.def.Level, int(z.row.SlotLevel)) }
 
 // ownerGone tells the fog that the zones of a combatant that leaves the combat go with it.
 func (c *combatTx) ownerGone(ctx context.Context, ownerID string) error {
@@ -191,7 +192,7 @@ func (s *Service) withZoneTerrain(ctx context.Context, tx pgx.Tx, enc playdb.Enc
 	}
 	var squares []grid.Square
 	for _, z := range zs {
-		if z.def.difficult {
+		if z.def.Difficult {
 			squares = append(squares, z.squares...)
 		}
 	}
