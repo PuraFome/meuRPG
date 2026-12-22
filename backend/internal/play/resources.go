@@ -46,6 +46,10 @@ const (
 // take no caller and run inside the transaction they are given; the refusals
 // that are rules are link's errors, which resourceError turns into the typed answer.
 type RestKeeper interface {
+	// KeptDeathSaves and SetKeptDeathSaves are the death save counts a character keeps with its vitals while it is
+	// at 0 hit points (RN-03): zeros for none, and nothing kept for a character with hit points.
+	KeptDeathSaves(ctx context.Context, tx pgx.Tx, characterID string) (successes, failures int32, err error)
+	SetKeptDeathSaves(ctx context.Context, tx pgx.Tx, characterID string, successes, failures int32) error
 	// PreviewRest says what a rest would give back to each living, active player
 	// character of the campaign, writing nothing.
 	PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string, kind playv1.RestKind) ([]*playv1.RestPreview, error)
@@ -682,9 +686,15 @@ func (s *Service) spendHitDieRolled(ctx context.Context, tx pgx.Tx, q *playdb.Qu
 	if err != nil {
 		return err
 	}
-	_, afterVitals, conMod, healed, err := s.vitals.SpendHitDie(ctx, tx, call.m.CampaignID, call.charText, call.faces, face, songFace)
+	before, afterVitals, conMod, healed, err := s.vitals.SpendHitDie(ctx, tx, call.m.CampaignID, call.charText, call.faces, face, songFace)
 	if err != nil {
 		return resourceError(err)
+	}
+	// A character that gets up while a fight is being prepared has no death save counted there either.
+	if before.GetHitPointsCurrent() == 0 && afterVitals.GetHitPointsCurrent() > 0 {
+		if err := q.ResetDeathSavesOfCharacter(ctx, playdb.ResetDeathSavesOfCharacterParams{CharacterID: call.charText, GameSessionID: sessionID}); err != nil {
+			return fmt.Errorf("reset the death saves: %w", err)
+		}
 	}
 	run.after = afterVitals
 	run.ev = hitDieEvent{

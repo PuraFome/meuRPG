@@ -9,7 +9,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/characters/charactersdb"
 )
 
-// The death save counts kept with a character's vitals (play.DeathSaveKeeper, RN-03). Like the
+// The death save counts kept with a character's vitals (play.RestKeeper, RN-03). Like the
 // other methods of the vitals keeper they take no caller and run in the transaction given.
 
 // KeptDeathSaves returns the death save counts kept for the character, zeros when there are none.

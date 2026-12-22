@@ -568,7 +568,6 @@ func (noSheets) LockSheets(context.Context, pgx.Tx, string, time.Time) (int64, e
 }
 
 type noVitals struct {
-	DeathSaveKeeper
 	RestKeeper
 	ItemKeeper
 }

@@ -204,8 +204,8 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 		return nil, err
 	}
 	out.made.Death = &after
-	if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
-		ID: who.ID, DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: true, Defeated: who.Defeated,
+	if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
+		DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: true, Defeated: who.Defeated,
 	}); err != nil {
 		return nil, fmt.Errorf("save the death save: %w", err)
 	}
@@ -372,8 +372,8 @@ func (s *Service) confirmDeathWrite(ctx context.Context, c *combatTx, m authz.Me
 	if err := s.roster.MarkDeadInCombat(ctx, c.tx, m.CampaignID, who.CharacterID, c.now, c.enc.Round, c.enc.ID); err != nil {
 		return nil, err
 	}
-	if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
-		ID: who.ID, DeathSuccesses: who.DeathSuccesses, DeathFailures: who.DeathFailures, DeathSaveRolled: who.DeathSaveRolled, Defeated: true,
+	if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
+		DeathSuccesses: who.DeathSuccesses, DeathFailures: who.DeathFailures, DeathSaveRolled: who.DeathSaveRolled, Defeated: true,
 	}); err != nil {
 		return nil, fmt.Errorf("take the character out of the order: %w", err)
 	}
@@ -410,6 +410,32 @@ func takeOutOfTheTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, w
 	return nil
 }
 
+// writeDeathSaves writes a combatant's death saves and, for a player's character, the counts kept
+// with its vitals. A character with hit points keeps none, so a change of hit points comes first.
+func (s *Service) writeDeathSaves(ctx context.Context, c *combatTx, who playdb.Combatant, p playdb.SetCombatantDeathSavesParams) error {
+	p.ID = who.ID
+	if err := c.q.SetCombatantDeathSaves(ctx, p); err != nil || who.Kind != kindPlayer {
+		return err
+	}
+	return s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures)
+}
+
+// playerJoined ends the familiar's sight a joining player's character had (MR-036: an action of a turn there) and puts
+// on its combatant the death save counts it kept at 0 hit points, the turn's save not rolled.
+func (s *Service) playerJoined(ctx context.Context, c *combatTx, who playdb.Combatant) (playdb.Combatant, error) {
+	if err := s.endSight(ctx, c, who, sightCombatJoined, false); err != nil {
+		return who, err
+	}
+	successes, failures, err := s.vitals.KeptDeathSaves(ctx, c.tx, who.CharacterID)
+	if err != nil || successes == 0 && failures == 0 {
+		return who, err
+	}
+	who.DeathSuccesses, who.DeathFailures = successes, failures
+	return who, s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
+		DeathSuccesses: successes, DeathFailures: failures, Defeated: who.Defeated,
+	})
+}
+
 // addDeathFailures writes what a damage does to the death saves of a character
 // at 0 hit points, or killed outright (combat.DamageAtZero). left is what got
 // through the temporary hit points. It returns the state before and after, and
@@ -422,8 +448,8 @@ func (s *Service) addDeathFailures(ctx context.Context, c *combatTx, target play
 	r, n := combat.DamageAtZero(int(target.DeathSuccesses), int(target.DeathFailures), critical, kills)
 	// A character killed outright owes no save this turn: the mark of a drop on its own turn stays.
 	after = &deathState{Successes: clamp32(r.Successes, 0, 3), Failures: clamp32(r.Failures, 0, 3), Rolled: target.DeathSaveRolled || kills, Dead: target.Defeated}
-	if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
-		ID: target.ID, DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: after.Rolled, Defeated: after.Dead,
+	if err := s.writeDeathSaves(ctx, c, target, playdb.SetCombatantDeathSavesParams{
+		DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: after.Rolled, Defeated: after.Dead,
 	}); err != nil {
 		return nil, nil, 0, fmt.Errorf("add the death save failures: %w", err)
 	}

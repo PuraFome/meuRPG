@@ -48,7 +48,11 @@ stateDiagram-v2
   For the players the word stays "Caído", with the counts (public, unless the table hides them from everyone but the owner and the master: see [Table rules in combat](table-rules.md#hidden-death-saves)).
   The app never says someone died before the master confirms.
   `ConfirmDeath` cannot be undone: the character is already dead in `characters`.
-- **Kept counts.** The counts stay on the combatant's row: the ended combat keeps them for the summary ("Caída: 1 sucesso, 1 falha"), and a new combat starts at 0 and 0.
+- **Kept counts.** The counts stay on the combatant's row, and the ended combat keeps them for the summary ("Caída: 1 sucesso, 1 falha").
+  A player's character keeps them with its vitals too (`character_vitals.death_successes`, `death_failures`) while it is at 0 HP, so they last from one fight to the next.
+  `writeDeathSaves` is the one function of `play` that writes both.
+  Every vitals query that changes the current HP zeroes the kept counts, unless the HP were 0 and stay 0.
+  A combatant that joins takes the kept counts (`playerJoined`): one with three successes joins stable, one with three failures joins dying and the master may confirm the death; the turn's save is not rolled.
   A creature never falls: at 0 HP it is defeated and has no death saves (see [Creatures](creatures.md)).
 - **Exhaustion** level 6 goes through the same confirmation (see [Lasting effects](lasting-effects.md)).
 

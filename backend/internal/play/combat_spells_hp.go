@@ -268,8 +268,8 @@ func (s *Service) hpZero(ctx context.Context, c *combatTx, k *hpCast) ([]*playv1
 		h.Fx = fxAffected
 		if t.c.Kind == kindPlayer { // an NPC at 0 is defeated and never a target
 			h.DeathBefore = deathOf(t.c)
-			if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
-				ID: t.c.ID, DeathSuccesses: combat.DeathSaveGoal, DeathFailures: 0, DeathSaveRolled: t.c.DeathSaveRolled, Defeated: t.c.Defeated,
+			if err := s.writeDeathSaves(ctx, c, t.c, playdb.SetCombatantDeathSavesParams{
+				DeathSuccesses: combat.DeathSaveGoal, DeathFailures: 0, DeathSaveRolled: t.c.DeathSaveRolled, Defeated: t.c.Defeated,
 			}); err != nil {
 				return nil, fmt.Errorf("make the character stable: %w", err)
 			}
@@ -434,8 +434,8 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 	}
 	h.Restore = new(hpStateOf(before))
 	h.DeathBefore = deathOf(t.c)
-	if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
-		ID: t.c.ID, DeathSuccesses: 0, DeathFailures: 3, DeathSaveRolled: t.c.DeathSaveRolled, Defeated: false,
+	if err := s.writeDeathSaves(ctx, c, t.c, playdb.SetCombatantDeathSavesParams{
+		DeathSuccesses: 0, DeathFailures: combat.DeathSaveGoal, DeathSaveRolled: t.c.DeathSaveRolled, Defeated: false,
 	}); err != nil {
 		return nil, fmt.Errorf("fail the death saves: %w", err)
 	}
