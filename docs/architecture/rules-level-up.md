@@ -19,6 +19,7 @@ The only differences are:
 - a feat in place of the improvement (below);
 - the new hit points entry (1 up to the die) with the earlier levels equal;
 - exactly the cantrips and spells known or in the spellbook that the table gives (two per level for the Wizard), and new prepared spells, none removed;
+- one known spell and, for a Warlock, one invocation given up for another (see "Swapping a known spell or an invocation" below);
 - the subclass at its level;
 - exactly the options, skills and expertise the level's features give, and any choice an earlier level left open (`late_choice`).
 
@@ -42,9 +43,26 @@ What a chosen subclass adds (the Lore College's three skills, the Circle of the 
   The next level lists it in `LateChoices` and refuses the level without its picks (`late_choice`).
 - The Bard's Magical Secrets (levels 10, 14 and 18) let some of the new spells come from any class's list (`AnyClassSpells`); `Derive` stops flagging those spells as off-list.
 - `MasterAdds` lists features of the level whose choice the guided level-up does not cover and the master adds in the editor.
-- **Not covered** by the guided level-up: a custom multiclass or subclass, and **swapping a known spell for another**, which the SRD allows Bard, Ranger, Sorcerer and Warlock.
-  Level-up only adds, never removes.
+- **Not covered** by the guided level-up: a custom multiclass or subclass.
 - A repeated key in any list is refused.
+
+**Swapping a known spell or an invocation.**
+`LevelUpOffer.KnownSpellSwap` (`levelup_knownswap.go`; `known_spell_swap` in the proto) and `LevelUpOffer.InvocationSwap` (`invocation_swap`) are each one group of `Picks` (what may go), `Pool` (what may come) and `Blocked` (what is out of reach, with why), and are empty where there is nothing to swap.
+
+- A known spell is swapped by a class that knows its spells, from the level after the first it casts at.
+  The picks are the class's known spells: with another class that keeps known spells or a spellbook, only those on this class's list or its patron's.
+  The pool is that list up to the new level's highest spell level, without the spells the sheet knows.
+- An invocation is swapped by a Warlock, and the pool is judged on the sheet at the new level.
+- `LevelUpChoices.SwapKnownSpell` (`swap_known_spell_key`) is the spell given up; the one taken is one more entry of `known_spell_keys` than the level gives.
+  `SwapInvocation` (`swap_invocation_key`) is the invocation given up; the one taken is in `feature_choice_keys`.
+- A swap the level does not allow is refused with `SWAP_NOT_ALLOWED`, on the field `choices.swap_known_spell_key` or `choices.swap_invocation_key`.
+- `hideFromPlayer` takes what the table retired or switched off out of both pools and the blocked options.
+- `ListLevelUps` names both given-up keys in `names_pt`.
+
+**Expanded spells.**
+`LevelUpOffer.ExpandedSpells` (`expanded_spell_keys`) holds the spells the patron's expanded list adds (The Fiend, or a table subclass with `SpellsExpanded`), up to the new level's highest spell level and without the ones the sheet knows.
+Each `LevelUpSubclass` carries the same for itself, known ones included.
+The level's check and the known-spell pool read the same list (`patronOf`), and a player's lists leave out a spell the table retired or switched off.
 
 **Feats at level-up.**
 A feat replaces the Ability Score Improvement (`LevelUpOffer.Feats` at those levels, `LevelUpChoices.Feat`).

@@ -1401,6 +1401,8 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Given** a level-up, **when** the character has choices left behind, **then** "Escolhas que ficaram para trás" comes before "Próximo", and an invocation that asks something the sheet lacks is dotted with the reason (RN-33).
 - **Given** a warlock who takes the Pact of the Tome or the Book of Ancient Secrets in a level-up, **when** the player confirms without the cantrips or rituals it opens, **then** the level is saved with them open, and the next level asks them first under "Escolhas que ficaram para trás" and refuses the level without them (RN-33).
 - **Given** a warlock who swaps the Book of Ancient Secrets or the Pact of the Tome away, **when** the level is confirmed, **then** the two rituals or the three cantrips go with it, and a single pick of them is never removed alone (RN-33).
+- **Given** a level of a class that knows its spells, **when** the level sent gives up one of them for another, or a Warlock's gives up an invocation for another, **then** the server accepts it under the rules of RN-01, and the GM's record of the level names what was given up.
+- **Given** a warlock with a patron that expands the spell list (The Fiend), or one picking it at this level, **when** the player chooses the new spells, **then** the patron's spells are in the list, marked "Do patrono".
 
 #### In the app
 - The numbers in "O que muda" and the summary come from the server, which also lists the attacks whose to-hit or damage the level moves. The hit die uses the same roll picker as combat and the scene (RN-18).
