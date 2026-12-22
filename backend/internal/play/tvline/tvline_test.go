@@ -6,8 +6,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// RN-23: a line never names a table entry; the master may have hidden it.
-func TestALineNamesNoTableContent(t *testing.T) {
+// RN-23: a line never names a table entry.
+func TestOfNamesNoTableContent(t *testing.T) {
 	t.Parallel()
 	cast := func(key, name string) *playv1.CombatLogEntry {
 		return &playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST, ActorLabel: "Pensantus", Key: key, KeyNamePt: name}

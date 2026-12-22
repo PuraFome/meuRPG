@@ -11,8 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The questions a held roll asks, in the order the SRD puts them on the table: the 1 the halfling's Lucky may roll
@@ -112,28 +112,10 @@ func (h heldRoll) afterLucky(a heldReply, spec rollSpec) heldRoll {
 		faces[r.Index] = int(r.To)
 		to = new(r.To)
 	}
-	roll := d20Roll{Faces: faces, Index: countedAfter(h.Faces, h.Counted, faces, spec.Mode), Physical: h.Physical}
+	roll := d20Roll{Faces: faces, Index: advantage.CountedAfter(h.Faces, h.Counted, faces, spec.Mode), Physical: h.Physical}
 	roll = floorD20(roll, spec.Modifier, spec.Floor)
 	h.Faces, h.Counted, h.Total, h.CountedBy, h.LuckyTo, h.LuckyAnswerKey = faces, roll.Index, roll.Total, roll.CountedBy, to, &a.key
 	return h
-}
-
-// countedAfter is the die that counts once Lucky changed a face: 0 for a single d20; for a pair, the pick
-// of the roll's mode (the higher with advantage, the lower with disadvantage), as the path works it out
-// for the answer. Should the mode no longer roll two dice (a condition ended meanwhile), the pair's own
-// mode is read from the roll: the die that counted was the higher, or the lower.
-func countedAfter(before []int, counted int, faces []int, mode combat.RollMode) int {
-	if len(faces) != pairDice || len(before) != pairDice {
-		return 0
-	}
-	if mode.Dice() != pairDice {
-		c := int(clamp32(counted, 0, 1))
-		mode = combat.ModeAdvantage
-		if before[c] < before[1-c] {
-			mode = combat.ModeDisadvantage
-		}
-	}
-	return mode.Pick(faces)
 }
 
 // dieQuestion is the Bardic Inspiration die's: use it on the d20 or keep it.

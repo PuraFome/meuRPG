@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 )
 
 // The kinds of session_events rows (session_event_kinds).
@@ -78,9 +79,11 @@ func (s *Service) AdjustCharacterVitals(
 		return nil, err
 	}
 	var run adjustRun
-	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		run = adjustRun{} // a retry starts over
-		return s.adjustWrite(ctx, tx, h, session, call, &run)
+	err = s.SettlingSight(ctx, call.m.CampaignID, func(ctx context.Context) error {
+		return s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+			run = adjustRun{} // a retry starts over
+			return s.adjustWrite(ctx, tx, h, session, call, &run)
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "adjust a character's vitals", err)
@@ -176,7 +179,8 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	}
 	if run.touched != nil {
 		run.visionMap = conv.OrZero(run.touched.MapID)
-		if run.zonesEnded, err = s.followCorrectionInCombat(ctx, tx, q, session, call, *run.touched, before, adjusted); err != nil {
+		change := vitalsChange{call.m.UserID, call.charText, call.msg.GetEndStates(), before, adjusted}
+		if run.zonesEnded, err = s.followVitalsInCombat(ctx, tx, h, q, session, change, run.touched); err != nil {
 			return err
 		}
 	}
@@ -316,127 +320,76 @@ func (s *Service) touchCombatOf(ctx context.Context, q *playdb.Queries, sessionI
 // concentrating with no save (SRD 5.1, "Duration"), the same end a damage to 0 has. The end is
 // the damage's own (stopConcentrating), so the spell's effects, its creatures and the log line
 // follow; no pending damage is behind it.
-func (s *Service) endConcentrationOfDownCharacter(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
+func (s *Service) endConcentrationOfDownCharacter(ctx context.Context, c *combatTx, characterID string, adjusted *playv1.CharacterVitals) error {
 	if adjusted.GetHitPointsCurrent() > 0 {
-		return false, nil
-	}
-	cs, err := q.ListCombatants(ctx, enc.ID)
-	if err != nil {
-		return false, fmt.Errorf("list the combatants: %w", err)
-	}
-	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool {
-		return c.Kind == kindPlayer && c.CharacterID == call.charText && c.ConcentrationSpell != nil
-	})
-	if i < 0 {
-		return false, nil
-	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true})
-	if err != nil {
-		return false, err
-	}
-	if err := s.endConcentrationAtZero(ctx, c, cs[i], ""); err != nil {
-		return false, err
-	}
-	broke, err := settleReadiedSpells(ctx, c) // a correction is no combat change: its held spell breaks here
-	if err != nil {
-		return false, err
-	}
-	if broke { // and its READIED window, if open, closes now (readiedGone)
-		if err := s.settleReactions(ctx, c); err != nil {
-			return false, err
-		}
-	}
-	return c.zonesMoved, nil // the fog is told after the commit (publishAdjusted)
-}
-
-// followCorrectionInCombat is what a correction leaves in the combat the character is in: the
-// concentration of one set to 0 hit points, and the states that ended.
-func (s *Service) followCorrectionInCombat(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, before, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
-	if zonesEnded, err = s.endConcentrationOfDownCharacter(ctx, tx, q, session, call, enc, adjusted); err != nil {
-		return false, err
-	}
-	return zonesEnded, s.followCorrectionStates(ctx, tx, q, session, call, enc, before, adjusted)
-}
-
-// followCorrectionStates is what a correction that ended states leaves in the combat of the
-// character: the combatant is refreshed and each state has its line, with the master's
-// reason for the ones he named and the incapacitated one for the rest (the hit points at 0).
-func (s *Service) followCorrectionStates(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, before, adjusted *playv1.CharacterVitals) error {
-	ended := endedBetween(before, adjusted)
-	if len(ended) == 0 {
 		return nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true})
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	return s.followEndedStates(ctx, c, call.charText, ended, func(key string) string {
-		if slices.Contains(call.msg.GetEndStates(), key) {
+	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool {
+		return c.Kind == kindPlayer && c.CharacterID == characterID && c.ConcentrationSpell != nil
+	})
+	if i < 0 {
+		return nil
+	}
+	return s.endConcentrationAtZero(ctx, c, cs[i], "")
+}
+
+// vitalsChange is a change of a character's vitals made outside the combat's write: the master's correction, with the states he
+// named as ended, or a trap's damage.
+type vitalsChange struct {
+	actorUserID, characterID string
+	endStates                []string
+	before, after            *playv1.CharacterVitals
+}
+
+// followVitalsInCombat is what such a change leaves in the combat the character is in: the concentration a character at 0 hit
+// points loses, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
+// the rest), and then settleAndTell. enc becomes the row as it is left. It says whether a cloud went away (MR-036).
+func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, change vitalsChange, enc *playdb.Encounter) (zonesEnded bool, err error) {
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, master: true, hints: h})
+	if err != nil {
+		return false, err
+	}
+	if err := s.endConcentrationOfDownCharacter(ctx, c, change.characterID, change.after); err != nil {
+		return false, err
+	}
+	if err := s.followEndedStates(ctx, c, change.characterID, vitalsdiff.EndedBetween(change.before, change.after), func(key string) string {
+		if slices.Contains(change.endStates, key) {
 			return stateEndMaster
 		}
 		return stateEndIncapacitated
-	})
+	}); err != nil {
+		return false, err
+	}
+	if err := s.settleAndTell(ctx, c); err != nil {
+		return false, err
+	}
+	*enc = c.enc
+	return c.zonesMoved, nil // the fog is told after the commit
 }
 
-// vitalsNumbers are the numbers a session event keeps about a character's
-// vitals: no names, no free text (docs/privacy.md).
-type vitalsNumbers struct {
-	HitPointsCurrent   int32   `json:"hit_points_current"`
-	HitPointsTemporary int32   `json:"hit_points_temporary"`
-	SpellSlotsUsed     []int32 `json:"spell_slots_used,omitempty"` // index 0 is spell level 1
-	PactSlotsUsed      int32   `json:"pact_slots_used,omitempty"`
-	HitDiceUsed        int32   `json:"hit_dice_used"`
-	// ResourcesUsed are the uses spent of the class and race resources, by
-	// resource key.
-	ResourcesUsed map[string]int32 `json:"resources_used,omitempty"`
-	// The beast of a Wild Shape form and its hit points (MR-037), when there is one.
-	WildShapeBeast string `json:"wild_shape_beast,omitempty"`
-	WildShapeHP    int32  `json:"wild_shape_hp,omitempty"`
+// settleAndTell is how a change of a combat made outside its write ends: what every change of a combat settles (the offers, the
+// questions and the windows nobody can take any more), and what the streams are told of it.
+func (s *Service) settleAndTell(ctx context.Context, c *combatTx) error {
+	if err := s.settleChange(ctx, c); err != nil {
+		return err
+	}
+	if err := flushZoneLines(ctx, c); err != nil { // what a replayed action left on the map's areas
+		return err
+	}
+	if c.hints != nil {
+		s.tellChange(c.hints, c.session.CampaignID, c)
+	}
+	return nil
 }
 
-func numbersOf(v *playv1.CharacterVitals) vitalsNumbers {
-	n := vitalsNumbers{
-		HitPointsCurrent:   v.GetHitPointsCurrent(),
-		HitPointsTemporary: v.GetHitPointsTemporary(),
-		PactSlotsUsed:      v.GetPactSlots().GetUsed(),
-		HitDiceUsed:        v.GetHitDiceUsed(),
-		WildShapeBeast:     v.GetWildShape().GetBeastKey(),
-		WildShapeHP:        v.GetWildShape().GetHitPointsCurrent(),
-	}
-	for _, r := range v.GetResources() {
-		if r.GetUsed() > 0 {
-			if n.ResourcesUsed == nil {
-				n.ResourcesUsed = map[string]int32{}
-			}
-			n.ResourcesUsed[r.GetKey()] = r.GetUsed()
-		}
-	}
-	for _, slot := range v.GetSpellSlots() {
-		level := int(slot.GetLevel())
-		if level < 1 || level > 9 {
-			continue // never: the characters module sends levels 1 to 9
-		}
-		for len(n.SpellSlotsUsed) < level {
-			n.SpellSlotsUsed = append(n.SpellSlotsUsed, 0)
-		}
-		n.SpellSlotsUsed[level-1] = slot.GetUsed()
-	}
-	return n
-}
+// The payload of a character_vitals_adjusted event is package vitalsdiff's.
+type vitalsNumbers = vitalsdiff.Numbers
 
-// vitalsPayload is a character_vitals_adjusted event's payload: the numbers
-// before and after, so the history can tell what the master changed and,
-// later, undo it.
-func vitalsPayload(before, after *playv1.CharacterVitals) ([]byte, error) {
-	b, err := json.Marshal(struct {
-		Before vitalsNumbers `json:"before"`
-		After  vitalsNumbers `json:"after"`
-	}{numbersOf(before), numbersOf(after)})
-	if err != nil {
-		return nil, fmt.Errorf("encode the event payload: %w", err)
-	}
-	return b, nil
-}
+var vitalsPayload = vitalsdiff.Payload
 
 // PublishVitalsChanged sends a character's vitals as they are now, the way the
 // master's correction does: to the master and to the player who plays the

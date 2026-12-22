@@ -11,6 +11,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -56,7 +57,7 @@ func characterGone(err error) bool { return connect.CodeOf(err) == connect.CodeN
 // checkOptionOf is what a check would roll, as an option reads it: the master reads whether
 // the number is known, a player always reads it.
 func checkOptionOf(n checkNumbers, notes []rollNote, master bool) *playv1.CheckOption {
-	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: checkModeProto(notesMode(notes)), Notes: notesProto(notes, master)}
+	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, master)}
 }
 
 // escapeAvailability says whether the grappled combatant can escape now, and if not why: the
@@ -85,7 +86,7 @@ func (s *Service) fillGrappled(ctx context.Context, d *encounterData, v combatVi
 		}
 		state.EscapeOptions = append(state.EscapeOptions, &playv1.ContestSkillOption{
 			Skill: skillEnum(sk), Modifier: conv.Int32(n.Bonus), Known: n.Known || !v.master,
-			Mode: checkModeProto(notesMode(notes)), Notes: notesProto(notes, v.master),
+			Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, v.master),
 		})
 	}
 	return nil

@@ -290,11 +290,11 @@ var favorInsertFiles = []string{
 	"internal/play/favor_grant.go", "internal/play/favor_pass.go", "internal/play/combat_undo_favor.go", "internal/play/favor_spend.go", "internal/play/hold_forget.go",
 }
 
-// TestFavorGiveBackIsCalledOnlyFromTheRefundPaths fails for a non-test Go file that calls favorGiveBack or favorGiveBackIf outside the files
+// TestFavorGiveBackIsCalledOnlyFromTheRefundPaths fails for a non-test Go file that calls favorGiveBack outside the files
 // that own the refund of a spent Inspiration.
 func TestFavorGiveBackIsCalledOnlyFromTheRefundPaths(t *testing.T) {
 	failProblems(t, favorFileProblems(t, favorRowFiles, func(path string, src []byte) []string {
-		return plainCallsOf(path, src, []string{"favorGiveBack", "favorGiveBackIf"})
+		return plainCallsOf(path, src, []string{"favorGiveBack"})
 	}))
 }
 
@@ -318,7 +318,7 @@ func TestFavorRowChecksSeeAViolation(t *testing.T) {
 	if got := callsOfRawFavorInsert("x.go", []byte("package x\nfunc f() { q.SpendCharacterFavor(ctx, p) }\n")); len(got) != 0 {
 		t.Errorf("a spend = %v, want none", got)
 	}
-	if got := plainCallsOf("x.go", []byte("package x\nfunc f() { favorGiveBackIf(ctx, q, true, a, b, c) }\n"), []string{"favorGiveBack", "favorGiveBackIf"}); len(got) != 1 {
+	if got := plainCallsOf("x.go", []byte("package x\nfunc f() { favorGiveBack(ctx, q, a, b) }\n"), []string{"favorGiveBack"}); len(got) != 1 {
 		t.Errorf("a give-back outside its files = %v, want one problem", got)
 	}
 	problems := favorFileProblems(t, []string{"internal/play/none.go"}, func(path string, _ []byte) []string { return []string{path} })

@@ -109,9 +109,9 @@ func (s *Service) answerDeflect(ctx context.Context, c *combatTx, w playdb.React
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("the missile is thrown back with RollAttack and catch_window_id"))
 		}
 		byMaster := t.ByMaster || c.master
-		got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: byMaster, Caught: true, Before: t.Damage, After: 0}}
 		got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES, ByMaster: byMaster, Used: true}
-		_, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Reduction: t.Reduced, Before: t.Damage, After: 0}, "")
+		var err error
+		got.ev, err = s.keepMissile(ctx, c, w, reactor, byMaster)
 		return err
 	}
 	if !use {
@@ -166,6 +166,15 @@ func (s *Service) answerDeflect(ctx context.Context, c *combatTx, w playdb.React
 	return err
 }
 
+// keepMissile closes the second step of Deflect Missiles with the missile kept, and gives the line of it: what the first step took off
+// stays off and nothing is thrown. It is "Guardar a flecha", and what a reactor who can no longer act is left with.
+func (s *Service) keepMissile(ctx context.Context, c *combatTx, w playdb.ReactionWindow, reactor playdb.Combatant, byMaster bool) (actionEvent, error) {
+	t := windowTriggerOf(w)
+	ev := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: byMaster, Caught: true, Before: t.Damage, After: 0}}
+	_, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Reduction: t.Reduced, Before: t.Damage, After: 0}, "")
+	return ev, err
+}
+
 // answerCuttingWords: the Bardic Inspiration die comes off the creature's roll (SRD,
 // College of Lore). One use of Bardic Inspiration and the reaction are spent whether
 // or not it does anything: a creature that cannot hear the bard or is immune to being
@@ -206,6 +215,9 @@ func (s *Service) answerCuttingWords(ctx context.Context, c *combatTx, w playdb.
 		Kind: w.Kind, Window: w.ID, Used: true, ByMaster: c.master, Roll: t.Roll, Die: clamp32(face, 1, 20), DieSides: clamp32(sides, 1, 20), Ineffect: !effective,
 	}
 	got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, ReactionBefore: reactor.ReactionUsed, Reaction: re}
+	if effective && w.HoldID != nil { // the log completes the line when the held roll is written (combat_cut_pending.go)
+		re.Asked, re.Group, re.Reduction = true, w.GroupID, reduction
+	}
 	c.answered = append(c.answered, answeredRef{window: w.ID, ev: re})
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master, Used: true, Reduction: reduction, Ineffect: !effective}, ""); err != nil {
 		return err

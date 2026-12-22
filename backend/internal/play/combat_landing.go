@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -96,7 +97,7 @@ func (s *Service) healCombatant(ctx context.Context, c *combatTx, target playdb.
 	if err != nil {
 		return hit, nil, err
 	}
-	req, healed := healRequest(now, amount)
+	req, healed := vitalsdiff.HealRequest(now, amount)
 	before, after := now, now
 	if amount > 0 {
 		if before, after, err = s.vitalsOf(ctx, c, target.CharacterID, req); err != nil {
@@ -105,18 +106,6 @@ func (s *Service) healCombatant(ctx context.Context, c *combatTx, target playdb.
 	}
 	hit.DeathBefore, hit.Before, hit.After, hit.Amount = deathOf(target), new(hpStateOf(before)), new(hpStateOf(after)), healed
 	return hit, after, nil
-}
-
-// healRequest is the change of a player's character's vitals that a heal of amount makes, and the hit points it regains: up to
-// the maximum, and in a beast form the healing is the beast's (MR-037). Both the combat's heal and the heal outside a combat
-// write it, so they agree.
-func healRequest(now *playv1.CharacterVitals, amount int32) (*playv1.AdjustCharacterVitalsRequest, int32) {
-	if w := now.GetWildShape(); w != nil {
-		r := combat.ApplyHeal(int(w.GetHitPointsCurrent()), int(w.GetHitPointsMax()), int(amount))
-		return &playv1.AdjustCharacterVitalsRequest{WildShapeHitPointsCurrent: new(clamp32(r.HP, 0, math.MaxInt32))}, clamp32(r.Healed, 0, math.MaxInt32)
-	}
-	r := combat.ApplyHeal(int(now.GetHitPointsCurrent()), int(now.GetHitPointsMax()), int(amount))
-	return &playv1.AdjustCharacterVitalsRequest{HitPointsCurrent: new(clamp32(r.HP, 0, math.MaxInt32))}, clamp32(r.Healed, 0, math.MaxInt32)
 }
 
 // concentrationDC is the Constitution save DC to keep concentrating after a

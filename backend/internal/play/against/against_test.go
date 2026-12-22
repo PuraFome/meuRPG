@@ -1,4 +1,4 @@
-package play
+package against
 
 import (
 	"slices"
@@ -18,14 +18,14 @@ func TestWhatASaveIsAgainst(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{"a spell is magic", spellAgainst(link.Spell{Key: "spell:sacred-flame"}), []string{"magic"}},
-		{"a spell that deals poison damage", spellAgainst(link.Spell{Key: "spell:poison-spray", Damages: []link.Dice{{DamageType: "damage-type:poison"}}}), []string{"magic", "poison"}},
-		{"a spell that charms", spellAgainst(link.Spell{Key: "spell:charm-person"}), []string{"charmed", "magic"}},
-		{"a spell that frightens", spellAgainst(link.Spell{Key: "spell:fear"}), []string{"frightened", "magic"}},
-		{"an effect of a spell", effectAgainst("spell:hold-person", &rules.EffectDef{Conditions: []string{"condition:paralyzed"}}), []string{"magic"}},
-		{"an effect that gives fear", effectAgainst("effect:dread", &rules.EffectDef{Conditions: []string{"condition:frightened"}}), []string{"frightened"}},
-		{"an effect a creature action gives is no magic", effectAgainst("monster:ghoul#claws", &rules.EffectDef{Conditions: []string{"condition:frightened"}}), []string{"frightened"}},
-		{"an effect with no source known", effectAgainst("effect:web-restrained", nil), nil},
+		{"a spell is magic", Spell(link.Spell{Key: "spell:sacred-flame"}), []string{"magic"}},
+		{"a spell that deals poison damage", Spell(link.Spell{Key: "spell:poison-spray", Damages: []link.Dice{{DamageType: "damage-type:poison"}}}), []string{"magic", "poison"}},
+		{"a spell that charms", Spell(link.Spell{Key: "spell:charm-person"}), []string{"charmed", "magic"}},
+		{"a spell that frightens", Spell(link.Spell{Key: "spell:fear"}), []string{"frightened", "magic"}},
+		{"an effect of a spell", Effect("spell:hold-person", &rules.EffectDef{Conditions: []string{"condition:paralyzed"}}), []string{"magic"}},
+		{"an effect that gives fear", Effect("effect:dread", &rules.EffectDef{Conditions: []string{"condition:frightened"}}), []string{"frightened"}},
+		{"an effect a creature action gives is no magic", Effect("monster:ghoul#claws", &rules.EffectDef{Conditions: []string{"condition:frightened"}}), []string{"frightened"}},
+		{"an effect with no source known", Effect("effect:web-restrained", nil), nil},
 		{"a trap's poison", trapAgainst(&rulesv1.TrapEffect{Damage: []*rulesv1.TrapDamage{{DamageTypeKey: "damage-type:poison"}}}), []string{"poison"}},
 		{"a trap that poisons", trapAgainst(&rulesv1.TrapEffect{Conditions: []*rulesv1.TrapCondition{{ConditionKey: "condition:poisoned"}}}), []string{"poison"}},
 		{"a trap of fire", trapAgainst(&rulesv1.TrapEffect{Damage: []*rulesv1.TrapDamage{{DamageTypeKey: "damage-type:fire"}}}), nil},

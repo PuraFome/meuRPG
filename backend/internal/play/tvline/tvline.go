@@ -1,4 +1,4 @@
-// Package tvline writes the sentence the table screen shows for one entry of the combat's log, as every player reads it.
+// Package tvline holds the sentence of a combat log entry as the table screen shows it, over the entry a player reads.
 package tvline
 
 import (

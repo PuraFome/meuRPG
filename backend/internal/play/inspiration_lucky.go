@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 )
 
 // The halfling's Lucky (SRD 5.1, Halfling; combat_lucky.go has the rule) on the d20 rolls that are
@@ -53,29 +54,7 @@ func (s *Service) AnswerOutsideLucky(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(outsideLuckyResultOf(out)), nil
-}
-
-// outsideLuckyResultOf is the response of the path that was run again, in the arm of the oneof it belongs to.
-func outsideLuckyResultOf(out any) *playv1.AnswerOutsideLuckyResponse {
-	res := &playv1.AnswerOutsideLuckyResponse{}
-	switch o := out.(type) {
-	case *playv1.RollSceneCheckResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_SceneCheck{SceneCheck: o}
-	case *playv1.RollGroupCheckResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_GroupCheck{GroupCheck: o}
-	case *playv1.SearchForTrapsResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_TrapSearch{TrapSearch: o}
-	case *playv1.TryPuzzleHintResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_HintTry{HintTry: o}
-	case *playv1.CastSpellResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_SpellCast{SpellCast: o}
-	case *playv1.RollEffectSaveResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_EffectSave{EffectSave: o}
-	case *playv1.ResolveConcentrationSaveResponse:
-		res.Result = &playv1.AnswerOutsideLuckyResponse_ConcentrationSave{ConcentrationSave: o}
-	}
-	return res
+	return connect.NewResponse(heldmsg.OutsideLucky(out)), nil
 }
 
 // outsideLuckyRollOf reads how the new d20 of AnswerOutsideLucky comes, as luckyRollOf does for

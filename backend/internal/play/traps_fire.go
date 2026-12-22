@@ -639,7 +639,7 @@ func (s *Service) fireOutsideTx(ctx context.Context, tx pgx.Tx, h *hints, sessio
 	if err := refuseFiringBesideCombat(ctx, q, session.ID, f.trap.MapID); err != nil {
 		return err
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: f.actorUserID, hash: f.hash})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: f.actorUserID, hash: f.hash, hints: h})
 	if err != nil {
 		return err
 	}

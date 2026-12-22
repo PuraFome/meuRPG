@@ -155,7 +155,7 @@ func endingMember(cs []playdb.Combatant, v combatViewer, expected string) (playd
 }
 
 // endTurnGates are the things that hold a part from ending: a question for the master, the rage
-// the player is asked about, an opportunity attack's answer and a death save. wait reports that
+// the player is asked about, an opportunity attack's answer, the question of a roll and a death save. wait reports that
 // the turn must wait for the player's answer about the rage.
 func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer, current playdb.Combatant) (wait bool, err error) {
 	// The turn waits for the master's answer to a question of an area spell, and
@@ -169,17 +169,74 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 		return wait, err
 	}
 	// The turn waits for an opportunity attack's answer; the master may end it
-	// anyway, which passes the offers over.
+	// anyway, which passes the offers over, unless the attack of one waits.
 	if err := s.mustNotWaitForOffers(ctx, c, current); err != nil {
 		return false, err
 	}
 	if err := s.mustNotWaitForReadiedOffers(ctx, c); err != nil {
 		return false, err
 	}
+	if err := mustNotPassHeldOffers(ctx, c, current.ID); err != nil {
+		return false, err
+	}
+	if err := s.settleOwnQuestion(ctx, c, v, current); err != nil {
+		return false, err
+	}
 	if _, err := c.q.SkipPendingOpportunityOffersOfMover(ctx, playdb.SkipPendingOpportunityOffersOfMoverParams{EncounterID: c.enc.ID, MoverID: current.ID, AnsweredAt: &c.now}); err != nil {
 		return false, fmt.Errorf("pass the opportunity offers over: %w", err)
 	}
 	return false, s.mustHaveRolledDeathSave(ctx, c, current)
+}
+
+// runsFor says the viewer is the master ending the part of a combatant that is not theirs to play. Its player, and whoever else may
+// end the part (the rider of a mount), is not.
+func (v combatViewer) runsFor(c playdb.Combatant) bool { return v.mayAct(c) == nil && !v.owns(c) }
+
+// settleOwnQuestion holds the end of the part for the question of a roll of current that still waits: it is answered first, and the
+// master's end of turn drops it, since the roll has no turn left (while a window holds the turn, reactionGate refuses that end later and
+// the question stays for its window). A question rolled with no combatant, before the combat ran, is of no turn.
+func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatViewer, current playdb.Combatant) error {
+	env := combatGate(c)
+	roller := heldRoller{CampaignID: c.session.CampaignID, Combatant: &current, Round: c.enc.Round}
+	if backedByCharacter(current) {
+		roller.CharacterID = current.CharacterID
+	}
+	st, err := s.rollerStateOf(ctx, env, roller)
+	if err != nil {
+		return err
+	}
+	stores := env.stores()
+	open, err := stores.openOf(ctx, roller.in(st))
+	if err != nil {
+		return err
+	}
+	for _, h := range open {
+		if h.CombatantID != current.ID || h.stale(st) {
+			continue
+		}
+		if !v.runsFor(current) {
+			return heldRefusal(h)
+		}
+		if err := stores.forget(ctx, h); err != nil {
+			return fmt.Errorf("forget the question of the turn that ends: %w", err)
+		}
+	}
+	return nil
+}
+
+// mustNotPassHeldOffers refuses the end of the mover's turn, the master's too, while the attack of one of its offers waits.
+func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) error {
+	pending, err := c.q.ListPendingOpportunityOffers(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the opportunity offers: %w", err)
+	}
+	var offers []string
+	for _, o := range pending {
+		if o.MoverID == moverID {
+			offers = append(offers, o.ID)
+		}
+	}
+	return mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", offers...)
 }
 
 // mustHaveRolledDeathSave refuses a player whose character is down and has not rolled its death

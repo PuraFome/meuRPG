@@ -21,13 +21,14 @@ type reactionEvent struct {
 	// nothing an undo can take back. Group is the trigger.
 	Hold  bool   `json:"hold,omitempty"`
 	Group string `json:"group,omitempty"`
-	// Asked marks the answer of a Cutting Words whose held roll was replayed and asked its roller (Lucky, a Bardic Inspiration die)
-	// before it was resolved: the numbers of the roll are not known when the event is written. Group is the hold's, which the
-	// event of the roll the answer settles names in CutGroup, and Reduction is what the whole group took off the roll. The log
-	// completes the line from that event when it reads (combat_cut_pending.go); the event itself is never changed.
+	// Asked marks the answer of a Cutting Words that took a die off a held roll: the numbers of the roll are not known when the
+	// event is written, unless the answer is the only cut and completes it at once. Group is the hold's, which the event of the
+	// roll names in CutGroup, and Reduction is this answer's own die. The log completes the line from that event when it reads
+	// (combat_cut_pending.go); the event itself is never changed.
 	Asked bool `json:"asked,omitempty"`
-	// NeverRolled is set by the log on its copy of an Asked answer whose roll is never written (the roller left, or the combat ended): it is
-	// not part of the payload.
+	// NeverRolled is set by the log on its copy of an Asked answer whose numbers are never read: the roll is never written (the
+	// roller left, the combat ended or the held action was dropped) or no single roll is the one cut (a cast of several rays at
+	// one target). It is not part of the payload.
 	NeverRolled bool `json:"-"`
 	// Kind is the reaction answered (reaction.Kind), Window the window and Used
 	// false for "Deixar passar".
@@ -89,8 +90,8 @@ type reactionEvent struct {
 	NoRoom   bool   `json:"no_room,omitempty"`
 	// Feather Fall: the creatures saved.
 	Saved2 []string `json:"saved_ids,omitempty"`
-	// Slow Fall: the points taken off the fall (Before and After are the damage around it). On an Asked Cutting Words, what the
-	// group took off the roll; the completed line reads Before = the roll's total + Reduction.
+	// Slow Fall: the points taken off the fall (Before and After are the damage around it). On an Asked Cutting Words, its own
+	// die; the completed line's Before and After are cutting.Chain's.
 	Reduction int32 `json:"reduction,omitempty"`
 	// A reaction that was not answered but closed ("A Contramágica do Mago 2 fechou")
 	// is no event: only answers are written.
@@ -99,41 +100,8 @@ type reactionEvent struct {
 // reactionHeldDropped is the kind of the event that says a held action was dropped.
 const reactionHeldDropped = "held_dropped"
 
-// reactionNames are the Portuguese names of the reactions, as names_pt.json has them
-// (TestReactionNamesAreTheOfficialOnes keeps them equal).
-var reactionNames = map[reaction.Kind]string{
-	reaction.Shield:              "Escudo Arcano",
-	reaction.UncannyDodgeKind:    "Esquiva Sobrenatural",
-	reaction.HellishRebukeKind:   "Repreensão Infernal",
-	reaction.CounterspellKind:    "Contramágica",
-	reaction.CuttingWords:        "Palavras de Interrupção",
-	reaction.DeflectKind:         "Defletir Projéteis",
-	reaction.ManeuverReduceKind:  "Manobra",
-	reaction.ProtectionKind:      "Estilo de Luta: Proteção",
-	reaction.FeatherFall:         "Queda Suave",
-	reaction.SlowFall:            "Queda Lenta",
-	reaction.Concentration:       "Teste de concentração",
-	reaction.MountSave:           "Teste para ficar na montaria",
-	reaction.Dismount:            "Desmontar de pé",
-	reaction.MasterCheck:         "Verificação do mestre",
-	reaction.LegendaryResistance: "Resistência Lendária",
-	reaction.ParryKind:           "Aparar",
-	reaction.Readied:             "Ação preparada",
-	reaction.Feature:             "Característica",
-}
-
-// reactionNameKeys are the content keys of the reaction names.
-var reactionNameKeys = map[reaction.Kind]string{
-	reaction.Shield:            "spell:shield",
-	reaction.UncannyDodgeKind:  "feature:uncanny-dodge",
-	reaction.HellishRebukeKind: "spell:hellish-rebuke",
-	reaction.CounterspellKind:  "spell:counterspell",
-	reaction.CuttingWords:      "feature:cutting-words",
-	reaction.DeflectKind:       "feature:deflect-missiles",
-	reaction.FeatherFall:       "spell:feather-fall",
-	reaction.SlowFall:          slowFallAction,
-	reaction.ProtectionKind:    "feature:fighter-fighting-style-protection",
-}
+// eventHeldRollDropped is the kind of the secret event of a held roll forgotten with no answer (endCutWait).
+const eventHeldRollDropped = "held_roll_dropped"
 
 func windowOpenedMessage(encounterID, windowID string) *playv1.WatchGameSessionResponse {
 	return &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_ReactionWindowOpened_{
@@ -223,7 +191,7 @@ func masterClosedText(n reactionNote, kind reaction.Kind, name, label string) st
 // reason in the fight's words (PM-04c, 11).
 func closedText(n reactionNote, reactor playdb.Combatant, hasReactor, forMaster bool) string {
 	kind := reaction.Kind(n.window.Kind)
-	name := reactionNames[kind]
+	name := reaction.Names[kind]
 	label := ""
 	if hasReactor {
 		label = reactor.Label
@@ -233,7 +201,7 @@ func closedText(n reactionNote, reactor playdb.Combatant, hasReactor, forMaster 
 	}
 	switch n.reason {
 	case reaction.ReasonReactionSpent:
-		if used, ok := reactionNames[n.spentOn]; ok && n.spentOn != "" {
+		if used, ok := reaction.Names[n.spentOn]; ok && n.spentOn != "" {
 			return fmt.Sprintf("%s fechou. Você já usou a sua reação (%s). Ela volta no começo do seu próximo turno.", name, used)
 		}
 		return fmt.Sprintf("%s fechou. Você já usou a sua reação. Ela volta no começo do seu próximo turno.", name)

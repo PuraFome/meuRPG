@@ -368,7 +368,7 @@ func (s *Service) dropCombatants(ctx context.Context, c *combatTx, cs []playdb.C
 			if err := dismissCombatant(ctx, c, rest, who); err != nil {
 				return nil, false, err
 			}
-		} else if err := deleteCombatant(ctx, c.q, who); err != nil {
+		} else if err := deleteCombatant(ctx, c, who); err != nil {
 			return nil, false, err
 		}
 		rest = slices.DeleteFunc(rest, func(o playdb.Combatant) bool { return o.ID == who.ID })
@@ -406,6 +406,12 @@ func releaseMountBefore(ctx context.Context, c *combatTx, rest, stored []playdb.
 func dismissCombatant(ctx context.Context, c *combatTx, rest []playdb.Combatant, who playdb.Combatant) error {
 	if _, err := c.q.SetCreatureCombatantsDismissed(ctx, playdb.SetCreatureCombatantsDismissedParams{EncounterID: c.enc.ID, CreatureIds: []string{conv.OrZero(who.CreatureID)}, Dismissed: true}); err != nil {
 		return fmt.Errorf("dismiss the combatant: %w", err)
+	}
+	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
+		return err
+	}
+	if err := endCutsOfRoller(ctx, c, who); err != nil {
+		return err
 	}
 	return unseatRider(ctx, c, rest, who)
 }
