@@ -251,6 +251,10 @@ func TestRefusedBodies(t *testing.T) {
 		"trailing data": encode(t, valid()) + ` "` + canary + `"`,
 		"two objects":   encode(t, valid()) + encode(t, valid()),
 	}
+	// A key written twice: the decoder would keep the last one and say nothing.
+	bodies["repeated key"] = strings.Replace(encode(t, valid()), "{", `{"class":"`+canary+`",`, 1)
+	bodies["repeated key, equal values"] = strings.Replace(encode(t, valid()), "{", `{"class":"TypeError",`, 1)
+	bodies["repeated key in a frame"] = strings.Replace(encode(t, valid()), `"frames":[{`, `"frames":[{"line":1,`, 1)
 	for name, change := range cases {
 		b := valid()
 		change(b)

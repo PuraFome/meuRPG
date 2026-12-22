@@ -33,6 +33,29 @@ type report struct {
 // object is a JSON object read by exact field name.
 type object map[string]json.RawMessage
 
+// UnmarshalJSON refuses what is not an object, and a key written twice: the decoder would keep the last one.
+func (o *object) UnmarshalJSON(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if open, err := decoder.Token(); err != nil || open != json.Delim('{') {
+		return errRefused
+	}
+	read := object{}
+	for decoder.More() {
+		token, err := decoder.Token()
+		key, isKey := token.(string)
+		if _, repeated := read[key]; err != nil || !isKey || repeated {
+			return errRefused
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return errRefused
+		}
+		read[key] = value
+	}
+	*o = read
+	return nil
+}
+
 // only refuses a field that is not in names.
 func (o object) only(names ...string) error {
 	found := 0

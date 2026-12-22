@@ -331,6 +331,7 @@ The numbers are in `ratelimit.NewPolicy` and in the constants next to each limit
 `POST /browser-errors` is plain HTTP with a JSON body, not an RPC, and exists only when the server serves a web build.
 It takes `class`, `route`, `build`, `browser`, `browser_major`, `frames` (`file`, `line`, `column`) and, when there is one, `ng_code`, with the values of [the log line](logs.md#browser-errors).
 It answers `204`, or with no body `400` (a field that is unknown, missing or not accepted), `405`, `413` (over 4 KiB), `415` (not `application/json`) or `429`.
+The shared per-address limit in front of it also answers `429`, with the usual JSON body.
 It reads no session, and cross-origin protection refuses a post from another site.
 
 ### What an account or a campaign may hold (RN-30)
