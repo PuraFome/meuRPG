@@ -106,7 +106,7 @@ The server parries when all of this holds:
 - the attack is a melee weapon attack: a melee attack of the attacker's sheet that is not a spell, and, for a thrown melee weapon on a map, a target within the weapon's melee reach;
 - the hit is not a critical one, and was not made with Stroke of Luck;
 - the creature can react: `reaction_used` is false, it is not defeated, surprised or incapacitated (`incapacitating`), and no effect takes its reactions;
-- the creature sees the attacker (not blinded, the attacker not invisible, and on a map with fog the creature's senses reach the attacker's square);
+- the creature sees the attacker (`reactorSees`; see [Who sees whom](#who-sees-whom));
 - the creature has no Shield slot (a creature that can cast Shield keeps its Shield window);
 - the bonus turns the hit into a miss.
 
@@ -137,10 +137,31 @@ The table rule "Reações dos inimigos" ([above](#who-reads-what-rn-10-rn-20)) a
 The attack's own response and the combat's change hints are the ordinary ones.
 The change that sets the mode sends its hint to the master only.
 
+## Who sees whom
+
+`combat_sight.go` is the one place that turns two combatants into a `sight.Look` (`play/sight`, a pure package): `eyes.perceives` for one pair, `eyes.seesMover` for the mover of an opportunity attack and `Service.sees` for a reaction window.
+The reaction windows (through `reactorSees`, which adds the 60 ft range), Protection, the reaction features (`watches`), the opportunity offers and the master's warning all ask it.
+
+| Fact | Effect |
+| --- | --- |
+| The master's hidden mark, or an NPC the reactor's player does not see | A player's character does not see it, whatever its senses |
+| Unnoticed hide, or a blinded observer | Only blindsight and tremorsense reach the subject |
+| Invisible subject, not outlined by Faerie Fire | Only blindsight, truesight and tremorsense reach it |
+| Tremorsense | Passes walls, light and clouds; only for a subject that is not flying (`flies`) |
+| Truesight | Sees the invisible and into magical darkness; not a hide |
+| Devil's Sight | Sees in magical darkness, at the range of the stat block's darkvision |
+| Deafened observer (also inside a Silence) | Loses the blindsight of Echolocation and Blind Senses (`Senses.BlindsightNeedsHearing`) |
+| A range | Counts only when both have a square on a map; a map without fog asks no light or walls (`onMap` is nil) |
+| Mount and rider | For the mover of an opportunity attack, seeing either counts |
+
+A player's character looks with its own sheet's senses from its own square, and its player must also see the creature.
+The hand offer (`refuseUnsensed`) asks the same with no fog, so ranges count and light and walls do not.
+An attack roll asks only the hide and the outline, never the attacker's senses (`combat_advantage.go`).
+
 ## Protection
 
 The Protection fighting style (`protectionWindows`, `combat_protection.go`) opens its windows in the same group as Cutting Words, from `holdAttackRoll`: the attack is held before its d20 is rolled.
-A shield-bearer gets a window when it has the style (`ReactionStats.Protection`), can react (reaction free, conscious, not surprised), sees the attacker (any distance; a hidden or invisible attacker is seen by no player, a blind reactor sees nothing, the fog applies), stands within 5 ft of the target and is neither the attacker nor the target.
+A shield-bearer gets a window when it has the style (`ReactionStats.Protection`), can react (reaction free, conscious, not surprised), sees the attacker (any distance; see [Who sees whom](#who-sees-whom)), stands within 5 ft of the target and is neither the attacker nor the target.
 The target must be on the reactor's side and the attacker must not: the style shields a neighbor, so a bearer is not asked to hinder the attack of its own side on an enemy.
 A combat without a map opens none, since the 5 ft are not known.
 `ReactionStats.Protection` is true only when the sheet has the style and the shield counts: `Derived.ShieldIdle` (a two-handed weapon on the sheet, see [Rules](../rules.md)) turns it off.
@@ -262,9 +283,10 @@ A row that is open or answered counts, whatever the answer, so a creature that g
 The undo that deletes the window deletes the mark, and the undo of a pass or a use reopens the row, so the mark follows.
 The creature's next turn has a new turn key and asks again.
 One window opens for each triggered feature of each reactor, all in one new group.
-The reactor is a player's character on the map, of the other side, with its reaction free, not incapacitated and not blinded, and the feature has a use left.
+The reactor is a player's character on the map, of the other side, with its reaction free, not incapacitated, and the feature has a use left.
 The reactor must see the creature (`watches`), and the creature must be a target the feature can aim at.
-An invisible creature opens no window.
+A creature the reactor does not see opens no window.
+A creature the master hid opens one for the master whatever the reactor sees, unless the reactor is blinded and has no sense for it.
 `windowTrigger` keeps `key` (the feature), `actor` (the creature), `distance`, `moment` and `hidden`.
 The reactor's player reads the creature, the feature, the distance and the moment in `ReactionWindow.trigger`.
 The window holds the gate (`REACTION_PENDING`) and the turn waits, as for any window.

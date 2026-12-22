@@ -627,7 +627,7 @@ Each player sees only the NPCs their character sees now (with "Visão do grupo",
 
 - The log keeps who could see each line when it happened, so a line stays the player's after the NPC vanishes into the dark, and one they did not see never appears later. The line of a spell the player's own character cast is always theirs.
 - A hidden NPC's moves and what the master does to hidden combatants tell the players nothing.
-- The cover the player reads counts only the terrain they know and the creatures they see. The opportunity attack requires the reactor to see the mover with its own senses.
+- The cover the player reads counts only the terrain they know and the creatures they see. The opportunity attack requires the reactor to sense the mover from its own square (RN-21).
 - Once the master fires a trap, every player reads its name in the combat log, even if its square is in the dark. What it did to an NPC the player did not see does not appear in their line.
 - **What remains visible:** the player knows that something happened when a combat notice arrives for an NPC they saw leave.
 
@@ -662,17 +662,28 @@ The master moves anyone anywhere, but not into a wall. The one exception is an N
 **Opportunity attacks.**
 Leaving an enemy's reach provokes an opportunity attack, which the app offers to whoever can make it, except after Disengage ("Desengajar").
 
-- The reactor must be hostile, see the mover, have its reaction free, be able to act (not incapacitated, prone or defeated) and have a melee attack. The reach is its longest melee reach, at least 1.5 m. A high jump moves nobody and does not provoke.
+- The reactor must be hostile, sense the mover, have its reaction free, be able to act (not incapacitated, prone or defeated) and have a melee attack. The reach is its longest melee reach, at least 1.5 m. A high jump moves nobody and does not provoke.
+- **Who senses the mover.** Only a reactor that senses the mover is offered the attack, and it senses from its own square with its own senses.
+  Blindsight reaches a mover when the reactor is blinded, when the mover is invisible and when the reactor did not notice the mover's hide.
+  Tremorsense does all of that and passes walls, light and clouds, but only for a mover that is on the ground.
+  Truesight reaches an invisible mover and sees into magical darkness, but it does not pass a hide or blindness.
+  Devil's Sight sees into magical darkness, at the range of the darkvision of the creature's stat block.
+  Blindsight that comes from Echolocation or Blind Senses is lost while the creature is deafened.
+  A sense works only within its range.
+  Without a map, a range is not measured, and on a map without fog light and walls do not count.
+  A mount and its rider are seen when either of them is.
+  A creature the master hid is offered to no player's character, whatever that character senses.
+  A player's character needs its player to see the mover too.
 - The reactor's controller (the player, or the master for an NPC) attacks, declines ("Não atacar") or, for an absent player, the master follows without waiting ("Seguir sem esperar"). The attack is read from the square the mover left, and cover counts from there.
 - **The mover's turn waits** ("Esperando a reação do mestre") until the offer and the damage of its attack are settled: the player cannot end the turn, act, attack, cast or move. The master is never held. An offer nobody can answer any more is skipped by itself.
 - If the attack takes the mover to 0 hit points, they go back to the square where they left the reach.
-- The master can also offer one by hand ("Oferecer ataque de oportunidade"), for a reach the app did not see, on a map or off it; the same rules apply, except the places: reach and square are the master's word. Under fog the reactor's player must still see the mover to be asked; otherwise the master withdraws or skips the offer.
+- The master can also offer one by hand ("Oferecer ataque de oportunidade"), for a reach the app did not see, on a map or off it; the same rules apply, except the places: reach, square, light and walls are the master's word, and the range of a sense counts when both are on the map. Under fog the reactor's player must still see the mover to be asked; otherwise the master withdraws or skips the offer.
   The offer is a row of the NPC card's "Mais ações" menu, on a map or off it.
   The panel opens in place.
   On a map the candidates have a ring.
   The distance is only a hint.
   The master always decides.
-- A player reads a warning before a move that may provoke ("Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade"), built only from what they see, so it may err on the side of excess. A hidden reactor provokes all the same, and the mover reads only "Esperando o mestre". Other players see nothing.
+- A player reads a warning before a move that may provoke ("Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade"), worked out from what that player sees and nothing else, so it may differ from the offers. It takes each hostile creature they see that is not visibly blinded or incapacitated, at a reach of 1.5 m, and takes no account of senses, hides or invisibility. The master's warning is exact. A hidden reactor provokes all the same, and the mover reads only "Esperando o mestre". Other players see nothing.
 - A move that enters a trap the character knows asks "Isso entra no Fosso escondido. Mover assim mesmo?".
 - "Desfazer última ação" undoes moves, jumps and the Disengage flag. A move whose offer was answered can be undone only after undoing the answer.
 
@@ -719,6 +730,8 @@ See [Movement in combat](../architecture/play/movement.md), [Maps and the grid](
 The app marks conditions (prone, poisoned...) and concentration, and reminds the table when a rule applies.
 It applies by itself only the speed 0 of the conditions that set it (grappled, restrained, paralyzed, petrified, stunned, unconscious) and the advantage or disadvantage they give to attack rolls and to the Dexterity saves of the restrained.
 Every other effect of a condition is the master's to apply; the dialog "Mudar condições" says so.
+An invisible creature outlined by Faerie Fire gets nothing from being invisible, as attacker or target: not in attack rolls, not against a Dodge and not in reactions.
+A hide of an outlined creature still counts.
 The racial advantages on saving throws that hold against one kind of source (the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
@@ -1220,6 +1233,9 @@ A creature has one reaction per round, which comes back at the start of its turn
 A creature that is incapacitated, unconscious or at 0 HP does not react (SRD 5.1, "Reactions").
 When something happens that a reaction can change, the game waits for the one who may react.
 Nobody learns more than the rules let them.
+A reaction that asks for sight asks the reactor's own eyes and senses, from its own square, as the opportunity attack does (RN-21).
+For a player's character, its player must also see the creature.
+An opportunity offer that waits stays when its reactor is blinded and still senses the mover.
 The player of an NPC's reaction reads "Esperando o mestre".
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
@@ -1549,7 +1565,7 @@ A spell the master wrote for the table can keep its area the same way ([RN-23](#
 - **Wall of Fire.** A wall of fire laid from a point, concentration up to 1 minute. The app places a straight line or a ring: a straight wall runs from the point in one of the eight directions, 60 feet long at most, and a ring has a diameter of 20 feet at most. The SRD does not require the 60-foot wall to be straight: a bent wall is the master's hand. The length is "up to": the caster may lay a shorter wall or ring, in steps of 5 feet. A diagonal wall takes the map's distance rule, so 60 feet are 12 squares along a row and 9 along a diagonal. The caster chooses the damaging side at the cast: left or right of a straight wall, inside or outside of a ring. The creatures inside the wall at the cast make a Dexterity save for 5d8 fire damage (1d8 more for each slot above the 4th), half on a pass. After the cast, with no save, a creature that ends its turn inside the wall or within 10 feet of the damaging side takes the damage once, and a creature that enters the wall takes it too, as a separate hit: entering and ending the turn inside are two hits. The wall hurts and does not stop: nobody is blocked from crossing it. The cast sheet asks where the wall lies (a line or a ring, its direction, its length and the side that burns) before the cast.
 - **The master's calls.** Three spells leave a ruling to the table, and the master's zone card says it in one line: the light of a spell of level 2 or lower that the Darkness touches is dispelled, a strong wind disperses a Fog Cloud in 1 round, and a creature that does not need to breathe passes the Stinking Cloud save (the app already spares a creature immune to poison, and knows nothing of breathing). The app rules none of the three; the master ends the light, the cloud or the wind's zone, or tells the player not to roll. A player's card has no such line, and the server sends the call to the master alone.
 - **What a cloud does to sight (fog maps).** On a fog map a line of sight that crosses a square of Fog Cloud, Stinking Cloud or Wall of Fire is blocked, and what stands in the cloud is not seen from outside. A viewer inside a cloud sees only its own square. That a viewer inside a cloud sees only its own square, and that a line crossing a cloud is blocked, is the table's ruling. The SRD heavy obscurement only blinds a creature trying to see something in the area. A viewer with blindsight sees through a cloud within its range. A hidden caster's cloud or wall blocks sight all the same. Darkness squares are dark whatever the light, and only truesight, blindsight or Devil's Sight (within 120 feet) sees into them. Devil's Sight does not see through a cloud. On a map without fog the zones are drawn and change nothing about sight.
-- **What a zone does not change in an attack.** A cloud or darkness gives no advantage or disadvantage to an attack roll. Who sees whom for a reaction follows them: a creature that cannot see the mover or the caster, through a cloud or in a Darkness without Devil's Sight, truesight or blindsight in range, gets no opportunity attack, Counterspell or reaction to damage. An NPC attacking a player's character it cannot see, and a map with the fog off, are not ruled (issue #700).
+- **What a zone does not change in an attack.** A cloud or darkness gives no advantage or disadvantage to an attack roll. Who sees whom for a reaction follows them: a creature that cannot sense the mover or the caster, through a cloud or in a Darkness without Devil's Sight, truesight or blindsight in range, gets no opportunity attack, Counterspell or reaction to damage. Tremorsense in range also reaches a creature on the ground. An NPC attacking a player's character it cannot see, and a map with the fog off, are not ruled (issue #700).
 - **What players read (RN-10).** The map shows a zone to everyone who sees its caster. The zone of a hidden caster is the master's alone, in the combat, the log and the stream hints: the master's copy marks it, a player's has no trace of it. The line that a creature was caught names the creature only to those who see it and the caster; the DC is the master's, and the target's player's when the table shows the DC of a save (RN-24). A creature the players do not see is not named by a zone that hits it.
 
 The zones are in `Encounter.zones` for the map to draw; `MoveSpellZone` moves one.

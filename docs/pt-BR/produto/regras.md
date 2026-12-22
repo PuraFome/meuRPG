@@ -627,7 +627,7 @@ Cada jogador vê só os NPCs que o personagem dele vê agora (com "Visão do gru
 
 - O registro guarda quem podia ver cada linha quando ela aconteceu, então uma linha continua do jogador depois que o NPC some no escuro, e uma que ele não viu nunca aparece depois. A linha de uma magia que o próprio personagem do jogador conjurou é sempre dele.
 - Os movimentos de um NPC escondido e o que o mestre faz com combatentes escondidos não dizem nada aos jogadores.
-- A cobertura que o jogador lê conta só o terreno que ele conhece e as criaturas que ele vê. O ataque de oportunidade exige que o reator veja quem se move com os próprios sentidos.
+- A cobertura que o jogador lê conta só o terreno que ele conhece e as criaturas que ele vê. O ataque de oportunidade exige que o reator perceba quem se move a partir da própria casa (RN-21).
 - Quando o mestre dispara uma armadilha, todo jogador lê o nome dela no registro do combate, mesmo que o quadrado dela esteja no escuro. O que ela fez a um NPC que o jogador não viu não aparece na linha dele.
 - **O que continua visível:** o jogador sabe que algo aconteceu quando chega um aviso de combate sobre um NPC que ele viu sair.
 
@@ -662,17 +662,28 @@ O mestre move qualquer um para qualquer lugar, mas não para dentro de uma pared
 **Ataques de oportunidade.**
 Sair do alcance de um inimigo provoca um ataque de oportunidade, que o app oferece a quem pode fazê-lo, exceto depois de Desengajar ("Desengajar").
 
-- O reator precisa ser hostil, ver quem se move, ter a reação livre, poder agir (não incapacitado, derrubado nem derrotado) e ter um ataque corpo a corpo. O alcance é o maior alcance corpo a corpo dele, pelo menos 1,5 m. Um salto em altura não move ninguém e não provoca.
+- O reator precisa ser hostil, perceber quem se move, ter a reação livre, poder agir (não incapacitado, derrubado nem derrotado) e ter um ataque corpo a corpo. O alcance é o maior alcance corpo a corpo dele, pelo menos 1,5 m. Um salto em altura não move ninguém e não provoca.
+- **Quem percebe quem se move.** Só um reator que percebe quem se move recebe a oferta do ataque, e ele percebe a partir da própria casa, com os próprios sentidos.
+  A visão às cegas alcança quem se move quando o reator está cego, quando quem se move está invisível e quando o reator não notou o esconderijo dele.
+  O sentido sísmico faz tudo isso e atravessa paredes, luz e nuvens, mas só com quem está no chão.
+  A visão verdadeira alcança quem está invisível e enxerga na escuridão mágica, mas não vence um esconderijo nem a cegueira.
+  A Visão do diabo enxerga na escuridão mágica, com o alcance da visão no escuro da ficha da criatura.
+  A visão às cegas que vem da Ecolocalização (Echolocation) ou dos Sentidos Cegos (Blind Senses) se perde enquanto a criatura está surda.
+  Um sentido só funciona dentro do alcance dele.
+  Sem mapa, o alcance não é medido, e num mapa sem névoa a luz e as paredes não contam.
+  Uma montaria e quem a monta são vistos quando um dos dois é visto.
+  Uma criatura que o mestre escondeu não é oferecida a nenhum personagem de jogador, seja qual for o sentido dele.
+  Um personagem de jogador precisa que o jogador dele também veja quem se move.
 - Quem controla o reator (o jogador, ou o mestre por um NPC) ataca, recusa ("Não atacar") ou, para um jogador ausente, o mestre segue sem esperar ("Seguir sem esperar"). O ataque é lido a partir do quadrado que quem se move deixou, e a cobertura conta dali.
 - **O turno de quem se move espera** ("Esperando a reação do mestre") até a oferta e o dano do ataque dele estarem resolvidos: o jogador não pode encerrar o turno, agir, atacar, conjurar nem se mover. O mestre nunca fica preso. Uma oferta que ninguém pode mais responder é pulada sozinha.
 - Se o ataque leva quem se move a 0 PV, ele volta ao quadrado onde saiu do alcance.
-- O mestre também pode oferecer um por conta própria ("Oferecer ataque de oportunidade"), para um alcance que o app não viu, com mapa ou sem; valem as mesmas regras, menos os lugares: alcance e quadrado são a palavra do mestre. Na névoa, o jogador do reator ainda precisa ver quem se move para ser perguntado; senão o mestre retira a oferta ou segue sem esperar.
+- O mestre também pode oferecer um por conta própria ("Oferecer ataque de oportunidade"), para um alcance que o app não viu, com mapa ou sem; valem as mesmas regras, menos os lugares: alcance, quadrado, luz e paredes são a palavra do mestre, e o alcance de um sentido conta quando os dois estão no mapa. Na névoa, o jogador do reator ainda precisa ver quem se move para ser perguntado; senão o mestre retira a oferta ou segue sem esperar.
   A oferta é uma linha do menu "Mais ações" do cartão do NPC, com mapa ou sem.
   O painel abre no próprio lugar.
   Num mapa, os candidatos têm um anel.
   A distância é só uma dica.
   Quem decide é sempre o mestre.
-- Um jogador lê um aviso antes de um movimento que pode provocar ("Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade"), montado só com o que ele vê, então pode errar para o lado do excesso. Um reator escondido provoca do mesmo jeito, e quem se move lê só "Esperando o mestre". Os outros jogadores não veem nada.
+- Um jogador lê um aviso antes de um movimento que pode provocar ("Sair do alcance do Goblin 2 pode provocar um ataque de oportunidade"), montado só com o que esse jogador vê, então pode ser diferente das ofertas. Ele conta cada criatura hostil que o jogador vê e que não está visivelmente cega nem incapacitada, com alcance de 1,5 m, e não considera sentidos, esconderijos nem invisibilidade. O aviso do mestre é exato. Um reator escondido provoca do mesmo jeito, e quem se move lê só "Esperando o mestre". Os outros jogadores não veem nada.
 - Um movimento que entra numa armadilha que o personagem conhece pergunta "Isso entra no Fosso escondido. Mover assim mesmo?".
 - "Desfazer última ação" desfaz movimentos, saltos e a marca de Desengajar. Um movimento cuja oferta foi respondida só pode ser desfeito depois de desfazer a resposta.
 
@@ -719,6 +730,8 @@ Veja [Movimento em combate](../../architecture/play/movement.md), [Mapas e a gra
 O app marca as condições (derrubado, envenenado...) e a concentração, e lembra a mesa quando uma regra se aplica.
 Ele aplica sozinho só a velocidade 0 das condições que a definem (agarrado, impedido, paralisado, petrificado, atordoado, inconsciente) e a vantagem ou desvantagem que elas dão às jogadas de ataque e aos testes de resistência de Destreza do impedido.
 Todo outro efeito de uma condição fica por conta do mestre; o diálogo "Mudar condições" avisa isso.
+Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar invisível, como atacante ou alvo: nem nas jogadas de ataque, nem contra uma Esquiva, nem nas reações.
+O esconderijo de uma criatura contornada continua contando.
 As vantagens raciais em testes de resistência que valem contra um tipo de fonte (a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
@@ -1220,6 +1233,9 @@ Uma criatura tem uma reação por rodada, que volta no início do turno dela.
 Uma criatura incapacitada, inconsciente ou com 0 PV não reage (SRD 5.1, "Reactions").
 Quando acontece algo que uma reação pode mudar, o jogo espera por quem pode reagir.
 Ninguém fica sabendo mais do que as regras deixam.
+Uma reação que exige ver pergunta aos olhos e aos sentidos do próprio reator, a partir da casa dele, como o ataque de oportunidade (RN-21).
+Para o personagem de um jogador, o jogador também precisa ver a criatura.
+Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
@@ -1549,7 +1565,7 @@ Uma magia que o mestre escreveu para a mesa pode manter a área do mesmo jeito (
 - **Muralha de Fogo.** Uma muralha de fogo posta a partir de um ponto, concentração de até 1 minuto. O app posiciona uma linha reta ou um anel: a muralha reta sai do ponto numa das oito direções, com 18 m no máximo, e o anel tem diâmetro de 6 m no máximo. O SRD não exige que a muralha de 18 m seja reta: uma muralha torta fica por conta do mestre. O comprimento é "até": quem conjura pode pôr uma muralha ou um anel menor, de 1,5 m em 1,5 m. Uma muralha na diagonal segue a regra de distância do mapa, então 18 m são 12 quadrados numa linha e 9 na diagonal. Quem conjura escolhe, na conjuração, o lado que queima: esquerda ou direita da muralha reta, dentro ou fora do anel. As criaturas dentro da muralha na conjuração fazem um teste de Destreza contra 5d8 de dano de fogo (1d8 a mais por espaço acima do 4º), metade num sucesso. Depois da conjuração, sem teste, uma criatura que termina o turno dentro da muralha ou a até 3 m do lado que queima sofre o dano uma vez, e uma criatura que entra na muralha o sofre também, como um golpe à parte: entrar e terminar o turno dentro são dois golpes. A muralha fere e não impede: ninguém é barrado ao cruzá-la. A folha de conjuração pergunta onde a muralha fica (linha reta ou anel, a direção, o comprimento e o lado que queima) antes do lançamento.
 - **As decisões do mestre.** Três magias deixam um julgamento para a mesa, e o cartão da zona do mestre diz em uma linha: a luz de uma magia de nível 2 ou menor que a Escuridão toque é dissipada, um vento forte dispersa a Névoa Obscurecente em 1 rodada, e uma criatura que não precisa respirar passa no teste da Névoa Fétida (o app já poupa quem é imune a veneno e não sabe nada de respiração). O app não decide nenhuma das três; o mestre encerra a luz, a zona da nuvem ou a do vento, ou diz ao jogador para não rolar. O cartão de um jogador não tem essa linha, e o servidor manda a decisão só ao mestre.
 - **O que uma nuvem faz com a visão (mapas com névoa).** Num mapa com névoa, uma linha de visão que cruza um quadrado de Névoa Obscurecente, de Névoa Fétida ou de Muralha de Fogo é bloqueada, e o que está na nuvem não é visto de fora. Quem está dentro de uma nuvem enxerga só o próprio quadrado. Que quem está dentro de uma nuvem enxerga só o próprio quadrado, e que uma linha que cruza uma nuvem é bloqueada, é a regra da mesa. O obscurecimento pesado do SRD só cega quem tenta ver algo na área. Quem tem visão às cegas enxerga através da nuvem dentro do alcance. A nuvem ou a muralha de um conjurador escondido bloqueia a visão do mesmo jeito. Os quadrados de Escuridão são escuros seja qual for a luz, e só a visão verdadeira, a visão às cegas ou a Visão do diabo (até 36 m) enxerga dentro deles. A Visão do diabo não enxerga através de uma nuvem. Num mapa sem névoa as zonas são desenhadas e não mudam nada na visão.
-- **O que uma zona não muda num ataque.** Uma nuvem ou a escuridão não dá vantagem nem desvantagem à jogada de ataque. Quem vê quem numa reação segue as duas: uma criatura que não vê quem se move ou quem conjura, através de uma nuvem ou numa Escuridão sem Visão do diabo, visão verdadeira nem visão às cegas ao alcance, não faz ataque de oportunidade, Contramágica nem reação a dano. Um NPC que ataca o personagem de um jogador que ele não vê, e um mapa com a névoa desligada, não têm regra (issue #700).
+- **O que uma zona não muda num ataque.** Uma nuvem ou a escuridão não dá vantagem nem desvantagem à jogada de ataque. Quem vê quem numa reação segue as duas: uma criatura que não percebe quem se move ou quem conjura, através de uma nuvem ou numa Escuridão sem Visão do diabo, visão verdadeira nem visão às cegas ao alcance, não faz ataque de oportunidade, Contramágica nem reação a dano. O sentido sísmico ao alcance também alcança uma criatura no chão. Um NPC que ataca o personagem de um jogador que ele não vê, e um mapa com a névoa desligada, não têm regra (issue #700).
 - **O que os jogadores leem (RN-10).** O mapa mostra uma zona a todos que veem quem a conjurou. A zona de um conjurador escondido é só do mestre, no combate, no registro e nos avisos do stream: a cópia do mestre a marca, a de um jogador não tem rastro dela. A linha de que uma criatura foi atingida nomeia a criatura só para quem a vê e para quem a conjurou; a CD é do mestre, e do jogador do alvo quando a mesa mostra a CD dos testes de resistência (RN-24). Uma criatura que os jogadores não veem não é nomeada por uma zona que a atinge.
 
 As zonas estão em `Encounter.zones` para o mapa desenhar; `MoveSpellZone` move uma.
