@@ -287,10 +287,10 @@ func defOfStored(raw []byte) (zoneDef, bool) {
 // burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
 func (d zoneDef) burns() bool { return d.kind == zoneDamage || d.kind == zoneWall }
 
-// area is the zone's shape and size for the geometry of the map.
 // onGround says the area lies on the ground, so a creature in the air passes over it untouched until it lands.
 func (d zoneDef) onGround() bool { return d.difficult && !d.fillsAir }
 
+// area is the zone's shape and size for the geometry of the map.
 func (d zoneDef) area() grid.Area { return grid.Area{Shape: d.shape, SizeFt: d.sizeFt} }
 
 // sizeAt is the size of the zone cast with a slot: the catalog's, plus growsFt for each level above the spell's own.

@@ -15,7 +15,7 @@ The kinds are `attack`, `move`, `other` and `spell`.
 Ready also refuses Hide and Help, which have their own calls a reaction does not run.
 It refuses Dash and Disengage too: they last only for the readier's own turn, and no reaction reaches it.
 Each of them would be taken for nothing.
-`move` holds the readier's most speed on any surface at Ready, as at the start of a turn (`move_ft`).
+`move` holds the readier's most speed on any surface and by any way it may choose at Ready, as at the start of a turn (`move_ft`).
 A combat without a map (theatre of the mind) refuses a readied move (`READY_ACTION`): there is no square to walk to.
 `spell` holds one of the readier's class spells by its key: see [Readied spells](#readied-spells).
 A combatant has at most one waiting row.

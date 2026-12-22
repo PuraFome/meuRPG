@@ -130,7 +130,8 @@ A move of several squares is one pending damage with the dice multiplied by the 
 Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.Travels`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
 A creature in the air takes no Spike Growth damage; one that comes down takes it for the square it lands on (`moving.Step.Lands`), and a rider is in the air or not as its mount is (`carrierOf`).
-A jump, a teleport and the master's placement hurt nobody, because the creature crosses no square.
+A jump, a teleport and the master's placement cross no square, so they hurt nobody.
+A jump from the air, and a placement or forced move that says `WALK` to a creature in the air, bring it down, and it takes the square it comes down on.
 It spares nobody, the caster included.
 It is not once for each turn: the creature is hurt again on every move, so it has no hit mark.
 A creature that starts inside, or is put inside, is hurt only when it moves.
