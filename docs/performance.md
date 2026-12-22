@@ -179,7 +179,7 @@ The driver (`backend/cmd/tableload`) signs them in, then makes over the public A
 What is played:
 
 - Each of the seven has two tabs, so there are 14 `WatchGameSession` streams.
-  Each tab opens at its own moment within one heartbeat (25 s), drawn from the seed, so their heartbeats are out of phase; the fight starts when all are open, and that time is not part of `DURATION`.
+  Each tab opens at its own moment within one heartbeat (25 s), drawn from the seed, so their heartbeats are out of phase; the fight starts when all are open, and that time is not part of `DURATION`. If they are not all open after a minute, the run ends with an error and its report.
 - A tab makes the reads the live session page makes for its role: on open, after each hint and on a heartbeat that is ahead, with the page's debounces (vision 120 ms, the master's per-character vision 250 ms), its revision rule, and its one-in-the-air-plus-one-more for the Inspiration and the dark warning.
   The reads the panels make once on open are made once, and each copy of the combat read or patched in place reads again what follows it (turn options, contests, the log, the lasting effects, the player's gear, the surprise suggestion).
   The map picture and the fog tiles are downloaded once per URL and revision, as a browser's cache does.
@@ -187,15 +187,17 @@ What is played:
   The table from hint to reads is `backend/cmd/tableload/internal/tabs/hints.go`; a new kind of hint fails a test until it has a row.
 - A combat with everyone in it, on a map with fog and bright light, so the whole party sees; the initiatives are rolled over some seconds.
   Each turn starts from the master's read, the actor moves towards the closest foe and attacks or casts (a damage cantrip, a leveled damage spell or a heal), dashes or dodges when nobody is in reach, and ends the turn.
-  The master shows the creatures to the party, plays them, applies the damage that waits, passes reactions, rolls concentration saves and, after each turn, brings back the hit points of anyone under half of them.
-  An opportunity offer is declined, and now and then taken; a fallen character rolls their death save.
+  The master shows the creatures to the party, plays them, applies the damage that waits, passes reactions, rolls concentration saves and, after each turn, brings back the hit points of anyone under half of them, the fallen included; a death save that is due is rolled if it comes.
+  An opportunity offer is declined, and now and then taken; a taken one's damage is rolled and applied before anything else happens.
+  A roll that waits for the halfling's Lucky is answered at once, rolled again or kept as the seed says.
+  If the master cannot end a turn either, the driver settles everything that waits and tries once more; each refusal is in the report.
   Now and then a player tries to end somebody else's turn and is refused.
 - A turn lasts 20 to 40 s of thinking pauses drawn from the seed, whatever `DURATION` is: a shorter run plays the same turns, only fewer.
 
 What it does not reproduce:
 
 - The reads of single panels the page only makes when a panel is opened or used (the creatures' panels, the trap noticers, the move options the page reads by itself).
-- Held rolls (the party has no character that is offered one) and area spells.
+- Area spells.
 - A hidden or background tab: every tab stays visible.
 - Cloud Run holds the requests over its concurrency in front of the instance; the driver passes every request, streams included, through 50 slots of its own.
 - Nothing enforces the 1 GiB of memory; the report says when the process passed it.
