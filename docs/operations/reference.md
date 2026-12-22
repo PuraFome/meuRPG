@@ -94,6 +94,7 @@ The rate limits are in process memory ([architecture](../architecture/api.md#abu
 | Characters and NPCs per campaign (combat-only NPCs not counted toward it) | 1,000 | `characters.DefaultMaxCharactersPerCampaign` (code) |
 | Combat-only NPCs per campaign (their own cap) | 1,000 | `characters.DefaultMaxCombatOnlyNpcsPerCampaign` (code) |
 | Sign-in attempts | A per-IP and a global limit shared by `/auth/login` and `/auth/callback` | `identity` (`loginRateLimit`) |
+| Error reports of the web app | 10 in a row per IP, then one each 30 s; 60 in a row for the server, then one each 2 s | `ratelimit.NewPolicy` (code) |
 | Upload read time | 45 s to send the file while holding the one image-processing slot | `maps/upload.go` (`uploadSlotReadTimeout`) |
 
 To raise a variable limit: `gcloud run services update meurpg --region southamerica-east1 --update-env-vars MAX_CAMPAIGNS_PER_USER=20` (a new revision; the secrets and other variables stay).

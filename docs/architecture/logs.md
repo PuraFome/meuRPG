@@ -35,6 +35,7 @@ The session interceptor records the user, `authz` and the log interceptor record
 | `rpc` | `DEBUG` for `ok` and for the outcomes a caller causes (`invalid_argument`, `not_found`, `permission_denied`, `failed_precondition`, `already_exists`, `aborted`, `unauthenticated`, `resource_exhausted`, `out_of_range`, `canceled`); `ERROR` for the rest, except the `unavailable` of an idle instance's stream (`INFO`) | `procedure`, `code`, `duration_ms`, `stream`; and when the code is not `ok`: `error` and, when the error carries a typed detail, `reason` |
 | `stream opened`, `stream closed` | `DEBUG` | `procedure`; at the end `duration_ms`, `messages` (sent) and `close_reason` (`client_gone`, `server_ended`, `access_lost`, `instance_idle`, `error`) |
 | `event` | `DEBUG` | `event` (`<area>.<past_verb>`), only IDs and closed enums |
+| `browser error` | `WARNING` | `class`, `ng_code`, `route`, `build`, `browser`, `browser_major`, `frames` ([browser errors](#browser-errors)) |
 
 The `rpclog` interceptor is first in the chain, so it is outermost and sees the final error wherever it came from.
 `reason` is the reason enum of the error detail (`XPBlocked`, `CharacterBlocked`...), read by reflection from the field whose name contains `reason`, so a new detail appears without touching the interceptor.
@@ -66,6 +67,25 @@ A plain route has them when it sent a statement, and a stream never has them.
 A query made outside a request, or after the line was written, counts nowhere.
 These fields are on the `http request` line only.
 
+## Browser errors
+
+The web app reports its own errors to `POST /browser-errors`, and each report it takes is one `browser error` line.
+Neither that line nor the request's `http request` line has `user_id` or `campaign_id`: the app sends no cookie and the server reads no session.
+Every value is from a closed list, a bounded number or a file name of the web build the server serves.
+The code is in `backend/internal/platform/browsererror` and `web/src/app/core/system/browser-report.ts`.
+
+| Field | What it is |
+| --- | --- |
+| `class` | A standard JavaScript error, a `DOMException` name, `ConnectError` or `other` (the list is `browsererror/lists.json`). |
+| `ng_code` | The number of an Angular error (`NG0201` is `201`), only when it is one. |
+| `route` | The pattern of the page (`campaigns/:id/session`), never the address; `other` before the first navigation. |
+| `build` | The app's main script (`main-<hash>.js`), or `older` for a tab older than the last deploy. |
+| `browser`, `browser_major` | The family (`chrome`, `chrome_ios`, `edge`, `firefox`, `safari`, `samsung`, `opera`, `other`) and the major version. |
+| `frames` | Up to 10 `file:line:column` of the build's own scripts; absent when there are none, and for an `older` build. |
+
+The error's message, its stack text and the page's address are never sent.
+[Operations](../operations/logs.md#browser-errors) says how to turn a frame into a source line.
+
 ## Game events
 
 An `event` marks a state change that was just written.
@@ -90,7 +110,7 @@ The list of names is the code: `grep -rn 'logging.Event' backend/internal`.
 ## What never goes in the log
 
 Session, invite, claim, login and CSRF tokens; cookies; the OIDC client secret; `GEMINI_API_KEY`; e-mails; display, character, NPC and campaign names; any text a person typed (documents, notes, clues, prompts, content entries); request or response bodies; headers; the URL query; the client IP.
-Only IDs and closed enums.
+Only IDs and closed enums, and the numbers and build file names of a [browser error](#browser-errors).
 The reasons are RN-10 (a player must not learn what the master hid, and the log reaches more people than the app) and the LGPD ([Privacy](../privacy.md#api-logs)).
 
 A guard in the handler enforces this even when a code point errs: it drops every attribute whose name is `email`, `token`, `password`, `secret`, `cookie`, `authorization`, `prompt`, `body`, `text`, `name` or `display_name`, at any depth (inside groups and maps), case-insensitively (`TestDenyListDropsKeysAtAnyDepth`).

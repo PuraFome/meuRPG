@@ -39,9 +39,36 @@ gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message=
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="http request" AND jsonPayload.db_ms>100' \
   --freshness=1d --limit=1000 \
   --format='value(jsonPayload.db_ms,jsonPayload.duration_ms,jsonPayload.db_queries,jsonPayload.tx_retries,jsonPayload.path)' | sort -rn | head -20
+# The web app's errors: class, page, browser and first frame
+gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="browser error"' --freshness=1d \
+  --limit=200 --format='value(jsonPayload.class,jsonPayload.ng_code,jsonPayload.route,jsonPayload.browser,jsonPayload.frames[0])'
 # The migration job
 gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="meurpg-migrate"' --freshness=1d
 ```
+
+### Browser errors
+
+A `browser error` line ([fields](../architecture/logs.md#browser-errors)) gives frames as `file:line:column` of the minified build.
+To read one, check out the commit of the line's `version` and build it again:
+
+```bash
+cd web && npm ci && npm run build
+```
+
+The build writes the files under the same names as the deployed one, in `dist/web/browser`, and their source maps in `dist/web/sourcemaps`, which the image does not carry.
+Every production build makes hidden maps, because a build without them names its files differently.
+Then, from `web/`, with the frame as the argument:
+
+```bash
+node -e '
+const [file, line, column] = process.argv[1].split(":");
+const map = JSON.parse(require("node:fs").readFileSync(`dist/web/sourcemaps/${file}.map`, "utf8"));
+const at = new (require("node:module").SourceMap)(map).findEntry(line - 1, column - 1);
+console.log(`${at.originalSource}:${at.originalLine + 1}:${at.originalColumn + 1}`);
+' main-ABCD1234.js:1:26768
+```
+
+A line with `build` `older` came from a tab of an earlier deploy and has no frames.
 
 ## Locally with ELK
 
@@ -72,7 +99,7 @@ The services start in order: `certs` (CA and TLS certificates, once), `es01`, `s
 | `duration_ms` | `event.duration`, in nanoseconds |
 | `error` | `error.message` |
 | `logging.googleapis.com/trace` | `trace.id` (what follows `/traces/`); the whole value stays in `meurpg.gcp_trace` |
-| everything else (`procedure`, `code`, `reason`, `stream`, `event`, `campaign_id`, `session_id`...) | `meurpg.<name>`; ids are `keyword`, `stream` is boolean, `db_ms` is a float, `db_queries`, `tx_retries` and `messages` are whole numbers |
+| everything else (`procedure`, `code`, `reason`, `class`, `ng_code`, `route`, `build`, `browser`, `browser_major`, `frames`, `stream`, `event`, `campaign_id`, `session_id`...) | `meurpg.<name>`; ids are `keyword`, `stream` is boolean, `db_ms` is a float, `db_queries`, `tx_retries`, `messages`, `ng_code` and `browser_major` are whole numbers |
 
 A key the contract does not foresee is kept in `meurpg.*` as `keyword`; nothing rejects the document, and a wrongly typed value is stored without indexing (`ignore_malformed`). A document whose pipeline step fails enters with the tag `meurpg_pipeline_failure`.
 
@@ -86,6 +113,7 @@ A key the contract does not foresee is kept in `meurpg.*` as `keyword`; nothing 
 | `logs.sh request <id>` | Everything one request logged, oldest first; the id is the response's `X-Request-Id` |
 | `logs.sh campaign <id> [since]`, `logs.sh user <id> [since]` | One campaign or one user |
 | `logs.sh search '<query>' [since]` | A Lucene `query_string`, such as `meurpg.procedure:*CreateCampaign AND NOT meurpg.code:ok` |
+| `logs.sh browser [since]` | The web app's errors |
 | `logs.sh tail [query]` | The last 10 lines, then new ones every 2 s |
 | `logs.sh health`, `sample`, `simulate` | Cluster health; write four sample lines; run them through the pipeline |
 

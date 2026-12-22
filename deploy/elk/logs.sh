@@ -4,6 +4,7 @@
 #
 # Usage: deploy/elk/logs.sh <command> [args]
 #   errors   [since]            level error, or a 5xx response              (default since: 1h)
+#   browser  [since]            the web app's errors ("browser error")
 #   request  <request id>       everything one request logged, oldest first (all retained logs)
 #   campaign <campaign id> [since]
 #   user     <user id> [since]
@@ -77,7 +78,8 @@ def ms: ((.event.duration / 100000 | round) / 10 | tostring) + "ms";
   lv,
   ("req=" + (.http.request.id // "-")),
   (.message // "-"),
-  (.meurpg.procedure // .meurpg.event // .url.path // "-"),
+  (.meurpg.procedure // .meurpg.event // .url.path // .meurpg.route // "-"),
+  (if .meurpg.class then "class=" + .meurpg.class else empty end),
   (if .meurpg.code then "code=" + .meurpg.code else empty end),
   (if .http.response.status_code then "status=" + (.http.response.status_code | tostring) else empty end),
   (if .event.duration then ms else empty end),
@@ -165,6 +167,9 @@ case "$cmd" in
   errors)
     since=${1:-1h}; check_since "$since"
     run "$(qs 'log.level:error OR http.response.status_code:>=500')" "$since" ;;
+  browser)
+    since=${1:-1h}; check_since "$since"
+    run "$(qs 'message:"browser error"')" "$since" ;;
   request)
     [ $# -ge 1 ] || die "usage: logs.sh request <request id>"; check_id "$1"
     resp=$(read_api POST "/$INDEX/_search" "$(body "$(term http.request.id "$1")" all asc 1000)")

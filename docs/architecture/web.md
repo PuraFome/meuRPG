@@ -24,6 +24,15 @@ The API paths (`isAPIPath`) are `/meurpg.*`, `/auth/*`, `/images/*`, `/uploads/*
 | Dev | `cd web && npm start` runs Angular with `proxy.conf.json`, forwarding the API paths to `localhost:8080`. |
 | Codegen | `make proto` runs `buf generate`; `protoc-gen-es` (Connect-ES v2: one plugin makes messages and services) writes `web/src/gen/`, committed like the Go side. |
 
+### Errors the app reports
+
+The error handler (`core/system/chunk-reload.ts`) logs each error to the console and, in a production build, hands it to the reporter (`core/system/browser-report.ts`).
+The reporter is a lazy chunk, and a failure to load it or to send is ignored.
+It posts to `/browser-errors` with `credentials: omit` and `keepalive`, and sends [closed values only](logs.md#browser-errors).
+Each distinct report goes once per page load, at most 10 per page load, and is never retried.
+These are not reported: a chunk error that reloads the page, an `AbortError`, a `ConnectError` that is `canceled`, `unavailable`, `deadline_exceeded` or `unauthenticated`, a failed `fetch`, and anything while the page is leaving.
+A stack with a message the reporter cannot skip with certainty is sent with no frames.
+
 ### Content Security Policy
 
 The app's CSP is `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self' <the OIDC provider's origin>; frame-ancestors 'none'; object-src 'none'` (`cspHeader`, `backend/internal/platform/httpserver/static.go`).

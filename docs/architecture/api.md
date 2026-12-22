@@ -293,7 +293,7 @@ The numbers are in `ratelimit.NewPolicy` and in the constants next to each limit
 
 | Limit | Key | Where | Answer |
 | --- | --- | --- | --- |
-| Every API request (`/meurpg.*`, `/images/`, `/uploads/`, `/session-messages/`) | Client IP | `ratelimit.Middleware`, before any session lookup | `429` with `Retry-After` and JSON `{"code":"resource_exhausted","reason":"RATE_LIMITED"}` |
+| Every API request (`/meurpg.*`, `/images/`, `/uploads/`, `/session-messages/`, `/browser-errors`) | Client IP | `ratelimit.Middleware`, before any session lookup | `429` with `Retry-After` and JSON `{"code":"resource_exhausted","reason":"RATE_LIMITED"}` |
 | Connect calls and stream opens | Signed-in user | Interceptor right after the session one (`limitedSessions` in `cmd/api`) | `resource_exhausted` with `Retry-After` |
 | Images, thumbnails and fog tiles (downloads) | User | `maps.Mount`, after the session | `429`, reason `RATE_LIMITED` |
 | Fog tiles that need rendering | User | `maps/tiles.go`, stricter than the download limit | the same |
@@ -304,6 +304,7 @@ The numbers are in `ratelimit.NewPolicy` and in the constants next to each limit
 | Free dice rolls (`RollFreeDice`) | User | `play`, right after the membership check | `resource_exhausted` with `Retry-After` |
 | The audio of a line (`GET /session-messages/{id}/audio`) | User | `play`, after the session | `429`, reason `RATE_LIMITED` |
 | `/auth/login` and `/auth/callback` | Client IP | `identity`, first thing in each handler ([Identity](identity.md#login-attempt-limit)) | `429` with `Retry-After`, plain text |
+| Error reports of the web app (`POST /browser-errors`): 10 in a row, then one each 30 s; 60 in a row for the server, then one each 2 s | Client IP | `platform/browsererror`, after the IP limit | `429` with `Retry-After`, no body |
 | `PreviewClaim` and `ClaimCharacter` | User, and client IP | `characters`, first thing in each handler ([Campaigns](campaigns.md#claim-links)) | `resource_exhausted` with `Retry-After` |
 
 - **The IP limit comes before the session** because a request with no session, or with an invented cookie, costs a database read to be refused.
@@ -324,6 +325,13 @@ The numbers are in `ratelimit.NewPolicy` and in the constants next to each limit
   The exceptions are images: a `<img>` cannot read `Retry-After`, so a fog tile answered `429` or `503` is asked again after 2, 4, 8, 16 and 30 s, and the map picture and gallery thumbnails do the same through the `appRetryImage` directive (`shared/retry-image`).
 - **One instance only:** the counters live in process memory.
   With two instances each would have its own.
+
+### The browser error route
+
+`POST /browser-errors` is plain HTTP with a JSON body, not an RPC, and exists only when the server serves a web build.
+It takes `class`, `route`, `build`, `browser`, `browser_major`, `frames` (`file`, `line`, `column`) and, when there is one, `ng_code`, with the values of [the log line](logs.md#browser-errors).
+It answers `204`, or with no body `400` (a field that is unknown, missing or not accepted), `405`, `413` (over 4 KiB), `415` (not `application/json`) or `429`.
+It reads no session, and cross-origin protection refuses a post from another site.
 
 ### What an account or a campaign may hold (RN-30)
 
