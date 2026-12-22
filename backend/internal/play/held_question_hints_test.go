@@ -108,3 +108,27 @@ func TestACreatureSentAwayTellsItsQuestionWasDropped(t *testing.T) {
 	}
 	wantDropTold(t, g, "Bia")
 }
+
+// A rest is game time passing: a Bardic die that runs out with it takes the question of the check that waits for it.
+func TestARestThatRunsOutADieTellsItsQuestionWasDropped(t *testing.T) {
+	t.Parallel()
+	a := newResourceTable(t)
+	dalila, dalilaID := joinDalila(t, a.h, a.master, a.campaignID)
+	point, actions := a.h.newScene(a.mapID, "O muro do pátio", true, 3, sceneSpec{key: "skill:athletics", dc: new(int32(25))})
+	a.openScene(t, point)
+	if _, err := a.giveOutside(t, a.bia, dalilaID); err != nil {
+		t.Fatalf("GiveBardicInspirationOutside() error = %v", err)
+	}
+	res, err := dalila.play.RollSceneCheck(t.Context(), connect.NewRequest(&playv1.RollSceneCheckRequest{
+		CampaignId: a.campaignID, ActionId: actions[0], IdempotencyKey: newKey(), Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true},
+	}))
+	if err != nil || res.Msg.GetHeldRollOffer().GetHoldId() == "" {
+		t.Fatalf("RollSceneCheck() = %v, %v; want the die's question", res, err)
+	}
+	g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Dalila": dalila, "Ana": a.ana})
+	a.rest(t, playv1.RestKind_REST_KIND_SHORT)
+	wantDropTold(t, g, "Dalila")
+	if got := a.listHeldRolls(t, a.master); len(got) != 0 {
+		t.Errorf("the master still lists the held questions %v", got)
+	}
+}
