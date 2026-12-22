@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -185,7 +186,13 @@ func TestAWarlockSwapsForAnInvocationOfTheBoonTakenAtTheSameLevel(t *testing.T) 
 		t.Errorf("the Book with the Pact of the Tome: %v", err)
 	}
 	ch, after = takeBoon(t, c, b, bladeBoon)
-	wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonFeatureChoice, "full.feature_choice_keys")
+	err := CheckLevelUpOf(b, after, ch, c)
+	wantRefusal(t, err, LevelUpReasonFeatureChoice, "full.feature_choice_keys")
+	// The app tells this refusal apart by its code, never by its message.
+	var refusal *LevelUpError
+	if !errors.As(err, &refusal) || refusal.Code != ChoiceProblemPrerequisite {
+		t.Errorf("the refusal = %#v, want the code %q", err, ChoiceProblemPrerequisite)
+	}
 }
 
 // At a level that asks for no Pact Boon, an invocation of a boon the sheet lacks stays blocked.
