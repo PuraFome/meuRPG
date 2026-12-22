@@ -365,31 +365,6 @@ func TestTableScreenLogNamesNoTableEntryTheMasterHid(t *testing.T) {
 	}
 }
 
-func TestTvLogLineNamesNoTableContent(t *testing.T) {
-	t.Parallel()
-	cast := func(key, name string) *playv1.CombatLogEntry {
-		return &playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST, ActorLabel: "Pensantus", Key: key, KeyNamePt: name}
-	}
-	for _, c := range []struct {
-		entry *playv1.CombatLogEntry
-		want  string
-		ok    bool
-	}{
-		{cast("spell:fire-bolt", "Raio de Fogo"), "Pensantus conjurou Raio de Fogo", true},
-		{cast("spell:raio-de-nanquim@mesa", "Raio de Nanquim"), "Pensantus conjurou uma magia", true},
-		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION, ActorLabel: "Toren", Key: "feature:x@mesa:disengage", KeyNamePt: "Passo de Bruma"}, "Toren agiu", true},
-		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION, ActorLabel: "Garra-Torta", Key: "monster:garra-torta@mesa#claws", KeyNamePt: "Garras"}, "Garra-Torta agiu", true},
-		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_POINTS_ADJUSTED, TargetLabel: "Goblin"}, "", false},
-		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_LEGENDARY_SPENT, ActorLabel: "Dragão"}, "", false},
-		{&playv1.CombatLogEntry{Kind: playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK, ActorLabel: "Toren"}, "", false},
-	} {
-		got, ok := tvLogLine(c.entry)
-		if got != c.want || ok != c.ok {
-			t.Errorf("tvLogLine(%v) = %q, %v; want %q, %v", c.entry, got, ok, c.want, c.ok)
-		}
-	}
-}
-
 // tvFields are the fields of the messages the projector fills, each with the reason it may reach the TV. A
 // field that is not here fails TestTvProjectorFields: a new field is a decision made here, with its leak row.
 var tvFields = map[string]string{

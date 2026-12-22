@@ -87,11 +87,13 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | Package | Holds |
 | --- | --- |
 | `play/link` | The plain types that cross to other modules (the seam below) |
+| `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
 | `play/voice` | The voice generator and its fake |
 | `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), and the Portuguese text of each step with the hiding of an effect the master does not show |
-| `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total and the checks the picker offers |
+| `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total, the checks the picker offers, the totals each bard's line of a group of cuts reads (`Chain`) and the master's line of a held action that was dropped (`Dropped`) |
+| `play/against` | What a saving throw is against, from its source (a spell, an effect that lasts, a trap), for the racial advantages that hold against one kind of source |
 | `play/advantage` | The roll modes as the database and the API spell them, the API's source kinds, and the sentence of each advantage source with the hiding of the ones a viewer may not know |
 | `play/consumable` | The dice and the healing of a potion, the resistance it gives, the text of a consumable with no effect and the payload and the answer of the use of a consumable |
 | `play/effecttext` | The words of the card of an effect on a character: its own title, the whole length it was given (told only when the catalog gave it) and the time it has left |
@@ -101,7 +103,10 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/aid` | The arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back and what stays when one of several ends |
 | `play/mount` | The turn options of a mount that carries a rider, over plain values: the rows it disables, the ones its driver does not read and the reason it gives for an action of the mount |
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
+| `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach and the marking of the targets that Distant Spell range leaves in reach |
+| `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
+| `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

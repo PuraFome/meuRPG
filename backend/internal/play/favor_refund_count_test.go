@@ -31,13 +31,10 @@ func heldRefundFight(t *testing.T) (f *favorFight, holdID string, prompt *playv1
 	return f, held.holdID, prompts[0]
 }
 
-// dropTheHold turns the round and makes the next roll of Toren, which forgets the stale hold.
+// dropTheHold leaves the hold in an earlier round and makes the next roll of Toren, which forgets it.
 func (f *favorFight) dropTheHold(t *testing.T, holdID string) {
 	t.Helper()
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, "Toren")
+	f.ofAnEarlierRound(t, holdID)
 	if !f.holdExists(t, holdID) {
 		t.Fatalf("the hold %s went before the next roll: the test does not reach the gate", holdID)
 	}

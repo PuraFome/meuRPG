@@ -10,7 +10,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
 import type { CombatState } from './combat-state';
-import { barText, offersToAnswer, reactorIsMasters } from './opportunity';
+import { attackWaits, barText, offersToAnswer, reactorIsMasters } from './opportunity';
 import { revealBarText } from './hidden-reveal';
 import { AutoPassClock, autoPassKey, autoPassText } from './reaction-autopass';
 import { readiedOfWindow } from './reaction-readied';
@@ -39,9 +39,10 @@ export interface AutoPassContext {
   readonly state: () => CombatState;
 }
 
-/** The offers of an opportunity attack that a player's character answers, which pass after 30 s like any optional reaction. */
+/** The offers of an opportunity attack that a player's character answers, which pass after 30 s like any optional reaction,
+ * without the ones whose attack waits. */
 export function autoPassOffers(e: Encounter): OpportunityOffer[] {
-  return offersToAnswer(e).filter((o) => !reactorIsMasters(e, o));
+  return offersToAnswer(e).filter((o) => !reactorIsMasters(e, o) && !attackWaits(e, o));
 }
 
 /**

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -263,7 +264,7 @@ func (r *contestReader) answerOptions(ctx context.Context, row playdb.CombatCont
 			return nil, err
 		}
 		opt := &playv1.ContestSkillOption{
-			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: checkModeProto(notesMode(notes)), Notes: notesProto(notes, r.v.master),
+			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, r.v.master),
 			Known: n.Known || !r.v.master,
 		}
 		out = append(out, opt)

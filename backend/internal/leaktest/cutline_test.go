@@ -47,7 +47,15 @@ func newCutTable(t *testing.T) *cutTable {
 // and the skeleton attacks the bard herself.
 func newCutTableAt(t *testing.T, east bool) *cutTable {
 	t.Helper()
-	rt := newRollsTableWith(t, func(rt *rollsTable) {
+	ct := newCutSetup(t, east, true)
+	ct.attackAndCut(t, east)
+	return ct
+}
+
+// newCutSetup is newCutTableAt up to the skeleton's turn with its die, before any attack, on a map with the fog of war on or off.
+func newCutSetup(t *testing.T, east, fog bool) *cutTable {
+	t.Helper()
+	rt := newRollsTableFog(t, fog, func(rt *rollsTable) {
 		w := rt.world
 		// Ana's barbarian is a lore bard for this table.
 		sheet := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -69,9 +77,7 @@ func newCutTableAt(t *testing.T, east bool) *cutTable {
 	must(rt.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
 		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[labelPens], IdempotencyKey: newKey(), Col: 3, Row: 6, Forced: true,
 	})))
-	target := labelToren
 	if east {
-		target = labelPens
 		for label, row := range map[string]int32{"Esqueleto": 5, labelPens: 6} {
 			must(rt.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
 				CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], IdempotencyKey: newKey(), Col: 14, Row: row, Forced: true,
@@ -81,6 +87,22 @@ func newCutTableAt(t *testing.T, east bool) *cutTable {
 	rt.toTurn("Esqueleto")
 	rt.giveDie("Esqueleto")
 	ct.name = rt.combatantOf(rt.master, "Esqueleto").GetLabel()
+	return ct
+}
+
+// attackAndCut is the skeleton's attack, cut by the bard, up to the question of its die.
+func (ct *cutTable) attackAndCut(t *testing.T, east bool) {
+	t.Helper()
+	rt := ct.rollsTable
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the attack: %v", r)
+		}
+	}()
+	target := labelToren
+	if east {
+		target = labelPens
+	}
 	key := ""
 	for _, a := range rt.optionsOf(rt.master, "Esqueleto").GetOptions().GetAttacks() {
 		if a.GetEnabled() && a.GetAttack().GetKey() != "" && a.GetAttack().GetSaveDc() == 0 {
@@ -108,7 +130,6 @@ func newCutTableAt(t *testing.T, east bool) *cutTable {
 		t.Fatalf("the master's questions after the cut = %v, want the skeleton's die", offers)
 	}
 	ct.offer = offers[0]
-	return ct
 }
 
 // readsOfLog are what a person reads of the combat and its log now.
