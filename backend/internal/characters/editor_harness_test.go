@@ -341,7 +341,7 @@ func (g *gearHostSpy) take() string {
 
 func (*gearHostSpy) PublishCharacterEvent(context.Context, string, string, string, string) {}
 
-func (*gearHostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time) (string, error) {
+func (*gearHostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time, sessiontell.Tell) (string, error) {
 	return "", nil
 }
 
@@ -374,4 +374,8 @@ func editorClone(sheet *charactersv1.CharacterSheet, edit func(f *charactersv1.F
 	out := proto.CloneOf(sheet)
 	edit(out.GetFull())
 	return out
+}
+
+func (*gearHostSpy) SettlingSight(ctx context.Context, _ string, run func(context.Context) error) error {
+	return run(ctx)
 }

@@ -179,7 +179,7 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err != nil {
 		return fmt.Errorf("find the effect: %w", err)
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventLastingEnded, actorUserID: m.UserID, svc: s, master: true})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventLastingEnded, actorUserID: m.UserID, svc: s, master: true, hints: h})
 	if err != nil {
 		return err
 	}

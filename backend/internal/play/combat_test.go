@@ -1188,6 +1188,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventActionReadied, eventReadiedFired, eventReadiedLost,
 		eventNpcCheckHeld, eventNpcCheckResolved,
 		infusion.KindInfused, infusion.KindMoved, infusion.KindEnded,
+		heldRollDroppedKind,
 	}
 	rows, err := h.pool.Query(t.Context(), `SELECT kind FROM session_event_kinds`)
 	if err != nil {

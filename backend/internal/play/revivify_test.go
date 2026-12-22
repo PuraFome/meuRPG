@@ -39,6 +39,13 @@ func (u *user) ilaria(t *testing.T, campaignID string) *charactersv1.Character {
 // goblin (3 + its bonus). Toren and Ilaria stand next to each other, Brisa far.
 func newMortuary(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return newMortuaryWithout(t, "")
+}
+
+// newMortuaryWithout is newMortuary with one character left out of the combat, which the master
+// takes out during the set-up: a player's combatant cannot leave a combat that is running.
+func newMortuaryWithout(t *testing.T, out string) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 4,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
@@ -52,8 +59,23 @@ func newMortuary(t *testing.T) (*armed, *playv1.Encounter) {
 		players:  map[string]int32{"Toren": 18, "Ilaria": 12, "Brisa": 1},
 		reveal:   []string{"Goblin"},
 		at:       map[string][2]int32{"Toren": {3, 3}, "Ilaria": {3, 4}, "Goblin": {4, 3}, "Brisa": {8, 8}},
+		setup:    true,
 	})
+	if out != "" {
+		a.leaveOut(t, e, out)
+	}
+	e = a.begin(t, e)
 	return a, e
+}
+
+// leaveOut takes a combatant out of a combat in set-up.
+func (a *armed) leaveOut(t *testing.T, e *playv1.Encounter, label string) {
+	t.Helper()
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(%s) error = %v", label, err)
+	}
 }
 
 // dies is Toren falling to 0, failing three death saves and the master confirming it, in the

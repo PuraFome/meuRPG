@@ -63,17 +63,20 @@ func (s *Service) ReviveCharacter(
 	var done revival
 	now := s.now()
 	// Under the funnel: the session's row first, then the character's, and the write moves the session's number once.
-	err = s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
-		var err error
-		done, err = s.reviveCharacterTx(ctx, tx, m, id, scoped, hash, now)
-		if err != nil {
-			return err
-		}
-		if done.replayed {
-			t.Replay() // the first call may have died before it told: the repeat tells again, with the number as it stands
-		}
-		tellRevived(t, done.row, done.encounterID)
-		return nil
+	// The revival settles the combat the character is in.
+	err = s.settlingSight(ctx, s.reviewHost, m.CampaignID, func(ctx context.Context) error {
+		return s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
+			var err error
+			done, err = s.reviveCharacterTx(ctx, tx, m, id, scoped, hash, now, t)
+			if err != nil {
+				return err
+			}
+			if done.replayed {
+				t.Replay() // the first call may have died before it told: the repeat tells again, with the number as it stands
+			}
+			tellRevived(t, done.row, done.encounterID)
+			return nil
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "revive a character", err)
@@ -100,7 +103,7 @@ type revival struct {
 // reviveCharacterTx is ReviveCharacter's transaction: the character, locked FOR UPDATE, must be
 // a dead player character, or the same call again; then it lives again and the table
 // reads the line.
-func (s *Service) reviveCharacterTx(ctx context.Context, tx pgx.Tx, m authz.Membership, id string, key, hash *string, now time.Time) (revival, error) {
+func (s *Service) reviveCharacterTx(ctx context.Context, tx pgx.Tx, m authz.Membership, id string, key, hash *string, now time.Time, t sessiontell.Tell) (revival, error) {
 	// The session's row is held already (inSession), before the character's: a dead character comes back in its combat, which
 	// writes under that lock (ReviveInCombat), as every combat write does.
 	row, err := visibleForUpdate(ctx, s.queries.WithTx(tx), m, id)
@@ -118,7 +121,7 @@ func (s *Service) reviveCharacterTx(ctx context.Context, tx pgx.Tx, m authz.Memb
 		return revival{}, err
 	}
 	done := revival{row: row}
-	err = s.revivedInCombat(ctx, tx, m.CampaignID, row, m.UserID, now, &done.encounterID)
+	err = s.revivedInCombat(ctx, tx, m.CampaignID, row, m.UserID, now, &done.encounterID, t)
 	return done, err
 }
 
@@ -182,11 +185,11 @@ func (s *Service) livingExists(ctx context.Context, q *charactersdb.Queries, cam
 // revivedInCombat puts the character back in the combat that holds it, and writes the line
 // the table reads: "O mestre reviveu <name>" in the combat's log, or in the session's when no
 // combat has it. encounterID is set to the combat's, if any.
-func (s *Service) revivedInCombat(ctx context.Context, tx pgx.Tx, campaignID string, row charactersdb.Character, actorUserID string, at time.Time, encounterID *string) error {
+func (s *Service) revivedInCombat(ctx context.Context, tx pgx.Tx, campaignID string, row charactersdb.Character, actorUserID string, at time.Time, encounterID *string, t sessiontell.Tell) error {
 	if s.reviewHost == nil {
 		return nil
 	}
-	enc, err := s.reviewHost.ReviveInCombat(ctx, tx, campaignID, row.ID, actorUserID, at)
+	enc, err := s.reviewHost.ReviveInCombat(ctx, tx, campaignID, row.ID, actorUserID, at, t)
 	if err != nil {
 		return err
 	}

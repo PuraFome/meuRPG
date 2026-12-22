@@ -9,13 +9,13 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -269,7 +269,7 @@ func (s *Service) passReadiedTx(ctx context.Context, c *combatTx, m authz.Member
 	c.characterID = &reactor.CharacterID
 	ev := readiedRowEvent(row, reactor, c.enc.Round)
 	ev.Readied.Window, ev.Readied.Ended = w.ID, readiedIgnored
-	if row.Kind == readiedSpell { // a spell let pass is lost, with its slot (settleReadiedSpells ends its concentration)
+	if row.Kind == readiedSpell { // a spell let pass is lost, with its slot (settleReadiedSpellsOf ends its concentration)
 		lost := readiedRowEvent(row, reactor, c.enc.Round)
 		lost.Readied.Window, lost.Readied.Ended = w.ID, readiedIgnored
 		if ev.Readied.Line, err = insertEventID(ctx, c, eventReadiedLost, &c.actorUserID, nil, lost); err != nil {
@@ -404,40 +404,77 @@ func mustNotBeHeld(ctx context.Context, q *playdb.Queries, encID, windowID strin
 	return nil
 }
 
-// readiedHeld says a held action (reaction_holds, still held) is the use of the READIED window: an attack that names it
-// in its catch_window_id, or the cast of the readied spell by its readier (heldRelease).
+// readiedHeld says an action that still waits is the use of the READIED window: an attack that names it in its catch_window_id, or
+// the cast of the readied spell by its readier (heldRelease).
 func readiedHeld(ctx context.Context, q *playdb.Queries, encID, windowID string) (bool, error) {
-	if held, err := readiedHeldForDie(ctx, q, encID, windowID); held || err != nil {
-		return held, err
-	}
-	return readiedHeldForWindows(ctx, q, encID, windowID)
+	return heldUse(ctx, q, encID,
+		func(req *playv1.RollAttackRequest) bool { return req.GetCatchWindowId() == windowID },
+		func(cast []byte) (bool, error) { return heldRelease(ctx, q, encID, windowID, cast) })
 }
 
-// readiedHeldForWindows says the use of a READIED window waits for other reaction windows (reaction_holds): an
-// attack's roll that catches it, or a cast that releases its spell.
-func readiedHeldForWindows(ctx context.Context, q *playdb.Queries, encID, windowID string) (bool, error) {
-	holds, err := q.ListHeldReactionHolds(ctx, encID)
+// mustOfferNotBeHeld refuses, for the master too, what would answer one of the opportunity offers a second time, or pass it over, while
+// its attack waits, for a reaction window or for its roller's answer about a die: the reaction is being made. It is the refusal of any
+// action while a reaction waits, and the answer to the window or to the question ends it. ownKey is the idempotency key of the call
+// that asks, whose own held attack does not count; "" for a call that is no attack.
+func mustOfferNotBeHeld(ctx context.Context, q *playdb.Queries, encID, ownKey string, offerIDs ...string) error {
+	if len(offerIDs) == 0 {
+		return nil
+	}
+	held, err := heldUse(ctx, q, encID, func(req *playv1.RollAttackRequest) bool {
+		return slices.ContainsFunc(offerIDs, func(id string) bool { return heldmsg.OnOffer(req, id, ownKey) })
+	}, nil)
+	if err != nil {
+		return err
+	}
+	if held {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING, "the attack of the offer waits for its answer")
+	}
+	return nil
+}
+
+// heldUse says an action of the combat that still waits matches: held for reaction windows (reaction_holds) or for its roller's
+// answer about a die, a Bardic Inspiration die, Lucky or Stroke of Luck (inspiration_holds). attack reads the request of a weapon
+// attack; cast, nil when none matches, the kept request of a cast or of a spell attack.
+func heldUse(ctx context.Context, q *playdb.Queries, encID string, attack func(*playv1.RollAttackRequest) bool, cast func([]byte) (bool, error)) (bool, error) {
+	asked, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encID)
+	if err != nil {
+		return false, fmt.Errorf("list the held rolls: %w", err)
+	}
+	held, err := q.ListHeldReactionHolds(ctx, encID)
 	if err != nil {
 		return false, fmt.Errorf("list the held actions: %w", err)
 	}
-	for _, h := range holds {
-		if h.Kind == "cast" {
-			if held, err := heldRelease(ctx, q, encID, windowID, h.Request); held || err != nil {
-				return held, err
-			}
-		}
-		if h.Kind != "attack" {
-			continue
-		}
-		var req playv1.RollAttackRequest
-		if err := proto.Unmarshal(h.Request, &req); err != nil {
-			return false, fmt.Errorf("read a held attack: %w", err)
-		}
-		if req.GetCatchWindowId() == windowID {
-			return true, nil
+	attacks, casts := heldRequests(asked, held)
+	if matched, err := heldmsg.AnyAttack(attacks, attack); matched || err != nil || cast == nil {
+		return matched, err
+	}
+	for _, request := range casts {
+		if matched, err := cast(request); matched || err != nil {
+			return matched, err
 		}
 	}
 	return false, nil
+}
+
+// heldRequests are the kept requests of the attacks and of the casts and spell attacks that wait.
+func heldRequests(asked []playdb.InspirationHold, held []playdb.ReactionHold) (attacks, casts [][]byte) {
+	for _, h := range asked {
+		switch heldKind(h.Kind) {
+		case heldWeaponAttack:
+			attacks = append(attacks, h.Request)
+		case heldSpellAttack:
+			casts = append(casts, h.Request)
+		}
+	}
+	for _, h := range held {
+		switch h.Kind {
+		case "attack":
+			attacks = append(attacks, h.Request)
+		case "cast":
+			casts = append(casts, h.Request)
+		}
+	}
+	return attacks, casts
 }
 
 // readiedMoveOf is the readied move the mover makes: a plain walk off its turn while its READIED window of a move is open. A

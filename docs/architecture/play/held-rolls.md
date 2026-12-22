@@ -108,14 +108,52 @@ A weapon attack's Lucky answer keeps the new d20 on the row only when the die's 
 A hold made in a combat records its `round`; one of an earlier round, or whose combatant no longer holds the die, is stale and forgotten by the next roll (`heldRoll.stale`).
 
 A hold made out of a combat has no round, so it never goes stale.
-When its answer finds what the roll was for closed or gone (the session ended, no scene open, the group check closed, the puzzle solved, the thing not found), the rerun's refusal goes to the player and the hold is forgotten, with the Inspiration it spent, in a transaction of its own (`forgetClosedHold`), so the character's next roll is not refused.
-Any other refusal of the rerun keeps the hold, to be answered again.
+What a refused answer does to the question is in [A rerun that fails](#a-rerun-that-fails).
+
+### A rerun that fails
+
+An answer runs the pinned request again. When that run fails, `closesQuestion` (`held_answer.go`) says whether the question ends.
+This is the one rule of which refusals close a question and which keep it.
+
+A refusal says the roll has nothing left to happen to (`heldClosed`) when it is one of these:
+
+- a final refusal (`rpcerr.IsFinal`);
+- a `not_found`;
+- a `failed_precondition` whose detail says it is closed (`heldmsg.ClosedBy`): the session ended; no scene is open or it has no attempt left; the group check closed, was answered already or does not ask the character; the puzzle was solved, stopped, archived or not shown, has no hint check, or has no hint left to try or was tried already.
+
+Out of a combat each of the three closes the question.
+In a combat (the hold has a `round`) a `not_found` that is not final keeps it, since what the roll was for may only be hidden.
+Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
+
+A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
+A kept question is answered again. In a combat it also ends as soon as it waits for nothing any more (below), or with the master's end of the turn.
+
+### The end of the turn
+
+An open reaction window holds the end of the turn for everyone, the master too (`reactionGate`: `CONCENTRATION_SAVE_PENDING`, `MOUNT_SAVE_PENDING` or `REACTION_PENDING`), except a window that waits on a damage he discards with `discard_pending_damage`, which closes with it.
+A question asked inside a window (a concentration save's, for one) goes with that: whosever it is, the end of the turn does not drop it, and it ends with its answer or with its window's.
+The master can answer it himself with `AnswerHeldRoll` (after the player's first 10 s), or answer its window without the roll (`ResolveConcentrationSave` with keep, `RollEffectSave` with skip, "Deixar passar"), which forgets the question.
+
+For a question with no window, `EndTurn` reads the open question of the member whose part ends (`settleOwnQuestion`, `combat_endturn.go`).
+
+- A player's `EndTurn` is refused with the question's pending reason (`heldRefusal`): the question is answered first.
+- The master's `EndTurn` drops the question, since the roll has no turn left to happen in, and the Inspiration it spent goes back once.
+- Another combatant's question holds nothing and stays.
+
+The exception is the attack of an opportunity offer on that member: while it waits, on its roller's question or on a reaction window, the end of the turn is refused for the master too (`mustNotPassHeldOffers`, `REACTION_PENDING`; a player reads `OPPORTUNITY_PENDING` first).
+The master can always answer that question himself (after the player's first 10 s), or the window, and then end the turn.
 
 ### One way to drop a hold
 
-Every delete of `inspiration_holds` goes through `hold_forget.go`: `forgetHoldsOf` (a combatant's holds and the character's holds outside a combat, both refunded), `deleteCombatant` (forgets a combatant's holds, then deletes the combatant: the one function that calls `DeleteCombatant`), `forgetHold` (the gate forgetting a stale one) and `forgetOrphanHolds` (the sweep of a die that ran out). A hold that spent the master's Inspiration (`favor_spent`) and has no answer gives it back before the row is gone ([favor](favor.md#the-spend)); an answered one gives nothing.
-The paths: the gate (`gateOpen`), `RemoveCombatant`, `dropCombatants` (the non-dismiss branch), the end of a combat and the leaving of a character (`dieToCharacters`, for every combatant of a character whether it holds a die or not), the move of a character into a combat, and `dieAdvance`.
-Nothing relies on the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
+Every delete of `inspiration_holds` goes through `hold_forget.go`, before the row is gone.
+A hold that spent the master's Inspiration (`favor_spent`) and has no answer gives it back there, once ([favor](favor.md#the-spend)); an answered one gives nothing.
+
+In a combat the rule is one: whatever ends what a question waits for ends the question, and the Inspiration it spent comes back.
+What each kind of roll waits for is `heldmsg.Waits` (a kind it does not know fails its test).
+`pruneQuestions` applies it at the end of every settling: inside a combat's write, and for a change made outside that write by `settleAndTell` (run inside `SettlingSight`, see [fog](fog.md)).
+A question ends as soon as its answer would be refused for good and stays while the answer can still be given.
+A window left to the master ends its player's question, though the window stays open (leaving a save to the master runs `pruneQuestions` itself), and the question of the master's own roll of that save, or of that contest's defense, stays.
+No delete of an `inspiration_holds` row is left to the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
 `byKey` finds a hold by the campaign, the key and the roller (its character or its combatant), so the members of a group check, which send one key, never read each other's holds.
 
 ## The questions are a chain
@@ -175,7 +213,8 @@ A stale question the gate forgets before a roll that settles is told the same wa
 A third player hears nothing of it, and the number moves once whether or not the roll was held, so the two cases read the same to them.
 A roll that finds its question already kept (a retry of its key, an answer given again) changes no row.
 The gate marks the attempt as a replay (`hints.replay`) and tells `HeldRollsChanged` again through the transaction, so the hint carries the number as it stands and the number does not move.
-A gate that is about to write a held roll with no hints to tell it through refuses, and the write rolls back (`errHeldWithoutHints`).
+A gate that is about to write a held roll with no hints to tell it through refuses, and the write rolls back (`errHeldWithoutHints`); the store's `forget` refuses the same way.
+A delete that reaches `dropped` (`hold_forget.go`) with no hints stands, and an error is logged.
 
 The bare hint of `heldHintInterceptor` (and of `answerHeld`) goes out only for a campaign with no open session.
 There is no session's transaction or number then, so it is sent with no number.
@@ -252,7 +291,7 @@ The undo of the attack gives the die back.
 The replay ends without an event (`ambientDoneError.asking`), and the hold is kept under the request's own key with `window_hold` set (no suffix: the key is the request's, and `byKeyOf` leaves a window's rows out so that a retry of the request never finds it), because the request's own key belongs to the event that stood for the held attack.
 The answer never opens the windows again.
 A Cutting Words line of the group waits for the roll; the `attack_rolled` or `spell_cast` the answer writes (it carries the group, `CutGroup`) completes it ([Combat log](combat-log.md#a-reaction-line-that-waits-for-a-roll)).
-Only the last cutter's line of a group is completed.
+Every cutter's line of the group is completed, each with its own totals (`cutting.Chain`).
 
 The request of a roll that a window held has its key on the event that stood for it (a retry of the request answers with that event). When the window's replay holds the d20 for a question, the answer therefore runs the request again under the answer's own key (`rerunAttack`, `rerunContest`, and `registerRerun` for Hide, all through `h.Window`). Under the request's own key the path would find the held event, take the run for a retry of it and write nothing: the contest, its answer or the Hide attempt silently never happened.
 That is why `window_hold` is kept for every kind of window replay and not for the weapon attack alone.

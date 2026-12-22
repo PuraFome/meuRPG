@@ -41,8 +41,14 @@ const (
 // newSummoners is the party of this file.
 func newSummoners(t *testing.T) *armed {
 	t.Helper()
+	return newSummonersOf(t, "race:human")
+}
+
+// newSummonersOf is the same party with Toren of the given race.
+func newSummonersOf(t *testing.T, torenRace string) *armed {
+	t.Helper()
 	return newArmedWith(t, func(a *armed) {
-		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", torenRace, 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 9,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt},
