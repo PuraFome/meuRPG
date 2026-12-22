@@ -138,6 +138,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "hidden", "a hidden combatant is not sent to a player", nil},
 	{"meurpg.play.v1.Combatant", "tie_unresolved", "the master's bookkeeping", nil},
 	{"meurpg.play.v1.Combatant", "armor_class", "a player never learns an armor class", nil},
+	{"meurpg.play.v1.Combatant", "death_save_mode", "how a character's death save rolls is its player's and the master's, at any table rule (RN-10)", own},
+	{"meurpg.play.v1.Combatant", "death_save_sources", "as death_save_mode", own},
 	{"meurpg.play.v1.Combatant", "xp_value", "what an NPC gives is the master's", nil},
 	{"meurpg.play.v1.Combatant", "portrait_url", "a player sees a portrait only on the stage", nil},
 	{"meurpg.play.v1.Combatant", "bestiary_creature_key", "which creature an NPC is", nil},

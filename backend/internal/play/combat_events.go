@@ -767,6 +767,8 @@ type actionEvent struct {
 	// attack roll made with advantage or disadvantage (D20 is then the die that counts).
 	D20B  int32    `json:"d20_b,omitempty"`
 	Found []string `json:"found,omitempty"`
+	// SaveSources are the circumstances of a death save's mode (RollMode), D20B its other d20.
+	SaveSources []sourceRec `json:"save_sources,omitempty"`
 
 	// The mode of a d20 roll (combat_advantage.go, combat_rollmode.go). Counted is the
 	// index (0 or 1) of the die that counts among the two, in the order they were

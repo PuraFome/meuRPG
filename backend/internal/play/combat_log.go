@@ -17,6 +17,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
@@ -1689,6 +1690,8 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 	}
 	if v.master || v.owns(c.actor) {
 		out.DeathSave.Roll = deathRoll(e.ev)
+		out.DeathSave.Mode = advantage.ModeToProto[advantage.ModeOfKey(e.ev.RollMode)]
+		out.DeathSave.Sources = v.shownRecs(e.ev.SaveSources, func(k string) string { return c.names.contentName(c.ctx, k) })
 		if h := e.ev.Hook; h != nil {
 			out.DeathSave.Hook = hookProto(h, c.names.contentName(c.ctx, h.Source)) // what a hook gave is the owner's and the master's
 		}

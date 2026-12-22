@@ -81,6 +81,11 @@ func (v combatViewer) deathHiddenFrom(c playdb.Combatant) bool {
 	return v.hideDeath && !v.master && !v.owns(c)
 }
 
+// shownRecs writes a roll's circumstances as the viewer reads them.
+func (v combatViewer) shownRecs(recs []sourceRec, names func(string) string) []*playv1.AdvantageSource {
+	return shownRecs(recs, names, v.master)
+}
+
 // hiddenFrom is deathHiddenFrom for an event that was stamped when it was written:
 // whether the table hid the death saves then, whatever it says now.
 func (v combatViewer) hiddenFrom(stamped bool, c playdb.Combatant) bool {
@@ -763,6 +768,9 @@ func (s *Service) viewFor(ctx context.Context, m authz.Membership, d *encounterD
 		return nil, err
 	}
 	s.cuttingWordsView(ctx, m, d, v, byCharacter, out)
+	if err := s.deathSaveModes(ctx, m.CampaignID, d, v, names, out); err != nil {
+		return nil, s.dbError(ctx, "work out how a death save rolls", err)
+	}
 	if err := s.decorateCreatureRiders(ctx, m, out); err != nil {
 		return nil, s.dbError(ctx, "read the creature riders", err)
 	}

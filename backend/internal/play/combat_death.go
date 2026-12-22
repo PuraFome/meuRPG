@@ -8,10 +8,12 @@ import (
 	"math"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -85,7 +87,7 @@ func (s *Service) RollDeathSave(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.RollDeathSaveResponse{Encounter: enc, DeathSave: deathSaveProto(ev, viewerOf(heldViewer(ctx, call.m)), out.hookName)}), nil
+	return connect.NewResponse(&playv1.RollDeathSaveResponse{Encounter: enc, DeathSave: deathSaveProto(ev, viewerOf(heldViewer(ctx, call.m)), out.hookName, s.namesFor(ctx, call.m.CampaignID))}), nil
 }
 
 // readDeathSaveRequest reads the request in the order the answers are given: who may call,
@@ -103,21 +105,65 @@ func readDeathSaveRequest(ctx context.Context, req *playv1.RollDeathSaveRequest)
 	if call.combatantID, err = parseCombatID(req.GetCombatantId(), "combatant"); err != nil {
 		return deathSaveCall{}, err
 	}
+	call.in, err = readDeathRoll(req)
+	return call, err
+}
+
+// readDeathRoll is how the d20 of a death save comes: rolled in the app, one typed face, or d20_faces alone.
+func readDeathRoll(req *playv1.RollDeathSaveRequest) (rollInput, error) {
+	invalid := func(msg string) (rollInput, error) {
+		return rollInput{}, connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
+	}
+	if faces := req.GetD20Faces(); len(faces) > 0 {
+		if req.GetRoll() != nil {
+			return invalid("set roll_in_app, d20_face or d20_faces, not two of them")
+		}
+		typed, err := typedD20Faces(faces)
+		return rollInput{typedFaces: typed}, err
+	}
 	switch roll := req.GetRoll().(type) {
 	case *playv1.RollDeathSaveRequest_RollInApp:
 		if !roll.RollInApp {
-			return deathSaveCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_in_app must be true"))
+			return invalid("roll_in_app must be true")
 		}
-		call.in.inApp = true
+		return rollInput{inApp: true}, nil
 	case *playv1.RollDeathSaveRequest_D20Face:
-		call.in.typed = int(roll.D20Face)
-		if call.in.typed < 1 || call.in.typed > 20 {
-			return deathSaveCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("d20_face must be 1 to 20"))
+		if roll.D20Face < 1 || roll.D20Face > 20 {
+			return invalid("d20_face must be 1 to 20")
 		}
-	default:
-		return deathSaveCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("set roll_in_app or d20_face"))
+		return rollInput{typed: int(roll.D20Face)}, nil
 	}
-	return call, nil
+	return invalid("set roll_in_app, d20_face or d20_faces")
+}
+
+// deathSaveSources are the circumstances of a death save: a saving throw tied to no ability (SRD 5.1), so what gives
+// advantage or disadvantage to every save counts and what is tied to an ability does not. The roll and the screen that asks
+// for it both read them here.
+func (s *Service) deathSaveSources(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, traits link.Traits) ([]combat.Source, error) {
+	creature, err := s.saveCreature(ctx, tx, campaignID, who, sun, states, traits)
+	return combat.SaveMode(combat.SaveScene{Creature: creature}), err
+}
+
+// deathSaveModes writes on each combatant whose death save is due, which only the master and its own player read, the
+// mode the save rolls with and its circumstances.
+func (s *Service) deathSaveModes(ctx context.Context, campaignID string, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
+	for _, p := range out.GetCombatants() {
+		if !p.GetDeathSaveDue() {
+			continue
+		}
+		who, _ := combatantByID(d.cs, p.GetId())
+		sheet, err := s.sheetOf(ctx, nil, campaignID, who)
+		if err != nil {
+			return err
+		}
+		sources, err := s.deathSaveSources(ctx, nil, campaignID, who, s.sunOnce(ctx, s.queries, d.enc), statesOf(d.states), sheet.Traits)
+		if err != nil {
+			return err
+		}
+		p.DeathSaveMode = advantage.ModeToProto[combat.Resolve(sources)]
+		p.DeathSaveSources = v.shownRecs(sourceRecs(sources), names)
+	}
+	return nil
 }
 
 // deathSaveWrite is the transaction of RollDeathSave: who rolls, the roll, the counts and, on
@@ -139,13 +185,22 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 	if err != nil {
 		return nil, err
 	}
+	states, err := s.readStatesAt(ctx, c.tx, c.enc.ID, nil)
+	if err != nil {
+		return nil, err
+	}
+	sources, err := s.deathSaveSources(ctx, c.tx, c.session.CampaignID, who, s.sunOnce(ctx, c.q, c.enc), states, sheet.Traits)
+	if err != nil {
+		return nil, err
+	}
+	mode := combat.Resolve(sources)
 	// A character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, has the d20 kept until the
 	// player answers; the answer brings it back with the die added (SRD 5.1).
 	// Indomitable (held_indomitable.go) rerolls a death save that fails by the roll. The DC is the fixed 10, and the
 	// counts are the owner's even at a table that hides them from the others, so the question may say it failed.
 	gate, err := s.heldGate(ctx, s.inspirationGate(c), rollSpec{
 		Kind: heldDeathSave, Key: call.key, Request: call.msg, Roller: attackRoller(call.m, who, c.enc.Round), In: call.in,
-		Mode: combat.ModeNormal, Lucky: sheet.Traits.Lucky, MayAsk: playedBy(who, call.m),
+		Mode: mode, Lucky: sheet.Traits.Lucky, MayAsk: playedBy(who, call.m),
 		Save: &saveRule{Death: true}, Floor: floorFor(sheet.Traits, rules.RollAppliesSave, false),
 	})
 	if err != nil {
@@ -178,6 +233,11 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 		return nil, err
 	}
 	out.made.Death = &after
+	out.made.D20B, out.made.Counted = clamp32(roll.otherFace(), 0, 20), clamp32(roll.Index, 0, 1)
+	out.made.SaveSources = sourceRecs(sources)
+	if mode != combat.ModeNormal { // an empty roll_mode is a normal roll
+		out.made.RollMode = advantage.ModeKey(mode)
+	}
 	if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
 		DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: true, Defeated: who.Defeated,
 	}); err != nil {
@@ -258,18 +318,19 @@ func (s *Service) reviveOnNaturalTwenty(ctx context.Context, c *combatTx, who pl
 // deathRoll is the d20 of a death save as an event tells it: with the Bardic Inspiration die as the modifier and the
 // d20 the halfling's Lucky rolled again.
 func deathRoll(ev actionEvent) *playv1.DiceRoll {
-	total := ev.Total
+	total, faces := ev.Total, ev.d20Faces()
 	if total == 0 {
 		total = ev.D20
 	}
-	roll := diceRoll(1, 20, []int32{ev.D20}, ev.Modifier, total, ev.Physical)
+	roll := diceRoll(clamp32(len(faces), 1, 2), 20, faces, ev.Modifier, total, ev.Physical)
+	roll.CountedIndex = ev.Counted
 	roll.Rerolled = ev.rerolls()
 	return ev.mark(roll)
 }
 
 // deathSaveProto builds the DeathSave an event tells. "Dying" is the master's:
 // a player only sees the counts.
-func deathSaveProto(ev actionEvent, v combatViewer, hookName string) *playv1.DeathSave {
+func deathSaveProto(ev actionEvent, v combatViewer, hookName string, names func(string) string) *playv1.DeathSave {
 	after := ev.Death
 	if after == nil {
 		after = &deathState{}
@@ -281,6 +342,7 @@ func deathSaveProto(ev actionEvent, v combatViewer, hookName string) *playv1.Dea
 		Successes: after.Successes, Failures: after.Failures,
 		Stable: after.Successes >= 3, Dying: v.master && after.Failures >= 3,
 		Hook: hookProto(ev.Hook, hookName),
+		Mode: advantage.ModeToProto[advantage.ModeOfKey(ev.RollMode)], Sources: v.shownRecs(ev.SaveSources, names),
 	}
 }
 
