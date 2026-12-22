@@ -121,3 +121,71 @@ func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.
 		t.Errorf("the table screen has no combat line or carries the rules: %s", shorten(body))
 	}
 }
+
+// The same for a cast outside a combat (OutsideCast.rules_passed), where the breaker is the caster: the master casts Cure
+// Wounds for Ana's cleric at Caio's Toren, far away on the session's map.
+func TestTheRulesOfACastOutsideACombatAreTheMastersAndTheCastersPlayers(t *testing.T) {
+	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("building the fixture: %v", r)
+		}
+	}()
+	ctx := t.Context()
+	w.buildPeople()
+	m := w.master
+	other := w.newPerson("Duda")
+	w.join(false, other)
+	w.imgMap = w.image("rules-map-image", 240, 160)
+	w.fogMap = must(m.maps.CreateMap(ctx, rq(&mapsv1.CreateMapRequest{CampaignId: w.campaign, Name: w.secrets.public("rules-map-name"), ImageId: w.imgMap}))).GetMap().GetId()
+	must(m.maps.SetMapRevealed(ctx, rq(&mapsv1.SetMapRevealedRequest{CampaignId: w.campaign, MapId: w.fogMap, Revealed: true})))
+	must(m.maps.SetMapGrid(ctx, rq(&mapsv1.SetMapGridRequest{CampaignId: w.campaign, MapId: w.fogMap, Columns: 24})))
+	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
+	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
+
+	cleric := must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Brisa",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 8},
+			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:cleric", Level: 3, Subclass: &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:life"}}},
+			PreparedSpellKeys: []string{"spell:cure-wounds"},
+		}}},
+	}))).GetCharacter()
+	w.toren = w.pc(w.caio, "Toren", "race:human")
+	w.place(w.fogMap, cleric.GetId(), 1, 5)
+	w.place(w.fogMap, w.toren.GetId(), 10, 5)
+
+	cast := &playv1.CastSpellOutsideCombatRequest{
+		CampaignId: w.campaign, CasterCharacterId: cleric.GetId(), SpellKey: "spell:cure-wounds", Slot: &playv1.SpellSlot{Level: 1},
+		TargetIds: []string{w.toren.GetId()}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
+	}
+	if _, err := m.casting.CastSpellOutsideCombat(ctx, rq(cast)); err == nil {
+		t.Fatal("the master's cast past the reach was not warned: the rest proves nothing")
+	}
+	cast.ConfirmedRules = []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_SPELL_RANGE}
+	must(m.casting.CastSpellOutsideCombat(ctx, rq(cast)))
+
+	list := &playv1.ListSpellCastsRequest{CampaignId: w.campaign}
+	for p, want := range map[*person]bool{m: true, w.ana: true, w.caio: false, other: false} {
+		r := p.call(playv1connect.CastingServiceListSpellCastsProcedure, list)
+		if !r.ok() {
+			t.Fatalf("%s: the casts: status %d %s", p.name, r.status, r.body)
+		}
+		if got := carriesRules(r.body); got != want {
+			t.Errorf("%s: the casts carry the rules = %v, want %v: %s", p.name, got, want, shorten(r.body))
+		}
+		if !bytes.Contains(r.body, []byte("spell:cure-wounds")) {
+			t.Errorf("%s: the list has no cast, so it proves nothing about the rules: %s", p.name, shorten(r.body))
+		}
+		if p == m {
+			continue
+		}
+		for _, f := range w.inspect(p, r, nil) {
+			t.Errorf("%s: %s", p.name, f)
+		}
+	}
+	screen := must(m.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
+	if body := []byte(jsonOf(screen)); carriesRules(body) {
+		t.Errorf("the table screen carries the rules: %s", shorten(body))
+	}
+}

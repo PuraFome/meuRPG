@@ -11,14 +11,16 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // How far a spell cast outside a combat reaches (SRD 5.1, "Spell Range": Touch is within
 // reach, 5 ft; a ranged spell its distance). On the session's current map the server measures the squares between the
-// tokens (5 ft a square); without a map, a grid or a token the master judges the distance, and a player's mark of a target
-// as beyond reach refuses a spell with no attack roll and no area (reach.MarkHolds; as in a combat without a map).
+// tokens (5 ft a square): a player's target farther than the reach is refused and the master's is warned (SPELL_RANGE).
+// Without a map, a grid or a token the master judges the distance, and a player's mark of a target as beyond reach refuses
+// a spell with no attack roll and no area (reach.MarkHolds; as in a combat without a map).
 
 // tokenSquares are the squares where the characters' tokens stand on the session's current
 // map; empty without a map, a grid or tokens.
@@ -105,24 +107,26 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 	return out, nil
 }
 
-// checkOnMap refuses, for a player, a target beyond the spell's reach or behind total cover on the map. The master is never
-// held to either (the master judges, RN-25 for a combat without a map). The squares are read once.
+// checkOnMap checks the targets on the map: one beyond the spell's reach is refused for a player and noted for the master,
+// and one behind total cover is refused for a player. The squares are read once.
 func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
-	if !viewerOf(m).readsKnownWalls() { // here it stands for "the caller is a player", not for the walls
-		return nil
-	}
+	v := viewerOf(m)
 	pos, err := s.tokenSquares(ctx, c.tx, c.session)
 	if err != nil {
 		return err
 	}
-	if err := checkReach(plan, pos); err != nil {
+	if err := checkReach(&c.warn, v.mayGoPast(), plan, pos); err != nil {
 		return err
+	}
+	if !v.readsKnownWalls() { // here it stands for "the caller is a player", not for the walls
+		return nil
 	}
 	return s.checkCover(ctx, c, m.UserID, plan, pos)
 }
 
-// checkReach refuses a target beyond the spell's reach on the map.
-func checkReach(plan castPlan, pos map[string]grid.Square) error {
+// checkReach refuses a target beyond the spell's reach on the map; the master's is noted in warn. The master with no
+// distance known is not warned: the mark is the player's.
+func checkReach(warn *rulewarn.Collector, master bool, plan castPlan, pos map[string]grid.Square) error {
 	sp := plan.osp.Spell
 	limit, limited := reachOf(sp)
 	if !limited {
@@ -135,10 +139,13 @@ func checkReach(plan castPlan, pos map[string]grid.Square) error {
 		}
 		dist, ok := reach.Between(pos, plan.g.caster.ID, t.ID)
 		if ok && reach.Beyond(dist, limit, reach.NoSlack) {
-			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
-				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })
+			far := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: plan.g.caster.ID, Target: t.ID, MissingFt: dist - limit}
+			if err := warn.Take(master, far, errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is beyond the spell's reach",
+				func(b *playv1.CastingBlocked) { b.MissingFt = dist - limit })); err != nil {
+				return err
+			}
 		}
-		if !ok && reach.MarkHolds(sp, i, plan.beyond.At(i), false) { // no distance known: the player's mark holds (#1475)
+		if !ok && !master && reach.MarkHolds(sp, i, plan.beyond.At(i), false) { // no distance known: the player's mark holds (#1475)
 			return errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_TARGET_OUT_OF_REACH, "a target is marked beyond the spell's reach")
 		}
 	}

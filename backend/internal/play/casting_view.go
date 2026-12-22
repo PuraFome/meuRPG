@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -33,6 +34,8 @@ type castLens struct {
 	// hidden are the NPCs on the stage the master hid from the players: a player reads no cast of
 	// theirs, and no cast names them (RN-10).
 	hidden map[string]bool
+	// rules are the rules the master went past in each cast, by cast id.
+	rules map[string][]playv1.MasterRule
 }
 
 // lensFor reads the characters and the spell names the rows name.
@@ -70,7 +73,33 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 		return l, err
 	}
 	l.name = names
-	return l, nil
+	l.rules, err = s.rulesOfCasts(ctx, rows)
+	return l, err
+}
+
+// rulesOfCasts reads the rules each cast went past from the event that recorded it.
+func (s *Service) rulesOfCasts(ctx context.Context, rows []playdb.SpellCast) (map[string][]playv1.MasterRule, error) {
+	out := map[string][]playv1.MasterRule{}
+	if len(rows) == 0 {
+		return out, nil
+	}
+	var sessions, ids []string
+	for _, r := range rows {
+		sessions, ids = append(sessions, r.GameSessionID), append(ids, r.ID)
+	}
+	slices.Sort(sessions)
+	payloads, err := s.queries.ListCastRuleEvents(ctx, playdb.ListCastRuleEventsParams{SessionIds: slices.Compact(sessions), CastIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("read the rules of the casts: %w", err)
+	}
+	for _, p := range payloads {
+		ev, err := readCastEvent(p)
+		if err != nil {
+			return nil, err
+		}
+		out[ev.CastID] = ev.RulesPassed
+	}
+	return out, nil
 }
 
 // idOf is the ID the viewer names a character by: its own for the master and for a player
@@ -155,6 +184,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 	}
 	if l.master || l.mine(r.CasterID) {
 		out.CreatureIds = r.CreatureIds
+		out.RulesPassed = l.rules[r.ID] // the master's and the player's of the caster, who broke the rule
 	}
 	for _, t := range castTargetsOf(r) {
 		if l.hidden[t.ID] && !l.master {

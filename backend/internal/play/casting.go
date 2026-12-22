@@ -95,6 +95,8 @@ type castEvent struct {
 	Created   []string     `json:"created,omitempty"`
 	Dismissed []string     `json:"dismissed,omitempty"`
 	Reason    string       `json:"reason,omitempty"`
+	// RulesPassed are the rules the master went past in the cast, on the event that records it; the breaker is the caster.
+	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 }
 
 func readCastEvent(payload []byte) (castEvent, error) {
@@ -359,6 +361,10 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return castOutcome{}, err
 	}
+	// The range is asked here, at the start of a casting that takes time too: finishing it asks nothing.
+	if err := c.settleRules(ctx, plan.g.caster.ID, msg.GetConfirmedRules()); err != nil {
+		return castOutcome{}, err
+	}
 	long := plan.minutes > 0
 	spent, err := s.spendGrantUse(ctx, c, plan)
 	if err != nil {
@@ -378,6 +384,7 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if long {
 		made, err := s.startLongCast(ctx, c, plan, closed)
 		made.vitals = append(spent, made.vitals...)
+		made.ev.RulesPassed = c.warn.Past()
 		return made, err
 	}
 	out, err := s.takeEffect(ctx, c, m, plan)
@@ -386,6 +393,7 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	out.vitals = append(spent, out.vitals...)
 	out.guard = plan.g
+	out.ev.RulesPassed = c.warn.Past()
 	c.characterID = &plan.g.caster.ID
 	return out, nil
 }
