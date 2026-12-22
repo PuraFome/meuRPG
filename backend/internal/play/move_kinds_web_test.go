@@ -112,7 +112,9 @@ func TestAFlierPaysNothingForTheMapsRubble(t *testing.T) {
 func TestAFlierPaysForTheWebOfAHiddenCaster(t *testing.T) {
 	t.Parallel()
 	c := webFlier(t)
-	c.hide(t, "Pensantus")
+	// A player's character is never hidden: the web is the goblin's.
+	c.execSQL(t, `UPDATE spell_zones SET owner_id = $1`, c.id(t, "Goblin"))
+	c.hide(t, "Goblin")
 	opts, err := c.options(t, c.caio, "Toren")
 	if err != nil {
 		t.Fatalf("GetMoveOptions error = %v", err)

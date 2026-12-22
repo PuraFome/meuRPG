@@ -227,6 +227,8 @@ func TestMistyStepLeavesTheTurnOrderAsADismountDoes(t *testing.T) {
 		c.mustMove(t, c.master, "Ogro", 13, 7)
 		c.passTo(t, e, "Pensantus")
 		c.mustMount(t, c.ana, "Pensantus", "Ogro")
+		// The mount of an earlier turn, so that this turn's dismount is free.
+		c.execSQL(t, `UPDATE combatants SET mount_move_used = false`)
 		leave(c)
 		return labels(c.get(t, c.master))
 	}
