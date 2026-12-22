@@ -151,6 +151,24 @@ describe('the pickers lists', () => {
     expect(names).toContain('Curar Ferimentos');
   });
 
+  it.each([0, 2])(
+    "lists a patron's expanded spell as the class's own, with %i spells of any class",
+    (anyClassSpells) => {
+      const o = wizardOptions({
+        spellListClassKey: 'class:warlock',
+        maxSpellLevel: 3,
+        anyClassSpells,
+      });
+      // The cast goes away once the message has the field.
+      (o as unknown as { expandedSpellKeys: string[] }).expandedSpellKeys = ['spell:fireball'];
+      const item = spellOptions(o, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:fireball');
+      expect(item).toBeDefined();
+      expect(item?.outside ?? false).toBe(false);
+      expect(plain(item?.sub ?? '')).toContain('Do patrono');
+      expect(plain(item?.sub ?? '')).not.toContain('de outra classe');
+    },
+  );
+
   it('offers for preparing the book with the spells just copied, marked as new', () => {
     const items = preparedOptions(
       o,
