@@ -214,24 +214,29 @@ func (f *fight) initiative(ctx context.Context, all []*playv1.Combatant) error {
 	return nil
 }
 
-// breakTies keeps the order the server shows, which settles every tie.
+// breakTies keeps the order the server shows, one tie at a time: the call takes
+// only combatants with the same total and bonus.
 func (f *fight) breakTies(ctx context.Context) error {
-	var order []string
-	tied := false
+	type score struct{ total, bonus int32 }
+	var scores []score
+	groups := map[score][]string{}
 	for _, c := range f.enc.GetCombatants() {
-		order = append(order, c.GetId())
-		tied = tied || c.GetTieUnresolved()
+		if !c.GetTieUnresolved() {
+			continue
+		}
+		k := score{total: c.GetInitiative(), bonus: c.GetInitiativeBonus()}
+		if groups[k] == nil {
+			scores = append(scores, k)
+		}
+		groups[k] = append(groups[k], c.GetId())
 	}
-	if !tied {
-		return nil
+	for _, k := range scores {
+		if _, err := send(ctx, f, "SetInitiativeOrder", f.master().SetInitiativeOrder, &playv1.SetInitiativeOrderRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantIds: groups[k], IdempotencyKey: uuid.NewString(),
+		}); err != nil {
+			return err
+		}
 	}
-	res, err := send(ctx, f, "SetInitiativeOrder", f.master().SetInitiativeOrder, &playv1.SetInitiativeOrderRequest{
-		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantIds: order, IdempotencyKey: uuid.NewString(),
-	})
-	if err != nil {
-		return err
-	}
-	f.enc = res.GetEncounter()
 	return nil
 }
 

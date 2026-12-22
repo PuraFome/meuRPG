@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -184,5 +185,27 @@ func TestHitPointsComeBackWithTheRevisionOfTheVitals(t *testing.T) {
 	f.restore(t.Context())
 	if !slices.Equal(s.revisions, []int32{4}) || f.stats.HealedHP != 18 {
 		t.Errorf("revisions = %v, healed %d", s.revisions, f.stats.HealedHP)
+	}
+}
+
+func (s *server) SetInitiativeOrder(_ context.Context, r *connect.Request[playv1.SetInitiativeOrderRequest]) (*connect.Response[playv1.SetInitiativeOrderResponse], error) {
+	s.note(who(r.Header()), "SetInitiativeOrder "+strings.Join(r.Msg.GetCombatantIds(), "+"))
+	return connect.NewResponse(&playv1.SetInitiativeOrderResponse{}), nil
+}
+
+func TestEachTieIsSettledOnItsOwn(t *testing.T) {
+	tied := func(id string, total int32) *playv1.Combatant {
+		return &playv1.Combatant{Id: id, Initiative: proto.Int32(total), TieUnresolved: true}
+	}
+	s := &server{}
+	f := newFightOn(t, s)
+	f.enc = combat("", tied("a", 15), tied("b", 15), &playv1.Combatant{Id: "c", Initiative: proto.Int32(9)}, tied("d", 4), tied("e", 4))
+	if err := f.breakTies(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"master SetInitiativeOrder a+b", "master SetInitiativeOrder d+e"} {
+		if !s.did(want) {
+			t.Errorf("no %q in %v", want, s.calls)
+		}
 	}
 }
