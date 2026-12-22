@@ -6,7 +6,7 @@ import { beginAttackCombatRPC, tableForCombat, toren, torenSheet } from './comba
 import { tableForScenes } from './scene-support';
 import { createNoteRPC } from './notes-support';
 import { tableWithOpenChoices } from './choices-support';
-import { classCard, markMilestoneRPC, passClassStep, tableForLevelUp } from './levelup-support';
+import { classCard, markMilestoneRPC, passClassStep, tableForLevelUp, toren as levelUpToren } from './levelup-support';
 import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-support';
 import { spendForRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
@@ -249,6 +249,65 @@ test('o subir de nível passa no axe e nas conferências de layout no tema claro
   test.setTimeout(900_000);
   await scanLevelUpScreens(browser, 'light', 320);
 });
+
+// The level's ability step for a sheet with "Valor com item" (#1120): the row with the own score and the item's line, first
+// while the item is the higher ("Nada muda na ficha por enquanto"), then on a sheet whose own score passes it, then the
+// summary. Strength and Constitution have an item, so the longest names sit beside the item's line.
+async function scanItemScoreLevelUp(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const height = width < 768 ? 844 : 800;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: { width, height } });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: { width, height } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const row = (name: string) => p.locator('label.row').filter({ hasText: name });
+  const campaigns: string[] = [];
+  // The Human's +1 is on top of the base: an own Strength of 15, then of 18, beside an item's 19.
+  const cases = [
+    { base: 14, score: '15 → 17', sheet: 'na ficha continua 19, com o item', own: '17' },
+    { base: 17, score: '18 → 20', sheet: 'na ficha, 19 → 20', own: '20' },
+  ];
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    for (const c of cases) {
+      const table = await tableForLevelUp(m, p, `Acessibilidade valor com item ${c.base} ${Date.now()}`, {
+        build: { ...levelUpToren, level: 3, scores: { ...levelUpToren.scores, for: c.base } },
+        sheet: { itemAbilityScores: { strength: 19, constitution: 19 } },
+      });
+      campaigns.push(table.campaignId);
+      await p.goto(`/campaigns/${table.campaignId}/characters/${table.characterId}/level-up`);
+      await passClassStep(p);
+      await expect(row('Força')).toContainText('na ficha continua 19, com o item');
+      await expectScreenPasses(p, `Habilidades com um valor de item, nada escolhido, próprio ${c.own} ${where}`);
+      await row('Força').click();
+      await expect(row('Força')).toContainText(c.score);
+      await expect(row('Força')).toContainText(c.sheet);
+      await expect(p.getByRole('heading', { name: `O que muda com Força ${c.own}` })).toBeVisible();
+      const nothing = p.getByText('Nada muda na ficha por enquanto: com o item, Força continua 19.');
+      await expect(nothing).toHaveCount(c.own === '17' ? 1 : 0);
+      await expectScreenPasses(p, `Habilidades com um valor de item, Força ${c.own} ${where}`);
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      const summary = p.getByRole('region', { name: 'O que muda', exact: true });
+      await expect(summary.locator('li').filter({ hasText: 'Força' }).first()).toContainText(c.own);
+      await expectScreenPasses(p, `Resumo com um valor de item, Força ${c.own} ${where}`);
+    }
+  } finally {
+    for (const campaignId of campaigns) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 768], ['dark', 1280]] as const) {
+  test(`o passo Habilidades do nível com um valor de item passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@MR-040'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanItemScoreLevelUp(browser, scheme, width);
+  });
+}
 
 // "Trocar escolhas" with a table feature's group (#715): at a level with no ability step the one panel sits in "Escolhas"
 // (closed, a group open, half chosen, whole, then the summary); at an Ability Score Improvement level it holds the table rule's
