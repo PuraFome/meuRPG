@@ -339,7 +339,7 @@ async function scanTableSheetScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(prepare.locator('.list__count')).toContainText(/\d+ de \d+/);
     const [had, of] = ((await prepare.locator('.list__count').textContent()) ?? '').match(/\d+/g)!.map(Number);
     for (const name of ['Amizade Animal', 'Bom Fruto', 'Criar ou Destruir Água', 'Curar Ferimentos'].slice(0, of - had)) {
-      await prepare.getByRole('checkbox', { name, exact: true }).check();
+      await prepare.getByRole('checkbox', { name: new RegExp(`^${name}`) }).check();
     }
     await expectScreenPasses(page, `Subir de nível, as magias ${where}`);
     await page.getByRole('button', { name: 'Próximo' }).click();
