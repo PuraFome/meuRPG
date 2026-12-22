@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -90,7 +91,7 @@ func (s *Service) answerHeld(ctx context.Context, m authz.Membership, req answer
 // closesQuestion says the failure of a held roll's rerun ends its question. A final refusal does, in a combat too. Any other leaves a
 // combat's question: what it was for may only be hidden, and the turn's end, its window or the end of the fight closes it.
 func closesQuestion(h heldRoll, err error) bool {
-	return heldmsg.IsFinal(err) || (h.Round == nil && heldClosed(err))
+	return rpcerr.IsFinal(err) || (h.Round == nil && heldClosed(err))
 }
 
 // heldClosed says the rerun of a held roll failed because what the roll was for is closed or gone: the refusal is final, what it
@@ -98,7 +99,7 @@ func closesQuestion(h heldRoll, err error) bool {
 // (the roll's own rules, a bad answer, a database error) leaves the question to be answered again.
 func heldClosed(err error) bool {
 	ce, ok := errors.AsType[*connect.Error](err)
-	return ok && (heldmsg.IsFinal(err) || ce.Code() == connect.CodeNotFound ||
+	return ok && (rpcerr.IsFinal(err) || ce.Code() == connect.CodeNotFound ||
 		ce.Code() == connect.CodeFailedPrecondition && slices.ContainsFunc(ce.Details(), func(d *connect.ErrorDetail) bool {
 			msg, derr := d.Value()
 			return derr == nil && heldmsg.ClosedBy(msg)

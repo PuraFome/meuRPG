@@ -14,7 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -349,7 +349,7 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 // errFinal is an aborted that tells the screen to read again, about something that can never happen any more: asking again is no
 // use, so what waits for it is dropped (clientError). An aborted that a new try can pass is made without it.
 func errFinal(message string) error {
-	return heldmsg.Final(connect.NewError(connect.CodeAborted, errors.New(message)))
+	return rpcerr.Final(connect.NewError(connect.CodeAborted, errors.New(message)))
 }
 
 // clientError says an error is the caller's to fix (a refusal), not a failure of
@@ -360,7 +360,7 @@ func clientError(err error) bool {
 	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeNotFound, connect.CodePermissionDenied, connect.CodeOutOfRange, connect.CodeAlreadyExists:
 		return true
 	}
-	return heldmsg.IsFinal(err)
+	return rpcerr.IsFinal(err)
 }
 
 // tellActorVitals queues the vitals of the player characters a replayed action

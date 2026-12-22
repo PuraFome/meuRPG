@@ -1,23 +1,10 @@
 package heldmsg
 
 import (
-	"errors"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
-
-func TestFinalMarksTheRefusalAndKeepsIt(t *testing.T) {
-	t.Parallel()
-	err := errors.New("gone")
-	got := Final(err)
-	if got.Error() != err.Error() || !errors.Is(got, err) {
-		t.Errorf("Final(%v) = %v, want the same refusal", err, got)
-	}
-	if !IsFinal(got) || IsFinal(err) {
-		t.Errorf("IsFinal() = %v for the marked and %v for the plain one, want true and false", IsFinal(got), IsFinal(err))
-	}
-}
 
 func TestClosedByIsForWhatARollWasForClosing(t *testing.T) {
 	t.Parallel()

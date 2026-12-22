@@ -13,9 +13,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
-	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -276,12 +276,13 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 }
 
 // onOffer marks a refusal of an attack on an opportunity offer as one no later try can pass, so that the question of the held
-// attack ends with it (heldmsg.Final). A common attack keeps its refusal and its question: the end of the turn closes it.
+// attack ends with it (rpcerr.Final), also when the fact may change back (a dismounted rider may ride again): a new try on the
+// offer rolls a new d20. A common attack keeps its refusal and its question: the end of the turn closes it.
 func (f *attackFlow) onOffer(err error) error {
 	if f.call.offerID == "" || !clientError(err) {
 		return err
 	}
-	return heldmsg.Final(err)
+	return rpcerr.Final(err)
 }
 
 // writeAttack is what the settled d20 does: the event, the economy, the damage it opens and the offer it answers.

@@ -1,26 +1,6 @@
 package heldmsg
 
-import (
-	"errors"
-
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-)
-
-// finalRefusal marks a refusal no later try can pass. It adds nothing to the message and unwraps to the refusal, so the wire reads
-// as without it.
-type finalRefusal struct{ error }
-
-// Unwrap is the refusal the mark is on.
-func (f finalRefusal) Unwrap() error { return f.error }
-
-// Final marks a refusal as one no later try can pass: what waits for it is dropped.
-func Final(refusal error) error { return finalRefusal{refusal} }
-
-// IsFinal says the refusal is marked by Final.
-func IsFinal(err error) bool {
-	_, final := errors.AsType[finalRefusal](err)
-	return final
-}
+import playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 
 // ClosedBy says the detail of a refusal tells that what a held roll was for is closed: the session ended, the scene is not open,
 // the group check closed or the puzzle solved.

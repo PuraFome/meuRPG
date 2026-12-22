@@ -499,6 +499,9 @@ func TestClientErrorTellsARefusalThatDropsFromATryAgain(t *testing.T) {
 		{"a stale turn", errStaleTurnPart(), false},
 		{"the offer is gone", errOfferGone(), true},
 		{"the roll's mode changed", modeChanged, true},
+		{"the combat keeps changing, through the service", (&Service{}).dbError(t.Context(), "replay", connect.NewError(connect.CodeAborted, errors.New("the combat keeps changing: try again"))), false},
+		{"the offer is gone, through the service", (&Service{}).dbError(t.Context(), "replay", errOfferGone()), true},
+		{"the roll's mode changed, through the service", (&Service{}).dbError(t.Context(), "replay", modeChanged), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
