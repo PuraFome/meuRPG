@@ -410,9 +410,6 @@ func dismissCombatant(ctx context.Context, c *combatTx, rest []playdb.Combatant,
 	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
 		return err
 	}
-	if err := forgetHoldsOfOffersMade(ctx, combatGate(c), who.EncounterID, "", who.ID); err != nil {
-		return err
-	}
 	return unseatRider(ctx, c, rest, who)
 }
 

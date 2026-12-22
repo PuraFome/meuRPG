@@ -102,17 +102,6 @@ func TestAnyAttackReadsTheKeptRequestsUntilOneMatches(t *testing.T) {
 	}
 }
 
-func TestOnAnyOfferIsTheAttackOfOneOfTheOffers(t *testing.T) {
-	t.Parallel()
-	b, err := proto.Marshal(&playv1.RollAttackRequest{OpportunityOfferId: "b"})
-	if err != nil {
-		t.Fatalf("Marshal() error = %v", err)
-	}
-	if !OnAnyOffer(b, []string{"a", "b"}) || OnAnyOffer(b, []string{"a"}) || OnAnyOffer(b, nil) || OnAnyOffer([]byte{0xff}, []string{"b"}) {
-		t.Error("OnAnyOffer() matched the wrong offers")
-	}
-}
-
 func TestOutsideAnswersPutTheResponseInItsArm(t *testing.T) {
 	t.Parallel()
 	out := &playv1.RollGroupCheckResponse{}

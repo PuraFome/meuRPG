@@ -7,13 +7,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The one way to drop a held roll. A spend of the Inspiration deletes the character's row and the hold remembers it
@@ -152,9 +155,6 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
-	if err := forgetHoldsOfOffersMade(ctx, combatGate(c), who.EncounterID, "", who.ID); err != nil {
-		return err
-	}
 	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}
@@ -175,18 +175,20 @@ func forgetHold(ctx context.Context, env gateEnv, id string) error {
 	return nil
 }
 
-// forgetHoldsOfWindow drops the question kept for a window that closed (heldmsg.ForgetsOn), giving back the Inspiration it spent
-// when it was not answered. A hold has no column that names its window: the request it stores does (heldmsg.Names), and a reactor can
-// have two windows of one kind open, so only the holds whose request names this window go.
-func forgetHoldsOfWindow(ctx context.Context, env gateEnv, encounterID string, w playdb.ReactionWindow) error {
-	holds, err := env.q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
-	if err != nil {
-		return fmt.Errorf("list the held rolls: %w", err)
+// pruneQuestions forgets every open question of the combat that waits for nothing any more (heldmsg.Waits), giving back the
+// Inspiration it spent. It runs with every change of a combat, so whatever ends what a question waits for ends the question.
+func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
+	open, cs, err := questionsOf(ctx, c)
+	if err != nil || len(open) == 0 {
+		return err
 	}
-	closing := heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: windowTriggerOf(w).Contest}
-	for _, h := range holds {
-		if heldmsg.Names(h.Kind, h.Request, closing) {
-			if err := forgetHold(ctx, env, h.ID); err != nil {
+	scene, err := s.sceneOf(ctx, c, cs, open)
+	if err != nil {
+		return err
+	}
+	for _, h := range open {
+		if waits, _ := heldmsg.Waits(h.Kind, h.Request, deref(h.CombatantID), scene); !waits {
+			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err
 			}
 		}
@@ -194,37 +196,61 @@ func forgetHoldsOfWindow(ctx context.Context, env gateEnv, encounterID string, w
 	return nil
 }
 
-// forgetHoldsOfOffer drops the question kept for the attack of opportunity offers that are over with no attack (nobody can answer
-// them, their move is undone or their mover left), giving back the Inspiration it spent.
-func forgetHoldsOfOffer(ctx context.Context, env gateEnv, encounterID string, offerIDs ...string) error {
-	holds, err := env.q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
-	if err != nil {
-		return fmt.Errorf("list the held rolls: %w", err)
+// questionsOf lists the open questions of the combat c.enc, with its combatants when there is one: the rolls held in it, and the
+// initiative of its players' characters, whose hold names no combat.
+func questionsOf(ctx context.Context, c *combatTx) ([]playdb.InspirationHold, []playdb.Combatant, error) {
+	if c.enc.ID == "" {
+		return nil, nil, nil
 	}
-	for _, h := range holds {
-		if heldKind(h.Kind) == heldWeaponAttack && heldmsg.OnAnyOffer(h.Request, offerIDs) {
-			if err := forgetHold(ctx, env, h.ID); err != nil {
-				return err
-			}
+	open, err := c.q.ListOpenInspirationHoldsOfCampaign(ctx, c.session.CampaignID)
+	if err != nil || len(open) == 0 {
+		if err != nil {
+			return nil, nil, fmt.Errorf("list the held rolls: %w", err)
 		}
+		return nil, nil, nil
 	}
-	return nil
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	return slices.DeleteFunc(open, func(h playdb.InspirationHold) bool {
+		if h.EncounterID != nil {
+			return *h.EncounterID != c.enc.ID
+		}
+		return heldKind(h.Kind) != heldInitiative ||
+			!slices.ContainsFunc(cs, func(x playdb.Combatant) bool { return x.Kind == kindPlayer && x.CharacterID == h.CharacterID })
+	}), cs, nil
 }
 
-// forgetHoldsOfOffersMade drops the questions of the attacks on the pending offers of a move (moveID) or of a mover (moverID), before
-// the undo of the move or the mover's leaving the combat takes the offers away. The id that is not asked is empty.
-func forgetHoldsOfOffersMade(ctx context.Context, env gateEnv, encounterID, moveID, moverID string) error {
-	pending, err := env.q.ListPendingOpportunityOffers(ctx, encounterID)
+// sceneOf is the combat as the questions read it. The hit points are read of the rollers alone.
+func (s *Service) sceneOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, open []playdb.InspirationHold) (heldmsg.Scene, error) {
+	scene := heldmsg.Scene{Status: c.enc.Status, Fighters: map[string]heldmsg.Fighter{}}
+	offers, err := c.q.ListPendingOpportunityOffers(ctx, c.enc.ID)
 	if err != nil {
-		return fmt.Errorf("list the opportunity offers: %w", err)
+		return scene, fmt.Errorf("list the opportunity offers: %w", err)
 	}
-	var offers []string
-	for _, o := range pending {
-		if o.MoveID == moveID || o.MoverID == moverID {
-			offers = append(offers, o.ID)
+	for _, o := range offers {
+		scene.Offers = append(scene.Offers, o.ID)
+	}
+	windows, err := openWindowsOf(ctx, c)
+	if err != nil {
+		return scene, err
+	}
+	for _, w := range windows {
+		t := windowTriggerOf(w)
+		scene.Windows = append(scene.Windows, heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: t.Contest, Key: t.Key})
+	}
+	for _, x := range cs {
+		f := heldmsg.Fighter{Defeated: x.Defeated, InTurn: inTurn(c.enc, x), CannotAct: cannotActCode(x) != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED}
+		if slices.ContainsFunc(open, func(h playdb.InspirationHold) bool { return deref(h.CombatantID) == x.ID }) {
+			if f.Down, err = s.isDown(ctx, c.tx, c.session.CampaignID, x); err != nil {
+				return scene, err
+			}
+			f.Dying = f.Down && x.DeathSuccesses < combat.DeathSaveGoal && x.DeathFailures < combat.DeathSaveGoal
 		}
+		scene.Fighters[x.ID] = f
 	}
-	return forgetHoldsOfOffer(ctx, env, encounterID, offers...)
+	return scene, nil
 }
 
 // forgetStaleHoldsOf drops the held rolls of a roller that went stale (heldRoll.stale), giving back what the unanswered ones spent. The

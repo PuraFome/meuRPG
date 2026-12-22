@@ -269,7 +269,7 @@ func (s *Service) passReadiedTx(ctx context.Context, c *combatTx, m authz.Member
 	c.characterID = &reactor.CharacterID
 	ev := readiedRowEvent(row, reactor, c.enc.Round)
 	ev.Readied.Window, ev.Readied.Ended = w.ID, readiedIgnored
-	if row.Kind == readiedSpell { // a spell let pass is lost, with its slot (settleReadiedSpells ends its concentration)
+	if row.Kind == readiedSpell { // a spell let pass is lost, with its slot (settleReadiedSpellsOf ends its concentration)
 		lost := readiedRowEvent(row, reactor, c.enc.Round)
 		lost.Readied.Window, lost.Readied.Ended = w.ID, readiedIgnored
 		if ev.Readied.Line, err = insertEventID(ctx, c, eventReadiedLost, &c.actorUserID, nil, lost); err != nil {

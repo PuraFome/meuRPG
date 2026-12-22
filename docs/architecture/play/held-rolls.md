@@ -126,7 +126,7 @@ In a combat (the hold has a `round`) a `not_found` that is not final keeps it, s
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
 
 A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
-A kept question is answered again. In a combat it also ends with the close of the reaction window it is kept for, with the master's end of the turn when it has no window (below) or with the end of the combat.
+A kept question is answered again. In a combat it also ends as soon as it waits for nothing any more (below), or with the master's end of the turn.
 
 ### The end of the turn
 
@@ -146,7 +146,7 @@ The master can always answer that question himself (after the player's first 10 
 ### One way to drop a hold
 
 Every delete of `inspiration_holds` goes through `hold_forget.go`: `forgetHoldsOf` (a combatant's holds and the character's holds outside a combat, both refunded), `deleteCombatant` (forgets a combatant's holds, then deletes the combatant: the one function that calls `DeleteCombatant`), `forgetHold` (the gate forgetting a stale one) and `forgetOrphanHolds` (the sweep of a die that ran out). A hold that spent the master's Inspiration (`favor_spent`) and has no answer gives it back before the row is gone ([favor](favor.md#the-spend)); an answered one gives nothing.
-The paths: the gate (`gateOpen`), `RemoveCombatant`, `dropCombatants` (the non-dismiss branch), the end of a combat and the leaving of a character (`dieToCharacters`, for every combatant of a character whether it holds a die or not), the move of a character into a combat, and `dieAdvance`.
+In a combat, whatever ends what a question waits for ends the question: every change of a combat runs `pruneQuestions`, and a change made outside the combat's own write (a correction of vitals, a creature sent away from the sheet) ends with the same settling. What each kind of roll waits for is `heldmsg.Waits`; a kind it does not know fails its test.
 Nothing relies on the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
 `byKey` finds a hold by the campaign, the key and the roller (its character or its combatant), so the members of a group check, which send one key, never read each other's holds.
 

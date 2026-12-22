@@ -176,7 +176,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	}
 	if run.touched != nil {
 		run.visionMap = conv.OrZero(run.touched.MapID)
-		if run.zonesEnded, err = s.followCorrectionInCombat(ctx, tx, h, q, session, call, *run.touched, before, adjusted); err != nil {
+		if run.zonesEnded, err = s.followCorrectionInCombat(ctx, tx, h, q, session, call, run.touched, before, adjusted); err != nil {
 			return err
 		}
 	}
@@ -316,66 +316,50 @@ func (s *Service) touchCombatOf(ctx context.Context, q *playdb.Queries, sessionI
 // concentrating with no save (SRD 5.1, "Duration"), the same end a damage to 0 has. The end is
 // the damage's own (stopConcentrating), so the spell's effects, its creatures and the log line
 // follow; no pending damage is behind it.
-func (s *Service) endConcentrationOfDownCharacter(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
+func (s *Service) endConcentrationOfDownCharacter(ctx context.Context, c *combatTx, characterID string, adjusted *playv1.CharacterVitals) error {
 	if adjusted.GetHitPointsCurrent() > 0 {
-		return false, nil
-	}
-	cs, err := q.ListCombatants(ctx, enc.ID)
-	if err != nil {
-		return false, fmt.Errorf("list the combatants: %w", err)
-	}
-	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool {
-		return c.Kind == kindPlayer && c.CharacterID == call.charText && c.ConcentrationSpell != nil
-	})
-	if i < 0 {
-		return false, nil
-	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true, hints: h})
-	if err != nil {
-		return false, err
-	}
-	if err := s.endConcentrationAtZero(ctx, c, cs[i], ""); err != nil {
-		return false, err
-	}
-	broke, err := settleReadiedSpells(ctx, c) // a correction is no combat change: its held spell breaks here
-	if err != nil {
-		return false, err
-	}
-	if broke { // and its READIED window, if open, closes now (readiedGone)
-		if err := s.settleReactions(ctx, c); err != nil {
-			return false, err
-		}
-	}
-	return c.zonesMoved, nil // the fog is told after the commit (publishAdjusted)
-}
-
-// followCorrectionInCombat is what a correction leaves in the combat the character is in: the
-// concentration of one set to 0 hit points, and the states that ended.
-func (s *Service) followCorrectionInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, before, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
-	if zonesEnded, err = s.endConcentrationOfDownCharacter(ctx, tx, h, q, session, call, enc, adjusted); err != nil {
-		return false, err
-	}
-	return zonesEnded, s.followCorrectionStates(ctx, tx, h, q, session, call, enc, before, adjusted)
-}
-
-// followCorrectionStates is what a correction that ended states leaves in the combat of the
-// character: the combatant is refreshed and each state has its line, with the master's
-// reason for the ones he named and the incapacitated one for the rest (the hit points at 0).
-func (s *Service) followCorrectionStates(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc playdb.Encounter, before, adjusted *playv1.CharacterVitals) error {
-	ended := endedBetween(before, adjusted)
-	if len(ended) == 0 {
 		return nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true, hints: h})
+	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
 	}
-	return s.followEndedStates(ctx, c, call.charText, ended, func(key string) string {
+	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool {
+		return c.Kind == kindPlayer && c.CharacterID == characterID && c.ConcentrationSpell != nil
+	})
+	if i < 0 {
+		return nil
+	}
+	return s.endConcentrationAtZero(ctx, c, cs[i], "")
+}
+
+// followCorrectionInCombat is what a correction leaves in the combat the character is in: the
+// concentration a character at 0 hit points loses, the line of each state that ended (with the
+// master's reason for the ones he named and the incapacitated one for the rest), and then what
+// every change of a combat settles (the offers, the questions and the windows nobody can take
+// any more). enc becomes the row as it is left. It says whether a cloud went away (MR-036).
+func (s *Service) followCorrectionInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc *playdb.Encounter, before, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true, hints: h})
+	if err != nil {
+		return false, err
+	}
+	if err := s.endConcentrationOfDownCharacter(ctx, c, call.charText, adjusted); err != nil {
+		return false, err
+	}
+	if err := s.followEndedStates(ctx, c, call.charText, endedBetween(before, adjusted), func(key string) string {
 		if slices.Contains(call.msg.GetEndStates(), key) {
 			return stateEndMaster
 		}
 		return stateEndIncapacitated
-	})
+	}); err != nil {
+		return false, err
+	}
+	if err := s.settleChange(ctx, c); err != nil {
+		return false, err
+	}
+	s.tellChange(h, call.m.CampaignID, c)
+	*enc = c.enc
+	return c.zonesMoved, nil // the fog is told after the commit (publishAdjusted)
 }
 
 // vitalsNumbers are the numbers a session event keeps about a character's

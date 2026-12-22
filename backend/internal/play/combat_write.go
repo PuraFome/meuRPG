@@ -673,6 +673,10 @@ func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
 	if err := s.pruneOffers(ctx, c); err != nil {
 		return err
 	}
+	// The questions that wait for nothing any more end, with what they spent given back.
+	if err := s.pruneQuestions(ctx, c); err != nil {
+		return err
+	}
 	// A grapple ends when its grappler is incapacitated or the grappled creature leaves its reach.
 	if err := s.pruneHolds(ctx, c); err != nil {
 		return err

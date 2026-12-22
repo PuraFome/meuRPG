@@ -206,7 +206,7 @@ func (s *Service) mustNotWaitForReadiedOffers(ctx context.Context, c *combatTx) 
 // change: the mover is defeated, or the reactor is gone, defeated, down,
 // incapacitated or has no reaction left (spent on another offer, or on anything).
 // A mover is never held by an offer nobody can answer. The question of its attack goes
-// with it; an attack held for a window stays, and its replay drops it. (A mover or a reactor
+// with it (pruneQuestions); an attack held for a window stays, and its replay drops it. (A mover or a reactor
 // that left the combat takes its offers with it: the foreign keys cascade.)
 func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 	if c.enc.ID == "" {
@@ -234,9 +234,6 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		}
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
-		}
-		if err := forgetHoldsOfOffer(ctx, combatGate(c), c.enc.ID, o.ID); err != nil {
-			return err
 		}
 	}
 	return nil

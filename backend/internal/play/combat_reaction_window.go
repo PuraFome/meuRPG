@@ -15,7 +15,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/autopass"
-	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -240,11 +239,6 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	}
 	if err != nil {
 		return w, fmt.Errorf("close a reaction window: %w", err)
-	}
-	if forget, _ := heldmsg.ForgetsOn(status); forget {
-		if err := forgetHoldsOfWindow(ctx, combatGate(c), c.enc.ID, w); err != nil {
-			return w, fmt.Errorf("forget the question kept for a closed window: %w", err)
-		}
 	}
 	c.reactionNotes = append(c.reactionNotes, reactionNote{window: closed, byItself: status == windowClosed, reason: reason, spentOn: spentOn})
 	return closed, nil
@@ -496,6 +490,10 @@ func (s *Service) settleOnce(ctx context.Context, c *combatTx) (bool, error) {
 	}
 	changed, err := s.closeInvalidWindows(ctx, c, &st)
 	if err != nil {
+		return false, err
+	}
+	// Before a held action goes on, whose replay may ask a question of its own.
+	if err := s.pruneQuestions(ctx, c); err != nil {
 		return false, err
 	}
 	open, err := openWindowsOf(ctx, c)
