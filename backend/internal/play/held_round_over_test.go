@@ -103,3 +103,59 @@ func (q roundOverRoll) run(t *testing.T, spend bool) {
 		t.Errorf("Inspiration rows = %d, want %d: given back once, then spent only by a roll that asks for it", f.rows(t), want)
 	}
 }
+
+// A weapon attack made as a reaction off the character's turn, with no offer, waits for its question the same way: the master's end of turn
+// turns the round over it, and the character's next attack drops the old question and gives the Inspiration back once.
+func TestAWeaponAttacksQuestionOfAnEarlierRoundGoesWithTheNextAttack(t *testing.T) {
+	t.Parallel()
+	for _, q := range roundOverRolls {
+		for _, spend := range []bool{false, true} {
+			t.Run(q.name+map[bool]string{false: ", the next attack plain", true: ", the next attack spending it"}[spend], func(t *testing.T) {
+				t.Parallel()
+				q.runWeapon(t, spend)
+			})
+		}
+	}
+}
+
+// swing is Toren's battleaxe at the Goblin with the d20 faces rolled in the app.
+func (f *favorFight) swing(t *testing.T, asReaction, spend bool, faces ...int) *playv1.RollAttackResponse {
+	t.Helper()
+	f.h.roller.queue(faces...)
+	res, err := f.attackAs(t, f.caio, f.e, "Toren", battleaxe, "Goblin", func(r *playv1.RollAttackRequest) { inAppRoll(r); r.SpendFavor = spend }, asReaction)
+	if err != nil {
+		t.Fatalf("RollAttack(spend %v) error = %v", spend, err)
+	}
+	return res
+}
+
+func (q roundOverRoll) runWeapon(t *testing.T, spend bool) {
+	t.Helper()
+	f := newHalflingFavorFight(t)
+	f.mustEndTurn(t, f.master, f.e) // Toren is off his turn
+	if q.die {
+		f.giveCombatantDie(t, "Toren", f.e)
+	}
+	f.give(t, f.toren)
+	old := f.swing(t, true, true, q.ones...).GetHeldRollOffer().GetHoldId()
+	if old == "" || f.favorHolds(t) {
+		t.Fatalf("the attack asked %q (Inspiration there %v), want a question with the Inspiration spent", old, f.favorHolds(t))
+	}
+	f.turnRoundTo(t, "Toren")
+	if !f.holdExists(t, old) {
+		t.Fatalf("the hold %s went with the turns: the test does not reach the next attack", old)
+	}
+
+	faces := q.plain
+	if spend {
+		faces = q.spent
+	}
+	f.swing(t, false, spend, faces...)
+
+	if f.holdExists(t, old) {
+		t.Errorf("the hold %s of the earlier round is still there", old)
+	}
+	if want := map[bool]int{false: 1, true: 0}[spend]; f.rows(t) != want {
+		t.Errorf("Inspiration rows = %d, want %d: given back once, then spent only by a roll that asks for it", f.rows(t), want)
+	}
+}
