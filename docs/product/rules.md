@@ -568,7 +568,7 @@ The master sees everything.
 **Combatants and the log.**
 
 - A hidden NPC does not come at all: not in the order, not on the map, and its turn shows as "Vez do mestre".
-- The combat log omits any line involving a hidden combatant, an NPC's dice and its hit points.
+- The combat log omits any line involving a hidden combatant, an NPC's dice and its hit points. A reaction's line follows this rule whichever side of the reaction is hidden: the reactor's own player keeps it, without the other's name. A hidden reactor that counters a player's spell leaves a line that names nobody, and Cutting Words on the roll of a creature hidden since leaves one that names only the bard.
 - A creature's resistances, vulnerabilities and immunities (the nonmagical ones too, listed as "Resistência a perfurante de ataque não mágico" or "... de ataque não mágico nem prateado") are the master's. The damage a player reads on an NPC is the damage as rolled, so neither a halved total nor a missing line tells what the target resists.
 - The same holds for damage on a character after the master applies it (a spell's, a creature action's or a rider's): the target's owner and the master read the amount taken, every other player reads the amount as rolled, so the line never tells what the target resists.
 - The player's screen lists only the reasons for advantage or disadvantage it can see. Divine Smite's extra die against an undead or fiend appears as "+1d8" with no reason.

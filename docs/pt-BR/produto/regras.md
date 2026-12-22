@@ -568,7 +568,7 @@ O mestre vê tudo.
 **Combatentes e o registro.**
 
 - Um NPC escondido não vem de jeito nenhum: nem na ordem, nem no mapa, e o turno dele aparece como "Vez do mestre".
-- O registro do combate omite toda linha que envolva um combatente escondido, os dados de um NPC e os PV dele.
+- O registro do combate omite toda linha que envolva um combatente escondido, os dados de um NPC e os PV dele. A linha de uma reação segue a mesma regra, seja qual for o lado escondido: o jogador de quem reagiu a mantém, sem o nome do outro. Quem reage escondido e anula a magia de um jogador deixa uma linha que não nomeia ninguém, e as Palavras de Interrupção na jogada de uma criatura escondida desde então deixam uma que nomeia só o bardo.
 - As resistências, vulnerabilidades e imunidades de uma criatura (inclusive as a ataques não mágicos, listadas como "Resistência a perfurante de ataque não mágico" ou "... de ataque não mágico nem prateado") são do mestre. O dano que um jogador lê num NPC é o dano como rolado, então nem um total reduzido à metade nem uma linha faltando diz a que o alvo resiste.
 - O mesmo vale para o dano num personagem depois que o mestre o aplica (de magia, de ação de criatura ou de efeito): o dono do alvo e o mestre leem o valor sofrido, os demais jogadores leem o valor como rolado, então a linha nunca diz a que o alvo resiste.
 - A tela do jogador lista só os motivos de vantagem ou desvantagem que ele pode ver. O dado extra da Destruição Divina contra um morto-vivo ou ínfero aparece como "+1d8" sem motivo.

@@ -236,7 +236,7 @@ func (s *Service) concentrationAnswer(ctx context.Context, m authz.Membership, r
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
 		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret)
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret && !run.made.AttackerHidden)
 	})
 	if err != nil {
 		return nil, err
@@ -344,7 +344,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: master, Used: true}, ""); err != nil {
 		return nil, err
 	}
-	if err := touch(ctx, c); err != nil {
+	if err := errors.Join(touch(ctx, c), keepOtherSide(ctx, c, w, &ev)); err != nil {
 		return nil, err
 	}
 	c.characterID = &reactor.CharacterID

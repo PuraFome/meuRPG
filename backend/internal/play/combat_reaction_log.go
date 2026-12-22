@@ -27,9 +27,10 @@ func (e *logEntry) reactionEntry(ctx context.Context, v combatViewer, byID map[s
 	if text == "" {
 		return nil, false
 	}
-	// On a fogged map the line is for who saw it happen, also when it names nobody; a reactor's own
-	// player always has their line.
-	if !v.master && !e.ev.seenByViewer(v) && !v.owns(byID[e.ev.Actor]) {
+	// A player gets no line whose other side is hidden, then or now (RN-10; Cutting Words names the bard alone, so it stays), nor,
+	// on a fogged map, one they did not see happen, even one that names nobody; a reactor's own player always has their line.
+	otherHidden := (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && e.ev.Reaction.Kind != string(reaction.CuttingWords)
+	if !v.master && (otherHidden || !e.ev.seenByViewer(v)) && !v.owns(byID[e.ev.Actor]) {
 		return nil, false
 	}
 	actor := byID[e.ev.Actor]
@@ -45,7 +46,7 @@ func (e *logEntry) reactionEntry(ctx context.Context, v combatViewer, byID map[s
 	if v.master {
 		// The players' line, if they get one: a line they do not get is marked.
 		playersText, _ := e.reactionLine(ctx, combatViewer{}, byID, names)
-		out.Hidden = playersText == ""
+		out.Hidden = playersText == "" || otherHidden
 		out.Undoable = false
 	}
 	return out, true
@@ -113,7 +114,7 @@ func (e *logEntry) reactionFacts(ctx context.Context, re *reactionEvent, v comba
 		// hid, now or when it happened, is not (RN-10).
 		seesReactor: v.master || (!reactor.Hidden && !e.ev.Secret) || v.owns(reactor),
 		// The other combatant of the line (the caster, the attacker, the aggressor) the same.
-		seesOther: v.master || (other.ID != "" && !other.Hidden),
+		seesOther: v.master || (other.ID != "" && !other.Hidden && !e.ev.AttackerHidden),
 		who:       reactor.Label,
 	}
 	if reactor.ID == "" {
@@ -446,19 +447,5 @@ func fallText(re *reactionEvent, byID map[string]playdb.Combatant, v combatViewe
 	case 1:
 		return labels[0] + " não sofre dano de queda"
 	}
-	return joinLabels(labels) + " não sofrem dano de queda"
-}
-
-func joinLabels(l []string) string {
-	if len(l) == 1 {
-		return l[0]
-	}
-	out := ""
-	for i, x := range l[:len(l)-1] {
-		if i > 0 {
-			out += ", "
-		}
-		out += x
-	}
-	return out + " e " + l[len(l)-1]
+	return joinAnd(labels) + " não sofrem dano de queda"
 }

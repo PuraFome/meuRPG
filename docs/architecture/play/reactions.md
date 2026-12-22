@@ -343,6 +343,7 @@ The automatic Parry opens no wait: a hit it does not turn reads as a hit on a cr
 The app does not hide that timing.
 A legendary spend, attack or move is refused while a window or hold is open (`REACTION_PENDING`), as every other action of the table is.
 The Counterspell prompt carries no spell name or level; a Cutting Words prompt to a bard has no total; the numbers of the trigger (`ReactionTrigger`) are the master's.
+A line of the log whose other side (`AttackerHidden`, or the target now) is hidden is the reactor's own player's and the master's (`reactionEntry`); `AnswerReaction` keeps the flag with the event (`keepOtherSide`).
 `reaction_window_opened` and `reaction_window_closed` go only to the reactor and the master.
 The table rule "Reações dos inimigos" (`enemy_reactions`) defaults to opening a window only for an enemy that can react; "Sempre" opens the master's check on every one.
 A two-step answer (Hellish Rebuke against an NPC, Deflect Missiles' throw back) keeps who made the reactor's decision in `windowTrigger.ByMaster`: the master rolling the NPC aggressor's save is not "respondido pelo mestre" for a reaction the player chose.
