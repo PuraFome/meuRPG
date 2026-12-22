@@ -413,8 +413,9 @@ func takeOutOfTheTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, w
 // failuresWhileDown adds the death save failures a damage causes to a character
 // at 0 hit points (RN-03): one, two for a critical hit. A stable character that
 // takes damage starts over (the SRD: it must make death saves again), so its
-// both counts reset first. It returns the state before and after, and the
-// failures added; nothing changes for a damage of 0.
+// both counts reset first. amount is what got through the temporary hit points.
+// It returns the state before and after, and the failures added; nothing
+// changes when nothing got through.
 func (s *Service) failuresWhileDown(ctx context.Context, c *combatTx, target playdb.Combatant, critical bool, amount int32) (before, after *deathState, added int32, err error) {
 	before = deathOf(target)
 	if amount <= 0 {

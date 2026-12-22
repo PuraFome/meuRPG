@@ -281,16 +281,25 @@ func (f *applyDamageFlow) drain(ctx context.Context) error {
 	return err
 }
 
-// landDown is RN-03: a damage at 0 hit points is a death save failure (two for a critical hit), and the hit
-// points stay at 0.
+// landDown is RN-03: at 0 hit points the temporary hit points take the damage first, what gets through them is
+// a death save failure (two for a critical hit), and the hit points stay at 0.
 func (f *applyDamageFlow) landDown(ctx context.Context) error {
-	before, after, added, err := f.s.failuresWhileDown(ctx, f.c, f.target, f.p.Critical, f.amount)
+	dmg := combat.ApplyDamage(0, int(f.now.GetHitPointsTemporary()), int(f.amount))
+	before, after := f.now, f.now
+	if dmg.Absorbed > 0 {
+		temp := clamp32(dmg.TempHP, 0, math.MaxInt32)
+		var err error
+		if before, after, err = f.s.vitalsOf(ctx, f.c, f.target.CharacterID, &playv1.AdjustCharacterVitalsRequest{HitPointsTemporary: &temp}); err != nil {
+			return err
+		}
+		f.out.vitals = after
+	}
+	deathBefore, death, added, err := f.s.failuresWhileDown(ctx, f.c, f.target, f.p.Critical, clamp32(dmg.Excess, 0, math.MaxInt32))
 	if err != nil {
 		return err
 	}
-	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = before, after, added, f.c.rules.DeathSavesHidden
-	f.made.Before = new(hpStateOf(f.now))
-	f.made.After = f.made.Before
+	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = deathBefore, death, added, f.c.rules.DeathSavesHidden
+	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
 	return nil
 }
 

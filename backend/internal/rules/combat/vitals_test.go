@@ -24,3 +24,16 @@ func TestApplyTempHP(t *testing.T) {
 		}
 	}
 }
+
+// At 0 hit points the temporary hit points still take the damage first: what is left over is the Excess.
+func TestApplyDamageAtZeroLeavesWhatGetsThroughAsExcess(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ temp, amount, absorbed, left, excess int }{
+		{5, 3, 3, 2, 0}, {5, 5, 5, 0, 0}, {5, 8, 5, 0, 3}, {0, 4, 0, 0, 4}, {5, 0, 0, 5, 0},
+	} {
+		r := ApplyDamage(0, c.temp, c.amount)
+		if r.Absorbed != c.absorbed || r.TempHP != c.left || r.Excess != c.excess || r.HP != 0 || r.FellToZero {
+			t.Errorf("ApplyDamage(0, %d, %d) = %+v", c.temp, c.amount, r)
+		}
+	}
+}
