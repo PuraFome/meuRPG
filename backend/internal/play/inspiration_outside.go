@@ -483,8 +483,12 @@ func (s *Service) dieToCombat(ctx context.Context, c *combatTx, all, added []pla
 	return nil
 }
 
-// carryDieIn moves the die of one character onto its combatant, when it holds one.
+// carryDieIn moves the die of one character onto its combatant, when it holds one. The questions of the character's rolls end first,
+// die or no die: the combat asks new rolls of it (a Lucky question waits for no die).
 func (s *Service) carryDieIn(ctx context.Context, c *combatTx, all []playdb.Combatant, a playdb.Combatant) error {
+	if err := forgetHoldsOf(ctx, c.q, holdOwnerOfCombatant(a)); err != nil {
+		return fmt.Errorf("forget the held rolls: %w", err)
+	}
 	row, err := c.q.GetCharacterInspiration(ctx, playdb.GetCharacterInspirationParams{CharacterID: a.CharacterID, CampaignID: c.session.CampaignID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -500,9 +504,6 @@ func (s *Service) carryDieIn(ctx context.Context, c *combatTx, all []playdb.Comb
 	}
 	if _, err := c.q.DeleteCharacterInspiration(ctx, a.CharacterID); err != nil {
 		return fmt.Errorf("take the die off the character: %w", err)
-	}
-	if err := forgetHoldsOf(ctx, c.q, holdOwnerOfCombatant(a)); err != nil {
-		return fmt.Errorf("forget the held rolls: %w", err)
 	}
 	return nil
 }
