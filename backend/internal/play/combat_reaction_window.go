@@ -582,7 +582,10 @@ func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st *sett
 func (s *Service) closeInvalidWindow(ctx context.Context, c *combatTx, st *settleState, w playdb.ReactionWindow, f reaction.Facts, reason reaction.Reason) error {
 	if reaction.KeepsFirstStep(reaction.Kind(w.Kind), f) {
 		ev, err := s.keepMissile(ctx, c, w, st.byID[*w.ReactorID], windowTriggerOf(w).ByMaster)
-		st.kept = append(st.kept, ev)
+		if st.kept = append(st.kept, ev); err == nil {
+			n := &c.reactionNotes[len(c.reactionNotes)-1]
+			n.byItself, n.reason = true, reason // the server closed it, so the reactor's player reads why the prompt went
+		}
 		return err
 	}
 	if _, err := s.closeWindow(ctx, c, w, windowClosed, reason, windowOutcome{}, c.lastAnswered); err != nil {
