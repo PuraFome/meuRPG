@@ -1949,6 +1949,53 @@ describe('LevelUpPage', () => {
     });
   });
 
+  describe('a class group in the ability step, beside the table rule’s (lu-04, card 8)', () => {
+    const named = (key: string, namePt: string) => ({ key, namePt });
+
+    it('holds "Habilidades" while its swap is half chosen', async () => {
+      const f = await setup(
+        wizardOptions({
+          preparedMaxAfter: 3,
+          swapGroups: [
+            {
+              group: 'cantrip',
+              namePt: 'Truque',
+              picks: [named('spell:fire-bolt', 'Raio de Fogo')],
+              pool: [named('spell:light', 'Luz')],
+            },
+          ],
+          knownSpellSwap: {
+            group: 'known_spell',
+            namePt: 'Magia conhecida',
+            picks: [named('spell:magic-missile', 'Mísseis Mágicos')],
+            pool: [named('spell:mirror-image', 'Reflexos')],
+          },
+        }),
+      );
+      await click(f, pickRow(f, 'Inteligência').querySelector('input'));
+      const panel = el(f).querySelector('app-abilities-step app-swap-picker')!;
+      expect(Array.from(panel.querySelectorAll('.opt')).map((o) => o.textContent!.trim())).toEqual([
+        'Não trocar',
+        'Truque',
+        'Magia conhecida',
+      ]);
+      const group = Array.from(panel.querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Magia conhecida'),
+      )!;
+      await click(f, group.querySelector('input'));
+      await click(f, panel.querySelector('#pick-swap-from .row__input'));
+
+      expect(el(f).querySelector('#foot-reason')?.textContent).toContain(
+        'Falta escolher o que trocar em Magia conhecida.',
+      );
+      await click(f, button(f, 'Próximo'));
+      expect(text(f)).toContain('Passo 2 de 5 · Habilidades');
+      await click(f, panel.querySelector('#pick-swap-to .row__input'));
+      await click(f, button(f, 'Próximo'));
+      expect(text(f)).toContain('Passo 3 de 5 · Vida');
+    });
+  });
+
   describe('an invocation swap beside the Pact Boon (#1241)', () => {
     const options = () =>
       fighterOptions({
