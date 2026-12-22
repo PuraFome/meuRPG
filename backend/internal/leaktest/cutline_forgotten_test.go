@@ -56,15 +56,23 @@ func TestTheDropOfACutQuestionReachesNoPlayer(t *testing.T) {
 	ct.checkStreamsOf(t, watchers)
 }
 
-// The drop moves no number a player reads: the end of the turn that drops the question moves each player's revision, and
-// the revisions of the hints they hear, exactly as much as the same end of turn at a table where no question waits.
-func TestTheDropOfACutQuestionMovesNoPlayersNumber(t *testing.T) {
+// The drop moves no revision (it takes a session seq, as every secret event does): the end of the turn that drops the question
+// moves each player's revision, and the revisions of the hints they hear, exactly as much as the same end of turn at a table where
+// no question waits.
+func TestTheDropOfACutQuestionMovesNoPlayersRevision(t *testing.T) {
 	for name, fog := range map[string]bool{"a map with the fog of war": true, "a map without it": false} {
 		t.Run(name, func(t *testing.T) {
 			asked := newCutSetup(t, false, fog)
 			asked.attackAndCut(t, false)
 			got := asked.numbersOfTheTurnsEnd(t)
-			want := newCutSetup(t, false, fog).numbersOfTheTurnsEnd(t)
+			control := newCutSetup(t, false, fog)
+			want := control.numbersOfTheTurnsEnd(t)
+			if n := asked.drops(t); n != 1 {
+				t.Errorf("the table with the question wrote %d held_roll_dropped event(s), want one", n)
+			}
+			if n := control.drops(t); n != 0 {
+				t.Errorf("the table without a question wrote %d held_roll_dropped event(s), want none", n)
+			}
 			for who, n := range want {
 				if !reflect.DeepEqual(got[who], n) {
 					t.Errorf("%s: the numbers moved by %+v with a question waiting, want the %+v of the end of turn without one", who, got[who], n)
@@ -72,6 +80,17 @@ func TestTheDropOfACutQuestionMovesNoPlayersNumber(t *testing.T) {
 			}
 		})
 	}
+}
+
+// drops counts the events that ended the wait of a held roll in the table's session.
+func (ct *cutTable) drops(t *testing.T) int {
+	t.Helper()
+	var n int
+	err := ct.pool.QueryRow(t.Context(), `SELECT count(*) FROM session_events WHERE game_session_id = $1 AND kind = 'held_roll_dropped'`, ct.session).Scan(&n)
+	if err != nil {
+		t.Fatalf("count the drops: %v", err)
+	}
+	return n
 }
 
 // turnNumbers is how far one player's numbers went: the revision they read, and the revision of each EncounterChanged they heard,

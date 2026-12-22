@@ -9160,7 +9160,7 @@ type ListRecentSessionEventsRow struct {
 }
 
 // The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
-// is written just before the event of the change that made it, and no walk over these rows may stop on it.
+// is no action of anybody's, and no walk over these rows may stop on it.
 func (q *Queries) ListRecentSessionEvents(ctx context.Context, arg ListRecentSessionEventsParams) ([]ListRecentSessionEventsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentSessionEvents, arg.GameSessionID, arg.Limit)
 	if err != nil {

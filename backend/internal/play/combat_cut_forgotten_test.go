@@ -224,7 +224,7 @@ func summonedQuestion(t *testing.T) *forgottenCut {
 	a.stand(t, map[string][2]int32{"Lobo atroz 1": {3, 4}})
 	e = a.mustEndTurn(t, a.bia, e)
 	a.giveCombatantDie(t, "Lobo atroz 1", e)
-	a.mustAttack(t, a.bia, e, "Lobo atroz 1", direWolfBite, "Goblin", d20(10))
+	a.mustAttack(t, a.bia, e, "Lobo atroz 1", direWolfBite, "Goblin", twoD20(10))
 	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)
 	if w == nil {
 		t.Fatalf("no Cutting Words window for the wolf: %v", a.windows(t, a.master))
@@ -236,6 +236,9 @@ func summonedQuestion(t *testing.T) *forgottenCut {
 	wolf := byLabel(t, a.get(t, a.master), "Lobo atroz 1").GetCreatureId()
 	players := readers{"Pensantus's player": a.ana, "Toren's player": a.caio, "Sálvia's player": a.bia}
 	fc := &forgottenCut{a: a, e: e, players: players, bard: "Bardo", roller: "Lobo atroz 1"}
+	// The roller's name goes with its combatant.
+	fc.after = "Bardo" + cutWords + "d6 (5) subtraído do ataque."
+	fc.playersAfter = "Bardo" + cutWords + "o ataque diminuiu."
 	fc.forget = func(t *testing.T) { t.Helper(); a.dismissCreatureAs(t, a.bia, wolf) }
 	return fc
 }

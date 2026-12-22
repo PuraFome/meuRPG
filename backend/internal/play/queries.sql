@@ -651,7 +651,7 @@ LIMIT $2;
 
 -- name: ListRecentSessionEvents :many
 -- The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
--- is written just before the event of the change that made it, and no walk over these rows may stop on it.
+-- is no action of anybody's, and no walk over these rows may stop on it.
 SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
 WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC

@@ -102,7 +102,7 @@ A player's line is completed only when that player hears the final event; for a 
 Undoing the final event puts the line back to pending.
 A window's held roll forgotten with no answer ends the wait, whatever forgot it: the turn's end, a stale hold the gate meets, an offer nobody can answer, a [refusal that closes the question](held-rolls.md#a-rerun-that-fails), a closed window, a dismissed creature, a removed combatant or the combat's end.
 `endCutWait` writes `held_roll_dropped` for it: secret, with the reaction's group and nothing of the roll, and only when the hold was a window's, was not answered and a Cutting Words answer of its group took a die off (read from the answers, which stay when a removed bard's windows go).
-It is no line of anybody's, it moves no number a player reads, it is off `deltaSafeKinds` (so the master's next read is a full one) and the undo never reads it (`ListRecentSessionEvents` leaves it out).
+It is no line of anybody's, it moves no revision (it takes a session `seq`, as every secret event does), it is off `deltaSafeKinds` (so the master's next read is a full one) and the undo never reads it (`ListRecentSessionEvents` leaves it out).
 The master's line then drops "(aguardando a rolagem)", and every player's stays as it was.
 An answered hold writes nothing, and a hold never comes back once answered, so an undone roll leaves its line waiting.
 The master's removal of the roller (`combatant_removed`) or the end of the combat (`encounter_ended`) stops the waiting.
