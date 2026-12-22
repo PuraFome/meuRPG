@@ -129,11 +129,13 @@ Nothing is written, spent, rolled or held.
 The master sends the call again with those rules in `confirmed_rules`, and it goes ahead; a rule that the call does not break is ignored.
 It holds for whoever the master acts for: an NPC, a monster or a player's character.
 A player's call is refused as the rule says, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
-Today one rule is checked this way: the range of a spell's listed targets in a combat on a map (`SPELL_RANGE`); a caster or a target with no square is the master's to judge.
+Today one rule is checked this way, a spell's range on a map (`SPELL_RANGE`): the listed targets, the point of an area, a spell rolled as an attack line, the square of a teleport, Revivify's touch and the targets of a cast outside a combat; a caster or a target with no square is the master's to judge.
 
 The question is asked once, after the call's checks and before a reaction window can hold it.
+A casting that takes time is asked when it starts, not when it finishes.
 A held action that runs again, and the answer to a held roll, never ask.
 The event of the action keeps the rules it went past (`rules_passed`) and the combatant that broke them; the log line shows them to the master and to that combatant's player alone.
+A cast outside a combat keeps them on its own event, and `OutsideCast.rules_passed` shows them to the master and to the caster's player alone.
 
 A new rule takes one value of the enum, its sentence in the web (`combat-errors.ts`) and one check, which notes the break with `Collector.Take` in place of the refusal; a route asks with `combatTx.settleRules`.
 

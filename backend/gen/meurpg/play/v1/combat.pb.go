@@ -17714,7 +17714,8 @@ type CastSpellRequest struct {
 	// token. The server checks it before anything is spent: a
 	// square of the grid (otherwise `invalid_argument`), within the spell's reach
 	// (30 ft, 6 squares, by the grid's own distance; otherwise `failed_precondition`
-	// with TELEPORT_TOO_FAR), free of any creature and of walls and, for a player,
+	// with TELEPORT_TOO_FAR for a player, and `SPELL_RANGE` in `MasterRuleWarning`
+	// for the master), free of any creature and of walls and, for a player,
 	// seen by the caster (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE,
 	// which never says whether a creature the player does not see is the reason, RN-10).
 	// The master is not held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The

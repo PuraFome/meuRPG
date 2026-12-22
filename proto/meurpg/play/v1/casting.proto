@@ -161,7 +161,8 @@ service CastingService {
   //     not an area is behind total cover on the session's map, on the walls the player knows
   //     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
   //     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
-  //     missing_ft); or, where the map does not know the distance, a player's spell without an attack roll
+  //     missing_ft; the master's is warned instead, `SPELL_RANGE` in `MasterRuleWarning`, asked when the cast
+  //     starts); or, where the map does not know the distance, a player's spell without an attack roll
   //     and without an area at a target marked in `beyond_reach_ids` (the same reason, with no missing_ft).
   rpc CastSpellOutsideCombat(CastSpellOutsideCombatRequest) returns (CastSpellOutsideCombatResponse);
 

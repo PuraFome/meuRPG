@@ -923,7 +923,8 @@ type CombatServiceClient interface {
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
 	// Disadvantage at long range or next to an enemy is not applied yet. The
-	// master is never held to the reach.
+	// master's spell attack past its range on a map is warned (`SPELL_RANGE` in
+	// `MasterRuleWarning`); the master is not held to a weapon's reach.
 	//
 	// Every stream gets `encounter_changed`; the master's, and a player's when
 	// no hidden combatant is involved, `combat_log_changed`.
@@ -1161,8 +1162,9 @@ type CombatServiceClient interface {
 	//
 	// targets are who it touches, as the caller sees them, in range (the spell's
 	// range from the caster, a king's move at 5 ft a square; Self is the caster
-	// alone, Touch is 5 ft; on a map the master's target beyond it is warned,
-	// `SPELL_RANGE` in `MasterRuleWarning`; the caster may target itself). A spell
+	// alone, Touch is 5 ft; on a map the master's target, point of origin, teleport
+	// destination or Revivify touch beyond it is warned, `SPELL_RANGE` in
+	// `MasterRuleWarning`; the caster may target itself). A spell
 	// that targets one creature takes one; one with
 	// "an additional creature" per slot level takes one more for each level above
 	// the spell's; an area spell takes any number, even none. A spell with no
@@ -3244,7 +3246,8 @@ type CombatServiceHandler interface {
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
 	// Disadvantage at long range or next to an enemy is not applied yet. The
-	// master is never held to the reach.
+	// master's spell attack past its range on a map is warned (`SPELL_RANGE` in
+	// `MasterRuleWarning`); the master is not held to a weapon's reach.
 	//
 	// Every stream gets `encounter_changed`; the master's, and a player's when
 	// no hidden combatant is involved, `combat_log_changed`.
@@ -3482,8 +3485,9 @@ type CombatServiceHandler interface {
 	//
 	// targets are who it touches, as the caller sees them, in range (the spell's
 	// range from the caster, a king's move at 5 ft a square; Self is the caster
-	// alone, Touch is 5 ft; on a map the master's target beyond it is warned,
-	// `SPELL_RANGE` in `MasterRuleWarning`; the caster may target itself). A spell
+	// alone, Touch is 5 ft; on a map the master's target, point of origin, teleport
+	// destination or Revivify touch beyond it is warned, `SPELL_RANGE` in
+	// `MasterRuleWarning`; the caster may target itself). A spell
 	// that targets one creature takes one; one with
 	// "an additional creature" per slot level takes one more for each level above
 	// the spell's; an area spell takes any number, even none. A spell with no
