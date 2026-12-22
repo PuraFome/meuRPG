@@ -137,6 +137,10 @@ func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp) {
 	})))
 	outcome := attackOutcome(t, reactionTexts(logReplyOf(tc.readsOfLog(tc.master)).body))
 	tc.completed(t, b, done, nil, func(p *person, lines []string) {
+		if p == tc.bia {
+			tc.wantNoLines(t, p, reactionTexts(logReplyOf(b.answers[p]).body), lines)
+			return
+		}
 		tc.wantPlayersLines(t, p, reactionTexts(logReplyOf(b.answers[p]).body), lines, outcome)
 	})
 }
@@ -152,6 +156,10 @@ func (tc *twoCut) runCheck(t *testing.T, start func(), total func() int32) {
 	second := tc.cutOnce(t)
 	tc.completed(t, b, completedCheck, total, func(p *person, lines []string) {
 		waiting := reactionTexts(logReplyOf(b.answers[p]).body)
+		if p == tc.bia {
+			tc.wantNoLines(t, p, waiting, lines)
+			return
+		}
 		if !slices.Equal(waiting, []string{playersWaiting(first, "o teste")}) {
 			t.Errorf("%s reads %q while the second bard decides, want %q", p.name, waiting, playersWaiting(first, "o teste"))
 			return
@@ -209,6 +217,15 @@ func (tc *twoCut) wantPlayersLines(t *testing.T, p *person, before, after []stri
 	}
 }
 
+// wantNoLines checks a player reads no cut line before the roll is written and none after it. Bia has no creature on the fogged
+// map, so she sees none of the skeleton's doings and reads no line of its roll at all.
+func (tc *twoCut) wantNoLines(t *testing.T, p *person, before, after []string) {
+	t.Helper()
+	if len(before) != 0 || len(after) != 0 {
+		t.Errorf("%s reads %q before the answer and %q after it, want no cut line", p.name, before, after)
+	}
+}
+
 // playersWaiting is a player's whole line of a bard's cut of the skeleton's roll while nothing says what the roll became.
 func playersWaiting(bard, roll string) string {
 	return bard + " usou Palavras de Interrupção: " + roll + " de Esqueleto diminuiu."
@@ -217,6 +234,9 @@ func playersWaiting(bard, roll string) string {
 // wantLinesWhileWaiting checks a player reads the two whole lines that say no more than that the roll went down.
 func (tc *twoCut) wantLinesWhileWaiting(t *testing.T, p *person, want []string, rs []reply) {
 	t.Helper()
+	if p == tc.bia {
+		want = nil // she sees nothing of the skeleton's (wantNoLines)
+	}
 	lines := reactionTexts(logReplyOf(rs).body)
 	slices.Sort(lines)
 	slices.Sort(want)
@@ -282,12 +302,14 @@ func TestAnAttackCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 	}, completedCut)
 }
 
-// The players read neither the numbers of the lines of a cut grapple nor the total the check came to.
+// The players read neither the numbers of the lines of a cut grapple nor the total the check came to. The d20 of both check rows is
+// 19, so that the totals the cuts leave (9 for the contest, 11 for the Hide) are nobody else's `total`
+// (the bards' hit dice and Bardic Inspiration totals are 3).
 func TestAContestCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 	tc := newTwoCut(t)
 	tc.runCheck(t, func() {
 		must(tc.master.contests.StartContest(t.Context(), rq(&playv1.StartContestRequest{
-			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(13),
+			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(19),
 			InitiatorId: tc.ids["Esqueleto"], TargetId: tc.ids[labelToren], Purpose: playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE,
 		})))
 	}, func() int32 {
@@ -300,7 +322,7 @@ func TestAHideCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 	tc := newTwoCut(t)
 	tc.runCheck(t, func() {
 		must(tc.master.contests.Hide(t.Context(), rq(&playv1.HideRequest{
-			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(13), CombatantId: tc.ids["Esqueleto"],
+			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(19), CombatantId: tc.ids["Esqueleto"],
 		})))
 	}, func() int32 {
 		return tc.stateOf(tc.master).GetHideAttempts()[0].GetRoll().GetTotal()
