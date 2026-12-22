@@ -103,23 +103,25 @@ func (s *Service) d20Waits(ctx context.Context, campaignID, characterID string, 
 		if h.Kind != kind || h.stale(st) {
 			continue
 		}
-		if of, err := heldSaveOf(h); err != nil || strings.EqualFold(of, id) {
+		if of, err := s.heldSaveOf(ctx, h); err != nil || strings.EqualFold(of, id) {
 			return err == nil, err
 		}
 	}
 	return false, nil
 }
 
-// heldSaveOf is the scene's action or the group check that the request of a held save rolls. The player's request of a
-// group check and the master's have its id in the field CloseGroupCheckRequest reads.
-func heldSaveOf(h heldRoll) (string, error) {
+// heldSaveOf is the scene's action or the group check that the request of a held save rolls.
+func (s *Service) heldSaveOf(ctx context.Context, h heldRoll) (string, error) {
 	if h.Kind == heldSceneCheck {
 		var req playv1.RollSceneCheckRequest
 		err := proto.Unmarshal(h.Request, &req)
 		return req.GetActionId(), err
 	}
-	var req playv1.CloseGroupCheckRequest
-	err := proto.Unmarshal(h.Request, &req)
+	req, err := s.heldGroupRequest(ctx, h)
+	if err != nil {
+		return "", err
+	}
+	err = proto.Unmarshal(h.Request, req)
 	return req.GetGroupCheckId(), err
 }
 

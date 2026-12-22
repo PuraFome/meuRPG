@@ -385,7 +385,7 @@ internal/play/held_answer.go (*Service).rollerOf mint 1
 internal/play/held_caller.go heldViewerIsMaster role 1
 internal/play/held_gate.go playedBy role 1
 internal/play/held_player_first.go (*Service).playerFirst role 1
-internal/play/held_registry.go rerunGroupCheck role 1
+internal/play/held_registry.go (*Service).heldGroupRequest role 1
 internal/play/held_rpc.go (*heldList).combatOffer flag 1
 internal/play/held_rpc.go (*heldList).offerOf role 1
 internal/play/held_rpc.go heldOfferOfCombatant flag 1
