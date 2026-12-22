@@ -5,6 +5,8 @@ The numbers combat needs from a sheet are copied to the combatant when it enters
 The turn's movement is the better of the walking and flying speeds; a creature with neither (a shark, a spider on its web) moves on the better of its swim and climb speeds (`speedFtOf`).
 The swim and climb speeds (`combatants.speed_swim_ft`, `speed_climb_ft`) lift the extra cost of the water and of a climbable surface, and the burrow speed (`speed_burrow_ft`) is carried and shown.
 A Wild Shape form and a creature bring their own (`applyBody`).
+A basic sheet with a `monster_key` the content knows brings the fly, swim, climb and burrow speeds of the stat block; its walking speed is the sheet's (`statBlockSpeeds`).
+The NPC card lists those speeds from the combatant and the hover from the stat block.
 What stays on the server (RN-20): the AC with cover never goes to a player.
 Without a grid (theatre of the mind) none of this applies; see [Theatre of the mind](theatre.md).
 

@@ -45,6 +45,7 @@ import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
+import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -1755,6 +1756,74 @@ test('as ações de criatura do mestre passam no axe e nas conferências de layo
   test.setTimeout(240_000);
   await scanCreatureActions(browser, 'dark', 390);
 });
+
+/** The speed line of the master's NPC card for bestiary creatures: a flier that hovers, the same one held at 0 by a condition, and one that only walks. */
+async function scanNpcSpeeds(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade carta do NPC ${Date.now()}`);
+    campaignId = table.campaignId;
+    const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
+      campaignId,
+      idempotencyKey: crypto.randomUUID(),
+      name: 'Emboscada na estrada',
+      participants: [],
+      monsters: [
+        { creatureKey: 'monster:invisible-stalker', count: 1 },
+        { creatureKey: 'monster:bandit', count: 1 },
+      ],
+      monstersHidden: false,
+    });
+    expect(started.ok(), await started.text()).toBeTruthy();
+    let enc = (await started.json()).encounter as Encounter;
+    // The player's characters act between the two creatures, so they do not share a turn.
+    const faces = new Map([['Espreitador invisível', 20], ['Bandido', 1]]);
+    for (const c of enc.combatants) {
+      enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: faces.get(c.label) ?? 10 });
+    }
+    enc = await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
+    await openSessionPage(m, campaignId);
+
+    const speedOfCard = (name: string) =>
+      m.getByRole('region', { name: new RegExp(`^(Vez|Ações) do ${name}$`) }).locator('.stat', { hasText: 'Deslocamento' }).locator('.stat__val');
+    // The desktop's compact card leaves the squares out.
+    const squares = (n: number) => (width < 1024 ? ` · ${n} quadrados` : '');
+    const seen = { useInnerText: true };
+    const stalker = speedOfCard('Espreitador invisível');
+    await expect(stalker).toHaveText(`15,0 m${squares(10)}, voo 15,0 m (paira)`, seen);
+    await expectScreenPasses(m, `A carta do mestre, um NPC que voa e paira ${where}`);
+
+    enc = await setConditionsRPC(m, campaignId, enc, 'Espreitador invisível', ['condition:stunned']);
+    await waitForEncounterRevision(m, enc);
+    await expect(stalker).toHaveText(`0,0 m${squares(10)}`, seen);
+    await expectScreenPasses(m, `A carta do mestre, um NPC atordoado, sem deslocamento ${where}`);
+
+    await passTurnsToAndWait(m, campaignId, 'Bandido', m);
+    await expect(speedOfCard('Bandido')).toHaveText(`9,0 m${squares(6)}`, seen);
+    await expectScreenPasses(m, `A carta do mestre, um NPC que só anda ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`a linha de deslocamento da carta do NPC passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-21'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanNpcSpeeds(browser, scheme, width);
+  });
+}
 
 /** The table die on a weapon attack (Golpe Certeiro, #643): the weapon list's line, the attack sheet's "Rolar" step with the
  * die (one die: a checkbox, ticked, with the physical d8; two dice: the radio group with "Nenhum"), and the pool with no use left. */

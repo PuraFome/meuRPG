@@ -8,7 +8,11 @@ import {
   type PendingDamage,
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type Attack, DisabledReasonCode } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  type Attack,
+  type Creature,
+  DisabledReasonCode,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { isHit, outcomeWord } from '../../../../core/combat/attack-flow';
 import { attackName, reasonText } from '../../../../core/combat/combat-options';
 import { rollFormula } from '../../../../core/combat/combat-dice';
@@ -16,6 +20,7 @@ import { castRefOf, targetsOfOption } from '../../../../core/combat/cast-ref';
 import { article } from '../../../../core/combat/combat-log';
 import { coverText } from '../../../../core/combat/cover';
 import { restamText } from '../../../../core/combat/theatre';
+import { otherSpeedParts } from '../../../../core/creatures/creature-format';
 import { joinDots } from '../../../../core/format/text';
 import { metersFixed, reachSquares, squaresText } from '../../../../core/units';
 import { showOfDice, type RollShow } from '../../../../shared/roll-overlay/roll-animator';
@@ -83,15 +88,32 @@ export function rollWhyOf(options: GetTurnOptionsResponse | null, owed: number):
   return off ? reasonText(off.reason, true) : '';
 }
 
-/** The stats row of the card: hit points, armor class, speed and movement left. */
-export function statsOf(c: Combatant, theatre: boolean) {
+/** The card's speed line: what the floor allows, then the creature's other speeds. A condition that holds it lists none. */
+function speedOf(c: Combatant, theatre: boolean, hover: boolean) {
+  const held = c.speedDft === 0;
+  // The server's speed on the floor is the better of walking and flying: a flier's walk is its own number.
+  const flies = c.speedFlyFt > 0 && c.speedFlyFt >= c.speedFt;
+  return {
+    meters: metersFixed(!held && flies ? c.speedFt : c.speedDft / DFT_PER_FT),
+    squares: theatre ? '' : squaresText(reachSquares(c.speedFt)),
+    others: held
+      ? ''
+      : otherSpeedParts(c, metersFixed, hover)
+          .map((part) => `, ${part}`)
+          .join(''),
+  };
+}
+
+/** The stats row of the card: hit points, armor class, speed and movement left. Only the hover is read from `block`. */
+export function statsOf(
+  c: Combatant,
+  theatre: boolean,
+  block: Pick<Creature, 'hover'> | null = null,
+) {
   return {
     hp: c.hitPointsMax !== undefined ? { now: c.hitPointsCurrent ?? 0, max: c.hitPointsMax } : null,
     ac: c.armorClass,
-    speed: {
-      meters: metersFixed(c.speedDft / DFT_PER_FT),
-      squares: theatre ? '' : squaresText(reachSquares(c.speedFt)),
-    },
+    speed: speedOf(c, theatre, block?.hover ?? false),
     movement: theatre
       ? restamText(c.movementLeftDft)
       : joinDots([
