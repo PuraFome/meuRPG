@@ -409,6 +409,28 @@ How `backend/internal/platform/dbtest` shapes the tests:
   - `MEURPG_TEST_POOL_MAX_CONNS=8` applies to the whole process and lists all the violations at once.
 - **Migrations are tested from scratch** by `backend/migrations`. `TestMigrationsAreSafeToRerun` requires every migration to run twice without error, and `TestEveryEventKindOfTheCodeIsInTheTable` requires every session event kind of the code to have a row in `session_event_kinds`. The rules for writing a migration are in [Data](data/README.md).
 
+### The undo comparison
+
+The package `backend/internal/platform/undotest` takes a picture of a fight: the rows of the tables in `undotest.Read` and what the master and the players read.
+The undo tests of `internal/play` compare the picture before an action with the one after its undo.
+A time reads only as set or null in a picture, so no expected difference holds an exact time.
+
+A query of `play`, `characters` or `maps` that writes a new table fails `TestEveryWrittenTableIsOnOneList` (no database).
+Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.
+
+To compare around every undo that the `play` tests and the leak tests make, name a file for the records:
+
+```bash
+cd backend && MEURPG_UNDO_WATCH=/path/undo.jsonl go test ./internal/play -run 'Undo'
+```
+
+The file gets one JSON line for each call of `UndoLastAction`: the test, the action, the result (`compared`, `refused`, `replayed`, `no picture` or `overlap`) and, when compared, the differences.
+`diff` is what differs from before the action, and `between` is what something else wrote between the action and its undo.
+The watch never fails a test.
+It takes a picture before and after every writing call, so the run is slow, and CI does not switch it on.
+Its reads go through the service, so a test that counts reads or injects query faults can fail while it is on.
+Calls of the separate maps server of the scenario harness are not watched.
+
 ### Dice in tests
 
 The services roll with deterministic dice in tests: `backend/internal/platform/dice/dicetest`, or `play`'s `scriptedRoller`.

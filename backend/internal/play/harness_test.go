@@ -47,6 +47,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/hinttest"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/httpserver"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/reqlimit"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 	"github.com/PuraFome/meuRPG/backend/internal/play/voice"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -288,7 +289,7 @@ func buildHarness(t *testing.T, opts harnessOptions) *harness {
 	camps.Mount(srv.Handle, testSessions, opt)
 	chars.Mount(srv.Handle, testSessions, camps, opt)
 	svc.Mount(srv.Handle, testSessions, camps, opt)
-	h.server = httptest.NewServer(srv.Handler())
+	h.server = httptest.NewServer(undotest.Handler(t, pool, srv.Handler()))
 	rel.add(h.server.Close)
 	rel.add(svc.Close) // end the streams first, so the server can close
 	if opts.realMaps {

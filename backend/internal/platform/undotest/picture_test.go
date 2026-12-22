@@ -1,0 +1,45 @@
+package undotest
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestFlattenKeepsOnlyWhetherATimeIsSet(t *testing.T) {
+	t.Parallel()
+	var got Lines
+	got.Flatten(func(s string) string { return s }, "r", map[string]any{
+		"created_at": "2026-01-02T03:04:05Z", "answered_at": nil, "startedAt": "x",
+		"updated_at": "y", "revision": 3.0, "touched": true, "name": "a", "list": []any{},
+	})
+	want := []string{"r.answered_at=null", "r.created_at=set", "r.list=[]", "r.name=a", "r.startedAt=set"}
+	if !slices.Equal(got.State, want) {
+		t.Errorf("State = %v, want %v", got.State, want)
+	}
+	wantTimes := []string{"r.created_at=2026-01-02T03:04:05Z", "r.startedAt=x"}
+	if !slices.Equal(got.Times, wantTimes) {
+		t.Errorf("Times = %v, want %v", got.Times, wantTimes)
+	}
+}
+
+func TestRowKeyOfARowWithoutAnIDLeavesTheTimesOut(t *testing.T) {
+	t.Parallel()
+	key, row, ok := rowKey(NewNames(), "t", tableRow{row: map[string]any{"a": 1.0, "set_at": "x"}, sort: ".a=1"})
+	if !ok || key != "t[.a=1]" || len(row) != 1 || row["set_at"] != "x" {
+		t.Errorf("rowKey() = %q, %v, %v; want t[.a=1] with its time alone", key, row, ok)
+	}
+}
+
+func TestPathOf(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{
+		"- db/a[#1].x=1":             "db/a[#1].x",
+		"+ db/a[.x=1,.y[0]=2]={}":    "db/a[.x=1,.y[0]=2]",
+		"+ db/a[.x=1].set_at=set":    "db/a[.x=1].set_at",
+		"master/log.rounds[0].k=a=b": "master/log.rounds[0].k",
+	} {
+		if got := PathOf(line); got != want {
+			t.Errorf("PathOf(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
