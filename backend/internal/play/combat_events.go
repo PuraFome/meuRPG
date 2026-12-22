@@ -638,7 +638,7 @@ type actionEvent struct {
 	CostDFt     int32 `json:"cost_dft,omitempty"`
 	DistanceFt  int32 `json:"distance_ft,omitempty"`
 	DistanceDFt int32 `json:"distance_dft,omitempty"`
-	// SpentDFt is the movement a walk really spent, in tenths of a foot: the path's
+	// SpentDFt is the movement a walk, or a spend without a map, really took, in tenths of a foot: the path's
 	// cost (which already holds the extra feet of swimming, climbing and crawling) times the factor of a
 	// drag, which Dragging names; Crawling says the cost has the crawl in it.
 	// Zero when the move spent nothing (the master's free move) or was written before.

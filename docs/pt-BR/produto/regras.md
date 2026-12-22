@@ -1045,7 +1045,7 @@ As listas de alvos trazem todo combatente que as regras permitem (um NPC escondi
 O jogador gasta o movimento por número ("Gastar movimento"), nunca mais do que o turno tem, e lê o que resta ("Restam 6 m"); o mestre gasta por qualquer um.
 Uma criatura derrubada no chão rasteja, então cada metro gasto custa dois.
 Um salto é gasto pelo comprimento (em distância) ou pela altura (em altura): o jogador fica no limite do salto e diz se correu antes, e a criatura derrubada não salta antes de se levantar.
-O mestre só fica no movimento que resta.
+O mestre fica limitado apenas ao movimento que resta.
 Num salto em distância o jogador pode dizer que cai em terreno difícil, e o registro do mestre então lembra o teste de Acrobacia.
 O ataque de oportunidade é uma oferta do mestre, que vê quem saiu do alcance de quem e pode retirá-la ou seguir sem esperar.
 A cobertura é a que o mestre marca; a cobertura total deixa o alvo fora de alcance.
