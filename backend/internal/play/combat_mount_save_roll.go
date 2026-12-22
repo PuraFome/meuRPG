@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -420,7 +421,7 @@ func (s *Service) landingOf(ctx context.Context, c *combatTx, cs []playdb.Combat
 		return at, true, err
 	}
 	occ := occupantsFor(cs, rider, combatViewer{master: true})
-	if near := landingSquares(terrain, at, occ, mover); len(near) > 0 {
+	if near := moving.LandingSquares(terrain, at, occ, mover); len(near) > 0 {
 		return slices.MinFunc(near, nearerTo(at)), false, nil
 	}
 	if far := freeSquaresAround(terrain, occ, at); len(far) > 0 {

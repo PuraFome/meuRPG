@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -222,7 +223,7 @@ func (f *readyFlow) insert(ctx context.Context) (playdb.ReadiedAction, error) {
 // readyMoveFt is the speed a readied move may go, in feet: the most of the combatant's speeds on any surface, as at the
 // start of a turn (nothing spent, no Dash).
 func readyMoveFt(who playdb.Combatant) int32 {
-	return clamp32(mostLeftDFt(freshSpeedsOf(who))/dftPerFt, 0, math.MaxInt32)
+	return clamp32(moving.MostLeftDFt(bodyOf(who).FreshSpeeds())/dftPerFt, 0, math.MaxInt32)
 }
 
 // errReadyAction refuses an action Ready cannot hold.

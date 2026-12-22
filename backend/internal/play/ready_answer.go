@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -520,7 +521,7 @@ func (s *Service) spendReadiedMove(ctx context.Context, a *moveAttempt) error {
 
 // readiedMoveDFt is the most a readied move may walk on any surface, in tenths of a foot (readiedSpeedsOf).
 func (a *moveAttempt) readiedMoveDFt() int {
-	return mostLeftDFt(readiedSpeedsOf(a.target, a.readied.row.MoveFt))
+	return moving.MostLeftDFt(readiedSpeedsOf(a.target, a.readied.row.MoveFt))
 }
 
 // readiedUseBack: the undo of the action a readied action's use ran puts the use back too: the row waits, its window is

@@ -2,7 +2,7 @@
 
 Movement, reach, jumping, cover, opportunity attacks and area spells placed on the map belong to `play`, which calls `rules/grid` and `rules/combat.JumpLimits` and does not redo the geometry (MR-034, RN-21; `combat_move.go`, `combat_cover.go`, `combat_opportunity.go`, `combat_area.go`).
 The numbers combat needs from a sheet are copied to the combatant when it enters, like speed: side, size, the flying, swimming, climbing and burrowing speeds and jump limits.
-The turn's movement is the better of the walking and flying speeds; a creature with neither (a shark, a spider on its web) moves on the better of its swim and climb speeds (`speedFtOf`).
+The turn's movement is the better of the walking and flying speeds; a creature with neither (a shark, a spider on its web) moves on the better of its swim and climb speeds (`moving.Body.BestFt`).
 The swim and climb speeds (`combatants.speed_swim_ft`, `speed_climb_ft`) lift the extra cost of the water and of a climbable surface, and the burrow speed (`speed_burrow_ft`) is carried and shown.
 A Wild Shape form and a creature bring their own (`applyBody`).
 What stays on the server (RN-20): the AC with cover never goes to a player.
@@ -259,6 +259,6 @@ Each target's cover comes from `TargetInReach` (`core/combat/cover.ts`).
 ## Limits
 
 Every combatant occupies one square.
-Fly is a mode of the whole turn: a creature that flies faster than it walks (`flies`) flies on every surface, and its swim and climb speeds do not apply. Switching between walking and flying in the middle of a turn is not built.
+Fly is a mode of the whole turn: a creature that flies faster than it walks (`moving.Body.Flies`) flies on every surface, and its swim and climb speeds do not apply. Switching between walking and flying in the middle of a turn is not built.
 A jump runs on the floor speed (the fly speed for a flier) and charges its length.
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.

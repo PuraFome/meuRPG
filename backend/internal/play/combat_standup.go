@@ -6,20 +6,33 @@ import (
 	"math"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
-
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Standing up from Prone (SRD 5.1, "Being Prone" and "Movement and Position"): it costs an
 // amount of movement equal to half the creature's speed, and a creature cannot stand up
 // without that much movement left, for example when its speed is 0. While Prone, every foot
 // of movement costs 1 extra foot (crawling): see crawls.
+
+// standUpCostDFt is what standing up costs the combatant, in tenths of a foot: half the speed of the surface it stands on, and 0
+// when it is not Prone or has no speed (the call is then refused).
+func standUpCostDFt(c playdb.Combatant, standing grid.Surface) int {
+	if !isProne(c) {
+		return 0
+	}
+	return bodyOf(c).HalfSpeedDFt(standing)
+}
+
+// mountCostDFt is what mounting or dismounting costs the rider, in tenths of a foot: half the speed of the surface it stands on.
+func mountCostDFt(c playdb.Combatant, standing grid.Surface) int {
+	return bodyOf(c).HalfSpeedDFt(standing)
+}
 
 // The log line of a combatant standing up, an event of combatant_moved (so the master's
 // undo puts the movement back) that carries it in Contest.Line.
@@ -34,33 +47,6 @@ func init() {
 
 // isProne says whether the combatant carries the Prone condition.
 func isProne(c playdb.Combatant) bool { return slices.Contains(c.Conditions, condProne) }
-
-// crawls says the combatant moves by crawling: Prone, on foot. A creature that flies and
-// is better in the air than on the ground (the speed it moves on) is not crawling.
-func crawls(c playdb.Combatant) bool { return isProne(c) && !flies(c) }
-
-// halfSpeedDFt is half the speed of the surface the combatant is on, in tenths of a foot and rounded down: what standing up from
-// Prone (SRD 5.1, "Being Prone") and mounting or dismounting (SRD 5.1, "Mounting and Dismounting") cost. The Dash does not count: it
-// adds movement, not speed (SRD 5.1, "Dash").
-func halfSpeedDFt(c playdb.Combatant, on grid.Surface) int {
-	c.Dashed = false
-	return speedOnDFt(c, on) / standUpSpeedDivisor
-}
-
-// standUpCostDFt is what standing up costs the combatant, in tenths of a foot: half the speed of the surface it stands on, and 0
-// when it is not Prone or has no speed (the call is then refused).
-func standUpCostDFt(c playdb.Combatant, standing grid.Surface) int {
-	if !isProne(c) {
-		return 0
-	}
-	return halfSpeedDFt(c, standing)
-}
-
-// mountCostDFt is what mounting or dismounting costs the rider, in tenths of a foot: half the speed of the surface it stands on.
-func mountCostDFt(c playdb.Combatant, standing grid.Surface) int { return halfSpeedDFt(c, standing) }
-
-// standUpSpeedDivisor: standing up, mounting and dismounting cost half the speed (SRD 5.1, "Being Prone", "Mounting and Dismounting").
-const standUpSpeedDivisor = 2
 
 // standUpCall is what StandUp reads from its request, checked.
 type standUpCall struct {

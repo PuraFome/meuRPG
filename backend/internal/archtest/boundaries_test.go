@@ -377,6 +377,7 @@ var playSubpackages = map[string][]string{
 	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
+	"moving":      {}, // the arithmetic of movement over plain values: the speeds, the cost of standing up, the jumps and the squares in reach
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 }
 
