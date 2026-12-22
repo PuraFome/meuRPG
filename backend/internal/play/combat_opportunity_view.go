@@ -74,7 +74,7 @@ func (s *Service) reactorMeleeAttacks(ctx context.Context, campaignID string, re
 	}
 	var out []*playv1.OpportunityAttack
 	for _, a := range sheet.Attacks {
-		if reach.IsMelee(a) {
+		if reach.Opportunity(a) {
 			out = append(out, &playv1.OpportunityAttack{Key: a.Key, NamePt: a.Name})
 		}
 	}

@@ -14,6 +14,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -446,14 +447,13 @@ func (s *Service) heldRollsChangedNoSession(ctx context.Context, campaignID stri
 	s.publishHeldRollsChanged(campaignID, userIDs...)
 }
 
-// errHeldWithoutHints is what the gate returns when it is about to write a held roll with no hints to tell it through: the row
-// would move no number and tell nobody.
-var errHeldWithoutHints = errors.New("a held roll is written outside the transaction of a session: it has no hints to tell")
+// errHeldWithoutHints refuses to write or forget a held roll with no hints to tell it through: it would move no number and tell nobody.
+var errHeldWithoutHints = errors.New("a held roll changes outside the transaction of a session: it has no hints to tell")
 
-// heldRowChanged is the gate's tell for a held roll it kept, answered or forgot: the session's number moves with the row (the write
+// heldRowChanged is the tell for a held roll that was kept, answered or forgotten: the session's number moves with the row (the write
 // touches, once however many rows change), and the master and the roller (and the combatant's player) are told, through the
 // transaction, that the questions changed, so the hint carries the number. Third players hear nothing of it, and the number moves
-// the same whether or not a question was kept. A gate with no hints refuses (errHeldWithoutHints), which rolls the write back.
+// the same whether or not a question was kept. With no hints it refuses (errHeldWithoutHints), which rolls the write back.
 func (env gateEnv) heldRowChanged(ctx context.Context, h heldRoll) error {
 	if env.h == nil {
 		return errHeldWithoutHints
@@ -472,19 +472,14 @@ func (env gateEnv) heldRowReplayed(ctx context.Context, h heldRoll) error {
 	return env.tellHeld(ctx, h)
 }
 
-// tellHeld collects HeldRollsChanged for the master, the roller and the combatant's player, once per attempt.
+// tellHeld collects HeldRollsChanged for the master, the roller and the combatant's player, each once per attempt.
 func (env gateEnv) tellHeld(ctx context.Context, h heldRoll) error {
-	if env.h.heldTold {
-		return nil
-	}
-	env.h.heldTold = true
 	users, err := env.heldUsers(ctx, h)
 	if err != nil {
 		return err
 	}
-	env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{Master: true}))
-	for _, id := range users {
-		env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{UserID: id, NotMaster: true}))
+	for _, to := range heldmsg.Untold(&env.h.heldTold, users) {
+		env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{Master: to == "", UserID: to, NotMaster: to != ""}))
 	}
 	return nil
 }

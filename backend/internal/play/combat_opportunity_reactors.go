@@ -83,7 +83,7 @@ func (s *Service) reactorCandidate(ctx context.Context, tx pgx.Tx, campaignID st
 	if err != nil {
 		return candidate{}, false, err
 	}
-	reachFt := reach.OfSheet(sheet)
+	reachFt := reach.Melee(sheet.Attacks)
 	if reachFt <= 0 {
 		return candidate{}, false, nil
 	}

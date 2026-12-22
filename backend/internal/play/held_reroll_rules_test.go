@@ -494,34 +494,52 @@ func TestTheOrphanCleanupKeepsAPendingRerollAndDeletesAStaleHoldThatAsksNothing(
 	}
 }
 
-// With the switch off no reader offers a reroll question left waiting from when it was on: not the list of the caller
-// (the scene check, out of a combat), nor the combat's view and the list for a weapon attack held in a combat.
-func TestWithTheSwitchOffNoReaderOffersALeftoverRerollQuestion(t *testing.T) {
-	t.Parallel()
-	r := usualD20RerollParty(t)
-	point, actions := r.h.newScene(r.mapID, "O muro do pátio", true, 5, sceneSpec{key: "skill:athletics", dc: new(int32(15))})
-	r.openScene(t, point)
-	if held, err := r.rollSceneTyped(t, r.caio, actions[0], newKey(), 2); err != nil || held.GetHeldRollOffer().GetReroll() == nil {
-		t.Fatalf("the check on a 2 = %v, %v; want the reroll question", held, err)
-	}
-	e := r.closeFight(t)
-	res, err := r.attack(t, r.caio, e, "Toren", battleaxe, "Goblin", d20(2))
-	if err != nil || res.GetHeldRollOffer().GetReroll() == nil {
-		t.Fatalf("RollAttack(2) = %v, %v; want the reroll question", res, err)
-	}
-	if list := r.listHeldRolls(t, r.caio); len(list) != 2 {
-		t.Fatalf("the list with the switch on = %v, want both questions", list)
-	}
-	if c := byLabel(t, r.get(t, r.caio), "Toren"); c.GetHeldRollOffer() == nil {
-		t.Fatal("the combat view with the switch on has no question on Toren")
-	}
-	r.h.svc.d20Rerolls = false
+// wantNoListedReroll checks that neither the player's list nor the master's offers a question.
+func (r *rerollTable) wantNoListedReroll(t *testing.T) {
+	t.Helper()
 	if list := r.listHeldRolls(t, r.caio); len(list) != 0 {
 		t.Errorf("the player's list = %v, want no leftover question", list)
 	}
 	if list := r.listHeldRolls(t, r.master); len(list) != 0 {
 		t.Errorf("the master's list = %v, want no leftover question", list)
 	}
+}
+
+// With the switch off no reader offers a reroll question left waiting from when it was on: not the list of the caller
+// (the scene check, out of a combat), nor the combat's view and the list for a weapon attack held in a combat. Each
+// question is read on its own, since the start of a fight drops the scene's.
+func TestWithTheSwitchOffNoReaderOffersALeftoverRerollQuestion(t *testing.T) {
+	t.Parallel()
+	r := usualD20RerollParty(t)
+	point, actions := r.h.newScene(r.mapID, "O muro do pátio", true, 5, sceneSpec{key: "skill:athletics", dc: new(int32(15))})
+	r.openScene(t, point)
+	held, err := r.rollSceneTyped(t, r.caio, actions[0], newKey(), 2)
+	if err != nil || held.GetHeldRollOffer().GetReroll() == nil {
+		t.Fatalf("the check on a 2 = %v, %v; want the reroll question", held, err)
+	}
+	if list := r.listHeldRolls(t, r.caio); len(list) != 1 {
+		t.Fatalf("the list with the switch on = %v, want the scene's question", list)
+	}
+	r.h.svc.d20Rerolls = false
+	r.wantNoListedReroll(t)
+	r.h.svc.d20Rerolls = true
+	// The scene's question is answered before the fight, so that the fight's lists hold the attack's question alone.
+	if _, err := r.answerHeldRoll(t, r.caio, held.GetHeldRollOffer().GetHoldId(), rerollAnswer(false)); err != nil {
+		t.Fatalf("the answer to the scene's question error = %v", err)
+	}
+	e := r.closeFight(t)
+	res, err := r.attack(t, r.caio, e, "Toren", battleaxe, "Goblin", d20(2))
+	if err != nil || res.GetHeldRollOffer().GetReroll() == nil {
+		t.Fatalf("RollAttack(2) = %v, %v; want the reroll question", res, err)
+	}
+	if list := r.listHeldRolls(t, r.caio); len(list) != 1 {
+		t.Fatalf("the list with the switch on = %v, want the attack's question", list)
+	}
+	if c := byLabel(t, r.get(t, r.caio), "Toren"); c.GetHeldRollOffer() == nil {
+		t.Fatal("the combat view with the switch on has no question on Toren")
+	}
+	r.h.svc.d20Rerolls = false
+	r.wantNoListedReroll(t)
 	if c := byLabel(t, r.get(t, r.caio), "Toren"); c.GetHeldRollOffer() != nil {
 		t.Errorf("Toren's combat view = %v, want no question", c.GetHeldRollOffer())
 	}

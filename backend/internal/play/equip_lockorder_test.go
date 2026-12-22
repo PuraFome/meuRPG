@@ -61,8 +61,8 @@ func (l *lockSpy) ArmorWorn(ctx context.Context, tx pgx.Tx, campaignID, characte
 	return err
 }
 
-func (l *lockSpy) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time) (string, error) {
-	enc, err := l.ReviewHost.ReviveInCombat(ctx, tx, campaignID, characterID, actorUserID, at)
+func (l *lockSpy) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time, t sessiontell.Tell) (string, error) {
+	enc, err := l.ReviewHost.ReviveInCombat(ctx, tx, campaignID, characterID, actorUserID, at, t)
 	l.note(err)
 	return enc, err
 }

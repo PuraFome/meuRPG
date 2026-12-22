@@ -35,7 +35,7 @@ func Natural(sheet link.Sheet) int {
 	}
 	ft := TouchFt
 	for _, a := range sheet.Attacks {
-		if IsMelee(a) && !reachWeapon(a) {
+		if Opportunity(a) && !reachWeapon(a) {
 			ft = max(ft, AttackMelee(a))
 		}
 	}

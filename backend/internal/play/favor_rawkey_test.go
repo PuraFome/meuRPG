@@ -91,10 +91,7 @@ func TestForgottenCastSentWithAnUpperCaseKeyNeverGivesBackAReturnedRefund(t *tes
 	c := newUpperHeldCast(t)
 	c.returnedAndPassed(t)
 	f := c.f
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, "Brisa")
+	f.ofAnEarlierRound(t, c.holdID)
 	if !f.holdExists(t, c.holdID) {
 		t.Fatalf("the hold %s went before the next roll: the test does not reach the gate", c.holdID)
 	}

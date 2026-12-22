@@ -1,4 +1,6 @@
-package play
+// Package against is what a saving throw is against, from its source (a spell, an effect that lasts, a trap), over plain
+// values: the racial advantages that hold against one kind of source apply to these.
+package against
 
 import (
 	"slices"
@@ -37,7 +39,8 @@ var spellImposes = map[string][]string{
 	"spell:weird":             {combat.AgainstFrightened},
 }
 
-const poisonDamage = "damage-type:poison"
+// PoisonDamage is the key of the poison damage type.
+const PoisonDamage = "damage-type:poison"
 
 // withAgainst adds a kind to the list once.
 func withAgainst(list []string, kinds ...string) []string {
@@ -60,48 +63,48 @@ func conditionsAgainst(keys []string) []string {
 	return out
 }
 
-// withConditions adds to what a save is against the conditions it can give, by their keys
+// WithConditions adds to what a save is against the conditions it can give, by their keys
 // ("condition:frightened"): a table's roll mode against a condition (any of the 15) holds on these.
-func withSaveConditions(against, conditions []string) []string {
+func WithConditions(against, conditions []string) []string {
 	return withAgainst(slices.Clone(against), conditions...)
 }
 
-// effectSaveAgainst is what the saving throw of an effect that lasts is against: effectAgainst and the
+// EffectSave is what the saving throw of an effect that lasts is against: Effect and the
 // conditions the effect gives.
-func effectSaveAgainst(key string, def *rules.EffectDef) []string {
-	against := effectAgainst(key, def)
+func EffectSave(key string, def *rules.EffectDef) []string {
+	against := Effect(key, def)
 	if def == nil {
 		return against
 	}
-	return withSaveConditions(against, def.Conditions)
+	return WithConditions(against, def.Conditions)
 }
 
-// trapSaveAgainst is what the saving throw of a trap is against: trapAgainst and the conditions it gives.
-func trapSaveAgainst(effect *rulesv1.TrapEffect) []string {
+// TrapSave is what the saving throw of a trap is against: trapAgainst and the conditions it gives.
+func TrapSave(effect *rulesv1.TrapEffect) []string {
 	var conditions []string
 	for _, c := range effect.GetConditions() {
 		conditions = append(conditions, c.GetConditionKey())
 	}
-	return withSaveConditions(trapAgainst(effect), conditions)
+	return WithConditions(trapAgainst(effect), conditions)
 }
 
-// spellAgainst is what the saving throw against a spell is against: magic, poison when it deals poison damage, and
+// Spell is what the saving throw against a spell is against: magic, poison when it deals poison damage, and
 // charm or fear when it is one of the spells that charm or frighten.
-func spellAgainst(sp link.Spell) []string {
+func Spell(sp link.Spell) []string {
 	var out []string
 	if !sp.Nonmagical { // a creature's breath or claws is no magic
 		out = withAgainst(out, combat.AgainstMagic)
 	}
 	out = withAgainst(out, spellImposes[sp.Key]...)
-	if slices.ContainsFunc(sp.Damages, func(d link.Dice) bool { return d.DamageType == poisonDamage }) {
+	if slices.ContainsFunc(sp.Damages, func(d link.Dice) bool { return d.DamageType == PoisonDamage }) {
 		out = withAgainst(out, combat.AgainstPoison)
 	}
 	return out
 }
 
-// effectAgainst is what the saving throw an effect that lasts asks is against: magic for a spell's, and what the
+// Effect is what the saving throw an effect that lasts asks is against: magic for a spell's, and what the
 // effect gives (a condition) or its spell imposes.
-func effectAgainst(key string, def *rules.EffectDef) []string {
+func Effect(key string, def *rules.EffectDef) []string {
 	var out []string
 	if strings.HasPrefix(key, "spell:") {
 		out = withAgainst(out, combat.AgainstMagic)
@@ -119,7 +122,7 @@ func effectAgainst(key string, def *rules.EffectDef) []string {
 func trapAgainst(effect *rulesv1.TrapEffect) []string {
 	var out []string
 	for _, d := range effect.GetDamage() {
-		if d.GetDamageTypeKey() == poisonDamage {
+		if d.GetDamageTypeKey() == PoisonDamage {
 			out = withAgainst(out, combat.AgainstPoison)
 		}
 	}

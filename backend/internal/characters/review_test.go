@@ -47,7 +47,7 @@ func (h *hostSpy) PublishCharacterEvent(_ context.Context, _, _, characterID, ev
 	h.events = append(h.events, event+":"+characterID)
 }
 
-func (*hostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time) (string, error) {
+func (*hostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time, sessiontell.Tell) (string, error) {
 	return "", nil
 }
 
@@ -483,4 +483,8 @@ func TestRN10_TheReasonReachesOnlyTheMasterAndTheOwner(t *testing.T) {
 	if !strings.Contains(logs.String(), "reason_length") {
 		t.Errorf("the server log does not carry the reason's length")
 	}
+}
+
+func (*hostSpy) SettlingSight(ctx context.Context, _ string, run func(context.Context) error) error {
+	return run(ctx)
 }

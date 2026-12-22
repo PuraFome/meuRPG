@@ -450,7 +450,7 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err != nil {
 		return err
 	}
-	if reach.OfSheet(sheet) == 0 {
+	if reach.Melee(sheet.Attacks) == 0 {
 		return errNoOpportunity("the reactor has no melee attack")
 	}
 	return s.refuseUnsensed(ctx, c, cs, reactor, mover, sheet.Senses)

@@ -77,10 +77,12 @@ var creatureAttackNumber = map[string]int32{"none": 1, "reaction": 2, "full": 3}
 // (SetCreatureHost); without it, a creature still lives on the list and
 // nothing reaches a combat, the history or the stream.
 type CreatureHost interface {
+	// SettlingSight is ReviewHost's: CreaturesLeaving settles the combat.
+	SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error
 	// CreaturesLeaving takes the combatants of these creatures out of the
 	// campaign's combat that is not ended, inside tx, and writes the combat's
 	// event. It returns the combat's ID, empty when none of them was in one.
-	CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, actorUserID string, creatureIDs []string, at time.Time) (encounterID string, err error)
+	CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, actorUserID string, creatureIDs []string, at time.Time, t sessiontell.Tell) (encounterID string, err error)
 	// SpendDismissal spends the action of the owner's combatant for sending a steed away, inside tx: in a running combat that holds the
 	// steed it must be the owner's turn with the action unspent, or it answers the combat's refusal. It does nothing when the combat is
 	// not running or the steed is not in it.
@@ -181,6 +183,19 @@ func (s *Service) publishLocal(ctx context.Context, campaignID string, told *loc
 	for _, step := range told.steps {
 		step(ctx, discardOut{})
 	}
+}
+
+// settler is the hosts' SettlingSight.
+type settler interface {
+	SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error
+}
+
+// settlingSight runs a write that may settle a combat through the host, or alone with no host connected.
+func (s *Service) settlingSight(ctx context.Context, host settler, campaignID string, run func(context.Context) error) error {
+	if host == nil {
+		return run(ctx)
+	}
+	return host.SettlingSight(ctx, campaignID, run)
 }
 
 // inSession runs fn on a transaction of the campaign's session, through the funnel when it is connected: the session's row is taken
@@ -625,14 +640,16 @@ func (s *Service) DismissCreature(
 	var v creatureView
 	var encounterID string
 	gone := false
-	err = s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
-		var err error
-		v, encounterID, gone, err = s.dismissCreatureInTx(ctx, tx, m, req.Msg.GetCreatureId(), reason, how)
-		if err == nil && !gone {
-			t.CreaturesChanged(conv.OrZero(v.ownerUserID))
-			t.EncounterChanged(encounterID)
-		}
-		return err
+	err = s.settlingSight(ctx, s.creatureHost, m.CampaignID, func(ctx context.Context) error {
+		return s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
+			var err error
+			v, encounterID, gone, err = s.dismissCreatureInTx(ctx, tx, t, m, req.Msg.GetCreatureId(), reason, how)
+			if err == nil && !gone {
+				t.CreaturesChanged(conv.OrZero(v.ownerUserID))
+				t.EncounterChanged(encounterID)
+			}
+			return err
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "dismiss a creature", err)
@@ -643,7 +660,7 @@ func (s *Service) DismissCreature(
 // dismissCreatureInTx takes the creature out of its combat and away from its
 // owner, with its event; it returns the creature and the combat it left ("" for
 // none). gone says it was dismissed already, which changes nothing.
-func (s *Service) dismissCreatureInTx(ctx context.Context, tx pgx.Tx, m authz.Membership, rawID, reason string, how charactersv1.CreatureDismissal) (v creatureView, encounterID string, gone bool, err error) {
+func (s *Service) dismissCreatureInTx(ctx context.Context, tx pgx.Tx, t sessiontell.Tell, m authz.Membership, rawID, reason string, how charactersv1.CreatureDismissal) (v creatureView, encounterID string, gone bool, err error) {
 	q := s.queries.WithTx(tx)
 	if err := s.lockSession(ctx, tx, m.CampaignID); err != nil {
 		return v, "", false, err
@@ -657,7 +674,7 @@ func (s *Service) dismissCreatureInTx(ctx context.Context, tx pgx.Tx, m authz.Me
 		}
 		return v, "", false, err
 	}
-	if reason, encounterID, err = s.leaveCombat(ctx, tx, m, v, reason, how); err != nil {
+	if reason, encounterID, err = s.leaveCombat(ctx, tx, t, m, v, reason, how); err != nil {
 		return v, "", false, err
 	}
 	if _, err := q.DismissCreatures(ctx, charactersdb.DismissCreaturesParams{CampaignID: m.CampaignID, Ids: []string{v.ID}, Reason: reason, At: s.now()}); err != nil {
@@ -675,7 +692,7 @@ func (s *Service) dismissCreatureInTx(ctx context.Context, tx pgx.Tx, m authz.Me
 
 // leaveCombat takes the creature out of its combat and answers the reason it is dismissed with and the combat it left: a steed's
 // dismissal costs the owner's player the action of its turn in a combat that holds it.
-func (s *Service) leaveCombat(ctx context.Context, tx pgx.Tx, m authz.Membership, v creatureView, reason string, how charactersv1.CreatureDismissal) (string, string, error) {
+func (s *Service) leaveCombat(ctx context.Context, tx pgx.Tx, t sessiontell.Tell, m authz.Membership, v creatureView, reason string, how charactersv1.CreatureDismissal) (string, string, error) {
 	reason, err := steedDismissal(v, reason, how)
 	if err != nil || s.creatureHost == nil {
 		return reason, "", err
@@ -685,7 +702,7 @@ func (s *Service) leaveCombat(ctx context.Context, tx pgx.Tx, m authz.Membership
 			return reason, "", err
 		}
 	}
-	encounterID, err := s.creatureHost.CreaturesLeaving(ctx, tx, m.CampaignID, m.UserID, []string{v.ID}, s.now())
+	encounterID, err := s.creatureHost.CreaturesLeaving(ctx, tx, m.CampaignID, m.UserID, []string{v.ID}, s.now(), t)
 	return reason, encounterID, err
 }
 
