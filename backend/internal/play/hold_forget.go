@@ -155,6 +155,9 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
+	if err := c.q.KeepAnsweredWindowsOfLeaver(ctx, who.ID); err != nil { // the foreign key would delete what came off a held roll
+		return fmt.Errorf("keep the answered windows: %w", err)
+	}
 	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}

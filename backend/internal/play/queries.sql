@@ -365,6 +365,12 @@ UPDATE combatants
 SET action_surged = $2
 WHERE id = $1;
 
+-- name: KeepAnsweredWindowsOfLeaver :exec
+-- The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
+-- are not to reopen: what they took off a held roll is read from them.
+UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
+WHERE reactor_id = sqlc.arg(reactor_id)::UUID AND status = 'answered';
+
 -- name: DeleteCombatant :exec
 DELETE FROM combatants
 WHERE id = $1;
@@ -1801,10 +1807,11 @@ USING characters ch
 WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1;
 
 -- name: ReopenReactionWindow :exec
--- The undo of a reaction's answer: the window waits again.
+-- The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+-- nobody could answer it.
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1;
+WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
 
 -- name: CloseOpenReactionWindowsOfPending :exec
 -- The undo of a damage takes back the windows it opened (a concentration save, a

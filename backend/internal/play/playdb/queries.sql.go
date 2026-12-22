@@ -6492,6 +6492,18 @@ func (q *Queries) JoinCombatantTurn(ctx context.Context, id string) error {
 	return err
 }
 
+const keepAnsweredWindowsOfLeaver = `-- name: KeepAnsweredWindowsOfLeaver :exec
+UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
+WHERE reactor_id = $1::UUID AND status = 'answered'
+`
+
+// The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
+// are not to reopen: what they took off a held roll is read from them.
+func (q *Queries) KeepAnsweredWindowsOfLeaver(ctx context.Context, reactorID string) error {
+	_, err := q.db.Exec(ctx, keepAnsweredWindowsOfLeaver, reactorID)
+	return err
+}
+
 const keepFavorRefundPrompt = `-- name: KeepFavorRefundPrompt :execrows
 UPDATE favor_refund_prompts SET status = 'kept', answered_at = now()
 WHERE id = $1 AND campaign_id = $2 AND status = 'open'
@@ -9911,10 +9923,11 @@ func (q *Queries) PlayerReadsScene(ctx context.Context, arg PlayerReadsScenePara
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1
+WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
 `
 
-// The undo of a reaction's answer: the window waits again.
+// The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+// nobody could answer it.
 func (q *Queries) ReopenReactionWindow(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, reopenReactionWindow, id)
 	return err

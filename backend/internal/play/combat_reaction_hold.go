@@ -13,7 +13,6 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -271,7 +270,9 @@ func replayStateOf(h playdb.ReactionHold, windows []playdb.ReactionWindow) *repl
 		case reaction.UncannyDodgeKind:
 			st.halve = true
 		case reaction.ProtectionKind:
-			st.protectors = append(st.protectors, conv.OrZero(w.ReactorID))
+			if w.ReactorID != nil { // a shield-bearer who left imposes nothing
+				st.protectors = append(st.protectors, *w.ReactorID)
+			}
 		case reaction.DeflectKind, reaction.ManeuverReduceKind:
 			st.deflected += out.Reduction
 		case reaction.LegendaryResistance:
