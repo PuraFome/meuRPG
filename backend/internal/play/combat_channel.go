@@ -306,7 +306,7 @@ func (f *takeActionFlow) creatureSave(ctx context.Context, target playdb.Combata
 	if err != nil {
 		return nil, err
 	}
-	creature, err := f.s.saveCreature(ctx, f.c.tx, f.m.CampaignID, target, sun, states, sheet.Traits)
+	creature, _, err := f.s.saveCreature(ctx, f.c.tx, f.m.CampaignID, target, sun, states, sheet.Traits)
 	if err != nil {
 		return nil, err
 	}

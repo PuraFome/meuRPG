@@ -432,7 +432,7 @@ func (s *Service) rollOwnGroupCheck(ctx context.Context, q *playdb.Queries, tx p
 }
 
 // rollMember rolls a character's check for an open group check: its number for the skill
-// and a normal d20 (the check has no combat, so no circumstance changes the roll).
+// and a d20 in the mode of the character's circumstances, or no die for a save that fails by itself.
 func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, campaignID string, session playdb.GameSession, checkID, characterID string, in checkInput, byMaster, wrongForm bool) error {
 	check, err := openCheckOfMember(ctx, q, session.ID, checkID, characterID)
 	if err != nil {
@@ -531,8 +531,8 @@ func (s *Service) favorOnMember(ctx context.Context, q *playdb.Queries, tx pgx.T
 	if spec.byMaster {
 		return favorUse{Mode: spec.mode.Mode}, nil
 	}
-	if spec.mode.Fail.Failed() { // no d20 to spend the Inspiration on
-		return favorUse{}, favorRefusal(favorAsk{Own: true, Rolls: !spec.in.spend})
+	if spec.mode.Fail.Failed() { // no d20: memberRollOf refuses a spend after the gate
+		return favorUse{}, nil
 	}
 	gh := groupHoldOf(ctx)
 	return s.favorOfPlayerCheck(ctx, tx, q, gh.h, spec.in.spend, gh.m.CampaignID, spec.characterID, gh.key, heldGroupCheck, spec.mode)
@@ -545,9 +545,7 @@ func (s *Service) favorOnMember(ctx context.Context, q *playdb.Queries, tx pgx.T
 // answers whether to use it, and so has a halfling's d20 that shows a 1, for the Lucky
 // question (a roll the master makes for the player waits for no one).
 func (s *Service) memberRollOf(ctx context.Context, q *playdb.Queries, tx pgx.Tx, spec memberRoll) (roll contestRoll, held bool, err error) {
-	if spec.mode.Fail.Failed() {
-		return contestRoll{Skill: spec.check.SkillKey, Fail: &spec.mode.Fail, Unknown: !spec.known}, false, nil
-	}
+	// A save that fails with no die passes the gate too: a d20 held for an answer stands (gateStanding).
 	if gh := groupHoldOf(ctx); gh != nil && s.mayAskMember(ctx, tx, gh, spec) {
 		var settled bool
 		roll, settled, held, err = s.gatedMemberRoll(ctx, q, tx, gh, spec)
@@ -557,6 +555,14 @@ func (s *Service) memberRollOf(ctx context.Context, q *playdb.Queries, tx pgx.Tx
 		if settled {
 			return roll, false, nil
 		}
+	}
+	if spec.mode.Fail.Failed() {
+		if !spec.byMaster { // no d20 to spend the Inspiration on
+			if err := favorRefusal(favorAsk{Own: true, Rolls: !spec.in.spend}); err != nil {
+				return contestRoll{}, false, err
+			}
+		}
+		return contestRoll{Skill: spec.check.SkillKey, Fail: &spec.mode.Fail, Unknown: !spec.known}, false, nil
 	}
 	roll, err = s.rollCheck(spec.in, checkModeOfRoll(spec.mode.Mode), spec.bonus, spec.check.SkillKey, nil, !spec.known, spec.floor)
 	return roll, false, err
@@ -577,7 +583,7 @@ func (s *Service) mayAskMember(ctx context.Context, tx pgx.Tx, gh *groupHold, sp
 func (s *Service) gatedMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.Tx, gh *groupHold, spec memberRoll) (roll contestRoll, settled, held bool, err error) {
 	step, err := s.heldGate(ctx, s.outsideGate(tx, q, gh.h), rollSpec{
 		Kind: heldGroupCheck, Key: gh.key, Request: gh.raw, Roller: heldRoller{CampaignID: gh.m.CampaignID, CharacterID: spec.characterID, UserID: gh.m.UserID},
-		In: rollInput{inApp: spec.in.inApp, typedFaces: spec.in.faces}, Modifier: spec.bonus, Mode: spec.mode.Mode, Floor: spec.floor, Lucky: spec.lucky, MayAsk: true,
+		In: rollInput{inApp: spec.in.inApp, typedFaces: spec.in.faces}, Modifier: spec.bonus, Mode: spec.mode.Mode, Floor: spec.floor, Lucky: spec.lucky, MayAsk: true, NoDie: spec.mode.Fail.Failed(),
 		Stroke: groupStrokeRule(spec.check), FavorSpent: spec.favor.Used, FavorPrompt: spec.favor.Prompt,
 	})
 	if err != nil {
@@ -604,7 +610,10 @@ func (s *Service) gatedMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx
 
 // keepMemberRoll spends the Helps the roll used and keeps the roll on the member.
 func (s *Service) keepMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.Tx, session playdb.GameSession, spec memberRoll, roll contestRoll) error {
-	roll.Notes, roll.Favor, roll.FavorPrompt = notesOfSources(spec.mode.Sources, spec.mode.hide), spec.favor.Used, spec.favor.Prompt
+	if roll.Fail == nil { // a line with no die has no mode to explain
+		roll.Notes = notesOfSources(spec.mode.Sources, spec.mode.hide)
+	}
+	roll.Favor, roll.FavorPrompt = spec.favor.Used, spec.favor.Prompt
 	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID})
 	if err != nil {
 		return err
@@ -872,34 +881,45 @@ func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckVie
 			continue // a player reads their own roll only
 		}
 		view := groupMemberViewOf(check, mb, roll, names[mb.CharacterID], viewer.master, didPass)
-		if !isMine { // another's row is read by the master alone
-			s.markFailing(ctx, campaignID, check, view)
+		if err := s.addLiveParts(ctx, out, campaignID, check, view, isMine); err != nil {
+			return 0, err
 		}
 		out.Members = append(out.Members, view)
-		if isMine && roll == nil {
-			s.offerOwnRoll(ctx, out, campaignID, check, viewer.mine.ID)
-		}
 	}
 	return passed, nil
 }
 
-// markFailing tells the master that an unanswered member of the open check would fail with no die now.
-func (s *Service) markFailing(ctx context.Context, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView) {
-	if view.Answered || check.Status != "open" {
-		return
+// addLiveParts adds what is worked out on each read for a member who has not answered: on another's row, which the master
+// alone reads, whether the roll would fail with no die; on the viewer's own, what their character would roll.
+func (s *Service) addLiveParts(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView, isMine bool) error {
+	switch {
+	case !isMine:
+		return s.markFailing(ctx, campaignID, check, view)
+	case !view.Answered:
+		return s.offerOwnRoll(ctx, out, campaignID, check, view.CharacterId)
 	}
-	ability, isCheck := checkKey(check.SkillKey)
-	cm, _ := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, view.CharacterId, check.SkillKey, ability, isCheck) // unread: no mark
-	view.AutoFail, view.AutoFailReasonPt = cm.Fail.Failed(), cm.Fail.For(true)
+	return nil
+}
+
+// markFailing tells the master that an unanswered member of the open check would fail with no die now.
+func (s *Service) markFailing(ctx context.Context, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView) error {
+	if view.Answered || check.Status != "open" {
+		return nil
+	}
+	fail, err := s.saveFailureOf(ctx, campaignID, check.GameSessionID, view.CharacterId, check.SkillKey)
+	view.AutoFail, view.AutoFailReasonPt = fail.Failed(), fail.For(true)
+	return err
 }
 
 // offerOwnRoll tells the player that their character may roll the open check now, and what the roll adds.
-func (s *Service) offerOwnRoll(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, characterID string) {
+func (s *Service) offerOwnRoll(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, characterID string) error {
 	if check.Status != "open" {
-		return
+		return nil
 	}
+	var err error
 	out.YouRoll = true
-	out.YourOption = s.groupYourOption(ctx, campaignID, check, characterID)
+	out.YourOption, err = s.groupYourOption(ctx, campaignID, check, characterID)
+	return err
 }
 
 // groupViewerOf says who reads the check. asked is false for a player who was not asked, who
@@ -980,19 +1000,25 @@ func groupMemberViewOf(check playdb.GroupCheck, mb playdb.GroupCheckMember, roll
 
 // groupYourOption is what the player's own character would roll, or nil when the roster knows no
 // number for it.
-func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string) *playv1.CheckOption {
+func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string) (*playv1.CheckOption, error) {
 	options, err := s.roster.SceneOptions(ctx, nil, campaignID, characterID, []string{check.SkillKey})
-	if err != nil || len(options) != 1 {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("read the number of the player's roll: %w", err)
+	}
+	if len(options) != 1 {
+		return nil, nil // the roster knows no number to show
 	}
 	// The mode the roll will have, so a player with physical dice types the right
 	// number of faces.
 	ability, isCheck := checkKey(check.SkillKey)
-	cm, _ := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck) // unread: a normal roll
+	cm, err := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck)
+	if err != nil {
+		return nil, fmt.Errorf("work out the mode of the player's roll: %w", err)
+	}
 	return &playv1.CheckOption{
 		Modifier: conv.Int32(options[0].Bonus), Known: options[0].Known, Mode: checkModeProto(checkModeOfRoll(cm.Mode)),
 		AutoFail: cm.Fail.Failed(), AutoFailReasonPt: cm.Fail.For(false),
-	}
+	}, nil
 }
 
 // setGroupVerdict sets the group's count and verdict on the view: none when each roll is judged

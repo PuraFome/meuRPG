@@ -79,17 +79,17 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 }
 
 // saveCreature is what a saving throw reads about a combatant: its facts, the combat's sunlight and
-// the down fact (advantage.Down). tx is nil for a read through the pool.
-func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, sunlit sunReading, states map[string][]playdb.CombatantState, traits link.Traits) (combat.Creature, error) {
+// the down fact (advantage.Down), and says whether the combatant is down. tx is nil for a read through the pool.
+func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, sunlit sunReading, states map[string][]playdb.CombatantState, traits link.Traits) (combat.Creature, bool, error) {
 	sun, err := sunlit()
 	if err != nil {
-		return combat.Creature{}, err
+		return combat.Creature{}, false, err
 	}
 	down, err := s.isDown(ctx, tx, campaignID, c)
 	if err != nil {
-		return combat.Creature{}, err
+		return combat.Creature{}, false, err
 	}
-	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), nil
+	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), down, nil
 }
 
 // taggedSavesOf are the racial advantages on saves against a kind of source the sheet has.

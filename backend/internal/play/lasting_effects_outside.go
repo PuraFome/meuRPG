@@ -96,6 +96,7 @@ func outsideEffectsOf(rows []playdb.CharacterEffect, skillKey string, check bool
 	if check {
 		applies = rules.RollAppliesCheck
 	}
+	var shown []string // conditions a visible effect gives
 	for _, r := range rows {
 		mods := modifiersOf(r.Modifiers)
 		n := combat.RollBonus(mods, applies)
@@ -113,8 +114,11 @@ func outsideEffectsOf(rows []playdb.CharacterEffect, skillKey string, check bool
 		if !r.PlayerVisible {
 			of.hiddenAny = true
 			of.hiddenConds = append(of.hiddenConds, r.ConditionKeys...)
+		} else {
+			shown = append(shown, r.ConditionKeys...)
 		}
 	}
+	of.hiddenConds = onlyHidden(of.hiddenConds, shown)
 	return of
 }
 

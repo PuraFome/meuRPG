@@ -61,6 +61,17 @@ type checkMode struct {
 	Fail  advantage.Failure // why the saving throw fails with no die
 }
 
+// saveFailureOf is why the character's save of a scene's or a group check's key fails with no die now. An ability or skill
+// check never does, and is not worked out.
+func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string) (advantage.Failure, error) {
+	ability, isCheck := checkKey(key)
+	if isCheck {
+		return advantage.Failure{}, nil
+	}
+	cm, err := s.checkModeOf(ctx, nil, campaignID, sessionID, characterID, key, ability, false)
+	return cm.Fail, err
+}
+
 // checkModeOf works out the mode of a check or a saving throw of a player's character.
 // The character's combatant is read in the session's running combat, if there is one.
 func (s *Service) checkModeOf(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID, skillKey string, ability string, check bool) (checkMode, error) {
@@ -100,7 +111,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	if err != nil {
 		return checkMode{}, err
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc), states, sheet.Traits)
+	creature, down, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc), states, sheet.Traits)
 	if err != nil {
 		return checkMode{}, err
 	}
@@ -124,10 +135,6 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	diceOf := effectDiceFor(states, who.ID, applies)
 	for i := range diceOf {
 		diceOf[i].CharacterID = characterID
-	}
-	down, err := s.isDown(ctx, tx, campaignID, who)
-	if err != nil {
-		return checkMode{}, err
 	}
 	hide := hideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID))
 	return checkMode{

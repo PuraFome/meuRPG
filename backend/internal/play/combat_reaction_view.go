@@ -571,7 +571,7 @@ func (wv *windowView) concentrationMode(reactor *playdb.Combatant, p *playv1.Con
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read a sheet", err)
 	}
-	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, *reactor, wv.sun, wv.statesAtRoll(), sheet.Traits)
+	creature, _, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, *reactor, wv.sun, wv.statesAtRoll(), sheet.Traits)
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}

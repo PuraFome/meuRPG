@@ -254,7 +254,7 @@ func (s *Service) mountSaveFacts(ctx context.Context, tx pgx.Tx, campaignID stri
 	if err != nil {
 		return mountSaveFacts{}, fmt.Errorf("read the rider's sheet: %w", err)
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, rider, sun, states, sheet.Traits)
+	creature, _, err := s.saveCreature(ctx, tx, campaignID, rider, sun, states, sheet.Traits)
 	if err != nil {
 		return mountSaveFacts{}, err
 	}

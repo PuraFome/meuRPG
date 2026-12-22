@@ -768,7 +768,7 @@ func (s *Service) spellSaveScene(ctx context.Context, c *combatTx, campaignID st
 	if err != nil {
 		return link.Sheet{}, combat.Creature{}, nil, err
 	}
-	creature, err := s.saveCreature(ctx, c.tx, campaignID, target, modes.in.sun.read, modes.in.states, targetSheet.Traits)
+	creature, _, err := s.saveCreature(ctx, c.tx, campaignID, target, modes.in.sun.read, modes.in.states, targetSheet.Traits)
 	if err != nil {
 		return link.Sheet{}, combat.Creature{}, nil, err
 	}

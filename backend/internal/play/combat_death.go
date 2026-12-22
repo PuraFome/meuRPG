@@ -140,7 +140,7 @@ func readDeathRoll(req *playv1.RollDeathSaveRequest) (rollInput, error) {
 // advantage or disadvantage to every save counts and what is tied to an ability does not. The roll and the screen that asks
 // for it both read them here.
 func (s *Service) deathSaveSources(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, traits link.Traits) ([]combat.Source, error) {
-	creature, err := s.saveCreature(ctx, tx, campaignID, who, sun, states, traits)
+	creature, _, err := s.saveCreature(ctx, tx, campaignID, who, sun, states, traits)
 	return combat.SaveMode(combat.SaveScene{Creature: creature}), err
 }
 

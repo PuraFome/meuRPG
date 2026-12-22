@@ -23,7 +23,12 @@ func hiddenConditionsOf(states map[string][]playdb.CombatantState, c playdb.Comb
 			hidden = append(hidden, st.ConditionKeys...)
 		}
 	}
-	return slices.DeleteFunc(hidden, func(k string) bool { return slices.Contains(shown, k) || slices.Contains(manualConditions(c), k) })
+	return onlyHidden(hidden, append(shown, manualConditions(c)...))
+}
+
+// onlyHidden are the conditions that only hidden sources give: one a visible source gives too is read by its name.
+func onlyHidden(hidden, shown []string) []string {
+	return slices.DeleteFunc(hidden, func(k string) bool { return slices.Contains(shown, k) })
 }
 
 // manualConditions are the conditions the master set by hand.

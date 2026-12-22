@@ -566,3 +566,15 @@ func TestZeroHPAnAutomaticFailureGoesWithItsCondition(t *testing.T) {
 		})
 	}
 }
+
+// Outside a fight a condition that a visible effect gives too is read by its name, a hidden one beside it or not.
+func TestZeroHPAConditionOfAVisibleAndAHiddenEffectReadsItsName(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	paralyzedByRow(t, a, true)
+	paralyzedByRow(t, a, false)
+	actions := saveScene(t, a)
+	if v := actionView(t, a, a.caio, actions[0]); v.GetAutoFailReasonPt() != "Paralisado" {
+		t.Errorf("the player's preview = %v, want the reason Paralisado", v)
+	}
+}

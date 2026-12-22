@@ -560,7 +560,9 @@ func (s *Service) sceneInfo(ctx context.Context, m authz.Membership, session pla
 	if v.tally, err = tallyAttempts(ctx, s.queries, session.ID, v.after); err != nil {
 		return nil, s.dbError(ctx, "count the scene's attempts", err)
 	}
-	info.Actions = s.sceneActionViews(ctx, v)
+	if info.Actions, err = s.sceneActionViews(ctx, v); err != nil {
+		return nil, err
+	}
 	if master {
 		if err := s.addMasterSceneParts(ctx, info, v); err != nil {
 			return nil, err
@@ -643,7 +645,7 @@ func (s *Service) viewingOpening(ctx context.Context, v *sceneViewing, info *pla
 }
 
 // sceneActionViews builds the scene's actions as the viewer sees them.
-func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) []*playv1.SceneActionView {
+func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*playv1.SceneActionView, error) {
 	var out []*playv1.SceneActionView
 	for i, a := range v.scene.Actions {
 		view := &playv1.SceneActionView{
@@ -661,13 +663,15 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) []*play
 		}
 		if v.hasMine {
 			view.AttemptsLeft = v.tally.left(a, v.mine.ID)
-			ability, isCheck := checkKey(a.Key)
-			cm, _ := s.checkModeOf(ctx, nil, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key, ability, isCheck) // unread: no mark
-			view.AutoFail, view.AutoFailReasonPt = cm.Fail.Failed(), cm.Fail.For(false)
+			fail, err := s.saveFailureOf(ctx, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key)
+			if err != nil {
+				return nil, s.dbError(ctx, "work out whether a save fails with no die", err)
+			}
+			view.AutoFail, view.AutoFailReasonPt = fail.Failed(), fail.For(false)
 		}
 		out = append(out, view)
 	}
-	return out
+	return out, nil
 }
 
 // addMasterSceneParts adds what only the master reads: the hooks and the clues (MR-029,
@@ -1041,16 +1045,19 @@ func (c *sceneRollCall) run(ctx context.Context, session playdb.GameSession) err
 	if err != nil {
 		return err
 	}
-	if cm.Fail.Failed() {
-		return c.write(ctx, session, scene, action, cm, bonus, gateResult{Roll: d20Roll{Faces: []int{0}}})
-	}
+	return c.settle(ctx, session, scene, action, opt, cm, bonus)
+}
+
+// settle takes the d20 through the gate and writes the roll, or keeps it for the player's answer. A save that fails with no
+// die passes the gate too: a d20 held for an answer stands (gateStanding).
+func (c *sceneRollCall) settle(ctx context.Context, session playdb.GameSession, scene link.Scene, action link.SceneAction, opt link.SceneOption, cm checkMode, bonus int) error {
 	floor, err := c.floorOf(ctx, action, opt)
 	if err != nil {
 		return err
 	}
 	step, err := c.s.heldGate(ctx, c.s.outsideGate(c.tx, c.q, c.h), rollSpec{
 		Kind: heldSceneCheck, Key: c.key, Request: c.req, Roller: heldRoller{CampaignID: c.m.CampaignID, CharacterID: c.out.who.ID, UserID: c.m.UserID},
-		In: c.in, Modifier: bonus, Mode: cm.Mode, Floor: floor, Lucky: opt.Lucky, MayAsk: true,
+		In: c.in, Modifier: bonus, Mode: cm.Mode, Floor: floor, Lucky: opt.Lucky, MayAsk: true, NoDie: cm.Fail.Failed(),
 		Stroke: checkStrokeRule(action.DC, !scene.ShowDC), FavorSpent: c.out.favor.Used, FavorPrompt: c.out.favor.Prompt,
 	})
 	if err != nil {
@@ -1059,6 +1066,13 @@ func (c *sceneRollCall) run(ctx context.Context, session playdb.GameSession) err
 	if step.Held != nil {
 		c.out.offer, c.out.lucky, c.out.held = c.s.outsideOffers(ctx, c.tx, step.Held)
 		return nil
+	}
+	if cm.Fail.Failed() {
+		// No d20: there is nothing to spend the Inspiration on.
+		if err := favorRefusal(favorAsk{Own: true, Rolls: !c.req.GetSpendFavor()}); err != nil {
+			return err
+		}
+		step = gateResult{Roll: d20Roll{Faces: []int{0}}}
 	}
 	return c.write(ctx, session, scene, action, cm, bonus, step)
 }
@@ -1161,7 +1175,7 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 	}
 	_, drawn := heldReplyOf(ctx)
 	if cm.Fail = cm.Fail.Unless(drawn); cm.Fail.Failed() {
-		return cm, 0, favorRefusal(favorAsk{Own: true, Rolls: !c.req.GetSpendFavor()}) // no d20: nothing is offered or spent
+		return cm, 0, nil // no d20: nothing is offered or spent
 	}
 	if c.wrongForm {
 		return cm, 0, errScene(playv1.SceneBlockedReason_SCENE_BLOCKED_REASON_WRONG_DICE_MODE, "this is not how the campaign has you roll your dice")

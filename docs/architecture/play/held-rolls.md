@@ -104,6 +104,7 @@ The row is the character's too (`character_id`, the combatant's own for a creatu
 **Who owns a hold in `inspiration_holds`.** A combatant owns the holds that name it (`combatant_id` and `encounter_id`) and, when a character backs it, those made before the columns were written (`combatant_id` is `NULL`, found by the character). The creatures and the copies of an NPC share a `character_id` with the one they came from and never own through it. A roller out of a combat owns the holds that name no combatant. One question at a time, the character's list of offers and the deletes when a combat starts or ends all use this rule (`holdOwnerOf`, `ListOpenInspirationHolds`, `DeleteInspirationHoldsOf`). A roll held in a combat now names its combatant and combat, and a hold left by a finished combat is no longer found through its character: it never blocks, and goes with its combat.
 
 One question at a time: an open hold of the roller refuses a new roll (`INSPIRATION_PENDING`).
+A saving throw that fails with no die (a scene's, a group check's, an effect's) passes the same gate (`rollSpec.NoDie`, `gateStanding`): a retry of the key that made a question reads it again, any other roll gets the refusal, with nothing written or spent, and the answer settles the drawn d20 as a die roll.
 A weapon attack's Lucky answer keeps the new d20 on the row only when the die's question follows.
 A hold made in a combat records its `round`; one of an earlier round, or whose combatant no longer holds the die, is stale and forgotten by the next roll (`heldRoll.stale`).
 

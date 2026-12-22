@@ -915,7 +915,7 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 	if err != nil {
 		return err
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, c, sun, states, sheet.Traits)
+	creature, _, err := s.saveCreature(ctx, tx, campaignID, c, sun, states, sheet.Traits)
 	if err != nil {
 		return err
 	}
