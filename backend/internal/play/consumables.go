@@ -109,8 +109,8 @@ func (s *Service) useConsumableTx(ctx context.Context, tx pgx.Tx, h *hints, sess
 		return err
 	}
 	if !use.bare && !fight.receives() { // no combatant to ask: any item is refused for the dead, and nothing is spent
-		if err := s.refuseTheDead(ctx, &combatTx{tx: tx, session: session}, []playdb.Combatant{{Kind: kindPlayer, CharacterID: use.target}}); err != nil {
-			return err
+		if dead, err := s.isDead(ctx, tx, session.CampaignID, playdb.Combatant{Kind: kindPlayer, CharacterID: use.target}); err != nil || dead {
+			return cmp.Or(err, errTargetDead())
 		}
 	}
 	ev := startConsumableRun(session, use, item, fight, run)
