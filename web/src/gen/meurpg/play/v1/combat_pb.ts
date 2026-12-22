@@ -16579,7 +16579,7 @@ export enum EncounterBlockedReason {
   WALL_ON_SQUARE = 68,
 
   /**
-   * A healing or a stabilizing (CastSpell, TakeAction with Spare the Dying, Preserve
+   * A healing or a stabilizing (CastSpell, Spare the Dying included, Preserve
    * Life or a feature that heals, UseLayOnHands, a potion) aimed at a character that
    * died, or that has failed three death saves, in a combat or outside one (a hit
    * die too). A dead creature regains no hit points (SRD 5.1, "Dropping to 0 Hit

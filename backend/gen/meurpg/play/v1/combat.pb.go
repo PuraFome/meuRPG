@@ -853,7 +853,7 @@ const (
 	// MoveCombatant: the master asked for a square that is a wall. Nobody stands in
 	// a wall, and a creature in one is seen by no player.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE EncounterBlockedReason = 68
-	// A healing or a stabilizing (CastSpell, TakeAction with Spare the Dying, Preserve
+	// A healing or a stabilizing (CastSpell, Spare the Dying included, Preserve
 	// Life or a feature that heals, UseLayOnHands, a potion) aimed at a character that
 	// died, or that has failed three death saves, in a combat or outside one (a hit
 	// die too). A dead creature regains no hit points (SRD 5.1, "Dropping to 0 Hit
