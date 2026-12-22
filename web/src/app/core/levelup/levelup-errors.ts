@@ -5,11 +5,13 @@ import {
   CharacterBlockedSchema,
   LevelUpRefusalReason,
   LevelUpRefusalSchema,
+  type LevelUpFeatureChoice,
   type LevelUpRefusal,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { XpMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { describeConnectError } from '../connect/connect-errors';
 import { formatInt, tight } from '../format/text';
+import type { LevelUpChoicesInit } from './levelup-client';
 import type { StepKey } from './levelup-flow';
 
 /** The step of every refused rule that is not about a retired option. */
@@ -123,8 +125,31 @@ const REFUSAL_MESSAGES: Readonly<Partial<Record<LevelUpRefusalReason, string>>> 
 
 const REFUSAL_FALLBACK = 'As regras não aceitaram as escolhas. Confira cada passo.';
 
-/** What a rule the level broke says, by its reason (never by the server's message). */
-export function refusalMessage(refusal: Pick<LevelUpRefusal, 'reason'>): string {
+/** Whether the choices sent hold both an invocation swap and a Pact Boon picked at this level. */
+export function boonBesideSwap(
+  featureChoices: readonly LevelUpFeatureChoice[],
+  choices: LevelUpChoicesInit,
+): boolean {
+  const boons = featureChoices.find((f) => f.feature?.key === 'feature:pact-boon')?.options ?? [];
+  return !!choices.swapInvocationKey && boons.some((b) => choices.featureChoiceKeys?.includes(b.key));
+}
+
+/**
+ * What a rule the level broke says, by its reason and, for a pick with an unmet prerequisite (`issue_code`) beside an
+ * invocation swap and a Pact Boon (`withBoonAndSwap`, see `boonBesideSwap`), which two choices clash. Never by the
+ * server's message.
+ */
+export function refusalMessage(
+  refusal: Pick<LevelUpRefusal, 'reason'> & Partial<Pick<LevelUpRefusal, 'issueCode'>>,
+  withBoonAndSwap = false,
+): string {
+  if (
+    withBoonAndSwap &&
+    refusal.reason === LevelUpRefusalReason.FEATURE_CHOICE &&
+    refusal.issueCode === 'prerequisite'
+  ) {
+    return 'A invocação que entra pela troca exige outra Dádiva do Pacto. Mude uma das duas escolhas.';
+  }
   return REFUSAL_MESSAGES[refusal.reason] ?? REFUSAL_FALLBACK;
 }
 
@@ -177,7 +202,11 @@ export type LevelUpFailure =
  * that was broken (`LevelUpRefusal`) or why the character cannot level up
  * (`CharacterBlocked`), and the rest are plain codes.
  */
-export function describeLevelUpFailure(err: unknown, abilityStep = true): LevelUpFailure {
+export function describeLevelUpFailure(
+  err: unknown,
+  abilityStep = true,
+  withBoonAndSwap = false,
+): LevelUpFailure {
   const e = ConnectError.from(err, Code.Unavailable);
   if (e.code === Code.Aborted) {
     return {
@@ -191,7 +220,7 @@ export function describeLevelUpFailure(err: unknown, abilityStep = true): LevelU
     if (refusal) {
       return {
         kind: 'refusal',
-        message: refusalMessage(refusal),
+        message: refusalMessage(refusal, withBoonAndSwap),
         step: refusalStep(refusal.reason, refusal.field, abilityStep),
         reason: refusal.reason,
       };

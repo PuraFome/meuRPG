@@ -1922,6 +1922,57 @@ describe('LevelUpPage', () => {
       expect(el(f).querySelector('app-swap-picker')).not.toBeNull();
     });
   });
+
+  describe('an invocation swap beside the Pact Boon (#1241)', () => {
+    const options = () =>
+      fighterOptions({
+        featureChoices: [
+          {
+            feature: { key: 'feature:pact-boon', namePt: 'Dádiva do Pacto' },
+            choose: 1,
+            options: [{ key: 'feature:pact-of-the-blade', namePt: 'Pacto da Lâmina' }],
+          },
+        ],
+        invocationSwap: {
+          group: 'invocation',
+          namePt: 'Invocação mística',
+          picks: [{ key: 'o:held', namePt: 'Visão Diabólica' }],
+          pool: [{ key: 'o:taken', namePt: 'Livro dos Segredos Antigos' }],
+        },
+      });
+
+    it('says which two choices clash when the server refuses it, with the way to "Escolhas"', async () => {
+      const f = await setup(options());
+      await click(f, button(f, 'Próximo'));
+      await click(f, pickRow(f, 'Pacto da Lâmina').querySelector('input'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Invocação mística'),
+      )!;
+      await click(f, group.querySelector('input'));
+      await click(f, el(f).querySelector('#pick-swap-from .row__input'));
+      await click(f, el(f).querySelector('#pick-swap-to .row__input'));
+      await click(f, button(f, 'Próximo'));
+      client.levelUp.mockRejectedValue(
+        new ConnectError('refused', Code.FailedPrecondition, undefined, [
+          {
+            desc: LevelUpRefusalSchema,
+            value: {
+              reason: LevelUpRefusalReason.FEATURE_CHOICE,
+              field: 'full.feature_choice_keys',
+              issueCode: 'prerequisite',
+            },
+          },
+        ]),
+      );
+      await click(f, button(f, /Confirmar o nível/));
+
+      expect(el(f).querySelector('.js-failure')?.textContent).toContain(
+        'A invocação que entra pela troca exige outra Dádiva do Pacto. Mude uma das duas escolhas.',
+      );
+      await click(f, button(f, 'Ir para Escolhas'));
+      expect(el(f).querySelector('app-swap-picker')).not.toBeNull();
+    });
+  });
 });
 
 describe('LevelUpPage with the real client: a content_changed hint really reads the lists again (RN-23)', () => {

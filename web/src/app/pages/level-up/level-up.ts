@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { LevelUpClient } from '../../core/levelup/levelup-client';
 import { LiveSessionSourceLive } from '../../core/play/live-session-source.live';
 import {
+  boonBesideSwap,
   describeLevelUpFailure,
   refusalMessage,
   refusalStep,
@@ -139,7 +140,7 @@ export class LevelUpPage {
       refusalStep(p.refusal.reason, p.refusal.field, s?.options.abilityScoreImprovement) ===
         this.step()
     ) {
-      return refusalMessage(p.refusal);
+      return refusalMessage(p.refusal, this.boonAndSwap(s));
     }
     return '';
   });
@@ -372,7 +373,11 @@ export class LevelUpPage {
       };
       await this.router.navigate(this.sheetLink(), { replaceUrl: true, state: { levelUp: done } });
     } catch (err) {
-      const failure = describeLevelUpFailure(err, s.options.abilityScoreImprovement);
+      const failure = describeLevelUpFailure(
+        err,
+        s.options.abilityScoreImprovement,
+        this.boonAndSwap(s),
+      );
       if (failure.kind === 'stale' && (await this.levelAlreadyApplied(s))) {
         return;
       }
@@ -399,6 +404,10 @@ export class LevelUpPage {
     } catch {
       return false;
     }
+  }
+
+  private boonAndSwap(s: LevelUpSession | null | undefined): boolean {
+    return !!s && boonBesideSwap(s.draft.totals().featureChoices, s.draft.choices());
   }
 
   private show(failure: LevelUpFailure): void {

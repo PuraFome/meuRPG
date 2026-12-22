@@ -5,6 +5,7 @@ import {
   CharacterBlockedReason,
   CharacterBlockedSchema,
   LevelUpRefusalReason,
+  LevelUpFeatureChoiceSchema,
   LevelUpRefusalSchema,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { XpMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -13,6 +14,7 @@ import {
   cannotLevelUpMessage,
   describeLevelUpFailure,
   refusalMessage,
+  boonBesideSwap,
   refusalStep,
 } from './levelup-errors';
 
@@ -190,6 +192,54 @@ describe('an option the master retired (RN-23, 10.1d)', () => {
       'O mestre não usa talentos nesta mesa. Aumente habilidades.',
     );
     expect(refusalMessage({ reason: LevelUpRefusalReason.FEAT })).toContain('Escolha outro');
+  });
+});
+
+describe('an invocation swap beside a Pact Boon that does not allow it (#1241)', () => {
+  const clash =
+    'A invocação que entra pela troca exige outra Dádiva do Pacto. Mude uma das duas escolhas.';
+  const plain = 'Escolha todas as opções das novas características.';
+  const boons = [
+    create(LevelUpFeatureChoiceSchema, {
+      feature: { key: 'feature:pact-boon' },
+      options: [{ key: 'feature:pact-of-the-blade' }],
+    }),
+  ];
+  const swapAndBoon = {
+    swapInvocationKey: 'o:held',
+    featureChoiceKeys: ['feature:pact-of-the-blade', 'o:taken'],
+  };
+  const failure = (issueCode: string, choices: Parameters<typeof boonBesideSwap>[1]) =>
+    describeLevelUpFailure(
+      new ConnectError('x', Code.FailedPrecondition, undefined, [
+        {
+          desc: LevelUpRefusalSchema,
+          value: create(LevelUpRefusalSchema, {
+            reason: LevelUpRefusalReason.FEATURE_CHOICE,
+            field: 'full.feature_choice_keys',
+            issueCode,
+          }),
+        },
+      ]),
+      false,
+      boonBesideSwap(boons, choices),
+    );
+
+  it('says which two choices clash, and goes to "Escolhas"', () => {
+    expect(failure('prerequisite', swapAndBoon)).toMatchObject({ message: clash, step: 'picks' });
+  });
+
+  it('keeps the general words without the code', () => {
+    expect(failure('', swapAndBoon)).toMatchObject({ message: plain });
+  });
+
+  it('keeps the general words with the code and no boon sent, or no swap', () => {
+    expect(failure('prerequisite', { swapInvocationKey: 'o:held' })).toMatchObject({
+      message: plain,
+    });
+    expect(
+      failure('prerequisite', { featureChoiceKeys: ['feature:pact-of-the-blade'] }),
+    ).toMatchObject({ message: plain });
   });
 });
 
