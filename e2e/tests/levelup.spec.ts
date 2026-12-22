@@ -582,6 +582,37 @@ test(
 );
 
 test(
+  'Selene, Bruxa 2 em ficha travada, pede Pacto da Lâmina e uma invocação de outra Dádiva pela troca, lê o aviso, muda a Dádiva e salva @MR-040 @RN-12',
+  { tag: ['@MR-040', '@RN-12'] },
+  async ({ browser }) => {
+    test.setTimeout(150_000);
+    await swapLevelUp(browser, 'Dádiva e troca', warlockBuild(2), warlockSheet[2], async (p, ids) => {
+      const boon = (name: string) => p.locator('app-picks-step label.row__main').filter({ hasText: name }).click();
+      await boon('Pacto da Lâmina');
+      await openGroup(p, 'Invocação mística');
+      await swapList(p, 'Abrir mão de').getByText('Armadura de Sombras').click();
+      await swapPanel(p).getByRole('button', { name: /Ver as outras \d+ opções/ }).click();
+      await swapList(p, 'Pegar no lugar').getByText('Voz do Mestre das Correntes').click();
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      await p.locator('#pick-spells label.row__main').first().click();
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      await p.getByRole('button', { name: 'Confirmar o nível 3' }).click();
+
+      await expect(p.getByRole('alert').filter({ hasText: 'A invocação que entra pela troca exige outra Dádiva do Pacto. Mude uma das duas escolhas.' })).toBeVisible();
+      await p.getByRole('button', { name: 'Ir para Escolhas' }).click();
+      await boon('Pacto da Corrente');
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      await p.getByRole('button', { name: 'Próximo' }).click();
+      await p.getByRole('button', { name: 'Confirmar o nível 3' }).click();
+      await expect(p.getByText('Selene subiu para o nível 3.').first()).toBeVisible();
+      const keys = (await storedSheet(p, ids.campaignId, ids.characterId)).featureChoiceKeys ?? [];
+      expect(keys).toEqual(expect.arrayContaining(['feature:pact-of-the-chain', 'feature:eldritch-invocation-voice-of-the-chain-master']));
+      expect(keys).not.toContain('feature:eldritch-invocation-armor-of-shadows');
+    });
+  },
+);
+
+test(
   'Selene, Bruxa 4 do Corruptor em ficha travada, aprende Bola de Fogo ao subir para o 5 e salva @MR-040 @RN-12',
   { tag: ['@MR-040', '@RN-12'] },
   async ({ browser }) => {
