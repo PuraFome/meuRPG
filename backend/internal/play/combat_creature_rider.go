@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -92,14 +93,24 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 }
 
 // grapplingRider gives the condition a hit gives with no save, and notes the escape DC. A grapple makes the attacker's
-// hold, as a won contest does, taking over another creature's; an immune target gets neither.
+// hold, as a won contest does, taking over another creature's unless the attacker cannot hold the target any more; an
+// immune target gets neither.
 func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, hc *rules.ActionHitCondition, re *riderEvent) error {
+	dc := conv.Int32(hc.EscapeDC)
+	re.ConditionKey, re.ConditionName, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, dc
+	if hc.ConditionKey == condGrappled && isGrappled(target) {
+		by := map[string]playdb.Combatant{attacker.ID: attacker, target.ID: target}
+		ends, err := s.holdEnds(ctx, c, by, playdb.CombatHold{GrappledID: target.ID, GrapplerID: attacker.ID})
+		immune, immuneErr := c.immuneToCondition(ctx, target, condGrappled)
+		if ends || immune || err != nil || immuneErr != nil { // a hold that is another creature's stays
+			return cmp.Or(err, immuneErr)
+		}
+	}
 	var given castHit
 	if err := s.giveCondition(ctx, c, target, hc.ConditionKey, &given); err != nil {
 		return err
 	}
-	dc := conv.Int32(hc.EscapeDC)
-	re.ConditionKey, re.ConditionName, re.Given, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, given.CondSet, dc
+	re.Given = given.CondSet
 	if hc.ConditionKey != condGrappled || given.NoEffectWhy != "" {
 		return nil
 	}

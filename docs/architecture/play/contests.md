@@ -37,7 +37,7 @@ The service is `play/combat_contests*.go` (start, answer, shove choice, close, r
   `pruneHolds` ends a grapple whose grappler is incapacitated or out of the fight, or whose target left the reach.
 - **Who makes a hold.** A won grapple, a grapple the master starts with an escape DC and the grapple rider of a creature's hit (`grapplingRider`) all go through `applyGrapple`.
   A target already held passes to the new grappler.
-- **Natural reach.** A grapple, a shove and a hold reach `reach.Natural`: a character's unarmed strike, or a creature's longest melee attack that is not a reach weapon, never under 5 ft.
+- **Natural reach.** A grapple, a shove and a hold reach `reach.Natural`: a character's unarmed strike, or the longest melee attack of a creature or a beast form that is not a reach weapon, never under 5 ft.
   `beyondReachFt` reads the sheet only past 5 ft, and a sheet that is gone reaches 5 ft.
   The Help action and the consumables keep 5 ft.
 - **Surprise.** A surprised creature's turn options are all disabled with `SURPRISED`, and an opportunity attack skips it. A character whose sheet has the `never_surprised` flag is never surprised: `surprisedIDs` and `surprisedNow` ignore a mark made before the flag came, `SetSurprised` refuses to mark it (`FAILED_PRECONDITION`) and `GetSurpriseSuggestion` does not suggest it. A character with no readable sheet is not immune.

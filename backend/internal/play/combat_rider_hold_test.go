@@ -23,8 +23,20 @@ func (c *cx) riderGrapple(t *testing.T, attackKey, victim string) {
 // apply the rider.
 func (c *cx) riderGrappleBy(t *testing.T, attacker, attackKey, victim string) {
 	t.Helper()
+	c.applyRider(t, c.riderHit(t, attacker, attackKey, victim))
+}
+
+// riderHit has the creature hit the victim with its attack on its turn and the damage land.
+func (c *cx) riderHit(t *testing.T, attacker, attackKey, victim string) *playv1.Encounter {
+	t.Helper()
 	e := c.advance(t, attacker)
 	c.land(t, e, c.hitFor(t, c.master, e, attacker, attackKey, victim).GetId())
+	return e
+}
+
+// applyRider has the master apply the one creature's rider that waits.
+func (c *cx) applyRider(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
 	offers := ridersOfKind(c.get(t, c.master), playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE)
 	if len(offers) != 1 {
 		t.Fatalf("creature offers = %v, want the grapple's", offers)
@@ -146,4 +158,31 @@ func TestRiderHold_ASecondGrapplersHitTakesTheHold(t *testing.T) {
 	c.wantHold(t, "Toren", "Goblin", 10)
 	c.riderGrapple(t, "basic:1", "Toren")
 	c.wantHold(t, "Toren", c.hob, 14)
+}
+
+// A grappler that can hold nobody when the master applies its rider takes no hold over: the first grappler's stays.
+func TestRiderHold_AGrapplerThatCannotHoldTakesNoHoldOver(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	c := a.arena(t, arenaPlan{monster: constrictorKey, at: map[string][2]int32{"Goblin": {3, 4}}})
+	c.grappleByDC(t, "Goblin", "Toren", 10)
+	e := c.riderHit(t, c.hob, "basic:1", "Toren")
+	c.setConditions(t, e, c.hob, "condition:incapacitated")
+	c.applyRider(t, e)
+	c.wantHold(t, "Toren", "Goblin", 10)
+}
+
+// A target immune to being grappled that the master marked Grappled by hand gets no hold from a rider.
+func TestRiderHold_NoneOnAnImmuneTargetMarkedByHand(t *testing.T) {
+	t.Parallel()
+	const snake = "Laço"
+	a := newArmed(t)
+	a.give(t, a.toren, constrictorKey, snake)
+	c := a.arenaWithOwn(t, snake, arenaPlan{monster: "monster:specter", at: map[string][2]int32{snake: {5, 3}}})
+	e := c.riderHit(t, snake, constrictorKey+"#constrict", c.hob)
+	c.setConditions(t, e, c.hob, "condition:grappled")
+	c.applyRider(t, e)
+	if holds := c.state(t, c.master).GetGrapples(); len(holds) != 0 {
+		t.Errorf("holds = %v, want none", holds)
+	}
 }

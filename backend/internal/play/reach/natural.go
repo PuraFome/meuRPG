@@ -27,7 +27,7 @@ func reachWeapon(a link.Attack) bool {
 }
 
 // Natural is the reach of a creature's grapple and shove, in feet, never under 5 (SRD 5.1, "Grappling": the target must
-// be within your reach). A character reaches as its unarmed strike does; a creature, as the longest of its melee attacks,
+// be within your reach). A character reaches as its unarmed strike does; a creature or a beast form, as the longest of its melee attacks,
 // reach weapons apart: the grapple uses a free hand or a part of the body, not the weapon.
 func Natural(sheet link.Sheet) int {
 	if i := slices.IndexFunc(sheet.Attacks, func(a link.Attack) bool { return a.Key == rules.UnarmedStrikeKey }); i >= 0 {
