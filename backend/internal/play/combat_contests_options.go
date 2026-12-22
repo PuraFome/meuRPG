@@ -13,18 +13,18 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// What GetTurnOptions says of the contests (SRD 5.1, "Grappling", "Shoving a Creature",
-// "Hide", "Help", "Surprise"): the special attacks under "Atacar", the facts of the
-// combatant's turn (grappled, holding, hidden, surprised) and the Hide and Help actions.
+// What GetTurnOptions says of the contests (SRD 5.1, "Grappling", "Shoving a Creature", "Hide", "Help", "Surprise"):
+// the special attacks under "Atacar", the facts of the combatant's turn (grappled, holding, hidden, surprised) and the
+// Hide and Help actions.
 
-// contestTargets lists who a grapple or a shove may aim at, as the viewer sees them: every
-// combatant they see, not defeated, within the melee reach (the whole table without a map,
-// where the master judges the reach); a creature more than one size larger is listed with
-// its reason. The master has the last word: nothing is refused to him.
-func contestTargets(enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer) []*playv1.ContestTarget {
+// contestTargets lists who a grapple or a shove may aim at, as the viewer sees them: every combatant they see, not
+// defeated, within reachFt (the whole table without a map, where the master judges the reach); a creature more than one
+// size larger is listed with its reason. The master has the last word: nothing is refused to him.
+func contestTargets(enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, reachFt int) []*playv1.ContestTarget {
 	var out []*playv1.ContestTarget
 	for _, t := range cs {
 		if t.ID == who.ID || t.Defeated || !v.sees(t) {
@@ -36,7 +36,7 @@ func contestTargets(enc playdb.Encounter, cs []playdb.Combatant, who playdb.Comb
 			switch {
 			case !ok && !v.master:
 				continue // a player cannot reach what has no square
-			case ok && dist > combat.MeleeReachFt && !v.master:
+			case ok && int(dist) > reachFt && !v.master:
 				continue
 			case ok:
 				target.DistanceFt = dist
@@ -163,8 +163,8 @@ func attackBudget(sheet link.Sheet, who playdb.Combatant, master bool, gate rule
 	return left, reason
 }
 
-// specialAttacks are the grapple and the shove that replace one attack of the Attack action.
-// A combatant that cannot attack, or whose character is gone, has none to list.
+// specialAttacks are the grapple and the shove that replace one attack of the Attack action. A combatant that cannot
+// attack, or whose character is gone, has none to list.
 func (s *Service) specialAttacks(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, who playdb.Combatant, gate rulesv1.DisabledReasonCode, r *contestReader) ([]*playv1.ContestAttackOption, error) {
 	if mayAttack(who, false) != nil {
 		return nil, nil //nolint:nilerr // a combatant that cannot attack has no special attack to list; that is no failure
@@ -184,7 +184,7 @@ func (s *Service) specialAttacks(ctx context.Context, m authz.Membership, d *enc
 		}
 		return nil, err
 	}
-	targets := contestTargets(d.enc, d.cs, who, v)
+	targets := contestTargets(d.enc, d.cs, who, v, reach.Natural(sheet))
 	maneuvers, err := s.grappleManeuverOptions(ctx, m.CampaignID, d.enc, who, sheet, gateReason(gate), v.master)
 	if err != nil {
 		return nil, err
@@ -210,9 +210,9 @@ func (s *Service) specialAttacks(ctx context.Context, m authz.Membership, d *enc
 	return out, nil
 }
 
-// contestOptionsFor works out the contest side of GetTurnOptions for a combatant: the
-// special attacks that replace one attack of the Attack action, and the state of its turn. gate
-// is why the combatant cannot act now (UNSPECIFIED when it can).
+// contestOptionsFor works out the contest side of GetTurnOptions for a combatant: the special attacks that replace one
+// attack of the Attack action, and the state of its turn. gate is why the combatant cannot act now (UNSPECIFIED when it
+// can).
 func (s *Service) contestOptionsFor(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, who playdb.Combatant, opts *rulesv1.TurnOptions, gate rulesv1.DisabledReasonCode) ([]*playv1.ContestAttackOption, *playv1.ContestTurnState, error) {
 	cd, err := s.loadContestData(ctx, s.queries, d.enc, d.cs)
 	if err != nil {
@@ -298,9 +298,8 @@ func (s *Service) hideOptionOf(ctx context.Context, who playdb.Combatant, state 
 	return nil
 }
 
-// hideAndHelpActions fills what the sheet's actions say of Hide and Help: the standard Hide
-// and the features that give it (Cunning Action), the Help, each with its economy and
-// whether it can be taken now, and what a Hide would roll.
+// hideAndHelpActions fills what the sheet's actions say of Hide and Help: the standard Hide and the features that give
+// it (Cunning Action), the Help, each with its economy and whether it can be taken now, and what a Hide would roll.
 func (s *Service) hideAndHelpActions(ctx context.Context, m authz.Membership, who playdb.Combatant, opts *rulesv1.TurnOptions, state *playv1.ContestTurnState, r *contestReader) error {
 	standardHideAndHelp(opts, state)
 	gone, err := s.featureHideActions(ctx, m, who, opts, state)

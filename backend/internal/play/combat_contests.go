@@ -15,28 +15,27 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Grapple, shove and escape (SRD 5.1, "Contests", "Grappling", "Shoving a Creature").
 //
-// A grapple or a shove is a special melee attack of the Attack action: it replaces one
-// attack, and instead of an attack roll the two sides roll Strength (Athletics) against
-// Strength (Athletics) or Dexterity (Acrobatics), the defender's choice. The initiator
-// rolls first (StartContest, which spends the attack in the same transaction); the
-// defender answers (RespondContest): the player for their own character, the master for
-// an NPC. The higher total wins and a tie changes nothing. A won grapple makes the
-// target Grappled (the condition, and combat_holds says who holds it); a won shove waits
-// for its winner's choice between knocking prone and pushing 5 feet (ResolveShove); an
-// escape is the grappled creature's action, against the grappler's Athletics or against
-// the fixed escape DC of a grapple that came from an attack.
+// A grapple or a shove is a special melee attack of the Attack action: it replaces one attack, and instead of an attack
+// roll the two sides roll Strength (Athletics) against Strength (Athletics) or Dexterity (Acrobatics), the defender's
+// choice. The initiator rolls first (StartContest, which spends the attack in the same transaction); the defender
+// answers (RespondContest): the player for their own character, the master for an NPC. The higher total wins and a tie
+// changes nothing. A won grapple makes the target Grappled (the condition, and combat_holds says who holds it); a won
+// shove waits for its winner's choice between knocking prone and pushing 5 feet (ResolveShove); an escape is the
+// grappled creature's action, against the grappler's Athletics or against the fixed escape DC of a grapple that came
+// from an attack.
 //
-// What each side reads (RN-10, RN-20): the player reads their own roll and who won,
-// never the total, the skill or the escape DC of an NPC, nor the other player's total.
+// What each side reads (RN-10, RN-20): the player reads their own roll and who won, never the total, the skill or the
+// escape DC of an NPC, nor the other player's total.
 //
-// The contest waits without a timeout; the master may answer for anyone or close it.
-// The wait is a reaction window of kind CONTEST (combat_contests_window.go).
+// The contest waits without a timeout; the master may answer for anyone or close it. The wait is a reaction window of
+// kind CONTEST (combat_contests_window.go).
 
 // mustBeRunning refuses a contest call when the combat is not running.
 func mustBeRunning(c *combatTx) error {
@@ -49,10 +48,9 @@ func mustBeRunning(c *combatTx) error {
 	return nil
 }
 
-// spendAttack spends one attack of the Attack action for a grapple or a shove: the action
-// when it is the first, the next attack of the Attack action when Extra Attack leaves one
-// (SRD 5.1, "Grappling": the special attack replaces one of them). A player is held to
-// it; the master has the last word on an NPC and runs its attacks as he wants, as
+// spendAttack spends one attack of the Attack action for a grapple or a shove: the action when it is the first, the
+// next attack of the Attack action when Extra Attack leaves one (SRD 5.1, "Grappling": the special attack replaces one
+// of them). A player is held to it; the master has the last word on an NPC and runs its attacks as he wants, as
 // RollAttack does.
 func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet link.Sheet, master bool) error {
 	perAction := max(sheet.AttacksPerAction, 1)
@@ -84,8 +82,7 @@ func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet l
 	return nil
 }
 
-// spendAction spends the action of a combatant that tries to escape; a player with the
-// action spent is refused.
+// spendAction spends the action of a combatant that tries to escape; a player with the action spent is refused.
 func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant, master bool) error {
 	if who.ActionUsed && !master {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
@@ -135,9 +132,8 @@ func winnerKey(w combat.ContestWinner) string {
 	return winnerTie
 }
 
-// settleContest applies what a contest decided: the grapple, the escape, or the shove that
-// waits for its choice. It returns the status the contest has now and the log line (empty
-// when there is none yet).
+// settleContest applies what a contest decided: the grapple, the escape, or the shove that waits for its choice. It
+// returns the status the contest has now and the log line (empty when there is none yet).
 func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, winner string, initiator, defender playdb.Combatant) (status, line string, err error) {
 	won := winner == winnerInitiator
 	switch row.Purpose {
@@ -362,9 +358,9 @@ func (s *Service) spendContestAttack(ctx context.Context, r *contestRun, sheet l
 	return nil
 }
 
-// noteContestAttack records that a grapple or a shove is an attack on the target: it keeps
-// a rage going (SRD 5.1, Rage: the rage ends if the turn ends without having "attacked a
-// hostile creature") and gives a hider's position away ("Unseen Attackers and Targets").
+// noteContestAttack records that a grapple or a shove is an attack on the target: it keeps a rage going (SRD 5.1, Rage:
+// the rage ends if the turn ends without having "attacked a hostile creature") and gives a hider's position away
+// ("Unseen Attackers and Targets").
 func (s *Service) noteContestAttack(ctx context.Context, r *contestRun) error {
 	c, initiator := r.c, r.initiator
 	if oppositeSide(initiator, r.defender) {
@@ -408,7 +404,7 @@ func (s *Service) resolveAttackContest(ctx context.Context, r *contestRun) error
 			return err
 		}
 	}
-	if err := s.mustBeInReach(r.c, r.v, r.initiator, defender); err != nil {
+	if err := s.mustBeInReach(ctx, r.c, r.v, r.initiator, defender); err != nil {
 		return err
 	}
 	return mayAttack(r.initiator, false)
@@ -660,10 +656,18 @@ func (s *Service) startContest(ctx context.Context, m authz.Membership, msg *pla
 // initiatorIsNPC says the combatant is not a player's.
 func initiatorIsNPC(c playdb.Combatant) bool { return c.UserID == nil }
 
-// mustBeInReach checks, for a player, that the target is a size the combatant may grapple
-// or shove and within its melee reach (SRD 5.1, "Grappling"). The master has the last
-// word. Without a map nobody has a square and the master judges the reach.
-func (s *Service) mustBeInReach(c *combatTx, v combatViewer, who, target playdb.Combatant) error {
+// beyondReachFt is how far dist is past the reach of who's grapple and shove (reach.Natural); a gone sheet reaches 5 ft.
+func (s *Service) beyondReachFt(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, dist int32) (int32, error) {
+	if dist <= reach.TouchFt {
+		return 0, nil // no sheet read: every creature reaches this far
+	}
+	sheet, err := s.sheetOf(ctx, tx, campaignID, who)
+	return reach.Past(sheet, dist), ignoreGone(err)
+}
+
+// mustBeInReach checks, for a player, that the target is a size the combatant may grapple or shove and within its reach
+// (SRD 5.1, "Grappling"). The master has the last word, and judges the reach without a map.
+func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer, who, target playdb.Combatant) error {
 	if v.master {
 		return nil
 	}
@@ -676,11 +680,13 @@ func (s *Service) mustBeInReach(c *combatTx, v combatViewer, who, target playdb.
 	if !placed(who) || !placed(target) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
 	}
-	if dist, _ := distanceFt(who, target); dist > combat.MeleeReachFt {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond your reach",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - combat.MeleeReachFt })
+	dist, _ := distanceFt(who, target)
+	missing, err := s.beyondReachFt(ctx, c.tx, c.session.CampaignID, who, dist)
+	if err != nil || missing == 0 {
+		return err
 	}
-	return nil
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond your reach",
+		func(b *playv1.EncounterBlocked) { b.MissingFt = missing })
 }
 
 // contestAnswer is a RespondContest request read and checked: everything the transaction
@@ -1420,9 +1426,8 @@ func holdBroken(by map[string]playdb.Combatant, h playdb.CombatHold) bool {
 		slices.ContainsFunc(grappler.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
 }
 
-// playerDown says one of two combatants is a player's character at 0 hit points, dead or
-// not yet revived: it holds nobody and is held by nobody (SRD 5.1, "Grappled": the grappler
-// is incapacitated).
+// playerDown says one of two combatants is a player's character at 0 hit points, dead or not yet revived: it holds
+// nobody and is held by nobody (SRD 5.1, "Grappled": the grappler is incapacitated).
 func (s *Service) playerDown(ctx context.Context, c *combatTx, pair ...playdb.Combatant) (bool, error) {
 	for _, who := range pair {
 		if who.Kind != kindPlayer {
@@ -1454,13 +1459,14 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 		return false, nil
 	}
 	dist, _ := distanceFt(grappler, grappled)
-	return dist > combat.MeleeReachFt, nil
+	missing, err := s.beyondReachFt(ctx, c.tx, c.session.CampaignID, grappler, dist)
+	return missing > 0, err
 }
 
-// pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1,
-// Conditions, Grappled): the condition ends when the grappler is incapacitated (or out of the
-// fight), or when an effect removes the grappled creature from the grappler's reach (a push, a
-// forced move, a teleport); and when the master took the condition off, the hold goes with it.
+// pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1, Conditions, Grappled): the
+// condition ends when the grappler is incapacitated (or out of the fight), or when an effect removes the grappled
+// creature from the grappler's reach (a push, a forced move, a teleport); and when the master took the condition off,
+// the hold goes with it.
 func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 	if c.enc.ID == "" {
 		return nil
