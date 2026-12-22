@@ -6,7 +6,15 @@ import { beginAttackCombatRPC, tableForCombat, toren, torenSheet } from './comba
 import { tableForScenes } from './scene-support';
 import { createNoteRPC } from './notes-support';
 import { tableWithOpenChoices } from './choices-support';
-import { classCard, markMilestoneRPC, passClassStep, tableForLevelUp, toren as levelUpToren } from './levelup-support';
+import {
+  classCard,
+  markMilestoneRPC,
+  passClassStep,
+  tableForLevelUp,
+  toren as levelUpToren,
+  warlockBuild,
+  warlockSheet,
+} from './levelup-support';
 import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-support';
 import { spendForRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
@@ -1342,3 +1350,76 @@ test('o aviso de habilidade acima de 20 passa no axe e nas conferências de layo
   test.setTimeout(180_000);
   await scanScoreAbove20(browser, 'dark', 390);
 });
+
+// "Trocar escolhas" with the class's own groups (#1241, #1124): a warlock from 5 to 6, at a level with no ability step, one
+// screen for each state of the panel, then the new spell's list and the summary.
+async function scanClassSwapScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const height = width < 768 ? 844 : 800;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: { width, height } });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: { width, height } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade trocas da classe ${Date.now()}`, {
+      build: warlockBuild(5),
+      sheet: warlockSheet[5],
+    });
+    campaignId = table.campaignId;
+    await p.goto(`/campaigns/${campaignId}/characters/${table.characterId}/level-up`);
+    await passClassStep(p);
+    await p.getByRole('button', { name: 'Próximo' }).click();
+    const panel = p.getByRole('region', { name: 'Trocar escolhas' });
+    const from = panel.getByRole('radiogroup', { name: 'Abrir mão de' });
+    const to = panel.getByRole('radiogroup', { name: 'Pegar no lugar' });
+    const group = (name: string) => panel.locator('label.opt').filter({ hasText: name }).click();
+    await expect(panel).toBeVisible();
+    await expectScreenPasses(p, `Trocar escolhas com os conjuntos da classe, sem troca ${where}`);
+
+    await group('Invocação mística');
+    await from.getByText('Visão Diabólica').click();
+    await panel.getByRole('button', { name: /Ver as outras \d+ opções/ }).click();
+    await expectScreenPasses(p, `Troca de invocação pela metade, com as opções bloqueadas ${where}`);
+    await to.getByText('Encharcar a Mente').click();
+    await expectScreenPasses(p, `Troca de invocação escolhida ${where}`);
+
+    await group('Magia conhecida');
+    await panel.getByRole('button', { name: /Descrição de Enfeitiçar Pessoa/ }).first().click();
+    await expect(p.getByRole('dialog')).toBeVisible();
+    await expectScreenPasses(p, `Troca de magia, o texto de uma magia ${where}`);
+    await p.getByRole('dialog').getByRole('button', { name: 'Fechar' }).first().click();
+    await from.getByText('Enfeitiçar Pessoa').click();
+    await expectScreenPasses(p, `Troca de magia pela metade ${where}`);
+    const search = panel.getByRole('searchbox', { name: 'Buscar magia' });
+    await search.fill('nada disso');
+    await expectScreenPasses(p, `Troca de magia, busca sem resultado ${where}`);
+    await search.fill('Padrão');
+    await to.getByText('Padrão Hipnótico').click();
+    await expectScreenPasses(p, `Duas trocas escolhidas ${where}`);
+
+    await p.getByRole('button', { name: 'Próximo' }).click();
+    const spells = p.locator('#pick-spells');
+    await spells.getByRole('searchbox', { name: 'Buscar magia' }).fill('Padrão');
+    await expect(spells).toContainText('Já entra pela troca deste nível');
+    await expectScreenPasses(p, `Magias, a magia que já entra pela troca ${where}`);
+    await spells.getByRole('searchbox', { name: 'Buscar magia' }).fill('Voo');
+    await spells.locator('label.row__main').filter({ hasText: 'Voo' }).click();
+    await p.getByRole('button', { name: 'Próximo' }).click();
+    await expect(p.getByRole('region', { name: 'O que muda', exact: true })).toContainText('Padrão Hipnótico');
+    await expectScreenPasses(p, `Resumo com as duas trocas da classe ${where}`);
+  } finally {
+    await endOpenSessionRPC(m, campaignId);
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], ['dark', 1280]] as const) {
+  test(`o painel "Trocar escolhas" com os conjuntos da classe passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@MR-040'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanClassSwapScreens(browser, scheme, width);
+  });
+}
