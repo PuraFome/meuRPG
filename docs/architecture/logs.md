@@ -31,7 +31,7 @@ The session interceptor records the user, `authz` and the log interceptor record
 
 | `message` | Level | Fields besides the common ones |
 | --- | --- | --- |
-| `http request` | `INFO`; `WARNING` for a 5xx status; `DEBUG` for `/healthz` and `/readyz` | `method`, `path` (without the query, cut at 256 bytes with `...[truncated]`), `proto`, `status`, `duration_ms` |
+| `http request` | `INFO`; `WARNING` for a 5xx status; `DEBUG` for `/healthz` and `/readyz` | `method`, `path` (without the query, cut at 256 bytes with `...[truncated]`), `proto`, `status`, `duration_ms`, `code`, `reason`, `db_ms`, `db_queries`, `tx_retries` ([which calls have them](#the-request-line)) |
 | `rpc` | `DEBUG` for `ok` and for the outcomes a caller causes (`invalid_argument`, `not_found`, `permission_denied`, `failed_precondition`, `already_exists`, `aborted`, `unauthenticated`, `resource_exhausted`, `out_of_range`, `canceled`); `ERROR` for the rest, except the `unavailable` of an idle instance's stream (`INFO`) | `procedure`, `code`, `duration_ms`, `stream`; and when the code is not `ok`: `error` and, when the error carries a typed detail, `reason` |
 | `stream opened`, `stream closed` | `DEBUG` | `procedure`; at the end `duration_ms`, `messages` (sent) and `close_reason` (`client_gone`, `server_ended`, `access_lost`, `instance_idle`, `error`) |
 | `event` | `DEBUG` | `event` (`<area>.<past_verb>`), only IDs and closed enums |
@@ -45,6 +45,26 @@ The `error` text stays only in the log.
 A handler that returns a non-Connect error (a driver message, a file path) would have it sent to the client as `unknown`; the interceptor swaps it for `internal` with a fixed sentence and the real text goes to the `rpc` line.
 Connect error messages, which the client also receives, are fixed sentences; the log cuts them at 500 characters.
 Rate-limit refusals and database error classes have their own `WARN` and `ERROR` lines ([API](api.md)).
+
+## The request line
+
+The `http request` line says how a call ended and what it cost the database, so the level `info` is enough to see it.
+
+| Field | What it is |
+| --- | --- |
+| `code` | The Connect code the call ended with, or `ok`. |
+| `reason` | Why it was refused, a word of a closed list: the reason enum of an RPC's error detail, or the reason of a plain route's JSON error ([API](api.md#error-reasons)). |
+| `db_ms` | The milliseconds in which the call waited on the database: for a statement and the reading of its rows, a batch, a copy, or a connection from the pool. Waits that overlap count once, so it never passes `duration_ms`. |
+| `db_queries` | The statements sent, each one of a batch included, and `BEGIN`, `COMMIT` and `ROLLBACK` too: it is not the number of queries in the code. |
+| `tx_retries` | The runs of a transaction after its first, over every `db.InTx` and `db.ReadTx` of the call. |
+
+An RPC records `code` and `reason`.
+A plain route and the rate limit record them when they answer a JSON error, through `rpcerr.RecordBody`.
+A request refused before the RPC interceptors (a body over its read limit, JSON that does not parse) has the status alone.
+A unary RPC always has `db_ms`, `db_queries` and `tx_retries`.
+A plain route has them when it sent a statement, and a stream never has them.
+A query made outside a request, or after the line was written, counts nowhere.
+These fields are on the `http request` line only.
 
 ## Game events
 

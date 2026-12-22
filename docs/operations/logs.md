@@ -32,6 +32,13 @@ gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.request_
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.campaign_id="<id>"' --freshness=1d
 # Rate-limit hits (WARN, with the limit name and no IP)
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="rate limit hit"' --freshness=1d
+# Refusals in the last day, counted by reason
+gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="http request" AND jsonPayload.reason:*' \
+  --freshness=1d --limit=1000 --format='value(jsonPayload.reason)' | sort | uniq -c | sort -rn
+# The slowest calls by database time: db_ms, duration_ms, db_queries, tx_retries, path
+gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="http request" AND jsonPayload.db_ms>100' \
+  --freshness=1d --limit=1000 \
+  --format='value(jsonPayload.db_ms,jsonPayload.duration_ms,jsonPayload.db_queries,jsonPayload.tx_retries,jsonPayload.path)' | sort -rn | head -20
 # The migration job
 gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="meurpg-migrate"' --freshness=1d
 ```
@@ -65,7 +72,7 @@ The services start in order: `certs` (CA and TLS certificates, once), `es01`, `s
 | `duration_ms` | `event.duration`, in nanoseconds |
 | `error` | `error.message` |
 | `logging.googleapis.com/trace` | `trace.id` (what follows `/traces/`); the whole value stays in `meurpg.gcp_trace` |
-| everything else (`procedure`, `code`, `reason`, `stream`, `event`, `campaign_id`, `session_id`...) | `meurpg.<name>`; ids are `keyword`, `stream` is boolean, `messages` is a number |
+| everything else (`procedure`, `code`, `reason`, `stream`, `event`, `campaign_id`, `session_id`...) | `meurpg.<name>`; ids are `keyword`, `stream` is boolean, `db_ms` is a float, `db_queries`, `tx_retries` and `messages` are whole numbers |
 
 A key the contract does not foresee is kept in `meurpg.*` as `keyword`; nothing rejects the document, and a wrongly typed value is stored without indexing (`ignore_malformed`). A document whose pipeline step fails enters with the tag `meurpg_pipeline_failure`.
 

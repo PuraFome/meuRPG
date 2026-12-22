@@ -145,7 +145,8 @@ sample_lines() { # four lines of the contract, stamped now
   jq -nc --arg t "$now" --arg r "$rid" --arg u "$user" --arg c "$camp" '
     {time: $t, severity: "INFO", message: "http request", service: "meurpg-api", version: "sample",
      request_id: $r, user_id: $u, campaign_id: $c, method: "POST",
-     path: "/meurpg.campaigns.v1.CampaignService/CreateCampaign", status: 200, duration_ms: 12.5},
+     path: "/meurpg.campaigns.v1.CampaignService/CreateCampaign", status: 200, duration_ms: 12.5,
+     code: "ok", db_ms: 4.25, db_queries: 3, tx_retries: 0},
     {time: $t, severity: "DEBUG", message: "rpc", service: "meurpg-api", version: "sample",
      request_id: $r, user_id: $u, campaign_id: $c,
      procedure: "/meurpg.campaigns.v1.CampaignService/CreateCampaign", code: "ok", stream: false, duration_ms: 11.9},

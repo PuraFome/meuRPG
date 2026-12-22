@@ -159,6 +159,7 @@ Run them from `backend/`, without `-race` (the detector multiplies time and memo
 | Image resizing and the worst-case crop | `MEURPG_MEASURE=1 go test -run 'TestShrinkMemory\|TestCropFitMemory' -v ./internal/maps/images` |
 | Image generation answers | `MEURPG_MEASURE=1 go test -run TestMeasureMemory -v ./internal/maps/images/gen` |
 | Treasure and encounter generators | `go test ./internal/rules -run '^$' -bench 'GenerateTreasure\|GenerateEncounter' -benchmem` |
+| What counting a request's database use costs per statement | `go test ./internal/platform/db -run '^$' -bench Tracer -benchmem` |
 | Puzzle maths | `go test ./internal/rules/puzzle -run '^$' -bench .` |
 
 ### The map editor in the browser
