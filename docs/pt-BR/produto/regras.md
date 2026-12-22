@@ -86,7 +86,7 @@ O servidor monta a ficha nova a partir da guardada e a confere com as regras, en
 | A subida de nível guiada pode mudar | Nunca muda (o servidor recusa, dizendo o campo) |
 | --- | --- |
 | Um nível de uma classe que o personagem já tem | Nome, raça, antecedente, valores-base |
-| O aumento de valor de habilidade, só em um nível que o tem (+2 em uma habilidade ou +1 em duas, nenhuma acima de 20 no valor do próprio personagem, sem o que um item usado dá, nem acima do limite de uma característica que o aumenta) | Armadura, escudo, armas |
+| O aumento de valor de habilidade, só em um nível que o tem (+2 em uma habilidade ou +1 em duas, nenhuma acima de 20 no valor do próprio personagem, sem o que um item usado dá, ou acima do limite de uma característica que o aumenta) | Armadura, escudo, armas |
 | Os PV do nível (média, dado rolado no app ou dado físico digitado) | As outras classes e tudo que os níveis anteriores já tinham |
 | Os truques e magias que a tabela da classe dá, e novas magias preparadas (nenhuma removida) | Uma ficha que acabaria com um problema que a antiga não tinha (uma magia fora da lista da classe ou acima do nível, preparadas demais) |
 | A subclasse, no nível dela, e as opções, perícias e especialização que o novo nível oferece | |

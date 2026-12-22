@@ -139,7 +139,7 @@ func (x *deriver) abilityEffects() {
 		x.raiseOwnScore(i)
 	}
 	for i, ab := range x.d.Abilities {
-		x.setScore(i, max(ab.Score, ab.ItemScore))
+		x.setScore(i, ab.Score+ab.itemLift())
 		if own, ceiling := ab.ownAndCeiling(); own > ceiling {
 			x.issue(IssueScoreAbove20, "full.base_scores."+protoAbility[ab.Ability], "%s passa de %d, o máximo normal de um personagem.", x.c.namePT(string(ab.Ability)), ceiling)
 		}

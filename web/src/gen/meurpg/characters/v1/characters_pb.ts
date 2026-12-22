@@ -747,9 +747,8 @@ export type FullSheet = Message<"meurpg.characters.v1.FullSheet"> & {
   /**
    * Bonuses added by hand on top of the race's and subrace's fixed ones,
    * such as the increases a race lets the player choose (the Half-Elf's two
-   * +1), an ability score improvement or a magic item that adds to a score
-   * (an Ioun stone): each -10 to +10. Unset means no bonus. An item that sets
-   * a score goes in item_ability_scores.
+   * +1), an ability score improvement or a feat: each -10 to +10. Unset means
+   * no bonus. What a worn item gives goes in item_ability_scores.
    *
    * @generated from field: meurpg.rules.v1.AbilityScores extra_ability_bonuses = 9;
    */

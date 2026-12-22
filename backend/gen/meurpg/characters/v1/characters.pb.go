@@ -3357,9 +3357,8 @@ type FullSheet struct {
 	ExpertiseSkillKeys []string `protobuf:"bytes,8,rep,name=expertise_skill_keys,json=expertiseSkillKeys,proto3" json:"expertise_skill_keys,omitempty"`
 	// Bonuses added by hand on top of the race's and subrace's fixed ones,
 	// such as the increases a race lets the player choose (the Half-Elf's two
-	// +1), an ability score improvement or a magic item that adds to a score
-	// (an Ioun stone): each -10 to +10. Unset means no bonus. An item that sets
-	// a score goes in item_ability_scores.
+	// +1), an ability score improvement or a feat: each -10 to +10. Unset means
+	// no bonus. What a worn item gives goes in item_ability_scores.
 	ExtraAbilityBonuses *v1.AbilityScores `protobuf:"bytes,9,opt,name=extra_ability_bonuses,json=extraAbilityBonuses,proto3" json:"extra_ability_bonuses,omitempty"`
 	// How the hit points grow with each level.
 	HitPoints *HitPoints `protobuf:"bytes,10,opt,name=hit_points,json=hitPoints,proto3" json:"hit_points,omitempty"`

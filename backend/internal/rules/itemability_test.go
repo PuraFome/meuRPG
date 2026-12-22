@@ -253,6 +253,20 @@ func TestTheScoreIsTheHigherOfTheOwnAndTheItems(t *testing.T) {
 	wantStrength(t, c, withItem(t, champion(20), 21), 24, 21, 24)
 }
 
+// With no item the score is the own one, however low a penalty takes it.
+func TestAScoreUnderZeroWithNoItemStays(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := standard("class:fighter", 1)
+	b.Race, b.ExtraAbilityBonuses = "race:gnome", map[Ability]int{CHA: -10}
+	if s := abilityOf(Derive(b, c), CHA); s.OwnScore != -2 || s.Score != -2 || s.Bonus != -10 {
+		t.Errorf("Charisma = %+v, want the 8 with its penalty of 10", s)
+	}
+	if got := c.PlacedAbilityPoints(b); got != 0 {
+		t.Errorf("PlacedAbilityPoints() = %d, want none", got)
+	}
+}
+
 // A feature that lifts the ceiling of a score (up to 24 here) lifts it for the increase and
 // for a feat. The own score is 17 + 4 = 21.
 func TestAFeatureThatLiftsTheCeilingLiftsItForTheIncreaseAndTheFeat(t *testing.T) {

@@ -194,7 +194,7 @@ func PositiveManualBonus(b Build) int {
 func (c *Content) PlacedAbilityPoints(b Build) int {
 	n := PositiveManualBonus(b)
 	for _, s := range derive(b, c.c).Abilities {
-		n += max(0, s.ItemScore-s.OwnScore)
+		n += s.itemLift()
 	}
 	return n
 }

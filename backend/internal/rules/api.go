@@ -133,7 +133,7 @@ type Build struct {
 	Expertise []string
 	// ExtraAbilityBonuses are manual bonuses (-10..+10): the increases a
 	// race lets the player choose (the half-elf's two +1), an Ability Score
-	// Improvement or a magic item. The sheet shows them as "manual".
+	// Improvement or a feat. The sheet shows them as "manual".
 	ExtraAbilityBonuses map[Ability]int
 	// ItemAbilityScores are the scores worn magic items give (the Gauntlets of
 	// Ogre Power's Strength 19), each 1 to 30; 0 or absent is no item. The score of
@@ -977,6 +977,15 @@ type AbilityScore struct {
 // that raises it (SRD 5.1, Ability Score Improvement).
 func (s AbilityScore) ownAndCeiling() (own, ceiling int) {
 	return s.OwnScore, max(s.ceiling, MaxNormalScore)
+}
+
+// itemLift is what a worn item's score lifts the ability over the character's own
+// score: 0 with no item, or with one that is not higher.
+func (s AbilityScore) itemLift() int {
+	if s.ItemScore == 0 {
+		return 0
+	}
+	return max(0, s.ItemScore-s.OwnScore)
 }
 
 // SavingThrow is one saving throw on the sheet.
