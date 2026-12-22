@@ -84,6 +84,7 @@ func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.
 		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
 	}
 
+	w.breaker = w.ana
 	cast := &playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: e.GetId(), CasterId: ids[w.pens.GetId()], SpellKey: "spell:hold-person", Slot: &playv1.SpellSlot{Level: 2},
 		Targets: []*playv1.SpellTarget{{CombatantId: ids[w.toren.GetId()]}}, IdempotencyKey: newKey(),
@@ -103,6 +104,9 @@ func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.
 		}
 		if got := carriesRules(r.body); got != want {
 			t.Errorf("%s: the log carries the rules = %v, want %v: %s", p.name, got, want, shorten(r.body))
+		}
+		if !bytes.Contains(r.body, []byte("spell:hold-person")) {
+			t.Errorf("%s: the log has no cast line, so it proves nothing about the rules: %s", p.name, shorten(r.body))
 		}
 		if p == m {
 			continue

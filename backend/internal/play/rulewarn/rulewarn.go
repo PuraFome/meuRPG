@@ -99,7 +99,7 @@ func (c *Collector) Breaker() string {
 }
 
 // Warning is what refuses the call: nil when every rule broken is confirmed or inherited, else every break of the call,
-// the confirmed ones included.
+// those this request confirms included and those of inherited rules left out.
 func (c *Collector) Warning() *playv1.MasterRuleWarning {
 	if len(c.Unconfirmed()) == 0 {
 		return nil

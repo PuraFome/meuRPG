@@ -124,7 +124,7 @@ The encounter revision goes up with a change, and the combat streams are told af
 
 ## The master's warning
 
-A master's call that breaks a rule of `MasterRule` (`rule_warning.proto`) is refused with `failed_precondition` and the detail `MasterRuleWarning`, which lists every rule broken and, for each, the target and the numbers.
+A master's call that breaks a rule of `MasterRule` (`rule_warning.proto`) is refused with `failed_precondition` and the detail `MasterRuleWarning`, which lists every rule broken and, for each, the target and the numbers, except the rules the action already carries (confirmed when it was offered or held).
 Nothing is written, spent, rolled or held.
 The master sends the call again with those rules in `confirmed_rules`, and it goes ahead; a rule that the call does not break is ignored.
 It holds for whoever the master acts for: an NPC, a monster or a player's character.

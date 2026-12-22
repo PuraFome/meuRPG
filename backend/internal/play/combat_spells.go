@@ -234,7 +234,7 @@ func (s *Service) CastSpell(
 	return s.castSpell(ctx, m, req, false)
 }
 
-// checkTargets checks, for a player, who a spell may touch.
+// checkTargets checks who a spell may touch.
 // The number of targets is checked for everyone but the master, and Magic Missile's darts must add up.
 // Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose).
 // The master's target beyond the range is noted in warn instead (#1258), one with no square is the master's to judge, and nobody is held to the range without a grid (RN-25).
