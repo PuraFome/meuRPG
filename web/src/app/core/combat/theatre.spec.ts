@@ -17,9 +17,7 @@ import {
   isTheatre,
   reactorRows,
   restamText,
-  spendLabel,
   spendPlan,
-  stepSpend,
 } from './theatre';
 
 /** The app writes a number and its unit with a non-breaking space. */
@@ -52,18 +50,15 @@ describe('combat without a map', () => {
   describe('the amount of "Gastar movimento"', () => {
     const c = { speedDft: 300, movementLeftDft: 300, movementLeftFt: 30, movementUsedDft: 0 };
 
-    it('steps from 1,5 m to 1,5 m and stops at what is left', () => {
-      expect(clampSpend(5, 30)).toBe(5);
-      expect(stepSpend(5, 1, 30)).toBe(10);
-      expect(stepSpend(30, 1, 30)).toBe(30);
-      expect(stepSpend(5, -1, 30)).toBe(5);
+    it('is never less than one step, never more than what is left', () => {
+      expect(clampSpend(1, 30)).toBe(5);
+      expect(clampSpend(35, 30)).toBe(30);
       // The last step may be shorter than 1,5 m: the server speaks whole feet and 7 ft is what is left.
-      expect(stepSpend(5, 1, 7)).toBe(7);
+      expect(clampSpend(10, 7)).toBe(7);
     });
 
     it('is nothing when nothing is left, and never more than the server accepts', () => {
       expect(clampSpend(10, 0)).toBe(0);
-      expect(stepSpend(5, 1, 0)).toBe(0);
       expect(clampSpend(900, 1000)).toBe(600);
     });
 
@@ -77,7 +72,6 @@ describe('combat without a map', () => {
       expect(plan.canLess).toBe(true);
       expect(plan.canMore).toBe(true);
       expect(Math.round(plan.afterPercent)).toBe(33);
-      expect(spendLabel(plan)).toBe(`Gastar ${nb('6,0 m')}`);
     });
 
     it('stops the plus at the limit and the minus at one step', () => {

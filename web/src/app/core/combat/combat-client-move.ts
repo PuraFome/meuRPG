@@ -6,7 +6,12 @@ import {
   type GetTurnOptionsResponse,
   JumpKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type JoinSpec, type MoveResult, type SpendResult } from './combat-client-types';
+import {
+  type JoinSpec,
+  type MoveResult,
+  type SpendJump,
+  type SpendResult,
+} from './combat-client-types';
 import { toParticipant, need } from './combat-client-wire';
 import { type CombatClientBase } from './combat-client-base';
 
@@ -195,13 +200,15 @@ export class CombatMoveCalls {
     return need(res.encounter, 'SkipOpportunity');
   }
 
-  /** "Gastar movimento" (a combat without a map, RN-25): whole feet, never more than what is left. The server says what is left. */
+  /** "Gastar movimento" (a combat without a map, RN-25): whole feet, never more than what is left, or a jump (`jump`, its length
+   * or height in tenths of a foot, which makes `distanceFt` unused). The server says what is left. */
   async spendMovement(
     campaignId: string,
     encounterId: string,
     combatantId: string,
     distanceFt: number,
     idempotencyKey: string,
+    jump?: SpendJump,
   ): Promise<SpendResult> {
     const res = await this.base.client.spendMovement({
       campaignId,
@@ -209,6 +216,14 @@ export class CombatMoveCalls {
       combatantId,
       distanceFt,
       idempotencyKey,
+      ...(jump
+        ? {
+            jump: jump.kind === 'long' ? JumpKind.LONG : JumpKind.HIGH,
+            jumpDft: jump.dft,
+            jumpRunningStart: jump.runningStart,
+            landingDifficult: jump.landingDifficult,
+          }
+        : {}),
     });
     return {
       encounter: need(res.encounter, 'SpendMovement'),

@@ -72,16 +72,6 @@ export function clampSpend(ft: number, leftFt: number): number {
   return Math.min(Math.max(SPEND_STEP_FT, Math.round(ft)), limit);
 }
 
-/** One step up or down; "+" stops at what is left (the last step may be shorter than 5 ft, the server speaks whole feet). */
-export function stepSpend(ft: number, direction: -1 | 1, leftFt: number): number {
-  const limit = Math.min(Math.max(0, leftFt), SPEND_MAX_FT);
-  if (limit <= 0) {
-    return 0;
-  }
-  const next = direction === 1 ? ft + SPEND_STEP_FT : ft - SPEND_STEP_FT;
-  return clampSpend(next, limit);
-}
-
 /** The plan of one amount on a combatant: all of it read from the server's `*_dft` numbers. */
 export function spendPlan(
   c: Pick<Combatant, 'speedDft' | 'movementLeftDft' | 'movementLeftFt' | 'movementUsedDft'>,
@@ -109,11 +99,6 @@ export function spendPlan(
 /** "Restam 3,0 m", "Sem movimento". */
 export function restamText(leftDft: number): string {
   return leftDft > 0 ? `Restam ${metersFixed(leftDft / 10)}` : 'Sem movimento';
-}
-
-/** "Gastar 6,0 m". */
-export function spendLabel(plan: SpendPlan): string {
-  return `Gastar ${plan.amount}`;
 }
 
 /** The line a sheet says before the amount: "Você tem 9,0 m neste turno". */

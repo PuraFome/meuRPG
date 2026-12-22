@@ -50,6 +50,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     diceMode: () => this.diceMode(),
     preference: () => this.dicePreference(),
     options: () => this.options(),
+    creatureOptions: () => this.creatureOptions.data(),
     vitals: () => this.vitals(),
     ownVitals: this.ownVitals,
     casterClasses: () => this.casterClasses(),
@@ -238,8 +239,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     );
   }
 
-  /** A standard action ("Disparada"): it spends the action; Dash doubles the
-   * movement. */
+  /** A standard action ("Disparada"): it spends the action; Dash doubles the movement. */
   protected takeAction(key: string): Promise<boolean> {
     const own = this.own();
     return own ? this.takeActionFor(own.id, key) : Promise.resolve(false);
@@ -258,13 +258,11 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     const options = this.creatureOptions.data().get(id) ?? null;
     if (key === 'standard:help') {
       this.contest.openHelpFor(id, options);
-      return;
-    }
-    if (key === 'standard:hide') {
+    } else if (key === 'standard:hide') {
       this.contest.openHideFor(id, key, options);
-      return;
+    } else {
+      void this.takeActionFor(id, key);
     }
-    void this.takeActionFor(id, key);
   }
 
   /** A standard action from the list: "Procurar" opens the search for traps (E9-08, it spends the action
