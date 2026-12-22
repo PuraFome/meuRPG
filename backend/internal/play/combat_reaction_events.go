@@ -99,42 +99,6 @@ type reactionEvent struct {
 // reactionHeldDropped is the kind of the event that says a held action was dropped.
 const reactionHeldDropped = "held_dropped"
 
-// reactionNames are the Portuguese names of the reactions, as names_pt.json has them
-// (TestReactionNamesAreTheOfficialOnes keeps them equal).
-var reactionNames = map[reaction.Kind]string{
-	reaction.Shield:              "Escudo Arcano",
-	reaction.UncannyDodgeKind:    "Esquiva Sobrenatural",
-	reaction.HellishRebukeKind:   "Repreensão Infernal",
-	reaction.CounterspellKind:    "Contramágica",
-	reaction.CuttingWords:        "Palavras de Interrupção",
-	reaction.DeflectKind:         "Defletir Projéteis",
-	reaction.ManeuverReduceKind:  "Manobra",
-	reaction.ProtectionKind:      "Estilo de Luta: Proteção",
-	reaction.FeatherFall:         "Queda Suave",
-	reaction.SlowFall:            "Queda Lenta",
-	reaction.Concentration:       "Teste de concentração",
-	reaction.MountSave:           "Teste para ficar na montaria",
-	reaction.Dismount:            "Desmontar de pé",
-	reaction.MasterCheck:         "Verificação do mestre",
-	reaction.LegendaryResistance: "Resistência Lendária",
-	reaction.ParryKind:           "Aparar",
-	reaction.Readied:             "Ação preparada",
-	reaction.Feature:             "Característica",
-}
-
-// reactionNameKeys are the content keys of the reaction names.
-var reactionNameKeys = map[reaction.Kind]string{
-	reaction.Shield:            "spell:shield",
-	reaction.UncannyDodgeKind:  "feature:uncanny-dodge",
-	reaction.HellishRebukeKind: "spell:hellish-rebuke",
-	reaction.CounterspellKind:  "spell:counterspell",
-	reaction.CuttingWords:      "feature:cutting-words",
-	reaction.DeflectKind:       "feature:deflect-missiles",
-	reaction.FeatherFall:       "spell:feather-fall",
-	reaction.SlowFall:          slowFallAction,
-	reaction.ProtectionKind:    "feature:fighter-fighting-style-protection",
-}
-
 func windowOpenedMessage(encounterID, windowID string) *playv1.WatchGameSessionResponse {
 	return &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_ReactionWindowOpened_{
 		ReactionWindowOpened: &playv1.WatchGameSessionResponse_ReactionWindowOpened{EncounterId: encounterID, WindowId: windowID},
@@ -223,7 +187,7 @@ func masterClosedText(n reactionNote, kind reaction.Kind, name, label string) st
 // reason in the fight's words (PM-04c, 11).
 func closedText(n reactionNote, reactor playdb.Combatant, hasReactor, forMaster bool) string {
 	kind := reaction.Kind(n.window.Kind)
-	name := reactionNames[kind]
+	name := reaction.Names[kind]
 	label := ""
 	if hasReactor {
 		label = reactor.Label
@@ -233,7 +197,7 @@ func closedText(n reactionNote, reactor playdb.Combatant, hasReactor, forMaster 
 	}
 	switch n.reason {
 	case reaction.ReasonReactionSpent:
-		if used, ok := reactionNames[n.spentOn]; ok && n.spentOn != "" {
+		if used, ok := reaction.Names[n.spentOn]; ok && n.spentOn != "" {
 			return fmt.Sprintf("%s fechou. Você já usou a sua reação (%s). Ela volta no começo do seu próximo turno.", name, used)
 		}
 		return fmt.Sprintf("%s fechou. Você já usou a sua reação. Ela volta no começo do seu próximo turno.", name)

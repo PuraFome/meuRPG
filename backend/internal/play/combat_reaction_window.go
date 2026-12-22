@@ -317,7 +317,8 @@ func (s *Service) factsOf(ctx context.Context, c *combatTx, w playdb.ReactionWin
 		if !ok {
 			f.Incapacitated = true // gone from the combat
 		} else {
-			f.ReactionUsed = r.ReactionUsed && w.Step == 1 // a second step comes after the reaction was spent
+			f.SecondStep = w.Step == stepSecond
+			f.ReactionUsed = r.ReactionUsed && !f.SecondStep // a second step comes after the reaction was spent
 			f.Incapacitated = r.Defeated || r.EffectNoReaction || slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
 			if !f.Incapacitated && r.Kind == kindPlayer {
 				down, err := s.isDown(ctx, c.tx, c.session.CampaignID, r)
@@ -479,6 +480,8 @@ type settleState struct {
 	holds   []playdb.ReactionHold
 	waiting []playdb.PendingDamage
 	byID    map[string]playdb.Combatant
+	// kept are the lines of the windows this round closed as answered.
+	kept []actionEvent
 }
 
 // settleOnce closes the open windows that stopped being valid and releases what no window holds
@@ -491,7 +494,7 @@ func (s *Service) settleOnce(ctx context.Context, c *combatTx) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	changed, err := s.closeInvalidWindows(ctx, c, st)
+	changed, err := s.closeInvalidWindows(ctx, c, &st)
 	if err != nil {
 		return false, err
 	}
@@ -515,7 +518,18 @@ func (s *Service) settleOnce(ctx context.Context, c *combatTx) (bool, error) {
 		}
 		changed = true
 	}
-	return changed, nil
+	return changed, writeKept(ctx, c, st.kept)
+}
+
+// writeKept writes the line of each window closed as answered after what its answer released, as it is when the reactor's player
+// gives the answer.
+func writeKept(ctx context.Context, c *combatTx, kept []actionEvent) error {
+	for _, ev := range kept {
+		if err := insertEvent(ctx, c, eventReactionAnswered, &c.actorUserID, nil, ev); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // loadSettleState reads what settleOnce looks at; ok is false when there is nothing to settle (no
@@ -545,24 +559,36 @@ func (s *Service) loadSettleState(ctx context.Context, c *combatTx) (settleState
 }
 
 // closeInvalidWindows closes the open windows that stopped being valid.
-func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st settleState) (bool, error) {
+func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st *settleState) (bool, error) {
 	changed := false
 	for _, w := range st.open {
 		f, err := s.factsOf(ctx, c, w, st.byID)
 		if err != nil {
 			return false, err
 		}
-		if reason, closes := reaction.Closure(reaction.Kind(w.Kind), f); closes {
-			if _, err := s.closeWindow(ctx, c, w, windowClosed, reason, windowOutcome{}, c.lastAnswered); err != nil {
-				return false, err
-			}
-			if err := s.fallWithWindow(ctx, c, w, f, st.byID); err != nil {
-				return false, err
-			}
-			changed = true
+		reason, closes := reaction.Closure(reaction.Kind(w.Kind), f)
+		if !closes {
+			continue
 		}
+		if err := s.closeInvalidWindow(ctx, c, st, w, f, reason); err != nil {
+			return false, err
+		}
+		changed = true
 	}
 	return changed, nil
+}
+
+// closeInvalidWindow closes one of them: with its reason, or as answered when its first step stands (reaction.KeepsFirstStep).
+func (s *Service) closeInvalidWindow(ctx context.Context, c *combatTx, st *settleState, w playdb.ReactionWindow, f reaction.Facts, reason reaction.Reason) error {
+	if reaction.KeepsFirstStep(reaction.Kind(w.Kind), f) {
+		ev, err := s.keepMissile(ctx, c, w, st.byID[*w.ReactorID], windowTriggerOf(w).ByMaster)
+		st.kept = append(st.kept, ev)
+		return err
+	}
+	if _, err := s.closeWindow(ctx, c, w, windowClosed, reason, windowOutcome{}, c.lastAnswered); err != nil {
+		return err
+	}
+	return s.fallWithWindow(ctx, c, w, f, st.byID)
 }
 
 // openIndexOf indexes the open windows: the groups that still hold an action, the pending damages
