@@ -8,6 +8,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -38,14 +39,13 @@ func joinedMonster(t *testing.T, key string) (*cave, string) {
 	return c, newcomer(t, e, res.GetEncounter())
 }
 
-// Red: an owl (walk 5 ft, fly 60 ft) joins in the air and pays the line over
-// difficult terrain.
-func TestAMonsterThatJoinsWithAFlySpeedIsInTheAir(t *testing.T) {
+// A bestiary monster joins with no fly speed (#1046), so the tests give the owl and the stalker theirs after the join.
+
+// An owl (walk 5 ft, fly 60 ft) in the air pays the line over difficult terrain.
+func TestAFlyingMonsterPaysTheLine(t *testing.T) {
 	t.Parallel()
 	c, owl := joinedMonster(t, "monster:owl")
-	if !c.who(t, c.master, owl).GetAirborne() {
-		t.Error("the owl joined on the ground, want in the air")
-	}
+	c.givenSpeeds(t, owl, 5, 60)
 	c.mustMove(t, c.master, owl, 9, 7)
 	c.passTo(t, c.get(t, c.master), owl)
 	if _, err := c.move(t, c.master, owl, 10, 7); err != nil {
@@ -56,16 +56,14 @@ func TestAMonsterThatJoinsWithAFlySpeedIsInTheAir(t *testing.T) {
 	}
 }
 
-// Red: an invisible stalker (walk 50 ft, fly 50 ft, hover) is in the air and has
-// no way to choose: walking is invalid, its own square included.
+// An invisible stalker (walk 50 ft, fly 50 ft, hover, which the join keeps) has no way to choose: walking is invalid, its
+// own square included.
 func TestAHoveringMonsterHasNoWayToChoose(t *testing.T) {
 	t.Parallel()
 	c, stalker := joinedMonster(t, "monster:invisible-stalker")
+	c.givenSpeeds(t, stalker, 50, 50)
 	c.mustMove(t, c.master, stalker, 9, 7)
 	c.passTo(t, c.get(t, c.master), stalker)
-	if !c.who(t, c.master, stalker).GetAirborne() {
-		t.Error("the stalker joined on the ground, want in the air")
-	}
 	options := func(m playv1.MoveMode) (*connect.Response[playv1.GetMoveOptionsResponse], error) {
 		return c.master.combat.GetMoveOptions(t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
 			CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, stalker), Mode: m,
@@ -171,4 +169,91 @@ func TestTheUndoOfLeavingAFormKeepsItLanded(t *testing.T) {
 	s.mustLeave(t, s.bia, s.bri)
 	s.undoLast(t, e)
 	wantDruidAir(t, s, "the leaving undone", false)
+}
+
+// The form of a landed owl ends by itself (the beast falls, the druid drops to 0 hit points): the undo of the damage gives
+// the owl back on the ground, not in the air its speeds would say. The undo of a condition brings no form back.
+func TestTheUndoOfAFormThatEndedByItselfKeepsItLanded(t *testing.T) {
+	t.Parallel()
+	for name, damage := range map[string]int32{
+		"the beast falls": 5,
+		"the druid drops": 500,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, e := owlDruid(t)
+			if _, err := s.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+				CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: s.id(t, "Sálvia"), IdempotencyKey: newKey(), Col: 6, Row: 4, Forced: true, Mode: modeWalk,
+			})); err != nil {
+				t.Fatalf("MoveCombatant() error = %v", err)
+			}
+			if _, err := s.adjustHP(t, e, "Sálvia", damageHP(damage)); err != nil {
+				t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+			}
+			wantDruidAir(t, s, "the form ended", false)
+			s.undoLast(t, e)
+			wantDruidAir(t, s, "the end undone", false)
+		})
+	}
+}
+
+// landDruid puts Sálvia's flying form on the ground by the master's forced move.
+func landDruid(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Sálvia"), IdempotencyKey: newKey(), Col: 6, Row: 4, Forced: true, Mode: modeWalk,
+	})); err != nil {
+		t.Fatalf("MoveCombatant() error = %v", err)
+	}
+}
+
+// The undo of a move never puts in the air a creature that lost its fly speed since: the form ended in between.
+func TestTheUndoOfAMoveDoesNotLiftACreatureWithNoFlySpeed(t *testing.T) {
+	t.Parallel()
+	s, e := owlDruid(t)
+	landDruid(t, s.armed, e) // its From is in the air
+	s.setConditions(t, e, "Sálvia", unconscious)
+	s.undoLast(t, e) // the condition: the form stays ended
+	s.undoLast(t, e) // the move
+	wantDruidAir(t, s, "with no fly speed", false)
+}
+
+// The undo of a damage that only took the beast's hit points leaves a landed form on the ground.
+func TestTheUndoOfADamageKeepsALandedFormOnTheGround(t *testing.T) {
+	t.Parallel()
+	s := newShapersAt(t, 8)
+	e := s.fight(t)
+	s.mustAssume(t, s.bia, s.bri, "monster:giant-owl")
+	landDruid(t, s.armed, e)
+	if _, err := s.adjustHP(t, e, "Sálvia", damageHP(3)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	s.undoLast(t, e)
+	wantDruidAir(t, s, "the damage undone", false)
+}
+
+// Palavra de Poder Matar ends the form as any damage does: its undo gives the landed owl back on the ground.
+func TestTheUndoOfPowerWordKillKeepsTheFormLanded(t *testing.T) {
+	t.Parallel()
+	a, e := newFormCasters(t, 8, "monster:owl")
+	landDruid(t, a, e)
+	a.mustCast(t, a.ana, e, "Pensantus", wordKill, slotOfLevel(9), a.at(t, "Sálvia"), noCastRoll)
+	a.undoLast(t, a.get(t, a.master))
+	if got := byLabel(t, a.get(t, a.master), "Sálvia"); got.GetAirborne() || got.GetSpeedFlyFt() == 0 {
+		t.Errorf("airborne %v, fly %d; want the owl back, on the ground", got.GetAirborne(), got.GetSpeedFlyFt())
+	}
+}
+
+// A landed creature whose walking speed alone is raised and lowered stays landed.
+func TestAChangeOfTheWalkingSpeedDoesNotLiftALandedCreature(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.setAirborne(t, "Toren", false)
+	q := playdb.New(c.h.pool)
+	for _, walk := range []int32{40, 30} {
+		if err := q.SetCombatantBody(t.Context(), playdb.SetCombatantBodyParams{ID: c.id(t, "Toren"), SpeedFt: walk, SpeedFlyFt: 30, Size: "medium"}); err != nil {
+			t.Fatalf("SetCombatantBody() error = %v", err)
+		}
+		wantAir(t, c, false)
+	}
 }
