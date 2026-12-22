@@ -7,7 +7,10 @@ import { vi } from 'vitest';
 import {
   CombatantKind,
   type Encounter,
+  HeldRollKind,
   ReactionKind,
+  ReactionRollKind,
+  ReactionWindowStatus,
   ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { MasterAutoPass, autoPassOffers, masterWaitNote } from './auto-pass';
@@ -248,6 +251,123 @@ describe('MasterAutoPass', () => {
     expect(vi.getTimerCount()).toBe(1);
     TestBed.resetTestingModule();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const held = (kind: HeldRollKind, targetId: string) => ({ kind, targetId }) as never;
+  const attackWindow = (
+    kind: ReactionKind,
+    rollKind = ReactionRollKind.ATTACK,
+    over: object = {},
+  ) =>
+    reactionWindow({
+      id: 'hw',
+      kind,
+      trigger: { actorId: 't', targetId: 'g', rollKind },
+      ...over,
+    } as never);
+  const wolf = combatant({ id: 'w', label: 'Lobo', kind: CombatantKind.CREATURE });
+  const facing = (
+    over: {
+      offers?: never[];
+      held?: unknown;
+      wolfHeld?: unknown;
+      windows?: ReturnType<typeof reactionWindow>[];
+      revision?: number;
+    } = {},
+  ) =>
+    encounter({
+      revision: over.revision ?? 2,
+      combatants: [
+        { ...toren, heldRollOffer: over.held } as typeof toren,
+        goblin,
+        { ...wolf, heldRollOffer: over.wolfHeld } as typeof wolf,
+      ],
+      reactionWindows: over.windows ?? [],
+      opportunityOffers: over.offers ?? [offer('o1', 't')],
+    });
+  const weaponOnGoblin = held(HeldRollKind.WEAPON_ATTACK, 'g');
+
+  it.each([
+    ['the reactor\u2019s own question', { held: weaponOnGoblin }],
+    ['a Cutting Words window', { windows: [attackWindow(ReactionKind.CUTTING_WORDS)] }],
+    ['a Protection window', { windows: [attackWindow(ReactionKind.PROTECTION)] }],
+    ['the master\u2019s check', { windows: [attackWindow(ReactionKind.MASTER_CHECK)] }],
+  ])('leaves it off the clock while it waits on %s', async (_, over) => {
+    const enc = facing(over);
+    expect(autoPassOffers(enc)).toEqual([]);
+    const { pass, api } = setup({ enc });
+    expect(pass.offersLeft()).toEqual({});
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(api.skipOpportunity).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a held save', { held: held(HeldRollKind.EFFECT_SAVE, 'g') }],
+    ['a weapon attack on another target', { held: held(HeldRollKind.WEAPON_ATTACK, 'w') }],
+    ['another reactor\u2019s held attack', { wolfHeld: weaponOnGoblin }],
+    [
+      'a window of a test',
+      { windows: [attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.TEST)] },
+    ],
+    [
+      'a window of a damage',
+      { windows: [attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.DAMAGE)] },
+    ],
+    [
+      'a closed window',
+      {
+        windows: [
+          attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.ATTACK, {
+            status: ReactionWindowStatus.ANSWERED,
+          }),
+        ],
+      },
+    ],
+  ])('keeps it on the clock beside %s', (_, over) => {
+    const { pass } = setup({ enc: facing(over) });
+    expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
+  });
+
+  it('counts 30 s again from when the attack stops waiting and the offer stays', async () => {
+    const { pass, state, api } = setup({ enc: facing() });
+    await vi.advanceTimersByTimeAsync(20_000);
+    state.apply(facing({ revision: 3, held: weaponOnGoblin }));
+    TestBed.tick();
+    expect(pass.offersLeft()).toEqual({});
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(api.skipOpportunity).not.toHaveBeenCalled();
+
+    state.apply(facing({ revision: 4 }));
+    TestBed.tick();
+    expect(pass.offersLeft()).toEqual({ o1: AUTO_PASS_SECONDS });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes it again when the pass met the roll and was refused', async () => {
+    const { state, api } = setup({ enc: facing() });
+    api.skipOpportunity.mockRejectedValueOnce(new ConnectError('held', Code.FailedPrecondition));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
+    state.apply(facing({ revision: 3, held: weaponOnGoblin }));
+    TestBed.tick();
+    state.apply(facing({ revision: 4 }));
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(api.skipOpportunity).toHaveBeenCalledTimes(2);
+  });
+
+  it('passes only the offer whose attack does not wait', async () => {
+    const enc = facing({ offers: [offer('o1', 't'), offer('o3', 'w')], held: weaponOnGoblin });
+    const { pass, api } = setup({ enc });
+    expect(pass.offersLeft()).toEqual({ o3: AUTO_PASS_SECONDS });
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(api.skipOpportunity).toHaveBeenCalledTimes(1);
+    expect(api.skipOpportunity).toHaveBeenCalledWith('c', 'enc', 'o3', autoPassKey('o3'));
   });
 });
 
