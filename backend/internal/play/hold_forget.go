@@ -77,7 +77,7 @@ func refundSpentFavor(ctx context.Context, q *playdb.Queries, campaignID, charac
 // dropped is what follows every delete of a held roll. The Inspiration spent on a roll dropped before it was answered goes back, since no
 // roll event exists for that spend, and the refund prompt it opened closes as kept. The master and the roll's readers are told, through
 // the change's transaction, that the questions changed. A change with no hints has nothing to tell them through: the drop stands, and an
-// error is logged, since the paths where nobody is left to tell (the session's end) hand on hints that are never sent.
+// error is logged unless the path says it has nobody to tell by design (gateEnv.untold).
 func dropped(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow) error {
 	if r.UnsettledFavor && r.CharacterID != "" {
 		if err := favorBackOfRoll(ctx, env.q, r.CampaignID, r.CharacterID, deref(r.FavorPromptID)); err != nil {
@@ -90,7 +90,9 @@ func dropped(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow
 		}
 	}
 	if env.h == nil {
-		cmp.Or(env.log, slog.Default()).ErrorContext(ctx, "play: a held roll was dropped with nobody to tell", "campaign_id", r.CampaignID)
+		if !env.untold {
+			cmp.Or(env.log, slog.Default()).ErrorContext(ctx, "play: a held roll was dropped with nobody to tell", "campaign_id", r.CampaignID)
+		}
 		return nil
 	}
 	return env.heldRowChanged(ctx, heldRoll{CampaignID: r.CampaignID, CharacterID: r.CharacterID, UserID: r.UserID, CombatantID: deref(r.CombatantID), EncounterID: deref(r.EncounterID)})

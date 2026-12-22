@@ -153,7 +153,7 @@ func forgetNpcChecks(ctx context.Context, q *playdb.Queries, campaignID string) 
 		return fmt.Errorf("list the NPC check holds: %w", err)
 	}
 	for _, hold := range holds {
-		if err := forgetHold(ctx, gateEnv{q: q}, hold.ID); err != nil { // no hints: the session of the check is over
+		if err := forgetHold(ctx, gateEnv{q: q, untold: true}, hold.ID); err != nil { // no hints: the session of the check is over
 			return err
 		}
 	}
@@ -238,7 +238,7 @@ func (s *Service) forgetNpcCheck(ctx context.Context, m authz.Membership, holdID
 		if mine, err := s.mayForgetNpcCheck(ctx, tx, q, m, hold); err != nil || !mine {
 			return err
 		}
-		return forgetHold(ctx, gateEnv{q: q}, hold.ID) // no hints: the session of the check is over
+		return forgetHold(ctx, gateEnv{q: q, untold: true}, hold.ID) // no hints: the session of the check is over
 	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "play: cannot forget a held check whose session ended", "error", err)

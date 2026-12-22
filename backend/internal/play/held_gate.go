@@ -43,6 +43,8 @@ type gateEnv struct {
 	log *slog.Logger // where dropped reports a question nobody is told about; nil is the default logger
 	// roster finds the player of a hold's character, to tell their stream (tellHeld); nil where no service is at hand.
 	roster CombatRoster
+	// untold says a drop has nobody to tell by design (the session of the roll is over), so dropped logs no error.
+	untold bool
 }
 
 // combatGate is the environment of a path that runs in a combat's change.
