@@ -1,0 +1,89 @@
+package play
+
+import (
+	"testing"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// A question that is dropped, whatever drops it, is told to the master and to whoever reads it, once: their lists of held rolls read
+// again. A player who is neither hears nothing of it.
+
+// heldToldTimes is how many times who heard HeldRollsChanged.
+func heldToldTimes(heard []*playv1.WatchGameSessionResponse) int {
+	n := 0
+	for _, ev := range heard {
+		if ev.GetHeldRollsChanged() != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// dropHints listens as the master and every player of the table.
+func dropHints(t *testing.T, a *armed) *hintRig {
+	t.Helper()
+	return newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana, "Bia": a.bia})
+}
+
+// wantDropTold says the master and the roller heard HeldRollsChanged once, and the other players not at all.
+func wantDropTold(t *testing.T, g *hintRig, roller string) {
+	t.Helper()
+	for who, heard := range g.drain() {
+		want := 0
+		if who == "master" || who == roller {
+			want = 1
+		}
+		if got := heldToldTimes(heard); got != want {
+			t.Errorf("%s heard HeldRollsChanged %d times, want %d", who, got, want)
+		}
+	}
+}
+
+func TestAWindowClosedWithoutTheRollTellsTheQuestionWasDropped(t *testing.T) {
+	t.Parallel()
+	rollers := map[string]string{"concentration_save": "Ana", "effect_save": "Caio"}
+	for _, c := range otherAnswers {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h := c.hold(t, true, false)
+			w := h.f.windowOf(t, h.f.master, c.window)
+			if w == nil {
+				t.Fatal("the save's window is not open")
+			}
+			g := dropHints(t, h.f.armed)
+			c.answer(t, h, w.GetId())
+			wantDropTold(t, g, rollers[c.held])
+		})
+	}
+}
+
+func TestARemovedMoverTellsTheQuestionWasDropped(t *testing.T) {
+	t.Parallel()
+	table := newOfferStrikeTable(t, "")
+	party := favorPartyOf(t, table.armed)
+	if err := party.grant(table.toren.GetId()); err != nil {
+		t.Fatalf("GrantFavor() error = %v", err)
+	}
+	table.h.roller.queue(1, 1)
+	table.spendOnTheOffer(t, party, "Goblin")
+	goblin := table.id(t, "Goblin")
+	g := dropHints(t, table.armed)
+	if _, err := table.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: table.campaignID, EncounterId: table.e.GetId(), CombatantId: goblin, IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Goblin) error = %v", err)
+	}
+	wantDropTold(t, g, "Caio")
+}
+
+func TestACombatThatStartsTellsTheQuestionWasDropped(t *testing.T) {
+	t.Parallel()
+	r := halflingSearch(t)
+	askLuckyInASearch(t, r, false)
+	g := dropHints(t, r.armed)
+	r.start(t, plan{npcs: []*playv1.Participant{{CharacterId: r.capitao.GetId()}}, npcRolls: []int{2}, setup: true})
+	wantDropTold(t, g, "Caio")
+}
