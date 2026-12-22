@@ -373,11 +373,11 @@ internal/play/features_options.go (*featureAnnotator).masterMayOverride flag 1
 internal/play/features_use.go (featureScene).candidates flag 1
 internal/play/form_change.go (*Service).playerCharacterOf role 1
 internal/play/form_change.go (*Service).spendAction flag 1
-internal/play/free_roll.go (freeRollEvent).visibleTo flag 1
 internal/play/free_roll_rpc.go (*Service).ListFreeRolls role 1
 internal/play/free_roll_rpc.go (*Service).freeRollTx role 1
 internal/play/free_roll_rpc.go (*Service).readFreeRollCall role 1
 internal/play/free_roll_rpc.go (*Service).readFreeRolls flag 1
+internal/play/free_roll_rpc.go freeRollVisibleTo flag 1
 internal/play/held_answer.go (*Service).mayAnswerHeld role 1
 internal/play/held_answer.go (*Service).mustRollAs role 1
 internal/play/held_answer.go (*Service).rollerOf mint 1
