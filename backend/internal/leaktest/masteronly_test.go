@@ -43,6 +43,20 @@ func actorIsOwnCreature(w *world, p *person, m protoreflect.Message) bool {
 	return false
 }
 
+// actorIsOwn is true for a log entry whose actor the caller plays: their character, or a creature of it.
+func actorIsOwn(w *world, p *person, m protoreflect.Message) bool {
+	fd := m.Descriptor().Fields().ByName("actor_id")
+	if fd == nil || w.encounter == nil || (p != w.ana && p != w.caio && p != w.pending) {
+		return false
+	}
+	for _, c := range w.encounter.GetCombatants() {
+		if c.GetId() == m.Get(fd).String() {
+			return c.GetCharacterId() == w.ownCharacter(p).GetId() || ownsCreature(w, p, c.ProtoReflect())
+		}
+	}
+	return false
+}
+
 // notAPlayerCharacter is true for a combatant that is an NPC or a creature.
 func playerCharacter(_ *world, _ *person, m protoreflect.Message) bool {
 	fd := m.Descriptor().Fields().ByName("kind")
@@ -145,6 +159,7 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "cutting_words", "a bard's Cutting Words settings are the master's and the bard's own player's (RN-31)", own},
 	{"meurpg.play.v1.Combatant", "limited_actions", "what a creature spent of its Recharge and N/day actions is the master's and the player's who controls it (RN-20, RN-29)", ownsCreature},
 	{"meurpg.play.v1.CombatLogEntry", "recharge", "the d6 the server rolls for a creature's Recharge action is the master's and the player's who controls the creature (RN-20, RN-29)", actorIsOwnCreature},
+	{"meurpg.play.v1.CombatLogEntry", "rules_passed", "the rules the master went past are the master's and the player's of the combatant that broke them (#1257)", actorIsOwn},
 	{"meurpg.play.v1.CombatLogEffect", "resisted", "a save the master made a success reads as a save that passed to a player (RN-20, RN-29)", nil},
 	{"meurpg.play.v1.CombatLogEffect", "resisted_left", "the uses of a creature's trait left are the master's (RN-20, RN-29)", nil},
 	{"meurpg.play.v1.SpellTargetResult", "no_effect_reason_master", "why a spell did nothing to a target (a creature's type, an immunity) is the master's: a player reads only that nothing happened (RN-10, RN-20)", nil},
