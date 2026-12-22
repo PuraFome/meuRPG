@@ -436,7 +436,7 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given. These are the only fields the visibility rules
+// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
 	if e.ev.Actor == id || e.ev.Target == id {
@@ -445,6 +445,9 @@ func (e *logEntry) names(id string, v combatViewer) bool {
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
 	// when the trap fired, or that this viewer did not see, is not in their line, and a toggle of it must tell them nothing.
 	if e.ev.Trap != nil && slices.ContainsFunc(e.ev.Trap.Caught, func(cc trapCaughtEvent) bool { return cc.Target == id && !cc.hiddenFrom(v) }) {
+		return true
+	}
+	if re := e.ev.Reaction; re != nil && slices.Contains(re.Saved2, id) && !slices.Contains(re.SavedHidden, id) { // the same for a Feather Fall
 		return true
 	}
 	return slices.ContainsFunc(e.ev.Hits, func(h castHit) bool { return h.Target == id })
