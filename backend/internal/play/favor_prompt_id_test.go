@@ -32,10 +32,7 @@ func twoSpendsUnderOneKey(t *testing.T) (f *favorFight, first, second *playv1.Fa
 	if _, err := f.answerRefund(f.master, first.GetId(), true, newKey()); err != nil {
 		t.Fatalf("AnswerFavorRefund(Devolver) error = %v", err)
 	}
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, "Toren") // the round turned: the first question is stale
+	f.ofAnEarlierRound(t, held.holdID) // the first question is stale
 	f.h.roller.queue(7, 8)
 	next, err := favorPaths[0].send(t, f, f.caio, newKey(), false, nil) // the roller's next roll meets the stale question and forgets it
 	if err != nil || next.holdID == "" {
