@@ -169,17 +169,37 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 		return wait, err
 	}
 	// The turn waits for an opportunity attack's answer; the master may end it
-	// anyway, which passes the offers over.
+	// anyway, which passes the offers over, unless the attack of one waits.
 	if err := s.mustNotWaitForOffers(ctx, c, current); err != nil {
 		return false, err
 	}
 	if err := s.mustNotWaitForReadiedOffers(ctx, c); err != nil {
 		return false, err
 	}
+	if err := mustNotPassHeldOffers(ctx, c, current.ID); err != nil {
+		return false, err
+	}
 	if _, err := c.q.SkipPendingOpportunityOffersOfMover(ctx, playdb.SkipPendingOpportunityOffersOfMoverParams{EncounterID: c.enc.ID, MoverID: current.ID, AnsweredAt: &c.now}); err != nil {
 		return false, fmt.Errorf("pass the opportunity offers over: %w", err)
 	}
 	return false, s.mustHaveRolledDeathSave(ctx, c, current)
+}
+
+// mustNotPassHeldOffers refuses the end of the mover's turn, the master's too, while the attack of one of its offers waits.
+func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) error {
+	pending, err := c.q.ListPendingOpportunityOffers(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the opportunity offers: %w", err)
+	}
+	for _, o := range pending {
+		if o.MoverID != moverID {
+			continue
+		}
+		if err := mustOfferNotBeHeld(ctx, c.q, c.enc.ID, o.ID, ""); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // mustHaveRolledDeathSave refuses a player whose character is down and has not rolled its death

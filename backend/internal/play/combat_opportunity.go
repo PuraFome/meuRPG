@@ -144,8 +144,8 @@ func (s *Service) publishOffersMade(campaignID string, d *encounterData, mover p
 // waits: an offer on it nobody answered, or the damage of the attack an offer
 // was answered with, still to roll, apply or discard. The wait holds the mover
 // and the same player's other combatants in its turn group (a creature of the
-// character, RN-21: "o jogador não age"). The master is never stopped: he can
-// skip the offer, or act anyway.
+// character, RN-21: "o jogador não age"). The master is not stopped here: he can
+// act anyway, or skip the offer while its attack does not wait (mustOfferNotBeHeld).
 func (s *Service) mustNotWait(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if err := s.reactionGate(ctx, c); err != nil { // a reaction window holds the whole turn (PM-04)
 		return err
@@ -208,7 +208,8 @@ func (s *Service) mustNotWaitForReadiedOffers(ctx context.Context, c *combatTx) 
 // pruneOffers skips the pending offers nobody can answer any more, after any
 // change: the mover is defeated, or the reactor is gone, defeated, down,
 // incapacitated or has no reaction left (spent on another offer, or on anything).
-// A mover is never held by an offer nobody can answer. (A mover or a reactor
+// A mover is never held by an offer nobody can answer. The question of its attack goes
+// with it; an attack held for a window stays, and its replay drops it. (A mover or a reactor
 // that left the combat takes its offers with it: the foreign keys cascade.)
 func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 	if c.enc.ID == "" {
@@ -236,6 +237,9 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		}
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
+		}
+		if err := forgetHoldsOfOffer(ctx, c.q, c.enc.ID, o.ID); err != nil {
+			return err
 		}
 	}
 	return nil

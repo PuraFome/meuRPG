@@ -12,7 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/heldrequest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -185,7 +185,7 @@ func retryOfHeldAttack(msg *playv1.RollAttackRequest) func(ctx context.Context, 
 		if h.Kind != heldWeaponAttack || h.Window || proto.Unmarshal(h.Request, &pinned) != nil {
 			return false
 		}
-		return !hashDiffers(stored, idem.Hash(&pinned)) && heldrequest.SameApartFromPins(msg, &pinned)
+		return !hashDiffers(stored, idem.Hash(&pinned)) && heldmsg.SameApartFromPins(msg, &pinned)
 	}
 }
 
@@ -196,8 +196,8 @@ func attackOfRequest(h heldRoll) (attackKey, targetID string) {
 	return orig.GetAttackKey(), orig.GetTargetId()
 }
 
-// pinAttackFaces keeps the dice of a held weapon attack in its request (heldrequest.PinFaces).
-func pinAttackFaces(req proto.Message, faces []int) { heldrequest.PinFaces(req, faces32(faces)) }
+// pinAttackFaces keeps the dice of a held weapon attack in its request (heldmsg.PinFaces).
+func pinAttackFaces(req proto.Message, faces []int) { heldmsg.PinFaces(req, faces32(faces)) }
 
 // rerunNpcCheck is the rerun of an NPC's check, and it runs nothing: the master's d20 is rolled once and kept, and the check settles by
 // the bards' answers (AnswerHeldRoll's cutting_words arm, answerNpcCheck), by the master's skip, or when a combat opens or the session

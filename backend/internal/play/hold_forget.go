@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -142,19 +143,32 @@ func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID str
 	return nil
 }
 
+// forgetHoldsOfOffer drops the question kept for the attack of an opportunity offer nobody can answer any more, giving back the
+// Inspiration it spent.
+func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID, offerID string) error {
+	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
+	if err != nil {
+		return fmt.Errorf("list the held rolls: %w", err)
+	}
+	for _, h := range holds {
+		var req playv1.RollAttackRequest
+		if heldKind(h.Kind) != heldWeaponAttack || proto.Unmarshal(h.Request, &req) != nil || !heldmsg.OnOffer(&req, offerID, "") {
+			continue
+		}
+		if err := forgetHold(ctx, q, h.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // windowOfHold is the window the request of a held save answers; empty when the request says none.
 func windowOfHold(kind heldKind, request []byte) string {
 	switch kind {
 	case heldConcentrationSave:
-		var req playv1.ResolveConcentrationSaveRequest
-		if proto.Unmarshal(request, &req) == nil {
-			return req.GetWindowId()
-		}
+		return heldmsg.WindowOf(request, &playv1.ResolveConcentrationSaveRequest{})
 	case heldEffectSave:
-		var req playv1.RollEffectSaveRequest
-		if proto.Unmarshal(request, &req) == nil {
-			return req.GetWindowId()
-		}
+		return heldmsg.WindowOf(request, &playv1.RollEffectSaveRequest{})
 	}
 	return ""
 }

@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -464,30 +465,7 @@ func (s *Service) AnswerOutsideInspiration(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(outsideInspirationResultOf(out)), nil
-}
-
-// outsideInspirationResultOf is the response of the path that was run again, in the arm of the oneof it
-// belongs to.
-func outsideInspirationResultOf(out any) *playv1.AnswerOutsideInspirationResponse {
-	res := &playv1.AnswerOutsideInspirationResponse{}
-	switch o := out.(type) {
-	case *playv1.RollSceneCheckResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_SceneCheck{SceneCheck: o}
-	case *playv1.RollGroupCheckResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_GroupCheck{GroupCheck: o}
-	case *playv1.SearchForTrapsResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_TrapSearch{TrapSearch: o}
-	case *playv1.TryPuzzleHintResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_HintTry{HintTry: o}
-	case *playv1.CastSpellResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_SpellCast{SpellCast: o}
-	case *playv1.RollEffectSaveResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_EffectSave{EffectSave: o}
-	case *playv1.ResolveConcentrationSaveResponse:
-		res.Result = &playv1.AnswerOutsideInspirationResponse_ConcentrationSave{ConcentrationSave: o}
-	}
-	return res
+	return connect.NewResponse(heldmsg.OutsideDie(out)), nil
 }
 
 // dieToCombat moves the die of a character that joined a combat onto its combatant, with the

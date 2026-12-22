@@ -61,6 +61,9 @@ func answerInTx(ctx context.Context, c *combatTx, m authz.Membership, offerID, s
 	if err := checkAnswerable(o, state); err != nil {
 		return nil, err
 	}
+	if err := mustOfferNotBeHeld(ctx, c.q, c.enc.ID, o.ID, ""); err != nil {
+		return nil, err
+	}
 	if err := storeAnswer(ctx, c, o, state); err != nil {
 		return nil, err
 	}

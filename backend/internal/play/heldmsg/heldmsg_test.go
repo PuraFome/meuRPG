@@ -1,4 +1,4 @@
-package heldrequest
+package heldmsg
 
 import (
 	"slices"
@@ -40,5 +40,27 @@ func TestSameApartFromPinsIgnoresOnlyThePins(t *testing.T) {
 	}
 	if SameApartFromPins(sent, &playv1.RollAttackRequest{AttackKey: "b"}) {
 		t.Error("SameApartFromPins() = true for another attack")
+	}
+}
+
+func TestOnOfferLeavesOutTheAttackOfTheSameKey(t *testing.T) {
+	t.Parallel()
+	req := &playv1.RollAttackRequest{OpportunityOfferId: "AB", IdempotencyKey: "k"}
+	cases := []struct {
+		name, offer, key string
+		want             bool
+	}{
+		{"another call", "ab", "other", true},
+		{"a call with no key", "ab", "", true},
+		{"the same key", "ab", "k", false},
+		{"another offer", "cd", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := OnOffer(req, tc.offer, tc.key); got != tc.want {
+				t.Errorf("OnOffer(%q, %q) = %v, want %v", tc.offer, tc.key, got, tc.want)
+			}
+		})
 	}
 }

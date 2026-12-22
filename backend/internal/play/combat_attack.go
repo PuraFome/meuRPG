@@ -355,7 +355,12 @@ func (f *attackFlow) checkOffer(ctx context.Context) error {
 	if f.attacker.ReactionUsed {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")
 	}
-	return nil
+	// One offer is one attack. The answer to the question of the held one is that attack, as its retry and its replay are (they
+	// carry its key).
+	if _, answering := heldReplyOf(ctx); answering {
+		return nil
+	}
+	return mustOfferNotBeHeld(ctx, f.c.q, f.c.enc.ID, offer.ID, f.req.GetIdempotencyKey())
 }
 
 // checkTiming checks it is the moment of the attack (the action's turn, or a reaction's), that the target
