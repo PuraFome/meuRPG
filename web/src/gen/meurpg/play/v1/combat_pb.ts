@@ -19762,7 +19762,15 @@ export const CombatService: GenService<{
    *     STROKE_OF_LUCK_PENDING or INSPIRATION_PENDING): a held roll of the
    *     member waits and the caller is its player, who answers it first. The
    *     master's call drops the question instead, giving back the Inspiration
-   *     it spent.
+   *     it spent; a question asked inside an open reaction window goes with the
+   *     window (below) and is not dropped. Another combatant's question with no
+   *     window holds nothing.
+   *   - `failed_precondition` (EncounterBlocked, CONCENTRATION_SAVE_PENDING,
+   *     MOUNT_SAVE_PENDING or REACTION_PENDING): a reaction window is open
+   *     (except one that waits on a damage the master discards, which closes
+   *     with it). This holds for the master too. A question asked inside the
+   *     window ends with its answer or with the window's: the master can answer
+   *     it (AnswerHeldRoll, after the player's first 10 s) or the window.
    *   - `failed_precondition` (EncounterBlocked, REACTION_PENDING): the attack
    *     of an opportunity offer on the member waits, for a reaction window or
    *     for its roller's answer about a die. This holds for the master too, who
