@@ -87,3 +87,24 @@ func TestACombatThatStartsTellsTheQuestionWasDropped(t *testing.T) {
 	r.start(t, plan{npcs: []*playv1.Participant{{CharacterId: r.capitao.GetId()}}, npcRolls: []int{2}, setup: true})
 	wantDropTold(t, g, "Caio")
 }
+
+// DismissCreature takes the creature out of the combat in the characters module's transaction.
+func TestACreatureSentAwayTellsItsQuestionWasDropped(t *testing.T) {
+	t.Parallel()
+	a, e := wolfFight(t)
+	a.giveCombatantDie(t, "Lobo atroz 1", e)
+	a.h.roller.queue(2)
+	res, err := a.attack(t, a.bia, e, "Lobo atroz 1", direWolfBite, "Goblin", inAppRoll)
+	if err != nil || res.GetHeldRollOffer().GetHoldId() == "" {
+		t.Fatalf("the wolf's attack = %v, %v; want the die's question", res, err)
+	}
+	var creature string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT creature_id::text FROM combatants WHERE id = $1`, a.id(t, "Lobo atroz 1")).Scan(&creature); err != nil {
+		t.Fatalf("read the wolf's creature: %v", err)
+	}
+	g := dropHints(t, a)
+	if err := a.dismissCall(t, a.master, creature)(); err != nil {
+		t.Fatalf("DismissCreature() error = %v", err)
+	}
+	wantDropTold(t, g, "Bia")
+}
