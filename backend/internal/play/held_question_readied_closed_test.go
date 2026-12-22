@@ -16,6 +16,35 @@ type casterLoss struct {
 	lose func(t *testing.T, q *readiedAsk)
 }
 
+// strikeCasterDown has the Goblin hit the caster, left with 1 hit point, and the master apply the damage: a player's character
+// keeps its hit points in its vitals, which only an attack's damage or a correction changes while it fights.
+func strikeCasterDown(t *testing.T, q *readiedAsk) {
+	t.Helper()
+	c := q.pens
+	if q.caster.label == "Brisa" {
+		c = q.bri
+	}
+	q.correct(t, c, hpIs(1))
+	q.execSQL(t, `UPDATE combatants g SET grid_col = c.grid_col + 1, grid_row = c.grid_row FROM combatants c
+		WHERE g.label = 'Goblin' AND c.id = $1`, q.id(t, q.caster.label))
+	offTurn := q.get(t, q.master).GetCurrentCombatantId() != q.id(t, "Goblin")
+	hit, err := q.attackAs(t, q.master, q.e, "Goblin", sword, q.caster.label, d20(19), offTurn)
+	if err != nil {
+		t.Fatalf("RollAttack(Goblin -> %s) error = %v", q.caster.label, err)
+	}
+	if w := q.windowOf(t, q.master, playv1.ReactionKind_REACTION_KIND_SHIELD); w != nil {
+		q.mustAnswer(t, q.master, q.e, w.GetId(), passAnswer)
+	}
+	id := hit.GetPendingDamage().GetId()
+	q.mustDamage(t, q.master, q.e, id, typedDamage(6))
+	if _, err := q.settle(t, q.master, q.e, id, true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	if got := q.vitals(t, c).GetHitPointsCurrent(); got != 0 {
+		t.Fatalf("the caster's hit points = %d, want 0", got)
+	}
+}
+
 var casterLosses = []casterLoss{
 	{"the master ends the concentration", false, func(t *testing.T, q *readiedAsk) {
 		t.Helper()
@@ -23,13 +52,7 @@ var casterLosses = []casterLoss{
 			t.Fatalf("SetCombatantConditions(end the concentration) error = %v", err)
 		}
 	}},
-	{"damage takes the caster to 0 hit points", true, func(t *testing.T, q *readiedAsk) {
-		t.Helper()
-		hp := byLabel(t, q.get(t, q.master), q.caster.label).GetHitPointsCurrent()
-		if _, err := q.adjustHP(t, q.e, q.caster.label, damageHP(hp)); err != nil {
-			t.Fatalf("AdjustCombatantHitPoints(%s) error = %v", q.caster.label, err)
-		}
-	}},
+	{"damage takes the caster to 0 hit points", true, strikeCasterDown},
 	{"a correction takes the caster to 0 hit points", true, func(t *testing.T, q *readiedAsk) {
 		t.Helper()
 		c := q.pens
