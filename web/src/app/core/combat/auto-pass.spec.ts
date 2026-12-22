@@ -310,6 +310,26 @@ describe('MasterAutoPass with an offer whose attack was rolled and waits (#1580)
     ['a weapon attack on another target', { held: held(HeldRollKind.WEAPON_ATTACK, 'w') }],
     ['another reactor\u2019s held attack', { wolfHeld: weaponOnGoblin }],
     [
+      'a window of another actor\u2019s attack',
+      {
+        windows: [
+          attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.ATTACK, {
+            trigger: { actorId: 'w', targetId: 'g', rollKind: ReactionRollKind.ATTACK },
+          }),
+        ],
+      },
+    ],
+    [
+      'a window of an attack on another target',
+      {
+        windows: [
+          attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.ATTACK, {
+            trigger: { actorId: 't', targetId: 'w', rollKind: ReactionRollKind.ATTACK },
+          }),
+        ],
+      },
+    ],
+    [
       'a window of a test',
       { windows: [attackWindow(ReactionKind.CUTTING_WORDS, ReactionRollKind.TEST)] },
     ],

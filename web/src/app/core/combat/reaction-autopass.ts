@@ -160,7 +160,7 @@ export class AutoPassClock {
     return this.rollingSince.has(windowId);
   }
 
-  /** The windows whose 30 s are up and were not passed yet: each is returned once. One the master's release is beginning the wait of waits for that call (checked again on the next tick). */
+  /** The windows whose 30 s are up and were not passed yet: each is returned once while it stays in the list. One the master's release is beginning the wait of waits for that call (checked again on the next tick). */
   due(now: number, mono: number = now): string[] {
     const ids = [...this.seen.keys()].filter(
       (id) => !this.sent.has(id) && !beginningWait(id) && this.secondsLeft(id, now, mono) === 0,
