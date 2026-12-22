@@ -2,9 +2,11 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -277,4 +279,125 @@ func TestZeroHPTheMastersGroupRollFailsWithNoDie(t *testing.T) {
 		t.Error("a die was drawn")
 	}
 	wantAutoFailedMember(t, "the master", a.groupView(t, a.master), a.toren.GetId(), "0 PV")
+}
+
+// ---- what the others read ----
+
+// wantNothingOfToren checks that a player's read says nothing of why Toren fails a save.
+func wantNothingOfToren(t *testing.T, where string, msg proto.Message) {
+	t.Helper()
+	read := asJSON(t, msg)
+	for _, word := range []string{"Paralisado", "paralyzed", "Outra fonte", "zero-hp", "autoFail", "auto_fail"} {
+		if strings.Contains(read, word) {
+			t.Errorf("%s reads %q: %s", where, word, read)
+		}
+	}
+}
+
+// Guard: a third player reads neither the name of a hidden effect nor that there is one, on a
+// scene roll and on a group check.
+func TestZeroHPGuardAThirdPlayerReadsNothingOfAHiddenEffect(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	paralyzedByRow(t, a, false)
+	actions := saveScene(t, a)
+	if _, err := sceneRollAny(a, a.caio, actions[0], false); err != nil {
+		t.Fatalf("RollSceneCheck() error = %v", err)
+	}
+	scene, err := a.ana.play.GetOpenScene(t.Context(), connect.NewRequest(&playv1.GetOpenSceneRequest{CampaignId: a.campaignID}))
+	if err != nil {
+		t.Fatalf("GetOpenScene() error = %v", err)
+	}
+	wantNothingOfToren(t, "another player's scene", scene.Msg)
+
+	asked := strengthGroup(t, a)
+	wantNothingOfToren(t, "another player's open check", a.groupView(t, a.ana))
+	if _, err := a.rollGroupWith(t, a.caio, asked.GetId(), rollIn()); err != nil {
+		t.Fatalf("RollGroupCheck() error = %v", err)
+	}
+	wantNothingOfToren(t, "another player's answered check", a.groupView(t, a.ana))
+}
+
+// wantWillFail checks what the master's row of the unanswered Toren says.
+func wantWillFail(t *testing.T, a *armed, fails bool, reason string) {
+	t.Helper()
+	m := memberOf(a.groupView(t, a.master), a.toren.GetId())
+	if m.GetAutoFail() != fails || m.GetAutoFailReasonPt() != reason {
+		t.Errorf("the master's row = %v, want auto_fail %v for %q", m, fails, reason)
+	}
+}
+
+func TestZeroHPTheMasterReadsAMemberThatWillFailWithNoDie(t *testing.T) {
+	t.Parallel()
+	for name, way := range helplessWays() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			way.prepare(t, a)
+			asked := strengthGroup(t, a)
+			wantWillFail(t, a, true, way.master)
+			if _, err := a.rollGroupWith(t, a.caio, asked.GetId(), rollIn()); err != nil {
+				t.Fatalf("RollGroupCheck() error = %v", err)
+			}
+			wantWillFail(t, a, false, "")
+		})
+	}
+}
+
+// Guard: no player reads who will fail with no die, the member's own included.
+func TestZeroHPGuardNoPlayerReadsWhoWillFailWithNoDie(t *testing.T) {
+	t.Parallel()
+	for name, way := range helplessWays() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			way.prepare(t, a)
+			strengthGroup(t, a)
+			for who, u := range map[string]*user{"the member's player": a.caio, "another player": a.ana} {
+				m := memberOf(a.groupView(t, u), a.toren.GetId())
+				if m == nil || m.GetAutoFail() || m.GetAutoFailReasonPt() != "" {
+					t.Errorf("%s reads %v, want the member with no automatic failure", who, m)
+				}
+			}
+		})
+	}
+}
+
+// The mark follows the conditions while the check is open: when the condition ends the member rolls.
+func TestZeroHPAnAutomaticFailureGoesWithItsCondition(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		reason       string
+		begin, ended func(t *testing.T, a *armed)
+	}{
+		"0 hit points": {
+			"0 PV",
+			func(t *testing.T, a *armed) { t.Helper(); a.correct(t, a.toren, hpIs(0)) },
+			func(t *testing.T, a *armed) { t.Helper(); a.correct(t, a.toren, hpIs(5)) },
+		},
+		"a condition": {
+			"Paralisado",
+			func(t *testing.T, a *armed) { t.Helper(); a.setConditions(t, inAFight(t, a), "Toren", paralyzedC) },
+			func(t *testing.T, a *armed) { t.Helper(); a.setConditions(t, a.get(t, a.master), "Toren") },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			c.begin(t, a)
+			asked := strengthGroup(t, a)
+			wantWillFail(t, a, true, c.reason)
+			c.ended(t, a)
+			wantWillFail(t, a, false, "")
+			taken := a.h.roller.taken()
+			res, err := a.rollGroupWith(t, a.caio, asked.GetId(), rollIn())
+			if err != nil {
+				t.Fatalf("RollGroupCheck() error = %v", err)
+			}
+			r := memberOf(res.GetGroupCheck(), a.toren.GetId()).GetRoll()
+			if r.GetAutoFailed() || a.h.roller.taken() != taken+1 {
+				t.Errorf("the roll = %v with %d dice, want one die", r, a.h.roller.taken()-taken)
+			}
+		})
+	}
 }

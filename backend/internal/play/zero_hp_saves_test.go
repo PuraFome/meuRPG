@@ -251,3 +251,94 @@ func TestZeroHPAZonesDexteritySaveFailsWithNoDie(t *testing.T) {
 		})
 	}
 }
+
+// ---- a stable character outside a fight ----
+
+// stableOutside is a trap on Toren, who became stable with three successes in a fight that is over.
+func stableOutside(t *testing.T, effect func(*mapsv1.TrapSpec), faces ...int) (*playv1.TrapCaught, int) {
+	t.Helper()
+	r := newTrapRig(t)
+	p := r.trap(t, "Poço", 12, 7, manualTrap, effect)
+	e := r.fight(t)
+	r.passTo(t, e, "Pensantus")
+	torenSaves(t, r.armed, e, 12, 12, 12)
+	r.endCombat(t, e)
+	if got := r.vitals(t, r.toren).GetHitPointsCurrent(); got != 0 {
+		t.Fatalf("Toren has %d hit points after the fight, want 0", got)
+	}
+	r.place(t, r.toren.GetId(), 12, 7)
+	taken := r.h.roller.taken()
+	r.h.roller.queue(faces...)
+	res, err := r.fireByHand(t, p, r.toren.GetId())
+	if err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	caught := res.GetFiring().GetCaught()
+	if len(caught) != 1 {
+		t.Fatalf("caught = %v, want Toren alone", caught)
+	}
+	return caught[0], r.h.roller.taken() - taken
+}
+
+func TestZeroHPAStableCharacterOutsideAFightFailsATrapsDexteritySave(t *testing.T) {
+	t.Parallel()
+	caught, drawn := stableOutside(t, dexSaveTrap, 3)
+	if save := caught.GetSave(); save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || save.GetRoll() != nil || drawn != 1 {
+		t.Errorf("the save = %v with %d dice, want failed with no die and the damage die alone", save, drawn)
+	}
+}
+
+func TestZeroHPATrapsAttackOnAStableCharacterOutsideAFightHasAdvantage(t *testing.T) {
+	t.Parallel()
+	caught, _ := stableOutside(t, attackTrap, 2, 18, 3)
+	if len(caught.GetAttacks()) != 1 {
+		t.Fatalf("attacks = %v, want one", caught.GetAttacks())
+	}
+	if atk := caught.GetAttacks()[0]; atk.GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE || !slices.Equal(atk.GetRoll().GetFaces(), []int32{2, 18}) {
+		t.Errorf("the attack = %v, want advantage with 2 and 18", atk)
+	}
+}
+
+// ---- a lasting effect's repeated save ----
+
+// webQuestion is Toren at 0 hit points at the start of his turn in a web, and the save it asks.
+func webQuestion(t *testing.T, stable bool) (*armed, *playv1.Encounter, *playv1.ReactionWindow) {
+	t.Helper()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.mustAddEffect(t, e, webSpell, []string{"Toren"}, a.rounds(t, 10, "Pensantus"))
+	atZero(t, a, stable)
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil {
+		t.Fatalf("Toren's windows = %v, want the web's save", a.windows(t, a.caio))
+	}
+	return a, e, w
+}
+
+// The web's Dexterity save at the start of the turn: the question says it fails by itself, and
+// answering it draws no die.
+func TestZeroHPALastingEffectsRepeatedDexteritySaveFailsWithNoDie(t *testing.T) {
+	t.Parallel()
+	for name, stable := range dyingAndStable() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, w := webQuestion(t, stable)
+			if !w.GetEffectSave().GetAutoFail() {
+				t.Errorf("the question = %v, want an automatic failure", w.GetEffectSave())
+			}
+			taken := a.h.roller.taken()
+			res, err := a.rollEffectSave(t, a.caio, e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+				r.Roll = &playv1.RollEffectSaveRequest_RollInApp{RollInApp: true}
+			})
+			if err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			if r := res.GetResult(); !r.GetAutoFail() || r.GetSaved() || a.h.roller.taken() != taken {
+				t.Errorf("the result = %v with %d dice, want failed with no die", r, a.h.roller.taken()-taken)
+			}
+		})
+	}
+}

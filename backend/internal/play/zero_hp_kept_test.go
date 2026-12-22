@@ -86,15 +86,19 @@ func wantSaveDue(t *testing.T, a *armed, e *playv1.Encounter, due bool) {
 // one, and the master apply 3 damage.
 func bowHit(t *testing.T, a *armed, e *playv1.Encounter) {
 	t.Helper()
+	bowBlow(t, a, e, 3)
+}
+
+// bowBlow is bowHit with the amount the master applies.
+func bowBlow(t *testing.T, a *armed, e *playv1.Encounter, amount int32) {
+	t.Helper()
 	a.passTo(t, e, "Capitão Goblin")
 	a.put(t, "Pensantus", 1, 1)
 	a.h.roller.queue(15, 15)
 	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", shortBow, "Toren", inAppRoll)
 	id := hit.GetPendingDamage().GetId()
 	a.mustDamage(t, a.master, e, id, typedDamage(3))
-	if _, err := a.settle(t, a.master, e, id, true); err != nil {
-		t.Fatalf("ApplyPendingDamage() error = %v", err)
-	}
+	zeroHPApply(t, a, e, id, amount)
 }
 
 // ---- the counts go on to the next fight ----
@@ -368,6 +372,23 @@ func keptUndos() map[string]func(t *testing.T, a *armed, e *playv1.Encounter) in
 		"a death save": func(t *testing.T, a *armed, e *playv1.Encounter) int32 {
 			t.Helper()
 			torenSaves(t, a, e, 5, 5)
+			undoLast(t, a, e)
+			return 1
+		},
+		"a blow absorbed by temporary hit points": func(t *testing.T, a *armed, e *playv1.Encounter) int32 {
+			t.Helper()
+			torenSaves(t, a, e, 5)
+			a.setTemp(t, a.toren, 5)
+			bowHit(t, a, e)
+			wantCounts(t, a, 0, 1)
+			undoLast(t, a, e)
+			return 1
+		},
+		"a massive damage": func(t *testing.T, a *armed, e *playv1.Encounter) int32 {
+			t.Helper()
+			torenSaves(t, a, e, 5)
+			bowBlow(t, a, e, torenMax(t, a))
+			wantCounts(t, a, 0, 3)
 			undoLast(t, a, e)
 			return 1
 		},
