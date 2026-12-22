@@ -210,6 +210,7 @@ func TestIssue1260_AnEscapeWithTheActionSpentIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:orc", "Saqueador")
 	x := &cx{armed: a, e: a.passTo(t, e, "Toren")}
+	(&cave{armed: a}).reveal(t, "Saqueador") // Toren's player grapples it, so it must be in their sight
 	x.h.roller.queue(18)
 	grapple := x.mustStart(t, a.caio, func(r *playv1.StartContestRequest) {
 		r.InitiatorId, r.TargetId, r.Purpose = x.id(t, "Toren"), x.id(t, "Saqueador"), playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE
@@ -284,17 +285,25 @@ func TestIssue1260_TheAttackAnsweringAConfirmedOfferStillWarnsForTotalCover(t *t
 		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, confirmingAttack(d20(1), confirmed))
 		return err
 	}
-	// The warning names every rule the call breaks, those confirmed before included.
-	wantMasterWarned(t, "the answer at total cover", answer(),
-		brk(ruleReactionUsed, 0, ""), brk(ruleTotalCover, 0, a.id(t, "Toren")))
+	// The reaction was asked for on the offer, so the warning names only the cover, and confirming it alone is enough.
+	wantMasterWarned(t, "the answer at total cover", answer(), brk(ruleTotalCover, 0, a.id(t, "Toren")))
 	if err := answer(ruleTotalCover); err != nil {
 		t.Fatalf("the answer with the cover confirmed error = %v", err)
+	}
+	lines := logLinesOf(t, a, a.master, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)
+	if len(lines) != 1 {
+		t.Fatalf("%d attack lines, want one", len(lines))
+	}
+	want := []playv1.MasterRule{ruleTotalCover, ruleReactionUsed}
+	if got := slices.Sorted(slices.Values(lines[0].GetRulesPassed())); !slices.Equal(got, want) {
+		t.Errorf("the attack's line keeps %v, want %v", got, want)
 	}
 }
 
 func TestIssue1260_AnOfferByHandForAPlayersSpentReactionIsStillRefused(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	(&cave{armed: a}).reveal(t, "Batedor") // in Toren's sight, so the spent reaction is the only thing wrong
 	a.spendReaction(t, "Toren")
 	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleReactionUsed}} {
 		wantBlockedBy(t, "an offer to a player with no reaction", a.offerCall(t, e, "Batedor", "Toren")(confirmed...), blockedReactionUsed)
@@ -442,7 +451,8 @@ func TestIssue1260_ADragonsFrightfulPresenceBetweenOrAfterTheAttacksIsTakenOnce(
 	}
 }
 
-// The glabrezu's Multiattack may be two pincers and a spell, a step the plan cannot read.
+// The glabrezu's Multiattack may be two pincers and a spell, a step the plan cannot read. The spell is its innate
+// Detect Magic: at will, so with no slot, and cast with an action.
 func TestIssue1260_ASpellStepOfAMultiattackIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:glabrezu", "Demônio")
@@ -450,7 +460,10 @@ func TestIssue1260_ASpellStepOfAMultiattackIsWarned(t *testing.T) {
 		a.mustAttack(t, a.master, e, "Demônio", sword, "Toren", d20(1))
 	}
 	a.statesEconomy(t, e, "Demônio", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
-		_, err := a.cast(t, a.master, e, "Demônio", "spell:detect-magic", nil, nil, confirmingCast(noCastRoll, confirmed))
+		_, err := a.cast(t, a.master, e, "Demônio", "spell:detect-magic", nil, nil, confirmingCast(func(r *playv1.CastSpellRequest) {
+			r.GrantedBy = "monster:glabrezu#innate-spellcasting"
+			noCastRoll(r)
+		}, confirmed))
 		return err
 	})
 }
