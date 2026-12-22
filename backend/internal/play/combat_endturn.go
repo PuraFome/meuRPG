@@ -193,8 +193,8 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 func (v combatViewer) runsFor(c playdb.Combatant) bool { return v.mayAct(c) == nil && !v.owns(c) }
 
 // settleOwnQuestion holds the end of the part for the question of a roll of current that still waits: it is answered first, and the
-// master's end of turn drops it, since the roll has no turn left to happen in. A question rolled with no combatant, before the combat
-// ran, is of no turn.
+// master's end of turn drops it, since the roll has no turn left (while a window holds the turn, reactionGate refuses that end later and
+// the question stays for its window). A question rolled with no combatant, before the combat ran, is of no turn.
 func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatViewer, current playdb.Combatant) error {
 	env := combatGate(c)
 	roller := heldRoller{CampaignID: c.session.CampaignID, Combatant: &current, Round: c.enc.Round}

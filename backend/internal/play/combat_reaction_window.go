@@ -274,9 +274,9 @@ func openWindowsOf(ctx context.Context, c *combatTx) ([]playdb.ReactionWindow, e
 
 // reactionGate refuses what the turn cannot do while a window is open: moving,
 // attacking, casting, acting and passing the turn wait for every window (PM-04).
-// It holds the master too: he answers the window, for an NPC or for a player who
-// does not. The replay of a held action goes through it (it is the action the
-// windows were holding).
+// It holds the master too, except when he moves a token himself (planMove): he
+// answers the window, for an NPC or for a player who does not. The replay of a
+// held action goes through it (it is the action the windows were holding).
 func (s *Service) reactionGate(ctx context.Context, c *combatTx, ignoring ...string) error {
 	if c.replay != nil {
 		return nil
