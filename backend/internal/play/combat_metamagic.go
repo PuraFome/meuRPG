@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -254,12 +255,12 @@ func (m *castMeta) membersIn(targs []playdb.Combatant) error {
 // checkMetaTargets checks the targets of a casting. With Twinned Spell each of the two is
 // checked on its own, as the spell's one target: the spell takes one, and the second
 // comes from the Metamagic.
-func (s *Service) checkMetaTargets(meta *castMeta, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, dartList []int, darts, slotLevel int, theatre bool) error {
+func (s *Service) checkMetaTargets(warn *rulewarn.Collector, meta *castMeta, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, dartList []int, darts, slotLevel int, theatre bool) error {
 	if meta == nil || meta.second.ID == "" {
-		return s.checkTargets(v, terrain, cs, sp, caster, targs, dartList, darts, slotLevel, theatre)
+		return s.checkTargets(warn, v, terrain, cs, sp, caster, targs, dartList, darts, slotLevel, theatre)
 	}
 	for i, t := range targs {
-		if err := s.checkTargets(v, terrain, cs, sp, caster, []playdb.Combatant{t}, dartList[i:i+1], darts, slotLevel, theatre); err != nil {
+		if err := s.checkTargets(warn, v, terrain, cs, sp, caster, []playdb.Combatant{t}, dartList[i:i+1], darts, slotLevel, theatre); err != nil {
 			return err
 		}
 	}

@@ -116,6 +116,9 @@ func (s *Service) TakeAction(
 	ctx context.Context,
 	req *connect.Request[playv1.TakeActionRequest],
 ) (*connect.Response[playv1.TakeActionResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err

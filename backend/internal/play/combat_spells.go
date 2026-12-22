@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -217,6 +218,9 @@ func (s *Service) CastSpell(
 	ctx context.Context,
 	req *connect.Request[playv1.CastSpellRequest],
 ) (*connect.Response[playv1.CastSpellResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := heldMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
@@ -232,35 +236,47 @@ func (s *Service) CastSpell(
 
 // checkTargets checks, for a player, who a spell may touch.
 // The number of targets is checked for everyone but the master, and Magic Missile's darts must add up.
-// Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose); the master is never held to the range, and nobody is without a grid (RN-25).
+// Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose).
+// The master's target beyond the range is noted in warn instead (#1258), one with no square is the master's to judge, and nobody is held to the range without a grid (RN-25).
+// The closeness and the total cover are not asked of the master.
 // A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total cover (D4).
 // It does not read the database.
-func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
+func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
 	if err := checkTargetCount(v, sp, caster, targs, darts, dartsTotal, slotLevel); err != nil {
 		return err
 	}
-	if v.master {
-		return nil
-	}
-	if err := checkTargetsClose(sp, targs, theatre); err != nil {
-		return err
+	if !v.mayGoPast() {
+		if err := checkTargetsClose(sp, targs, theatre); err != nil {
+			return err
+		}
 	}
 	limit, limited := reachOf(sp)
 	for i, t := range targs {
 		// A target behind total cover (a wall on the line, or the master's mark)
 		// cannot be targeted directly; an area spell may still include it and the
 		// master judges.
-		if t.ID != caster.ID && !sp.Area && coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
+		if !v.mayGoPast() && t.ID != caster.ID && !sp.Area && coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
 			return errCoverTotal()
 		}
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
 		}
-		if err := checkTargetReach(caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
+		if err := checkTargetRange(warn, v, caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// checkTargetRange is checkTargetReach for a listed target: the master's one beyond the range is noted in warn, and one with no
+// square is the master's to judge.
+func checkTargetRange(warn *rulewarn.Collector, v combatViewer, caster, t playdb.Combatant, limit, slack int32) error {
+	if v.mayGoPast() && (!placed(caster) || !placed(t)) {
+		return nil
+	}
+	dist, _ := distanceFt(caster, t)
+	over := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: caster.ID, Target: t.ID, MissingFt: dist - limit - slack}
+	return warn.Take(v.mayGoPast(), over, checkTargetReach(caster, t, limit, slack))
 }
 
 // checkTargetsClose checks, on a map, how close the targets are (link.Spell.ClosePairs).

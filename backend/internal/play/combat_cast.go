@@ -269,6 +269,9 @@ func (f *castFlow) run(ctx context.Context) (any, error) {
 	if err := f.prepare(ctx); err != nil {
 		return nil, err
 	}
+	if err := f.c.settleRules(ctx, f.caster.ID, f.req.GetConfirmedRules()); err != nil {
+		return nil, err
+	}
 	// A Counterspell, or the master's check of the table rule "Reações dos inimigos", can change the cast: it
 	// waits for the windows and happens when they are answered (PM-04, combat_reaction_hold.go).
 	if held, err := f.holdForWindow(ctx); err != nil {
@@ -587,7 +590,7 @@ func (f *castFlow) checkTargetList(context.Context) error {
 		dartList[i] = t.darts
 	}
 	theatre := isTheatre(f.c.enc)
-	if err := f.s.checkMetaTargets(f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, f.sp.DartsAt(f.slotLevel), f.slotLevel, theatre); err != nil {
+	if err := f.s.checkMetaTargets(&f.c.warn, f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, f.sp.DartsAt(f.slotLevel), f.slotLevel, theatre); err != nil {
 		return err
 	}
 	return f.checkMarks(theatre)

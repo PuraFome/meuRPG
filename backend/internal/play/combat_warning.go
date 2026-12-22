@@ -1,0 +1,65 @@
+package play
+
+// The master's warning (#1257) in a change of a combat; the rules of it are in play/rulewarn.
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// confirming is a request that may name rules to go past.
+type confirming interface {
+	GetCampaignId() string
+	GetConfirmedRules() []playv1.MasterRule
+}
+
+// refuseConfirmed refuses a player's request with confirmed_rules, before anything else in it is read.
+func refuseConfirmed(ctx context.Context, req confirming) error {
+	if len(req.GetConfirmedRules()) == 0 {
+		return nil
+	}
+	m, err := heldMember(ctx, req.GetCampaignId())
+	if err != nil {
+		return err
+	}
+	if !viewerOf(m).mayGoPast() {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master goes past a rule"))
+	}
+	return nil
+}
+
+// settleRules asks for the rules the change broke, after its checks and before anything is rolled, spent, written or held.
+// A replay of a held action and the answer to a held roll never ask: they keep what was confirmed before. breaker is the
+// combatant that acts.
+func (c *combatTx) settleRules(ctx context.Context, breaker string, confirmed []playv1.MasterRule) error {
+	if _, answering := heldReplyOf(ctx); answering || c.replay != nil {
+		c.warn.Inherit(breaker, confirmed...)
+		return nil
+	}
+	c.warn.Confirm(confirmed...)
+	warning := c.warn.Warning()
+	if warning == nil {
+		return nil
+	}
+	refusal := connect.NewError(connect.CodeFailedPrecondition, errors.New("the call breaks rules that the master has not confirmed"))
+	detail, err := connect.NewErrorDetail(&playv1.MasterRuleWarning{Rules: warning.GetRules(), Breaks: warning.GetBreaks()})
+	if err != nil {
+		return err
+	}
+	refusal.AddDetail(detail)
+	return refusal
+}
+
+// keepRules puts the rules the change went past on the event of the action itself, never on a side line of the change.
+func (c *combatTx) keepRules(payload any) any {
+	ev, ok := payload.(actionEvent)
+	if !ok || len(c.warn.Past()) == 0 {
+		return payload
+	}
+	ev.RulesPassed, ev.RuleBreaker = c.warn.Past(), c.warn.Breaker()
+	return ev
+}

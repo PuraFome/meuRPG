@@ -315,6 +315,9 @@ func (s *Service) CastSpellOutsideCombat(
 	ctx context.Context,
 	req *connect.Request[playv1.CastSpellOutsideCombatRequest],
 ) (*connect.Response[playv1.CastSpellOutsideCombatResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err

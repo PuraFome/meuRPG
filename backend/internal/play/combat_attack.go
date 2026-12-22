@@ -144,6 +144,9 @@ func (s *Service) RollAttack(
 
 // rollAttackAgain is RollAttack for a request the server keeps: a held roll's answer reruns it with its pinned trade.
 func (s *Service) rollAttackAgain(ctx context.Context, req *connect.Request[playv1.RollAttackRequest]) (*connect.Response[playv1.RollAttackResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
@@ -231,6 +234,9 @@ func newAttackFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.Roll
 func (f *attackFlow) run(ctx context.Context) (any, error) {
 	f.out.held = nil
 	if err := f.prepare(ctx); err != nil {
+		return nil, err
+	}
+	if err := f.c.settleRules(ctx, f.attacker.ID, f.req.GetConfirmedRules()); err != nil {
 		return nil, err
 	}
 	if held, err := f.holdForWindow(ctx); err != nil {

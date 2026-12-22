@@ -78,6 +78,9 @@ func (s *Service) Hide(
 	ctx context.Context,
 	req *connect.Request[playv1.HideRequest],
 ) (*connect.Response[playv1.HideResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := heldMember(ctx, req.Msg.GetCampaignId()) // a held roll's answer runs this again as the roller
 	if err != nil {
 		return nil, err

@@ -292,6 +292,7 @@ func (s *Service) useReadiedAttack(ctx context.Context, m authz.Membership, in a
 	req := &playv1.RollAttackRequest{
 		CampaignId: msg.GetCampaignId(), EncounterId: in.encID, AttackerId: row.CombatantID, AttackKey: conv.OrZero(row.ActionKey),
 		TargetId: target, IdempotencyKey: in.key, CatchWindowId: w.ID, Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
+		ConfirmedRules: msg.GetConfirmedRules(),
 	}
 	if typed, ok := msg.GetRoll().(*playv1.AnswerReactionRequest_Typed); ok {
 		req.Roll = &playv1.RollAttackRequest_D20Face{D20Face: typed.Typed}

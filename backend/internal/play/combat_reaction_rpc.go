@@ -76,6 +76,9 @@ func (s *Service) AnswerReaction(
 	ctx context.Context,
 	req *connect.Request[playv1.AnswerReactionRequest],
 ) (*connect.Response[playv1.AnswerReactionResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, in, err := parseAnswerInput(ctx, req.Msg)
 	if err != nil {
 		return nil, err

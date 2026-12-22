@@ -24,6 +24,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -289,6 +290,8 @@ type combatTx struct {
 	// cutCheck and cutCheckTotal are the group and total of a check a Cutting Words die came off in this change.
 	cutCheck      string
 	cutCheckTotal int32
+	// warn collects the rules a master's change breaks (combat_warning.go).
+	warn rulewarn.Collector
 }
 
 // combatResult is what a change leaves for the handler: the session, and
@@ -708,7 +711,7 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if err != nil {
 		return err
 	}
-	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, withEndedEffects(c, payload)); err != nil {
+	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {
 		return err
 	}
 	r.last = c.stamped

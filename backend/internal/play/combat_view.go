@@ -87,6 +87,12 @@ func (v combatViewer) hiddenFrom(stamped bool, c playdb.Combatant) bool {
 	return stamped && !v.master && !v.owns(c)
 }
 
+// mayGoPast says the viewer's call that breaks a rule is warned and may go past it, where a player's is refused (#1257).
+func (v combatViewer) mayGoPast() bool { return v.master }
+
+// readsRulesOf says whether the viewer reads the rules the combatant broke in an action: the master, and its own player.
+func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.master || v.owns(breaker) }
+
 // seesAt says whether the viewer sees the combatant standing on the square, as it
 // stood there at some moment (an opportunity offer's square, a move's old one): a
 // combatant they see now, or an NPC whose square they see, whatever it is now.

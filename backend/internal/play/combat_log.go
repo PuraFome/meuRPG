@@ -1259,6 +1259,9 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 		Key: shownKey(c.v, c.actor, e.ev.Key),
 	}
 	out.ByMaster = e.byMasterFor(c.actor)
+	if c.v.readsRulesOf(c.byID[e.ev.RuleBreaker]) { // the other players never read them
+		out.RulesPassed = e.ev.RulesPassed
+	}
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)
 		out.Undoable = slices.Contains(e.hosts, lastID)

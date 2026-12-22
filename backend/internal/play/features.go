@@ -84,6 +84,9 @@ func (s *Service) UseFeature(
 	ctx context.Context,
 	req *connect.Request[playv1.UseFeatureRequest],
 ) (*connect.Response[playv1.UseFeatureResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err

@@ -336,6 +336,9 @@ func (s *Service) UseReaction(
 	ctx context.Context,
 	req *connect.Request[playv1.UseReactionRequest],
 ) (*connect.Response[playv1.UseReactionResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	m, key, encID, pendingID, err := parseReactionCall(ctx, req.Msg.GetCampaignId(), req.Msg.GetIdempotencyKey(), req.Msg.GetEncounterId(), req.Msg.GetPendingDamageId())
 	if err != nil {
 		return nil, err
