@@ -94,8 +94,8 @@ func dropped(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow
 
 // endCutWait writes the event that ends the wait of the Cutting Words lines of a window's roll forgotten with no answer: secret,
 // with the group of the cut and nothing of the roll. A roll no die came off writes none, and neither does a campaign with no open
-// session, whose end ended its combat and every line with it. It is written beside the change's own event, through a change of its
-// own, so that the change's stamp, lines and riders stay as they are; the transaction holds the session's row lock.
+// session, whose end ended its combat and every line with it. It is written beside the change's own event, straight to the session,
+// so that the change's stamp, lines and riders stay as they are; the transaction holds the session's row lock.
 func endCutWait(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow) error {
 	session, err := env.q.GetOpenGameSession(ctx, r.CampaignID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -120,8 +120,13 @@ func endCutWait(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHold
 	if err != nil {
 		return fmt.Errorf("encode the drop of a held roll: %w", err)
 	}
-	beside := &combatTx{q: env.q, session: session, enc: playdb.Encounter{ID: deref(r.EncounterID)}, now: env.now}
-	_, err = insertRaw(ctx, beside, eventHeldRollDropped, nil, nil, body)
+	seq, err := env.q.NextSessionEventSeq(ctx, session.ID)
+	if err != nil {
+		return fmt.Errorf("next event number: %w", err)
+	}
+	_, err = insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
+		GameSessionID: session.ID, Seq: seq, Kind: eventHeldRollDropped, Payload: body, CreatedAt: env.now, EncounterID: r.EncounterID,
+	})
 	return err
 }
 
