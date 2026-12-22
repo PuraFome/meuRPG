@@ -11,12 +11,23 @@ import (
 )
 
 // Window is an open reaction window: its id, its kind, its reactor, the contest it waits for ("" when it waits for none) and the
-// key of the attack or spell that opened it.
-type Window struct{ ID, Kind, Reactor, Contest, Key string }
+// key of the attack or spell that opened it. MasterOnly is a window the reactor's player may not answer: a save left to the
+// master, or a hidden creature's.
+type Window struct {
+	ID, Kind, Reactor, Contest, Key string
+	MasterOnly                      bool
+}
+
+// answeredBy says the window is open for the player of the combatant to answer. A question of a window is a player's, so one
+// their player may no longer answer waits for nothing, though the window stays.
+func (w Window) answeredBy(combatant string) bool {
+	return !w.MasterOnly && (combatant == "" || strings.EqualFold(w.Reactor, combatant))
+}
 
 // Fighter is what a question reads of a combatant. Down is a player's character at 0 hit points, Dying one that owes death saving
-// throws, CannotAct a condition or effect that takes the actions away. Down and Dying are only read of a roller.
-type Fighter struct{ Defeated, Down, Dying, CannotAct, InTurn bool }
+// throws, CannotAct a condition or effect that takes the actions away, InTurn one that may act in the running turn, Grappled one
+// that a grapple holds. Down and Dying are only read of a roller.
+type Fighter struct{ Defeated, Down, Dying, CannotAct, InTurn, Grappled bool }
 
 // Scene is the combat as it is: its status ("setup", "active" or one that is over), the opportunity offers that wait, the open
 // windows and the combatants that are in it, by id in lower case.
@@ -46,13 +57,22 @@ var waitsFor = map[string]func(question, Scene) bool{
 	"initiative":         func(question, Scene) bool { return false }, // the combat began
 	"scene_check":        always,
 	"group_check":        always,
-	"trap_search":        always,
+	"trap_search":        turnRollWaits,
 	"hint_try":           always,
-	"hide_check":         always,
+	"hide_check":         turnRollWaits,
 	"npc_check":          always,
 }
 
+// always is the rule of a roll that asks nothing of a combat: a combat neither refuses its answer nor ends what it is for (a
+// check of the master's side is settled by the start of a combat itself).
 func always(question, Scene) bool { return true }
+
+// turnRollWaits is the rule of a roll that is an action of the roller's turn, a Hide and a trap search: the roller is in the
+// turn and able to act. A search made out of the combat has no roller in it.
+func turnRollWaits(q question, s Scene) bool {
+	f := s.fighter(q.roller)
+	return q.roller == "" || (f.InTurn && !f.Down && !f.CannotAct)
+}
 
 // Waits says whether the open question of a held roll of the kind still waits for something in the combat, and whether the kind
 // was decided at all. A request that does not read names nothing, so the question stays.
@@ -82,8 +102,8 @@ func (s Scene) openWindow(id string) bool {
 }
 
 // attackWaits says the weapon attack can still be made: its offer and its window wait, its target stands, and its roller is not
-// down nor, on its own turn, unable to act (a reaction and a legendary action are refused for neither condition here: the offers
-// and the windows go with a reactor that cannot react).
+// down nor, on its own turn, unable to act. A reaction and a legendary action end with a roller that is down, and no condition
+// is read for them: the offers and the windows go with a reactor that cannot react.
 func attackWaits(q question, s Scene) bool {
 	var req playv1.RollAttackRequest
 	if proto.Unmarshal(q.request, &req) != nil {
@@ -123,11 +143,15 @@ type windowRequest interface {
 	GetWindowId() string
 }
 
-// saveWindowWaits is the rule of a roll that answers a window by its id: a saving throw or a Counterspell.
+// saveWindowWaits is the rule of a roll that answers a window by its id: a saving throw or a Counterspell. The window is open
+// and the roller's own player may answer it.
 func saveWindowWaits(empty func() windowRequest) func(question, Scene) bool {
 	return func(q question, s Scene) bool {
 		req := empty()
-		return proto.Unmarshal(q.request, req) != nil || req.GetWindowId() == "" || s.openWindow(req.GetWindowId())
+		if proto.Unmarshal(q.request, req) != nil || req.GetWindowId() == "" {
+			return true
+		}
+		return s.open(func(w Window) bool { return strings.EqualFold(w.ID, req.GetWindowId()) && w.answeredBy(q.roller) })
 	}
 }
 
@@ -137,11 +161,12 @@ func mountSaveWaits(q question, s Scene) bool {
 	if proto.Unmarshal(q.request, &req) != nil || req.GetRiderId() == "" {
 		return true
 	}
-	return s.open(func(w Window) bool { return w.Kind == "mount_save" && strings.EqualFold(w.Reactor, req.GetRiderId()) })
+	return s.open(func(w Window) bool { return w.Kind == "mount_save" && w.answeredBy(req.GetRiderId()) })
 }
 
 // contestWaits reads a held contest, which keeps its request as an Any since both rolls wait as the same kind: the defender's
-// waits while a window of its contest is open, the initiator's while its target stands and it can act.
+// waits while the window of its contest is the defender's own to answer, the initiator's while its target stands, it can act
+// and, in an escape, it is still grappled.
 func contestWaits(q question, s Scene) bool {
 	var kept anypb.Any
 	if proto.Unmarshal(q.request, &kept) != nil {
@@ -153,9 +178,12 @@ func contestWaits(q question, s Scene) bool {
 	}
 	switch req := msg.(type) {
 	case *playv1.RespondContestRequest:
-		return s.open(func(w Window) bool { return strings.EqualFold(w.Contest, req.GetContestId()) })
+		return s.open(func(w Window) bool { return strings.EqualFold(w.Contest, req.GetContestId()) && w.answeredBy(q.roller) })
 	case *playv1.StartContestRequest:
 		initiator := s.fighter(q.roller)
+		if req.GetPurpose() == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE && !initiator.Grappled {
+			return false
+		}
 		return s.stands(req.GetTargetId()) && !initiator.Down && !initiator.CannotAct
 	}
 	return true

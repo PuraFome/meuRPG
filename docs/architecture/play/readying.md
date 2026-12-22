@@ -266,7 +266,7 @@ Nothing is cast, and no write fails.
 
 A held spell and its concentration go together, checked in the settle step of every change (`settleReadiedSpellsOf`).
 A waiting spell whose readier no longer holds the sentinel is `broken`, with a `READIED_LOST` line (status `BROKEN`).
-That covers a failed concentration save, 0 hit points (`endConcentrationOfDownCharacter` calls it too), an incapacitating condition, a new concentration spell, and the player or the master ending the concentration.
+That covers a failed concentration save, 0 hit points, an incapacitating condition, a new concentration spell, and the player or the master ending the concentration.
 A readier that holds the sentinel with no waiting spell stops concentrating, with no line of its own.
 That covers the next turn, a defeat, a dismissal, `CancelReadied` and the pass, whose own lines name the loss.
 The slot stays spent in every case.

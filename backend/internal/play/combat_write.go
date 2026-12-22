@@ -673,16 +673,12 @@ func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
 	if err := s.pruneOffers(ctx, c); err != nil {
 		return err
 	}
-	// The questions that wait for nothing any more end, with what they spent given back.
-	if err := s.pruneQuestions(ctx, c); err != nil {
-		return err
-	}
 	// A grapple ends when its grappler is incapacitated or the grappled creature leaves its reach.
 	if err := s.pruneHolds(ctx, c); err != nil {
 		return err
 	}
-	// The reaction windows that stopped being valid close, and what the ones
-	// that are all answered held goes on.
+	// The reaction windows that stopped being valid close, what the ones that are all answered held goes on, and the
+	// questions that wait for nothing any more end.
 	if err := s.settleReactions(ctx, c); err != nil {
 		return err
 	}

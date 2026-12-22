@@ -448,8 +448,17 @@ func actorGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]playdb.
 // that stopped being valid (the reactor spent its reaction or fell, the trigger is
 // gone), then releases what a group held when none of its windows is open. It
 // repeats while a release changes something (a hit that goes on may open the
-// next group), a few times at most.
+// next group), a few times at most. It ends by forgetting the questions that wait for nothing, after whatever the
+// rounds and the turn that passed did.
 func (s *Service) settleReactions(ctx context.Context, c *combatTx) error {
+	if err := s.settleRounds(ctx, c); err != nil {
+		return err
+	}
+	return s.pruneQuestions(ctx, c)
+}
+
+// settleRounds is the closing and releasing of settleReactions, repeated while it changes something.
+func (s *Service) settleRounds(ctx context.Context, c *combatTx) error {
 	const maxRounds = 8
 	if err := s.syncContests(ctx, c); err != nil {
 		return err

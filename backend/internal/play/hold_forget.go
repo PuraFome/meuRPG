@@ -298,10 +298,15 @@ func (s *Service) sceneOf(ctx context.Context, c *combatTx, cs []playdb.Combatan
 	}
 	for _, w := range windows {
 		t := windowTriggerOf(w)
-		scene.Windows = append(scene.Windows, heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: t.Contest, Key: t.Key})
+		scene.Windows = append(scene.Windows, heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: t.Contest, Key: t.Key, MasterOnly: t.Handed || t.Hidden})
+	}
+	grapples, err := c.q.ListHolds(ctx, c.enc.ID)
+	if err != nil {
+		return scene, fmt.Errorf("list the holds: %w", err)
 	}
 	for _, x := range cs {
-		f := heldmsg.Fighter{Defeated: x.Defeated, InTurn: inTurn(c.enc, x), CannotAct: cannotActCode(x) != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED}
+		f := heldmsg.Fighter{Defeated: x.Defeated, InTurn: actsNow(c.enc, x), CannotAct: cannotActCode(x) != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED}
+		f.Grappled = slices.ContainsFunc(grapples, func(h playdb.CombatHold) bool { return h.GrappledID == x.ID })
 		if slices.ContainsFunc(open, func(h playdb.InspirationHold) bool { return deref(h.CombatantID) == x.ID }) {
 			if f.Down, err = s.isDown(ctx, c.tx, c.session.CampaignID, x); err != nil {
 				return scene, err
