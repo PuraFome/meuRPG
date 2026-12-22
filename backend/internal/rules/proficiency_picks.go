@@ -15,6 +15,9 @@ import (
 // and the tool its proficiencies for as long as the owner is on the sheet; a language the character already
 // speaks and a tool it already has are no option.
 //
+// A ranger's favored enemy teaches one language too (SRD 5.1, Ranger, Favored Enemy), picked in the choice of that
+// feature. It is one more language: it neither counts for nor blocks the picks of the race and the background.
+//
 // The sheet's free fields (Build.Languages, Build.ToolProficiencies) stay for what the master adds. A sheet
 // written before the picks existed answered them in those fields, so what is written there still answers the
 // picks the character is owed, after the picks made here (the way a sheet's bonus cantrip once did).
@@ -27,6 +30,9 @@ const (
 	// familyLanguagePick and familyToolPick make each pick another one: no language or tool is picked twice.
 	familyLanguagePick = "language-pick"
 	familyToolPick     = "tool-pick"
+
+	// favoredEnemyPrefix starts the key of each of the ranger's favored enemy features.
+	favoredEnemyPrefix = "feature:favored-enemy-"
 )
 
 // LanguagePickKey is the key of the choice of the languages that owner lets the player pick.
@@ -35,9 +41,17 @@ func LanguagePickKey(owner string) string { return owner + languagePickSuffix }
 // ToolPickKey is the key of the choice of the tool proficiencies that owner lets the player pick.
 func ToolPickKey(owner string) string { return owner + toolPickSuffix }
 
-// languageGrant is how many languages a race, a trait or a background lets the player pick.
+// isFavoredEnemy says owner is one of the SRD's favored enemy features, not a table's.
+func isFavoredEnemy(owner string) bool {
+	return strings.HasPrefix(owner, favoredEnemyPrefix) && !isTableKey(owner)
+}
+
+// languageGrant is how many languages owner lets the player pick: a race, a trait, a background or a favored enemy.
+// It is the one place that says which owner grants a language.
 func (c *content) languageGrant(owner string) int {
 	switch {
+	case isFavoredEnemy(owner):
+		return 1
 	case c.races[owner] != nil:
 		return c.races[owner].LanguageChoices
 	case c.traits[owner] != nil:
@@ -71,7 +85,7 @@ func (c *content) pickedProficiencies(b Build, owned func(string) bool) (languag
 			continue
 		}
 		if owner, isLanguage := strings.CutSuffix(choiceKey, languagePickSuffix); isLanguage {
-			if owned(owner) && taken[choiceKey] < c.languageGrant(owner) && c.languages[value] != nil && !hasPick(languages, value) {
+			if owned(owner) && taken[choiceKey] < c.languageGrant(owner) && c.languages[value] != nil && !hasLanguagePick(languages, owner, value) {
 				taken[choiceKey]++
 				languages = append(languages, proficiencyPick{Value: value, Owner: owner})
 			}
@@ -115,6 +129,25 @@ func (c *content) unplacedWithinCount(placed, left []proficiencyPick) []proficie
 
 func hasPick(picks []proficiencyPick, value string) bool {
 	return slices.ContainsFunc(picks, func(p proficiencyPick) bool { return p.Value == value })
+}
+
+// hasLanguagePick says a pick before this one gave the language: a favored enemy's picks repeat only each other, and
+// the others only each other.
+func hasLanguagePick(picks []proficiencyPick, owner, value string) bool {
+	return slices.ContainsFunc(picks, func(p proficiencyPick) bool {
+		return p.Value == value && isFavoredEnemy(p.Owner) == isFavoredEnemy(owner)
+	})
+}
+
+// askedLanguagePicks is how many of the picked languages answer the picks of a race, a trait or a background.
+func (x *deriver) askedLanguagePicks() int {
+	n := 0
+	for _, p := range x.pickedLanguages {
+		if !isFavoredEnemy(p.Owner) {
+			n++
+		}
+	}
+	return n
 }
 
 // toolOffers says some tool choice of the owner offers the tool.
@@ -199,7 +232,7 @@ func (x *deriver) checkProficiencyPicks() {
 		x.openProficiencyPick(OpenChoiceTools, n, "ferramenta", "ferramentas")
 	}
 	x.checkBackgroundGroupPicks()
-	if n := languages - len(x.pickedLanguages) - len(x.b.Languages); n > 0 {
+	if n := languages - x.askedLanguagePicks() - len(x.b.Languages); n > 0 {
 		x.openProficiencyPick(OpenChoiceLanguages, n, "idioma", "idiomas")
 	}
 }
@@ -273,8 +306,8 @@ func (cb *choiceBuilder) proficiencyChoices(g *groupBuild, owner string) {
 func (cb *choiceBuilder) languageChoice(g *groupBuild, owner string) {
 	c := cb.c
 	picks := c.languageGrant(owner)
-	if picks <= 0 {
-		return
+	if picks <= 0 || isFavoredEnemy(owner) {
+		return // the favored enemy asks for its language with its enemy (favoredEnemy)
 	}
 	key := LanguagePickKey(owner)
 	title, hint := "Idioma", "Um idioma à escolha, entre os do jogo."
