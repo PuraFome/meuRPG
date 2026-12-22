@@ -277,7 +277,8 @@ func TestZeroHPAWeaponRidersDexteritySaveFailsWithNoDie(t *testing.T) {
 
 // ---- a zone ----
 
-// A character at 0 that starts its turn in a web is restrained with no die and no question.
+// A character at 0 that starts its turn in a web is asked a save that says it fails by itself, and
+// answering it restrains the character with no die.
 func TestZeroHPAZonesDexteritySaveFailsWithNoDie(t *testing.T) {
 	t.Parallel()
 	for name, stable := range dyingAndStable() {
@@ -294,14 +295,30 @@ func TestZeroHPAZonesDexteritySaveFailsWithNoDie(t *testing.T) {
 			atZero(t, c.armed, stable)
 			taken := c.h.roller.taken()
 			c.passRaw(t, "Toren")
-			if w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
-				t.Errorf("Toren's player is asked for a save: %v", w)
+			w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+			if w == nil || !w.GetEffectSave().GetAutoFail() {
+				t.Fatalf("Toren's player's question = %v, want an automatic failure", w)
 			}
+			wantFailsByItself(t, c.armed, e, w)
 			toren := byLabel(t, c.get(t, c.master), "Toren")
 			if !slices.Contains(toren.GetConditions(), "condition:restrained") || c.h.roller.taken() != taken {
 				t.Errorf("Toren's conditions = %v with %d dice, want restrained with no die", toren.GetConditions(), c.h.roller.taken()-taken)
 			}
 		})
+	}
+}
+
+// wantFailsByItself answers Toren's save and checks that it failed with no success.
+func wantFailsByItself(t *testing.T, a *armed, e *playv1.Encounter, w *playv1.ReactionWindow) {
+	t.Helper()
+	res, err := a.rollEffectSave(t, a.caio, e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+		r.Roll = &playv1.RollEffectSaveRequest_RollInApp{RollInApp: true}
+	})
+	if err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if r := res.GetResult(); !r.GetAutoFail() || r.GetSaved() {
+		t.Errorf("the result = %v, want failed by itself", r)
 	}
 }
 

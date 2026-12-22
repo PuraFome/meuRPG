@@ -12940,10 +12940,10 @@ type PendingDamage struct {
 	// Where this damage kills the target outright (SRD 5.1: the damage left after
 	// reaching 0 hit points, or all of it at 0, equals or passes the hit point
 	// maximum). Set while the status is ROLLED and the target is a player's
-	// character, for the master ALONE: the target's player and every other player
-	// get it unset. It is carried by GetTurnOptionsResponse.pending_damages and by
-	// every answer that carries a PendingDamage, the answer to a player's own roll
-	// included. A trap damage in a combat carries the same mark in
+	// character, in GetTurnOptionsResponse.pending_damages and in every answer that
+	// carries a PendingDamage. For the master ALONE: a player's answer or list never
+	// carries it, the reply to their own roll included. A trap damage in a combat
+	// carries the same mark in
 	// TrapDamage.instant_death. A damage applied that kills outright leaves the
 	// character at 0 with three death save failures and no successes, to be
 	// confirmed by ConfirmDeath.
@@ -13214,10 +13214,9 @@ func (x *PendingDamage) GetInstantDeath() *InstantDeath {
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
-// outright. The amount compared is the one that would land:
-// `amount_after_steps` when it is set, and the number the master types
-// (ApplyPendingDamage.amount) otherwise. It kills when that amount is at least
-// `from_amount`.
+// outright. The amount compared is the one that would land: the number the master
+// types (ApplyPendingDamage.amount); else `amount_after_steps`; else `amount`. It
+// kills when that amount is at least `from_amount`.
 type InstantDeath struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The smallest amount that kills: the temporary hit points, plus the current

@@ -249,9 +249,12 @@ func TestZeroHPAWeaponHitOnAnNPCCountsItsTemporaryHitPointsForConcentration(t *t
 	a.put(t, "Toren", 5, 4) // next to the Capitão
 	e = a.passTo(t, e, "Toren")
 	hit := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Capitão Goblin", d20(19))
-	res := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(8))
-	if got := res.GetPendingDamage().GetConcentrationDc(); got != 10 {
-		t.Errorf("the hit reminds a DC %d, want 10", got)
+	id := hit.GetPendingDamage().GetId()
+	// A blow big enough for a DC above the floor of 10: the flat part of the damage raised to 18.
+	a.execSQL(t, `UPDATE pending_damages SET dice_bonus = 18 WHERE id = $1`, id)
+	res := a.mustDamage(t, a.master, e, id, typedDamage(8))
+	if got := res.GetPendingDamage(); got.GetAmount() != 26 || got.GetConcentrationDc() != 13 {
+		t.Errorf("the hit = amount %d, DC %d; want 26 and 13", got.GetAmount(), got.GetConcentrationDc())
 	}
 }
 

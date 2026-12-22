@@ -10,6 +10,8 @@ import (
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // A creature that is Unconscious, Paralyzed, Petrified or Stunned fails Strength and Dexterity saving
@@ -280,6 +282,34 @@ func TestZeroHPABardicDieIsKeptOnASaveWithNoDie(t *testing.T) {
 	}
 	if a.outsideState(t, a.caio).GetMine() == nil {
 		t.Error("Toren lost his Bardic Inspiration die")
+	}
+}
+
+// A Battle Master's die on a save that fails with no die is not spent, whether the roll with it is refused or
+// goes through. Help applies to checks and attacks and never to a save, so the die is what a save can spend.
+func TestZeroHPAManeuverDieIsKeptOnASaveWithNoDie(t *testing.T) {
+	t.Parallel()
+	g := newRollDiceTable(t, &rulesv1.TableFeature{NamePt: "Esquiva", DescPt: []string{"Um dado."}, Effects: []*rulesv1.TableEffect{
+		{Type: "superiority_die", Applies: rules.ManeuverSave, Resource: rollDiceUses, Value: "6", Ability: "dex"},
+	}})
+	var duck string
+	for _, d := range g.pens.GetDerived().GetRollDice() {
+		if d.GetAbility() == "dex" {
+			duck = d.GetKey()
+		}
+	}
+	if duck == "" {
+		t.Fatalf("the derived sheet lists the dice %v, want a Dexterity save die", g.pens.GetDerived().GetRollDice())
+	}
+	g.correct(t, g.pens, hpIs(0))
+	actions := saveScene(t, g.armed)
+	uses, taken := g.usesLeft(t), g.h.roller.taken()
+	res, err := g.scene(t, actions[0], duck)
+	if err == nil && !res.GetRoll().GetAutoFailed() {
+		t.Errorf("the roll = %v, want an automatic failure", res.GetRoll())
+	}
+	if got := g.usesLeft(t); got != uses || g.h.roller.taken() != taken {
+		t.Errorf("uses left = %d (was %d), dice drawn = %d; want the die kept and none drawn", got, uses, g.h.roller.taken()-taken)
 	}
 }
 
