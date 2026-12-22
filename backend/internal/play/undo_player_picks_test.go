@@ -25,37 +25,60 @@ type undoPick struct {
 	do           func() error
 }
 
-// undoSources are the sources, in the order a source is drawn from.
-func undoSources() []func(*undoPlayer) []undoPick {
-	return []func(*undoPlayer) []undoPick{
-		(*undoPlayer).attackPicks,
-		(*undoPlayer).spellPicks,
-		(*undoPlayer).actionPicks,
-		(*undoPlayer).movePicks,
-		(*undoPlayer).damagePicks,
-		(*undoPlayer).windowPicks,
-		(*undoPlayer).offerPicks,
-		(*undoPlayer).saveAndRevealPicks,
-		(*undoPlayer).hitPointPicks,
-		(*undoPlayer).conditionPicks,
-		(*undoPlayer).masterPicks,
-		(*undoPlayer).contestPicks,
-		(*undoPlayer).hidePicks,
-		(*undoPlayer).bodyPicks,
-		(*undoPlayer).shapePicks,
-		(*undoPlayer).creaturePicks,
-		(*undoPlayer).gearPicks,
+// undoSource is a source and how often it is drawn: its weight against those of the others.
+type undoSource struct {
+	weight int
+	picks  func(*undoPlayer) []undoPick
+}
+
+// undoWaiting are the sources of what waits for an answer, which holds the rest of the fight.
+func undoWaiting() []undoSource {
+	return []undoSource{
+		{6, (*undoPlayer).damagePicks},
+		{6, (*undoPlayer).windowPicks},
+		{4, (*undoPlayer).offerPicks},
+		{6, (*undoPlayer).saveAndRevealPicks},
+		{3, (*undoPlayer).contestAnswerPicks},
 	}
 }
 
-func (p *undoPlayer) candidates() [][]undoPick {
-	var out [][]undoPick
-	for _, src := range undoSources() {
-		if picks := src(p); len(picks) > 0 {
-			out = append(out, picks)
-		}
+// undoSources are all the sources. What a turn is made of weighs more than the master's corrections: a fight is played,
+// not only corrected.
+func undoSources() []undoSource {
+	return append(undoWaiting(), []undoSource{
+		{5, (*undoPlayer).attackPicks},
+		{5, (*undoPlayer).spellPicks},
+		{4, (*undoPlayer).actionPicks},
+		{3, (*undoPlayer).movePicks},
+		{3, (*undoPlayer).readiedPicks},
+		{2, (*undoPlayer).endTurnPicks},
+		{2, (*undoPlayer).contestPicks},
+		{3, (*undoPlayer).mountPicks},
+		{3, (*undoPlayer).shapePicks},
+		{3, (*undoPlayer).creaturePicks},
+		{1, (*undoPlayer).hitPointPicks},
+		{1, (*undoPlayer).conditionPicks},
+		{1, (*undoPlayer).masterPicks},
+		{1, (*undoPlayer).favorPicks},
+		{1, (*undoPlayer).lastingPicks},
+		{1, (*undoPlayer).hidePicks},
+		{1, (*undoPlayer).bodyPicks},
+		{1, (*undoPlayer).gearPicks},
+	}...)
+}
+
+// drawSource takes a source drawn by weight out of the list.
+func (p *undoPlayer) drawSource(from []undoSource) (undoSource, []undoSource) {
+	total := 0
+	for _, s := range from {
+		total += s.weight
 	}
-	return out
+	n, at := p.rng.IntN(total), 0
+	for n >= from[at].weight {
+		n -= from[at].weight
+		at++
+	}
+	return from[at], slices.Delete(slices.Clone(from), at, at+1)
 }
 
 // undoCall sends one request and keeps only the error.
@@ -173,12 +196,21 @@ func (p *undoPlayer) attackPicks() []undoPick {
 			if !att.GetEnabled() {
 				continue
 			}
-			for _, tg := range reachableTargets(attackTargetsOf(o, att.GetAttack().GetKey())) {
+			for _, tg := range p.mostlyFoes(c, reachableTargets(attackTargetsOf(o, att.GetAttack().GetKey()))) {
 				out = append(out, p.attackPick(c, att, tg, o.GetExtraAction().GetAvailable()))
 			}
 		}
 	}
 	return out
+}
+
+// mostlyFoes is list without the allies of c, nine times in ten and when a foe is in it.
+func (p *undoPlayer) mostlyFoes(c *playv1.Combatant, list []*playv1.TargetInReach) []*playv1.TargetInReach {
+	foes := slices.DeleteFunc(slices.Clone(list), func(t *playv1.TargetInReach) bool { return isFoe(p.byID(t.GetCombatantId())) == isFoe(c) })
+	if len(foes) == 0 || p.chance(0.1) {
+		return list
+	}
+	return foes
 }
 
 func attackTargetsOf(o *playv1.GetTurnOptionsResponse, key string) []*playv1.TargetInReach {
@@ -492,8 +524,10 @@ func (p *undoPlayer) actionPicksOf(c *playv1.Combatant, o *playv1.GetTurnOptions
 		return []undoPick{p.layOnHandsPick(c, o, key)}
 	case strings.Contains(key, "bardic-inspiration"):
 		return []undoPick{p.inspirationPick(c, o, key)}
-	case key == actionHide:
-		return nil
+	case strings.Contains(key, "flexible-casting"):
+		return p.slotPicks(c, key)
+	case slices.Contains([]string{actionHide, "standard:attack", "standard:cast-a-spell", "standard:help"}, key), strings.Contains(key, "wild-shape"):
+		return nil // each has a source of its own
 	}
 	return []undoPick{p.takeActionPick(c, a)}
 }
@@ -609,6 +643,20 @@ func (p *undoPlayer) layOnHandsPick(c *playv1.Combatant, o *playv1.GetTurnOption
 		}
 		return undoCall(p, u.resource.UseLayOnHands, r)
 	})
+}
+
+// slotPicks turn sorcery points into a slot, or a slot into points.
+func (p *undoPlayer) slotPicks(c *playv1.Combatant, key string) []undoPick {
+	level := toInt32(1 + p.rng.IntN(3))
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	if key == flexibleCreate {
+		return []undoPick{p.pick("action", fmt.Sprintf("CreateSpellSlot %s %d", c.GetLabel(), level), func() error {
+			return undoCall(p, u.resource.CreateSpellSlot, &playv1.CreateSpellSlotRequest{CampaignId: campaign, EncounterId: enc, ActorId: id, SlotLevel: level, IdempotencyKey: newKey()})
+		})}
+	}
+	return []undoPick{p.pick("action", fmt.Sprintf("ConvertSpellSlot %s %d", c.GetLabel(), level), func() error {
+		return undoCall(p, u.resource.ConvertSpellSlot, &playv1.ConvertSpellSlotRequest{CampaignId: campaign, EncounterId: enc, ActorId: id, SlotLevel: level, IdempotencyKey: newKey()})
+	})}
 }
 
 func (p *undoPlayer) inspirationPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, key string) undoPick {
@@ -779,6 +827,9 @@ func (p *undoPlayer) damagePicks() []undoPick {
 		} else {
 			out = append(out, p.applyPick(name, id))
 		}
+		if !p.chance(0.2) {
+			continue
+		}
 		out = append(out, p.pick("damage", "DiscardPendingDamage "+name, func() error {
 			return undoCall(p, p.a.master.combat.DiscardPendingDamage, &playv1.DiscardPendingDamageRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
 		}))
@@ -803,6 +854,8 @@ func (p *undoPlayer) applyPick(name, id string) undoPick {
 
 // End of turn.
 
+func (p *undoPlayer) endTurnPicks() []undoPick { return []undoPick{p.endTurnPick(p.chance(0.5))} }
+
 func (p *undoPlayer) endTurnPick(discard bool) undoPick {
 	campaign, enc, cur := p.a.campaignID, p.e.GetId(), p.e.GetCurrentCombatantId()
 	c := p.byID(cur)
@@ -821,12 +874,13 @@ func (p *undoPlayer) endTurnPick(discard bool) undoPick {
 
 func (p *undoPlayer) windowPicks() []undoPick {
 	var out []undoPick
-	open := 0
 	for _, w := range p.e.GetReactionWindows() {
 		if w.GetStatus() != playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN {
 			continue
 		}
-		open++
+		if w.GetKind() == playv1.ReactionKind_REACTION_KIND_OPPORTUNITY && p.cuttingWordsWait() {
+			continue
+		}
 		u := p.a.master
 		if w.GetReactorIsPlayer() {
 			u = p.userOf(p.byID(w.GetReactorId()))
@@ -841,11 +895,26 @@ func (p *undoPlayer) windowPicks() []undoPick {
 			out = append(out, p.reactionPicks(u, name, w)...)
 		}
 	}
-	if open > 0 {
-		out = append(out, p.damageReactionPicks()...)
-	}
+	out = append(out, p.promptPicks()...)
 	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
 	return out
+}
+
+// cuttingWordsWait says an attack waits for the answer to Cutting Words. If the opportunity it was rolled for is given up
+// meanwhile, the app takes no answer any more and the combat cannot go on: the player leaves the opportunities alone.
+func (p *undoPlayer) cuttingWordsWait() bool {
+	return slices.ContainsFunc(p.e.GetReactionWindows(), func(w *playv1.ReactionWindow) bool {
+		return w.GetKind() == playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS && w.GetStatus() == playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN
+	})
+}
+
+// asPlayerOrMaster does it as the player, or as the master when the window is the master's to answer.
+func (p *undoPlayer) asPlayerOrMaster(u *user, do func(*user) error) error {
+	err := do(u)
+	if connect.CodeOf(err) == connect.CodePermissionDenied && u != p.a.master {
+		return do(p.a.master)
+	}
+	return err
 }
 
 func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
@@ -855,7 +924,7 @@ func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.Reaction
 		return p.pick("window", "ResolveConcentrationSave "+name+" "+how, func() error {
 			r := &playv1.ResolveConcentrationSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
 			edit(r)
-			return undoCall(p, u.combat.ResolveConcentrationSave, r)
+			return p.asPlayerOrMaster(u, func(u *user) error { return undoCall(p, u.combat.ResolveConcentrationSave, r) })
 		})
 	}
 	return []undoPick{
@@ -877,7 +946,7 @@ func (p *undoPlayer) effectSavePicks(u *user, name string, w *playv1.ReactionWin
 		return p.pick("window", "RollEffectSave "+name+" "+how, func() error {
 			r := &playv1.RollEffectSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
 			edit(r)
-			return undoCall(p, u.lasting.RollEffectSave, r)
+			return p.asPlayerOrMaster(u, func(u *user) error { return undoCall(p, u.lasting.RollEffectSave, r) })
 		})
 	}
 	return []undoPick{
@@ -898,11 +967,16 @@ func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindo
 	}
 	pick := func(answer playv1.ReactionChoice, s *playv1.SpellSlot) undoPick {
 		return p.pick("window", fmt.Sprintf("AnswerReaction %s %s slot %d", name, answer, s.GetLevel()), func() error {
-			return undoCall(p, u.combat.AnswerReaction, &playv1.AnswerReactionRequest{
-				CampaignId: campaign, EncounterId: enc, WindowId: id, Answer: answer, Slot: s, IdempotencyKey: newKey(),
-				Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true},
+			return p.asPlayerOrMaster(u, func(u *user) error {
+				return undoCall(p, u.combat.AnswerReaction, &playv1.AnswerReactionRequest{
+					CampaignId: campaign, EncounterId: enc, WindowId: id, Answer: answer, Slot: s, IdempotencyKey: newKey(),
+					Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true},
+				})
 			})
 		})
+	}
+	if w.GetKind() == playv1.ReactionKind_REACTION_KIND_OPPORTUNITY { // the attack itself is made from the offer
+		return []undoPick{pick(playv1.ReactionChoice_REACTION_CHOICE_PASS, nil)}
 	}
 	return []undoPick{
 		pick(playv1.ReactionChoice_REACTION_CHOICE_USE, slot),
@@ -911,15 +985,22 @@ func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindo
 	}
 }
 
-// damageReactionPicks answer the reactions of the target of a pending damage.
-func (p *undoPlayer) damageReactionPicks() []undoPick {
+// promptPicks answer the reactions to a hit that waits for its target.
+func (p *undoPlayer) promptPicks() []undoPick {
 	var out []undoPick
-	for _, d := range p.pendingDamages() {
-		u := p.userOf(p.byID(d.GetTargetId()))
-		campaign, enc, id, name := p.a.campaignID, p.e.GetId(), d.GetId(), p.damageName(d)
+	for _, r := range p.e.GetReactionPrompts() {
+		u := p.userOf(p.byID(r.GetTargetId()))
+		campaign, enc, id := p.a.campaignID, p.e.GetId(), r.GetPendingDamageId()
+		name := r.GetSpellKey() + " of " + p.label(r.GetTargetId())
+		req := &playv1.UseReactionRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id}
+		if s := one(p, r.GetSlots()); s != nil {
+			req.Slot = &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
+		}
 		out = append(out,
 			p.pick("window", "UseReaction "+name, func() error {
-				return undoCall(p, u.combat.UseReaction, &playv1.UseReactionRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
+				again := proto.Clone(req).(*playv1.UseReactionRequest)
+				again.IdempotencyKey = newKey()
+				return undoCall(p, u.combat.UseReaction, again)
 			}),
 			p.pick("window", "DeclineReaction "+name, func() error {
 				return undoCall(p, u.combat.DeclineReaction, &playv1.DeclineReactionRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
@@ -931,6 +1012,9 @@ func (p *undoPlayer) damageReactionPicks() []undoPick {
 // Opportunity offers.
 
 func (p *undoPlayer) offerPicks() []undoPick {
+	if p.cuttingWordsWait() {
+		return nil
+	}
 	var out []undoPick
 	for _, o := range p.e.GetOpportunityOffers() {
 		u := p.userOf(p.byID(o.GetReactorId()))
@@ -959,7 +1043,7 @@ func (p *undoPlayer) offerPicks() []undoPick {
 // held rolls and readied actions.
 
 func (p *undoPlayer) saveAndRevealPicks() []undoPick {
-	return slices.Concat(p.deathSavePicks(), p.riderPicks(), p.ragePicks(), p.mountSavePicks(), p.revealPicks(), p.heldRollPicks(), p.readiedPicks())
+	return slices.Concat(p.deathSavePicks(), p.riderPicks(), p.ragePicks(), p.mountSavePicks(), p.revealPicks(), p.heldRollPicks())
 }
 
 func (p *undoPlayer) deathSavePicks() []undoPick {
@@ -1094,8 +1178,12 @@ func (p *undoPlayer) readiedPicks() []undoPick {
 		u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetReadied().GetId()
 		out = append(out,
 			p.pick("readied", "FireReadied "+c.GetLabel(), func() error {
-				return undoCall(p, u.ready.FireReadied, &playv1.FireReadiedRequest{CampaignId: campaign, EncounterId: enc, ReadiedId: id, IdempotencyKey: newKey()})
-			}),
+				return undoCall(p, p.a.master.ready.FireReadied, &playv1.FireReadiedRequest{CampaignId: campaign, EncounterId: enc, ReadiedId: id, IdempotencyKey: newKey()})
+			}))
+		if c.GetId() != p.e.GetCurrentCombatantId() {
+			continue
+		}
+		out = append(out,
 			p.pick("readied", "CancelReadied "+c.GetLabel(), func() error {
 				return undoCall(p, u.ready.CancelReadied, &playv1.CancelReadiedRequest{CampaignId: campaign, EncounterId: enc, ReadiedId: id, IdempotencyKey: newKey()})
 			}))
@@ -1182,6 +1270,9 @@ func (p *undoPlayer) conditionPicks() []undoPick {
 		return nil
 	}
 	cond := one(p, undoConditions)
+	if len(c.GetConditions()) > 0 && p.chance(0.7) {
+		cond = one(p, c.GetConditions())
+	}
 	keys := slices.DeleteFunc(slices.Clone(c.GetConditions()), func(k string) bool { return k == cond })
 	if len(keys) == len(c.GetConditions()) {
 		keys = append(keys, cond)
@@ -1195,7 +1286,7 @@ func (p *undoPlayer) conditionPicks() []undoPick {
 }
 
 func (p *undoPlayer) masterPicks() []undoPick {
-	return slices.Concat(p.concentrationEndPicks(), p.hiddenPicks(), p.favorPicks(), p.lastingPicks(), p.legendaryPicks())
+	return slices.Concat(p.concentrationEndPicks(), p.hiddenPicks(), p.legendaryPicks())
 }
 
 func (p *undoPlayer) concentrationEndPicks() []undoPick {
@@ -1265,10 +1356,10 @@ func (p *undoPlayer) favorAnswers(favor *playv1.GetFavorResponse, add func(strin
 	campaign := p.a.campaignID
 	accept, give := p.chance(0.5), p.chance(0.5)
 	for _, pass := range favor.GetPasses() {
-		id, to, from := pass.GetId(), p.owners[pass.GetToCharacterId()], p.owners[pass.GetFromCharacterId()]
+		id, from := pass.GetId(), p.owners[pass.GetFromCharacterId()]
 		names := pass.GetFromName() + " > " + pass.GetToName()
 		add(fmt.Sprintf("AnswerFavorPass %s %v", names, accept), func() error {
-			return undoCall(p, to.favor.AnswerFavorPass, &playv1.AnswerFavorPassRequest{CampaignId: campaign, PassId: id, Accept: accept, IdempotencyKey: newKey()})
+			return undoCall(p, p.a.master.favor.AnswerFavorPass, &playv1.AnswerFavorPassRequest{CampaignId: campaign, PassId: id, Accept: accept, IdempotencyKey: newKey()})
 		})
 		add("CancelFavorPass "+names, func() error {
 			return undoCall(p, from.favor.CancelFavorPass, &playv1.CancelFavorPassRequest{CampaignId: campaign, PassId: id, IdempotencyKey: newKey()})
@@ -1367,6 +1458,9 @@ func (p *undoPlayer) contestState() *playv1.GetContestStateResponse {
 
 func (p *undoPlayer) contestPicks() []undoPick {
 	state := p.contestState()
+	if slices.ContainsFunc(state.GetContests(), func(v *playv1.ContestView) bool { return len(p.contestAnswerPicksOf(v)) > 0 }) {
+		return nil
+	}
 	var out []undoPick
 	for _, c := range p.turnActors() {
 		for _, o := range p.optionsOf(c).GetContestAttackOptions() {
@@ -1376,8 +1470,15 @@ func (p *undoPlayer) contestPicks() []undoPick {
 	for _, g := range state.GetGrapples() {
 		out = append(out, p.grapplePicks(g)...)
 	}
-	for _, v := range state.GetContests() {
-		out = append(out, p.contestAnswerPicks(v)...)
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+// contestAnswerPicks answer the open contests.
+func (p *undoPlayer) contestAnswerPicks() []undoPick {
+	var out []undoPick
+	for _, v := range p.contestState().GetContests() {
+		out = append(out, p.contestAnswerPicksOf(v)...)
 	}
 	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
 	return out
@@ -1436,7 +1537,7 @@ func (p *undoPlayer) grapplePicks(g *playv1.GrappleView) []undoPick {
 	return out
 }
 
-func (p *undoPlayer) contestAnswerPicks(v *playv1.ContestView) []undoPick {
+func (p *undoPlayer) contestAnswerPicksOf(v *playv1.ContestView) []undoPick {
 	campaign, enc, id := p.a.campaignID, p.e.GetId(), v.GetId()
 	name := fmt.Sprintf("%s > %s", p.label(v.GetInitiatorId()), p.label(v.GetDefenderId()))
 	closePick := p.pick("contest", "CloseContest "+name, func() error {
@@ -1515,7 +1616,7 @@ func (p *undoPlayer) hideOf(c *playv1.Combatant) []undoPick {
 	return out
 }
 
-// The body: Help, standing up, mounting and dismounting.
+// The body: Help, standing up, ending a rage, mounting and dismounting.
 
 func (p *undoPlayer) bodyPicks() []undoPick {
 	var out []undoPick
@@ -1527,7 +1628,6 @@ func (p *undoPlayer) bodyPicks() []undoPick {
 				return undoCall(p, u.combat.StandUp, &playv1.StandUpRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()})
 			}))
 		}
-		out = append(out, p.mountPicks(c)...)
 		if p.heroClass(c.GetCharacterId()) == "class:barbarian" {
 			out = append(out, p.endRagePick(c))
 		}
@@ -1564,7 +1664,15 @@ func (p *undoPlayer) helpPicks(c *playv1.Combatant) []undoPick {
 	})}
 }
 
-func (p *undoPlayer) mountPicks(c *playv1.Combatant) []undoPick {
+func (p *undoPlayer) mountPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		out = append(out, p.mountPicksOf(c)...)
+	}
+	return out
+}
+
+func (p *undoPlayer) mountPicksOf(c *playv1.Combatant) []undoPick {
 	m := p.optionsOf(c).GetOptions().GetMount()
 	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
 	var out []undoPick
@@ -1599,8 +1707,10 @@ func (p *undoPlayer) shapePicks() []undoPick {
 		switch p.heroClass(c.GetCharacterId()) {
 		case "class:druid":
 			out = append(out, p.wildShapePicks(c)...)
-		case "class:warlock", "class:wizard":
-			out = append(out, p.sightPick(c))
+		default:
+			if slices.ContainsFunc(p.combatants(), func(o *playv1.Combatant) bool { return o.GetOwnerCharacterId() == c.GetCharacterId() }) {
+				out = append(out, p.sightPick(c))
+			}
 		}
 	}
 	return out

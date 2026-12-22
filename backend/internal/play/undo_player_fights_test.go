@@ -28,6 +28,8 @@ type undoFight struct {
 	creatures func(p *undoPlayer) []string
 	// lowHitPoints starts the party at 1 to 4 hit points.
 	lowHitPoints bool
+	// table runs before the party is made: it adds the table's own content.
+	table func(p *undoPlayer)
 	// before runs with the session open and the map set, before the combat starts.
 	before func(p *undoPlayer)
 	// setup runs with the combat in SETUP, before anyone is placed.
@@ -149,6 +151,9 @@ func (p *undoPlayer) drawSheet(class string, level int32) *charactersv1.Characte
 	sub := ""
 	if level >= k.subclassAt {
 		sub = k.subclass
+		if own := p.subclass[class]; own != "" {
+			sub = own
+		}
 	}
 	full := &charactersv1.FullSheet{
 		BaseScores: &rulesv1.AbilityScores{Strength: k.scores[0], Dexterity: k.scores[1], Constitution: k.scores[2], Intelligence: k.scores[3], Wisdom: k.scores[4], Charisma: k.scores[5]},
@@ -226,7 +231,7 @@ func drawnFrom(keys ...string) func(*undoPlayer) []string {
 // undoFights are the fights, by name.
 func undoFights() []undoFight {
 	return []undoFight{
-		{name: "armas", party: of(5, "class:fighter", "class:rogue", "class:barbarian"), creatures: drawnFrom("monster:knight", "monster:ogre", "monster:goblin")},
+		{name: "armas", table: (*undoPlayer).warcries, party: of(5, "class:fighter", "class:rogue", "class:barbarian"), creatures: drawnFrom("monster:knight", "monster:ogre", "monster:goblin")},
 		{name: "magia", party: of(5, "class:wizard", "class:cleric", "class:sorcerer"), creatures: drawnFrom("monster:ogre", "monster:ghoul", "monster:cult-fanatic", "monster:priest")},
 		{
 			name: "natureza", party: of(5, "class:druid", "class:ranger", "class:warlock"), creatures: drawnFrom("monster:giant-spider", "monster:wolf", "monster:dire-wolf"),
@@ -296,7 +301,7 @@ func (p *undoPlayer) bindFamiliar() {
 	p.summon(p.heroOf("class:warlock"), "spell:find-familiar", one(p, []string{"monster:imp", "monster:pseudodragon", "monster:sprite"}), "", true, nil)
 }
 
-// mountsAndTrap gives the paladin a steed and lays a trap that fires on entering a square.
+// mountsAndTrap gives the paladin a steed and lays four traps that fire on entering their square.
 func (p *undoPlayer) mountsAndTrap() {
 	t, a := p.t, p.a
 	p.summon(p.heroOf("class:paladin"), "spell:find-steed", "monster:warhorse", "fey", false, &playv1.SpellSlot{Level: 2})
@@ -305,7 +310,14 @@ func (p *undoPlayer) mountsAndTrap() {
 	a.h.svc.SetTraps(msvc)
 	msvc.SetTrapFirer(a.h.svc)
 	maps := mapsv1connect.NewMapServiceClient(&http.Client{Transport: userTransport{userID: a.master.id, next: server.Client().Transport}}, server.URL)
-	col, row := 3+p.rng.IntN(2), 1+p.rng.IntN(6)
+	for _, sq := range sample(p, [][2]int{{0, 3}, {2, 1}, {2, 5}, {3, 3}, {4, 2}, {4, 5}, {7, 4}}, 4) {
+		p.layTrap(maps, sq[0], sq[1])
+	}
+}
+
+// layTrap lays a trap that knocks prone who enters the square.
+func (p *undoPlayer) layTrap(maps mapsv1connect.MapServiceClient, col, row int) {
+	t, a := p.t, p.a
 	_, err := maps.CreateMapPoint(t.Context(), connect.NewRequest(&mapsv1.CreateMapPointRequest{
 		CampaignId: a.campaignID, MapId: a.mapID, Kind: mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, Name: "Fosso",
 		XBp: toInt32((2*col + 1) * 10000 / 16), YBp: toInt32((2*row + 1) * 10000 / 16),
@@ -324,6 +336,33 @@ func (p *undoPlayer) mountsAndTrap() {
 	if err != nil {
 		t.Fatalf("CreateMapPoint(trap) error = %v", err)
 	}
+}
+
+// warcries gives the fighter a subclass of the table whose features are used with UseFeature: a heal, a state with
+// a choice, a mark, and a reaction with a trigger.
+func (p *undoPlayer) warcries() {
+	ally := &rulesv1.FeatureTargets{Min: 1, Max: 2, Who: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_ALLY, RangeFt: 30}
+	enemy := &rulesv1.FeatureTargets{Min: 1, Max: 1, Who: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_ENEMY, RangeFt: 10}
+	self := &rulesv1.FeatureTargets{Who: rulesv1.FeatureTargetWho_FEATURE_TARGET_WHO_SELF}
+	shield := &rulesv1.TableSpellEffect{Modifiers: []*rulesv1.TableEffectModifier{{Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_TEMP_HP, Value: 3}}}
+	halo := useOf(rulesv1.UseScope_USE_SCOPE_COMBAT, "4", enemy, nil)
+	halo.Trigger = &rulesv1.FeatureTrigger{Kinds: []rulesv1.FeatureTriggerKind{whenItStarts, whenItMoves}, RangeFt: 10}
+	features := []*rulesv1.TableFeature{
+		grantFeature("Brado", "bonus_action", "", useOf(rulesv1.UseScope_USE_SCOPE_COMBAT, "4", ally, &rulesv1.FeatureApplies{Heal: "1d6", TempHp: "2"})),
+		grantFeature("Postura", "action", "", useOf(rulesv1.UseScope_USE_SCOPE_TURN, "1", self, &rulesv1.FeatureApplies{Effect: shield, EffectRounds: 3}, "fogo", "gelo")),
+		grantFeature("Marca", "free", "", useOf(rulesv1.UseScope_USE_SCOPE_COMBAT, "3", enemy, nil)),
+		grantFeature("Halo", "reaction", "", halo),
+	}
+	res, err := p.a.master.table.CreateTableEntry(p.t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: p.a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSubclass{TableSubclass: &rulesv1.TableSubclass{
+			NamePt: "Mestre dos Brados", ClassKey: "class:fighter", DescPt: []string{"Brados."},
+			Levels: []*rulesv1.TableSubclassLevel{{Level: 3, Features: features}},
+		}},
+	}))
+	if err != nil {
+		p.t.Fatalf("CreateTableEntry() error = %v", err)
+	}
+	p.subclass = map[string]string{"class:fighter": res.Msg.GetEntry().GetKey()}
 }
 
 // tameWarhorse puts the warhorse of the creatures on the party's side, as a mount.
@@ -352,6 +391,9 @@ func newUndoPlayer(t *testing.T, f undoFight, seed uint64, out *undoOut) *undoPl
 	a := &armed{h: h, master: h.newUser("Samuel"), caio: h.newUser("Caio"), ana: h.newUser("Ana"), bia: h.newUser("Bia")}
 	a.campaignID = h.newCampaign(a.master, "Mirathel", a.caio, a.ana, a.bia)
 	p.a = a
+	if f.table != nil {
+		f.table(p)
+	}
 	players := []*user{a.caio, a.ana, a.bia}
 	names := []string{"Toren", "Pensantus", "Brisa"}
 	for i, spec := range f.party(p) {

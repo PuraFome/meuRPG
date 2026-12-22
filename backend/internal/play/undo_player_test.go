@@ -35,7 +35,7 @@ const (
 	undoSeedsEnv   = "MEURPG_UNDO_PLAYER_SEEDS" // "1-40" or "7"; "1" when unset
 	undoStepsEnv   = "MEURPG_UNDO_PLAYER_STEPS" // 60 when unset
 	undoFightEnv   = "MEURPG_UNDO_PLAYER_FIGHT" // a fight's name; all of them when unset
-	undoMaxPicks   = 40
+	undoMaxPicks   = 2                          // tries of a source
 	undoMaxRevives = 5
 )
 
@@ -251,6 +251,7 @@ type undoPlayer struct {
 	// theatre fights have no map.
 	theatre  bool
 	prepared map[string]string // a spell each class always takes
+	subclass map[string]string // a subclass of the table, by class
 
 	e    *playv1.Encounter // as the master reads it
 	opts map[string]*playv1.GetTurnOptionsResponse
@@ -385,7 +386,9 @@ func (p *undoPlayer) refusedPick(pk undoPick, err error) {
 	if code == connect.CodeInternal || code == connect.CodeUnknown {
 		p.t.Errorf("%s seed %d step %d: %s: %v", p.fight, p.seed, p.step, pk.name, err)
 	}
-	p.st.refusals[undoRefusal(pk.source, err, p.labels())]++
+	reason := undoRefusal(pk.source, err, p.labels())
+	p.st.refusals[reason]++
+	p.out.write(p.t, map[string]any{"type": "refused_pick", "fight": p.fight, "seed": p.seed, "n": p.step, "pick": pk.name, "reason": reason})
 }
 
 func (p *undoPlayer) try(pk undoPick) bool {
@@ -397,23 +400,31 @@ func (p *undoPlayer) try(pk undoPick) bool {
 	return true
 }
 
+// tryOf draws from the sources, by weight, until the app accepts a pick: two tries a source and, when none is accepted,
+// the next source.
+func (p *undoPlayer) tryOf(from []undoSource) (undoPick, bool) {
+	for len(from) > 0 {
+		var src undoSource
+		src, from = p.drawSource(from)
+		for _, pk := range sample(p, src.picks(p), undoMaxPicks) {
+			if p.try(pk) {
+				return pk, true
+			}
+		}
+	}
+	return undoPick{}, false
+}
+
 // act does one pick the app accepts, or ends the turn for good.
 func (p *undoPlayer) act() (undoPick, bool) {
 	p.refresh()
-	end := p.endTurnPick(p.rng.IntN(2) == 0)
-	if p.rng.IntN(12) == 0 && p.try(end) {
-		return end, true
-	}
-	groups := p.candidates()
-	for range undoMaxPicks {
-		if len(groups) == 0 {
-			break
-		}
-		g := groups[p.rng.IntN(len(groups))]
-		pk := g[p.rng.IntN(len(g))]
-		if p.try(pk) {
+	if p.rng.Float64() < 0.75 {
+		if pk, ok := p.tryOf(undoWaiting()); ok {
 			return pk, true
 		}
+	}
+	if pk, ok := p.tryOf(undoSources()); ok {
+		return pk, true
 	}
 	p.st.gaveUp++
 	if force := p.endTurnPick(true); !p.try(force) {
