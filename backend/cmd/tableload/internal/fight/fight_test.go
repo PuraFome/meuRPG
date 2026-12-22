@@ -2,6 +2,7 @@ package fight
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/table"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // server is a table of one player, whose combatant is "pc", against "npc". It
@@ -24,11 +26,28 @@ import (
 type server struct {
 	playv1connect.UnimplementedCombatServiceHandler
 	playv1connect.UnimplementedPlayServiceHandler
+	playv1connect.UnimplementedResourceServiceHandler
 
 	mu        sync.Mutex
 	encounter *playv1.Encounter
 	calls     []string
 	revisions []int32
+
+	// offer is the opportunity offer a move makes; the default is the pc's
+	// against the npc.
+	offer *playv1.OpportunityOffer
+	// pending is the damage that waits, and held the roll that does.
+	pending []*playv1.PendingDamage
+	held    *playv1.HeldRollOffer
+	// lucky holds the next roll of a player; armed gives every combatant an
+	// attack on the other.
+	lucky, armed bool
+	// reachable are the squares a move may go to, and moved the columns it
+	// went to.
+	reachable []*playv1.ReachableSquare
+	moved     []int32
+	// watch serves the session's stream.
+	watch func(context.Context, *connect.ServerStream[playv1.WatchGameSessionResponse]) error
 }
 
 func (s *server) note(who, what string) {
@@ -58,17 +77,44 @@ func (s *server) GetEncounter(_ context.Context, r *connect.Request[playv1.GetEn
 
 func (s *server) GetTurnOptions(_ context.Context, r *connect.Request[playv1.GetTurnOptionsRequest]) (*connect.Response[playv1.GetTurnOptionsResponse], error) {
 	s.note(who(r.Header()), "GetTurnOptions "+r.Msg.GetCombatantId())
-	return connect.NewResponse(&playv1.GetTurnOptionsResponse{}), nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res := &playv1.GetTurnOptionsResponse{}
+	if s.armed {
+		other := "npc"
+		if r.Msg.GetCombatantId() == "npc" {
+			other = "pc"
+		}
+		res.Options = &rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{{Attack: &rulesv1.Attack{Key: "w"}, Enabled: true}}}
+		res.AttackTargets = []*playv1.AttackTargets{{AttackKey: "w", Targets: []*playv1.TargetInReach{{CombatantId: other}}}}
+	}
+	for _, d := range s.pending {
+		if d.GetAttackerId() == r.Msg.GetCombatantId() {
+			res.PendingDamages = append(res.PendingDamages, proto.CloneOf(d))
+		}
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (s *server) GetMoveOptions(context.Context, *connect.Request[playv1.GetMoveOptionsRequest]) (*connect.Response[playv1.GetMoveOptionsResponse], error) {
-	return connect.NewResponse(&playv1.GetMoveOptionsResponse{Reachable: []*playv1.ReachableSquare{{Col: 1}}}), nil
+	if s.reachable == nil {
+		return connect.NewResponse(&playv1.GetMoveOptionsResponse{Reachable: []*playv1.ReachableSquare{{Col: 1}}}), nil
+	}
+	return connect.NewResponse(&playv1.GetMoveOptionsResponse{Reachable: s.reachable}), nil
 }
 
-func (s *server) MoveCombatant(context.Context, *connect.Request[playv1.MoveCombatantRequest]) (*connect.Response[playv1.MoveCombatantResponse], error) {
+func (s *server) MoveCombatant(_ context.Context, r *connect.Request[playv1.MoveCombatantRequest]) (*connect.Response[playv1.MoveCombatantResponse], error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.encounter.OpportunityOffers = []*playv1.OpportunityOffer{{Id: "o", MoverId: "npc", ReactorId: "pc"}}
+	s.moved = append(s.moved, r.Msg.GetCol())
+	offer := s.offer
+	if offer == nil {
+		offer = &playv1.OpportunityOffer{Id: "o", MoverId: "npc", ReactorId: "pc"}
+	}
+	s.encounter.OpportunityOffers, s.offer = []*playv1.OpportunityOffer{offer}, &playv1.OpportunityOffer{}
+	if offer.GetId() == "" {
+		s.encounter.OpportunityOffers = nil // it was made once
+	}
 	return connect.NewResponse(&playv1.MoveCombatantResponse{}), nil
 }
 
@@ -91,7 +137,15 @@ func (s *server) TakeAction(context.Context, *connect.Request[playv1.TakeActionR
 
 func (s *server) EndTurn(_ context.Context, r *connect.Request[playv1.EndTurnRequest]) (*connect.Response[playv1.EndTurnResponse], error) {
 	s.note(who(r.Header()), "EndTurn")
-	return connect.NewResponse(&playv1.EndTurnResponse{Encounter: s.view()}), nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.Msg.GetDiscardPendingDamage() {
+		s.pending = slices.DeleteFunc(s.pending, func(d *playv1.PendingDamage) bool { return d.GetAttackerId() == s.encounter.GetCurrentCombatantId() })
+	}
+	if s.held != nil || len(s.pending) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("something waits"))
+	}
+	return connect.NewResponse(&playv1.EndTurnResponse{Encounter: s.encounter}), nil
 }
 
 func (s *server) GetLiveSession(context.Context, *connect.Request[playv1.GetLiveSessionRequest]) (*connect.Response[playv1.GetLiveSessionResponse], error) {
@@ -121,6 +175,7 @@ func newFightOn(t *testing.T, s *server) *fight {
 	mux := http.NewServeMux()
 	mux.Handle(playv1connect.NewCombatServiceHandler(s))
 	mux.Handle(playv1connect.NewPlayServiceHandler(s))
+	mux.Handle(playv1connect.NewResourceServiceHandler(s))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	person := func(name string) *table.Person {

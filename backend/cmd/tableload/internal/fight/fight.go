@@ -32,6 +32,8 @@ const (
 	// after a moment.
 	initiativeMin = 500 * time.Millisecond
 	initiativeMax = 4 * time.Second
+	// openWait is how long the fight waits for every tab to open.
+	openWait = time.Minute
 )
 
 type fight struct {
@@ -40,14 +42,22 @@ type fight struct {
 	stats   report.Fight
 	enc     *playv1.Encounter
 	clients map[*table.Person]playv1connect.CombatServiceClient
+	// reroll says what a halfling does with a 1: roll it again or keep it.
+	reroll bool
+	// opens says when each of n tabs opens, and openWait how long all of them
+	// are waited for.
+	opens    func(n int) []time.Duration
+	openWait time.Duration
 }
 
 // Play plays turns until the duration is over, ends the combat and the session,
 // and closes every tab.
 func Play(ctx context.Context, t *table.Table, duration time.Duration) (report.Fight, error) {
 	f := newFight(t, script.New(t.Plan.Seed))
-	stopTabs := f.openTabs(ctx)
-	err := f.fight(ctx, duration)
+	stopTabs, err := f.openTabs(ctx)
+	if err == nil {
+		err = f.fight(ctx, duration)
+	}
 
 	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 	defer cancel()
@@ -62,6 +72,8 @@ func Play(ctx context.Context, t *table.Table, duration time.Duration) (report.F
 func newFight(t *table.Table, s *script.Script) *fight {
 	f := &fight{t: t, script: s, clients: map[*table.Person]playv1connect.CombatServiceClient{}}
 	f.stats.Unplanned = map[string]int{}
+	f.opens = func(n int) []time.Duration { return script.Opens(t.Plan.Seed, n) }
+	f.openWait = openWait
 	for _, p := range append([]*table.Person{t.Master}, t.Players...) {
 		f.clients[p] = playv1connect.NewCombatServiceClient(p.HTTP, t.BaseURL, connect.WithProtoJSON())
 	}
@@ -69,13 +81,13 @@ func newFight(t *table.Table, s *script.Script) *fight {
 }
 
 // openTabs opens the tabs, each at its own moment of a heartbeat, and returns
-// when all are open; the returned function closes them all.
-func (f *fight) openTabs(ctx context.Context) func() tabs.Stats {
+// when all are open; the returned function closes them all, also after an error.
+func (f *fight) openTabs(ctx context.Context) (func() tabs.Stats, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	var all []*tabs.Tab
 	var done []chan struct{}
 	people := append([]*table.Person{f.t.Master}, f.t.Players...)
-	opens := script.Opens(f.t.Plan.Seed, len(people)*tabsEach)
+	opens := f.opens(len(people) * tabsEach)
 	for i, person := range people {
 		character := ""
 		if i > 0 {
@@ -105,7 +117,7 @@ func (f *fight) openTabs(ctx context.Context) func() tabs.Stats {
 			sum.Hints, sum.Reopened = sum.Hints+s.Hints, sum.Reopened+s.Reopened
 		}
 		return sum
-	}
+	}, nil
 }
 
 func wait(ctx context.Context, d time.Duration) {

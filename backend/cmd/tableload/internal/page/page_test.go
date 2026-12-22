@@ -27,6 +27,7 @@ type server struct {
 	encounter *playv1.Encounter
 	since     []int64
 	as        []string
+	hold      func() // while a log read is in the air
 }
 
 func (s *server) GetEncounter(context.Context, *connect.Request[playv1.GetEncounterRequest]) (*connect.Response[playv1.GetEncounterResponse], error) {
@@ -36,6 +37,9 @@ func (s *server) GetEncounter(context.Context, *connect.Request[playv1.GetEncoun
 }
 
 func (s *server) ListCombatLog(_ context.Context, r *connect.Request[playv1.ListCombatLogRequest]) (*connect.Response[playv1.ListCombatLogResponse], error) {
+	if s.hold != nil {
+		s.hold()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.since = append(s.since, r.Msg.GetSinceSeq())
@@ -103,5 +107,30 @@ func TestTheMasterCountsWhatEachCharacterSees(t *testing.T) {
 	slices.Sort(s.as)
 	if !slices.Equal(s.as, []string{"a", "b"}) {
 		t.Errorf("read as %v", s.as)
+	}
+}
+
+func TestALogReadBegunBeforeAFullLogDoesNotMoveThePositionBack(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	s := &server{encounter: combat(1, playv1.EncounterStatus_ENCOUNTER_STATUS_ACTIVE)}
+	p := start(t, s, "a")
+	p.Do(t.Context(), tabs.Encounter, "")
+	s.hold = func() {
+		close(entered)
+		<-release
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.Do(t.Context(), tabs.Log, "")
+	}()
+	<-entered
+	p.FullLog()
+	close(release)
+	<-done
+	s.hold = nil
+	p.Do(t.Context(), tabs.Log, "")
+	if !slices.Equal(s.since, []int64{0, 0}) {
+		t.Errorf("since = %v", s.since)
 	}
 }

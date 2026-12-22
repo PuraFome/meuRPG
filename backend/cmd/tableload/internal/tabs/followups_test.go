@@ -160,3 +160,14 @@ func TestATabOpensItsStreamAfterItsDelay(t *testing.T) {
 func vitals() *msg {
 	return &msg{Event: &playv1.WatchGameSessionResponse_VitalsChanged_{VitalsChanged: &playv1.WatchGameSessionResponse_VitalsChanged{Vitals: &playv1.CharacterVitals{CharacterId: "c"}}}}
 }
+
+func TestTheMasterReadsItsOwnVisionToo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &page{copy: activeCopy()}
+		s, _, stop := startWith(t, tabs.Config{Page: p, Master: true})
+		defer stop()
+		send(s, &msg{Event: &playv1.WatchGameSessionResponse_TokenMoved_{TokenMoved: &playv1.WatchGameSessionResponse_TokenMoved{MapId: "m", CharacterId: "c"}}})
+		later()
+		expect(t, p, map[tabs.Read]int{tabs.Vision: 1, tabs.Dark: 1, tabs.Counts: 1})
+	})
+}

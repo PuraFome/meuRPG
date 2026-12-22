@@ -29,6 +29,7 @@ type Turn struct {
 	Cast                   bool // a caster casts, when it may
 	OutOfTurn              bool
 	TakeOpportunity        bool // an opportunity offer is taken, else declined
+	Reroll                 bool // a held 1 is rolled again, else kept
 }
 
 // Script is the turns of one seed, in order. It is a splitmix64 generator: it
