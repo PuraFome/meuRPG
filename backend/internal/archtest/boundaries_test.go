@@ -368,6 +368,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 var playSubpackages = map[string][]string{
 	"advantage":   {}, // the modes, the source kinds of the API and the sentence of each source
 	"consumable":  {}, // the dice, the healing, the resistance and the payload of the use of a consumable
+	"deathsave":   {}, // the outcomes of a death saving throw and what a d20 does to it
 	"damagesteps": {}, // what a damage lands as after the target's modifiers, the stored steps and their text
 	"effecttext":  {}, // the words of the card of an effect on a character: its title, its whole length and the time left
 	"freeroll":    {}, // the free dice roller's roll: what may be asked, the dice, its words, its event's payload and its proto

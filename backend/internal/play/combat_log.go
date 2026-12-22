@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -1676,14 +1677,14 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 		// The table keeps the road to the owner and the master (RN-24): a save that
 		// went on is no line for anybody else, and the one that made the character
 		// stable says only that it did, a result the table sees.
-		if after.Successes < combat.DeathSaveGoal || e.ev.DeathOutcome != deathSuccess {
+		if after.Successes < combat.DeathSaveGoal || e.ev.DeathOutcome != deathsave.Success {
 			return false
 		}
 		out.DeathSave = &playv1.CombatLogDeathSave{Stable: true}
 		return true
 	}
 	out.DeathSave = &playv1.CombatLogDeathSave{
-		Outcome: deathOutcomeToProto[e.ev.DeathOutcome], Successes: after.Successes, Failures: after.Failures,
+		Outcome: deathsave.ToProto[e.ev.DeathOutcome], Successes: after.Successes, Failures: after.Failures,
 		Stable: after.Successes >= combat.DeathSaveGoal, Dying: v.master && after.Failures >= combat.DeathSaveGoal,
 	}
 	if v.master || v.owns(c.actor) {

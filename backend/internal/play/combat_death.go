@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -26,34 +27,6 @@ import (
 // never kills a character by itself. The counts live on the combatant (they stay
 // when the combat ends, for the summary) and any healing above 0 resets them
 // (changeVitals).
-
-// The death save outcomes as an event keeps them.
-const (
-	deathSuccess  = "success"
-	deathFailure  = "failure"
-	deathCritical = "critical_failure"
-	deathRevived  = "revived"
-)
-
-var deathOutcomeToProto = map[string]playv1.DeathSaveOutcome{
-	deathSuccess:  playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_SUCCESS,
-	deathFailure:  playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_FAILURE,
-	deathCritical: playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_CRITICAL_FAILURE,
-	deathRevived:  playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_REVIVED,
-}
-
-// deathOutcomeOf names what a d20 does to a death save.
-func deathOutcomeOf(face, bonus int) string {
-	switch {
-	case face == 20:
-		return deathRevived
-	case face == 1:
-		return deathCritical
-	case face+bonus >= combat.DeathSaveDC:
-		return deathSuccess
-	}
-	return deathFailure
-}
 
 // deathSaveCall is what RollDeathSave reads from its request, checked.
 type deathSaveCall struct {
@@ -191,7 +164,7 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 	r := combat.DeathSaveWith(face, bonus, int(who.DeathSuccesses), int(who.DeathFailures))
 	out.made = actionEvent{
 		Round: c.enc.Round, Actor: who.ID, D20: clamp32(roll.Face(), 1, 20), countedRoll: countedOf(roll), Modifier: clamp32(bonus, 0, math.MaxInt32), Total: clamp32(roll.Total, 0, math.MaxInt32),
-		Physical: roll.Physical, DeathOutcome: deathOutcomeOf(face, bonus), DeathBefore: deathOf(who), DeathHidden: c.rules.DeathSavesHidden,
+		Physical: roll.Physical, DeathOutcome: deathsave.OutcomeOf(face, bonus), DeathBefore: deathOf(who), DeathHidden: c.rules.DeathSavesHidden,
 		Lucky: gate.Lucky, Indomitable: gate.Indomitable,
 	}
 	if b := gate.Bonus; b != nil { // the die the player added: the log shows it and the undo gives it back
@@ -225,7 +198,7 @@ func (s *Service) deathCounts(ctx context.Context, c *combatTx, who playdb.Comba
 	switch {
 	case r.Outcome == combat.DeathSaveRevived:
 		return s.reviveOnNaturalTwenty(ctx, c, who, r, out)
-	case failedDeathSave(out.made.DeathOutcome):
+	case deathsave.Failed(out.made.DeathOutcome):
 		stood, err := s.deathSaveHook(ctx, c, who, sheet, out)
 		if err != nil {
 			return after, err
@@ -304,7 +277,7 @@ func deathSaveProto(ev actionEvent, v combatViewer, hookName string) *playv1.Dea
 	return &playv1.DeathSave{
 		Roll:      deathRoll(ev),
 		BonusDice: bonusDiceOf(ev),
-		Outcome:   deathOutcomeToProto[ev.DeathOutcome],
+		Outcome:   deathsave.ToProto[ev.DeathOutcome],
 		Successes: after.Successes, Failures: after.Failures,
 		Stable: after.Successes >= 3, Dying: v.master && after.Failures >= 3,
 		Hook: hookProto(ev.Hook, hookName),
