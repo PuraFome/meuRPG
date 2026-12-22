@@ -28,7 +28,8 @@ func inspiredBrisa(t *testing.T, goblinCol int32) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
-func typedCastD20(r *playv1.CastSpellRequest) { r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 4} }
+// typedCastD20 types two d20s of 4: the goblin past the normal range is rolled at disadvantage.
+func typedCastD20(r *playv1.CastSpellRequest) { r.Roll, r.D20Faces = nil, []int32{4, 4} }
 
 func TestIssue1257_APlayerAnswersTheDieOfTheMastersCastPastTheRange(t *testing.T) {
 	t.Parallel()
