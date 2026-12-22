@@ -123,13 +123,18 @@ export class LevelUpDraft {
     readonly have: SheetKeys,
     readonly catalog: LevelUpCatalog,
   ) {
-    this.swap = new LevelUpSwap(options, catalog.spells);
+    this.swap = new LevelUpSwap(options, catalog.spells, {
+      subclassKey: this.subclassKey,
+      newSpells: this.spells,
+      knownSpells: have.known,
+    });
     this.preparedMax.set(options.preparedMaxAfter);
     this.startCard = options.hitPointsRule === LevelUpHitPointsRule.ROLL_ONLY ? 'roll' : 'average';
     this.hpCard.set(this.startCard);
     const lists = new LevelUpLists(options, have, catalog, {
       subclassKey: this.subclassKey,
       spells: this.spells,
+      swapSpell: this.swap.spellTaken,
       skills: this.skills,
       preparedMax: this.preparedMax,
     });
@@ -307,6 +312,7 @@ export class LevelUpDraft {
     const before = this.subclassKey();
     const gone = featureOptionKeys(this.options, before);
     this.subclassKey.set(key);
+    this.swap.prune();
     // A subclass that prepares (a third caster) says its own maximum until the preview gives the exact one.
     // One that does not leaves the maximum as it is: the pending ability increase may have moved it.
     if (subclassPrepares(this.options, before) || subclassPrepares(this.options, key)) {
@@ -359,7 +365,6 @@ export class LevelUpDraft {
       this.setFeat(other.featKey());
       this.featAbilities.set(this.abilities.adoptedFeatAbilities(other.featAbilities()));
     }
-    this.swap.adopt(other.swap);
     this.adoptHitPoints(other);
     const sameLevel =
       this.options.classKey === other.options.classKey &&
@@ -370,6 +375,8 @@ export class LevelUpDraft {
     if (this.options.subclasses.some((c) => c.key === other.subclassKey())) {
       this.subclassKey.set(other.subclassKey());
     }
+    // After the subclass, which adds to the spell swap's pool, and before the new spells, which exclude its spell.
+    this.swap.adopt(other.swap);
     this.cantrips.set(offeredAmong(other.cantrips(), this.cantripItems()));
     this.spells.set(offeredAmong(other.spells(), this.spellItems()));
     this.prepared.set(offeredAmong(other.prepared(), this.preparedItems()));

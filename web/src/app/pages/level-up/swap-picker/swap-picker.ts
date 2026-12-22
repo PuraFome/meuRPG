@@ -9,12 +9,14 @@ function keySet(key: string): ReadonlySet<string> {
 }
 
 /**
- * "Trocar escolhas" (MR-025): one panel, in the Ability Score Improvement step or, at a level without it, in the
+ * "Trocar escolhas" (MR-025, RN-12): one panel, in the Ability Score Improvement step or, at a level without it, in the
  * "Escolhas" step. Its groups are the table rule's "Trocar uma escolha no aumento de atributo" (at an Ability Score
- * Improvement level, only where the table plays with it) and the table features that allow a swap at the level. Optional
- * ("Não trocar" is the start): a group, the pick to give up and the pick to take in its place; the choice of each group
- * stays when another is opened. The two lists are the level-up's `pick-list` rows. The pool may hold options the sheet does not qualify for yet; the server judges the
- * prerequisite when the level is confirmed.
+ * Improvement level, only where the table plays with it), the table features that allow a swap at the level, and the
+ * class's own "Invocação mística" and "Magia conhecida". Optional ("Não trocar" is the start): a group, the pick to give
+ * up and the pick to take in its place; the choice of each group stays when another is opened. The two lists are the
+ * level-up's `pick-list` rows. What cannot be taken is off with its reason: the server says which invocations are
+ * blocked; the other pools may hold options the sheet does not qualify for, which the server judges when the level is
+ * confirmed.
  */
 @Component({
   selector: 'app-swap-picker',

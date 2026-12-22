@@ -63,7 +63,7 @@ export function refusalStep(
   }
   if (
     reason === LevelUpRefusalReason.SWAP_NOT_ALLOWED &&
-    field.startsWith('choices.swap_feature')
+    /^choices\.swap_(feature|known_spell|invocation)/.test(field)
   ) {
     // The one panel "Trocar uma escolha" is in Habilidades where the level has that step, else in Escolhas.
     return abilityStep ? 'abilities' : 'picks';

@@ -110,8 +110,10 @@ export function stepsFor(o: LevelUpOptions, t: Totals, more: number): StepKey[] 
     o.lateChoices.length > 0 ||
     o.newChoices.length > 0 ||
     proficiencyPick(o, LevelUpProficiencyKind.INSTRUMENT) > 0 ||
-    // Without the ability step, "Trocar uma escolha" (a table feature's swap) is one more panel of this step.
-    (!o.abilityScoreImprovement && o.swapGroups.length > 0)
+    // Without the ability step, "Trocar uma escolha" (a swap of the class or of a table feature) is one more panel of
+    // this step.
+    (!o.abilityScoreImprovement &&
+      (o.swapGroups.length > 0 || !!o.invocationSwap || !!o.knownSpellSwap))
   ) {
     steps.push('picks');
   }

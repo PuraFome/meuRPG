@@ -1,9 +1,11 @@
 import { computed, signal } from '@angular/core';
+import { create } from '@bufbuild/protobuf';
 
-import type {
-  LevelUpNamedKey,
-  LevelUpOptions,
-  LevelUpSwapGroup,
+import {
+  LevelUpNamedKeySchema,
+  type LevelUpNamedKey,
+  type LevelUpOptions,
+  type LevelUpSwapGroup,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type { Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { isTableKey } from '../content/catalog';
@@ -26,6 +28,22 @@ export interface WholeSwap {
 
 const COLLATOR = new Intl.Collator('pt-BR');
 
+/** What the class's own swaps are read against: the draft's picks and the sheet. */
+export interface SwapContext {
+  /** The subclass picked at this level, whose expanded spells join the spell swap's pool. */
+  readonly subclassKey: () => string;
+  /** The level's new spells, which the spell swap cannot take again. */
+  readonly newSpells: () => ReadonlySet<string>;
+  /** The spells the sheet knows. */
+  readonly knownSpells: readonly string[];
+}
+
+const NO_CONTEXT: SwapContext = {
+  subclassKey: () => '',
+  newSpells: () => new Set<string>(),
+  knownSpells: [],
+};
+
 /**
  * Whether a group is one of a table feature (`TableFeature.swap_levels`, sent in `swap_feature_options`) and not one
  * of the table rule's groups (`swap_pick`). The server names a feature group by the feature's key, and every feature
@@ -39,10 +57,11 @@ export function isFeatureGroup(group: string): boolean {
 /**
  * "Trocar uma escolha" of a level-up: one earlier pick of a group given up for another of the same pool.
  *
- * The groups come from the server and are of two kinds: the table rule "Trocar uma escolha no aumento de atributo"
- * (MR-025), which lets the level swap one pick in only one of its groups, and the table features that allow a swap at
- * the level (`swap_levels`), each of which lets one pick of its own group be swapped. So the draft holds one selection
- * per group; the rule's groups share one swap (starting a second one drops the first), the feature groups are
+ * The groups come from the server and are of three kinds: the table rule "Trocar uma escolha no aumento de atributo"
+ * (MR-025), which lets the level swap one pick in only one of its groups; the table features that allow a swap at
+ * the level (`swap_levels`); and the class's own swaps, of one Eldritch Invocation (`invocation_swap`) and of one known
+ * spell (`known_spell_swap`). Each feature and class group lets one pick of its own group be swapped. So the draft holds
+ * one selection per group; the rule's groups share one swap (starting a second one drops the first), the others are
  * independent. The swap is optional and each one is sent only once whole.
  */
 export class LevelUpSwap {
@@ -75,8 +94,12 @@ export class LevelUpSwap {
     if (!g) {
       return [];
     }
+    const taken = g.group === this.spellGroupKey ? this.context.newSpells() : null;
     return [
-      ...this.ordered(g.pool).map((p) => this.item(g, p)),
+      ...this.ordered(g.pool).map((p) => {
+        const item = this.item(g, p);
+        return taken?.has(p.key) ? { ...item, disabled: 'Já escolhida como magia nova' } : item;
+      }),
       ...g.blocked.flatMap((b) =>
         b.option ? [{ ...this.item(g, b.option), disabled: b.reasonPt }] : [],
       ),
@@ -105,7 +128,7 @@ export class LevelUpSwap {
 
   /** The swap of the table rule's groups to send (`swap_pick`), or `undefined` while it is not whole. */
   readonly pick = computed<LevelUpChoicesInit['swapPick']>(() =>
-    this.whole().find((w) => !isFeatureGroup(w.group)),
+    this.whole().find((w) => !this.standsAlone(w.group)),
   );
 
   /** The swaps of the table features' groups to send (`swap_feature_options`), one per group. */
@@ -113,11 +136,19 @@ export class LevelUpSwap {
     this.whole().filter((w) => isFeatureGroup(w.group)),
   );
 
-  /** Both swaps, in the fields of the request's source. */
+  /** Every whole swap, in the fields of the request's source. */
   readonly request = computed(() => ({
     swapPick: this.pick(),
     swapFeatureOptions: this.featurePicks(),
+    swapInvocation: this.whole().find((w) => w.group === this.invocationGroupKey),
+    swapSpell: this.whole().find((w) => w.group === this.spellGroupKey),
   }));
+
+  /** The spell the spell swap takes ('' while none): the level's new spells cannot take it too. */
+  readonly spellTaken = computed(() => {
+    const s = this.selections()[this.spellGroupKey];
+    return s?.to ?? '';
+  });
 
   /** One row for each whole swap, for the lists "O que muda até aqui" and the summary: the group, the pick given up → the pick taken. */
   readonly rows = computed<ChangeRow[]>(() =>
@@ -168,12 +199,65 @@ export class LevelUpSwap {
   );
 
   private readonly spells: ReadonlyMap<string, Spell>;
-  private readonly patron: ReadonlySet<string>;
+  private readonly patron: () => ReadonlySet<string>;
+  private readonly invocationGroupKey: string;
+  private readonly spellGroupKey: string;
 
-  constructor(options: LevelUpOptions, spells: readonly Spell[] = []) {
-    this.groups = () => options.swapGroups;
+  constructor(
+    options: LevelUpOptions,
+    spells: readonly Spell[] = [],
+    private readonly context: SwapContext = NO_CONTEXT,
+  ) {
     this.spells = new Map(spells.map((s) => [s.key, s]));
-    this.patron = new Set(options.expandedSpellKeys);
+    this.invocationGroupKey = options.invocationSwap?.group ?? '';
+    this.spellGroupKey = options.knownSpellSwap?.group ?? '';
+    const expanded = computed(() => {
+      const sub = options.subclasses.find((s) => s.key === context.subclassKey());
+      return sub?.expandedSpellKeys ?? [];
+    });
+    this.patron = computed(() => new Set([...options.expandedSpellKeys, ...expanded()]));
+    this.groups = computed(() => [
+      ...options.swapGroups,
+      ...(options.invocationSwap ? [options.invocationSwap] : []),
+      ...(options.knownSpellSwap ? [this.withSpells(options.knownSpellSwap, expanded())] : []),
+    ]);
+  }
+
+  /** The spell swap with the picked subclass's expanded spells in its pool, without the ones the sheet knows: the server's
+   * pool does not count a subclass picked at this level. */
+  private withSpells(g: LevelUpSwapGroup, keys: readonly string[]): LevelUpSwapGroup {
+    const there = new Set([
+      ...g.pool.map((p) => p.key),
+      ...g.picks.map((p) => p.key),
+      ...this.context.knownSpells,
+    ]);
+    const more = keys.flatMap((key) => {
+      const spell = this.spells.get(key);
+      return spell && !there.has(key)
+        ? [create(LevelUpNamedKeySchema, { key, namePt: spell.namePt })]
+        : [];
+    });
+    return more.length > 0 ? { ...g, pool: [...g.pool, ...more] } : g;
+  }
+
+  /** A group whose swap does not take the place of another's: a table feature's or the class's own. */
+  private standsAlone(group: string): boolean {
+    return (
+      isFeatureGroup(group) || group === this.invocationGroupKey || group === this.spellGroupKey
+    );
+  }
+
+  /** Drops a pick to take that the pool no longer offers (the subclass changed): nothing stale is sent. */
+  prune(): void {
+    const next: Record<string, Selection> = {};
+    for (const [group, s] of Object.entries(this.selections())) {
+      const pool = this.groups().find((g) => g.group === group)?.pool ?? [];
+      const to = pool.some((p) => p.key === s.to) ? s.to : '';
+      if (s.from !== '' || to !== '') {
+        next[group] = { from: s.from, to };
+      }
+    }
+    this.selections.set(next);
   }
 
   /** Spells go by level and then by name; the other options keep the server's order. */
@@ -191,7 +275,7 @@ export class LevelUpSwap {
       name: plainName(g.namePt, p.namePt),
       sub: spell ? spellSub(spell) : '',
       ...(spell && isTableKey(p.key) ? { table: true } : {}),
-      ...(this.patron.has(p.key) ? { patron: true } : {}),
+      ...(this.patron().has(p.key) ? { patron: true } : {}),
     };
   }
 
@@ -208,7 +292,7 @@ export class LevelUpSwap {
   }
 
   setTo(key: string): void {
-    this.choose('to', this.group()?.pool.some((p) => p.key === key) ? key : '');
+    this.choose('to', this.toItems().some((i) => i.key === key && !i.disabled) ? key : '');
   }
 
   /** "Não trocar": nothing is swapped in any group. */
@@ -238,7 +322,7 @@ export class LevelUpSwap {
     const next: Record<string, Selection> = {};
     for (const [g, s] of Object.entries(this.selections())) {
       // The table rule lets one swap be made among its groups: a new one in another of them replaces it.
-      if (g === group || isFeatureGroup(g) || isFeatureGroup(group)) {
+      if (g === group || this.standsAlone(g) || this.standsAlone(group)) {
         next[g] = s;
       }
     }
