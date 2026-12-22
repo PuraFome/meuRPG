@@ -18,10 +18,10 @@ type Window struct {
 	MasterOnly                      bool
 }
 
-// answeredBy says the window is open for the player of the combatant to answer. A question of a window is a player's, so one
-// their player may no longer answer waits for nothing, though the window stays.
-func (w Window) answeredBy(combatant string) bool {
-	return !w.MasterOnly && (combatant == "" || strings.EqualFold(w.Reactor, combatant))
+// answeredBy says the window is open for whoever asked to answer, of the combatant. The question a player asked waits for
+// nothing once the window is the master's alone, though it stays; the one the master asked (byMaster) waits.
+func (w Window) answeredBy(combatant string, byMaster bool) bool {
+	return (!w.MasterOnly || byMaster) && (combatant == "" || strings.EqualFold(w.Reactor, combatant))
 }
 
 // Fighter is what a question reads of a combatant. Down is a player's character at 0 hit points, Dying one that owes death saving
@@ -36,6 +36,8 @@ type Scene struct {
 	Offers   []string
 	Windows  []Window
 	Fighters map[string]Fighter
+	// ByMaster says the question being judged was asked by the master, rolling for the roller.
+	ByMaster bool
 }
 
 // question is a held roll: the request it keeps and its roller's combatant ("" when it has none).
@@ -151,7 +153,9 @@ func saveWindowWaits(empty func() windowRequest) func(question, Scene) bool {
 		if proto.Unmarshal(q.request, req) != nil || req.GetWindowId() == "" {
 			return true
 		}
-		return s.open(func(w Window) bool { return strings.EqualFold(w.ID, req.GetWindowId()) && w.answeredBy(q.roller) })
+		return s.open(func(w Window) bool {
+			return strings.EqualFold(w.ID, req.GetWindowId()) && w.answeredBy(q.roller, s.ByMaster)
+		})
 	}
 }
 
@@ -161,7 +165,7 @@ func mountSaveWaits(q question, s Scene) bool {
 	if proto.Unmarshal(q.request, &req) != nil || req.GetRiderId() == "" {
 		return true
 	}
-	return s.open(func(w Window) bool { return w.Kind == "mount_save" && w.answeredBy(req.GetRiderId()) })
+	return s.open(func(w Window) bool { return w.Kind == "mount_save" && w.answeredBy(req.GetRiderId(), s.ByMaster) })
 }
 
 // contestWaits reads a held contest, which keeps its request as an Any since both rolls wait as the same kind: the defender's
@@ -178,7 +182,9 @@ func contestWaits(q question, s Scene) bool {
 	}
 	switch req := msg.(type) {
 	case *playv1.RespondContestRequest:
-		return s.open(func(w Window) bool { return strings.EqualFold(w.Contest, req.GetContestId()) && w.answeredBy(q.roller) })
+		return s.open(func(w Window) bool {
+			return strings.EqualFold(w.Contest, req.GetContestId()) && w.answeredBy(q.roller, s.ByMaster)
+		})
 	case *playv1.StartContestRequest:
 		initiator := s.fighter(q.roller)
 		if req.GetPurpose() == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE && !initiator.Grappled {

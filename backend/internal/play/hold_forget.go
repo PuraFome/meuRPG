@@ -247,6 +247,9 @@ func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 		return err
 	}
 	for _, h := range open {
+		scene.ByMaster = slices.ContainsFunc(cs, func(x playdb.Combatant) bool {
+			return x.ID == deref(h.CombatantID) && conv.OrZero(x.UserID) != h.UserID
+		})
 		if waits, _ := heldmsg.Waits(h.Kind, h.Request, deref(h.CombatantID), scene); !waits {
 			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err

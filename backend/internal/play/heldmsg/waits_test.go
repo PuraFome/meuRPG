@@ -180,6 +180,10 @@ func TestAQuestionOfAWindowWaitsWhileItsWindowIsOpen(t *testing.T) {
 		{"a concentration save left to the master", "concentration_save", "r", &playv1.ResolveConcentrationSaveRequest{WindowId: "w"}, handed, false},
 		{"an effect's save left to the master", "effect_save", "r", &playv1.RollEffectSaveRequest{WindowId: "w"}, handed, false},
 		{"a mount save left to the master", "mount_save", "r", &playv1.RollMountSaveRequest{RiderId: "r"}, handed, false},
+		{"the master's own roll of a save left to them", "effect_save", "r", &playv1.RollEffectSaveRequest{WindowId: "w"}, func(s *Scene) {
+			handed(s)
+			s.ByMaster = true
+		}, true},
 		{"a window of another reactor", "effect_save", "o", &playv1.RollEffectSaveRequest{WindowId: "w"}, nil, false},
 	})
 }

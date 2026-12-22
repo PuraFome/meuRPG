@@ -1,40 +1,28 @@
 package play
 
-import (
-	"testing"
+import "testing"
 
-	"connectrpc.com/connect"
-
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-)
-
-// A question of a creature the master rolls is the master's to answer, hidden or not: another change of the combat leaves it
+// The question of the master's own roll of a save left to them is the master's to answer: another change of the combat leaves it
 // open (RN-31).
-func TestTheQuestionOfAHiddenCreaturesAnswerStaysForTheMaster(t *testing.T) {
+func TestTheQuestionOfTheMastersRollOfAHandedSaveStays(t *testing.T) {
 	t.Parallel()
-	f := newHalflingFavorFight(t)
-	c := &cx{armed: f.armed, e: f.e}
-	started, err := c.grapple(t, c.master, "Toren", "Goblin", 10)
-	if err != nil {
-		t.Fatalf("the grapple error = %v", err)
+	c := handedSaves[0]
+	h := c.hold(t, true, false)
+	w := h.f.windowOf(t, h.f.master, c.window)
+	if w == nil {
+		t.Fatal("the save's window is not open")
 	}
-	if _, err := f.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
-		CampaignId: f.campaignID, EncounterId: f.e.GetId(), CombatantId: f.id(t, "Goblin"), IdempotencyKey: newKey(), Hidden: true,
-	})); err != nil {
-		t.Fatalf("SetCombatantHidden() error = %v", err)
-	}
-	f.giveCombatantDie(t, "Goblin", f.e)
-	f.h.roller.queue(3)
-	res, err := c.respond(t, c.master, started.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 3)
+	c.hand(t, h, w.GetId())
+	res, err := h.f.resolveConcentration(t, h.f.master, h.f.e, w.GetId(), concentrationFace(3))
 	if err != nil || res.GetHeldRollOffer().GetHoldId() == "" {
-		t.Fatalf("the Goblin's answer = %v, %v; want the question", res, err)
+		t.Fatalf("the master's roll = %v, %v; want the question", res, err)
 	}
 	id := res.GetHeldRollOffer().GetHoldId()
-	f.setConditions(t, f.e, "Pensantus", "condition:prone")
-	if !favorPartyOf(t, f.armed).holdExists(t, id) {
-		t.Fatal("the Goblin's question is gone after another change of the combat")
+	h.f.setConditions(t, h.f.e, "Goblin", "condition:prone")
+	if !h.f.holdExists(t, id) {
+		t.Fatal("the master's question is gone after another change of the combat")
 	}
-	if _, err := f.answerHeldRoll(t, f.master, id, dieAnswer(false)); err != nil {
+	if _, err := h.f.answerHeldRoll(t, h.f.master, id, dieAnswer(false)); err != nil {
 		t.Errorf("the master's answer error = %v, want it accepted", err)
 	}
 }
