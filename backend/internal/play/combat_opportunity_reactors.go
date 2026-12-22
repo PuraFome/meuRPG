@@ -27,13 +27,12 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
 	}
-	exact := v == nil || v.master
 	var out []candidate
 	for _, r := range cs {
 		if !couldReactTo(r, mover, v, draggedID) {
 			continue
 		}
-		cand, ok, err := s.reactorCandidate(ctx, tx, campaignID, r, exact)
+		cand, ok, err := s.reactorCandidate(ctx, tx, campaignID, r, v.exact())
 		if err != nil {
 			return nil, err
 		}
@@ -44,6 +43,9 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 	return out, nil
 }
 
+// exact says the list of reactors is the server's own (no viewer) or the master's, not a player's warning.
+func (v *combatViewer) exact() bool { return v == nil || v.master }
+
 // couldReactTo is the part of the filter that needs no read: r is a placed,
 // living foe of the mover, not the creature the mover drags (SRD 5.1, "Moving a
 // Grappled Creature": it moves with the mover, never leaves its reach and takes no
@@ -52,10 +54,7 @@ func couldReactTo(r, mover playdb.Combatant, v *combatViewer, draggedID string) 
 	if r.ID == mover.ID || r.Defeated || !placed(r) || r.Side == mover.Side || r.ID == draggedID || samePair(r, mover) {
 		return false
 	}
-	if v != nil && !v.sees(r) {
-		return false
-	}
-	return !cannotReact(r) && (v == nil || v.master || !slices.Contains(r.Conditions, "condition:blinded"))
+	return (v == nil || v.sees(r)) && !cannotReact(r) && (v.exact() || !slices.Contains(r.Conditions, "condition:blinded"))
 }
 
 // cannotReact says a combatant carries a condition that takes its reaction away.

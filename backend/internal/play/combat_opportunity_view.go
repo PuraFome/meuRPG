@@ -94,7 +94,7 @@ func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc play
 	if err != nil || len(reactors) == 0 {
 		return err
 	}
-	if v.master {
+	if v.exact() {
 		e, err := readEyes(ctx, s.queries, enc, f)
 		if err != nil {
 			return err
