@@ -1,0 +1,381 @@
+package play
+
+import (
+	"testing"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// Walking and flying in one turn (SRD 5.1, "Using Different Speeds"): a creature
+// with both chooses the way of each move, what was moved comes off each speed,
+// and where it ends, on the ground or in the air, says what the ground does to
+// it. Toren stands on (6,7), on turn. These tests need the database
+// (MEURPG_TEST_DATABASE_URL).
+
+var (
+	modeWalk = playv1.MoveMode_MOVE_MODE_WALK
+	modeFly  = playv1.MoveMode_MOVE_MODE_FLY
+)
+
+// givenSpeeds gives a combatant a walking and a fly speed, in the air or not as
+// one that joined the combat with them is: in the air when it flies at least as
+// fast as it walks. The column is written only where the table has it.
+func (c *cave) givenSpeeds(t *testing.T, label string, walk, fly int) {
+	t.Helper()
+	id := c.id(t, label)
+	c.execSQL(t, `UPDATE combatants SET speed_ft = $2, speed_fly_ft = $3 WHERE id = $1`, id, walk, fly)
+	var has bool
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'combatants' AND column_name = 'airborne')`).Scan(&has); err != nil {
+		t.Fatalf("look for the airborne column: %v", err)
+	}
+	if has {
+		c.execSQL(t, `UPDATE combatants SET airborne = $2 WHERE id = $1`, id, fly > 0 && fly >= walk)
+	}
+}
+
+// modeCave is the cave with Toren on turn, given the two speeds.
+func modeCave(t *testing.T, walk, fly int) *cave {
+	t.Helper()
+	c := newCave(t)
+	c.fight(t)
+	c.givenSpeeds(t, "Toren", walk, fly)
+	return c
+}
+
+func inMode(m playv1.MoveMode) func(*playv1.MoveCombatantRequest) {
+	return func(r *playv1.MoveCombatantRequest) { r.Mode = m }
+}
+
+// modeOptions is GetMoveOptions in the mode, as Toren's player.
+func modeOptions(t *testing.T, c *cave, m playv1.MoveMode) (*playv1.GetMoveOptionsResponse, error) {
+	t.Helper()
+	res, err := c.caio.combat.GetMoveOptions(t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
+		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, "Toren"), Mode: m,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func mustModeOptions(t *testing.T, c *cave, m playv1.MoveMode) *playv1.GetMoveOptionsResponse {
+	t.Helper()
+	o, err := modeOptions(t, c, m)
+	if err != nil {
+		t.Fatalf("GetMoveOptions(%v) error = %v", m, err)
+	}
+	return o
+}
+
+// wantUsed checks what Toren spent.
+func wantUsed(t *testing.T, c *cave, used int32) {
+	t.Helper()
+	if got := c.rideRowOf(t, "Toren").UsedDft; got != used {
+		t.Errorf("Toren used %d, want %d", got, used)
+	}
+}
+
+// wantAir checks Combatant.airborne of Toren as the master reads it.
+func wantAir(t *testing.T, c *cave, air bool) {
+	t.Helper()
+	if got := c.who(t, c.master, "Toren").GetAirborne(); got != air {
+		t.Errorf("airborne = %v, want %v", got, air)
+	}
+}
+
+// Red: a creature of 30 ft walking and 30 ft flying walks 10 ft and then long
+// jumps with that running start.
+func TestAWalkOfACreatureThatFliesIsARunningStart(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	c.mustMove(t, c.caio, "Toren", 11, 7, jumpTo(longKind))
+	wantUsed(t, c, 250)
+}
+
+// Red: the options price a square of difficult terrain by the mode, say what is
+// left in each, and agree with the move.
+func TestTheOptionsPriceTheWayChosen(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.terrain.paintDifficult(grid.Square{Col: 7, Row: 7})
+	c.fight(t)
+	c.givenSpeeds(t, "Toren", 30, 30)
+	for _, tc := range []struct {
+		mode playv1.MoveMode
+		cost int32
+	}{{modeWalk, 100}, {modeFly, 50}} {
+		o := mustModeOptions(t, c, tc.mode)
+		if o.GetMode() != tc.mode || !o.GetModeChoice() || o.GetWalkLeftDft() != 300 || o.GetFlyLeftDft() != 300 {
+			t.Errorf("%v: mode %v, choice %v, walk %d, fly %d; want the mode, a choice, 300 and 300", tc.mode, o.GetMode(), o.GetModeChoice(), o.GetWalkLeftDft(), o.GetFlyLeftDft())
+		}
+		if r := reachableAt(o, 7, 7); r == nil || r.GetCostDft() != tc.cost {
+			t.Errorf("%v: (7,7) = %v, want cost %d", tc.mode, r, tc.cost)
+		}
+		c.mustMove(t, c.caio, "Toren", 7, 7, inMode(tc.mode))
+		wantUsed(t, c, tc.cost)
+		c.undoLast(t)
+	}
+}
+
+// Red: 10 ft on foot, then 10 ft of flight over water: no extra for the water,
+// and nothing left in the air.
+func TestAFlightAfterAWalkCrossesWaterAtTheLine(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.terrain.paintSurface(grid.SurfaceWater, grid.Square{Col: 9, Row: 7}, grid.Square{Col: 10, Row: 7})
+	c.fight(t)
+	c.givenSpeeds(t, "Toren", 40, 20)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	c.mustMove(t, c.caio, "Toren", 10, 7, inMode(modeFly))
+	wantUsed(t, c, 200)
+	o := mustModeOptions(t, c, modeWalk)
+	if o.GetFlyLeftDft() != 0 || o.GetWalkLeftDft() != 200 {
+		t.Errorf("walk left %d, fly left %d; want 200 and 0", o.GetWalkLeftDft(), o.GetFlyLeftDft())
+	}
+}
+
+// Red: what was moved counts against both speeds, and the combatant shows the
+// most it has left.
+func TestWhatWasMovedComesOffBothSpeeds(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 10, 80)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	for mode, left := range map[playv1.MoveMode]int32{modeWalk: 0, modeFly: 700} {
+		o := mustModeOptions(t, c, mode)
+		if o.GetWalkLeftDft() != 0 || o.GetFlyLeftDft() != 700 || o.GetMovementLeftDft() != left {
+			t.Errorf("%v: walk %d, fly %d, left %d; want 0, 700 and %d", mode, o.GetWalkLeftDft(), o.GetFlyLeftDft(), o.GetMovementLeftDft(), left)
+		}
+	}
+	if got := c.who(t, c.caio, "Toren").GetMovementLeftDft(); got != 700 {
+		t.Errorf("the combatant's movement left = %d, want 700", got)
+	}
+}
+
+// Red: a move in the air is no running start; a walk after it is one, on its own
+// length only.
+func TestOnlyAWalkBuildsTheRunningStart(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	refused := func(what string, col int32) {
+		t.Helper()
+		_, err := c.move(t, c.caio, "Toren", col, 7, jumpTo(longKind))
+		if b := wantEncounterBlocked(t, err, reasonTooFar); b.GetJumpLimitDft() != 80 || b.GetJumpRunningStart() {
+			t.Errorf("%s: limit %d, running %v; want 80 and false", what, b.GetJumpLimitDft(), b.GetJumpRunningStart())
+		}
+	}
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeFly))
+	refused("after a flight of 10 ft", 10)
+	c.mustMove(t, c.caio, "Toren", 9, 7, inMode(modeWalk))
+	refused("after a walk of 5 ft", 11)
+	c.mustMove(t, c.caio, "Toren", 10, 7, inMode(modeWalk))
+	c.mustMove(t, c.caio, "Toren", 12, 7, jumpTo(longKind))
+	wantUsed(t, c, 300)
+}
+
+// Control: a creature that never chooses flies, as it costs today.
+func TestACreatureThatNeverChoosesMovesAsBefore(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.terrain.paintDifficult(grid.Square{Col: 7, Row: 7})
+	c.fight(t)
+	c.givenSpeeds(t, "Toren", 30, 30)
+	c.mustMove(t, c.caio, "Toren", 7, 7)
+	wantUsed(t, c, 50)
+}
+
+// Red: after a walk, a move with no mode stays on foot.
+func TestAMoveWithNoModeStaysOnFootAfterAWalk(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.terrain.paintDifficult(grid.Square{Col: 9, Row: 7})
+	c.fight(t)
+	c.givenSpeeds(t, "Toren", 30, 30)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	c.mustMove(t, c.caio, "Toren", 9, 7)
+	wantUsed(t, c, 200)
+}
+
+// Red on foot, control in the air: Spike Growth hurts a creature that walks
+// through it and not one that flies over it.
+func TestSpikeGrowthHurtsTheWayOnFootOnly(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		mode  playv1.MoveMode
+		cost  int32
+		hurts bool
+	}{"on foot": {modeWalk, 200, true}, "in the air": {modeFly, 100, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := spikeCave(t)
+			c.castSpikes(t, 14, 7)
+			c.mustMove(t, c.master, "Ogro", 11, 7)
+			c.givenSpeeds(t, "Ogro", 40, 60)
+			c.passTo(t, c.get(t, c.master), "Ogro")
+			if _, err := c.move(t, c.master, "Ogro", 13, 7, inMode(tc.mode)); err != nil {
+				t.Fatalf("MoveCombatant(Ogro) error = %v", err)
+			}
+			if got := c.rideRowOf(t, "Ogro").UsedDft; got != tc.cost {
+				t.Errorf("the Ogro used %d, want %d", got, tc.cost)
+			}
+			if got := c.spikeDamagesOf(t, "Ogro"); (len(got) != 0) != tc.hurts {
+				t.Errorf("damages = %v, want hurt %v", got, tc.hurts)
+			}
+		})
+	}
+}
+
+// Red: a prone creature that walked crawls.
+func TestAProneCreatureThatWalksCrawls(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	conditioned("Toren", "condition:prone")(t, c)
+	c.mustMove(t, c.caio, "Toren", 8, 7)
+	wantUsed(t, c, 150)
+	if got := lastMove(t, c.log(t, c.master, c.get(t, c.master))); !got.GetMoveCrawling() {
+		t.Errorf("the log = %v, want a crawl", got)
+	}
+}
+
+// Red: prone in the air it keeps flying; choosing to walk lands it, crawling.
+func TestAProneFlierKeepsFlyingUntilItWalks(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 60)
+	conditioned("Toren", "condition:prone")(t, c)
+	c.mustMove(t, c.caio, "Toren", 7, 7)
+	wantUsed(t, c, 50)
+	wantAir(t, c, true)
+	if c.who(t, c.master, "Toren").GetCrawling() {
+		t.Error("a prone flier in the air is said to crawl")
+	}
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	wantUsed(t, c, 150)
+	wantAir(t, c, false)
+	if !c.who(t, c.master, "Toren").GetCrawling() {
+		t.Error("a prone creature on the ground is not said to crawl")
+	}
+}
+
+// Red: a prone creature on the ground does not take off.
+func TestAProneCreatureOnTheGroundDoesNotTakeOff(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	conditioned("Toren", "condition:prone")(t, c)
+	_, err := c.move(t, c.caio, "Toren", 8, 7, inMode(modeFly))
+	wantBlockedBy(t, "taking off prone", err, reasonStandUpFirst)
+	wantUsed(t, c, 50)
+}
+
+// Red: a way the creature does not have is invalid, and it has no choice to
+// make. A creature that hovers has none either; that case waits for the column
+// that says so.
+func TestAWayTheCreatureDoesNotHaveIsInvalid(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		walk, fly int
+		mode      playv1.MoveMode
+	}{
+		"fly with no fly speed":      {30, 0, modeFly},
+		"walk with no walking speed": {0, 30, modeWalk},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := modeCave(t, tc.walk, tc.fly)
+			_, err := c.move(t, c.caio, "Toren", 7, 7, inMode(tc.mode))
+			wantCode(t, name, err, connect.CodeInvalidArgument)
+			_, err = modeOptions(t, c, tc.mode)
+			wantCode(t, "GetMoveOptions "+name, err, connect.CodeInvalidArgument)
+			if mustModeOptions(t, c, playv1.MoveMode_MOVE_MODE_UNSPECIFIED).GetModeChoice() {
+				t.Error("mode_choice = true, want false")
+			}
+		})
+	}
+}
+
+// Red: a jump lands, and is paid by the walking speed.
+func TestAJumpLandsAndIsPaidByTheWalkingSpeed(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 5, 30)
+	wantAir(t, c, true)
+	c.mustMove(t, c.caio, "Toren", 7, 7, jumpTo(longKind))
+	wantUsed(t, c, 50)
+	wantAir(t, c, false)
+	_, err := c.move(t, c.caio, "Toren", 8, 7, jumpTo(longKind))
+	wantBlockedBy(t, "a jump past the walking speed", err, reasonTooFar)
+}
+
+// Red: the undo of a walk puts the creature back in the air.
+func TestTheUndoOfAWalkPutsTheCreatureBackInTheAir(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	wantAir(t, c, false)
+	c.undoLast(t)
+	wantAir(t, c, true)
+}
+
+// Red: standing up on the ground costs half of the walking speed.
+func TestStandingUpOnTheGroundCostsHalfOfTheWalkingSpeed(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 60)
+	c.mustMove(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	conditioned("Toren", "condition:prone")(t, c)
+	if _, err := c.standUp(t, c.caio, c.get(t, c.master), "Toren"); err != nil {
+		t.Fatalf("StandUp() error = %v", err)
+	}
+	wantUsed(t, c, 200)
+}
+
+// Control: standing up in the air costs what it costs today, half of the fly
+// speed.
+func TestStandingUpInTheAirCostsHalfOfTheFlySpeed(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 60)
+	conditioned("Toren", "condition:prone")(t, c)
+	if _, err := c.standUp(t, c.caio, c.get(t, c.master), "Toren"); err != nil {
+		t.Fatalf("StandUp() error = %v", err)
+	}
+	wantUsed(t, c, 300)
+}
+
+// Red: the master's forced move changes where the creature is only when it says
+// the way.
+func TestTheMastersForcedMoveSetsTheWayOnlyWhenItSaysOne(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.master, "Toren", 7, 7)
+	wantAir(t, c, true)
+	c.mustMove(t, c.master, "Toren", 8, 7, inMode(modeWalk))
+	wantAir(t, c, false)
+	c.mustMove(t, c.master, "Toren", 9, 7)
+	wantAir(t, c, false)
+	c.mustMove(t, c.master, "Toren", 8, 7, inMode(modeFly))
+	wantAir(t, c, true)
+}
+
+// Red: in the air and crawling are read by the owner and the master; another
+// player gets neither.
+func TestAirborneAndCrawlingAreTheOwnersAndTheMasters(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	check := func(air, crawl bool) {
+		t.Helper()
+		for _, u := range []*user{c.master, c.caio} {
+			if got := c.who(t, u, "Toren"); got.GetAirborne() != air || got.GetCrawling() != crawl {
+				t.Errorf("airborne %v, crawling %v; want %v and %v", got.GetAirborne(), got.GetCrawling(), air, crawl)
+			}
+		}
+		if got := c.who(t, c.ana, "Toren"); got.GetAirborne() || got.GetCrawling() {
+			t.Errorf("another player reads airborne %v, crawling %v; want neither", got.GetAirborne(), got.GetCrawling())
+		}
+	}
+	check(true, false)
+	c.mustMove(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	conditioned("Toren", "condition:prone")(t, c)
+	check(false, true)
+}
