@@ -42,41 +42,47 @@ func (a *armed) strikeOffer(t *testing.T, u *user, e *playv1.Encounter, attacker
 }
 
 // offerStrikeTable is a combat on the Goblin's turn with an offer the master made by hand: Pipo, a halfling fighter of Caio's, may
-// attack the Goblin that leaves his reach. With protector the Goblin is shielded by Guarda, a fighter of its side with the Protection
-// style; without it the lore bard Bardo, of the Goblin's side, may cut Pipo's roll.
+// attack the Goblin that leaves his reach. The foe of the table may hold Pipo's attack with a reaction window: "Guarda", a fighter of
+// the Goblin's side with the Protection style, or "Bardo", a lore bard of its side who may cut the roll; "" is no foe.
 type offerStrikeTable struct {
 	*armed
 	e       *playv1.Encounter
 	offerID string
-	// reactor names the creature whose window answers the attack.
+	// reactor names the creature whose window answers the attack, "" for none.
 	reactor string
 }
 
-func newOfferStrikeTable(t *testing.T, protect bool) *offerStrikeTable {
+func newOfferStrikeTable(t *testing.T, foe string) *offerStrikeTable {
 	t.Helper()
 	fighter := &rulesv1.AbilityScores{Strength: 16, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 10}
 	var other *charactersv1.Character
-	table := &offerStrikeTable{reactor: "Bardo"}
+	table := &offerStrikeTable{reactor: foe}
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Pipo", "class:fighter", "race:halfling", 2, fighter, []string{battleaxe}, nil)
 		a.pens = a.ana.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, fighter, []string{battleaxe}, nil)
 		a.bri = a.bia.hero(t, a.campaignID, "Orla", "class:fighter", "race:human", 2, fighter, []string{battleaxe}, nil)
-		if protect {
-			table.reactor = "Guarda"
+		switch foe {
+		case "Guarda":
 			other = guardEnemy(t, a)
-			return
+		case "Bardo":
+			other = loreBardEnemy(t, a)
 		}
-		other = loreBardEnemy(t, a)
 	})
 	table.armed = a
-	e := a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: other.GetId()}, {CharacterId: a.goblin.GetId()}},
-		npcRolls: []int{1, 20}, // the Goblin goes first: the offer is made on the mover's turn
+	p := plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{20}, // the Goblin goes first: the offer is made on the mover's turn
 		players:  map[string]int32{"Pipo": 5, "Toren": 4, "Orla": 3},
-		reveal:   []string{table.reactor, "Goblin"},
-		at:       map[string][2]int32{"Goblin": {3, 3}, "Pipo": {4, 3}, "Toren": {10, 3}, "Orla": {8, 8}, table.reactor: {3, 4}},
-	})
-	table.e = a.passTo(t, e, "Goblin")
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Goblin": {3, 3}, "Pipo": {4, 3}, "Toren": {10, 3}, "Orla": {8, 8}},
+	}
+	if other != nil {
+		p.npcs = append([]*playv1.Participant{{CharacterId: other.GetId()}}, p.npcs...)
+		p.npcRolls = []int{1, 20}
+		p.reveal = append(p.reveal, foe)
+		p.at[foe] = [2]int32{3, 4}
+	}
+	table.e = a.passTo(t, a.start(t, p), "Goblin")
 	table.offerID = a.mustOffer(t, table.e, "Goblin", "Pipo").GetOpportunityOfferId()
 	return table
 }
@@ -201,18 +207,18 @@ func TestAHeldOpportunityAttackWhoseOfferEndsIsDroppedByTheLastAnswer(t *testing
 		}
 	}
 	cases := []struct {
-		name    string
-		protect bool
-		end     func(t *testing.T, table *offerStrikeTable)
+		name string
+		foe  string
+		end  func(t *testing.T, table *offerStrikeTable)
 	}{
-		{"Cutting Words, the mover is removed", false, remove},
-		{"Cutting Words, the mover falls to 0 hit points", false, toZero},
-		{"Protection, the mover falls to 0 hit points", true, toZero},
+		{"Cutting Words, the mover is removed", "Bardo", remove},
+		{"Cutting Words, the mover falls to 0 hit points", "Bardo", toZero},
+		{"Protection, the mover falls to 0 hit points", "Guarda", toZero},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			table := newOfferStrikeTable(t, tc.protect)
+			table := newOfferStrikeTable(t, tc.foe)
 			w := table.holdTheStrike(t)
 			tc.end(t, table)
 			table.sendTheAnswerTwice(t, w.GetId())
@@ -229,7 +235,7 @@ func TestAHeldOpportunityAttackWhoseOfferEndsIsDroppedByTheLastAnswer(t *testing
 // One offer is one attack: a second one while the first waits is refused, holds nothing, and the first lands.
 func TestASecondAttackOnAnOfferIsRefusedWhileTheFirstIsHeld(t *testing.T) {
 	t.Parallel()
-	table := newOfferStrikeTable(t, false)
+	table := newOfferStrikeTable(t, "Bardo")
 	w := table.holdTheStrike(t)
 
 	_, err := table.strikeOffer(t, table.caio, table.e, "Pipo", battleaxe, "Goblin", table.offerID, d20(15))
