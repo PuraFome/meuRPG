@@ -31,7 +31,7 @@ import {
   subclassPrepares,
   trim,
 } from './levelup-picks';
-import { choicesRequest } from './levelup-request';
+import { choicesRequest, requestSource } from './levelup-request';
 import { LevelUpSwap } from './levelup-swap';
 import type { LevelUpChoicesInit } from './levelup-client';
 
@@ -185,25 +185,7 @@ export class LevelUpDraft {
   readonly dirty = computed(() => anyPicked(this, this.startCard) || this.swap.started());
 
   private build(hp: Rolled | null): LevelUpChoicesInit {
-    return choicesRequest(
-      {
-        options: this.options,
-        abilityIncrease: this.abilityIncrease(),
-        featKey: this.taking() ? this.featKey() : '',
-        subclassKey: this.subclassKey(),
-        cantrips: this.cantrips(),
-        spells: this.spells(),
-        prepared: this.prepared(),
-        features: this.features(),
-        skills: this.skills(),
-        expertise: this.expertise(),
-        instrument: this.instrument(),
-        ...this.swap.request(),
-        lateDrafts: this.lateDrafts(),
-        newDrafts: this.newDrafts(),
-      },
-      hp,
-    );
+    return choicesRequest(requestSource(this), hp);
   }
 
   /** The choices to send. Incomplete is fine for a preview: the answer says what is missing. */

@@ -40,6 +40,50 @@ export interface RequestSource {
   readonly newDrafts: ChoiceDrafts;
 }
 
+/** The draft's picks as signals, the swap with the fields it adds. */
+export interface DraftPicks {
+  readonly options: LevelUpOptions;
+  readonly abilityIncrease: () => RequestSource['abilityIncrease'];
+  readonly taking: () => boolean;
+  readonly featKey: () => string;
+  readonly subclassKey: () => string;
+  readonly cantrips: () => ReadonlySet<string>;
+  readonly spells: () => ReadonlySet<string>;
+  readonly prepared: () => ReadonlySet<string>;
+  readonly features: () => ReadonlySet<string>;
+  readonly skills: () => ReadonlySet<string>;
+  readonly expertise: () => ReadonlySet<string>;
+  readonly instrument: () => string;
+  readonly swap: {
+    readonly request: () => Pick<
+      RequestSource,
+      'swapPick' | 'swapFeatureOptions' | 'swapInvocation' | 'swapSpell'
+    >;
+  };
+  readonly lateDrafts: () => ChoiceDrafts;
+  readonly newDrafts: () => ChoiceDrafts;
+}
+
+/** The draft's picks as plain values, ready to be written into the request. */
+export function requestSource(d: DraftPicks): RequestSource {
+  return {
+    options: d.options,
+    abilityIncrease: d.abilityIncrease(),
+    featKey: d.taking() ? d.featKey() : '',
+    subclassKey: d.subclassKey(),
+    cantrips: d.cantrips(),
+    spells: d.spells(),
+    prepared: d.prepared(),
+    features: d.features(),
+    skills: d.skills(),
+    expertise: d.expertise(),
+    instrument: d.instrument(),
+    ...d.swap.request(),
+    lateDrafts: d.lateDrafts(),
+    newDrafts: d.newDrafts(),
+  };
+}
+
 /** The hit points as the server takes them: the die that was rolled, or the average. */
 function hitPointsOf(hp: Rolled | null): LevelUpChoicesInit['hitPoints'] {
   if (!hp) {

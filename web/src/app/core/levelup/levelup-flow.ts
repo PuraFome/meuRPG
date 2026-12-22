@@ -94,6 +94,15 @@ export function proficiencyPick(o: LevelUpOptions, kind: LevelUpProficiencyKind)
   return o.proficiencyChoices.find((c) => c.kind === kind)?.count ?? 0;
 }
 
+/** Without the ability step, "Trocar uma escolha" (a swap of the class or of a table feature) is one more panel of
+ * "Escolhas". */
+function swapsHere(o: LevelUpOptions): boolean {
+  return (
+    !o.abilityScoreImprovement &&
+    (o.swapGroups.length > 0 || !!o.invocationSwap || !!o.knownSpellSwap)
+  );
+}
+
 /** The steps this level has: one with nothing to choose does not exist. Classe and Vida never go
  * ("Subir em qual classe?" always opens the flow). */
 export function stepsFor(o: LevelUpOptions, t: Totals, more: number): StepKey[] {
@@ -110,10 +119,7 @@ export function stepsFor(o: LevelUpOptions, t: Totals, more: number): StepKey[] 
     o.lateChoices.length > 0 ||
     o.newChoices.length > 0 ||
     proficiencyPick(o, LevelUpProficiencyKind.INSTRUMENT) > 0 ||
-    // Without the ability step, "Trocar uma escolha" (a swap of the class or of a table feature) is one more panel of
-    // this step.
-    (!o.abilityScoreImprovement &&
-      (o.swapGroups.length > 0 || !!o.invocationSwap || !!o.knownSpellSwap))
+    swapsHere(o)
   ) {
     steps.push('picks');
   }
