@@ -47,7 +47,7 @@ func (h *hostSpy) PublishCharacterEvent(_ context.Context, _, _, characterID, ev
 	h.events = append(h.events, event+":"+characterID)
 }
 
-func (*hostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time) (string, error) {
+func (*hostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time, sessiontell.Tell) (string, error) {
 	return "", nil
 }
 

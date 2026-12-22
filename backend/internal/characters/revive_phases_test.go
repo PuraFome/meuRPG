@@ -13,6 +13,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 )
 
 // ReviveCharacter, phase by phase: the order of its refusals (role, ID, key, the
@@ -30,7 +31,7 @@ type reviveHostSpy struct {
 	encounters []string // the combats PublishEncounterChanged was told about
 }
 
-func (h *reviveHostSpy) ReviveInCombat(_ context.Context, _ pgx.Tx, _, characterID, _ string, _ time.Time) (string, error) {
+func (h *reviveHostSpy) ReviveInCombat(_ context.Context, _ pgx.Tx, _, characterID, _ string, _ time.Time, _ sessiontell.Tell) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.revived = append(h.revived, characterID)

@@ -62,11 +62,8 @@ func (s *Service) CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, a
 		return "", err
 	}
 	// The offers, the questions and the windows the creatures that left take with them end here, as with any change of the combat.
-	if err := s.settleChange(ctx, c); err != nil {
+	if err := s.settleAndTell(ctx, c); err != nil {
 		return "", err
-	}
-	if c.hints != nil {
-		s.tellChange(c.hints, campaignID, c)
 	}
 	if len(leaving) > 0 {
 		if err := insertEvent(ctx, c, eventCombatantRemoved, &actorUserID, nil, actionEvent{Round: c.enc.Round, Reason: "creature_dismissed", Created: creatureIDsOf(leaving)}); err != nil {

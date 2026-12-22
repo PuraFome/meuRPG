@@ -375,7 +375,7 @@ type ReviewHost interface {
 	// still in its place in the order, and acting on its next turn. It writes the line of
 	// the combat's log ("O mestre reviveu <name>") and returns the combat's ID, empty when
 	// the character is in none (the caller then writes the line to the session).
-	ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time) (encounterID string, err error)
+	ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time, t sessiontell.Tell) (encounterID string, err error)
 	// ArmorWorn tells play that the character's sheet wears armor now, inside tx: the effects
 	// that need none (Mage Armor, SRD 5.1: "the spell ends if the target dons armor") end. What the
 	// streams are told goes through t, once the transaction committed.

@@ -177,7 +177,8 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	}
 	if run.touched != nil {
 		run.visionMap = conv.OrZero(run.touched.MapID)
-		if run.zonesEnded, err = s.followCorrectionInCombat(ctx, tx, h, q, session, call, run.touched, before, adjusted); err != nil {
+		change := vitalsChange{call.m.UserID, call.charText, call.msg.GetEndStates(), before, adjusted}
+		if run.zonesEnded, err = s.followVitalsInCombat(ctx, tx, h, q, session, change, run.touched); err != nil {
 			return err
 		}
 	}
@@ -334,33 +335,50 @@ func (s *Service) endConcentrationOfDownCharacter(ctx context.Context, c *combat
 	return s.endConcentrationAtZero(ctx, c, cs[i], "")
 }
 
-// followCorrectionInCombat is what a correction leaves in the combat the character is in: the
-// concentration a character at 0 hit points loses, the line of each state that ended (with the
-// master's reason for the ones he named and the incapacitated one for the rest), and then what
-// every change of a combat settles (the offers, the questions and the windows nobody can take
-// any more). enc becomes the row as it is left. It says whether a cloud went away (MR-036).
-func (s *Service) followCorrectionInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, call adjustCall, enc *playdb.Encounter, before, adjusted *playv1.CharacterVitals) (zonesEnded bool, err error) {
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: call.m.UserID, svc: s, master: true, hints: h})
+// vitalsChange is a change of a character's vitals made outside the combat's write: the master's correction, with the states he
+// named as ended, or a trap's damage.
+type vitalsChange struct {
+	actorUserID, characterID string
+	endStates                []string
+	before, after            *playv1.CharacterVitals
+}
+
+// followVitalsInCombat is what such a change leaves in the combat the character is in: the concentration a character at 0 hit
+// points loses, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
+// the rest), and then settleAndTell. enc becomes the row as it is left. It says whether a cloud went away (MR-036).
+func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, change vitalsChange, enc *playdb.Encounter) (zonesEnded bool, err error) {
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, svc: s, master: true, hints: h})
 	if err != nil {
 		return false, err
 	}
-	if err := s.endConcentrationOfDownCharacter(ctx, c, call.charText, adjusted); err != nil {
+	if err := s.endConcentrationOfDownCharacter(ctx, c, change.characterID, change.after); err != nil {
 		return false, err
 	}
-	if err := s.followEndedStates(ctx, c, call.charText, endedBetween(before, adjusted), func(key string) string {
-		if slices.Contains(call.msg.GetEndStates(), key) {
+	if err := s.followEndedStates(ctx, c, change.characterID, vitalsdiff.EndedBetween(change.before, change.after), func(key string) string {
+		if slices.Contains(change.endStates, key) {
 			return stateEndMaster
 		}
 		return stateEndIncapacitated
 	}); err != nil {
 		return false, err
 	}
-	if err := s.settleChange(ctx, c); err != nil {
+	if err := s.settleAndTell(ctx, c); err != nil {
 		return false, err
 	}
-	s.tellChange(h, call.m.CampaignID, c)
 	*enc = c.enc
-	return c.zonesMoved, nil // the fog is told after the commit (publishAdjusted)
+	return c.zonesMoved, nil // the fog is told after the commit
+}
+
+// settleAndTell is how a change of a combat made outside its write ends: what every change of a combat settles (the offers, the
+// questions and the windows nobody can take any more), and what the streams are told of it.
+func (s *Service) settleAndTell(ctx context.Context, c *combatTx) error {
+	if err := s.settleChange(ctx, c); err != nil {
+		return err
+	}
+	if c.hints != nil {
+		s.tellChange(c.hints, c.session.CampaignID, c)
+	}
+	return nil
 }
 
 // The payload of a character_vitals_adjusted event is package vitalsdiff's.

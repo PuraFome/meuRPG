@@ -341,7 +341,7 @@ func (g *gearHostSpy) take() string {
 
 func (*gearHostSpy) PublishCharacterEvent(context.Context, string, string, string, string) {}
 
-func (*gearHostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time) (string, error) {
+func (*gearHostSpy) ReviveInCombat(context.Context, pgx.Tx, string, string, string, time.Time, sessiontell.Tell) (string, error) {
 	return "", nil
 }
 
