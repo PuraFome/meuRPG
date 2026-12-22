@@ -12,6 +12,7 @@ import (
 
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -25,7 +26,7 @@ import (
 // combat that is not ended, inside tx, with a combatant_removed event, and ends
 // the sight of a player looking through one of them. It returns the combat's ID,
 // empty when none of them was in one and none was seen through.
-func (s *Service) CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, actorUserID string, creatureIDs []string, at time.Time) (string, error) {
+func (s *Service) CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, actorUserID string, creatureIDs []string, at time.Time, t sessiontell.Tell) (string, error) {
 	q := s.queries.WithTx(tx)
 	session, enc, found, err := openCombatOf(ctx, q, campaignID)
 	if err != nil || !found {
@@ -46,7 +47,7 @@ func (s *Service) CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, a
 	if len(leaving) == 0 && len(blind) == 0 {
 		return "", nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, svc: s})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, svc: s, hints: tellOf(t).h})
 	if err != nil {
 		return "", err
 	}

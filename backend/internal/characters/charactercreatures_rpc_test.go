@@ -17,6 +17,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
@@ -55,7 +56,7 @@ func (s *creatureHostSpy) take() []string {
 	return out
 }
 
-func (s *creatureHostSpy) CreaturesLeaving(_ context.Context, _ pgx.Tx, _, actorUserID string, creatureIDs []string, _ time.Time) (string, error) {
+func (s *creatureHostSpy) CreaturesLeaving(_ context.Context, _ pgx.Tx, _, actorUserID string, creatureIDs []string, _ time.Time, _ sessiontell.Tell) (string, error) {
 	s.record("leaving by %s: %s", actorUserID, strings.Join(creatureIDs, ","))
 	return s.encounter, s.fail
 }
