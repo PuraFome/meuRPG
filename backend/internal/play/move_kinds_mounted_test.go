@@ -45,8 +45,8 @@ func TestARiderOnAVisibleGroundedMountReadsAndPaysAsOnTheGround(t *testing.T) {
 				u = c.master
 			}
 			got := c.who(t, u, "Toren")
-			if got.GetAirborne() || !got.GetCrawling() || got.GetSpeedDft() != 300 || got.GetMovementLeftDft() != 300 || got.GetStandUpCostDft() != 150 {
-				t.Errorf("Toren = airborne %v, crawling %v, speed %d, left %d, stand up %d; want false, true, 300, 300 and 150",
+			if got.GetAirborne() || !got.GetCrawling() || got.GetSpeedDft() != 300 || got.GetMovementLeftDft() != 500 || got.GetStandUpCostDft() != 150 {
+				t.Errorf("Toren = airborne %v, crawling %v, speed %d, left %d, stand up %d; want false, true, 300, 500 (the most under any speed) and 150",
 					got.GetAirborne(), got.GetCrawling(), got.GetSpeedDft(), got.GetMovementLeftDft(), got.GetStandUpCostDft())
 			}
 			if _, err := c.standUp(t, u, c.get(t, c.master), "Toren"); err != nil {

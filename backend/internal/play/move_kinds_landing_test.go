@@ -291,7 +291,7 @@ func TestARiderThatFliesDismountsFromALandedMountOntoTheGround(t *testing.T) {
 	}
 	wantUsed(t, c, 150)
 	c.undoLast(t)
-	if !c.airOf(t, "Toren") {
+	if !c.riderRow(t, "Toren") { // read from the row: on the mount again, it reads as the mount
 		t.Error("the undo did not give back Toren's own airborne")
 	}
 }
@@ -349,7 +349,7 @@ func TestADismountFromAGroundedMountStandsOnTheGround(t *testing.T) {
 		t.Error("Toren got off a grounded mount into the air")
 	}
 	c.undoLast(t)
-	if !c.airOf(t, "Toren") {
+	if !c.riderRow(t, "Toren") { // read from the row: on the mount again, it reads as the mount
 		t.Error("the undo did not give back Toren's own airborne")
 	}
 }

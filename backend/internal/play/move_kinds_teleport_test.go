@@ -259,7 +259,7 @@ func TestMistyStepPutsAFlyingRiderOnTheGround(t *testing.T) {
 		t.Error("Pensantus teleported into the air")
 	}
 	c.undoLast(t)
-	if !c.airOf(t, "Pensantus") {
+	if !c.riderRow(t, "Pensantus") { // read from the row: on the mount again, it reads as the mount
 		t.Error("the undo did not give back Pensantus's own airborne")
 	}
 }
