@@ -272,7 +272,7 @@ func (x *deriver) grantAbility(g *GrantedSpell, e *Effect) {
 		}
 	}
 	g.Ability = ab
-	g.AttackBonus = x.prof + x.mods[ab]
+	g.AttackBonus = x.prof + x.mods[ab] + x.focusBonus // a spell focus counts for every spell attack
 	g.SaveDC = 8 + x.prof + x.mods[ab]
 }
 
