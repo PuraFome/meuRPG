@@ -76,13 +76,28 @@ func TestSlotsHoldUntilTheBodyIsClosed(t *testing.T) {
 	<-done
 
 	s := tr.Stats()
-	if s.Slots != 1 || s.PeakSlots != 1 || s.Waited != 1 || s.TotalWait <= 0 || s.MaxWait <= 0 || s.PeakStreams != 1 || s.AtLimit < 30*time.Millisecond {
+	if s.Slots != 1 || s.PeakSlots != 1 || s.Waited != 1 || s.TotalWait <= 0 || s.MaxWait <= 0 || s.PeakStreams != 1 {
 		t.Errorf("stats = %+v", s)
 	}
 	calls := tr.Calls()
 	if len(calls) != 2 || calls[0].Procedure != "S/M" || !calls[0].Stream || calls[0].RequestID != "abc" || calls[0].Outcome != "ok" {
 		t.Errorf("calls = %+v", calls)
 	}
+}
+
+func TestTheTimeAtTheLimitIsCounted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr := wire.NewTransport(fake{status: 200, header: http.Header{}}, 1)
+		for range 2 {
+			resp := send(t, tr, request(t, "/a.v1.S/M", "application/json"))
+			time.Sleep(time.Second)
+			_ = resp.Body.Close()
+			time.Sleep(time.Second)
+		}
+		if got := tr.Stats().AtLimit; got != 2*time.Second {
+			t.Errorf("all slots taken for %s", got)
+		}
+	})
 }
 
 func TestOutcomeOfARefusal(t *testing.T) {

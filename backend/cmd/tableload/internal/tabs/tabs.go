@@ -147,8 +147,10 @@ func New(cfg Config) *Tab {
 	if random == nil {
 		random = func() float64 { return midJitter }
 	}
-	return &Tab{page: cfg.Page, open: cfg.Open, random: random, isMaster: cfg.Master, familiar: map[string]string{},
-		delay: cfg.Delay, ready: make(chan struct{})}
+	return &Tab{
+		page: cfg.Page, open: cfg.Open, random: random, isMaster: cfg.Master, familiar: map[string]string{},
+		delay: cfg.Delay, ready: make(chan struct{}),
+	}
 }
 
 // Ready is closed when the tab's stream first says it is ready.
