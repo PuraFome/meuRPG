@@ -29,7 +29,7 @@ func creatureRiderOf(plan rules.ActionPlan) bool {
 	return plan.Attack != nil && ((plan.Save != nil && plan.Save.OnHit) || plan.HitCondition != nil)
 }
 
-// offerCreatureRider opens the offer of the rider an NPC's attack has once its damage landed. Only an
+// offerCreatureRider opens the offer of the rider a creature's attack has once its damage landed. Only an
 // attack's own damage offers one: the damage a rider or a cast opened (it has a cast) does not.
 func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) error {
 	if d.pending.CastID != nil || d.attacker == "" || d.key == "" {
@@ -43,7 +43,7 @@ func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target pl
 		return err
 	}
 	attacker, ok := combatantByID(cs, d.attacker)
-	if !ok || attacker.Kind != kindNPC || attacker.Side == target.Side {
+	if !ok || attacker.Side == target.Side {
 		return nil
 	}
 	plan, ok, err := s.planOfAttack(ctx, c, attacker, d.key, false)
