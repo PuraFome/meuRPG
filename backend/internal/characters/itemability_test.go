@@ -108,12 +108,28 @@ func TestAPackageKeepsTheItemsScore(t *testing.T) {
 	}
 }
 
+// abilityPlayers gives a player with no character yet at each call, for a player has one living
+// character in a campaign, with the master and the campaign.
+func abilityPlayers(t *testing.T) func() (master, player *user, campaign string) {
+	t.Helper()
+	var master *user
+	var players []*user
+	var campaign string
+	return func() (*user, *user, string) {
+		if len(players) == 0 {
+			_, master, players, campaign, _ = newAbilityTable(t)
+		}
+		player := players[0]
+		players = players[1:]
+		return master, player, campaign
+	}
+}
+
 // RN-24: with a method, the manual bonuses and what an item lifts a score above the own one are
 // held together to what the race and the improvements allow. A penalty and an item under the own
 // score give no points back. The master's save is free.
 func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 	t.Parallel()
-	_, master, players, campaign, _ := newAbilityTable(t)
 	const extra = charactersv1.AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES
 	// A gnome wizard 4 may place the 2 points of one improvement.
 	with := func(manual, item *rulesv1.AbilityScores) *charactersv1.CharacterSheet {
@@ -131,19 +147,22 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		manual, item *rulesv1.AbilityScores
 		refused      bool
 	}{
-		// Strength 15, Dexterity 14, Wisdom 10.
+		// Strength 15, Dexterity 14, Wisdom 10, and Intelligence 12 with the gnome's 2.
 		{"1 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 1}, &rulesv1.AbilityScores{Dexterity: 15}, false},
 		{"2 by hand", &rulesv1.AbilityScores{Strength: 2}, nil, false},
 		{"the same 2 moved to the item's place", nil, &rulesv1.AbilityScores{Strength: 17}, false},
 		{"the same 2 in both places", &rulesv1.AbilityScores{Strength: 1}, &rulesv1.AbilityScores{Strength: 17}, false},
+		{"the race's points are the character's own", nil, &rulesv1.AbilityScores{Intelligence: 16}, false},
 		{"2 by hand under an item of the same score", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Strength: 17}, false},
 		{"2 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Dexterity: 15}, true},
 		{"3 of an item", nil, &rulesv1.AbilityScores{Strength: 18}, true},
 		{"a manual penalty gives nothing back", &rulesv1.AbilityScores{Wisdom: -2}, &rulesv1.AbilityScores{Strength: 18}, true},
 		{"an item under the own score gives nothing back", &rulesv1.AbilityScores{Strength: 3}, &rulesv1.AbilityScores{Wisdom: 5}, true},
 	}
-	for i, tc := range cases {
-		c, err := players[i%len(players)].createWith(campaign, mStd, with(tc.manual, tc.item))
+	next := abilityPlayers(t)
+	for _, tc := range cases {
+		master, player, campaign := next()
+		c, err := player.createWith(campaign, mStd, with(tc.manual, tc.item))
 		if tc.refused {
 			if r := abilityRefusal(t, tc.name, err); r.GetReason() != extra {
 				t.Errorf("%s: refusal = %v, want EXTRA_BONUSES", tc.name, r)
@@ -156,7 +175,7 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		// The draft edit of the player is held too; the master's is free.
 		more := c.GetSheet()
 		setItemScores(t, more, &rulesv1.AbilityScores{Strength: 25})
-		_, err = players[i%len(players)].update(t, c, c.GetName(), more)
+		_, err = player.update(t, c, c.GetName(), more)
 		if r := abilityRefusal(t, "a draft edit with an item of 25", err); r.GetReason() != extra {
 			t.Errorf("a draft edit: refusal = %v, want EXTRA_BONUSES", r)
 		}

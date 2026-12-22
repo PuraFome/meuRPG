@@ -2,8 +2,8 @@ package rules
 
 import (
 	"errors"
-	"maps"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -57,13 +57,25 @@ func takeLevel(t *testing.T, c *Content, before Build, ch LevelUpChoices) (Build
 
 func wantStrength(t *testing.T, c *Content, b Build, own, item, score int) {
 	t.Helper()
-	s := abilityOf(Derive(b, c), STR)
+	d := Derive(b, c)
+	s := abilityOf(d, STR)
 	gotOwn, gotItem := ownAndItem(t, s)
 	if gotOwn != own || gotItem != item || s.Score != score {
 		t.Errorf("Strength = own %d, item %d, score %d; want %d, %d, %d", gotOwn, gotItem, s.Score, own, item, score)
 	}
 	if s.Bonus != score-s.Base || s.Modifier != modifier(score) {
 		t.Errorf("bonus %+d and modifier %+d over a base of %d, want them to explain %d", s.Bonus, s.Modifier, s.Base, score)
+	}
+	// Every other number of the sheet reads the total.
+	save, want := saveOf(d, STR), modifier(score)
+	if save.Proficient {
+		want += d.ProficiencyBonus
+	}
+	if save.Bonus != want {
+		t.Errorf("Strength save = %+d, want %+d of a score of %d", save.Bonus, want, score)
+	}
+	if d.CarryCapacityLb != 15*score {
+		t.Errorf("carrying capacity = %d, want 15 times %d", d.CarryCapacityLb, score)
 	}
 }
 
@@ -91,6 +103,19 @@ func TestAnItemsScoreDoesNotCountAgainstTheCeilingOfAnIncrease(t *testing.T) {
 			wantStrength(t, c, after, step.own, 19, step.score)
 			b = after
 		}
+	})
+	t.Run("own 15 with an item of 21", func(t *testing.T) {
+		t.Parallel()
+		after, err := takeLevel(t, c, withItem(t, itemFighter(15), 21), LevelUpChoices{AbilityIncrease: map[Ability]int{STR: 2}})
+		if err != nil {
+			t.Fatalf("+2 Strength on an own score of 15: %v", err)
+		}
+		wantStrength(t, c, after, 17, 21, 21)
+	})
+	t.Run("own 19 with an item of 21", func(t *testing.T) {
+		t.Parallel()
+		_, err := takeLevel(t, c, withItem(t, itemFighter(19), 21), LevelUpChoices{AbilityIncrease: map[Ability]int{STR: 2}})
+		wantRefusal(t, err, LevelUpReasonAbilityAbove20, "full.extra_ability_bonuses.strength")
 	})
 	// Guard: an own score of 19 takes +1 and no more.
 	t.Run("own 19 without an item", func(t *testing.T) {
@@ -142,6 +167,15 @@ func TestTheFeatOfferCapsAnAbilityByItsOwnScore(t *testing.T) {
 			t.Errorf("raising Strength with an own score of 16: %v", err)
 		}
 	})
+	t.Run("the own score is 20 under an item of 21", func(t *testing.T) {
+		t.Parallel()
+		b := withItem(t, itemFighter(20), 21)
+		if !capped(b) {
+			t.Error("Strength is not capped with an own score of 20")
+		}
+		_, err := takeLevel(t, c, b, raise)
+		wantRefusal(t, err, LevelUpReasonAbilityAbove20, "full.extra_ability_bonuses.strength")
+	})
 	// Guard.
 	t.Run("the own score is 20", func(t *testing.T) {
 		t.Parallel()
@@ -156,7 +190,14 @@ func TestTheFeatOfferCapsAnAbilityByItsOwnScore(t *testing.T) {
 func TestALevelUpCannotChangeTheItemsScore(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	for name, score := range map[string]int{"raised": 21, "lowered": 17, "removed": 0} {
+	for name, tc := range map[string]struct {
+		ability Ability
+		field   string
+		score   int
+	}{
+		"raised": {STR, "strength", 21}, "lowered": {STR, "strength", 17}, "removed": {STR, "strength", 0},
+		"put on another ability": {DEX, "dexterity", 19},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			before := withItem(t, itemFighter(15), 19)
@@ -164,10 +205,11 @@ func TestALevelUpCannotChangeTheItemsScore(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the level that does not touch the item: %v", err)
 			}
-			changed := maps.Clone(itemScores(t, after))
-			changed[STR] = score
-			setItemScores(t, &after, changed)
-			wantRefusal(t, CheckLevelUp(before, after, c), LevelUpReasonLocked, "full.item_ability_scores.strength")
+			itemScores(t, after)[tc.ability] = tc.score
+			if got := itemScores(t, before); len(got) != 1 || got[STR] != 19 {
+				t.Fatalf("writing the item of the new sheet changed the old one's: %v", got)
+			}
+			wantRefusal(t, CheckLevelUp(before, after, c), LevelUpReasonLocked, "full.item_ability_scores."+tc.field)
 		})
 	}
 }
@@ -280,16 +322,30 @@ func TestAnItemsScoreDoesNotAnswerARacesOpenBonuses(t *testing.T) {
 	asks := func(b Build) bool {
 		return slices.ContainsFunc(Derive(b, c).Issues, func(i Issue) bool { return i.Code == IssueRaceBonus })
 	}
+	open := func(b Build) int {
+		n := 0
+		for _, g := range c.Choices(b).Groups {
+			for _, ch := range g.Choices {
+				if strings.HasPrefix(ch.Key, race.Key+textSeparator+"bonus") {
+					n += ch.Missing()
+				}
+			}
+		}
+		return n
+	}
 	placed := map[Ability]int{STR: 2, DEX: 1}
 	// Guard: the manual bonuses answer them.
 	manual := b
 	manual.ExtraAbilityBonuses = placed
-	if asks(manual) {
+	if asks(manual) || open(manual) != 0 {
 		t.Error("with the bonuses placed by hand the sheet still asks for them")
 	}
 	setItemScores(t, &b, map[Ability]int{STR: b.BaseScores[STR] + 2, DEX: b.BaseScores[DEX] + 1})
 	if !asks(b) {
 		t.Error("with the same scores in the item's place the sheet does not ask for the race's bonuses")
+	}
+	if open(b) == 0 {
+		t.Error("with the same scores in the item's place the race's picks are answered")
 	}
 }
 
