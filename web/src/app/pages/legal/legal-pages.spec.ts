@@ -68,7 +68,7 @@ describe('Terms', () => {
 });
 
 describe('Privacy', () => {
-  commonChecks(Privacy, 'Política de privacidade', '24/10/2026');
+  commonChecks(Privacy, 'Política de privacidade', '22/12/2026');
 
   it('has the fourteen sections of the LGPD notice', () => {
     const { el } = render(Privacy);
