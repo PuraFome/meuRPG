@@ -19,17 +19,6 @@ import (
 // the generated Delete* queries are called nowhere else, and no path may rely on the foreign key's cascade (combatants and
 // encounters delete their holds by it), so a path that deletes a combatant calls forgetHoldsOf first (archtest).
 
-// favorGiveBackIf gives the Inspiration back when it was spent on a held roll that is dropped before it was answered: no roll event
-// exists for that spend, so nothing else would put it back. A hold that was answered, or that spent nothing, gives nothing. The refund
-// prompt that spend opened (promptID, which the hold remembers: nil when the spend opened none) closes as kept: the Inspiration is back, so
-// there is nothing left to give.
-func favorGiveBackIf(ctx context.Context, q *playdb.Queries, unsettled bool, campaignID, characterID string, promptID *string) error {
-	if !unsettled || characterID == "" {
-		return nil
-	}
-	return favorBackOfRoll(ctx, q, campaignID, characterID, deref(promptID))
-}
-
 // favorBackOfRoll gives the Inspiration a roll spent back when the roll is gone (its undo, a held roll forgotten) and closes as kept
 // the refund prompt of that spend. When the master already answered that prompt "Devolver", the Inspiration was given back once: it is not
 // given again (the character may have passed it away or spent it since), and the prompt keeps its answer. promptID is the prompt the spend
@@ -78,16 +67,31 @@ func refundSpentFavor(ctx context.Context, q *playdb.Queries, campaignID, charac
 	return nil
 }
 
+// dropped is what follows every delete of a held roll. The Inspiration spent on a roll dropped before it was answered goes back, since no
+// roll event exists for that spend, and the refund prompt it opened closes as kept. The master and the roll's readers are told, through
+// the change's transaction, that the questions changed; a change with no hints has nothing to tell them through.
+func dropped(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow) error {
+	if r.UnsettledFavor && r.CharacterID != "" {
+		if err := favorBackOfRoll(ctx, env.q, r.CampaignID, r.CharacterID, deref(r.FavorPromptID)); err != nil {
+			return err
+		}
+	}
+	if env.h == nil {
+		return nil
+	}
+	return env.heldRowChanged(ctx, heldRoll{CampaignID: r.CampaignID, CharacterID: r.CharacterID, UserID: r.UserID, CombatantID: deref(r.CombatantID), EncounterID: deref(r.EncounterID)})
+}
+
 // forgetHoldsOf drops every held roll of an owner (a combatant, or a character outside a combat), giving back the Inspiration the
 // unanswered ones spent. The owner's query also drops the character's holds outside any combat (combatant_id IS NULL) when its combatant
 // leaves or the combat ends: those are refunded the same way.
-func forgetHoldsOf(ctx context.Context, q *playdb.Queries, owner holdOwner) error {
-	rows, err := q.DeleteInspirationHoldsOf(ctx, playdb.DeleteInspirationHoldsOfParams(owner))
+func forgetHoldsOf(ctx context.Context, env gateEnv, owner holdOwner) error {
+	rows, err := env.q.DeleteInspirationHoldsOf(ctx, playdb.DeleteInspirationHoldsOfParams(owner))
 	if err != nil {
 		return fmt.Errorf("delete the held rolls: %w", err)
 	}
 	for _, r := range rows {
-		if err := favorGiveBackIf(ctx, q, r.UnsettledFavor, r.CampaignID, r.CharacterID, r.FavorPromptID); err != nil {
+		if err := dropped(ctx, env, playdb.DeleteInspirationHoldRow(r)); err != nil {
 			return err
 		}
 	}
@@ -96,27 +100,27 @@ func forgetHoldsOf(ctx context.Context, q *playdb.Queries, owner holdOwner) erro
 
 // deleteCombatant is the one function that deletes a combatant's row (archtest keeps the generated DeleteCombatant here). The foreign key
 // would delete the combatant's held rolls and the Inspiration they spent with them, so they are forgotten first, with their refund.
-func deleteCombatant(ctx context.Context, q *playdb.Queries, who playdb.Combatant) error {
-	if err := forgetHoldsOf(ctx, q, holdOwnerOfCombatant(who)); err != nil {
+func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
-	if err := forgetHoldsOfOffersMade(ctx, q, who.EncounterID, "", who.ID); err != nil {
+	if err := forgetHoldsOfOffersMade(ctx, combatGate(c), who.EncounterID, "", who.ID); err != nil {
 		return err
 	}
-	if err := q.DeleteCombatant(ctx, who.ID); err != nil {
+	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}
 	return nil
 }
 
 // forgetHold drops one held roll (the gate's: a question gone stale), giving back the Inspiration it spent when it was not answered.
-func forgetHold(ctx context.Context, q *playdb.Queries, id string) error {
-	rows, err := q.DeleteInspirationHold(ctx, id)
+func forgetHold(ctx context.Context, env gateEnv, id string) error {
+	rows, err := env.q.DeleteInspirationHold(ctx, id)
 	if err != nil {
 		return fmt.Errorf("delete the held roll: %w", err)
 	}
 	for _, r := range rows {
-		if err := favorGiveBackIf(ctx, q, r.UnsettledFavor, r.CampaignID, r.CharacterID, r.FavorPromptID); err != nil {
+		if err := dropped(ctx, env, r); err != nil {
 			return err
 		}
 	}
@@ -126,15 +130,15 @@ func forgetHold(ctx context.Context, q *playdb.Queries, id string) error {
 // forgetHoldsOfWindow drops the question kept for a window that closed (heldmsg.ForgetsOn), giving back the Inspiration it spent
 // when it was not answered. A hold has no column that names its window: the request it stores does (heldmsg.Names), and a reactor can
 // have two windows of one kind open, so only the holds whose request names this window go.
-func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID string, w playdb.ReactionWindow) error {
-	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
+func forgetHoldsOfWindow(ctx context.Context, env gateEnv, encounterID string, w playdb.ReactionWindow) error {
+	holds, err := env.q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
 	if err != nil {
 		return fmt.Errorf("list the held rolls: %w", err)
 	}
 	closing := heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: windowTriggerOf(w).Contest}
 	for _, h := range holds {
 		if heldmsg.Names(h.Kind, h.Request, closing) {
-			if err := forgetHold(ctx, q, h.ID); err != nil {
+			if err := forgetHold(ctx, env, h.ID); err != nil {
 				return err
 			}
 		}
@@ -144,14 +148,14 @@ func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID str
 
 // forgetHoldsOfOffer drops the question kept for the attack of opportunity offers that are over with no attack (nobody can answer
 // them, their move is undone or their mover left), giving back the Inspiration it spent.
-func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID string, offerIDs ...string) error {
-	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
+func forgetHoldsOfOffer(ctx context.Context, env gateEnv, encounterID string, offerIDs ...string) error {
+	holds, err := env.q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
 	if err != nil {
 		return fmt.Errorf("list the held rolls: %w", err)
 	}
 	for _, h := range holds {
 		if heldKind(h.Kind) == heldWeaponAttack && heldmsg.OnAnyOffer(h.Request, offerIDs) {
-			if err := forgetHold(ctx, q, h.ID); err != nil {
+			if err := forgetHold(ctx, env, h.ID); err != nil {
 				return err
 			}
 		}
@@ -161,8 +165,8 @@ func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID stri
 
 // forgetHoldsOfOffersMade drops the questions of the attacks on the pending offers of a move (moveID) or of a mover (moverID), before
 // the undo of the move or the mover's leaving the combat takes the offers away. The id that is not asked is empty.
-func forgetHoldsOfOffersMade(ctx context.Context, q *playdb.Queries, encounterID, moveID, moverID string) error {
-	pending, err := q.ListPendingOpportunityOffers(ctx, encounterID)
+func forgetHoldsOfOffersMade(ctx context.Context, env gateEnv, encounterID, moveID, moverID string) error {
+	pending, err := env.q.ListPendingOpportunityOffers(ctx, encounterID)
 	if err != nil {
 		return fmt.Errorf("list the opportunity offers: %w", err)
 	}
@@ -172,7 +176,7 @@ func forgetHoldsOfOffersMade(ctx context.Context, q *playdb.Queries, encounterID
 			offers = append(offers, o.ID)
 		}
 	}
-	return forgetHoldsOfOffer(ctx, q, encounterID, offers...)
+	return forgetHoldsOfOffer(ctx, env, encounterID, offers...)
 }
 
 // forgetStaleHoldsOf drops the held rolls of a roller that went stale (heldRoll.stale), giving back what the unanswered ones spent. The
@@ -199,13 +203,13 @@ func (s *Service) forgetStaleHoldsOf(ctx context.Context, env gateEnv, r heldRol
 
 // forgetOrphanHolds drops the held rolls of the campaign that wait for a Bardic Inspiration die that ran out, giving back the
 // Inspiration they spent.
-func forgetOrphanHolds(ctx context.Context, q *playdb.Queries, campaignID string) error {
-	rows, err := q.DeleteOrphanInspirationHolds(ctx, campaignID)
+func forgetOrphanHolds(ctx context.Context, env gateEnv, campaignID string) error {
+	rows, err := env.q.DeleteOrphanInspirationHolds(ctx, campaignID)
 	if err != nil {
 		return fmt.Errorf("forget the rolls that waited for a die that ran out: %w", err)
 	}
 	for _, r := range rows {
-		if err := favorGiveBackIf(ctx, q, r.UnsettledFavor, r.CampaignID, r.CharacterID, r.FavorPromptID); err != nil {
+		if err := dropped(ctx, env, playdb.DeleteInspirationHoldRow(r)); err != nil {
 			return err
 		}
 	}

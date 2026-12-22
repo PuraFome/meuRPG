@@ -235,7 +235,7 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
 		}
-		if err := forgetHoldsOfOffer(ctx, c.q, c.enc.ID, o.ID); err != nil {
+		if err := forgetHoldsOfOffer(ctx, combatGate(c), c.enc.ID, o.ID); err != nil {
 			return err
 		}
 	}

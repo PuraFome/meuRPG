@@ -42,8 +42,8 @@ type hints struct {
 	events  []told
 	afters  []func(ctx context.Context, say func(campaignID string, ev live.Event))
 	touched bool
-	// heldTold says the attempt already told HeldRollsChanged (heldRowChanged): one hint says it, however many rows changed.
-	heldTold bool
+	// heldTold are those the attempt already told HeldRollsChanged, "" for the master: each is told once, however many rows changed.
+	heldTold []string
 	// replayed says the attempt found its write already made (a key used before): see replay.
 	replayed bool
 	// seq is the session's hint_seq as this transaction left it: set by Service.tx after it bumped the number, 0 while it did not.
@@ -53,13 +53,13 @@ type hints struct {
 
 // hintMark is what hints held at one moment: how many events and steps, and the flags.
 type hintMark struct {
-	events, afters              int
-	touched, heldTold, replayed bool
+	events, afters, heldTold int
+	touched, replayed        bool
 }
 
 // mark keeps what the hints hold now, for rewind.
 func (h *hints) mark() hintMark {
-	return hintMark{events: len(h.events), afters: len(h.afters), touched: h.touched, heldTold: h.heldTold, replayed: h.replayed}
+	return hintMark{events: len(h.events), afters: len(h.afters), touched: h.touched, heldTold: len(h.heldTold), replayed: h.replayed}
 }
 
 // rewind forgets what was told since m, as a rolled-back savepoint forgets its writes: the streams must not hear of them.
@@ -67,7 +67,7 @@ func (h *hints) rewind(m hintMark) {
 	clear(h.events[m.events:])
 	clear(h.afters[m.afters:])
 	h.events, h.afters = h.events[:m.events], h.afters[:m.afters]
-	h.touched, h.heldTold, h.replayed = m.touched, m.heldTold, m.replayed
+	h.touched, h.heldTold, h.replayed = m.touched, h.heldTold[:m.heldTold], m.replayed
 }
 
 // told is one collected event and the campaign whose streams receive it.

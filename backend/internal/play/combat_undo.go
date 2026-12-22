@@ -904,7 +904,7 @@ func forgetHoldsOfPending(ctx context.Context, c *combatTx, pending string) erro
 		if windowTriggerOf(w).Pending != pending { // the raw close below matches the trigger's pending, as these windows are about it
 			continue
 		}
-		if err := forgetHoldsOfWindow(ctx, c.q, c.enc.ID, w); err != nil {
+		if err := forgetHoldsOfWindow(ctx, combatGate(c), c.enc.ID, w); err != nil {
 			return fmt.Errorf("forget the question kept for a window of a damage taken back: %w", err)
 		}
 	}

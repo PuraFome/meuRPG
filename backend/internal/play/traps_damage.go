@@ -296,7 +296,7 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	if st.row.Status != "rolled" {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_RESOLVED, "the damage was applied or discarded already")
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &st.row.CharacterID, actorUserID: st.m.UserID})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &st.row.CharacterID, actorUserID: st.m.UserID, hints: h})
 	if err != nil {
 		return err
 	}

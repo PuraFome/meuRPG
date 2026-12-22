@@ -242,7 +242,7 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 		return w, fmt.Errorf("close a reaction window: %w", err)
 	}
 	if forget, _ := heldmsg.ForgetsOn(status); forget {
-		if err := forgetHoldsOfWindow(ctx, c.q, c.enc.ID, w); err != nil {
+		if err := forgetHoldsOfWindow(ctx, combatGate(c), c.enc.ID, w); err != nil {
 			return w, fmt.Errorf("forget the question kept for a closed window: %w", err)
 		}
 	}

@@ -486,7 +486,7 @@ func (s *Service) dieToCombat(ctx context.Context, c *combatTx, all, added []pla
 // carryDieIn moves the die of one character onto its combatant, when it holds one. The questions of the character's rolls end first,
 // die or no die: the combat asks new rolls of it (a Lucky question waits for no die).
 func (s *Service) carryDieIn(ctx context.Context, c *combatTx, all []playdb.Combatant, a playdb.Combatant) error {
-	if err := forgetHoldsOf(ctx, c.q, holdOwnerOfCombatant(a)); err != nil {
+	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(a)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
 	row, err := c.q.GetCharacterInspiration(ctx, playdb.GetCharacterInspirationParams{CharacterID: a.CharacterID, CampaignID: c.session.CampaignID})
@@ -543,7 +543,7 @@ func (s *Service) leaveWithDie(ctx context.Context, c *combatTx, cs []playdb.Com
 		}
 	}
 	// The rolls held in the combat have nothing to settle once it is over (or the character is out of it).
-	if err := forgetHoldsOf(ctx, c.q, holdOwnerOfCombatant(a)); err != nil {
+	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(a)); err != nil {
 		return fmt.Errorf("forget the rolls held in the combat: %w", err)
 	}
 	return nil
@@ -577,7 +577,7 @@ func (s *Service) dieAdvance(ctx context.Context, c *combatTx, seconds int32) er
 	if err := c.q.DeleteExpiredCharacterInspiration(ctx, playdb.DeleteExpiredCharacterInspirationParams{CampaignID: c.session.CampaignID, Column2: seconds}); err != nil {
 		return fmt.Errorf("end the dice whose time ran out: %w", err)
 	}
-	if err := forgetOrphanHolds(ctx, c.q, c.session.CampaignID); err != nil {
+	if err := forgetOrphanHolds(ctx, combatGate(c), c.session.CampaignID); err != nil {
 		return err
 	}
 	if err := c.q.AdvanceCharacterInspiration(ctx, playdb.AdvanceCharacterInspirationParams{CampaignID: c.session.CampaignID, Column2: seconds}); err != nil {

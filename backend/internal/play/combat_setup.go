@@ -643,7 +643,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := c.ownerGone(ctx, target.ID); err != nil {
 		return nil, err
 	}
-	if err := deleteCombatant(ctx, c.q, target); err != nil {
+	if err := deleteCombatant(ctx, c, target); err != nil {
 		return nil, err
 	}
 	rest := slices.DeleteFunc(slices.Clone(cs), func(o playdb.Combatant) bool { return o.ID == target.ID })
