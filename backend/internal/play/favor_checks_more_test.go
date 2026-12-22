@@ -234,13 +234,13 @@ func TestFavorGoesBackWhenTheHeldRollIsForgotten(t *testing.T) {
 			id := e.who.GetId()
 			owner.CharacterID = &id
 		}
-		if err := forgetHoldsOf(t.Context(), playdb.New(e.h.pool), owner); err != nil {
+		if err := forgetHoldsOf(t.Context(), gateEnv{q: playdb.New(e.h.pool)}, owner); err != nil {
 			t.Fatalf("forgetHoldsOf() error = %v", err)
 		}
 		if !e.favorHolds(t) {
 			t.Error("the held roll was forgotten and the Inspiration it spent did not come back")
 		}
-		if err := forgetHoldsOf(t.Context(), playdb.New(e.h.pool), owner); err != nil || !e.favorHolds(t) {
+		if err := forgetHoldsOf(t.Context(), gateEnv{q: playdb.New(e.h.pool)}, owner); err != nil || !e.favorHolds(t) {
 			t.Errorf("forgetting nothing = %v (Inspiration there %v), want nothing changed", err, e.favorHolds(t))
 		}
 	})

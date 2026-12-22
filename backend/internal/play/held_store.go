@@ -147,9 +147,8 @@ type holdRef struct {
 	Campaign, Encounter, ID string
 }
 
-// heldStores is the store of the held rolls.
-// env is the gate's environment when the stores are made by it (gateEnv.stores): what they write is told through it. The zero env (a
-// read, or a write outside the gate) tells nothing.
+// heldStores is the store of the held rolls. env is the gate's environment when the stores are made by it (gateEnv.stores): what
+// they write is told through it. The zero env is for reads: it cannot forget a roll.
 type heldStores struct {
 	st  inspirationHoldStore
 	env gateEnv
@@ -205,10 +204,10 @@ func (hs heldStores) answer(ctx context.Context, h heldRoll, key string) error {
 }
 
 func (hs heldStores) forget(ctx context.Context, h heldRoll) error {
-	if err := hs.st.forget(ctx, h); err != nil {
-		return err
+	if hs.env.h == nil {
+		return errHeldWithoutHints // nothing is deleted: the caller's change rolls back
 	}
-	return hs.env.heldRowChanged(ctx, h)
+	return forgetHold(ctx, hs.env, h.ID)
 }
 
 // asked is the end of every write that keeps a question waiting (the hold's first insert, a question that follows an answer): the
@@ -353,10 +352,6 @@ func (st inspirationHoldStore) answerLucky(ctx context.Context, _, after heldRol
 
 func (st inspirationHoldStore) answer(ctx context.Context, h heldRoll, key string) error {
 	return st.q.AnswerInspirationHold(ctx, playdb.AnswerInspirationHoldParams{ID: h.ID, AnswerKey: &key}) //nolint:wrapcheck // the gate wraps it
-}
-
-func (st inspirationHoldStore) forget(ctx context.Context, h heldRoll) error {
-	return forgetHold(ctx, st.q, h.ID)
 }
 
 // asked moves the combat's revision for the question of any roll held in a combat: the master and the roller's player

@@ -2,8 +2,10 @@ import {
   type Combatant,
   CombatantKind,
   type Encounter,
+  HeldRollKind,
   JumpKind,
   type OpportunityOffer,
+  ReactionRollKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type Attack, AttackKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -12,6 +14,7 @@ import { article } from './combat-log';
 import { attackName, attackTitle, damageText } from './combat-options';
 import { listNames } from './joint-turn';
 import { ofThe } from './move-plan';
+import { isOpen } from './reactions';
 
 /**
  * Opportunity attacks on screen (MR-034, RN-21, E9-13): what the server's
@@ -52,6 +55,22 @@ function combatant(e: Encounter, id: string): Combatant | undefined {
 export function reactorIsMasters(e: Encounter, offer: OpportunityOffer): boolean {
   const reactor = combatant(e, offer.reactorId);
   return !reactor || reactor.kind === CombatantKind.NPC;
+}
+
+/** Whether the offer's attack was rolled and waits, on the reactor's own question or on a window of its roll:
+ * the server refuses to pass such an offer, so no clock may count down on it. */
+export function attackWaits(e: Encounter, offer: OpportunityOffer): boolean {
+  const held = combatant(e, offer.reactorId)?.heldRollOffer;
+  if (held?.kind === HeldRollKind.WEAPON_ATTACK && held.targetId === offer.moverId) {
+    return true;
+  }
+  return e.reactionWindows.some(
+    (w) =>
+      isOpen(w) &&
+      w.trigger?.actorId === offer.reactorId &&
+      w.trigger.targetId === offer.moverId &&
+      w.trigger.rollKind === ReactionRollKind.ATTACK,
+  );
 }
 
 /** What the waiting mover reads: the title (a live region) and the line under it.

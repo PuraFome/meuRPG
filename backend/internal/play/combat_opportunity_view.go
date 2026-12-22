@@ -9,6 +9,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -74,7 +75,7 @@ func (s *Service) reactorMeleeAttacks(ctx context.Context, campaignID string, re
 	}
 	var out []*playv1.OpportunityAttack
 	for _, a := range sheet.Attacks {
-		if meleeAttack(a) {
+		if reach.Opportunity(a) {
 			out = append(out, &playv1.OpportunityAttack{Key: a.Key, NamePt: a.Name})
 		}
 	}

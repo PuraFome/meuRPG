@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -253,7 +254,7 @@ func (ae answering) rerolled(ctx context.Context, h heldRoll) (heldRoll, error) 
 	faces := slices.Clone(h.Faces)
 	from := clamp32(faces[index], 1, d20Sides)
 	faces[index] = face
-	roll := d20Roll{Faces: faces, Index: countedAfter(h.Faces, h.Counted, faces, ae.spec.Mode)}
+	roll := d20Roll{Faces: faces, Index: advantage.CountedAfter(h.Faces, h.Counted, faces, ae.spec.Mode)}
 	roll = floorD20(roll, ae.spec.Modifier, ae.spec.Floor)
 	h.Faces, h.Counted, h.Total, h.CountedBy, h.Physical = faces, roll.Index, roll.Total, roll.CountedBy, false
 	h.RerollFrom, h.RerollTo = new(from), new(clamp32(face, 1, d20Sides))

@@ -298,17 +298,6 @@ func (s *Service) endCombatStates(ctx context.Context, c *combatTx, cs []playdb.
 	return nil
 }
 
-// endedBetween are the states the vitals had before and no longer have after.
-func endedBetween(before, after *playv1.CharacterVitals) []*playv1.ActiveState {
-	var out []*playv1.ActiveState
-	for _, st := range before.GetActiveStates() {
-		if !slices.ContainsFunc(after.GetActiveStates(), func(a *playv1.ActiveState) bool { return a.GetKey() == st.GetKey() }) {
-			out = append(out, st)
-		}
-	}
-	return out
-}
-
 // followEndedStates is what a change of the vitals that ended states leaves in the combat
 // of the character (the hit points at 0, the master's correction): its combatant takes the
 // numbers of the states it still has (a speed bonus ends with its state), and each state

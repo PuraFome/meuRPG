@@ -13,18 +13,18 @@ func TestHintsRewindForgetsWhatWasToldAfterTheMark(t *testing.T) {
 	var h hints
 	h.tell("c1", live.Event{})
 	h.after(func(context.Context, func(string, live.Event)) {})
-	h.heldTold = true
+	h.heldTold = []string{""}
 	m := h.mark()
 	h.tell("c2", live.Event{})
 	h.after(func(context.Context, func(string, live.Event)) {})
 	h.touch()
-	h.heldTold = false
+	h.heldTold = append(h.heldTold, "u1")
 	h.replayed = true
 	h.rewind(m)
 	if len(h.events) != 1 || h.events[0].campaignID != "c1" || len(h.afters) != 1 {
 		t.Errorf("after the rewind: %d events (%v), %d afters; want the first event and the first step only", len(h.events), h.events, len(h.afters))
 	}
-	if h.touched || !h.heldTold || h.replayed {
-		t.Errorf("after the rewind: touched %v, heldTold %v, replayed %v; want false, true, false", h.touched, h.heldTold, h.replayed)
+	if h.touched || len(h.heldTold) != 1 || h.replayed {
+		t.Errorf("after the rewind: touched %v, heldTold %q, replayed %v; want false, the master alone, false", h.touched, h.heldTold, h.replayed)
 	}
 }

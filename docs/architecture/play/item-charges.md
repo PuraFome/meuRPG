@@ -124,7 +124,7 @@ In a combat (`consumables_combat.go`) the use follows the combat's rules, with t
 - A potion is an item of the SRD category `potion` (`rules.Content.IsPotion`), except the SRD's oils, which `rules` names by key in one place (`oils`): applying an oil takes a minute or ten, so it is no action.
 - An oil, a scroll and any other consumable is spent and logged as text on any turn with no gate, and the master judges the time of an oil.
 - The heal is `healCombatant`, so temporary hit points, the dying state and the death saves follow the combat's rules, and a creature at 0 hit points gets up.
-- Out of a combat the heal is `healCharacter`, and both write the request of `healRequest`, so a druid in a beast form heals the beast first.
+- Out of a combat the heal is `healCharacter`, and both write the request of `vitalsdiff.HealRequest`, so a druid in a beast form heals the beast first.
 - A resistance is a lasting effect of the receiver's combatant (`addEffects`, source kind `item`, owner audience) that lasts `rules.PotionResistanceRounds` rounds from the receiver's turn, and a second potion of the same kind ends the first.
 - A resistance for a receiver that fights in a combat in setup is put on its combatant, never on the character, whoever uses the potion.
 - The effect's card reads "Do item" and the potion's name (`EFFECT_SOURCE_KIND_ITEM`), not "Do mestre".

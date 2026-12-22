@@ -216,43 +216,11 @@ type contestRoll struct {
 	Stroke *strokeUse `json:"stroke,omitempty"`
 }
 
-func checkModeKey(m combat.CheckMode) string {
-	switch m {
-	case combat.CheckAdvantage:
-		return "advantage"
-	case combat.CheckDisadvantage:
-		return "disadvantage"
-	case combat.CheckNormal:
-	}
-	return ""
-}
-
-func checkModeProto(m combat.CheckMode) playv1.RollModeKind {
-	switch m {
-	case combat.CheckAdvantage:
-		return playv1.RollModeKind_ROLL_MODE_KIND_ADVANTAGE
-	case combat.CheckDisadvantage:
-		return playv1.RollModeKind_ROLL_MODE_KIND_DISADVANTAGE
-	case combat.CheckNormal:
-	}
-	return playv1.RollModeKind_ROLL_MODE_KIND_NORMAL
-}
-
-func checkModeOfKey(key string) combat.CheckMode {
-	switch key {
-	case "advantage":
-		return combat.CheckAdvantage
-	case "disadvantage":
-		return combat.CheckDisadvantage
-	}
-	return combat.CheckNormal
-}
-
 // proto is the roll as a view reads it, with the skill's enum for a contest roll.
 func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 	out := &playv1.CheckRoll{
 		Skill: skillEnum(r.Skill), SkillKey: r.Skill, Faces: slices.Clone(r.Faces), Modifier: r.Modifier, Total: r.Total, Physical: r.Physical,
-		Mode: checkModeProto(checkModeOfKey(r.Mode)), Notes: notesProto(r.Notes, master), BonusKnown: !r.Unknown, RolledByMaster: r.ByMaster,
+		Mode: advantage.CheckProto(advantage.CheckOfKey(r.Mode)), Notes: notesProto(r.Notes, master), BonusKnown: !r.Unknown, RolledByMaster: r.ByMaster,
 		BonusDieSides: r.BonusSides, BonusDieFace: r.BonusFace,
 		ManeuverKey: r.ManeuverKey, ManeuverNamePt: r.ManeuverName, ManeuverDieSides: r.ManeuverSides, ManeuverDieFace: r.ManeuverFace,
 		Rerolled: strokeRerolls(r.Lucky, r.Stroke),
@@ -352,13 +320,13 @@ func (s *Service) rollCheck(in checkInput, mode combat.CheckMode, modifier int, 
 		}
 		faces = res.Faces
 	} else if len(faces) != mode.Dice() {
-		return contestRoll{}, connect.NewError(connect.CodeAborted, errors.New("the roll's mode changed: read the options again"))
+		return contestRoll{}, errFinal("the roll's mode changed: read the options again")
 	}
 	kept := mode.PickD20(faces)
 	counted := countedFace(kept, floor) // a low d20 counts as the floor (the pick is the mode's either way)
 	out := contestRoll{
 		Skill: skill, Modifier: conv.Int32(modifier), Total: conv.Int32(counted + modifier),
-		Physical: physical, Mode: checkModeKey(mode), Notes: notes, Unknown: unknown,
+		Physical: physical, Mode: advantage.CheckKey(mode), Notes: notes, Unknown: unknown,
 	}
 	if counted != kept {
 		out.countedRoll = countedRoll{CountedAs: countedAs(kept, counted), CountedBy: floor.Source}

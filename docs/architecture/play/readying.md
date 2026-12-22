@@ -29,7 +29,7 @@ A combatant has at most one waiting row.
 | `fired` | The readier used its READIED window ("Usar") |
 | `ignored` | The readier let its READIED window pass ("Deixar passar"), or it passed by itself after 30 s (the server records whether it passed by itself) |
 | `lost` | The readier's next turn started, or it was defeated or dismissed (`loseReadiedOfDefeated`, in the settle step of every change) |
-| `broken` | The concentration that held a readied spell ended (`settleReadiedSpells`) |
+| `broken` | The concentration that held a readied spell ended (`settleReadiedSpellsOf`) |
 | `canceled` | The readier's player, or the master, gave it up on the readier's turn (`CancelReadied`) |
 
 A row that does not wait is history: no call changes it again, and the undo is the only way back to `waiting`.
@@ -72,7 +72,7 @@ The fire event (`readied_fired` with `opened`) writes no log line.
   The d20 is the typed one (`typed`), the table's (`d20_faces`, with `roll_mode` and `mode_reason`), or the app's.
   `RollAttack` with `catch_window_id` set to the READIED window does the same.
   The roll waits for the windows any attack roll opens first: Cutting Words, Protection, the master's check of "Sempre" (`holdAttackRoll`).
-  It also waits for its roller's answer about a die (a Bardic Inspiration die, Lucky, Stroke of Luck), kept in `inspiration_holds` (`readiedHeldForDie`).
+  It also waits for its roller's answer about a die (a Bardic Inspiration die, Lucky, Stroke of Luck), kept in `inspiration_holds` (`readiedHeld`).
   Meanwhile the READIED window stays open and the row waits; `AnswerReaction` answers `used` false.
   While the roll is held, the window takes no answer: a second "Usar" and "Deixar passar" are `REACTION_PENDING` (`mustNotBeHeld`).
   The master reads it with `answer_now` false, so the automatic pass leaves it alone.
@@ -264,9 +264,9 @@ Nothing is cast, and no write fails.
 
 ### When it is lost
 
-A held spell and its concentration go together, checked in the settle step of every change (`settleReadiedSpells`).
+A held spell and its concentration go together, checked in the settle step of every change (`settleReadiedSpellsOf`).
 A waiting spell whose readier no longer holds the sentinel is `broken`, with a `READIED_LOST` line (status `BROKEN`).
-That covers a failed concentration save, 0 hit points (`endConcentrationOfDownCharacter` calls it too), an incapacitating condition, a new concentration spell, and the player or the master ending the concentration.
+That covers a failed concentration save, 0 hit points, an incapacitating condition, a new concentration spell, and the player or the master ending the concentration.
 A readier that holds the sentinel with no waiting spell stops concentrating, with no line of its own.
 That covers the next turn, a defeat, a dismissal, `CancelReadied` and the pass, whose own lines name the loss.
 The slot stays spent in every case.

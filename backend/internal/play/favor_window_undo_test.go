@@ -114,17 +114,14 @@ func (r *windowRefund) undoTheRoll(t *testing.T) {
 	}
 }
 
-// forget turns the round, so the question is stale, and lets the roller's next roll meet it (the gate forgets it).
+// forget leaves the question in an earlier round, so it is stale, and lets the roller's next roll meet it (the gate forgets it).
 func (r *windowRefund) forget(t *testing.T) {
 	t.Helper()
 	f, p := r.f, favorPaths[0]
 	f.setRules(t, func(rules *campaignsv1.TableRules) {
 		rules.EnemyReactions = campaignsv1.EnemyReactionsRule_ENEMY_REACTIONS_RULE_ONLY_WHEN_POSSIBLE
 	})
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, p.actor)
+	f.ofAnEarlierRound(t, r.holdID)
 	if !f.holdExists(t, r.holdID) {
 		t.Fatalf("the hold %s went before the next roll: the test does not reach the gate", r.holdID)
 	}

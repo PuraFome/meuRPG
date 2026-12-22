@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,7 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 )
 
 // A druid's Wild Shape (MR-037). The form is part of the character's
@@ -225,25 +224,6 @@ func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link
 	return nil
 }
 
-// beastDamageRequest is the vitals change a damage makes on a druid in a beast
-// form (RN-02, SRD): the beast's pool takes it, with no temporary hit points; when
-// the beast falls (left 0), what is left (carried) goes to the druid's own pool
-// and temporary hit points. It does not end the form.
-func beastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.AdjustCharacterVitalsRequest, left, carried int32) {
-	w := now.GetWildShape()
-	left = clamp32(combat.ApplyDamage(int(w.GetHitPointsCurrent()), 0, int(amount)).HP, 0, math.MaxInt32)
-	req = &playv1.AdjustCharacterVitalsRequest{WildShapeHitPointsCurrent: &left}
-	if left == 0 {
-		carried = max(amount-w.GetHitPointsCurrent(), 0)
-		if carried > 0 {
-			dmg := combat.ApplyDamage(int(now.GetHitPointsCurrent()), int(now.GetHitPointsTemporary()), int(carried))
-			hp, temp := clamp32(dmg.HP, 0, math.MaxInt32), clamp32(dmg.TempHP, 0, math.MaxInt32)
-			req.HitPointsCurrent, req.HitPointsTemporary = &hp, &temp
-		}
-	}
-	return req, left, carried
-}
-
 // damageBeast lands a damage on a druid in a beast form (RN-02, SRD): the beast's
 // pool takes it, with no temporary hit points; at 0 the form ends and what is left
 // goes to the character through its own pool and temporary hit points. It records
@@ -252,7 +232,7 @@ func beastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.
 // thing an undo takes back. It returns the vitals before and after.
 func (s *Service) damageBeast(ctx context.Context, c *combatTx, target playdb.Combatant, now *playv1.CharacterVitals, amount int32, ev *actionEvent) (before, after *playv1.CharacterVitals, err error) {
 	w := now.GetWildShape()
-	req, left, carried := beastDamageRequest(now, amount)
+	req, left, carried := vitalsdiff.BeastDamageRequest(now, amount)
 	if before, after, err = s.vitalsOf(ctx, c, target.CharacterID, req); err != nil {
 		return nil, nil, err
 	}

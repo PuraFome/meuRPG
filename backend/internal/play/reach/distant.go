@@ -82,3 +82,18 @@ func Attack(a link.Attack, asReaction bool) int32 {
 	}
 	return conv.Int32(min(max(a.RangeFt, a.LongRangeFt, a.ReachFt, TouchFt), math.MaxInt32))
 }
+
+// Opportunity says an attack can be an opportunity attack: a melee weapon, rolled against the armor class.
+func Opportunity(a link.Attack) bool { return a.Melee && !a.Save }
+
+// Melee is how far a creature's melee attacks reach: the largest of their reaches, 0 with none that can be an opportunity attack.
+// An attack with a long range is a thrown weapon, whose range is not a reach (AttackMelee).
+func Melee(attacks []link.Attack) int {
+	ft := 0
+	for _, a := range attacks {
+		if Opportunity(a) {
+			ft = max(ft, AttackMelee(a))
+		}
+	}
+	return ft
+}
