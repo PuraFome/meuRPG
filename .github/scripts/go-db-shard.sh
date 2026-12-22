@@ -22,9 +22,9 @@
 # everything not named here, so a NEW package lands in "rest" on its own and
 # is never skipped. If a group gets too slow, move a package up.
 #
-# The play package alone took 920 s, so it is split by test: play-1 to play-8
-# each run the tests whose name hashes (cksum) to their part, with
-# `-run '^(TestA|TestB)$'`. The leaktest package is split the same way, in
+# The play package is split by test: play-1 to play-10,
+# each with `-run '^(TestA|TestB)$'`; play-9 and play-10 hold the pinned heavy
+# tests and the others the tests whose name hashes (cksum) to them. The leaktest package is split the same way, in
 # leak-1 to leak-8: every test builds its own world, so no test needs another
 # to run first. The rules package (pure, CPU-bound under -race and coverage)
 # is split in rules-1 to rules-3: whole, it reached the 25-minute -timeout. The
@@ -34,7 +34,8 @@
 # backend/ to split_path, its number of parts to split_parts, and its parts to
 # the split-group patterns of case_packages and --run. The hash is stable:
 # adding a test never moves the others, and a NEW test lands in a part by
-# itself. A test too heavy to share a part is pinned to one of its own (pinned_tests). The tests are read from the source, so a group needs no compile to
+# itself. A test too heavy to be hashed is pinned (pinned_tests) to a part that only pinned tests run in; a part may hold several.
+# The tests are read from the source, so a group needs no compile to
 # get its `-run`; --check proves each test is in
 # exactly one part, and --verify-scan that the source reading finds exactly the
 # tests `go test -list` prints (Test, Fuzz and Example).
@@ -44,7 +45,7 @@ module=github.com/PuraFome/meuRPG/backend
 
 case_packages() {
   case "$1" in
-    play-[1-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9]) echo "$module/$(split_path "${1%-*}")" ;;
+    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9]) echo "$module/$(split_path "${1%-*}")" ;;
     maps) echo "$module/internal/maps" ;;
     characters) echo "$module/internal/characters $module/internal/progression" ;;
     # The CPU-bound pure packages, kept off the runners of the database ones: rules (split
@@ -56,7 +57,7 @@ case_packages() {
   esac
 }
 
-# play-2 to play-8 name the same package as play-1, leak-2 to leak-8 the same as leak-1,
+# play-2 to play-10 name the same package as play-1, leak-2 to leak-8 the same as leak-1,
 # rules-2 and rules-3 the same as rules-1, and migrations-2 and migrations-3 the same as
 # migrations-1: only the first part of a split package counts here.
 named_groups="play-1 maps characters rules-1 dungeon leak-1 migrations-1"
@@ -74,7 +75,7 @@ split_path() {
 }
 split_parts() {
   case "$1" in
-    play) echo 8 ;;
+    play) echo 10 ;;
     leak) echo 8 ;;
     rules) echo 3 ;;
     migrations) echo 3 ;;
@@ -102,11 +103,13 @@ split_tests_compiled() {
   go test -list '.*' "$module/$(split_path "$1")" | grep -E '^(Test|Fuzz|Example)[A-Za-z0-9_]*$' | sort
 }
 
-# The tests of a split package that run alone in a part of their own: "<test> <part>" lines. Pin a test that takes over about a
-# third of the 25-minute -timeout on CockroachDB (hashing it would leave it in a part with a fifth of the package's other tests, and
-# it alone fills the part's budget); any other test is hashed over the parts that are not pinned.
+# The tests of a split package that are pinned to a part: "<test> <part>" lines. A pinned part runs its pinned tests and no hashed
+# one, and may hold several. Pin a test that takes over about a sixth of the 25-minute -timeout on CockroachDB (hashed with the
+# package's other tests, two or three such tests can meet in one part and fill its budget); any other test is hashed over the parts
+# that are not pinned. A test's time is in the nightly hunt's JSON (docs/ci.md, "Backend").
 pinned_tests() {
   case "$1" in
+    play) printf '%s\n' "TestRollDamageIsFrozen 9" "TestRollAttackIsFrozen 9" "TestActionsRestIsFrozen 9" "TestCastSpellIsFrozen 10" "TestTurnOptionsAreFrozen 10" "TestTakeActionIsFrozen 10" "TestCastEndProtoIsFrozen 10" ;;
     leak) echo "TestAHiddenWriteMovesThePlayersNumberAndNothingElse 4" ;;
     migrations) echo "TestMigrationsUpDownUp 1" ;;
     *) ;;
@@ -159,7 +162,7 @@ run_regex() {
 if [ "${1:-}" = "--run" ]; then
   group=${2:?usage: go-db-shard.sh --run <group>}
   case "$group" in
-    play-[1-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9])
+    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9])
       # A part number past the package's parts has no tests: fail, do not run nothing.
       if [ "${group#*-}" -gt "$(split_parts "${group%-*}")" ]; then
         echo "::error::unknown group: $group" >&2
@@ -225,7 +228,8 @@ if [ "${1:-}" = "--check" ]; then
     pinned=$(pinned_tests "$prefix")
     while read -r pinned_test pinned_part; do
       [ -z "$pinned_test" ] && continue
-      if ! echo "$tests" | grep -qx "$pinned_test"; then
+      # Not a pipe: grep -q stops at the match, and with pipefail the echo of a long list then fails the pipeline.
+      if ! grep -qx "$pinned_test" <<<"$tests"; then
         echo "::error::$prefix pins $pinned_test, which is not a test of the $prefix package" >&2
         exit 1
       fi
