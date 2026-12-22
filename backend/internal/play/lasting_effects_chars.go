@@ -82,7 +82,9 @@ func (s *Service) effectCharacters(ctx context.Context, m authz.Membership, rows
 		return nil, nil, s.dbError(ctx, "read the characters", err)
 	}
 	for _, c := range found {
-
+		if !viewerOf(m).sees(playdb.Combatant{Hidden: !c.Player}) {
+			continue // an NPC's effects are the master's to read (RN-10)
+		}
 		chars[c.ID] = c.Name
 		owned[c.ID] = c.Player && c.PlayerUserID == m.UserID
 	}
