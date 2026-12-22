@@ -364,6 +364,7 @@ A hidden action reaches no player: not its name, DC, attempts or rolls, and a pl
 Hiding and showing tell the players the same hint as any change of the scene, so what was hidden leaves their screen, or enters it, at once; putting something on the stage hidden, or taking it off, and changing an action that stays hidden, tell only the master.
 "Dar a fala" to a hidden NPC shows it: the master's tap means that it speaks now.
 A line the master sends in the scene's conversation as a hidden NPC names it for the readers he chose and nothing else of it: not its portrait, not a place on the stage; only "Dar a fala" shows it.
+A player who is out of a scene opened to some players reads no cast by or on an NPC, in the list, the log or the live hints; a cast of their own character stays theirs, without the NPC target.
 
 **Who is in the scene** (["Quem está na cena"](stories.md#mr-015-rp-scene-actions), [MR-015](stories.md#mr-015-rp-scene-actions)).
 A scene is open to the whole table, a player who joins later included, or to exactly the players the master picks, who he may change while it is open.

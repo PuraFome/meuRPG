@@ -364,6 +364,7 @@ Uma ação escondida não chega a nenhum jogador: nem o nome, a CD, as tentativa
 Esconder e mostrar dão aos jogadores o mesmo aviso de qualquer mudança da cena, então o que estava escondido sai da tela deles, ou entra nela, na hora; pôr algo no palco escondido, tirá-lo, ou mudar uma ação que continua escondida avisa só o mestre.
 "Dar a fala" a um NPC escondido o mostra: o toque do mestre quer dizer que ele fala agora.
 Uma fala que o mestre manda na conversa da cena como um NPC escondido o nomeia para os leitores que ele escolheu e nada mais dele: nem o retrato, nem um lugar no palco; só "Dar a fala" o mostra.
+O jogador que está fora de uma cena aberta só para alguns não lê conjuração feita por um NPC nem sobre um NPC, na lista, no registro ou nos avisos ao vivo; a conjuração do próprio personagem continua sendo dele, sem o alvo NPC.
 
 **Quem está na cena** (["Quem está na cena"](historias.md#mr-015-ações-da-cena-de-rp), [MR-015](historias.md#mr-015-ações-da-cena-de-rp)).
 Uma cena fica aberta para a mesa toda, inclusive um jogador que entra depois, ou para exatamente os jogadores que o mestre escolhe, e que ele pode mudar enquanto ela está aberta.
