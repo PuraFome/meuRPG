@@ -482,7 +482,7 @@ func castOnToren(t *testing.T, spell rules.SpellEntry, prepare func(a *armed)) (
 	a.passTo(t, e, "Brisa")
 	var slot *playv1.SpellSlot
 	if spell.Level > 0 {
-		slot = slotOfLevel(int32(spell.Level)) //nolint:gosec // a spell level is 0 to 9
+		slot = slotOfLevel(conv.Int32(spell.Level))
 	}
 	return a, func() error {
 		_, err := a.cast(t, a.bia, e, "Brisa", spell.Key, slot, a.at(t, "Toren"), noCastRoll)
