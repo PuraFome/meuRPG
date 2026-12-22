@@ -15,11 +15,11 @@ import (
 // from its own score, which is lower.
 func wantItemScore(t *testing.T, what string, c *charactersv1.Character) {
 	t.Helper()
-	if got := itemScores(t, c.GetSheet()).GetStrength(); got != 19 {
+	if got := c.GetSheet().GetFull().GetItemAbilityScores().GetStrength(); got != 19 {
 		t.Errorf("%s: the item's Strength = %d, want 19", what, got)
 	}
 	str := c.GetDerived().GetAbilities()[0]
-	if own, item := ownAndItem(t, str); own != 12 || item != 19 || str.GetScore() != 19 {
+	if own, item := str.GetOwnScore(), str.GetItemScore(); own != 12 || item != 19 || str.GetScore() != 19 {
 		t.Errorf("%s: Strength = own %d, item %d, score %d; want 12, 19, 19", what, own, item, str.GetScore())
 	}
 }
@@ -28,7 +28,7 @@ func wantItemScore(t *testing.T, what string, c *charactersv1.Character) {
 func pensantusWithItem(t *testing.T) *charactersv1.CharacterSheet {
 	t.Helper()
 	s := pensantusSheet()
-	setItemScores(t, s, &rulesv1.AbilityScores{Strength: 19})
+	s.GetFull().ItemAbilityScores = &rulesv1.AbilityScores{Strength: 19}
 	return s
 }
 
@@ -60,7 +60,7 @@ func TestALevelUpKeepsTheItemsScore(t *testing.T) {
 	t.Parallel()
 	tb := newLevelUpTable(t, 2700)
 	sheet := tb.pc.GetSheet()
-	setItemScores(t, sheet, &rulesv1.AbilityScores{Strength: 19})
+	sheet.GetFull().ItemAbilityScores = &rulesv1.AbilityScores{Strength: 19}
 	edited, err := tb.master.update(t, tb.pc, tb.pc.GetName(), sheet)
 	if err != nil {
 		t.Fatalf("the master gives the item: %v", err)
@@ -102,7 +102,7 @@ func TestAPackageKeepsTheItemsScore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := itemScores(t, sheet).GetStrength(); got != 19 {
+		if got := sheet.GetFull().GetItemAbilityScores().GetStrength(); got != 19 {
 			t.Errorf("the imported %s: the item's Strength = %d, want 19", name, got)
 		}
 	}
@@ -138,7 +138,7 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		s.GetFull().CantripKeys = append(s.GetFull().CantripKeys, "spell:mage-hand")
 		s.GetFull().ExtraAbilityBonuses = manual
 		if item != nil {
-			setItemScores(t, s, item)
+			s.GetFull().ItemAbilityScores = item
 		}
 		return s
 	}
@@ -174,7 +174,7 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		}
 		// The draft edit of the player is held too; the master's is free.
 		more := c.GetSheet()
-		setItemScores(t, more, &rulesv1.AbilityScores{Strength: 25})
+		more.GetFull().ItemAbilityScores = &rulesv1.AbilityScores{Strength: 25}
 		_, err = player.update(t, c, c.GetName(), more)
 		if r := abilityRefusal(t, "a draft edit with an item of 25", err); r.GetReason() != extra {
 			t.Errorf("a draft edit: refusal = %v, want EXTRA_BONUSES", r)

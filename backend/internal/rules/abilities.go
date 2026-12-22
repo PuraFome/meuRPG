@@ -98,6 +98,7 @@ func (x *deriver) abilityScore(a Ability, raceBonus int) {
 		Ability: a, NamePT: x.c.namePT(string(a)),
 		Base: base, RaceBonus: raceBonus, ManualBonus: manual, Bonus: raceBonus + manual,
 		Score: score, Modifier: x.mods[a],
+		OwnScore: score, ItemScore: min(max(x.b.ItemAbilityScores[a], 0), MaxScore),
 	})
 }
 
@@ -129,31 +130,18 @@ func (x *deriver) abilityChoiceHint(picked int) {
 }
 
 // abilityEffects adds the features that raise a score (Primal Champion) to the
-// scores abilities computed, up to each effect's cap, and then reports a score
-// above 20 that nothing explains: a positive manual bonus is where a magic item
-// that raises a score goes (the SRD lets an item pass 20), and a feature's cap
-// lifts the ceiling for the score it raised.
+// character's own scores, up to each effect's cap, then puts the item's score in
+// place of a lower own one, and then reports an own score above its ceiling that
+// nothing explains: a positive manual bonus is where a magic item that adds to a
+// score goes (the SRD lets an item pass 20). The item comes in last, so no
+// feature adds to it, and every number made after this reads the total.
 func (x *deriver) abilityEffects() {
+	for i := range x.d.Abilities {
+		x.raiseOwnScore(i)
+	}
 	for i, ab := range x.d.Abilities {
-		ceiling, score := MaxNormalScore, ab.Score
-		for _, a := range x.active {
-			e := a.effect
-			if e.Type != "modifier" || e.Target != "score."+string(ab.Ability) || len(e.Tags) > 0 || !x.applies(a) {
-				continue
-			}
-			v, ok := x.value(a)
-			if !ok {
-				continue
-			}
-			ceiling = max(ceiling, e.Cap)
-			score = max(score, min(score+v, e.Cap))
-		}
-		if score != ab.Score {
-			x.d.Abilities[i].Bonus += score - ab.Score
-			x.d.Abilities[i].Score, x.d.Abilities[i].Modifier = score, modifier(score)
-			x.scores[ab.Ability], x.mods[ab.Ability] = score, modifier(score)
-		}
-		if score > ceiling && ab.ManualBonus <= 0 {
+		x.setScore(i, max(ab.Score, ab.ItemScore))
+		if own, ceiling := ab.ownAndCeiling(); own > ceiling && ab.ManualBonus <= 0 {
 			x.issue(IssueScoreAbove20, "full.base_scores."+protoAbility[ab.Ability], "%s passa de %d, o máximo normal de um personagem.", x.c.namePT(string(ab.Ability)), ceiling)
 		}
 	}
@@ -162,6 +150,35 @@ func (x *deriver) abilityEffects() {
 	num, den := carrySizeFactor(x.d.Size)
 	x.d.CarryCapacityLb = min(max(x.modifiers(CarryCapacityTarget, carryPoundsPerStrength*x.scores[STR]*num/den), 0), MaxCarryCapacityLb)
 	x.damageReductions()
+}
+
+// raiseOwnScore adds the features that raise the ability to the character's own
+// score, and keeps the ceiling they leave it.
+func (x *deriver) raiseOwnScore(i int) {
+	ab := x.d.Abilities[i]
+	ceiling, own := MaxNormalScore, ab.OwnScore
+	for _, a := range x.active {
+		e := a.effect
+		if e.Type != "modifier" || e.Target != "score."+string(ab.Ability) || len(e.Tags) > 0 || !x.applies(a) {
+			continue
+		}
+		v, ok := x.value(a)
+		if !ok {
+			continue
+		}
+		ceiling = max(ceiling, e.Cap)
+		own = max(own, min(own+v, e.Cap))
+	}
+	x.d.Abilities[i].OwnScore, x.d.Abilities[i].ceiling = own, ceiling
+	x.setScore(i, own)
+}
+
+// setScore sets the score of the ability at i, with what follows from it.
+func (x *deriver) setScore(i, score int) {
+	ab := &x.d.Abilities[i]
+	ab.Bonus += score - ab.Score
+	ab.Score, ab.Modifier = score, modifier(score)
+	x.scores[ab.Ability], x.mods[ab.Ability] = score, ab.Modifier
 }
 
 // carryPoundsPerStrength is the pounds each point of Strength lets a Small or Medium creature carry.

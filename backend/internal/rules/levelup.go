@@ -348,6 +348,7 @@ type LevelUpHitPoints struct {
 func (b Build) clone() Build {
 	b.BaseScores = maps.Clone(b.BaseScores)
 	b.ExtraAbilityBonuses = maps.Clone(b.ExtraAbilityBonuses)
+	b.ItemAbilityScores = maps.Clone(b.ItemAbilityScores)
 	b.Classes = slices.Clone(b.Classes)
 	b.CustomBackgroundSkills = slices.Clone(b.CustomBackgroundSkills)
 	b.CustomBackgroundProficiencies = slices.Clone(b.CustomBackgroundProficiencies)

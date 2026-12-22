@@ -43,7 +43,7 @@ func itemFighter(str int) Build {
 // withItem is b wearing an item that makes Strength score.
 func withItem(t *testing.T, b Build, score int) Build {
 	t.Helper()
-	setItemScores(t, &b, map[Ability]int{STR: score})
+	b.ItemAbilityScores = map[Ability]int{STR: score}
 	return b
 }
 
@@ -59,7 +59,7 @@ func wantStrength(t *testing.T, c *Content, b Build, own, item, score int) {
 	t.Helper()
 	d := Derive(b, c)
 	s := abilityOf(d, STR)
-	gotOwn, gotItem := ownAndItem(t, s)
+	gotOwn, gotItem := s.OwnScore, s.ItemScore
 	if gotOwn != own || gotItem != item || s.Score != score {
 		t.Errorf("Strength = own %d, item %d, score %d; want %d, %d, %d", gotOwn, gotItem, s.Score, own, item, score)
 	}
@@ -205,8 +205,8 @@ func TestALevelUpCannotChangeTheItemsScore(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the level that does not touch the item: %v", err)
 			}
-			itemScores(t, after)[tc.ability] = tc.score
-			if got := itemScores(t, before); len(got) != 1 || got[STR] != 19 {
+			after.ItemAbilityScores[tc.ability] = tc.score
+			if got := before.ItemAbilityScores; len(got) != 1 || got[STR] != 19 {
 				t.Fatalf("writing the item of the new sheet changed the old one's: %v", got)
 			}
 			wantRefusal(t, CheckLevelUp(before, after, c), LevelUpReasonLocked, "full.item_ability_scores."+tc.field)
@@ -340,7 +340,7 @@ func TestAnItemsScoreDoesNotAnswerARacesOpenBonuses(t *testing.T) {
 	if asks(manual) || open(manual) != 0 {
 		t.Error("with the bonuses placed by hand the sheet still asks for them")
 	}
-	setItemScores(t, &b, map[Ability]int{STR: b.BaseScores[STR] + 2, DEX: b.BaseScores[DEX] + 1})
+	b.ItemAbilityScores = map[Ability]int{STR: b.BaseScores[STR] + 2, DEX: b.BaseScores[DEX] + 1}
 	if !asks(b) {
 		t.Error("with the same scores in the item's place the sheet does not ask for the race's bonuses")
 	}
@@ -360,7 +360,7 @@ func TestAnItemsScoreDoesNotSilenceTheHalfElfsReminder(t *testing.T) {
 	if !reminds(b) {
 		t.Fatal("a half-elf with nothing picked is not reminded")
 	}
-	setItemScores(t, &b, map[Ability]int{STR: 19, DEX: 19})
+	b.ItemAbilityScores = map[Ability]int{STR: 19, DEX: 19}
 	if !reminds(b) {
 		t.Error("an item's score silences the reminder")
 	}

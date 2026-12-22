@@ -29,7 +29,7 @@ func humanFighter(t *testing.T, base, item int) Build {
 	b := torenLevelUp()
 	b.Classes = []ClassLevel{{Class: "class:fighter", Level: 1}}
 	b.BaseScores[STR] = base
-	setItemScores(t, &b, map[Ability]int{STR: item})
+	b.ItemAbilityScores = map[Ability]int{STR: item}
 	return b
 }
 
@@ -44,7 +44,7 @@ func TestAScoreAboveTwentyIsReportedByTheOwnScore(t *testing.T) {
 		"the same +1 in the item's place": {func(t *testing.T) Build {
 			t.Helper()
 			b := orcFighter(1, 0)
-			setItemScores(t, &b, map[Ability]int{STR: 21})
+			b.ItemAbilityScores = map[Ability]int{STR: 21}
 			return b
 		}, false},
 		"own 20 and an item of 22": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 19, 22) }, false},

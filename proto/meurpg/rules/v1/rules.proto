@@ -1174,13 +1174,18 @@ message DerivedAbility {
   string name_pt = 2;
   // The base score from the sheet.
   int32 base = 3;
-  // Everything added to the base: race, subrace and the sheet's manual
-  // bonuses. Can be negative.
+  // What explains the score over the base: race, subrace, the sheet's manual
+  // bonuses, features, and what a worn item's score lifts it. Can be negative.
   int32 bonus = 4;
-  // base + bonus.
+  // base + bonus: the higher of own_score and item_score.
   int32 score = 5;
   // The modifier for score, such as +4 for 18.
   int32 modifier = 6;
+  // The score a worn magic item gives the ability, or 0 when none does.
+  int32 item_score = 7;
+  // The character's own score, without the item's: base, race, subrace, manual
+  // bonuses and features. The 20 of an increase is about this one.
+  int32 own_score = 8;
 }
 
 // SavingThrow is one of the six saving throws.

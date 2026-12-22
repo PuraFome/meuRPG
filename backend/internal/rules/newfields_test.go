@@ -19,24 +19,6 @@ func fieldNamed(t *testing.T, ptr any, name string) reflect.Value {
 	return f
 }
 
-// setItemScores sets the ability scores that worn magic items give.
-func setItemScores(t *testing.T, b *Build, scores map[Ability]int) {
-	t.Helper()
-	fieldNamed(t, b, "ItemAbilityScores").Set(reflect.ValueOf(scores))
-}
-
-func itemScores(t *testing.T, b Build) map[Ability]int {
-	t.Helper()
-	scores, _ := fieldNamed(t, &b, "ItemAbilityScores").Interface().(map[Ability]int)
-	return scores
-}
-
-// ownAndItem are the character's own score and the one an item gives (0 with no item).
-func ownAndItem(t *testing.T, s AbilityScore) (own, item int) {
-	t.Helper()
-	return int(fieldNamed(t, &s, "OwnScore").Int()), int(fieldNamed(t, &s, "ItemScore").Int())
-}
-
 func setSwapKnownSpell(t *testing.T, ch *LevelUpChoices, key string) {
 	t.Helper()
 	fieldNamed(t, ch, "SwapKnownSpell").SetString(key)

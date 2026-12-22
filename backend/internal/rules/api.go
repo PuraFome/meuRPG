@@ -135,6 +135,10 @@ type Build struct {
 	// race lets the player choose (the half-elf's two +1), an Ability Score
 	// Improvement or a magic item. The sheet shows them as "manual".
 	ExtraAbilityBonuses map[Ability]int
+	// ItemAbilityScores are the scores worn magic items give (the Gauntlets of
+	// Ogre Power's Strength 19), each 1 to 30; 0 or absent is no item. The score of
+	// an ability is the higher of the character's own and the item's.
+	ItemAbilityScores map[Ability]int `json:",omitempty"`
 	// Size is the size the player picked among the ones the race offers (Small or
 	// Medium); empty is the race's own Size. A size the race does not offer is an
 	// Issue and the race's own counts.
@@ -954,9 +958,25 @@ type AbilityScore struct {
 	RaceBonus   int
 	ManualBonus int
 	Bonus       int
-	// Score is Base + Bonus, and Modifier is floor((Score - 10) / 2).
+	// Score is Base + Bonus, the higher of OwnScore and ItemScore, and Modifier is
+	// floor((Score - 10) / 2).
 	Score    int
 	Modifier int
+	// OwnScore is the character's score without any item: Base, RaceBonus,
+	// ManualBonus and the features that raise it. ItemScore is the score a worn item
+	// gives, 0 when none does.
+	OwnScore  int `json:"-"`
+	ItemScore int `json:",omitempty"`
+	// ceiling is the highest OwnScore an increase may reach: 20, or the limit of a
+	// feature that raises the score.
+	ceiling int
+}
+
+// ownAndCeiling is the character's own score of the ability, without what an item
+// gives, and the highest an increase may take it: 20, or the limit of a feature
+// that raises it (SRD 5.1, Ability Score Improvement).
+func (s AbilityScore) ownAndCeiling() (own, ceiling int) {
+	return s.OwnScore, max(s.ceiling, MaxNormalScore)
 }
 
 // SavingThrow is one saving throw on the sheet.

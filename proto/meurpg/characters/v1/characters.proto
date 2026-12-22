@@ -1495,8 +1495,9 @@ message FullSheet {
   repeated string expertise_skill_keys = 8;
   // Bonuses added by hand on top of the race's and subrace's fixed ones,
   // such as the increases a race lets the player choose (the Half-Elf's two
-  // +1), an ability score improvement or a magic item: each -10 to +10.
-  // Unset means no bonus.
+  // +1), an ability score improvement or a magic item that adds to a score
+  // (an Ioun stone): each -10 to +10. Unset means no bonus. An item that sets
+  // a score goes in item_ability_scores.
   meurpg.rules.v1.AbilityScores extra_ability_bonuses = 9;
   // How the hit points grow with each level.
   HitPoints hit_points = 10;
@@ -1696,6 +1697,11 @@ message FullSheet {
   // included. The server fills it on every read, and a save ignores it and never stores it. Only the character's owner
   // and the master read it.
   repeated SheetInfusion infusions = 48;
+  // The score a worn magic item gives each ability, such as 19 Strength with the
+  // Gauntlets of Ogre Power (SRD 5.1, Magic Items): 1 to 30, and 0 or unset means
+  // no item. The sheet's score is the higher of the character's own and this one,
+  // so an item never lowers a score. A level-up does not change it.
+  meurpg.rules.v1.AbilityScores item_ability_scores = 50;
 }
 
 // SheetInfusion is one infusion a character put on a piece of gear or on an object.

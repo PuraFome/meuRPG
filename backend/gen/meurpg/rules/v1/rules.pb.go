@@ -6226,13 +6226,18 @@ type DerivedAbility struct {
 	NamePt string `protobuf:"bytes,2,opt,name=name_pt,json=namePt,proto3" json:"name_pt,omitempty"`
 	// The base score from the sheet.
 	Base int32 `protobuf:"varint,3,opt,name=base,proto3" json:"base,omitempty"`
-	// Everything added to the base: race, subrace and the sheet's manual
-	// bonuses. Can be negative.
+	// What explains the score over the base: race, subrace, the sheet's manual
+	// bonuses, features, and what a worn item's score lifts it. Can be negative.
 	Bonus int32 `protobuf:"varint,4,opt,name=bonus,proto3" json:"bonus,omitempty"`
-	// base + bonus.
+	// base + bonus: the higher of own_score and item_score.
 	Score int32 `protobuf:"varint,5,opt,name=score,proto3" json:"score,omitempty"`
 	// The modifier for score, such as +4 for 18.
-	Modifier      int32 `protobuf:"varint,6,opt,name=modifier,proto3" json:"modifier,omitempty"`
+	Modifier int32 `protobuf:"varint,6,opt,name=modifier,proto3" json:"modifier,omitempty"`
+	// The score a worn magic item gives the ability, or 0 when none does.
+	ItemScore int32 `protobuf:"varint,7,opt,name=item_score,json=itemScore,proto3" json:"item_score,omitempty"`
+	// The character's own score, without the item's: base, race, subrace, manual
+	// bonuses and features. The 20 of an increase is about this one.
+	OwnScore      int32 `protobuf:"varint,8,opt,name=own_score,json=ownScore,proto3" json:"own_score,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6305,6 +6310,20 @@ func (x *DerivedAbility) GetScore() int32 {
 func (x *DerivedAbility) GetModifier() int32 {
 	if x != nil {
 		return x.Modifier
+	}
+	return 0
+}
+
+func (x *DerivedAbility) GetItemScore() int32 {
+	if x != nil {
+		return x.ItemScore
+	}
+	return 0
+}
+
+func (x *DerivedAbility) GetOwnScore() int32 {
+	if x != nil {
+		return x.OwnScore
 	}
 	return 0
 }
@@ -15131,14 +15150,17 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\tclass_key\x18\x01 \x01(\tR\bclassKey\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x14\n" +
 	"\x05level\x18\x03 \x01(\x05R\x05level\x12(\n" +
-	"\x10subclass_name_pt\x18\x04 \x01(\tR\x0esubclassNamePt\"\xb9\x01\n" +
+	"\x10subclass_name_pt\x18\x04 \x01(\tR\x0esubclassNamePt\"\xf5\x01\n" +
 	"\x0eDerivedAbility\x122\n" +
 	"\aability\x18\x01 \x01(\x0e2\x18.meurpg.rules.v1.AbilityR\aability\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x12\n" +
 	"\x04base\x18\x03 \x01(\x05R\x04base\x12\x14\n" +
 	"\x05bonus\x18\x04 \x01(\x05R\x05bonus\x12\x14\n" +
 	"\x05score\x18\x05 \x01(\x05R\x05score\x12\x1a\n" +
-	"\bmodifier\x18\x06 \x01(\x05R\bmodifier\"\x90\x01\n" +
+	"\bmodifier\x18\x06 \x01(\x05R\bmodifier\x12\x1d\n" +
+	"\n" +
+	"item_score\x18\a \x01(\x05R\titemScore\x12\x1b\n" +
+	"\town_score\x18\b \x01(\x05R\bownScore\"\x90\x01\n" +
 	"\vSavingThrow\x122\n" +
 	"\aability\x18\x01 \x01(\x0e2\x18.meurpg.rules.v1.AbilityR\aability\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x1e\n" +
