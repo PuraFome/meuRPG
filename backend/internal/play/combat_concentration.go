@@ -465,7 +465,7 @@ func (s *Service) rollConcentration(
 
 // concentrationFavor spends the Inspiration the save asked for, over the modes the save has before it.
 func (s *Service) concentrationFavor(ctx context.Context, c *combatTx, call concentrationCall, reactor playdb.Combatant, states map[string][]playdb.CombatantState, traits link.Traits) (favorUse, error) {
-	creature, err := s.saveCreature(ctx, c.tx, c.session.CampaignID, reactor, states, traits)
+	creature, err := s.saveCreature(ctx, c.tx, c.session.CampaignID, reactor, s.sunOnce(ctx, c.q, c.enc), states, traits)
 	if err != nil {
 		return favorUse{}, err
 	}

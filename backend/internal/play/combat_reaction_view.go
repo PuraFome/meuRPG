@@ -67,6 +67,7 @@ type windowView struct {
 	byID  map[string]playdb.Combatant
 	// asleep are the bearers of a feature's aura at 0 hit points (their auras give nothing).
 	asleep map[string]bool
+	sun    sunReading
 }
 
 // reactionView builds Encounter.reaction_windows and Encounter.reaction_wait for the
@@ -92,7 +93,7 @@ func (s *Service) reactionView(ctx context.Context, m authz.Membership, d *encou
 	if err != nil {
 		return nil, nil, err
 	}
-	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(d.cs), asleep: asleep}
+	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(d.cs), asleep: asleep, sun: s.sunOnce(ctx, s.queries, d.enc)}
 	line := waitLine{holds: reaction.HoldsTurn}
 	windows, err := wv.openWindows(open, &line)
 	if err != nil {
@@ -570,7 +571,7 @@ func (wv *windowView) concentrationMode(reactor *playdb.Combatant, p *playv1.Con
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read a sheet", err)
 	}
-	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, *reactor, wv.statesAtRoll(), sheet.Traits)
+	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, *reactor, wv.sun, wv.statesAtRoll(), sheet.Traits)
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}

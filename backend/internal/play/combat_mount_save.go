@@ -231,7 +231,7 @@ func (s *Service) mountSavePrompt(ctx context.Context, m authz.Membership, d *en
 	if mount, ok := combatantByID(d.cs, t.Target); ok && v.sees(mount) {
 		out.MountId = mount.ID
 	}
-	facts, err := s.mountSaveFacts(ctx, nil, m.CampaignID, rider, statesOf(d.states))
+	facts, err := s.mountSaveFacts(ctx, nil, m.CampaignID, rider, s.sunOnce(ctx, s.queries, d.enc), statesOf(d.states))
 	if err != nil {
 		return nil, err
 	}
@@ -249,12 +249,12 @@ type mountSaveFacts struct {
 
 // mountSaveFacts reads the circumstances of the rider's Dexterity saving throw: the mode with the sources the sheet shows for it and the
 // automatic failure of a paralyzed, stunned, unconscious or petrified creature. tx is nil for a read through the pool.
-func (s *Service) mountSaveFacts(ctx context.Context, tx pgx.Tx, campaignID string, rider playdb.Combatant, states map[string][]playdb.CombatantState) (mountSaveFacts, error) {
+func (s *Service) mountSaveFacts(ctx context.Context, tx pgx.Tx, campaignID string, rider playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState) (mountSaveFacts, error) {
 	sheet, err := s.sheetOf(ctx, tx, campaignID, rider)
 	if err != nil {
 		return mountSaveFacts{}, fmt.Errorf("read the rider's sheet: %w", err)
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, rider, states, sheet.Traits)
+	creature, err := s.saveCreature(ctx, tx, campaignID, rider, sun, states, sheet.Traits)
 	if err != nil {
 		return mountSaveFacts{}, err
 	}

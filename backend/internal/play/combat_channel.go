@@ -263,11 +263,12 @@ func (f *takeActionFlow) turnUndead(ctx context.Context, sheet link.Sheet) error
 	dc := clamp32(sheet.ChannelDC, 0, math.MaxInt32)
 	ev := &channelEvent{DC: dc}
 	var turned []playdb.Combatant
+	sun := f.s.sunOnce(ctx, f.c.q, f.c.enc)
 	for _, target := range cs {
 		if target.ID == f.who.ID || target.Defeated || target.Dismissed || !f.hearsTheCleric(target) {
 			continue
 		}
-		undead, err := f.creatureSave(ctx, target, states, dc)
+		undead, err := f.creatureSave(ctx, target, sun, states, dc)
 		if err != nil || undead == nil {
 			if err != nil {
 				return err
@@ -293,7 +294,7 @@ func (f *takeActionFlow) hearsTheCleric(c playdb.Combatant) bool {
 }
 
 // creatureSave rolls the Wisdom saving throw of an undead against the DC; nil for a creature that is not one.
-func (f *takeActionFlow) creatureSave(ctx context.Context, target playdb.Combatant, states map[string][]playdb.CombatantState, dc int32) (*channelTurn, error) {
+func (f *takeActionFlow) creatureSave(ctx context.Context, target playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, dc int32) (*channelTurn, error) {
 	sheet, err := f.s.sheetOf(ctx, f.c.tx, f.m.CampaignID, target)
 	if err != nil {
 		return nil, err
@@ -305,7 +306,7 @@ func (f *takeActionFlow) creatureSave(ctx context.Context, target playdb.Combata
 	if err != nil {
 		return nil, err
 	}
-	creature, err := f.s.saveCreature(ctx, f.c.tx, f.m.CampaignID, target, states, sheet.Traits)
+	creature, err := f.s.saveCreature(ctx, f.c.tx, f.m.CampaignID, target, sun, states, sheet.Traits)
 	if err != nil {
 		return nil, err
 	}

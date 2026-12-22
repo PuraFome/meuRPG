@@ -259,7 +259,7 @@ func (s *Service) mountSaveOutcome(ctx context.Context, c *combatTx, call mountS
 	if err != nil {
 		return false, err
 	}
-	facts, err := s.mountSaveFacts(ctx, c.tx, c.session.CampaignID, rider, states)
+	facts, err := s.mountSaveFacts(ctx, c.tx, c.session.CampaignID, rider, s.sunOnce(ctx, c.q, c.enc), states)
 	if err != nil {
 		return false, err
 	}

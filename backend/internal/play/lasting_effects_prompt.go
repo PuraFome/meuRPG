@@ -80,7 +80,7 @@ func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, reactor playdb.Com
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the sheet", err)
 	}
-	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, reactor, states, sheet.Traits)
+	creature, err := wv.s.saveCreature(wv.ctx, nil, wv.m.CampaignID, reactor, wv.sun, states, sheet.Traits)
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}

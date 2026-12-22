@@ -80,8 +80,8 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 
 // saveCreature is what a saving throw reads about a combatant: its facts, the combat's sunlight and
 // the down fact (advantage.Down). tx is nil for a read through the pool.
-func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, states map[string][]playdb.CombatantState, traits link.Traits) (combat.Creature, error) {
-	sun, err := s.sunlightRead(ctx, s.queriesIn(tx), c.EncounterID)
+func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, sunlit sunReading, states map[string][]playdb.CombatantState, traits link.Traits) (combat.Creature, error) {
+	sun, err := sunlit()
 	if err != nil {
 		return combat.Creature{}, err
 	}

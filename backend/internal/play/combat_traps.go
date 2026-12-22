@@ -176,11 +176,11 @@ func (s *Service) trapDice(e dice.Expr) (dice.Result, error) {
 
 // trapTargetsOf works out what the arithmetic needs of each combatant caught: its
 // armor class when the trap attacks, and its saving throw bonus when it asks one.
-func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant, states map[string][]playdb.CombatantState) ([]trapTarget, error) {
+func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState) ([]trapTarget, error) {
 	ability := trapSaveAbility(effect)
 	out := make([]trapTarget, len(caught))
 	for i, c := range caught {
-		if err := s.trapTargetOf(ctx, tx, campaignID, trap, effect, c, states, ability, &out[i]); err != nil {
+		if err := s.trapTargetOf(ctx, tx, campaignID, trap, effect, c, sun, states, ability, &out[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -188,9 +188,9 @@ func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID strin
 }
 
 // trapTargetOf is what the trap's roll needs of one caught combatant: its modes, its armor class and its save.
-func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
+func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
 	out.id = c.ID
-	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, states, ability, trapSaveAgainst(effect), out); err != nil {
+	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, sun, states, ability, trapSaveAgainst(effect), out); err != nil {
 		return err
 	}
 	if trapNeedsAC(effect) {
@@ -279,7 +279,7 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 	if err != nil {
 		return nil, err
 	}
-	targets, err := s.trapTargetsOf(ctx, c.tx, c.session.CampaignID, trap, effect, caught, states)
+	targets, err := s.trapTargetsOf(ctx, c.tx, c.session.CampaignID, trap, effect, caught, s.sunOnce(ctx, c.q, c.enc), states)
 	if err != nil {
 		return nil, err
 	}
@@ -910,12 +910,12 @@ func (v trapView) statusOf(pendingID string) (playv1.PendingDamageStatus, bool) 
 // throw (SRD 5.1): the combatant's conditions and states count, and so does Danger
 // Sense, but only against a trap the character knew before it fired: a hidden trap
 // is no effect it sees, and the source is not even named (RN-10).
-func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, states map[string][]playdb.CombatantState, ability string, against []string, out *trapTarget) error {
+func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, against []string, out *trapTarget) error {
 	sheet, err := s.sheetOf(ctx, tx, campaignID, c)
 	if err != nil {
 		return err
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, c, states, sheet.Traits)
+	creature, err := s.saveCreature(ctx, tx, campaignID, c, sun, states, sheet.Traits)
 	if err != nil {
 		return err
 	}

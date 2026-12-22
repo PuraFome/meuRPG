@@ -100,7 +100,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	if err != nil {
 		return checkMode{}, err
 	}
-	creature, err := s.saveCreature(ctx, tx, campaignID, who, states, sheet.Traits)
+	creature, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc), states, sheet.Traits)
 	if err != nil {
 		return checkMode{}, err
 	}

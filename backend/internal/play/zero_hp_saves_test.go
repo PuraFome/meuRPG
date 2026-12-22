@@ -2,7 +2,10 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -411,4 +414,62 @@ func TestZeroHPALastingEffectsRepeatedDexteritySaveFailsWithNoDie(t *testing.T) 
 			}
 		})
 	}
+}
+
+// attackSourcesOutside fires the attack trap at Toren outside a fight and returns the sources of its
+// attack as his player and the master read them.
+func attackSourcesOutside(t *testing.T, prepare func(t *testing.T, a *armed)) (player, master []*playv1.AdvantageSource) {
+	t.Helper()
+	r := newTrapRig(t)
+	p := r.trap(t, "Poço", 12, 7, manualTrap, attackTrap)
+	r.place(t, r.toren.GetId(), 12, 7)
+	prepare(t, r.armed)
+	r.h.roller.queue(2, 18, 3)
+	if _, err := r.fireByHand(t, p, r.toren.GetId()); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	return firedSources(t, r, r.caio), firedSources(t, r, r.master)
+}
+
+func firedSources(t *testing.T, r *trapRig, u *user) []*playv1.AdvantageSource {
+	t.Helper()
+	res, err := u.play.ListTrapActivity(t.Context(), connect.NewRequest(&playv1.ListTrapActivityRequest{CampaignId: r.campaignID}))
+	if err != nil {
+		t.Fatalf("ListTrapActivity() error = %v", err)
+	}
+	for _, line := range res.Msg.GetActivity() {
+		if caught := line.GetFiring().GetCaught(); len(caught) == 1 && len(caught[0].GetAttacks()) == 1 {
+			return caught[0].GetAttacks()[0].GetSources()
+		}
+	}
+	t.Fatalf("activity = %v, want the firing with its attack", res.Msg.GetActivity())
+	return nil
+}
+
+func wantSource(t *testing.T, who string, got []*playv1.AdvantageSource, word string) {
+	t.Helper()
+	if len(got) != 1 || !strings.Contains(got[0].GetTextPt(), word) {
+		t.Errorf("%s reads %v, want the one source with %q", who, got, word)
+	}
+}
+
+// The condition of an effect the master hides is "Outra fonte" to the target's player, outside a
+// fight too.
+func TestZeroHPAHiddenEffectsSourceOfATrapOutsideAFightIsOtherSourceToThePlayer(t *testing.T) {
+	t.Parallel()
+	player, master := attackSourcesOutside(t, func(t *testing.T, a *armed) { t.Helper(); paralyzedByRow(t, a, false) })
+	wantSource(t, "Toren's player", player, "Outra fonte")
+	wantSource(t, "the master", master, "Paralisado")
+}
+
+// At 0 hit points the unconscious is the table's to see, whatever a hidden effect says too.
+func TestZeroHPAHiddenUnconsciousAtZeroReadsUnconsciousToThePlayer(t *testing.T) {
+	t.Parallel()
+	player, master := attackSourcesOutside(t, func(t *testing.T, a *armed) {
+		t.Helper()
+		conditionByRow(t, a, unconsciousC, false)
+		a.correct(t, a.toren, hpIs(0))
+	})
+	wantSource(t, "Toren's player", player, "Inconsciente")
+	wantSource(t, "the master", master, "Inconsciente")
 }
