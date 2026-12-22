@@ -44,5 +44,8 @@ func (r *Read[S]) Spend() {
 	}
 }
 
-// Same says the attempt found the very combat that was read, at the same revision.
-func (r *Read[S]) Same() bool { return r.found != nil && *r.found == r.Combat }
+// Same says the attempt found the very combat that was read. sighted says a sight of it was read: it is only good for the
+// revision it was read at, as a write checks it. With no sight, the combat may have changed since.
+func (r *Read[S]) Same(sighted bool) bool {
+	return r.found != nil && r.found.ID == r.Combat.ID && (!sighted || r.found.Revision == r.Combat.Revision)
+}

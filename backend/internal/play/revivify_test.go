@@ -64,7 +64,8 @@ func newMortuaryWithout(t *testing.T, out string) (*armed, *playv1.Encounter) {
 	if out != "" {
 		a.leaveOut(t, e, out)
 	}
-	return a, a.begin(t, e)
+	e = a.begin(t, e)
+	return a, e
 }
 
 // leaveOut takes a combatant out of a combat in set-up.

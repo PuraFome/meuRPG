@@ -201,7 +201,7 @@ func TestTheOtherQuestionsWaitForWhatTheirRollIsFor(t *testing.T) {
 		{"the defender's contest is over", "contest_check", "o", answer, noWindow, false},
 		{"another contest's window is open", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "other", Reactor: "o"}), false},
 		{"the defender's roll was left to the master", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "c"}), false},
-		{"the master's own roll of a defence left to them", "contest_check", "o", answer, func(s *Scene) {
+		{"the master's own roll of a defense left to them", "contest_check", "o", answer, func(s *Scene) {
 			s.Windows, s.ByMaster = []Window{{ID: "duel", Kind: "contest", Contest: "c"}}, true
 		}, true},
 		{"the master's question once the contest is over", "contest_check", "o", answer, func(s *Scene) {

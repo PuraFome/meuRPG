@@ -15,8 +15,8 @@ import (
 // A change of a combat made outside its write (the master's correction, a trap's damage, a revival, a creature that leaves)
 // settles the combat as a write does, and a held action may be replayed there. SettlingSight reads the combat and what the
 // players see of it before the transaction, never inside it (see sightForWrite). Service.txOn notes the combat as it stands
-// under the session's lock, and settlingTx goes on only with the same combat at the same revision. As for a write, a fog
-// turned on between the two reads is not seen.
+// under the session's lock, and settlingTx goes on only with the same combat and, with a sight, at the same revision. As
+// for a write, a fog turned on between the two reads is not seen.
 
 // settleSight is what one try of SettlingSight carries in its context: the sight, nil without a fog.
 type settleSight = settling.Read[*fogSight]
@@ -34,8 +34,8 @@ func noteSettling(ctx context.Context, v *settleSight, openEncounter func(contex
 	return nil
 }
 
-// SettlingSight runs a write that may settle the campaign's combat: run opens the transaction with the context it is given. A
-// combat that changed between the read and the lock makes it read and run again. It implements characters.ReviewHost and
+// SettlingSight runs a write that may settle the campaign's combat: run opens the transaction with the context it is given.
+// What was read no longer standing under the lock (see settlingTx) makes it read and run again. It implements characters.ReviewHost and
 // characters.CreatureHost.
 func (s *Service) SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error {
 	for try := 1; ; try++ {
@@ -76,7 +76,7 @@ func (s *Service) readSettleSight(ctx context.Context, campaignID string) (*fogS
 
 // settlingTx is openTx for a change of a combat made outside its write, with what a write has before a held action can be
 // replayed: the service and the sight read for it. It refuses a caller outside SettlingSight, whose replay would be told to all,
-// and a sight that is not of the combat the transaction found.
+// and a read that is not of the combat the transaction found: another combat, or a sight of an earlier revision of it.
 func (s *Service) settlingTx(ctx context.Context, c combatTx) (*combatTx, error) {
 	v := settling.Of[*fogSight](ctx)
 	switch {
@@ -84,7 +84,7 @@ func (s *Service) settlingTx(ctx context.Context, c combatTx) (*combatTx, error)
 		return nil, errors.New("a combat is settled only inside SettlingSight")
 	case v.Err != nil:
 		return nil, v.Err
-	case !v.Same():
+	case !v.Same(v.Sight != nil):
 		return nil, errSightStale
 	}
 	c.svc, c.sight = s, v.Sight

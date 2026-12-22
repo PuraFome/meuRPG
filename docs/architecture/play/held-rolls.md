@@ -152,7 +152,7 @@ In a combat the rule is one: whatever ends what a question waits for ends the qu
 What each kind of roll waits for is `heldmsg.Waits` (a kind it does not know fails its test).
 `pruneQuestions` applies it at the end of every settling: inside a combat's write, and for a change made outside that write by `settleAndTell` (run inside `SettlingSight`, see [fog](fog.md)).
 A question ends as soon as its answer would be refused for good and stays while the answer can still be given.
-A window left to the master ends its player's question, though the window stays open (leaving a save to the master runs `pruneQuestions` itself), and the question of the master's own roll of that save stays.
+A window left to the master ends its player's question, though the window stays open (leaving a save to the master runs `pruneQuestions` itself), and the question of the master's own roll of that save, or of that contest's defense, stays.
 No delete of an `inspiration_holds` row is left to the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
 `byKey` finds a hold by the campaign, the key and the roller (its character or its combatant), so the members of a group check, which send one key, never read each other's holds.
 

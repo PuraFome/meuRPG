@@ -32,7 +32,7 @@ func TestTheQuestionOfTheMastersRollOfAHandedSaveStays(t *testing.T) {
 	}
 }
 
-// The same for the master's own roll of a contest's defence left to them, for which the contest's window asks nobody (RN-31).
+// The same for the master's own roll of a contest's defense left to them, for which the contest's window asks nobody (RN-31).
 func TestTheQuestionOfTheMastersRollOfADefenceLeftToHimStays(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)

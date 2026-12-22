@@ -49,35 +49,72 @@ func TestTheMapMemoryIsSavedWhenACorrectionEndsACloud(t *testing.T) {
 	}
 }
 
-// Only a change that settles the combat is refused for a combat that keeps changing: a repeat of a committed correction and the
-// correction of a character that is not in the combat answer.
+// Only a change that settles the combat is refused for a combat that keeps changing, and only where a sight of it was read,
+// which is good for one revision: a repeat of a committed correction and the correction of a character that is not in the
+// combat answer, and so does every correction on a map without fog.
 func TestOnlyAChangeThatSettlesIsRefusedWhileTheCombatKeepsChanging(t *testing.T) {
 	t.Parallel()
-	a, e := newMortuaryWithout(t, "Brisa")
-	correction := func(characterID string) *playv1.AdjustCharacterVitalsRequest {
-		return &playv1.AdjustCharacterVitalsRequest{
-			CampaignId: a.campaignID, CharacterId: characterID, IdempotencyKey: newKey(),
-			ExpectedRevision: a.master.revisionOf(t, a.campaignID, characterID), HitPointsCurrent: new(int32(3)),
-		}
+	for name, fog := range map[string]bool{"a map with the fog": true, "a map without the fog": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, e := newCaveWithoutBrisa(t, fog)
+			done := f.correctionOf(t, f.toren.GetId())
+			if err := f.sendCorrection(t, done); err != nil {
+				t.Fatalf("AdjustCharacterVitals() error = %v", err)
+			}
+			f.changeAtEveryRead(t, e)
+			if err := f.sendCorrection(t, done); err != nil {
+				t.Errorf("the repeat of a committed correction error = %v, want it answered", err)
+			}
+			if err := f.sendCorrection(t, f.correctionOf(t, f.bri.GetId())); err != nil {
+				t.Errorf("the correction of a character outside the combat error = %v, want it made", err)
+			}
+			err := f.sendCorrection(t, f.correctionOf(t, f.toren.GetId()))
+			if refused := connect.CodeOf(err) == connect.CodeAborted; refused != fog || !fog && err != nil {
+				t.Errorf("the correction of a combatant error = %v, want it aborted: %v", err, fog)
+			}
+		})
 	}
-	send := func(req *playv1.AdjustCharacterVitalsRequest) error {
-		_, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(req))
-		return err
-	}
-	done := correction(a.toren.GetId())
-	if err := send(done); err != nil {
-		t.Fatalf("AdjustCharacterVitals() error = %v", err)
-	}
-	a.h.svc.afterSightRead = func(string) {
-		if _, err := a.h.pool.Exec(t.Context(), `UPDATE encounters SET revision = revision + 1 WHERE id = $1`, e.GetId()); err != nil {
+}
+
+// newCaveWithoutBrisa is a fight in the cave, on a map with the fog or without it, that Brisa was left out of.
+func newCaveWithoutBrisa(t *testing.T, fog bool) (*fogCave, *playv1.Encounter) {
+	t.Helper()
+	f := newFogCave(t)
+	f.execSQL(t, `UPDATE maps SET fog_enabled = $2 WHERE id = $1`, f.mapID, fog)
+	e := f.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: f.ogre.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		at:       map[string][2]int32{"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Ogro": {22, 9}},
+		setup:    true,
+	})
+	f.leaveOut(t, e, "Brisa")
+	e = f.begin(t, e)
+	return f, e
+}
+
+// changeAtEveryRead makes the combat change between every read of it and the lock that follows.
+func (f *fogCave) changeAtEveryRead(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	f.h.svc.afterSightRead = func(string) {
+		if _, err := f.h.pool.Exec(t.Context(), `UPDATE encounters SET revision = revision + 1 WHERE id = $1`, e.GetId()); err != nil {
 			t.Errorf("change the combat: %v", err)
 		}
 	}
-	if err := send(done); err != nil {
-		t.Errorf("the repeat of a committed correction error = %v, want it answered", err)
+}
+
+// correctionOf is the master setting the hit points of a character to 3.
+func (f *fogCave) correctionOf(t *testing.T, characterID string) *playv1.AdjustCharacterVitalsRequest {
+	t.Helper()
+	return &playv1.AdjustCharacterVitalsRequest{
+		CampaignId: f.campaignID, CharacterId: characterID, IdempotencyKey: newKey(),
+		ExpectedRevision: f.master.revisionOf(t, f.campaignID, characterID), HitPointsCurrent: new(int32(3)),
 	}
-	if err := send(correction(a.bri.GetId())); err != nil {
-		t.Errorf("the correction of a character outside the combat error = %v, want it made", err)
-	}
-	wantCode(t, "the correction of a combatant", send(correction(a.toren.GetId())), connect.CodeAborted)
+}
+
+func (f *fogCave) sendCorrection(t *testing.T, req *playv1.AdjustCharacterVitalsRequest) error {
+	t.Helper()
+	_, err := f.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(req))
+	return err
 }
