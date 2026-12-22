@@ -22,8 +22,8 @@
 # everything not named here, so a NEW package lands in "rest" on its own and
 # is never skipped. If a group gets too slow, move a package up.
 #
-# The play package is split by test: play-1 to play-10,
-# each with `-run '^(TestA|TestB)$'`; play-9 and play-10 hold the pinned heavy
+# The play package is split by test: play-1 to play-14,
+# each with `-run '^(TestA|TestB)$'`; play-13 and play-14 hold the pinned heavy
 # tests and the others the tests whose name hashes (cksum) to them. The leaktest package is split the same way, in
 # leak-1 to leak-8: every test builds its own world, so no test needs another
 # to run first. The rules package (pure, CPU-bound under -race and coverage)
@@ -57,7 +57,7 @@ case_packages() {
   esac
 }
 
-# play-2 to play-10 name the same package as play-1, leak-2 to leak-8 the same as leak-1,
+# play-2 to play-14 name the same package as play-1, leak-2 to leak-8 the same as leak-1,
 # rules-2 and rules-3 the same as rules-1, and migrations-2 and migrations-3 the same as
 # migrations-1: only the first part of a split package counts here.
 named_groups="play-1 maps characters rules-1 dungeon leak-1 migrations-1"
@@ -75,7 +75,7 @@ split_path() {
 }
 split_parts() {
   case "$1" in
-    play) echo 10 ;;
+    play) echo 14 ;;
     leak) echo 8 ;;
     rules) echo 3 ;;
     migrations) echo 3 ;;
@@ -109,7 +109,7 @@ split_tests_compiled() {
 # that are not pinned. A test's time is in the nightly hunt's JSON (docs/ci.md, "Backend").
 pinned_tests() {
   case "$1" in
-    play) printf '%s\n' "TestRollDamageIsFrozen 9" "TestRollAttackIsFrozen 9" "TestActionsRestIsFrozen 9" "TestCastSpellIsFrozen 10" "TestTurnOptionsAreFrozen 10" "TestTakeActionIsFrozen 10" "TestCastEndProtoIsFrozen 10" ;;
+    play) printf '%s\n' "TestRollDamageIsFrozen 13" "TestRollAttackIsFrozen 13" "TestActionsRestIsFrozen 13" "TestCastSpellIsFrozen 14" "TestTurnOptionsAreFrozen 14" "TestTakeActionIsFrozen 14" "TestCastEndProtoIsFrozen 14" ;;
     leak) echo "TestAHiddenWriteMovesThePlayersNumberAndNothingElse 4" ;;
     migrations) echo "TestMigrationsUpDownUp 1" ;;
     *) ;;

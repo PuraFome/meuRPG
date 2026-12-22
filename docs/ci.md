@@ -60,11 +60,11 @@ A pull request that touches no file of a workflow still starts it, and its jobs 
 | `go (integration tests against CockroachDB)` | Waits for every group, the group check and the list check; the stable check for a branch protection rule. The name is stable for a branch protection rule; a preflight runs it on PostgreSQL |
 | `go (coverage)` | Merges the groups' profiles and enforces the [coverage floor](#coverage-floors) |
 
-**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-10`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-8`, and `rest`.
+**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-14`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-8`, and `rest`.
 The heavy packages are named by hand and `rest` holds everything else, so a new package lands in `rest` and is never skipped.
 The `play`, `leaktest`, `rules` and `migrations` packages are split by test: each part that is not pinned runs the tests whose name hashes (`cksum`) to it, so a new test lands in a part by itself and adding one never moves the others.
 A test that takes more than about a sixth of the 25-minute `-timeout` on CockroachDB is pinned: `pinned_tests` in the script lists "test part" lines per split package, a pinned part runs its pinned tests and no hashed one, and may hold several, and the other tests are hashed over the parts that are not pinned.
-`play-9` and `play-10` hold the slowest frozen tests of `play`, `leak-4` holds `TestAHiddenWriteMovesThePlayersNumberAndNothingElse`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
+`play-13` and `play-14` hold the slowest frozen tests of `play`, `leak-4` holds `TestAHiddenWriteMovesThePlayersNumberAndNothingElse`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
 To pin another test, add its line to `pinned_tests`, to a pinned part with room or to a new part (raise `split_parts` and add the part to the matrices of `backend.yml` and `nightly-hunt.yml`); `--check` fails for a pinned test that does not exist, a part outside the package's parts, and a package with every part pinned.
 
 A test's time is in the artifact `nightly-go-json-<group>` of a [nightly hunt](#the-nightly-hunt) run; this lists the slowest top-level tests, in seconds:
