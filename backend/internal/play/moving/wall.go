@@ -109,7 +109,7 @@ func (w Wall) Shape() (grid.Shape, int) {
 	return grid.ShapeLine, w.LengthFt
 }
 
-// squares are the squares of the wall laid from the point of origin, before the terrain is looked at.
+// Squares are the squares of the wall laid from the point of origin, before the terrain is looked at.
 //
 // A straight wall starts on the point of origin.
 // It takes one square at a time in its direction.
