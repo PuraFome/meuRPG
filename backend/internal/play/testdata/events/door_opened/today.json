@@ -1301,5 +1301,9 @@
       "x"
     ],
     "reduction": 1
-  }
+  },
+  "rules_passed": [
+    1
+  ],
+  "rule_breaker_id": "x"
 }
