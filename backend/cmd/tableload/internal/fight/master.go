@@ -86,7 +86,12 @@ func (f *fight) damage(ctx context.Context, actor *playv1.Combatant) bool {
 	did := false
 	for _, d := range res.GetPendingDamages() {
 		if d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
-			rolled, err := send(ctx, f, "RollDamage", f.clients[f.person(actor)].RollDamage, &playv1.RollDamageRequest{
+			// An opportunity attack's damage is its reactor's to roll.
+			attacker := actor
+			if c := f.combatant(d.GetAttackerId()); c != nil {
+				attacker = c
+			}
+			rolled, err := send(ctx, f, "RollDamage", f.clients[f.person(attacker)].RollDamage, &playv1.RollDamageRequest{
 				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), PendingDamageId: d.GetId(), IdempotencyKey: uuid.NewString(),
 				Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
 			})
@@ -105,26 +110,96 @@ func (f *fight) damage(ctx context.Context, actor *playv1.Combatant) bool {
 	return did
 }
 
+// opportunities answers each opportunity offer the last move made: declined,
+// and now and then taken, so the mover's turn can end.
+func (f *fight) opportunities(ctx context.Context, take bool) {
+	f.read(ctx)
+	for _, o := range f.enc.GetOpportunityOffers() {
+		client := f.master()
+		if c := f.combatant(o.GetReactorId()); c != nil {
+			client = f.clients[f.person(c)]
+		}
+		if take && len(o.GetAttacks()) > 0 {
+			_, err := send(ctx, f, "RollAttack", client.RollAttack, &playv1.RollAttackRequest{
+				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), AttackerId: o.GetReactorId(), AttackKey: o.GetAttacks()[0].GetKey(),
+				TargetId: o.GetMoverId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
+				Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
+			})
+			if err == nil {
+				f.stats.Attacks++
+				continue
+			}
+		}
+		_, _ = send(ctx, f, "DeclineOpportunity", client.DeclineOpportunity, &playv1.DeclineOpportunityRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
+		}) // counted by send
+	}
+}
+
+// deathSave rolls the save that is due at the start of a fallen character's
+// turn, which nobody can end before it.
+func (f *fight) deathSave(ctx context.Context, actor *playv1.Combatant) {
+	_, _ = send(ctx, f, "RollDeathSave", f.clients[f.person(actor)].RollDeathSave, &playv1.RollDeathSaveRequest{
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: actor.GetId(), IdempotencyKey: uuid.NewString(),
+		Roll: &playv1.RollDeathSaveRequest_RollInApp{RollInApp: true},
+	}) // counted by send
+	f.read(ctx)
+}
+
+// hurt says whether the combatant lost half their hit points or fell.
+func hurt(c *playv1.Combatant) bool {
+	most := c.GetHitPointsMax()
+	return most > 0 && (c.GetHitPointsCurrent() <= most/2 || c.GetDefeated())
+}
+
 // restore brings back whoever lost half their hit points, so that nobody
 // leaves the fight before its end.
 func (f *fight) restore(ctx context.Context) {
 	f.read(ctx)
+	var vitals map[string]int32
 	for _, c := range f.enc.GetCombatants() {
+		if !hurt(c) {
+			continue
+		}
 		most := c.GetHitPointsMax()
-		if most == 0 || (c.GetHitPointsCurrent() > most/2 && !c.GetDefeated()) {
-			continue
-		}
 		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-			play := f.t.Master.Play()
-			_, _ = send(ctx, f, "AdjustCharacterVitals", play.AdjustCharacterVitals, &playv1.AdjustCharacterVitalsRequest{
-				CampaignId: f.t.CampaignID, CharacterId: c.GetCharacterId(), HitPointsCurrent: &most, IdempotencyKey: uuid.NewString(),
-			}) // counted by send
+			if vitals == nil {
+				vitals = f.revisions(ctx)
+			}
+			f.restoreCharacter(ctx, c, vitals[c.GetCharacterId()])
 			continue
 		}
-		_, _ = send(ctx, f, "AdjustCombatantHitPoints", f.master().AdjustCombatantHitPoints, &playv1.AdjustCombatantHitPointsRequest{
+		_, err := send(ctx, f, "AdjustCombatantHitPoints", f.master().AdjustCombatantHitPoints, &playv1.AdjustCombatantHitPointsRequest{
 			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
 			Change: &playv1.AdjustCombatantHitPointsRequest_HitPoints{HitPoints: most},
-		}) // counted by send
+		})
+		if err == nil {
+			f.stats.HealedHP += int(most - c.GetHitPointsCurrent())
+		}
+	}
+}
+
+// revisions reads the revision of each character's vitals, which a change to
+// them has to name.
+func (f *fight) revisions(ctx context.Context) map[string]int32 {
+	out := map[string]int32{}
+	res, err := send(ctx, f, "GetLiveSession", f.t.Master.Play().GetLiveSession, &playv1.GetLiveSessionRequest{CampaignId: f.t.CampaignID})
+	if err == nil {
+		for _, v := range res.GetVitals() {
+			out[v.GetCharacterId()] = v.GetRevision()
+		}
+	}
+	return out
+}
+
+func (f *fight) restoreCharacter(ctx context.Context, c *playv1.Combatant, revision int32) {
+	most := c.GetHitPointsMax()
+	_, err := send(ctx, f, "AdjustCharacterVitals", f.t.Master.Play().AdjustCharacterVitals, &playv1.AdjustCharacterVitalsRequest{
+		CampaignId: f.t.CampaignID, CharacterId: c.GetCharacterId(), HitPointsCurrent: &most,
+		ExpectedRevision: &revision, IdempotencyKey: uuid.NewString(),
+	})
+	if err == nil {
+		f.stats.HealedHP += int(most - c.GetHitPointsCurrent())
 	}
 }
 
@@ -132,6 +207,9 @@ func (f *fight) restore(ctx context.Context) {
 // and drops the damage that waits. When that fails too the fight cannot go on.
 func (f *fight) endTurn(ctx context.Context, actor *playv1.Combatant) error {
 	f.read(ctx)
+	if c := f.combatant(actor.GetId()); c.GetDeathSaveDue() {
+		f.deathSave(ctx, c)
+	}
 	q := &playv1.EndTurnRequest{
 		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), ExpectedCombatantId: f.enc.GetCurrentCombatantId(),
 		ExpectedRound: f.enc.GetRound(), IdempotencyKey: uuid.NewString(),
@@ -148,8 +226,7 @@ func (f *fight) endTurn(ctx context.Context, actor *playv1.Combatant) error {
 	if err != nil {
 		return err
 	}
-	f.enc = res.GetEncounter()
 	f.stats.Turns++
-	f.stats.Rounds = int(f.enc.GetRound())
+	f.stats.Rounds = max(f.stats.Rounds, int(res.GetEncounter().GetRound()))
 	return nil
 }

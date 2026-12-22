@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/script"
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/table"
@@ -129,11 +130,11 @@ func newFightOn(t *testing.T, s *server) *fight {
 }
 
 func pc(hp int32) *playv1.Combatant {
-	return &playv1.Combatant{Id: "pc", CharacterId: "char", Kind: playv1.CombatantKind_COMBATANT_KIND_PLAYER, HitPointsMax: 20, HitPointsCurrent: hp, Placed: true}
+	return &playv1.Combatant{Id: "pc", CharacterId: "char", Kind: playv1.CombatantKind_COMBATANT_KIND_PLAYER, HitPointsMax: proto.Int32(20), HitPointsCurrent: proto.Int32(hp), Placed: true}
 }
 
 func npc() *playv1.Combatant {
-	return &playv1.Combatant{Id: "npc", CharacterId: "foe", Kind: playv1.CombatantKind_COMBATANT_KIND_NPC, HitPointsMax: 9, HitPointsCurrent: 9, Placed: true, Col: 5}
+	return &playv1.Combatant{Id: "npc", CharacterId: "foe", Kind: playv1.CombatantKind_COMBATANT_KIND_NPC, HitPointsMax: proto.Int32(9), HitPointsCurrent: proto.Int32(9), Placed: true, Col: 5}
 }
 
 func combat(current string, c ...*playv1.Combatant) *playv1.Encounter {

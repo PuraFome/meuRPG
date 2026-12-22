@@ -13,6 +13,11 @@ const (
 	turnRange = 20 * time.Second
 	// One turn in outOfTurnOdds, somebody tries to act out of turn.
 	outOfTurnOdds = 9
+	// One opportunity offer in opportunityOdds is taken.
+	opportunityOdds = 4
+	// openWithin is a heartbeat of the stream: the tabs' beats have each their
+	// own phase (docs/architecture/play/live-session.md).
+	openWithin = 25 * time.Second
 )
 
 // Turn is what is decided for one turn before anyone looks at the table.
@@ -23,6 +28,7 @@ type Turn struct {
 	Square, Choice, Target int
 	Cast                   bool // a caster casts, when it may
 	OutOfTurn              bool
+	TakeOpportunity        bool // an opportunity offer is taken, else declined
 }
 
 // Script is the turns of one seed, in order. It is a splitmix64 generator: it
@@ -64,5 +70,23 @@ func (s *Script) Next() Turn {
 		Think: think, Move: move, Act: total - think - move,
 		Square: s.intn(1 << 20), Choice: s.intn(1 << 20), Target: s.intn(1 << 20),
 		Cast: s.intn(3) > 0, OutOfTurn: s.intn(outOfTurnOdds) == 0,
+		TakeOpportunity: s.intn(opportunityOdds) == 0,
 	}
+}
+
+// Pause returns how long somebody takes to do one thing, from shortest to
+// longest.
+func (s *Script) Pause(shortest, longest time.Duration) time.Duration {
+	return shortest + time.Duration(s.intn(int((longest-shortest)/time.Millisecond)))*time.Millisecond
+}
+
+// Opens returns when each of n tabs is opened, within one heartbeat: a table's
+// people do not all open the page in the same instant.
+func Opens(seed int64, n int) []time.Duration {
+	s := New(seed)
+	out := make([]time.Duration, n)
+	for i := range out {
+		out[i] = s.Pause(0, openWithin)
+	}
+	return out
 }

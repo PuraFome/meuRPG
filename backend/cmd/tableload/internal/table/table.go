@@ -28,6 +28,12 @@ type Person struct {
 	base string
 }
 
+// NewPerson is a person of the table whose client sends their requests to the
+// API at base.
+func NewPerson(name, base string, client *http.Client) *Person {
+	return &Person{Name: name, base: base, HTTP: client}
+}
+
 func (p *Person) options() []connect.ClientOption {
 	// JSON, as the web app speaks.
 	return []connect.ClientOption{connect.WithProtoJSON()}
@@ -123,10 +129,7 @@ func (t *Table) signIn(ctx context.Context, cfg Config) error {
 		if err != nil {
 			return fmt.Errorf("account %d: %w", i, err)
 		}
-		p := &Person{
-			Name: fmt.Sprintf("Mesa %d", i), base: cfg.BaseURL,
-			HTTP: &http.Client{Transport: cookieTransport{cookie: cookie, next: cfg.API}},
-		}
+		p := NewPerson(fmt.Sprintf("Mesa %d", i), cfg.BaseURL, &http.Client{Transport: cookieTransport{cookie: cookie, next: cfg.API}})
 		if t.Master == nil {
 			t.Master = p
 		} else {

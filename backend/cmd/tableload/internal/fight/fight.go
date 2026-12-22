@@ -28,6 +28,10 @@ const (
 	closeTimeout = 30 * time.Second
 	// endHints is what the streams are given to hear that the session ended.
 	endHints = 2 * time.Second
+	// People roll their initiative over some seconds, and the master begins
+	// after a moment.
+	initiativeMin = 500 * time.Millisecond
+	initiativeMax = 4 * time.Second
 )
 
 type fight struct {
@@ -41,11 +45,7 @@ type fight struct {
 // Play plays turns until the duration is over, ends the combat and the session,
 // and closes every tab.
 func Play(ctx context.Context, t *table.Table, duration time.Duration) (report.Fight, error) {
-	f := &fight{t: t, script: script.New(t.Plan.Seed), clients: map[*table.Person]playv1connect.CombatServiceClient{}}
-	f.stats.Unplanned = map[string]int{}
-	for _, p := range append([]*table.Person{t.Master}, t.Players...) {
-		f.clients[p] = playv1connect.NewCombatServiceClient(p.HTTP, t.BaseURL, connect.WithProtoJSON())
-	}
+	f := newFight(t, script.New(t.Plan.Seed))
 	stopTabs := f.openTabs(ctx)
 	err := f.fight(ctx, duration)
 
@@ -56,6 +56,16 @@ func Play(ctx context.Context, t *table.Table, duration time.Duration) (report.F
 	seen := stopTabs()
 	f.stats.Hints, f.stats.Reopened = seen.Hints, seen.Reopened
 	return f.stats, err
+}
+
+// newFight is a fight on the table that has not started.
+func newFight(t *table.Table, s *script.Script) *fight {
+	f := &fight{t: t, script: s, clients: map[*table.Person]playv1connect.CombatServiceClient{}}
+	f.stats.Unplanned = map[string]int{}
+	for _, p := range append([]*table.Person{t.Master}, t.Players...) {
+		f.clients[p] = playv1connect.NewCombatServiceClient(p.HTTP, t.BaseURL, connect.WithProtoJSON())
+	}
+	return f
 }
 
 // openTabs opens the tabs; the returned function closes them all.
@@ -158,19 +168,15 @@ func (f *fight) start(ctx context.Context) error {
 		return err
 	}
 	f.enc = started.GetEncounter()
-	for _, c := range f.enc.GetCombatants() {
-		res, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
-			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
-			Roll: &playv1.SubmitInitiativeRequest_RollInApp{RollInApp: true},
-		})
-		if err != nil {
-			return err
-		}
-		f.enc = res.GetEncounter()
+	if err := f.initiative(ctx, f.enc.GetCombatants()); err != nil {
+		return err
 	}
+	// What a player's answer holds is their view: the order is the master's.
+	f.read(ctx)
 	if err := f.breakTies(ctx); err != nil {
 		return err
 	}
+	wait(ctx, f.script.Pause(initiativeMin, initiativeMax))
 	begun, err := send(ctx, f, "BeginCombat", f.master().BeginCombat, &playv1.BeginCombatRequest{
 		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), IdempotencyKey: uuid.NewString(),
 	})
@@ -178,6 +184,23 @@ func (f *fight) start(ctx context.Context) error {
 		return err
 	}
 	f.enc = begun.GetEncounter()
+	return nil
+}
+
+// initiative has everyone roll, one after another, each in their own time.
+func (f *fight) initiative(ctx context.Context, all []*playv1.Combatant) error {
+	for i, c := range all {
+		if i > 0 {
+			wait(ctx, f.script.Pause(initiativeMin, initiativeMax))
+		}
+		_, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
+			Roll: &playv1.SubmitInitiativeRequest_RollInApp{RollInApp: true},
+		})
+		if err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

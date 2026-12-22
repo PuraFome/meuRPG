@@ -18,12 +18,17 @@ type Fight struct {
 	Hints, Reopened int // of every tab's stream
 	Retried         int
 	OutOfTurn       int // refusals the script asked for
-	Unplanned       map[string]int
+	// What the combatants did in their turns, and the hit points the master
+	// gave back.
+	Attacks, Spells, Dashes, Dodges, HealedHP int
+	Unplanned                                 map[string]int
 }
 
 func writeFight(b *strings.Builder, f Fight) {
 	fmt.Fprintf(b, "Fight: %d rounds, %d turns, %d hints received, %d streams opened again, %d calls retried, %d out of turn on purpose.\n",
 		f.Rounds, f.Turns, f.Hints, f.Reopened, f.Retried, f.OutOfTurn)
+	fmt.Fprintf(b, "Actions: %d attacks, %d spells, %d dashes, %d dodges; %d hit points brought back.\n",
+		f.Attacks, f.Spells, f.Dashes, f.Dodges, f.HealedHP)
 	b.WriteString("Unplanned refusals:")
 	if len(f.Unplanned) == 0 {
 		b.WriteString(" none")

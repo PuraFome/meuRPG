@@ -111,7 +111,7 @@ func (t *Table) buildMap(ctx context.Context) error {
 	if err := t.placeTokens(ctx); err != nil {
 		return err
 	}
-	fog, light := true, mapsv1.LightLevel_LIGHT_LEVEL_DARK
+	fog, light := true, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT
 	_, err = maps.SetMapFog(ctx, connect.NewRequest(&mapsv1.SetMapFogRequest{CampaignId: t.CampaignID, MapId: t.MapID, FogEnabled: &fog, BaseLight: &light}))
 	return err
 }
