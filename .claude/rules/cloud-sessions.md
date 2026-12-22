@@ -4,10 +4,10 @@ These rules hold for every MeuRPG cloud session, on every item. They live on the
 
 ## Models, effort and subagents
 
-- **The main agent** (the coordinator that plans, dispatches and reviews) runs on Claude Opus 5.5 at effort `medium`. The orchestrator sets it from outside; a session never changes its own model or effort.
+- **The main agent** (the coordinator that plans, dispatches and reviews) runs on Claude Opus 5.6 at effort `medium`. The orchestrator sets it from outside; a session never changes its own model or effort.
 - **Every subagent is one of three named agents**, defined in `.claude/agents/`:
-  - `implementer` writes or fixes code, tests and docs: Claude Sonnet 5.5 at `medium`, with a limit of 60 turns;
-  - `reviewer` reviews a diff or investigates a failure and never edits code: Sonnet 5.5 at `high`;
+  - `implementer` writes or fixes code, tests and docs: Claude Sonnet 5.6 at `medium`, with a limit of 60 turns;
+  - `reviewer` reviews a diff or investigates a failure and never edits code: Sonnet 5.6 at `high`;
   - `explorer` builds reading lists and does look-ups: Claude Haiku 5.5. Haiku never writes or edits code.
 
   Pass `subagent_type` and leave `model` and `effort` out: the definition sets them. `general-purpose` is not used for this work.
