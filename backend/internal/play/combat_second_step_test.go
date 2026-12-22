@@ -54,6 +54,7 @@ func TestHellishRebukeAlreadyCastLandsWhenItsCasterCanNoLongerReact(t *testing.T
 			t.Parallel()
 			a, e := rebukeCast(t)
 			tc.disarm(t, a, e)
+			a.setConditions(t, e, "Goblin", "condition:poisoned") // one more change of the combat, which settles the windows
 			a.wantTheRebukeToLand(t, e)
 		})
 	}
@@ -152,5 +153,57 @@ func TestAStunnedMonkKeepsTheCaughtArrowWithoutAThrowBack(t *testing.T) {
 	gotState, gotCode := stunned.undoTheDamage(t)
 	if gotState != keptState || gotCode != keptCode {
 		t.Errorf("after the undo the state = %+v with code %v, want %+v with %v as after keeping the arrow", gotState, gotCode, keptState, keptCode)
+	}
+}
+
+// The server keeping the arrow of a monk who cannot act tells why the prompt went, once, to the monk's player and the master; the
+// player's own "Guardar a flecha" tells no reason.
+func TestKeepingTheArrowForAStunnedMonkSaysWhyThePromptWent(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name               string
+		keep               func(t *testing.T, c *caughtArrow)
+		byItself           bool
+		toPlayer, toMaster string
+	}{
+		{"stunned", func(t *testing.T, c *caughtArrow) {
+			t.Helper()
+			c.setConditions(t, c.e, "Reator", "condition:stunned")
+		}, true, "Defletir Projéteis fechou. Você não pode reagir agora.", "Defletir Projéteis de Reator fechou: não pode reagir."},
+		{"the player keeps it", func(t *testing.T, c *caughtArrow) {
+			t.Helper()
+			c.mustAnswer(t, c.ana, c.e, c.windowID, passAnswer)
+		}, false, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := newCaughtArrow(t)
+			master := listen(t, c.h, c.campaignID, c.master.id, true)
+			ana := listen(t, c.h, c.campaignID, c.ana.id, false)
+			caio := listen(t, c.h, c.campaignID, c.caio.id, false)
+			tc.keep(t, c)
+			c.wantClosedNote(t, "the master", master, tc.byItself, tc.toMaster)
+			c.wantClosedNote(t, "the monk's player", ana, tc.byItself, tc.toPlayer)
+			for _, ev := range caio.heard(t, c.h) {
+				if ev.GetReactionWindowClosed() != nil {
+					t.Errorf("another player heard a window closed: %v", ev)
+				}
+			}
+		})
+	}
+}
+
+// wantClosedNote checks s heard one closed event of the arrow's window, with the given note.
+func (c *caughtArrow) wantClosedNote(t *testing.T, who string, s heardBy, byItself bool, text string) {
+	t.Helper()
+	var closed []*playv1.WatchGameSessionResponse_ReactionWindowClosed
+	for _, ev := range s.heard(t, c.h) {
+		if n := ev.GetReactionWindowClosed(); n != nil {
+			closed = append(closed, n)
+		}
+	}
+	if len(closed) != 1 || closed[0].GetWindowId() != c.windowID || closed[0].GetClosedByItself() != byItself || closed[0].GetTextPt() != text {
+		t.Errorf("%s heard %v, want one closed event of the window with closed_by_itself=%v and the text %q", who, closed, byItself, text)
 	}
 }
