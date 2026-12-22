@@ -8,7 +8,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { fallProneRPC, theatreTable, torenTurn } from './theatre-support';
 
 // "Saltar" and the crawl in a combat without a map (#1170, #1164): the player's sheet and the master's "Movimento". Toren is Força
-// 16 with 9,0 m: a long jump of 4,8 m with a running start and 2,4 m standing, a high one of 1,8 m and 0,9 m. The refusal of a stale
+// 17 with 9,0 m: a long jump of 5,1 m with a running start and 2,6 m standing, a high one of 1,8 m and 0,9 m. The refusal of a stale
 // screen is in the unit specs: a live screen reads the combat again before anyone can press.
 
 async function openSpend(p: Page): Promise<void> {
@@ -28,11 +28,11 @@ test('o jogador salta sem mapa: parado primeiro, os limites, a altura e a marca 
     await expect(p.getByText('Em passos de 1,5 m')).toBeVisible();
     await pickRadio(p, 'Saltar');
     await expect(p.getByRole('radio', { name: 'Parado' })).toBeChecked();
-    await expect(p.getByText('Até 2,4 m parado · em passos de 1,5 m')).toBeVisible();
+    await expect(p.getByText('Até 2,6 m parado · em passos de 1,5 m')).toBeVisible();
     await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
-    await expect(p.getByText('Seu salto vai até 2,4 m parado.')).toBeVisible();
+    await expect(p.getByText('Seu salto vai até 2,6 m parado.')).toBeVisible();
     await pickRadio(p, 'Com corrida');
-    await expect(p.getByText('Até 4,8 m com corrida · em passos de 1,5 m')).toBeVisible();
+    await expect(p.getByText('Até 5,1 m com corrida · em passos de 1,5 m')).toBeVisible();
     // The high jump starts at its maximum, and has no landing to mark.
     await pickRadio(p, 'Altura');
     await expect(p.getByRole('button', { name: 'Saltar 1,8 m para cima' })).toBeVisible();
@@ -40,13 +40,13 @@ test('o jogador salta sem mapa: parado primeiro, os limites, a altura e a marca 
     // On a short phone the three choices, the number and "Depois restam" are all on screen.
     await p.setViewportSize({ width: 390, height: 640 });
     await pickRadio(p, 'Distância');
-    await expect(p.getByRole('radio', { name: 'Com corrida' })).toBeInViewport();
-    await expect(p.getByText('Depois restam')).toBeInViewport();
+    await expect(p.locator('label', { hasText: 'Com corrida' })).toBeInViewport({ ratio: 1 });
+    await expect(p.getByText('Depois restam')).toBeInViewport({ ratio: 1 });
     await p.setViewportSize({ width: 390, height: 844 });
     await p.getByRole('checkbox', { name: 'Cai em terreno difícil' }).check();
-    await p.getByRole('button', { name: /^Saltar \d,\d m$/ }).click();
+    await p.getByRole('button', { name: /^Saltar \d,\d\sm$/ }).click();
     await expect(p.getByRole('heading', { name: 'Gastar movimento' })).toHaveCount(0);
-    await expect(await masterLog(m)).toContainText(/Toren saltou \d,\d m, com corrida e caiu em terreno difícil\. Acrobacia CD 10 ou cai Derrubado/);
+    await expect(await masterLog(m)).toContainText(/Toren saltou \d,\d\sm, com corrida e caiu em terreno difícil\. Acrobacia CD 10 ou cai Derrubado/);
     const toren = (await getEncounterRPC(p, campaignId)).combatants.find((c) => c.label === 'Toren') as unknown as { movementUsedDft: number };
     expect(toren.movementUsedDft).toBeGreaterThan(0);
   } finally {
@@ -76,13 +76,13 @@ test('derrubado sem mapa: rasteja pelo dobro, não salta e o motivo está no con
     const card = m.locator('app-master-spend');
     await expect(card.getByText('Rastejando: o dobro · em passos de 1,5 m')).toBeVisible();
     await pickRadio(card, 'Saltar');
-    await expect(card.getByText('Limite do Toren: 2,4 m parado. Para você, vale o número que escolher.')).toBeVisible();
+    await expect(card.getByText('Limite do Toren: 2,6 m parado. Para você, vale o número que escolher.')).toBeVisible();
     // Past the limit, up to the movement left.
     for (let i = 0; i < 3; i++) {
       await card.getByRole('button', { name: 'Mais 1,5 m' }).click();
     }
     await card.getByRole('button', { name: 'Saltar', exact: true }).click();
-    await expect(await masterLog(m)).toContainText(/Toren saltou 6,0 m/);
+    await expect(await masterLog(m)).toContainText('Toren saltou 6,0 m');
     await pickRadio(card, 'Andar');
     await card.getByRole('button', { name: 'Gastar movimento' }).click();
     await expect(await masterLog(m)).toContainText('Toren gastou 3,0 m de movimento (rastejando)');
