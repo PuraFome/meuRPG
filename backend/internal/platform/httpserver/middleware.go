@@ -16,7 +16,8 @@ import (
 const RequestIDHeader = "X-Request-Id"
 
 // logRequests gives every request an id and logs one line per request with
-// its method, path, protocol, status and duration.
+// its method, path, protocol, status and duration, and with what the layers
+// inside recorded of its outcome (logging.CloseRequest).
 //
 // The id is generated here, never read from the client (a client could
 // otherwise write any text into the logs, or pose as another request). It
@@ -50,7 +51,8 @@ func logRequests(logger *slog.Logger, traceProject string, next http.Handler) ht
 		}
 		// Logged after the handler ran, so user_id and campaign_id, which the
 		// session and authz interceptors learn inside it, are on the line.
-		logger.LogAttrs(ctx, level, "http request",
+		outcome := logging.CloseRequest(ctx)
+		logger.LogAttrs(ctx, level, "http request", append([]slog.Attr{
 			slog.String("method", r.Method),
 			slog.String("path", capPath(r.URL.Path)),
 			slog.String("proto", r.Proto),
@@ -58,7 +60,7 @@ func logRequests(logger *slog.Logger, traceProject string, next http.Handler) ht
 			// Milliseconds with microsecond precision: readable, and numeric
 			// so Cloud Logging can filter on it (e.g. duration_ms > 500).
 			slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
-		)
+		}, outcome...)...)
 	})
 }
 

@@ -78,7 +78,7 @@ func TestRateLimitedRequestSaysWhyOnTheRequestLine(t *testing.T) {
 		Global:     ratelimit.Rate{Burst: 100, Every: time.Millisecond},
 		MaxClients: 10,
 	})
-	srv := httpserver.New(httpserver.Config{Logger: logging.New(logs, slog.LevelInfo), Limit: ratelimit.Middleware(limiter, 0, nil)})
+	srv := httpserver.New(httpserver.Config{Logger: logging.New(logs, slog.LevelInfo), Limit: ratelimit.Middleware(limiter, 0, ratelimit.NewNotifier(slog.New(slog.DiscardHandler), "api"))})
 
 	requestLine(t, srv, logs, "/meurpg.test.v1.Svc/Call")
 	line := requestLine(t, srv, logs, "/meurpg.test.v1.Svc/Call")

@@ -251,9 +251,14 @@ func TestRequestLineCountsOnlyItsOwnQueries(t *testing.T) {
 	t.Parallel()
 	r := newLineRig(t)
 	release, done := make(chan struct{}), make(chan error, 1)
+	// A job that belongs to no request, and runs while one is in flight.
+	start, background := make(chan struct{}), make(chan error)
+	go func() {
+		<-start
+		background <- r.query(context.Background())
+	}()
 	r.unary("/test.Svc/Quiet", func(ctx context.Context) error {
-		background := make(chan error)
-		go func() { background <- r.query(context.Background()) }()
+		close(start)
 		if err := <-background; err != nil {
 			return err
 		}
