@@ -108,3 +108,32 @@ func TestCountedAfterLucky(t *testing.T) {
 		}
 	}
 }
+
+// Two different dice say which of them counted; two equal ones say nothing, and count as the current mode when it rolls two
+// dice, else as the higher.
+func TestHeldModeReadsTheModeFromTheKeptDice(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		faces   []int
+		counted int
+		now     combat.RollMode
+		want    combat.RollMode
+	}{
+		"one die":                              {[]int{7}, 0, combat.ModeAdvantage, combat.ModeNormal},
+		"no die":                               {nil, 0, combat.ModeDisadvantage, combat.ModeNormal},
+		"the first is the higher and counted":  {[]int{15, 5}, 0, combat.ModeNormal, combat.ModeAdvantage},
+		"the second is the higher and counted": {[]int{5, 15}, 1, combat.ModeDisadvantage, combat.ModeAdvantage},
+		"the first is the lower and counted":   {[]int{5, 15}, 0, combat.ModeNormal, combat.ModeDisadvantage},
+		"the second is the lower and counted":  {[]int{15, 5}, 1, combat.ModeAdvantage, combat.ModeDisadvantage},
+		"equal dice, advantage now":            {[]int{1, 1}, 0, combat.ModeAdvantage, combat.ModeAdvantage},
+		"equal dice, disadvantage now":         {[]int{1, 1}, 1, combat.ModeDisadvantage, combat.ModeDisadvantage},
+		"equal dice, a single die now":         {[]int{1, 1}, 0, combat.ModeNormal, combat.ModeAdvantage},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := HeldMode(tc.faces, tc.counted, tc.now); got != tc.want {
+				t.Errorf("HeldMode(%v, %d, %v) = %v, want %v", tc.faces, tc.counted, tc.now, got, tc.want)
+			}
+		})
+	}
+}
