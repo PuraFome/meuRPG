@@ -131,6 +131,10 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if !ok {
 		return combatResult{}, fmt.Errorf("a held action wrote an event that is not an action: %T", payload)
 	}
+	// A check's event names the group of its cuts where it is written (nameCheckCut).
+	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
+		ev.CutGroup = st.hold.GroupID
+	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, ev); err != nil {
@@ -316,7 +320,6 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 	var done *ambientDoneError
 	switch {
 	case errors.As(err, &done) && done.asking:
-		markAsked(c, h, windows, st)
 		return g.keep(ctx)
 	case errors.As(err, &done):
 		if err := g.keep(ctx); err != nil {
@@ -377,29 +380,28 @@ func (c *combatTx) tellActorVitals(ev actionEvent) {
 	c.tellIDs = slices.Compact(c.tellIDs)
 }
 
-// completeAnswers tells the answers that released a held action what it became: an
-// attack roll's outcome, total and armor class (the master's log reads "17 → 13 contra CA
-// 15"), and a damage's final amount.
+// completeAnswers tells the answers that released a held action what it became (the answer's response reads it). The line of a lone
+// cut is complete with it: the master's log reads "17 → 13 contra CA 15", a damage's rolled and final amounts, or a check's totals.
+// A cut after others of the same roll stays marked, and the log completes the group together (joinCuts).
 func (s *Service) completeAnswers(c *combatTx, windows []playdb.ReactionWindow, st *replayState, done actionEvent) {
+	kind := st.hold.Kind
+	if kind != "attack" && kind != "cast" && kind != "damage" {
+		kind, done.CutTotal = "check", st.after
+	}
 	for _, ref := range answersOf(c, windows) {
-		switch st.hold.Kind {
-		case "attack":
-			if n, ok := cutNumbersOf("attack", done, st.reduction); ok {
-				ref.ev.fill(n)
+		re := ref.ev
+		if re.Kind != string(reaction.CuttingWords) {
+			continue
+		}
+		n, ok := cutNumbersOf(kind, done, re.Reduction)
+		if ok {
+			re.fill(n)
+		}
+		if !ok || re.Reduction == st.reduction {
+			re.Asked = false
+			if kind == "damage" { // a lone cut reads the damage as it was rolled, before anything came off it
+				re.Before = st.rolledTotal()
 			}
-		case "damage":
-			ref.ev.Before = st.rolledTotal()
-			ref.ev.After = done.Amount
-		case "cast":
-			// A spell attack: the one roll the die came off (a Counterspell's answer keeps its own numbers).
-			if ref.ev.Kind == string(reaction.CuttingWords) {
-				if n, ok := cutNumbersOf("cast", done, st.reduction); ok {
-					ref.ev.fill(n)
-				}
-			}
-		default: // a check: the total it became (a hit rider's answer has nothing to learn from the rider)
-			ref.ev.After = st.after
-			ref.ev.Before = st.after + st.reduction
 		}
 	}
 }

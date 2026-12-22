@@ -12,8 +12,8 @@ type Line struct {
 	// Roller is the creature that rolled, "" when the reader is not given its name. Other is its label for the master's line of a die
 	// that did nothing.
 	Roller, Other string
-	// Master says the reader is the master, who reads the numbers.
-	Master bool
+	// Full says the line carries the numbers and, for a die that did nothing, why.
+	Full bool
 	// Ineffect says the die did nothing, NeverRolled that the roll is never written and Waiting that it is not written yet.
 	Ineffect, NeverRolled, Waiting bool
 	// AC and Hit are an attack's armor class and whether it hit, Before and After the total without and with the die off.
@@ -37,15 +37,15 @@ func (l Line) Text() string {
 	if l.Roller != "" {
 		actor = " de " + l.Roller
 	}
-	if l.Master {
-		return l.master(kindText, actor)
+	if l.Full {
+		return l.full(kindText, actor)
 	}
-	return l.player(target, actor)
+	return l.short(target, actor)
 }
 
-// master is the master's line: the numbers the roll became, or, while its roll is not written, none of them. A roll that is never
+// full is the line with the numbers the roll became, or, while its roll is not written, none of them. A roll that is never
 // written says no more than it knows.
-func (l Line) master(kindText, actor string) string {
+func (l Line) full(kindText, actor string) string {
 	die := fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d) subtraído %s%s", l.Bard, l.Sides, l.Die, kindText, actor)
 	if l.NeverRolled {
 		return die + "." + l.By
@@ -64,8 +64,8 @@ func (l Line) master(kindText, actor string) string {
 	return fmt.Sprintf("%s: %d → %d%s.%s", die, l.Before, l.After, tail, l.By)
 }
 
-// player is a player's line: an attack's outcome in a word, else no more than "diminuiu".
-func (l Line) player(target, actor string) string {
+// short is the line without them: an attack's outcome in a word, else no more than "diminuiu".
+func (l Line) short(target, actor string) string {
 	verb := "diminuiu"
 	if !l.Waiting && l.attack() {
 		verb = "errou"
@@ -81,7 +81,7 @@ func (l Line) attack() bool { return l.Roll == "attack" || l.Roll == "" }
 
 // ineffective is the line of a die that did nothing: the master reads why.
 func (l Line) ineffective() string {
-	if !l.Master {
+	if !l.Full {
 		return fmt.Sprintf("%s usou Palavras de Interrupção: sem efeito.%s", l.Bard, l.By)
 	}
 	other := l.Other

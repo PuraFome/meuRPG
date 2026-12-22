@@ -234,7 +234,7 @@ func (f *reactionFacts) cuttingWords() (string, bool) {
 		return "", false
 	}
 	line := cutting.Line{
-		Bard: f.who, By: f.by, Die: re.Die, Sides: re.DieSides, Roll: re.Roll, Other: f.other.Label, Master: f.v.master,
+		Bard: f.who, By: f.by, Die: re.Die, Sides: re.DieSides, Roll: re.Roll, Other: f.other.Label, Full: f.v.master,
 		Ineffect: re.Ineffect, NeverRolled: re.NeverRolled, Waiting: re.Asked, AC: re.AC, Before: re.Before, After: re.After,
 		Hit: re.Outcome == outcomeHit || re.Outcome == outcomeCrit,
 	}

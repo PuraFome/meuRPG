@@ -12,29 +12,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
-// The line of a Cutting Words whose held roll asked its roller. A reaction window holds an attack or a spell attack, the windows are
-// answered, and the replay rolls the d20; when the roller is asked about it (a halfling's Lucky, a Bardic Inspiration die) the roll
-// is kept and written only when the answer comes, in a transaction of its own. The bard's answer is written first, so it cannot say
-// what the roll became. Its event is marked (Asked, with the hold's group and what the group took off), the event the answer writes
-// names the group (CutGroup), and the log joins them when it reads: until then the line says nothing of the roll, and once the roll
-// is written it says what a roll that asked nothing says (completeAnswers). No event is ever changed.
-
-// markAsked, answersOf and completeAnswers read c.answered as the answers of this change alone: the window answered last, whose answer
-// released the replay. An answer written in an earlier change of the same group is not in it (#1061).
-
-// markAsked marks the answers of the windows of a held attack or spell attack whose replay asked its roller, so the log completes them
-// when the roll is written. A held check asks the same way and is not marked: its line is not completed this way, and keeps what the answer wrote when the
-// replay asked, before the roll had a total.
-func markAsked(c *combatTx, h playdb.ReactionHold, windows []playdb.ReactionWindow, st *replayState) {
-	if h.Kind != "attack" && h.Kind != "cast" {
-		return
-	}
-	for _, ref := range answersOf(c, windows) {
-		if ref.ev.Kind == string(reaction.CuttingWords) && !ref.ev.Ineffect { // an answer that did nothing says so whatever the roll becomes
-			ref.ev.Asked, ref.ev.Group, ref.ev.Reduction = true, h.GroupID, st.reduction
-		}
-	}
-}
+// The line of a Cutting Words that cut a held roll. The bard's answer is written first, so it cannot say what the roll became when
+// the roller is asked about it (a halfling's Lucky, a Bardic Inspiration die), and no line of an earlier answer can when another
+// bard cuts the same roll after it. So every answer that takes a die off is marked when it is written (Asked, with the hold's group
+// and its own die), the event that ends the roll names the group (CutGroup), and the log joins them when it reads: until then the
+// line says nothing of the roll, and then each reads the total before and after its own die, in the order the bards answered
+// (completeAnswers fills the line of a lone cut at once). No event is ever changed.
 
 // answersOf are the answers of this change that belong to the windows of a held action.
 func answersOf(c *combatTx, windows []playdb.ReactionWindow) []answeredRef {
@@ -88,10 +71,16 @@ func (s *Service) answeredCut(ctx context.Context, c *combatTx) (int, error) {
 	return int(replayStateOf(playdb.ReactionHold{}, windows).reduction), nil
 }
 
-// cutJoin is the roll that settled the question of a Cutting Words line, and the answer as it reads once the roll is written.
+// cutJoin is the roll that ended a cut one, and the answer as it reads once the roll is written.
 type cutJoin struct {
 	by   actionEvent
 	done *reactionEvent
+}
+
+// cutFinal is the event that ended the roll of a group of cuts, with its ID and the kind of its numbers (cutNumbersOf).
+type cutFinal struct {
+	id, kind string
+	ev       actionEvent
 }
 
 // registerCut remembers an answer that waits for the roll of its group.
@@ -102,17 +91,49 @@ func (b *logBuilder) registerCut(entry *logEntry) {
 	}
 }
 
-// joinCut lands the event of a roll an answer settled on the lines of the Cutting Words of its group: they host it, so that the line's
-// number moves with it, and read what the roll became. An undone roll never gets here, and its lines wait again.
-func (b *logBuilder) joinCut(id, eventKind string, final actionEvent) {
-	kind := "attack"
-	if eventKind == eventSpellCast {
-		kind = "cast"
+// noteCut remembers an event that ends the wait of a group of cuts: the roll's own event, or the drop of the held action.
+func (b *logBuilder) noteCut(id, eventKind string, ev actionEvent) {
+	if ev.CutGroup != "" {
+		kind := "attack"
+		switch eventKind {
+		case eventSpellCast:
+			kind = "cast"
+		case eventDamageRolled:
+			kind = "damage"
+		case eventContestStarted, eventContestResolved, eventHideAttempted:
+			kind = "check"
+		}
+		b.finals[ev.CutGroup] = cutFinal{id: id, kind: kind, ev: ev}
 	}
-	for _, host := range b.byCut[final.CutGroup] {
-		if done, ok := host.ev.Reaction.completedBy(kind, final); ok {
-			host.hosts = append(host.hosts, id)
-			host.cut = &cutJoin{by: final, done: &done}
+	if re := ev.Reaction; re != nil && re.Kind == reactionHeldDropped {
+		b.dropped[re.Group] = id
+	}
+}
+
+// joinCuts lands the end of each group's roll on the lines of its cuts, once every event is read: the last bard's answer is written
+// after the roll it released. The lines host that event, so that their number moves with it, and read what the roll became, each
+// with the dice of the later answers still on its totals. A dropped action's lines are never rolled. An undone roll is not read,
+// and its lines wait again.
+func (b *logBuilder) joinCuts() {
+	for group, hosts := range b.byCut {
+		if id, ok := b.dropped[group]; ok {
+			for _, host := range hosts {
+				host.hosts, host.neverRolled = append(host.hosts, id), true
+			}
+			continue
+		}
+		final, ok := b.finals[group]
+		if !ok {
+			continue
+		}
+		later := int32(0)
+		for _, host := range slices.Backward(hosts) {
+			if done, ok := host.ev.Reaction.completedBy(final.kind, final.ev); ok {
+				done.Before, done.After = done.Before+later, done.After+later
+				host.hosts = append(host.hosts, final.id)
+				host.cut = &cutJoin{by: final.ev, done: &done}
+			}
+			later += host.ev.Reaction.Reduction
 		}
 	}
 }
@@ -124,10 +145,10 @@ type cutNumbers struct {
 	before, after int32
 }
 
-// cutNumbersOf is the one rule of those numbers, for the hold kind of the roll ("attack" or "cast"): a weapon attack's outcome, armor
-// class and total, or the one roll of a spell attack's; after is the total, before the total with the die back on it (reduction is what
-// the group took off). ok is false when the rule says nothing: a cast with no single hit (a spell that rolled no attack, or several
-// rays) completes nothing, and any other kind is no attack roll.
+// cutNumbersOf is the one rule of those numbers, by the kind of the roll: a weapon attack's outcome, armor class and total, the one
+// roll of a spell attack's ("cast"), a damage's amount or a check's total. After is the total, before the total with the die back on
+// it. ok is false when the rule says nothing: a cast with no single hit (a spell that rolled no attack, or several rays) completes
+// nothing.
 func cutNumbersOf(kind string, final actionEvent, reduction int32) (cutNumbers, bool) {
 	switch kind {
 	case "attack":
@@ -138,6 +159,10 @@ func cutNumbersOf(kind string, final actionEvent, reduction int32) (cutNumbers, 
 		}
 		h := final.Hits[0]
 		return cutNumbers{h.Outcome, h.TargetAC, h.Total + reduction, h.Total}, true
+	case "damage":
+		return cutNumbers{"", 0, final.Amount + reduction, final.Amount}, true
+	case "check":
+		return cutNumbers{"", 0, final.CutTotal + reduction, final.CutTotal}, true
 	}
 	return cutNumbers{}, false
 }
@@ -162,10 +187,8 @@ func (b *logBuilder) dropWaiting(kind string, ev actionEvent) {
 	}
 }
 
-// completedBy is the answer as it reads once the roll that settled its question is known.
+// completedBy is the answer as it reads once the roll it cut is known.
 // The numbers are cutNumbersOf's, for the kind the roll's own event says (a spell_cast is a cast).
-// Only a replay with one ray asks, because holdSpellAttack puts rayCombatants (one per ray) through spellMayAsk, which wants exactly one.
-// So an Asked answer of a cast never has more than one hit.
 func (r reactionEvent) completedBy(kind string, final actionEvent) (reactionEvent, bool) {
 	n, ok := cutNumbersOf(kind, final, r.Reduction)
 	if !ok {

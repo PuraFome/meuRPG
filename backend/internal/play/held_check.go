@@ -115,19 +115,26 @@ func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h
 		Lucky: lucky, MayAsk: mayAsk, Stroke: opposedStrokeRule(), FavorSpent: p.favor.Used, FavorPrompt: p.favor.Prompt,
 	}
 	as := checkAs{bonus: p.n.Bonus, cut: cutOf(c), mode: p.mode}
-	if _, answering := heldReplyOf(ctx); answering {
-		var err error
-		if spec.Modifier, spec.Mode, err = s.heldModifier(ctx, s.inspirationGate(c), spec); err != nil {
-			return gateResult{}, err
-		}
-		if as.cut, err = s.answeredCut(ctx, c); err != nil {
-			return gateResult{}, err
-		}
-		as.bonus, as.mode = spec.Modifier+as.cut, advantage.CheckOf(spec.Mode)
+	if err := s.asHeld(ctx, c, &spec, &as); err != nil {
+		return gateResult{}, err
 	}
 	gate, err := s.heldGate(ctx, s.inspirationGate(c), spec)
 	gate.dice, gate.check = h.in.faces, as
 	return gate, err
+}
+
+// asHeld puts in the check an answer settles what its hold kept: the number with the cut off it, the mode and the cut. A call
+// that answers no question changes nothing.
+func (s *Service) asHeld(ctx context.Context, c *combatTx, spec *rollSpec, as *checkAs) (err error) {
+	if _, answering := heldReplyOf(ctx); !answering {
+		return nil
+	}
+	if spec.Modifier, spec.Mode, err = s.heldModifier(ctx, s.inspirationGate(c), *spec); err != nil {
+		return err
+	}
+	as.cut, err = s.answeredCut(ctx, c)
+	as.bonus, as.mode = spec.Modifier+as.cut, advantage.CheckOfRoll(spec.Mode)
+	return err
 }
 
 // finishCheck is the roll of a prepared check: the gate's, when it settled the d20, else rolled here as it always was. It
@@ -138,7 +145,7 @@ func (s *Service) finishCheck(ctx context.Context, c *combatTx, who playdb.Comba
 	if gate.Settled {
 		roll = contestRoll{
 			Skill: p.skill, Faces: faces32(gate.Roll.Faces), Modifier: conv.Int32(gate.check.bonus),
-			Total: conv.Int32(gate.Roll.Total), Physical: gate.Roll.Physical, Mode: checkModeKey(gate.check.mode), Notes: p.notes, Unknown: !p.n.Known, Lucky: gate.Lucky, Stroke: gate.Stroke,
+			Total: conv.Int32(gate.Roll.Total), Physical: gate.Roll.Physical, Mode: advantage.CheckKey(gate.check.mode), Notes: p.notes, Unknown: !p.n.Known, Lucky: gate.Lucky, Stroke: gate.Stroke,
 			countedRoll: countedOf(gate.Roll), Favor: p.favor.Used, FavorPrompt: p.favor.Prompt,
 		}
 		if gate.Bonus != nil {
