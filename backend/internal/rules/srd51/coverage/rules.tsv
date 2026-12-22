@@ -49,11 +49,11 @@ rule:combat-melee-reach	wrong	issue=1158,1252,1257
 rule:combat-mounted-controlled	wrong	issue=588
 rule:combat-mounted-forced-dismount	wrong	issue=588
 rule:combat-mounted-independent	wrong	issue=588
-rule:combat-mounted-mount-dismount	wrong	issue=1228
+rule:combat-mounted-mount-dismount	runs	proof=TestMistyStepFromAMountLeavesTheMountBehind
 rule:combat-mounted-mount-prone	wrong	issue=588
 rule:combat-mounted-size	wrong	issue=588
 rule:combat-movement-break-up	wrong	issue=1229
-rule:combat-movement-difficult-terrain	wrong	issue=1226
+rule:combat-movement-difficult-terrain	runs	proof=TestAFlierPaysForTheWebItFliesThrough
 rule:combat-movement-end-in-occupied-space	wrong	issue=973
 rule:combat-movement-through-friendly	claimed
 rule:combat-movement-through-hostile	wrong	issue=973

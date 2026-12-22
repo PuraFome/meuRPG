@@ -476,8 +476,8 @@ type CombatServiceClient interface {
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
 	// blocks it too, unless the two are two sizes apart (a halfling also passes a larger one); nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature that flies faster than it walks moves as
-	// a flier: the ground's difficult terrain costs it nothing, a Web's does. A creature without a
+	// creature's square (only Tiny with Tiny). A creature that flies at least as fast as it walks
+	// moves as a flier: the ground's difficult terrain costs it nothing, a Web's does. A creature that is no flier and has no
 	// swimming or climbing speed pays 1 extra foot per foot over water or a climbed surface.
 	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
@@ -2771,8 +2771,8 @@ type CombatServiceHandler interface {
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
 	// blocks it too, unless the two are two sizes apart (a halfling also passes a larger one); nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature that flies faster than it walks moves as
-	// a flier: the ground's difficult terrain costs it nothing, a Web's does. A creature without a
+	// creature's square (only Tiny with Tiny). A creature that flies at least as fast as it walks
+	// moves as a flier: the ground's difficult terrain costs it nothing, a Web's does. A creature that is no flier and has no
 	// swimming or climbing speed pays 1 extra foot per foot over water or a climbed surface.
 	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for

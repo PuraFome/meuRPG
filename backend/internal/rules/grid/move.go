@@ -216,7 +216,8 @@ func (s Speeds) over(cost int, sf Surface) int { return max(s.UsedDFt+cost-s.Lim
 
 // passes says whether the mover can move through an occupied square: always
 // through a creature that is not hostile, and through a hostile one only when
-// the two are at least two sizes apart, either way (SRD).
+// the two are at least two sizes apart, either way (SRD), or the hostile one is
+// larger and the mover has ThroughLarger (Halfling Nimbleness).
 func (m Mover) passes(o Occupant) bool {
 	d := m.Size.rank() - o.Size.rank()
 	return !o.Hostile || d >= 2 || d <= -2 || (m.ThroughLarger && d < 0)
@@ -289,11 +290,12 @@ type Move struct {
 // distance between the centers, exact to the nearest tenth of a foot, plus
 // 5 ft for each square the line enters that is difficult terrain or holds a
 // creature (the SRD counts another creature's space as difficult terrain,
-// hostile or not). A flier pays no extra for difficult terrain.
+// hostile or not). A flier pays no extra for the ground's difficult terrain; it
+// pays for the areas that fill the air (ZoneAir, Web).
 //
 // The move is blocked by a wall, a square of three-quarters cover, a squeeze
 // between two of them, a locked, barred or secret door, a hostile creature the mover cannot pass (it can only
-// when the two are two sizes apart), and by ending in a square another
+// when the two are two sizes apart, or with ThroughLarger when the other is larger), and by ending in a square another
 // creature holds (a Tiny creature may share a square with another Tiny one).
 func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
 	return t.walk(from, to, occ, m, false)
@@ -545,7 +547,7 @@ type Stopped struct {
 //     MarkedAt still say the trap square was entered, so the trap fires.
 //
 // The cost is from the start to the center of Reached plus 5 ft for each
-// square of difficult terrain (not for a flier) or holding a creature it
+// square of difficult terrain (for a flier, only one of ZoneAir) or holding a creature it
 // entered, once per square. It never goes down along the line, so what the
 // mover can afford is a stretch from the start. A start or a destination
 // outside the grid gives a move that never leaves the start.

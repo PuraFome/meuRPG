@@ -34,7 +34,7 @@ spell:locate-object	by-design	rule=RN-45
 spell:magic-mouth	said	issue=1360
 spell:magic-weapon	said	issue=971
 spell:mirror-image	said	issue=971
-spell:misty-step	wrong	issue=1221,1228
+spell:misty-step	wrong	issue=1221
 spell:moonbeam	silent	issue=967
 spell:pass-without-trace	silent	issue=967
 spell:prayer-of-healing	claimed

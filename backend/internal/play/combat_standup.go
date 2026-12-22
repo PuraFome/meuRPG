@@ -18,7 +18,7 @@ import (
 // Standing up from Prone (SRD 5.1, "Being Prone" and "Movement and Position"): it costs an
 // amount of movement equal to half the creature's speed, and a creature cannot stand up
 // without that much movement left, for example when its speed is 0. While Prone, every foot
-// of movement costs 1 extra foot (crawling): see crawls.
+// of movement costs 1 extra foot (crawling): see moving.Body.Crawls.
 
 // standUpCostDFt is what standing up costs the combatant, in tenths of a foot: half the speed of the surface it stands on, and 0
 // when it is not Prone or has no speed (the call is then refused).
