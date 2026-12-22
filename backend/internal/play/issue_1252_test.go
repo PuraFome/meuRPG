@@ -13,16 +13,16 @@ import (
 // tests need the database (MEURPG_TEST_DATABASE_URL).
 
 const (
-	orcKey         = "monster:orc"
-	goblinKey      = "monster:goblin"
-	plesiosaurus   = "monster:plesiosaurus" // its bite reaches 10 ft
-	orcName        = "Orc"
-	archerName     = "Arqueiro"
-	longNeckName   = "Plesiossauro"
-	looseOrcName   = "Orc Solto"
-	firstLine      = sword // the scimitar, greataxe or bite of the block
-	secondLine     = "basic:1"
-	creatureCol    = 1
+	orcKey       = "monster:orc"
+	goblinKey    = "monster:goblin"
+	plesiosaurus = "monster:plesiosaurus" // its bite reaches 10 ft
+	orcName      = "Orc"
+	archerName   = "Arqueiro"
+	longNeckName = "Plesiossauro"
+	looseOrcName = "Orc Solto"
+	firstLine    = sword // the scimitar, greataxe or bite of the block
+	secondLine   = "basic:1"
+	creatureCol  = 1
 )
 
 // reachPlan is a creature of a stat block and the fighter toCol-1 squares east of it.
