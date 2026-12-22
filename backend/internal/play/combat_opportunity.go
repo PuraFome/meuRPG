@@ -61,27 +61,8 @@ type provoker struct {
 	sheet   link.Sheet
 }
 
-// meleeReachOf is how far a sheet's melee attacks reach: the largest of their reaches
-// (a sheet that gives none reaches 5 ft). An attack with a long range is a thrown
-// weapon, whose range is not a reach (`reach.AttackMelee`).
-func meleeReachOf(sheet link.Sheet) int {
-	ft, found := meleeReachFt, false
-	for _, a := range sheet.Attacks {
-		if !meleeAttack(a) {
-			continue
-		}
-		found = true
-		ft = max(ft, reach.AttackMelee(a))
-	}
-	if !found {
-		return 0
-	}
-	return ft
-}
-
-// meleeAttack says an attack can be an opportunity attack: a melee weapon, rolled
-// against the armor class.
-func meleeAttack(a link.Attack) bool { return a.Melee && !a.Save }
+// meleeReachOf is how far a sheet's melee attacks reach (reach.Melee).
+func meleeReachOf(sheet link.Sheet) int { return reach.Melee(sheet.Attacks) }
 
 // provokedBy filters the candidates down to the ones whose reach the straight
 // move from one square to another leaves.
@@ -160,8 +141,8 @@ func (s *Service) publishOffersMade(campaignID string, d *encounterData, mover p
 // waits: an offer on it nobody answered, or the damage of the attack an offer
 // was answered with, still to roll, apply or discard. The wait holds the mover
 // and the same player's other combatants in its turn group (a creature of the
-// character, RN-21: "o jogador não age"). The master is never stopped: he can
-// skip the offer, or act anyway.
+// character, RN-21: "o jogador não age"). The master is not stopped here: he can
+// act anyway, or skip the offer while its attack does not wait (mustOfferNotBeHeld).
 func (s *Service) mustNotWait(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if err := s.reactionGate(ctx, c); err != nil { // a reaction window holds the whole turn (PM-04)
 		return err
@@ -224,7 +205,8 @@ func (s *Service) mustNotWaitForReadiedOffers(ctx context.Context, c *combatTx) 
 // pruneOffers skips the pending offers nobody can answer any more, after any
 // change: the mover is defeated, or the reactor is gone, defeated, down,
 // incapacitated or has no reaction left (spent on another offer, or on anything).
-// A mover is never held by an offer nobody can answer. (A mover or a reactor
+// A mover is never held by an offer nobody can answer. The question of its attack goes
+// with it (pruneQuestions); an attack held for a window stays, and its replay drops it. (A mover or a reactor
 // that left the combat takes its offers with it: the foreign keys cascade.)
 func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 	if c.enc.ID == "" {
@@ -281,7 +263,7 @@ func parseOfferID(raw string) (string, error) {
 // undone, or the turn passed) or was answered already: the screen reads the
 // combat again.
 func errOfferGone() error {
-	return connect.NewError(connect.CodeAborted, errors.New("that opportunity offer was answered or is gone"))
+	return errFinal("that opportunity offer was answered or is gone")
 }
 
 // pendingOffer finds the offer inside the change's transaction: aborted when it

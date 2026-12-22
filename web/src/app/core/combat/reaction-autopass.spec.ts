@@ -120,6 +120,19 @@ describe("the automatic pass of a player's optional reaction", () => {
     expect(clock.due(Date.now())).toEqual(['w1']);
   });
 
+  it('passes a window that left the list and came back, after its 30 s again', () => {
+    const clock = new AutoPassClock();
+    const w = win('w1', ReactionKind.SHIELD);
+    clock.sync([w], Date.now());
+    vi.advanceTimersByTime(AUTO_PASS_SECONDS * MS);
+    expect(clock.due(Date.now())).toEqual(['w1']);
+    clock.sync([], Date.now());
+    clock.sync([w], Date.now());
+    expect(clock.due(Date.now())).toEqual([]);
+    vi.advanceTimersByTime(AUTO_PASS_SECONDS * MS);
+    expect(clock.due(Date.now())).toEqual(['w1']);
+  });
+
   it('may send a pass again after a failure that was not a refusal', () => {
     const clock = new AutoPassClock();
     const w = win('w1', ReactionKind.SHIELD);

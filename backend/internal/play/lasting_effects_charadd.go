@@ -148,7 +148,7 @@ func (s *Service) giveCharacterEffect(ctx context.Context, tx pgx.Tx, h *hints, 
 	if err := s.requireOutsideCombat(ctx, tx, q, m.CampaignID, session.ID, in.characterIDs); err != nil {
 		return charEffectEvent{}, err
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventLastingAdded, actorUserID: m.UserID, svc: s, master: true})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventLastingAdded, actorUserID: m.UserID, svc: s, master: true, hints: h})
 	if err != nil {
 		return charEffectEvent{}, err
 	}

@@ -21,6 +21,21 @@ const giftedWolfBite = "monster:wolf#bite"
 // Presa's initiative, so that she plays before Brisa (20) or after her (1).
 func giftedFight(t *testing.T, wolfFace int32) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return giftedFightOf(t, func(*armed, *playv1.Encounter) int32 { return wolfFace })
+}
+
+// tiedGiftedFight is giftedFight with Presa's initiative total equal to Brisa's, so that the two share one turn
+// and both may roll with neither part ending.
+func tiedGiftedFight(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	const wolfDexterity = 2
+	return giftedFightOf(t, func(a *armed, _ *playv1.Encounter) int32 {
+		return byLabel(t, a.get(t, a.master), "Brisa").GetInitiative() - wolfDexterity
+	})
+}
+
+func giftedFightOf(t *testing.T, face func(*armed, *playv1.Encounter) int32) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newCasters(t)
 	a.give(t, a.bri, "monster:wolf", "Presa")
 	e := a.start(t, plan{
@@ -31,7 +46,7 @@ func giftedFight(t *testing.T, wolfFace int32) (*armed, *playv1.Encounter) {
 		theatre:  true,
 		setup:    true,
 	})
-	if _, err := a.submitFor(t, a.bia, e, "Presa", wolfFace); err != nil {
+	if _, err := a.submitFor(t, a.bia, e, "Presa", face(a, e)); err != nil {
 		t.Fatalf("SubmitInitiative(Presa) error = %v", err)
 	}
 	begun, err := a.master.combat.BeginCombat(t.Context(), connect.NewRequest(&playv1.BeginCombatRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey()}))
@@ -45,6 +60,12 @@ func giftedFight(t *testing.T, wolfFace int32) (*armed, *playv1.Encounter) {
 func (a *armed) holdWolfBite(t *testing.T, e *playv1.Encounter) *playv1.RollAttackResponse {
 	t.Helper()
 	a.passTo(t, e, "Presa")
+	return a.biteWithDie(t, e)
+}
+
+// biteWithDie is holdWolfBite with the wolf in the turn already.
+func (a *armed) biteWithDie(t *testing.T, _ *playv1.Encounter) *playv1.RollAttackResponse {
+	t.Helper()
 	a.giveCombatantDie(t, "Presa", a.get(t, a.master))
 	held, err := a.attack(t, a.bia, a.get(t, a.master), "Presa", giftedWolfBite, "Goblin", d20(9))
 	if err != nil || held.GetInspirationOffer() == nil {
@@ -53,10 +74,9 @@ func (a *armed) holdWolfBite(t *testing.T, e *playv1.Encounter) *playv1.RollAtta
 	return held
 }
 
-// holdGuidingBolt has Brisa cast Guiding Bolt with a die in hand: the cast waits in inspiration_holds.
-func (a *armed) holdGuidingBolt(t *testing.T, e *playv1.Encounter) *playv1.CastSpellResponse {
+// boltWithDie has Brisa, in the turn, cast Guiding Bolt with a die in hand: the cast waits in inspiration_holds.
+func (a *armed) boltWithDie(t *testing.T, _ *playv1.Encounter) *playv1.CastSpellResponse {
 	t.Helper()
-	a.passTo(t, e, "Brisa")
 	a.giveCombatantDie(t, "Brisa", a.get(t, a.master))
 	held, err := a.cast(t, a.bia, a.get(t, a.master), "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"),
 		func(r *playv1.CastSpellRequest) { r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 9} })
@@ -105,9 +125,9 @@ func (a *armed) wantTwoQuestions(t *testing.T, e *playv1.Encounter) {
 // in roll_holds, does not stop Brisa's own roll in inspiration_holds, and both questions are open at once.
 func TestACreaturesHeldAttackDoesNotBlockItsOwner(t *testing.T) {
 	t.Parallel()
-	a, e := giftedFight(t, 20) // the wolf plays before her
-	wolf := a.holdWolfBite(t, e)
-	bolt := a.holdGuidingBolt(t, e)
+	a, e := tiedGiftedFight(t)
+	wolf := a.biteWithDie(t, e) // the wolf rolls first
+	bolt := a.boltWithDie(t, e)
 	a.wantTwoQuestions(t, e)
 	a.answerBolt(t, bolt)
 	if c := byLabel(t, a.get(t, a.master), "Presa"); c.GetInspirationOffer().GetHoldId() != wolf.GetInspirationOffer().GetHoldId() {
@@ -116,12 +136,12 @@ func TestACreaturesHeldAttackDoesNotBlockItsOwner(t *testing.T) {
 }
 
 // TestACreaturesHeldAttackDoesNotBlockItsOwnerReverse is the other way round: Brisa's cast waits
-// in inspiration_holds (her turn comes first), and the wolf's bite is not refused for it.
+// in inspiration_holds (she rolls first in the turn they share), and the wolf's bite is not refused for it.
 func TestACreaturesHeldAttackDoesNotBlockItsOwnerReverse(t *testing.T) {
 	t.Parallel()
-	a, e := giftedFight(t, 1) // the wolf plays after her
-	bolt := a.holdGuidingBolt(t, e)
-	wolf := a.holdWolfBite(t, e)
+	a, e := tiedGiftedFight(t)
+	bolt := a.boltWithDie(t, e)
+	wolf := a.biteWithDie(t, e)
 	a.wantTwoQuestions(t, e)
 	a.answerWolf(t, e, wolf)
 	if got := a.outsideState(t, a.bia).GetOffers(); len(got) != 1 || got[0].GetHoldId() != bolt.GetInspirationOffer().GetHoldId() {

@@ -22,6 +22,9 @@ func (s *Service) handSaveToMaster(ctx context.Context, c *combatTx, w playdb.Re
 	if err := setWindowTrigger(ctx, c.q, w.ID, t); err != nil {
 		return err
 	}
+	if err := s.pruneQuestions(ctx, c); err != nil { // the player's question of the save ends; the write has no event to settle it
+		return err
+	}
 	return touch(ctx, c)
 }
 

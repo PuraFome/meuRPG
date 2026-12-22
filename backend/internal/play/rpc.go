@@ -250,7 +250,7 @@ func (s *Service) endSessionIn(ctx context.Context, tx pgx.Tx, m authz.Membershi
 	if err != nil {
 		return err
 	}
-	if err := s.settleOpenNpcChecks(ctx, tc, &hints{}); err != nil {
+	if err := s.settleOpenNpcChecks(ctx, tc, &hints{}); err != nil { // never sent: the session is over
 		return err
 	}
 	if err := forgetNpcChecks(ctx, q, m.CampaignID); err != nil {

@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // TestReactionNamesAreTheOfficialOnes: the names the combat log and the prompts write are the
@@ -17,8 +18,8 @@ func TestReactionNamesAreTheOfficialOnes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rules.LoadSRD() error = %v", err)
 	}
-	for kind, key := range reactionNameKeys {
-		if got, want := reactionNames[kind], content.NamePT(key); got != want || want == "" {
+	for kind, key := range reaction.NameKeys {
+		if got, want := reaction.Names[kind], content.NamePT(key); got != want || want == "" {
 			t.Errorf("%s is %q in the combat, %q in the content (%s)", kind, got, want, key)
 		}
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -550,7 +551,7 @@ func (s *Service) memberRollOf(ctx context.Context, q *playdb.Queries, tx pgx.Tx
 			return roll, false, nil
 		}
 	}
-	roll, err = s.rollCheck(spec.in, checkModeOfRoll(spec.mode.Mode), spec.bonus, spec.check.SkillKey, nil, !spec.known, spec.floor)
+	roll, err = s.rollCheck(spec.in, advantage.CheckOfRoll(spec.mode.Mode), spec.bonus, spec.check.SkillKey, nil, !spec.known, spec.floor)
 	return roll, false, err
 }
 
@@ -585,7 +586,7 @@ func (s *Service) gatedMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx
 	roll = contestRoll{
 		Skill: spec.check.SkillKey, Faces: faces32(step.Roll.Faces), Modifier: conv.Int32(spec.bonus),
 		Total: conv.Int32(step.Roll.Total), Physical: step.Roll.Physical,
-		Mode: checkModeKey(checkModeOfRoll(spec.mode.Mode)), Unknown: !spec.known, Lucky: step.Lucky, Stroke: step.Stroke,
+		Mode: advantage.CheckKey(advantage.CheckOfRoll(spec.mode.Mode)), Unknown: !spec.known, Lucky: step.Lucky, Stroke: step.Stroke,
 		countedRoll: countedOf(step.Roll), Favor: spec.favor.Used, FavorPrompt: spec.favor.Prompt,
 	}
 	if step.Bonus != nil {
@@ -968,7 +969,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	mode := playv1.RollModeKind_ROLL_MODE_KIND_NORMAL
 	ability, isCheck := checkKey(check.SkillKey)
 	if cm, err := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck); err == nil {
-		mode = checkModeProto(checkModeOfRoll(cm.Mode))
+		mode = advantage.CheckProto(advantage.CheckOfRoll(cm.Mode))
 	}
 	return &playv1.CheckOption{Modifier: conv.Int32(options[0].Bonus), Known: options[0].Known, Mode: mode}
 }

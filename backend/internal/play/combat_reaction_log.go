@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -144,8 +145,7 @@ func (f *reactionFacts) heldDropped() (string, bool) {
 	if !f.v.master {
 		return "", false
 	}
-	what := map[string]string{"cast": "A conjuração", "attack": "O ataque", "damage": "O dano", holdHitRider: "O efeito de acerto"}[f.re.Roll]
-	return fmt.Sprintf("%s de %s esperava uma reação e não pôde acontecer depois das respostas (%s).", what, f.who, f.re.Why), true
+	return cutting.Dropped(f.re.Roll, f.who, f.re.Why), true
 }
 
 func (f *reactionFacts) counterspell() (string, bool) {
@@ -232,69 +232,15 @@ func (f *reactionFacts) cuttingWords() (string, bool) {
 	if !re.Used || !f.seesReactor {
 		return "", false
 	}
-	if re.Ineffect {
-		return f.cuttingWordsIneffective(), true
+	line := cutting.Line{
+		Bard: f.who, By: f.by, Die: re.Die, Sides: re.DieSides, Roll: re.Roll, Other: f.other.Label, Full: f.v.master,
+		Ineffect: re.Ineffect, NeverRolled: re.NeverRolled, Waiting: re.Asked, AC: re.AC, Before: re.Before, After: re.After,
+		Hit: re.Outcome == outcomeHit || re.Outcome == outcomeCrit,
 	}
-	target, kindText := cuttingWordsTarget(re.Roll)
-	actorText := ""
-	if f.seesOther && f.other.Label != "" {
-		actorText = " de " + f.other.Label
+	if f.seesOther {
+		line.Roller = f.other.Label
 	}
-	if f.v.master {
-		return f.cuttingWordsMaster(kindText, actorText), true
-	}
-	return f.cuttingWordsPlayers(target, actorText), true
-}
-
-// cuttingWordsMaster is the master's line: the numbers the roll became, or, while its roller's answer is awaited, none of them.
-func (f *reactionFacts) cuttingWordsMaster(kindText, actorText string) string {
-	re := f.re
-	if re.NeverRolled { // the roll will never be written: the line says no more than it knows
-		return fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d) subtraído %s%s.%s", f.who, re.DieSides, re.Die, kindText, actorText, f.by)
-	}
-	if re.Asked { // the roll waits for its roller's answer: nothing of it is known yet
-		return fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d) subtraído %s%s (aguardando a rolagem).%s", f.who, re.DieSides, re.Die, kindText, actorText, f.by)
-	}
-	tail := ""
-	if re.Roll == "attack" || re.Roll == "" {
-		tail = fmt.Sprintf(" contra CA %d: %s", re.AC, outcomeWord(re.Outcome))
-	}
-	return fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d) subtraído %s%s: %d → %d%s.%s", f.who, re.DieSides, re.Die, kindText, actorText, re.Before, re.After, tail, f.by)
-}
-
-// cuttingWordsPlayers is the players' line: the outcome in a word, or, while the roll's roller is asked, no more than "diminuiu".
-func (f *reactionFacts) cuttingWordsPlayers(target, actorText string) string {
-	re := f.re
-	verb := "diminuiu"
-	if !re.Asked && (re.Roll == "attack" || re.Roll == "") {
-		verb = "errou"
-		if re.Outcome == outcomeHit || re.Outcome == outcomeCrit {
-			verb = "ainda acertou"
-		}
-	}
-	return fmt.Sprintf("%s usou Palavras de Interrupção: %s%s %s.%s", f.who, target, actorText, verb, f.by)
-}
-
-// cuttingWordsIneffective is the line of a Cutting Words that did nothing: the master reads
-// why.
-func (f *reactionFacts) cuttingWordsIneffective() string {
-	re := f.re
-	if f.v.master {
-		return fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d), sem efeito: %s não ouve o bardo ou é imune a enfeitiçar.", f.who, re.DieSides, re.Die, orSomeone(f.other.Label))
-	}
-	return fmt.Sprintf("%s usou Palavras de Interrupção: sem efeito.%s", f.who, f.by)
-}
-
-// cuttingWordsTarget names what the die came off: the attack (also when the roll is not
-// said), the damage or the test.
-func cuttingWordsTarget(roll string) (target, kindText string) {
-	switch roll {
-	case "damage":
-		return "o dano", "da jogada de dano"
-	case "test":
-		return "o teste", "do teste"
-	}
-	return "o ataque", "do ataque"
+	return line.Text(), true
 }
 
 func (f *reactionFacts) hellishRebuke() (string, bool) {

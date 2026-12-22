@@ -41,7 +41,13 @@ func (a *armed) bardTableReaders() readers {
 // returns the question that waits.
 func heldWeaponCut(t *testing.T, a *armed, e *playv1.Encounter, roll func(*playv1.RollAttackRequest)) *playv1.HeldRollOffer {
 	t.Helper()
-	held := a.mustAttack(t, a.caio, e, "Pipo", battleaxe, "Bardo", roll)
+	return heldWeaponCutOn(t, a, e, "Bardo", roll)
+}
+
+// heldWeaponCutOn is heldWeaponCut with the creature Pipo attacks.
+func heldWeaponCutOn(t *testing.T, a *armed, e *playv1.Encounter, target string, roll func(*playv1.RollAttackRequest)) *playv1.HeldRollOffer {
+	t.Helper()
+	held := a.mustAttack(t, a.caio, e, "Pipo", battleaxe, target, roll)
 	if !held.GetRoll().GetHeldForReaction() {
 		t.Fatalf("the attack = %v, want it held for the bard's window", held)
 	}
@@ -503,9 +509,9 @@ func TestACutLineCompletesOnlyOnTheFinalEventOfChainedQuestions(t *testing.T) {
 		"Bardo usou Palavras de Interrupção: o ataque de Pipo ainda acertou.")
 }
 
-// Two bards cut one held roll that asks its roller: both lines wait, and the line of the bard whose answer released the replay completes
-// on the one roll with the whole of what the group took off (5 + 3): the goblin's 8 + 4 became 12 - 8 = 4. (The first bard's answer was
-// written before the replay, in a change of its own, and nothing completes it: it reads what it read before this change, #1061.)
+// Two bards cut one held roll that asks its roller: both lines wait and the log completes each with its own die on the one roll, so the
+// goblin's 8 + 4 reads 12 → 7 by the first and 7 → 4 by the second. The test reads the second bard's line, whose answer released
+// the replay.
 func TestTheLastOfTwoCutLinesCompletesOnTheHeldRoll(t *testing.T) {
 	t.Parallel()
 	a := newArmedWith(t, func(a *armed) {
@@ -546,7 +552,7 @@ func TestTheLastOfTwoCutLinesCompletesOnTheHeldRoll(t *testing.T) {
 			case master && !done:
 				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin (aguardando a rolagem).", name, reactor[name]))
 			case master:
-				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin: 12 → 4 contra CA 12: errou.", name, reactor[name]))
+				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin: 7 → 4 contra CA 12: errou.", name, reactor[name]))
 			case !done:
 				out = append(out, name+" usou Palavras de Interrupção: o ataque de Goblin diminuiu.")
 			default:

@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -184,18 +185,8 @@ func retryOfHeldAttack(msg *playv1.RollAttackRequest) func(ctx context.Context, 
 		if h.Kind != heldWeaponAttack || h.Window || proto.Unmarshal(h.Request, &pinned) != nil {
 			return false
 		}
-		return !hashDiffers(stored, idem.Hash(&pinned)) && sameApartFromPins(msg, &pinned)
+		return !hashDiffers(stored, idem.Hash(&pinned)) && heldmsg.SameApartFromPins(msg, &pinned)
 	}
-}
-
-// sameApartFromPins says two attack requests are the same but for what the gate pins in a held one.
-func sameApartFromPins(a, b *playv1.RollAttackRequest) bool {
-	unpin := func(r *playv1.RollAttackRequest) *playv1.RollAttackRequest {
-		c, _ := proto.Clone(r).(*playv1.RollAttackRequest)
-		c.RollMode, c.ModeReason, c.D20Faces, c.PowerAttackPin = 0, "", nil, nil
-		return c
-	}
-	return proto.Equal(unpin(a), unpin(b))
 }
 
 // attackOfRequest is the attack and the target of the request a weapon attack's hold kept.
@@ -205,19 +196,8 @@ func attackOfRequest(h heldRoll) (attackKey, targetID string) {
 	return orig.GetAttackKey(), orig.GetTargetId()
 }
 
-// pinAttackFaces keeps both d20 of a weapon attack rolled with advantage or disadvantage in the request,
-// so that the answer settles this roll and not another.
-func pinAttackFaces(req proto.Message, faces []int) {
-	r, ok := req.(*playv1.RollAttackRequest)
-	if !ok {
-		return
-	}
-	sent := len(r.D20Faces) > 0 // a die typed as a list of one is kept as such: the answer asks for the roll again
-	r.D20Faces = nil
-	if len(faces) > 1 || sent {
-		r.D20Faces = faces32(faces)
-	}
-}
+// pinAttackFaces keeps the dice of a held weapon attack in its request (heldmsg.PinFaces).
+func pinAttackFaces(req proto.Message, faces []int) { heldmsg.PinFaces(req, faces32(faces)) }
 
 // rerunNpcCheck is the rerun of an NPC's check, and it runs nothing: the master's d20 is rolled once and kept, and the check settles by
 // the bards' answers (AnswerHeldRoll's cutting_words arm, answerNpcCheck), by the master's skip, or when a combat opens or the session

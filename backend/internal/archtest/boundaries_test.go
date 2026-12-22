@@ -366,6 +366,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // with the other play subpackages it may import. A subpackage that is not here, and is not one of
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
+	"against":     {}, // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
 	"advantage":   {}, // the modes, the source kinds of the API and the sentence of each source
 	"consumable":  {}, // the dice, the healing, the resistance and the payload of the use of a consumable
 	"damagesteps": {}, // what a damage lands as after the target's modifiers, the stored steps and their text
@@ -377,7 +378,11 @@ var playSubpackages = map[string][]string{
 	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
+	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
+	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
+	"tvline":      {}, // the sentence of a combat log entry on the table screen
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
+	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

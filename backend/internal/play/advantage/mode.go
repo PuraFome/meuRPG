@@ -16,6 +16,9 @@ const (
 	ModeDisadvantageKey = "disadvantage"
 )
 
+// pairOfDice is how many d20 a roll with advantage or disadvantage rolls (SRD 5.1, "Advantage and Disadvantage").
+const pairOfDice = 2
+
 // ModeKey is a mode as the database keeps it.
 func ModeKey(m combat.RollMode) string {
 	switch m {
@@ -107,4 +110,100 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 	combat.SourceSunlightPerception: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SUNLIGHT_PERCEPTION,
 	combat.SourceSunlightSave:       playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SUNLIGHT_SAVE,
 	combat.SourceTargetCreatureType: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE,
+}
+
+// HeldMode is the mode a kept d20 was rolled with, read from its dice: one d20 is a normal roll; of a pair, the die that
+// counts says it was advantage (the higher) or disadvantage (the lower). Two equal dice say neither: the mode that stands
+// now decides, or advantage, which counts the higher die, when it takes a single one.
+func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
+	if len(faces) != pairOfDice {
+		return combat.ModeNormal
+	}
+	kept, other := faces[0], faces[1]
+	if counted == 1 {
+		kept, other = other, kept
+	}
+	switch {
+	case kept < other:
+		return combat.ModeDisadvantage
+	case kept == other && now.Dice() == pairOfDice:
+		return now
+	}
+	return combat.ModeAdvantage
+}
+
+// CountedAfter is the die that counts once Lucky changed a face: 0 for a single d20; for a pair, the pick
+// of the roll's mode (the higher with advantage, the lower with disadvantage), as the path works it out
+// for the answer. Should the mode no longer roll two dice (a condition ended meanwhile), the pair's own
+// mode is read from the roll: the die that counted was the higher, or the lower.
+func CountedAfter(before []int, counted int, faces []int, mode combat.RollMode) int {
+	if len(faces) != pairOfDice || len(before) != pairOfDice {
+		return 0
+	}
+	if mode.Dice() != pairOfDice {
+		c := min(max(counted, 0), 1)
+		mode = combat.ModeAdvantage
+		if before[c] < before[1-c] {
+			mode = combat.ModeDisadvantage
+		}
+	}
+	return mode.Pick(faces)
+}
+
+// CheckKey is the key of a check's mode as a roll is stored with it, "" for a normal one.
+func CheckKey(m combat.CheckMode) string {
+	switch m {
+	case combat.CheckAdvantage:
+		return "advantage"
+	case combat.CheckDisadvantage:
+		return "disadvantage"
+	case combat.CheckNormal:
+	}
+	return ""
+}
+
+// CheckProto is the mode of a check as the API says it.
+func CheckProto(m combat.CheckMode) playv1.RollModeKind {
+	switch m {
+	case combat.CheckAdvantage:
+		return playv1.RollModeKind_ROLL_MODE_KIND_ADVANTAGE
+	case combat.CheckDisadvantage:
+		return playv1.RollModeKind_ROLL_MODE_KIND_DISADVANTAGE
+	case combat.CheckNormal:
+	}
+	return playv1.RollModeKind_ROLL_MODE_KIND_NORMAL
+}
+
+// CheckOfKey is the mode of a check for the key it was stored with.
+func CheckOfKey(key string) combat.CheckMode {
+	switch key {
+	case "advantage":
+		return combat.CheckAdvantage
+	case "disadvantage":
+		return combat.CheckDisadvantage
+	}
+	return combat.CheckNormal
+}
+
+// CheckOfRoll is the mode the pure rules resolved, as a check's roll reads it.
+func CheckOfRoll(m combat.RollMode) combat.CheckMode {
+	switch m {
+	case combat.ModeAdvantage:
+		return combat.CheckAdvantage
+	case combat.ModeDisadvantage:
+		return combat.CheckDisadvantage
+	}
+	return combat.CheckNormal
+}
+
+// OfCheck is the mode of a roll for the mode of an ability check.
+func OfCheck(m combat.CheckMode) combat.RollMode {
+	switch m {
+	case combat.CheckAdvantage:
+		return combat.ModeAdvantage
+	case combat.CheckDisadvantage:
+		return combat.ModeDisadvantage
+	case combat.CheckNormal:
+	}
+	return combat.ModeNormal
 }
