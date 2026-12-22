@@ -442,11 +442,12 @@ func (s *Service) writeRestPlan(ctx context.Context, q *charactersdb.Queries, r 
 }
 
 // restEaseExhaustion takes one level of exhaustion off every character of rows that has
-// some. The vitals after of a character the rest changed are replaced; a character it
+// some and began the rest with at least 1 hit point (SRD 5.1: at 0 a long rest gives
+// nothing). The vitals after of a character the rest changed are replaced; a character it
 // changed in nothing else is added at the end.
 func (s *Service) restEaseExhaustion(ctx context.Context, tx pgx.Tx, campaignID string, rows []restRow, before, after []*playv1.CharacterVitals) ([]*playv1.CharacterVitals, []*playv1.CharacterVitals, error) {
 	for _, r := range rows {
-		if r.view.GetExhaustionLevel() < 1 {
+		if r.view.GetExhaustionLevel() < 1 || r.view.GetHitPointsCurrent() < 1 {
 			continue
 		}
 		was, now, err := s.SetExhaustion(ctx, tx, campaignID, r.row.ID, r.view.GetExhaustionLevel()-1)

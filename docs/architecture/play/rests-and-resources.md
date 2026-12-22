@@ -33,7 +33,7 @@ What each kind restores follows SRD 5.1:
 | Spell slots | Only the warlock's pact slots | All; slots Flexible Casting created vanish |
 | Hit points | Not restored (the player spends hit dice) | Restored to the maximum; temporary HP end (which ends Aid given as temporary HP) |
 | Hit dice | Not restored | Half of the total, at least one, by the player's choice of die sizes |
-| Exhaustion | Unchanged | One level lower |
+| Exhaustion | Unchanged | One level lower, for a character that began the rest with at least 1 hit point |
 | A character at 0 HP | Changes what it changes | Nothing: "a character must have at least 1 hit point at the start of the rest" |
 
 The recharge of each resource is the effect's (`recharge`, and `recharge_if` for Bardic Inspiration), so `rules.RestRecovery` is the only rule: `short_rest` means "short or long rest", `long_rest` waits for the long one, and `dawn` and `none` are restored by no rest.
