@@ -17,6 +17,7 @@ import {
   type SummaryContext,
   article,
   row,
+  itemHoldsWords,
 } from './levelup-summary-rows';
 import { spellRows } from './levelup-summary-spells';
 
@@ -182,7 +183,9 @@ function abilityRows(before: DerivedSheet, after: DerivedSheet): (ChangeRow | nu
         abilityLabel(key),
         String(b.ownScore),
         String(a.ownScore),
-        `Modificador ${formatModifier(b.modifier)} → ${formatModifier(a.modifier)}`,
+        a.itemScore && a.score === b.score
+          ? itemHoldsWords(a.score)
+          : `Modificador ${formatModifier(b.modifier)} → ${formatModifier(a.modifier)}`,
       ),
     ];
   });

@@ -6,6 +6,7 @@ import { Ability, type DerivedAbility } from '../../../../gen/meurpg/rules/v1/ru
 import { ABILITY_LABELS, formatModifier } from '../../../core/characters/character-labels';
 import { ABILITY_KEYS, type AbilityKey } from '../../../core/characters/characters.types';
 import { FeatPicker } from '../../../shared/feat-picker/feat-picker';
+import { itemHoldsWords } from '../../../core/levelup/levelup-summary-rows';
 import { ChangeRowsList } from '../change-rows/change-rows';
 import { LevelUpSession } from '../level-up-session';
 import { SwapPicker } from '../swap-picker/swap-picker';
@@ -54,7 +55,7 @@ function abilityRow(
     };
   }
   const covered = was.itemScore > 0 && (moved || was.itemScore > was.ownScore);
-  return { ...row, score, item: covered ? `na ficha continua ${was.score}, com o item` : '' };
+  return { ...row, score, item: covered ? itemHoldsWords(was.score) : '' };
 }
 
 /** The changes the step shows under "O que muda com ...": what an ability moves, not the level's own. */
@@ -136,8 +137,12 @@ export class AbilitiesStep {
   /** The "O que muda" panel when there is nothing to show. */
   protected readonly noChange = computed(() => {
     const d = this.s().draft;
-    if (this.coveredByItem()) {
-      return `Nada muda na ficha por enquanto: ${this.coveredByItem()}.`;
+    const held = this.coveredByItem();
+    if (held) {
+      // A feat may change more than the abilities, so it says only what the item holds.
+      return d.taking()
+        ? `${held.charAt(0).toUpperCase()}${held.slice(1)}.`
+        : `Nada muda na ficha por enquanto: ${held}.`;
     }
     if (!d.taking()) {
       return 'Escolha uma habilidade para ver o que muda.';

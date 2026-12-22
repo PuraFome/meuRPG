@@ -213,6 +213,7 @@ export class LevelUpSession {
     }
     return {
       title: `Com Constituição ${now.score}`,
+      modifierRises: now.modifier > was.modifier,
       score: `${was.score} → ${now.score} (${formatModifier(was.modifier)} → ${formatModifier(now.modifier)})`,
       hp: `${this.before.hitPointsMax} → ${avg.hitPointsMax}`,
     };

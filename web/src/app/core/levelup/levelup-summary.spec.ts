@@ -107,7 +107,7 @@ describe('changeRows: the summary of E8-15', () => {
       label: 'Força',
       before: '15',
       after: '17',
-      sub: 'Modificador +4 → +4',
+      sub: 'na ficha continua 19, com o item',
     });
   });
 

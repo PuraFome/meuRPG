@@ -349,7 +349,7 @@ describe('LevelUpPage', () => {
       );
     });
 
-    it('follows the same rows for a feat that raises the ability', async () => {
+    it('says only that the item holds Força, with no "Nada muda", when a feat raises the own score under it', async () => {
       const feats = featOptions();
       const f = await setup(
         wizardOptions({ preparedMaxAfter: 3, feats }),
@@ -362,7 +362,8 @@ describe('LevelUpPage', () => {
       await vi.advanceTimersByTimeAsync(QUIET_MS);
       await load(f);
 
-      expect(panel(f)).toContain('Nada muda na ficha por enquanto: com o item, Força continua 19.');
+      expect(panel(f)).toContain('Com o item, Força continua 19.');
+      expect(panel(f)).not.toContain('Nada muda');
     });
 
     it("keeps the sheet's Constitution, item included, on the hit points card", async () => {
@@ -372,6 +373,7 @@ describe('LevelUpPage', () => {
 
       expect(text(f)).toContain('Com Constituição 19');
       expect(text(f)).toContain('19 → 19 (+4 → +4)');
+      expect(text(f)).not.toContain('O modificador maior vale');
     });
   });
 
@@ -1202,6 +1204,7 @@ describe('LevelUpPage', () => {
       await click(f, con.querySelector('input'));
       await click(f, button(f, 'Próximo'));
       expect(text(f)).toContain('Com Constituição 18');
+      expect(text(f)).toContain('O modificador maior vale também para os níveis anteriores.');
       expect(text(f)).toContain('16 → 18 (+3 → +4)');
       expect(text(f)).toContain('23 → 34');
     });
