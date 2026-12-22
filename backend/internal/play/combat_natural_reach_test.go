@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -185,4 +186,79 @@ func TestNaturalReach_AWildShapeFormReachesAsItsStatBlockSays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartContest(grapple at 10 ft) error = %v, want it started", err)
 	}
+}
+
+// A stat block's reach is its own whatever the NPC's basic sheet holds: the roper's Tendril (50 ft) deals no damage, so the
+// sheet leaves it out, and the hold the master gives at 30 ft stays through that change and the ones after it.
+func TestNaturalReach_ARopersHoldAtThirtyFeetLasts(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	c := a.arena(t, arenaPlan{monster: "monster:roper", at: map[string][2]int32{"Hobgoblin": {9, 3}, "Goblin": {3, 9}, "Brisa": {5, 9}}})
+	c.grappleByDC(t, c.hob, "Toren", 15)
+	c.wantHold(t, "Toren", c.hob, 15)
+	c.put(t, "Goblin", 4, 9)
+	c.wantHold(t, "Toren", c.hob, 15)
+}
+
+// The tarrasque's Tail (20 ft) is the fourth attack of its stat block, past what a basic sheet keeps: the hold lasts at
+// 20 ft and ends when the victim is taken to 25 ft.
+func TestNaturalReach_TheTarrasquesTailHoldsAtTwentyFeet(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	c := a.arena(t, arenaPlan{monster: "monster:tarrasque", at: map[string][2]int32{"Hobgoblin": {7, 3}, "Goblin": {13, 8}, "Brisa": {15, 8}}})
+	c.grappleByDC(t, c.hob, "Toren", 20)
+	c.wantHold(t, "Toren", c.hob, 20)
+	c.put(t, "Toren", 2, 3)
+	c.wantFree(t, "Toren")
+}
+
+// renamedOctopus is a fight with an NPC made from the giant octopus whose attacks the master renamed: its Tentacles are now
+// a "Chicote", the name of a reach weapon, which the sheet alone would leave out of the reach.
+func (a *armed) renamedOctopus(t *testing.T) *cx {
+	t.Helper()
+	const label = "Polvo"
+	made, err := a.master.characters.CreateNpcFromCreature(t.Context(), connect.NewRequest(&charactersv1.CreateNpcFromCreatureRequest{
+		CampaignId: a.campaignID, CreatureKey: octopusKey, Name: label, Kind: charactersv1.CharacterKind_CHARACTER_KIND_MINION, IdempotencyKey: newKey(),
+	}))
+	if err != nil {
+		t.Fatalf("CreateNpcFromCreature() error = %v", err)
+	}
+	npc := made.Msg.GetCharacter()
+	for _, at := range npc.GetSheet().GetBasic().GetAttacks() {
+		at.Name = "Chicote"
+	}
+	if _, err := a.master.characters.UpdateCharacter(t.Context(), connect.NewRequest(&charactersv1.UpdateCharacterRequest{
+		CampaignId: a.campaignID, CharacterId: npc.GetId(), Revision: npc.GetRevision(), Name: label, Sheet: npc.GetSheet(),
+	})); err != nil {
+		t.Fatalf("UpdateCharacter(rename the attack) error = %v", err)
+	}
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}, {CharacterId: npc.GetId()}},
+		npcRolls: []int{1, 8},
+		players:  map[string]int32{"Toren": 20, "Brisa": 15, "Pensantus": 12},
+		reveal:   []string{"Goblin", label},
+		at:       map[string][2]int32{"Toren": {3, 3}, label: {6, 3}, "Pensantus": {3, 6}, "Brisa": {8, 8}, "Goblin": {12, 3}},
+	})
+	return &cx{armed: a, hob: label, e: e}
+}
+
+// A renamed attack changes nothing: the hold at 15 ft lasts.
+func TestNaturalReach_ARenamedAttackKeepsTheStatBlocksReach(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	c := a.renamedOctopus(t)
+	c.grappleByDC(t, c.hob, "Toren", 16)
+	c.wantHold(t, "Toren", c.hob, 16)
+}
+
+// Guard of the listed targets' road: a player's roper lists and grapples a creature 30 ft away. A player's options are the
+// only ones the reach filters (the master's list every target), and a player never controls an NPC.
+func TestNaturalReach_APlayersRoperListsATargetThirtyFeetAway(t *testing.T) {
+	t.Parallel()
+	const label = "Estalagmite"
+	a := newArmed(t)
+	a.give(t, a.toren, "monster:roper", label)
+	c := a.arenaWithOwn(t, label, arenaPlan{at: map[string][2]int32{label: {10, 3}, "Goblin": {3, 9}, "Brisa": {5, 9}}})
+	c.e = a.toTurnOf(t, c.e, label)
+	c.wantReach(t, a.caio, label, playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, true)
 }
