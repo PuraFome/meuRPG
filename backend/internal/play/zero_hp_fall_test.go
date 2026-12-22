@@ -138,6 +138,28 @@ func TestZeroHPThreeFailuresAboveZeroHitPointsAreNotDeath(t *testing.T) {
 	}
 }
 
+// fightWithoutBrisa prepares a fight that Brisa is taken out of, and begins it when begin says so.
+func fightWithoutBrisa(t *testing.T, a *armed, begin bool) *playv1.Encounter {
+	t.Helper()
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1}, setup: true,
+		players: map[string]int32{"Pensantus": 10, "Toren": 9},
+	})
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	if !begin {
+		return e
+	}
+	begun, err := a.master.combat.BeginCombat(t.Context(), connect.NewRequest(&playv1.BeginCombatRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey()}))
+	if err != nil {
+		t.Fatalf("BeginCombat() error = %v", err)
+	}
+	return begun.Msg.GetEncounter()
+}
+
 // Spare the Dying cast from outside a fight on a character that stands in one, running or
 // prepared, makes its combatant stable too.
 func TestZeroHPSpareTheDyingFromOutsideStabilizesTheCombatant(t *testing.T) {
@@ -146,16 +168,11 @@ func TestZeroHPSpareTheDyingFromOutsideStabilizesTheCombatant(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := keptParty(t)
-			without := plan{ // Brisa casts from outside
-				npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1},
-				players: map[string]int32{"Pensantus": 10, "Toren": 9},
-			}
-			e := a.start(t, without)
+			e := fightWithoutBrisa(t, a, true)
 			torenSaves(t, a, e, 5, 5)
 			if prepared {
 				a.endCombat(t, e)
-				without.setup = true
-				a.start(t, without)
+				fightWithoutBrisa(t, a, false)
 			}
 			streams := a.listen(t)
 			if _, err := a.castOut(t, a.master, a.bri, spareDying, nil, false, []*charactersv1.Character{a.toren}); err != nil {
