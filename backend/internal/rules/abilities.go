@@ -131,17 +131,16 @@ func (x *deriver) abilityChoiceHint(picked int) {
 
 // abilityEffects adds the features that raise a score (Primal Champion) to the
 // character's own scores, up to each effect's cap, then puts the item's score in
-// place of a lower own one, and then reports an own score above its ceiling that
-// nothing explains: a positive manual bonus is where a magic item that adds to a
-// score goes (the SRD lets an item pass 20). The item comes in last, so no
-// feature adds to it, and every number made after this reads the total.
+// place of a lower own one, and then reports an own score above its ceiling,
+// whatever a manual bonus or an item gives. The item comes in last, so no feature
+// adds to it, and every number made after this reads the total.
 func (x *deriver) abilityEffects() {
 	for i := range x.d.Abilities {
 		x.raiseOwnScore(i)
 	}
 	for i, ab := range x.d.Abilities {
 		x.setScore(i, max(ab.Score, ab.ItemScore))
-		if own, ceiling := ab.ownAndCeiling(); own > ceiling && ab.ManualBonus <= 0 {
+		if own, ceiling := ab.ownAndCeiling(); own > ceiling {
 			x.issue(IssueScoreAbove20, "full.base_scores."+protoAbility[ab.Ability], "%s passa de %d, o máximo normal de um personagem.", x.c.namePT(string(ab.Ability)), ceiling)
 		}
 	}

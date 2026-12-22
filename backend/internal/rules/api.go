@@ -1413,7 +1413,8 @@ const (
 	IssuePickFit = "pick_fit"
 	// IssueArmorProficiency: armor or a shield without the proficiency.
 	IssueArmorProficiency = "armor_proficiency"
-	// IssueScoreAbove20: a score above 20 without a manual bonus.
+	// IssueScoreAbove20: the character's own score above 20, or above the limit of a
+	// feature that raises it. An item's score is not the character's own.
 	IssueScoreAbove20 = "score_above_20"
 	// IssueFormula: an effect's formula failed at run time and was
 	// skipped.
