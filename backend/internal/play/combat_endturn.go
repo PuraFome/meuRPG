@@ -188,8 +188,13 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 	return false, s.mustHaveRolledDeathSave(ctx, c, current)
 }
 
-// settleOwnQuestion holds the end of the part for the question of a roll of current that still waits: its player answers it first,
-// and the master's end of turn drops it, since the roll has no turn left to happen in.
+// runsFor says the viewer is the master ending the part of a combatant that is not theirs to play. Its player, and whoever else may
+// end the part (the rider of a mount), is not.
+func (v combatViewer) runsFor(c playdb.Combatant) bool { return v.mayAct(c) == nil && !v.owns(c) }
+
+// settleOwnQuestion holds the end of the part for the question of a roll of current that still waits: it is answered first, and the
+// master's end of turn drops it, since the roll has no turn left to happen in. A question rolled with no combatant, before the combat
+// ran, is of no turn.
 func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatViewer, current playdb.Combatant) error {
 	env := combatGate(c)
 	roller := heldRoller{CampaignID: c.session.CampaignID, Combatant: &current, Round: c.enc.Round}
@@ -206,10 +211,10 @@ func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatVi
 		return err
 	}
 	for _, h := range open {
-		if h.stale(st) {
+		if h.CombatantID != current.ID || h.stale(st) {
 			continue
 		}
-		if v.owns(current) {
+		if !v.runsFor(current) {
 			return heldRefusal(h)
 		}
 		if err := stores.forget(ctx, h); err != nil {
