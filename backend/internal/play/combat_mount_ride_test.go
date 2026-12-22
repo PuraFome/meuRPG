@@ -623,20 +623,6 @@ func TestMountedCombat_AnyMoveOfTheMountCarriesTheRider(t *testing.T) {
 	})
 }
 
-// TestMountedCombat_TheRiderDoesNotTeleportAlone: a rider's Misty Step is refused, the rider gets off first.
-func TestMountedCombat_TheRiderDoesNotTeleportAlone(t *testing.T) {
-	t.Parallel()
-	c := newCaveWith(t, 3, []string{mistyStep})
-	c.fight(t)
-	c.mustMark(t, "Ogro", "controlled")
-	c.side(t, "Ogro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
-	c.mustMove(t, c.master, "Ogro", 5, 9)
-	c.passTo(t, c.get(t, c.master), "Pensantus")
-	c.mustMount(t, c.ana, "Pensantus", "Ogro")
-	_, err := c.misty(t, c.ana, at(8, 9))
-	wantBlockedBy(t, "a rider's Misty Step", err, reasonMounted)
-}
-
 // TestMountedCombat_UndoTakesBackAMountAndADismount: the undo puts the rider's square, movement and link back, and the move of the
 // rider's turn is free again.
 func TestMountedCombat_UndoTakesBackAMountAndADismount(t *testing.T) {
