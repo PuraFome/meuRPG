@@ -647,6 +647,10 @@ func (s *Service) viewingOpening(ctx context.Context, v *sceneViewing, info *pla
 // sceneActionViews builds the scene's actions as the viewer sees them.
 func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*playv1.SceneActionView, error) {
 	var out []*playv1.SceneActionView
+	var waiting func() ([]string, error)
+	if v.hasMine {
+		waiting = s.waitingSaves(ctx, v.m.CampaignID, v.mine.ID, heldSceneCheck)
+	}
 	for i, a := range v.scene.Actions {
 		view := &playv1.SceneActionView{
 			Id: a.ID, Key: a.Key, Name: a.Name, CheckName: s.roster.SceneCheckName(a.Key),
@@ -663,7 +667,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		}
 		if v.hasMine {
 			view.AttemptsLeft = v.tally.left(a, v.mine.ID)
-			fail, err := s.saveFailureOf(ctx, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key, heldSceneCheck, a.ID)
+			fail, err := s.saveFailureOf(ctx, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key, waiting, a.ID)
 			if err != nil {
 				return nil, s.dbError(ctx, "work out whether a save fails with no die", err)
 			}

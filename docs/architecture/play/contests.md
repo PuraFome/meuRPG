@@ -47,7 +47,7 @@ The group check is also how the master asks one, some or all living player chara
 - `group` (optional) becomes `group_checks.is_group`: unset it is true when no ids are named and false when some are; an explicit true needs two characters or more.
 - The roll path is the check's own (`rollMember`): `SceneOptions` gives the check or save bonus from the derived sheet, `checkModeOf` the advantage (with `check` false for a save), then the Bardic Inspiration and Lucky holds (see [Held rolls](held-rolls.md)), the physical dice and the Helps.
 - A save that fails with no die (as on a scene, [Rolling](scenes-and-stage.md#rolling)) is decided from the same `checkModeOf`: `rollMember`, and so `RollForPlayer`, keeps a roll with no faces and why, and the verdict counts it as failed whatever the DC.
-  While a d20 of the member's save for the check waits for an answer, that d20 decides: `rollMember`, `RollForPlayer`'s included, refuses another roll (`INSPIRATION_PENDING`), and neither `your_option` nor the row says `auto_fail`.
+  While a d20 of the member's save for the check waits for an answer, that d20 decides: `rollMember`, `RollForPlayer`'s included, refuses another roll with the refusal of the question that waits, and neither `your_option` nor the row says `auto_fail`.
   `your_option` says it to the member's player, and the unanswered row (`GroupCheckMemberView.auto_fail`) to the master alone; both are read from the character's conditions and hit points on each read, so it goes when they do. Closing the check keeps nothing about it.
 - `CloseGroupCheck` works out the half verdict only when `is_group`.
   The view sets `group`, `save` and (master only) `asked_count`, and leaves `passed_count`, `needed` and the verdict out for a request judged alone.

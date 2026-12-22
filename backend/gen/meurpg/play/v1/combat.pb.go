@@ -4751,7 +4751,8 @@ type MountSavePrompt struct {
 	Cause MountSaveCause `protobuf:"varint,4,opt,name=cause,proto3,enum=meurpg.play.v1.MountSaveCause" json:"cause,omitempty"`
 	// The circumstances of the d20 as the sheet shows them for a Dexterity saving throw ("desvantagem"), the same ones RollMountSave
 	// rolls with: one d20 for a normal roll, two for advantage or disadvantage. A rider that fails the save with no roll (paralyzed,
-	// stunned, unconscious: it auto-fails a Dexterity saving throw) reads `auto_fail`.
+	// stunned, unconscious: it auto-fails a Dexterity saving throw) reads `auto_fail`,
+	// which is false while a d20 of this save waits for an answer: that d20 decides.
 	Mode          RollMode `protobuf:"varint,5,opt,name=mode,proto3,enum=meurpg.play.v1.RollMode" json:"mode,omitempty"`
 	AutoFail      bool     `protobuf:"varint,6,opt,name=auto_fail,json=autoFail,proto3" json:"auto_fail,omitempty"`
 	unknownFields protoimpl.UnknownFields

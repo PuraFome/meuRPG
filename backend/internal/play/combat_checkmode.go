@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -64,8 +65,8 @@ type checkMode struct {
 }
 
 // saveFailureOf is why the character's save of a scene's or a group check's key fails with no die now. An ability or skill
-// check never does, and is not worked out. The kind and id name the save (unlessWaiting).
-func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string, kind heldKind, id string) (advantage.Failure, error) {
+// check never does, and is not worked out. waiting and id name the save (unlessWaiting).
+func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string, waiting func() ([]string, error), id string) (advantage.Failure, error) {
 	ability, isCheck := checkKey(key)
 	if isCheck {
 		return advantage.Failure{}, nil
@@ -74,48 +75,69 @@ func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, char
 	if err != nil {
 		return advantage.Failure{}, err
 	}
-	return s.unlessWaiting(ctx, cm.Fail, campaignID, characterID, kind, id)
+	return unlessWaiting(cm.Fail, waiting, id)
 }
 
-// unlessWaiting is the failure with no die of a character's save of a scene's action or of a group check (its kind and
-// id), empty while a d20 of that save waits for an answer: that d20 decides. The holds are read only for a save that
-// fails by itself.
-func (s *Service) unlessWaiting(ctx context.Context, fail advantage.Failure, campaignID, characterID string, kind heldKind, id string) (advantage.Failure, error) {
-	if !fail.Failed() {
-		return fail, nil
-	}
-	waits, err := s.d20Waits(ctx, campaignID, characterID, kind, id)
-	return fail.Unless(waits), err
+// unlessWaiting is the failure with no die of the save named id, empty while a d20 of it waits (stillFails).
+func unlessWaiting(fail advantage.Failure, waiting func() ([]string, error), id string) (advantage.Failure, error) {
+	fails, err := stillFails(fail.Failed(), waiting, id)
+	return fail.Unless(!fails), err
 }
 
-// d20Waits says a d20 of the save waits for the character's answer.
-func (s *Service) d20Waits(ctx context.Context, campaignID, characterID string, kind heldKind, id string) (bool, error) {
-	roller := heldRoller{CampaignID: campaignID, CharacterID: characterID}
-	st, err := s.rollerStateOf(ctx, gateEnv{q: s.queries}, roller)
-	if err != nil {
-		return false, err
+// stillFails says the save named id, which fails by itself when fails, is still to be told so: not while a d20 of it
+// waits for an answer, since that d20 decides. waiting (waitingSaves) is called only for a save that fails.
+func stillFails(fails bool, waiting func() ([]string, error), id string) (bool, error) {
+	if !fails {
+		return false, nil
 	}
-	open, err := newHeldStores(s.queries).openOf(ctx, roller.in(st))
-	if err != nil {
-		return false, err
-	}
-	for _, h := range open {
-		if h.Kind != kind || h.stale(st) {
-			continue
+	ids, err := waiting()
+	return !slices.ContainsFunc(ids, func(of string) bool { return strings.EqualFold(of, id) }), err
+}
+
+// waitingSaves names the character's saves of one kind whose d20 waits for an answer, read once, at the first call: the
+// scene's action, the group check, the effect's window or the rider.
+func (s *Service) waitingSaves(ctx context.Context, campaignID, characterID string, kind heldKind) func() ([]string, error) {
+	return sync.OnceValues(func() ([]string, error) {
+		roller := heldRoller{CampaignID: campaignID, CharacterID: characterID}
+		st, err := s.rollerStateOf(ctx, gateEnv{q: s.queries}, roller)
+		if err != nil {
+			return nil, err
 		}
-		if of, err := s.heldSaveOf(ctx, h); err != nil || strings.EqualFold(of, id) {
-			return err == nil, err
+		open, err := newHeldStores(s.queries).openOf(ctx, roller.in(st))
+		if err != nil {
+			return nil, err
 		}
-	}
-	return false, nil
+		var ids []string
+		for _, h := range open {
+			if h.Kind != kind || h.stale(st) {
+				continue
+			}
+			id, err := s.heldSaveOf(ctx, h)
+			if err != nil {
+				return nil, err
+			}
+			ids = append(ids, id)
+		}
+		return ids, nil
+	})
 }
 
-// heldSaveOf is the scene's action or the group check that the request of a held save rolls.
+// heldSaveOf is what the request of a held save rolls, as waitingSaves names it.
 func (s *Service) heldSaveOf(ctx context.Context, h heldRoll) (string, error) {
-	if h.Kind == heldSceneCheck {
+	var err error
+	switch h.Kind {
+	case heldSceneCheck:
 		var req playv1.RollSceneCheckRequest
-		err := proto.Unmarshal(h.Request, &req)
+		err = proto.Unmarshal(h.Request, &req)
 		return req.GetActionId(), err
+	case heldEffectSave:
+		var req playv1.RollEffectSaveRequest
+		err = proto.Unmarshal(h.Request, &req)
+		return req.GetWindowId(), err
+	case heldMountSave:
+		var req playv1.RollMountSaveRequest
+		err = proto.Unmarshal(h.Request, &req)
+		return req.GetRiderId(), err
 	}
 	req, err := s.heldGroupRequest(ctx, h)
 	if err != nil {

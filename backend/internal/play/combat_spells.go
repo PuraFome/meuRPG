@@ -646,7 +646,7 @@ func (s *Service) settleSpellSave(ctx context.Context, c *combatTx, sp link.Spel
 		hit.Save = &saveRoll{DC: clamp32(sp.SaveDC, 0, math.MaxInt32), Auto: true, Unknown: !save.Known}
 	} else {
 		var err error
-		if saved, err = s.rollSpellSave(ctx, c, sp, target, save, targetSheet, sources, combat.Resolve(sources), hit, modes); err != nil {
+		if saved, err = s.rollSpellSave(ctx, c, sp, target, save, creature, targetSheet, sources, hit, modes); err != nil {
 			return false, err
 		}
 	}
@@ -675,12 +675,13 @@ func (s *Service) openSavePendings(ctx context.Context, c *combatTx, parts []lin
 
 // rollSpellSave rolls a target's saving throw against the spell and fills the hit with it; it says whether
 // the target saved.
-func (s *Service) rollSpellSave(ctx context.Context, c *combatTx, sp link.Spell, target playdb.Combatant, save link.Save, targetSheet link.Sheet, sources []combat.Source, mode combat.RollMode, hit *castHit, modes *spellModes) (bool, error) {
-	saveMode := mode
+func (s *Service) rollSpellSave(ctx context.Context, c *combatTx, sp link.Spell, target playdb.Combatant, save link.Save, creature combat.Creature, targetSheet link.Sheet, sources []combat.Source, hit *castHit, modes *spellModes) (bool, error) {
+	saveMode := combat.Resolve(sources)
 	if c.meta.disadvantaged(target.ID) { // Heightened Spell: disadvantage on its first save, which an advantage cancels
 		saveMode = combat.Resolve(append(slices.Clone(sources), combat.Source{Kind: "heightened-spell", Effect: combat.ModeDisadvantage}))
 	}
-	dice, err := s.saveDice(c, target, save, saveMode, targetSheet, effectDiceFor(modes.in.states, target.ID, rules.RollAppliesSave))
+	saveMode, effects := c.replay.asDrawn(target.ID, creature, sp.SaveAbility, saveMode, effectDiceFor(modes.in.states, target.ID, rules.RollAppliesSave))
+	dice, err := s.saveDice(c, target, save, saveMode, targetSheet, effects)
 	if err != nil {
 		return false, err
 	}

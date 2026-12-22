@@ -906,7 +906,8 @@ func (s *Service) markFailing(ctx context.Context, campaignID string, check play
 	if view.Answered || check.Status != "open" {
 		return nil
 	}
-	fail, err := s.saveFailureOf(ctx, campaignID, check.GameSessionID, view.CharacterId, check.SkillKey, heldGroupCheck, check.ID)
+	waiting := s.waitingSaves(ctx, campaignID, view.CharacterId, heldGroupCheck)
+	fail, err := s.saveFailureOf(ctx, campaignID, check.GameSessionID, view.CharacterId, check.SkillKey, waiting, check.ID)
 	view.AutoFail, view.AutoFailReasonPt = fail.Failed(), fail.For(true)
 	return err
 }
@@ -1015,7 +1016,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	if err != nil {
 		return nil, fmt.Errorf("work out the mode of the player's roll: %w", err)
 	}
-	fail, err := s.unlessWaiting(ctx, cm.Fail, campaignID, characterID, heldGroupCheck, check.ID)
+	fail, err := unlessWaiting(cm.Fail, s.waitingSaves(ctx, campaignID, characterID, heldGroupCheck), check.ID)
 	if err != nil {
 		return nil, fmt.Errorf("find the waiting roll of the player: %w", err)
 	}

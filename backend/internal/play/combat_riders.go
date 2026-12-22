@@ -529,6 +529,7 @@ func (s *Service) rollRiderSave(ctx context.Context, c *combatTx, m authz.Member
 	mode := combat.Resolve(combat.SaveMode(combat.SaveScene{Creature: creature, Ability: ability, EffectVisible: true, Against: against}))
 	var d20 d20Roll
 	if kept := c.replay.keptSave(target.ID); kept != nil {
+		mode, _ = c.replay.asDrawn(target.ID, creature, ability, mode, nil)
 		dice, ok := keptDice(kept, save.Bonus, mode, nil)
 		if !ok {
 			return false, errKeptDiceMismatch(target.ID)

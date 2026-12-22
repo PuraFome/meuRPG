@@ -2,10 +2,12 @@ package play
 
 import (
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // A d20 already drawn and held for an answer stands: when its character comes to fail the save by itself, no other roll of
@@ -24,10 +26,11 @@ func wantNoHoldOpen(t *testing.T, a *armed) {
 
 // heldScene is a Dexterity save of a scene whose d20 waits for Toren's answer about a Bardic die, with Toren at 0 since.
 type heldScene struct {
-	a           *armed
-	action, key string
-	hold        string
-	dice        int
+	a *armed
+	// action is the held save, other a second save of the scene that fails by itself too.
+	action, other, key string
+	hold               string
+	dice               int
 }
 
 func newHeldScene(t *testing.T) heldScene {
@@ -36,7 +39,9 @@ func newHeldScene(t *testing.T) heldScene {
 	if _, err := a.giveOutside(t, a.bia, a.toren.GetId()); err != nil {
 		t.Fatalf("GiveBardicInspirationOutside() error = %v", err)
 	}
-	h := heldScene{a: a, action: saveScene(t, a)[0], key: newKey()}
+	point, actions := a.h.newScene(a.mapID, "A ponte", true, 1, sceneSpec{"save:dex", new(int32(1))}, sceneSpec{"save:str", new(int32(1))})
+	a.openScene(t, point)
+	h := heldScene{a: a, action: actions[0], other: actions[1], key: newKey()}
 	a.h.roller.queue(7)
 	res, err := h.roll(h.key)
 	if err != nil || res.GetHeldRollOffer() == nil {
@@ -209,6 +214,11 @@ func TestZeroHPAHeldEffectSaveStandsForACharacterAtZero(t *testing.T) {
 		t.Fatalf("RollEffectSave() = %v, %v; want the Bardic die question", held, err)
 	}
 	c.correct(t, c.toren, hpIs(0))
+	for name, u := range map[string]*user{"the player": c.caio, "the master": c.master} {
+		if p := c.windowOf(t, u, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetEffectSave(); p == nil || p.GetAutoFail() {
+			t.Errorf("%s reads the prompt %v, want no automatic failure", name, p)
+		}
+	}
 	dice := c.h.roller.taken()
 	_, err = c.rollEffectSave(t, c.master, e, w.GetId(), inApp)
 	wantResourceBlocked(t, err, inspirationPending)
@@ -237,11 +247,21 @@ func TestZeroHPAHeldMountSaveStandsForACharacterAtZero(t *testing.T) {
 		t.Fatalf("RollMountSave() = %v; want the Bardic die question", held)
 	}
 	c.correct(t, c.toren, hpIs(0))
+	for name, u := range map[string]*user{"the player": c.caio, "the master": c.master} {
+		if p := c.mountSaveOf(t, u); p == nil || p.GetAutoFail() {
+			t.Errorf("%s reads the prompt %v, want no automatic failure", name, p)
+		}
+	}
 	dice := c.h.roller.taken()
 	_, err := c.rollSave(t, c.master, "Toren", saveInApp)
 	wantResourceBlocked(t, err, inspirationPending)
-	if _, err := c.answerOutside(t, c.caio, held.GetHeldRollOffer().GetHoldId(), false, false, 0); err != nil {
-		t.Fatalf("AnswerOutsideInspiration() error = %v", err)
+	answer, err := c.answerHeldRoll(t, c.caio, held.GetHeldRollOffer().GetHoldId(), dieAnswer(false))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	r := answer.GetMountSave().GetResult()
+	if f := r.GetSave().GetFaces(); r.GetAutoFail() || len(f) != 1 || f[0] != 7 || r.GetHeld() != (r.GetSave().GetTotal() >= r.GetDc()) {
+		t.Errorf("the result = %v, want the held 7, held by the total, and no automatic failure", r)
 	}
 	if c.h.roller.taken() != dice {
 		t.Error("a die was drawn")
@@ -274,17 +294,27 @@ func TestZeroHPAKeptSaveOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
 	}
 }
 
-// While the d20 waits, the player does not read that the save fails by itself; another save of the same character does.
+// While the d20 waits, the player does not read that the save fails by itself; another save of the scene does.
 func TestZeroHPAHeldSceneSaveIsNotToldToFail(t *testing.T) {
 	t.Parallel()
 	h := newHeldScene(t)
-	for who, u := range map[string]*user{"the player": h.a.caio, "the master": h.a.master} {
-		if v := actionView(t, h.a, u, h.action); v.GetAutoFail() || v.GetAutoFailReasonPt() != "" {
-			t.Errorf("%s reads %v, want no automatic failure", who, v)
-		}
+	if v := actionView(t, h.a, h.a.caio, h.action); v.GetAutoFail() || v.GetAutoFailReasonPt() != "" {
+		t.Errorf("the held save reads %v, want no automatic failure", v)
 	}
-	strengthGroup(t, h.a)
-	wantWillFail(t, h.a, true, "0 PV")
+	if v := actionView(t, h.a, h.a.caio, h.other); !v.GetAutoFail() || v.GetAutoFailReasonPt() != "0 PV" {
+		t.Errorf("the other save reads %v, want it to fail by itself", v)
+	}
+}
+
+// A held roll that went stale waits for nothing: its save says it fails by itself again.
+func TestZeroHPAStaleHeldSceneSaveIsToldToFail(t *testing.T) {
+	t.Parallel()
+	h := newHeldScene(t)
+	// A hold of a combat's round, with the character in no combat, is stale.
+	h.a.execSQL(t, `UPDATE inspiration_holds SET round = 1 WHERE answer_key IS NULL`)
+	if v := actionView(t, h.a, h.a.caio, h.action); !v.GetAutoFail() {
+		t.Errorf("the save reads %v, want it to fail by itself", v)
+	}
 }
 
 func TestZeroHPAHeldGroupSaveIsNotToldToFail(t *testing.T) {
@@ -316,4 +346,92 @@ func wantNotTold(t *testing.T, a *armed) {
 		t.Errorf("the player's option = %v, want no automatic failure", o)
 	}
 	wantWillFail(t, a, false, "")
+}
+
+// wantKeptSave checks a held cast's save as the master reads it after the answer: passed with the die kept, of so many dice.
+func wantKeptSave(t *testing.T, a *armed, label string, die int32, dice int) {
+	t.Helper()
+	save := a.castSaveOf(t, a.master, a.get(t, a.master), label)
+	r := save.GetRoll()
+	if save.GetAutoFailed() || save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_SAVED || len(r.GetFaces()) != dice || r.GetTotal() != die+r.GetModifier() {
+		t.Errorf("%s's save = %v, want the kept %d of %d dice, saved", label, save, die, dice)
+	}
+}
+
+// dodge puts the Dodge state on the combatant, which gives its Dexterity saves advantage.
+func (a *armed) dodge(t *testing.T, e *playv1.Encounter, label string) {
+	t.Helper()
+	if _, err := playdb.New(a.h.pool).InsertCombatantState(t.Context(), playdb.InsertCombatantStateParams{
+		EncounterID: e.GetId(), CombatantID: a.id(t, label), Kind: stateDodging, StartedRound: 1, CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("InsertCombatantState() error = %v", err)
+	}
+}
+
+func (a *armed) paralyze(t *testing.T, label string) {
+	t.Helper()
+	a.execSQL(t, `UPDATE combatants SET conditions = ARRAY['condition:paralyzed'] WHERE id = $1`, a.id(t, label))
+}
+
+// Two d20s kept by a held cast stay two when their target comes to fail by itself and loses what gave it advantage: the
+// die that counted when they were drawn counts, and the cast lands on every target.
+func TestZeroHPAKeptPairOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
+	t.Parallel()
+	a, e := resistFight(t, "Draco")
+	a.put(t, "Draco", 8, 4)
+	a.put(t, "Toren", 8, 5)
+	a.dodge(t, e, "Toren")
+	a.h.roller.queue(1, 3, 17)
+	if _, err := a.holdAt(t, "Draco", "Toren"); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	a.correct(t, a.toren, hpIs(0))
+	if _, err := a.resistUse(t, a.master, e, w, "Draco"); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	wantKeptSave(t, a, "Toren", 17, 2)
+	if _, found := a.damageTo(t, "Draco"); !found {
+		t.Error("the cast opened no damage for the dragon")
+	}
+}
+
+// An NPC's kept d20 stands when it comes to fail by itself.
+func TestZeroHPAKeptSaveOfAParalyzedNPCStands(t *testing.T) {
+	t.Parallel()
+	a, e := resistFight(t, "Draco")
+	a.h.roller.queue(20)
+	if _, err := a.holdAt(t, "Draco"); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	a.paralyze(t, "Draco")
+	if _, err := a.resistUse(t, a.master, e, w); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	wantKeptSave(t, a, "Draco", 20, 1)
+}
+
+// The d20s kept by a held hit rider stand the same way.
+func TestZeroHPAKeptPairOfAHeldRiderStandsForAParalyzedTarget(t *testing.T) {
+	t.Parallel()
+	a, e, _ := riderDragonFight(t, adultRedDragon)
+	wantHit(t, "the Extra Attack", a.mustAttack(t, a.caio, e, "Toren", unarmed, "Draco", d20(15)), hit)
+	if _, err := a.action(t, a.caio, e, "Toren", flurry); err != nil {
+		t.Fatalf("Flurry of Blows error = %v", err)
+	}
+	wantHit(t, "a flurry strike", a.mustAttack(t, a.caio, e, "Toren", unarmed, "Draco", d20(15)), hit)
+	a.dodge(t, e, "Draco")
+	a.h.roller.queue(3, 17)
+	if _, err := a.useRider(t, a.caio, e, a.riderOffers(t)[playv1.HitRiderKind_HIT_RIDER_KIND_OPEN_HAND], proneChoice); err != nil {
+		t.Fatalf("UseHitRider(prone) error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	a.paralyze(t, "Draco")
+	if _, err := a.resistUse(t, a.master, e, w); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	if line := a.lastRiderLine(t); line.GetResult() != playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_SAVED || line.GetD20() != 17 {
+		t.Errorf("the master's line = %v, want the save that passed with the kept 17", line)
+	}
 }

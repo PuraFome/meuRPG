@@ -235,7 +235,11 @@ func (s *Service) mountSavePrompt(ctx context.Context, m authz.Membership, d *en
 	if err != nil {
 		return nil, err
 	}
-	out.Mode, out.AutoFail = advantage.ModeToProto[facts.mode], facts.autoFail
+	out.Mode = advantage.ModeToProto[facts.mode]
+	waiting := s.waitingSaves(ctx, m.CampaignID, rider.CharacterID, heldMountSave)
+	if out.AutoFail, err = stillFails(facts.autoFail, waiting, rider.ID); err != nil {
+		return nil, s.dbError(ctx, "find the waiting roll of the save", err)
+	}
 	return out, nil
 }
 

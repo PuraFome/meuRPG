@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -69,6 +70,19 @@ func (st *replayState) keptSave(id string) *saveRoll {
 func (st *replayState) failsWithNoDie(target string, cr combat.Creature, ability string) bool {
 	k := st.keptSave(target)
 	return (k == nil || k.Auto) && combat.AutoFailsSave(cr, ability)
+}
+
+// asDrawn is what the target's save is read with: the mode and the effects' dice as they stand, or, for a kept d20 of a
+// creature that now fails by itself (which may have lost what gave it two d20s), the ones it was drawn with.
+func (st *replayState) asDrawn(target string, cr combat.Creature, ability string, mode combat.RollMode, effects []effectDie) (combat.RollMode, []effectDie) {
+	k := st.keptSave(target)
+	if k == nil || k.Auto || !combat.AutoFailsSave(cr, ability) {
+		return mode, effects
+	}
+	if len(effects) != len(k.Extra) {
+		effects = k.Extra
+	}
+	return advantage.ModeOfKey(k.RollMode), effects
 }
 
 // resists says the master turned the target's failed save into a success.
