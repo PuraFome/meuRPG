@@ -141,6 +141,8 @@ type areaPlan struct {
 	corners       bool
 	// wall is how a wall was laid (Wall of Fire); nil for any other area.
 	wall *wallSpec
+	// missingFt is how far the master's point is past the spell's range; 0 within it.
+	missingFt int32
 }
 
 // areaCoverFn is the cover a target has against an origin: a combatant standing on
@@ -215,18 +217,24 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 	}
 }
 
-// settleOrigin works out the origin of an area placed at a point: a player's point must be within
-// range, and one a wall hides comes into being on the near side; the master's is taken as asked.
+// settleOrigin works out the origin of an area placed at a point. A player's point must be within range; the master's past
+// it is not refused: the feet missed are kept in missingFt, for the cast to note (SPELL_RANGE). The master's point is taken as
+// asked, and a player's one that a wall hides comes into being on the near side.
 func (p *areaPlan) settleOrigin(in areaInput, from grid.Square) error {
+	// The point must be within the spell's range, measured to the square they
+	// chose, even when a wall hides it (SRD, "Spell Range").
+	if over := int32(grid.RangeFt(from, p.asked)) - placedRangeFt(in.sp); over > 0 { //nolint:gosec // a distance on a grid
+		if !in.v.mayGoPast() {
+			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the point is beyond the spell's range",
+				func(b *playv1.EncounterBlocked) { b.MissingFt = over })
+		}
+		if _, limited := reachOf(in.sp); limited { // sight and unlimited ranges are the table's to judge
+			p.missingFt = over
+		}
+	}
 	if in.v.master {
 		p.origin = p.asked
 		return nil
-	}
-	// The point must be within the spell's range, measured to the square they
-	// chose, even when a wall hides it (SRD, "Spell Range").
-	if dist := int32(grid.RangeFt(from, p.asked)); dist > placedRangeFt(in.sp) { //nolint:gosec // a distance on a grid
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the point is beyond the spell's range",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - placedRangeFt(in.sp) })
 	}
 	p.origin = in.terrain.NearSide(from, p.asked) // a point behind a wall comes into being on the near side
 	return nil

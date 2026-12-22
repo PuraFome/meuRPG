@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -551,6 +552,9 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 		},
 	}); err != nil {
 		return err
+	}
+	if f.plan.missingFt > 0 {
+		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: f.plan.missingFt})
 	}
 	f.targs, f.targets = make([]playdb.Combatant, len(f.plan.targets)), make([]castAim, len(f.plan.targets))
 	for i, t := range f.plan.targets {

@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -481,7 +482,10 @@ func (f *attackFlow) checkEconomy(ctx context.Context) error {
 		}
 	}
 	if f.v.master {
-		return f.routineLeft()
+		if err := f.routineLeft(); err != nil {
+			return err
+		}
+		return f.checkReach()
 	}
 	if err := f.playerEconomy(ctx); err != nil {
 		return err
@@ -548,22 +552,35 @@ func (f *attackFlow) playerEconomy(ctx context.Context) error {
 	return nil
 }
 
-// checkReach is RN-21: the reach is a player's limit on a map. Without one (RN-25) nobody has a square and
-// the master judges the reach, so nothing is checked. An opportunity attack comes right before the mover
-// leaves the reach, so it asks no reach check (the mover has moved already).
+// checkReach is RN-21: the reach is a player's limit on a map, and the master's spell line past its range is noted
+// (SPELL_RANGE).
 func (f *attackFlow) checkReach() error {
+	missing, refusal := f.reachRefusal()
+	if !f.v.mayGoPast() {
+		return refusal
+	}
+	if missing > 0 && f.attack.Spell { // a weapon's reach is the master's own to judge
+		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.attacker.ID, Target: f.target.ID, MissingFt: missing})
+	}
+	return nil
+}
+
+// reachRefusal is what a player gets for the attack's reach, and how far it is missed (0 when the distance is not what
+// refuses). Without a map (RN-25) nobody has a square and the master judges the reach, so nothing is checked. An
+// opportunity attack comes right before the mover leaves the reach, so it asks no distance (the mover has moved already).
+func (f *attackFlow) reachRefusal() (int32, error) {
 	if isTheatre(f.c.enc) {
-		return nil
+		return 0, nil
 	}
 	if !placed(f.attacker) || !placed(f.target) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the attacker and the target must be on the map")
+		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the attacker and the target must be on the map")
 	}
 	dist, _ := distanceFt(f.attacker, f.target)
 	if limit := reach.Attack(f.attack, f.call.opportunity()); f.call.offerID == "" && dist > limit {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the attack's range",
+		return dist - limit, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the attack's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit })
 	}
-	return nil
+	return 0, nil
 }
 
 // readCover is D4: the cover the target has against this attacker. Total cover (a wall on the line, or the
