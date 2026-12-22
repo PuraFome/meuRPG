@@ -5,7 +5,7 @@ import { tableForMaps } from './maps-support';
 import { beginAttackCombatRPC, tableForCombat, toren, torenSheet } from './combat-support';
 import { tableForScenes } from './scene-support';
 import { createNoteRPC } from './notes-support';
-import { tableWithOpenChoices } from './choices-support';
+import { bardSpells, bardWithoutInstruments, tableWithOpenChoices, takeOutInstrumentsRPC } from './choices-support';
 import {
   classCard,
   markMilestoneRPC,
@@ -1477,5 +1477,54 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], [
   test(`o painel "Trocar escolhas" com os conjuntos da classe passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@MR-040'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanClassSwapScreens(browser, scheme, width);
+  });
+}
+
+// A bard locked by a session without its three instruments (RN-33): the page "Completar escolhas pendentes" asks for
+// them. The level-up does not: its "Escolhas que ficaram para trás" leaves out the choices that only warn.
+async function scanLockedBardInstruments(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(width) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(width) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForLevelUp(m, p, `Acessibilidade bardo travado ${Date.now()}`, { build: bardWithoutInstruments, sheet: bardSpells, session: false, milestone: false });
+    campaignId = table.campaignId;
+    await takeOutInstrumentsRPC(m, campaignId, table.characterId);
+    await startSessionRPC(m, campaignId);
+    const sheet = `/campaigns/${campaignId}/characters/${table.characterId}`;
+
+    // Not `open`: with a session open the page keeps its stream, so the network is never idle.
+    await p.goto(`${sheet}/choices`);
+    await expect(p.getByRole('heading', { level: 1, name: 'Completar escolhas pendentes' })).toBeVisible();
+    const tools = p.getByRole('region', { name: /Ferramentas/ });
+    await expect(tools).toContainText('Falta escolher');
+    await expect(tools).toContainText('0 de 3');
+    await expectScreenPasses(p, `Completar escolhas, os três instrumentos do bardo em aberto ${where}`);
+    for (const name of ['Alaúde', 'Flauta', 'Tambor']) {
+      await tools.getByRole('checkbox', { name, exact: true }).click();
+    }
+    await expect(tools).toContainText('Feito');
+    await expect(tools).toContainText('Já escolheu 3');
+    // The counter and the button follow the server's answer to the picks.
+    await expect(p.getByText('Escolhas feitas: 4 de 4')).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Salvar escolhas' })).toBeEnabled();
+    await expectScreenPasses(p, `Completar escolhas, os três instrumentos do bardo escolhidos ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`os instrumentos do bardo numa ficha travada passam no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@RN-01', '@RN-33'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    await scanLockedBardInstruments(browser, scheme, width);
   });
 }
