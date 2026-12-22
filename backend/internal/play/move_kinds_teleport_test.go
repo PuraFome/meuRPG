@@ -233,7 +233,7 @@ func TestMistyStepLeavesTheTurnOrderAsADismountDoes(t *testing.T) {
 		return labels(c.get(t, c.master))
 	}
 	dismounted := order(func(c *cave) {
-		if _, err := c.dismountAs(t, c.ana, "Pensantus", 11, 7); err != nil {
+		if _, err := c.dismountAs(t, c.ana, "Pensantus", 12, 7); err != nil {
 			t.Fatalf("DismountCombatant() error = %v", err)
 		}
 	})
