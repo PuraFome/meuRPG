@@ -81,3 +81,23 @@ func TestDamageAtZero(t *testing.T) {
 		}
 	}
 }
+
+// Three death save failures are death at 0 hit points or at exhaustion 6, and not otherwise.
+func TestDeadByFailures(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name                     string
+		failures, hp, exhaustion int
+		want                     bool
+	}{
+		{"three at 0", 3, 0, 0, true},
+		{"two at 0", 2, 0, 0, false},
+		{"three above 0", 3, 5, 0, false},
+		{"three above 0, exhaustion 6", 3, 5, 6, true},
+		{"three above 0, exhaustion 5", 3, 5, 5, false},
+	} {
+		if got := DeadByFailures(tc.failures, tc.hp, tc.exhaustion); got != tc.want {
+			t.Errorf("%s: DeadByFailures = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

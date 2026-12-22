@@ -106,6 +106,18 @@ type DeathSaveResult struct {
 // number the combat, its view, the lists of receivers and the rules of healing read.
 const DeathSaveGoal = 3
 
+// FailuresStand says death save failures count at these vitals: at 0 hit points, or at exhaustion
+// level 6, which is death whatever the hit points.
+func FailuresStand(hitPoints, exhaustion int) bool {
+	return hitPoints == 0 || exhaustion >= MaxExhaustion
+}
+
+// DeadByFailures says a character is dead by its death save failures: three of them that stand
+// (FailuresStand), whether or not the death is confirmed.
+func DeadByFailures(failures, hitPoints, exhaustion int) bool {
+	return failures >= DeathSaveGoal && FailuresStand(hitPoints, exhaustion)
+}
+
 // DeathSaveDC is the number a death save's roll reaches to be a success (SRD 5.1).
 const DeathSaveDC = 10
 

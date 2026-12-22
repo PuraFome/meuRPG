@@ -505,9 +505,9 @@ SET revivify_blocked = sqlc.arg(blocked)
 WHERE id = sqlc.arg(id) AND defeated;
 
 -- name: ResetDeathSavesOfCharacter :exec
--- Healing above 0 resets both counts (RN-03): the character's combatant in the
--- session's combat that is not ended. An ended combat keeps its counts for the
--- summary.
+-- Leaving 0 hit points by a heal and falling to 0 from above both start the
+-- counts over (RN-03): the character's combatant in the session's combat that is
+-- not ended. An ended combat keeps its counts for the summary.
 UPDATE combatants
 SET death_successes = 0, death_failures = 0
 WHERE character_id = sqlc.arg(character_id)

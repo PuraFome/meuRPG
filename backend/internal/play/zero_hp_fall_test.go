@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -144,28 +145,50 @@ func TestZeroHPSpareTheDyingFromOutsideStabilizesTheCombatant(t *testing.T) {
 	for name, prepared := range map[string]bool{"a running fight": false, "a prepared fight": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a, e := keptStart(t)
+			a := keptParty(t)
+			without := plan{ // Brisa casts from outside
+				npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1},
+				players: map[string]int32{"Pensantus": 10, "Toren": 9},
+			}
+			e := a.start(t, without)
 			torenSaves(t, a, e, 5, 5)
 			if prepared {
 				a.endCombat(t, e)
-				e = a.start(t, plan{
-					npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1}, setup: true,
-					players: map[string]int32{"Pensantus": 10, "Toren": 9, "Brisa": 8},
-				})
+				without.setup = true
+				a.start(t, without)
 			}
-			if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
-			})); err != nil {
-				t.Fatalf("RemoveCombatant() error = %v", err)
-			}
+			streams := a.listen(t)
 			if _, err := a.castOut(t, a.master, a.bri, spareDying, nil, false, []*charactersv1.Character{a.toren}); err != nil {
 				t.Fatalf("CastSpellOutsideCombat() error = %v", err)
+			}
+			a.master.markCurrentMap(t, a.campaignID, a.mapID, streams.master)
+			if !slices.ContainsFunc(streams.master.beforeMarker(t), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetEncounterChanged() != nil }) {
+				t.Error("the master heard no encounter_changed")
 			}
 			wantCounts(t, a, 3, 0)
 			if got := combatantState(a.get(t, a.master), "Toren"); got != playv1.CombatantState_COMBATANT_STATE_STABLE {
 				t.Errorf("Toren's state = %v, want STABLE", got)
 			}
 		})
+	}
+}
+
+// Three failures above 0 hit points are no death: a feature that picks creatures accepts the
+// character and the master's receivers of an item hold him.
+func TestZeroHPThreeFailuresAboveZeroArePickedByFeaturesAndItems(t *testing.T) {
+	t.Parallel()
+	a := levelableParty(t)
+	e := a.castersFight(t, 1)
+	torenSaves(t, a, e, 1, 5)
+	torenLevels(t, a)
+	wantCounts(t, a, 0, 3)
+	targets := (&stocked{a}).targets(t, a.master, a.bri, potionCommon)
+	if !slices.ContainsFunc(targets, func(r *playv1.ConsumableTarget) bool { return r.GetCharacterId() == a.toren.GetId() }) {
+		t.Errorf("the receivers = %v, want Toren among them", targets)
+	}
+	a.passTo(t, e, "Brisa")
+	if _, err := a.takeActionRaw(t, a.bia, e, "Brisa", preserveLife, preserve(t, a, map[string]int32{"Toren": 1})); err != nil {
+		t.Errorf("Preserve Life on Toren: error = %v", err)
 	}
 }
 
@@ -202,10 +225,12 @@ func TestZeroHPTheRestPreviewGivesThreeFailuresNothing(t *testing.T) {
 			if err != nil {
 				t.Fatalf("GetRestPreview() error = %v", err)
 			}
-			for _, p := range res.Msg.GetCharacters() {
-				if p.GetCharacterId() == a.toren.GetId() && (!p.GetNoBenefit() || len(p.GetResources()) != 0) {
-					t.Errorf("Toren's preview = %v, want no benefit and no gain", p)
-				}
+			i := slices.IndexFunc(res.Msg.GetCharacters(), func(p *playv1.RestPreview) bool { return p.GetCharacterId() == a.toren.GetId() })
+			if i < 0 {
+				t.Fatalf("Toren is not in the preview: %v", res.Msg)
+			}
+			if p := res.Msg.GetCharacters()[i]; !p.GetNoBenefit() || len(p.GetResources()) != 0 {
+				t.Errorf("Toren's preview = %v, want no benefit and no gain", p)
 			}
 		})
 	}

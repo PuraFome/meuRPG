@@ -101,7 +101,7 @@ func Target(id, name string, distanceFt int32, state playv1.ConsumableTargetStat
 // way (TARGET_DEAD). v are the character's vitals.
 func Standing(gone bool, deathFailures int32, master bool, v *playv1.CharacterVitals) (listed, down bool) {
 	switch {
-	case gone, master && deathFailures >= combat.DeathSaveGoal:
+	case gone, master && combat.DeadByFailures(int(deathFailures), int(v.GetHitPointsCurrent()), int(v.GetExhaustionLevel())):
 		return false, false
 	}
 	return true, v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0

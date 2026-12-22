@@ -102,11 +102,12 @@ func (s *Service) isDead(ctx context.Context, tx pgx.Tx, campaignID string, t pl
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return true, nil // marked dead: no longer an active character
 	}
-	if err != nil || now.GetHitPointsCurrent() > 0 && now.GetExhaustionLevel() < combat.MaxExhaustion {
+	hp, tired := int(now.GetHitPointsCurrent()), int(now.GetExhaustionLevel())
+	if err != nil || !combat.FailuresStand(hp, tired) {
 		return false, err
 	}
 	_, kept, err := s.vitals.KeptDeathSaves(ctx, tx, t.CharacterID) // what a fight that ended left
-	return max(t.DeathFailures, kept) >= combat.DeathSaveGoal, err
+	return combat.DeadByFailures(int(max(t.DeathFailures, kept)), hp, tired), err
 }
 
 // poolRoll rolls the dice of a pool: the server rolls them, or the player types
