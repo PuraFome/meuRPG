@@ -52,7 +52,8 @@ func Names(kind string, request []byte, w Window) bool {
 func windowOf(request []byte, req interface {
 	proto.Message
 	GetWindowId() string
-}) string {
+},
+) string {
 	if proto.Unmarshal(request, req) != nil {
 		return ""
 	}

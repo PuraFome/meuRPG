@@ -16,6 +16,9 @@ const (
 	ModeDisadvantageKey = "disadvantage"
 )
 
+// pairOfDice is how many d20 a roll with advantage or disadvantage rolls (SRD 5.1, "Advantage and Disadvantage").
+const pairOfDice = 2
+
 // ModeKey is a mode as the database keeps it.
 func ModeKey(m combat.RollMode) string {
 	switch m {
@@ -113,7 +116,7 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 // counts says it was advantage (the higher) or disadvantage (the lower). Two equal dice say neither: the mode that stands
 // now decides, or advantage, which counts the higher die, when it takes a single one.
 func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
-	if len(faces) != 2 {
+	if len(faces) != pairOfDice {
 		return combat.ModeNormal
 	}
 	kept, other := faces[0], faces[1]
@@ -123,7 +126,7 @@ func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
 	switch {
 	case kept < other:
 		return combat.ModeDisadvantage
-	case kept == other && now.Dice() == 2:
+	case kept == other && now.Dice() == pairOfDice:
 		return now
 	}
 	return combat.ModeAdvantage
@@ -134,10 +137,10 @@ func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
 // for the answer. Should the mode no longer roll two dice (a condition ended meanwhile), the pair's own
 // mode is read from the roll: the die that counted was the higher, or the lower.
 func CountedAfter(before []int, counted int, faces []int, mode combat.RollMode) int {
-	if len(faces) != 2 || len(before) != 2 {
+	if len(faces) != pairOfDice || len(before) != pairOfDice {
 		return 0
 	}
-	if mode.Dice() != 2 {
+	if mode.Dice() != pairOfDice {
 		c := min(max(counted, 0), 1)
 		mode = combat.ModeAdvantage
 		if before[c] < before[1-c] {

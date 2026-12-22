@@ -118,10 +118,13 @@ type turnQuestion struct {
 
 var turnQuestions = []turnQuestion{
 	// Two 1s with advantage; one is rolled again to a 2: the 2 plus Toren's +6 is 8 against AC 12.
-	{"a Lucky 1", playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_LUCKY_PENDING,
-		func(t *testing.T, f *favorFight) string { t.Helper(); return f.spentOnLucky(t) }, luckyAnswer(2)},
+	{
+		"a Lucky 1", playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_LUCKY_PENDING,
+		func(t *testing.T, f *favorFight) string { t.Helper(); return f.spentOnLucky(t) }, luckyAnswer(2),
+	},
 	// The higher of 2 and 3 plus 6 is 9 against AC 12; the die is kept.
-	{"a Bardic die", playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING,
+	{
+		"a Bardic die", playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING,
 		func(t *testing.T, f *favorFight) string {
 			t.Helper()
 			f.giveCombatantDie(t, "Toren", f.e)
@@ -132,7 +135,8 @@ var turnQuestions = []turnQuestion{
 				t.Fatalf("the attack with a die = %+v, %v; want the die's question with the Inspiration spent", held, err)
 			}
 			return held.holdID
-		}, dieAnswer(false)},
+		}, dieAnswer(false),
+	},
 }
 
 // endTurnOfToren sends the EndTurn of Toren's turn as u under the key.
@@ -253,14 +257,17 @@ type otherAnswer struct {
 }
 
 var otherAnswers = []otherAnswer{
-	{"the master keeps the concentration", playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE, "concentration_save", concentrationHold,
+	{
+		"the master keeps the concentration", playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE, "concentration_save", concentrationHold,
 		func(t *testing.T, h *savedHold, windowID string) {
 			t.Helper()
 			if _, err := h.f.resolveConcentration(t, h.f.master, h.f.e, windowID, keepConcentration); err != nil {
 				t.Fatalf("ResolveConcentrationSave(keep) error = %v", err)
 			}
-		}},
-	{"the master skips the effect's save", playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE, "effect_save",
+		},
+	},
+	{
+		"the master skips the effect's save", playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE, "effect_save",
 		func(t *testing.T, die, spent bool) *savedHold {
 			t.Helper()
 			h, _ := effectHold(t, die, spent)
@@ -273,7 +280,8 @@ var otherAnswers = []otherAnswer{
 			}); err != nil {
 				t.Fatalf("RollEffectSave(skip) error = %v", err)
 			}
-		}},
+		},
+	},
 }
 
 func TestAQuestionIsForgottenWhenTheMasterAnswersItsWindowWithoutTheRoll(t *testing.T) {
@@ -413,15 +421,19 @@ func TestAHintQuestionGoesWhenThePuzzleHasNothingLeftToTry(t *testing.T) {
 		reason playv1.PuzzleBlockedReason
 		end    func(t *testing.T, p *puzzleTable, clock *movableClock, puzzleID string)
 	}{
-		{"the master releases the last hint", playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_NO_MORE_HINTS,
+		{
+			"the master releases the last hint", playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_NO_MORE_HINTS,
 			func(t *testing.T, p *puzzleTable, _ *movableClock, puzzleID string) {
 				t.Helper()
 				for range 3 { // the riddle has three hints
 					p.release(t, puzzleID)
 				}
-			}},
-		{"the time runs out", playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_STOPPED,
-			func(_ *testing.T, _ *puzzleTable, clock *movableClock, _ string) { clock.advance(10 * time.Minute) }},
+			},
+		},
+		{
+			"the time runs out", playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_STOPPED,
+			func(_ *testing.T, _ *puzzleTable, clock *movableClock, _ string) { clock.advance(10 * time.Minute) },
+		},
 	}
 	for _, c := range ends {
 		for _, spent := range []bool{false, true} {

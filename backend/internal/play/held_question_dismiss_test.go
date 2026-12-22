@@ -18,7 +18,8 @@ func wolfFight(t *testing.T) (*armed, *playv1.Encounter) {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
 	a.execSQL(t, `UPDATE combatants SET grid_col = 3, grid_row = 4 WHERE id = $1`, a.id(t, "Lobo atroz 1"))
-	return a, a.passTo(t, e, "Lobo atroz 1")
+	e = a.passTo(t, e, "Lobo atroz 1")
+	return a, e
 }
 
 // dismissWolves ends the druid's concentration, which dismisses the wolves.

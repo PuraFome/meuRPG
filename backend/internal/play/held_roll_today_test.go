@@ -29,7 +29,7 @@ func giftedFight(t *testing.T, wolfFace int32) (*armed, *playv1.Encounter) {
 func tiedGiftedFight(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
 	const wolfDexterity = 2
-	return giftedFightOf(t, func(a *armed, e *playv1.Encounter) int32 {
+	return giftedFightOf(t, func(a *armed, _ *playv1.Encounter) int32 {
 		return byLabel(t, a.get(t, a.master), "Brisa").GetInitiative() - wolfDexterity
 	})
 }
@@ -64,7 +64,7 @@ func (a *armed) holdWolfBite(t *testing.T, e *playv1.Encounter) *playv1.RollAtta
 }
 
 // biteWithDie is holdWolfBite with the wolf in the turn already.
-func (a *armed) biteWithDie(t *testing.T, e *playv1.Encounter) *playv1.RollAttackResponse {
+func (a *armed) biteWithDie(t *testing.T, _ *playv1.Encounter) *playv1.RollAttackResponse {
 	t.Helper()
 	a.giveCombatantDie(t, "Presa", a.get(t, a.master))
 	held, err := a.attack(t, a.bia, a.get(t, a.master), "Presa", giftedWolfBite, "Goblin", d20(9))
@@ -75,7 +75,7 @@ func (a *armed) biteWithDie(t *testing.T, e *playv1.Encounter) *playv1.RollAttac
 }
 
 // boltWithDie has Brisa, in the turn, cast Guiding Bolt with a die in hand: the cast waits in inspiration_holds.
-func (a *armed) boltWithDie(t *testing.T, e *playv1.Encounter) *playv1.CastSpellResponse {
+func (a *armed) boltWithDie(t *testing.T, _ *playv1.Encounter) *playv1.CastSpellResponse {
 	t.Helper()
 	a.giveCombatantDie(t, "Brisa", a.get(t, a.master))
 	held, err := a.cast(t, a.bia, a.get(t, a.master), "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"),

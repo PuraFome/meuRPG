@@ -39,7 +39,7 @@ func TestHellishRebukeAlreadyCastLandsWhenItsCasterCanNoLongerReact(t *testing.T
 			t.Helper()
 			a.setConditions(t, e, "Reator", "condition:stunned")
 		}},
-		{"at 0 hit points", func(t *testing.T, a *armed, e *playv1.Encounter) {
+		{"at 0 hit points", func(t *testing.T, a *armed, _ *playv1.Encounter) {
 			t.Helper()
 			if _, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
 				CampaignId: a.campaignID, CharacterId: a.pens.GetId(), IdempotencyKey: newKey(),

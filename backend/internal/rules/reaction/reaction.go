@@ -182,7 +182,7 @@ type Facts struct {
 func Closure(kind Kind, f Facts) (Reason, bool) {
 	usesReaction := kind != Concentration && kind != MasterCheck && kind != Contest && kind != EffectSave && kind != LegendaryResistance && kind != MountSave
 	switch {
-	case f.Incapacitated && usesReaction && !(f.SecondStep && kind == HellishRebukeKind):
+	case f.Incapacitated && usesReaction && (!f.SecondStep || kind != HellishRebukeKind):
 		return ReasonReactorIncapacitated, true
 	case f.ReactionUsed && usesReaction:
 		return ReasonReactionSpent, true
