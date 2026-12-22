@@ -1,12 +1,14 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // #1260: the master's creatures past their action economy are warned, and a legal routine is not. These tests need the
@@ -18,13 +20,123 @@ const (
 	claw       = "basic:1"
 )
 
-// wantAttackWarned is a warned RollAttack by the master.
-func (a *armed) wantAttackWarned(t *testing.T, e *playv1.Encounter, actor, key, target string, asReaction bool) {
+const (
+	ruleBonusActionUsed = playv1.MasterRule_MASTER_RULE_BONUS_ACTION_USED
+	ruleReactionUsed    = playv1.MasterRule_MASTER_RULE_REACTION_USED
+	ruleAttacksUsed     = playv1.MasterRule_MASTER_RULE_ATTACKS_USED
+	ruleBonusSpellLimit = playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT
+)
+
+// statesEconomy states the whole warning of a call that breaks one rule of the turn's economy, which names no target.
+func (a *armed) statesEconomy(t *testing.T, e *playv1.Encounter, actor string, rule playv1.MasterRule, call ruleCall) {
 	t.Helper()
-	a.wantWarnedUnspent(t, actor, "an attack the economy does not give", func() error {
-		_, err := a.attackAs(t, a.master, e, actor, key, target, d20(1), asReaction)
+	a.statesWarning(t, warned{actor: actor, call: call, breaks: []*playv1.MasterRuleBreak{brk(rule, 0, "")}, kept: a.masterLines(e)})
+}
+
+// economyAttack is the master's RollAttack with a d20 of 1, as a reaction or not.
+func (a *armed) economyAttack(t *testing.T, e *playv1.Encounter, actor, key, target string, asReaction bool) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := a.attackAs(t, a.master, e, actor, key, target, confirmingAttack(d20(1), confirmed), asReaction)
 		return err
-	})
+	}
+}
+
+// takeCall is the master's TakeAction.
+func (a *armed) takeCall(t *testing.T, e *playv1.Encounter, actor, key string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := a.master.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, actor), ActionKey: key, IdempotencyKey: newKey(), ConfirmedRules: confirmed,
+		}))
+		return err
+	}
+}
+
+// creatureCall is the master's UseCreatureAction, with a saving throw of 20 queued.
+func (a *armed) creatureCall(t *testing.T, e *playv1.Encounter, actor, action, target string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		a.h.roller.queue(20)
+		_, err := a.useAction(t, a.master, e, actor, action, []string{target},
+			func(r *playv1.UseCreatureActionRequest) { r.ConfirmedRules = confirmed })
+		return err
+	}
+}
+
+// contestCall is the master's StartContest of the initiator; an escape has no target.
+func (x *cx) contestCall(t *testing.T, purpose playv1.ContestPurpose, initiator, target string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		x.h.roller.queue(10)
+		_, err := x.startContest(t, x.master, func(r *playv1.StartContestRequest) {
+			r.InitiatorId, r.Purpose, r.ConfirmedRules = x.id(t, initiator), purpose, confirmed
+			if target != "" {
+				r.TargetId = x.id(t, target)
+			}
+		})
+		return err
+	}
+}
+
+// helpCall is the master's Help with the ally's attack on the target.
+func (x *cx) helpCall(t *testing.T, helper, ally, target string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := x.help(t, x.master, helper, func(r *playv1.HelpRequest) {
+			r.Kind, r.AllyId, r.TargetId, r.ConfirmedRules = playv1.HelpKind_HELP_KIND_ATTACK, x.id(t, ally), x.id(t, target), confirmed
+		})
+		return err
+	}
+}
+
+// answerCall is the master's answer to a reaction window, using the reaction.
+func (a *armed) answerCall(t *testing.T, e *playv1.Encounter, windowID string, slot int32) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := a.answerReaction(t, a.master, e, windowID, func(r *playv1.AnswerReactionRequest) {
+			useAnswer(slot)(r)
+			r.ConfirmedRules = confirmed
+		})
+		return err
+	}
+}
+
+// offerCall is the master's OfferOpportunity.
+func (a *armed) offerCall(t *testing.T, e *playv1.Encounter, mover, reactor string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := a.master.combat.OfferOpportunity(t.Context(), connect.NewRequest(&playv1.OfferOpportunityRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), MoverId: a.id(t, mover), ReactorId: a.id(t, reactor),
+			ConfirmedRules: confirmed,
+		}))
+		return err
+	}
+}
+
+// fireCall is the master's FireReadied.
+func (a *armed) fireCall(t *testing.T, e *playv1.Encounter, readiedID string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		_, err := a.master.ready.FireReadied(t.Context(), connect.NewRequest(&playv1.FireReadiedRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), ReadiedId: readiedID, IdempotencyKey: newKey(), ConfirmedRules: confirmed,
+		}))
+		return err
+	}
+}
+
+// featureCall is the master's UseFeature.
+func (m *featureTable) featureCall(t *testing.T, e *playv1.Encounter, who, name string) ruleCall {
+	t.Helper()
+	return func(confirmed ...playv1.MasterRule) error {
+		m.h.roller.queue(3)
+		valid := m.validArgs(t, name)
+		_, err := m.use(t, m.master, e, who, name, func(r *playv1.UseFeatureRequest) {
+			valid(r)
+			r.ConfirmedRules = confirmed
+		})
+		return err
+	}
 }
 
 func (a *armed) spendReaction(t *testing.T, label string) {
@@ -36,7 +148,7 @@ func TestIssue1260_ASecondAttackOfACreatureWithNoMultiattackIsWarned(t *testing.
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:goblin", "Batedor")
 	a.mustAttack(t, a.master, e, "Batedor", sword, "Toren", d20(1))
-	a.wantAttackWarned(t, e, "Batedor", sword, "Toren", false)
+	a.statesEconomy(t, e, "Batedor", ruleActionUsed, a.economyAttack(t, e, "Batedor", sword, "Toren", false))
 }
 
 func TestIssue1260_ASecondSpellInTheTurnIsWarned(t *testing.T) {
@@ -44,10 +156,7 @@ func TestIssue1260_ASecondSpellInTheTurnIsWarned(t *testing.T) {
 	a := newArmed(t)
 	e := a.wizardFight(t, true, nil)
 	a.mustCast(t, a.master, e, npcMage, magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(a, t, "Toren", 3)}, noCastRoll)
-	a.wantWarnedUnspent(t, npcMage, "Burning Hands after Magic Missile", func() error {
-		_, err := a.cast(t, a.master, e, npcMage, burningHands, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
-		return err
-	})
+	a.statesEconomy(t, e, npcMage, ruleActionUsed, a.listedCall(t, e, npcMage, burningHands, 1, a.at(t, "Toren"), noCastRoll))
 }
 
 // orcAfterItsAttack is an orc on turn that has made its attack.
@@ -61,20 +170,54 @@ func orcAfterItsAttack(t *testing.T) (*armed, *playv1.Encounter) {
 func TestIssue1260_DashAfterTheAttackIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := orcAfterItsAttack(t)
-	a.wantWarnedUnspent(t, "Saqueador", "Dash", func() error {
-		_, err := a.action(t, a.master, e, "Saqueador", actionDash)
-		return err
-	})
+	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, a.takeCall(t, e, "Saqueador", actionDash))
 }
 
 func TestIssue1260_AGrappleAfterTheAttackIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := orcAfterItsAttack(t)
 	x := &cx{armed: a, e: e}
-	a.wantWarnedUnspent(t, "Saqueador", "a grapple", func() error {
-		_, err := x.grapple(t, a.master, "Saqueador", "Toren", 10)
+	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "Saqueador", "Toren"))
+}
+
+func TestIssue1260_AShoveAfterTheAttackIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := orcAfterItsAttack(t)
+	x := &cx{armed: a, e: e}
+	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE, "Saqueador", "Toren"))
+}
+
+func TestIssue1260_HelpAfterTheAttackIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := orcAfterItsAttack(t)
+	x := &cx{armed: a, e: e}
+	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, x.helpCall(t, "Saqueador", "Goblin", "Toren"))
+}
+
+func TestIssue1260_HideAfterTheAttackIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := orcAfterItsAttack(t)
+	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
+		_, err := a.master.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Saqueador"), ActionKey: actionHide,
+			IdempotencyKey: newKey(), Roll: faces(10), ConfirmedRules: confirmed,
+		}))
 		return err
 	})
+}
+
+func TestIssue1260_AnEscapeWithTheActionSpentIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:orc", "Saqueador")
+	x := &cx{armed: a, e: a.passTo(t, e, "Toren")}
+	x.h.roller.queue(18)
+	grapple := x.mustStart(t, a.caio, func(r *playv1.StartContestRequest) {
+		r.InitiatorId, r.TargetId, r.Purpose = x.id(t, "Toren"), x.id(t, "Saqueador"), playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE
+	})
+	x.mustRespond(t, a.master, grapple.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 2)
+	x.e = a.passTo(t, x.e, "Saqueador")
+	a.execSQL(t, `UPDATE combatants SET action_used = true WHERE id = $1`, a.id(t, "Saqueador"))
+	a.statesEconomy(t, x.e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE, "Saqueador", ""))
 }
 
 func TestIssue1260_AReactionAttackWithTheReactionSpentIsWarned(t *testing.T) {
@@ -82,7 +225,7 @@ func TestIssue1260_AReactionAttackWithTheReactionSpentIsWarned(t *testing.T) {
 	a, e := multiattackFight(t, "monster:bandit", "Salteador")
 	e = a.passTo(t, e, "Toren")
 	a.spendReaction(t, "Salteador")
-	a.wantAttackWarned(t, e, "Salteador", sword, "Toren", true)
+	a.statesEconomy(t, e, "Salteador", ruleReactionUsed, a.economyAttack(t, e, "Salteador", sword, "Toren", true))
 }
 
 // spentReactorOffer is a theatre combat where Toren is on turn and the goblin's reaction can be spent.
@@ -96,20 +239,121 @@ func TestIssue1260_AnOfferByHandForASpentReactionIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := spentReactorOffer(t)
 	a.spendReaction(t, "Batedor")
-	a.wantWarnedUnspent(t, "Batedor", "an offer to a creature with no reaction", func() error {
-		_, err := a.offer(t, a.master, e, "Toren", "Batedor")
+	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, a.offerCall(t, e, "Toren", "Batedor"))
+}
+
+// confirmedOffer is an offer by hand, confirmed for the goblin's spent reaction; it returns the offer's ID.
+func confirmedOffer(t *testing.T) (*armed, *playv1.Encounter, string) {
+	t.Helper()
+	a, e := spentReactorOffer(t)
+	a.spendReaction(t, "Batedor")
+	if err := a.offerCall(t, e, "Toren", "Batedor")(ruleReactionUsed); err != nil {
+		t.Fatalf("the confirmed offer error = %v", err)
+	}
+	return a, e, a.get(t, a.master).GetOpportunityOffers()[0].GetId()
+}
+
+// wantOnlyReactionKept wants the lines that carry rules to carry the reaction's alone.
+func (a *armed) wantOnlyReactionKept(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	got := a.loggedRules(t, a.master, e)
+	if len(got) == 0 {
+		t.Error("no line keeps the rule the offer was confirmed for")
+	}
+	for _, rules := range got {
+		if !slices.Equal(rules, []playv1.MasterRule{ruleReactionUsed}) {
+			t.Errorf("a line keeps %v, want the reaction's rule alone", rules)
+		}
+	}
+}
+
+func TestIssue1260_TheAttackAnsweringAConfirmedOfferAsksNothingMore(t *testing.T) {
+	t.Parallel()
+	a, e, id := confirmedOffer(t)
+	if _, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, d20(1)); err != nil {
+		t.Fatalf("the answer to the confirmed offer error = %v", err)
+	}
+	a.wantOnlyReactionKept(t, e)
+}
+
+func TestIssue1260_TheAttackAnsweringAConfirmedOfferStillWarnsForTotalCover(t *testing.T) {
+	t.Parallel()
+	a, e, id := confirmedOffer(t)
+	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	answer := func(confirmed ...playv1.MasterRule) error {
+		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, confirmingAttack(d20(1), confirmed))
 		return err
+	}
+	// The warning names every rule the call breaks, those confirmed before included.
+	wantMasterWarned(t, "the answer at total cover", answer(),
+		brk(ruleReactionUsed, 0, ""), brk(ruleTotalCover, 0, a.id(t, "Toren")))
+	if err := answer(ruleTotalCover); err != nil {
+		t.Fatalf("the answer with the cover confirmed error = %v", err)
+	}
+}
+
+func TestIssue1260_AnOfferByHandForAPlayersSpentReactionIsStillRefused(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	a.spendReaction(t, "Toren")
+	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleReactionUsed}} {
+		wantBlockedBy(t, "an offer to a player with no reaction", a.offerCall(t, e, "Batedor", "Toren")(confirmed...), blockedReactionUsed)
+	}
+}
+
+func TestIssue1260_AReadiedReleaseOfAnNPCWithTheReactionSpentIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	a.mustReady(t, a.master, &playv1.ReadyActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Batedor"), IdempotencyKey: newKey(),
+		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: sword, TargetCombatantId: a.id(t, "Toren"),
 	})
+	e = a.passTo(t, e, "Toren")
+	a.spendReaction(t, "Batedor")
+	id := byLabel(t, a.get(t, a.master), "Batedor").GetReadied().GetId()
+	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, a.fireCall(t, e, id))
+}
+
+func TestIssue1260_AReadiedReleaseOfAPlayerWithTheReactionSpentIsStillRefused(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.readyThenPass(t, nil)
+	a.spendReaction(t, "Toren")
+	id := byLabel(t, a.get(t, a.master), "Toren").GetReadied().GetId()
+	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleReactionUsed}} {
+		wantBlockedBy(t, "a release of a player with no reaction", a.fireCall(t, e, id)(confirmed...), blockedReactionUsed)
+	}
+}
+
+// The reaction is spent after the window opened, and the master then answers it with the reaction.
+func TestIssue1260_AnAnswerToACounterspellWindowWithTheReactionSpentIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := mageFight(t)
+	a.pensantusTurn(t, e)
+	if _, err := a.castMissile(t, e); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
+	a.spendReaction(t, "Mago")
+	a.statesEconomy(t, e, "Mago", ruleReactionUsed, a.answerCall(t, e, w.GetId(), 3))
+}
+
+func TestIssue1260_AnAnswerToAShieldWindowWithTheReactionSpentIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := mageFight(t)
+	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Mago", d20(9))
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_SHIELD)
+	a.spendReaction(t, "Mago")
+	a.statesEconomy(t, e, "Mago", ruleReactionUsed, a.answerCall(t, e, w.GetId(), 1))
 }
 
 func TestIssue1260_AnAnswerToAnOfferWithTheReactionSpentIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := spentReactorOffer(t)
-	offer := a.mustOffer(t, e, "Toren", "Batedor")
-	id := offer.GetEncounter().GetOpportunityOffers()[0].GetId()
+	id := a.mustOffer(t, e, "Toren", "Batedor").GetEncounter().GetOpportunityOffers()[0].GetId()
 	a.spendReaction(t, "Batedor")
-	a.wantWarnedUnspent(t, "Batedor", "the answer to the offer", func() error {
-		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, d20(1))
+	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, func(confirmed ...playv1.MasterRule) error {
+		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, confirmingAttack(d20(1), confirmed))
 		return err
 	})
 }
@@ -136,10 +380,7 @@ func mummyAfterItsRoutine(t *testing.T) (*armed, *playv1.Encounter) {
 func TestIssue1260_ASecondGlareAfterTheRoutineIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := mummyAfterItsRoutine(t) // the routine itself warns about nothing
-	a.wantWarnedUnspent(t, "Guardião", "a second Dreadful Glare", func() error {
-		_, err := a.useAction(t, a.master, e, "Guardião", mummyGlare, []string{"Brisa"})
-		return err
-	})
+	a.statesEconomy(t, e, "Guardião", ruleActionUsed, a.creatureCall(t, e, "Guardião", mummyGlare, "Brisa"))
 }
 
 // veteranRoutine is the veteran's Multiattack: two longsword attacks and one shortsword attack.
@@ -154,7 +395,7 @@ func TestIssue1260_AFourthAttackOfAVeteranIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:veteran", "Mercenário")
 	veteranRoutine(t, a, e)
-	a.wantAttackWarned(t, e, "Mercenário", sword, "Toren", false)
+	a.statesEconomy(t, e, "Mercenário", ruleAttacksUsed, a.economyAttack(t, e, "Mercenário", sword, "Toren", false))
 }
 
 func TestIssue1260_AVeteransThreeAttacksGoWithNoWarning(t *testing.T) {
@@ -171,6 +412,47 @@ func TestIssue1260_ADragonsFrightfulPresenceThenBiteAndClawsGoWithNoWarning(t *t
 	for _, key := range []string{dragonBite, claw, claw} {
 		a.mustAttack(t, a.master, e, "Draco", key, "Toren", d20(1))
 	}
+}
+
+// dragonRoutine makes the routine of the dragon with Frightful Presence before the attack of the given index.
+func dragonRoutine(t *testing.T, at int) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a, e, _ := dragonFight(t)
+	attacks := []string{dragonBite, claw, claw}
+	for i := range len(attacks) + 1 {
+		if i == at {
+			a.h.roller.queue(20)
+			a.mustUseAction(t, a.master, e, "Draco", frightful, []string{"Toren"})
+		}
+		if i < len(attacks) {
+			a.mustAttack(t, a.master, e, "Draco", attacks[i], "Toren", d20(1))
+		}
+	}
+	return a, e
+}
+
+func TestIssue1260_ADragonsFrightfulPresenceBetweenOrAfterTheAttacksIsTakenOnce(t *testing.T) {
+	t.Parallel()
+	for name, at := range map[string]int{"between the bite and the claws": 1, "after the claws": 3} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := dragonRoutine(t, at) // the routine itself warns about nothing
+			a.statesEconomy(t, e, "Draco", ruleActionUsed, a.creatureCall(t, e, "Draco", frightful, "Brisa"))
+		})
+	}
+}
+
+// The glabrezu's Multiattack may be two pincers and a spell, a step the plan cannot read.
+func TestIssue1260_ASpellStepOfAMultiattackIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:glabrezu", "Demônio")
+	for range 2 {
+		a.mustAttack(t, a.master, e, "Demônio", sword, "Toren", d20(1))
+	}
+	a.statesEconomy(t, e, "Demônio", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
+		_, err := a.cast(t, a.master, e, "Demônio", "spell:detect-magic", nil, nil, confirmingCast(noCastRoll, confirmed))
+		return err
+	})
 }
 
 func TestIssue1260_ALegendaryAttackOffTurnGoesWithNoWarning(t *testing.T) {
@@ -232,7 +514,7 @@ func torenAfterItsAttack(t *testing.T) (*armed, *playv1.Encounter) {
 func TestIssue1260_TheMastersSecondAttackForAnAbsentPlayerIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := torenAfterItsAttack(t)
-	a.wantAttackWarned(t, e, "Toren", battleaxe, "Goblin", false)
+	a.statesEconomy(t, e, "Toren", ruleActionUsed, a.economyAttack(t, e, "Toren", battleaxe, "Goblin", false))
 }
 
 func TestIssue1260_APlayersSecondAttackIsStillRefused(t *testing.T) {
@@ -246,12 +528,73 @@ func TestIssue1260_TheMastersBonusFeatureWithTheBonusActionSpentIsWarned(t *test
 	t.Parallel()
 	m := newFeatureTable(t)
 	e := m.fight(t)
-	m.h.roller.queue(3, 3)
+	m.h.roller.queue(3)
 	m.mustUse(t, m.master, e, "Pensantus", "Brado", m.validArgs(t, "Brado"))
-	m.wantWarnedUnspent(t, "Pensantus", "a second Brado", func() error {
-		_, err := m.use(t, m.master, e, "Pensantus", "Brado", m.validArgs(t, "Brado"))
+	m.statesEconomy(t, e, "Pensantus", ruleBonusActionUsed, m.featureCall(t, e, "Pensantus", "Brado"))
+	overridden := 0
+	for _, l := range logLinesOf(t, m.armed, m.master, e, playv1.CombatLogKind_COMBAT_LOG_KIND_FEATURE_USED) {
+		if l.GetFeatureUsed().GetOverridden() {
+			overridden++
+		}
+	}
+	if overridden != 1 {
+		t.Errorf("%d uses read as overridden, want the confirmed one", overridden)
+	}
+}
+
+func TestIssue1260_TheMastersBonusSpellWithQuickenedAndTheBonusActionSpentIsWarned(t *testing.T) {
+	t.Parallel()
+	a := newResourceTableWith(t, []string{rules.MetamagicQuickened, rules.MetamagicSubtle})
+	e := a.sorcererFight(t, nil)
+	a.execSQL(t, `UPDATE combatants SET bonus_action_used = true WHERE id = $1`, a.id(t, "Nael"))
+	a.statesEconomy(t, e, "Nael", ruleBonusActionUsed, func(confirmed ...playv1.MasterRule) error {
+		req := &playv1.CastSpellRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CasterId: a.id(t, "Nael"), SpellKey: burningHands, Slot: slotOfLevel(1),
+			Targets: a.at(t, "Goblin"), IdempotencyKey: newKey(), Metamagic: []*playv1.MetamagicChoice{choice(rules.MetamagicQuickened)},
+			Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true}, ConfirmedRules: confirmed,
+		}
+		a.placeArea(t, req)
+		_, err := a.master.combat.CastSpell(t.Context(), connect.NewRequest(req))
 		return err
 	})
+}
+
+func TestIssue1260_ASpellAfterABonusActionSpellIsWarned(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.passTo(t, a.castersFight(t, 1), "Brisa")
+	a.mustCast(t, a.bia, e, "Brisa", healingWord, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+	a.statesEconomy(t, e, "Brisa", ruleBonusSpellLimit, a.listedCall(t, e, "Brisa", cureWounds, 1, a.at(t, "Toren"), noCastRoll))
+}
+
+// A second Surto de ação in a turn has no rule of its own: the master's goes with no question.
+func TestIssue1260_TheMastersSecondActionSurgeGoesWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 17, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 16, 8), nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+	})
+	e := a.threeAndAGoblin(t)
+	for range 2 {
+		if _, err := a.feature(t, a.master, e, "Toren", actionSurgeKey, noTakeRoll); err != nil {
+			t.Fatalf("Surto de ação by the master error = %v", err)
+		}
+	}
+}
+
+// Flurry of Blows before the Attack action has no rule of its own either.
+func TestIssue1260_TheMastersFlurryBeforeTheAttackGoesWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.heroWith(t, a.campaignID, "Toren", classLevel("class:monk", 3, ""), abilities(10, 16, 14, 14, 8), nil, nil, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 16, 8), nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+	})
+	e := a.threeAndAGoblin(t)
+	if _, err := a.action(t, a.master, e, "Toren", flurry); err != nil {
+		t.Fatalf("Flurry of Blows by the master error = %v", err)
+	}
 }
 
 // twoScimitarFight is a goblin, with a scimitar in each of the two lines of its block, on turn without a map.
@@ -278,9 +621,20 @@ func twoScimitarFight(t *testing.T) (*armed, *playv1.Encounter) {
 func TestIssue1260_AnotherLineOfTheBlockIsNoFreeOffHandAttack(t *testing.T) {
 	t.Parallel()
 	a, e := twoScimitarFight(t)
-	hit := a.mustAttack(t, a.master, e, "Duelista", sword, "Toren", d20(19))
-	if got := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(3)).GetPendingDamage().GetAmount(); got != 5 {
-		t.Errorf("damage = %d, want 5 (the die and the line's modifier)", got)
+	wantDamage := func(res *playv1.RollAttackResponse) {
+		t.Helper()
+		if got := a.mustDamage(t, a.master, e, res.GetPendingDamage().GetId(), typedDamage(3)).GetPendingDamage().GetAmount(); got != 5 {
+			t.Errorf("damage = %d, want 5 (the die and the line's modifier)", got)
+		}
 	}
-	a.wantAttackWarned(t, e, "Duelista", shortBow, "Toren", false) // the second line
+	wantDamage(a.mustAttack(t, a.master, e, "Duelista", sword, "Toren", d20(19)))
+	var second *playv1.RollAttackResponse
+	a.statesEconomy(t, e, "Duelista", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
+		res, err := a.attack(t, a.master, e, "Duelista", shortBow, "Toren", confirmingAttack(d20(19), confirmed)) // the second line
+		second = res
+		return err
+	})
+	if second != nil {
+		wantDamage(second)
+	}
 }

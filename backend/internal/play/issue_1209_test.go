@@ -8,21 +8,53 @@ import (
 
 // #1209: the master's grapple past the size limit is warned. These tests need the database (MEURPG_TEST_DATABASE_URL).
 
+const ruleGrappleSize = playv1.MasterRule_MASTER_RULE_GRAPPLE_SIZE
+
 // sizeFight is the cave with Goblin 1 (Small) on turn next to the ogre (Large).
-func sizeFight(t *testing.T) *cx {
+func sizeFight(t *testing.T) *sizeCave {
 	t.Helper()
 	c := newCave(t)
 	e := c.passTo(t, c.fight(t), "Goblin 1")
 	c.aim(t, map[string][2]int32{"Ogro": {19, 5}})
-	return &cx{armed: c.armed, e: e}
+	return &sizeCave{cx: &cx{armed: c.armed, e: e}, cave: c}
+}
+
+// sizeCave is a cx that can still move the cave's creatures.
+type sizeCave struct {
+	*cx
+	cave *cave
+}
+
+func (x *sizeCave) aim(t *testing.T, at map[string][2]int32) {
+	t.Helper()
+	x.cave.aim(t, at)
 }
 
 func TestIssue1209_AGrapplePastTheSizeIsWarned(t *testing.T) {
 	t.Parallel()
+	cases := map[string]playv1.ContestPurpose{
+		"grapple": playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "shove": playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE,
+	}
+	for name, purpose := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			x := sizeFight(t)
+			x.statesWarning(t, warned{
+				actor: "Goblin 1", call: x.contestCall(t, purpose, "Goblin 1", "Ogro"),
+				breaks: []*playv1.MasterRuleBreak{brk(ruleGrappleSize, 0, x.id(t, "Ogro"))}, kept: x.masterLines(x.e),
+			})
+		})
+	}
+}
+
+func TestIssue1209_AGrapplePastTheSizeAndTheReachIsWarnedOnce(t *testing.T) {
+	t.Parallel()
 	x := sizeFight(t)
-	x.wantWarnedUnspent(t, "Goblin 1", "a goblin grappling an ogre", func() error {
-		_, err := x.grapple(t, x.master, "Goblin 1", "Ogro", 10)
-		return err
+	x.aim(t, map[string][2]int32{"Ogro": {21, 5}}) // 15 ft from Goblin 1
+	ogre := x.id(t, "Ogro")
+	x.statesWarning(t, warned{
+		actor: "Goblin 1", call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "Goblin 1", "Ogro"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, ogre), brk(ruleGrappleSize, 0, ogre)}, kept: x.masterLines(x.e),
 	})
 }
 

@@ -7,6 +7,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // #1252: on a map the master's creatures are held to reach, with the warning, whoever the master acts for. These
@@ -82,14 +83,6 @@ func looseOrc(t *testing.T) *cx {
 	return x
 }
 
-func (x *cx) shove(t *testing.T, u *user, initiator, target string) (*playv1.StartContestResponse, error) {
-	t.Helper()
-	x.h.roller.queue(10)
-	return x.startContest(t, u, func(r *playv1.StartContestRequest) {
-		r.InitiatorId, r.TargetId, r.Purpose = x.id(t, initiator), x.id(t, target), playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE
-	})
-}
-
 // wantAttackGoes rolls the attack as the master and wants it accepted.
 func (x *cx) wantAttackGoes(t *testing.T, call, attacker, key, target string) *playv1.RollAttackResponse {
 	t.Helper()
@@ -100,29 +93,21 @@ func (x *cx) wantAttackGoes(t *testing.T, call, attacker, key, target string) *p
 	return res
 }
 
-func (x *cx) wantAttackWarnedUnspent(t *testing.T, call, attacker, key, target string) {
-	t.Helper()
-	x.wantWarnedUnspent(t, attacker, call, func() error {
-		_, err := x.attack(t, x.master, x.e, attacker, key, target, inAppRoll)
-		return err
-	})
-}
-
 func TestIssue1252_TheMastersGrappleAt15ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, orcAt15ft)
-	x.wantWarnedUnspent(t, orcName, "an orc grappling at 15 ft", func() error {
-		_, err := x.grapple(t, x.master, orcName, "Toren", 10)
-		return err
+	x.statesWarning(t, warned{
+		actor: orcName, call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, orcName, "Toren"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
 	})
 }
 
 func TestIssue1252_TheMastersShoveAt15ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, orcAt15ft)
-	x.wantWarnedUnspent(t, orcName, "an orc shoving at 15 ft", func() error {
-		_, err := x.shove(t, x.master, orcName, "Toren")
-		return err
+	x.statesWarning(t, warned{
+		actor: orcName, call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE, orcName, "Toren"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
 	})
 }
 
@@ -146,7 +131,10 @@ func TestIssue1252_TheMastersTargetListMarksTheFighterOutOfReach(t *testing.T) {
 func TestIssue1252_TheMastersGreataxeAt15ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, orcAt15ft)
-	x.wantAttackWarnedUnspent(t, "a greataxe at 15 ft", orcName, firstLine, "Toren")
+	x.statesWarning(t, warned{
+		actor: orcName, call: x.attackCall(t, x.e, orcName, firstLine, "Toren", inAppRoll),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
+	})
 }
 
 // heroAt15ft is a fight with Toren on turn, 15 ft from the orc.
@@ -160,22 +148,44 @@ func heroAt15ft(t *testing.T) *cx {
 func TestIssue1252_TheMastersMeleeForAPlayersCharacterAt15ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := heroAt15ft(t)
-	x.wantAttackWarnedUnspent(t, "a battleaxe at 15 ft, rolled by the master", "Toren", battleaxe, orcName)
+	x.statesWarning(t, warned{
+		actor: "Toren", call: x.attackCall(t, x.e, "Toren", battleaxe, orcName, inAppRoll),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, orcName))}, kept: x.masterLines(x.e),
+	})
 }
 
 func TestIssue1252_TheMastersHelpAt15ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, orcAt15ft)
-	x.wantWarnedUnspent(t, orcName, "Help from 15 ft", func() error {
-		_, err := x.helpAttack(t, x.master, orcName, "Goblin", "Toren")
-		return err
+	x.statesWarning(t, warned{
+		actor: orcName, call: x.helpCall(t, orcName, "Goblin", "Toren"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
 	})
 }
 
 func TestIssue1252_AStatBlockShortbowPast320ftIsWarned(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, reachPlan{creature: goblinKey, name: archerName, cols: 70, toCol: 67}) // 330 ft
-	x.wantAttackWarnedUnspent(t, "a shortbow at 330 ft", archerName, secondLine, "Toren")
+	x.statesWarning(t, warned{
+		actor: archerName, call: x.attackCall(t, x.e, archerName, secondLine, "Toren", inAppRoll),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
+	})
+}
+
+// Board mw-02: a sword past its reach at a target behind a wall, in one warning.
+func TestIssue1252_ASwordPastItsReachAtTotalCoverIsWarnedOnce(t *testing.T) {
+	t.Parallel()
+	x := reachFight(t, reachPlan{creature: goblinKey, name: archerName, cols: 40, toCol: 4})
+	walls, ok := x.h.svc.terrain.(*flatMap)
+	if !ok {
+		t.Fatal("the fight has no flat map")
+	}
+	walls.wall(grid.Square{Col: 2, Row: 5})
+	toren := x.id(t, "Toren")
+	x.statesWarning(t, warned{
+		actor: archerName, call: x.attackCall(t, x.e, archerName, firstLine, "Toren", inAppRoll),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, toren), brk(ruleTotalCover, 0, toren)}, kept: x.masterLines(x.e),
+	})
 }
 
 func TestIssue1252_AStatBlockShortbowAt200ftGoesWithNoWarning(t *testing.T) {
