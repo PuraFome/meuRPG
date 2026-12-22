@@ -546,7 +546,7 @@ func TestTheLastOfTwoCutLinesCompletesOnTheHeldRoll(t *testing.T) {
 			case master && !done:
 				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin (aguardando a rolagem).", name, reactor[name]))
 			case master:
-				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin: 12 → 4 contra CA 12: errou.", name, reactor[name]))
+				out = append(out, fmt.Sprintf("%s usou Palavras de Interrupção: d6 (%d) subtraído do ataque de Goblin: 7 → 4 contra CA 12: errou.", name, reactor[name]))
 			case !done:
 				out = append(out, name+" usou Palavras de Interrupção: o ataque de Goblin diminuiu.")
 			default:

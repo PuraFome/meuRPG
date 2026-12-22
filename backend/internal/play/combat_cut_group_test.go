@@ -248,16 +248,16 @@ func TestBothCutLinesAreCompletedByTheOneRoll(t *testing.T) {
 	}
 }
 
-// A spell attack cut twice: the d20 15 is 20, 20 → 15 → 12, a hit against 12.
+// A spell attack cut twice: the d20 15 is 21, 21 → 16 → 13, a hit against 12.
 func TestBothCutLinesOfASpellAttackAreCompleted(t *testing.T) {
 	t.Parallel()
 	tb := enemyBardsAgainstASpell(t)
 	if _, err := tb.a.castKey(t, tb.a.ana, tb.e, "Pensantus", acidArrow, slotOfLevel(2), tb.a.at(t, "Bardo"), d20Face(15), newKey()); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
-	first := bardCut{bard: tb.cut(t, tb.a.master, cutWith(5)), die: 5, before: 20, after: 15}
+	first := bardCut{bard: tb.cut(t, tb.a.master, cutWith(5)), die: 5, before: 21, after: 16}
 	tb.wantWaiting(t, first)
-	second := bardCut{bard: tb.cut(t, tb.a.master, cutWith(3)), die: 3, before: 15, after: 12}
+	second := bardCut{bard: tb.cut(t, tb.a.master, cutWith(3)), die: 3, before: 16, after: 13}
 	tb.wantDone(t, "acertou", first, second)
 }
 

@@ -172,8 +172,32 @@ func TestACutCheckLineWaitsForTheBardicDieAndReadsTheTotals(t *testing.T) {
 	}
 }
 
-// The check of a creature of the master's with a die, cut by a player's bard: the bard's player reads no more than the others do.
-func TestACutCheckLineOfAPlayersBardWaitsForTheMastersDie(t *testing.T) {
+// runUnasked rolls the check of a creature of the master's, has the bard cut it and checks the lines: no question follows.
+func (cc *cutCheck) runUnasked(t *testing.T, p checkPath, face int) {
+	t.Helper()
+	p.send(t, cc, face)
+	w := cc.c.windowOf(t, cc.bard, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)
+	if w == nil {
+		t.Fatalf("no Cutting Words window for %s", p.name)
+	}
+	cc.c.mustAnswer(t, cc.bard, cc.c.e, w.GetId(), typedAnswer(cutDie))
+	bard := w.GetReactorLabel()
+	if offers := cc.c.listHeldRolls(t, cc.asker); len(offers) != 0 {
+		t.Fatalf("the questions of a creature's check = %v, want none", offers)
+	}
+	roll := p.read(t, cc)
+	total := face + int(roll.GetModifier()) - cutDie
+	if int(roll.GetTotal()) != total {
+		t.Fatalf("the check = %v, want the d20 %d less %d: a total of %d", roll, face, cutDie, total)
+	}
+	cc.c.wantLines(t, cc.c.e, cc.others,
+		fmt.Sprintf("%s%sd6 (%d) subtraído do teste de %s: %d → %d.", bard, cutWords, cutDie, cc.roller, total+cutDie, total),
+		fmt.Sprintf("%s%so teste de %s diminuiu.", bard, cutWords, cc.roller))
+}
+
+// The check of a creature of the master's, cut by a player's bard, asks nothing: its line has the numbers at once for the
+// master, and the bard's player reads no more than the others do.
+func TestACutCheckLineOfACreaturesCheckHasTheNumbersAtOnce(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		path checkPath
@@ -182,14 +206,12 @@ func TestACutCheckLineOfAPlayersBardWaitsForTheMastersDie(t *testing.T) {
 		{checkPath{"the Hobgoblin's contest", func(t *testing.T, cc *cutCheck, face int) {
 			t.Helper()
 			cc.c.advance(t, cc.roller)
-			cc.c.giveCombatantDie(t, cc.roller, cc.c.e)
 			if _, err := cc.c.grapple(t, cc.c.master, cc.roller, "Toren", face); err != nil {
 				t.Fatalf("StartContest() error = %v", err)
 			}
 		}, initiatorRoll}, true},
 		{checkPath{"the Hobgoblin's answer", func(t *testing.T, cc *cutCheck, face int) {
 			t.Helper()
-			cc.c.giveCombatantDie(t, cc.roller, cc.c.e)
 			if _, err := cc.c.grapple(t, cc.c.caio, "Toren", cc.roller, 10); err != nil {
 				t.Fatalf("StartContest(Toren) error = %v", err)
 			}
@@ -198,7 +220,6 @@ func TestACutCheckLineOfAPlayersBardWaitsForTheMastersDie(t *testing.T) {
 		{checkPath{"the Goblin's Hide", func(t *testing.T, cc *cutCheck, face int) {
 			t.Helper()
 			cc.c.advance(t, cc.roller)
-			cc.c.giveCombatantDie(t, cc.roller, cc.c.e)
 			if _, err := cc.c.hide(t, cc.c.master, cc.roller, actionHide, face); err != nil {
 				t.Fatalf("Hide() error = %v", err)
 			}
@@ -212,7 +233,7 @@ func TestACutCheckLineOfAPlayersBardWaitsForTheMastersDie(t *testing.T) {
 				roller = c.hob
 			}
 			cc := &cutCheck{c: c, roller: roller, bard: c.bia, asker: c.master, others: readers{"the bard's player": c.bia, "Toren's player": c.caio, "Pensantus's player": c.ana}}
-			cc.run(t, tc.path, 10, dieAnswer(true), []int{useDie}, 10, useDie)
+			cc.runUnasked(t, tc.path, 10)
 		})
 	}
 }

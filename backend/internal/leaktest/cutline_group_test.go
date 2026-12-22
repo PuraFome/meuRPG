@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,19 @@ type twoCut struct {
 	bia      *person
 	players  []*person
 	watchers map[*person]*streamWatcher
+}
+
+// attackOutcome is the word the players read for a cut attack, from the master's completed lines.
+func attackOutcome(t *testing.T, lines []string) string {
+	t.Helper()
+	switch {
+	case len(lines) == 2 && strings.HasSuffix(lines[0], ": errou."):
+		return "errou"
+	case len(lines) == 2 && strings.HasSuffix(lines[0], ": acertou."):
+		return "ainda acertou"
+	}
+	t.Fatalf("the master reads %q, want two completed attack lines", lines)
+	return ""
 }
 
 // newTwoCut builds the table on the skeleton's turn, with its die.
@@ -64,45 +78,97 @@ func newTwoCut(t *testing.T) *twoCut {
 	return tc
 }
 
-// cutTwice has both bards cut the held roll and returns the question of the skeleton's die.
-func (tc *twoCut) cutTwice(t *testing.T) *playv1.HeldRollOffer {
+// cutOnce has the bard whose window is the one to answer now cut the held roll, and returns that bard's label.
+func (tc *twoCut) cutOnce(t *testing.T) string {
 	t.Helper()
-	for _, bard := range []*person{tc.ana, tc.caio} {
-		win := windowOfKind(bard, tc.world, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)
-		if win == nil {
-			t.Fatalf("%s has no Cutting Words window", bard.name)
-		}
-		must(bard.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
-			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), WindowId: win.GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_USE,
-			Roll: &playv1.AnswerReactionRequest_Typed{Typed: 5}, IdempotencyKey: newKey(),
-		})))
+	enc := must(tc.master.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: tc.campaign}))).GetEncounter()
+	i := slices.IndexFunc(enc.GetReactionWindows(), func(w *playv1.ReactionWindow) bool {
+		return w.GetAnswerNow() && w.GetKind() == playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS
+	})
+	if i < 0 {
+		t.Fatalf("no Cutting Words window to answer now: %v", enc.GetReactionWindows())
 	}
+	win := enc.GetReactionWindows()[i]
+	bard := tc.ana
+	if win.GetReactorId() == tc.ids[labelToren] {
+		bard = tc.caio
+	}
+	must(bard.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
+		CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), WindowId: win.GetId(), Answer: playv1.ReactionChoice_REACTION_CHOICE_USE,
+		Roll: &playv1.AnswerReactionRequest_Typed{Typed: 5}, IdempotencyKey: newKey(),
+	})))
+	return win.GetReactorLabel()
+}
+
+// before is what the players read while the roll is not written: their answers and the number of their log.
+type before struct {
+	answers map[*person][]reply
+	seq     map[*person]int64
+}
+
+func (tc *twoCut) before() before {
+	b := before{answers: map[*person][]reply{}, seq: map[*person]int64{}}
+	for _, p := range tc.players {
+		b.answers[p] = tc.answersTo(p)
+		b.seq[p] = tc.logOf(p).GetLastSeq()
+	}
+	return b
+}
+
+// run holds the attack start makes, has both bards cut it, checks the lines before and after the master keeps the die, and
+// looks in the log, the delta and the streams of the players. done matches the numbers of one completed line of the master's.
+func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp) {
+	t.Helper()
+	start()
+	tc.cutOnce(t)
+	tc.cutOnce(t)
 	offers := tc.listHeld(tc.master)
 	if len(offers) != 1 || offers[0].GetDie() == nil {
 		t.Fatalf("the master's questions after the cuts = %v, want the skeleton's die", offers)
 	}
-	return offers[0]
-}
-
-// run holds the roll start makes, checks the lines before and after the master keeps the die, and looks in the log, the delta and
-// the streams of the players. done matches the numbers of one completed line of the master's.
-func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp, total func() int32) {
-	t.Helper()
-	start()
-	offer := tc.cutTwice(t)
-	waiting := map[*person][]reply{}
-	held := map[*person]int64{}
+	b := tc.before()
 	for _, p := range tc.players {
-		waiting[p] = tc.answersTo(p)
-		held[p] = tc.logOf(p).GetLastSeq()
-		tc.neutralLines(t, p, "while the question waits", waiting[p])
+		tc.neutralLines(t, p, "while the question waits", b.answers[p])
 	}
 	tc.needle(t, "cut-pending-master-line", cutPendingNeedle, tc.readsOfLog(tc.master))
 
 	must(tc.master.resources.AnswerHeldRoll(t.Context(), rq(&playv1.AnswerHeldRollRequest{
-		CampaignId: tc.campaign, HoldId: offer.GetHoldId(), IdempotencyKey: newKey(),
+		CampaignId: tc.campaign, HoldId: offers[0].GetHoldId(), IdempotencyKey: newKey(),
 		Answer: &playv1.AnswerHeldRollRequest_Die{Die: &playv1.DieAnswer{Use: false}},
 	})))
+	outcome := attackOutcome(t, reactionTexts(logReplyOf(tc.readsOfLog(tc.master)).body))
+	tc.completed(t, b, done, nil, func(p *person, lines []string) {
+		tc.wantPlayersLines(t, p, reactionTexts(logReplyOf(b.answers[p]).body), lines, outcome)
+	})
+}
+
+// runCheck is run for a check of the skeleton's, which asks its roller nothing: the first bard's line waits for the second
+// bard, and the second answer writes the check.
+func (tc *twoCut) runCheck(t *testing.T, start func(), total func() int32) {
+	t.Helper()
+	start()
+	first := tc.cutOnce(t)
+	b := tc.before()
+	tc.needle(t, "cut-pending-master-line", cutPendingNeedle, tc.readsOfLog(tc.master))
+	second := tc.cutOnce(t)
+	tc.completed(t, b, completedCheck, total, func(p *person, lines []string) {
+		waiting := reactionTexts(logReplyOf(b.answers[p]).body)
+		if len(waiting) != 1 || !strings.HasSuffix(waiting[0], "diminuiu.") {
+			t.Errorf("%s reads %q while the second bard decides, want one line that says the roll went down", p.name, waiting)
+			return
+		}
+		want := []string{waiting[0], strings.Replace(waiting[0], first, second, 1)}
+		slices.Sort(want)
+		slices.Sort(lines)
+		if !slices.Equal(lines, want) {
+			t.Errorf("%s reads %q after the second cut, want %q", p.name, lines, want)
+		}
+	})
+}
+
+// completed looks at the master's two completed lines and then at everything the players read; lines checks a player's.
+func (tc *twoCut) completed(t *testing.T, b before, done *regexp.Regexp, total func() int32, lines func(p *person, lines []string)) {
+	t.Helper()
 	master := tc.readsOfLog(tc.master)
 	fragments := done.FindAllString(string(logReplyOf(master).body), -1)
 	if len(fragments) != 2 {
@@ -118,17 +184,30 @@ func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp, total fun
 	after := map[*person][]reply{}
 	for _, p := range tc.players {
 		after[p] = tc.answersTo(p)
-		if lines := reactionTexts(logReplyOf(after[p]).body); len(lines) != 2 {
-			t.Errorf("%s reads %q after the answer, want the two lines", p.name, lines)
-		}
-		since := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), SinceSeq: held[p]})
+		lines(p, reactionTexts(logReplyOf(after[p]).body))
+		since := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), SinceSeq: b.seq[p]})
 		for _, f := range tc.inspect(p, since, nil) {
 			t.Errorf("the delta of %s: %s", p.name, f)
 		}
 	}
 	tc.checkNothingOf(t, "after the answer", after)
-	tc.checkNothingOf(t, "while the question waited, against the numbers the answer wrote", waiting)
+	tc.checkNothingOf(t, "while the roll waited, against the numbers the answer wrote", b.answers)
 	tc.checkStreams(t)
+}
+
+// wantPlayersLines checks the whole of a player's two lines after the answer: the waiting ones, with the word of the roll's
+// outcome in place of "diminuiu" (a check has none).
+func (tc *twoCut) wantPlayersLines(t *testing.T, p *person, before, after []string, outcome string) {
+	t.Helper()
+	want := slices.Clone(before)
+	if outcome != "" {
+		for i := range want {
+			want[i] = strings.Replace(want[i], " diminuiu.", " "+outcome+".", 1)
+		}
+	}
+	if len(after) != 2 || !slices.Equal(after, want) {
+		t.Errorf("%s reads %q after the answer, want %q", p.name, after, want)
+	}
 }
 
 // neutralLines checks a player reads two lines that say no more than that the roll went down.
@@ -194,18 +273,18 @@ func TestAnAttackCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 		if held := tc.mustAttack(tc.master, "Esqueleto", key, labelToren, []int32{18}, nil); !held.GetRoll().GetHeldForReaction() {
 			t.Fatalf("the skeleton's attack = %v, want it held for the bards", held.GetRoll())
 		}
-	}, completedCut, nil)
+	}, completedCut)
 }
 
 // The players read neither the numbers of the lines of a cut grapple nor the total the check came to.
 func TestAContestCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 	tc := newTwoCut(t)
-	tc.run(t, func() {
+	tc.runCheck(t, func() {
 		must(tc.master.contests.StartContest(t.Context(), rq(&playv1.StartContestRequest{
 			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(13),
 			InitiatorId: tc.ids["Esqueleto"], TargetId: tc.ids[labelToren], Purpose: playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE,
 		})))
-	}, completedCheck, func() int32 {
+	}, func() int32 {
 		return tc.stateOf(tc.master).GetContests()[0].GetInitiatorRoll().GetTotal()
 	})
 }
@@ -213,11 +292,11 @@ func TestAContestCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 // The same for a Hide.
 func TestAHideCutByTwoBardsReachesPlayersWithNoNumbers(t *testing.T) {
 	tc := newTwoCut(t)
-	tc.run(t, func() {
+	tc.runCheck(t, func() {
 		must(tc.master.contests.Hide(t.Context(), rq(&playv1.HideRequest{
 			CampaignId: tc.campaign, EncounterId: tc.encounter.GetId(), IdempotencyKey: newKey(), Roll: d20Typed(13), CombatantId: tc.ids["Esqueleto"],
 		})))
-	}, completedCheck, func() int32 {
+	}, func() int32 {
 		return tc.stateOf(tc.master).GetHideAttempts()[0].GetRoll().GetTotal()
 	})
 }
