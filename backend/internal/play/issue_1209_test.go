@@ -41,7 +41,7 @@ func TestIssue1209_AGrapplePastTheSizeIsWarned(t *testing.T) {
 			x := sizeFight(t)
 			x.statesWarning(t, warned{
 				actor: "Goblin 1", call: x.contestCall(t, purpose, "Goblin 1", "Ogro"),
-				breaks: []*playv1.MasterRuleBreak{brk(ruleGrappleSize, 0, x.id(t, "Ogro"))}, kept: x.masterLines(x.e),
+				breaks: []*playv1.MasterRuleBreak{brk(ruleGrappleSize, 0, x.id(t, "Ogro"))}, answer: x.answersContest, kept: x.masterLines(x.e),
 			})
 		})
 	}
@@ -54,7 +54,7 @@ func TestIssue1209_AGrapplePastTheSizeAndTheReachIsWarnedOnce(t *testing.T) {
 	ogre := x.id(t, "Ogro")
 	x.statesWarning(t, warned{
 		actor: "Goblin 1", call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "Goblin 1", "Ogro"),
-		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, ogre), brk(ruleGrappleSize, 0, ogre)}, kept: x.masterLines(x.e),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, ogre), brk(ruleGrappleSize, 0, ogre)}, answer: x.answersContest, kept: x.masterLines(x.e),
 	})
 }
 

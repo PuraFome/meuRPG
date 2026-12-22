@@ -113,6 +113,8 @@ type warned struct {
 	actor  string
 	call   ruleCall
 	breaks []*playv1.MasterRuleBreak
+	// answer, when set, is what still has to happen after the confirmed call for the action's line to be written.
+	answer func(t *testing.T)
 	// kept reads the rules of every line, or cast, that carries any.
 	kept func(t *testing.T) [][]playv1.MasterRule
 }
@@ -137,7 +139,7 @@ func (a *armed) wantRefusedUnwritten(t *testing.T, w warned, confirmed ...playv1
 }
 
 // statesWarning is the whole rule for one call: warned, warned again when a broken rule is not confirmed, and gone
-// with every rule confirmed, which the one line (or cast) of the action keeps.
+// with every rule confirmed, which the one line (or cast) of the action keeps, read once the action is answered.
 func (a *armed) statesWarning(t *testing.T, w warned) {
 	t.Helper()
 	rules := rulesOf(w.breaks)
@@ -149,6 +151,9 @@ func (a *armed) statesWarning(t *testing.T, w warned) {
 	a.wantRefusedUnwritten(t, w, partial...)
 	if err := w.call(rules...); err != nil {
 		t.Fatalf("the call with %v confirmed error = %v", rules, err)
+	}
+	if w.answer != nil {
+		w.answer(t)
 	}
 	wantKept(t, "the master", w.kept(t), rules...)
 }
@@ -277,6 +282,17 @@ func (a *armed) wantWarnedUnspent(t *testing.T, actor, call string, run func() e
 	wantSomeWarning(t, call, run())
 	if got := a.spentBy(t, actor); got != before {
 		t.Errorf("%s: after the warning %+v, want %+v", call, got, before)
+	}
+}
+
+// answersContest has the defender of the contest that waits answer it, as the master, and win: the contest's line
+// is written when it is resolved.
+func (x *cx) answersContest(t *testing.T) {
+	t.Helper()
+	for _, c := range x.state(t, x.master).GetContests() {
+		if c.GetStatus() == playv1.ContestStatus_CONTEST_STATUS_AWAITING_DEFENDER {
+			x.mustRespond(t, x.master, c.GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 20)
+		}
 	}
 }
 

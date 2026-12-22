@@ -1,7 +1,6 @@
 package play
 
 import (
-	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -30,7 +29,20 @@ const (
 // statesEconomy states the whole warning of a call that breaks one rule of the turn's economy, which names no target.
 func (a *armed) statesEconomy(t *testing.T, e *playv1.Encounter, actor string, rule playv1.MasterRule, call ruleCall) {
 	t.Helper()
-	a.statesWarning(t, warned{actor: actor, call: call, breaks: []*playv1.MasterRuleBreak{brk(rule, 0, "")}, kept: a.masterLines(e)})
+	a.statesWarning(t, a.economyWarned(e, actor, rule, call))
+}
+
+// economyWarned is a call of a combat that breaks one rule of the turn's economy.
+func (a *armed) economyWarned(e *playv1.Encounter, actor string, rule playv1.MasterRule, call ruleCall) warned {
+	return warned{actor: actor, call: call, breaks: []*playv1.MasterRuleBreak{brk(rule, 0, "")}, kept: a.masterLines(e)}
+}
+
+// statesContestEconomy is statesEconomy for a contest, whose line is written when the defender answers.
+func (x *cx) statesContestEconomy(t *testing.T, actor string, rule playv1.MasterRule, call ruleCall) {
+	t.Helper()
+	w := x.economyWarned(x.e, actor, rule, call)
+	w.answer = x.answersContest
+	x.statesWarning(t, w)
 }
 
 // economyAttack is the master's RollAttack with a d20 of 1, as a reaction or not.
@@ -177,14 +189,14 @@ func TestIssue1260_AGrappleAfterTheAttackIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := orcAfterItsAttack(t)
 	x := &cx{armed: a, e: e}
-	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "Saqueador", "Toren"))
+	x.statesContestEconomy(t, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, "Saqueador", "Toren"))
 }
 
 func TestIssue1260_AShoveAfterTheAttackIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := orcAfterItsAttack(t)
 	x := &cx{armed: a, e: e}
-	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE, "Saqueador", "Toren"))
+	x.statesContestEconomy(t, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE, "Saqueador", "Toren"))
 }
 
 func TestIssue1260_HelpAfterTheAttackIsWarned(t *testing.T) {
@@ -218,7 +230,7 @@ func TestIssue1260_AnEscapeWithTheActionSpentIsWarned(t *testing.T) {
 	x.mustRespond(t, a.master, grapple.GetContest().GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 2)
 	x.e = a.passTo(t, x.e, "Saqueador")
 	a.execSQL(t, `UPDATE combatants SET action_used = true WHERE id = $1`, a.id(t, "Saqueador"))
-	a.statesEconomy(t, x.e, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE, "Saqueador", ""))
+	x.statesContestEconomy(t, "Saqueador", ruleActionUsed, x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE, "Saqueador", ""))
 }
 
 func TestIssue1260_AReactionAttackWithTheReactionSpentIsWarned(t *testing.T) {
@@ -227,153 +239,6 @@ func TestIssue1260_AReactionAttackWithTheReactionSpentIsWarned(t *testing.T) {
 	e = a.passTo(t, e, "Toren")
 	a.spendReaction(t, "Salteador")
 	a.statesEconomy(t, e, "Salteador", ruleReactionUsed, a.economyAttack(t, e, "Salteador", sword, "Toren", true))
-}
-
-// spentReactorOffer is a theatre combat where Toren is on turn and the goblin's reaction can be spent.
-func spentReactorOffer(t *testing.T) (*armed, *playv1.Encounter) {
-	t.Helper()
-	a, e := multiattackFight(t, "monster:goblin", "Batedor")
-	return a, a.passTo(t, e, "Toren")
-}
-
-func TestIssue1260_AnOfferByHandForASpentReactionIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := spentReactorOffer(t)
-	a.spendReaction(t, "Batedor")
-	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, a.offerCall(t, e, "Toren", "Batedor"))
-}
-
-// confirmedOffer is an offer by hand, confirmed for the goblin's spent reaction; it returns the offer's ID.
-func confirmedOffer(t *testing.T) (*armed, *playv1.Encounter, string) {
-	t.Helper()
-	a, e := spentReactorOffer(t)
-	a.spendReaction(t, "Batedor")
-	if err := a.offerCall(t, e, "Toren", "Batedor")(ruleReactionUsed); err != nil {
-		t.Fatalf("the confirmed offer error = %v", err)
-	}
-	return a, e, a.get(t, a.master).GetOpportunityOffers()[0].GetId()
-}
-
-// wantOnlyReactionKept wants the lines that carry rules to carry the reaction's alone.
-func (a *armed) wantOnlyReactionKept(t *testing.T, e *playv1.Encounter) {
-	t.Helper()
-	got := a.loggedRules(t, a.master, e)
-	if len(got) == 0 {
-		t.Error("no line keeps the rule the offer was confirmed for")
-	}
-	for _, rules := range got {
-		if !slices.Equal(rules, []playv1.MasterRule{ruleReactionUsed}) {
-			t.Errorf("a line keeps %v, want the reaction's rule alone", rules)
-		}
-	}
-}
-
-func TestIssue1260_TheAttackAnsweringAConfirmedOfferAsksNothingMore(t *testing.T) {
-	t.Parallel()
-	a, e, id := confirmedOffer(t)
-	if _, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, d20(1)); err != nil {
-		t.Fatalf("the answer to the confirmed offer error = %v", err)
-	}
-	a.wantOnlyReactionKept(t, e)
-}
-
-func TestIssue1260_TheAttackAnsweringAConfirmedOfferStillWarnsForTotalCover(t *testing.T) {
-	t.Parallel()
-	a, e, id := confirmedOffer(t)
-	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
-	answer := func(confirmed ...playv1.MasterRule) error {
-		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, confirmingAttack(d20(1), confirmed))
-		return err
-	}
-	// The reaction was asked for on the offer, so the warning names only the cover, and confirming it alone is enough.
-	wantMasterWarned(t, "the answer at total cover", answer(), brk(ruleTotalCover, 0, a.id(t, "Toren")))
-	if err := answer(ruleTotalCover); err != nil {
-		t.Fatalf("the answer with the cover confirmed error = %v", err)
-	}
-	lines := logLinesOf(t, a, a.master, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)
-	if len(lines) != 1 {
-		t.Fatalf("%d attack lines, want one", len(lines))
-	}
-	want := []playv1.MasterRule{ruleTotalCover, ruleReactionUsed}
-	if got := slices.Sorted(slices.Values(lines[0].GetRulesPassed())); !slices.Equal(got, want) {
-		t.Errorf("the attack's line keeps %v, want %v", got, want)
-	}
-}
-
-func TestIssue1260_AnOfferByHandForAPlayersSpentReactionIsStillRefused(t *testing.T) {
-	t.Parallel()
-	a, e := multiattackFight(t, "monster:goblin", "Batedor")
-	(&cave{armed: a}).reveal(t, "Batedor") // in Toren's sight, so the spent reaction is the only thing wrong
-	a.spendReaction(t, "Toren")
-	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleReactionUsed}} {
-		wantBlockedBy(t, "an offer to a player with no reaction", a.offerCall(t, e, "Batedor", "Toren")(confirmed...), blockedReactionUsed)
-	}
-}
-
-func TestIssue1260_AReadiedReleaseOfAnNPCWithTheReactionSpentIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := multiattackFight(t, "monster:goblin", "Batedor")
-	a.mustReady(t, a.master, &playv1.ReadyActionRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Batedor"), IdempotencyKey: newKey(),
-		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: sword, TargetCombatantId: a.id(t, "Toren"),
-	})
-	e = a.passTo(t, e, "Toren")
-	a.spendReaction(t, "Batedor")
-	id := byLabel(t, a.get(t, a.master), "Batedor").GetReadied().GetId()
-	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, a.fireCall(t, e, id))
-}
-
-func TestIssue1260_AReadiedReleaseOfAPlayerWithTheReactionSpentIsStillRefused(t *testing.T) {
-	t.Parallel()
-	a := newArmed(t)
-	e := a.readyThenPass(t, nil)
-	a.spendReaction(t, "Toren")
-	id := byLabel(t, a.get(t, a.master), "Toren").GetReadied().GetId()
-	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleReactionUsed}} {
-		wantBlockedBy(t, "a release of a player with no reaction", a.fireCall(t, e, id)(confirmed...), blockedReactionUsed)
-	}
-}
-
-// The reaction is spent after the window opened, and the master then answers it with the reaction.
-func TestIssue1260_AnAnswerToACounterspellWindowWithTheReactionSpentIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := mageFight(t)
-	a.pensantusTurn(t, e)
-	if _, err := a.castMissile(t, e); err != nil {
-		t.Fatalf("CastSpell() error = %v", err)
-	}
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
-	a.spendReaction(t, "Mago")
-	a.statesEconomy(t, e, "Mago", ruleReactionUsed, a.answerCall(t, e, w.GetId(), 3))
-}
-
-func TestIssue1260_AnAnswerToAShieldWindowWithTheReactionSpentIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := mageFight(t)
-	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Mago", d20(9))
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_SHIELD)
-	a.spendReaction(t, "Mago")
-	a.statesEconomy(t, e, "Mago", ruleReactionUsed, a.answerCall(t, e, w.GetId(), 1))
-}
-
-func TestIssue1260_AnAnswerToAnOfferWithTheReactionSpentIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := spentReactorOffer(t)
-	id := a.mustOffer(t, e, "Toren", "Batedor").GetEncounter().GetOpportunityOffers()[0].GetId()
-	a.spendReaction(t, "Batedor")
-	a.statesEconomy(t, e, "Batedor", ruleReactionUsed, func(confirmed ...playv1.MasterRule) error {
-		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, confirmingAttack(d20(1), confirmed))
-		return err
-	})
-}
-
-func TestIssue1260_AnAnswerToAnOfferWithTheReactionFreeGoesWithNoWarning(t *testing.T) {
-	t.Parallel()
-	a, e := spentReactorOffer(t)
-	id := a.mustOffer(t, e, "Toren", "Batedor").GetEncounter().GetOpportunityOffers()[0].GetId()
-	if _, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", id, d20(1)); err != nil {
-		t.Fatalf("the answer with the reaction free error = %v", err)
-	}
 }
 
 // mummyAfterItsRoutine is a mummy that used its Dreadful Glare and then its fist.

@@ -98,7 +98,7 @@ func TestIssue1252_TheMastersGrappleAt15ftIsWarned(t *testing.T) {
 	x := reachFight(t, orcAt15ft)
 	x.statesWarning(t, warned{
 		actor: orcName, call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE, orcName, "Toren"),
-		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, answer: x.answersContest, kept: x.masterLines(x.e),
 	})
 }
 
@@ -107,7 +107,7 @@ func TestIssue1252_TheMastersShoveAt15ftIsWarned(t *testing.T) {
 	x := reachFight(t, orcAt15ft)
 	x.statesWarning(t, warned{
 		actor: orcName, call: x.contestCall(t, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE, orcName, "Toren"),
-		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, kept: x.masterLines(x.e),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleReach, 10, x.id(t, "Toren"))}, answer: x.answersContest, kept: x.masterLines(x.e),
 	})
 }
 
