@@ -368,3 +368,18 @@ func TestAnItemsScoreDoesNotSilenceTheHalfElfsReminder(t *testing.T) {
 		t.Errorf("%d picks are open, want 2", got)
 	}
 }
+
+// The half-elf's picks say what they changed of the character's own score, under an item's too.
+func TestThePicksOfAHalfElfSayTheOwnScoreUnderAnItem(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := choiceBuild("race:half-elf", "", ClassLevel{Class: "class:fighter", Level: 1})
+	for _, a := range []Ability{DEX, CON} {
+		b.FeatureChoices = append(b.FeatureChoices, ScopedChoice(AbilityChoiceKey("race:half-elf"), abilityPrefix+string(a)))
+	}
+	said := choiceOf(t, c.Choices(b), AbilityChoiceKey("race:half-elf")).ResultPT
+	b.ItemAbilityScores = map[Ability]int{DEX: 19}
+	if got := choiceOf(t, c.Choices(b), AbilityChoiceKey("race:half-elf")).ResultPT; said == "" || got != said {
+		t.Errorf("result under the item = %q, want %q", got, said)
+	}
+}
