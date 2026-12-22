@@ -19,7 +19,7 @@ var UUIDText = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 var (
 	// droppedKey is a field no undo can put back and no player reads as state: the time of the last
 	// write, the counters of corrections and the counter of a session's hints, which go up on every write.
-	droppedKey = regexp.MustCompile(`^(updated_at|updatedAt|(layers_)?revision.*|touched|hint_seq)$`)
+	droppedKey = regexp.MustCompile(`^(updated_at|updatedAt|(layers_)?revision.*|touched|hint_seq|lastSeq|sessionSeq)$`)
 	// timeKey is a field that holds a time: a picture keeps only whether it has one.
 	timeKey = regexp.MustCompile(`(_at|[a-z]At|^at)$`)
 	idName  = regexp.MustCompile(`#[0-9]+`)
@@ -56,9 +56,14 @@ func anonymous(s string) string { return UUIDText.ReplaceAllString(s, "<id>") }
 
 // Lines is a picture as text. State has one "path=value" line for each leaf, a time reading "set"
 // or "null". Times has the exact value of each time that has one.
+//
+// ByID names an item of a list by its ID instead of its place, with one line more for the order, so
+// that an item more or less does not move every item after it. It also names the IDs in the key of a
+// row that has none of its own.
 type Lines struct {
 	State []string
 	Times []string
+	ByID  bool
 }
 
 // Flatten adds a decoded JSON value under prefix, writing each string with mask.
@@ -80,17 +85,38 @@ func (f *flattener) value(prefix string, v any) {
 	case map[string]any:
 		f.object(prefix, x)
 	case []any:
-		for i, e := range x {
-			f.value(fmt.Sprintf("%s[%d]", prefix, i), e)
-		}
-		if len(x) == 0 {
-			f.add(prefix + "=[]")
-		}
+		f.list(prefix, x)
 	case string:
 		f.add(prefix + "=" + f.mask(x))
 	default:
 		f.add(fmt.Sprintf("%s=%v", prefix, x))
 	}
+}
+
+func (f *flattener) list(prefix string, x []any) {
+	if len(x) == 0 {
+		f.add(prefix + "=[]")
+		return
+	}
+	ids := make([]string, 0, len(x))
+	for i, e := range x {
+		key := fmt.Sprint(i)
+		if id := itemID(e); f.out.ByID && id != "" {
+			key = f.mask(id)
+			ids = append(ids, key)
+		}
+		f.value(prefix+"["+key+"]", e)
+	}
+	if len(ids) > 0 {
+		f.add(prefix + ".order=" + strings.Join(ids, ","))
+	}
+}
+
+// itemID is the ID of an item of a list, or "".
+func itemID(v any) string {
+	item, _ := v.(map[string]any)
+	id, _ := item["id"].(string)
+	return id
 }
 
 func (f *flattener) object(prefix string, x map[string]any) {
@@ -130,7 +156,8 @@ type Queryer interface {
 // tableRow is a row and the text that orders it among the rows of its table.
 type tableRow struct {
 	row  map[string]any
-	sort string
+	sort string // the content with every ID written the same
+	text string // the content
 }
 
 // RowLines adds the rows of a table, every column, to out. A row with an id is named by it, one of
@@ -143,6 +170,9 @@ func RowLines(ctx context.Context, q Queryer, names *Names, table string, out *L
 		return err
 	}
 	for _, r := range all {
+		if out.ByID {
+			r.sort = names.Mask(r.text)
+		}
 		key, row, ok := rowKey(names, table, r)
 		if ok {
 			out.Flatten(names.Mask, "db/"+key, row)
@@ -168,6 +198,9 @@ func readRows(ctx context.Context, q Queryer, table string) ([]tableRow, error) 
 		var key Lines
 		(&flattener{mask: anonymous, out: &key, noTimes: true}).value("", all[i].row)
 		all[i].sort = strings.Join(key.State, ",")
+		var text Lines
+		(&flattener{mask: func(s string) string { return s }, out: &text, noTimes: true}).value("", all[i].row)
+		all[i].text = strings.Join(text.State, ",")
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].sort < all[j].sort })
 	return all, nil

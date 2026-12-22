@@ -22,6 +22,18 @@ func TestFlattenKeepsOnlyWhetherATimeIsSet(t *testing.T) {
 	}
 }
 
+func TestFlattenByIDNamesTheItemsOfAList(t *testing.T) {
+	t.Parallel()
+	got := Lines{ByID: true}
+	got.Flatten(func(s string) string { return s }, "r", map[string]any{
+		"list": []any{map[string]any{"id": "b", "n": 1.0}, map[string]any{"id": "a"}}, "plain": []any{2.0},
+	})
+	want := []string{"r.list[b].id=b", "r.list[b].n=1", "r.list[a].id=a", "r.list.order=b,a", "r.plain[0]=2"}
+	if !slices.Equal(got.State, want) {
+		t.Errorf("State = %v, want %v", got.State, want)
+	}
+}
+
 func TestRowKeyOfARowWithoutAnIDLeavesTheTimesOut(t *testing.T) {
 	t.Parallel()
 	key, row, ok := rowKey(NewNames(), "t", tableRow{row: map[string]any{"a": 1.0, "set_at": "x"}, sort: ".a=1"})

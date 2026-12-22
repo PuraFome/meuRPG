@@ -750,8 +750,13 @@ func TestUndoKindSpellCastFromHiding(t *testing.T) {
 // invisible.
 var deltaNPCSlotsZero = undoDelta{
 	"+ db/combatants[#].slots_used.1=0", "- db/combatants[#].slots_used={}",
-	"+ db/npc_spell_use[.character_id=<id>,.creature_spent={},.slots_used.1=0]={}",
 }
+
+// deltaNPCCastZero: a cast also counts the slot for the creature's day (npc_spell_use), and the undo
+// leaves the row it made, with no use.
+var deltaNPCCastZero = append(undoDelta{
+	"+ db/npc_spell_use[.character_id=<id>,.creature_spent={},.slots_used.1=0]={}",
+}, deltaNPCSlotsZero...)
 
 // TestUndoKindReactionUsedByAnNPC: the Mage's Escudo, answered by the master, counts the NPC's
 // slot on the combatant (spendSlotOf), and the undo gives it back (giveBackNPCSlot).
@@ -920,7 +925,7 @@ func TestUndoKindSpellCastByAnNPC(t *testing.T) {
 	})
 	w := newUndoWatch(t, a)
 
-	w.run(t, "the Mago Sombrio's Mísseis Mágicos", deltaNPCSlotsZero, func() {
+	w.run(t, "the Mago Sombrio's Mísseis Mágicos", deltaNPCCastZero, func() {
 		a.mustCast(t, a.master, e, "Mago Sombrio", magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(a, t, "Toren", 3)}, noCastRoll)
 	})
 }

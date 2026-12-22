@@ -315,7 +315,7 @@ type member struct{ id, name string }
 
 // take is a picture: the rows of every table of Read and what each member reads.
 func (w *Watch) take(ctx context.Context) *Lines {
-	l := &Lines{}
+	l := &Lines{ByID: true}
 	var at table
 	w.withConn(ctx, func(conn *pgx.Conn) error {
 		if err := w.rows(ctx, conn, l); err != nil {
