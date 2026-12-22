@@ -1227,7 +1227,9 @@ func applyHitPoints(after, before Build, ch LevelUpChoices, idx int, c *content)
 //   - the new level's hit points, in 1 to the hit die, with the earlier
 //     levels unchanged (a fixed sheet that rolls takes their averages);
 //   - exactly the new cantrips, known or spellbook spells the level gives, and
-//     any new prepared spells, with none removed;
+//     any new prepared spells, with none removed but the cantrip or the known
+//     spell a swap gives up; a new known or spellbook spell is of a level the
+//     class that levels casts;
 //   - the subclass when it is due, the options the new features offer, and the
 //     skills and expertise the new level lets the player choose.
 //
@@ -1347,7 +1349,21 @@ func checkLevelUp(before, after Build, sent sentSwaps, c *content) *LevelUpError
 	if lerr := c.checkLevelUpSkills(before, after, offer); lerr != nil {
 		return lerr
 	}
-	return checkNewIssues(dBefore, dAfter, offOwnList)
+	if lerr := checkNewIssues(dBefore, dAfter, offOwnList); lerr != nil {
+		return lerr
+	}
+	return c.checkNewSpellLevels(before, after, offer.MaxSpellLevel)
+}
+
+// checkNewSpellLevels refuses a new known or spellbook spell, the level's own or the one a swap takes, of a level above
+// the ones the class that levels casts at the new level: on a multiclass sheet the slots may go higher (SRD 5.1,
+// Multiclassing, "Spellcasting").
+func (c *content) checkNewSpellLevels(before, after Build, maxLevel int) *LevelUpError {
+	news, _ := added(before.SpellsKnown, after.SpellsKnown)
+	if slices.ContainsFunc(news, func(k string) bool { s := c.spells[k]; return s != nil && s.Level > maxLevel }) {
+		return refuse("full.known_spell_keys", LevelUpReasonSpells, "a new spell is of level %d at most", maxLevel)
+	}
+	return nil
 }
 
 // checkNewClass checks a class added at level 1, when after has one more class
