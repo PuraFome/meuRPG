@@ -1112,6 +1112,9 @@ var undoConditions = []string{
 }
 
 func (p *undoPlayer) setHitPoints(c *playv1.Combatant, source string, hp int32) undoPick {
+	if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+		return p.setVitals(c, source, fmt.Sprintf("hit points %d", hp), func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = &hp })
+	}
 	return p.adjust(c, source, fmt.Sprintf("hit points %d", hp), func(r *playv1.AdjustCombatantHitPointsRequest) {
 		r.Change = &playv1.AdjustCombatantHitPointsRequest_HitPoints{HitPoints: hp}
 	})
@@ -1126,11 +1129,41 @@ func (p *undoPlayer) adjust(c *playv1.Combatant, source, what string, edit func(
 	})
 }
 
+// setVitals is the master's correction of a character's hit points: the app keeps them on the
+// character and not on the combatant.
+func (p *undoPlayer) setVitals(c *playv1.Combatant, source, what string, edit func(*playv1.AdjustCharacterVitalsRequest)) undoPick {
+	campaign, char := p.a.campaignID, c.GetCharacterId()
+	return p.pick(source, fmt.Sprintf("AdjustCharacterVitals %s %s", c.GetLabel(), what), func() error {
+		r := &playv1.AdjustCharacterVitalsRequest{
+			CampaignId: campaign, CharacterId: char, IdempotencyKey: newKey(), ExpectedRevision: p.a.master.revisionOf(p.t, campaign, char),
+		}
+		edit(r)
+		return undoCall(p, p.a.master.play.AdjustCharacterVitals, r)
+	})
+}
+
+// vitalsPicks correct the hit points of a character of the party: its own, or its beast's.
+func (p *undoPlayer) vitalsPicks(c *playv1.Combatant) []undoPick {
+	hp, temp := toInt32(p.rng.IntN(int(c.GetHitPointsMax())+1)), toInt32(1+p.rng.IntN(8))
+	out := []undoPick{p.setVitals(c, "hit points", fmt.Sprintf("temporary %d", temp), func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsTemporary = &temp })}
+	if c.GetWildShapeBeastKey() != "" {
+		return append(out, p.setVitals(c, "hit points", fmt.Sprintf("beast hit points %d", hp), func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = &hp }))
+	}
+	return append(out, p.setVitals(c, "hit points", fmt.Sprintf("hit points %d", hp), func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = &hp }))
+}
+
 func (p *undoPlayer) hitPointPicks() []undoPick {
 	c := one(p, p.combatants())
 	if c == nil {
 		return nil
 	}
+	if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+		return p.vitalsPicks(c)
+	}
+	return p.creatureHitPointPicks(c)
+}
+
+func (p *undoPlayer) creatureHitPointPicks(c *playv1.Combatant) []undoPick {
 	damage, heal, temp := toInt32(1+p.rng.IntN(12)), toInt32(1+p.rng.IntN(10)), toInt32(1+p.rng.IntN(8))
 	return []undoPick{
 		p.adjust(c, "hit points", fmt.Sprintf("damage %d", damage), func(r *playv1.AdjustCombatantHitPointsRequest) {
@@ -1180,7 +1213,7 @@ func (p *undoPlayer) concentrationEndPicks() []undoPick {
 }
 
 func (p *undoPlayer) hiddenPicks() []undoPick {
-	c := one(p, p.combatants())
+	c := one(p, slices.DeleteFunc(p.combatants(), func(c *playv1.Combatant) bool { return c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER }))
 	if c == nil {
 		return nil
 	}
@@ -1510,7 +1543,8 @@ func (p *undoPlayer) endRagePick(c *playv1.Combatant) undoPick {
 }
 
 func (p *undoPlayer) helpPicks(c *playv1.Combatant) []undoPick {
-	ally, foe := one(p, p.alliesOf(c)), one(p, p.foesOf(c))
+	others := slices.DeleteFunc(p.alliesOf(c), func(o *playv1.Combatant) bool { return o.GetId() == c.GetId() || o.GetDefeated() })
+	ally, foe := one(p, others), one(p, p.foesOf(c))
 	if ally == nil || foe == nil {
 		return nil
 	}

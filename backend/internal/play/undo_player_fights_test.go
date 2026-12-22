@@ -390,7 +390,8 @@ func (p *undoPlayer) startFight(f undoFight) {
 	}
 	p.e = res.Msg.GetEncounter()
 	for _, c := range p.combatants() {
-		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+		// A creature a character summoned rolls its own initiative.
+		if c.Initiative == nil {
 			a.submitFaceKeepingTheD20(t, p.e, c.GetLabel(), toInt32(1+p.rng.IntN(20)))
 		}
 	}
@@ -450,7 +451,7 @@ func (p *undoPlayer) lower() {
 	p.refreshSetup()
 	for _, c := range p.combatants() {
 		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-			p.mustDo("AdjustCombatantHitPoints", p.setHitPoints(c, "setup", toInt32(1+p.rng.IntN(4))).do())
+			p.mustDo("AdjustCharacterVitals", p.setHitPoints(c, "setup", toInt32(1+p.rng.IntN(4))).do())
 		}
 	}
 }
