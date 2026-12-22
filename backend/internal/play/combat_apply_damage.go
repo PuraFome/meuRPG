@@ -348,7 +348,7 @@ func (f *applyDamageFlow) landNormal(ctx context.Context) error {
 	f.out.vitals = after
 	f.made.Before = new(hpStateOf(before))
 	f.made.After = new(hpStateOf(after))
-	f.made.ConcentrationDC = concentrationDC(f.target, f.amount-clamp32(dmg.Absorbed, 0, math.MaxInt32))
+	f.made.ConcentrationDC = concentrationDC(f.target, f.amount)
 	f.made.DeathBefore = deathOf(f.target) // the undo puts the turn's save back too
 	// The 0 hit points rule: an opportunity attack that drops its mover to 0 takes it back to where it left
 	// the reach.
@@ -382,7 +382,7 @@ func (f *applyDamageFlow) castSave(ctx context.Context) error {
 	}
 	var taken int32
 	if !f.down {
-		taken = takenBy(f.amount, f.made.Before, f.made.After)
+		taken = f.amount
 	}
 	var err error
 	f.made.ConcentrationDC, err = f.s.castConcentrationDC(ctx, f.c, f.p, f.target, taken)

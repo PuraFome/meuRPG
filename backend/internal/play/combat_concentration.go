@@ -94,10 +94,10 @@ func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, targe
 	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
 }
 
-// concentrationDamageTaken is the damage the save's DC comes from: what this damage cost the
-// target, or, for the damage of a cast, the sum of what every damage of the cast cost it.
+// concentrationDamageTaken is the damage the save's DC comes from: the whole blow, what temporary hit
+// points absorbed included, or, for the damage of a cast, the sum of every damage of the cast on the target.
 func (s *Service) concentrationDamageTaken(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) (int32, error) {
-	taken := takenBy(d.hit.Amount, d.hit.Before, d.hit.After)
+	taken := d.hit.Amount
 	if d.pending.CastID == nil {
 		return taken, nil
 	}

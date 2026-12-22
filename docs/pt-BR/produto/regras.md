@@ -721,6 +721,7 @@ Todo outro efeito de uma condição fica por conta do mestre; o diálogo "Mudar 
 As vantagens raciais em testes de resistência que valem contra um tipo de fonte (a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
+O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
 O cartão do mestre diz "Teste de Constituição, CD 10"; ninguém mais lê a CD.
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz qual terminou.
