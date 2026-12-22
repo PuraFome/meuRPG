@@ -60,7 +60,7 @@ func TestRefusedCallOnTheRealWiringSaysWhyOnTheRequestLine(t *testing.T) {
 		strings.NewReader(`{"campaignId":"`+uuid.New().String()+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Connect-Protocol-Version", "1")
-	req.AddCookie(&http.Cookie{Name: identity.SessionCookieName, Value: token}) //nolint:gosec // G124: a request cookie in a test
+	req.Header.Set("Cookie", identity.SessionCookieName+"="+token)
 	logs.Reset()
 	srv.Handler().ServeHTTP(httptest.NewRecorder(), req)
 
