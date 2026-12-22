@@ -41,6 +41,18 @@ func (b Body) Flies() bool { return b.FlyFt > 0 && b.FlyFt >= b.WalkFt }
 // (the speed it moves on) is not crawling.
 func (b Body) Crawls() bool { return b.Prone && !b.Flies() }
 
+// MustStandUpFirst says a player may not jump until the creature stands up: it is Prone, in the air or not (SRD 5.1, "Being
+// Prone": its only movement option is to crawl). The master is never refused.
+func (b Body) MustStandUpFirst(master bool) bool { return b.Prone && !master }
+
+// CrawlFactor is what a foot travelled costs a creature, where there is no square to price it on: 2 when it crawls, else 1.
+func (b Body) CrawlFactor() int {
+	if b.Crawls() {
+		return 2
+	}
+	return 1
+}
+
 // Mover says how the creature moves on the grid: one that moves on its fly speed is a flier (difficult terrain, water and
 // climbing cost it nothing); one with a swimming or a climbing speed swims or climbs for free (SRD 5.1: otherwise each foot costs
 // 1 extra); a prone one on foot crawls (1 extra foot per foot).

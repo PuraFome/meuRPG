@@ -1109,8 +1109,8 @@ const (
 	// answer does not: a point or a direction on a map, an ability, a damage type, the creatures of a summon, or the dead creature of a
 	// revival. Held, it could only be let pass. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE EncounterBlockedReason = 148
-	// MoveCombatant, GetMoveOptions and SpendMovement: a Prone creature asked to jump, or to take off from the ground. It
-	// stands up first. Nothing is spent.
+	// MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not. It
+	// stands up first. Nothing is spent. The master is never refused.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST EncounterBlockedReason = 153
 )
 
@@ -22148,7 +22148,7 @@ type CombatLogEntry struct {
 	// MOVED by a long jump: the combatant had walked 10 ft just before, so the jump
 	// counted with a running start. Everyone who gets the line.
 	JumpRunningStart bool `protobuf:"varint,45,opt,name=jump_running_start,json=jumpRunningStart,proto3" json:"jump_running_start,omitempty"`
-	// MOVED on foot: the movement the walk spent, in tenths of a foot, when it is not the
+	// MOVED: the movement the walk, or a spend without a map, took, in tenths of a foot, when it is not the
 	// distance: the path's cost (a square of another creature or of difficult terrain
 	// costs double), doubled again by a drag (`move_dragging`) or a crawl
 	// (`move_crawling`). Zero when the move spent nothing (the master's free move) or

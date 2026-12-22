@@ -384,7 +384,9 @@ service CombatService {
   // `jump` turns it into a jump (D3): LONG goes to the square without paying for
   // difficult terrain on the way (it cannot cross a wall or land on a creature),
   // and costs its length in movement; HIGH spends `jump_height_dft` of movement
-  // and moves nobody. The limits come from the sheet (GetTurnOptions,
+  // and moves nobody. A player's Prone creature does not jump, on the ground or in the
+  // air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+  // come from the sheet (GetTurnOptions,
   // options.jumps) and a running start needs a move of 10 ft or more on foot
   // right before. A move clears the master's manual cover mark of the combatant
   // (SetCombatantCover).
@@ -419,7 +421,8 @@ service CombatService {
   //     their character.
   //   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
   //     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
-  //     on the map (NOT_PLACED).
+  //     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
+  //     creature (STAND_UP_FIRST, with or without a map).
   //
   // In THEATRE mode the answer is valid and empty: no square is reachable or
   // refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -432,8 +435,9 @@ service CombatService {
   // It adds to the combatant's movement used this turn (`movement_used_dft`, the
   // same field MoveCombatant uses, kept in tenths of a foot) and never passes the
   // movement the turn has: its speed (the better of walking and flying), twice
-  // after the Dash action. The server does not judge the path or the distance:
-  // the master does. The caller's own combatant on its turn, for a player (and for
+  // after the Dash action. A creature that crawls (Prone and not flying) pays twice
+  // the distance, the master's spend too. The server does not judge the path or the
+  // distance: the master does. The caller's own combatant on its turn, for a player (and for
   // the creatures of their character); any combatant for the master, who is
   // held to the same limit. It is the combatant's movement in the combat log
   // ("gastou 6,0 m de movimento") when it is the combatant's turn, and the
@@ -452,7 +456,7 @@ service CombatService {
   //   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
   //     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
   //     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
-  //     for its answer (OPPORTUNITY_PENDING); the distance is more than the
+  //     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
   //     movement left (TOO_FAR, with missing_ft and missing_dft).
   rpc SpendMovement(SpendMovementRequest) returns (SpendMovementResponse);
 
@@ -2280,8 +2284,8 @@ enum EncounterBlockedReason {
   // revival. Held, it could only be let pass. Nothing is spent.
   ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE = 148;
 
-  // MoveCombatant, GetMoveOptions and SpendMovement: a Prone creature asked to jump, or to take off from the ground. It
-  // stands up first. Nothing is spent.
+  // MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not. It
+  // stands up first. Nothing is spent. The master is never refused.
   ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
 }
 
@@ -6556,7 +6560,7 @@ message CombatLogEntry {
   // MOVED by a long jump: the combatant had walked 10 ft just before, so the jump
   // counted with a running start. Everyone who gets the line.
   bool jump_running_start = 45;
-  // MOVED on foot: the movement the walk spent, in tenths of a foot, when it is not the
+  // MOVED: the movement the walk, or a spend without a map, took, in tenths of a foot, when it is not the
   // distance: the path's cost (a square of another creature or of difficult terrain
   // costs double), doubled again by a drag (`move_dragging`) or a crawl
   // (`move_crawling`). Zero when the move spent nothing (the master's free move) or

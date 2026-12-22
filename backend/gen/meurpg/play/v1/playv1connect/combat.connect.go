@@ -497,7 +497,9 @@ type CombatServiceClient interface {
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
 	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
-	// and moves nobody. The limits come from the sheet (GetTurnOptions,
+	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
+	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
 	// (SetCombatantCover).
@@ -531,7 +533,8 @@ type CombatServiceClient interface {
 	//     their character.
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
-	//     on the map (NOT_PLACED).
+	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
+	//     creature (STAND_UP_FIRST, with or without a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -541,8 +544,9 @@ type CombatServiceClient interface {
 	// It adds to the combatant's movement used this turn (`movement_used_dft`, the
 	// same field MoveCombatant uses, kept in tenths of a foot) and never passes the
 	// movement the turn has: its speed (the better of walking and flying), twice
-	// after the Dash action. The server does not judge the path or the distance:
-	// the master does. The caller's own combatant on its turn, for a player (and for
+	// after the Dash action. A creature that crawls (Prone and not flying) pays twice
+	// the distance, the master's spend too. The server does not judge the path or the
+	// distance: the master does. The caller's own combatant on its turn, for a player (and for
 	// the creatures of their character); any combatant for the master, who is
 	// held to the same limit. It is the combatant's movement in the combat log
 	// ("gastou 6,0 m de movimento") when it is the combatant's turn, and the
@@ -561,7 +565,7 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
-	//     for its answer (OPPORTUNITY_PENDING); the distance is more than the
+	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
 	//     movement left (TOO_FAR, with missing_ft and missing_dft).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
@@ -2792,7 +2796,9 @@ type CombatServiceHandler interface {
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
 	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
-	// and moves nobody. The limits come from the sheet (GetTurnOptions,
+	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
+	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
 	// (SetCombatantCover).
@@ -2826,7 +2832,8 @@ type CombatServiceHandler interface {
 	//     their character.
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
-	//     on the map (NOT_PLACED).
+	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
+	//     creature (STAND_UP_FIRST, with or without a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -2836,8 +2843,9 @@ type CombatServiceHandler interface {
 	// It adds to the combatant's movement used this turn (`movement_used_dft`, the
 	// same field MoveCombatant uses, kept in tenths of a foot) and never passes the
 	// movement the turn has: its speed (the better of walking and flying), twice
-	// after the Dash action. The server does not judge the path or the distance:
-	// the master does. The caller's own combatant on its turn, for a player (and for
+	// after the Dash action. A creature that crawls (Prone and not flying) pays twice
+	// the distance, the master's spend too. The server does not judge the path or the
+	// distance: the master does. The caller's own combatant on its turn, for a player (and for
 	// the creatures of their character); any combatant for the master, who is
 	// held to the same limit. It is the combatant's movement in the combat log
 	// ("gastou 6,0 m de movimento") when it is the combatant's turn, and the
@@ -2856,7 +2864,7 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
-	//     for its answer (OPPORTUNITY_PENDING); the distance is more than the
+	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
 	//     movement left (TOO_FAR, with missing_ft and missing_dft).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being

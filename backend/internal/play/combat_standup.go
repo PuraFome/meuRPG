@@ -48,6 +48,14 @@ func init() {
 // isProne says whether the combatant carries the Prone condition.
 func isProne(c playdb.Combatant) bool { return slices.Contains(c.Conditions, condProne) }
 
+// standUpRefusal is the refusal of a jump by a creature that must stand up first (moving.Body.MustStandUpFirst), or nil.
+func standUpRefusal(c playdb.Combatant, v combatViewer) error {
+	if !v.mustStandUpFirst(c) {
+		return nil
+	}
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST, "the combatant is prone: it stands up first")
+}
+
 // standUpCall is what StandUp reads from its request, checked.
 type standUpCall struct {
 	m           authz.Membership

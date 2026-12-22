@@ -236,7 +236,10 @@ func (s *Service) mustBeFreeToMove(ctx context.Context, c *combatTx, v combatVie
 func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, target playdb.Combatant, ft int32, run *spendRun) (any, error) {
 	// Never more than the movement the turn has (speed, Dash): the same limit a
 	// move on a map has, for the master too. The path is not judged.
-	cost := int(ft) * 10
+	body := bodyOf(target)
+	distance := int(ft) * 10
+	// No square prices the crawl here: a crawling creature pays two feet for each foot travelled.
+	cost := distance * body.CrawlFactor()
 	if left := movementLeftAtDFt(target, grid.SurfaceFloor); cost > left { // no map: the floor's speed
 		return nil, tooFar(cost - left)
 	}
@@ -256,10 +259,14 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, target play
 	// A combatant_moved event, so the log, the undo and the combat's history
 	// treat the spent movement as the move it is: how far it went and what it
 	// had walked before, which the undo puts back. There is no square.
-	return actionEvent{
+	made := actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OnTurn: run.onTurn, From: moveStateOf(target),
-		CostFt: ft, CostDFt: clamp32(cost, 0, math.MaxInt32), DistanceFt: ft, DistanceDFt: clamp32(cost, 0, math.MaxInt32),
-	}, nil
+		CostFt: clamp32(cost/10, 0, math.MaxInt32), CostDFt: clamp32(cost, 0, math.MaxInt32), DistanceFt: ft, DistanceDFt: clamp32(distance, 0, math.MaxInt32),
+	}
+	if cost != distance { // written when the movement spent is not the distance
+		made.SpentDFt, made.Crawling = clamp32(cost, 0, math.MaxInt32), body.Crawls()
+	}
+	return made, nil
 }
 
 // maxSpendFt is the most a call spends: 600 ft, twice the largest speed a

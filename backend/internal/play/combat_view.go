@@ -139,6 +139,11 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
 }
 
+// mustStandUpFirst says the caller may not make the creature jump until it stands up (moving.Body.MustStandUpFirst).
+func (v combatViewer) mustStandUpFirst(c playdb.Combatant) bool {
+	return bodyOf(c).MustStandUpFirst(v.master)
+}
+
 // encounterData is a combat as stored: the row and its combatants in turn
 // order. The filter for a viewer is view.
 type encounterData struct {
@@ -696,6 +701,7 @@ func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surfa
 	out.Disengaged = c.Disengaged
 	out.StandUpCostDft = clamp32(standUpCostDFt(c, standing), 0, math.MaxInt32)
 	out.MountMoveUsed = c.MountMoveUsed
+	out.Crawling = bodyOf(c).Crawls()
 }
 
 // markKeyOf is the cover the master marked, as an event keeps it ("" for none).

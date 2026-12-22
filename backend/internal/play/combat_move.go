@@ -620,6 +620,11 @@ func (a *moveAttempt) mustGoSomewhere() error {
 // do not see, without saying what it was (D1): the answer only says it was cut
 // short.
 func (s *Service) planPlayerMove(ctx context.Context, a *moveAttempt) error {
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
+		if err := standUpRefusal(a.target, a.v); err != nil {
+			return err
+		}
+	}
 	known, err := a.c.sight.knownTerrain(ctx, a.c.tx, a.v) // the mover's is cached by sightForWrite; any other is read in this transaction
 	if err != nil {
 		return err
@@ -1042,6 +1047,11 @@ func (s *Service) GetMoveOptions(
 	who, sight, readied, err := s.moverToPlan(ctx, m, d, v, sight, combID)
 	if err != nil {
 		return nil, err
+	}
+	if req.Msg.GetJump() == playv1.JumpKind_JUMP_KIND_LONG {
+		if err := standUpRefusal(who, v); err != nil {
+			return nil, err
+		}
 	}
 	if isTheatre(d.enc) {
 		// Without a map there is nowhere to go: a valid, empty answer, with what
