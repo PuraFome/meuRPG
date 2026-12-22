@@ -2928,10 +2928,18 @@ type GroupCheckMemberView struct {
 	Roll *CheckRoll `protobuf:"bytes,4,opt,name=roll,proto3" json:"roll,omitempty"`
 	// Whether the roll passed the DC. Only the master, and the character's own player
 	// when the master shows the DC.
-	PassedKnown   bool `protobuf:"varint,5,opt,name=passed_known,json=passedKnown,proto3" json:"passed_known,omitempty"`
-	Passed        bool `protobuf:"varint,6,opt,name=passed,proto3" json:"passed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PassedKnown bool `protobuf:"varint,5,opt,name=passed_known,json=passedKnown,proto3" json:"passed_known,omitempty"`
+	Passed      bool `protobuf:"varint,6,opt,name=passed,proto3" json:"passed,omitempty"`
+	// The member will fail this saving throw with no die (SRD 5.1: a creature that is Unconscious, Paralyzed, Petrified
+	// or Stunned fails Strength and Dexterity saving throws, and a player's character at 0 hit points is Unconscious).
+	// Set for the master alone, while the member has not answered, from the mode the roll uses: it follows the
+	// conditions as they are when the check is read.
+	AutoFail bool `protobuf:"varint,7,opt,name=auto_fail,json=autoFail,proto3" json:"auto_fail,omitempty"`
+	// Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. Empty
+	// otherwise.
+	AutoFailReasonPt string `protobuf:"bytes,8,opt,name=auto_fail_reason_pt,json=autoFailReasonPt,proto3" json:"auto_fail_reason_pt,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GroupCheckMemberView) Reset() {
@@ -3004,6 +3012,20 @@ func (x *GroupCheckMemberView) GetPassed() bool {
 		return x.Passed
 	}
 	return false
+}
+
+func (x *GroupCheckMemberView) GetAutoFail() bool {
+	if x != nil {
+		return x.AutoFail
+	}
+	return false
+}
+
+func (x *GroupCheckMemberView) GetAutoFailReasonPt() string {
+	if x != nil {
+		return x.AutoFailReasonPt
+	}
+	return ""
 }
 
 // GroupCheckView is a group check as the caller reads it.
@@ -3421,14 +3443,16 @@ const file_meurpg_play_v1_contest_types_proto_rawDesc = "" +
 	"\tsuggested\x18\x03 \x01(\bR\tsuggested\x12@\n" +
 	"\x06reason\x18\x04 \x01(\x0e2(.meurpg.play.v1.SurpriseSuggestionReasonR\x06reason\x122\n" +
 	"\x06hiders\x18\x05 \x03(\v2\x1a.meurpg.play.v1.HiderTotalR\x06hiders\x12\x1c\n" +
-	"\tsurprised\x18\x06 \x01(\bR\tsurprised\"\xd3\x01\n" +
+	"\tsurprised\x18\x06 \x01(\bR\tsurprised\"\x9f\x02\n" +
 	"\x14GroupCheckMemberView\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\banswered\x18\x03 \x01(\bR\banswered\x12-\n" +
 	"\x04roll\x18\x04 \x01(\v2\x19.meurpg.play.v1.CheckRollR\x04roll\x12!\n" +
 	"\fpassed_known\x18\x05 \x01(\bR\vpassedKnown\x12\x16\n" +
-	"\x06passed\x18\x06 \x01(\bR\x06passed\"\xc0\x04\n" +
+	"\x06passed\x18\x06 \x01(\bR\x06passed\x12\x1b\n" +
+	"\tauto_fail\x18\a \x01(\bR\bautoFail\x12-\n" +
+	"\x13auto_fail_reason_pt\x18\b \x01(\tR\x10autoFailReasonPt\"\xc0\x04\n" +
 	"\x0eGroupCheckView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tskill_key\x18\x02 \x01(\tR\bskillKey\x12\"\n" +

@@ -554,6 +554,14 @@ message GroupCheckMemberView {
   // when the master shows the DC.
   bool passed_known = 5;
   bool passed = 6;
+  // The member will fail this saving throw with no die (SRD 5.1: a creature that is Unconscious, Paralyzed, Petrified
+  // or Stunned fails Strength and Dexterity saving throws, and a player's character at 0 hit points is Unconscious).
+  // Set for the master alone, while the member has not answered, from the mode the roll uses: it follows the
+  // conditions as they are when the check is read.
+  bool auto_fail = 7;
+  // Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. Empty
+  // otherwise.
+  string auto_fail_reason_pt = 8;
 }
 
 // GroupCheckView is a group check as the caller reads it.

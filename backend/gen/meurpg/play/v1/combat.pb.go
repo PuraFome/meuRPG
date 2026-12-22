@@ -12939,13 +12939,14 @@ type PendingDamage struct {
 	EffectSourceNamePt string `protobuf:"bytes,100,opt,name=effect_source_name_pt,json=effectSourceNamePt,proto3" json:"effect_source_name_pt,omitempty"`
 	// Where this damage kills the target outright (SRD 5.1: the damage left after
 	// reaching 0 hit points, or all of it at 0, equals or passes the hit point
-	// maximum). Set on every ROLLED damage whose target is a player's character,
-	// for the master ALONE, in every message that carries a pending damage (the
-	// encounter's list, the reply to a roll, the player's own roll included, and
-	// the answer of an apply): the target's player and every other player get it
-	// unset. A damage applied that kills outright leaves the character at 0 with
-	// three death save failures and no successes, to be confirmed by
-	// ConfirmDeath.
+	// maximum). Set while the status is ROLLED and the target is a player's
+	// character, for the master ALONE: the target's player and every other player
+	// get it unset. It is carried by GetTurnOptionsResponse.pending_damages and by
+	// every answer that carries a PendingDamage, the answer to a player's own roll
+	// included. A trap damage in a combat carries the same mark in
+	// TrapDamage.instant_death. A damage applied that kills outright leaves the
+	// character at 0 with three death save failures and no successes, to be
+	// confirmed by ConfirmDeath.
 	InstantDeath  *InstantDeath `protobuf:"bytes,32,opt,name=instant_death,json=instantDeath,proto3" json:"instant_death,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -13213,14 +13214,17 @@ func (x *PendingDamage) GetInstantDeath() *InstantDeath {
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
-// outright. The amount the master applies decides, the rolled one or the one he
-// typed (ApplyPendingDamage.amount): it kills when it is at least `from_amount`.
+// outright. The amount compared is the one that would land:
+// `amount_after_steps` when it is set, and the number the master types
+// (ApplyPendingDamage.amount) otherwise. It kills when that amount is at least
+// `from_amount`.
 type InstantDeath struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The smallest amount that kills: the temporary hit points plus the current
-	// hit points plus the hit point maximum (a beast form's hit points count
-	// first). What is left over the maximum is
-	// `amount - from_amount + hit_points_max`.
+	// The smallest amount that kills: the temporary hit points, plus the current
+	// hit points (a beast form's added to the druid's), plus the hit point maximum.
+	// The damage left over after reaching 0 is
+	// `amount - (from_amount - hit_points_max)`: the temporary hit points and the
+	// current hit points taken from the amount.
 	FromAmount int32 `protobuf:"varint,1,opt,name=from_amount,json=fromAmount,proto3" json:"from_amount,omitempty"`
 	// The target's hit point maximum, Aid's bonus included.
 	HitPointsMax  int32 `protobuf:"varint,2,opt,name=hit_points_max,json=hitPointsMax,proto3" json:"hit_points_max,omitempty"`
