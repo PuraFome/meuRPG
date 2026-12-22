@@ -32,7 +32,7 @@ func burnToren(t *testing.T, prepare func(a *armed)) (*armed, *playv1.Encounter,
 	t.Helper()
 	a := newCasters(t)
 	e := a.castersFight(t, 1)
-	a.put(t, "Goblin", 12, 10)
+	a.put(t, "Goblin", 12, 9) // out of the cone
 	prepare(a)
 	taken := a.h.roller.taken()
 	res := a.mustCast(t, a.ana, e, "Pensantus", burningHands, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
@@ -169,8 +169,8 @@ func TestZeroHPATrapsAttackOnACharacterAtZeroHasAdvantage(t *testing.T) {
 
 // ---- a weapon rider ----
 
-// openHandOnBrisa is a monk of the Open Hand whose three strikes hit Brisa, at 0 hit points next to
-// him, and the offer of the knock-down.
+// openHandOnBrisa is a monk of the Open Hand whose three strikes hit Brisa, an enemy of his side at 0
+// hit points next to him, and the offer of the knock-down.
 func openHandOnBrisa(t *testing.T, stable bool) (*armed, *playv1.Encounter, string) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
@@ -180,6 +180,8 @@ func openHandOnBrisa(t *testing.T, stable bool) (*armed, *playv1.Encounter, stri
 	})
 	e := a.threeAndAGoblin(t)
 	a.put(t, "Brisa", 3, 4)
+	// A hit on the monk's own side offers no rider.
+	a.execSQL(t, `UPDATE combatants SET side = 'enemy' WHERE id = $1`, a.id(t, "Brisa"))
 	a.correct(t, a.bri, hpIs(0))
 	if stable {
 		a.execSQL(t, `UPDATE combatants SET death_successes = 3 WHERE id = $1`, a.id(t, "Brisa"))
@@ -232,7 +234,7 @@ func TestZeroHPAZonesDexteritySaveFailsWithNoDie(t *testing.T) {
 			e := c.zoneFight(t)
 			c.passTo(t, e, "Pensantus")
 			c.mustMove(t, c.master, "Ogro", 20, 3)
-			c.mustMove(t, c.master, "Brisa", 3, 3)
+			c.mustMove(t, c.master, "Brisa", 14, 7) // out of the web
 			if _, err := c.castAt(t, c.ana, "Pensantus", webKey, 2, at(5, 7)); err != nil {
 				t.Fatalf("CastSpell(Web) error = %v", err)
 			}
