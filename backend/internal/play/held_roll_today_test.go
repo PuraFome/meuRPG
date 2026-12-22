@@ -364,11 +364,11 @@ func TestTheAnswerOfAHeldCheckWritesItsSourcesForWhoAnswers(t *testing.T) {
 		named bool
 	}{{"the player", dalila, false}, {"the master", a.master, true}} {
 		held, err := a.rollSceneTyped(t, dalila, actions[0], newKey(), 14)
-		if err != nil || held.GetInspirationOffer() == nil {
+		if err != nil || held.GetHeldRollOffer() == nil {
 			t.Fatalf("RollSceneCheck() = %v, %v; want the die's question", held, err)
 		}
 		a.h.afterThePlayersChance()
-		res, err := a.answerHeldRoll(t, who.u, held.GetInspirationOffer().GetHoldId(), dieAnswer(false))
+		res, err := a.answerHeldRoll(t, who.u, held.GetHeldRollOffer().GetHoldId(), dieAnswer(false))
 		if err != nil {
 			t.Fatalf("%s answers: %v", who.name, err)
 		}

@@ -49,9 +49,10 @@ func AutoFail(cr combat.Creature, ability string, check, down bool, names map[st
 	if down {
 		master, player = cmp.Or(master, atZero), cmp.Or(player, atZero)
 	}
-	if player == master {
-		player = ""
-	} else if player == "" {
+	switch player {
+	case master:
+		return Failure{Reason: master}
+	case "":
 		return Failure{Reason: master, Hidden: true}
 	}
 	return Failure{Reason: master, Shown: player}
