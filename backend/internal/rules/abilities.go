@@ -431,7 +431,7 @@ func (x *deriver) skillEffect(sk *skillTally, e *Effect) {
 }
 
 // expertise sets the expertise skills, with an Issue for an unknown skill (left
-// out) and for one without proficiency (set all the same).
+// out) and for one without proficiency, which keeps the level it had.
 func (x *deriver) expertise(levels map[string]ProficiencyLevel) {
 	for i, s := range x.b.Expertise {
 		if _, ok := x.c.skills[s]; !ok {
@@ -440,6 +440,7 @@ func (x *deriver) expertise(levels map[string]ProficiencyLevel) {
 		}
 		if levels[s] < ProficiencyFull {
 			x.issue(IssueExpertise, fmt.Sprintf("full.expertise_skill_keys[%d]", i), "Especialização em %s pede proficiência nessa perícia.", x.c.namePT(s))
+			continue
 		}
 		levels[s] = ProficiencyExpertise
 	}

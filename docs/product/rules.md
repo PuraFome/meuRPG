@@ -1364,6 +1364,7 @@ The choices cover the SRD 5.1 sections Fighting Style, Draconic Ancestry and Bre
   A new pick that no list places is refused for a player, however the picks are ordered on the sheet, and the sentence names only that pick.
   For skills, what the preview and the level up offer is what the save accepts: the same set; at a level that adds a class by multiclassing it is the class's row, without the skills the sheet has, and the picks of earlier levels stay where they are.
   For expertise, being on the offered list is necessary and the proficiency decides.
+  A stored expertise pick on a skill without the proficiency adds nothing until the proficiency is back: the skill keeps the level it has, and the sheet keeps its notice.
   A skill the stored sheet had from its background is a new pick when the background changes.
   The master is never refused for a pick no list places: the sheet saves, and the master alone reads the issue about it.
   A stored sheet whose picks do not fit saves, levels up and plays, and its picks count and give what they give.

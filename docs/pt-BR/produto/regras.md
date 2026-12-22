@@ -1364,6 +1364,7 @@ As escolhas cobrem as seções do SRD 5.1 Fighting Style, Draconic Ancestry e Br
   Uma escolha nova que nenhuma lista acomoda é recusada para um jogador, qualquer que seja a ordem das escolhas na ficha, e a frase nomeia só essa escolha.
   Nas perícias, o que a prévia e a subida de nível oferecem é o que o salvamento aceita: o mesmo conjunto; num nível que acrescenta uma classe por multiclasse é a lista da linha da classe, sem as perícias que a ficha já tem, e as escolhas dos níveis anteriores ficam onde estão.
   Nas especializações, estar na lista oferecida é necessário e a proficiência decide.
+  Uma especialização guardada numa perícia sem a proficiência não soma nada até a proficiência voltar: a perícia fica no nível que tem, e a ficha mantém o aviso.
   Uma perícia que a ficha guardada tinha pelo antecedente é uma escolha nova quando o antecedente muda.
   O mestre nunca é recusado por uma escolha que nenhuma lista acomoda: a ficha é salva, e só o mestre lê o aviso sobre isso.
   Uma ficha guardada cujas escolhas não cabem salva, sobe de nível e joga, e as escolhas dela contam e dão o que dão.
