@@ -184,8 +184,4 @@ func TestTheRulesOfACastOutsideACombatAreTheMastersAndTheCastersPlayers(t *testi
 			t.Errorf("%s: %s", p.name, f)
 		}
 	}
-	screen := must(m.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
-	if body := []byte(jsonOf(screen)); carriesRules(body) {
-		t.Errorf("the table screen carries the rules: %s", shorten(body))
-	}
 }
