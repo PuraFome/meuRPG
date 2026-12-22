@@ -663,3 +663,47 @@ func TestZeroHPADrainHealsNothingForADeadCaster(t *testing.T) {
 	a.mustDamage(t, a.master, e, id, inAppDamage)
 	wantStillDead(t, a, "Mago", a.vitals(t, a.pens).GetHitPointsCurrent())
 }
+
+// The undo of a damage whose drain healed a dead caster nothing takes the heal's line with it, and
+// the undo after it takes the action before them.
+func TestZeroHPTheUndoOfADeadCastersDrainTakesItsLine(t *testing.T) {
+	t.Parallel()
+	a := newSrdParty(t)
+	e := a.rangeFight(t, "Mago", map[string][2]int32{"Capitão Goblin": {2, 4}, "Goblin 1": {14, 8}, "Goblin 2": {13, 8}})
+	res := a.takesWith(t, e, "Mago", vampiricTouch, slotOfLevel(3), []string{"Clerigo"})
+	id := res.GetTargets()[0].GetPendingDamageId()
+	a.correct(t, a.pens, hpIs(0))
+	threeFailures(t, a, "Mago")
+	if _, err := a.master.combat.ConfirmDeath(t.Context(), connect.NewRequest(&playv1.ConfirmDeathRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Mago"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("ConfirmDeath() error = %v", err)
+	}
+	a.h.roller.queue(1, 1, 1)
+	a.mustDamage(t, a.master, e, id, inAppDamage)
+	if _, err := a.settle(t, a.master, e, id, true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	economy := func() (used bool) {
+		t.Helper()
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT action_used FROM combatants WHERE id = $1`, a.id(t, "Mago")).Scan(&used); err != nil {
+			t.Fatalf("read the caster's action: %v", err)
+		}
+		return used
+	}
+	before := economy()
+	a.undoLast(t, e)
+	if status, _ := a.pendingOf(t, id); status != pendingRolled {
+		t.Errorf("the damage is %s after the first undo, want %s", status, pendingRolled)
+	}
+	if lines := a.drainLines(t, a.master, e, "Mago", vampiricTouch); len(lines) != 0 {
+		t.Errorf("the log keeps %d lines of the heal, want none", len(lines))
+	}
+	if got := economy(); got != before {
+		t.Errorf("the caster's action used = %v after the undo, want %v", got, before)
+	}
+	a.undoLast(t, e)
+	if status, _ := a.pendingOf(t, id); status != pendingAwaitingRoll {
+		t.Errorf("the damage is %s after the second undo, want %s", status, pendingAwaitingRoll)
+	}
+}
