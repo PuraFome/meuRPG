@@ -1840,6 +1840,7 @@ func (d *damageLog) viewApplied(out *playv1.CombatLogDamage, v combatViewer, tar
 	out.RelentlessEndurance = ap.Relentless
 	if v.master || v.owns(target) {
 		out.Hook = hookProto(ap.Hook, "") // what a drop_to_zero hook gave is the target's player's and the master's
+		out.TempHpAbsorbed = ap.absorbedAtZero()
 	}
 	if !v.hiddenFrom(ap.DeathHidden, target) { // a hit at 0 is a death save failure (RN-24)
 		out.DeathFailuresAdded = ap.FailuresAdded
@@ -1909,6 +1910,7 @@ func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, 
 	d.RelentlessEndurance = ap.Relentless
 	if master || targetsOwn {
 		d.Hook = hookProto(ap.Hook, "")
+		d.TempHpAbsorbed = ap.absorbedAtZero()
 	}
 	if !ap.DeathHidden || targetsOwn { // a hit at 0 is a death save failure, which the table may keep to the owner and the master (RN-24)
 		d.DeathFailuresAdded = ap.FailuresAdded
@@ -1920,6 +1922,14 @@ func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, 
 	if dc := ap.ConcentrationDC; dc > 0 && showDC {
 		d.ConcentrationDc = &dc
 	}
+}
+
+// absorbedAtZero is how much of an applied damage the temporary hit points of a character already at 0 took.
+func (ev actionEvent) absorbedAtZero() int32 {
+	if ev.Before == nil || ev.After == nil || ev.Before.HP > 0 || ev.Before.Shape != nil {
+		return 0
+	}
+	return ev.Before.Temp - ev.After.Temp
 }
 
 // trapEntry is the firing as the viewer gets it: everyone gets the trap (it is

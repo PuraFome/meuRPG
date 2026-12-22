@@ -7103,6 +7103,10 @@ message CombatLogDamage {
   // APPLIED to a player's character with an on_event "drop_to_zero" hook that ran: the damage did not drop the character to 0
   // (the hook healed it). Only the master and the target's own player.
   HookResult hook = 21;
+  // APPLIED to a player's character that was already at 0 hit points: how much of `amount` its temporary hit points took,
+  // before the rest became a death save failure (SRD 5.1). 0 for a character above 0 hit points. Only the master and the
+  // target's own player.
+  int32 temp_hp_absorbed = 22;
 }
 
 // GetCombatHighlightsRequest names the combat.
