@@ -17,6 +17,7 @@ import { armorClassOf, bonusCombatSheet, bonusSheet, cropBonus, masterSetsBonuse
 import { createPrerequisiteFeatsRPC } from './feat-prerequisites-support';
 import { lostPrerequisiteTable, type LostKind, type LostTable } from './lost-prerequisite-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { createSheetRPC, emptyTable, icaroSheetBody, masterSetsAbilityPartsRPC } from './table-sheet-support';
 
 /** The player's sheet: the game numbers first on a phone and a tablet (the combat block before the saves and the
  * skills, the notes last as one row), and the four-column paper sheet from 1200px (docs/design/README.md). */
@@ -1222,4 +1223,63 @@ test('o chip "Falta escolher" do subir de nível e o passo a passo cabem no cart
 test('o chip "Falta escolher" do subir de nível e o passo a passo cabem no cartão no tema claro, no tablet', { tag: ['@a11y', '@MR-025', '@MR-040'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   await scanLevelUpFeatChip(browser, 'light', 768);
+});
+
+/** "Habilidade acima de 20" on the sheet (#1240): the owner who can edit, an item score on the sheet, an item alone and a locked sheet. */
+async function scanScoreAbove20(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(width) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(width) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  const wayOut = 'O valor que um item dá vai em “Valor com item”, no editor.';
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    campaignId = (await emptyTable(m, p, `Acessibilidade acima de 20 ${Date.now()}`)).campaignId;
+    const characterId = await createSheetRPC(p, campaignId, icaroSheetBody('class:fighter'));
+    const route = `/campaigns/${campaignId}/characters/${characterId}`;
+    const notice = p.getByRole('note', { name: 'Pendências de regra' });
+    const sixMore = { strength: 6 };
+
+    await masterSetsAbilityPartsRPC(m, campaignId, characterId, { extraAbilityBonuses: sixMore });
+    await open(p, route);
+    await expect(notice).toContainText('Habilidade acima de 20.');
+    await expect(notice).toContainText(wayOut);
+    await expectScreenPasses(p, `Ficha acima de 20, quem pode editar ${where}`);
+
+    await masterSetsAbilityPartsRPC(m, campaignId, characterId, { extraAbilityBonuses: sixMore, itemAbilityScores: { strength: 23 } });
+    await open(p, route);
+    await expect(notice).toContainText('Habilidade acima de 20.');
+    await expect(notice).not.toContainText(wayOut);
+    await expectScreenPasses(p, `Ficha acima de 20, com valor de item ${where}`);
+
+    await masterSetsAbilityPartsRPC(m, campaignId, characterId, { itemAbilityScores: { strength: 21 } });
+    await open(p, route);
+    await expect(p.locator('app-ability-medallions')).toContainText('21');
+    await expect(notice).toHaveCount(0);
+    await expectScreenPasses(p, `Ficha com 21 só pelo item, sem aviso ${where}`);
+
+    await masterSetsAbilityPartsRPC(m, campaignId, characterId, { extraAbilityBonuses: sixMore });
+    await startSessionRPC(m, campaignId);
+    await open(p, route);
+    await expect(notice).toContainText('Habilidade acima de 20.');
+    await expect(notice).not.toContainText(wayOut);
+    await expectScreenPasses(p, `Ficha travada acima de 20, só a primeira frase ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all([master.close(), player.close()]);
+  }
+}
+
+test('o aviso de habilidade acima de 20 passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-004'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await scanScoreAbove20(browser, 'light', 1280);
+});
+
+test('o aviso de habilidade acima de 20 passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-004'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await scanScoreAbove20(browser, 'dark', 390);
 });

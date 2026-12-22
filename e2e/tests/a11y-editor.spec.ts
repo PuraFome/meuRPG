@@ -24,6 +24,7 @@ import {
   emptyTable,
   icaroSheetBody,
   lockAndMilestone,
+  masterSetsAbilityPartsRPC,
 } from './table-sheet-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 
@@ -1284,4 +1285,51 @@ test('as opções de uma característica são linhas fechadas, uma aberta por ve
 test('as opções de uma característica são linhas fechadas, uma aberta por vez, com irmãs em "Outras opções", no tema escuro, no tablet', { tag: ['@a11y', '@MR-025', '@RN-23'] }, async ({ browser }) => {
   test.setTimeout(300_000);
   await scanOptionRows(browser, 'dark', 768);
+});
+
+/** The editor's "Habilidades" step of a sheet saved before the item had its own place: "Bônus manuais" and "Valor com item" (#1120). */
+async function scanItemScores(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(width) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(width) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const { campaignId } = await emptyTable(m, p, `Acessibilidade valor com item ${Date.now()}`);
+    const characterId = await createSheetRPC(p, campaignId, icaroSheetBody('class:fighter'));
+    await masterSetsAbilityPartsRPC(m, campaignId, characterId, { extraAbilityBonuses: { strength: 6 } });
+    await open(m, `/campaigns/${campaignId}/characters/${characterId}/edit`);
+    await m.getByRole('tab', { name: 'Habilidades' }).click();
+    const bonuses = m.locator('details.bonuses').filter({ hasText: 'Bônus manuais' });
+    const items = m.locator('details.bonuses').filter({ has: m.locator('.bonuses__title', { hasText: 'Valor com item' }) });
+    await expect(bonuses.locator('.bonuses__state')).toHaveText('Em uso: Força +6.');
+    await expect(items.locator('.bonuses__state')).toHaveText('Nenhum em uso.');
+    await expectScreenPasses(m, `Habilidades, os dois lugares fechados ${where}`);
+    await bonuses.locator('summary').click();
+    await expect(bonuses.locator('.bonuses__note')).toBeVisible();
+    await expectScreenPasses(m, `Habilidades, "Bônus manuais" aberto com a linha calma ${where}`);
+    await items.locator('summary').click();
+    await m.getByLabel('Força (valor com item)').fill('19');
+    await expect(items.locator('.bonuses__state')).toHaveText('Em uso: Força 19.');
+    await expect(bonuses.locator('.bonuses__note')).toBeHidden();
+    await expectScreenPasses(m, `Habilidades, os dois lugares abertos com o valor do item ${where}`);
+    await m.getByLabel('Força (valor com item)').fill('31');
+    await items.locator('summary').click();
+    await m.getByRole('button', { name: 'Salvar ficha' }).click();
+    await expect(items.getByText('De 1 a 30.')).toBeVisible();
+    await expectScreenPasses(m, `Habilidades, o valor do item fora do intervalo ${where}`);
+  } finally {
+    await Promise.all([master.close(), player.close()]);
+  }
+}
+
+test('o editor com "Valor com item" passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-004'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await scanItemScores(browser, 'light', 1280);
+});
+
+test('o editor com "Valor com item" passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-004'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await scanItemScores(browser, 'dark', 390);
 });
