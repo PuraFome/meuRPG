@@ -55,15 +55,22 @@ func recordReaction(ctx context.Context, c *combatTx, id, kind string) error {
 	return nil
 }
 
+// withinReaction says whether the two are within the 60 feet of the reactions (18 m), and how far they are: no distance in
+// a theatre, or for a combatant with no square, and both are in range.
+func withinReaction(enc playdb.Encounter, reactor, actor playdb.Combatant) (dist int32, ok bool) {
+	if isTheatre(enc) {
+		return 0, true
+	}
+	dist, _ = distanceFt(reactor, actor)
+	return dist, dist <= reaction.RangeFt
+}
+
 // reactorSees says whether a reactor sees the combatant that triggered a window and
 // is within the 60 feet of the reactions (18 m), as combat_sight.go answers it.
 func (s *Service) reactorSees(ctx context.Context, c *combatTx, cs []playdb.Combatant, reactor, actor playdb.Combatant) (dist int32, ok bool, err error) {
-	if !isTheatre(c.enc) {
-		d, placedBoth := distanceFt(reactor, actor)
-		if placedBoth && d > reaction.RangeFt {
-			return 0, false, nil
-		}
-		dist = d
+	dist, ok = withinReaction(c.enc, reactor, actor)
+	if !ok {
+		return 0, false, nil
 	}
 	if ok, err = s.sees(ctx, c, reactor, actor); !ok && (err != nil || c.sight == nil) {
 		dist = 0 // only a fog map's "not seen" keeps the distance

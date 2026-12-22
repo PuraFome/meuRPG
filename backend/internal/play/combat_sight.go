@@ -19,6 +19,7 @@ type eyes struct {
 	zones   []*zone
 	theatre bool
 	fog     *fogSight
+	all     []playdb.Combatant // the combatants as read with the eyes, for the mount of a rider
 }
 
 // eyesOf reads the eyes of a change, once for all the pairs it asks about.
@@ -37,6 +38,9 @@ func readEyes(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, fog 
 	if e.hiding, err = q.ListHiding(ctx, enc.ID); err != nil {
 		return e, fmt.Errorf("list the hides: %w", err)
 	}
+	if e.all, err = q.ListCombatants(ctx, enc.ID); err != nil {
+		return e, fmt.Errorf("list the combatants: %w", err)
+	}
 	states, err := q.ListCombatantStates(ctx, enc.ID)
 	if e.states = statesOf(states); err == nil {
 		e.zones, err = readZonesOf(ctx, q, enc.ID)
@@ -44,11 +48,27 @@ func readEyes(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, fog 
 	return e, err
 }
 
+// knows is the half of perceives that is RN-10's and no sense of the observer: a player never learns of an NPC the master
+// hides, or whose square the player does not see on the fog.
+func (e eyes) knows(obs, subj playdb.Combatant) bool {
+	if obs.Kind != kindPlayer || subj.Kind != kindNPC {
+		return true
+	}
+	return !subj.Hidden && (e.fog == nil || obs.UserID == nil || e.fog.seesNPC(*obs.UserID, subj))
+}
+
+// inAir says the subject is in the air: a pair is when its mount is, whatever the speeds of its rider.
+func (e eyes) inAir(subj playdb.Combatant) bool {
+	if mount := ridingOn(e.all, subj); mount != nil {
+		subj = *mount
+	}
+	return flies(subj)
+}
+
 // perceives says whether the observer, with the senses of its sheet, sees the subject now, each on the square it carries. No
 // sense passes the master's hidden mark against a player, whose player must also see the token (RN-10).
 func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
-	player := obs.Kind == kindPlayer
-	if player && subj.Kind == kindNPC && (subj.Hidden || (e.fog != nil && obs.UserID != nil && !e.fog.seesNPC(*obs.UserID, subj))) {
+	if !e.knows(obs, subj) {
 		return false
 	}
 	look := sight.Look{
@@ -58,7 +78,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 		Invisible: slices.Contains(subj.Conditions, "condition:invisible"),
 		Outlined:  hasEffect(e.states, subj.ID, "spell:faerie-fire"),
 		Unnoticed: slices.ContainsFunc(e.hiding, func(h playdb.CombatHiding) bool { return h.HiderID == subj.ID && h.ObserverID == obs.ID && !h.Noticed }),
-		Airborne:  flies(subj),
+		Airborne:  e.inAir(subj),
 	}
 	var onMap func(vision.Senses) bool
 	if placed(obs) && placed(subj) {
