@@ -1,0 +1,280 @@
+package play
+
+import (
+	"slices"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// A creature that is Unconscious, Paralyzed, Petrified or Stunned fails Strength and Dexterity saving
+// throws, and a character at 0 hit points is Unconscious (SRD 5.1): on a scene roll and a group
+// check the save fails with no die. A test whose comment says "guard" fixes a rule that the others
+// must not change.
+
+const paralyzedC = "condition:paralyzed"
+
+// helpless is how Toren comes to fail his Strength and Dexterity saves, and what each reads as the
+// reason.
+type helpless struct {
+	prepare        func(t *testing.T, a *armed)
+	master, player string
+}
+
+func paralyzedByRow(t *testing.T, a *armed, visible bool) {
+	t.Helper()
+	a.execSQL(t, `INSERT INTO character_effects (campaign_id, character_id, group_id, source_key, source_kind, condition_keys, duration_kind, player_visible)
+		VALUES ($1, $2, gen_random_uuid(), 'effect:zero-hp', 'master', ARRAY['condition:paralyzed'], 'until_dismissed', $3)`, a.campaignID, a.toren.GetId(), visible)
+}
+
+func inAFight(t *testing.T, a *armed) *playv1.Encounter {
+	t.Helper()
+	return a.threeAndAGoblin(t)
+}
+
+func helplessWays() map[string]helpless {
+	return map[string]helpless{
+		"paralyzed in a fight": {func(t *testing.T, a *armed) {
+			t.Helper()
+			a.setConditions(t, inAFight(t, a), "Toren", paralyzedC)
+		}, "Paralisado", "Paralisado"},
+		"paralyzed outside": {func(t *testing.T, a *armed) {
+			t.Helper()
+			paralyzedByRow(t, a, true)
+		}, "Paralisado", "Paralisado"},
+		"paralyzed by a hidden effect": {func(t *testing.T, a *armed) {
+			t.Helper()
+			paralyzedByRow(t, a, false)
+		}, "Paralisado", "Outra fonte"},
+		"at 0 in a fight": {func(t *testing.T, a *armed) {
+			t.Helper()
+			inAFight(t, a)
+			a.correct(t, a.toren, hpIs(0))
+		}, "0 PV", "0 PV"},
+		"at 0 outside": {func(t *testing.T, a *armed) {
+			t.Helper()
+			a.correct(t, a.toren, hpIs(0))
+		}, "0 PV", "0 PV"},
+	}
+}
+
+// ---- scenes ----
+
+// saveScene opens a scene with a Dexterity save of DC 1, a Wisdom save and Perception, and returns
+// the action IDs.
+func saveScene(t *testing.T, a *armed) []string {
+	t.Helper()
+	point, actions := a.h.newScene(a.mapID, "A ponte", true, 1,
+		sceneSpec{"save:dex", new(int32(1))}, sceneSpec{"save:wis", new(int32(10))}, sceneSpec{"skill:perception", new(int32(10))})
+	a.openScene(t, point)
+	return actions
+}
+
+func actionView(t *testing.T, a *armed, u *user, id string) *playv1.SceneActionView {
+	t.Helper()
+	res, err := u.play.GetOpenScene(t.Context(), connect.NewRequest(&playv1.GetOpenSceneRequest{CampaignId: a.campaignID}))
+	if err != nil {
+		t.Fatalf("GetOpenScene() error = %v", err)
+	}
+	for _, v := range res.Msg.GetScene().GetActions() {
+		if v.GetId() == id {
+			return v
+		}
+	}
+	t.Fatalf("no action %s", id)
+	return nil
+}
+
+// sceneRollAny rolls an action in the app or with a typed d20.
+func sceneRollAny(a *armed, u *user, action string, typed bool) (*playv1.RollSceneCheckResponse, error) {
+	req := &playv1.RollSceneCheckRequest{Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true}}
+	if typed {
+		req.Roll = &playv1.RollSceneCheckRequest_D20Face{D20Face: 20}
+	}
+	return sceneRollWith(a, u, a.campaignID, action, newKey(), req)
+}
+
+// wantAutoFailedRoll checks a scene roll that failed with no die, and that no die was drawn.
+func wantAutoFailedRoll(t *testing.T, a *armed, taken int, res *playv1.RollSceneCheckResponse, err error, reason string) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("RollSceneCheck() error = %v", err)
+	}
+	r := res.GetRoll()
+	if !r.GetAutoFailed() || r.GetRoll() != nil || r.Passed == nil || r.GetPassed() || r.GetAutoFailReasonPt() != reason {
+		t.Errorf("the roll = %v, want failed with no die, reason %q", r, reason)
+	}
+	if got := a.h.roller.taken(); got != taken {
+		t.Errorf("dice drawn = %d, want none", got-taken)
+	}
+}
+
+func TestZeroHPASceneSaveFailsWithNoDie(t *testing.T) {
+	t.Parallel()
+	for name, way := range helplessWays() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			way.prepare(t, a)
+			actions := saveScene(t, a)
+			if v := actionView(t, a, a.caio, actions[0]); !v.GetAutoFail() || v.GetAutoFailReasonPt() != way.player {
+				t.Errorf("the player's preview = %v, want an automatic failure for %q", v, way.player)
+			}
+			if v := actionView(t, a, a.caio, actions[1]); v.GetAutoFail() {
+				t.Errorf("the Wisdom save preview = %v, want a die", v)
+			}
+			taken := a.h.roller.taken()
+			res, err := sceneRollAny(a, a.caio, actions[0], false)
+			wantAutoFailedRoll(t, a, taken, res, err, way.player)
+			if got := actionView(t, a, a.caio, actions[0]).GetAttemptsLeft(); got != 0 {
+				t.Errorf("attempts left = %d, want 0: the failure uses one", got)
+			}
+		})
+	}
+}
+
+// An automatic failure takes either form of roll, whatever the table's dice rule.
+func TestZeroHPASceneSaveWithNoDieTakesEitherForm(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		mode  campaignsv1.DiceMode
+		typed bool
+	}{
+		"in the app under physical dice": {campaignsv1.DiceMode_DICE_MODE_PHYSICAL, false},
+		"typed under app dice":           {campaignsv1.DiceMode_DICE_MODE_APP, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			a.correct(t, a.toren, hpIs(0))
+			actions := saveScene(t, a)
+			a.forceDice(t, c.mode)
+			taken := a.h.roller.taken()
+			res, err := sceneRollAny(a, a.caio, actions[0], c.typed)
+			wantAutoFailedRoll(t, a, taken, res, err, "0 PV")
+		})
+	}
+}
+
+// Spending the Inspiration on a save that fails with no die is refused, and it is kept.
+func TestZeroHPInspirationIsNotSpentOnASaveWithNoDie(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	a.correct(t, a.toren, hpIs(0))
+	actions := saveScene(t, a)
+	if _, err := a.master.favor.GrantFavor(t.Context(), connect.NewRequest(&playv1.GrantFavorRequest{CampaignId: a.campaignID, CharacterId: a.toren.GetId(), IdempotencyKey: newKey()})); err != nil {
+		t.Fatalf("GrantFavor() error = %v", err)
+	}
+	_, err := sceneRollWith(a, a.caio, a.campaignID, actions[0], newKey(), &playv1.RollSceneCheckRequest{
+		SpendFavor: true, Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true},
+	})
+	if err == nil {
+		t.Error("spend_favor on an automatic failure succeeded, want a refusal")
+	}
+	res, err := a.caio.favor.GetFavor(t.Context(), connect.NewRequest(&playv1.GetFavorRequest{CampaignId: a.campaignID}))
+	if err != nil {
+		t.Fatalf("GetFavor() error = %v", err)
+	}
+	if !slices.ContainsFunc(res.Msg.GetHolders(), func(h *playv1.FavorHolder) bool { return h.GetCharacterId() == a.toren.GetId() }) {
+		t.Error("Toren lost his Inspiration")
+	}
+}
+
+// Guard: what is no Strength or Dexterity save draws a die, and so does a creature that is fine.
+func TestZeroHPGuardOtherRollsDrawADie(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		down   bool
+		action int
+	}{"Wisdom save at 0": {true, 1}, "Perception at 0": {true, 2}, "Dexterity save standing": {false, 0}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			if c.down {
+				a.correct(t, a.toren, hpIs(0))
+			}
+			actions := saveScene(t, a)
+			taken := a.h.roller.taken()
+			res, err := sceneRollAny(a, a.caio, actions[c.action], false)
+			if err != nil || res.GetRoll().GetAutoFailed() || a.h.roller.taken() == taken {
+				t.Errorf("the roll = %v, %v; want one die drawn", res.GetRoll(), err)
+			}
+		})
+	}
+}
+
+// ---- group checks ----
+
+// strengthGroup asks the party a Strength save of DC 10.
+func strengthGroup(t *testing.T, a *armed) *playv1.GroupCheckView {
+	t.Helper()
+	return a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey, r.Dc, r.ShowDc = "save:str", 10, true })
+}
+
+// finishGroup has the other two roll, one failing and one passing, and checks that the group fails:
+// Toren's save counts as a failure.
+func finishGroup(t *testing.T, a *armed, id string) {
+	t.Helper()
+	a.mustRollGroup(t, a.ana, id, 1)
+	a.mustRollGroup(t, a.bia, id, 20)
+	all := a.groupView(t, a.master)
+	if all.GetPassedCount() != 1 || all.GetGroupPassed() {
+		t.Errorf("the group = %d passed, verdict %v; want 1 and failed", all.GetPassedCount(), all.GetGroupPassed())
+	}
+}
+
+func wantAutoFailedMember(t *testing.T, who string, v *playv1.GroupCheckView, characterID, reason string) {
+	t.Helper()
+	m := memberOf(v, characterID)
+	r := m.GetRoll()
+	if !r.GetAutoFailed() || len(r.GetFaces()) != 0 || r.GetAutoFailReasonPt() != reason || m.GetPassed() {
+		t.Errorf("%s reads %v, want failed with no die, reason %q", who, m, reason)
+	}
+}
+
+func TestZeroHPAGroupSaveFailsWithNoDie(t *testing.T) {
+	t.Parallel()
+	for name, way := range helplessWays() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			way.prepare(t, a)
+			asked := strengthGroup(t, a)
+			if o := a.groupView(t, a.caio).GetYourOption(); !o.GetAutoFail() || o.GetAutoFailReasonPt() != way.player {
+				t.Errorf("the player's option = %v, want an automatic failure for %q", o, way.player)
+			}
+			taken := a.h.roller.taken()
+			res, err := a.rollGroupWith(t, a.caio, asked.GetId(), rollIn())
+			if err != nil {
+				t.Fatalf("RollGroupCheck() error = %v", err)
+			}
+			if a.h.roller.taken() != taken {
+				t.Error("a die was drawn")
+			}
+			wantAutoFailedMember(t, "the player", res.GetGroupCheck(), a.toren.GetId(), way.player)
+			wantAutoFailedMember(t, "the master", a.groupView(t, a.master), a.toren.GetId(), way.master)
+			finishGroup(t, a, asked.GetId())
+		})
+	}
+}
+
+// The master's roll for a player fails with no die too.
+func TestZeroHPTheMastersGroupRollFailsWithNoDie(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	a.correct(t, a.toren, hpIs(0))
+	asked := strengthGroup(t, a)
+	taken := a.h.roller.taken()
+	if _, err := a.master.contests.RollForPlayer(t.Context(), connect.NewRequest(&playv1.RollForPlayerRequest{
+		CampaignId: a.campaignID, IdempotencyKey: newKey(), GroupCheckId: asked.GetId(), CharacterId: a.toren.GetId(), Roll: rollIn(),
+	})); err != nil {
+		t.Fatalf("RollForPlayer() error = %v", err)
+	}
+	if a.h.roller.taken() != taken {
+		t.Error("a die was drawn")
+	}
+	wantAutoFailedMember(t, "the master", a.groupView(t, a.master), a.toren.GetId(), "0 PV")
+}
