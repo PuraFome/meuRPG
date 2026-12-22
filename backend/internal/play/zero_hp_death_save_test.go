@@ -288,7 +288,7 @@ func heldDeathSaveAcross(t *testing.T, from, to int32, dice ...int) *playv1.Deat
 	if res.GetHeldRollOffer().GetDie() == nil {
 		t.Fatalf("RollDeathSave() = %v, want the die's question", res)
 	}
-	if _, err := a.setExhaustion(t, e, "Toren", to, 0, false); err != nil {
+	if _, err := a.setExhaustion(t, e, "Toren", to, from, false); err != nil {
 		t.Fatalf("SetExhaustion(%d) error = %v", to, err)
 	}
 	a.h.roller.queue(3)

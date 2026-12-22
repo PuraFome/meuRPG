@@ -279,7 +279,7 @@ func TestZeroHPAKeptSaveOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
 	a, e := resistFight(t, "Draco")
 	a.put(t, "Draco", 8, 4)
 	a.put(t, "Toren", 8, 5)
-	a.h.roller.queue(1, 20)
+	a.h.roller.queue(20, 1) // Toren's save is rolled before the dragon's
 	if _, err := a.holdAt(t, "Draco", "Toren"); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
@@ -381,7 +381,7 @@ func TestZeroHPAKeptPairOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
 	a.put(t, "Draco", 8, 4)
 	a.put(t, "Toren", 8, 5)
 	a.dodge(t, e, "Toren")
-	a.h.roller.queue(1, 3, 17)
+	a.h.roller.queue(3, 17, 1) // Toren's save is rolled before the dragon's
 	if _, err := a.holdAt(t, "Draco", "Toren"); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
