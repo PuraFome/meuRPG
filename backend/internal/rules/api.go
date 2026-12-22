@@ -713,8 +713,8 @@ type Derived struct {
 	// HitDieMinimum is the least hit points a hit die spent on a short rest gives back (the hitdie.minimum
 	// modifier), 0 when nothing sets one.
 	HitDieMinimum int
-	// CarryCapacityLb is the carrying capacity in pounds: 15 times the Strength score, then the
-	// carry.capacity modifiers, 0 to MaxCarryCapacityLb.
+	// CarryCapacityLb is the carrying capacity in pounds: 15 times the Strength score, times the factor of
+	// the size (rounded down), then the carry.capacity modifiers, 0 to MaxCarryCapacityLb.
 	CarryCapacityLb int
 	// DamageReductions are the flat reductions of weapon damage the features give, one per feature and kind.
 	DamageReductions []DamageReduction `json:",omitempty"`

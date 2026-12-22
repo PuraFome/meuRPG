@@ -157,9 +157,30 @@ func (x *deriver) abilityEffects() {
 			x.issue(IssueScoreAbove20, "full.base_scores."+protoAbility[ab.Ability], "%s passa de %d, o máximo normal de um personagem.", x.c.namePT(string(ab.Ability)), ceiling)
 		}
 	}
-	// The carrying capacity is 15 pounds times the Strength score (SRD 5.1, "Carrying Capacity").
-	x.d.CarryCapacityLb = min(max(x.modifiers(CarryCapacityTarget, 15*x.scores[STR]), 0), MaxCarryCapacityLb)
+	// The carrying capacity is 15 pounds times the Strength score, times the factor of the size (SRD 5.1, "Carrying
+	// Capacity" and "Size and Strength").
+	num, den := carrySizeFactor(x.d.Size)
+	x.d.CarryCapacityLb = min(max(x.modifiers(CarryCapacityTarget, carryPoundsPerStrength*x.scores[STR]*num/den), 0), MaxCarryCapacityLb)
 	x.damageReductions()
+}
+
+// carryPoundsPerStrength is the pounds each point of Strength lets a Small or Medium creature carry.
+const carryPoundsPerStrength = 15
+
+// carrySizeFactor is what a creature's size multiplies its carrying capacity by, as a fraction (SRD 5.1, "Size and
+// Strength"): doubled for each size above Medium, halved for Tiny, and 1 for Small, Medium and an unknown size.
+func carrySizeFactor(size string) (num, den int) {
+	switch size {
+	case "Tiny":
+		return 1, 2
+	case "Large":
+		return 2, 1
+	case "Huge":
+		return 4, 1
+	case "Gargantuan":
+		return 8, 1
+	}
+	return 1, 1
 }
 
 // damageReductions lists the flat reductions of weapon damage the active effects give, one entry per

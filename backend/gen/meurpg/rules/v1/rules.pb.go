@@ -4415,7 +4415,8 @@ type DerivedSheet struct {
 	// Only a minimum whose feature is in `features` is listed. The web previews the
 	// counted total of a typed d20 with them.
 	RollMinimums []*RollMinimum `protobuf:"bytes,53,rep,name=roll_minimums,json=rollMinimums,proto3" json:"roll_minimums,omitempty"`
-	// The load the character can carry, in pounds: 15 times the Strength score (SRD 5.1, "Carrying Capacity"), then the
+	// The load the character can carry, in pounds: 15 times the Strength score (SRD 5.1, "Carrying Capacity"), doubled
+	// for each size above Medium and halved, rounded down, for a Tiny creature (SRD 5.1, "Size and Strength"), then the
 	// `carry.capacity` modifiers of the table's features. Never below 0.
 	CarryCapacityLb int32 `protobuf:"varint,54,opt,name=carry_capacity_lb,json=carryCapacityLb,proto3" json:"carry_capacity_lb,omitempty"`
 	// The magic bonuses of the gear (FullSheet.item_bonuses) and where each comes from, in the order of the bonuses.

@@ -1525,7 +1525,8 @@ export type DerivedSheet = Message<"meurpg.rules.v1.DerivedSheet"> & {
   rollMinimums: RollMinimum[];
 
   /**
-   * The load the character can carry, in pounds: 15 times the Strength score (SRD 5.1, "Carrying Capacity"), then the
+   * The load the character can carry, in pounds: 15 times the Strength score (SRD 5.1, "Carrying Capacity"), doubled
+   * for each size above Medium and halved, rounded down, for a Tiny creature (SRD 5.1, "Size and Strength"), then the
    * `carry.capacity` modifiers of the table's features. Never below 0.
    *
    * @generated from field: int32 carry_capacity_lb = 54;
