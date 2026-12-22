@@ -174,7 +174,8 @@ export function icaroSheetBody(classKey: string, experiencePoints = 300): Record
           featureText: 'Você sempre acha o ponto mais alto de um lugar.',
           equipment: 'Uma luneta, um rolo de corda e 10 PO.',
         },
-        skillProficiencyKeys: ['skill:athletics', 'skill:nature'],
+        // Nature is not on the Fighter's list, so the server refuses a Fighter who picks it.
+        skillProficiencyKeys: ['skill:athletics', classKey === 'class:fighter' ? 'skill:history' : 'skill:nature'],
         hitPoints: { method: 'HIT_POINTS_METHOD_AVERAGE' },
         experiencePoints,
       },
