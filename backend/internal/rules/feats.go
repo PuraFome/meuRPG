@@ -111,7 +111,8 @@ type FeatUnmet struct {
 }
 
 // FeatIncrease is the feat's ability_increase effect: the player chooses Count
-// different abilities from From and adds Value to each, none above 20.
+// different abilities from From and adds Value to each, none above its ceiling (20, or
+// the limit of a feature that raises the ability).
 type FeatIncrease struct {
 	Count int
 	From  []Ability
@@ -148,9 +149,10 @@ type FeatOption struct {
 	Qualifies bool
 	Unmet     []FeatUnmet
 	// Capped are the abilities of the feat's list that cannot take its increase because
-	// they would pass 20 (SRD 5.1, Ability Score Improvement): a feat that lets the player
-	// choose never offers them. A feat that raises every ability it lists is still taken: the
-	// increase stops at 20 and its other effects apply.
+	// they would pass their ceiling (20, or a feature's limit; SRD 5.1, Ability Score
+	// Improvement): a feat that lets the player choose never offers them. A feat that raises
+	// every ability it lists is still taken: the increase stops at the ceiling and its other
+	// effects apply.
 	Capped []Ability
 }
 

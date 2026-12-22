@@ -15,7 +15,7 @@ For the engine around them see [Rules module](rules.md).
 The only differences are:
 
 - one of the character's classes with one more level (or a new class at level 1, see [Multiclassing](#multiclassing-at-level-up));
-- the ability score improvement, only at a level that has one: +2 on one ability or +1 on two, none above 20;
+- the ability score improvement, only at a level that has one: +2 on one ability or +1 on two, none above 20, or above the feature's limit where one raises it;
 - a feat in place of the improvement (below);
 - the new hit points entry (1 up to the die) with the earlier levels equal;
 - exactly the cantrips and spells known or in the spellbook that the table gives (two per level for the Wizard), and new prepared spells, none removed;
@@ -48,9 +48,9 @@ What a chosen subclass adds (the Lore College's three skills, the Circle of the 
 
 **Feats at level-up.**
 A feat replaces the Ability Score Improvement (`LevelUpOffer.Feats` at those levels, `LevelUpChoices.Feat`).
-`CheckLevelUp` judges the prerequisite on the sheet with the level gained and without the feat, applies exactly the feat's own increase and keeps every ability at 20 or less.
-A feat that raises every ability it lists is still taken at 20: the increase just stops there and the other effects apply.
-A feat that lets the player choose never offers an ability at 20 (`FeatOption.Capped`).
+`CheckLevelUp` judges the prerequisite on the sheet with the level gained and without the feat, applies exactly the feat's own increase and keeps every ability at its limit or less: 20, or a feature's higher one, read on the sheet at the new level.
+A feat that raises every ability it lists is still taken at the limit: the increase just stops there and the other effects apply.
+A feat that lets the player choose never offers an ability at its limit (`FeatOption.Capped`).
 A feat taken in place of an improvement is recorded in `Build.FeatSlots`: the sheet lists it as "Talento · Classe nível" and no longer lists the improvement it replaced.
 Whether the table allows feats (`tablerules.Rules.FeatsAllowed`) is for the server to check.
 

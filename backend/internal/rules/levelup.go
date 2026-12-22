@@ -54,7 +54,8 @@ const (
 	LevelUpReasonAbilityNotDue = "ability_not_due"
 	// LevelUpReasonAbilityShape: the increase is not +2 in one ability or +1 in two.
 	LevelUpReasonAbilityShape = "ability_shape"
-	// LevelUpReasonAbilityAbove20: the increase takes an ability above 20.
+	// LevelUpReasonAbilityAbove20: the increase takes an ability above its ceiling (20, or a
+	// feature's limit).
 	LevelUpReasonAbilityAbove20 = "ability_above_20"
 	// LevelUpReasonFeat: a feat at a level that has no Ability Score Improvement, a
 	// feat removed or more than one, or a feat the content does not have.
@@ -146,7 +147,7 @@ type LevelUpOffer struct {
 	// To choose.
 
 	// AbilityScoreImprovement says this level has one: +2 in one ability or
-	// +1 in two, none above 20. When the table plays with feats (an optional
+	// +1 in two, none above 20 or a feature's higher limit. When the table plays with feats (an optional
 	// rule), the player may take a feat from Feats in its place.
 	AbilityScoreImprovement bool
 	// Feats are the feats of the content with whether the character qualifies at
@@ -1127,7 +1128,7 @@ func applyFeat(after *Build, ch LevelUpChoices, classLevel int, c *content) map[
 	}
 	after.FeatSlots[ch.Feat] = asiFeatureKey(c.classLevels[ch.Class][classLevel-1])
 	// A feat that raises every ability it lists has nothing to choose: the increase is
-	// the feat's own, stopping at 20 (SRD 5.1, Ability Score Improvement).
+	// the feat's own, stopping at the ability's ceiling (SRD 5.1, Ability Score Improvement).
 	if e := c.featEntry(f); len(increase) == 0 && e.Increase != nil && e.Increase.Count == len(e.Increase.From) {
 		increase = fixedIncrease(e.Increase, derive(*after, c))
 	}
@@ -1195,7 +1196,8 @@ func applyHitPoints(after, before Build, ch LevelUpChoices, idx int, c *content)
 //
 //   - exactly one existing class gains exactly one level;
 //   - the ability increase, only at an Ability Score Improvement level: +2 in
-//     one ability or +1 in two, none above 20, as extra_ability_bonuses; or, in
+//     one ability or +1 in two, none above its ceiling (20, or a feature's limit),
+//     as extra_ability_bonuses; or, in
 //     its place, one feat the character qualifies for, with the increase the feat
 //     gives (whether the table uses feats is the server's to check);
 //   - the new level's hit points, in 1 to the hit die, with the earlier
@@ -1725,7 +1727,7 @@ func withoutIncrease(before, after Build) Build {
 }
 
 // checkAbilities checks the ability increase: only at an ASI level, +2 in one
-// ability or +1 in two, and none above 20. With a feat taken in its place the
+// ability or +1 in two, and none above its ceiling. With a feat taken in its place the
 // increase is the feat's own: its ability_increase effect's count of different
 // abilities from its list with its value each, and nothing when it has none.
 func checkAbilities(before, after Build, asi bool, feat *FeatEntry, c *content) *LevelUpError {
@@ -1782,7 +1784,7 @@ func abilityIncrease(before, after Build) (raised []Ability, total int, lerr *Le
 func checkRaisedWithinRoom(raised []Ability, before, after Build, room map[Ability]int) *LevelUpError {
 	for _, a := range raised {
 		if after.ExtraAbilityBonuses[a]-before.ExtraAbilityBonuses[a] > room[a] {
-			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
+			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass its limit")
 		}
 	}
 	return nil
@@ -1936,7 +1938,7 @@ func checkFeatIncrease(inc *FeatIncrease, before, after Build, room map[Ability]
 func checkFixedFeatIncrease(inc *FeatIncrease, room map[Ability]int, delta func(Ability) int) *LevelUpError {
 	for _, a := range inc.From {
 		if want := max(min(inc.Value, room[a]), 0); delta(a) != want {
-			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityShape, "the feat raises %s by %d, to 20 at most", protoAbility[a], want)
+			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityShape, "the feat raises %s by %d, to its limit at most", protoAbility[a], want)
 		}
 	}
 	return nil
@@ -1957,7 +1959,7 @@ func checkChosenFeatIncrease(inc *FeatIncrease, room map[Ability]int, delta func
 		case d != inc.Value:
 			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityShape, "the feat raises each ability it picks by %d", inc.Value)
 		case d > room[a]:
-			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
+			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass its limit")
 		default:
 			picked++
 		}

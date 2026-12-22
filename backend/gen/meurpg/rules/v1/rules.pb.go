@@ -3833,8 +3833,8 @@ func (x *FeatClassLevel) GetLevel() int32 {
 
 // FeatIncrease is the ability increase a feat gives (its ability_increase effect):
 // the player chooses `count` different abilities from `from` and adds `value` to
-// each, none above 20 (SRD 5.1, Ability Score Improvement). A feat of +1 to one of
-// two abilities has count 1, two abilities in `from` and value 1.
+// each, none above 20, or above the limit of a feature that raises it (SRD 5.1,
+// Ability Score Improvement). A feat of +1 to one of two abilities has count 1, two abilities in `from` and value 1.
 type FeatIncrease struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Count         int32                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
@@ -4077,9 +4077,10 @@ type FeatOption struct {
 	// What it lacks; empty when `qualifies`. Every unmet condition is listed.
 	Unmet []*FeatUnmet `protobuf:"bytes,9,rep,name=unmet,proto3" json:"unmet,omitempty"`
 	// The abilities of `increase.from` that cannot take the increase because they would pass
-	// 20 (SRD 5.1, Ability Score Improvement). A feat that lets the player choose never offers
-	// them; a feat that raises every ability it lists is still taken, and its increase stops
-	// at 20. The feat is available either way.
+	// their limit: 20, or the higher one of a feature that raises the score (SRD 5.1, Ability
+	// Score Improvement), judged on the character's own score at the new level. A feat that
+	// lets the player choose never offers them; a feat that raises every ability it lists is
+	// still taken, and its increase stops at the limit. The feat is available either way.
 	CappedAbilities []Ability `protobuf:"varint,10,rep,packed,name=capped_abilities,json=cappedAbilities,proto3,enum=meurpg.rules.v1.Ability" json:"capped_abilities,omitempty"`
 	// `desc` in Portuguese, one paragraph per entry: our translation of the SRD 5.1
 	// English (effects/feats_pt.json); for a table feat, its own text, the same as `desc`.

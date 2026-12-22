@@ -86,7 +86,7 @@ The server builds the new sheet from the stored one and checks it with the rules
 | The guided level-up may change | It never changes (the server refuses, naming the field) |
 | --- | --- |
 | One level of a class the character already has | Name, race, background, base scores |
-| The ability score improvement, only at a level that has it (+2 to one ability or +1 to two, none above 20 in the character's own score, without what a worn item gives, or above the limit of a feature that raises it) | Armor, shield, weapons |
+| The ability score improvement, only at a level that has it (+2 to one ability or +1 to two, none above 20 in the character's own score (without what a worn item gives), or above the feature's limit where one raises it) | Armor, shield, weapons |
 | The hit points of the level (average, die rolled in the app, or physical die typed in) | The other classes and everything earlier levels already had |
 | The cantrips and spells the class table gives, and new prepared spells (none removed) | A sheet that would end up with a problem the old one did not have (a spell outside the class list or above the level, too many prepared) |
 | The subclass, at its level, and the options, skills and expertise the new level offers | |

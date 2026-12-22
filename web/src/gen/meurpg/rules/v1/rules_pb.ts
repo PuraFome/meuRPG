@@ -832,8 +832,8 @@ export const FeatClassLevelSchema: GenMessage<FeatClassLevel> = /*@__PURE__*/
 /**
  * FeatIncrease is the ability increase a feat gives (its ability_increase effect):
  * the player chooses `count` different abilities from `from` and adds `value` to
- * each, none above 20 (SRD 5.1, Ability Score Improvement). A feat of +1 to one of
- * two abilities has count 1, two abilities in `from` and value 1.
+ * each, none above 20, or above the limit of a feature that raises it (SRD 5.1,
+ * Ability Score Improvement). A feat of +1 to one of two abilities has count 1, two abilities in `from` and value 1.
  *
  * @generated from message meurpg.rules.v1.FeatIncrease
  */
@@ -1023,9 +1023,10 @@ export type FeatOption = Message<"meurpg.rules.v1.FeatOption"> & {
 
   /**
    * The abilities of `increase.from` that cannot take the increase because they would pass
-   * 20 (SRD 5.1, Ability Score Improvement). A feat that lets the player choose never offers
-   * them; a feat that raises every ability it lists is still taken, and its increase stops
-   * at 20. The feat is available either way.
+   * their limit: 20, or the higher one of a feature that raises the score (SRD 5.1, Ability
+   * Score Improvement), judged on the character's own score at the new level. A feat that
+   * lets the player choose never offers them; a feat that raises every ability it lists is
+   * still taken, and its increase stops at the limit. The feat is available either way.
    *
    * @generated from field: repeated meurpg.rules.v1.Ability capped_abilities = 10;
    */
