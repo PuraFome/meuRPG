@@ -38,6 +38,7 @@ stateDiagram-v2
   A hook the character cannot pay (the resource has no uses left) does nothing and the failure counts.
   The event keeps `hook` (the feature's key, the hit points healed, the uses spent), with the hit points before; the undo puts all of it back.
   A character already dead (three failures, or confirmed dead) is never raised by a hook: the `death_save_failed` hook runs only on a save that is rolled, and the `drop_to_zero` hook only on a drop from above 0 (see [Attacks and damage](attacks-and-damage.md)); a healing action aimed at a dead ally is refused with `TARGET_DEAD`.
+  In a combat, a spell that heals or stabilises (`needsTheLiving`, Spare the Dying included), Lay on Hands, Preserve Life, a potion and a table feature that heals all refuse a dead target through `refuseTheDead`, before anything is spent.
   The owner and the master read it (`DeathSave.hook`, `CombatLogDeathSave.hook`); the others see only the counts and the table's visibility rule.
 - **Damage at 0 HP.** Damage that hits someone at 0 HP (the master's "Aplicar") does not lower the HP: it adds a failure (`combat.DamageWhileDown`), two on a critical.
 - **Stable.** A character that becomes stable has both counts back at zero (`tally` clears the failures and keeps the three successes as the stable marker); damage to a stable character (`combat.DamageAtZero`) starts the counts over, so it counts one failure (two on a critical hit, three when it kills outright).

@@ -195,7 +195,7 @@ func (f *takeActionFlow) neediest(ctx context.Context, may []playdb.Combatant, p
 }
 
 // preserveTarget finds a creature Preserve Life may restore: one of `may` (namable), within 30 ft of the cleric, that
-// is not an undead or a construct.
+// is not an undead, a construct or dead.
 func (f *takeActionFlow) preserveTarget(ctx context.Context, may []playdb.Combatant, id string) (playdb.Combatant, error) {
 	i := slices.IndexFunc(may, func(c playdb.Combatant) bool { return c.ID == id })
 	if i < 0 {
@@ -212,7 +212,7 @@ func (f *takeActionFlow) preserveTarget(ctx context.Context, may []playdb.Combat
 	if kind == "undead" || kind == "construct" {
 		return target, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHANNEL_DIVINITY_TARGET, "Preserve Life cannot restore an undead or a construct")
 	}
-	return target, nil
+	return target, f.s.refuseTheDead(ctx, f.c, []playdb.Combatant{target})
 }
 
 // restore gives the creature the hit points asked, no further than half of its maximum.

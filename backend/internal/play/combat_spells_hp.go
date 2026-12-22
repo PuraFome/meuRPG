@@ -61,13 +61,13 @@ func (s *Service) readFxTarget(ctx context.Context, c *combatTx, t playdb.Combat
 	return fxTarget{c: t, hp: int(v.GetHitPointsCurrent()), max: int(v.GetHitPointsMax()), temp: int(v.GetHitPointsTemporary()), bonus: int(v.GetHitPointsMaxBonus())}, nil
 }
 
-// healsHitPoints says whether the spell gives hit points back: a healing, and Aid
-// on a target at 0, which wakes it with current hit points.
-func healsHitPoints(sp link.Spell) bool {
-	return sp.Heal != nil || (sp.HP != nil && (sp.HP.Kind == rules.SpellKindFlatHeal || sp.HP.Kind == rules.SpellKindMaxHP))
+// needsTheLiving says whether the dead are refused as the spell's targets: it gives hit points back (a healing, and Aid on a
+// target at 0, which wakes it with current hit points) or makes a creature at 0 stable.
+func needsTheLiving(sp link.Spell) bool {
+	return sp.Heal != nil || (sp.HP != nil && (sp.HP.Kind == rules.SpellKindFlatHeal || sp.HP.Kind == rules.SpellKindMaxHP || sp.HP.Kind == rules.SpellKindZeroHP))
 }
 
-// refuseTheDead refuses a healing aimed at a player's character that is dead: the
+// refuseTheDead refuses a healing or a stabilizing aimed at a player's character that is dead: the
 // master confirmed its death, it failed three death saves (SRD 5.1, "Dropping to 0
 // Hit Points": three failures and the creature dies), or its character was marked
 // dead. A dead creature can't regain hit points, so nothing is spent.

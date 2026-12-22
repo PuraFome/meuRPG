@@ -452,9 +452,9 @@ func (f *castFlow) applyTableOptions(ctx context.Context) error {
 }
 
 // checkTargetsAlive refuses a spell aimed at the dead. A dead creature regains no hit points (SRD 5.1), so a
-// healing aimed at one is refused before the slot or the action is spent.
+// healing or a stabilizing aimed at one is refused before the slot or the action is spent.
 func (f *castFlow) checkTargetsAlive(ctx context.Context) error {
-	if healsHitPoints(f.sp) {
+	if needsTheLiving(f.sp) {
 		if err := f.s.refuseTheDead(ctx, f.c, f.targs); err != nil {
 			return err
 		}

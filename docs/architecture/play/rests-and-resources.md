@@ -119,6 +119,7 @@ The `arcane_recovery_used` event carries the feature key.
 
 `UseLayOnHands(actor, target, amount | cure)` is the action of the paladin's turn.
 The touch (5 ft on a map; the master judges it in theatre) draws the amount from the pool (the resource `lay_on_hands`, 5 points per paladin level) and heals up to the target's maximum, through the same path as any heal; it spends the whole amount drawn even when less was needed.
+A heal aimed at a dead character (three failed death saves or a confirmed death) is refused with `TARGET_DEAD` (`refuseTheDead`) before a point or the action is spent; a cure is not a heal and is not refused.
 A cure of a poison removes `condition:poisoned` for 5 points; a cure of a disease spends 5 and has no tracked effect (the master gives it).
 "This feature has no effect on undead and constructs": the action and points are spent and nothing happens, and the answer says only that nothing happened, because a refusal on some targets would tell a player which creatures are alive (RN-10, RN-20).
 The creature's type is read on the server; the reason is in the master's line of the log alone.
