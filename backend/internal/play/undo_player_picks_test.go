@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -38,6 +39,12 @@ func undoSources() []func(*undoPlayer) []undoPick {
 		(*undoPlayer).hitPointPicks,
 		(*undoPlayer).conditionPicks,
 		(*undoPlayer).masterPicks,
+		(*undoPlayer).contestPicks,
+		(*undoPlayer).hidePicks,
+		(*undoPlayer).bodyPicks,
+		(*undoPlayer).shapePicks,
+		(*undoPlayer).creaturePicks,
+		(*undoPlayer).gearPicks,
 	}
 }
 
@@ -1305,4 +1312,372 @@ func (p *undoPlayer) legendaryPick(c *playv1.Combatant, o *playv1.LegendaryOptio
 		}),
 		p.moveCall("legendary", fmt.Sprintf("MoveCombatant legendary %s %s %d,%d", c.GetLabel(), key, col, row), master, req),
 	}
+}
+
+// Contests: grapple, shove and escape, their answers and their ends.
+
+func (p *undoPlayer) contestState() *playv1.GetContestStateResponse {
+	res, err := p.a.master.contests.GetContestState(p.t.Context(), connect.NewRequest(&playv1.GetContestStateRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId()}))
+	if err != nil {
+		return nil
+	}
+	return res.Msg
+}
+
+func (p *undoPlayer) contestPicks() []undoPick {
+	state := p.contestState()
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		for _, o := range p.optionsOf(c).GetContestAttackOptions() {
+			out = append(out, p.startContestPicks(c, o)...)
+		}
+	}
+	for _, g := range state.GetGrapples() {
+		out = append(out, p.grapplePicks(g)...)
+	}
+	for _, v := range state.GetContests() {
+		out = append(out, p.contestAnswerPicks(v)...)
+	}
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+func (p *undoPlayer) startContest(c *playv1.Combatant, targetID string, purpose playv1.ContestPurpose, maneuver string) undoPick {
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	name := fmt.Sprintf("StartContest %s > %s %s %s", c.GetLabel(), p.label(targetID), purpose, maneuver)
+	return p.pick("contest", name, func() error {
+		return undoCall(p, u.contests.StartContest, &playv1.StartContestRequest{
+			CampaignId: campaign, EncounterId: enc, InitiatorId: id, TargetId: targetID, Purpose: purpose, ManeuverKey: maneuver,
+			Kind: playv1.ContestKind_CONTEST_KIND_CONTEST, Skill: playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, Roll: undoRollInApp(), IdempotencyKey: newKey(),
+		})
+	})
+}
+
+func undoRollInApp() *playv1.CheckRollInput {
+	return &playv1.CheckRollInput{Roll: &playv1.CheckRollInput_RollInApp{RollInApp: true}}
+}
+
+func (p *undoPlayer) startContestPicks(c *playv1.Combatant, o *playv1.ContestAttackOption) []undoPick {
+	purposes := map[playv1.ContestAttackOptionKind]playv1.ContestPurpose{
+		playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE: playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE,
+		playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_SHOVE:   playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE,
+	}
+	purpose, ok := purposes[o.GetKind()]
+	if !ok || !o.GetEnabled() {
+		return nil
+	}
+	maneuver := ""
+	if m := one(p, o.GetManeuvers()); m.GetEnabled() && p.chance(0.3) {
+		maneuver = m.GetKey()
+	}
+	var out []undoPick
+	for _, t := range o.GetTargets() {
+		if t.GetEligible() {
+			out = append(out, p.startContest(c, t.GetCombatantId(), purpose, maneuver))
+		}
+	}
+	return out
+}
+
+// grapplePicks release a grapple, and try to escape it on the grappled's turn.
+func (p *undoPlayer) grapplePicks(g *playv1.GrappleView) []undoPick {
+	grappler, grappled := p.byID(g.GetGrapplerId()), p.byID(g.GetGrappledId())
+	if grappler == nil || grappled == nil {
+		return nil
+	}
+	u, campaign, enc, id := p.userOf(grappler), p.a.campaignID, p.e.GetId(), g.GetGrappledId()
+	out := []undoPick{p.pick("contest", "ReleaseGrapple "+grappler.GetLabel()+" > "+grappled.GetLabel(), func() error {
+		return undoCall(p, u.contests.ReleaseGrapple, &playv1.ReleaseGrappleRequest{CampaignId: campaign, EncounterId: enc, GrappledId: id, IdempotencyKey: newKey()})
+	})}
+	if slices.ContainsFunc(p.turnActors(), func(c *playv1.Combatant) bool { return c.GetId() == id }) {
+		out = append(out, p.startContest(grappled, grappler.GetId(), playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE, ""))
+	}
+	return out
+}
+
+func (p *undoPlayer) contestAnswerPicks(v *playv1.ContestView) []undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), v.GetId()
+	name := fmt.Sprintf("%s > %s", p.label(v.GetInitiatorId()), p.label(v.GetDefenderId()))
+	closePick := p.pick("contest", "CloseContest "+name, func() error {
+		return undoCall(p, p.a.master.contests.CloseContest, &playv1.CloseContestRequest{CampaignId: campaign, EncounterId: enc, ContestId: id, IdempotencyKey: newKey()})
+	})
+	switch v.GetStatus() {
+	case playv1.ContestStatus_CONTEST_STATUS_AWAITING_DEFENDER:
+		u := p.userOf(p.byID(v.GetDefenderId()))
+		skill := one(p, []playv1.ContestSkill{playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, playv1.ContestSkill_CONTEST_SKILL_ACROBATICS})
+		return []undoPick{p.pick("contest", fmt.Sprintf("RespondContest %s %s", name, skill), func() error {
+			return undoCall(p, u.contests.RespondContest, &playv1.RespondContestRequest{
+				CampaignId: campaign, EncounterId: enc, ContestId: id, Skill: skill, Roll: undoRollInApp(), IdempotencyKey: newKey(),
+			})
+		}), closePick}
+	case playv1.ContestStatus_CONTEST_STATUS_AWAITING_OUTCOME:
+		u := p.userOf(p.byID(v.GetInitiatorId()))
+		var out []undoPick
+		for _, outcome := range []playv1.ShoveOutcome{playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE, playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH, playv1.ShoveOutcome_SHOVE_OUTCOME_STAYS} {
+			out = append(out, p.pick("contest", fmt.Sprintf("ResolveShove %s %s", name, outcome), func() error {
+				return undoCall(p, u.contests.ResolveShove, &playv1.ResolveShoveRequest{CampaignId: campaign, EncounterId: enc, ContestId: id, Outcome: outcome, IdempotencyKey: newKey()})
+			}))
+		}
+		return append(out, closePick)
+	}
+	return nil
+}
+
+// Hiding: the check, the master's answer and the reveal.
+
+func (p *undoPlayer) hidePicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		out = append(out, p.hideOf(c)...)
+	}
+	state := p.contestState()
+	campaign, enc := p.a.campaignID, p.e.GetId()
+	for i, h := range state.GetHideAttempts() {
+		if h.GetStatus() != playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_PENDING {
+			continue
+		}
+		id := h.GetId()
+		for _, refuse := range []bool{false, true} {
+			out = append(out, p.pick("hide", fmt.Sprintf("ResolveHide %d %s refuse %v", i, p.label(h.GetHiderId()), refuse), func() error {
+				return undoCall(p, p.a.master.contests.ResolveHide, &playv1.ResolveHideRequest{CampaignId: campaign, EncounterId: enc, AttemptId: id, Refuse: refuse, IdempotencyKey: newKey()})
+			}))
+		}
+	}
+	for _, c := range p.combatants() {
+		if !slices.Contains(state.GetHiddenIds(), c.GetId()) {
+			continue
+		}
+		id := c.GetId()
+		out = append(out, p.pick("hide", "RevealHider "+c.GetLabel(), func() error {
+			return undoCall(p, p.a.master.contests.RevealHider, &playv1.RevealHiderRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()})
+		}))
+	}
+	return out
+}
+
+// hideOf are the Hide actions the options offer the combatant.
+func (p *undoPlayer) hideOf(c *playv1.Combatant) []undoPick {
+	o := p.optionsOf(c).GetOptions()
+	var out []undoPick
+	for _, a := range slices.Concat(o.GetStandardActions(), o.GetFeatureActions()) {
+		key := a.GetAction().GetKey()
+		if !a.GetEnabled() || !strings.Contains(key, "hide") {
+			continue
+		}
+		u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+		out = append(out, p.pick("hide", "Hide "+c.GetLabel()+" "+key, func() error {
+			return undoCall(p, u.contests.Hide, &playv1.HideRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: id, ActionKey: key, Roll: undoRollInApp(), IdempotencyKey: newKey(),
+			})
+		}))
+	}
+	return out
+}
+
+// The body: Help, standing up, mounting and dismounting.
+
+func (p *undoPlayer) bodyPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		out = append(out, p.helpPicks(c)...)
+		if slices.Contains(c.GetConditions(), "condition:prone") {
+			u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+			out = append(out, p.pick("stand up", "StandUp "+c.GetLabel(), func() error {
+				return undoCall(p, u.combat.StandUp, &playv1.StandUpRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()})
+			}))
+		}
+		out = append(out, p.mountPicks(c)...)
+	}
+	return out
+}
+
+func (p *undoPlayer) helpPicks(c *playv1.Combatant) []undoPick {
+	ally, foe := one(p, p.alliesOf(c)), one(p, p.foesOf(c))
+	if ally == nil || foe == nil {
+		return nil
+	}
+	kind := one(p, []playv1.HelpKind{playv1.HelpKind_HELP_KIND_ATTACK, playv1.HelpKind_HELP_KIND_CHECK})
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	req := &playv1.HelpRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, Kind: kind, AllyId: ally.GetId()}
+	if kind == playv1.HelpKind_HELP_KIND_ATTACK {
+		req.TargetId = foe.GetId()
+	} else {
+		req.TaskKey = "skill:perception"
+	}
+	name := fmt.Sprintf("Help %s %s ally %s foe %s", c.GetLabel(), kind, ally.GetLabel(), p.label(req.GetTargetId()))
+	return []undoPick{p.pick("help", name, func() error {
+		r := proto.Clone(req).(*playv1.HelpRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.contests.Help, r)
+	})}
+}
+
+func (p *undoPlayer) mountPicks(c *playv1.Combatant) []undoPick {
+	m := p.optionsOf(c).GetOptions().GetMount()
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	var out []undoPick
+	for _, choice := range m.GetMounts() {
+		if choice.GetRefusal() != rulesv1.MountRefusal_MOUNT_REFUSAL_UNSPECIFIED {
+			continue
+		}
+		mount := choice.GetCombatantId()
+		out = append(out, p.pick("mount", "MountCombatant "+c.GetLabel()+" > "+p.label(mount), func() error {
+			return undoCall(p, u.combat.MountCombatant, &playv1.MountCombatantRequest{CampaignId: campaign, EncounterId: enc, RiderId: id, MountId: mount, IdempotencyKey: newKey()})
+		}))
+	}
+	if m.GetMountedOnId() != "" {
+		sq := one(p, m.GetLanding())
+		out = append(out, p.pick("mount", fmt.Sprintf("DismountCombatant %s %d,%d", c.GetLabel(), sq.GetCol(), sq.GetRow()), func() error {
+			return undoCall(p, u.combat.DismountCombatant, &playv1.DismountCombatantRequest{
+				CampaignId: campaign, EncounterId: enc, RiderId: id, Col: sq.GetCol(), Row: sq.GetRow(), IdempotencyKey: newKey(),
+			})
+		}))
+	}
+	return out
+}
+
+// Wild Shape and the familiar's eyes, of the characters of the party.
+
+func (p *undoPlayer) shapePicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		if p.owners[c.GetCharacterId()] == nil {
+			continue
+		}
+		switch p.heroClass(c.GetCharacterId()) {
+		case "class:druid":
+			out = append(out, p.wildShapePicks(c)...)
+		case "class:warlock", "class:wizard":
+			out = append(out, p.sightPick(c))
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) heroClass(id string) string {
+	for _, h := range p.heroes {
+		if h.id == id {
+			return h.class
+		}
+	}
+	return ""
+}
+
+func (p *undoPlayer) wildShapePicks(c *playv1.Combatant) []undoPick {
+	u, campaign, char := p.userOf(c), p.a.campaignID, c.GetCharacterId()
+	if c.GetWildShapeBeastKey() != "" {
+		return []undoPick{p.pick("wild shape", "LeaveWildShape "+c.GetLabel(), func() error {
+			return undoCall(p, u.play.LeaveWildShape, &playv1.LeaveWildShapeRequest{CampaignId: campaign, CharacterId: char, IdempotencyKey: newKey()})
+		})}
+	}
+	res, err := u.characters.ListWildShapeForms(p.t.Context(), connect.NewRequest(&charactersv1.ListWildShapeFormsRequest{CampaignId: campaign, CharacterId: char}))
+	if err != nil {
+		return nil
+	}
+	var beasts []string
+	for _, f := range res.Msg.GetForms() {
+		beasts = append(beasts, f.GetKey())
+	}
+	slices.Sort(beasts)
+	var out []undoPick
+	for _, beast := range sample(p, beasts, 3) {
+		out = append(out, p.pick("wild shape", "AssumeWildShape "+c.GetLabel()+" "+beast, func() error {
+			return undoCall(p, u.play.AssumeWildShape, &playv1.AssumeWildShapeRequest{CampaignId: campaign, CharacterId: char, BeastKey: beast, IdempotencyKey: newKey()})
+		}))
+	}
+	return out
+}
+
+func (p *undoPlayer) sightPick(c *playv1.Combatant) undoPick {
+	u, campaign, char := p.userOf(c), p.a.campaignID, c.GetCharacterId()
+	if c.GetFamiliarSightCreatureId() != "" {
+		return p.pick("familiar sight", "StopFamiliarSight "+c.GetLabel(), func() error {
+			return undoCall(p, u.play.StopFamiliarSight, &playv1.StopFamiliarSightRequest{CampaignId: campaign, CharacterId: char, IdempotencyKey: newKey()})
+		})
+	}
+	return p.pick("familiar sight", "StartFamiliarSight "+c.GetLabel(), func() error {
+		return undoCall(p, u.play.StartFamiliarSight, &playv1.StartFamiliarSightRequest{CampaignId: campaign, CharacterId: char, IdempotencyKey: newKey()})
+	})
+}
+
+// Creatures' limited actions and the zones of spells.
+
+func (p *undoPlayer) creaturePicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		for _, a := range c.GetLimitedActions() {
+			if a.GetAvailable() {
+				out = append(out, p.creatureActionPick(c, a.GetActionKey()))
+			}
+		}
+	}
+	for _, z := range p.e.GetZones() {
+		out = append(out, p.zonePicks(z)...)
+	}
+	return out
+}
+
+func (p *undoPlayer) creatureActionPick(c *playv1.Combatant, key string) undoPick {
+	req := &playv1.UseCreatureActionRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), ActionKey: key}
+	name := fmt.Sprintf("UseCreatureAction %s %s", c.GetLabel(), key)
+	foes := p.foesOf(c)
+	if t := one(p, foes); t != nil && p.chance(0.5) {
+		req.Area = &playv1.UseCreatureActionRequest_Origin{Origin: &playv1.SpellOrigin{Col: t.GetCol(), Row: t.GetRow()}}
+		name += fmt.Sprintf(" at %d,%d", t.GetCol(), t.GetRow())
+	} else if p.chance(0.5) {
+		d := p.direction()
+		req.Area = &playv1.UseCreatureActionRequest_Direction{Direction: d}
+		name += fmt.Sprintf(" towards %d,%d", d.GetDx(), d.GetDy())
+	}
+	for _, t := range sample(p, foes, 1+p.rng.IntN(3)) {
+		req.TargetIds = append(req.TargetIds, t.GetId())
+		name += " > " + t.GetLabel()
+	}
+	u := p.userOf(c)
+	return p.pick("creature action", name, func() error {
+		r := proto.Clone(req).(*playv1.UseCreatureActionRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.combat.UseCreatureAction, r)
+	})
+}
+
+func (p *undoPlayer) zonePicks(z *playv1.SpellZone) []undoPick {
+	u := p.a.master
+	if owner := p.byID(z.GetOwnerCombatantId()); owner != nil {
+		u = p.userOf(owner)
+	}
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), z.GetId()
+	col, row := p.square()
+	name := z.GetSpellKey() + " of " + p.label(z.GetOwnerCombatantId())
+	return []undoPick{
+		p.pick("zone", fmt.Sprintf("MoveSpellZone %s %d,%d", name, col, row), func() error {
+			return undoCall(p, u.combat.MoveSpellZone, &playv1.MoveSpellZoneRequest{
+				CampaignId: campaign, EncounterId: enc, ZoneId: id, Origin: &playv1.SpellOrigin{Col: col, Row: row}, IdempotencyKey: newKey(),
+			})
+		}),
+		p.pick("zone", "EndSpellZone "+name, func() error {
+			return undoCall(p, u.combat.EndSpellZone, &playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: id, IdempotencyKey: newKey()})
+		}),
+	}
+}
+
+// gearPicks equip and take off the weapons and the shield of the character on turn.
+func (p *undoPlayer) gearPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		if p.owners[c.GetCharacterId()] == nil {
+			continue
+		}
+		u, campaign, char := p.userOf(c), p.a.campaignID, c.GetCharacterId()
+		k := undoClasses()[p.heroClass(char)]
+		keys := slices.Clone(k.weapons)
+		if k.shield {
+			keys = append(keys, "equipment:shield")
+		}
+		key, on := one(p, keys), p.chance(0.5)
+		out = append(out, p.pick("gear", fmt.Sprintf("SetEquipped %s %s %v", c.GetLabel(), key, on), func() error {
+			return undoCall(p, u.characters.SetEquipped, &charactersv1.SetEquippedRequest{CampaignId: campaign, CharacterId: char, Key: key, Equipped: on})
+		}))
+	}
+	return out
 }
