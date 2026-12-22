@@ -330,6 +330,32 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     ).toBe(' anda 3,0 m');
   });
 
+  it('says a creature in the air that came down "pousou", and keeps a jump\'s line without a map', () => {
+    const plain = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ');
+    const moved = (over: Partial<CombatLogEntry>, theatre = false) =>
+      plain(
+        logLine(entry({ kind: CombatLogKind.MOVED, actorLabel: 'Coruja', ...over }), '', {
+          master: true,
+          players: new Set<string>(),
+          theatre,
+        })?.text,
+      );
+    expect(moved({ landed: true })).toBe(' pousou');
+    expect(moved({ distanceDft: 150 }, true)).toBe(' gastou 4,5 m de movimento');
+    expect(moved({ distanceDft: 50, spentDft: 100, moveCrawling: true }, true)).toBe(
+      ' gastou 3,0 m de movimento (rastejando)',
+    );
+    expect(
+      moved(
+        { jump: JumpKind.LONG, distanceDft: 100, jumpRunningStart: true, landingDifficult: true },
+        true,
+      ),
+    ).toBe(
+      ' saltou 3,0 m, com corrida e caiu em terreno difícil. Acrobacia CD 10 ou cai Derrubado',
+    );
+    expect(moved({ jump: JumpKind.HIGH, jumpHeightDft: 60 }, true)).toBe(' saltou 1,8 m para cima');
+  });
+
   it('says what a walk spent when it is not the distance', () => {
     const plain = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ');
     const walk = (over: Partial<CombatLogEntry>) =>
