@@ -142,21 +142,25 @@ func TestIssue1260_ASecondGlareAfterTheRoutineIsWarned(t *testing.T) {
 	})
 }
 
+// veteranRoutine is the veteran's Multiattack: two longsword attacks and one shortsword attack.
+func veteranRoutine(t *testing.T, a *armed, e *playv1.Encounter) {
+	t.Helper()
+	for _, key := range []string{sword, sword, shortBow} { // basic:1 is the shortsword of this block
+		a.mustAttack(t, a.master, e, "Mercenário", key, "Toren", d20(1))
+	}
+}
+
 func TestIssue1260_AFourthAttackOfAVeteranIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:veteran", "Mercenário")
-	for range 3 {
-		a.mustAttack(t, a.master, e, "Mercenário", sword, "Toren", d20(1))
-	}
+	veteranRoutine(t, a, e)
 	a.wantAttackWarned(t, e, "Mercenário", sword, "Toren", false)
 }
 
 func TestIssue1260_AVeteransThreeAttacksGoWithNoWarning(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:veteran", "Mercenário")
-	for range 3 {
-		a.mustAttack(t, a.master, e, "Mercenário", sword, "Toren", d20(1))
-	}
+	veteranRoutine(t, a, e)
 }
 
 func TestIssue1260_ADragonsFrightfulPresenceThenBiteAndClawsGoWithNoWarning(t *testing.T) {
@@ -175,6 +179,12 @@ func TestIssue1260_ALegendaryAttackOffTurnGoesWithNoWarning(t *testing.T) {
 	if _, err := a.legendaryAttack(t, e, "Draco", "tail-attack", dragonTail, "Toren", 1); err != nil {
 		t.Fatalf("legendary attack error = %v", err)
 	}
+	if got := a.spentOn(t, "Draco"); got != 1 {
+		t.Errorf("the dragon spent %d legendary actions, want 1", got)
+	}
+	if byLabel(t, a.get(t, a.master), "Draco").GetActionUsed() {
+		t.Error("the legendary attack spent the dragon's action")
+	}
 }
 
 func TestIssue1260_AnUndoneAttackGivesTheActionBackWithNoWarning(t *testing.T) {
@@ -183,6 +193,31 @@ func TestIssue1260_AnUndoneAttackGivesTheActionBackWithNoWarning(t *testing.T) {
 	a.mustAttack(t, a.master, e, "Batedor", sword, "Toren", d20(1))
 	(&cave{armed: a}).undoLast(t)
 	a.mustAttack(t, a.master, e, "Batedor", sword, "Toren", d20(1))
+}
+
+func TestIssue1260_AGlareAfterTheFistGoesWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:mummy", "Guardião")
+	a.mustAttack(t, a.master, e, "Guardião", sword, "Toren", d20(1))
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+}
+
+// The master makes a legal two-weapon attack for Toren, who has no fighting style that adds the modifier.
+func TestIssue1260_TheMastersOffHandAttackForAPlayerGoesWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.heroWith(t, a.campaignID, "Toren", classLevel("class:fighter", 1, ""), abilities(16, 13, 14, 10, 8), []string{shortsword, dagger}, nil,
+			[]string{"feature:fighter-fighting-style-defense"})
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 16, 8), nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 1, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+	})
+	e := a.closeFight(t)
+	a.mustAttack(t, a.master, e, "Toren", shortsword, "Goblin", d20(1))
+	p := wantHit(t, "off hand", a.mustAttack(t, a.master, e, "Toren", dagger, "Goblin", d20(15)), hit)
+	if p.GetBonus() != 0 {
+		t.Errorf("off hand damage bonus = %d, want none (no ability modifier)", p.GetBonus())
+	}
 }
 
 // torenAfterItsAttack is Toren on turn with his one attack made by his player.

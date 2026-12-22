@@ -9,7 +9,7 @@ import (
 // #1261: the master's stat block action past the distance its text gives is warned. These tests need the database
 // (MEURPG_TEST_DATABASE_URL).
 
-// creatureOnMap puts a creature named name, on turn, at (1,5) of a map of 30 columns, and Brisa toCol squares east.
+// creatureOnMap puts a creature named name, on turn, at (1,5) of a map of 30 columns, and Brisa on column toCol of the same row.
 func creatureOnMap(t *testing.T, key, name string, toCol int32) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newCastingParty(t)

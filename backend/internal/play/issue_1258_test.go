@@ -12,7 +12,7 @@ import (
 
 // #1258: the master's casts past a spell's range are warned. These tests need the database (MEURPG_TEST_DATABASE_URL).
 
-// rangeFight is the wizard at (1,5) of a map of 48 columns and Toren toCol squares east of it.
+// rangeFight is the wizard at (1,5) of a map of 48 columns and Toren on column toCol of the same row.
 func rangeFight(t *testing.T, toCol int32) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmed(t)
@@ -127,6 +127,10 @@ func TestIssue1258_APlayersRevivifyPastTheTouchIsStillRefused(t *testing.T) {
 	e = a.passTo(t, e, "Ilaria")
 	_, err := a.castRevivify(t, a.ana, e, "Ilaria", "Goblin")
 	wantCode(t, "a player's Revivify at 30 ft", err, connect.CodeFailedPrecondition)
+	a.stand(t, map[string][2]int32{"Ilaria": {8, 4}}) // 5 ft from the goblin
+	if _, err := a.castRevivify(t, a.ana, e, "Ilaria", "Goblin"); err != nil {
+		t.Fatalf("a player's Revivify at 5 ft error = %v", err)
+	}
 }
 
 func TestIssue1258_APlayersHoldPersonPastTheRangeIsStillRefused(t *testing.T) {

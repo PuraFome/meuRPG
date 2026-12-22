@@ -20,25 +20,25 @@ import (
 
 const (
 	npcMage = "Mago Sombrio"
+	// warningDetail is the type of the detail of the master's warning.
+	warningDetail = "meurpg.play.v1.MasterRuleWarning"
 )
 
-// wantMasterWarned checks a failed_precondition that carries none of the details of the other refusals.
+// wantMasterWarned checks a failed_precondition that carries the detail of the master's warning.
 func wantMasterWarned(t *testing.T, call string, err error) {
 	t.Helper()
 	ce, ok := errors.AsType[*connect.Error](err)
 	if !ok || ce.Code() != connect.CodeFailedPrecondition {
 		t.Fatalf("%s error = %v, want the master's warning (failed_precondition)", call, err)
 	}
+	var got []string
 	for _, d := range ce.Details() {
-		v, derr := d.Value()
-		if derr != nil {
-			continue
+		if d.Type() == warningDetail {
+			return
 		}
-		switch v.(type) {
-		case *playv1.EncounterBlocked, *playv1.ContestBlocked, *playv1.CastingBlocked:
-			t.Fatalf("%s is refused with %v, want the master's warning", call, v)
-		}
+		got = append(got, d.Type())
 	}
+	t.Fatalf("%s is refused with the details %v (%v), want %s", call, got, err, warningDetail)
 }
 
 // spentState is what a call could have written for an actor.

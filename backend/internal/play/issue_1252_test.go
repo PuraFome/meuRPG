@@ -30,6 +30,7 @@ type reachPlan struct {
 	creature, name     string
 	cols, toCol        int32
 	theatre, heroFirst bool
+	looseToren         bool // the fighter is never placed on the map
 }
 
 var orcAt15ft = reachPlan{creature: orcKey, name: orcName, cols: 40, toCol: 4}
@@ -62,6 +63,9 @@ func reachFight(t *testing.T, p reachPlan) *cx {
 	}
 	if !p.theatre {
 		s.at = map[string][2]int32{p.name: {creatureCol, 5}, "Toren": {p.toCol, 5}, "Goblin": {1, 1}, "Pensantus": {1, 8}, "Brisa": {1, 9}}
+		if p.looseToren {
+			delete(s.at, "Toren")
+		}
 	}
 	return &cx{armed: a, e: a.start(t, s)}
 }
@@ -261,4 +265,49 @@ func TestIssue1252_GrappledSetByHandAt30ftIsApplied(t *testing.T) {
 	if !x.hasCondition(t, "Toren", condGrappled) {
 		t.Error("the master's Grappled was not applied")
 	}
+}
+
+// looseTarget is a fight on a map with the orc on turn and Toren with no square.
+func looseTarget(t *testing.T) *cx {
+	t.Helper()
+	p := orcAt15ft
+	p.looseToren = true
+	return reachFight(t, p)
+}
+
+func TestIssue1252_ATargetWithNoSquareIsGrappledWithNoWarning(t *testing.T) {
+	t.Parallel()
+	x := looseTarget(t)
+	if _, err := x.grapple(t, x.master, orcName, "Toren", 10); err != nil {
+		t.Fatalf("a grapple of a fighter with no square error = %v", err)
+	}
+}
+
+func TestIssue1252_ATargetWithNoSquareIsAttackedWithNoWarning(t *testing.T) {
+	t.Parallel()
+	x := looseTarget(t)
+	x.wantAttackGoes(t, "an attack on a fighter with no square", orcName, firstLine, "Toren")
+}
+
+func TestIssue1252_ATargetWithNoSquareIsHelpedAgainstWithNoWarning(t *testing.T) {
+	t.Parallel()
+	x := looseTarget(t)
+	helped(t)(x.helpAttack(t, x.master, orcName, "Goblin", "Toren"))
+}
+
+func TestIssue1252_TheMastersTargetListKeepsATargetWithNoSquareEligible(t *testing.T) {
+	t.Parallel()
+	x := looseTarget(t)
+	toren := x.id(t, "Toren")
+	opts := x.mustOptions(t, x.master, x.e, orcName)
+	for _, tg := range grappleOption(opts, playv1.ContestAttackOptionKind_CONTEST_ATTACK_OPTION_KIND_GRAPPLE).GetTargets() {
+		if tg.GetCombatantId() != toren {
+			continue
+		}
+		if !tg.GetEligible() {
+			t.Errorf("the master's fighter with no square = %v, want eligible", tg)
+		}
+		return
+	}
+	t.Fatal("the master's grapple list has no fighter")
 }
