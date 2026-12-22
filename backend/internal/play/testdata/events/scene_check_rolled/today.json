@@ -31,5 +31,9 @@
     "index": 1,
     "from": 1,
     "to": 1
+  },
+  "auto_fail": {
+    "reason": "x",
+    "hidden": true
   }
 }

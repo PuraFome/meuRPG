@@ -40,12 +40,14 @@ func (s *Service) outsideModeOf(ctx context.Context, tx pgx.Tx, campaignID, char
 	of.creature.Exhaustion, of.creature.ArmorUntrained = level, untrained
 	of.creature = advantage.Down(of.creature, down)
 	sources := combat.SaveMode(combat.SaveScene{Creature: of.creature, Ability: ability, Check: check, EffectVisible: true})
-	return checkMode{Mode: combat.Resolve(sources), Sources: sources, Dice: of.dice, Bonuses: of.bonuses, hide: hideFor(of.hiddenConds, of.hiddenAny)}, nil
+	hide := hideFor(of.hiddenConds, of.hiddenAny)
+	fail := advantage.AutoFail(of.creature, ability, check, down, s.conditionNames, hide)
+	return checkMode{Mode: combat.Resolve(sources), Sources: sources, Dice: of.dice, Bonuses: of.bonuses, hide: hide, Fail: fail}, nil
 }
 
 // outsideVitals are a character's exhaustion level and whether it is at 0 hit points; no vitals, neither.
 func (s *Service) outsideVitals(ctx context.Context, tx pgx.Tx, campaignID, characterID string) (int, bool, error) {
-	v, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID)
+	v, err := s.vitalsRead(ctx, tx, campaignID, characterID)
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return 0, false, nil
 	}

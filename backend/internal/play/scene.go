@@ -109,7 +109,8 @@ type sceneRollEvent struct {
 	// the roll still says "Sortudo: 1 → 14". Nil when nothing was rolled again.
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Stroke is the use of Stroke of Luck on the roll (held_stroke.go): D20 and the dice after it hold the 20, and this keeps the d20 it replaced.
-	Stroke *strokeUse `json:"stroke,omitempty"`
+	Stroke *strokeUse         `json:"stroke,omitempty"`
+	Fail   *advantage.Failure `json:"auto_fail,omitempty"` // the save failed with no die
 }
 
 // sceneGrantEvent is the payload of scene_attempt_granted: the action; the
@@ -559,7 +560,7 @@ func (s *Service) sceneInfo(ctx context.Context, m authz.Membership, session pla
 	if v.tally, err = tallyAttempts(ctx, s.queries, session.ID, v.after); err != nil {
 		return nil, s.dbError(ctx, "count the scene's attempts", err)
 	}
-	info.Actions = s.sceneActionViews(v)
+	info.Actions = s.sceneActionViews(ctx, v)
 	if master {
 		if err := s.addMasterSceneParts(ctx, info, v); err != nil {
 			return nil, err
@@ -642,7 +643,7 @@ func (s *Service) viewingOpening(ctx context.Context, v *sceneViewing, info *pla
 }
 
 // sceneActionViews builds the scene's actions as the viewer sees them.
-func (s *Service) sceneActionViews(v *sceneViewing) []*playv1.SceneActionView {
+func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) []*playv1.SceneActionView {
 	var out []*playv1.SceneActionView
 	for i, a := range v.scene.Actions {
 		view := &playv1.SceneActionView{
@@ -660,6 +661,9 @@ func (s *Service) sceneActionViews(v *sceneViewing) []*playv1.SceneActionView {
 		}
 		if v.hasMine {
 			view.AttemptsLeft = v.tally.left(a, v.mine.ID)
+			ability, isCheck := checkKey(a.Key)
+			cm, _ := s.checkModeOf(ctx, nil, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key, ability, isCheck) // unread: no mark
+			view.AutoFail, view.AutoFailReasonPt = cm.Fail.Failed(), cm.Fail.For(false)
 		}
 		out = append(out, view)
 	}
@@ -782,6 +786,9 @@ func (s *Service) sceneRollView(ctx context.Context, v *sceneViewing, r playdb.L
 	// roll was made (the same flag the session summary counts).
 	roll := sceneRollToProto(r.ID, conv.OrZero(r.CharacterID), names[conv.OrZero(r.CharacterID)], r.CreatedAt, ev, v.master || ev.DCShown)
 	if v.master {
+		if ev.Fail != nil {
+			roll.AutoFailReasonPt = ev.Fail.Reason // the master reads the source a player may not
+		}
 		// An action the master removed since has no limit to read.
 		if i := slices.IndexFunc(v.scene.Actions, func(a link.SceneAction) bool { return a.ID == ev.ActionID }); i >= 0 {
 			roll.AttemptsLeft = v.tally.left(v.scene.Actions[i], conv.OrZero(r.CharacterID))
@@ -811,6 +818,9 @@ func sceneRollToProto(id, characterID, characterName string, at time.Time, ev sc
 	}
 	if ev.BonusSides != 0 {
 		out.BonusDice = []*playv1.BonusDie{{SourceKey: bardicInspirationFt, Sides: ev.BonusSides, Face: ev.BonusFace, Used: true}}
+	}
+	if ev.Fail != nil {
+		out.Roll, out.AutoFailed, out.AutoFailReasonPt = nil, true, ev.Fail.For(false)
 	}
 	return out
 }
@@ -892,17 +902,18 @@ type sceneRolled struct {
 // sceneRollCall is a roll of a scene check being made: the request, and the transaction
 // it runs in.
 type sceneRollCall struct {
-	s        *Service
-	m        authz.Membership
-	req      *playv1.RollSceneCheckRequest
-	key      string
-	hash     *string
-	actionID string
-	in       rollInput
-	tx       pgx.Tx
-	q        *playdb.Queries
-	h        *hints
-	out      *sceneRolled
+	s         *Service
+	m         authz.Membership
+	req       *playv1.RollSceneCheckRequest
+	key       string
+	hash      *string
+	actionID  string
+	in        rollInput
+	tx        pgx.Tx
+	q         *playdb.Queries
+	h         *hints
+	out       *sceneRolled
+	wrongForm bool // the dice mode refuses the request's form of roll
 }
 
 // sceneRollInput reads how the player rolls: in the app, or the faces they typed.
@@ -1030,6 +1041,9 @@ func (c *sceneRollCall) run(ctx context.Context, session playdb.GameSession) err
 	if err != nil {
 		return err
 	}
+	if cm.Fail.Failed() {
+		return c.write(ctx, session, scene, action, cm, bonus, gateResult{Roll: d20Roll{Faces: []int{0}}})
+	}
 	floor, err := c.floorOf(ctx, action, opt)
 	if err != nil {
 		return err
@@ -1102,9 +1116,7 @@ func (c *sceneRollCall) rollerOf(ctx context.Context, action link.SceneAction) (
 	if err != nil {
 		return link.SceneOption{}, err
 	}
-	if force.refuses(c.in.inApp) {
-		return link.SceneOption{}, errScene(playv1.SceneBlockedReason_SCENE_BLOCKED_REASON_WRONG_DICE_MODE, "this is not how the campaign has you roll your dice")
-	}
+	c.wrongForm = force.refuses(c.in.inApp) // refused once the mode says a die is drawn
 	options, err := c.s.roster.SceneOptions(ctx, c.tx, c.m.CampaignID, who.ID, []string{action.Key})
 	if err != nil {
 		return link.SceneOption{}, err
@@ -1147,6 +1159,13 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 	if err != nil {
 		return cm, 0, err
 	}
+	_, drawn := heldReplyOf(ctx)
+	if cm.Fail = cm.Fail.Unless(drawn); cm.Fail.Failed() {
+		return cm, 0, favorRefusal(favorAsk{Own: true, Rolls: !c.req.GetSpendFavor()}) // no d20: nothing is offered or spent
+	}
+	if c.wrongForm {
+		return cm, 0, errScene(playv1.SceneBlockedReason_SCENE_BLOCKED_REASON_WRONG_DICE_MODE, "this is not how the campaign has you roll your dice")
+	}
 	// The player's own Inspiration, over the circumstances of the check: the roller is the player (the master is refused
 	// before), and the character is theirs.
 	c.out.favor, err = c.s.favorOfPlayerCheck(ctx, c.tx, c.q, c.h, c.req.GetSpendFavor(), c.m.CampaignID, c.out.who.ID, c.key, heldSceneCheck, cm)
@@ -1187,8 +1206,11 @@ func (c *sceneRollCall) write(ctx context.Context, session playdb.GameSession, s
 	if step.Bonus != nil {
 		ev.BonusSides, ev.BonusFace = step.Bonus.Sides, step.Bonus.Face
 	}
+	if cm.Fail.Failed() {
+		ev = sceneRollEvent{PointID: ev.PointID, ActionID: ev.ActionID, Key: ev.Key, DCShown: ev.DCShown, Fail: &cm.Fail}
+	}
 	if action.DC > 0 {
-		ev.Passed = new(d20.Total >= action.DC)
+		ev.Passed = new(!cm.Fail.Failed() && d20.Total >= action.DC) // no die fails whatever the DC
 	}
 	in, err := sceneViewersOf(ctx, c.q, session)
 	if err != nil {

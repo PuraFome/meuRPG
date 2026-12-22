@@ -58,6 +58,7 @@ type checkMode struct {
 	// (SRD 5.1, "Help"), see spendCheckHelps.
 	Helps []string
 	hide  func(combat.Source) bool
+	Fail  advantage.Failure // why the saving throw fails with no die
 }
 
 // checkModeOf works out the mode of a check or a saving throw of a player's character.
@@ -124,9 +125,14 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	for i := range diceOf {
 		diceOf[i].CharacterID = characterID
 	}
+	down, err := s.isDown(ctx, tx, campaignID, who)
+	if err != nil {
+		return checkMode{}, err
+	}
+	hide := hideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID))
 	return checkMode{
 		Mode: combat.Resolve(sources), Sources: sources, Dice: diceOf, Bonuses: checkBonusesOf(states, who.ID, skillKey, check), Helps: helpIDs,
-		hide: hideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID)),
+		hide: hide, Fail: advantage.AutoFail(creature, ability, check, down, s.conditionNames, hide),
 	}, nil
 }
 

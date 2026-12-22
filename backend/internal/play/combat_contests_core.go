@@ -213,7 +213,8 @@ type contestRoll struct {
 	// inspiration_lucky.go): Faces hold the new face, and this the 1 it replaced and where.
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Stroke is the use of Stroke of Luck on the check (held_stroke.go): Faces hold the 20, and this keeps the d20 it replaced.
-	Stroke *strokeUse `json:"stroke,omitempty"`
+	Stroke *strokeUse         `json:"stroke,omitempty"`
+	Fail   *advantage.Failure `json:"auto_fail,omitempty"` // the save failed with no die: no faces, total 0
 }
 
 func checkModeKey(m combat.CheckMode) string {
@@ -259,6 +260,9 @@ func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 	}
 	if r.CountedAs != 0 {
 		out.TreatedAs, out.TreatedAsSource = new(r.CountedAs), legacySource(r.CountedBy)
+	}
+	if r.Fail != nil {
+		out.AutoFailed, out.AutoFailReasonPt = true, r.Fail.For(master)
 	}
 	return out
 }

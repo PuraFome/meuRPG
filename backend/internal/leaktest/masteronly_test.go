@@ -113,6 +113,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.OpenSceneInfo", "hooks", "the master's private text (RN-20)", nil},
 	{"meurpg.play.v1.OpenSceneInfo", "clues", "the clues are in the player's notes, not on the scene", nil},
 	{"meurpg.play.v1.StageNpc", "character_id", "a player gets an NPC's name and portrait only (RN-20)", nil},
+	{"meurpg.play.v1.GroupCheckMemberView", "auto_fail", "who will fail with no die is the master's while unanswered", nil},
+	{"meurpg.play.v1.GroupCheckMemberView", "auto_fail_reason_pt", "why, the master's (RN-10)", nil},
 	{"meurpg.play.v1.SceneActionView", "dc", "the fixture never turns \"Mostrar a CD\" on (RN-20)", nil},
 
 	// --- the dead (RN-10, Revivify): the reasons a creature cannot be revived are the master's

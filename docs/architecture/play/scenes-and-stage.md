@@ -85,6 +85,12 @@ Total = d20 + the `SceneOptions` bonus, with the advantage rules and the held-ro
 `spend_favor` gives the roll advantage with the player's Inspiração, before the mode is chosen, and the roll's sources then read "Inspiração" for the roller and the master only ([Inspiração](favor.md#the-checks)).
 `physical` rolls type both faces (`d20_faces`) when the mode has two dice.
 
+- **A save that fails with no die** (SRD 5.1, `combat.AutoFailsSave`, [Death and revival](death-and-revival.md#the-fallen)): a Strength or Dexterity save of a character that is Unconscious, Paralyzed, Petrified or Stunned, or at 0 HP.
+  `RollSceneCheck` takes either form of `roll` whatever the dice mode, draws no die, asks no question and spends no die, Help, maneuver or one-time effect; `spend_favor` is refused with `NOTHING_TO_ROLL`.
+  The roll uses one attempt and is stored with why (`auto_fail`), so every later read says the same: `auto_failed`, `auto_fail_reason_pt`, no `roll`, and `passed` false whatever the DC.
+  The reason is "0 PV" at 0 HP, else the condition's name; a condition only an effect the master hides gives reads "Outra fonte" to a player and by name to the master (`advantage.AutoFail`).
+  `SceneActionView.auto_fail` says it to the player before the roll, on each read.
+  A d20 already drawn and held for an answer stands.
 - **Attempts.** Each character rolls each action up to its limit (`scene_actions.max_attempts`: 1 by default, 1 to 5, or 0 for unlimited), counting rolls and granted attempts since the last `scene_opened`.
   With none left: `ALREADY_ROLLED` (the name dates from when the limit was 1).
   An unlimited action still has a cap of 200 rolls per character per opening (`maxUnlimitedSceneRolls`), refused with the same reason, because every roll is a row of the session log.
