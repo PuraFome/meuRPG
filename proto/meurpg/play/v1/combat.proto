@@ -1080,8 +1080,9 @@ service CombatService {
   //
   // targets are who it touches, as the caller sees them, in range (the spell's
   // range from the caster, a king's move at 5 ft a square; Self is the caster
-  // alone, Touch is 5 ft; the master is never held to the range, and the caster
-  // may target itself). A spell that targets one creature takes one; one with
+  // alone, Touch is 5 ft; on a map the master's target beyond it is warned,
+  // `SPELL_RANGE` in `MasterRuleWarning`; the caster may target itself). A spell
+  // that targets one creature takes one; one with
   // "an additional creature" per slot level takes one more for each level above
   // the spell's; an area spell takes any number, even none. A spell with no
   // target but the caster (Self) takes none. A cast takes at most 10 targets, the

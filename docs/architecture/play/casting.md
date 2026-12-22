@@ -11,7 +11,7 @@ Who casts: the player on their own character on their turn (a prepared spell or 
 The spell, the level (`slot`: level or pact, none for a cantrip) and the targets are checked against the character's `TurnOptions`; the targets against what they see, the range and how many targets the spell accepts:
 
 - **Range.** Self only the caster (except Vampiric Touch, Produce Flame and Eyebite, which pick a creature within their `reach_ft`: 5, 30 and 60 ft), Touch 5 ft, otherwise the spell's range plus its `range_extra_ft` (Mass Cure Wounds, 30 ft); multiplied for a spell attack when the caster's table feat has a `ranged_attack` with `range_multiplier`.
-  The master is never limited.
+  In a combat on a map, the master's listed target beyond the range is warned (`SPELL_RANGE`, [the master's warning](combat.md#the-masters-warning)) and goes once confirmed.
   Without a grid a player marks a target beyond reach (`SpellTarget.beyond_reach`; `MetamagicChoice.beyond_reach` for Twinned Spell's second target) and the cast is refused with `TARGET_OUT_OF_REACH`; for a spell whose other targets are measured from the first (Chain Lightning) only the first target's mark is read; where the grid gives the distance the mark is ignored (`play/reach/mark.go`).
   The mark holds a spell with a range (Touch, ranged, or Self with a reach such as Eyebite), no attack roll and no area target: `MarkHolds` returns false when the spell's target kind is an area (`link.Spell.AreaTarget`; not for "creatures of your choice", `Area` alone), whose range is measured to its origin. The combat sheet hides the mark for an area spell (`details().target.kind`); the sheet outside a fight cannot tell the area, so it still offers the mark and the server ignores it.
   With Distant Spell the range doubles (`rules.DistantRangeFt`: 30 ft for touch).
@@ -228,7 +228,7 @@ Where the map does not give the distance, the player marks a target beyond reach
 The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
-The master is never held to reach.
+Outside a combat the master is never held to reach.
 A player's spell that is not an area is also refused for total cover between the two squares.
 The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
 Cover is measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
