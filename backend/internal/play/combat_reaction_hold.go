@@ -133,7 +133,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	}
 	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
-		ev.CutGroup = st.hold.GroupID
+		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
@@ -393,15 +393,9 @@ func (s *Service) completeAnswers(c *combatTx, windows []playdb.ReactionWindow, 
 		if re.Kind != string(reaction.CuttingWords) {
 			continue
 		}
-		n, ok := cutNumbersOf(kind, done, re.Reduction)
-		if ok {
+		if n, ok := cutNumbersOf(kind, done, re.Reduction); ok { // a roll with no numbers leaves the line for the log to end
 			re.fill(n)
-		}
-		if !ok || re.Reduction == st.reduction {
-			re.Asked = false
-			if kind == "damage" { // a lone cut reads the damage as it was rolled, before anything came off it
-				re.Before = st.rolledTotal()
-			}
+			re.Asked = re.Reduction != st.reduction
 		}
 	}
 }

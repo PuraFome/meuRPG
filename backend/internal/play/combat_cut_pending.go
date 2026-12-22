@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -136,29 +137,40 @@ func (b *logBuilder) noteCut(id, eventKind string, ev actionEvent) {
 
 // joinCuts lands the end of each group's roll on the lines of its cuts, once every event is read: the last bard's answer is written
 // after the roll it released. The lines host that event, so that their number moves with it, and read what the roll became, each
-// with the dice of the later answers still on its totals. A dropped action's lines are never rolled. An undone roll is not read,
-// and its lines wait again.
+// with its own totals (cutting.Chain). A dropped action and a roll with no numbers (a countered cast rolls nothing) leave their
+// lines never rolled. An undone roll is not read, and its lines wait again.
 func (b *logBuilder) joinCuts() {
 	for group, hosts := range b.byCut {
 		if id, ok := b.dropped[group]; ok {
-			for _, host := range hosts {
-				host.hosts, host.neverRolled = append(host.hosts, id), true
-			}
+			neverRoll(hosts, id)
 			continue
 		}
 		final, ok := b.finals[group]
 		if !ok {
 			continue
 		}
-		later := int32(0)
-		for _, host := range slices.Backward(hosts) {
-			if done, ok := host.ev.Reaction.completedBy(final.kind, final.ev); ok {
-				done.Before, done.After = done.Before+later, done.After+later
-				host.hosts = append(host.hosts, final.id)
-				host.cut = &cutJoin{by: final.ev, done: &done}
-			}
-			later += host.ev.Reaction.Reduction
+		first, ok := hosts[0].ev.Reaction.completedBy(final.kind, final.ev)
+		if !ok {
+			neverRoll(hosts, final.id)
+			continue
 		}
+		dice := make([]int32, len(hosts))
+		for i, host := range hosts {
+			dice[i] = host.ev.Reaction.Reduction
+		}
+		for i, step := range cutting.Chain(final.kind == "damage", first.Before, first.After, dice) {
+			done, _ := hosts[i].ev.Reaction.completedBy(final.kind, final.ev)
+			done.Before, done.After = step.Before, step.After
+			hosts[i].hosts = append(hosts[i].hosts, final.id)
+			hosts[i].cut = &cutJoin{by: final.ev, done: &done}
+		}
+	}
+}
+
+// neverRoll ends the wait of lines whose roll is never written, on the event that says so.
+func neverRoll(hosts []*logEntry, id string) {
+	for _, host := range hosts {
+		host.hosts, host.neverRolled = append(host.hosts, id), true
 	}
 }
 
@@ -184,7 +196,7 @@ func cutNumbersOf(kind string, final actionEvent, reduction int32) (cutNumbers, 
 		h := final.Hits[0]
 		return cutNumbers{h.Outcome, h.TargetAC, h.Total + reduction, h.Total}, true
 	case "damage":
-		return cutNumbers{"", 0, final.Amount + reduction, final.Amount}, true
+		return cutNumbers{"", 0, max(final.CutTotal, 0), final.Amount}, true
 	case "check":
 		return cutNumbers{"", 0, final.CutTotal + reduction, final.CutTotal}, true
 	}

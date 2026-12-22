@@ -598,8 +598,8 @@ type actionEvent struct {
 	// the undo of the attack gives their reaction back.
 	ProtectedBy []string `json:"protected_by,omitempty"`
 	// CutGroup is the group of the reaction hold behind a roll, on the event that ended it: the log joins the Cutting Words lines of
-	// that group to this event (combat_cut_pending.go). CutTotal is the total of a check a die came off, which its event says nowhere
-	// else: only the master's Cutting Words line reads it.
+	// that group to this event (combat_cut_pending.go). CutTotal is the total of a check a die came off, or a cut damage as it was
+	// rolled, which the event says nowhere else: only the master's Cutting Words line reads it.
 	CutGroup string `json:"cut_group,omitempty"`
 	CutTotal int32  `json:"cut_total,omitempty"`
 	// Parried is the Parry the server used on its own to turn the attack's hit into a miss (combat_parry_auto.go): its

@@ -21,13 +21,13 @@ type reactionEvent struct {
 	// nothing an undo can take back. Group is the trigger.
 	Hold  bool   `json:"hold,omitempty"`
 	Group string `json:"group,omitempty"`
-	// Asked marks the answer of a Cutting Words whose held roll was replayed and asked its roller (Lucky, a Bardic Inspiration die)
-	// before it was resolved: the numbers of the roll are not known when the event is written. Group is the hold's, which the
-	// event of the roll the answer settles names in CutGroup, and Reduction is what the whole group took off the roll. The log
-	// completes the line from that event when it reads (combat_cut_pending.go); the event itself is never changed.
+	// Asked marks the answer of a Cutting Words that took a die off a held roll: the numbers of the roll are not known when the
+	// event is written, unless the answer is the only cut and completes it at once. Group is the hold's, which the event of the
+	// roll names in CutGroup, and Reduction is this answer's own die. The log completes the line from that event when it reads
+	// (combat_cut_pending.go); the event itself is never changed.
 	Asked bool `json:"asked,omitempty"`
-	// NeverRolled is set by the log on its copy of an Asked answer whose roll is never written (the roller left, or the combat ended): it is
-	// not part of the payload.
+	// NeverRolled is set by the log on its copy of an Asked answer whose roll is never written (the roller left, the combat ended,
+	// the held action was dropped or the cast ended with no roll to hit): it is not part of the payload.
 	NeverRolled bool `json:"-"`
 	// Kind is the reaction answered (reaction.Kind), Window the window and Used
 	// false for "Deixar passar".
@@ -89,8 +89,8 @@ type reactionEvent struct {
 	NoRoom   bool   `json:"no_room,omitempty"`
 	// Feather Fall: the creatures saved.
 	Saved2 []string `json:"saved_ids,omitempty"`
-	// Slow Fall: the points taken off the fall (Before and After are the damage around it). On an Asked Cutting Words, what the
-	// group took off the roll; the completed line reads Before = the roll's total + Reduction.
+	// Slow Fall: the points taken off the fall (Before and After are the damage around it). On an Asked Cutting Words, its own
+	// die; the completed line's Before and After are cutting.Chain's.
 	Reduction int32 `json:"reduction,omitempty"`
 	// A reaction that was not answered but closed ("A Contramágica do Mago 2 fechou")
 	// is no event: only answers are written.
