@@ -19,9 +19,8 @@ import (
 // after the session's row is locked.
 
 // changeVitals applies a change to a character's vitals and, when it takes the
-// character from 0 hit points (RN-03: any healing above 0, an undo included) or
-// drops it there, resets the death save counts of its combatant in the session's
-// combat (countsStartOver). A drop on the character's own turn holds its death
+// character from 0 hit points (RN-03: any healing above 0, an undo included) or drops it there, resets the death save
+// counts of its combatant in the session's combat (countsStartOver). A drop on the character's own turn holds its death
 // save to its next turn. It returns the vitals before and after.
 func (s *Service) changeVitals(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID string, req *playv1.AdjustCharacterVitalsRequest) (before, after *playv1.CharacterVitals, err error) {
 	before, after, err = s.vitals.AdjustVitals(ctx, tx, campaignID, characterID, req)

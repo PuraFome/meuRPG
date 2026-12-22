@@ -108,6 +108,11 @@ func (s *Service) useConsumableTx(ctx context.Context, tx pgx.Tx, h *hints, sess
 	if err != nil {
 		return err
 	}
+	if !use.bare && !fight.receives() { // no combatant to ask: any item is refused for the dead, and nothing is spent
+		if err := s.refuseTheDead(ctx, &combatTx{tx: tx, session: session}, []playdb.Combatant{{Kind: kindPlayer, CharacterID: use.target}}); err != nil {
+			return err
+		}
+	}
 	ev := startConsumableRun(session, use, item, fight, run)
 	if err := s.applyConsumable(ctx, tx, q, session, use, fight, content, run); err != nil {
 		return err
@@ -266,9 +271,6 @@ func (s *Service) healCharacter(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	before, err := s.vitals.GetVitalsTx(ctx, tx, use.m.CampaignID, use.target)
 	if err != nil {
 		return 0, err
-	}
-	if dead, err := s.isDead(ctx, tx, use.m.CampaignID, playdb.Combatant{Kind: kindPlayer, CharacterID: use.target}); err != nil || dead {
-		return 0, cmp.Or(err, errTargetDead())
 	}
 	req, healed := healRequest(before, total)
 	if healed > 0 {

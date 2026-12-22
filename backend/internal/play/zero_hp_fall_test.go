@@ -168,3 +168,21 @@ func TestZeroHPSpareTheDyingFromOutsideStabilizesTheCombatant(t *testing.T) {
 		})
 	}
 }
+
+// Any item given to a character with three failures between fights is refused, and nothing is spent.
+func TestZeroHPAnyItemToTheDeadBetweenFightsIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{potionFire, potionClimb} {
+		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+			a := deadBetweenFights(t)
+			a.bri = a.withItems(t, a.bri, key)
+			events := a.events(t)
+			_, err := (&stocked{a}).use(t, a.bia, a.bri, key, giveTo(a.toren))
+			wantBlockedBy(t, key, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD)
+			if !(&stocked{a}).holds(t, a.bri, key) || a.events(t) != events {
+				t.Errorf("the refused %s was spent or logged", key)
+			}
+		})
+	}
+}
