@@ -58,6 +58,17 @@ func TestExpertiseWithoutTheProficiencyDoublesNothing(t *testing.T) {
 	}
 }
 
+// The proficiency may come from the background (the Acolyte's Insight), not from the picked skills alone.
+func TestExpertiseReadsTheProficiencyOfTheBackground(t *testing.T) {
+	t.Parallel()
+	b := expertiseBuild("class:rogue", "skill:insight", false)
+	b.Expertise = append(b.Expertise, "skill:athletics")
+	d := Derive(b, loadForTest(t))
+	if insight, athletics := skillBonus(t, d, "skill:insight"), skillBonus(t, d, "skill:athletics"); insight != 6 || athletics != 3 {
+		t.Errorf("insight = %+d and athletics = %+d, want +6 with the background's proficiency and +3 without one", insight, athletics)
+	}
+}
+
 func TestPassivePerceptionIgnoresExpertiseWithoutTheProficiency(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)

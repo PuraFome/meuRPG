@@ -59,6 +59,8 @@ func TestOpenBardInstrumentsWarnAndDoNotStopTheLevelUp(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	b := sweepBase(t, c, "class:bard", "")
+	// The base sheet answers every choice: leave the instruments open.
+	b.FeatureChoices = slices.DeleteFunc(b.FeatureChoices, func(k string) bool { return strings.HasPrefix(k, bardToolKey) })
 	d := Derive(b, c)
 	if got := openOf(d, OpenChoiceTools); got != 3 || !hasIssueAt(d, IssueMissing, choiceKeysField) {
 		t.Errorf("open tools = %d, issues %v; want 3 and an issue on the choices", got, d.Issues)
@@ -119,16 +121,15 @@ func TestAToolChoiceWithNoListOffersKitsAndVehiclesAndNoWeapon(t *testing.T) {
 	t.Parallel()
 	c := withOverlayOn(t, loadForTest(t), filterBackgroundWith(Effect{Type: "choice", Choice: "tool", Count: 1}))
 	ch := choiceOf(t, c.Choices(filterBuild()), filterPickKey())
-	offered := optionKeys(ch)
-	for _, k := range kitsAndVehicles {
-		if !slices.Contains(offered, k) {
-			t.Errorf("the open choice does not offer %s", k)
+	want := slices.Clone(kitsAndVehicles)
+	for k, p := range c.c.proficiencies {
+		if p.Kind == "tool" {
+			want = append(want, k)
 		}
 	}
-	for _, k := range offered {
-		if c.c.proficiencies[k].Kind == "weapon" {
-			t.Errorf("the open choice offers the weapon %s", k)
-		}
+	slices.Sort(want)
+	if got := sortedOptionKeys(ch); !slices.Equal(got, want) {
+		t.Errorf("options = %v, want every tool, the kits and the vehicles: %v", got, want)
 	}
 }
 

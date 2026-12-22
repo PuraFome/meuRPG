@@ -21,7 +21,7 @@ func enemyLanguages(values ...string) []string {
 }
 
 func rangerOf(race, subrace string, level int, picks ...string) Build {
-	return choiceBuild(race, subrace, ClassLevel{Class: "class:ranger", Level: level}, picks...)
+	return choiceBuild(race, subrace, ClassLevel{Class: "class:ranger", Level: level}, append(picks, ScopedChoice(enemyFeatures[0], "creature-type:giant"))...)
 }
 
 func countKey(keys []string, key string) int {

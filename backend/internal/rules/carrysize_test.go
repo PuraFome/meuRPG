@@ -41,16 +41,18 @@ func TestCarryCapacityFollowsTheSize(t *testing.T) {
 		race TableRace
 		str  int
 		want int
+		pick string
 	}{
-		{"Large doubles it", sizedRace("Large"), 15, 450},
-		{"Tiny halves it", sizedRace("Tiny"), 10, 75},
-		{"Tiny rounds down", sizedRace("Tiny"), 11, 82},
-		{"a modifier adds after Large", sizedRace("Large", add), 15, 490},
-		{"a modifier adds after Tiny", sizedRace("Tiny", add), 10, 115},
+		{"Large doubles it", sizedRace("Large"), 15, 450, ""},
+		{"a size the race does not offer is not read", sizedRace("Large"), 15, 450, "Medium"},
+		{"Tiny halves it", sizedRace("Tiny"), 10, 75, ""},
+		{"Tiny rounds down", sizedRace("Tiny"), 11, 82, ""},
+		{"a modifier adds after Large", sizedRace("Large", add), 15, 490, ""},
+		{"a modifier adds after Tiny", sizedRace("Tiny", add), 10, 115, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := carryOf(t, tc.race, tc.str, ""); got != tc.want {
+			if got := carryOf(t, tc.race, tc.str, tc.pick); got != tc.want {
 				t.Errorf("CarryCapacityLb = %d, want %d", got, tc.want)
 			}
 		})

@@ -38,6 +38,11 @@ func TestTheHighElfsCantripIsCastWithIntelligence(t *testing.T) {
 			if slices.ContainsFunc(d.Issues, func(is Issue) bool { return is.Code == IssueSpellCount }) {
 				t.Errorf("issues = %v, want the elf's cantrip outside the class's count", d.Issues)
 			}
+			for _, k := range tc.cantrips {
+				if !slices.ContainsFunc(d.Spells, func(s CharacterSpell) bool { return s.Spell.Key == k }) {
+					t.Errorf("the class's cantrip %s left the sheet", k)
+				}
+			}
 			wantElfGrant(t, d)
 		})
 	}
