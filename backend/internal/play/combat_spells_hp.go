@@ -78,10 +78,15 @@ func (s *Service) refuseTheDead(ctx context.Context, c *combatTx, targs []playdb
 			return err
 		}
 		if dead {
-			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD, "the target is dead and regains no hit points")
+			return errTargetDead()
 		}
 	}
 	return nil
+}
+
+// errTargetDead is the refusal of a healing or a stabilizing of the dead, in a fight and outside one.
+func errTargetDead() error {
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD, "the target is dead and regains no hit points")
 }
 
 // isDead says whether a player's combatant is dead for a healing: the master confirmed its death, it failed three death
@@ -93,8 +98,11 @@ func (s *Service) isDead(ctx context.Context, tx pgx.Tx, campaignID string, t pl
 	if t.Defeated || t.DeathFailures >= combat.DeathSaveGoal {
 		return true, nil
 	}
-	_, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, t.CharacterID)
-	return connect.CodeOf(err) == connect.CodeNotFound, nil // marked dead: no longer an active character
+	if _, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, t.CharacterID); connect.CodeOf(err) == connect.CodeNotFound {
+		return true, nil // marked dead: no longer an active character
+	}
+	_, failures, err := s.vitals.KeptDeathSaves(ctx, tx, t.CharacterID) // what a fight that ended left
+	return failures >= combat.DeathSaveGoal, err
 }
 
 // poolRoll rolls the dice of a pool: the server rolls them, or the player types

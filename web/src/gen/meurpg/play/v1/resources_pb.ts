@@ -2355,7 +2355,8 @@ export const ResourceService: GenService<{
    * long rest, the hit points, half of the hit dice and the end of the temporary
    * hit points (and with them Aid) and of the slots Flexible Casting created.
    * The new vitals go out on the session's stream, and the rest is written to
-   * the session's history. Master only.
+   * the session's history. Master only. A character at 0 hit points with three
+   * failed death saves gets nothing from a rest, which goes on for the others.
    *
    * Errors: `permission_denied` for a player; `failed_precondition` with no open
    * session, or with ResourceBlocked COMBAT_OPEN while a combat is not ended;
@@ -2387,7 +2388,8 @@ export const ResourceService: GenService<{
    *
    * Errors: `permission_denied` for another player's character;
    * `failed_precondition` with ResourceBlocked NO_HIT_DICE_LEFT, or
-   * SONG_OF_REST_FACE_NEEDED for a typed roll that lacks the song's face;
+   * SONG_OF_REST_FACE_NEEDED for a typed roll that lacks the song's face, or with
+   * EncounterBlocked TARGET_DEAD for a character with three failed death saves;
    * `invalid_argument` for a die size the character does not have, or a typed face
    * outside its die.
    *

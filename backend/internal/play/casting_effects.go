@@ -97,7 +97,10 @@ func (s *Service) endCastConcentration(ctx context.Context, c *combatTx, plan ca
 // applyCastEffect applies what the spell does to its targets and returns the dice it rolled.
 func (s *Service) applyCastEffect(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan, out *castOutcome) (castRolled, error) {
 	var rolled castRolled
-	var err error
+	err := s.castOnTheDying(ctx, c, plan, true)
+	if err != nil {
+		return rolled, err
+	}
 	switch plan.osp.Effect {
 	case link.EffectHeal:
 		rolled, out.targets, err = s.healTargets(ctx, c, plan, out)
@@ -155,6 +158,29 @@ func nonNilFaces(f []int32) []int32 {
 		return []int32{}
 	}
 	return f
+}
+
+// castOnTheDying is what a healing or stabilizing spell cast outside a combat does about the death saves: the dead are
+// refused as in a combat, and Spare the Dying, once it takes effect, leaves a target at 0 hit points stable.
+func (s *Service) castOnTheDying(ctx context.Context, c *combatTx, plan castPlan, takesEffect bool) error {
+	sp := plan.osp.Spell
+	if !needsTheLiving(sp) {
+		return nil
+	}
+	stable := takesEffect && sp.HP != nil && sp.HP.Kind == rules.SpellKindZeroHP
+	for _, t := range plan.g.targets {
+		if !t.Player {
+			continue
+		}
+		err := s.refuseTheDead(ctx, c, []playdb.Combatant{stub(t)})
+		if err == nil && stable {
+			err = s.vitals.SetKeptDeathSaves(ctx, c.tx, t.ID, combat.DeathSaveGoal, 0)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // narratedTargets lists the targets of a cast the server applies nothing to: the log

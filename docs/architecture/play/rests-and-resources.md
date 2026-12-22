@@ -46,7 +46,7 @@ A short rest, in the same transaction and before the spells, removes the `rest:`
 It leaves the slots, the uses a day and Legendary Resistance.
 
 **The clock.** The SRD allows one long rest in 24 hours and the app keeps no game clock, so it records the rest and warns: `GetRestPreview.long_rest_already_taken` says the open session already had one, and `TakeRest` never refuses for it.
-**Not tracked:** the death saves (they live on the combatant of one combat).
+A character at 0 HP with three failed death saves gets nothing from a rest (`withoutTheDead`): no vitals change, no window to attune; the rest is never refused for it.
 The slots Arcane Recovery and Natural Recovery give back are chosen by the player (see below).
 A rest also moves game time on (`advanceGameTime`), which ends effects whose seconds run out (see [Lasting effects](lasting-effects.md)) and spells that last (see [Casting](casting.md)).
 
@@ -65,6 +65,8 @@ A row with `NULL` there reads its count as the largest dice spent first (`rules.
 `SpendHitDice(character, faces)` spends one die of the size on a short rest: it is rolled in the app or typed from a real die (RN-18), the character regains the roll plus the Constitution modifier (never below 0), cut to the maximum, and the answer says the face, the modifier and what was healed.
 The character's player or the master may call it, with no combat running.
 The app does not require a short rest to have been taken first; the table is trusted, as for the clock.
+A character with three failed death saves is refused with `TARGET_DEAD` (the `EncounterBlocked` detail a fight gives) and nothing is spent.
+A character that gets up from 0 while a fight is being prepared has the counts on its combatant reset too.
 
 ### Song of Rest
 

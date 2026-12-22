@@ -109,6 +109,8 @@ func resourceError(err error) error {
 		}
 	}
 	switch {
+	case errors.Is(err, link.ErrTargetDead):
+		return errTargetDead()
 	case errors.Is(err, link.ErrNoHitDiceLeft):
 		return resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_HIT_DICE_LEFT, "the character has no hit die of that size left")
 	case errors.Is(err, link.ErrNotEnoughPoints):

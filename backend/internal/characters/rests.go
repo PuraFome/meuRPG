@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -340,6 +341,9 @@ func (s *Service) TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, re
 	if err != nil {
 		return nil, nil, err
 	}
+	if rows, err = s.withoutTheDead(ctx, tx, rows); err != nil {
+		return nil, nil, err
+	}
 	before, after, err = s.restEveryone(ctx, tx, k, rows, choices)
 	if err != nil {
 		return nil, nil, err
@@ -351,6 +355,23 @@ func (s *Service) TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, re
 		}
 	}
 	return before, after, nil
+}
+
+// withoutTheDead leaves out of a rest the characters with three failed death saves: the rest gives
+// them nothing and goes on for the others.
+func (s *Service) withoutTheDead(ctx context.Context, tx pgx.Tx, rows []restRow) ([]restRow, error) {
+	q := s.queries.WithTx(tx)
+	living := make([]restRow, 0, len(rows))
+	for _, r := range rows {
+		dead, err := failedThrice(ctx, q, r)
+		if err != nil {
+			return nil, err
+		}
+		if !dead {
+			living = append(living, r)
+		}
+	}
+	return living, nil
 }
 
 // restHitDiceChoices reads which hit dice each player chose to get back, by character:
@@ -582,12 +603,15 @@ func (s *Service) SongOfRest(ctx context.Context, tx pgx.Tx, campaignID string) 
 // (but at least the sheet's hitdie.minimum) plus extra (the face of a Song of Rest die, 0 when none applies), cut to its
 // maximum. It returns the vitals before and after, the Constitution
 // modifier and the hit points regained. link.ErrNoHitDiceLeft when none of the size
-// is left, link.ErrBadHitDiceChoice for a size the character has not. It implements
-// play.RestKeeper.
+// is left, link.ErrBadHitDiceChoice for a size the character has not, link.ErrTargetDead for a
+// character with three failed death saves. It implements play.RestKeeper.
 func (s *Service) SpendHitDie(ctx context.Context, tx pgx.Tx, campaignID, characterID string, faces, face, extra int) (before, after *playv1.CharacterVitals, conMod, healed int, err error) {
 	r, _, err := s.vitalsOfRow(ctx, tx, campaignID, characterID)
 	if err != nil {
 		return nil, nil, 0, 0, err
+	}
+	if dead, err := failedThrice(ctx, s.queries.WithTx(tx), r); err != nil || dead {
+		return nil, nil, 0, 0, cmp.Or(err, link.ErrTargetDead)
 	}
 	used := hitDiceFromProto(r.view.GetHitDiceUsedByDie())
 	if !slices.ContainsFunc(r.m.hitDice, func(hd rules.HitDice) bool { return hd.Die == faces }) {

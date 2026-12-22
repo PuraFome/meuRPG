@@ -267,6 +267,9 @@ func (s *Service) healCharacter(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	if err != nil {
 		return 0, err
 	}
+	if dead, err := s.isDead(ctx, tx, use.m.CampaignID, playdb.Combatant{Kind: kindPlayer, CharacterID: use.target}); err != nil || dead {
+		return 0, cmp.Or(err, errTargetDead())
+	}
 	req, healed := healRequest(before, total)
 	if healed > 0 {
 		if _, _, err := s.changeVitals(ctx, q, tx, session.ID, use.m.CampaignID, use.target, req); err != nil {
