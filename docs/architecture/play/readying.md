@@ -72,7 +72,7 @@ The fire event (`readied_fired` with `opened`) writes no log line.
   The d20 is the typed one (`typed`), the table's (`d20_faces`, with `roll_mode` and `mode_reason`), or the app's.
   `RollAttack` with `catch_window_id` set to the READIED window does the same.
   The roll waits for the windows any attack roll opens first: Cutting Words, Protection, the master's check of "Sempre" (`holdAttackRoll`).
-  It also waits for its roller's answer about a die (a Bardic Inspiration die, Lucky, Stroke of Luck), kept in `inspiration_holds` (`readiedHeldForDie`).
+  It also waits for its roller's answer about a die (a Bardic Inspiration die, Lucky, Stroke of Luck), kept in `inspiration_holds` (`readiedHeld`).
   Meanwhile the READIED window stays open and the row waits; `AnswerReaction` answers `used` false.
   While the roll is held, the window takes no answer: a second "Usar" and "Deixar passar" are `REACTION_PENDING` (`mustNotBeHeld`).
   The master reads it with `answer_now` false, so the automatic pass leaves it alone.

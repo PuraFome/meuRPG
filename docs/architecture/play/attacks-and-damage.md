@@ -172,9 +172,9 @@ It covers a damage only when `combat.Origin` says it is an attack made with a we
 The amounts of every covering source add, and the reduction is taken once from the whole weapon attack, not once for each damage type: `combat.Reduce` takes it from the types largest first (a tie by the type key) until it is spent or the damage is 0.
 It comes before immunity, resistance and vulnerability, which then work on what is left of each type.
 The step has no damage type and its label is "Redução de dano de arma" (with "não mágica" and the sources); the master leaving a source out (`ignore_modifiers`) removes its amount.
-The group of the step keeps the damage of every type (`stepGroup.Allot`), so the apply and the preview work the same.
+The group of the step keeps the damage of every type (`damagesteps.Group.Allot`), so the apply and the preview work the same.
 The master and the owner of the target read the step as `DamageStep` of kind `DAMAGE_STEP_KIND_REDUCTION`.
-The step's sources go through the same hiding as every other step (`hidingNames`): a source marked `Hidden` reads "Outra fonte" for a player.
+The step's sources go through the same hiding as every other step (`damagesteps.HidingNames`): a source marked `Hidden` reads "Outra fonte" for a player.
 
 ### Resistance
 
@@ -201,7 +201,7 @@ The unarmed strike has no sheet mark: `rules.unarmedStrike` calls `weaponMarks` 
 Ki-Empowered Strikes (`feature:ki-empowered-strikes` in `Derived.Features`, monk 6, multiclass included, not an effect) makes it magical on its own, and the `magic` filter reads that.
 A `pseudo_weapon` line is never marked by a `weapon_rule`.
 A damage with no attack behind it (a trap, a zone, an ongoing effect, a reaction's own damage) is no attack: `AdjustForType` does not read the nonmagical lists, so no nonmagical clause reduces it.
-The step is the usual resistance or immunity step with `combat.Step.Qualifier` set, and its label says so ("Resistência a perfurante de ataque não mágico (Grick)", "... de ataque não mágico nem prateado", "... de ataque não mágico nem adamantino"). `stepGroup.From` keeps the origin so the steps are worked out the same when the master leaves a source out.
+The step is the usual resistance or immunity step with `combat.Step.Qualifier` set, and its label says so ("Resistência a perfurante de ataque não mágico (Grick)", "... de ataque não mágico nem prateado", "... de ataque não mágico nem adamantino"). `damagesteps.Group.From` keeps the origin so the steps are worked out the same when the master leaves a source out.
 The steps are kept per type with their sources (`pending_damages.steps`) and shown to the master and the target's player as `DamageStep[]`. The working out of the steps, their stored form and their Portuguese text are in the subpackage `play/damagesteps`.
 The master may leave a source out when applying (`ignore_modifiers`, at most `maxIgnoredSources`).
 An NPC's resistances reach the master alone (RN-20).
@@ -370,7 +370,7 @@ Death saves and initiative are untouched.
   A spell attack is ranged when its range is beyond touch.
   A melee weapon is a thrown weapon when its long range is beyond its melee reach (a spear, a dagger, a javelin).
   A thrown weapon is a melee attack up to its melee reach, and a ranged attack made by throwing it beyond the reach, up to its throwing range.
-  The melee reach is 5 ft, or the longer reach the line has (`attackMeleeReach` reads it for a melee attack).
+  The melee reach is 5 ft, or the longer reach the line has (`reach.AttackMelee` reads it for a melee attack).
   A `weapon_rule`, a `pseudo_weapon` or a creature's stat block gives it as `link.Attack.ReachFt`.
   A melee weapon with the reach property (a glaive, a halberd, a whip) has it as its `RangeFt`, with no long range.
   On a creature's stat block, an attack that says "reach 10 ft. or range 20/60 ft." has both: `ReachFt` 10 and the throwing range 20/60.

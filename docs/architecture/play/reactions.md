@@ -299,6 +299,7 @@ After every write of a combat, `settleReactions` runs:
 2. it lets a hit whose windows are all closed go on to its damage roll;
 3. it replays the held actions in the combat's transaction (the same handler as the RPC, with what the answers decided in `replayState`: the countered cast, the Cutting Words die, the halved or deflected damage).
    Replaying a held request with its idempotency key returns the same answer.
+4. it forgets the questions about a held roll that wait for nothing ([Held rolls](held-rolls.md#one-way-to-drop-a-hold)).
 
 A second step was paid for by the first, so it never counts the reaction as spent.
 While its reactor is still in the combat but cannot act (incapacitated or at 0 HP), a Hellish Rebuke's second step stays open: the spell is cast, and the saving throw is owed.
@@ -338,7 +339,7 @@ It tells it, with the closed window, to the master and the window's reactor alon
 The screens say "Passou sozinho" from that record, never from their own clock.
 The player's prompt only shows the countdown; their client never answers by itself.
 The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`).
-It leaves out an offer whose attack was rolled and waits, on the reactor's own question or on a window of that roll, and counts 30 s again if the attack stops waiting and the offer stays.
+It leaves out an offer whose attack was made and waits, on the reactor's own question or on a window of that roll, and counts 30 s again if the attack stops waiting and the offer stays.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).
 It is idempotent, writes no event or log line, and stores `rolling` in the window's `trigger` JSON.
