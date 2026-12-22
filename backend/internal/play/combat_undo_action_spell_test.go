@@ -748,7 +748,10 @@ func TestUndoKindSpellCastFromHiding(t *testing.T) {
 // (giveBackNPCSlot, the NPC branch of the reaction case of takeBack) writes
 // {"1": 0}: the level stays as a key with no use. Nothing reads a zero as a slot spent, so it is
 // invisible.
-var deltaNPCSlotsZero = undoDelta{"+ db/combatants[#].slots_used.1=0", "- db/combatants[#].slots_used={}"}
+var deltaNPCSlotsZero = undoDelta{
+	"+ db/combatants[#].slots_used.1=0", "- db/combatants[#].slots_used={}",
+	"+ db/npc_spell_use[.character_id=<id>,.creature_spent={},.slots_used.1=0]={}",
+}
 
 // TestUndoKindReactionUsedByAnNPC: the Mage's Escudo, answered by the master, counts the NPC's
 // slot on the combatant (spendSlotOf), and the undo gives it back (giveBackNPCSlot).

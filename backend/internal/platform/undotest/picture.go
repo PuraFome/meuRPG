@@ -18,8 +18,8 @@ var UUIDText = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 var (
 	// droppedKey is a field no undo can put back and no player reads as state: the time of the last
-	// write and the counter of a correction, which goes up on every change.
-	droppedKey = regexp.MustCompile(`^(updated_at|updatedAt|revision.*|touched)$`)
+	// write, the counters of corrections and the counter of a session's hints, which go up on every write.
+	droppedKey = regexp.MustCompile(`^(updated_at|updatedAt|(layers_)?revision.*|touched|hint_seq)$`)
 	// timeKey is a field that holds a time: a picture keeps only whether it has one.
 	timeKey = regexp.MustCompile(`(_at|[a-z]At|^at)$`)
 	idName  = regexp.MustCompile(`#[0-9]+`)
