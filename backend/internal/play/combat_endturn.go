@@ -179,7 +179,7 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 	if err := mustNotPassHeldOffers(ctx, c, current.ID); err != nil {
 		return false, err
 	}
-	if err := s.settleOwnQuestion(ctx, c, current); err != nil {
+	if err := s.settleOwnQuestion(ctx, c, v, current); err != nil {
 		return false, err
 	}
 	if _, err := c.q.SkipPendingOpportunityOffersOfMover(ctx, playdb.SkipPendingOpportunityOffersOfMoverParams{EncounterID: c.enc.ID, MoverID: current.ID, AnsweredAt: &c.now}); err != nil {
@@ -190,7 +190,7 @@ func (s *Service) endTurnGates(ctx context.Context, c *combatTx, v combatViewer,
 
 // settleOwnQuestion holds the end of the part for the question of a roll of current that still waits: its player answers it first,
 // and the master's end of turn drops it, since the roll has no turn left to happen in.
-func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, current playdb.Combatant) error {
+func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, v combatViewer, current playdb.Combatant) error {
 	env := combatGate(c)
 	roller := heldRoller{CampaignID: c.session.CampaignID, Combatant: &current, Round: c.enc.Round}
 	if backedByCharacter(current) {
@@ -209,7 +209,7 @@ func (s *Service) settleOwnQuestion(ctx context.Context, c *combatTx, current pl
 		if h.stale(st) {
 			continue
 		}
-		if !c.master {
+		if v.owns(current) {
 			return heldRefusal(h)
 		}
 		if err := stores.forget(ctx, h); err != nil {
