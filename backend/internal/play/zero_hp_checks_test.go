@@ -305,8 +305,8 @@ func TestZeroHPAManeuverDieIsKeptOnASaveWithNoDie(t *testing.T) {
 	actions := saveScene(t, g.armed)
 	uses, taken := g.usesLeft(t), g.h.roller.taken()
 	res, err := g.scene(t, actions[0], duck)
-	if err == nil && !res.GetRoll().GetAutoFailed() {
-		t.Errorf("the roll = %v, want an automatic failure", res.GetRoll())
+	if err != nil || !res.GetRoll().GetAutoFailed() {
+		t.Errorf("the roll = %v, %v; want an automatic failure", res.GetRoll(), err)
 	}
 	if got := g.usesLeft(t); got != uses || g.h.roller.taken() != taken {
 		t.Errorf("uses left = %d (was %d), dice drawn = %d; want the die kept and none drawn", got, uses, g.h.roller.taken()-taken)
