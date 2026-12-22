@@ -181,3 +181,57 @@ func TestAnInvocationSwapOfOneTheSheetLacksIsRefused(t *testing.T) {
 	ch.SwapInvocationKey = testInvocation + "armor-of-shadows"
 	wantSwapRefused(t, tb, c, ch, "choices.swap_invocation_key")
 }
+
+// sorcererPlayer is tb.other's Draconic sorcerer at level 4, ready to go to level 5, which
+// gives one new spell.
+func sorcererPlayer(t *testing.T, tb *levelUpTable) *charactersv1.Character {
+	t.Helper()
+	sheet := choiceSheet("race:human", "", "class:sorcerer", "subclass:draconic", 4,
+		"feature:dragon-ancestor-black---acid-damage", "feature:metamagic-careful-spell", "feature:metamagic-distant-spell")
+	full := sheet.GetFull()
+	full.CantripKeys = []string{"spell:acid-splash", "spell:chill-touch", "spell:dancing-lights", "spell:fire-bolt", "spell:light"}
+	full.KnownSpellKeys = []string{"spell:burning-hands", "spell:magic-missile", "spell:shield", "spell:mage-armor", "spell:misty-step"}
+	full.SkillProficiencyKeys = []string{"skill:arcana", "skill:deception"}
+	full.ExperiencePoints = 6500
+	c := tb.other.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Nyx", sheet)
+	tb.h.lockSheets(tb.campaign)
+	return tb.other.get(t, tb.campaign, c.GetId())
+}
+
+// sorcererSwap is a sorcerer level that gives up Burning Hands; spells are the level's new
+// one and the one taken in its place.
+func sorcererSwap(t *testing.T, spells ...string) *charactersv1.LevelUpChoices {
+	t.Helper()
+	ch := &charactersv1.LevelUpChoices{
+		ClassKey: "class:sorcerer", KnownSpellKeys: spells,
+		HitPoints: &charactersv1.LevelUpHitPoints{Method: charactersv1.LevelUpHitPointsMethod_LEVEL_UP_HIT_POINTS_METHOD_AVERAGE},
+	}
+	setSwapKnownSpell(t, ch, "spell:burning-hands")
+	return ch
+}
+
+func TestTheSpellTakenInASwapIsNotAlsoANewSpellOfTheLevel(t *testing.T) {
+	t.Parallel()
+	t.Run("the same spell twice is refused", func(t *testing.T) {
+		t.Parallel()
+		tb := newLevelUpTable(t, 0)
+		c := sorcererPlayer(t, tb)
+		wantSwapRefused(t, tb, c, sorcererSwap(t, "spell:fly", "spell:fly"), "choices.swap_known_spell_key")
+	})
+	t.Run("two different spells are accepted", func(t *testing.T) {
+		t.Parallel()
+		tb := newLevelUpTable(t, 0)
+		c := sorcererPlayer(t, tb)
+		ch := sorcererSwap(t, "spell:fly", "spell:scorching-ray")
+		p, err := tb.preview(tb.other, c, ch)
+		if err != nil || p.GetRefusal() != nil {
+			t.Fatalf("PreviewLevelUp() refusal = %v, error = %v", p.GetRefusal(), err)
+		}
+		up, err := tb.levelUp(tb.other, c, ch)
+		if err != nil {
+			t.Fatalf("LevelUpCharacter() error = %v", err)
+		}
+		wantKeys(t, "the saved known spells", up.GetSheet().GetFull().GetKnownSpellKeys(),
+			[]string{"spell:fly", "spell:scorching-ray"}, []string{"spell:burning-hands"})
+	})
+}
