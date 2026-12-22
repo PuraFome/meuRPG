@@ -49,10 +49,18 @@ gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name=
 ### Browser errors
 
 A `browser error` line ([fields](../architecture/logs.md#browser-errors)) gives frames as `file:line:column` of the minified build.
-To read one, check out the commit of the line's `version` and build it again:
+To read one, find the commit of the revision that wrote the line.
+The revision is the line's `resource.labels.revision_name`, and its `starting api` line has the `commit`:
 
 ```bash
-cd web && npm ci && npm run build
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.revision_name="<revision>" AND jsonPayload.message="starting api"' \
+  --freshness=30d --limit=1 --format='value(jsonPayload.commit)'
+```
+
+Check out that commit and build it again:
+
+```bash
+cd web && npm ci --ignore-scripts && npm run build
 ```
 
 The build writes the files under the same names as the deployed one, in `dist/web/browser`, and their source maps in `dist/web/sourcemaps`, which the image does not carry.
@@ -113,7 +121,6 @@ A key the contract does not foresee is kept in `meurpg.*` as `keyword`; nothing 
 | `logs.sh request <id>` | Everything one request logged, oldest first; the id is the response's `X-Request-Id` |
 | `logs.sh campaign <id> [since]`, `logs.sh user <id> [since]` | One campaign or one user |
 | `logs.sh search '<query>' [since]` | A Lucene `query_string`, such as `meurpg.procedure:*CreateCampaign AND NOT meurpg.code:ok` |
-| `logs.sh browser [since]` | The web app's errors |
 | `logs.sh tail [query]` | The last 10 lines, then new ones every 2 s |
 | `logs.sh health`, `sample`, `simulate` | Cluster health; write four sample lines; run them through the pipeline |
 

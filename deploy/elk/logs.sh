@@ -4,7 +4,6 @@
 #
 # Usage: deploy/elk/logs.sh <command> [args]
 #   errors   [since]            level error, or a 5xx response              (default since: 1h)
-#   browser  [since]            the web app's errors ("browser error")
 #   request  <request id>       everything one request logged, oldest first (all retained logs)
 #   campaign <campaign id> [since]
 #   user     <user id> [since]
@@ -148,7 +147,7 @@ sample_lines() { # four lines of the contract, stamped now
     {time: $t, severity: "INFO", message: "http request", service: "meurpg-api", version: "sample",
      request_id: $r, user_id: $u, campaign_id: $c, method: "POST",
      path: "/meurpg.campaigns.v1.CampaignService/CreateCampaign", status: 200, duration_ms: 12.5,
-     code: "ok", db_ms: 4.25, db_queries: 3, tx_retries: 0},
+     db_ms: 4.25, db_queries: 3},
     {time: $t, severity: "DEBUG", message: "rpc", service: "meurpg-api", version: "sample",
      request_id: $r, user_id: $u, campaign_id: $c,
      procedure: "/meurpg.campaigns.v1.CampaignService/CreateCampaign", code: "ok", stream: false, duration_ms: 11.9},
@@ -167,9 +166,6 @@ case "$cmd" in
   errors)
     since=${1:-1h}; check_since "$since"
     run "$(qs 'log.level:error OR http.response.status_code:>=500')" "$since" ;;
-  browser)
-    since=${1:-1h}; check_since "$since"
-    run "$(qs 'message:"browser error"')" "$since" ;;
   request)
     [ $# -ge 1 ] || die "usage: logs.sh request <request id>"; check_id "$1"
     resp=$(read_api POST "/$INDEX/_search" "$(body "$(term http.request.id "$1")" all asc 1000)")
