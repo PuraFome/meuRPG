@@ -103,6 +103,10 @@ func (cb *choiceBuilder) class(oc ownedClass) {
 	c := cb.c
 	idx := oc.index + 1
 	for lvl := 1; lvl <= oc.level; lvl++ {
+		if lvl == 1 && oc.key == cb.x.startingClass() {
+			// What the class itself asks of the character that began with it (the bard's instruments).
+			cb.toolChoice(cb.group(ChoiceOriginClass, oc.key, lvl, idx), oc.key)
+		}
 		classFeatures, _ := c.levelFeatures(oc.key, nil, lvl)
 		cb.features(oc, idx, ChoiceOriginClass, oc.key, lvl, classFeatures, "")
 		if oc.subclass != nil {

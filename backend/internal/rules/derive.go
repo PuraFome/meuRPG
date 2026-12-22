@@ -510,6 +510,14 @@ func (x *deriver) resolveSubclass(field, key string, oc ownedClass) *srd51.Subcl
 	return sub
 }
 
+// startingClass is the key of the class the character began with, "" with no class.
+func (x *deriver) startingClass() string {
+	if len(x.classes) == 0 {
+		return ""
+	}
+	return x.classes[0].key
+}
+
 // levelAndProficiency sets the total level and the proficiency bonus.
 func (x *deriver) levelAndProficiency() {
 	total := 0
@@ -703,7 +711,13 @@ func (col *collector) classFeatures() {
 		}
 	}
 	for _, oc := range x.classes {
-		col.add(oc.key)
+		// The effects of a class itself (the bard's three instruments) are the starting class's: a later class gives
+		// its multiclass proficiencies alone.
+		if oc.key == x.startingClass() {
+			col.add(oc.key)
+		} else {
+			col.owned[oc.key] = true
+		}
 		if oc.subclass != nil {
 			col.add(oc.subclass.Key)
 		}

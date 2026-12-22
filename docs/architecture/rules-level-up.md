@@ -94,6 +94,7 @@ The new class goes last in `Build.Classes`, so the first class stays the startin
   The skill (Bard: any; Ranger and Rogue: their list) is a pick checked against the list and what the character has (`proficiency_choice`).
   The Bard's musical instrument (`multiclass_corrections` in `effects/corrections.json`, since the snapshot lists the ten instruments but the importer keeps only the skill) is a pick written to the sheet's free-text `tool_proficiencies` (`instrument_choice`).
   A proficiency an armor, weapon or category already covers is shown as had.
+  A character that began as a bard has another pick, of three instruments: a `choice` effect of kind tool on the key `class:bard` (`effects/bard.json`), which `Derive` applies to the starting class only.
   No starting equipment, ever.
 - **Class features.** The level-1 features of the new class come as for any class.
   Extra Attack takes the larger count, Channel Divinity shares one pool with the larger maximum, and Unarmored Defense counts only the first of the Barbarian's and the Monk's.

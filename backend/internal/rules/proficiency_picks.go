@@ -62,7 +62,7 @@ func (c *content) languageGrant(owner string) int {
 	return 0
 }
 
-// isToolKey says a proficiency key is a tool the sheet can list.
+// isToolKey says a proficiency key is a tool, not a vehicle or a kit: what an open daily choice takes.
 func (c *content) isToolKey(key string) bool {
 	p := c.proficiencies[key]
 	return p != nil && p.Kind == "tool"
@@ -188,8 +188,14 @@ func (c *content) placeToolPicks(picks []proficiencyPick) (placed, unplaced []pr
 // proficiencyPicks reads the language and tool picks of the sheet, once the effects are collected.
 func (x *deriver) proficiencyPicks() {
 	onSheet := ownedBy(x.b, *x.d)
+	owns := func(k string) bool {
+		if x.c.classes[k] != nil {
+			return k == x.startingClass() // a class's own picks are the starting class's
+		}
+		return x.owned[k] || onSheet(k)
+	}
 	var placed []proficiencyPick
-	x.pickedLanguages, placed, x.unplacedTools = x.c.pickedProficiencies(x.b, func(k string) bool { return x.owned[k] || onSheet(k) })
+	x.pickedLanguages, placed, x.unplacedTools = x.c.pickedProficiencies(x.b, owns)
 	x.pickedTools = slices.Concat(placed, x.unplacedTools)
 }
 
