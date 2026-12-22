@@ -11,56 +11,56 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 )
 
-// wantItemPart fails unless the character keeps Strength +4 from an item and derives it
-// apart from its own score.
-func wantItemPart(t *testing.T, what string, c *charactersv1.Character) {
+// wantItemScore fails unless the character keeps an item's Strength of 19 and derives it apart
+// from its own score, which is lower.
+func wantItemScore(t *testing.T, what string, c *charactersv1.Character) {
 	t.Helper()
-	if got := itemPart(t, c.GetSheet()).GetStrength(); got != 4 {
-		t.Errorf("%s: the item's part of Strength = %d, want 4", what, got)
+	if got := itemScores(t, c.GetSheet()).GetStrength(); got != 19 {
+		t.Errorf("%s: the item's Strength = %d, want 19", what, got)
 	}
 	str := c.GetDerived().GetAbilities()[0]
-	if own, item := ownAndItem(t, str); item != 4 || int64(str.GetScore()) != own+4 {
-		t.Errorf("%s: Strength = own %d + item %d = %d, want the item's 4 on top", what, own, item, str.GetScore())
+	if own, item := ownAndItem(t, str); own != 12 || item != 19 || str.GetScore() != 19 {
+		t.Errorf("%s: Strength = own %d, item %d, score %d; want 12, 19, 19", what, own, item, str.GetScore())
 	}
 }
 
-// pensantusWithItem is Pensantus with an item that gives Strength +4.
+// pensantusWithItem is Pensantus (Strength 12) with an item that makes Strength 19.
 func pensantusWithItem(t *testing.T) *charactersv1.CharacterSheet {
 	t.Helper()
 	s := pensantusSheet()
-	setItemPart(t, s, &rulesv1.AbilityScores{Strength: 4})
+	setItemScores(t, s, &rulesv1.AbilityScores{Strength: 19})
 	return s
 }
 
-func TestTheItemsPartIsSavedAndRead(t *testing.T) {
+func TestTheItemsScoreIsSavedAndRead(t *testing.T) {
 	t.Parallel()
 	tb := newChoiceTable(t)
 	c := tb.ana.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Pensantus", pensantusWithItem(t))
-	wantItemPart(t, "created", c)
-	wantItemPart(t, "read", tb.ana.get(t, tb.campaign, c.GetId()))
+	wantItemScore(t, "created", c)
+	wantItemScore(t, "read", tb.ana.get(t, tb.campaign, c.GetId()))
 	saved, err := tb.ana.update(t, c, c.GetName(), c.GetSheet())
 	if err != nil {
 		t.Fatalf("UpdateCharacter() error = %v", err)
 	}
-	wantItemPart(t, "saved again", saved)
+	wantItemScore(t, "saved again", saved)
 }
 
 // The paths that write part of a stored sheet keep the rest of it.
-func TestStowingAWeaponKeepsTheItemsPart(t *testing.T) {
+func TestStowingAWeaponKeepsTheItemsScore(t *testing.T) {
 	t.Parallel()
 	tb := newChoiceTable(t)
 	c := tb.ana.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Pensantus", pensantusWithItem(t))
 	if _, err := setEquipped(tb.ana, c, "equipment:quarterstaff", false); err != nil {
 		t.Fatalf("SetEquipped() error = %v", err)
 	}
-	wantItemPart(t, "after SetEquipped", tb.ana.get(t, tb.campaign, c.GetId()))
+	wantItemScore(t, "after SetEquipped", tb.ana.get(t, tb.campaign, c.GetId()))
 }
 
-func TestALevelUpKeepsTheItemsPart(t *testing.T) {
+func TestALevelUpKeepsTheItemsScore(t *testing.T) {
 	t.Parallel()
 	tb := newLevelUpTable(t, 2700)
 	sheet := tb.pc.GetSheet()
-	setItemPart(t, sheet, &rulesv1.AbilityScores{Strength: 4})
+	setItemScores(t, sheet, &rulesv1.AbilityScores{Strength: 19})
 	edited, err := tb.master.update(t, tb.pc, tb.pc.GetName(), sheet)
 	if err != nil {
 		t.Fatalf("the master gives the item: %v", err)
@@ -69,12 +69,12 @@ func TestALevelUpKeepsTheItemsPart(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LevelUpCharacter() error = %v", err)
 	}
-	wantItemPart(t, "after the level", up)
-	wantItemPart(t, "read after the level", tb.owner.get(t, tb.campaign, up.GetId()))
+	wantItemScore(t, "after the level", up)
+	wantItemScore(t, "read after the level", tb.owner.get(t, tb.campaign, up.GetId()))
 }
 
-// A player's character and an NPC keep the item's part through the campaign package.
-func TestAPackageKeepsTheItemsPart(t *testing.T) {
+// A player's character and an NPC keep the item's score through the campaign package.
+func TestAPackageKeepsTheItemsScore(t *testing.T) {
 	t.Parallel()
 	tb := newChoiceTable(t)
 	m, ctx := tb.master, t.Context()
@@ -102,16 +102,16 @@ func TestAPackageKeepsTheItemsPart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := itemPart(t, sheet).GetStrength(); got != 4 {
-			t.Errorf("the imported %s: the item's part of Strength = %d, want 4", name, got)
+		if got := itemScores(t, sheet).GetStrength(); got != 19 {
+			t.Errorf("the imported %s: the item's Strength = %d, want 19", name, got)
 		}
 	}
 }
 
-// RN-24: with a method, what a player places by hand, in the manual bonuses and in the
-// item's part together, is held to what the race and the improvements allow. A part below
-// zero gives no points back. The master's save is free.
-func TestRN24_TheItemsPartCountsWithTheManualBonuses(t *testing.T) {
+// RN-24: with a method, the manual bonuses and what an item lifts a score above the own one are
+// held together to what the race and the improvements allow. A penalty and an item under the own
+// score give no points back. The master's save is free.
+func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 	t.Parallel()
 	_, master, players, campaign, _ := newAbilityTable(t)
 	const extra = charactersv1.AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES
@@ -121,7 +121,9 @@ func TestRN24_TheItemsPartCountsWithTheManualBonuses(t *testing.T) {
 		s.GetFull().Classes[0].Level = 4
 		s.GetFull().CantripKeys = append(s.GetFull().CantripKeys, "spell:mage-hand")
 		s.GetFull().ExtraAbilityBonuses = manual
-		setItemPart(t, s, item)
+		if item != nil {
+			setItemScores(t, s, item)
+		}
 		return s
 	}
 	cases := []struct {
@@ -129,11 +131,16 @@ func TestRN24_TheItemsPartCountsWithTheManualBonuses(t *testing.T) {
 		manual, item *rulesv1.AbilityScores
 		refused      bool
 	}{
-		{"1 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 1}, &rulesv1.AbilityScores{Dexterity: 1}, false},
-		{"2 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Dexterity: 1}, true},
-		{"3 of an item", nil, &rulesv1.AbilityScores{Strength: 3}, true},
-		{"a manual penalty gives nothing back", &rulesv1.AbilityScores{Wisdom: -2}, &rulesv1.AbilityScores{Strength: 3}, true},
-		{"an item's penalty gives nothing back", &rulesv1.AbilityScores{Strength: 3}, &rulesv1.AbilityScores{Wisdom: -2}, true},
+		// Strength 15, Dexterity 14, Wisdom 10.
+		{"1 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 1}, &rulesv1.AbilityScores{Dexterity: 15}, false},
+		{"2 by hand", &rulesv1.AbilityScores{Strength: 2}, nil, false},
+		{"the same 2 moved to the item's place", nil, &rulesv1.AbilityScores{Strength: 17}, false},
+		{"the same 2 in both places", &rulesv1.AbilityScores{Strength: 1}, &rulesv1.AbilityScores{Strength: 17}, false},
+		{"2 by hand under an item of the same score", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Strength: 17}, false},
+		{"2 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Dexterity: 15}, true},
+		{"3 of an item", nil, &rulesv1.AbilityScores{Strength: 18}, true},
+		{"a manual penalty gives nothing back", &rulesv1.AbilityScores{Wisdom: -2}, &rulesv1.AbilityScores{Strength: 18}, true},
+		{"an item under the own score gives nothing back", &rulesv1.AbilityScores{Strength: 3}, &rulesv1.AbilityScores{Wisdom: 5}, true},
 	}
 	for i, tc := range cases {
 		c, err := players[i%len(players)].createWith(campaign, mStd, with(tc.manual, tc.item))
@@ -148,9 +155,9 @@ func TestRN24_TheItemsPartCountsWithTheManualBonuses(t *testing.T) {
 		}
 		// The draft edit of the player is held too; the master's is free.
 		more := c.GetSheet()
-		setItemPart(t, more, &rulesv1.AbilityScores{Strength: 10})
+		setItemScores(t, more, &rulesv1.AbilityScores{Strength: 25})
 		_, err = players[i%len(players)].update(t, c, c.GetName(), more)
-		if r := abilityRefusal(t, "a draft edit with an item of 10", err); r.GetReason() != extra {
+		if r := abilityRefusal(t, "a draft edit with an item of 25", err); r.GetReason() != extra {
 			t.Errorf("a draft edit: refusal = %v, want EXTRA_BONUSES", r)
 		}
 		if _, err := master.update(t, c, c.GetName(), more); err != nil {

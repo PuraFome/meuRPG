@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-// The part of an ability score that a magic item gives comes after the character's own score:
-// the 20 of an increase (SRD 5.1, Ability Score Improvement) is about the own score only.
+// A worn item sets an ability score: with the Gauntlets of Ogre Power Strength is 19, and they do
+// nothing at 19 or more (SRD 5.1, Magic Items). The score is the higher of the character's own and
+// the item's, and the 20 of an increase (Ability Score Improvement) is about the own score only.
 
 const (
 	itemHalfFeat  = "feat:meio-talento" + tableSuffix
@@ -39,10 +40,10 @@ func itemFighter(str int) Build {
 	return b
 }
 
-// withItem is b with part given to Strength by an item.
-func withItem(t *testing.T, b Build, part int) Build {
+// withItem is b wearing an item that makes Strength score.
+func withItem(t *testing.T, b Build, score int) Build {
 	t.Helper()
-	setItemPart(t, &b, map[Ability]int{STR: part})
+	setItemScores(t, &b, map[Ability]int{STR: score})
 	return b
 }
 
@@ -54,27 +55,41 @@ func takeLevel(t *testing.T, c *Content, before Build, ch LevelUpChoices) (Build
 	return after, CheckLevelUpOf(before, after, ch, c)
 }
 
-func wantStrength(t *testing.T, c *Content, b Build, own, score int) {
+func wantStrength(t *testing.T, c *Content, b Build, own, item, score int) {
 	t.Helper()
 	s := abilityOf(Derive(b, c), STR)
 	gotOwn, gotItem := ownAndItem(t, s)
-	if gotOwn != own || gotItem != score-own || s.Score != score {
-		t.Errorf("Strength = own %d + item %d = %d, want own %d, score %d", gotOwn, gotItem, s.Score, own, score)
+	if gotOwn != own || gotItem != item || s.Score != score {
+		t.Errorf("Strength = own %d, item %d, score %d; want %d, %d, %d", gotOwn, gotItem, s.Score, own, item, score)
+	}
+	if s.Bonus != score-s.Base || s.Modifier != modifier(score) {
+		t.Errorf("bonus %+d and modifier %+d over a base of %d, want them to explain %d", s.Bonus, s.Modifier, s.Base, score)
 	}
 }
 
-func TestAnItemsPartDoesNotCountAgainstTheCeilingOfAnIncrease(t *testing.T) {
+func TestAnItemsScoreDoesNotCountAgainstTheCeilingOfAnIncrease(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	t.Run("own 15 with an item of 4", func(t *testing.T) {
+	t.Run("own 15 with an item of 19, up to 20", func(t *testing.T) {
 		t.Parallel()
-		after, err := takeLevel(t, c, withItem(t, itemFighter(15), 4), LevelUpChoices{AbilityIncrease: map[Ability]int{STR: 2}})
-		if err != nil {
-			t.Fatalf("+2 Strength on an own score of 15: %v", err)
-		}
-		wantStrength(t, c, after, 17, 21)
-		if got := itemPart(t, after); got[STR] != 4 {
-			t.Errorf("after the level the item's part is %v, want Strength 4", got)
+		b := withItem(t, itemFighter(15), 19)
+		wantStrength(t, c, b, 15, 19, 19)
+		for _, step := range []struct {
+			increase   map[Ability]int
+			own, score int
+		}{
+			{map[Ability]int{STR: 2}, 17, 19},         // level 4
+			{nil, 17, 19},                             // level 5
+			{map[Ability]int{STR: 2}, 19, 19},         // level 6
+			{nil, 19, 19},                             // level 7
+			{map[Ability]int{STR: 1, DEX: 1}, 20, 20}, // level 8: the item does nothing
+		} {
+			after, err := takeLevel(t, c, b, LevelUpChoices{AbilityIncrease: step.increase})
+			if err != nil {
+				t.Fatalf("level %d with %v: %v", b.Classes[0].Level+1, step.increase, err)
+			}
+			wantStrength(t, c, after, step.own, 19, step.score)
+			b = after
 		}
 	})
 	// Guard: an own score of 19 takes +1 and no more.
@@ -88,7 +103,7 @@ func TestAnItemsPartDoesNotCountAgainstTheCeilingOfAnIncrease(t *testing.T) {
 	})
 }
 
-func TestAFeatThatRaisesAScoreIgnoresTheItemsPart(t *testing.T) {
+func TestAFeatThatRaisesAScoreIgnoresTheItemsScore(t *testing.T) {
 	t.Parallel()
 	c := itemFeats(t)
 	for name, increase := range map[string]map[Ability]int{
@@ -97,11 +112,11 @@ func TestAFeatThatRaisesAScoreIgnoresTheItemsPart(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			after, err := takeLevel(t, c, withItem(t, itemFighter(16), 4), LevelUpChoices{Feat: itemFixedFeat, AbilityIncrease: increase})
+			after, err := takeLevel(t, c, withItem(t, itemFighter(16), 20), LevelUpChoices{Feat: itemFixedFeat, AbilityIncrease: increase})
 			if err != nil {
 				t.Fatalf("the feat's +1 on an own score of 16: %v", err)
 			}
-			wantStrength(t, c, after, 17, 21)
+			wantStrength(t, c, after, 17, 20, 20)
 		})
 	}
 }
@@ -119,7 +134,7 @@ func TestTheFeatOfferCapsAnAbilityByItsOwnScore(t *testing.T) {
 	raise := LevelUpChoices{Feat: itemHalfFeat, AbilityIncrease: map[Ability]int{STR: 1}}
 	t.Run("an item lifts the score to 20", func(t *testing.T) {
 		t.Parallel()
-		b := withItem(t, itemFighter(16), 4)
+		b := withItem(t, itemFighter(16), 20)
 		if capped(b) {
 			t.Error("Strength is capped with an own score of 16")
 		}
@@ -138,21 +153,21 @@ func TestTheFeatOfferCapsAnAbilityByItsOwnScore(t *testing.T) {
 	})
 }
 
-func TestALevelUpCannotChangeTheItemsPart(t *testing.T) {
+func TestALevelUpCannotChangeTheItemsScore(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	for name, part := range map[string]int{"raised": 6, "lowered": 2, "removed": 0} {
+	for name, score := range map[string]int{"raised": 21, "lowered": 17, "removed": 0} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			before := withItem(t, itemFighter(15), 4)
+			before := withItem(t, itemFighter(15), 19)
 			after, err := takeLevel(t, c, before, LevelUpChoices{AbilityIncrease: map[Ability]int{DEX: 2}})
 			if err != nil {
 				t.Fatalf("the level that does not touch the item: %v", err)
 			}
-			changed := maps.Clone(itemPart(t, after))
-			changed[STR] = part
-			setItemPart(t, &after, changed)
-			wantRefusal(t, CheckLevelUp(before, after, c), LevelUpReasonLocked, "full.item_ability_bonuses.strength")
+			changed := maps.Clone(itemScores(t, after))
+			changed[STR] = score
+			setItemScores(t, &after, changed)
+			wantRefusal(t, CheckLevelUp(before, after, c), LevelUpReasonLocked, "full.item_ability_scores.strength")
 		})
 	}
 }
@@ -170,13 +185,30 @@ func TestAnItemsBonusMovedToItsPlaceFreesTheIncrease(t *testing.T) {
 	_, err := takeLevel(t, c, manual, up)
 	wantRefusal(t, err, LevelUpReasonAbilityAbove20, "full.extra_ability_bonuses.strength")
 
-	moved := withItem(t, itemFighter(15), 4)
-	wantStrength(t, c, moved, 15, 19)
+	moved := withItem(t, itemFighter(15), 19)
+	wantStrength(t, c, moved, 15, 19, 19)
 	after, err := takeLevel(t, c, moved, up)
 	if err != nil {
 		t.Fatalf("+2 Strength with the bonus in the item's place: %v", err)
 	}
-	wantStrength(t, c, after, 17, 21)
+	wantStrength(t, c, after, 17, 19, 19)
+}
+
+// The item never lowers a score, and a feature that raises one raises the own score alone.
+func TestTheScoreIsTheHigherOfTheOwnAndTheItems(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	champion := func(str int) Build { // Primal Champion: Strength +4, up to 24
+		b := standard("class:barbarian", 20)
+		b.Race = "race:halfling"
+		b.BaseScores[STR] = str
+		return b
+	}
+	wantStrength(t, c, withItem(t, itemFighter(15), 10), 15, 10, 15)
+	wantStrength(t, c, withItem(t, itemFighter(19), 19), 19, 19, 19)
+	wantStrength(t, c, itemFighter(15), 15, 0, 15)
+	wantStrength(t, c, withItem(t, champion(16), 21), 20, 21, 21)
+	wantStrength(t, c, withItem(t, champion(20), 21), 24, 21, 24)
 }
 
 // A feature that lifts the ceiling of a score (up to 24 here) lifts it for the increase and
@@ -217,30 +249,30 @@ func TestAFeatureThatLiftsTheCeilingLiftsItForTheIncreaseAndTheFeat(t *testing.T
 	}
 }
 
-func TestTheItemsPartIsFromMinusTenToTen(t *testing.T) {
+func TestTheItemsScoreIsFromOneToThirty(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	for name, tc := range map[string]struct {
-		part int
-		ok   bool
-	}{"-11": {-11, false}, "-10": {-10, true}, "10": {10, true}, "11": {11, false}} {
+		score int
+		ok    bool
+	}{"-1": {-1, false}, "0, no item": {0, true}, "1": {1, true}, "30": {30, true}, "31": {31, false}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			err := Validate(withItem(t, itemFighter(15), tc.part), c)
+			err := Validate(withItem(t, itemFighter(15), tc.score), c)
 			ve, refused := errors.AsType[*ValidationError](err)
 			switch {
 			case tc.ok && err != nil:
 				t.Errorf("Validate() = %v, want none", err)
-			case !tc.ok && (!refused || ve.Field != "full.item_ability_bonuses.strength"):
-				t.Errorf("Validate() = %v, want full.item_ability_bonuses.strength refused", err)
+			case !tc.ok && (!refused || ve.Field != "full.item_ability_scores.strength"):
+				t.Errorf("Validate() = %v, want full.item_ability_scores.strength refused", err)
 			}
 		})
 	}
 }
 
 // A sheet that placed a race's "bonuses to your choice" in the manual bonuses keeps them in
-// the place of the picks; an item's part never stands for them.
-func TestAnItemsPartDoesNotAnswerARacesOpenBonuses(t *testing.T) {
+// the place of the picks; an item's score never stands for them.
+func TestAnItemsScoreDoesNotAnswerARacesOpenBonuses(t *testing.T) {
 	t.Parallel()
 	race, _, _ := tableMisc() // +2 and +1 to place
 	c := withOverlay(t, Overlay{Revision: 1, Races: []TableRace{race}})
@@ -255,14 +287,14 @@ func TestAnItemsPartDoesNotAnswerARacesOpenBonuses(t *testing.T) {
 	if asks(manual) {
 		t.Error("with the bonuses placed by hand the sheet still asks for them")
 	}
-	setItemPart(t, &b, placed)
+	setItemScores(t, &b, map[Ability]int{STR: b.BaseScores[STR] + 2, DEX: b.BaseScores[DEX] + 1})
 	if !asks(b) {
-		t.Error("with the same numbers in the item's place the sheet does not ask for the race's bonuses")
+		t.Error("with the same scores in the item's place the sheet does not ask for the race's bonuses")
 	}
 }
 
-// The half-elf's reminder of its two +1 is silenced by a manual bonus, not by an item's part.
-func TestAnItemsPartDoesNotSilenceTheHalfElfsReminder(t *testing.T) {
+// The half-elf's reminder of its two +1 is silenced by a manual bonus, not by an item's score.
+func TestAnItemsScoreDoesNotSilenceTheHalfElfsReminder(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	b := choiceBuild("race:half-elf", "", ClassLevel{Class: "class:fighter", Level: 1})
@@ -272,9 +304,9 @@ func TestAnItemsPartDoesNotSilenceTheHalfElfsReminder(t *testing.T) {
 	if !reminds(b) {
 		t.Fatal("a half-elf with nothing picked is not reminded")
 	}
-	setItemPart(t, &b, map[Ability]int{STR: 1, DEX: 1})
+	setItemScores(t, &b, map[Ability]int{STR: 19, DEX: 19})
 	if !reminds(b) {
-		t.Error("an item's part silences the reminder")
+		t.Error("an item's score silences the reminder")
 	}
 	if got := choiceOf(t, c.Choices(b), AbilityChoiceKey("race:half-elf")).Missing(); got != 2 {
 		t.Errorf("%d picks are open, want 2", got)

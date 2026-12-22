@@ -255,17 +255,17 @@ describe('FullSheet round-trips load → save unchanged (integrator fix, phase 2
     ]);
   });
 
-  it("keeps the item's part of the ability scores when another field changes", () => {
-    expect(FullSheetSchema.fields.map((f) => f.localName)).toContain('itemAbilityBonuses');
-    const part = { strength: 4 };
+  it('keeps the ability scores an item gives when another field changes', () => {
+    expect(FullSheetSchema.fields.map((f) => f.localName)).toContain('itemAbilityScores');
+    const scores = { strength: 19 };
     // The cast goes away once the message has the field.
     const loaded = create(FullSheetSchema, {
       ...fullyPopulatedFullSheet(),
-      itemAbilityBonuses: part,
+      itemAbilityScores: scores,
     } as object);
     const form = { ...toFormFullSheet('Pensantus', loaded), experiencePoints: 1234 };
     const saved = create(FullSheetSchema, mergeFullSheetInit(loaded, form));
-    expect(saved).toMatchObject({ experiencePoints: 1234, itemAbilityBonuses: part });
+    expect(saved).toMatchObject({ experiencePoints: 1234, itemAbilityScores: scores });
   });
 
   it('a fully populated FullSheet survives toFormFullSheet → mergeFullSheetInit, coins and feature_choice_keys included', () => {

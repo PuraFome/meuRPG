@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// A score above 20 that nothing explains is reported. The item's part explains what it adds;
-// the own score is what must stay at 20 or under.
+// The own score is what must stay at 20 or under: above it the sheet has a notice, whatever score
+// an item gives.
 
 func aboveTwenty(d Derived) bool {
 	return slices.ContainsFunc(d.Issues, func(i Issue) bool {
@@ -23,13 +23,13 @@ func orcFighter(level, manual int) Build {
 	return b
 }
 
-// humanFighter is a human Fighter 1 (Strength +1) with this base and this item's part.
+// humanFighter is a human Fighter 1 (Strength +1) with this base and this item's score.
 func humanFighter(t *testing.T, base, item int) Build {
 	t.Helper()
 	b := torenLevelUp()
 	b.Classes = []ClassLevel{{Class: "class:fighter", Level: 1}}
 	b.BaseScores[STR] = base
-	setItemPart(t, &b, map[Ability]int{STR: item})
+	setItemScores(t, &b, map[Ability]int{STR: item})
 	return b
 }
 
@@ -44,11 +44,12 @@ func TestAScoreAboveTwentyIsReportedByTheOwnScore(t *testing.T) {
 		"the same +1 in the item's place": {func(t *testing.T) Build {
 			t.Helper()
 			b := orcFighter(1, 0)
-			setItemPart(t, &b, map[Ability]int{STR: 1})
+			setItemScores(t, &b, map[Ability]int{STR: 21})
 			return b
 		}, false},
-		"own 20 and an item of 2": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 19, 2) }, false},
-		"own 21 and an item of 2": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 20, 2) }, true},
+		"own 20 and an item of 22": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 19, 22) }, false},
+		"own 21 and an item of 23": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 20, 23) }, true},
+		"own 21 and an item of 19": {func(t *testing.T) Build { t.Helper(); return humanFighter(t, 20, 19) }, true},
 		// Guard: the feature's own limit is the ceiling.
 		"Primal Champion up to 24": {func(*testing.T) Build {
 			b := standard("class:barbarian", 20)

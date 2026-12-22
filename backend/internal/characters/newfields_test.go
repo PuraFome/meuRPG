@@ -23,25 +23,25 @@ func protoField(t *testing.T, m proto.Message, name protoreflect.Name) protorefl
 	return fd
 }
 
-// setItemPart sets the part of the ability scores that magic items give.
-func setItemPart(t *testing.T, sheet *charactersv1.CharacterSheet, part *rulesv1.AbilityScores) {
+// setItemScores sets the ability scores that worn magic items give.
+func setItemScores(t *testing.T, sheet *charactersv1.CharacterSheet, scores *rulesv1.AbilityScores) {
 	t.Helper()
 	full := sheet.GetFull()
-	full.ProtoReflect().Set(protoField(t, full, "item_ability_bonuses"), protoreflect.ValueOfMessage(part.ProtoReflect()))
+	full.ProtoReflect().Set(protoField(t, full, "item_ability_scores"), protoreflect.ValueOfMessage(scores.ProtoReflect()))
 }
 
-func itemPart(t *testing.T, sheet *charactersv1.CharacterSheet) *rulesv1.AbilityScores {
+func itemScores(t *testing.T, sheet *charactersv1.CharacterSheet) *rulesv1.AbilityScores {
 	t.Helper()
 	full := sheet.GetFull()
-	part, _ := full.ProtoReflect().Get(protoField(t, full, "item_ability_bonuses")).Message().Interface().(*rulesv1.AbilityScores)
-	return part
+	scores, _ := full.ProtoReflect().Get(protoField(t, full, "item_ability_scores")).Message().Interface().(*rulesv1.AbilityScores)
+	return scores
 }
 
-// ownAndItem are the two parts of a derived score: the character's own and the items'.
+// ownAndItem are the character's own score and the one an item gives (0 with no item).
 func ownAndItem(t *testing.T, a *rulesv1.DerivedAbility) (own, item int64) {
 	t.Helper()
 	m := a.ProtoReflect()
-	return m.Get(protoField(t, a, "own_score")).Int(), m.Get(protoField(t, a, "item_bonus")).Int()
+	return m.Get(protoField(t, a, "own_score")).Int(), m.Get(protoField(t, a, "item_score")).Int()
 }
 
 func invocationSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv1.LevelUpSwapGroup {

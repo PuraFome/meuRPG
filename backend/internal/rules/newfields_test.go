@@ -19,22 +19,22 @@ func fieldNamed(t *testing.T, ptr any, name string) reflect.Value {
 	return f
 }
 
-// setItemPart sets the part of the ability scores that magic items give.
-func setItemPart(t *testing.T, b *Build, part map[Ability]int) {
+// setItemScores sets the ability scores that worn magic items give.
+func setItemScores(t *testing.T, b *Build, scores map[Ability]int) {
 	t.Helper()
-	fieldNamed(t, b, "ItemAbilityBonuses").Set(reflect.ValueOf(part))
+	fieldNamed(t, b, "ItemAbilityScores").Set(reflect.ValueOf(scores))
 }
 
-func itemPart(t *testing.T, b Build) map[Ability]int {
+func itemScores(t *testing.T, b Build) map[Ability]int {
 	t.Helper()
-	part, _ := fieldNamed(t, &b, "ItemAbilityBonuses").Interface().(map[Ability]int)
-	return part
+	scores, _ := fieldNamed(t, &b, "ItemAbilityScores").Interface().(map[Ability]int)
+	return scores
 }
 
-// ownAndItem are the two parts of a derived score: the character's own and the items'.
+// ownAndItem are the character's own score and the one an item gives (0 with no item).
 func ownAndItem(t *testing.T, s AbilityScore) (own, item int) {
 	t.Helper()
-	return int(fieldNamed(t, &s, "OwnScore").Int()), int(fieldNamed(t, &s, "ItemBonus").Int())
+	return int(fieldNamed(t, &s, "OwnScore").Int()), int(fieldNamed(t, &s, "ItemScore").Int())
 }
 
 func setSwapKnownSpell(t *testing.T, ch *LevelUpChoices, key string) {
