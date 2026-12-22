@@ -125,8 +125,8 @@ export class LevelUpDraft {
   ) {
     this.swap = new LevelUpSwap(options, catalog.spells, {
       subclassKey: this.subclassKey,
-      newSpells: this.spells,
-      newOptions: this.features,
+      newSpells: computed(() => this.withChoicePicks(this.spells())),
+      newOptions: computed(() => this.withChoicePicks(this.features())),
       knownSpells: have.known,
     });
     this.preparedMax.set(options.preparedMaxAfter);
@@ -172,6 +172,12 @@ export class LevelUpDraft {
     this.featSummary = abilities.featSummary;
     this.pickedKeys = abilities.pickedKeys;
     this.abilityIncrease = abilities.abilityIncrease;
+  }
+
+  /** `keys` with the options picked among the choices (left behind and of this level): a swap cannot take those either. */
+  private withChoicePicks(keys: ReadonlySet<string>): ReadonlySet<string> {
+    const drafts = [...this.lateDrafts().values(), ...this.newDrafts().values()];
+    return new Set([...keys, ...drafts.flatMap((d) => d.optionKeys)]);
   }
 
   /** Every choice still to make, in step order, each with the picker that holds it. */

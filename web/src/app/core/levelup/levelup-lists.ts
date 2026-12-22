@@ -35,11 +35,12 @@ export interface ListPicks {
   readonly preparedMax: Signal<number>;
 }
 
+/** Why a row of the level's own lists is off when a swap of this level takes it. */
+export const TAKEN_BY_SWAP = 'Já entra pela troca deste nível';
+
 /** The rows of the level's own lists with what a swap of this level takes turned off, with why. */
 export function offTakenBySwap(items: readonly PickItem[], taken: ReadonlySet<string>): PickItem[] {
-  return items.map((i) =>
-    taken.has(i.key) ? { ...i, disabled: 'Já entra pela troca deste nível' } : i,
-  );
+  return items.map((i) => (taken.has(i.key) ? { ...i, disabled: TAKEN_BY_SWAP } : i));
 }
 
 /**

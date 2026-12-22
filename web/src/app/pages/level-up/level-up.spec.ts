@@ -2071,6 +2071,58 @@ describe('LevelUpPage', () => {
       await click(f, button(f, 'Ir para Escolhas'));
       expect(el(f).querySelector('app-swap-picker')).not.toBeNull();
     });
+    const behind = () => [
+      create(ChoiceGroupSchema, {
+        sourceNamePt: 'Invocações Místicas',
+        level: 2,
+        choices: [
+          create(ChoiceSchema, {
+            key: 'invocations',
+            featureKey: 'feature:eldritch-invocations',
+            kind: ChoiceKind.OPTIONS,
+            titlePt: 'Invocações Místicas',
+            labelPt: 'Invocações Místicas',
+            picks: 1,
+            missing: 1,
+            options: [
+              { key: 'o:taken', storedKey: 'o:taken', namePt: 'Livro dos Segredos Antigos' },
+            ],
+          }),
+        ],
+      }),
+    ];
+    async function behindAndSwap() {
+      const f = await setup(
+        fighterOptions({ lateChoices: behind(), invocationSwap: options().invocationSwap }),
+      );
+      await click(f, button(f, 'Próximo'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Invocação mística'),
+      )!;
+      await click(f, group.querySelector('input'));
+      await click(f, el(f).querySelector('#pick-swap-from .row__input'));
+      return f;
+    }
+
+    it('turns off, among the choices left behind, the invocation the swap takes', async () => {
+      const f = await behindAndSwap();
+      await click(f, el(f).querySelector('#pick-swap-to .row__input'));
+
+      const card = el(f).querySelector<HTMLElement>('#pick-late [role="radio"]')!;
+      expect(card.textContent).toContain('Já entra pela troca deste nível');
+      expect(card.getAttribute('aria-disabled')).toBe('true');
+      await click(f, card);
+      expect(card.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('turns off, in the swap, the invocation picked among the choices left behind', async () => {
+      const f = await behindAndSwap();
+      await click(f, el(f).querySelector<HTMLElement>('#pick-late [role="radio"]'));
+
+      const row = el(f).querySelector<HTMLElement>('#pick-swap-to .row')!;
+      expect(row.textContent).toContain('Já escolhida como invocação nova');
+      expect(row.querySelector('input')!.disabled).toBe(true);
+    });
   });
 });
 

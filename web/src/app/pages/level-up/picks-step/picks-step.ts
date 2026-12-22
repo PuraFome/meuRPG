@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 import type { PickItem } from '../../../core/levelup/levelup-flow';
-import { offTakenBySwap } from '../../../core/levelup/levelup-lists';
+import { TAKEN_BY_SWAP, offTakenBySwap } from '../../../core/levelup/levelup-lists';
 import { ChoiceGroups } from '../../../shared/choice-groups/choice-groups';
 import { PickList } from '../pick-list/pick-list';
 import { LevelUpSession } from '../level-up-session';
@@ -29,6 +29,7 @@ import { SwapPicker } from '../swap-picker/swap-picker';
           [groups]="s().options.lateChoices"
           [onlyOpen]="true"
           [offerCantrips]="false"
+          [offReasons]="takenBySwap()"
           (selected)="s().draft.selectLate($event.choice, $event.optionKeys)"
           (textEdited)="s().draft.editLateText($event.choice, $event.n, $event.text)"
         />
@@ -41,6 +42,7 @@ import { SwapPicker } from '../swap-picker/swap-picker';
           [groups]="s().options.newChoices"
           [onlyOpen]="true"
           [offerCantrips]="false"
+          [offReasons]="takenBySwap()"
           (selected)="s().draft.selectNew($event.choice, $event.optionKeys)"
           (textEdited)="s().draft.editNewText($event.choice, $event.n, $event.text)"
         />
@@ -157,6 +159,11 @@ export class PicksStep {
   );
   protected readonly subclassPicked = computed(
     () => new Set(this.s().draft.subclassKey() ? [this.s().draft.subclassKey()] : []),
+  );
+
+  /** What the swaps take, off among the choices left behind and the level's. */
+  protected readonly takenBySwap = computed(
+    () => new Map([...this.s().draft.swap.taken()].map((key) => [key, TAKEN_BY_SWAP])),
   );
 
   /** One group per feature that offers options, with the picks that belong to it. */
