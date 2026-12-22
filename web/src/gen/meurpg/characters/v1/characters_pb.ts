@@ -4287,7 +4287,8 @@ export type LevelUpOptions = Message<"meurpg.characters.v1.LevelUpOptions"> & {
   /**
    * How many new spells to add (LevelUpChoices.known_spell_keys): to the
    * spellbook or to the spells known (spells_kind says which), from the list
-   * of spell_list_class_key, each up to max_spell_level.
+   * of spell_list_class_key or from expanded_spell_keys, each up to
+   * max_spell_level.
    *
    * @generated from field: int32 spells = 15;
    */
@@ -4964,7 +4965,8 @@ export type LevelUpSubclass = Message<"meurpg.characters.v1.LevelUpSubclass"> & 
 
   /**
    * The keys of the spells this subclass adds to the class's list, as
-   * LevelUpOptions.expanded_spell_keys.
+   * LevelUpOptions.expanded_spell_keys, but with the ones the sheet already
+   * knows too.
    *
    * @generated from field: repeated string expanded_spell_keys = 18;
    */

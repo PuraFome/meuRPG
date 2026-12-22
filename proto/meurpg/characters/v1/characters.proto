@@ -2907,7 +2907,8 @@ message LevelUpOptions {
   int32 cantrips = 14;
   // How many new spells to add (LevelUpChoices.known_spell_keys): to the
   // spellbook or to the spells known (spells_kind says which), from the list
-  // of spell_list_class_key, each up to max_spell_level.
+  // of spell_list_class_key or from expanded_spell_keys, each up to
+  // max_spell_level.
   int32 spells = 15;
   LevelUpSpellsKind spells_kind = 16;
   // The class whose spell list the new cantrips and spells come from (empty
@@ -3207,7 +3208,8 @@ message LevelUpSubclass {
   repeated string skills_allowed = 16;
   repeated string expertise_allowed = 17;
   // The keys of the spells this subclass adds to the class's list, as
-  // LevelUpOptions.expanded_spell_keys.
+  // LevelUpOptions.expanded_spell_keys, but with the ones the sheet already
+  // knows too.
   repeated string expanded_spell_keys = 18;
 }
 

@@ -63,7 +63,13 @@ export function totalsFor(o: LevelUpOptions, subclassKey: string): Totals {
  */
 export function withSubclass(o: LevelUpOptions, subclassKey: string): LevelUpOptions {
   const sub = o.subclasses.find((s) => s.key === subclassKey);
-  if (!sub || (sub.spells === 0 && !sub.spellListClassKey && !sub.prepares)) {
+  const changesSpells =
+    !!sub &&
+    (sub.spells !== 0 ||
+      !!sub.spellListClassKey ||
+      sub.prepares ||
+      sub.expandedSpellKeys.length > 0);
+  if (!sub || !changesSpells) {
     return o;
   }
   return {
@@ -74,6 +80,7 @@ export function withSubclass(o: LevelUpOptions, subclassKey: string): LevelUpOpt
     maxSpellLevel: sub.maxSpellLevel || o.maxSpellLevel,
     prepares: o.prepares || sub.prepares,
     preparedMaxAfter: sub.prepares ? sub.preparedMaxAfter : o.preparedMaxAfter,
+    expandedSpellKeys: [...o.expandedSpellKeys, ...sub.expandedSpellKeys],
   };
 }
 
@@ -172,27 +179,31 @@ export function cantripOptions(
     .map((s) => toItem(s));
 }
 
-/** The new spells for the book or the spells known: the class's list, up to the
- * highest circle it casts, minus what is known. A Bard's Magical Secrets takes any
- * class's list (the server checks how many may come from outside). */
+/** The new spells for the book or the spells known: the class's list and the subclass's expanded one
+ * (`expandedSpellKeys`, marked "Do patrono"), up to the highest circle it casts, minus what is known. A
+ * Bard's Magical Secrets takes any class's list (the server checks how many may come from outside). */
 export function spellOptions(
   o: LevelUpOptions,
   spells: readonly Spell[],
   have: SheetKeys,
 ): PickItem[] {
   const owned = new Set(have.known);
+  const expanded = new Set(o.expandedSpellKeys);
+  const onList = (s: Spell) => s.classKeys.includes(o.spellListClassKey);
   return spells
     .filter(
       (s) =>
         s.level >= 1 &&
         s.level <= o.maxSpellLevel &&
         !owned.has(s.key) &&
-        (o.anyClassSpells > 0 || s.classKeys.includes(o.spellListClassKey)),
+        (o.anyClassSpells > 0 || onList(s) || expanded.has(s.key)),
     )
     .sort(byLevelThenName)
     .map((s) => {
-      const outside = !s.classKeys.includes(o.spellListClassKey);
-      return { ...toItem(s, ...(outside ? ['de outra classe'] : [])), outside };
+      const patron = !onList(s) && expanded.has(s.key);
+      const outside = !onList(s) && !patron;
+      const extra = patron ? 'Do patrono' : outside ? 'de outra classe' : '';
+      return { ...toItem(s, extra), outside };
     });
 }
 

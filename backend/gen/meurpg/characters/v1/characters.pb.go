@@ -9533,7 +9533,8 @@ type LevelUpOptions struct {
 	Cantrips int32 `protobuf:"varint,14,opt,name=cantrips,proto3" json:"cantrips,omitempty"`
 	// How many new spells to add (LevelUpChoices.known_spell_keys): to the
 	// spellbook or to the spells known (spells_kind says which), from the list
-	// of spell_list_class_key, each up to max_spell_level.
+	// of spell_list_class_key or from expanded_spell_keys, each up to
+	// max_spell_level.
 	Spells     int32             `protobuf:"varint,15,opt,name=spells,proto3" json:"spells,omitempty"`
 	SpellsKind LevelUpSpellsKind `protobuf:"varint,16,opt,name=spells_kind,json=spellsKind,proto3,enum=meurpg.characters.v1.LevelUpSpellsKind" json:"spells_kind,omitempty"`
 	// The class whose spell list the new cantrips and spells come from (empty
@@ -10527,7 +10528,8 @@ type LevelUpSubclass struct {
 	SkillsAllowed    []string `protobuf:"bytes,16,rep,name=skills_allowed,json=skillsAllowed,proto3" json:"skills_allowed,omitempty"`
 	ExpertiseAllowed []string `protobuf:"bytes,17,rep,name=expertise_allowed,json=expertiseAllowed,proto3" json:"expertise_allowed,omitempty"`
 	// The keys of the spells this subclass adds to the class's list, as
-	// LevelUpOptions.expanded_spell_keys.
+	// LevelUpOptions.expanded_spell_keys, but with the ones the sheet already
+	// knows too.
 	ExpandedSpellKeys []string `protobuf:"bytes,18,rep,name=expanded_spell_keys,json=expandedSpellKeys,proto3" json:"expanded_spell_keys,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
