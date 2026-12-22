@@ -238,6 +238,8 @@ type Combatant struct {
 	MountKind               string
 	MountPriorInit          []byte
 	MountMoveUsed           bool
+	Airborne                bool
+	Hovers                  bool
 }
 
 type CombatantState struct {
