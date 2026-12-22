@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"google.golang.org/protobuf/proto"
@@ -75,12 +74,18 @@ func cutOf(c *combatTx) int {
 	return int(c.replay.reduction)
 }
 
+// checkAs is what a check's d20 is counted with: the check's own number, its mode and the die Cutting Words took off it.
+type checkAs struct {
+	bonus, cut int
+	mode       combat.CheckMode
+}
+
 // gateCheck puts the check's d20 through the held-roll gate. A player's own check, or the master's for a player's
 // character, may wait; any other rolls at once and the gate gives nothing back (finishCheck rolls it). The die Cutting
 // Words took off is part of the modifier the roll is kept with, so an answer settles it with the die already off.
 // A replayed check is rolled with as many of the typed dice as its mode takes by then, a die that is missing being rolled in the
-// app and one too many left out. The run that answers a question of it settles on the dice the hold kept, whatever the request
-// says; the result carries the dice to finishCheck.
+// app and one too many left out. The run that answers a question of it settles on the dice, the number and the mode the hold
+// kept, whatever the request and the creature say by then; the result carries them to finishCheck.
 func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h checkHold) (gateResult, error) {
 	if c.replay != nil && !h.in.inApp {
 		in, err := s.diceForMode(rollInput{typedFaces: h.in.faces}, advantage.OfCheck(p.mode))
@@ -104,12 +109,24 @@ func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h
 	if !mayAsk {
 		return gateResult{dice: h.in.faces}, nil // rolled by finishCheck, as it always was
 	}
-	gate, err := s.heldGate(ctx, s.inspirationGate(c), rollSpec{
+	spec := rollSpec{
 		Kind: h.kind, Key: h.key, Request: h.req, Window: c.replay != nil, Roller: attackRoller(h.m, h.who, c.enc.Round),
 		In: rollInput{inApp: h.in.inApp, typedFaces: h.in.faces}, Modifier: p.n.Bonus - cutOf(c), Mode: advantage.OfCheck(p.mode), Floor: p.floor,
 		Lucky: lucky, MayAsk: mayAsk, Stroke: opposedStrokeRule(), FavorSpent: p.favor.Used, FavorPrompt: p.favor.Prompt,
-	})
-	gate.dice = h.in.faces
+	}
+	as := checkAs{bonus: p.n.Bonus, cut: cutOf(c), mode: p.mode}
+	if _, answering := heldReplyOf(ctx); answering {
+		var err error
+		if spec.Modifier, spec.Mode, err = s.heldModifier(ctx, s.inspirationGate(c), spec); err != nil {
+			return gateResult{}, err
+		}
+		if as.cut, err = s.answeredCut(ctx, c); err != nil {
+			return gateResult{}, err
+		}
+		as.bonus, as.mode = spec.Modifier+as.cut, advantage.CheckOf(spec.Mode)
+	}
+	gate, err := s.heldGate(ctx, s.inspirationGate(c), spec)
+	gate.dice, gate.check = h.in.faces, as
 	return gate, err
 }
 
@@ -120,14 +137,14 @@ func (s *Service) finishCheck(ctx context.Context, c *combatTx, who playdb.Comba
 	in.faces = gate.dice
 	if gate.Settled {
 		roll = contestRoll{
-			Skill: p.skill, Faces: faces32(gate.Roll.Faces), Modifier: conv.Int32(p.n.Bonus),
-			Total: conv.Int32(gate.Roll.Total), Physical: gate.Roll.Physical, Mode: checkModeKey(p.mode), Notes: p.notes, Unknown: !p.n.Known, Lucky: gate.Lucky, Stroke: gate.Stroke,
+			Skill: p.skill, Faces: faces32(gate.Roll.Faces), Modifier: conv.Int32(gate.check.bonus),
+			Total: conv.Int32(gate.Roll.Total), Physical: gate.Roll.Physical, Mode: checkModeKey(gate.check.mode), Notes: p.notes, Unknown: !p.n.Known, Lucky: gate.Lucky, Stroke: gate.Stroke,
 			countedRoll: countedOf(gate.Roll), Favor: p.favor.Used, FavorPrompt: p.favor.Prompt,
 		}
 		if gate.Bonus != nil {
 			roll.BonusSides, roll.BonusFace = gate.Bonus.Sides, gate.Bonus.Face
 		}
-		roll = markedCut(c, roll)
+		roll = markedCut(c, roll, gate.check.cut)
 	} else {
 		var err error
 		if roll, err = s.rollCheck(in, p.mode, p.n.Bonus, p.skill, p.notes, !p.n.Known, p.floor); err != nil {
@@ -143,14 +160,13 @@ func (s *Service) finishCheck(ctx context.Context, c *combatTx, who playdb.Comba
 }
 
 // markedCut says in the roll's notes what Cutting Words took off a roll the gate counted with the die already off.
-func markedCut(c *combatTx, roll contestRoll) contestRoll {
-	if c.replay == nil {
-		return roll
+func markedCut(c *combatTx, roll contestRoll, cut int) contestRoll {
+	if cut > 0 {
+		roll.Notes = append(slices.Clone(roll.Notes), cutNote(cut))
 	}
-	if cut := c.replay.reduction; cut > 0 {
-		roll.Notes = append(slices.Clone(roll.Notes), rollNote{Kind: noteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)})
+	if c.replay != nil {
+		c.replay.after = roll.Total
 	}
-	c.replay.after = roll.Total
 	return roll
 }
 

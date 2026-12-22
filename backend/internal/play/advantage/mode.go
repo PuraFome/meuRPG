@@ -109,6 +109,40 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 	combat.SourceTargetCreatureType: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE,
 }
 
+// CheckOf is the mode of an ability check for the mode of a roll.
+func CheckOf(m combat.RollMode) combat.CheckMode {
+	switch m {
+	case combat.ModeAdvantage:
+		return combat.CheckAdvantage
+	case combat.ModeDisadvantage:
+		return combat.CheckDisadvantage
+	case combat.ModeNormal:
+	}
+	return combat.CheckNormal
+}
+
+// HeldMode is the mode a kept d20 was rolled with, read from its dice: one d20 is a normal roll; of a pair, the die that
+// counts says it was advantage (the higher) or disadvantage (the lower). Two equal dice say neither: the mode that stands
+// now decides, or disadvantage when it takes a single die.
+func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
+	if len(faces) != 2 {
+		return combat.ModeNormal
+	}
+	kept, other := faces[0], faces[1]
+	if counted == 1 {
+		kept, other = other, kept
+	}
+	switch {
+	case kept > other:
+		return combat.ModeAdvantage
+	case kept < other:
+		return combat.ModeDisadvantage
+	case now.Dice() == 2:
+		return now
+	}
+	return combat.ModeDisadvantage
+}
+
 // OfCheck is the mode of a roll for the mode of an ability check.
 func OfCheck(m combat.CheckMode) combat.RollMode {
 	switch m {

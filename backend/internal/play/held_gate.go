@@ -127,7 +127,7 @@ func (s *Service) rollHeldAttack(
 	answer, answering := heldReplyOf(ctx)
 	if answering {
 		var err error
-		if toHit, err = s.heldModifier(ctx, env, spec); err != nil {
+		if toHit, _, err = s.heldModifier(ctx, env, spec); err != nil {
 			return attackRolled{}, err
 		}
 	}
@@ -219,6 +219,8 @@ type gateResult struct {
 	Stroke *strokeUse
 	// dice are the typed d20 of a check as gateCheck counted them, for finishCheck.
 	dice []int
+	// check is what a check's d20 was counted with, for finishCheck.
+	check checkAs
 }
 
 // heldReply is the answer to a question, carried to the path that is run again.
@@ -303,15 +305,15 @@ func (s *Service) heldMayWait(ctx context.Context, env gateEnv, spec rollSpec) (
 	return st.Holds || spec.Lucky || s.strokeAvailable(ctx, env, spec) || s.rerollAvailable(ctx, env, spec), nil
 }
 
-// heldModifier is the bonus a held roll was made with, which the answer settles on: the attack's, with a
-// Cutting Words die already off it.
-func (s *Service) heldModifier(ctx context.Context, env gateEnv, spec rollSpec) (int, error) {
+// heldModifier is the bonus and the mode a held roll was made with, which the answer settles on: the bonus with a Cutting
+// Words die already off it, and the mode its dice say (advantage.HeldMode).
+func (s *Service) heldModifier(ctx context.Context, env gateEnv, spec rollSpec) (int, combat.RollMode, error) {
 	a, _ := heldReplyOf(ctx)
 	h, err := newHeldStores(env.q).byIDOf(ctx, holdRef{Campaign: spec.Roller.CampaignID, Encounter: encounterOf(spec.Roller), ID: a.holdID})
 	if err != nil {
-		return 0, fmt.Errorf("find the held roll: %w", err)
+		return 0, spec.Mode, fmt.Errorf("find the held roll: %w", err)
 	}
-	return h.Modifier, nil
+	return h.Modifier, advantage.HeldMode(h.Faces, h.Counted, spec.Mode), nil
 }
 
 // encounterOf is the combat of a roller that has a combatant.

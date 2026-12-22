@@ -75,6 +75,19 @@ func (s *Service) cutGroupOfAnswer(ctx context.Context, c *combatTx) (string, er
 	return held.Reaction.Group, nil
 }
 
+// answeredCut is what the Cutting Words took off the roll that the answer being run settles, 0 when no window held it.
+func (s *Service) answeredCut(ctx context.Context, c *combatTx) (int, error) {
+	group, err := s.cutGroupOfAnswer(ctx, c)
+	if err != nil || group == "" {
+		return 0, err
+	}
+	windows, err := c.q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: c.enc.ID, GroupID: group})
+	if err != nil {
+		return 0, fmt.Errorf("list the windows of a held roll: %w", err)
+	}
+	return int(replayStateOf(playdb.ReactionHold{}, windows).reduction), nil
+}
+
 // cutJoin is the roll that settled the question of a Cutting Words line, and the answer as it reads once the roll is written.
 type cutJoin struct {
 	by   actionEvent
