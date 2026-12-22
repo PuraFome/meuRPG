@@ -73,7 +73,8 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 		return l, err
 	}
 	l.name = names
-	l.rules, err = s.rulesOfCasts(ctx, rows)
+	// Only the casts whose rules the viewer reads are asked for.
+	l.rules, err = s.rulesOfCasts(ctx, slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
 }
 
@@ -112,6 +113,10 @@ func (l castLens) idOf(characterID string) string {
 	}
 	return l.stage.byChar[characterID]
 }
+
+// readsRulesOf says the viewer reads the rules a cast of the character went past: the master, and the player of the
+// caster, who broke them.
+func (l castLens) readsRulesOf(casterID string) bool { return l.master || l.mine(casterID) }
 
 // sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an
 // NPC the master hid on the stage.
@@ -184,8 +189,8 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 	}
 	if l.master || l.mine(r.CasterID) {
 		out.CreatureIds = r.CreatureIds
-		out.RulesPassed = l.rules[r.ID] // the master's and the player's of the caster, who broke the rule
 	}
+	out.RulesPassed = l.rules[r.ID] // read only for the casts the viewer reads the rules of
 	for _, t := range castTargetsOf(r) {
 		if l.hidden[t.ID] && !l.master {
 			continue // the cast was aimed at an NPC the master has hidden since

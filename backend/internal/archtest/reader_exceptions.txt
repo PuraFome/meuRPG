@@ -16,6 +16,7 @@ internal/play/casting_view.go (*Service).castTargetsFor role 1
 internal/play/casting_view.go (*Service).castsAbout role 1
 internal/play/casting_view.go (*Service).lensFor role 1
 internal/play/casting_view.go (castLens).idOf flag 1
+internal/play/casting_view.go (castLens).readsRulesOf flag 1 # permanent: a reader question of the casts
 internal/play/casting_view.go (castLens).sees flag 1
 internal/play/casting_view.go (castLens).view flag 4
 internal/play/casting_view.go filterVitals role 1
