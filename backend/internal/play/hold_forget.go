@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // The one way to drop a held roll. A spend of the Inspiration deletes the character's row and the hold remembers it
@@ -111,26 +112,77 @@ func endCutWait(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHold
 	if err != nil || group == "" {
 		return err
 	}
+	_, err = writeCutEnd(ctx, env, session.ID, r.EncounterID, group, held.Round)
+	return err
+}
+
+// writeCutEnd writes that event for the group of a combat, when a die came off its roll; it says whether it did.
+func writeCutEnd(ctx context.Context, env gateEnv, sessionID string, encounterID *string, group string, round int32) (bool, error) {
 	// The answers say a die came off: the windows go with a bard who leaves the combat.
-	cut, err := env.q.HasAskedCut(ctx, playdb.HasAskedCutParams{EncounterID: r.EncounterID, GroupID: group})
+	cut, err := env.q.HasAskedCut(ctx, playdb.HasAskedCutParams{EncounterID: encounterID, GroupID: group})
 	if err != nil {
-		return fmt.Errorf("find the cut of a held roll: %w", err)
+		return false, fmt.Errorf("find the cut of a held roll: %w", err)
 	}
 	if !cut {
-		return nil
+		return false, nil
 	}
-	body, err := json.Marshal(actionEvent{Round: held.Round, Secret: true, Fogged: true, Reaction: &reactionEvent{Kind: reactionHeldDropped, Group: group}})
+	body, err := json.Marshal(actionEvent{Round: round, Secret: true, Fogged: true, Reaction: &reactionEvent{Kind: reactionHeldDropped, Group: group}})
 	if err != nil {
-		return fmt.Errorf("encode the drop of a held roll: %w", err)
+		return false, fmt.Errorf("encode the drop of a held roll: %w", err)
 	}
-	seq, err := env.q.NextSessionEventSeq(ctx, session.ID)
+	seq, err := env.q.NextSessionEventSeq(ctx, sessionID)
 	if err != nil {
-		return fmt.Errorf("next event number: %w", err)
+		return false, fmt.Errorf("next event number: %w", err)
 	}
 	_, err = insertSessionEvent(ctx, env.q, playdb.InsertSessionEventParams{
-		GameSessionID: session.ID, Seq: seq, Kind: eventHeldRollDropped, Payload: body, CreatedAt: env.now, EncounterID: r.EncounterID,
+		GameSessionID: sessionID, Seq: seq, Kind: eventHeldRollDropped, Payload: body, CreatedAt: env.now, EncounterID: encounterID,
 	})
-	return err
+	return true, err
+}
+
+// endCutsOfRoller is endCutWait for a roller that leaves the combat while its cut action waits for windows, with no question of
+// it: the lines stop waiting, the windows still open close and the action is dropped, so no replay writes a second drop.
+func endCutsOfRoller(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	holds, err := c.q.ListHeldReactionHolds(ctx, c.enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the held actions: %w", err)
+	}
+	for _, h := range holds {
+		if h.ActorID != who.ID {
+			continue
+		}
+		cut, err := writeCutEnd(ctx, combatGate(c), c.session.ID, &c.enc.ID, h.GroupID, c.enc.Round)
+		if err != nil {
+			return err
+		}
+		if !cut {
+			continue
+		}
+		if err := dropHeldAction(ctx, c, h); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dropHeldAction closes the open windows of a held action and marks it dropped.
+func dropHeldAction(ctx context.Context, c *combatTx, h playdb.ReactionHold) error {
+	open, err := openWindowsOf(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, w := range open {
+		if w.GroupID != h.GroupID {
+			continue
+		}
+		if _, err := c.svc.closeWindow(ctx, c, w, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, c.lastAnswered); err != nil {
+			return err
+		}
+	}
+	if err := c.q.SetReactionHoldState(ctx, playdb.SetReactionHoldStateParams{ID: h.ID, State: "dropped"}); err != nil {
+		return fmt.Errorf("drop a held action: %w", err)
+	}
+	return nil
 }
 
 // forgetHoldsOf drops every held roll of an owner (a combatant, or a character outside a combat), giving back the Inspiration the
@@ -154,6 +206,9 @@ func forgetHoldsOf(ctx context.Context, env gateEnv, owner holdOwner) error {
 func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if err := forgetHoldsOf(ctx, combatGate(c), holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
+	}
+	if err := endCutsOfRoller(ctx, c, who); err != nil {
+		return err
 	}
 	if err := c.q.KeepAnsweredWindowsOfLeaver(ctx, who.ID); err != nil { // the foreign key would delete what came off a held roll
 		return fmt.Errorf("keep the answered windows: %w", err)
