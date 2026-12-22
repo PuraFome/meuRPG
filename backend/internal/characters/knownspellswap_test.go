@@ -235,3 +235,26 @@ func TestTheSpellTakenInASwapIsNotAlsoANewSpellOfTheLevel(t *testing.T) {
 			[]string{"spell:fly", "spell:scorching-ray"}, []string{"spell:burning-hands"})
 	})
 }
+
+func TestTheRecordOfAWarlockLevelNamesWhatBothSwapsGaveUp(t *testing.T) {
+	t.Parallel()
+	tb := newLevelUpTable(t, 0)
+	c := fiendPlayer(t, tb)
+	spell, invocation := "spell:hold-person", testInvocation+"beast-speech"
+	ch := warlockChoices("spell:fireball", "spell:darkness")
+	setSwapKnownSpell(t, ch, spell)
+	ch.SwapInvocationKey = invocation
+	ch.FeatureChoiceKeys = []string{testInvocation + "mire-the-mind"}
+	if _, err := tb.levelUp(tb.other, c, ch); err != nil {
+		t.Fatalf("LevelUpCharacter() error = %v", err)
+	}
+	records, err := tb.levelUps(tb.master, c.GetId())
+	if err != nil || len(records) != 1 {
+		t.Fatalf("level ups = %v, %v, want one", records, err)
+	}
+	for _, k := range []string{spell, invocation} {
+		if records[0].GetNamesPt()[k] == "" {
+			t.Errorf("the record names %v, want the name of %s", records[0].GetNamesPt(), k)
+		}
+	}
+}

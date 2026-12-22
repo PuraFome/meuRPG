@@ -1021,7 +1021,7 @@ func levelUpToProto(content *rules.Content, displayNames map[string]string, row 
 // levelUpNames names every content key a level-up's choices hold.
 func levelUpNames(content *rules.Content, classKey string, c *charactersv1.LevelUpChoices) map[string]string {
 	names := map[string]string{}
-	keys := slices.Concat([]string{classKey, c.GetSubclassKey(), c.GetFeatKey()}, c.GetCantripKeys(), c.GetKnownSpellKeys(),
+	keys := slices.Concat([]string{classKey, c.GetSubclassKey(), c.GetFeatKey(), c.GetSwapKnownSpellKey(), c.GetSwapInvocationKey()}, c.GetCantripKeys(), c.GetKnownSpellKeys(),
 		c.GetPreparedSpellKeys(), c.GetFeatureChoiceKeys(), c.GetSkillProficiencyKeys(), c.GetExpertiseSkillKeys())
 	for _, k := range keys {
 		if name := content.NamePT(k); k != "" && name != "" {
