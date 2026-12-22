@@ -1699,8 +1699,9 @@ export enum ContestBlockedReason {
   PUSH_BLOCKED = 5,
 
   /**
-   * MoveCombatant: the grappler drags the creature it holds, and the square behind its
-   * path is taken or blocked.
+   * MoveCombatant: the grappler drags the creature it holds and there is nowhere to
+   * leave it: the square behind a walk's path is taken or blocked; for a long jump, no
+   * square behind or touching the landing is free.
    *
    * @generated from enum value: CONTEST_BLOCKED_REASON_NO_ROOM_TO_DRAG = 6;
    */

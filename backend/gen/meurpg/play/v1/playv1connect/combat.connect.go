@@ -497,7 +497,7 @@ type CombatServiceClient interface {
 	//
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
-	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
+	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
 	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
 	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
 	// come from the sheet (GetTurnOptions,
@@ -2809,7 +2809,7 @@ type CombatServiceHandler interface {
 	//
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
-	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
+	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
 	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
 	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
 	// come from the sheet (GetTurnOptions,

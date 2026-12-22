@@ -547,8 +547,9 @@ const (
 	ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_GRAPPLED ContestBlockedReason = 4
 	// ResolveShove: the square behind the target is blocked.
 	ContestBlockedReason_CONTEST_BLOCKED_REASON_PUSH_BLOCKED ContestBlockedReason = 5
-	// MoveCombatant: the grappler drags the creature it holds, and the square behind its
-	// path is taken or blocked.
+	// MoveCombatant: the grappler drags the creature it holds and there is nowhere to
+	// leave it: the square behind a walk's path is taken or blocked; for a long jump, no
+	// square behind or touching the landing is free.
 	ContestBlockedReason_CONTEST_BLOCKED_REASON_NO_ROOM_TO_DRAG ContestBlockedReason = 6
 	// The combatant is surprised: it does not move, act or react until its first turn
 	// ends.

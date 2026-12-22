@@ -258,8 +258,11 @@ func (r moveRequest) walking() bool {
 	return !r.forced && r.jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED
 }
 
-// carries says the move takes the creature the mover holds along: a walk or a long jump.
-func (r moveRequest) carries() bool { return r.jump != playv1.JumpKind_JUMP_KIND_HIGH }
+// carries says the move takes the creature the mover holds along: a plain walk or a long jump. The master's forced move and
+// placement move nobody else.
+func (r moveRequest) carries() bool {
+	return !r.forced && !r.place && r.jump != playv1.JumpKind_JUMP_KIND_HIGH
+}
 
 // readMoveRequest authorizes the caller and reads what the call asks.
 func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (moveRequest, error) {

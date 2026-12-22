@@ -565,8 +565,9 @@ const (
 	// Nothing blocks the line, but it costs more than the movement left (difficult
 	// terrain, creatures to pass).
 	MoveRefusal_MOVE_REFUSAL_TOO_COSTLY MoveRefusal = 4
-	// The mover drags the creature it holds, and the square behind the path is taken or
-	// blocked: there is nowhere to leave it.
+	// The mover drags the creature it holds and there is nowhere to leave it: the square
+	// behind a walk's path is taken or blocked; for a long jump, no square behind or
+	// touching the landing is free.
 	MoveRefusal_MOVE_REFUSAL_NO_ROOM_TO_DRAG MoveRefusal = 20
 )
 

@@ -384,7 +384,7 @@ service CombatService {
   //
   // `jump` turns it into a jump (D3): LONG goes to the square without paying for
   // difficult terrain on the way (it cannot cross a wall or land on a creature),
-  // and costs its length in movement; HIGH spends `jump_height_dft` of movement
+  // and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
   // and moves nobody. A player's Prone creature does not jump, on the ground or in the
   // air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
   // come from the sheet (GetTurnOptions,
@@ -1852,8 +1852,9 @@ enum MoveRefusal {
   // Nothing blocks the line, but it costs more than the movement left (difficult
   // terrain, creatures to pass).
   MOVE_REFUSAL_TOO_COSTLY = 4;
-  // The mover drags the creature it holds, and the square behind the path is taken or
-  // blocked: there is nowhere to leave it.
+  // The mover drags the creature it holds and there is nowhere to leave it: the square
+  // behind a walk's path is taken or blocked; for a long jump, no square behind or
+  // touching the landing is free.
   MOVE_REFUSAL_NO_ROOM_TO_DRAG = 20;
 }
 

@@ -339,7 +339,7 @@ func (s *Service) zonesAfterMove(ctx context.Context, a *moveAttempt) error {
 		steps[0].Lands = &at
 	}
 	if a.draggedMoved != nil {
-		steps = append(steps, zoneStep{Who: a.draggedMoved.ID, From: a.draggedFrom, Path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, Travels: true})
+		steps = append(steps, zoneStep{Who: a.draggedMoved.ID, From: a.draggedFrom, Path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, Travels: a.req.walking()})
 	}
 	return s.zonesAfterSteps(ctx, a.c, steps...)
 }
