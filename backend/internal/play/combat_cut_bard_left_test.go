@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -15,17 +17,44 @@ import (
 // goneBard is the name a line reads once its bard's combatant is gone.
 const goneBard = "Alguém"
 
-// contestOfTheGoblin has the Goblin grapple Toren with a d20 of 10.
-func contestOfTheGoblin(t *testing.T, tb *twoBards) {
+// askingBard is an enemy lore bard who is asked about damage rolls and checks too.
+func askingBard(t *testing.T, a *armed, name string) *charactersv1.Character {
 	t.Helper()
-	c := &cx{armed: tb.a, e: tb.e}
-	if _, err := c.grapple(t, tb.a.master, "Goblin", "Toren", 10); err != nil {
-		t.Fatalf("the Goblin's grapple error = %v", err)
+	sheet := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+		BaseScores: abilities(10, 14, 12, 10, 16), RaceKey: "race:human", Classes: []*charactersv1.ClassLevel{classLevel("class:bard", 3, "subclass:lore")},
+		WeaponKeys: []string{rapier}, CuttingWordsAsk: charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL,
+	}}}
+	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: name, Sheet: sheet,
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(%s) error = %v", name, err)
 	}
+	return res.Msg.GetCharacter()
 }
 
-// goblinRoll is one kind of roll of the Goblin's that both bards cut.
-type goblinRoll struct {
+// askingEnemyBards is Pipo's turn against two enemy bards, Bardo and Trova, who are asked about every roll, with a Goblin next to him
+// for his contest. An enemy bard can leave a running combat.
+func askingEnemyBards(t *testing.T) *twoBards {
+	t.Helper()
+	fighter := &rulesv1.AbilityScores{Strength: 16, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 10}
+	var bardo, trova *charactersv1.Character
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Pipo", "class:fighter", "race:halfling", 2, fighter, []string{battleaxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, fighter, []string{battleaxe}, nil)
+		a.bri = a.bia.hero(t, a.campaignID, "Orla", "class:fighter", "race:human", 2, fighter, []string{battleaxe}, nil)
+		bardo, trova = askingBard(t, a, "Bardo"), askingBard(t, a, "Trova")
+	})
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: bardo.GetId()}, {CharacterId: trova.GetId()}, {CharacterId: a.goblin.GetId()}}, npcRolls: []int{3, 2, 1},
+		players: map[string]int32{"Pipo": 20, "Toren": 14, "Orla": 10}, reveal: []string{"Bardo", "Trova", "Goblin"},
+		at: map[string][2]int32{"Pipo": {4, 3}, "Toren": {3, 4}, "Orla": {6, 6}, "Goblin": {3, 3}, "Bardo": {4, 4}, "Trova": {5, 4}},
+	})
+	return &twoBards{a: a, e: e, roller: "Pipo", others: a.bardTableReaders()}
+}
+
+// pipoRoll is one kind of roll of Pipo's that both bards cut.
+type pipoRoll struct {
 	name string
 	// roll makes the roll, which waits for the two bards' answers.
 	roll func(t *testing.T, tb *twoBards)
@@ -36,15 +65,15 @@ type goblinRoll struct {
 	check func(t *testing.T, tb *twoBards, cuts []bardCut)
 }
 
-var goblinAttackRoll = goblinRoll{
+var pipoAttackRoll = pipoRoll{
 	name: "an attack", dice: [2]int32{5, 3},
 	roll: func(t *testing.T, tb *twoBards) {
 		t.Helper()
-		tb.a.mustAttack(t, tb.a.master, tb.e, "Goblin", sword, "Toren", d20(8))
+		tb.a.mustAttack(t, tb.a.caio, tb.e, "Pipo", battleaxe, "Trova", d20(10))
 	},
 	check: func(t *testing.T, tb *twoBards, cuts []bardCut) {
 		t.Helper()
-		total := 12 // 8 + 4 against armor class 12: every die taken off makes it a miss
+		total := 15 // 10 + 5 against armor class 12: every die taken off makes it a miss
 		for i := range cuts {
 			cuts[i].before, cuts[i].after = total, total-int(cuts[i].die)
 			total = cuts[i].after
@@ -56,44 +85,54 @@ var goblinAttackRoll = goblinRoll{
 	},
 }
 
-var goblinDamageRoll = goblinRoll{
+var pipoDamageRoll = pipoRoll{
 	name: "a damage", dice: [2]int32{2, 1},
 	roll: func(t *testing.T, tb *twoBards) {
 		t.Helper()
-		tb.a.mustAttack(t, tb.a.master, tb.e, "Goblin", sword, "Toren", d20(19))
-		tb.cut(t, tb.a.ana, passAnswer)
-		tb.cut(t, tb.a.bia, passAnswer)
-		tb.a.mustDamage(t, tb.a.master, tb.e, tb.a.firstPending(t), typedDamage(6))
+		tb.a.mustAttack(t, tb.a.caio, tb.e, "Pipo", battleaxe, "Trova", d20(19))
+		tb.cut(t, tb.a.master, passAnswer)
+		tb.cut(t, tb.a.master, passAnswer)
+		tb.a.mustDamage(t, tb.a.caio, tb.e, tb.a.firstPending(t), typedDamage(6))
 	},
 	check: func(t *testing.T, tb *twoBards, cuts []bardCut) {
 		t.Helper()
-		amount := 8 // the typed 6 and +2
+		status, got := tb.a.pendingOf(t, tb.a.firstPending(t))
+		amount := int(got) // what is left, with every die back on it
+		for _, c := range cuts {
+			amount += int(c.die)
+		}
+		if status != "rolled" || amount != 9 { // the typed 6 and +3
+			t.Errorf("the pending damage = %s for %d, want rolled for 9 less the dice", status, got)
+		}
 		for _, c := range cuts {
 			after := amount - int(c.die)
-			tb.wantLine(t, "the master", tb.a.master, c.bard, fmt.Sprintf("%s%sd6 (%d) subtraído da jogada de dano de Goblin: %d → %d.", c.bard, cutWords, c.die, amount, after))
+			tb.wantLine(t, "the master", tb.a.master, c.bard, fmt.Sprintf("%s%sd6 (%d) subtraído da jogada de dano de Pipo: %d → %d.", c.bard, cutWords, c.die, amount, after))
 			for who, u := range tb.others {
-				tb.wantLine(t, who, u, c.bard, c.bard+cutWords+"o dano de Goblin diminuiu.")
+				tb.wantLine(t, who, u, c.bard, c.bard+cutWords+"o dano de Pipo diminuiu.")
 			}
 			amount = after
-		}
-		if status, got := tb.a.pendingOf(t, tb.a.firstPending(t)); status != "rolled" || int(got) != amount {
-			t.Errorf("the pending damage = %s for %d, want rolled for %d", status, got, amount)
 		}
 	},
 }
 
-var goblinCheckRoll = goblinRoll{
+var pipoCheckRoll = pipoRoll{
 	name: "a check", dice: [2]int32{5, 3},
-	roll: contestOfTheGoblin,
+	roll: func(t *testing.T, tb *twoBards) {
+		t.Helper()
+		c := &cx{armed: tb.a, e: tb.e}
+		if _, err := c.grapple(t, tb.a.caio, "Pipo", "Goblin", 10); err != nil {
+			t.Fatalf("Pipo's grapple error = %v", err)
+		}
+	},
 	check: func(t *testing.T, tb *twoBards, cuts []bardCut) {
 		t.Helper()
 		roll := (&cx{armed: tb.a, e: tb.e}).contestsOf(t)[0].GetInitiatorRoll()
 		total := 10 + int(roll.GetModifier())
 		for _, c := range cuts {
 			after := total - int(c.die)
-			tb.wantLine(t, "the master", tb.a.master, c.bard, fmt.Sprintf("%s%sd6 (%d) subtraído do teste de Goblin: %d → %d.", c.bard, cutWords, c.die, total, after))
+			tb.wantLine(t, "the master", tb.a.master, c.bard, fmt.Sprintf("%s%sd6 (%d) subtraído do teste de Pipo: %d → %d.", c.bard, cutWords, c.die, total, after))
 			for who, u := range tb.others {
-				tb.wantLine(t, who, u, c.bard, c.bard+cutWords+"o teste de Goblin diminuiu.")
+				tb.wantLine(t, who, u, c.bard, c.bard+cutWords+"o teste de Pipo diminuiu.")
 			}
 			total = after
 		}
@@ -103,27 +142,27 @@ var goblinCheckRoll = goblinRoll{
 	},
 }
 
-// firstBardCutsAndLeaves makes the roll, has Reator (Ana's) cut it and takes Reator out of the combat.
-func firstBardCutsAndLeaves(t *testing.T, tb *twoBards, r goblinRoll) bardCut {
+// firstBardCutsAndLeaves makes the roll, has the first bard cut it and takes that bard out of the combat.
+func firstBardCutsAndLeaves(t *testing.T, tb *twoBards, r pipoRoll) bardCut {
 	t.Helper()
 	r.roll(t, tb)
-	bard := tb.cut(t, tb.a.ana, typedAnswer(r.dice[0]))
+	bard := tb.cut(t, tb.a.master, typedAnswer(r.dice[0]))
 	tb.a.removeFromCombat(t, tb.e, bard)
 	return bardCut{bard: goneBard, die: r.dice[0]}
 }
 
 func TestTheDieOfABardWhoLeftStaysOffWhenTheSecondBardAnswers(t *testing.T) {
 	t.Parallel()
-	for _, r := range []goblinRoll{goblinAttackRoll, goblinDamageRoll, goblinCheckRoll} {
+	for _, r := range []pipoRoll{pipoAttackRoll, pipoDamageRoll, pipoCheckRoll} {
 		for _, secondCuts := range []bool{false, true} {
 			t.Run(r.name+map[bool]string{false: ", the second passes", true: ", the second cuts"}[secondCuts], func(t *testing.T) {
 				t.Parallel()
-				tb := playerBards(t)
+				tb := askingEnemyBards(t)
 				cuts := []bardCut{firstBardCutsAndLeaves(t, tb, r)}
 				if secondCuts {
-					cuts = append(cuts, bardCut{bard: tb.cut(t, tb.a.bia, typedAnswer(r.dice[1])), die: r.dice[1]})
+					cuts = append(cuts, bardCut{bard: tb.cut(t, tb.a.master, typedAnswer(r.dice[1])), die: r.dice[1]})
 				} else {
-					tb.cut(t, tb.a.bia, passAnswer)
+					tb.cut(t, tb.a.master, passAnswer)
 				}
 				r.check(t, tb, cuts)
 			})
@@ -131,27 +170,39 @@ func TestTheDieOfABardWhoLeftStaysOffWhenTheSecondBardAnswers(t *testing.T) {
 	}
 }
 
-// The Goblin holds a Bardic die, so the master is asked about the attack once both bards answered.
+// keepDie has Pipo's player keep the die the roll asks about.
+func keepDie(t *testing.T, tb *twoBards) {
+	t.Helper()
+	offers := tb.a.listHeldRolls(t, tb.a.caio)
+	if len(offers) != 1 || offers[0].GetDie() == nil {
+		t.Fatalf("Pipo's questions = %v, want the die's", offers)
+	}
+	if _, err := tb.a.answerHeldRoll(t, tb.a.caio, offers[0].GetHoldId(), dieAnswer(false)); err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+}
+
+// Pipo holds a Bardic die, so he is asked about the attack once both bards answered.
 func TestTheDieOfABardWhoLeftBeforeTheRollersAnswerStaysOff(t *testing.T) {
 	t.Parallel()
 	for _, secondAnswersFirst := range []bool{false, true} {
 		t.Run(map[bool]string{false: "leaves before the second bard answers", true: "leaves after the second bard passed"}[secondAnswersFirst], func(t *testing.T) {
 			t.Parallel()
-			tb := playerBards(t)
-			tb.a.giveCombatantDie(t, "Goblin", tb.e)
-			goblinAttackRoll.roll(t, tb)
-			bard := tb.cut(t, tb.a.ana, typedAnswer(5))
+			tb := askingEnemyBards(t)
+			tb.a.giveCombatantDie(t, "Pipo", tb.e)
+			pipoAttackRoll.roll(t, tb)
+			bard := tb.cut(t, tb.a.master, typedAnswer(5))
 			if secondAnswersFirst {
-				tb.cut(t, tb.a.bia, passAnswer)
+				tb.cut(t, tb.a.master, passAnswer)
 				tb.a.removeFromCombat(t, tb.e, bard)
 			} else {
 				tb.a.removeFromCombat(t, tb.e, bard)
 				tb.wantWaiting(t, bardCut{bard: goneBard, die: 5})
-				tb.cut(t, tb.a.bia, passAnswer)
+				tb.cut(t, tb.a.master, passAnswer)
 			}
 			tb.wantWaiting(t, bardCut{bard: goneBard, die: 5})
-			tb.answerGoblin(t)
-			goblinAttackRoll.check(t, tb, []bardCut{{bard: goneBard, die: 5}})
+			keepDie(t, tb)
+			pipoAttackRoll.check(t, tb, []bardCut{{bard: goneBard, die: 5}})
 		})
 	}
 }
@@ -193,14 +244,14 @@ func TestTheDieOfABardWhoLeftStaysOffTheCheckThatAsksItsRoller(t *testing.T) {
 // no window for the bard who is gone.
 func TestTheUndoAfterABardLeftOpensNoWindowOfTheirs(t *testing.T) {
 	t.Parallel()
-	tb := playerBards(t)
-	firstBardCutsAndLeaves(t, tb, goblinAttackRoll)
+	tb := askingEnemyBards(t)
+	firstBardCutsAndLeaves(t, tb, pipoAttackRoll)
 	if id := tb.a.log(t, tb.a.master, tb.e).GetUndoableEventId(); id != "" {
 		t.Errorf("the undoable event after the removal = %q, want none", id)
 	}
-	tb.cut(t, tb.a.bia, passAnswer)
+	tb.cut(t, tb.a.master, passAnswer)
 	tb.a.undoLast(t, tb.e)
-	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil && w.GetReactorLabel() != "Brisa" {
+	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil && w.GetReactorLabel() != "Trova" {
 		t.Errorf("after the undo, a Cutting Words window of %q is open, want none of the bard who left", w.GetReactorLabel())
 	}
 }
@@ -226,7 +277,7 @@ func twoCounterMages(t *testing.T) *twoBards {
 	return &twoBards{a: a, e: a.passTo(t, e, "Pensantus"), roller: "Pensantus", others: a.spellReaders()}
 }
 
-// A Counterspell that took keeps its effect when its caster leaves while a second wizard decides.
+// A Counterspell that took leaves the second wizard nothing to counter, and the spell stays failed after its caster leaves.
 func TestACounterspellOfACasterWhoLeftStaysTaken(t *testing.T) {
 	t.Parallel()
 	tb := twoCounterMages(t)
@@ -239,12 +290,11 @@ func TestACounterspellOfACasterWhoLeftStaysTaken(t *testing.T) {
 	}
 	tb.counter(t)
 	tb.a.removeFromCombat(t, tb.e, first.GetReactorLabel())
-	second := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
-	if second == nil || second.GetId() == first.GetId() {
-		t.Fatalf("the window after the removal = %v, want the second wizard's", second)
+	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL); w != nil {
+		t.Errorf("a Counterspell window of %q is open, want none: the spell failed already", w.GetReactorLabel())
 	}
-	tb.a.mustAnswer(t, tb.a.master, tb.e, second.GetId(), passAnswer)
 	if n := tb.a.countOf(t, `SELECT count(*) FROM pending_damages`); n != 0 {
 		t.Errorf("%d pending damage(s), want none: the spell was countered", n)
 	}
+	wantMasterPassesTheTurn(t, tb.a, tb.e)
 }

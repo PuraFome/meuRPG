@@ -1,6 +1,8 @@
 package play
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -10,6 +12,35 @@ import (
 
 // A creature that leaves the combat while a second bard decides about its cut roll, with no question asked of it, takes the roll
 // with it: the first bard's line stops waiting, the second window closes, and the fight goes on (RN-31).
+
+// wantBardLines checks the Cutting Words lines of the bard among all the reaction lines u reads are just want.
+func wantBardLines(t *testing.T, what, bard, want string, lines []string) {
+	t.Helper()
+	got := slices.DeleteFunc(lines, func(l string) bool { return !strings.HasPrefix(l, bard+cutWords) })
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("%s reads %q of %s, want [%q]", what, got, bard, want)
+	}
+}
+
+// runRollerLeft has the roller leave and checks the master's line stops waiting, for a fresh read and in the delta, what the players
+// read, and that no more than one drop of the held roll is written. The reaction lines of other events are not looked at.
+func (fc *forgottenCut) runRollerLeft(t *testing.T) {
+	t.Helper()
+	waiting, _ := fc.lines()
+	wantBardLines(t, "the master", fc.bard, waiting, fc.a.cutLinesOf(t, fc.a.master, fc.e))
+	held := fc.a.log(t, fc.a.master, fc.e).GetLastSeq()
+
+	fc.forget(t)
+
+	wantBardLines(t, "the master", fc.bard, fc.after, fc.a.cutLinesOf(t, fc.a.master, fc.e))
+	wantBardLines(t, "the master's delta", fc.bard, fc.after, reactionTexts(fc.a.since(t, fc.a.master, fc.e, held)))
+	for who, u := range fc.players {
+		wantBardLines(t, who, fc.bard, fc.playersAfter, fc.a.cutLinesOf(t, u, fc.e))
+	}
+	if n := fc.dropEvents(t); n > 1 {
+		t.Errorf("%d held_roll_dropped events, want one at most", n)
+	}
+}
 
 // wolfCutOnce is the attack of a dire wolf that Sálvia conjured, cut by the first of two enemy bards, with the second's window open.
 func wolfCutOnce(t *testing.T) (*forgottenCut, string) {
@@ -49,7 +80,7 @@ func wolfCutOnce(t *testing.T) (*forgottenCut, string) {
 	wolf := byLabel(t, a.get(t, a.master), "Lobo atroz 1").GetCreatureId()
 	bard := w.GetReactorLabel()
 	players := readers{"Pensantus's player": a.ana, "Toren's player": a.caio, "Sálvia's player": a.bia}
-	// The roller's name goes with its combatant.
+	// The roller's name goes with its combatant, when the combatant goes.
 	return &forgottenCut{
 		a: a, e: e, players: players, bard: bard, roller: "Lobo atroz 1",
 		after: bard + cutWords + "d6 (5) subtraído do ataque.", playersAfter: bard + cutWords + "o ataque diminuiu.",
@@ -61,25 +92,31 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 	for _, road := range []struct {
 		name  string
 		leave func(t *testing.T, fc *forgottenCut, wolf string)
+		// kept says the combatant stays, hidden, so the log still knows the wolf's name.
+		kept bool
 	}{
 		{"its owner sends it away", func(t *testing.T, fc *forgottenCut, wolf string) {
 			t.Helper()
 			fc.a.dismissCreatureAs(t, fc.a.bia, wolf)
-		}},
+		}, false},
 		{"the master removes it from the combat", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			fc.a.removeFromCombat(t, fc.e, "Lobo atroz 1")
-		}},
+		}, false},
 		{"the summoner's concentration ends", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			dismissWolves(t, fc.a, fc.e)
-		}},
+		}, true},
 	} {
 		t.Run(road.name, func(t *testing.T) {
 			t.Parallel()
 			fc, wolf := wolfCutOnce(t)
 			fc.forget = func(t *testing.T) { t.Helper(); road.leave(t, fc, wolf) }
-			fc.run(t)
+			if road.kept {
+				fc.after = fc.bard + cutWords + "d6 (5) subtraído do ataque de " + fc.roller + "."
+				fc.playersAfter = fc.bard + cutWords + "o ataque de " + fc.roller + " diminuiu."
+			}
+			fc.runRollerLeft(t)
 			if w := fc.a.windowOf(t, fc.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil {
 				t.Errorf("the second bard's window is still open: %v", w)
 			}

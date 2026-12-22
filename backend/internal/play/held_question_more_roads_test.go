@@ -112,6 +112,8 @@ var healings = []healing{
 		t.Helper()
 		w := a.mustFire(t, e, "Brisa")
 		a.mustAnswer(t, a.bia, e, w.GetId(), withTargets(a.at(t, "Toren")...))
+		a.h.roller.queue(4)
+		a.mustDamage(t, a.bia, e, a.firstPending(t), inAppDamage) // the heal lands when its die is rolled
 	}},
 	{"the master's correction", func(t *testing.T, a *armed, _ *playv1.Encounter) {
 		t.Helper()
