@@ -129,8 +129,8 @@ func squareOfCombatant(c playdb.Combatant) grid.Square {
 	return grid.Square{Col: int(*c.GridCol), Row: int(*c.GridRow)}
 }
 
-// moverWith is moverOf with what the combatant's sheet adds: a table feature's flag that lifts the cost of the map's
-// difficult terrain.
+// moverWith is moverOf with what the combatant's sheet adds: the flags that lift the cost of the map's difficult terrain
+// and that let it pass a larger hostile creature.
 func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (grid.Mover, error) {
 	m := moverOf(c)
 	sheet, err := s.sheetOf(ctx, tx, campaignID, c)
@@ -141,6 +141,7 @@ func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c
 		return grid.Mover{}, err
 	}
 	m.IgnoresMapDifficult = sheet.Traits.HasFlag(rules.FlagIgnoreDifficultTerrain)
+	m.ThroughLarger = sheet.Traits.HasFlag(rules.FlagMoveThroughLarger)
 	return m, nil
 }
 

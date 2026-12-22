@@ -44,7 +44,7 @@
       {"type": "roll_mode", "roll": "advantage", "targets": ["save.all"], "tags": ["against:frightened"], "text_pt": "Vantagem em testes de resistência contra ficar amedrontado."}
     ],
     "trait:halfling-nimbleness": [
-      {"type": "note"}
+      {"type": "flag", "flag": "move_through_larger"}
     ],
     "trait:naturally-stealthy": [
       {"type": "note"}

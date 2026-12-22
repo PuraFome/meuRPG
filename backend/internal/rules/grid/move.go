@@ -170,6 +170,8 @@ type Mover struct {
 	Flier bool
 	// IgnoresMapDifficult skips the difficult terrain painted on the map, not the one a spell makes.
 	IgnoresMapDifficult bool
+	// ThroughLarger lets the mover pass a hostile creature larger than itself (Halfling Nimbleness).
+	ThroughLarger bool
 	// Swims and Climbs say the mover has a swimming or a climbing speed (SRD 5.1, "Climbing, Swimming, and
 	// Crawling"): a creature without it pays 1 extra foot per foot over water or a climbed surface. A flier pays
 	// neither.
@@ -217,7 +219,7 @@ func (s Speeds) over(cost int, sf Surface) int { return max(s.UsedDFt+cost-s.Lim
 // the two are at least two sizes apart, either way (SRD).
 func (m Mover) passes(o Occupant) bool {
 	d := m.Size.rank() - o.Size.rank()
-	return !o.Hostile || d >= 2 || d <= -2
+	return !o.Hostile || d >= 2 || d <= -2 || (m.ThroughLarger && d < 0)
 }
 
 // canEnd says whether the mover may end its move in an occupied square: never,

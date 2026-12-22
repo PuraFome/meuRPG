@@ -19954,7 +19954,7 @@ export const CombatService: GenService<{
    * one, plus 5 ft for each square of difficult terrain it enters and for each
    * square holding another creature (once per square). A wall, a three-quarters
    * cover square or a squeeze between two of them blocks the line; an enemy
-   * blocks it too, unless the two are two sizes apart; nobody ends in another
+   * blocks it too, unless the two are two sizes apart (a halfling also passes a larger one); nobody ends in another
    * creature's square (only Tiny with Tiny). A creature that flies faster than it walks moves as
    * a flier: the ground's difficult terrain costs it nothing, a Web's does. A creature without a
    * swimming or climbing speed pays 1 extra foot per foot over water or a climbed surface.
