@@ -355,7 +355,7 @@ export type TakeRestRequest = Message<"meurpg.play.v1.TakeRestRequest"> & {
   hitDiceChoices: HitDiceChoice[];
 
   /**
-   * Long rest: a character with exhaustion loses one level when the rest had food and
+   * Long rest: a character with exhaustion, above 0 hit points, loses one level when the rest had food and
    * drink (SRD 5.1, Resting: "Finishing a Long Rest"). True when the table had none.
    *
    * @generated from field: bool without_food_or_drink = 100;
@@ -2453,11 +2453,12 @@ export const ResourceService: GenService<{
   /**
    * UseLayOnHands touches a creature and draws from the pool: heals up to the
    * amount, or spends 5 points to cure a disease or neutralize a poison (SRD
-   * 5.1, Paladin). The touch is an action of the paladin's turn. Whatever the
-   * creature is, the action and the points are spent; on an undead or a
-   * construct the touch has no effect, and the answer does not say why.
+   * 5.1, Paladin). The touch is an action of the paladin's turn. A heal aimed at
+   * a dead character is refused and spends nothing (a cure is not refused). Any
+   * other touch spends the action and the points; on an undead or a construct it
+   * has no effect, and the answer does not say why.
    *
-   * Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED);
+   * Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED, TARGET_DEAD);
    * `failed_precondition` with ResourceBlocked NOT_ENOUGH_POINTS;
    * `invalid_argument` for an amount outside 1 to what the pool has left.
    *

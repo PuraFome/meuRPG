@@ -814,7 +814,7 @@ type TakeRestRequest struct {
 	// Long rest: which hit dice come back, for the characters whose player chose;
 	// a character without a choice gets the default (the largest dice first).
 	HitDiceChoices []*HitDiceChoice `protobuf:"bytes,4,rep,name=hit_dice_choices,json=hitDiceChoices,proto3" json:"hit_dice_choices,omitempty"`
-	// Long rest: a character with exhaustion loses one level when the rest had food and
+	// Long rest: a character with exhaustion, above 0 hit points, loses one level when the rest had food and
 	// drink (SRD 5.1, Resting: "Finishing a Long Rest"). True when the table had none.
 	WithoutFoodOrDrink bool `protobuf:"varint,100,opt,name=without_food_or_drink,json=withoutFoodOrDrink,proto3" json:"without_food_or_drink,omitempty"`
 	// Long rest: the dawn that ends it also restores the charges of the party's magic items, as ChargesService.Dawn

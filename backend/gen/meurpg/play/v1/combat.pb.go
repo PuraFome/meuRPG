@@ -853,9 +853,11 @@ const (
 	// MoveCombatant: the master asked for a square that is a wall. Nobody stands in
 	// a wall, and a creature in one is seen by no player.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE EncounterBlockedReason = 68
-	// CastSpell, TakeAction: a healing aimed at a character that died, or that has
-	// failed three death saves. A dead creature regains no hit points (SRD 5.1,
-	// "Dropping to 0 Hit Points"), so nothing is spent.
+	// A healing or a stabilizing (CastSpell, TakeAction with Spare the Dying, Preserve
+	// Life or a feature that heals, UseLayOnHands, a potion) aimed at a character that
+	// died, or that has failed three death saves, in a combat or outside one (a hit
+	// die too). A dead creature regains no hit points (SRD 5.1, "Dropping to 0 Hit
+	// Points"), so nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD EncounterBlockedReason = 69
 	// MoveCombatant with `place`: the map has no free square a creature can stand
 	// on, so the server found none to place the combatant on.
@@ -16447,7 +16449,8 @@ type TakeActionRequest struct {
 	// refused with `failed_precondition` (EncounterBlocked CHANNEL_DIVINITY_TARGET), and so is a total above the limit
 	// (CHANNEL_DIVINITY_TOO_MUCH); a refusal spends nothing. With no entry the points go to the creatures of the
 	// cleric's side that the caller's view lists, the one hurt the most in proportion first, each as far as half its
-	// maximum. Ignored by any other action.
+	// maximum. A dead character named is refused with TARGET_DEAD, and one not named
+	// gets no share. Ignored by any other action.
 	PreserveLife []*PreserveLifeHeal `protobuf:"bytes,102,rep,name=preserve_life,json=preserveLife,proto3" json:"preserve_life,omitempty"`
 	// A feature action of the table's content that spends several points of its resource and lets the player choose
 	// (Action.cost_max above Action.cost): how many to spend, from `cost` to `cost_max` or what is left. 0 takes the

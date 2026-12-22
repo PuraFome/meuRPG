@@ -7510,7 +7510,8 @@ export type TakeActionRequest = Message<"meurpg.play.v1.TakeActionRequest"> & {
    * refused with `failed_precondition` (EncounterBlocked CHANNEL_DIVINITY_TARGET), and so is a total above the limit
    * (CHANNEL_DIVINITY_TOO_MUCH); a refusal spends nothing. With no entry the points go to the creatures of the
    * cleric's side that the caller's view lists, the one hurt the most in proportion first, each as far as half its
-   * maximum. Ignored by any other action.
+   * maximum. A dead character named is refused with TARGET_DEAD, and one not named
+   * gets no share. Ignored by any other action.
    *
    * @generated from field: repeated meurpg.play.v1.PreserveLifeHeal preserve_life = 102;
    */
@@ -16568,9 +16569,11 @@ export enum EncounterBlockedReason {
   WALL_ON_SQUARE = 68,
 
   /**
-   * CastSpell, TakeAction: a healing aimed at a character that died, or that has
-   * failed three death saves. A dead creature regains no hit points (SRD 5.1,
-   * "Dropping to 0 Hit Points"), so nothing is spent.
+   * A healing or a stabilizing (CastSpell, TakeAction with Spare the Dying, Preserve
+   * Life or a feature that heals, UseLayOnHands, a potion) aimed at a character that
+   * died, or that has failed three death saves, in a combat or outside one (a hit
+   * die too). A dead creature regains no hit points (SRD 5.1, "Dropping to 0 Hit
+   * Points"), so nothing is spent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_TARGET_DEAD = 69;
    */

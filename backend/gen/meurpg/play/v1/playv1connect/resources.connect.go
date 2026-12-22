@@ -173,11 +173,12 @@ type ResourceServiceClient interface {
 	UseNaturalRecovery(context.Context, *connect.Request[v1.UseNaturalRecoveryRequest]) (*connect.Response[v1.UseNaturalRecoveryResponse], error)
 	// UseLayOnHands touches a creature and draws from the pool: heals up to the
 	// amount, or spends 5 points to cure a disease or neutralize a poison (SRD
-	// 5.1, Paladin). The touch is an action of the paladin's turn. Whatever the
-	// creature is, the action and the points are spent; on an undead or a
-	// construct the touch has no effect, and the answer does not say why.
+	// 5.1, Paladin). The touch is an action of the paladin's turn. A heal aimed at
+	// a dead character is refused and spends nothing (a cure is not refused). Any
+	// other touch spends the action and the points; on an undead or a construct it
+	// has no effect, and the answer does not say why.
 	//
-	// Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED);
+	// Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED, TARGET_DEAD);
 	// `failed_precondition` with ResourceBlocked NOT_ENOUGH_POINTS;
 	// `invalid_argument` for an amount outside 1 to what the pool has left.
 	UseLayOnHands(context.Context, *connect.Request[v1.UseLayOnHandsRequest]) (*connect.Response[v1.UseLayOnHandsResponse], error)
@@ -658,11 +659,12 @@ type ResourceServiceHandler interface {
 	UseNaturalRecovery(context.Context, *connect.Request[v1.UseNaturalRecoveryRequest]) (*connect.Response[v1.UseNaturalRecoveryResponse], error)
 	// UseLayOnHands touches a creature and draws from the pool: heals up to the
 	// amount, or spends 5 points to cure a disease or neutralize a poison (SRD
-	// 5.1, Paladin). The touch is an action of the paladin's turn. Whatever the
-	// creature is, the action and the points are spent; on an undead or a
-	// construct the touch has no effect, and the answer does not say why.
+	// 5.1, Paladin). The touch is an action of the paladin's turn. A heal aimed at
+	// a dead character is refused and spends nothing (a cure is not refused). Any
+	// other touch spends the action and the points; on an undead or a construct it
+	// has no effect, and the answer does not say why.
 	//
-	// Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED);
+	// Errors: the combat's (EncounterBlocked: not the combatant's turn, ACTION_USED, TARGET_DEAD);
 	// `failed_precondition` with ResourceBlocked NOT_ENOUGH_POINTS;
 	// `invalid_argument` for an amount outside 1 to what the pool has left.
 	UseLayOnHands(context.Context, *connect.Request[v1.UseLayOnHandsRequest]) (*connect.Response[v1.UseLayOnHandsResponse], error)
