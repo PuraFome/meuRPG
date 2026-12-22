@@ -224,8 +224,9 @@ export function landedAmount(p: PendingDamage): number | undefined {
 /** What "Aplicar" applies: the damage after resistance, vulnerability and immunity, without the sources the master
  * ignores while the damage still waits; once applied, what landed. */
 export function totalOf(p: PendingDamage, ignored: readonly string[] = []): number {
-  if (p.status === PendingDamageStatus.APPLIED && p.appliedAmount !== undefined) {
-    return p.appliedAmount;
+  const landed = p.status === PendingDamageStatus.APPLIED ? landedAmount(p) : undefined;
+  if (landed !== undefined) {
+    return landed;
   }
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }

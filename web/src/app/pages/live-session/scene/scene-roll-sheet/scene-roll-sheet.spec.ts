@@ -391,6 +391,28 @@ describe('SceneRollSheet', () => {
       expect(button('Rolar no app')).toBeUndefined();
     });
 
+    it('keeps the last answer when the action leaves the scene', () => {
+      const { button, fixture, state } = setup({ action: save() });
+      state.apply(scene(false));
+      fixture.detectChanges();
+      state.apply({ ...playerScene(), actions: [] });
+      fixture.detectChanges();
+      expect(button('Rolar no app')).toBeTruthy();
+      expect(button('Continuar')).toBeUndefined();
+    });
+
+    it('sends no maneuver die that was ticked before the save failed by itself', async () => {
+      const { button, fixture, settle } = setup({ action: save() });
+      const roll = vi.spyOn(api, 'roll');
+      const sheet = fixture.componentInstance as unknown as {
+        extra: { maneuver: { set(d: unknown): void } };
+      };
+      sheet.extra.maneuver.set({ key: 'maneuver:x' });
+      button('Continuar')!.click();
+      await settle();
+      expect(roll.mock.calls[0].slice(5)).toEqual(['', false]);
+    });
+
     it('does not change once "Continuar" is sent, even if the scene changes before the answer', async () => {
       const { el, button, fixture, state, settle } = setup({ action: save() });
       api.made = sceneRoll('r1', 'a1', 'Toren', 0, { roll: undefined, autoFailed: true });

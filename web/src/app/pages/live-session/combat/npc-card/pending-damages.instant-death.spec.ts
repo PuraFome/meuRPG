@@ -215,7 +215,8 @@ describe('PendingDamages: "Morte instantânea" (RN-03)', () => {
   it('counts what landed once the damage is applied', () => {
     const p = { status: PendingDamageStatus.APPLIED, amountAfterSteps: 10 };
     expect(totalOf(rolled({ ...p, appliedAmount: 20, amount: 30 }))).toBe(20);
-    expect(totalOf(rolled(p))).toBe(10);
+    // The server leaves `applied_amount` out when the rolled amount is what landed.
+    expect(totalOf(rolled({ ...p, amount: 30 }))).toBe(30);
   });
 
   it('takes the mark away when the master ignores a vulnerability', () => {

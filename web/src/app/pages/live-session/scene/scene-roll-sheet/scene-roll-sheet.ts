@@ -155,14 +155,17 @@ export class SceneRollSheet {
   protected readonly busy = signal(false);
   /** The action as the open scene has it now, which says whether the save fails by itself; while a request is out it stays
    * as it was when it was sent. */
-  protected readonly live = linkedSignal<{ now: SceneActionView; sent: boolean }, SceneActionView>({
+  protected readonly live = linkedSignal<
+    { now: SceneActionView | undefined; sent: boolean },
+    SceneActionView
+  >({
     source: () => ({
-      now:
-        this.data.state.scene()?.actions.find((a) => a.id === this.data.action.id) ??
-        this.data.action,
+      now: this.data.state.scene()?.actions.find((a) => a.id === this.data.action.id),
       sent: this.busy(),
     }),
-    computation: ({ now, sent }, previous) => (sent && previous ? previous.value : now),
+    // An action that left the scene keeps its last answer.
+    computation: ({ now, sent }, previous) =>
+      previous && (sent || !now) ? previous.value : (now ?? this.data.action),
   });
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
@@ -300,8 +303,10 @@ export class SceneRollSheet {
     }
     this.busy.set(true);
     this.error.set('');
-    const spend = this.fav.spend();
     const noDie = this.live().autoFail;
+    // With no die there is nothing to add to: what was ticked on the roll form is not sent.
+    const spend = !noDie && this.fav.spend();
+    const maneuver = noDie ? '' : this.extra.maneuverKey();
     try {
       const made = await this.api.roll(
         this.data.campaignId,
@@ -311,11 +316,11 @@ export class SceneRollSheet {
           action: this.action.id,
           die,
           extra,
-          maneuver: this.extra.maneuverKey(),
+          maneuver,
           favor: spend,
         }),
         extra,
-        this.extra.maneuverKey(),
+        maneuver,
         spend,
       );
       this.fav.spent();

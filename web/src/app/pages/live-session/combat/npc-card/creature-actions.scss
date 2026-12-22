@@ -185,9 +185,11 @@
   background: var(--mr-ground);
 }
 
-/* The announced part: no box of its own, so its lines sit in the card's column. */
+/* The announced part: a box of its own, with the card's gap. */
 .done__said {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-2);
 }
 
 .done__head {
