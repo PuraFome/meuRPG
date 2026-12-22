@@ -6,6 +6,7 @@ import {
 import { AbilityKey, CharacterState } from '../../core/characters/characters.types';
 import { circleLabel } from '../../core/combat/combat-grid';
 import {
+  AbilityScoreVm,
   CoinsVm,
   GrantedSpellVm,
   IssueVm,
@@ -82,6 +83,15 @@ export function stateTagLabel(state: CharacterState): string {
   }
 }
 
+const ISSUE_ABILITY: ReadonlyMap<string, AbilityKey> = new Map([
+  ['strength', 'str'],
+  ['dexterity', 'dex'],
+  ['constitution', 'con'],
+  ['intelligence', 'int'],
+  ['wisdom', 'wis'],
+  ['charisma', 'cha'],
+]);
+
 /** The title of each rules issue code that has one phrase whatever its field. */
 const ISSUE_TITLES = new Map<string, string>([
   ['spell_count', 'Magias a revisar.'],
@@ -127,6 +137,23 @@ export interface SpellSlotRow {
   readonly count: number;
   /** "4 espaços", the circles' accessible name. */
   readonly countLabel: string;
+}
+
+/** What the web adds after the server's sentence of a score above 20, with a space before it: where an item's score
+ * goes. Only for who can edit, while the sheet has no item score for that ability; `''` otherwise. */
+export function scoreAboveWayOut(
+  issue: IssueVm,
+  abilities: readonly AbilityScoreVm[],
+  canEdit: boolean,
+): string {
+  if (!canEdit || issue.code !== 'score_above_20') {
+    return '';
+  }
+  // The server names the ability by the field it came from, "full.base_scores.strength".
+  const key = ISSUE_ABILITY.get(issue.field.slice(issue.field.lastIndexOf('.') + 1));
+  return abilities.find((a) => a.key === key)?.itemScore
+    ? ''
+    : ' O valor que um item dá vai em “Valor com item”, no editor.';
 }
 
 /** One row per spell level with at least one slot, in order (index 0 of

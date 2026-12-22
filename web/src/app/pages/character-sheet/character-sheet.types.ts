@@ -27,6 +27,8 @@ export interface AbilityScoreVm {
   readonly key: AbilityKey;
   readonly score: number;
   readonly modifier: number;
+  /** The score a worn item gives the ability; 0 or absent when none does. */
+  readonly itemScore?: number;
 }
 
 export interface SavingThrowVm {
