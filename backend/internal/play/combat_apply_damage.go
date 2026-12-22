@@ -307,7 +307,7 @@ func (f *applyDamageFlow) countFailures(ctx context.Context, dmg combat.DamageRe
 		return nil
 	}
 	target := f.target
-	if !f.down { // a fall starts the counts over (changeVitals); what the combatant held is the undo's
+	if !f.down { // a fall starts the counts over; what the combatant held is the undo's
 		target.DeathSuccesses, target.DeathFailures = 0, 0
 	}
 	_, after, added, err := f.s.addDeathFailures(ctx, f.c, target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32))

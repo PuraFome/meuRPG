@@ -136,3 +136,35 @@ func TestZeroHPThreeFailuresAboveZeroHitPointsAreNotDeath(t *testing.T) {
 		})
 	}
 }
+
+// Spare the Dying cast from outside a fight on a character that stands in one, running or
+// prepared, makes its combatant stable too.
+func TestZeroHPSpareTheDyingFromOutsideStabilizesTheCombatant(t *testing.T) {
+	t.Parallel()
+	for name, prepared := range map[string]bool{"a running fight": false, "a prepared fight": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := keptStart(t)
+			torenSaves(t, a, e, 5, 5)
+			if prepared {
+				a.endCombat(t, e)
+				e = a.start(t, plan{
+					npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1}, setup: true,
+					players: map[string]int32{"Pensantus": 10, "Toren": 9, "Brisa": 8},
+				})
+			}
+			if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("RemoveCombatant() error = %v", err)
+			}
+			if _, err := a.castOut(t, a.master, a.bri, spareDying, nil, false, []*charactersv1.Character{a.toren}); err != nil {
+				t.Fatalf("CastSpellOutsideCombat() error = %v", err)
+			}
+			wantCounts(t, a, 3, 0)
+			if got := combatantState(a.get(t, a.master), "Toren"); got != playv1.CombatantState_COMBATANT_STATE_STABLE {
+				t.Errorf("Toren's state = %v, want STABLE", got)
+			}
+		})
+	}
+}

@@ -89,15 +89,8 @@ func errTargetDead() error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD, "the target is dead and regains no hit points")
 }
 
-// threeFailuresStand says whether three failed death saves mean anything for the character: it is at 0 hit points, or at
-// exhaustion 6, which is death and sets them whatever hit points it has (SRD 5.1). No vitals (nil) reads as 0.
-func threeFailuresStand(now *playv1.CharacterVitals) bool {
-	return now.GetHitPointsCurrent() == 0 || now.GetExhaustionLevel() >= combat.MaxExhaustion
-}
-
-// isDead says whether a player's combatant is dead for a healing: the master confirmed its death, its character was marked
-// dead (no longer an active character), or it failed three death saves and they stand (threeFailuresStand), on the
-// combatant or kept with its vitals.
+// isDead says whether a player's combatant is dead: the master confirmed its death, its character was marked dead, or it
+// failed three death saves (on the combatant or kept with its vitals) and is at 0 hit points or at exhaustion 6.
 func (s *Service) isDead(ctx context.Context, tx pgx.Tx, campaignID string, t playdb.Combatant) (bool, error) {
 	if t.Kind != kindPlayer {
 		return false, nil
@@ -109,14 +102,11 @@ func (s *Service) isDead(ctx context.Context, tx pgx.Tx, campaignID string, t pl
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return true, nil // marked dead: no longer an active character
 	}
-	if err != nil || !threeFailuresStand(now) {
+	if err != nil || now.GetHitPointsCurrent() > 0 && now.GetExhaustionLevel() < combat.MaxExhaustion {
 		return false, err
 	}
-	if t.DeathFailures >= combat.DeathSaveGoal {
-		return true, nil
-	}
-	_, failures, err := s.vitals.KeptDeathSaves(ctx, tx, t.CharacterID) // what a fight that ended left
-	return failures >= combat.DeathSaveGoal, err
+	_, kept, err := s.vitals.KeptDeathSaves(ctx, tx, t.CharacterID) // what a fight that ended left
+	return max(t.DeathFailures, kept) >= combat.DeathSaveGoal, err
 }
 
 // poolRoll rolls the dice of a pool: the server rolls them, or the player types

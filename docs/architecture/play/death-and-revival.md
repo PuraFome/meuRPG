@@ -56,7 +56,7 @@ stateDiagram-v2
   `writeDeathSaves` is the one function of `play` that writes both.
   Every vitals query that changes the current HP zeroes the kept counts, unless the HP were 0 and stay 0.
   Between fights the kept counts hold the death: at three failures a healing spell, Aid, a healing feature, a potion, Spare the Dying and a hit die answer `TARGET_DEAD` with nothing spent (`isDead`, `castOnTheDying`), and a rest gives the character nothing.
-  Spare the Dying on a character at 0 with fewer failures keeps it stable (three successes, no failure).
+  Spare the Dying on a character at 0 with fewer failures keeps it stable (three successes, no failure). Cast from outside a fight on a character that stands in an open or prepared one, it writes the combatant's counts too (`keepStable`).
   The master's correction of the hit points is never refused: it is how the master overrules a death.
   A combatant that joins takes the kept counts (`playerJoined`): one with three successes joins stable, one with three failures joins dying and the master may confirm the death; the turn's save is not rolled.
   A creature never falls: at 0 HP it is defeated and has no death saves (see [Creatures](creatures.md)).

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -385,17 +386,13 @@ func (s *Service) confirmDeathWrite(ctx context.Context, c *combatTx, m authz.Me
 }
 
 // mustBeDying refuses a death for anything but a player's character that failed three death
-// saves, which stand (threeFailuresStand), and is not dead yet.
+// saves, is dead by them (isDead) and is not confirmed yet.
 func (s *Service) mustBeDying(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if who.Kind != kindPlayer {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("only a player's character dies: an NPC is defeated"))
 	}
-	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, who.CharacterID)
-	if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
-		return err
-	}
-	if who.Defeated || who.DeathFailures < 3 || !threeFailuresStand(now) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_DYING, "the character has not failed three death saves, or is dead already")
+	if dead, err := s.isDead(ctx, c.tx, c.session.CampaignID, who); err != nil || !dead || who.Defeated || who.DeathFailures < 3 {
+		return cmp.Or(err, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_DYING, "the character has not failed three death saves, or is dead already"))
 	}
 	return nil
 }

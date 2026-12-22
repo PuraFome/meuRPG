@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -168,19 +169,42 @@ func (s *Service) castOnTheDying(ctx context.Context, c *combatTx, plan castPlan
 		return nil
 	}
 	stable := takesEffect && sp.HP != nil && sp.HP.Kind == rules.SpellKindZeroHP
+	_, cs, _, err := openCombatants(ctx, c.q, c.session.ID)
+	if err != nil {
+		return err
+	}
 	for _, t := range plan.g.targets {
 		if !t.Player {
 			continue
 		}
-		err := s.refuseTheDead(ctx, c, []playdb.Combatant{stub(t)})
+		who := wearerIn(cs, t.ID)
+		err := s.refuseTheDead(ctx, c, []playdb.Combatant{*cmp.Or(who, new(stub(t)))})
 		if err == nil && stable {
-			err = s.vitals.SetKeptDeathSaves(ctx, c.tx, t.ID, combat.DeathSaveGoal, 0)
+			err = s.keepStable(ctx, c, t.ID, who)
 		}
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// keepStable leaves a character stable from outside a fight: on its combatant too when it stands in the open one (who).
+func (s *Service) keepStable(ctx context.Context, c *combatTx, characterID string, who *playdb.Combatant) error {
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, characterID)
+	if err != nil || now.GetHitPointsCurrent() > 0 {
+		return err
+	}
+	if who == nil {
+		return s.vitals.SetKeptDeathSaves(ctx, c.tx, characterID, combat.DeathSaveGoal, 0)
+	}
+	p := playdb.SetCombatantDeathSavesParams{DeathSuccesses: combat.DeathSaveGoal, DeathSaveRolled: who.DeathSaveRolled, Defeated: who.Defeated}
+	if err := s.writeDeathSaves(ctx, c, *who, p); err != nil {
+		return err
+	}
+	enc, err := c.q.TouchEncounter(ctx, who.EncounterID)
+	c.hints.after(func(ctx context.Context, say sayFn) { s.tellEncounterChanged(ctx, say, c.session.CampaignID, enc) })
+	return err
 }
 
 // narratedTargets lists the targets of a cast the server applies nothing to: the log

@@ -19,12 +19,10 @@ import (
 // after the session's row is locked.
 
 // changeVitals applies a change to a character's vitals and, when it takes the
-// character from 0 hit points to above 0 (RN-03: any healing above 0 does it: a
-// spell, Retomar o fôlego, a natural 20, the master's correction, an undo) or
-// drops it from above 0 to 0 (a new fall starts at 0 and 0), resets the death save
-// counts of its combatant in the session's combat (countsStartOver). A drop on the
-// character's own turn holds its death save to its next turn. It returns the
-// vitals before and after.
+// character from 0 hit points (RN-03: any healing above 0, an undo included) or
+// drops it there, resets the death save counts of its combatant in the session's
+// combat (countsStartOver). A drop on the character's own turn holds its death
+// save to its next turn. It returns the vitals before and after.
 func (s *Service) changeVitals(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID string, req *playv1.AdjustCharacterVitalsRequest) (before, after *playv1.CharacterVitals, err error) {
 	before, after, err = s.vitals.AdjustVitals(ctx, tx, campaignID, characterID, req)
 	if err != nil {
@@ -50,9 +48,7 @@ func (s *Service) changeVitals(ctx context.Context, q *playdb.Queries, tx pgx.Tx
 	return before, after, nil
 }
 
-// countsStartOver says the change ends the death save counts of a combatant, which mean something only while the
-// character is at 0 hit points: it leaves 0, or it falls there. A fall at exhaustion 6 keeps them, for that is death
-// and set them already.
+// countsStartOver says the change leaves 0 hit points or falls there; a fall at exhaustion 6 (death) keeps the counts.
 func countsStartOver(before, after *playv1.CharacterVitals) bool {
 	was, is := before.GetHitPointsCurrent(), after.GetHitPointsCurrent()
 	return was == 0 && is > 0 || was > 0 && is == 0 && after.GetExhaustionLevel() < combat.MaxExhaustion
