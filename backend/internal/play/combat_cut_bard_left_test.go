@@ -101,8 +101,8 @@ var pipoDamageRoll = pipoRoll{
 		for _, c := range cuts {
 			amount += int(c.die)
 		}
-		if status != "rolled" || amount != 9 { // the typed 6 and +3
-			t.Errorf("the pending damage = %s for %d, want rolled for 9 less the dice", status, got)
+		if status != "applied" || amount != 9 { // the typed 6 and +3; a player's damage lands by itself
+			t.Errorf("the pending damage = %s for %d, want applied for 9 less the dice", status, got)
 		}
 		for _, c := range cuts {
 			after := amount - int(c.die)
@@ -240,8 +240,8 @@ func TestTheDieOfABardWhoLeftStaysOffTheCheckThatAsksItsRoller(t *testing.T) {
 	}
 }
 
-// The removal of the bard is the last change, so its answer is out of the undo's reach; the undo of what comes after it opens
-// no window for the bard who is gone.
+// A removal closes the undo chain, so what the removed bard answered is out of reach: the undo is refused and no window of the
+// bard who is gone opens.
 func TestTheUndoAfterABardLeftOpensNoWindowOfTheirs(t *testing.T) {
 	t.Parallel()
 	tb := askingEnemyBards(t)
@@ -250,9 +250,9 @@ func TestTheUndoAfterABardLeftOpensNoWindowOfTheirs(t *testing.T) {
 		t.Errorf("the undoable event after the removal = %q, want none", id)
 	}
 	tb.cut(t, tb.a.master, passAnswer)
-	tb.a.undoLast(t, tb.e)
-	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil && w.GetReactorLabel() != "Trova" {
-		t.Errorf("after the undo, a Cutting Words window of %q is open, want none of the bard who left", w.GetReactorLabel())
+	wantBlockedBy(t, "the undo after the removal", tb.a.undo(t, tb.a.master, tb.e, newKey()), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOTHING_TO_UNDO)
+	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil {
+		t.Errorf("after the refused undo, a Cutting Words window of %q is open, want none", w.GetReactorLabel())
 	}
 }
 

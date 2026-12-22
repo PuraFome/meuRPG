@@ -41,7 +41,13 @@ func (a *armed) bardTableReaders() readers {
 // returns the question that waits.
 func heldWeaponCut(t *testing.T, a *armed, e *playv1.Encounter, roll func(*playv1.RollAttackRequest)) *playv1.HeldRollOffer {
 	t.Helper()
-	held := a.mustAttack(t, a.caio, e, "Pipo", battleaxe, "Bardo", roll)
+	return heldWeaponCutOn(t, a, e, "Bardo", roll)
+}
+
+// heldWeaponCutOn is heldWeaponCut with the creature Pipo attacks.
+func heldWeaponCutOn(t *testing.T, a *armed, e *playv1.Encounter, target string, roll func(*playv1.RollAttackRequest)) *playv1.HeldRollOffer {
+	t.Helper()
+	held := a.mustAttack(t, a.caio, e, "Pipo", battleaxe, target, roll)
 	if !held.GetRoll().GetHeldForReaction() {
 		t.Fatalf("the attack = %v, want it held for the bard's window", held)
 	}

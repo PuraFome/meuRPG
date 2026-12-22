@@ -23,8 +23,9 @@ func wantBardLines(t *testing.T, what, bard, want string, lines []string) {
 }
 
 // runRollerLeft has the roller leave and checks the master's line stops waiting, for a fresh read and in the delta, what the players
-// read, and that no more than one drop of the held roll is written. The reaction lines of other events are not looked at.
-func (fc *forgottenCut) runRollerLeft(t *testing.T) {
+// read, and that the wait ends by the number of held_roll_dropped events the road writes. The reaction lines of other events are
+// not looked at.
+func (fc *forgottenCut) runRollerLeft(t *testing.T, drops int) {
 	t.Helper()
 	waiting, _ := fc.lines()
 	wantBardLines(t, "the master", fc.bard, waiting, fc.a.cutLinesOf(t, fc.a.master, fc.e))
@@ -37,8 +38,8 @@ func (fc *forgottenCut) runRollerLeft(t *testing.T) {
 	for who, u := range fc.players {
 		wantBardLines(t, who, fc.bard, fc.playersAfter, fc.a.cutLinesOf(t, u, fc.e))
 	}
-	if n := fc.dropEvents(t); n > 1 {
-		t.Errorf("%d held_roll_dropped events, want one at most", n)
+	if n := fc.dropEvents(t); n != drops {
+		t.Errorf("%d held_roll_dropped events, want %d", n, drops)
 	}
 }
 
@@ -94,19 +95,21 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 		leave func(t *testing.T, fc *forgottenCut, wolf string)
 		// kept says the combatant stays, hidden, so the log still knows the wolf's name.
 		kept bool
+		// drops are the held_roll_dropped events that end the wait.
+		drops int
 	}{
 		{"its owner sends it away", func(t *testing.T, fc *forgottenCut, wolf string) {
 			t.Helper()
 			fc.a.dismissCreatureAs(t, fc.a.bia, wolf)
-		}, false},
+		}, false, 1},
 		{"the master removes it from the combat", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			fc.a.removeFromCombat(t, fc.e, "Lobo atroz 1")
-		}, false},
+		}, false, 1},
 		{"the summoner's concentration ends", func(t *testing.T, fc *forgottenCut, _ string) {
 			t.Helper()
 			dismissWolves(t, fc.a, fc.e)
-		}, true},
+		}, true, 1},
 	} {
 		t.Run(road.name, func(t *testing.T) {
 			t.Parallel()
@@ -116,7 +119,7 @@ func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
 				fc.after = fc.bard + cutWords + "d6 (5) subtraído do ataque de " + fc.roller + "."
 				fc.playersAfter = fc.bard + cutWords + "o ataque de " + fc.roller + " diminuiu."
 			}
-			fc.runRollerLeft(t)
+			fc.runRollerLeft(t, road.drops)
 			if w := fc.a.windowOf(t, fc.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil {
 				t.Errorf("the second bard's window is still open: %v", w)
 			}

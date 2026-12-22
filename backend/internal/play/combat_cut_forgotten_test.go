@@ -84,8 +84,14 @@ func (fc *forgottenCut) run(t *testing.T) {
 // onTurn is Pipo's cut attack on Bardo, whose question (Lucky's) waits on his own turn.
 func onTurn(t *testing.T) *forgottenCut {
 	t.Helper()
+	return onTurnAgainst(t, "Bardo")
+}
+
+// onTurnAgainst is onTurn with the creature Pipo attacks.
+func onTurnAgainst(t *testing.T, target string) *forgottenCut {
+	t.Helper()
 	a, e := bardTable(t)
-	heldWeaponCut(t, a, e, d20(1))
+	heldWeaponCutOn(t, a, e, target, d20(1))
 	return &forgottenCut{a: a, e: e, players: a.bardTableReaders(), bard: "Bardo", roller: "Pipo"}
 }
 
@@ -283,10 +289,18 @@ var forgetPaths = []struct {
 	}},
 	{"the bard is removed and then the turn ends", func(t *testing.T) *forgottenCut {
 		t.Helper()
-		fc := onTurn(t)
+		fc := onTurnAgainst(t, "Toren") // the target stays when the bard goes, so the question waits for the turn's end
 		fc.a.removeFromCombat(t, fc.e, "Bardo")
 		fc.bard = "Alguém"
 		fc.forget = func(t *testing.T) { t.Helper(); fc.a.mustEndTurn(t, fc.a.master, fc.e) }
+		return fc
+	}},
+	{"the removed bard is the target", func(t *testing.T) *forgottenCut {
+		t.Helper()
+		fc := onTurn(t)
+		fc.after = "Alguém" + cutWords + "d6 (5) subtraído do ataque de Pipo."
+		fc.playersAfter = "Alguém" + cutWords + "o ataque de Pipo diminuiu."
+		fc.forget = func(t *testing.T) { t.Helper(); fc.a.removeFromCombat(t, fc.e, "Bardo") }
 		return fc
 	}},
 	{"the window closed with its contest", contestQuestion},
