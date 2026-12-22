@@ -1159,8 +1159,10 @@
       "rider_cover": "x"
     },
     "col": 1,
-    "row": 1
+    "row": 1,
+    "mount": "x"
   },
+  "mount_move_used": true,
   "contest": {
     "contest_id": "x",
     "purpose": "x",
