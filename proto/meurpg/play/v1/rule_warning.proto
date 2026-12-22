@@ -10,7 +10,8 @@ package meurpg.play.v1;
 // MasterRule is a rule the master may go past after a warning.
 enum MasterRule {
   MASTER_RULE_UNSPECIFIED = 0;
-  // A target, or the point of origin of an area, is beyond the spell's range (SRD 5.1, "Spellcasting", "Range").
+  // A target, the point of origin of an area or the destination of a teleport is beyond the spell's range (SRD 5.1,
+  // "Spellcasting", "Range").
   // A touch spell needs the caster to touch the target.
   MASTER_RULE_SPELL_RANGE = 1;
   // A target is beyond the attacker's reach, or beyond a ranged attack's long range (SRD 5.1, "Making an Attack").
@@ -27,8 +28,8 @@ enum MasterRule {
   MASTER_RULE_REACTION_USED = 6;
   // The attacks the Attack action or the Multiattack gives are all made (SRD 5.1, "Making an Attack").
   MASTER_RULE_ATTACKS_USED = 7;
-  // After a spell cast as a bonus action, the only other spell of the turn is a cantrip with a casting time of 1 action
-  // (SRD 5.1, "Spellcasting", "Bonus Action").
+  // A turn with a bonus action spell has no other spell but a 1-action cantrip, whichever comes first (SRD 5.1,
+  // "Spellcasting", "Bonus Action").
   MASTER_RULE_BONUS_ACTION_SPELL_LIMIT = 8;
   // A target is beyond the distance the text of a stat block action gives (SRD 5.1, "Monsters", "Actions").
   MASTER_RULE_ACTION_RANGE = 9;
@@ -42,7 +43,8 @@ enum MasterRule {
 // MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
 // not name in `confirmed_rules`.
 // Nothing is written, spent or rolled.
-// It names every rule the call breaks, those already confirmed included.
+// It names every rule the call breaks, those the request names included; a rule the answered offer, or the fired
+// readied action, was confirmed for is not named.
 // Only the master receives it.
 message MasterRuleWarning {
   // Each rule the call breaks, once, in the order of the enum.
@@ -54,11 +56,13 @@ message MasterRuleWarning {
 // MasterRuleBreak is one rule the call breaks, with what the warning says about it.
 message MasterRuleBreak {
   MasterRule rule = 1;
-  // SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, or the point of origin, is beyond the distance allowed.
+  // SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, the point of origin or the destination of a teleport
+  // is beyond the distance allowed.
   // 0 for the other rules.
   int32 missing_ft = 2;
   // The target the break concerns: a combatant's id in a combat, a character's id outside one.
-  // Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area).
+  // Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area, the
+  // destination of a teleport).
   string target_id = 3;
   // TARGET_COUNT: the most targets, or rays, the spell takes. 0 for the other rules.
   int32 limit = 4;

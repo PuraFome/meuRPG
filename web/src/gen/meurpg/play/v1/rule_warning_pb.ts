@@ -22,7 +22,8 @@ export const file_meurpg_play_v1_rule_warning: GenFile = /*@__PURE__*/
  * MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
  * not name in `confirmed_rules`.
  * Nothing is written, spent or rolled.
- * It names every rule the call breaks, those already confirmed included.
+ * It names every rule the call breaks, those the request names included; a rule the answered offer, or the fired
+ * readied action, was confirmed for is not named.
  * Only the master receives it.
  *
  * @generated from message meurpg.play.v1.MasterRuleWarning
@@ -62,7 +63,8 @@ export type MasterRuleBreak = Message<"meurpg.play.v1.MasterRuleBreak"> & {
   rule: MasterRule;
 
   /**
-   * SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, or the point of origin, is beyond the distance allowed.
+   * SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, the point of origin or the destination of a teleport
+   * is beyond the distance allowed.
    * 0 for the other rules.
    *
    * @generated from field: int32 missing_ft = 2;
@@ -71,7 +73,8 @@ export type MasterRuleBreak = Message<"meurpg.play.v1.MasterRuleBreak"> & {
 
   /**
    * The target the break concerns: a combatant's id in a combat, a character's id outside one.
-   * Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area).
+   * Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area, the
+   * destination of a teleport).
    *
    * @generated from field: string target_id = 3;
    */
@@ -104,7 +107,8 @@ export enum MasterRule {
   UNSPECIFIED = 0,
 
   /**
-   * A target, or the point of origin of an area, is beyond the spell's range (SRD 5.1, "Spellcasting", "Range").
+   * A target, the point of origin of an area or the destination of a teleport is beyond the spell's range (SRD 5.1,
+   * "Spellcasting", "Range").
    * A touch spell needs the caster to touch the target.
    *
    * @generated from enum value: MASTER_RULE_SPELL_RANGE = 1;
@@ -156,8 +160,8 @@ export enum MasterRule {
   ATTACKS_USED = 7,
 
   /**
-   * After a spell cast as a bonus action, the only other spell of the turn is a cantrip with a casting time of 1 action
-   * (SRD 5.1, "Spellcasting", "Bonus Action").
+   * A turn with a bonus action spell has no other spell but a 1-action cantrip, whichever comes first (SRD 5.1,
+   * "Spellcasting", "Bonus Action").
    *
    * @generated from enum value: MASTER_RULE_BONUS_ACTION_SPELL_LIMIT = 8;
    */

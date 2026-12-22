@@ -32,7 +32,8 @@ type MasterRule int32
 
 const (
 	MasterRule_MASTER_RULE_UNSPECIFIED MasterRule = 0
-	// A target, or the point of origin of an area, is beyond the spell's range (SRD 5.1, "Spellcasting", "Range").
+	// A target, the point of origin of an area or the destination of a teleport is beyond the spell's range (SRD 5.1,
+	// "Spellcasting", "Range").
 	// A touch spell needs the caster to touch the target.
 	MasterRule_MASTER_RULE_SPELL_RANGE MasterRule = 1
 	// A target is beyond the attacker's reach, or beyond a ranged attack's long range (SRD 5.1, "Making an Attack").
@@ -49,8 +50,8 @@ const (
 	MasterRule_MASTER_RULE_REACTION_USED MasterRule = 6
 	// The attacks the Attack action or the Multiattack gives are all made (SRD 5.1, "Making an Attack").
 	MasterRule_MASTER_RULE_ATTACKS_USED MasterRule = 7
-	// After a spell cast as a bonus action, the only other spell of the turn is a cantrip with a casting time of 1 action
-	// (SRD 5.1, "Spellcasting", "Bonus Action").
+	// A turn with a bonus action spell has no other spell but a 1-action cantrip, whichever comes first (SRD 5.1,
+	// "Spellcasting", "Bonus Action").
 	MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT MasterRule = 8
 	// A target is beyond the distance the text of a stat block action gives (SRD 5.1, "Monsters", "Actions").
 	MasterRule_MASTER_RULE_ACTION_RANGE MasterRule = 9
@@ -123,7 +124,8 @@ func (MasterRule) EnumDescriptor() ([]byte, []int) {
 // MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
 // not name in `confirmed_rules`.
 // Nothing is written, spent or rolled.
-// It names every rule the call breaks, those already confirmed included.
+// It names every rule the call breaks, those the request names included; a rule the answered offer, or the fired
+// readied action, was confirmed for is not named.
 // Only the master receives it.
 type MasterRuleWarning struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -183,11 +185,13 @@ func (x *MasterRuleWarning) GetBreaks() []*MasterRuleBreak {
 type MasterRuleBreak struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Rule  MasterRule             `protobuf:"varint,1,opt,name=rule,proto3,enum=meurpg.play.v1.MasterRule" json:"rule,omitempty"`
-	// SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, or the point of origin, is beyond the distance allowed.
+	// SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, the point of origin or the destination of a teleport
+	// is beyond the distance allowed.
 	// 0 for the other rules.
 	MissingFt int32 `protobuf:"varint,2,opt,name=missing_ft,json=missingFt,proto3" json:"missing_ft,omitempty"`
 	// The target the break concerns: a combatant's id in a combat, a character's id outside one.
-	// Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area).
+	// Empty when the rule is about no target (the economy, the number of targets, the point of origin of an area, the
+	// destination of a teleport).
 	TargetId string `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	// TARGET_COUNT: the most targets, or rays, the spell takes. 0 for the other rules.
 	Limit         int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
