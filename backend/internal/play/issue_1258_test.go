@@ -44,7 +44,7 @@ func TestIssue1258_TheMastersSpellAttackLinePastTheRangeIsWarned(t *testing.T) {
 	t.Parallel()
 	a, e := rangeFight(t, 31) // 150 ft
 	a.wantWarnedUnspent(t, npcMage, "Fire Bolt at 150 ft", func() error {
-		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", d20(15))
+		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", twoD20(15)) // beyond the range: disadvantage
 		return err
 	})
 }

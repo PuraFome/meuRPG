@@ -82,7 +82,13 @@ func TestIssue1222_BlessWithinItsCountGoesWithNoWarning(t *testing.T) {
 func TestIssue1222_APlayersBlessPastItsCountIsStillRefused(t *testing.T) {
 	t.Parallel()
 	a, _, four := blessTable(t)
-	_, err := a.castOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, four)
+	// The fourth is an NPC: a player aims at one on the stage, naming its place there.
+	a.onStage(t, four[3])
+	var place string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT id FROM stage_npcs WHERE character_id = $1`, four[3].GetId()).Scan(&place); err != nil {
+		t.Fatalf("read the NPC's place on the stage: %v", err)
+	}
+	_, err := a.castOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, four, func(r *playv1.CastSpellOutsideCombatRequest) { r.TargetIds[3] = place })
 	wantCode(t, "a player's Bless at four", err, connect.CodeInvalidArgument)
 }
 

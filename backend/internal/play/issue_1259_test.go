@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -13,13 +15,15 @@ import (
 
 var shotWall = grid.Square{Col: 6, Row: 3}
 
-// goblinShot puts the goblin on turn at (9,3) and Toren at (3,3) on an open map.
+// goblinShot puts the goblin on turn at (9,3) and Toren at (3,3) on an open map, with nobody next to the
+// goblin: its shot is a plain d20.
 func goblinShot(t *testing.T) (*armed, *playv1.Encounter, *flatMap) {
 	t.Helper()
 	a := newArmed(t)
 	o := a.useFlatMap(t, gridColumns)
 	e := a.passTo(t, a.threeAndAGoblin(t), "Goblin")
 	a.put(t, "Goblin", 9, 3)
+	a.put(t, "Pensantus", 14, 8)
 	return a, e, o
 }
 
@@ -145,7 +149,7 @@ func TestIssue1259_AShotAfterTheMarkIsClearedRollsWithNoWarning(t *testing.T) {
 	a, e, _ := goblinShot(t)
 	c := &cave{armed: a}
 	c.mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
-	c.mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_UNSPECIFIED)
+	c.mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_NONE)
 	a.mustAttack(t, a.master, e, "Goblin", shortBow, "Toren", d20(1))
 }
 
@@ -162,10 +166,16 @@ func TestIssue1259_AnAreaThatSeesTheTargetReachesItThroughTheCastersWall(t *test
 	t.Errorf("the Fireball %v does not reach Toren", res.GetCast().GetTargets())
 }
 
-// markedInTheatre is a combat without a map with target marked with total cover and on turn.
+// markedInTheatre is a combat without a map, with a goblin scout the players see, turn on turn and target
+// marked with total cover.
 func markedInTheatre(t *testing.T, turn, target string) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Batedor"), IdempotencyKey: newKey(), Hidden: false,
+	})); err != nil {
+		t.Fatalf("SetCombatantHidden(Batedor) error = %v", err)
+	}
 	e = a.passTo(t, e, turn)
 	(&cave{armed: a}).mark(t, target, playv1.CoverDegree_COVER_DEGREE_TOTAL)
 	return a, e

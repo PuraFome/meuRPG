@@ -110,7 +110,7 @@ func (o *flatMap) Surface(ctx context.Context, tx pgx.Tx, mapID string, _ grid.G
 	return t.Surface, err
 }
 
-// openMap makes a map of cols columns the current one; call it before the combat starts.
+// useFlatMap makes a map of cols columns the current one; call it before the combat starts.
 func (a *armed) useFlatMap(t *testing.T, cols int) *flatMap {
 	t.Helper()
 	a.mapID = a.h.newMapOf(a.campaignID, cols, cols*50, 500)
@@ -180,7 +180,7 @@ func TestIssue1257_ASpellAttackLineBreakingSeveralRulesIsWarnedOnce(t *testing.T
 	t.Parallel()
 	a, e := spentWizard(t)
 	a.wantWarnedUnspent(t, npcMage, "Fire Bolt after the action, out of range and through a wall", func() error {
-		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", d20(15))
+		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", twoD20(15)) // beyond the range: disadvantage
 		return err
 	})
 }
