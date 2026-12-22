@@ -58,6 +58,8 @@ What a chosen subclass adds (the Lore College's three skills, the Circle of the 
 - `LevelUpChoices.SwapKnownSpell` (`swap_known_spell_key`) is the spell given up; the one taken is one more entry of `known_spell_keys` than the level gives.
   `SwapInvocation` (`swap_invocation_key`) is the invocation given up; the one taken is in `feature_choice_keys`.
 - A swap the level does not allow is refused with `SWAP_NOT_ALLOWED`, on the field `choices.swap_known_spell_key` or `choices.swap_invocation_key`.
+- A spell or an invocation is taken once in a level: the same one cannot be both the level's new pick and the swap's.
+- A pick whose prerequisite is unmet is refused with `FEATURE_CHOICE` and `issue_code` "prerequisite".
 - `hideFromPlayer` takes what the table retired or switched off out of both pools and the blocked options.
 - `ListLevelUps` names both given-up keys in `names_pt`.
 
