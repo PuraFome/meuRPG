@@ -18,6 +18,7 @@ import {
   spellOptions,
   stepsFor,
   totalsFor,
+  withSubclass,
 } from './levelup-flow';
 import { SKILLS, SPELLS, WIZARD_KEYS, fighterOptions, wizardOptions } from './levelup-testing';
 
@@ -166,8 +167,29 @@ describe('the pickers lists', () => {
       expect(item?.outside ?? false).toBe(false);
       expect(plain(item?.sub ?? '')).toContain('Do patrono');
       expect(plain(item?.sub ?? '')).not.toContain('de outra classe');
+      // Another spell off the list is not the patron's: only "any class" lists it.
+      const other = spellOptions(o, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:thunderwave');
+      expect(other?.outside).toBe(anyClassSpells === 0 ? undefined : true);
     },
   );
+
+  it("lists the expanded spells of the patron picked at this level as the class's own", () => {
+    const o = wizardOptions({
+      spellListClassKey: 'class:warlock',
+      maxSpellLevel: 3,
+      subclassDue: true,
+      subclasses: [create(LevelUpSubclassSchema, { key: 'subclass:fiend', namePt: 'O Ínfero' })],
+    });
+    // The cast goes away once the message has the field.
+    (o.subclasses[0] as unknown as { expandedSpellKeys: string[] }).expandedSpellKeys = [
+      'spell:fireball',
+    ];
+    const picked = withSubclass(o, 'subclass:fiend');
+    const item = spellOptions(picked, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:fireball');
+    expect(item).toBeDefined();
+    expect(item?.outside ?? false).toBe(false);
+    expect(plain(item?.sub ?? '')).toContain('Do patrono');
+  });
 
   it('offers for preparing the book with the spells just copied, marked as new', () => {
     const items = preparedOptions(
