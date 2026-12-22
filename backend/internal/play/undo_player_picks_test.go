@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -112,6 +114,7 @@ func (p *undoPlayer) byID(id string) *playv1.Combatant {
 	return nil
 }
 
+// label is the label of the combatant, empty for any other ID.
 func (p *undoPlayer) label(id string) string { return p.byID(id).GetLabel() }
 
 // userOf is who plays the combatant: its player, else the master.
@@ -146,12 +149,33 @@ func (p *undoPlayer) optionsOf(c *playv1.Combatant) *playv1.GetTurnOptionsRespon
 		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
 	}))
 	var out *playv1.GetTurnOptionsResponse
-	if err == nil {
+	if p.read("GetTurnOptions", err) {
 		out = res.Msg
-	} else if code := connect.CodeOf(err); code == connect.CodeInternal || code == connect.CodeUnknown {
-		p.t.Errorf("%s seed %d step %d: GetTurnOptions(%s): %v", p.fight, p.seed, p.step, c.GetLabel(), err)
 	}
 	p.opts[c.GetId()] = out
+	return out
+}
+
+// read says a read worked. A refusal only leaves the source without picks; an internal error fails the test.
+func (p *undoPlayer) read(call string, err error) bool {
+	if code := connect.CodeOf(err); err != nil && (code == connect.CodeInternal || code == connect.CodeUnknown) {
+		p.t.Errorf("%s seed %d step %d: %s: %v", p.fight, p.seed, p.step, call, err)
+	}
+	return err == nil
+}
+
+// inOrder sorts a list the app gives by when its items were made, the same instant for those of one action, by what the
+// items say: the IDs of the combatants read as their labels and the others are left out.
+func inOrder[T any](p *undoPlayer, list []T) []T {
+	key := func(v T) string {
+		raw, err := json.Marshal(v)
+		if err != nil {
+			p.t.Fatalf("write an item of a list: %v", err)
+		}
+		return undotest.UUIDText.ReplaceAllStringFunc(string(raw), p.label)
+	}
+	out := slices.Clone(list)
+	slices.SortStableFunc(out, func(a, b T) int { return strings.Compare(key(a), key(b)) })
 	return out
 }
 
@@ -214,6 +238,11 @@ func (p *undoPlayer) mostlyFoes(c *playv1.Combatant, list []*playv1.TargetInReac
 	return foes
 }
 
+// spendsFavor says the roll of c spends its Inspiration: half of the times it holds one.
+func (p *undoPlayer) spendsFavor(c *playv1.Combatant) bool {
+	return p.holders[c.GetCharacterId()] && p.chance(0.5)
+}
+
 func attackTargetsOf(o *playv1.GetTurnOptionsResponse, key string) []*playv1.TargetInReach {
 	for _, a := range o.GetAttackTargets() {
 		if a.GetAttackKey() == key {
@@ -242,6 +271,10 @@ func (p *undoPlayer) attackPick(c *playv1.Combatant, att *rulesv1.AttackOption, 
 	}
 	if req.UseExtraAction {
 		name += " extra action"
+	}
+	if p.spendsFavor(c) {
+		req.SpendFavor = true
+		name += " favor"
 	}
 	return p.attackCall("attack", name, p.userOf(c), req)
 }
@@ -290,6 +323,10 @@ func (p *undoPlayer) spellPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResp
 	p.spellChoices(req, c, sp, tg)
 	p.spellSummon(req, level)
 	name := fmt.Sprintf("CastSpell %s %s %s", c.GetLabel(), key, p.describeCast(req))
+	if p.spendsFavor(c) && tg.GetPlacement() == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
+		req.SpendFavor = true
+		name += " favor"
+	}
 	u := p.userOf(c)
 	return p.pick("spell", name, func() error {
 		r := proto.Clone(req).(*playv1.CastSpellRequest)
@@ -751,7 +788,7 @@ func (p *undoPlayer) walkPicks(c *playv1.Combatant) []undoPick {
 	res, err := p.userOf(c).combat.GetMoveOptions(p.t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
 		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
 	}))
-	if err != nil {
+	if !p.read("GetMoveOptions", err) {
 		return nil
 	}
 	squares := slices.Clone(res.Msg.GetReachable())
@@ -791,7 +828,7 @@ func (p *undoPlayer) pendingDamages() []*playv1.PendingDamage {
 		res, err := p.a.master.combat.GetTurnOptions(p.t.Context(), connect.NewRequest(&playv1.GetTurnOptionsRequest{
 			CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
 		}))
-		if err != nil {
+		if !p.read("GetTurnOptions", err) {
 			continue
 		}
 		for _, d := range res.Msg.GetPendingDamages() {
@@ -813,6 +850,22 @@ func (p *undoPlayer) damageName(d *playv1.PendingDamage) string {
 	return fmt.Sprintf("%s>%s %s %s %d", p.label(d.GetAttackerId()), p.label(d.GetTargetId()), d.GetAttackKey(), d.GetStatus(), d.GetAmount())
 }
 
+// damageExtras marks some of the extras the player may add to the damage: a smite with its slot, a maneuver.
+func (p *undoPlayer) damageExtras(d *playv1.PendingDamage) (extras []*playv1.SelectedExtra, said string) {
+	for _, part := range d.GetParts() {
+		if !part.GetChoosable() || !part.GetAvailable() || !p.chance(0.5) {
+			continue
+		}
+		x := &playv1.SelectedExtra{Key: part.GetKey()}
+		if slot := one(p, part.GetSlotOptions()); slot != nil {
+			x.SlotLevel, x.Pact = slot.GetLevel(), slot.GetPact()
+		}
+		extras = append(extras, x)
+		said += fmt.Sprintf(" + %s %d", x.GetKey(), x.GetSlotLevel())
+	}
+	return extras, said
+}
+
 func (p *undoPlayer) damagePicks() []undoPick {
 	var out []undoPick
 	for _, d := range p.pendingDamages() {
@@ -820,9 +873,11 @@ func (p *undoPlayer) damagePicks() []undoPick {
 		campaign, enc, id := p.a.campaignID, p.e.GetId(), d.GetId()
 		if d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
 			u := p.userOf(p.byID(d.GetAttackerId()))
-			out = append(out, p.pick("damage", "RollDamage "+name, func() error {
+			extras, said := p.damageExtras(d)
+			out = append(out, p.pick("damage", "RollDamage "+name+said, func() error {
 				return undoCall(p, u.combat.RollDamage, &playv1.RollDamageRequest{
 					CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
+					SelectedExtras: extras, ExtrasChosen: len(extras) > 0,
 				})
 			}))
 		} else {
@@ -875,7 +930,7 @@ func (p *undoPlayer) endTurnPick(discard bool) undoPick {
 
 func (p *undoPlayer) windowPicks() []undoPick {
 	var out []undoPick
-	for _, w := range p.e.GetReactionWindows() {
+	for _, w := range inOrder(p, p.e.GetReactionWindows()) {
 		if w.GetStatus() != playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN {
 			continue
 		}
@@ -958,14 +1013,24 @@ func (p *undoPlayer) effectSavePicks(u *user, name string, w *playv1.ReactionWin
 	}
 }
 
+// offeredSlot is one of the slots the window offers, or nil: it asks for none, or the pick is the use without a slot.
+func (p *undoPlayer) offeredSlot(w *playv1.ReactionWindow) *playv1.SpellSlot {
+	slots := slices.Concat(w.GetShield().GetSlots(), w.GetCounterspell().GetSlotOptions(), w.GetFeatherFall().GetSlotOptions())
+	for _, o := range w.GetHellishRebuke().GetOptions() {
+		if o.GetSlot() != nil {
+			slots = append(slots, o.GetSlot())
+		}
+	}
+	s := one(p, slots)
+	if s == nil {
+		return nil
+	}
+	return &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
+}
+
 func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
 	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
-	var slot *playv1.SpellSlot
-	if s := one(p, w.GetShield().GetSlots()); s != nil {
-		slot = &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
-	} else if p.chance(0.5) {
-		slot = &playv1.SpellSlot{Level: toInt32(1 + p.rng.IntN(3))}
-	}
+	slot := p.offeredSlot(w)
 	pick := func(answer playv1.ReactionChoice, s *playv1.SpellSlot) undoPick {
 		return p.pick("window", fmt.Sprintf("AnswerReaction %s %s slot %d", name, answer, s.GetLevel()), func() error {
 			return p.asPlayerOrMaster(u, func(u *user) error {
@@ -989,7 +1054,7 @@ func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindo
 // promptPicks answer the reactions to a hit that waits for its target.
 func (p *undoPlayer) promptPicks() []undoPick {
 	var out []undoPick
-	for _, r := range p.e.GetReactionPrompts() {
+	for _, r := range inOrder(p, p.e.GetReactionPrompts()) {
 		u := p.userOf(p.byID(r.GetTargetId()))
 		campaign, enc, id := p.a.campaignID, p.e.GetId(), r.GetPendingDamageId()
 		name := r.GetSpellKey() + " of " + p.label(r.GetTargetId())
@@ -1017,7 +1082,7 @@ func (p *undoPlayer) offerPicks() []undoPick {
 		return nil
 	}
 	var out []undoPick
-	for _, o := range p.e.GetOpportunityOffers() {
+	for _, o := range inOrder(p, p.e.GetOpportunityOffers()) {
 		u := p.userOf(p.byID(o.GetReactorId()))
 		campaign, enc, id := p.a.campaignID, p.e.GetId(), o.GetId()
 		name := p.label(o.GetReactorId()) + " on " + p.label(o.GetMoverId())
@@ -1069,7 +1134,7 @@ func (p *undoPlayer) riderPicks() []undoPick {
 		playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH, playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS,
 		playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY,
 	}
-	for _, r := range p.e.GetHitRiders() {
+	for _, r := range inOrder(p, p.e.GetHitRiders()) {
 		u, campaign, enc, id := p.userOf(p.byID(r.GetAttackerId())), p.a.campaignID, p.e.GetId(), r.GetId()
 		for _, ch := range choices {
 			out = append(out, p.pick("hit rider", fmt.Sprintf("UseHitRider %s > %s %s %s", p.label(r.GetAttackerId()), p.label(r.GetTargetId()), r.GetKind(), ch), func() error {
@@ -1110,7 +1175,7 @@ func (p *undoPlayer) mountSavePicks() []undoPick {
 
 func (p *undoPlayer) revealPicks() []undoPick {
 	var out []undoPick
-	for i, q := range p.e.GetPendingHiddenReveals() {
+	for i, q := range inOrder(p, p.e.GetPendingHiddenReveals()) {
 		campaign, enc, id := p.a.campaignID, p.e.GetId(), q.GetId()
 		for _, reveal := range []bool{true, false} {
 			out = append(out, p.pick("hidden reveal", fmt.Sprintf("ResolveHiddenReveal %d reveal %v", i, reveal), func() error {
@@ -1125,11 +1190,11 @@ func (p *undoPlayer) revealPicks() []undoPick {
 
 func (p *undoPlayer) heldRollPicks() []undoPick {
 	res, err := p.a.master.resource.ListHeldRolls(p.t.Context(), connect.NewRequest(&playv1.ListHeldRollsRequest{CampaignId: p.a.campaignID}))
-	if err != nil {
+	if !p.read("ListHeldRolls", err) {
 		return nil
 	}
 	var out []undoPick
-	for _, h := range res.Msg.GetOffers() {
+	for _, h := range inOrder(p, res.Msg.GetOffers()) {
 		u := p.a.master
 		if owner := p.owners[h.GetCharacterId()]; owner != nil {
 			u = owner
@@ -1332,7 +1397,7 @@ func (p *undoPlayer) heroName(id string) string {
 
 func (p *undoPlayer) favorPicks() []undoPick {
 	res, err := p.a.master.favor.GetFavor(p.t.Context(), connect.NewRequest(&playv1.GetFavorRequest{CampaignId: p.a.campaignID}))
-	if err != nil {
+	if !p.read("GetFavor", err) {
 		return nil
 	}
 	campaign := p.a.campaignID
@@ -1343,7 +1408,7 @@ func (p *undoPlayer) favorPicks() []undoPick {
 			return undoCall(p, p.a.master.favor.GrantFavor, &playv1.GrantFavorRequest{CampaignId: campaign, CharacterId: h.id, IdempotencyKey: newKey()})
 		})
 	}
-	for _, holder := range res.Msg.GetHolders() {
+	for _, holder := range inOrder(p, res.Msg.GetHolders()) {
 		from, to := holder.GetCharacterId(), one(p, p.heroes).id
 		u := p.owners[from]
 		add(fmt.Sprintf("PassFavor %s > %s", p.heroName(from), p.heroName(to)), func() error {
@@ -1359,7 +1424,7 @@ func (p *undoPlayer) favorPicks() []undoPick {
 func (p *undoPlayer) favorAnswers(favor *playv1.GetFavorResponse, add func(string, func() error)) {
 	campaign := p.a.campaignID
 	accept, give := p.chance(0.5), p.chance(0.5)
-	for _, pass := range favor.GetPasses() {
+	for _, pass := range inOrder(p, favor.GetPasses()) {
 		id, from := pass.GetId(), p.owners[pass.GetFromCharacterId()]
 		names := pass.GetFromName() + " > " + pass.GetToName()
 		add(fmt.Sprintf("AnswerFavorPass %s %v", names, accept), func() error {
@@ -1369,7 +1434,7 @@ func (p *undoPlayer) favorAnswers(favor *playv1.GetFavorResponse, add func(strin
 			return undoCall(p, from.favor.CancelFavorPass, &playv1.CancelFavorPassRequest{CampaignId: campaign, PassId: id, IdempotencyKey: newKey()})
 		})
 	}
-	for _, prompt := range favor.GetRefundPrompts() {
+	for _, prompt := range inOrder(p, favor.GetRefundPrompts()) {
 		id := prompt.GetId()
 		add(fmt.Sprintf("AnswerFavorRefund %s %v", prompt.GetCharacterName(), give), func() error {
 			return undoCall(p, p.a.master.favor.AnswerFavorRefund, &playv1.AnswerFavorRefundRequest{CampaignId: campaign, PromptId: id, GiveBack: give, IdempotencyKey: newKey()})
@@ -1379,7 +1444,7 @@ func (p *undoPlayer) favorAnswers(favor *playv1.GetFavorResponse, add func(strin
 
 func (p *undoPlayer) lastingPicks() []undoPick {
 	res, err := p.a.master.lasting.ListLastingEffects(p.t.Context(), connect.NewRequest(&playv1.ListLastingEffectsRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId()}))
-	if err != nil {
+	if !p.read("ListLastingEffects", err) {
 		return nil
 	}
 	campaign, enc := p.a.campaignID, p.e.GetId()
@@ -1397,7 +1462,7 @@ func (p *undoPlayer) lastingPicks() []undoPick {
 			return undoCall(p, p.a.master.lasting.AddLastingEffect, r)
 		}))
 	}
-	for _, ef := range res.Msg.GetEffects() {
+	for _, ef := range inOrder(p, res.Msg.GetEffects()) {
 		id := ef.GetId()
 		out = append(out, p.pick("lasting", fmt.Sprintf("EndLastingEffect %s %v", ef.GetSourceKey(), ef.GetTargetLabels()), func() error {
 			return undoCall(p, p.a.master.lasting.EndLastingEffect, &playv1.EndLastingEffectRequest{
@@ -1454,7 +1519,7 @@ func (p *undoPlayer) legendaryPick(c *playv1.Combatant, o *playv1.LegendaryOptio
 
 func (p *undoPlayer) contestState() *playv1.GetContestStateResponse {
 	res, err := p.a.master.contests.GetContestState(p.t.Context(), connect.NewRequest(&playv1.GetContestStateRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId()}))
-	if err != nil {
+	if !p.read("GetContestState", err) {
 		return nil
 	}
 	return res.Msg
@@ -1481,7 +1546,7 @@ func (p *undoPlayer) contestPicks() []undoPick {
 // contestAnswerPicks answer the open contests.
 func (p *undoPlayer) contestAnswerPicks() []undoPick {
 	var out []undoPick
-	for _, v := range p.contestState().GetContests() {
+	for _, v := range inOrder(p, p.contestState().GetContests()) {
 		out = append(out, p.contestAnswerPicksOf(v)...)
 	}
 	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
@@ -1578,7 +1643,7 @@ func (p *undoPlayer) hidePicks() []undoPick {
 	}
 	state := p.contestState()
 	campaign, enc := p.a.campaignID, p.e.GetId()
-	for i, h := range state.GetHideAttempts() {
+	for i, h := range inOrder(p, state.GetHideAttempts()) {
 		if h.GetStatus() != playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_PENDING {
 			continue
 		}
@@ -1737,7 +1802,7 @@ func (p *undoPlayer) wildShapePicks(c *playv1.Combatant) []undoPick {
 		})}
 	}
 	res, err := u.characters.ListWildShapeForms(p.t.Context(), connect.NewRequest(&charactersv1.ListWildShapeFormsRequest{CampaignId: campaign, CharacterId: char}))
-	if err != nil {
+	if !p.read("ListWildShapeForms", err) {
 		return nil
 	}
 	var beasts []string
@@ -1777,7 +1842,7 @@ func (p *undoPlayer) creaturePicks() []undoPick {
 			}
 		}
 	}
-	for _, z := range p.e.GetZones() {
+	for _, z := range inOrder(p, p.e.GetZones()) {
 		out = append(out, p.zonePicks(z)...)
 	}
 	return out

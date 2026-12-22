@@ -127,7 +127,10 @@ func (f *flattener) object(prefix string, x map[string]any) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if timeKey.MatchString(k) {
+		// The database numbers a reaction window, and the numbers differ between two runs of the same
+		// actions: the number reads as a time does.
+		numbered := k == "seq" && strings.HasPrefix(prefix, "db/reaction_windows[")
+		if numbered || timeKey.MatchString(k) {
 			f.time(prefix+"."+k, x[k])
 			continue
 		}

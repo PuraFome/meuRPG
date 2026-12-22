@@ -418,7 +418,8 @@ A time reads only as set or null in a picture, so no expected difference holds a
 A query of `play`, `characters` or `maps` that writes a new table fails `TestEveryWrittenTableIsOnOneList` (no database).
 Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.
 
-To compare around every undo that the tests of `play` or `leaktest` make, name a file for the records.
+To compare around the undos of the tests, name a file for the records; every undo a test of `play` or `leaktest` makes gets a line, so choose with `-run` which tests run.
+The example runs the tests named after the undo; other tests undo as part of what they check.
 The run needs `MEURPG_TEST_DATABASE_URL`, and `-count=1`, since a cached run writes nothing.
 
 ```bash

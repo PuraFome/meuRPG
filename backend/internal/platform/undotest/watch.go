@@ -543,15 +543,20 @@ func (w *Watch) record(ctx context.Context, c *call, status int, body []byte) Re
 			rec.Left = append(rec.Left, e.kind)
 		}
 	}
+	judge(&rec, src, c)
+	return rec
+}
+
+// judge compares the undo with its action when both have their pictures and nothing else wrote meanwhile.
+func judge(rec *Record, action, undo *call) {
 	switch {
-	case src.overlap || c.overlap:
+	case action.overlap || undo.overlap:
 		rec.Result = ResultOverlap
-	case src.before == nil || src.after == nil || c.before == nil || c.after == nil:
+	case action.before == nil || action.after == nil || undo.before == nil || undo.after == nil:
 		rec.Result = ResultNoPicture
 	default:
-		compare(&rec, src, c)
+		compare(rec, action, undo)
 	}
-	return rec
 }
 
 // compare writes what the undo's call left of the action's.

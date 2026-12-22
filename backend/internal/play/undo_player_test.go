@@ -36,6 +36,7 @@ const (
 	undoStepsEnv   = "MEURPG_UNDO_PLAYER_STEPS" // 60 when unset
 	undoFightEnv   = "MEURPG_UNDO_PLAYER_FIGHT" // a fight's name; all of them when unset
 	undoMaxPicks   = 2                          // tries of a source
+	undoMaxTries   = 40                         // tries of a step
 	undoMaxRevives = 5
 )
 
@@ -226,6 +227,7 @@ type undoStats struct {
 	notJudged                                  map[string]int // by the result of the record
 	byKind                                     map[string]int
 	refusals                                   map[string]int
+	ended                                      string // why the fight ended before its last step
 }
 
 func newUndoStats() undoStats {
@@ -253,11 +255,13 @@ type undoPlayer struct {
 	prepared map[string]string // a spell each class always takes
 	subclass map[string]string // a subclass of the table, by class
 
-	e    *playv1.Encounter // as the master reads it
-	opts map[string]*playv1.GetTurnOptionsResponse
-	step int
-	sum  hash.Hash
-	st   undoStats
+	e       *playv1.Encounter // as the master reads it
+	opts    map[string]*playv1.GetTurnOptionsResponse
+	holders map[string]bool // the characters that hold an Inspiration
+	step    int
+	tries   int // of the step
+	sum     hash.Hash
+	st      undoStats
 }
 
 // undoStep is the line of a step.
@@ -278,6 +282,7 @@ type undoLine struct {
 	Fight string `json:"fight"`
 	Seed  uint64 `json:"seed"`
 	N     int    `json:"n"`
+	Asked string `json:"asked"` // the kind of the event the undo named: a refused undo has no other
 	undotest.Record
 }
 
@@ -294,7 +299,7 @@ func (p *undoPlayer) finish() {
 	sum := fmt.Sprintf("%x", p.sum.Sum(nil))
 	p.out.write(p.t, map[string]any{
 		"type": "footer", "fight": p.fight, "seed": p.seed, "steps": p.step, "actions": p.st.actions, "for_good": p.st.forGood,
-		"gave_up": p.st.gaveUp, "revives": p.st.revives, "redraws": p.st.redraws,
+		"gave_up": p.st.gaveUp, "revives": p.st.revives, "ended": p.st.ended, "redraws": p.st.redraws,
 		"undos_made": p.st.made, "undos_compared": p.st.compared, "undos_refused": p.st.refused, "undos_not_judged": p.st.notJudged,
 		"undos_by_kind": p.st.byKind, "refused_picks": p.st.refusals, "sha256": sum,
 	})
@@ -314,16 +319,28 @@ func undoSortedKeys[V any](m map[string]V) []string {
 func (p *undoPlayer) refresh() bool {
 	p.e = p.a.get(p.t, p.a.master)
 	p.opts = map[string]*playv1.GetTurnOptionsResponse{}
+	p.holders = map[string]bool{}
+	res, err := p.a.master.favor.GetFavor(p.t.Context(), connect.NewRequest(&playv1.GetFavorRequest{CampaignId: p.a.campaignID}))
+	if p.read("GetFavor", err) {
+		for _, h := range res.Msg.GetHolders() {
+			p.holders[h.GetCharacterId()] = true
+		}
+	}
 	return p.e.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_ACTIVE
 }
 
 func (p *undoPlayer) play(steps int) {
 	p.sum = sha256.New()
 	for n := 1; n <= steps; n++ {
-		if !p.refresh() || !p.keepBothSidesStanding() {
+		p.step = n
+		if !p.refresh() {
+			p.st.ended = "the combat ended"
 			return
 		}
-		p.step = n
+		if !p.keepBothSidesStanding() {
+			p.st.ended = "a side has nobody standing"
+			return
+		}
 		p.readAsPlayers()
 		if p.rng.Float64() < 0.2 {
 			p.chain()
@@ -337,9 +354,7 @@ func (p *undoPlayer) play(steps int) {
 func (p *undoPlayer) readAsPlayers() {
 	for _, u := range []*user{p.a.caio, p.a.ana, p.a.bia} {
 		_, err := u.combat.GetEncounter(p.t.Context(), connect.NewRequest(&playv1.GetEncounterRequest{CampaignId: p.a.campaignID}))
-		if code := connect.CodeOf(err); err != nil && (code == connect.CodeInternal || code == connect.CodeUnknown) {
-			p.t.Errorf("%s seed %d step %d: GetEncounter: %v", p.fight, p.seed, p.step, err)
-		}
+		p.read("GetEncounter", err)
 	}
 }
 
@@ -392,6 +407,7 @@ func (p *undoPlayer) refusedPick(pk undoPick, err error) {
 }
 
 func (p *undoPlayer) try(pk undoPick) bool {
+	p.tries++
 	if err := pk.do(); err != nil {
 		p.refusedPick(pk, err)
 		return false
@@ -403,7 +419,7 @@ func (p *undoPlayer) try(pk undoPick) bool {
 // tryOf draws from the sources, by weight, until the app accepts a pick: two tries a source and, when none is accepted,
 // the next source.
 func (p *undoPlayer) tryOf(from []undoSource) (undoPick, bool) {
-	for len(from) > 0 {
+	for len(from) > 0 && p.tries < undoMaxTries {
 		var src undoSource
 		src, from = p.drawSource(from)
 		for _, pk := range sample(p, src.picks(p), undoMaxPicks) {
@@ -418,6 +434,7 @@ func (p *undoPlayer) tryOf(from []undoSource) (undoPick, bool) {
 // act does one pick the app accepts, or ends the turn for good.
 func (p *undoPlayer) act() (undoPick, bool) {
 	p.refresh()
+	p.tries = 0
 	if p.rng.Float64() < 0.75 {
 		if pk, ok := p.tryOf(undoWaiting()); ok {
 			return pk, true
@@ -453,6 +470,14 @@ func (p *undoPlayer) eventIDs() map[string]bool {
 	return out
 }
 
+func (p *undoPlayer) eventKind(id string) string {
+	var kind string
+	if err := p.a.h.pool.QueryRow(p.t.Context(), "SELECT kind FROM session_events WHERE id = $1", id).Scan(&kind); err != nil {
+		p.t.Fatalf("read the event %s: %v", id, err)
+	}
+	return kind
+}
+
 func (p *undoPlayer) newEvents(before map[string]bool) map[string]bool {
 	out := map[string]bool{}
 	for id := range p.eventIDs() {
@@ -464,9 +489,8 @@ func (p *undoPlayer) newEvents(before map[string]bool) map[string]bool {
 }
 
 // undoMine undoes, as the master, while the log offers one of the events of mine. It returns how
-// many undos the app accepted.
-func (p *undoPlayer) undoMine(mine map[string]bool) int {
-	done := 0
+// many undos the app accepted, and whether one was refused.
+func (p *undoPlayer) undoMine(mine map[string]bool) (done int, refused bool) {
 	for range 20 {
 		log := p.a.log(p.t, p.a.master, p.e)
 		id := log.GetUndoableEventId()
@@ -474,20 +498,22 @@ func (p *undoPlayer) undoMine(mine map[string]bool) int {
 			break
 		}
 		err := p.a.undo(p.t, p.a.master, p.e, id)
-		p.noteUndo(err)
+		p.noteUndo(id, err)
 		if err != nil {
-			break
+			return done, true
 		}
 		done++
 	}
-	return done
+	return done, false
 }
 
-func (p *undoPlayer) noteUndo(err error) {
+// noteUndo counts an undo by its result and writes it. A kind counts only the undos that were compared.
+func (p *undoPlayer) noteUndo(id string, err error) {
 	p.st.made++
 	if code := connect.CodeOf(err); err != nil && (code == connect.CodeInternal || code == connect.CodeUnknown) {
 		p.t.Errorf("%s seed %d step %d: UndoLastAction: %v", p.fight, p.seed, p.step, err)
 	}
+	kind := p.eventKind(id)
 	rec, ok := p.watch.Last()
 	if !ok {
 		p.st.notJudged["no record"]++
@@ -496,14 +522,13 @@ func (p *undoPlayer) noteUndo(err error) {
 	switch rec.Result {
 	case undotest.ResultCompared:
 		p.st.compared++
-		p.st.byKind[rec.Kind]++
+		p.st.byKind[kind]++
 	case undotest.ResultRefused:
 		p.st.refused++
 	default:
-		p.st.notJudged[rec.Result]++
-		p.st.byKind[rec.Kind]++
+		p.st.notJudged[rec.Result+": "+kind]++
 	}
-	p.out.write(p.t, undoLine{Type: "undo", Fight: p.fight, Seed: p.seed, N: p.step, Record: rec})
+	p.out.write(p.t, undoLine{Type: "undo", Fight: p.fight, Seed: p.seed, N: p.step, Asked: kind, Record: rec})
 }
 
 // single is a step of one action: it is undone, and half of the times a pick is then done for
@@ -518,17 +543,24 @@ func (p *undoPlayer) single() {
 	}
 	mine := p.newEvents(mark)
 	p.refresh()
-	n := p.undoMine(mine)
-	if n == 0 {
+	n, refused := p.undoMine(mine)
+	if n == 0 && !refused {
 		p.st.forGood++
 		p.writeStep(pk.source, pk.name, "for good, not undoable", p.a.h.roller.taken()-faces)
 		return
 	}
-	result := fmt.Sprintf("undone %d", n)
+	result := undoneText(n, refused)
 	if p.rng.IntN(2) == 0 {
 		result += ", " + p.redo(pk)
 	}
 	p.writeStep(pk.source, pk.name, result, p.a.h.roller.taken()-faces)
+}
+
+func undoneText(n int, refused bool) string {
+	if refused {
+		return fmt.Sprintf("undone %d, then refused", n)
+	}
+	return fmt.Sprintf("undone %d", n)
 }
 
 // redo does the same pick for good, else another.
@@ -558,8 +590,8 @@ func (p *undoPlayer) chain() {
 	}
 	mine := p.newEvents(mark)
 	p.refresh()
-	n := p.undoMine(mine)
-	p.writeStep("chain", strings.Join(names, "; "), fmt.Sprintf("undone %d", n), p.a.h.roller.taken()-faces)
+	n, refused := p.undoMine(mine)
+	p.writeStep("chain", strings.Join(names, "; "), undoneText(n, refused), p.a.h.roller.taken()-faces)
 }
 
 func TestUndoPlayerReadsSeedsAndRanges(t *testing.T) {

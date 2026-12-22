@@ -22,6 +22,20 @@ func TestFlattenKeepsOnlyWhetherATimeIsSet(t *testing.T) {
 	}
 }
 
+func TestFlattenReadsTheNumberOfAReactionWindowAsATime(t *testing.T) {
+	t.Parallel()
+	var l Lines
+	keep := func(s string) string { return s }
+	l.Flatten(keep, "db/reaction_windows[#1]", map[string]any{"seq": 17})
+	l.Flatten(keep, "db/turns[#1]", map[string]any{"seq": 2})
+	if want := []string{"db/reaction_windows[#1].seq=set", "db/turns[#1].seq=2"}; !slices.Equal(l.State, want) {
+		t.Errorf("State = %v, want %v", l.State, want)
+	}
+	if want := []string{"db/reaction_windows[#1].seq=17"}; !slices.Equal(l.Times, want) {
+		t.Errorf("Times = %v, want %v", l.Times, want)
+	}
+}
+
 func TestFlattenByIDNamesTheItemsOfAList(t *testing.T) {
 	t.Parallel()
 	got := Lines{ByID: true}
