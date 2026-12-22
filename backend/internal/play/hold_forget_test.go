@@ -77,16 +77,22 @@ func (f *favorFight) wantGivenBack(t *testing.T, what, id string) {
 	}
 }
 
+// ofAnEarlierRound makes the hold one of the round before the one running, with the turn left where it is. Such a row is real: no end of
+// turn meets a question rolled off its roller's turn (a check asked during a combat and rolled after the character's part of the round),
+// since the end of a part looks at the one whose part ends alone (settleOwnQuestion), and the round turns over it. It is written by SQL
+// because these tests hold attacks, which are rolled on the roller's turn or while a window holds the turn.
+func (f *favorFight) ofAnEarlierRound(t *testing.T, id string) {
+	t.Helper()
+	f.execSQL(t, `UPDATE inspiration_holds SET round = round - 1 WHERE id = $1`, id)
+}
+
 // The gate forgets a stale hold of the same roller when its next held roll comes (the round turned): the roll that spent the Inspiration
 // never happened, so it goes back.
 func TestFavorGoesBackWhenTheGateForgetsAStaleHold(t *testing.T) {
 	t.Parallel()
 	f := newFavorFight(t)
 	id := f.spentOnDie(t)
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, "Toren") // the round turned
+	f.ofAnEarlierRound(t, id)
 	if !f.holdExists(t, id) {
 		t.Fatalf("the hold %s went before the next held roll: the test does not reach the gate", id)
 	}
@@ -206,10 +212,7 @@ func TestFavorForgottenHoldGivesNothingWhenAnsweredAndNeverStacks(t *testing.T) 
 		f := newFavorFight(t)
 		id := f.spentOnDie(t)
 		f.give(t, f.toren) // the master grants another one while the roll waits
-		if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-			t.Fatalf("EndTurn() error = %v", err)
-		}
-		f.e = f.passTo(t, f.e, "Toren")
+		f.ofAnEarlierRound(t, id)
 		f.h.roller.queue(7)
 		if _, err := favorPaths[0].send(t, f, f.caio, newKey(), false, nil); err != nil {
 			t.Fatalf("the next attack error = %v", err)
@@ -263,10 +266,7 @@ func TestFavorHoldIsScopedToItsRoller(t *testing.T) {
 func (f *favorFight) staleSpent(t *testing.T) string {
 	t.Helper()
 	id := f.spentOnDie(t)
-	if _, err := f.endTurn(t, f.master, f.e, true); err != nil {
-		t.Fatalf("EndTurn() error = %v", err)
-	}
-	f.e = f.passTo(t, f.e, "Toren") // the round turned: the hold is stale
+	f.ofAnEarlierRound(t, id) // the hold is stale
 	if !f.holdExists(t, id) || f.favorHolds(t) {
 		t.Fatalf("the stale hold %s is there = %v, the Inspiration is there = %v, want the hold still there and the Inspiration not yet given back", id, f.holdExists(t, id), f.favorHolds(t))
 	}

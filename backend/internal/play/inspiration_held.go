@@ -104,7 +104,8 @@ func (s *Service) spellToHit(ctx context.Context, env gateEnv, spec rollSpec, fo
 	if !forced {
 		return spec.Modifier, nil
 	}
-	return s.heldModifier(ctx, env, spec)
+	bonus, _, err := s.heldModifier(ctx, env, spec)
+	return bonus, err
 }
 
 // settledSpellAttack is the d20 the cast goes on with. A lucky caster's d20 that showed no 1 goes on at once, and the reason of its

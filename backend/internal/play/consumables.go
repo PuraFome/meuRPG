@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -267,7 +268,7 @@ func (s *Service) healCharacter(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	if err != nil {
 		return 0, err
 	}
-	req, healed := healRequest(before, total)
+	req, healed := vitalsdiff.HealRequest(before, total)
 	if healed > 0 {
 		if _, _, err := s.changeVitals(ctx, q, tx, session.ID, use.m.CampaignID, use.target, req); err != nil {
 			return 0, err

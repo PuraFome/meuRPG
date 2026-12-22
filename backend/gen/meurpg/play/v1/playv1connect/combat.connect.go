@@ -422,6 +422,25 @@ type CombatServiceClient interface {
 	//     discard_pending_damage); the player's character is down and its death
 	//     save is due (DEATH_SAVE_DUE: roll it first; the master rolls it for the
 	//     character, and the part ends after it).
+	//   - `failed_precondition` (ResourceBlocked, with the pending reason:
+	//     LUCKY_PENDING, REROLL_PENDING, INDOMITABLE_PENDING,
+	//     STROKE_OF_LUCK_PENDING or INSPIRATION_PENDING): a held roll of the
+	//     member waits and the caller is its player, who answers it first. The
+	//     master's call drops the question instead, giving back the Inspiration
+	//     it spent; a question asked inside an open reaction window goes with the
+	//     window (below) and is not dropped. Another combatant's question with no
+	//     window holds nothing.
+	//   - `failed_precondition` (EncounterBlocked, CONCENTRATION_SAVE_PENDING,
+	//     MOUNT_SAVE_PENDING or REACTION_PENDING): a reaction window is open
+	//     (except one that waits on a damage the master discards, which closes
+	//     with it). This holds for the master too. A question asked inside the
+	//     window ends with its answer or with the window's: the master can answer
+	//     it (AnswerHeldRoll, after the player's first 10 s) or the window.
+	//   - `failed_precondition` (EncounterBlocked, REACTION_PENDING): the attack
+	//     of an opportunity offer on the member waits, for a reaction window or
+	//     for its roller's answer about a die. This holds for the master too, who
+	//     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
+	//     first).
 	//   - `aborted`: expected_combatant_id is not a member who still acts.
 	EndTurn(context.Context, *connect.Request[v1.EndTurnRequest]) (*connect.Response[v1.EndTurnResponse], error)
 	// MoveCombatant puts a combatant on a square of the grid (RN-21).
@@ -929,6 +948,9 @@ type CombatServiceClient interface {
 	//     COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
+	//     With opportunity_offer_id, also REACTION_PENDING while another attack
+	//     on the offer waits, for a reaction window or for its roller's answer
+	//     about a die.
 	RollAttack(context.Context, *connect.Request[v1.RollAttackRequest]) (*connect.Response[v1.RollAttackResponse], error)
 	// RollDamage is the second step of an attack that hit: it rolls the damage
 	// of the pending damage with the attack's dice (a critical hit follows the
@@ -1365,7 +1387,10 @@ type CombatServiceClient interface {
 	//   - `permission_denied`: the caller is a player and the reactor is not theirs.
 	//   - `aborted`: the offer is gone (the move was undone, or the combat's
 	//     turn passed) or was answered already. The screen reads the combat again.
-	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED); or
+	//     (EncounterBlocked, REACTION_PENDING) the attack of the offer waits,
+	//     for a reaction window or for its roller's answer about a die, and that
+	//     answer comes first.
 	DeclineOpportunity(context.Context, *connect.Request[v1.DeclineOpportunityRequest]) (*connect.Response[v1.DeclineOpportunityResponse], error)
 	// SkipOpportunity is the master's "Seguir sem esperar": it passes over an
 	// opportunity offer whose player does not answer (offline), so the mover's
@@ -1373,7 +1398,8 @@ type CombatServiceClient interface {
 	//
 	// Every stream gets `encounter_changed`.
 	//
-	// Errors: as DeclineOpportunity, and `permission_denied` for a player.
+	// Errors: as DeclineOpportunity (REACTION_PENDING while the attack of the
+	// offer waits included), and `permission_denied` for a player.
 	SkipOpportunity(context.Context, *connect.Request[v1.SkipOpportunityRequest]) (*connect.Response[v1.SkipOpportunityResponse], error)
 	// RollDeathSave rolls a death save for a player's character at 0 hit points
 	// (RN-03): its turn starts with one due (Combatant.death_save_due). The
@@ -2716,6 +2742,25 @@ type CombatServiceHandler interface {
 	//     discard_pending_damage); the player's character is down and its death
 	//     save is due (DEATH_SAVE_DUE: roll it first; the master rolls it for the
 	//     character, and the part ends after it).
+	//   - `failed_precondition` (ResourceBlocked, with the pending reason:
+	//     LUCKY_PENDING, REROLL_PENDING, INDOMITABLE_PENDING,
+	//     STROKE_OF_LUCK_PENDING or INSPIRATION_PENDING): a held roll of the
+	//     member waits and the caller is its player, who answers it first. The
+	//     master's call drops the question instead, giving back the Inspiration
+	//     it spent; a question asked inside an open reaction window goes with the
+	//     window (below) and is not dropped. Another combatant's question with no
+	//     window holds nothing.
+	//   - `failed_precondition` (EncounterBlocked, CONCENTRATION_SAVE_PENDING,
+	//     MOUNT_SAVE_PENDING or REACTION_PENDING): a reaction window is open
+	//     (except one that waits on a damage the master discards, which closes
+	//     with it). This holds for the master too. A question asked inside the
+	//     window ends with its answer or with the window's: the master can answer
+	//     it (AnswerHeldRoll, after the player's first 10 s) or the window.
+	//   - `failed_precondition` (EncounterBlocked, REACTION_PENDING): the attack
+	//     of an opportunity offer on the member waits, for a reaction window or
+	//     for its roller's answer about a die. This holds for the master too, who
+	//     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
+	//     first).
 	//   - `aborted`: expected_combatant_id is not a member who still acts.
 	EndTurn(context.Context, *connect.Request[v1.EndTurnRequest]) (*connect.Response[v1.EndTurnResponse], error)
 	// MoveCombatant puts a combatant on a square of the grid (RN-21).
@@ -3223,6 +3268,9 @@ type CombatServiceHandler interface {
 	//     COMBATANT_DOWN,
 	//     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
 	//     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
+	//     With opportunity_offer_id, also REACTION_PENDING while another attack
+	//     on the offer waits, for a reaction window or for its roller's answer
+	//     about a die.
 	RollAttack(context.Context, *connect.Request[v1.RollAttackRequest]) (*connect.Response[v1.RollAttackResponse], error)
 	// RollDamage is the second step of an attack that hit: it rolls the damage
 	// of the pending damage with the attack's dice (a critical hit follows the
@@ -3659,7 +3707,10 @@ type CombatServiceHandler interface {
 	//   - `permission_denied`: the caller is a player and the reactor is not theirs.
 	//   - `aborted`: the offer is gone (the move was undone, or the combat's
 	//     turn passed) or was answered already. The screen reads the combat again.
-	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED); or
+	//     (EncounterBlocked, REACTION_PENDING) the attack of the offer waits,
+	//     for a reaction window or for its roller's answer about a die, and that
+	//     answer comes first.
 	DeclineOpportunity(context.Context, *connect.Request[v1.DeclineOpportunityRequest]) (*connect.Response[v1.DeclineOpportunityResponse], error)
 	// SkipOpportunity is the master's "Seguir sem esperar": it passes over an
 	// opportunity offer whose player does not answer (offline), so the mover's
@@ -3667,7 +3718,8 @@ type CombatServiceHandler interface {
 	//
 	// Every stream gets `encounter_changed`.
 	//
-	// Errors: as DeclineOpportunity, and `permission_denied` for a player.
+	// Errors: as DeclineOpportunity (REACTION_PENDING while the attack of the
+	// offer waits included), and `permission_denied` for a player.
 	SkipOpportunity(context.Context, *connect.Request[v1.SkipOpportunityRequest]) (*connect.Response[v1.SkipOpportunityResponse], error)
 	// RollDeathSave rolls a death save for a player's character at 0 hit points
 	// (RN-03): its turn starts with one due (Combatant.death_save_due). The

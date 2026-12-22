@@ -227,7 +227,6 @@ internal/play/combat_reaction_log.go (*logEntry).reactionFacts flag 5
 internal/play/combat_reaction_log.go (*reactionFacts).concentration flag 1
 internal/play/combat_reaction_log.go (*reactionFacts).counterspell flag 2
 internal/play/combat_reaction_log.go (*reactionFacts).cuttingWords flag 1
-internal/play/combat_reaction_log.go (*reactionFacts).cuttingWordsIneffective flag 1
 internal/play/combat_reaction_log.go (*reactionFacts).heldDropped flag 1
 internal/play/combat_reaction_log.go (*reactionFacts).hellishRebuke flag 1
 internal/play/combat_reaction_log.go (*reactionFacts).resistedConcentration flag 1

@@ -3,12 +3,14 @@ package play
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -53,9 +55,9 @@ func (s *Service) reviveCombatant(ctx context.Context, c *combatTx, who playdb.C
 // combat that is not ended, if it is dead there (the master confirmed the death in this combat),
 // lives again, inside tx, and the combat's log says "O mestre reviveu <name>". It returns the
 // combat's ID, or "" when the character is in none, or is in it but was not defeated (the
-// master marked it dead from its page): then nothing in the combat changes, and the caller
-// writes the line to the session.
-func (s *Service) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time) (string, error) {
+// master marked it dead from its page): then the combat only settles, and the caller writes
+// the line to the session.
+func (s *Service) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID, actorUserID string, at time.Time, t sessiontell.Tell) (string, error) {
 	q := s.queries.WithTx(tx)
 	// Dying ended what was on the character; living again brings back none of it (RN-22).
 	if err := q.DeleteCharacterEffectsOfCharacter(ctx, characterID); err != nil {
@@ -73,18 +75,28 @@ func (s *Service) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, cha
 		return "", fmt.Errorf("list the combatants: %w", err)
 	}
 	who := defeatedPlayerOf(cs, characterID)
-	if who == nil {
+	if !slices.ContainsFunc(cs, func(x playdb.Combatant) bool { return x.Kind == kindPlayer && x.CharacterID == characterID }) {
 		return "", nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, svc: s, master: true})
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, master: true, hints: tellOf(t).h})
 	if err != nil {
 		return "", err
+	}
+	if who == nil { // not defeated here: the combat writes no line, but what waited for the character may end
+		if err := touch(ctx, c); err != nil {
+			return "", err
+		}
+		t.EncounterChanged(enc.ID)
+		return "", s.settleAndTell(ctx, c)
 	}
 	if err := s.reviveCombatant(ctx, c, *who); err != nil {
 		return "", err
 	}
 	c.characterID = &characterID
 	if err := insertEvent(ctx, c, eventCharacterRevived, &actorUserID, nil, actionEvent{Round: c.enc.Round, Actor: who.ID, Secret: who.Hidden}); err != nil {
+		return "", err
+	}
+	if err := s.settleAndTell(ctx, c); err != nil {
 		return "", err
 	}
 	return enc.ID, nil

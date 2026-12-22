@@ -140,6 +140,11 @@ const (
 	labelCutting = "Palavras de Interrupção"
 )
 
+// cutNote says in a roll's notes what Cutting Words took off it.
+func cutNote[N int | int32](cut N) rollNote {
+	return rollNote{Kind: noteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)}
+}
+
 // cutRoll takes the die of the Cutting Words windows that were answered off the roll of a replayed
 // check, and says so in the roll's notes. The roll of anything else is the same.
 func cutRoll(c *combatTx, roll contestRoll) contestRoll {
@@ -148,7 +153,7 @@ func cutRoll(c *combatTx, roll contestRoll) contestRoll {
 	}
 	if cut := c.replay.reduction; cut > 0 {
 		roll.Total -= cut
-		roll.Notes = append(slices.Clone(roll.Notes), rollNote{Kind: noteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)})
+		roll.Notes = append(slices.Clone(roll.Notes), cutNote(cut))
 	}
 	c.replay.after = roll.Total
 	return roll

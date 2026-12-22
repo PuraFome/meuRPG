@@ -27,8 +27,7 @@ const (
 	unavailableAction = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE
 )
 
-// twoD20 is the roll of an attack made with disadvantage: both dice show the face (a ranged attack on an adjacent
-// creature).
+// twoD20 is the typed roll of an attack made with advantage or disadvantage: both dice show the face.
 func twoD20(face int32) func(*playv1.RollAttackRequest) {
 	return func(r *playv1.RollAttackRequest) { r.Roll, r.D20Faces = nil, []int32{face, face} }
 }
