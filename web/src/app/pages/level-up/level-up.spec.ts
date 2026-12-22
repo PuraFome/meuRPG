@@ -1786,6 +1786,32 @@ describe('LevelUpPage', () => {
       ).toBe(false);
     });
 
+    it('says a choice left the list when the master switched off the invocation a swap took', async () => {
+      const options = (pool: string[]) =>
+        fighterOptions({
+          invocationSwap: {
+            group: 'invocation',
+            namePt: 'Invocação mística',
+            picks: [{ key: 'o:held', namePt: 'Visão Diabólica' }],
+            pool: pool.map((namePt) => ({ key: `o:${namePt}`, namePt })),
+          },
+        });
+      const f = await setup(options(['Livro Antigo', 'Voz Distante']));
+      await click(f, button(f, 'Próximo'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Invocação mística'),
+      )!;
+      await click(f, group.querySelector('input'));
+      await click(f, el(f).querySelector('#pick-swap-from .row__input'));
+      await click(f, el(f).querySelector('#pick-swap-to .row__input'));
+
+      client.options.mockResolvedValue(options(['Voz Distante']));
+      watcher.hint();
+      await load(f);
+
+      expect(text(f)).toContain('uma das suas escolhas saiu da lista');
+    });
+
     it('keeps the page as it was when the read fails', async () => {
       const f = await setup();
       client.options.mockRejectedValue(new Error('offline'));
