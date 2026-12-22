@@ -245,7 +245,7 @@ func (v combatViewer) mayMove(cs []playdb.Combatant, c playdb.Combatant) error {
 	return v.mayAct(c)
 }
 
-// mountedFor is the refusal of a rider's own move or teleport, as the viewer may be told: MOUNTED, unless the viewer does not see the
+// mountedFor is the refusal of a rider's own move, as the viewer may be told: MOUNTED, unless the viewer does not see the
 // mount (it is hidden): then it is the refusal the viewer gets for something in the way, and says nothing of what the rider sits on.
 func mountedFor(v combatViewer, cs []playdb.Combatant, rider playdb.Combatant, otherwise error) error {
 	if mount := ridingOn(cs, rider); mount != nil && !v.sees(*mount) {
@@ -282,7 +282,7 @@ func (u *undoer) dismountBack(ctx context.Context, ev actionEvent) error {
 }
 
 // rideBack puts the rider's link, square, movement and cover mark back as the event kept them; on is the mount it sat on, or nil. The
-// move of the turn was free, or the ride could not have been made.
+// turn's mount or dismount is free again, or as the event says for a teleport's dismount, which neither needs nor uses it.
 func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error {
 	who, ok := u.find(ev.Actor)
 	if ev.From == nil {
@@ -297,7 +297,7 @@ func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error
 	}
 	if err := u.c.q.SetCombatantRide(ctx, playdb.SetCombatantRideParams{
 		ID: who.ID, MountedOnID: on, GridCol: col, GridRow: row,
-		MovementUsedFt: ev.From.UsedDFt / undoDFtPerFt, MovementUsedDft: ev.From.UsedDFt, MountMoveUsed: false, CoverMark: coverOrNone(ev.From.Cover),
+		MovementUsedFt: ev.From.UsedDFt / undoDFtPerFt, MovementUsedDft: ev.From.UsedDFt, MountMoveUsed: ev.MoveUsed, CoverMark: coverOrNone(ev.From.Cover),
 	}); err != nil {
 		return fmt.Errorf("put back the ride: %w", err)
 	}

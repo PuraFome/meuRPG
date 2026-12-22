@@ -968,6 +968,7 @@ On a map with a grid the player must pick the square in the cast itself (the cas
 - **Free and seen.** A wall, a creature or a square the caster does not see cannot be picked. A player is told only "Esse espaço não está disponível", whatever the reason, so the answer never reveals a hidden creature (RN-10). The master is told which, and is not held to sight, and may pick for an NPC or for a player.
 - **Traps.** A trap on the landing square fires for the caster, as a move into its area does. Undoing goes one step at a time: the firing first, then the cast, which puts the caster back.
 - **No walking.** The teleport spends no movement and provokes no opportunity attack. It clears the master's cover mark, shows the new square to the players who see it, and undoing the cast puts the caster back.
+- **A rider.** A mounted caster may cast it: the caster lands unmounted and the mount stays where it is, with no movement spent and without using the turn's mount or dismount. The log says the dismount, to the master alone when the rider or the mount is hidden, and undoing the cast puts the rider back on the mount.
 - **Without a square** the master may leave it out (and for an NPC caster usually does): the cast only spends the slot and the bonus action, and the master moves the token. A combat without a map (RN-25) has no square to pick, and the cast works the same way.
 
 ### Hidden creatures an area hits

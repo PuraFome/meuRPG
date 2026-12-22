@@ -593,8 +593,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	if last.Kind == eventCombatantMoved || last.Kind == eventCombatantMounted || last.Kind == eventCombatantDismounted {
 		run.undoneMove = &ev
 	}
-	if last.Kind == eventSpellCast && ev.Teleport != nil { // the caster is back where it was: the fog follows it
-		run.undoneMove = &actionEvent{Actor: ev.Actor, Col: ev.Teleport.Col, Row: ev.Teleport.Row}
+	if err := s.takeBackTeleport(ctx, c, run, recent, last, ev); err != nil {
+		return err
 	}
 	switch last.Kind {
 	case eventDamageRolled, eventDamageApplied:

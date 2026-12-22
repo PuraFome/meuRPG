@@ -861,6 +861,8 @@ type actionEvent struct {
 	DraggedFrom *moveState `json:"dragged_from,omitempty"`
 	// Teleport is where a teleport spell put the caster, and where it stood: the undo puts it back.
 	Teleport *teleportEvent `json:"teleport,omitempty"`
+	// MoveUsed is, on the dismount a teleport writes, whether the rider had used its mount or dismount before the cast.
+	MoveUsed bool `json:"mount_move_used,omitempty"`
 	// Contest is what a contest or a special action says of the event: grapple, shove,
 	// escape, Hide, Help, surprise (combat_contests_core.go).
 	Contest *contestEvent `json:"contest,omitempty"`

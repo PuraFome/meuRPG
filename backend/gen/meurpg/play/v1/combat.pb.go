@@ -17785,7 +17785,9 @@ type CastSpellRequest struct {
 	// seen by the caster (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE,
 	// which never says whether a creature the player does not see is the reason, RN-10).
 	// The master is not held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The
-	// teleport provokes no opportunity attack and spends no movement; the undo puts the
+	// teleport provokes no opportunity attack and spends no movement; a mounted caster lands
+	// unmounted and its mount stays (a player's rider of a hidden mount gets
+	// DESTINATION_UNAVAILABLE); the undo puts the
 	// caster back. It is `invalid_argument` for any other spell, and in a combat
 	// without a map.
 	Destination *SpellOrigin `protobuf:"bytes,32,opt,name=destination,proto3" json:"destination,omitempty"`

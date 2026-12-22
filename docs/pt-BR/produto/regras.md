@@ -968,6 +968,7 @@ Num mapa com grade o jogador precisa escolher o espaço na própria conjuração
 - **Livre e visto.** Não dá para escolher uma parede, uma criatura ou um espaço que quem conjura não vê. O jogador só ouve "Esse espaço não está disponível", seja qual for o motivo, então a resposta nunca revela uma criatura escondida (RN-10). O mestre ouve o motivo, não é preso à visão, e pode escolher por um NPC ou por um jogador.
 - **Armadilhas.** Uma armadilha no espaço de chegada dispara para quem conjurou, como uma entrada na sua área. Desfazer anda um passo de cada vez: primeiro o disparo, depois a conjuração, que devolve quem conjurou ao lugar.
 - **Sem andar.** O teletransporte não gasta movimento e não provoca ataque de oportunidade. Ele limpa a marca de cobertura do mestre, mostra o novo espaço a quem o enxerga, e desfazer a conjuração devolve quem conjurou ao lugar.
+- **Montado.** Quem está montado pode conjurá-la: chega desmontado e a montaria fica onde está, sem gastar movimento e sem usar o montar ou desmontar do turno. O registro diz que desmontou, só para o mestre quando quem monta ou a montaria está escondido, e desfazer a conjuração devolve quem conjurou à montaria.
 - **Sem espaço** o mestre pode deixá-lo de fora (e, para um NPC, costuma deixar): a conjuração só gasta o espaço de magia e a ação bônus, e o mestre move a ficha. Um combate sem mapa (RN-25) não tem espaço para escolher, e a conjuração funciona do mesmo jeito.
 
 ### Criaturas escondidas atingidas por uma área
