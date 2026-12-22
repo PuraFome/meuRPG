@@ -378,6 +378,7 @@ var playSubpackages = map[string][]string{
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
+	"sight":       {}, // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

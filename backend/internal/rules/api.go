@@ -1005,6 +1005,8 @@ type Sense struct {
 	RangeFt     int
 	// Source is the key of what grants it, such as "trait:darkvision".
 	Source string
+	// NeedsHearing marks a blindsight that a deafened creature loses (Echolocation, Blind Senses).
+	NeedsHearing bool `json:",omitempty"`
 }
 
 // Spellcasting is what one casting class gives.
