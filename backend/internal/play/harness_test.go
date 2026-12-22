@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	mrand "math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -198,6 +199,7 @@ type harness struct {
 	vitals     *vitalsReads     // the vitals keeper the service uses: the characters' service, counting the vitals it derived
 	mapsServer *httptest.Server // the real maps service's server; only newScenarioHarness wires it
 	content    *rules.Content   // the content every service is built on
+	watch      *undotest.Watch  // the undo watch of a harness built with watched
 }
 
 // harnessOptions are what the builder of a harness varies: newHarness takes none of them but live.
@@ -206,6 +208,7 @@ type harnessOptions struct {
 	content      *rules.Content // every service is built on it; nil takes the SRD
 	sharedRoller bool           // the characters service rolls with the harness's roller too, not dicetest
 	realMaps     bool           // wires the real maps service: terrain, fog and doors
+	watched      bool           // serves through an undo watch whatever MEURPG_UNDO_WATCH says
 }
 
 // newHarness serves the play, campaigns and characters services through
@@ -289,7 +292,12 @@ func buildHarness(t *testing.T, opts harnessOptions) *harness {
 	camps.Mount(srv.Handle, testSessions, opt)
 	chars.Mount(srv.Handle, testSessions, camps, opt)
 	svc.Mount(srv.Handle, testSessions, camps, opt)
-	h.server = httptest.NewServer(undotest.Handler(t, pool, srv.Handler()))
+	handler := undotest.Handler(t, pool, srv.Handler())
+	if opts.watched {
+		h.watch = undotest.NewWatch(t, pool, srv.Handler())
+		handler = h.watch
+	}
+	h.server = httptest.NewServer(handler)
 	rel.add(h.server.Close)
 	rel.add(svc.Close) // end the streams first, so the server can close
 	if opts.realMaps {
@@ -525,6 +533,7 @@ type scriptedRoller struct {
 	strict   bool
 	dice     []scriptedDie
 	problems []string
+	source   *mrand.Rand // when set and no face is queued, a face is drawn from it
 }
 
 // scriptedDie is a die of the strict list: its sides and the face it rolls.
@@ -578,6 +587,9 @@ func (r *scriptedRoller) Roll(sides int) (int, error) {
 		return r.rollStrict(sides), nil
 	}
 	if len(r.faces) == 0 {
+		if r.source != nil {
+			return 1 + r.source.IntN(sides), nil
+		}
 		return min(10, sides), nil
 	}
 	face := r.faces[0]

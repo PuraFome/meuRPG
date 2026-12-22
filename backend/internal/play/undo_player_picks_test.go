@@ -1,0 +1,1308 @@
+package play
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+)
+
+// The sources of the random player: each one reads what the app offers now and gives the picks
+// of one kind. A pick draws everything it needs when it is made, so that doing it again is the
+// same request with a new idempotency key.
+
+// undoPick is one thing the player may do.
+type undoPick struct {
+	source, name string
+	do           func() error
+}
+
+// undoSources are the sources, in the order a source is drawn from.
+func undoSources() []func(*undoPlayer) []undoPick {
+	return []func(*undoPlayer) []undoPick{
+		(*undoPlayer).attackPicks,
+		(*undoPlayer).spellPicks,
+		(*undoPlayer).actionPicks,
+		(*undoPlayer).movePicks,
+		(*undoPlayer).damagePicks,
+		(*undoPlayer).windowPicks,
+		(*undoPlayer).offerPicks,
+		(*undoPlayer).saveAndRevealPicks,
+		(*undoPlayer).hitPointPicks,
+		(*undoPlayer).conditionPicks,
+		(*undoPlayer).masterPicks,
+	}
+}
+
+func (p *undoPlayer) candidates() [][]undoPick {
+	var out [][]undoPick
+	for _, src := range undoSources() {
+		if picks := src(p); len(picks) > 0 {
+			out = append(out, picks)
+		}
+	}
+	return out
+}
+
+// undoCall sends one request and keeps only the error.
+func undoCall[Req, Res any](p *undoPlayer, fn func(context.Context, *connect.Request[Req]) (*connect.Response[Res], error), req *Req) error {
+	_, err := fn(p.t.Context(), connect.NewRequest(req))
+	return err
+}
+
+// combatants are those of the fight, by label.
+func (p *undoPlayer) combatants() []*playv1.Combatant {
+	out := slices.Clone(p.e.GetCombatants())
+	slices.SortFunc(out, func(a, b *playv1.Combatant) int { return strings.Compare(a.GetLabel(), b.GetLabel()) })
+	return out
+}
+
+func (p *undoPlayer) labels() []string {
+	var out []string
+	for _, c := range p.combatants() {
+		out = append(out, c.GetLabel())
+	}
+	return out
+}
+
+func (p *undoPlayer) byID(id string) *playv1.Combatant {
+	for _, c := range p.e.GetCombatants() {
+		if c.GetId() == id {
+			return c
+		}
+	}
+	return nil
+}
+
+func (p *undoPlayer) label(id string) string { return p.byID(id).GetLabel() }
+
+// userOf is who plays the combatant: its player, else the master.
+func (p *undoPlayer) userOf(c *playv1.Combatant) *user {
+	if u := p.owners[c.GetCharacterId()]; u != nil {
+		return u
+	}
+	if u := p.owners[c.GetOwnerCharacterId()]; u != nil {
+		return u
+	}
+	return p.a.master
+}
+
+// turnActors are the combatants whose turn it is, by label.
+func (p *undoPlayer) turnActors() []*playv1.Combatant {
+	var out []*playv1.Combatant
+	for _, c := range p.combatants() {
+		if c.GetId() == p.e.GetCurrentCombatantId() || slices.Contains(p.e.GetTurnGroupIds(), c.GetId()) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// optionsOf is the turn options of the combatant as who plays it reads them; nil when the app
+// refuses them.
+func (p *undoPlayer) optionsOf(c *playv1.Combatant) *playv1.GetTurnOptionsResponse {
+	if o, ok := p.opts[c.GetId()]; ok {
+		return o
+	}
+	res, err := p.userOf(c).combat.GetTurnOptions(p.t.Context(), connect.NewRequest(&playv1.GetTurnOptionsRequest{
+		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
+	}))
+	var out *playv1.GetTurnOptionsResponse
+	if err == nil {
+		out = res.Msg
+	} else if code := connect.CodeOf(err); code == connect.CodeInternal || code == connect.CodeUnknown {
+		p.t.Errorf("%s seed %d step %d: GetTurnOptions(%s): %v", p.fight, p.seed, p.step, c.GetLabel(), err)
+	}
+	p.opts[c.GetId()] = out
+	return out
+}
+
+func (p *undoPlayer) chance(x float64) bool { return p.rng.Float64() < x }
+
+// sample draws up to n different items of list, in a random order.
+func sample[T any](p *undoPlayer, list []T, n int) []T {
+	out := slices.Clone(list)
+	p.rng.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	return out[:max(0, min(n, len(out)))]
+}
+
+func one[T any](p *undoPlayer, list []T) (out T) {
+	if len(list) > 0 {
+		out = list[p.rng.IntN(len(list))]
+	}
+	return out
+}
+
+// reachableTargets are the targets of list in reach, by label.
+func reachableTargets(list []*playv1.TargetInReach) []*playv1.TargetInReach {
+	var out []*playv1.TargetInReach
+	for _, t := range list {
+		if !t.GetTooFar() && !t.GetUntargetable() {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, func(a, b *playv1.TargetInReach) int { return strings.Compare(a.GetLabel(), b.GetLabel()) })
+	return out
+}
+
+func (p *undoPlayer) pick(source, name string, do func() error) undoPick {
+	return undoPick{source: source, name: name, do: do}
+}
+
+// Attacks.
+
+func (p *undoPlayer) attackPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		o := p.optionsOf(c)
+		for _, att := range o.GetOptions().GetAttacks() {
+			if !att.GetEnabled() {
+				continue
+			}
+			for _, tg := range reachableTargets(attackTargetsOf(o, att.GetAttack().GetKey())) {
+				out = append(out, p.attackPick(c, att, tg, o.GetExtraAction().GetAvailable()))
+			}
+		}
+	}
+	return out
+}
+
+func attackTargetsOf(o *playv1.GetTurnOptionsResponse, key string) []*playv1.TargetInReach {
+	for _, a := range o.GetAttackTargets() {
+		if a.GetAttackKey() == key {
+			return a.GetTargets()
+		}
+	}
+	return nil
+}
+
+func (p *undoPlayer) attackPick(c *playv1.Combatant, att *rulesv1.AttackOption, tg *playv1.TargetInReach, extra bool) undoPick {
+	key := att.GetAttack().GetKey()
+	req := &playv1.RollAttackRequest{
+		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), AttackerId: c.GetId(), AttackKey: key, TargetId: tg.GetCombatantId(),
+		Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true}, UseExtraAction: extra && p.chance(0.3),
+	}
+	name := fmt.Sprintf("RollAttack %s %s > %s", c.GetLabel(), key, tg.GetLabel())
+	var powers []string
+	for _, pw := range att.GetPowerAttacks() {
+		if !pw.GetDisabled() {
+			powers = append(powers, pw.GetKey())
+		}
+	}
+	if len(powers) > 0 && p.chance(0.3) {
+		req.PowerAttackKey = one(p, powers)
+		name += " power " + req.PowerAttackKey
+	}
+	if req.UseExtraAction {
+		name += " extra action"
+	}
+	return p.attackCall("attack", name, p.userOf(c), req)
+}
+
+func (p *undoPlayer) attackCall(source, name string, u *user, req *playv1.RollAttackRequest) undoPick {
+	return p.pick(source, name, func() error {
+		r := proto.Clone(req).(*playv1.RollAttackRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.combat.RollAttack, r)
+	})
+}
+
+// Spells.
+
+func (p *undoPlayer) spellPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		o := p.optionsOf(c)
+		for _, sp := range o.GetOptions().GetSpells() {
+			if sp.GetEnabled() {
+				out = append(out, p.spellPick(c, o, sp))
+			}
+		}
+	}
+	return out
+}
+
+func undoSpellTargets(o *playv1.GetTurnOptionsResponse, key string) *playv1.SpellTargets {
+	for _, s := range o.GetSpellTargets() {
+		if s.GetSpellKey() == key {
+			return s
+		}
+	}
+	return nil
+}
+
+func (p *undoPlayer) spellPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, sp *rulesv1.SpellOption) undoPick {
+	key := sp.GetSpell().GetKey()
+	req := &playv1.CastSpellRequest{
+		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CasterId: c.GetId(), SpellKey: key,
+		Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true}, MaterialConfirmed: true,
+	}
+	level := p.spellSlot(req, sp)
+	tg := undoSpellTargets(o, key)
+	p.spellAim(req, tg, int(level-sp.GetSpell().GetLevel()), level)
+	p.spellChoices(req, c, sp, tg)
+	p.spellSummon(req, level)
+	name := fmt.Sprintf("CastSpell %s %s %s", c.GetLabel(), key, p.describeCast(req))
+	u := p.userOf(c)
+	return p.pick("spell", name, func() error {
+		r := proto.Clone(req).(*playv1.CastSpellRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.combat.CastSpell, r)
+	})
+}
+
+// spellSlot puts a free slot in the request and returns the level of the casting.
+func (p *undoPlayer) spellSlot(req *playv1.CastSpellRequest, sp *rulesv1.SpellOption) int32 {
+	var free []*rulesv1.SlotChoice
+	for _, s := range sp.GetSlots() {
+		if s.GetFree() > 0 {
+			free = append(free, s)
+		}
+	}
+	if g := sp.GetGrant(); g != nil && (len(free) == 0 || p.chance(0.5)) {
+		req.GrantedBy = g.GetSourceKey()
+		return max(g.GetCastLevel(), sp.GetSpell().GetLevel())
+	}
+	if len(free) == 0 {
+		return sp.GetSpell().GetLevel()
+	}
+	s := one(p, free)
+	req.Slot = &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
+	return s.GetLevel()
+}
+
+// spellAim fills the targets, the area, the destination and the wall of a casting.
+func (p *undoPlayer) spellAim(req *playv1.CastSpellRequest, tg *playv1.SpellTargets, above int, level int32) {
+	switch tg.GetPlacement() {
+	case playv1.AreaPlacement_AREA_PLACEMENT_POINT:
+		if t := one(p, p.standing()); t != nil {
+			req.Area = &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: t.GetCol(), Row: t.GetRow()}}
+		}
+	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
+		req.Area = &playv1.CastSpellRequest_Direction{Direction: p.direction()}
+	case playv1.AreaPlacement_AREA_PLACEMENT_CASTER:
+	default:
+		p.spellTargets(req, tg, above, level)
+	}
+	if tg.GetTeleportRangeFt() > 0 {
+		col, row := p.square()
+		req.Destination = &playv1.SpellOrigin{Col: col, Row: row}
+	}
+	if strings.Contains(req.GetSpellKey(), "wall-of") {
+		req.Wall = &playv1.SpellWall{Ring: p.chance(0.3), Direction: p.direction(), LengthFt: int32(10 * (1 + p.rng.IntN(3)))} //nolint:gosec // 10 to 30
+	}
+}
+
+// standing are the combatants on the map that are not defeated, by label.
+func (p *undoPlayer) standing() []*playv1.Combatant {
+	var out []*playv1.Combatant
+	for _, c := range p.combatants() {
+		if !c.GetDefeated() {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) square() (int32, int32) {
+	cols, rows := max(int(p.e.GetGridColumns()), 8), max(int(p.e.GetGridRows()), 8)
+	return int32(p.rng.IntN(cols)), int32(p.rng.IntN(rows)) //nolint:gosec // a small map
+}
+
+func (p *undoPlayer) direction() *playv1.SpellDirection {
+	dirs := [][2]int32{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}}
+	d := one(p, dirs)
+	return &playv1.SpellDirection{Dx: d[0], Dy: d[1]}
+}
+
+func (p *undoPlayer) spellTargets(req *playv1.CastSpellRequest, tg *playv1.SpellTargets, above int, level int32) {
+	list := reachableTargets(tg.GetTargets())
+	if len(list) == 0 {
+		return
+	}
+	darts := int32(0)
+	for _, d := range tg.GetDarts() {
+		if d.GetSlotLevel() == level {
+			darts = d.GetDarts()
+		}
+	}
+	if darts > 0 {
+		p.spreadDarts(req, list, int(darts))
+		return
+	}
+	most := max(1, int(tg.GetMaxTargets())+above*int(tg.GetTargetsPerLevel()))
+	if tg.GetExtraTargetPerLevel() {
+		most += above
+	}
+	for _, t := range sample(p, list, 1+p.rng.IntN(most)) {
+		req.Targets = append(req.Targets, &playv1.SpellTarget{CombatantId: t.GetCombatantId()})
+	}
+}
+
+// spreadDarts gives the darts one by one to targets drawn with repetition.
+func (p *undoPlayer) spreadDarts(req *playv1.CastSpellRequest, list []*playv1.TargetInReach, darts int) {
+	counts := make([]int32, len(list))
+	for range darts {
+		counts[p.rng.IntN(len(list))]++
+	}
+	for i, n := range counts {
+		if n > 0 {
+			req.Targets = append(req.Targets, &playv1.SpellTarget{CombatantId: list[i].GetCombatantId(), Darts: n})
+		}
+	}
+}
+
+// spellChoices fills the damage type, the ability, the table's options and the metamagic.
+func (p *undoPlayer) spellChoices(req *playv1.CastSpellRequest, c *playv1.Combatant, sp *rulesv1.SpellOption, tg *playv1.SpellTargets) {
+	key := req.GetSpellKey()
+	if strings.Contains(key, "chromatic-orb") || strings.Contains(key, "dragons-breath") || strings.Contains(key, "protection-from-energy") {
+		req.DamageTypeKey = one(p, []string{"damage-type:acid", "damage-type:cold", "damage-type:fire", "damage-type:lightning"})
+	}
+	if strings.Contains(key, "enhance-ability") || strings.Contains(key, "hex") {
+		req.AbilityKey = one(p, []string{"ability:str", "ability:dex", "ability:wis"})
+	}
+	for _, o := range sp.GetTableOptions() {
+		if o.GetAllowed() && p.chance(0.3) {
+			req.SpellOptions = append(req.SpellOptions, &playv1.SpellOptionChoice{Key: o.GetKey(), DamageTypeKey: one(p, o.GetDamageTypeKeys())})
+		}
+	}
+	if req.GetSpellKey() != "" && sp.GetAlsoSteed() {
+		req.AlsoSteed = p.chance(0.5)
+	}
+	p.spellMetamagic(req, c, sp, tg)
+}
+
+func (p *undoPlayer) spellMetamagic(req *playv1.CastSpellRequest, c *playv1.Combatant, sp *rulesv1.SpellOption, tg *playv1.SpellTargets) {
+	var allowed []*rulesv1.MetamagicOption
+	for _, m := range sp.GetMetamagicOptions() {
+		if m.GetAllowed() {
+			allowed = append(allowed, m)
+		}
+	}
+	if len(allowed) == 0 || !p.chance(0.35) {
+		return
+	}
+	choice := &playv1.MetamagicChoice{Key: one(p, allowed).GetKey()}
+	var others []string
+	for _, t := range reachableTargets(tg.GetTargets()) {
+		if t.GetCombatantId() != c.GetId() {
+			others = append(others, t.GetCombatantId())
+		}
+	}
+	switch {
+	case strings.Contains(choice.GetKey(), "twinned"):
+		choice.TargetIds = sample(p, others, 1)
+	case strings.Contains(choice.GetKey(), "careful"):
+		choice.CarefulIds = sample(p, others, 2)
+	case strings.Contains(choice.GetKey(), "heightened"):
+		choice.HeightenedId = one(p, others)
+	}
+	req.Metamagic = []*playv1.MetamagicChoice{choice}
+}
+
+// spellSummon picks what a summoning spell brings.
+func (p *undoPlayer) spellSummon(req *playv1.CastSpellRequest, level int32) {
+	choices, err := p.a.h.content.SummonOptions(req.GetSpellKey(), int(level), rules.Build{})
+	if err != nil || len(choices.Options) == 0 {
+		return
+	}
+	i := p.rng.IntN(len(choices.Options))
+	o := choices.Options[i]
+	forms := []string{"monster:wolf"}
+	if len(o.Forms) > 0 {
+		forms = nil
+		for _, f := range o.Forms {
+			forms = append(forms, f.Key)
+		}
+	}
+	summon := &playv1.SummonChoice{Option: int32(i)} //nolint:gosec // a few options
+	for range o.Count {
+		summon.CreatureKeys = append(summon.CreatureKeys, one(p, forms))
+	}
+	summon.CreatureType = one(p, o.TypeChoices)
+	req.Summon = summon
+}
+
+// describeCast is the casting without its IDs.
+func (p *undoPlayer) describeCast(req *playv1.CastSpellRequest) string {
+	var parts []string
+	if s := req.GetSlot(); s != nil {
+		parts = append(parts, fmt.Sprintf("slot %d pact %v %s", s.GetLevel(), s.GetPact(), s.GetResource()))
+	}
+	for _, t := range req.GetTargets() {
+		parts = append(parts, fmt.Sprintf("> %s x%d", p.label(t.GetCombatantId()), t.GetDarts()))
+	}
+	if o := req.GetOrigin(); o != nil {
+		parts = append(parts, fmt.Sprintf("at %d,%d", o.GetCol(), o.GetRow()))
+	}
+	if d := req.GetDirection(); d != nil {
+		parts = append(parts, fmt.Sprintf("towards %d,%d", d.GetDx(), d.GetDy()))
+	}
+	if d := req.GetDestination(); d != nil {
+		parts = append(parts, fmt.Sprintf("to %d,%d", d.GetCol(), d.GetRow()))
+	}
+	for _, m := range req.GetMetamagic() {
+		parts = append(parts, m.GetKey())
+	}
+	for _, o := range req.GetSpellOptions() {
+		parts = append(parts, o.GetKey())
+	}
+	parts = append(parts, req.GetDamageTypeKey(), req.GetAbilityKey(), strings.Join(req.GetSummon().GetCreatureKeys(), "+"), req.GetGrantedBy())
+	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), " ")
+}
+
+// Standard and feature actions.
+
+func (p *undoPlayer) actionPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		o := p.optionsOf(c)
+		all := slices.Concat(o.GetOptions().GetStandardActions(), o.GetOptions().GetFeatureActions())
+		for _, a := range all {
+			if a.GetEnabled() {
+				out = append(out, p.actionPicksOf(c, o, a)...)
+			}
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) actionPicksOf(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, a *rulesv1.ActionOption) []undoPick {
+	key := a.GetAction().GetKey()
+	switch {
+	case a.GetViaReadyAction():
+		return p.readyPicks(c, o, key)
+	case a.GetViaUseFeature():
+		return []undoPick{p.featurePick(c, o, a)}
+	case strings.Contains(key, "lay-on-hands"):
+		return []undoPick{p.layOnHandsPick(c, o, key)}
+	case strings.Contains(key, "bardic-inspiration"):
+		return []undoPick{p.inspirationPick(c, o, key)}
+	case key == actionHide:
+		return nil
+	}
+	return []undoPick{p.takeActionPick(c, a)}
+}
+
+// alliesOf are the combatants on the side of c, itself included.
+func (p *undoPlayer) alliesOf(c *playv1.Combatant) []*playv1.Combatant {
+	var out []*playv1.Combatant
+	for _, o := range p.combatants() {
+		if (o.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) == (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) takeActionPick(c *playv1.Combatant, a *rulesv1.ActionOption) undoPick {
+	act := a.GetAction()
+	req := &playv1.TakeActionRequest{
+		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), ActionKey: act.GetKey(),
+		Roll: &playv1.TakeActionRequest_RollInApp{RollInApp: true}, Frenzy: a.GetOffersFrenzy() && p.chance(0.5), EndState: act.GetStateActive(),
+	}
+	name := fmt.Sprintf("TakeAction %s %s", c.GetLabel(), act.GetKey())
+	if act.GetCostMax() > 1 {
+		req.Spend = int32(1 + p.rng.IntN(int(act.GetCostMax()))) //nolint:gosec // a few uses
+		name += fmt.Sprintf(" spend %d", req.Spend)
+	}
+	allies := p.alliesOf(c)
+	if act.GetHealPerPoint() != nil || act.GetTempHpPerPoint() > 0 {
+		t := one(p, allies)
+		req.HealTargetCombatantId = t.GetId()
+		name += " heal " + t.GetLabel()
+	}
+	if strings.Contains(act.GetKey(), "preserve-life") {
+		for _, t := range sample(p, allies, p.rng.IntN(3)) {
+			hp := int32(1 + p.rng.IntN(8)) //nolint:gosec // 1 to 8
+			req.PreserveLife = append(req.PreserveLife, &playv1.PreserveLifeHeal{CombatantId: t.GetId(), HitPoints: hp})
+			name += fmt.Sprintf(" preserve %s %d", t.GetLabel(), hp)
+		}
+	}
+	if o := p.opts[c.GetId()]; o.GetExtraAction().GetAvailable() && p.chance(0.3) {
+		req.UseExtraAction = true
+		name += " extra action"
+	}
+	if req.Frenzy {
+		name += " frenzy"
+	}
+	u := p.userOf(c)
+	return p.pick("action", name, func() error {
+		r := proto.Clone(req).(*playv1.TakeActionRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.combat.TakeAction, r)
+	})
+}
+
+// resourceTargets are the targets the app lists for an action, those it gives no reason to
+// refuse; else the allies.
+func (p *undoPlayer) resourceTargets(c *playv1.Combatant, lists []*playv1.ResourceTargets, key string) []string {
+	var out []string
+	for _, l := range lists {
+		if l.GetActionKey() != key {
+			continue
+		}
+		for _, t := range l.GetTargets() {
+			if t.GetDisabledReasonPt() == "" {
+				out = append(out, t.GetTarget().GetCombatantId())
+			}
+		}
+	}
+	if len(out) == 0 {
+		for _, a := range p.alliesOf(c) {
+			out = append(out, a.GetId())
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int { return strings.Compare(p.label(a), p.label(b)) })
+	return out
+}
+
+func (p *undoPlayer) featurePick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, a *rulesv1.ActionOption) undoPick {
+	key := a.GetAction().GetKey()
+	req := &playv1.UseFeatureRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), ActionKey: key}
+	name := fmt.Sprintf("UseFeature %s %s", c.GetLabel(), key)
+	if a.GetTargetMax() > 0 {
+		n := int(a.GetTargetMin()) + p.rng.IntN(int(a.GetTargetMax()-a.GetTargetMin())+1)
+		req.TargetIds = sample(p, p.resourceTargets(c, o.GetFeatureTargets(), key), max(n, 1))
+		for _, id := range req.TargetIds {
+			name += " > " + p.label(id)
+		}
+	}
+	if len(a.GetChoices()) > 0 {
+		req.Choice = one(p, a.GetChoices()).GetKey()
+		name += " " + req.Choice
+	}
+	u := p.userOf(c)
+	return p.pick("action", name, func() error {
+		r := proto.Clone(req).(*playv1.UseFeatureRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.feature.UseFeature, r)
+	})
+}
+
+func (p *undoPlayer) layOnHandsPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, key string) undoPick {
+	target := one(p, p.resourceTargets(c, o.GetResourceTargets(), key))
+	amount := int32(1 + p.rng.IntN(8)) //nolint:gosec // 1 to 8
+	cure := p.chance(0.2)
+	u := p.userOf(c)
+	campaign, enc, actor := p.a.campaignID, p.e.GetId(), c.GetId()
+	name := fmt.Sprintf("UseLayOnHands %s > %s %d cure %v", c.GetLabel(), p.label(target), amount, cure)
+	return p.pick("action", name, func() error {
+		r := &playv1.UseLayOnHandsRequest{CampaignId: campaign, EncounterId: enc, ActorId: actor, TargetId: target, IdempotencyKey: newKey()}
+		r.Effect = &playv1.UseLayOnHandsRequest_Amount{Amount: amount}
+		if cure {
+			r.Effect = &playv1.UseLayOnHandsRequest_Cure{Cure: playv1.LayOnHandsCure_LAY_ON_HANDS_CURE_POISON}
+		}
+		return undoCall(p, u.resource.UseLayOnHands, r)
+	})
+}
+
+func (p *undoPlayer) inspirationPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, key string) undoPick {
+	target := one(p, p.resourceTargets(c, o.GetResourceTargets(), key))
+	u := p.userOf(c)
+	campaign, enc, actor := p.a.campaignID, p.e.GetId(), c.GetId()
+	name := fmt.Sprintf("GiveBardicInspiration %s > %s", c.GetLabel(), p.label(target))
+	return p.pick("action", name, func() error {
+		return undoCall(p, u.resource.GiveBardicInspiration, &playv1.GiveBardicInspirationRequest{
+			CampaignId: campaign, EncounterId: enc, ActorId: actor, TargetId: target, IdempotencyKey: newKey(),
+		})
+	})
+}
+
+// readyPicks readies an attack, a spell and a move.
+func (p *undoPlayer) readyPicks(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, key string) []undoPick {
+	base := &playv1.ReadyActionRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), TriggerText: "quando ele chegar perto"}
+	var out []undoPick
+	add := func(kind playv1.ReadiedKind, what string, edit func(*playv1.ReadyActionRequest)) {
+		req := proto.Clone(base).(*playv1.ReadyActionRequest)
+		req.Kind = kind
+		edit(req)
+		u := p.userOf(c)
+		out = append(out, p.pick("action", fmt.Sprintf("ReadyAction %s %s %s %s", c.GetLabel(), key, what, p.label(req.GetTargetCombatantId())), func() error {
+			r := proto.Clone(req).(*playv1.ReadyActionRequest)
+			r.IdempotencyKey = newKey()
+			return undoCall(p, u.ready.ReadyAction, r)
+		}))
+	}
+	foe := one(p, p.foesOf(c))
+	if att := one(p, o.GetOptions().GetAttacks()); att != nil {
+		add(playv1.ReadiedKind_READIED_KIND_ATTACK, att.GetAttack().GetKey(), func(r *playv1.ReadyActionRequest) {
+			r.ActionKey, r.TargetCombatantId = att.GetAttack().GetKey(), foe.GetId()
+		})
+	}
+	if sp := one(p, o.GetOptions().GetSpells()); sp != nil {
+		add(playv1.ReadiedKind_READIED_KIND_SPELL, sp.GetSpell().GetKey(), func(r *playv1.ReadyActionRequest) {
+			r.SpellKey, r.SlotLevel, r.TargetCombatantId = sp.GetSpell().GetKey(), sp.GetSpell().GetLevel(), foe.GetId()
+		})
+	}
+	add(playv1.ReadiedKind_READIED_KIND_MOVE, "move", func(*playv1.ReadyActionRequest) {})
+	return out
+}
+
+// foesOf are the standing combatants of the other side.
+func (p *undoPlayer) foesOf(c *playv1.Combatant) []*playv1.Combatant {
+	var out []*playv1.Combatant
+	for _, o := range p.standing() {
+		if (o.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) != (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// Movement.
+
+func (p *undoPlayer) movePicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.turnActors() {
+		if p.theatre {
+			out = append(out, p.spendMovementPicks(c)...)
+		} else {
+			out = append(out, p.walkPicks(c)...)
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) spendMovementPicks(c *playv1.Combatant) []undoPick {
+	left := int(c.GetMovementLeftFt()) / 5
+	if left < 1 {
+		return nil
+	}
+	ft := int32(5 * (1 + p.rng.IntN(left))) //nolint:gosec // at most the speed
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	return []undoPick{p.pick("move", fmt.Sprintf("SpendMovement %s %d", c.GetLabel(), ft), func() error {
+		return undoCall(p, u.combat.SpendMovement, &playv1.SpendMovementRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, DistanceFt: ft, IdempotencyKey: newKey()})
+	})}
+}
+
+func (p *undoPlayer) walkPicks(c *playv1.Combatant) []undoPick {
+	res, err := p.userOf(c).combat.GetMoveOptions(p.t.Context(), connect.NewRequest(&playv1.GetMoveOptionsRequest{
+		CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
+	}))
+	if err != nil {
+		return nil
+	}
+	squares := slices.Clone(res.Msg.GetReachable())
+	slices.SortFunc(squares, func(a, b *playv1.ReachableSquare) int {
+		return int(a.GetRow()*100+a.GetCol()) - int(b.GetRow()*100+b.GetCol())
+	})
+	var out []undoPick
+	for _, s := range sample(p, squares, 4) {
+		req := &playv1.MoveCombatantRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), Col: s.GetCol(), Row: s.GetRow()}
+		if p.chance(0.15) {
+			req.Jump = one(p, []playv1.JumpKind{playv1.JumpKind_JUMP_KIND_LONG, playv1.JumpKind_JUMP_KIND_HIGH})
+			if req.Jump == playv1.JumpKind_JUMP_KIND_HIGH {
+				req.JumpHeightDft = 30
+			}
+		}
+		out = append(out, p.moveCall("move", fmt.Sprintf("MoveCombatant %s %d,%d %s", c.GetLabel(), s.GetCol(), s.GetRow(), req.GetJump()), p.userOf(c), req))
+	}
+	return out
+}
+
+func (p *undoPlayer) moveCall(source, name string, u *user, req *playv1.MoveCombatantRequest) undoPick {
+	return p.pick(source, name, func() error {
+		r := proto.Clone(req).(*playv1.MoveCombatantRequest)
+		r.IdempotencyKey = newKey()
+		return undoCall(p, u.combat.MoveCombatant, r)
+	})
+}
+
+// Pending damage.
+
+// pendingDamages are the damages that wait for a roll, an apply or a discard, as the master
+// reads them in the options of every combatant.
+func (p *undoPlayer) pendingDamages() []*playv1.PendingDamage {
+	var out []*playv1.PendingDamage
+	seen := map[string]bool{}
+	for _, c := range p.combatants() {
+		res, err := p.a.master.combat.GetTurnOptions(p.t.Context(), connect.NewRequest(&playv1.GetTurnOptionsRequest{
+			CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(),
+		}))
+		if err != nil {
+			continue
+		}
+		for _, d := range res.Msg.GetPendingDamages() {
+			open := d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL ||
+				d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
+			if open && !seen[d.GetId()] {
+				seen[d.GetId()] = true
+				out = append(out, d)
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *playv1.PendingDamage) int {
+		return strings.Compare(p.damageName(a), p.damageName(b))
+	})
+	return out
+}
+
+func (p *undoPlayer) damageName(d *playv1.PendingDamage) string {
+	return fmt.Sprintf("%s>%s %s %s %d", p.label(d.GetAttackerId()), p.label(d.GetTargetId()), d.GetAttackKey(), d.GetStatus(), d.GetAmount())
+}
+
+func (p *undoPlayer) damagePicks() []undoPick {
+	var out []undoPick
+	for _, d := range p.pendingDamages() {
+		name := p.damageName(d)
+		campaign, enc, id := p.a.campaignID, p.e.GetId(), d.GetId()
+		if d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
+			u := p.userOf(p.byID(d.GetAttackerId()))
+			out = append(out, p.pick("damage", "RollDamage "+name, func() error {
+				return undoCall(p, u.combat.RollDamage, &playv1.RollDamageRequest{
+					CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
+				})
+			}))
+		} else {
+			out = append(out, p.applyPick(name, id))
+		}
+		out = append(out, p.pick("damage", "DiscardPendingDamage "+name, func() error {
+			return undoCall(p, p.a.master.combat.DiscardPendingDamage, &playv1.DiscardPendingDamageRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
+		}))
+	}
+	return out
+}
+
+// applyPick applies a rolled damage, sometimes with another amount.
+func (p *undoPlayer) applyPick(name, id string) undoPick {
+	var amount *int32
+	if p.chance(0.15) {
+		n := int32(p.rng.IntN(12)) //nolint:gosec // 0 to 11
+		amount, name = &n, fmt.Sprintf("%s as %d", name, n)
+	}
+	campaign, enc := p.a.campaignID, p.e.GetId()
+	return p.pick("damage", "ApplyPendingDamage "+name, func() error {
+		return undoCall(p, p.a.master.combat.ApplyPendingDamage, &playv1.ApplyPendingDamageRequest{
+			CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey(), Amount: amount,
+		})
+	})
+}
+
+// End of turn.
+
+func (p *undoPlayer) endTurnPick(discard bool) undoPick {
+	campaign, enc, cur := p.a.campaignID, p.e.GetId(), p.e.GetCurrentCombatantId()
+	c := p.byID(cur)
+	u := p.a.master
+	if c != nil && !discard {
+		u = p.userOf(c)
+	}
+	return p.pick("end turn", fmt.Sprintf("EndTurn %s discard %v", p.label(cur), discard), func() error {
+		return undoCall(p, u.combat.EndTurn, &playv1.EndTurnRequest{
+			CampaignId: campaign, EncounterId: enc, IdempotencyKey: newKey(), ExpectedCombatantId: cur, DiscardPendingDamage: discard,
+		})
+	})
+}
+
+// Reaction windows.
+
+func (p *undoPlayer) windowPicks() []undoPick {
+	var out []undoPick
+	open := 0
+	for _, w := range p.e.GetReactionWindows() {
+		if w.GetStatus() != playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN {
+			continue
+		}
+		open++
+		u := p.a.master
+		if w.GetReactorIsPlayer() {
+			u = p.userOf(p.byID(w.GetReactorId()))
+		}
+		name := fmt.Sprintf("%s of %s", w.GetKind(), p.label(w.GetReactorId()))
+		switch {
+		case w.GetConcentrationSave() != nil:
+			out = append(out, p.concentrationPicks(u, name, w)...)
+		case w.GetEffectSave() != nil:
+			out = append(out, p.effectSavePicks(u, name, w)...)
+		case w.GetContest() == nil:
+			out = append(out, p.reactionPicks(u, name, w)...)
+		}
+	}
+	if open > 0 {
+		out = append(out, p.damageReactionPicks()...)
+	}
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
+	face := int32(1 + p.rng.IntN(20)) //nolint:gosec // a d20
+	pick := func(how string, edit func(*playv1.ResolveConcentrationSaveRequest)) undoPick {
+		return p.pick("window", "ResolveConcentrationSave "+name+" "+how, func() error {
+			r := &playv1.ResolveConcentrationSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
+			edit(r)
+			return undoCall(p, u.combat.ResolveConcentrationSave, r)
+		})
+	}
+	return []undoPick{
+		pick("in app", func(r *playv1.ResolveConcentrationSaveRequest) {
+			r.Roll = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}
+		}),
+		pick(fmt.Sprintf("d20 %d", face), func(r *playv1.ResolveConcentrationSaveRequest) {
+			r.Roll = &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: face}
+		}),
+		pick("keep", func(r *playv1.ResolveConcentrationSaveRequest) {
+			r.Roll = &playv1.ResolveConcentrationSaveRequest_Keep{Keep: true}
+		}),
+	}
+}
+
+func (p *undoPlayer) effectSavePicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
+	pick := func(how string, edit func(*playv1.RollEffectSaveRequest)) undoPick {
+		return p.pick("window", "RollEffectSave "+name+" "+how, func() error {
+			r := &playv1.RollEffectSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
+			edit(r)
+			return undoCall(p, u.lasting.RollEffectSave, r)
+		})
+	}
+	return []undoPick{
+		pick("in app", func(r *playv1.RollEffectSaveRequest) {
+			r.Roll = &playv1.RollEffectSaveRequest_RollInApp{RollInApp: true}
+		}),
+		pick("skip", func(r *playv1.RollEffectSaveRequest) { r.Roll = &playv1.RollEffectSaveRequest_Skip{Skip: true} }),
+	}
+}
+
+func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
+	var slot *playv1.SpellSlot
+	if s := one(p, w.GetShield().GetSlots()); s != nil {
+		slot = &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
+	} else if p.chance(0.5) {
+		slot = &playv1.SpellSlot{Level: int32(1 + p.rng.IntN(3))} //nolint:gosec // 1 to 3
+	}
+	pick := func(answer playv1.ReactionChoice, s *playv1.SpellSlot) undoPick {
+		return p.pick("window", fmt.Sprintf("AnswerReaction %s %s slot %d", name, answer, s.GetLevel()), func() error {
+			return undoCall(p, u.combat.AnswerReaction, &playv1.AnswerReactionRequest{
+				CampaignId: campaign, EncounterId: enc, WindowId: id, Answer: answer, Slot: s, IdempotencyKey: newKey(),
+				Roll: &playv1.AnswerReactionRequest_RollInApp{RollInApp: true},
+			})
+		})
+	}
+	return []undoPick{
+		pick(playv1.ReactionChoice_REACTION_CHOICE_USE, slot),
+		pick(playv1.ReactionChoice_REACTION_CHOICE_USE, nil),
+		pick(playv1.ReactionChoice_REACTION_CHOICE_PASS, nil),
+	}
+}
+
+// damageReactionPicks answer the reactions of the target of a pending damage.
+func (p *undoPlayer) damageReactionPicks() []undoPick {
+	var out []undoPick
+	for _, d := range p.pendingDamages() {
+		u := p.userOf(p.byID(d.GetTargetId()))
+		campaign, enc, id, name := p.a.campaignID, p.e.GetId(), d.GetId(), p.damageName(d)
+		out = append(out,
+			p.pick("window", "UseReaction "+name, func() error {
+				return undoCall(p, u.combat.UseReaction, &playv1.UseReactionRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
+			}),
+			p.pick("window", "DeclineReaction "+name, func() error {
+				return undoCall(p, u.combat.DeclineReaction, &playv1.DeclineReactionRequest{CampaignId: campaign, EncounterId: enc, PendingDamageId: id, IdempotencyKey: newKey()})
+			}))
+	}
+	return out
+}
+
+// Opportunity offers.
+
+func (p *undoPlayer) offerPicks() []undoPick {
+	var out []undoPick
+	for _, o := range p.e.GetOpportunityOffers() {
+		u := p.userOf(p.byID(o.GetReactorId()))
+		campaign, enc, id := p.a.campaignID, p.e.GetId(), o.GetId()
+		name := p.label(o.GetReactorId()) + " on " + p.label(o.GetMoverId())
+		for _, att := range o.GetAttacks() {
+			req := &playv1.RollAttackRequest{
+				CampaignId: campaign, EncounterId: enc, AttackerId: o.GetReactorId(), AttackKey: att.GetKey(), TargetId: o.GetMoverId(),
+				Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true}, AsReaction: true, OpportunityOfferId: id,
+			}
+			out = append(out, p.attackCall("offer", "RollAttack opportunity "+name+" "+att.GetKey(), u, req))
+		}
+		out = append(out,
+			p.pick("offer", "DeclineOpportunity "+name, func() error {
+				return undoCall(p, u.combat.DeclineOpportunity, &playv1.DeclineOpportunityRequest{CampaignId: campaign, EncounterId: enc, OpportunityOfferId: id, IdempotencyKey: newKey()})
+			}),
+			p.pick("offer", "SkipOpportunity "+name, func() error {
+				return undoCall(p, p.a.master.combat.SkipOpportunity, &playv1.SkipOpportunityRequest{CampaignId: campaign, EncounterId: enc, OpportunityOfferId: id, IdempotencyKey: newKey()})
+			}))
+	}
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+// What a combatant or the master owes: death saves, hit riders, rage, mount saves, hidden reveals,
+// held rolls and readied actions.
+
+func (p *undoPlayer) saveAndRevealPicks() []undoPick {
+	return slices.Concat(p.deathSavePicks(), p.riderPicks(), p.ragePicks(), p.mountSavePicks(), p.revealPicks(), p.heldRollPicks(), p.readiedPicks())
+}
+
+func (p *undoPlayer) deathSavePicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.combatants() {
+		if !c.GetDeathSaveDue() {
+			continue
+		}
+		u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+		out = append(out, p.pick("death save", "RollDeathSave "+c.GetLabel(), func() error {
+			return undoCall(p, u.combat.RollDeathSave, &playv1.RollDeathSaveRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey(), Roll: &playv1.RollDeathSaveRequest_RollInApp{RollInApp: true},
+			})
+		}))
+	}
+	return out
+}
+
+func (p *undoPlayer) riderPicks() []undoPick {
+	var out []undoPick
+	choices := []playv1.HitRiderChoice{
+		playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH, playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS,
+		playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY,
+	}
+	for _, r := range p.e.GetHitRiders() {
+		u, campaign, enc, id := p.userOf(p.byID(r.GetAttackerId())), p.a.campaignID, p.e.GetId(), r.GetId()
+		for _, ch := range choices {
+			out = append(out, p.pick("hit rider", fmt.Sprintf("UseHitRider %s > %s %s %s", p.label(r.GetAttackerId()), p.label(r.GetTargetId()), r.GetKind(), ch), func() error {
+				return undoCall(p, u.combat.UseHitRider, &playv1.UseHitRiderRequest{CampaignId: campaign, EncounterId: enc, RiderId: id, Choice: ch, IdempotencyKey: newKey()})
+			}))
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) ragePicks() []undoPick {
+	c := p.byID(p.e.GetRagePendingCombatantId())
+	if c == nil {
+		return nil
+	}
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	var out []undoPick
+	for _, end := range []bool{true, false} {
+		out = append(out, p.pick("rage", fmt.Sprintf("AnswerRageEnd %s end %v", c.GetLabel(), end), func() error {
+			return undoCall(p, u.combat.AnswerRageEnd, &playv1.AnswerRageEndRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, EndRage: end, IdempotencyKey: newKey()})
+		}))
+	}
+	return out
+}
+
+func (p *undoPlayer) mountSavePicks() []undoPick {
+	s := p.e.GetMountSave()
+	if s == nil {
+		return nil
+	}
+	u, campaign, enc, id := p.userOf(p.byID(s.GetRiderId())), p.a.campaignID, p.e.GetId(), s.GetRiderId()
+	return []undoPick{p.pick("mount save", "RollMountSave "+p.label(id), func() error {
+		return undoCall(p, u.combat.RollMountSave, &playv1.RollMountSaveRequest{
+			CampaignId: campaign, EncounterId: enc, RiderId: id, IdempotencyKey: newKey(), Roll: &playv1.RollMountSaveRequest_RollInApp{RollInApp: true},
+		})
+	})}
+}
+
+func (p *undoPlayer) revealPicks() []undoPick {
+	var out []undoPick
+	for i, q := range p.e.GetPendingHiddenReveals() {
+		campaign, enc, id := p.a.campaignID, p.e.GetId(), q.GetId()
+		for _, reveal := range []bool{true, false} {
+			out = append(out, p.pick("hidden reveal", fmt.Sprintf("ResolveHiddenReveal %d reveal %v", i, reveal), func() error {
+				return undoCall(p, p.a.master.combat.ResolveHiddenReveal, &playv1.ResolveHiddenRevealRequest{
+					CampaignId: campaign, EncounterId: enc, PendingRevealId: id, Reveal: reveal, IdempotencyKey: newKey(),
+				})
+			}))
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) heldRollPicks() []undoPick {
+	res, err := p.a.master.resource.ListHeldRolls(p.t.Context(), connect.NewRequest(&playv1.ListHeldRollsRequest{CampaignId: p.a.campaignID}))
+	if err != nil {
+		return nil
+	}
+	var out []undoPick
+	for _, h := range res.Msg.GetOffers() {
+		u := p.a.master
+		if owner := p.owners[h.GetCharacterId()]; owner != nil {
+			u = owner
+		}
+		for _, yes := range []bool{true, false} {
+			out = append(out, p.heldRollPick(u, h, yes))
+		}
+	}
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+func (p *undoPlayer) heldRollPick(u *user, h *playv1.HeldRollOffer, yes bool) undoPick {
+	campaign, id := p.a.campaignID, h.GetHoldId()
+	name := fmt.Sprintf("AnswerHeldRoll %s %s %v", h.GetRollerLabel(), h.GetKind(), yes)
+	return p.pick("held roll", name, func() error {
+		r := &playv1.AnswerHeldRollRequest{CampaignId: campaign, HoldId: id, IdempotencyKey: newKey()}
+		undoHeldAnswer(r, h, yes)
+		return undoCall(p, u.resource.AnswerHeldRoll, r)
+	})
+}
+
+// undoHeldAnswer answers the question of the held roll, yes or no.
+func undoHeldAnswer(r *playv1.AnswerHeldRollRequest, h *playv1.HeldRollOffer, yes bool) {
+	switch {
+	case h.GetLucky() != nil:
+		r.Answer = &playv1.AnswerHeldRollRequest_Lucky{Lucky: &playv1.LuckyAnswer{Reroll: yes, Roll: &playv1.LuckyAnswer_RollInApp{RollInApp: true}}}
+	case h.GetDie() != nil:
+		r.Answer = &playv1.AnswerHeldRollRequest_Die{Die: &playv1.DieAnswer{Use: yes, Roll: &playv1.DieAnswer_RollInApp{RollInApp: true}}}
+	case h.GetIndomitable() != nil:
+		r.Answer = &playv1.AnswerHeldRollRequest_Indomitable{Indomitable: &playv1.IndomitableAnswer{Reroll: yes, Roll: &playv1.IndomitableAnswer_RollInApp{RollInApp: true}}}
+	case h.GetStrokeOfLuck() != nil:
+		r.Answer = &playv1.AnswerHeldRollRequest_StrokeOfLuck{StrokeOfLuck: &playv1.StrokeOfLuckAnswer{Use: yes}}
+	case h.GetReroll() != nil:
+		r.Answer = &playv1.AnswerHeldRollRequest_Reroll{Reroll: &playv1.RerollAnswer{Reroll: yes}}
+	default:
+		r.Answer = &playv1.AnswerHeldRollRequest_CuttingWords{CuttingWords: &playv1.CuttingWordsAnswer{Cut: yes, Roll: &playv1.CuttingWordsAnswer_RollInApp{RollInApp: true}}}
+	}
+}
+
+func (p *undoPlayer) readiedPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.combatants() {
+		if c.GetReadied().GetStatus() != playv1.ReadiedStatus_READIED_STATUS_WAITING {
+			continue
+		}
+		u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetReadied().GetId()
+		out = append(out,
+			p.pick("readied", "FireReadied "+c.GetLabel(), func() error {
+				return undoCall(p, u.ready.FireReadied, &playv1.FireReadiedRequest{CampaignId: campaign, EncounterId: enc, ReadiedId: id, IdempotencyKey: newKey()})
+			}),
+			p.pick("readied", "CancelReadied "+c.GetLabel(), func() error {
+				return undoCall(p, u.ready.CancelReadied, &playv1.CancelReadiedRequest{CampaignId: campaign, EncounterId: enc, ReadiedId: id, IdempotencyKey: newKey()})
+			}))
+	}
+	return out
+}
+
+// The master, at any time.
+
+var undoConditions = []string{
+	"condition:blinded", "condition:charmed", "condition:deafened", "condition:frightened", "condition:grappled", "condition:incapacitated",
+	"condition:invisible", "condition:paralyzed", "condition:petrified", "condition:poisoned", "condition:prone", "condition:restrained",
+	"condition:stunned", "condition:unconscious",
+}
+
+func (p *undoPlayer) setHitPoints(c *playv1.Combatant, source string, hp int32) undoPick {
+	return p.adjust(c, source, fmt.Sprintf("hit points %d", hp), func(r *playv1.AdjustCombatantHitPointsRequest) {
+		r.Change = &playv1.AdjustCombatantHitPointsRequest_HitPoints{HitPoints: hp}
+	})
+}
+
+func (p *undoPlayer) adjust(c *playv1.Combatant, source, what string, edit func(*playv1.AdjustCombatantHitPointsRequest)) undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), c.GetId()
+	return p.pick(source, fmt.Sprintf("AdjustCombatantHitPoints %s %s", c.GetLabel(), what), func() error {
+		r := &playv1.AdjustCombatantHitPointsRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()}
+		edit(r)
+		return undoCall(p, p.a.master.combat.AdjustCombatantHitPoints, r)
+	})
+}
+
+func (p *undoPlayer) hitPointPicks() []undoPick {
+	c := one(p, p.combatants())
+	if c == nil {
+		return nil
+	}
+	damage, heal, temp := int32(1+p.rng.IntN(12)), int32(1+p.rng.IntN(10)), int32(1+p.rng.IntN(8)) //nolint:gosec // small numbers
+	return []undoPick{
+		p.adjust(c, "hit points", fmt.Sprintf("damage %d", damage), func(r *playv1.AdjustCombatantHitPointsRequest) {
+			r.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: damage}
+		}),
+		p.adjust(c, "hit points", fmt.Sprintf("heal %d", heal), func(r *playv1.AdjustCombatantHitPointsRequest) {
+			r.Change = &playv1.AdjustCombatantHitPointsRequest_Heal{Heal: heal}
+		}),
+		p.adjust(c, "hit points", fmt.Sprintf("temporary %d", temp), func(r *playv1.AdjustCombatantHitPointsRequest) { r.HitPointsTemporary = &temp }),
+	}
+}
+
+func (p *undoPlayer) conditionPicks() []undoPick {
+	c := one(p, p.combatants())
+	if c == nil {
+		return nil
+	}
+	cond := one(p, undoConditions)
+	keys := slices.DeleteFunc(slices.Clone(c.GetConditions()), func(k string) bool { return k == cond })
+	if len(keys) == len(c.GetConditions()) {
+		keys = append(keys, cond)
+	}
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), c.GetId()
+	return []undoPick{p.pick("conditions", fmt.Sprintf("SetCombatantConditions %s %v", c.GetLabel(), keys), func() error {
+		return undoCall(p, p.a.master.combat.SetCombatantConditions, &playv1.SetCombatantConditionsRequest{
+			CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey(), Conditions: &playv1.ConditionList{Keys: keys},
+		})
+	})}
+}
+
+func (p *undoPlayer) masterPicks() []undoPick {
+	return slices.Concat(p.concentrationEndPicks(), p.hiddenPicks(), p.favorPicks(), p.lastingPicks(), p.legendaryPicks())
+}
+
+func (p *undoPlayer) concentrationEndPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.combatants() {
+		if c.GetConcentrationSpell() == "" {
+			continue
+		}
+		u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+		out = append(out, p.pick("master", "EndConcentration "+c.GetLabel(), func() error {
+			return undoCall(p, u.combat.EndConcentration, &playv1.EndConcentrationRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()})
+		}))
+	}
+	return out
+}
+
+func (p *undoPlayer) hiddenPicks() []undoPick {
+	c := one(p, p.combatants())
+	if c == nil {
+		return nil
+	}
+	campaign, enc, id, hidden := p.a.campaignID, p.e.GetId(), c.GetId(), !c.GetHidden()
+	return []undoPick{p.pick("master", fmt.Sprintf("SetCombatantHidden %s %v", c.GetLabel(), hidden), func() error {
+		return undoCall(p, p.a.master.combat.SetCombatantHidden, &playv1.SetCombatantHiddenRequest{
+			CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey(), Hidden: hidden,
+		})
+	})}
+}
+
+// heroName is the name of a character of the party.
+func (p *undoPlayer) heroName(id string) string {
+	for _, h := range p.heroes {
+		if h.id == id {
+			return h.name
+		}
+	}
+	return ""
+}
+
+func (p *undoPlayer) favorPicks() []undoPick {
+	res, err := p.a.master.favor.GetFavor(p.t.Context(), connect.NewRequest(&playv1.GetFavorRequest{CampaignId: p.a.campaignID}))
+	if err != nil {
+		return nil
+	}
+	campaign := p.a.campaignID
+	var out []undoPick
+	add := func(name string, do func() error) { out = append(out, p.pick("favor", name, do)) }
+	if h := one(p, p.heroes); h != nil {
+		add("GrantFavor "+h.name, func() error {
+			return undoCall(p, p.a.master.favor.GrantFavor, &playv1.GrantFavorRequest{CampaignId: campaign, CharacterId: h.id, IdempotencyKey: newKey()})
+		})
+	}
+	for _, holder := range res.Msg.GetHolders() {
+		from, to := holder.GetCharacterId(), one(p, p.heroes).id
+		u := p.owners[from]
+		add(fmt.Sprintf("PassFavor %s > %s", p.heroName(from), p.heroName(to)), func() error {
+			return undoCall(p, u.favor.PassFavor, &playv1.PassFavorRequest{CampaignId: campaign, FromCharacterId: from, ToCharacterId: to, IdempotencyKey: newKey()})
+		})
+	}
+	p.favorAnswers(res.Msg, add)
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+// favorAnswers adds the answers to the passes and the refund prompts that wait.
+func (p *undoPlayer) favorAnswers(favor *playv1.GetFavorResponse, add func(string, func() error)) {
+	campaign := p.a.campaignID
+	accept, give := p.chance(0.5), p.chance(0.5)
+	for _, pass := range favor.GetPasses() {
+		id, to, from := pass.GetId(), p.owners[pass.GetToCharacterId()], p.owners[pass.GetFromCharacterId()]
+		names := pass.GetFromName() + " > " + pass.GetToName()
+		add(fmt.Sprintf("AnswerFavorPass %s %v", names, accept), func() error {
+			return undoCall(p, to.favor.AnswerFavorPass, &playv1.AnswerFavorPassRequest{CampaignId: campaign, PassId: id, Accept: accept, IdempotencyKey: newKey()})
+		})
+		add("CancelFavorPass "+names, func() error {
+			return undoCall(p, from.favor.CancelFavorPass, &playv1.CancelFavorPassRequest{CampaignId: campaign, PassId: id, IdempotencyKey: newKey()})
+		})
+	}
+	for _, prompt := range favor.GetRefundPrompts() {
+		id := prompt.GetId()
+		add(fmt.Sprintf("AnswerFavorRefund %s %v", prompt.GetCharacterName(), give), func() error {
+			return undoCall(p, p.a.master.favor.AnswerFavorRefund, &playv1.AnswerFavorRefundRequest{CampaignId: campaign, PromptId: id, GiveBack: give, IdempotencyKey: newKey()})
+		})
+	}
+}
+
+func (p *undoPlayer) lastingPicks() []undoPick {
+	res, err := p.a.master.lasting.ListLastingEffects(p.t.Context(), connect.NewRequest(&playv1.ListLastingEffectsRequest{CampaignId: p.a.campaignID, EncounterId: p.e.GetId()}))
+	if err != nil {
+		return nil
+	}
+	campaign, enc := p.a.campaignID, p.e.GetId()
+	var out []undoPick
+	if entry, t := one(p, res.Msg.GetCatalog()), one(p, p.standing()); entry != nil && t != nil {
+		req := &playv1.AddLastingEffectRequest{CampaignId: campaign, EncounterId: enc, CatalogKey: entry.GetKey(), TargetIds: []string{t.GetId()}}
+		name := fmt.Sprintf("AddLastingEffect %s > %s", entry.GetKey(), t.GetLabel())
+		if caster := one(p, p.standing()); entry.GetHasCaster() && caster != nil {
+			req.CasterId = caster.GetId()
+			name += " by " + caster.GetLabel()
+		}
+		out = append(out, p.pick("lasting", name, func() error {
+			r := proto.Clone(req).(*playv1.AddLastingEffectRequest)
+			r.IdempotencyKey = newKey()
+			return undoCall(p, p.a.master.lasting.AddLastingEffect, r)
+		}))
+	}
+	for _, ef := range res.Msg.GetEffects() {
+		id := ef.GetId()
+		out = append(out, p.pick("lasting", fmt.Sprintf("EndLastingEffect %s %v", ef.GetSourceKey(), ef.GetTargetLabels()), func() error {
+			return undoCall(p, p.a.master.lasting.EndLastingEffect, &playv1.EndLastingEffectRequest{
+				CampaignId: campaign, EncounterId: enc, EffectId: id, IdempotencyKey: newKey(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
+			})
+		}))
+	}
+	slices.SortStableFunc(out, func(a, b undoPick) int { return strings.Compare(a.name, b.name) })
+	return out
+}
+
+// legendaryPicks spend the legendary actions the app says can be used now: the plain ones, the
+// attacks and a move.
+func (p *undoPlayer) legendaryPicks() []undoPick {
+	var out []undoPick
+	for _, c := range p.combatants() {
+		l := c.GetLegendary()
+		if !l.GetUsableNow() {
+			continue
+		}
+		for _, o := range l.GetOptions() {
+			if o.GetAffordable() {
+				out = append(out, p.legendaryPick(c, o)...)
+			}
+		}
+	}
+	return out
+}
+
+func (p *undoPlayer) legendaryPick(c *playv1.Combatant, o *playv1.LegendaryOption) []undoPick {
+	campaign, enc, id, key := p.a.campaignID, p.e.GetId(), c.GetId(), o.GetKey()
+	master := p.a.master
+	if o.GetAttackKey() != "" {
+		t := one(p, p.foesOf(c))
+		req := &playv1.RollAttackRequest{
+			CampaignId: campaign, EncounterId: enc, AttackerId: id, AttackKey: o.GetAttackKey(), TargetId: t.GetId(),
+			Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true}, LegendaryOption: key,
+		}
+		return []undoPick{p.attackCall("legendary", fmt.Sprintf("RollAttack legendary %s %s > %s", c.GetLabel(), key, t.GetLabel()), master, req)}
+	}
+	col, row := p.square()
+	req := &playv1.MoveCombatantRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, Col: col, Row: row, LegendaryOption: key}
+	return []undoPick{
+		p.pick("legendary", fmt.Sprintf("SpendLegendaryAction %s %s", c.GetLabel(), key), func() error {
+			return undoCall(p, master.combat.SpendLegendaryAction, &playv1.SpendLegendaryActionRequest{
+				CampaignId: campaign, EncounterId: enc, CombatantId: id, OptionKey: key, IdempotencyKey: newKey(),
+			})
+		}),
+		p.moveCall("legendary", fmt.Sprintf("MoveCombatant legendary %s %s %d,%d", c.GetLabel(), key, col, row), master, req),
+	}
+}

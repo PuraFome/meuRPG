@@ -1,0 +1,553 @@
+package play
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"hash"
+	"hash/fnv"
+	"math/rand/v2"
+	"os"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/prototext"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
+)
+
+// The random player of the undo plays fights of random characters and creatures, undoes what it
+// does and writes what the undo watch saw to a file, one JSON object a line. It is switched on by
+// the environment variable MEURPG_UNDO_PLAYER, the path of that file. A difference the watch finds
+// fails nothing: it is read from the file.
+
+const (
+	undoPlayerEnv  = "MEURPG_UNDO_PLAYER"
+	undoSeedsEnv   = "MEURPG_UNDO_PLAYER_SEEDS" // "1-40" or "7"; "1" when unset
+	undoStepsEnv   = "MEURPG_UNDO_PLAYER_STEPS" // 60 when unset
+	undoFightEnv   = "MEURPG_UNDO_PLAYER_FIGHT" // a fight's name; all of them when unset
+	undoMaxPicks   = 40
+	undoMaxRevives = 5
+)
+
+func TestUndoRandomPlayer(t *testing.T) {
+	t.Parallel()
+	file := os.Getenv(undoPlayerEnv)
+	if file == "" {
+		t.Logf("set %s to the file to write (%s, %s and %s narrow the run)", undoPlayerEnv, undoSeedsEnv, undoStepsEnv, undoFightEnv)
+		return
+	}
+	seeds, err := undoSeeds(os.Getenv(undoSeedsEnv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := 60
+	if v := os.Getenv(undoStepsEnv); v != "" {
+		if steps, err = strconv.Atoi(v); err != nil {
+			t.Fatalf("%s: %v", undoStepsEnv, err)
+		}
+	}
+	out := &undoOut{file: file}
+	only := os.Getenv(undoFightEnv)
+	for _, f := range undoFights() {
+		if only != "" && only != f.name {
+			continue
+		}
+		for _, seed := range seeds {
+			t.Run(fmt.Sprintf("%s/%d", f.name, seed), func(t *testing.T) {
+				t.Parallel()
+				p := newUndoPlayer(t, f, seed, out)
+				p.play(steps)
+				p.finish()
+			})
+		}
+	}
+}
+
+// undoSeeds reads "7" or "1-40"; an empty text is seed 1.
+func undoSeeds(text string) ([]uint64, error) {
+	if text == "" {
+		return []uint64{1}, nil
+	}
+	lo, hi, ranged := strings.Cut(text, "-")
+	if !ranged {
+		hi = lo
+	}
+	first, err1 := strconv.ParseUint(lo, 10, 32)
+	last, err2 := strconv.ParseUint(hi, 10, 32)
+	if err1 != nil || err2 != nil || last < first {
+		return nil, fmt.Errorf("%s: %q is not a seed nor a range", undoSeedsEnv, text)
+	}
+	var out []uint64
+	for s := first; s <= last; s++ {
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+// undoRand is the only source of chance of a fight: the seed and the fight's name choose it.
+func undoRand(seed uint64, fight string) *rand.Rand {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(fight))
+	return rand.New(rand.NewPCG(seed, h.Sum64()))
+}
+
+var digitsText = regexp.MustCompile(`[0-9]+`)
+
+// undoMask writes a refusal's message without the things that differ from case to case: IDs,
+// the labels of the combatants and numbers.
+func undoMask(msg string, labels []string) string {
+	msg = undotest.UUIDText.ReplaceAllString(msg, "<id>")
+	sorted := slices.Clone(labels)
+	slices.SortFunc(sorted, func(a, b string) int { return len(b) - len(a) })
+	for _, l := range sorted {
+		if l != "" {
+			msg = strings.ReplaceAll(msg, l, "<label>")
+		}
+	}
+	return digitsText.ReplaceAllString(msg, "N")
+}
+
+// undoRefusal names a refused pick by its source, the connect code and the reason the server
+// gives, else its masked message.
+func undoRefusal(source string, err error, labels []string) string {
+	reason := ""
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		reason = detailsReason(ce)
+		if reason == "" {
+			reason = undoMask(ce.Message(), labels)
+		}
+	} else {
+		reason = undoMask(err.Error(), labels)
+	}
+	return fmt.Sprintf("%s | %s | %s", source, connect.CodeOf(err), reason)
+}
+
+// detailsReason is the enum in the "reason" or "code" field of the first detail that has one.
+func detailsReason(ce *connect.Error) string {
+	for _, d := range ce.Details() {
+		msg, err := d.Value()
+		if err != nil {
+			continue
+		}
+		m := msg.ProtoReflect()
+		for _, name := range []protoreflect.Name{"reason", "code"} {
+			fd := m.Descriptor().Fields().ByName(name)
+			if fd == nil || fd.Kind() != protoreflect.EnumKind {
+				continue
+			}
+			if v := fd.Enum().Values().ByNumber(m.Get(fd).Enum()); v != nil {
+				return string(v.Name())
+			}
+		}
+	}
+	return ""
+}
+
+// undoOut is the file the fights of a run write to.
+type undoOut struct {
+	mu   sync.Mutex
+	file string
+}
+
+func (o *undoOut) write(t *testing.T, v any) {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Errorf("write a line: %v", err)
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	f, err := os.OpenFile(o.file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Errorf("open the lines: %v", err)
+		return
+	}
+	_, err = f.Write(append(raw, '\n'))
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Errorf("write a line: %v", err)
+	}
+}
+
+// undoStats is what the footer of a fight counts.
+type undoStats struct {
+	actions, forGood, gaveUp, revives, redraws int
+	made, compared, refused                    int
+	notJudged                                  map[string]int // by the result of the record
+	byKind                                     map[string]int
+	refusals                                   map[string]int
+}
+
+func newUndoStats() undoStats {
+	s := undoStats{notJudged: map[string]int{}, byKind: map[string]int{}, refusals: map[string]int{}}
+	for _, k := range undoableKinds {
+		s.byKind[k] = 0
+	}
+	return s
+}
+
+// undoPlayer is one fight of one seed.
+type undoPlayer struct {
+	t     *testing.T
+	a     *armed
+	fight string
+	seed  uint64
+	rng   *rand.Rand
+	watch *undotest.Watch
+	out   *undoOut
+
+	heroes []*undoHero
+	owners map[string]*user // character ID -> its player
+	// theatre fights have no map.
+	theatre bool
+
+	e    *playv1.Encounter // as the master reads it
+	opts map[string]*playv1.GetTurnOptionsResponse
+	step int
+	sum  hash.Hash
+	st   undoStats
+}
+
+// undoStep is the line of a step.
+type undoStep struct {
+	Type   string `json:"type"`
+	Fight  string `json:"fight"`
+	Seed   uint64 `json:"seed"`
+	N      int    `json:"n"`
+	Source string `json:"source"`
+	Pick   string `json:"pick"`
+	Result string `json:"result"`
+	Faces  int    `json:"faces"`
+}
+
+// undoLine is the line of an undo: what the watch recorded.
+type undoLine struct {
+	Type  string `json:"type"`
+	Fight string `json:"fight"`
+	Seed  uint64 `json:"seed"`
+	N     int    `json:"n"`
+	undotest.Record
+}
+
+func (p *undoPlayer) writeStep(source, pick, result string, faces int) {
+	line := undoStep{Type: "step", Fight: p.fight, Seed: p.seed, N: p.step, Source: source, Pick: pick, Result: result, Faces: faces}
+	_, _ = fmt.Fprintf(p.sum, "%d|%s|%s|%s|%d\n", line.N, line.Source, line.Pick, line.Result, line.Faces)
+	p.out.write(p.t, line)
+}
+
+func (p *undoPlayer) finish() {
+	for _, k := range undoSortedKeys(p.st.refusals) {
+		p.out.write(p.t, map[string]any{"type": "refused_picks", "fight": p.fight, "seed": p.seed, "reason": k, "count": p.st.refusals[k]})
+	}
+	sum := fmt.Sprintf("%x", p.sum.Sum(nil))
+	p.out.write(p.t, map[string]any{
+		"type": "footer", "fight": p.fight, "seed": p.seed, "steps": p.step, "actions": p.st.actions, "for_good": p.st.forGood,
+		"gave_up": p.st.gaveUp, "revives": p.st.revives, "redraws": p.st.redraws,
+		"undos_made": p.st.made, "undos_compared": p.st.compared, "undos_refused": p.st.refused, "undos_not_judged": p.st.notJudged,
+		"undos_by_kind": p.st.byKind, "refused_picks": p.st.refusals, "sha256": sum,
+	})
+	p.t.Logf("%s seed %d: %d steps, %d actions, %d undos, sha256 %s", p.fight, p.seed, p.step, p.st.actions, p.st.made, sum)
+}
+
+func undoSortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// refresh reads the fight again and forgets the options read before.
+func (p *undoPlayer) refresh() bool {
+	p.e = p.a.get(p.t, p.a.master)
+	p.opts = map[string]*playv1.GetTurnOptionsResponse{}
+	return p.e.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_ACTIVE
+}
+
+func (p *undoPlayer) play(steps int) {
+	p.sum = sha256.New()
+	for n := 1; n <= steps; n++ {
+		if !p.refresh() || !p.keepBothSidesStanding() {
+			return
+		}
+		p.step = n
+		if p.rng.Float64() < 0.2 {
+			p.chain()
+		} else {
+			p.single()
+		}
+	}
+}
+
+// keepBothSidesStanding heals one fallen creature of a side with nobody standing, at most
+// undoMaxRevives times. It says whether the fight can go on.
+func (p *undoPlayer) keepBothSidesStanding() bool {
+	for _, party := range []bool{true, false} {
+		var fallen *playv1.Combatant
+		standing := false
+		for _, c := range p.combatants() {
+			if (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) == party {
+				continue
+			}
+			if !c.GetDefeated() && c.GetHitPointsCurrent() > 0 {
+				standing = true
+			} else if fallen == nil {
+				fallen = c
+			}
+		}
+		if standing || fallen == nil {
+			continue
+		}
+		if p.st.revives >= undoMaxRevives {
+			return false
+		}
+		p.st.revives++
+		pk := p.setHitPoints(fallen, "revive", fallen.GetHitPointsMax())
+		if err := pk.do(); err != nil {
+			p.refusedPick(pk, err)
+			return false
+		}
+		p.writeStep(pk.source, pk.name, "for good", 0)
+		p.refresh()
+	}
+	return true
+}
+
+func (p *undoPlayer) refusedPick(pk undoPick, err error) {
+	code := connect.CodeOf(err)
+	if code == connect.CodeInternal || code == connect.CodeUnknown {
+		p.t.Errorf("%s seed %d step %d: %s: %v", p.fight, p.seed, p.step, pk.name, err)
+	}
+	p.st.refusals[undoRefusal(pk.source, err, p.labels())]++
+}
+
+func (p *undoPlayer) try(pk undoPick) bool {
+	if err := pk.do(); err != nil {
+		p.refusedPick(pk, err)
+		return false
+	}
+	p.st.actions++
+	return true
+}
+
+// act does one pick the app accepts, or ends the turn for good.
+func (p *undoPlayer) act() (undoPick, bool) {
+	p.refresh()
+	end := p.endTurnPick(p.rng.IntN(2) == 0)
+	if p.rng.IntN(12) == 0 && p.try(end) {
+		return end, true
+	}
+	groups := p.candidates()
+	for range undoMaxPicks {
+		if len(groups) == 0 {
+			break
+		}
+		g := groups[p.rng.IntN(len(groups))]
+		pk := g[p.rng.IntN(len(g))]
+		if p.try(pk) {
+			return pk, true
+		}
+	}
+	p.st.gaveUp++
+	if force := p.endTurnPick(true); !p.try(force) {
+		return force, false
+	}
+	return undoPick{source: "gave up", name: "EndTurn for good"}, false
+}
+
+func (p *undoPlayer) eventIDs() map[string]bool {
+	rows, err := p.a.h.pool.Query(p.t.Context(), "SELECT id::text FROM session_events")
+	if err != nil {
+		p.t.Fatalf("read the events: %v", err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			p.t.Fatalf("read the events: %v", err)
+		}
+		out[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		p.t.Fatalf("read the events: %v", err)
+	}
+	return out
+}
+
+func (p *undoPlayer) newEvents(before map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for id := range p.eventIDs() {
+		if !before[id] {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// undoMine undoes, as the master, while the log offers one of the events of mine. It returns how
+// many undos the app accepted.
+func (p *undoPlayer) undoMine(mine map[string]bool) int {
+	done := 0
+	for range 20 {
+		log := p.a.log(p.t, p.a.master, p.e)
+		id := log.GetUndoableEventId()
+		if id == "" || !mine[id] {
+			break
+		}
+		err := p.a.undo(p.t, p.a.master, p.e, id)
+		p.noteUndo(err)
+		if err != nil {
+			break
+		}
+		done++
+	}
+	return done
+}
+
+func (p *undoPlayer) noteUndo(err error) {
+	p.st.made++
+	if code := connect.CodeOf(err); err != nil && (code == connect.CodeInternal || code == connect.CodeUnknown) {
+		p.t.Errorf("%s seed %d step %d: UndoLastAction: %v", p.fight, p.seed, p.step, err)
+	}
+	rec, ok := p.watch.Last()
+	if !ok {
+		p.st.notJudged["no record"]++
+		return
+	}
+	switch rec.Result {
+	case undotest.ResultCompared:
+		p.st.compared++
+		p.st.byKind[rec.Kind]++
+	case undotest.ResultRefused:
+		p.st.refused++
+	default:
+		p.st.notJudged[rec.Result]++
+		p.st.byKind[rec.Kind]++
+	}
+	p.out.write(p.t, undoLine{Type: "undo", Fight: p.fight, Seed: p.seed, N: p.step, Record: rec})
+}
+
+// single is a step of one action: it is undone, and half of the times a pick is then done for
+// good.
+func (p *undoPlayer) single() {
+	faces := p.a.h.roller.taken()
+	mark := p.eventIDs()
+	pk, ok := p.act()
+	if !ok {
+		p.writeStep(pk.source, pk.name, "gave up", p.a.h.roller.taken()-faces)
+		return
+	}
+	mine := p.newEvents(mark)
+	p.refresh()
+	n := p.undoMine(mine)
+	if n == 0 {
+		p.st.forGood++
+		p.writeStep(pk.source, pk.name, "for good, not undoable", p.a.h.roller.taken()-faces)
+		return
+	}
+	result := fmt.Sprintf("undone %d", n)
+	if p.rng.IntN(2) == 0 {
+		result += ", " + p.redo(pk)
+	}
+	p.writeStep(pk.source, pk.name, result, p.a.h.roller.taken()-faces)
+}
+
+// redo does the same pick for good, else another.
+func (p *undoPlayer) redo(pk undoPick) string {
+	p.refresh()
+	if p.try(pk) {
+		return "redone"
+	}
+	other, ok := p.act()
+	if !ok {
+		return "redo gave up"
+	}
+	return "redone as " + other.name
+}
+
+// chain does two or three actions in a row and undoes them all, last first.
+func (p *undoPlayer) chain() {
+	faces := p.a.h.roller.taken()
+	mark := p.eventIDs()
+	var names []string
+	for range 2 + p.rng.IntN(2) {
+		pk, ok := p.act()
+		if !ok {
+			break
+		}
+		names = append(names, pk.name)
+	}
+	mine := p.newEvents(mark)
+	p.refresh()
+	n := p.undoMine(mine)
+	p.writeStep("chain", strings.Join(names, "; "), fmt.Sprintf("undone %d", n), p.a.h.roller.taken()-faces)
+}
+
+func TestUndoPlayerReadsSeedsAndRanges(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string][]uint64{"": {1}, "7": {7}, "3-5": {3, 4, 5}} {
+		if got, err := undoSeeds(text); err != nil || !slices.Equal(got, want) {
+			t.Errorf("undoSeeds(%q) = %v, %v; want %v", text, got, err, want)
+		}
+	}
+	for _, bad := range []string{"x", "5-3", "1-", "-2"} {
+		if _, err := undoSeeds(bad); err == nil {
+			t.Errorf("undoSeeds(%q) took it", bad)
+		}
+	}
+}
+
+func TestUndoPlayerDrawsTheSameSheetsForTheSameSeed(t *testing.T) {
+	t.Parallel()
+	content, err := testRules()
+	if err != nil {
+		t.Fatalf("rules.LoadSRD() error = %v", err)
+	}
+	draw := func(seed uint64) string {
+		p := &undoPlayer{t: t, rng: undoRand(seed, "magia"), a: &armed{h: &harness{content: content}}}
+		var out []string
+		for class := range undoClasses() {
+			out = append(out, class)
+		}
+		slices.Sort(out)
+		for i, class := range out {
+			out[i] = prototext.Format(p.drawSheet(class, 5))
+		}
+		return strings.Join(out, "\n")
+	}
+	if draw(1) != draw(1) {
+		t.Error("the same seed drew other sheets")
+	}
+	if draw(1) == draw(2) {
+		t.Error("another seed drew the same sheets")
+	}
+}
+
+func TestUndoPlayerMasksARefusal(t *testing.T) {
+	t.Parallel()
+	got := undoMask("Goblin 2 is 35 ft from Goblin, id 6f9619ff-8b86-d011-b42d-00c04fc964ff", []string{"Goblin", "Goblin 2"})
+	if want := "<label> is N ft from <label>, id <id>"; got != want {
+		t.Errorf("undoMask() = %q, want %q", got, want)
+	}
+	err := connect.NewError(connect.CodeFailedPrecondition, errors.New("blocked"))
+	detail, derr := connect.NewErrorDetail(&playv1.EncounterBlocked{Reason: playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION})
+	if derr != nil {
+		t.Fatalf("NewErrorDetail() error = %v", derr)
+	}
+	err.AddDetail(detail)
+	if got, want := undoRefusal("window", err, nil), "window | failed_precondition | ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION"; got != want {
+		t.Errorf("undoRefusal() = %q, want %q", got, want)
+	}
+}

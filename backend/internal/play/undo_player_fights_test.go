@@ -1,0 +1,316 @@
+package play
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+)
+
+// The fights of the random player: the classes of the party, the creatures it may meet and what
+// is special about each. The seed draws the spells and the creatures.
+
+// undoFight is the template of a fight.
+type undoFight struct {
+	name      string
+	theatre   bool
+	party     func(p *undoPlayer) []undoHeroSpec
+	creatures func(p *undoPlayer) []string
+	// lowHitPoints starts the party at 1 to 4 hit points.
+	lowHitPoints bool
+}
+
+type undoHeroSpec struct {
+	class string
+	level int32
+}
+
+// undoHero is a character of the party.
+type undoHero struct {
+	id, name, class string
+	level           int32
+	owner           *user
+}
+
+// undoCasting says how a class picks its spells.
+type undoCasting int
+
+const (
+	castsNothing undoCasting = iota
+	castsFull
+	castsHalf
+	castsPact
+)
+
+// undoClass is what a class gets on its sheet.
+type undoClass struct {
+	subclass   string
+	subclassAt int32
+	scores     [6]int32 // str, dex, con, int, wis, cha
+	armor      string
+	shield     bool
+	weapons    []string
+	casting    undoCasting
+	cantrips   int    // at level 1
+	firstOne   string // a cantrip that damages, always taken
+	known      func(level int32) int
+	prepared   func(level int32) int
+	book       bool     // a wizard's spell book: the known spells hold the prepared ones
+	choices    []string // picks the sheet must have, besides those choicetest makes
+}
+
+func undoClasses() map[string]undoClass {
+	wis := func(level int32) int { return 3 + int(level) }
+	return map[string]undoClass{
+		"class:fighter":   {subclass: "subclass:champion", subclassAt: 3, scores: [6]int32{16, 13, 15, 10, 12, 8}, armor: "equipment:chain-mail", shield: true, weapons: []string{"equipment:longsword", "equipment:javelin"}},
+		"class:rogue":     {subclass: "subclass:thief", subclassAt: 3, scores: [6]int32{10, 16, 14, 12, 10, 13}, armor: "equipment:leather-armor", weapons: []string{rapier, "equipment:shortbow"}},
+		"class:barbarian": {subclass: "subclass:berserker", subclassAt: 3, scores: [6]int32{16, 14, 15, 8, 10, 10}, weapons: []string{"equipment:greataxe", "equipment:javelin"}},
+		"class:monk":      {subclass: "subclass:open-hand", subclassAt: 3, scores: [6]int32{10, 16, 14, 10, 15, 8}, weapons: []string{"equipment:shortsword", "equipment:dart"}},
+		"class:wizard": {subclass: "subclass:evocation", subclassAt: 2, scores: [6]int32{8, 14, 14, 16, 12, 10}, weapons: []string{"equipment:quarterstaff"},
+			casting: castsFull, cantrips: 3, firstOne: fireBolt, prepared: wis, book: true},
+		"class:cleric": {subclass: "subclass:life", subclassAt: 1, scores: [6]int32{13, 10, 14, 8, 16, 12}, armor: "equipment:scale-mail", shield: true, weapons: []string{"equipment:mace"},
+			casting: castsFull, cantrips: 3, firstOne: "spell:sacred-flame", prepared: wis},
+		"class:sorcerer": {subclass: "subclass:draconic", subclassAt: 1, scores: [6]int32{8, 14, 14, 10, 12, 16}, weapons: []string{"equipment:dagger"},
+			casting: castsFull, cantrips: 4, firstOne: fireBolt, known: func(level int32) int { return int(level) + 1 }},
+		"class:druid": {subclass: "subclass:land", subclassAt: 2, scores: [6]int32{10, 14, 14, 10, 16, 8}, armor: "equipment:leather-armor", shield: true, weapons: []string{"equipment:quarterstaff"},
+			casting: castsFull, cantrips: 2, firstOne: "spell:produce-flame", prepared: wis},
+		"class:ranger": {subclass: "subclass:hunter", subclassAt: 3, scores: [6]int32{12, 16, 14, 10, 14, 8}, armor: "equipment:scale-mail", weapons: []string{"equipment:longbow", "equipment:shortsword"},
+			casting: castsHalf, known: func(level int32) int { return int(level)/2 + 2 }},
+		"class:warlock": {subclass: "subclass:fiend", subclassAt: 1, scores: [6]int32{8, 14, 14, 12, 10, 16}, armor: "equipment:leather-armor", weapons: []string{"equipment:dagger"},
+			casting: castsPact, cantrips: 2, firstOne: "spell:eldritch-blast", known: func(level int32) int { return int(level) + 1 }},
+		"class:paladin": {subclass: "subclass:devotion", subclassAt: 3, scores: [6]int32{16, 10, 14, 8, 10, 14}, armor: "equipment:chain-mail", shield: true, weapons: []string{"equipment:longsword", "equipment:javelin"},
+			casting: castsHalf, prepared: func(level int32) int { return 2 + int(level)/2 }},
+		"class:bard": {subclass: "subclass:lore", subclassAt: 3, scores: [6]int32{8, 14, 14, 12, 10, 16}, armor: "equipment:leather-armor", weapons: []string{rapier},
+			casting: castsFull, cantrips: 2, firstOne: "spell:vicious-mockery", known: func(level int32) int { return int(level) + 3 }},
+	}
+}
+
+func (k undoClass) maxSpellLevel(level int32) int {
+	switch k.casting {
+	case castsFull:
+		return int(level+1) / 2
+	case castsPact:
+		return min(int(level+1)/2, 5)
+	case castsHalf:
+		if level < 2 {
+			return 0
+		}
+		return int(level-1)/4 + 1
+	}
+	return 0
+}
+
+// drawSpells draws n of the class's spells of the levels, in the order of the list.
+func (p *undoPlayer) drawSpells(class string, n int, levels []int, without string) []string {
+	var keys []string
+	for _, s := range p.a.h.content.ListSpells(rules.SpellFilter{Class: class, Levels: levels}) {
+		if s.Key != without {
+			keys = append(keys, s.Key)
+		}
+	}
+	return sample(p, keys, n)
+}
+
+// drawSheet is a sheet of the class at the level.
+func (p *undoPlayer) drawSheet(class string, level int32) *charactersv1.CharacterSheet {
+	k := undoClasses()[class]
+	sub := ""
+	if level >= k.subclassAt {
+		sub = k.subclass
+	}
+	full := &charactersv1.FullSheet{
+		BaseScores: &rulesv1.AbilityScores{Strength: k.scores[0], Dexterity: k.scores[1], Constitution: k.scores[2], Intelligence: k.scores[3], Wisdom: k.scores[4], Charisma: k.scores[5]},
+		RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{classLevel(class, level, sub)},
+		ArmorKey: k.armor, Shield: k.shield, WeaponKeys: k.weapons, FeatureChoiceKeys: styleOf(class, level, k.choices),
+	}
+	if k.cantrips > 0 {
+		n := k.cantrips + min(int(level)/4, 1) + int(level)/10
+		full.CantripKeys = append([]string{k.firstOne}, p.drawSpells(class, n-1, []int{0}, k.firstOne)...)
+	}
+	p.drawLeveled(full, k, class, level)
+	return &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: full}}
+}
+
+func (p *undoPlayer) drawLeveled(full *charactersv1.FullSheet, k undoClass, class string, level int32) {
+	top := k.maxSpellLevel(level)
+	if top == 0 {
+		return
+	}
+	var levels []int
+	for l := 1; l <= top; l++ {
+		levels = append(levels, l)
+	}
+	switch {
+	case k.book:
+		n := k.prepared(level)
+		full.KnownSpellKeys = p.drawSpells(class, n+4, levels, "")
+		full.PreparedSpellKeys = sample(p, full.KnownSpellKeys, n)
+	case k.prepared != nil:
+		full.PreparedSpellKeys = p.drawSpells(class, k.prepared(level), levels, "")
+	default:
+		full.KnownSpellKeys = p.drawSpells(class, k.known(level), levels, "")
+	}
+}
+
+// createHero draws sheets until the app takes one.
+func (p *undoPlayer) createHero(owner *user, name string, spec undoHeroSpec) *undoHero {
+	var err error
+	for range 30 {
+		var res *connect.Response[charactersv1.CreateCharacterResponse]
+		res, err = owner.characters.CreateCharacter(p.t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+			CampaignId: p.a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: name, Sheet: p.drawSheet(spec.class, spec.level),
+		}))
+		if err == nil {
+			return &undoHero{id: res.Msg.GetCharacter().GetId(), name: name, class: spec.class, level: spec.level, owner: owner}
+		}
+		p.st.redraws++
+	}
+	p.t.Fatalf("CreateCharacter(%s %s %d) error = %v", name, spec.class, spec.level, err)
+	return nil
+}
+
+// of is the party of a template that fixes the three classes and the level.
+func of(level int32, classes ...string) func(*undoPlayer) []undoHeroSpec {
+	return func(*undoPlayer) []undoHeroSpec {
+		out := make([]undoHeroSpec, len(classes))
+		for i, c := range classes {
+			out[i] = undoHeroSpec{class: c, level: level}
+		}
+		return out
+	}
+}
+
+// drawnFrom is two or three creatures of the list.
+func drawnFrom(keys ...string) func(*undoPlayer) []string {
+	return func(p *undoPlayer) []string { return sample(p, keys, 2+p.rng.IntN(2)) }
+}
+
+// undoFights are the fights, by name.
+func undoFights() []undoFight {
+	return []undoFight{
+		{name: "armas", party: of(5, "class:fighter", "class:rogue", "class:barbarian"), creatures: drawnFrom("monster:knight", "monster:ogre", "monster:goblin")},
+		{name: "magia", party: of(5, "class:wizard", "class:cleric", "class:sorcerer"), creatures: drawnFrom("monster:ogre", "monster:ghoul", "monster:cult-fanatic", "monster:priest")},
+	}
+}
+
+// newUndoPlayer makes the campaign, the party and the fight of a seed, in combat.
+func newUndoPlayer(t *testing.T, f undoFight, seed uint64, out *undoOut) *undoPlayer {
+	t.Helper()
+	p := &undoPlayer{t: t, fight: f.name, seed: seed, rng: undoRand(seed, f.name), out: out, st: newUndoStats(), theatre: f.theatre, owners: map[string]*user{}}
+	h := buildHarness(t, harnessOptions{watched: true, sharedRoller: true})
+	h.roller.source = rand.New(rand.NewPCG(p.rng.Uint64(), p.rng.Uint64()))
+	p.watch = h.watch
+	a := &armed{h: h, master: h.newUser("Samuel"), caio: h.newUser("Caio"), ana: h.newUser("Ana"), bia: h.newUser("Bia")}
+	a.campaignID = h.newCampaign(a.master, "Mirathel", a.caio, a.ana, a.bia)
+	p.a = a
+	players := []*user{a.caio, a.ana, a.bia}
+	names := []string{"Toren", "Pensantus", "Brisa"}
+	for i, spec := range f.party(p) {
+		hero := p.createHero(players[i], names[i], spec)
+		p.heroes = append(p.heroes, hero)
+		p.owners[hero.id] = hero.owner
+	}
+	a.master.start(t, a.campaignID)
+	if !f.theatre {
+		a.mapID = h.newMapOf(a.campaignID, 8, 400, 400)
+		if _, err := a.master.play.SetCurrentMap(t.Context(), connect.NewRequest(&playv1.SetCurrentMapRequest{CampaignId: a.campaignID, MapId: a.mapID})); err != nil {
+			t.Fatalf("SetCurrentMap() error = %v", err)
+		}
+	}
+	p.startFight(f)
+	return p
+}
+
+// startFight puts the creatures in a combat, rolls the initiative, places everyone and begins.
+func (p *undoPlayer) startFight(f undoFight) {
+	t, a := p.t, p.a
+	creatures := f.creatures(p)
+	req := &playv1.StartEncounterRequest{CampaignId: a.campaignID, IdempotencyKey: newKey(), Name: "Emboscada na estrada"}
+	for _, k := range creatures {
+		req.Monsters = append(req.Monsters, &playv1.MonsterGroup{CreatureKey: k, Count: 1})
+	}
+	if f.theatre {
+		req.Mode = playv1.EncounterMode_ENCOUNTER_MODE_THEATRE
+	}
+	res, err := a.master.combat.StartEncounter(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("StartEncounter(%v) error = %v", creatures, err)
+	}
+	p.e = res.Msg.GetEncounter()
+	for _, c := range p.combatants() {
+		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+			a.submitFaceKeepingTheD20(t, p.e, c.GetLabel(), int32(1+p.rng.IntN(20))) //nolint:gosec // a d20
+		}
+	}
+	for _, c := range p.combatants() {
+		if c.GetHidden() {
+			p.mustDo("SetCombatantHidden", undoCall(p, a.master.combat.SetCombatantHidden, &playv1.SetCombatantHiddenRequest{
+				CampaignId: a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
+			}))
+		}
+	}
+	p.refreshSetup()
+	if !f.theatre {
+		p.place()
+	}
+	p.e = a.begin(t, p.e)
+	if f.lowHitPoints {
+		p.lower()
+	}
+	p.writeHeader(creatures)
+}
+
+func (p *undoPlayer) mustDo(call string, err error) {
+	if err != nil {
+		p.t.Fatalf("%s error = %v", call, err)
+	}
+}
+
+func (p *undoPlayer) refreshSetup() { p.e = p.a.get(p.t, p.a.master) }
+
+// place puts the party in the columns 1 to 3 and the creatures in 4 to 6, on squares drawn.
+func (p *undoPlayer) place() {
+	for _, c := range p.combatants() {
+		first := int32(1)
+		if c.GetKind() != playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+			first = 4
+		}
+		var err error
+		for range 40 {
+			col, row := first+int32(p.rng.IntN(3)), int32(1+p.rng.IntN(6)) //nolint:gosec // on an 8 x 8 map
+			err = undoCall(p, p.a.master.combat.MoveCombatant, &playv1.MoveCombatantRequest{
+				CampaignId: p.a.campaignID, EncounterId: p.e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(), Col: col, Row: row,
+			})
+			if err == nil {
+				break
+			}
+		}
+		p.mustDo("MoveCombatant("+c.GetLabel()+")", err)
+	}
+}
+
+// lower leaves the party with 1 to 4 hit points.
+func (p *undoPlayer) lower() {
+	p.refreshSetup()
+	for _, c := range p.combatants() {
+		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+			p.mustDo("AdjustCombatantHitPoints", p.setHitPoints(c, "setup", int32(1+p.rng.IntN(4))).do()) //nolint:gosec // 1 to 4
+		}
+	}
+}
+
+func (p *undoPlayer) writeHeader(creatures []string) {
+	var party []string
+	for _, h := range p.heroes {
+		party = append(party, fmt.Sprintf("%s %s %d", h.name, strings.TrimPrefix(h.class, "class:"), h.level))
+	}
+	p.out.write(p.t, map[string]any{"type": "header", "fight": p.fight, "seed": p.seed, "party": slices.Clone(party), "creatures": creatures})
+}
