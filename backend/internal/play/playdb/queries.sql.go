@@ -534,7 +534,7 @@ func (q *Queries) BumpHintSeq(ctx context.Context, id string) (int64, error) {
 const carryRiders = `-- name: CarryRiders :exec
 UPDATE combatants r
 SET cover_mark = CASE WHEN r.grid_col IS DISTINCT FROM m.grid_col OR r.grid_row IS DISTINCT FROM m.grid_row THEN 'none' ELSE r.cover_mark END,
-    grid_col = m.grid_col, grid_row = m.grid_row, airborne = m.airborne AND r.speed_fly_ft > 0
+    grid_col = m.grid_col, grid_row = m.grid_row
 FROM combatants m
 WHERE m.id = $1 AND r.mounted_on_id = m.id
 `
@@ -6461,6 +6461,20 @@ func (q *Queries) KeepFavorRefundPrompt(ctx context.Context, arg KeepFavorRefund
 	return result.RowsAffected(), nil
 }
 
+const landRiders = `-- name: LandRiders :exec
+UPDATE combatants r
+SET airborne = m.airborne AND r.speed_fly_ft > 0
+FROM combatants m
+WHERE m.id = $1 AND r.mounted_on_id = m.id
+`
+
+// The rider of a mount that is about to lose it stands as the mount stands: in the air when the mount is and it has a fly
+// speed of its own. Only getting off writes it, so it runs before the link goes.
+func (q *Queries) LandRiders(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, landRiders, id)
+	return err
+}
+
 const listBattleEncounters = `-- name: ListBattleEncounters :many
 SELECT e.map_point_id, e.campaign_id, e.map_id, e.encounter, e.created_at, e.updated_at FROM battle_encounters AS e
 JOIN map_points AS p ON p.id = e.map_point_id
@@ -11003,9 +11017,8 @@ func (q *Queries) SetCombatantRevivifyBlocked(ctx context.Context, arg SetCombat
 
 const setCombatantRide = `-- name: SetCombatantRide :exec
 UPDATE combatants
-SET mounted_on_id = $2, grid_col = $3, grid_row = $4, movement_used_ft = $5, movement_used_dft = $6, mount_move_used = $7, cover_mark = $8,
-    airborne = COALESCE((SELECT m.airborne FROM combatants AS m WHERE m.id = COALESCE($2, combatants.mounted_on_id)), combatants.airborne) AND combatants.speed_fly_ft > 0
-WHERE combatants.id = $1
+SET mounted_on_id = $2, grid_col = $3, grid_row = $4, movement_used_ft = $5, movement_used_dft = $6, mount_move_used = $7, cover_mark = $8
+WHERE id = $1
 `
 
 type SetCombatantRideParams struct {
@@ -11022,7 +11035,6 @@ type SetCombatantRideParams struct {
 // A rider mounts or dismounts (SRD 5.1, "Mounting and Dismounting"): the mount it sits on (NULL when it rides
 // nothing), its square, the movement it has used, whether it used its mount or dismount of the move and the master's cover mark
 // (a change of square clears it). The undo writes it back.
-// A rider getting on or off is in the air or not as that mount is, and never with no fly speed.
 func (q *Queries) SetCombatantRide(ctx context.Context, arg SetCombatantRideParams) error {
 	_, err := q.db.Exec(ctx, setCombatantRide,
 		arg.ID,

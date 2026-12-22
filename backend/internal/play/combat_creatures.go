@@ -411,11 +411,15 @@ func dismissCombatant(ctx context.Context, c *combatTx, rest []playdb.Combatant,
 }
 
 // unseatRider puts the rider of a dismissed mount on foot where it stands: the link goes, and the change remembers it for the undo,
-// which seats the rider again (rejoinCreatures). A mount that is deleted needs no code: the foreign key clears the link.
+// which seats the rider again (rejoinCreatures). A mount that is deleted loses its link by the
+// foreign key (deleteCombatant).
 func unseatRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, mount playdb.Combatant) error {
 	rider := riderOf(cs, mount.ID)
 	if rider == nil {
 		return nil
+	}
+	if err := landRiders(ctx, c.q, mount.ID); err != nil {
+		return err
 	}
 	if err := setRiderLink(ctx, c.q, *rider, nil); err != nil {
 		return err

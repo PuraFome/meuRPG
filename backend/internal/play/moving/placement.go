@@ -2,6 +2,7 @@ package moving
 
 import (
 	"math"
+	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -103,4 +104,16 @@ func NewPlacement(terrain grid.Terrain, occupied, party []grid.Square, center *g
 		p.center = *center
 	}
 	return p
+}
+
+// ThrownSquare is the square a rider thrown off a mount that stands on at lands on: the nearest free neighbor of the mount,
+// in the order of distance, then row, then column. With no free neighbor it is the nearest free square, and noRoom says so.
+func ThrownSquare(t grid.Terrain, occ grid.OccupantMap, at grid.Square, mover grid.Mover) (to grid.Square, noRoom bool) {
+	if near := LandingSquares(t, at, occ, mover); len(near) > 0 {
+		return slices.MinFunc(near, NearerTo(at)), false
+	}
+	if far := FreeSquaresAround(t, occ, at); len(far) > 0 {
+		return slices.MinFunc(far, NearerTo(at)), true
+	}
+	return at, true
 }

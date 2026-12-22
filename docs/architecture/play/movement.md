@@ -271,6 +271,8 @@ A landing is `WALK` to the creature's own square by one in the air that may choo
 It spends nothing, offers no opportunity attack, fires no trap and leaves no running start; the log says so (`CombatLogEntry.landed`) to whoever reads that creature's moves, and the undo puts it back in the air.
 A move that ends a flight (a landing, a walk or jump from the air, a forced move that says `WALK`) enters the areas that lie on the ground (Grease, Entangle, Spike Growth) on the square it comes down on (`moving.Step.Lands`); a mount's rider comes down with it.
 A move that a creature the player does not see stops before its first square takes off or brings down nobody.
-A rider with a fly speed is in the air or not as its mount is: the mount's moves carry it (`CarryRiders`), getting on or off sets it (`SetCombatantRide`), and the undo of each gives back what it was.
+Only getting off a mount writes a rider's `airborne`: it is in the air when the mount is and it has a fly speed of its own (`LandRiders`, `dismounting`).
+That holds for a dismount, a rider thrown off, and a mount removed or dismissed, and Misty Step puts the rider on the ground.
+Mounting and the mount's moves and landing leave it alone, and the undo gives back what it was.
 A way that is none of `WALK` and `FLY` is `invalid_argument` (`moving.Known`).
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.

@@ -129,7 +129,7 @@ The damage is a pending damage awaiting its roll, with the caster as attacker, r
 A move of several squares is one pending damage with the dice multiplied by the squares crossed inside.
 Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.Travels`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
-A creature in the air takes no Spike Growth damage; one that comes down takes it for the square it lands on (`moving.Step.Lands`), and a rider is in the air or not as its mount is (`carrierOf`).
+A creature in the air takes no Spike Growth damage; one that comes down takes it for the square it lands on (`moving.Step.Lands`), and for a rider the areas read whether its mount is in the air (`carrierOf`).
 A jump, a teleport and the master's placement cross no square, so they hurt nobody.
 A jump from the air, and a placement or forced move that says `WALK` to a creature in the air, bring it down, and it takes the square it comes down on.
 It spares nobody, the caster included.

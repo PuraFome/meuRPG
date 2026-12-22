@@ -82,7 +82,6 @@ internal/play/combat_death.go (*Service).deathSaveGates flag 1
 internal/play/combat_death.go deathSaveProto flag 1
 internal/play/combat_dismount.go (*Service).answerDismount flag 5
 internal/play/combat_dismount.go (*windowView).dismountWait flag 1
-internal/play/combat_drag.go (*Service).moveOptionsWithDrag flag 1
 internal/play/combat_endturn.go (*Service).dropPendingDamageOnEnd flag 2
 internal/play/combat_endturn.go (*Service).dropPendingDamageOnEnd mint 1
 internal/play/combat_endturn.go (*Service).readEndTurnState flag 1

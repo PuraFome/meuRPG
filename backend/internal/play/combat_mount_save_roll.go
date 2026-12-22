@@ -338,18 +338,21 @@ func (s *Service) dropRiderOf(ctx context.Context, c *combatTx, rider, mount pla
 	if err != nil {
 		return err
 	}
-	at, err := s.landAt(ctx, c, cs, rider, mount)
+	after := dismounting(rider, mount)
+	at, err := s.landAt(ctx, c, cs, after, mount)
 	if err != nil {
 		return err
 	}
 	col, row, from, noRoom, cover := at.col, at.row, at.from, at.noRoom, at.cover
+	if err := landRiders(ctx, c.q, mount.ID); err != nil {
+		return err
+	}
 	if err := c.q.SetCombatantRide(ctx, playdb.SetCombatantRideParams{
 		ID: rider.ID, GridCol: col, GridRow: row,
 		MovementUsedFt: rider.MovementUsedFt, MovementUsedDft: rider.MovementUsedDft, MountMoveUsed: rider.MountMoveUsed, CoverMark: cover,
 	}); err != nil {
 		return err
 	}
-	after := rider
 	after.MountedOnID, after.GridCol, after.GridRow, after.CoverMark = nil, col, row, cover
 	if immune, err := c.immuneToCondition(ctx, rider, condProne); err != nil {
 		return err
@@ -420,12 +423,6 @@ func (s *Service) landingOf(ctx context.Context, c *combatTx, cs []playdb.Combat
 	if err != nil {
 		return at, true, err
 	}
-	occ := occupantsFor(cs, rider, combatViewer{master: true})
-	if near := moving.LandingSquares(terrain, at, occ, mover); len(near) > 0 {
-		return slices.MinFunc(near, moving.NearerTo(at)), false, nil
-	}
-	if far := moving.FreeSquaresAround(terrain, occ, at); len(far) > 0 {
-		return slices.MinFunc(far, moving.NearerTo(at)), true, nil
-	}
-	return at, true, nil
+	to, noRoom = moving.ThrownSquare(terrain, occupantsFor(cs, rider, combatViewer{master: true}), at, mover)
+	return to, noRoom, nil
 }

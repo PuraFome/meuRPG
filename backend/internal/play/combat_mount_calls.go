@@ -242,7 +242,11 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	if err != nil || stopped {
 		return s.dismountStopped(ctx, c, err, rider, mount, done)
 	}
-	cost := mountCostDFt(rider, standing)
+	asPaid := rider
+	if call.dismount {
+		asPaid = dismounting(rider, mount)
+	}
+	cost := mountCostDFt(asPaid, standing)
 	after, err := rideTo(ctx, c, rider, mount, to, cost, call.dismount)
 	if err != nil {
 		return nil, err
@@ -352,6 +356,7 @@ func hiddenPair(cs []playdb.Combatant, v combatViewer, rider, mount playdb.Comba
 // and, as a move does (movement.md), stops before that creature: stopped is true, nothing is spent and no refusal says why (RN-10).
 func (s *Service) dismountSquare(ctx context.Context, c *combatTx, call rideCall, cs []playdb.Combatant, v combatViewer, rider, mount playdb.Combatant, standing grid.Surface) (to grid.Square, stopped bool, err error) {
 	to = grid.Square{Col: int(call.col), Row: int(call.row)}
+	rider = dismounting(rider, mount) // what it lands with: the way it gets off
 	terrain, err := s.terrainOf(ctx, c.tx, call.m.CampaignID, c.enc)
 	if err != nil {
 		return to, false, err
@@ -403,6 +408,12 @@ func rideTo(ctx context.Context, c *combatTx, rider, mount playdb.Combatant, to 
 		ID: rider.ID, MountedOnID: on, GridCol: &col, GridRow: &row,
 		MovementUsedFt: clamp32(used/10, 0, math.MaxInt32), MovementUsedDft: clamp32(used, 0, math.MaxInt32), MountMoveUsed: true, CoverMark: cover,
 	}
+	if dismount {
+		if err := landRiders(ctx, c.q, mount.ID); err != nil {
+			return rider, err
+		}
+		rider = dismounting(rider, mount)
+	}
 	if err := c.q.SetCombatantRide(ctx, p); err != nil {
 		return rider, fmt.Errorf("write the ride: %w", err)
 	}
@@ -452,6 +463,7 @@ func (s *Service) attachMountOptions(ctx context.Context, campaignID string, d *
 
 // dismountOptions fills what a rider can do to get off: the mount, the cost, why it cannot now and the squares to land on.
 func dismountOptions(out *rulesv1.MountOptions, cs []playdb.Combatant, v combatViewer, rider, mount playdb.Combatant, terrain grid.Terrain, mover grid.Mover, standing grid.Surface) {
+	rider = dismounting(rider, mount)
 	landing := moving.LandingSquares(terrain, squareOfCombatant(mount), occupantsFor(cs, rider, v), mover)
 	out.MountedOnId = mount.ID
 	out.DismountCostDft = clamp32(mountCostDFt(rider, standing), 0, math.MaxInt32)

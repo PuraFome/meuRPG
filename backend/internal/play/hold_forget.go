@@ -100,6 +100,9 @@ func deleteCombatant(ctx context.Context, q *playdb.Queries, who playdb.Combatan
 	if err := forgetHoldsOf(ctx, q, holdOwnerOfCombatant(who)); err != nil {
 		return fmt.Errorf("forget the held rolls: %w", err)
 	}
+	if err := landRiders(ctx, q, who.ID); err != nil { // the foreign key is about to take a mount's rider off it
+		return err
+	}
 	if err := q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}

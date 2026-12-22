@@ -79,3 +79,17 @@ func (b Body) MostLeftAt(sf grid.Surface) int {
 func (b Body) TakeOffBlocked(held bool) bool {
 	return held && b.MayChoose() && !b.InTheAir()
 }
+
+// SayWays fills what the options say of the ways: the one they are for (asked), whether the creature has a choice, what
+// is left to move each way it has and whether whoever is held until it stands up may not take it off.
+func (b Body) SayWays(out *playv1.GetMoveOptionsResponse, asked playv1.MoveMode, held bool, left func(playv1.MoveMode) int32) {
+	leftIn := func(mode playv1.MoveMode) int32 {
+		if !b.Allows(mode) {
+			return 0
+		}
+		return left(mode)
+	}
+	out.Mode, out.ModeChoice = asked, b.MayChoose()
+	out.WalkLeftDft, out.FlyLeftDft = leftIn(playv1.MoveMode_MOVE_MODE_WALK), leftIn(playv1.MoveMode_MOVE_MODE_FLY)
+	out.TakeOffBlocked = b.TakeOffBlocked(held)
+}

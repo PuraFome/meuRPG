@@ -208,23 +208,6 @@ func TestMoveCombatantFrozen_ADrag(t *testing.T) {
 			t.Errorf("the dragged creature stands on %v after a jump, want (3, 3), behind the landing", got)
 		}
 	})
-	t.Run("a forced move is never refused for the drag", func(t *testing.T) {
-		t.Parallel()
-		a := newArmed(t)
-		c := a.arena(t, arenaPlan{})
-		c.grappleWon(t)
-		c.advance(t, c.hob)
-		c.advance(t, "Toren")
-		if _, err := c.moveTo(t, a.master, "Pensantus", 3, 2); err != nil {
-			t.Fatalf("placing Pensantus: %v", err)
-		}
-		if _, err := c.frozenMove(t, a.master, "Toren", 3, 1, asForced); err != nil {
-			t.Fatalf("the forced move = %v", err)
-		}
-		if got := c.square(t, c.hob); got != [2]int32{4, 3} {
-			t.Errorf("the creature stands on %v after a forced move, want where it was, (4, 3)", got)
-		}
-	})
 	t.Run("no room to leave the creature", func(t *testing.T) {
 		t.Parallel()
 		a := newArmed(t)

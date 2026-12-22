@@ -246,3 +246,20 @@ func TestMistyStepLeavesTheTurnOrderAsADismountDoes(t *testing.T) {
 		t.Errorf("order after the teleport = %v, after a dismount %v", stepped, dismounted)
 	}
 }
+
+// The teleport puts a rider that flies on the ground, and the undo gives back its own airborne.
+func TestMistyStepPutsAFlyingRiderOnTheGround(t *testing.T) {
+	t.Parallel()
+	c := mountedMisty(t)
+	c.givenSpeeds(t, "Pensantus", 30, 60)
+	if _, err := c.misty(t, c.ana, at(7, 7)); err != nil {
+		t.Fatalf("CastSpell(Misty Step) from a mount error = %v", err)
+	}
+	if c.airOf(t, "Pensantus") {
+		t.Error("Pensantus teleported into the air")
+	}
+	c.undoLast(t)
+	if !c.airOf(t, "Pensantus") {
+		t.Error("the undo did not give back Pensantus's own airborne")
+	}
+}

@@ -157,6 +157,9 @@ func (f *castFlow) leaveMount(ctx context.Context, col, row int32) (string, erro
 	if err := setRiderLink(ctx, f.c.q, off, nil); err != nil {
 		return "", err
 	}
+	if err := f.c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID}); err != nil { // the teleport puts it on the ground
+		return "", fmt.Errorf("put the rider on the ground: %w", err)
+	}
 	joined, err := rideInitiative(ctx, f.c, cs, rider, *mount)
 	if err != nil {
 		return "", err
@@ -166,10 +169,10 @@ func (f *castFlow) leaveMount(ctx context.Context, col, row int32) (string, erro
 	if err := insertEvent(ctx, f.c, eventCombatantDismounted, &f.c.actorUserID, nil, made); err != nil {
 		return "", err
 	}
-	f.caster.MountedOnID = nil // what comes next reads a caster on foot
+	f.caster.MountedOnID, f.caster.Airborne = nil, false // what comes next reads a caster on foot, on the ground
 	for i := range f.cs {
 		if f.cs[i].ID == rider.ID {
-			f.cs[i].MountedOnID = nil
+			f.cs[i].MountedOnID, f.cs[i].Airborne = nil, false
 		}
 	}
 	return mount.ID, nil

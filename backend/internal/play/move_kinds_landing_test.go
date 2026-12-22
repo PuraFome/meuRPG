@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -262,9 +263,9 @@ func (c *cave) airOf(t *testing.T, label string) bool {
 	return c.who(t, c.master, label).GetAirborne()
 }
 
-// A rider with a fly speed of its own comes down with its mount, and the undo puts both back in the air.
-func TestARiderThatFliesComesDownWithItsMount(t *testing.T) {
-	t.Parallel()
+// landedMount has Toren, who flies, on the Ogro, which was in the air and landed.
+func landedMount(t *testing.T) *cave {
+	t.Helper()
 	c := newCave(t)
 	c.fight(t)
 	c.steed(t)
@@ -274,12 +275,62 @@ func TestARiderThatFliesComesDownWithItsMount(t *testing.T) {
 	if _, err := c.move(t, c.master, "Ogro", 7, 7, inMode(modeWalk)); err != nil {
 		t.Fatalf("the landing of the mount = %v", err)
 	}
-	if c.airOf(t, "Toren") {
-		t.Error("the rider of a landed mount is in the air")
+	return c
+}
+
+// A rider that flies, dismounted from a landed mount, is on the ground, pays half of its walking speed, and the undo gives
+// back its own airborne.
+func TestARiderThatFliesDismountsFromALandedMountOntoTheGround(t *testing.T) {
+	t.Parallel()
+	c := landedMount(t)
+	if _, err := c.dismountAs(t, c.caio, "Toren", 6, 7); err != nil {
+		t.Fatalf("DismountCombatant() error = %v", err)
 	}
+	if c.airOf(t, "Toren") {
+		t.Error("Toren got off a landed mount into the air")
+	}
+	wantUsed(t, c, 150)
 	c.undoLast(t)
-	if !c.airOf(t, "Toren") || !c.airOf(t, "Ogro") {
-		t.Error("the undo did not put the rider and the mount back in the air")
+	if !c.airOf(t, "Toren") {
+		t.Error("the undo did not give back Toren's own airborne")
+	}
+}
+
+// A rider whose mount is removed from the combat stands as the mount stood.
+func TestARiderOfARemovedMountStandsAsTheMountStood(t *testing.T) {
+	t.Parallel()
+	c := landedMount(t)
+	if _, err := c.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), CombatantId: c.id(t, "Ogro"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	if c.airOf(t, "Toren") {
+		t.Error("the rider of a removed, landed mount is in the air")
+	}
+}
+
+// The landing of a hidden mount changes nothing in the encounter its rider's player reads.
+func TestAHiddenMountsLandingChangesNothingItsRidersPlayerReads(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.sitOn(t, "Toren", "Ogro")
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	c.givenSpeeds(t, "Toren", 30, 60)
+	c.hide(t, "Ogro")
+	read := func() *playv1.Encounter {
+		e := c.get(t, c.caio)
+		e.Revision = 0 // the landing is a change of the combat, which counts it
+		return e
+	}
+	before := read()
+	if _, err := c.move(t, c.master, "Ogro", 7, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the landing of the hidden mount = %v", err)
+	}
+	if after := read(); !proto.Equal(before, after) {
+		t.Errorf("Toren's player reads %v, want what it read before, %v", after, before)
 	}
 }
 

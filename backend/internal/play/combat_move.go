@@ -222,8 +222,6 @@ type moveState struct {
 	// changes square, and the undo gives it back (carryRiderBack).
 	RiderID    string `json:"rider_id,omitempty"`
 	RiderCover string `json:"rider_cover,omitempty"`
-	// RiderAir says the rider was in the air, which the carry gives the mount's: the undo gives it back.
-	RiderAir *bool `json:"rider_air,omitempty"`
 }
 
 func moveStateOf(c playdb.Combatant) *moveState {
@@ -1207,25 +1205,18 @@ func askedWay(who playdb.Combatant, v combatViewer, mode playv1.MoveMode, jump p
 	return who, nil
 }
 
-// sayWays fills what the options say of the ways: the one they are for, whether there is a choice, what is left to move
-// each way (halved by a drag, as the rest of the answer) and whether a player's creature may not take off.
+// sayWays fills what the options say of the ways (moving.Body.SayWays): what is left each way is halved by a drag, as the
+// rest of the answer.
 func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Combatant, asked moverOption) {
-	body := bodyOf(who)
-	div := 1
+	body, div := bodyOf(who), 1
 	if out.DraggingHalved {
 		div = slowedFoot
 	}
-	leftIn := func(mode playv1.MoveMode) int32 {
-		if !body.Allows(mode) {
-			return 0
-		}
+	body.SayWays(out, bodyOf(asked.who).Mode(), v.mustStandUpFirst(who), func(mode playv1.MoveMode) int32 {
 		o := asked
 		o.who.Airborne = body.In(mode).Airborne
 		return clamp32(o.speeds().LeftAt(grid.SurfaceFloor)/div, 0, math.MaxInt32)
-	}
-	out.Mode, out.ModeChoice = bodyOf(asked.who).Mode(), body.MayChoose()
-	out.WalkLeftDft, out.FlyLeftDft = leftIn(playv1.MoveMode_MOVE_MODE_WALK), leftIn(playv1.MoveMode_MOVE_MODE_FLY)
-	out.TakeOffBlocked = body.TakeOffBlocked(v.mustStandUpFirst(who))
+	})
 }
 
 // moverToPlan finds the combatant whose moves are asked, which the caller may act for, and

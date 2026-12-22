@@ -129,7 +129,8 @@ func (s *Service) jumpOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs
 		out.Reachable = nil
 		return out, nil
 	}
-	moving.SayDragged(out, plan, from, mover, func(sq grid.Square) bool { return dragRoom(cs, who, dragged, sq, &v) })
+	free := func(sq grid.Square) bool { return dragRoom(cs, who, dragged, sq, &v) }
+	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) { return moving.JumpDragSquare(plan, from, to, mover, free) })
 	return out, nil
 }
 
@@ -141,34 +142,21 @@ func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs
 	who, sp := o.who, o.speeds()
 	occ := occupantsFor(cs, who, v)
 	dragged, dragging, err := s.draggedBy(ctx, s.queries, cs, who)
-	// moving.Options reads the movement left: the path that fits is what is left divided by
-	// what the move multiplies the cost by: a drag at half speed doubles it. (A crawl is in the
-	// cost itself, grid.Mover.Crawls.)
-	div := 1
-	if err != nil || !dragging {
-		return moving.Options(plan, squareOfCombatant(who), mover, sp, occ, div), err
-	}
-	halves := combat.DragHalvesSpeed(who.Size, dragged.Size)
+	// moving.Options reads the movement left: the path that fits is what is left divided by what the move multiplies the
+	// cost by, which a drag at half speed doubles. (A crawl is in the cost itself, grid.Mover.Crawls.)
+	halves, div := err == nil && dragging && combat.DragHalvesSpeed(who.Size, dragged.Size), 1
 	if halves {
-		div *= 2
+		div = slowedFoot
 	}
-	out := moving.Options(plan, squareOfCombatant(who), mover, sp, occ, div)
-	if !v.master && !v.sees(dragged) {
-		return out, nil // the halving holds, but what it drags is not theirs to know
+	from := squareOfCombatant(who)
+	out := moving.Options(plan, from, mover, sp, occ, div)
+	if err != nil || !dragging || !v.sees(dragged) {
+		return out, err // the halving holds, but what it drags is not theirs to know
 	}
 	out.DraggingCombatantId, out.DraggingHalved = dragged.ID, halves
-	from := squareOfCombatant(who)
-	reachable := out.Reachable[:0]
-	for _, r := range out.Reachable {
-		to := grid.Square{Col: int(r.Col), Row: int(r.Row)}
+	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) {
 		sq := moving.DragSquare(plan, from, to, mover)
-		if !dragRoom(cs, who, dragged, sq, &v) {
-			out.Refused = append(out.Refused, &playv1.RefusedSquare{Col: r.Col, Row: r.Row, Reason: playv1.MoveRefusal_MOVE_REFUSAL_NO_ROOM_TO_DRAG})
-			continue
-		}
-		r.DraggedTo = &playv1.DraggedSquare{Col: clamp32(sq.Col, 0, math.MaxInt32), Row: clamp32(sq.Row, 0, math.MaxInt32)}
-		reachable = append(reachable, r)
-	}
-	out.Reachable = reachable
+		return sq, dragRoom(cs, who, dragged, sq, &v)
+	})
 	return out, nil
 }

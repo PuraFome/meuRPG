@@ -51,12 +51,12 @@ func JumpDragSquare(t grid.Terrain, from, to grid.Square, mover grid.Mover, free
 	return grid.Square{}, false
 }
 
-// SayDragged fills where the dragged creature ends for each square of a long jump's options, and refuses the squares that
-// have no room for it.
-func SayDragged(out *playv1.GetMoveOptionsResponse, t grid.Terrain, from grid.Square, mover grid.Mover, free func(grid.Square) bool) {
+// SayDragged fills where the dragged creature ends for each square of a move's options, as place works it out, and refuses
+// the squares that have no room for it.
+func SayDragged(out *playv1.GetMoveOptionsResponse, place func(to grid.Square) (grid.Square, bool)) {
 	reachable := out.Reachable[:0]
 	for _, r := range out.Reachable {
-		sq, ok := JumpDragSquare(t, from, grid.Square{Col: int(r.Col), Row: int(r.Row)}, mover, free)
+		sq, ok := place(grid.Square{Col: int(r.Col), Row: int(r.Row)})
 		if !ok {
 			out.Refused = append(out.Refused, &playv1.RefusedSquare{Col: r.Col, Row: r.Row, Reason: playv1.MoveRefusal_MOVE_REFUSAL_NO_ROOM_TO_DRAG})
 			continue
