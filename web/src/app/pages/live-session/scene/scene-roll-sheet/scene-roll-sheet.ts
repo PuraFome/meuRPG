@@ -58,6 +58,9 @@ import { CheckMode } from '../check-mode/check-mode';
 import { FavorSpend } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
+import { saveAbility } from '../../../../core/play/auto-fail';
+import { AutoFailNotice } from '../../../../shared/auto-fail/auto-fail-notice';
+import { AutoFailResult } from '../../../../shared/auto-fail/auto-fail-result';
 
 /** What the player's block hands the roll sheet. */
 export interface SceneRollSheetData {
@@ -104,10 +107,13 @@ export function openSceneRollSheet(
  * "Não passou · CD 10" only when the master shows the DC (RN-20); otherwise
  * there is no DC and no "passou". The key is made once, so a tap sent again after a lost answer never
  * rolls twice. Focus: the title opens first, and the result's "Voltar à cena".
+ * A save that fails by itself (`auto_fail`) has no die, bonus card or spend: the reason and "Continuar", which writes the failure.
  */
 @Component({
   selector: 'app-scene-roll-sheet',
   imports: [
+    AutoFailNotice,
+    AutoFailResult,
     CheckMode,
     ExtraDice,
     FavorSpendBox,
@@ -130,6 +136,7 @@ export class SceneRollSheet {
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly action = this.data.action;
+  protected readonly ability = saveAbility(this.data.action.key);
 
   protected readonly typing = signal(false);
   /** The master's Inspiração (RN-43) for the player's own check: ticked, the roll spends it. */
@@ -198,6 +205,9 @@ export class SceneRollSheet {
   });
   protected readonly subtitle = computed(() => {
     const r = this.roll();
+    if (r?.autoFailed || (!r && this.action.autoFail)) {
+      return this.checkLine;
+    }
     if (r) {
       return joinDots([this.checkLine, r.roll?.physical ? 'dado físico' : 'rolado no app']);
     }

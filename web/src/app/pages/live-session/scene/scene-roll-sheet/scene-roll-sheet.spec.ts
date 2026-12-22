@@ -7,7 +7,12 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import { SceneBlockedReason, SceneBlockedSchema } from '../../../../../gen/meurpg/play/v1/scene_pb';
 import { SceneClient } from '../../../../core/play/scene-client';
 import { SceneState } from '../../../../core/play/scene-state';
-import { FakeSceneClient, playerScene, sceneAction } from '../../../../core/play/scene-testing';
+import {
+  FakeSceneClient,
+  playerScene,
+  sceneAction,
+  sceneRoll,
+} from '../../../../core/play/scene-testing';
 import { SceneRollSheet, type SceneRollSheetData } from './scene-roll-sheet';
 
 describe('SceneRollSheet', () => {
@@ -306,5 +311,66 @@ describe('SceneRollSheet', () => {
       'Perícia · bônus −1',
     );
     expect(el.textContent?.replace(/\u00a0/g, ' ')).toContain('1d20 − 1');
+  });
+
+  describe('a save that fails by itself', () => {
+    const save = (reason = 'Paralisado') =>
+      sceneAction('a1', 'Teste de resistência de Destreza', {
+        key: 'save:dex',
+        name: 'Passar pelas lâminas',
+        bonus: 3,
+        dc: 14,
+        autoFail: true,
+        autoFailReasonPt: reason,
+      });
+    const flat = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim();
+
+    it('says so with the reason and one "Continuar": no bonus, die, typed field or hand-off', () => {
+      const { el, button } = setup({ action: save() });
+      expect(el.querySelector('h2')?.textContent).toBe('Passar pelas lâminas');
+      expect(flat(el.querySelector('.frame__sub'))).toBe('Teste de resistência de Destreza');
+      expect(flat(el.querySelector('[data-testid="auto-fail"] p'))).toBe(
+        'Falha automática. Não há d20 a rolar neste teste de resistência de Destreza.',
+      );
+      expect(flat(el.querySelector('[data-testid="auto-fail-reason"] span'))).toBe(
+        'Paralisado: falha sem rolar nos testes de resistência de Força e de Destreza.',
+      );
+      expect(el.textContent).toContain('O mestre vê o resultado e diz o que acontece.');
+      expect(button('Continuar')).toBeTruthy();
+      expect(button('Rolar no app')).toBeUndefined();
+      expect(button('Digitar o resultado')).toBeUndefined();
+      expect(button('Deixar o mestre rolar por mim')).toBeUndefined();
+      expect(el.querySelector('input, .card, app-favor-spend, app-roll-die-offer')).toBeNull();
+    });
+
+    it('says the 0 hit points reason', () => {
+      const { el } = setup({ action: save('A 0 pontos de vida') });
+      expect(flat(el.querySelector('[data-testid="auto-fail-reason"] b'))).toBe(
+        'A 0 pontos de vida:',
+      );
+    });
+
+    it('writes the failure on "Continuar" and shows "Falhou" in the region that was already there', async () => {
+      const { el, button, settle } = setup({ action: save() });
+      api.made = sceneRoll('r1', 'a1', 'Toren', 0, {
+        roll: undefined,
+        autoFailed: true,
+        autoFailReasonPt: 'Paralisado',
+        passed: false,
+      });
+      const region = el.querySelector('app-auto-fail-result')!;
+      expect(region.getAttribute('role')).toBe('status');
+      expect(region.textContent).toBe('');
+      button('Continuar')!.click();
+      await settle();
+      expect(api.calls[0]).toMatch(/^roll a1 app [0-9a-f-]{36}$/);
+      expect(el.querySelector('app-auto-fail-result')).toBe(region);
+      expect(flat(region.querySelector('.mr-tag--danger'))).toBe('closeFalhou');
+      expect(flat(region.querySelector('p'))).toBe('Sem rolagem.');
+      expect(el.querySelector('.res__sum')).toBeNull();
+      expect(el.textContent).toContain('O mestre vê o resultado.');
+      expect(flat(el.querySelector('.frame__sub'))).toBe('Teste de resistência de Destreza');
+      expect(document.activeElement?.textContent).toContain('Voltar à cena');
+    });
   });
 });

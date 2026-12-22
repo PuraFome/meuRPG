@@ -43,6 +43,9 @@ import { injectSheet, openSheet } from '../../../shared/sheet/sheet-host';
 import { HeldRollPrompt } from '../../../shared/held-roll-prompt/held-roll-prompt';
 import { FavorSpend, circumstancesOfNotes } from '../../../core/play/favor-spend';
 import { FavorState } from '../../../core/play/favor-state';
+import { saveAbility } from '../../../core/play/auto-fail';
+import { AutoFailNotice } from '../../../shared/auto-fail/auto-fail-notice';
+import { AutoFailResult } from '../../../shared/auto-fail/auto-fail-result';
 
 /** What the card hands the group check's sheet. */
 export interface GroupCheckSheetData {
@@ -83,13 +86,16 @@ export function openGroupCheckSheet(
  * or "falhou" and the group's verdict only appear if the master shows the DC (RN-20). The DC and the other characters' totals never
  * reach the player. "Fechar a folha" only hides it. A halfling's d20 of 1 is held for the Lucky question ("Tirou 1: rolar de
  * novo?") before anything is written; when the character also holds a Bardic Inspiration die, the die's question comes next,
- * on the new roll, on the same sheet.
+ * on the new roll, on the same sheet. A save that fails by itself (`your_option.auto_fail`) has no roll form: the reason and
+ * "Continuar", which writes the failure.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-group-check-sheet',
   imports: [
     AttackSteps,
+    AutoFailNotice,
+    AutoFailResult,
     CheckRollForm,
     ContestRoll,
     HeldRollPrompt,
@@ -152,6 +158,9 @@ export class GroupCheckSheet {
   );
   protected readonly open = computed(() => this.check()?.open ?? false);
   protected readonly option = computed(() => this.check()?.yourOption);
+  protected readonly ability = computed(() => saveAbility(this.check()?.skillKey ?? ''));
+  /** The roll written was a failure with no die. */
+  protected readonly autoFailed = computed(() => this.roll()?.autoFailed ?? false);
   protected readonly mode = computed(() => this.option()?.mode ?? RollModeKind.NORMAL);
   protected readonly modifier = computed(() => this.option()?.modifier ?? 0);
   protected readonly notes = computed(() => this.option()?.notes ?? []);
