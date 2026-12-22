@@ -169,8 +169,9 @@ var unnumbered = undotest.Unnumbered
 // difference's form; nil is an exact put-back.
 type undoDelta []string
 
-// deltaOf is the delta of the lines, "path=value" parted by " | " or a new line, under one path,
-// for each of the readers (ana, bia, caio, master, vitals) or for the database (db).
+// deltaOf is the delta of the lines (a "path=value" or a line of the log), parted by " | " or a new
+// line, under one path, for each of the readers (ana, bia, caio, master, vitals) or for the database
+// (db). A reader named twice has the lines twice: "db db" is two rows alike.
 func deltaOf(sign, readers, path, lines string) undoDelta {
 	var out undoDelta
 	for _, reader := range strings.Fields(readers) {

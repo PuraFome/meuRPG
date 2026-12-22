@@ -147,8 +147,8 @@ var leftByAreaDamageThatEndsAnotherTargetsConcentration = slices.Concat(
 )
 
 // Goblin 2 concentrates on Hold Person on Brisa, outside a Fireball. The damage rolled for
-// Goblin 1 kills every target: the undo gives the hit points and the Hold Person back, and not Goblin 2's
-// concentration on it.
+// Goblin 1 fells the Goblins: the undo gives the hit points and the Hold Person back, and not Goblin
+// 2's concentration on it.
 func TestUndoOfAreaDamageThatEndsAnotherTargetsConcentration(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
@@ -256,7 +256,8 @@ var leftByUnconsciousThatEndsABeastForm = slices.Concat(
 )
 
 // A druid in a beast form, with hurt beast hit points, is made unconscious by the master. The undo
-// gives back neither the form nor its hit points and clock (an accepted limit).
+// gives back neither the form nor its hit points, and the form's clock runs again on a druid with no
+// form (an accepted limit).
 func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)
@@ -270,7 +271,13 @@ func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 		if got := s.vitals(t, s.bri).GetWildShape(); got != nil {
 			t.Fatalf("Sálvia's form after Unconscious = %v, want none", got)
 		}
+		if round, _ := s.formClocks(t); round != -1 {
+			t.Fatalf("the form's clock runs to round %d after the form ended, want none", round)
+		}
 	})
+	if round, _ := s.formClocks(t); round == -1 {
+		t.Error("the form has no clock after the undo, want its row back")
+	}
 }
 
 // leftByPatientDefenseAfterADodge is what the undo of TestUndoOfPatientDefenseAfterADodge leaves.

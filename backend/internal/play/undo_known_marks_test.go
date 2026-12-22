@@ -79,9 +79,8 @@ func TestUndoOfAnAttackWithARollModeAnswer(t *testing.T) {
 			}
 		}
 	})
-	if _, err = a.attack(t, a.caio, a.get(t, a.master), "Toren", rapier, "Goblin", use); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("a second attack with the same answer error = %v, want it refused: the request stays closed", err)
-	}
+	_, err = a.attack(t, a.caio, a.get(t, a.master), "Toren", rapier, "Goblin", use)
+	wantBlockedBy(t, "a second attack with the same answer", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ROLL_MODE_REQUEST_CLOSED)
 }
 
 // leftByDamageThatFellsADruidThroughItsBeastForm is what the undo of TestUndoOfDamageThatFellsADruidThroughItsBeastForm leaves.
@@ -89,8 +88,8 @@ var leftByDamageThatFellsADruidThroughItsBeastForm = slices.Concat(
 	deltaOf("+", "ana bia caio master", "", `log R1 WILD_SHAPE id=# Sálvia>`),
 )
 
-// A druid in a beast form has 5 minutes of it left. A damage fells the beast and takes the druid to
-// 0; the undo gives the form back with those 5 minutes, and the line of its end stays.
+// A druid in a beast form has 5 minutes of it left. Applying a pending damage fells the beast
+// and takes the druid to 0; the undo gives the form back with those 5 minutes, and the line of its end stays.
 func TestUndoOfDamageThatFellsADruidThroughItsBeastForm(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)

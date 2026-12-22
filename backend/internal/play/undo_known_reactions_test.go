@@ -157,9 +157,8 @@ func TestUndoOfADeflectedMissileThrownBack(t *testing.T) {
 			t.Fatalf("the throw's window after the throw = %v, want none", got)
 		}
 	})
-	if _, err := a.throwBack(t, a.ana, e, win.GetId(), "Reator", "Goblin", disadvantage(15)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("a second throw error = %v, want it refused: the window stays closed", err)
-	}
+	_, err := a.throwBack(t, a.ana, e, win.GetId(), "Reator", "Goblin", disadvantage(15))
+	wantBlockedBy(t, "a second throw", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN_TO_ANSWER)
 }
 
 // leftByAMeleeHitThatOffersStunningStrike is what the undo of TestUndoOfAMeleeHitThatOffersStunningStrike leaves.
@@ -191,11 +190,12 @@ func TestUndoOfAMeleeHitThatOffersStunningStrike(t *testing.T) {
 		}
 		offer = offers[0].GetId()
 	})
-	// Hit again, the monk has two offers for the one hit that stands, and the undone hit's is good.
+	// Hit again, the monk has an offer more; with that hit undone too no hit stands, and the first offer is good.
 	a.mustAttack(t, a.caio, e, "Toren", unarmed, "Goblin", d20(15))
 	if got := len(ridersOfKind(a.get(t, a.caio), playv1.HitRiderKind_HIT_RIDER_KIND_STUNNING_STRIKE)); got != 2 {
 		t.Errorf("Stunning Strike offers after the undo and a second hit = %d, want 2", got)
 	}
+	a.undoLast(t, a.get(t, a.master))
 	if _, err := a.useRider(t, a.caio, e, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN); err != nil {
 		t.Errorf("UseHitRider(stun) of the undone hit error = %v, want it taken", err)
 	}
@@ -246,9 +246,8 @@ func TestUndoOfAConditionThatClosesAShieldWindow(t *testing.T) {
 			t.Fatalf("the Shield window after the condition = %v, want none", win)
 		}
 	})
-	if _, err := a.useReaction(t, a.ana, e, id, slotOfLevel(1)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("UseReaction(Shield) after the undo error = %v, want it refused: the hit no longer waits", err)
-	}
+	_, err := a.useReaction(t, a.ana, e, id, slotOfLevel(1))
+	wantBlockedBy(t, "UseReaction(Shield) after the undo", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_AWAITING_REACTION)
 }
 
 // shieldWindows are the open Shield windows the master reads.
