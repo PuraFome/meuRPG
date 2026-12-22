@@ -66,6 +66,16 @@ type SheetLocker interface {
 	LockSheets(ctx context.Context, tx pgx.Tx, campaignID string, at time.Time) (int64, error)
 }
 
+// DeathSaveKeeper keeps a character's death save counts with its vitals while it is at 0 hit
+// points, so that they last from one fight to the next (RN-03). The keeper's vitals writes end
+// them when the hit points change.
+type DeathSaveKeeper interface {
+	// KeptDeathSaves returns the counts kept for the character, zeros when there are none.
+	KeptDeathSaves(ctx context.Context, tx pgx.Tx, characterID string) (successes, failures int32, err error)
+	// SetKeptDeathSaves keeps the counts; for a character with hit points it keeps nothing.
+	SetKeptDeathSaves(ctx context.Context, tx pgx.Tx, characterID string, successes, failures int32) error
+}
+
 // VitalsKeeper keeps the player characters' vitals: hit points, spell
 // slots, hit dice (RN-02, table character_vitals). The characters module
 // implements it (characters.Service), because the vitals belong to the
@@ -79,6 +89,8 @@ type VitalsKeeper interface {
 	RestKeeper
 	// ItemKeeper is the charges of the magic items and the ammunition, which also belong to the character.
 	ItemKeeper
+	// DeathSaveKeeper is the death save counts.
+	DeathSaveKeeper
 	// ListVitals returns the vitals of the campaign's living, active player
 	// characters, oldest first.
 	ListVitals(ctx context.Context, campaignID string) ([]*playv1.CharacterVitals, error)
