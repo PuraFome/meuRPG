@@ -86,6 +86,7 @@ import { DeathMarks } from './death-marks';
             [canApp]="canApp()"
             [canType]="canType()"
             [preferApp]="preferApp()"
+            [typeLink]="true"
             [hint]="hint(p)"
             totalNote="Teste contra a morte"
             [busy]="busy()"

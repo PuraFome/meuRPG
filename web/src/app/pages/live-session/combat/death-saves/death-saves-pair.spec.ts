@@ -76,6 +76,7 @@ describe('DeathSaves with two d20', () => {
     expect(sourceRows()).toEqual([{ tag: 'arrow_downwardDesvantagem', text: EXHAUSTION }]);
     expect(rule(el)).toBe('Role 2d20: vale o menor. 10 ou mais é um sucesso');
     expect(el.querySelector('app-roll-mode-picker')).toBeNull();
+    expect(plain(el.querySelector('.type__back')?.textContent)).toBe('Digitar o resultado');
     click('Rolar teste contra a morte');
     expect(rolls).toEqual([{ inApp: true }]);
   });
