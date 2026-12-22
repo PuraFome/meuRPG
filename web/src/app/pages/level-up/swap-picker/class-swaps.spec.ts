@@ -192,6 +192,33 @@ describe('SwapPicker: "Invocação mística" and "Magia conhecida"', () => {
     expect(d.choices().swapPick).toEqual({ group: 'cantrip', fromKey: 'a', toKey: 'b' });
   });
 
+  it('keeps both class swaps when the table rule’s swap is chosen after them', () => {
+    const d = draftOf({
+      swapGroups: [
+        {
+          group: 'cantrip',
+          namePt: 'Truque',
+          picks: [named('a', 'Luz')],
+          pool: [named('b', 'Chama')],
+        },
+      ],
+    });
+    d.swap.setGroup('invocation');
+    d.swap.setFrom('o:sight');
+    d.swap.setTo('o:Invocação 1');
+    d.swap.setGroup('known_spell');
+    d.swap.setFrom(SPELLS[0].key);
+    d.swap.setTo(SPELLS[4].key);
+    d.swap.setGroup('cantrip');
+    d.swap.setFrom('a');
+    d.swap.setTo('b');
+    expect(d.choices()).toMatchObject({
+      swapPick: { group: 'cantrip', fromKey: 'a', toKey: 'b' },
+      swapInvocationKey: 'o:sight',
+      swapKnownSpellKey: SPELLS[0].key,
+    });
+  });
+
   it('sends the given up key and the taken one beside the level’s new picks', () => {
     const d = draftOf();
     d.swap.setGroup('invocation');
@@ -297,6 +324,85 @@ describe('SwapPicker: "Invocação mística" and "Magia conhecida"', () => {
     expect(d.missingIn('picks').map((m) => m.text)).toContain(
       'Falta escolher o que trocar em Magia conhecida.',
     );
+  });
+
+  it('tags in a table bard’s two lists the same spells of the picked subclass: the ones off the class list', () => {
+    const bard = ['class:bard'];
+    const spells = [
+      spell('healing-word', 'Palavra Curativa', 1, bard),
+      spell('faerie-fire', 'Fogo das Fadas', 1, bard),
+      spell('burning-hands', 'Mãos Flamejantes', 1, []),
+      spell('invisibility', 'Invisibilidade', 2, bard),
+    ];
+    const [known, onList, offList, other] = spells.map((s) => named(s.key, s.namePt));
+    const d = new LevelUpDraft(
+      warlock({
+        classKey: 'class:bard',
+        spellListClassKey: 'class:bard',
+        invocationSwap: undefined,
+        knownSpellSwap: { ...SPELL_SWAP, picks: [known], pool: [onList, other] },
+        subclassDue: true,
+        subclasses: [
+          create(LevelUpSubclassSchema, {
+            key: 'subclass:colegio@mesa',
+            namePt: 'Colégio da Mesa',
+            expandedSpellKeys: [onList.key, offList.key],
+          }),
+        ],
+      }),
+      { cantrips: [], known: [known.key], prepared: [], skills: [], expertise: [] },
+      { spells, skills: SKILLS, names: new Map() },
+    );
+    d.setSubclass('subclass:colegio@mesa');
+    const p = panel(d);
+    p.open('Magia conhecida');
+    const tagged = () =>
+      [onList, offList].map((s) => !!p.row('to', s.namePt).querySelector('.mr-tag'));
+    expect(tagged()).toEqual([false, true]);
+    const fresh = (key: string) => !!d.spellItems().find((i) => i.key === key)!.patron;
+    expect([fresh(onList.key), fresh(offList.key)]).toEqual([false, true]);
+  });
+
+  it('counts a bard’s Magical Secrets cap without the swap’s spell, which is off among the new ones', () => {
+    const bard = ['class:bard'];
+    const spells = [
+      spell('healing-word', 'Palavra Curativa', 1, bard),
+      spell('invisibility', 'Invisibilidade', 2, bard),
+      spell('fireball', 'Bola de Fogo', 3, []),
+      spell('fly', 'Voo', 3, []),
+    ];
+    const d = new LevelUpDraft(
+      warlock({
+        classKey: 'class:bard',
+        spellListClassKey: 'class:bard',
+        spells: 2,
+        anyClassSpells: 1,
+        invocationSwap: undefined,
+        knownSpellSwap: {
+          ...SPELL_SWAP,
+          picks: [named(spells[0].key, spells[0].namePt)],
+          pool: [named(spells[1].key, spells[1].namePt)],
+        },
+      }),
+      { cantrips: [], known: [spells[0].key], prepared: [], skills: [], expertise: [] },
+      { spells, skills: SKILLS, names: new Map() },
+    );
+    d.swap.setGroup('known_spell');
+    d.swap.setFrom(spells[0].key);
+    d.swap.setTo(spells[1].key);
+    d.toggleSpell(spells[1].key);
+    d.toggleSpell(spells[2].key);
+    d.toggleSpell(spells[3].key);
+    expect([...d.spells()]).toEqual([spells[2].key]);
+    expect(d.spellItems().map((i) => i.disabled)).toEqual([
+      'Já entra pela troca deste nível',
+      undefined,
+      'Limite de 1 de outra classe',
+    ]);
+    expect(d.choices()).toMatchObject({
+      swapKnownSpellKey: spells[0].key,
+      knownSpellKeys: [spells[2].key, spells[1].key],
+    });
   });
 
   it('takes a swap of a spell of the picked subclass over to the options read again', () => {

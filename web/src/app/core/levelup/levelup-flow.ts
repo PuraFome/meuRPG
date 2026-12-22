@@ -189,6 +189,16 @@ export function cantripOptions(
     .map((s) => toItem(s));
 }
 
+/** Whether a spell is the patron's ("Do patrono"): the subclass's expanded list adds it and the class's own list does
+ * not have it. The new spells and the known spell swap tag the same ones. */
+export function isPatronSpell(
+  spell: Spell,
+  listClassKey: string,
+  expanded: ReadonlySet<string>,
+): boolean {
+  return expanded.has(spell.key) && !spell.classKeys.includes(listClassKey);
+}
+
 /** The new spells for the book or the spells known: the class's list and the subclass's expanded one
  * (`expandedSpellKeys`, tagged "Do patrono"), up to the highest circle it casts, minus what is known. A
  * Bard's Magical Secrets takes any class's list (the server checks how many may come from outside). */
@@ -210,7 +220,7 @@ export function spellOptions(
     )
     .sort(byLevelThenName)
     .map((s) => {
-      const patron = !onList(s) && expanded.has(s.key);
+      const patron = isPatronSpell(s, o.spellListClassKey, expanded);
       const outside = !onList(s) && !patron;
       const item = toItem(s, outside ? 'de outra classe' : '');
       return { ...item, outside, ...(patron ? { patron: true } : {}) };

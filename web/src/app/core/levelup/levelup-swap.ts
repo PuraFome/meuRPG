@@ -10,7 +10,7 @@ import {
 import type { Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { isTableKey } from '../content/catalog';
 import type { LevelUpChoicesInit } from './levelup-client';
-import { type PickItem, spellSub } from './levelup-flow';
+import { type PickItem, isPatronSpell, spellSub } from './levelup-flow';
 import type { ChangeRow } from './levelup-summary-rows';
 
 /** One swap of one group: the pick to give up and the pick to take (either may still be empty). */
@@ -207,6 +207,7 @@ export class LevelUpSwap {
 
   private readonly spells: ReadonlyMap<string, Spell>;
   private readonly patron: () => ReadonlySet<string>;
+  private readonly listClassKey: string;
   private readonly invocationGroupKey: string;
   private readonly spellGroupKey: string;
 
@@ -218,6 +219,7 @@ export class LevelUpSwap {
     this.spells = new Map(spells.map((s) => [s.key, s]));
     this.invocationGroupKey = options.invocationSwap?.group ?? '';
     this.spellGroupKey = options.knownSpellSwap?.group ?? '';
+    this.listClassKey = options.spellListClassKey;
     const expanded = computed(() => {
       const sub = options.subclasses.find((s) => s.key === context.subclassKey());
       return sub?.expandedSpellKeys ?? [];
@@ -292,7 +294,7 @@ export class LevelUpSwap {
       name: plainName(g.namePt, p.namePt),
       sub: spell ? spellSub(spell) : '',
       ...(spell && isTableKey(p.key) ? { table: true } : {}),
-      ...(this.patron().has(p.key) ? { patron: true } : {}),
+      ...(spell && isPatronSpell(spell, this.listClassKey, this.patron()) ? { patron: true } : {}),
     };
   }
 
