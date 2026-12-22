@@ -34,6 +34,8 @@ export interface SwapContext {
   readonly subclassKey: () => string;
   /** The level's new spells, which the spell swap cannot take again. */
   readonly newSpells: () => ReadonlySet<string>;
+  /** The options picked for the level's features: an invocation among them cannot come in by the swap too. */
+  readonly newOptions: () => ReadonlySet<string>;
   /** The spells the sheet knows. */
   readonly knownSpells: readonly string[];
 }
@@ -41,6 +43,7 @@ export interface SwapContext {
 const NO_CONTEXT: SwapContext = {
   subclassKey: () => '',
   newSpells: () => new Set<string>(),
+  newOptions: () => new Set<string>(),
   knownSpells: [],
 };
 
@@ -94,11 +97,11 @@ export class LevelUpSwap {
     if (!g) {
       return [];
     }
-    const taken = g.group === this.spellGroupKey ? this.context.newSpells() : null;
+    const twice = this.pickedNew(g.group);
     return [
       ...this.ordered(g.pool).map((p) => {
         const item = this.item(g, p);
-        return taken?.has(p.key) ? { ...item, disabled: 'Já escolhida como magia nova' } : item;
+        return twice?.keys.has(p.key) ? { ...item, disabled: twice.why } : item;
       }),
       ...g.blocked.flatMap((b) =>
         b.option ? [{ ...this.item(g, b.option), disabled: b.reasonPt }] : [],
@@ -144,11 +147,15 @@ export class LevelUpSwap {
     swapSpell: this.whole().find((w) => w.group === this.spellGroupKey),
   }));
 
-  /** The spell the spell swap takes ('' while none): the level's new spells cannot take it too. */
-  readonly spellTaken = computed(() => {
-    const s = this.selections()[this.spellGroupKey];
-    return s?.to ?? '';
-  });
+  /** The spell and the invocation the class's swaps take: the level's new picks cannot take them too. */
+  readonly taken = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        [this.spellGroupKey, this.invocationGroupKey]
+          .map((group) => this.selections()[group]?.to ?? '')
+          .filter((key) => key !== ''),
+      ),
+  );
 
   /** One row for each whole swap, for the lists "O que muda até aqui" and the summary: the group, the pick given up → the pick taken. */
   readonly rows = computed<ChangeRow[]>(() =>
@@ -238,6 +245,16 @@ export class LevelUpSwap {
         : [];
     });
     return more.length > 0 ? { ...g, pool: [...g.pool, ...more] } : g;
+  }
+
+  /** The level's new picks a class group's swap cannot take again, and why. */
+  private pickedNew(group: string): { keys: ReadonlySet<string>; why: string } | null {
+    if (group === this.spellGroupKey) {
+      return { keys: this.context.newSpells(), why: 'Já escolhida como magia nova' };
+    }
+    return group === this.invocationGroupKey
+      ? { keys: this.context.newOptions(), why: 'Já escolhida como invocação nova' }
+      : null;
   }
 
   /** A group whose swap does not take the place of another's: a table feature's or the class's own. */

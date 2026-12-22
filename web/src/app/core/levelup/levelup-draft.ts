@@ -126,6 +126,7 @@ export class LevelUpDraft {
     this.swap = new LevelUpSwap(options, catalog.spells, {
       subclassKey: this.subclassKey,
       newSpells: this.spells,
+      newOptions: this.features,
       knownSpells: have.known,
     });
     this.preparedMax.set(options.preparedMaxAfter);
@@ -134,7 +135,7 @@ export class LevelUpDraft {
     const lists = new LevelUpLists(options, have, catalog, {
       subclassKey: this.subclassKey,
       spells: this.spells,
-      swapSpell: this.swap.spellTaken,
+      swapTaken: this.swap.taken,
       skills: this.skills,
       preparedMax: this.preparedMax,
     });
@@ -473,6 +474,9 @@ export class LevelUpDraft {
   /** A feature option: each choice (a fighting style, the metamagic) takes its own `choose`. */
   toggleFeature(key: string, group: readonly string[], choose: number): void {
     if (this.forwarded((d) => d.toggleFeature(key, group, choose))) {
+      return;
+    }
+    if (this.swap.taken().has(key)) {
       return;
     }
     this.features.set(nextFeatures(this.features(), key, group, choose));

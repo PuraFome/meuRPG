@@ -1941,6 +1941,32 @@ describe('LevelUpPage', () => {
         },
       });
 
+    it('turns off, among the level’s own options, the invocation the swap takes', async () => {
+      const f = await setup(
+        fighterOptions({
+          featureChoices: [
+            {
+              feature: { key: 'feature:eldritch-invocations', namePt: 'Invocações Místicas' },
+              choose: 1,
+              options: [{ key: 'o:taken', namePt: 'Livro dos Segredos Antigos' }],
+            },
+          ],
+          invocationSwap: options().invocationSwap,
+        }),
+      );
+      await click(f, button(f, 'Próximo'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Invocação mística'),
+      )!;
+      await click(f, group.querySelector('input'));
+      await click(f, el(f).querySelector('#pick-swap-from .row__input'));
+      await click(f, el(f).querySelector('#pick-swap-to .row__input'));
+
+      const row = el(f).querySelector<HTMLElement>('#pick-feature-0 .row')!;
+      expect(row.textContent).toContain('Já entra pela troca deste nível');
+      expect(row.querySelector('input')!.disabled).toBe(true);
+    });
+
     it('says which two choices clash when the server refuses it, with the way to "Escolhas"', async () => {
       const f = await setup(options());
       await click(f, button(f, 'Próximo'));

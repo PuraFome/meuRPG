@@ -27,12 +27,19 @@ import {
 export interface ListPicks {
   readonly subclassKey: Signal<string>;
   readonly spells: Signal<ReadonlySet<string>>;
-  /** The spell the class's swap takes, '' while none. */
-  readonly swapSpell?: Signal<string>;
+  /** What the class's own swaps take. */
+  readonly swapTaken?: Signal<ReadonlySet<string>>;
   /** The new skills picked so far. */
   readonly skills: Signal<ReadonlySet<string>>;
   /** The new maximum of prepared spells. */
   readonly preparedMax: Signal<number>;
+}
+
+/** The rows of the level's own lists with what a swap of this level takes turned off, with why. */
+export function offTakenBySwap(items: readonly PickItem[], taken: ReadonlySet<string>): PickItem[] {
+  return items.map((i) =>
+    taken.has(i.key) ? { ...i, disabled: 'Já entra pela troca deste nível' } : i,
+  );
 }
 
 /**
@@ -63,10 +70,7 @@ export class LevelUpLists {
   /** The new spells, with the rows from outside the class list turned off once the cap is reached, and the one the swap
    * takes off with why. */
   readonly spellItems = computed<PickItem[]>(() => {
-    const taken = this.picks.swapSpell?.();
-    const base = this.spellItemsBase().map((i) =>
-      i.key === taken ? { ...i, disabled: 'Já entra pela troca deste nível' } : i,
-    );
+    const base = offTakenBySwap(this.spellItemsBase(), this.picks.swapTaken?.() ?? new Set());
     const full =
       base.filter((i) => i.outside && this.picks.spells().has(i.key)).length >=
       this.options.anyClassSpells;

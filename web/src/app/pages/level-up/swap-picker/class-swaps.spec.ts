@@ -240,6 +240,30 @@ describe('SwapPicker: "Invocação mística" and "Magia conhecida"', () => {
     expect([...d.spells()]).toEqual([SPELLS[3].key]);
   });
 
+  it('takes an invocation once: not by the swap and as a new one too', () => {
+    const d = draftOf({
+      featureChoices: [
+        {
+          feature: { key: 'feature:eldritch-invocations', namePt: 'Invocações Místicas' },
+          choose: 1,
+          options: [1, 2].map((n) => named(`o:Invocação ${n}`, `Invocação ${n}`)),
+        },
+      ],
+    });
+    const keys = ['o:Invocação 1', 'o:Invocação 2'];
+    const p = panel(d);
+    p.open('Invocação mística');
+    d.toggleFeature(keys[0], keys, 1);
+    p.see();
+    expect(p.row('to', 'Invocação 1').textContent).toContain('Já escolhida como invocação nova');
+    expect(p.row('to', 'Invocação 1').querySelector('input')!.disabled).toBe(true);
+    d.swap.setTo(keys[0]);
+    expect(d.swap.toKey()).toBe('');
+    p.take('to', 'Invocação 2');
+    d.toggleFeature(keys[1], keys, 1);
+    expect([...d.features()]).toEqual([keys[0]]);
+  });
+
   it('adds the picked subclass’s expanded spells to the pool, tagged, and drops them with the subclass', () => {
     const d = draftOf({
       subclassDue: true,

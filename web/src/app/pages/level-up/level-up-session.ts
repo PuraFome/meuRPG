@@ -14,7 +14,12 @@ import { isTableKey } from '../../core/content/catalog';
 import { newKey } from '../../core/connect/idempotency';
 import { LevelUpClient } from '../../core/levelup/levelup-client';
 import { LevelUpDraft } from '../../core/levelup/levelup-draft';
-import { describeLevelUpFailure } from '../../core/levelup/levelup-errors';
+import {
+  boonBesideSwap,
+  describeLevelUpFailure,
+  refusalMessage,
+  type LevelUpFailure,
+} from '../../core/levelup/levelup-errors';
 import { changeRows } from '../../core/levelup/levelup-summary';
 import { type ChangeRow } from '../../core/levelup/levelup-summary-rows';
 import { type GiveRow, givesOf } from './level-up-gives';
@@ -165,6 +170,20 @@ export class LevelUpSession {
     });
     return [...rows, ...d.swap.rows()];
   });
+
+  /** What a refused rule says for the choices made so far (a clash of two of them names both). */
+  refusalWords(refusal: Parameters<typeof refusalMessage>[0]): string {
+    return refusalMessage(refusal, this.boonAndSwap());
+  }
+
+  /** A failed confirmation, sorted for the screen. */
+  describeFailure(err: unknown): LevelUpFailure {
+    return describeLevelUpFailure(err, this.options.abilityScoreImprovement, this.boonAndSwap());
+  }
+
+  private boonAndSwap(): boolean {
+    return boonBesideSwap(this.draft.totals().featureChoices, this.draft.choices());
+  }
 
   /** The features the level gives, by name, the ones with a choice too (the choice is its own step). */
   private newFeatureNames(): string[] {

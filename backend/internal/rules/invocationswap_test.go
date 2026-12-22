@@ -2,6 +2,7 @@ package rules
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -131,6 +132,10 @@ func TestAWarlockSwapsAndLearnsAnInvocationAtTheSameLevel(t *testing.T) {
 	}
 	ch, after = warlockLevel(t, c, b, devils, mire, devils)
 	wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonFeatureChoice, "full.feature_choice_keys")
+	// An invocation is taken once: not by the swap and as the new one too.
+	ch, after = warlockLevel(t, c, b, devils, mire, mire)
+	twice := fmt.Sprintf("full.feature_choice_keys[%d]", len(after.FeatureChoices)-1)
+	wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonFeatureChoice, twice)
 }
 
 // At an improvement level the table's swap of a cantrip stands beside the warlock's own swap.

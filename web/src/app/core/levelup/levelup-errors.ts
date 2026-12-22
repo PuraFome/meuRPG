@@ -131,7 +131,9 @@ export function boonBesideSwap(
   choices: LevelUpChoicesInit,
 ): boolean {
   const boons = featureChoices.find((f) => f.feature?.key === 'feature:pact-boon')?.options ?? [];
-  return !!choices.swapInvocationKey && boons.some((b) => choices.featureChoiceKeys?.includes(b.key));
+  return (
+    !!choices.swapInvocationKey && boons.some((b) => choices.featureChoiceKeys?.includes(b.key))
+  );
 }
 
 /**

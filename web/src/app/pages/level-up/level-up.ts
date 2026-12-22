@@ -19,13 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { LevelUpClient } from '../../core/levelup/levelup-client';
 import { LiveSessionSourceLive } from '../../core/play/live-session-source.live';
-import {
-  boonBesideSwap,
-  describeLevelUpFailure,
-  refusalMessage,
-  refusalStep,
-  type LevelUpFailure,
-} from '../../core/levelup/levelup-errors';
+import { refusalStep, type LevelUpFailure } from '../../core/levelup/levelup-errors';
 import { STEP_LABELS, type LevelUpDone, type StepKey } from '../../core/levelup/levelup-flow';
 import { ContentWatcher } from '../../core/content/content-watcher';
 import { openSpellDetails } from '../../shared/spell-details/open-spell-details';
@@ -140,7 +134,7 @@ export class LevelUpPage {
       refusalStep(p.refusal.reason, p.refusal.field, s?.options.abilityScoreImprovement) ===
         this.step()
     ) {
-      return refusalMessage(p.refusal, this.boonAndSwap(s));
+      return s?.refusalWords(p.refusal) ?? '';
     }
     return '';
   });
@@ -373,11 +367,7 @@ export class LevelUpPage {
       };
       await this.router.navigate(this.sheetLink(), { replaceUrl: true, state: { levelUp: done } });
     } catch (err) {
-      const failure = describeLevelUpFailure(
-        err,
-        s.options.abilityScoreImprovement,
-        this.boonAndSwap(s),
-      );
+      const failure = s.describeFailure(err);
       if (failure.kind === 'stale' && (await this.levelAlreadyApplied(s))) {
         return;
       }
@@ -404,10 +394,6 @@ export class LevelUpPage {
     } catch {
       return false;
     }
-  }
-
-  private boonAndSwap(s: LevelUpSession | null | undefined): boolean {
-    return !!s && boonBesideSwap(s.draft.totals().featureChoices, s.draft.choices());
   }
 
   private show(failure: LevelUpFailure): void {

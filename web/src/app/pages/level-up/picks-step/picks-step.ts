@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 import type { PickItem } from '../../../core/levelup/levelup-flow';
+import { offTakenBySwap } from '../../../core/levelup/levelup-lists';
 import { ChoiceGroups } from '../../../shared/choice-groups/choice-groups';
 import { PickList } from '../pick-list/pick-list';
 import { LevelUpSession } from '../level-up-session';
@@ -167,7 +168,7 @@ export class PicksStep {
       const keys = takable.map((o) => o.key);
       // An option the character cannot take now stays on the list, off, with why (an invocation whose prerequisite is unmet).
       const items = [
-        ...takable,
+        ...offTakenBySwap(takable, d.swap.taken()),
         ...f.blocked.map((b) => ({
           key: b.option?.key ?? '',
           name: b.option?.namePt ?? '',
