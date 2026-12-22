@@ -418,13 +418,14 @@ A time reads only as set or null in a picture, so no expected difference holds a
 A query of `play`, `characters` or `maps` that writes a new table fails `TestEveryWrittenTableIsOnOneList` (no database).
 Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.
 
-To compare around every undo that the `play` tests and the leak tests make, name a file for the records:
+To compare around every undo that the tests of `play` or `leaktest` make, name a file for the records.
+The run needs `MEURPG_TEST_DATABASE_URL`, and `-count=1`, since a cached run writes nothing.
 
 ```bash
-cd backend && MEURPG_UNDO_WATCH=/path/undo.jsonl go test ./internal/play -run 'Undo'
+cd backend && MEURPG_UNDO_WATCH=/path/undo.jsonl go test -count=1 -timeout 60m ./internal/play -run 'Undo|TakeBack'
 ```
 
-The file gets one JSON line for each call of `UndoLastAction`: the test, the action, the result (`compared`, `refused`, `replayed`, `no picture` or `overlap`) and, when compared, the differences.
+The file gets one JSON line for each call of `UndoLastAction`: the test, the action, the result (`compared`, `refused`, `replayed`, `no picture`, `broken picture` or `overlap`) and, when compared, the differences.
 `diff` is what differs from before the action, and `between` is what something else wrote between the action and its undo.
 The watch never fails a test.
 It takes a picture before and after every writing call, so the run is slow, and CI does not switch it on.

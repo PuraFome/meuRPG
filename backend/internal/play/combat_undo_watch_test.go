@@ -16,12 +16,18 @@ func TestUndoWatchPicturesOfAStillFightAreEqual(t *testing.T) {
 	a, _ := rollsTable(t)
 	watch := undotest.NewWatch(t, a.h.pool, a.h.http.Handler())
 
-	first, second := watch.Picture(), watch.Picture()
-
+	first, broken := watch.Picture()
+	second, again := watch.Picture()
+	if broken != "" || again != "" {
+		t.Fatalf("a picture is not whole: %q, %q", broken, again)
+	}
 	if diff := undotest.Difference(first, second); len(diff) != 0 {
 		t.Errorf("two pictures of a still fight differ by\n%s", strings.Join(diff, "\n"))
 	}
-	for _, section := range []string{"db/combatants[", "master/combat", "player1/log", "master/turn"} {
+	if all := strings.Join(first, "\n"); strings.Contains(all, "=error ") {
+		t.Errorf("a read of the picture is refused:\n%s", all)
+	}
+	for _, section := range []string{"db/combatants[", "master/combat.", "player1/log.", "master/live.", "master/turn."} {
 		if !strings.Contains(strings.Join(first, "\n"), section) {
 			t.Errorf("the picture has no %s", section)
 		}
@@ -68,5 +74,24 @@ func TestUndoWatchReportsWhatIsLeft(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(rec.Diff, "\n"), "movement_used_ft=5") {
 		t.Errorf("Diff = %v, want the column the undo left changed", rec.Diff)
+	}
+}
+
+// A row of a table with no id is seen when it comes, by the scenarios' comparison and the watch's.
+func TestUndoPicturesSeeARowWithoutAnID(t *testing.T) {
+	t.Parallel()
+	a, e := rollsTable(t)
+	scenario := newUndoWatch(t, a)
+	watch := undotest.NewWatch(t, a.h.pool, a.h.http.Handler())
+	before := scenario.picture(t)
+	watched, _ := watch.Picture()
+	if _, err := a.h.pool.Exec(t.Context(), "INSERT INTO combat_surprised (combatant_id, encounter_id, created_at) VALUES ($1, $2, now())", a.id(t, "Brisa"), e.GetId()); err != nil {
+		t.Fatalf("insert the row: %v", err)
+	}
+	after, _ := watch.Picture()
+	for name, diff := range map[string][]string{"scenario": difference(before, scenario.picture(t)), "watch": undotest.Difference(watched, after)} {
+		if !strings.Contains(strings.Join(diff, "\n"), "+ db/combat_surprised[") {
+			t.Errorf("%s: the difference does not name the new row: %v", name, diff)
+		}
 	}
 }

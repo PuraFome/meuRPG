@@ -755,7 +755,7 @@ var deltaNPCSlotsZero = undoDelta{
 // deltaNPCCastZero: a cast also counts the slot for the creature's day (npc_spell_use), and the undo
 // leaves the row it made, with no use.
 var deltaNPCCastZero = append(undoDelta{
-	"+ db/npc_spell_use[.character_id=<id>,.creature_spent={},.slots_used.1=0]={}",
+	"+ db/npc_spell_use[.character_id=#,.creature_spent={},.slots_used.1=0]={}",
 }, deltaNPCSlotsZero...)
 
 // TestUndoKindReactionUsedByAnNPC: the Mage's Escudo, answered by the master, counts the NPC's

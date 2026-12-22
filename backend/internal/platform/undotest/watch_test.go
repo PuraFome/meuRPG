@@ -37,6 +37,21 @@ func TestSplitTakesOutWhatMovedBetween(t *testing.T) {
 	}
 }
 
+func TestCompareDoesNotJudgeABrokenPicture(t *testing.T) {
+	t.Parallel()
+	action := &call{before: &picture{}, after: &picture{}}
+	undo := &call{before: &picture{}, after: &picture{broken: "connect"}}
+	var rec Record
+	compare(&rec, action, undo)
+	if rec.Result != ResultBroken || rec.Reason != "connect" {
+		t.Errorf("compare() = %+v, want a broken picture and its reason", rec)
+	}
+	undo.after = &picture{}
+	if compare(&rec, action, undo); rec.Result != ResultCompared {
+		t.Errorf("compare() = %+v, want compared", rec)
+	}
+}
+
 func TestRecordLine(t *testing.T) {
 	t.Parallel()
 	got, err := Record{Test: "TestX", Result: ResultReplayed}.line()

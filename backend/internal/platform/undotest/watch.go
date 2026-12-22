@@ -44,6 +44,7 @@ const (
 	ResultReplayed  = "replayed"
 	ResultNoPicture = "no picture"
 	ResultOverlap   = "overlap"
+	ResultBroken    = "broken picture"
 )
 
 // Record is what the watch saw of one call of UndoLastAction.
@@ -56,7 +57,7 @@ type Record struct {
 	Left      []string `json:"left,omitempty"`      // the kinds that call wrote and no undo took back
 	Result    string   `json:"result"`
 	Code      string   `json:"code,omitempty"`    // of a refusal
-	Reason    string   `json:"reason,omitempty"`  // of a refusal
+	Reason    string   `json:"reason,omitempty"`  // of a refusal, or of a broken picture
 	Message   string   `json:"message,omitempty"` // of a refusal
 	Diff      []string `json:"diff,omitempty"`    // what differs from before the action
 	Between   []string `json:"between,omitempty"` // the differences something else wrote meanwhile
@@ -74,10 +75,17 @@ func (r Record) line() ([]byte, error) {
 // call is one writing request the watch saw, with its pictures.
 type call struct {
 	procedure string
-	before    *Lines
-	after     *Lines
+	before    *picture
+	after     *picture
 	overlap   bool
+	broken    string // why the events of the call are not known
 	events    []event
+}
+
+// picture is a state of the fight. broken says why it is not whole.
+type picture struct {
+	Lines
+	broken string
 }
 
 type event struct {
@@ -113,15 +121,17 @@ func Handler(t testing.TB, pool *pgxpool.Pool, next http.Handler) http.Handler {
 	if os.Getenv(EnvVar) == "" {
 		return next
 	}
-	return NewWatch(t, pool, next)
+	w := NewWatch(t, pool, next)
+	w.file = os.Getenv(EnvVar)
+	return w
 }
 
 // NewWatch watches the calls next answers, reading the rows through pool's database on a
-// connection of its own.
+// connection of its own. Only Handler's watch writes the file of EnvVar.
 func NewWatch(t testing.TB, pool *pgxpool.Pool, next http.Handler) *Watch {
 	t.Helper()
 	w := &Watch{
-		t: t, test: t.Name(), pool: pool, next: next, file: os.Getenv(EnvVar), names: NewNames(),
+		t: t, test: t.Name(), pool: pool, next: next, names: NewNames(),
 		active: map[*call]bool{}, writer: map[string]*call{}, undone: map[string]bool{},
 	}
 	t.Cleanup(w.close)
@@ -138,11 +148,10 @@ func (w *Watch) Last() (Record, bool) {
 	return *w.last, true
 }
 
-// Picture is the state lines of a picture taken now.
-func (w *Watch) Picture() []string {
-	ctx, cancel := context.WithTimeout(context.Background(), pictureTime)
-	defer cancel()
-	return w.take(ctx).State
+// Picture is the state lines of a picture taken now, and why it is not whole, or "".
+func (w *Watch) Picture() (state []string, broken string) {
+	p := w.take(context.Background())
+	return p.State, p.broken
 }
 
 // watched says whether a request is a call that may write.
@@ -175,10 +184,8 @@ func (w *Watch) serve(r *http.Request) *httptest.ResponseRecorder {
 	c := &call{procedure: r.URL.Path}
 	w.enter(c)
 	defer w.leave(c)
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), pictureTime)
-	defer cancel()
-
-	seen, started := w.look(ctx)
+	ctx := context.WithoutCancel(r.Context())
+	seen, started, err := w.look(ctx)
 	if started && !w.overlapped(c) {
 		c.before = w.take(ctx)
 	}
@@ -190,7 +197,12 @@ func (w *Watch) serve(r *http.Request) *httptest.ResponseRecorder {
 	res := httptest.NewRecorder()
 	w.next.ServeHTTP(res, r)
 
-	c.events = w.newEvents(ctx, seen)
+	if err == nil {
+		c.events, err = w.newEvents(ctx, seen)
+	}
+	if err != nil {
+		c.broken = "read the events: " + err.Error()
+	}
 	if c.before != nil && !w.overlapped(c) {
 		c.after = w.take(ctx)
 	}
@@ -246,31 +258,30 @@ func (w *Watch) close() {
 }
 
 // withConn runs fn on the watch's connection, which it opens when there is none.
-func (w *Watch) withConn(ctx context.Context, fn func(*pgx.Conn) error) {
+func (w *Watch) withConn(ctx context.Context, fn func(context.Context, *pgx.Conn) error) error {
+	ctx, cancel := context.WithTimeout(ctx, pictureTime)
+	defer cancel()
 	w.connMu.Lock()
 	defer w.connMu.Unlock()
 	if w.closed {
-		return
+		return errors.New("the watch is closed")
 	}
 	if w.conn == nil || w.conn.IsClosed() {
 		cfg := w.pool.Config().ConnConfig
 		cfg.Tracer = nil
 		conn, err := pgx.ConnectConfig(ctx, cfg)
 		if err != nil {
-			w.t.Logf("undo watch: connect: %v", err)
-			return
+			return fmt.Errorf("connect: %w", err)
 		}
 		w.conn = conn
 	}
-	if err := fn(w.conn); err != nil {
-		w.t.Logf("undo watch: %v", err)
-	}
+	return fn(ctx, w.conn)
 }
 
 // look is the events there are and whether a combat was ever made.
-func (w *Watch) look(ctx context.Context) (seen map[string]bool, started bool) {
+func (w *Watch) look(ctx context.Context) (seen map[string]bool, started bool, err error) {
 	seen = map[string]bool{}
-	w.withConn(ctx, func(conn *pgx.Conn) error {
+	err = w.withConn(ctx, func(ctx context.Context, conn *pgx.Conn) error {
 		if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM encounters)").Scan(&started); err != nil {
 			return err
 		}
@@ -284,11 +295,11 @@ func (w *Watch) look(ctx context.Context) (seen map[string]bool, started bool) {
 		}
 		return err
 	})
-	return seen, started
+	return seen, started, err
 }
 
-func (w *Watch) newEvents(ctx context.Context, seen map[string]bool) (out []event) {
-	w.withConn(ctx, func(conn *pgx.Conn) error {
+func (w *Watch) newEvents(ctx context.Context, seen map[string]bool) (out []event, err error) {
+	err = w.withConn(ctx, func(ctx context.Context, conn *pgx.Conn) error {
 		rows, err := conn.Query(ctx, "SELECT id::text, kind, payload::text FROM session_events ORDER BY game_session_id, seq")
 		if err != nil {
 			return err
@@ -302,7 +313,7 @@ func (w *Watch) newEvents(ctx context.Context, seen map[string]bool) (out []even
 		})
 		return err
 	})
-	return out
+	return out, err
 }
 
 // table is the newest combat and the members of its campaign.
@@ -314,19 +325,25 @@ type table struct {
 type member struct{ id, name string }
 
 // take is a picture: the rows of every table of Read and what each member reads.
-func (w *Watch) take(ctx context.Context) *Lines {
-	l := &Lines{ByID: true}
+func (w *Watch) take(ctx context.Context) *picture {
+	p := &picture{Lines: Lines{ByID: true}}
 	var at table
-	w.withConn(ctx, func(conn *pgx.Conn) error {
-		if err := w.rows(ctx, conn, l); err != nil {
-			l.State = append(l.State, "db/error="+err.Error())
+	err := w.withConn(ctx, func(ctx context.Context, conn *pgx.Conn) error {
+		if err := w.rows(ctx, conn, &p.Lines); err != nil {
+			return err
 		}
 		var err error
 		at, err = readTable(ctx, conn)
 		return err
 	})
-	w.reads(ctx, at, l)
-	return l
+	if err != nil {
+		p.broken = err.Error()
+		return p
+	}
+	ctx, cancel := context.WithTimeout(ctx, pictureTime)
+	defer cancel()
+	w.reads(ctx, at, p)
+	return p
 }
 
 func (w *Watch) rows(ctx context.Context, conn *pgx.Conn, l *Lines) error {
@@ -378,7 +395,7 @@ func readTable(ctx context.Context, conn *pgx.Conn) (table, error) {
 }
 
 // reads adds what each member reads of the combat.
-func (w *Watch) reads(ctx context.Context, at table, l *Lines) {
+func (w *Watch) reads(ctx context.Context, at table, l *picture) {
 	const combat = "/meurpg.play.v1.CombatService/"
 	campaign := map[string]string{"campaignId": at.campaign}
 	encounter := map[string]string{"campaignId": at.campaign, "encounterId": at.encounter}
@@ -394,11 +411,11 @@ func (w *Watch) reads(ctx context.Context, at table, l *Lines) {
 }
 
 // read calls one procedure as the user and adds the answer to the picture under section; a refusal
-// is one line.
-func (w *Watch) read(ctx context.Context, l *Lines, user, section, procedure string, msg map[string]string) {
+// is one line. A refusal that no rule gives, and an answer that is no JSON, break the picture.
+func (w *Watch) read(ctx context.Context, l *picture, user, section, procedure string, msg map[string]string) {
 	raw, err := json.Marshal(msg)
 	if err != nil {
-		l.State = append(l.State, section+"=error "+err.Error())
+		l.broken = section + ": " + err.Error()
 		return
 	}
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, procedure, bytes.NewReader(raw))
@@ -409,15 +426,23 @@ func (w *Watch) read(ctx context.Context, l *Lines, user, section, procedure str
 	w.next.ServeHTTP(res, req)
 	var v any
 	if res.Code != http.StatusOK {
-		l.State = append(l.State, section+"=error "+readError(res.Code, res.Body.Bytes()).Code)
+		code := readError(res.Code, res.Body.Bytes()).Code
+		l.State = append(l.State, section+"=error "+code)
+		if !slices.Contains(ruleCodes, code) {
+			l.broken = section + ": " + code
+		}
 		return
 	}
 	if err := json.Unmarshal(res.Body.Bytes(), &v); err != nil {
-		l.State = append(l.State, section+"=error "+err.Error())
+		l.broken = section + ": " + err.Error()
 		return
 	}
 	l.Flatten(w.names.Mask, section, v)
 }
+
+// ruleCodes are the codes of a refusal that says something of the fight: it ended, or the member
+// may not read it.
+var ruleCodes = []string{"not_found", "failed_precondition", "permission_denied"}
 
 // connectError is the body of a refused unary call.
 type connectError struct {
@@ -487,13 +512,20 @@ func (w *Watch) record(ctx context.Context, c *call, status int, body []byte) Re
 		rec.Result, rec.Code, rec.Message, rec.Reason = ResultRefused, e.Code, e.Message, e.reason()
 		return rec
 	}
+	if c.broken != "" {
+		rec.Result, rec.Reason = ResultBroken, c.broken
+		return rec
+	}
 	undone, also, ok := undoneBy(c.events)
 	if !ok {
 		rec.Result = ResultReplayed
 		return rec
 	}
-	earliest := w.describe(ctx, &rec, undone, also)
-
+	earliest, err := w.describe(ctx, &rec, undone, also)
+	if err != nil {
+		rec.Result, rec.Reason = ResultBroken, "read the events taken back: "+err.Error()
+		return rec
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.undone[undone] = true
@@ -517,11 +549,22 @@ func (w *Watch) record(ctx context.Context, c *call, status int, body []byte) Re
 	case src.before == nil || src.after == nil || c.before == nil || c.after == nil:
 		rec.Result = ResultNoPicture
 	default:
-		rec.Result = ResultCompared
-		rec.Diff, rec.Between = split(Difference(src.before.State, c.after.State), Difference(src.after.State, c.before.State))
-		rec.Times, _ = split(Difference(src.before.Times, c.after.Times), Difference(src.after.Times, c.before.Times))
+		compare(&rec, src, c)
 	}
 	return rec
+}
+
+// compare writes what the undo's call left of the action's.
+func compare(rec *Record, action, undo *call) {
+	for _, p := range []*picture{action.before, action.after, undo.before, undo.after} {
+		if p.broken != "" {
+			rec.Result, rec.Reason = ResultBroken, p.broken
+			return
+		}
+	}
+	rec.Result = ResultCompared
+	rec.Diff, rec.Between = split(Difference(action.before.State, undo.after.State), Difference(action.after.State, undo.before.State))
+	rec.Times, _ = split(Difference(action.before.Times, undo.after.Times), Difference(action.after.Times, undo.before.Times))
 }
 
 // split takes out of diff the lines whose path is also in moved, which something wrote between the
@@ -559,9 +602,9 @@ func undoneBy(events []event) (undone string, also []string, ok bool) {
 }
 
 // describe writes the events an undo took back into rec and returns the earliest of them.
-func (w *Watch) describe(ctx context.Context, rec *Record, undone string, also []string) (earliest string) {
+func (w *Watch) describe(ctx context.Context, rec *Record, undone string, also []string) (earliest string, err error) {
 	rec.Event = undone
-	w.withConn(ctx, func(conn *pgx.Conn) error {
+	err = w.withConn(ctx, func(ctx context.Context, conn *pgx.Conn) error {
 		rows, err := conn.Query(ctx, "SELECT id::text, kind FROM session_events WHERE id::text = ANY($1) ORDER BY seq",
 			append([]string{undone}, also...))
 		if err != nil {
@@ -581,7 +624,7 @@ func (w *Watch) describe(ctx context.Context, rec *Record, undone string, also [
 		})
 		return err
 	})
-	return earliest
+	return earliest, err
 }
 
 var fileMu sync.Mutex

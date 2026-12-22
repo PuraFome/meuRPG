@@ -36,7 +36,7 @@ func TestFlattenByIDNamesTheItemsOfAList(t *testing.T) {
 
 func TestRowKeyOfARowWithoutAnIDLeavesTheTimesOut(t *testing.T) {
 	t.Parallel()
-	key, row, ok := rowKey(NewNames(), "t", tableRow{row: map[string]any{"a": 1.0, "set_at": "x"}, sort: ".a=1"})
+	key, row, ok := rowKey(NewNames(), "t", tableRow{row: map[string]any{"a": 1.0, "set_at": "x"}, text: ".a=1"})
 	if !ok || key != "t[.a=1]" || len(row) != 1 || row["set_at"] != "x" {
 		t.Errorf("rowKey() = %q, %v, %v; want t[.a=1] with its time alone", key, row, ok)
 	}

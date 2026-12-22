@@ -58,8 +58,7 @@ func anonymous(s string) string { return UUIDText.ReplaceAllString(s, "<id>") }
 // or "null". Times has the exact value of each time that has one.
 //
 // ByID names an item of a list by its ID instead of its place, with one line more for the order, so
-// that an item more or less does not move every item after it. It also names the IDs in the key of a
-// row that has none of its own.
+// that an item more or less does not move every item after it.
 type Lines struct {
 	State []string
 	Times []string
@@ -157,7 +156,7 @@ type Queryer interface {
 type tableRow struct {
 	row  map[string]any
 	sort string // the content with every ID written the same
-	text string // the content
+	text string // the content of a row whose key it is, or ""
 }
 
 // RowLines adds the rows of a table, every column, to out. A row with an id is named by it, one of
@@ -170,16 +169,23 @@ func RowLines(ctx context.Context, q Queryer, names *Names, table string, out *L
 		return err
 	}
 	for _, r := range all {
-		if out.ByID {
-			r.sort = names.Mask(r.text)
-		}
 		key, row, ok := rowKey(names, table, r)
-		if ok {
-			out.Flatten(names.Mask, "db/"+key, row)
+		if !ok {
+			continue
 		}
+		if r.noID() {
+			out.State = append(out.State, "db/"+key+"={}")
+			if len(row) == 0 {
+				continue
+			}
+		}
+		out.Flatten(names.Mask, "db/"+key, row)
 	}
 	return nil
 }
+
+// noID says the row's key is its content, so that its presence is a line of its own.
+func (r tableRow) noID() bool { return r.text != "" }
 
 func readRows(ctx context.Context, q Queryer, table string) ([]tableRow, error) {
 	rows, err := q.Query(ctx, "SELECT row_to_json(t)::text FROM "+pgx.Identifier{table}.Sanitize()+" t")
@@ -198,9 +204,11 @@ func readRows(ctx context.Context, q Queryer, table string) ([]tableRow, error) 
 		var key Lines
 		(&flattener{mask: anonymous, out: &key, noTimes: true}).value("", all[i].row)
 		all[i].sort = strings.Join(key.State, ",")
-		var text Lines
-		(&flattener{mask: func(s string) string { return s }, out: &text, noTimes: true}).value("", all[i].row)
-		all[i].text = strings.Join(text.State, ",")
+		if id, _ := all[i].row["id"].(string); id == "" && table != "character_vitals" {
+			var text Lines
+			(&flattener{mask: func(s string) string { return s }, out: &text, noTimes: true}).value("", all[i].row)
+			all[i].text = strings.Join(text.State, ",")
+		}
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].sort < all[j].sort })
 	return all, nil
@@ -227,7 +235,7 @@ func rowKey(names *Names, table string, r tableRow) (key string, row map[string]
 			times[k] = v
 		}
 	}
-	return table + "[" + anonymous(r.sort) + "]", times, true
+	return table + "[" + names.Mask(r.text) + "]", times, true
 }
 
 // emptyRow says a row holds nothing but zeros, empty lists and NULLs, its times apart.
