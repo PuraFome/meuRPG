@@ -147,9 +147,8 @@ type holdRef struct {
 	Campaign, Encounter, ID string
 }
 
-// heldStores is the store of the held rolls.
-// env is the gate's environment when the stores are made by it (gateEnv.stores): what they write is told through it. The zero env (a
-// read, or a write outside the gate) tells nothing.
+// heldStores is the store of the held rolls. env is the gate's environment when the stores are made by it (gateEnv.stores): what
+// they write is told through it. The zero env is for reads: it cannot forget a roll.
 type heldStores struct {
 	st  inspirationHoldStore
 	env gateEnv
@@ -205,6 +204,9 @@ func (hs heldStores) answer(ctx context.Context, h heldRoll, key string) error {
 }
 
 func (hs heldStores) forget(ctx context.Context, h heldRoll) error {
+	if hs.env.h == nil {
+		return errHeldWithoutHints // nothing is deleted: the caller's change rolls back
+	}
 	return forgetHold(ctx, hs.env, h.ID)
 }
 

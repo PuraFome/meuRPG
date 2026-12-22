@@ -447,14 +447,13 @@ func (s *Service) heldRollsChangedNoSession(ctx context.Context, campaignID stri
 	s.publishHeldRollsChanged(campaignID, userIDs...)
 }
 
-// errHeldWithoutHints is what the gate returns when it is about to write a held roll with no hints to tell it through: the row
-// would move no number and tell nobody.
-var errHeldWithoutHints = errors.New("a held roll is written outside the transaction of a session: it has no hints to tell")
+// errHeldWithoutHints refuses to write or forget a held roll with no hints to tell it through: it would move no number and tell nobody.
+var errHeldWithoutHints = errors.New("a held roll changes outside the transaction of a session: it has no hints to tell")
 
 // heldRowChanged is the tell for a held roll that was kept, answered or forgotten: the session's number moves with the row (the write
 // touches, once however many rows change), and the master and the roller (and the combatant's player) are told, through the
 // transaction, that the questions changed, so the hint carries the number. Third players hear nothing of it, and the number moves
-// the same whether or not a question was kept. A gate with no hints refuses (errHeldWithoutHints), which rolls the write back.
+// the same whether or not a question was kept. With no hints it refuses (errHeldWithoutHints), which rolls the write back.
 func (env gateEnv) heldRowChanged(ctx context.Context, h heldRoll) error {
 	if env.h == nil {
 		return errHeldWithoutHints

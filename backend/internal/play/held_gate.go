@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -20,13 +21,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// The gate: the one place a d20 that may wait for a question is rolled, kept, asked about and settled.
-// The path that rolls (an attack, a check, a save) tells it what the roll is (rollSpec) and goes on
-// with what comes back (gateResult): nothing, when the roll waits for nobody (the path rolls as it
-// always did); the question to put to the player, when it waits (only the hold is written, and it moves the number once); or
-// the settled d20, when the gate decided it (a lucky roller's d20 that showed no 1, or the answer to a
-// question). The question is answered by running the path's own request again with the answer in the
-// context (heldReply): the gate then finds the roll it kept and settles it.
+// The gate: the one place a d20 that may wait for a question is rolled, kept, asked about and settled. The path that rolls (an
+// attack, a check, a save) tells it what the roll is (rollSpec) and goes on with what comes back (gateResult): nothing, when the
+// roll waits for nobody (the path rolls as it always did); the question to put to the player, when it waits (only the hold is
+// written, and it moves the number once); or the settled d20, when the gate decided it (a lucky roller's d20 that showed no 1, or
+// the answer to a question). The question is answered by running the path's own request again with the answer in the context
+// (heldReply): the gate then finds the roll it kept and settles it.
 
 // gateEnv is where the gate runs: the path's transaction and its queries, never the pool.
 type gateEnv struct {
@@ -38,8 +38,9 @@ type gateEnv struct {
 	c *combatTx
 	// h collects what the change tells the streams once it is saved: a held roll that is kept, answered or forgotten moves the
 	// session's number and tells HeldRollsChanged through it (heldRowChanged). Nil where the path has no session's transaction to tell
-	// through (a few places that make a combatTx outside write); the request's reply then tells it, with no number (heldHintInterceptor).
-	h *hints
+	// through: it refuses to write a held roll or to forget one by its store, and a drop logs an error (dropped).
+	h   *hints
+	log *slog.Logger // where dropped reports a question nobody is told about; nil is the default logger
 	// roster finds the player of a hold's character, to tell their stream (tellHeld); nil where no service is at hand.
 	roster CombatRoster
 }
@@ -48,7 +49,7 @@ type gateEnv struct {
 func combatGate(c *combatTx) gateEnv {
 	env := gateEnv{tx: c.tx, q: c.q, now: c.now, c: c, h: c.hints}
 	if c.svc != nil {
-		env.roster = c.svc.roster
+		env.roster, env.log = c.svc.roster, c.svc.logger
 	}
 	return env
 }
@@ -107,19 +108,17 @@ type attackRolled struct {
 	D20    d20Roll
 	// ToHit is the bonus the roll was made with: the held roll's, when an answer settles it.
 	ToHit int
-	// Bonus is the Bardic Inspiration die the player rolled and added, as it was held; Lucky the die
-	// Lucky rolled again.
+	// Bonus is the Bardic Inspiration die the player rolled and added, as it was held; Lucky the die Lucky rolled again.
 	Bonus *bonusUse
 	Lucky *luckyReroll
 	// Stroke is the use of Stroke of Luck on the attack: its path turns the miss into a hit.
 	Stroke *strokeUse
 }
 
-// rollHeldAttack is the d20 of a weapon attack that may wait for a question: the mode is worked out
-// without writing while the roll only waits (an answer settles it with the mode the roll was made with),
-// the gate keeps the d20 or settles it, and the reason of the mode is written once the roll goes on, a
-// lucky attacker's d20 with no 1 included. An answer settles the attack on the bonus it was made with, Cutting Words
-// already off it.
+// rollHeldAttack is the d20 of a weapon attack that may wait for a question: the mode is worked out without writing while the roll
+// only waits (an answer settles it with the mode the roll was made with), the gate keeps the d20 or settles it, and the reason of
+// the mode is written once the roll goes on, a lucky attacker's d20 with no 1 included. An answer settles the attack on the bonus
+// it was made with, Cutting Words already off it.
 func (s *Service) rollHeldAttack(
 	ctx context.Context, c *combatTx, v combatViewer, req *playv1.RollAttackRequest, spec rollSpec,
 	attacker, target playdb.Combatant, attackKey string, truth combat.RollMode, in rollInput, toHit int,
@@ -175,8 +174,7 @@ type rollSpec struct {
 	// Window says a reaction window held the request first (c.replay != nil): the question gets a key of
 	// its own, and the roll is not refused for the questions that are open.
 	Window bool
-	// Request is the request the answer runs again, pinned by the caller (the mode and its reason) before
-	// the gate stores it.
+	// Request is the request the answer runs again, pinned by the caller (the mode and its reason) before the gate stores it.
 	Request proto.Message
 	Roller  heldRoller
 	In      rollInput
