@@ -77,11 +77,7 @@ var strikeWaits = []strikeWait{
 		ask: func(t *testing.T, table *offerStrikeTable) { t.Helper(); table.holdTheStrike(t) },
 		answer: func(t *testing.T, table *offerStrikeTable, _ *user) {
 			t.Helper()
-			w := table.windows(t, table.master)
-			if len(w) != 1 {
-				t.Fatalf("the master's windows = %v, want one", w)
-			}
-			table.mustAnswer(t, table.master, table.e, w[0].GetId(), passAnswer)
+			table.mustAnswer(t, table.master, table.e, table.reactorWindow(t).GetId(), passAnswer)
 		},
 	},
 }

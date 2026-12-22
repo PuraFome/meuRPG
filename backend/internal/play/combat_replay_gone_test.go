@@ -106,9 +106,22 @@ func (table *offerStrikeTable) holdTheStrike(t *testing.T) *playv1.ReactionWindo
 	if err != nil || !held.GetRoll().GetHeldForReaction() {
 		t.Fatalf("the offer's attack = %v, %v; want it held for %s", held.GetRoll(), err, table.reactor)
 	}
-	w := table.windows(t, table.master)
+	return table.reactorWindow(t)
+}
+
+// reactorWindow is the one window of table.reactor the master reads. His list also has the offer still open, as a window whose
+// reactor is Pipo.
+func (table *offerStrikeTable) reactorWindow(t *testing.T) *playv1.ReactionWindow {
+	t.Helper()
+	all := table.windows(t, table.master)
+	var w []*playv1.ReactionWindow
+	for _, one := range all {
+		if one.GetReactorLabel() == table.reactor {
+			w = append(w, one)
+		}
+	}
 	if len(w) != 1 {
-		t.Fatalf("the master's windows = %v, want one of %s", w, table.reactor)
+		t.Fatalf("the master's windows = %v, want one of %s", all, table.reactor)
 	}
 	return w[0]
 }

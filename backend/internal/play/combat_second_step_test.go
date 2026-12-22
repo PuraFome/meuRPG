@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -40,8 +41,11 @@ func TestHellishRebukeAlreadyCastLandsWhenItsCasterCanNoLongerReact(t *testing.T
 		}},
 		{"at 0 hit points", func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
-			if _, err := a.adjustHP(t, e, "Reator", damageHP(100)); err != nil {
-				t.Fatalf("AdjustCombatantHitPoints(Reator) error = %v", err)
+			if _, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
+				CampaignId: a.campaignID, CharacterId: a.pens.GetId(), IdempotencyKey: newKey(),
+				ExpectedRevision: a.master.revisionOf(t, a.campaignID, a.pens.GetId()), HitPointsCurrent: proto.Int32(0),
+			})); err != nil {
+				t.Fatalf("AdjustCharacterVitals(Reator) error = %v", err)
 			}
 		}},
 	}
