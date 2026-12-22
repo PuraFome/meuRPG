@@ -108,6 +108,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/tablescreen` | What the TV of the table shows, over plain values: which screen (the mirror order, the master's pin and its fallbacks), whether a map may go to the TV, the items the master can pick and the column value of each |
 | `play/spellreason` | The sentence of a disabled spell of a turn's options, with the spell's name in it, and the reasons that keep the screen's short words |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach and the marking of the targets that Distant Spell range leaves in reach |
+| `play/rulewarn` | The master's warning over plain values: the rules a master's call breaks, the ones confirmed or inherited, the `MasterRuleWarning` and what the action's event keeps |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 

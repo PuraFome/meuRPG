@@ -1,0 +1,130 @@
+// Package rulewarn is the master's warning over plain values (#1257): the rules a master's call breaks, the ones the
+// master confirmed and what the action's event keeps of them. A player's call is refused and collects nothing.
+//
+// A route notes each break where it checks the rule (Take), and asks once, after its checks and before anything is
+// rolled, spent, written or held (Confirm, then Warning). A new rule is one value of the proto's MasterRule and one
+// check that notes it: nothing here reads which rule it is.
+package rulewarn
+
+import (
+	"cmp"
+	"slices"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// Break is one rule a call breaks.
+type Break struct {
+	Rule playv1.MasterRule
+	// Breaker is the combatant that breaks the rule, and Target the one it concerns (empty when about no target).
+	Breaker, Target string
+	// MissingFt is how far a distance is missed, and Limit the count the rule allows; 0 when the rule has none.
+	MissingFt, Limit int32
+}
+
+// Collector holds the breaks of one change. The zero value is ready.
+type Collector struct {
+	breaks               []Break
+	confirmed, inherited []playv1.MasterRule
+	heir                 string // the breaker of the inherited rules
+}
+
+// Take is one check's outcome. refusal is what a player gets for breaking the rule, nil when it is kept: a player gets it
+// back unchanged, and for the master the break is noted and the checks go on.
+func (c *Collector) Take(master bool, b Break, refusal error) error {
+	if !master || refusal == nil {
+		return refusal
+	}
+	c.Note(b)
+	return nil
+}
+
+// Note keeps a break, one for each rule and target: the first one noted stays.
+func (c *Collector) Note(b Break) {
+	if !slices.ContainsFunc(c.breaks, func(o Break) bool { return o.Rule == b.Rule && o.Target == b.Target }) {
+		c.breaks = append(c.breaks, b)
+	}
+}
+
+// Confirm adds the rules this request names to be gone past. One that nothing breaks is ignored.
+func (c *Collector) Confirm(rules ...playv1.MasterRule) { c.confirmed = append(c.confirmed, rules...) }
+
+// Inherit adds rules confirmed before this call (a held action that runs again, an offer being answered): they are not
+// asked again nor named in a warning, and the action keeps them. breaker is who broke them.
+func (c *Collector) Inherit(breaker string, rules ...playv1.MasterRule) {
+	for _, r := range rules {
+		if _, known := playv1.MasterRule_name[int32(r)]; known && r != playv1.MasterRule_MASTER_RULE_UNSPECIFIED {
+			c.inherited, c.heir = append(c.inherited, r), breaker
+		}
+	}
+}
+
+// asked are the breaks a warning names, in the order of the enum.
+func (c *Collector) asked() []Break {
+	out := slices.DeleteFunc(slices.Clone(c.breaks), func(b Break) bool { return slices.Contains(c.inherited, b.Rule) })
+	slices.SortStableFunc(out, func(a, b Break) int { return cmp.Compare(a.Rule, b.Rule) })
+	return out
+}
+
+// Unconfirmed are the rules broken that nobody confirmed, each once, in the order of the enum.
+func (c *Collector) Unconfirmed() []playv1.MasterRule {
+	var out []playv1.MasterRule
+	for _, b := range c.asked() {
+		if !slices.Contains(c.confirmed, b.Rule) {
+			out = append(out, b.Rule)
+		}
+	}
+	return slices.Compact(out)
+}
+
+// Past are the rules the action went past, for its event: those broken and those inherited, each once, in the order of the enum.
+func (c *Collector) Past() []playv1.MasterRule {
+	out := slices.Clone(c.inherited)
+	for _, b := range c.breaks {
+		out = append(out, b.Rule)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// Breaker is the combatant that broke the rules of Past; empty when there are none.
+func (c *Collector) Breaker() string {
+	if len(c.breaks) > 0 {
+		return c.breaks[0].Breaker
+	}
+	return c.heir
+}
+
+// Warning is what refuses the call: nil when every rule broken is confirmed or inherited, else every break of the call,
+// the confirmed ones included.
+func (c *Collector) Warning() *playv1.MasterRuleWarning {
+	if len(c.Unconfirmed()) == 0 {
+		return nil
+	}
+	w := &playv1.MasterRuleWarning{}
+	for _, b := range c.asked() {
+		w.Rules = append(w.Rules, b.Rule)
+		w.Breaks = append(w.Breaks, &playv1.MasterRuleBreak{Rule: b.Rule, TargetId: b.Target, MissingFt: b.MissingFt, Limit: b.Limit})
+	}
+	w.Rules = slices.Compact(w.Rules)
+	return w
+}
+
+// Keep is the request to store for an action that waits and runs again later: when it has confirmed_rules, a copy that
+// names the rules of Past alone, so that the later run keeps no rule that nothing broke.
+func (c *Collector) Keep(msg proto.Message) proto.Message {
+	field := msg.ProtoReflect().Descriptor().Fields().ByName("confirmed_rules")
+	if field == nil || !msg.ProtoReflect().Has(field) {
+		return msg
+	}
+	out := proto.Clone(msg)
+	list := out.ProtoReflect().NewField(field).List()
+	for _, r := range c.Past() {
+		list.Append(protoreflect.ValueOfEnum(protoreflect.EnumNumber(r)))
+	}
+	out.ProtoReflect().Set(field, protoreflect.ValueOfList(list))
+	return out
+}

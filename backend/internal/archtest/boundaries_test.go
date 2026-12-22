@@ -384,6 +384,7 @@ var playSubpackages = map[string][]string{
 	"zonedef":     {}, // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason": {}, // the sentence of a disabled spell of a turn's options, with the spell's name
 	"tablescreen": {}, // what the TV of the table shows: the screen the mirror or the pin gives, and whether a map may go to it
+	"rulewarn":    {}, // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
