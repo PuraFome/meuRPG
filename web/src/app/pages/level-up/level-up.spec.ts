@@ -2123,6 +2123,33 @@ describe('LevelUpPage', () => {
       expect(row.textContent).toContain('Já escolhida como invocação nova');
       expect(row.querySelector('input')!.disabled).toBe(true);
     });
+
+    it('holds "Próximo" with the clash in words when the preview refuses the boon beside the swap', async () => {
+      const f = await setup(options());
+      await click(f, button(f, 'Próximo'));
+      await click(f, pickRow(f, 'Pacto da Lâmina').querySelector('input'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Invocação mística'),
+      )!;
+      await click(f, group.querySelector('input'));
+      client.preview.mockResolvedValue({
+        after: undefined,
+        refusal: create(LevelUpRefusalSchema, {
+          reason: LevelUpRefusalReason.FEATURE_CHOICE,
+          field: 'full.feature_choice_keys',
+          issueCode: 'prerequisite',
+        }),
+      });
+      await click(f, el(f).querySelector('#pick-swap-from .row__input'));
+      await click(f, el(f).querySelector('#pick-swap-to .row__input'));
+      await vi.advanceTimersByTimeAsync(QUIET_MS);
+      await load(f);
+
+      expect(button(f, 'Próximo').getAttribute('aria-disabled')).toBe('true');
+      expect(el(f).querySelector('#foot-reason')?.textContent).toContain(
+        'A invocação que entra pela troca exige outra Dádiva do Pacto. Mude uma das duas escolhas.',
+      );
+    });
   });
 });
 
