@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -63,7 +64,7 @@ func (s *Service) vitalsOf(ctx context.Context, c *combatTx, characterID string,
 		return before, after, err
 	}
 	// Hit points at 0 end the states that say so: the combatant loses what they gave.
-	if ended := endedBetween(before, after); len(ended) > 0 {
+	if ended := vitalsdiff.EndedBetween(before, after); len(ended) > 0 {
 		c.told = append(c.told, after)
 		err = s.followEndedStates(ctx, c, characterID, ended, func(string) string { return stateEndIncapacitated })
 	}

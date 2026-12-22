@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -204,7 +205,9 @@ func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key,
 		if err != nil {
 			return playdb.TrapDamage{}, nil, err
 		}
-		err = s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
+		err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
+			return s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
+		})
 		if err == nil {
 			return st.row, st.after, nil
 		}
@@ -257,12 +260,12 @@ type trapSettle struct {
 	scopedKey *string
 	hash      *string
 
-	row          playdb.TrapDamage
-	after        *playv1.CharacterVitals
-	repeated     bool
-	shapeChanged bool
-	touched      *playdb.Encounter
-	visionMap    string
+	row           playdb.TrapDamage
+	before, after *playv1.CharacterVitals
+	repeated      bool
+	shapeChanged  bool
+	touched       *playdb.Encounter
+	visionMap     string
 }
 
 // newTrapSettle describes the request. The key is kept on the damage it settled, scoped to the
@@ -284,7 +287,7 @@ func newTrapSettle(m authz.Membership, key, id string, apply bool, override *int
 
 // reset forgets what an attempt of the transaction left, for the next one.
 func (st *trapSettle) reset() {
-	st.after, st.repeated, st.shapeChanged, st.touched, st.visionMap = nil, false, false, nil, ""
+	st.before, st.after, st.repeated, st.shapeChanged, st.touched, st.visionMap = nil, nil, false, false, nil, ""
 }
 
 // settleTrapDamageTx is the settling inside its transaction, with the session lock held (the open session, or the damage's own when
@@ -306,7 +309,7 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	if st.row.Status != "rolled" {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_RESOLVED, "the damage was applied or discarded already")
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &st.row.CharacterID, actorUserID: st.m.UserID})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &st.row.CharacterID, actorUserID: st.m.UserID, hints: h})
 	if err != nil {
 		return err
 	}
@@ -328,8 +331,22 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
 		return err
 	}
+	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, ev.Target); err != nil {
+		return err
+	}
 	s.tellSettled(h, st)
 	return nil
+}
+
+// followTrapInCombat ends, when the character is in the open combat, what it can no longer take or cast (followVitalsInCombat).
+func (s *Service) followTrapInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, st *trapSettle, characterID string) error {
+	if st.touched == nil {
+		return nil
+	}
+	change := vitalsChange{actorUserID: st.m.UserID, characterID: characterID, before: st.before, after: st.after}
+	zones, err := s.followVitalsInCombat(ctx, tx, h, q, session, change, st.touched)
+	st.shapeChanged = st.shapeChanged || zones // either one changes what the map shows
+	return err
 }
 
 // findTrapDamageToSettle reads the open session and the damage, and checks that the session locked is the one to settle in. The damage
@@ -449,7 +466,7 @@ func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *play
 			return nil, err
 		}
 	}
-	st.after = vit
+	st.before, st.after = before, vit
 	st.shapeChanged = (before.GetWildShape() == nil) != (vit.GetWildShape() == nil)
 	ev.Carried = carried
 	ev.Before, ev.After = new(hpStateOf(before)), new(hpStateOf(vit))
@@ -485,7 +502,7 @@ func (s *Service) trapDropHook(ctx context.Context, tx pgx.Tx, campaignID, chara
 // event says so.
 func trapDamageVitalsRequest(now *playv1.CharacterVitals, amount int32, ev *actionEvent) (req *playv1.AdjustCharacterVitalsRequest, left, carried int32) {
 	if now.GetWildShape() != nil {
-		return beastDamageRequest(now, amount)
+		return vitalsdiff.BeastDamageRequest(now, amount)
 	}
 	dmg := combat.ApplyDamage(int(now.GetHitPointsCurrent()), int(now.GetHitPointsTemporary()), int(amount))
 	req = &playv1.AdjustCharacterVitalsRequest{}

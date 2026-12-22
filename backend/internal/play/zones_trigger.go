@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -297,7 +298,7 @@ func (s *Service) immuneToRetching(ctx context.Context, c *combatTx, who playdb.
 	if err != nil {
 		return false, err
 	}
-	if combat.AdjustForType(poisonProbe, poisonDamage, mods) == 0 {
+	if combat.AdjustForType(poisonProbe, against.PoisonDamage, mods) == 0 {
 		return true, nil
 	}
 	immune, err := c.immuneToCondition(ctx, who, condPoisoned)

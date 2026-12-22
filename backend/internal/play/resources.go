@@ -373,7 +373,7 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 	if err := restNPCUses(ctx, q, call); err != nil {
 		return err
 	}
-	if err := s.restEndsSpells(ctx, tx, q, session, call, run); err != nil {
+	if err := s.restEndsSpells(ctx, tx, q, h, session, call, run); err != nil {
 		return err
 	}
 	ids, err := s.restTouchCombats(ctx, q, session.ID, run)
@@ -437,12 +437,12 @@ func restNPCUses(ctx context.Context, q *playdb.Queries, call restCall) error {
 // (SRD 5.1, "Resting"): 8 hours or less at a long rest, an hour or less at a short one. The
 // same transaction, so a rest never leaves a spell running that it ended on the vitals. The
 // rest is game time passing too: what had a clock loses the hour or the eight hours.
-func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, call restCall, run *restRun) error {
+func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, session playdb.GameSession, call restCall, run *restRun) error {
 	minutes := rules.ShortRestMinutes
 	if call.kind == rules.RestLong {
 		minutes = rules.LongRestMinutes
 	}
-	ct, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventRestTaken, actorUserID: call.m.UserID, svc: s, master: true})
+	ct, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventRestTaken, actorUserID: call.m.UserID, svc: s, master: true, hints: h})
 	if err != nil {
 		return err
 	}

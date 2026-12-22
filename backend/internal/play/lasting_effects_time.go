@@ -81,7 +81,7 @@ func (s *Service) advanceGameTimeIn(ctx context.Context, tx pgx.Tx, h *hints, se
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventGameTimeAdvanced, actorUserID: m.UserID, svc: s, master: true})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), kind: eventGameTimeAdvanced, actorUserID: m.UserID, svc: s, master: true, hints: h})
 	if err != nil {
 		return err
 	}

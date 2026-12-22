@@ -375,33 +375,6 @@ func (s *Service) readiedGate(ctx context.Context, c *combatTx, who playdb.Comba
 	return nil
 }
 
-// readiedHeldForDie says the use of a READIED window waits for its roller's answer about a die (a Bardic Inspiration
-// die, Lucky, Stroke of Luck: inspiration_holds): a weapon attack that catches the window, or a spell attack that
-// releases its spell. The answer is the use.
-func readiedHeldForDie(ctx context.Context, q *playdb.Queries, encID, windowID string) (bool, error) {
-	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encID)
-	if err != nil {
-		return false, fmt.Errorf("list the held rolls: %w", err)
-	}
-	for _, h := range holds {
-		switch heldKind(h.Kind) {
-		case heldWeaponAttack:
-			var req playv1.RollAttackRequest
-			if err := proto.Unmarshal(h.Request, &req); err != nil {
-				return false, fmt.Errorf("read a held attack: %w", err)
-			}
-			if req.GetCatchWindowId() == windowID {
-				return true, nil
-			}
-		case heldSpellAttack:
-			if held, err := heldRelease(ctx, q, encID, windowID, h.Request); held || err != nil {
-				return held, err
-			}
-		}
-	}
-	return false, nil
-}
-
 // concentrationSpell is the spell a concentration save was on: the readied spell, when its concentration held one.
 func (re *reactionEvent) concentrationSpell() string {
 	if re.Held != "" {

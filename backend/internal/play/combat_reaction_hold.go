@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -129,6 +130,10 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	ev, ok := payload.(actionEvent)
 	if !ok {
 		return combatResult{}, fmt.Errorf("a held action wrote an event that is not an action: %T", payload)
+	}
+	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
+	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
+		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
@@ -266,7 +271,7 @@ func replayStateOf(h playdb.ReactionHold, windows []playdb.ReactionWindow) *repl
 		case reaction.UncannyDodgeKind:
 			st.halve = true
 		case reaction.ProtectionKind:
-			st.protectors = append(st.protectors, conv.OrZero(w.ReactorID))
+			st.protectors = append(st.protectors, conv.OrZero(w.ReactorID)) // "" for a bearer who left: the disadvantage stays
 		case reaction.DeflectKind, reaction.ManeuverReduceKind:
 			st.deflected += out.Reduction
 		case reaction.LegendaryResistance:
@@ -315,7 +320,6 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 	var done *ambientDoneError
 	switch {
 	case errors.As(err, &done) && done.asking:
-		markAsked(c, h, windows, st)
 		return g.keep(ctx)
 	case errors.As(err, &done):
 		if err := g.keep(ctx); err != nil {
@@ -345,6 +349,12 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 	return fmt.Errorf("the replay of a held %s ended without an event", h.Kind)
 }
 
+// errFinal is an aborted that tells the screen to read again, about something that can never happen any more: asking again is no
+// use, so what waits for it is dropped (clientError). An aborted that a new try can pass is made without it.
+func errFinal(message string) error {
+	return rpcerr.Final(connect.NewError(connect.CodeAborted, errors.New(message)))
+}
+
 // clientError says an error is the caller's to fix (a refusal), not a failure of
 // the server: only these drop a held action; anything else is retried with the
 // transaction.
@@ -353,7 +363,7 @@ func clientError(err error) bool {
 	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeNotFound, connect.CodePermissionDenied, connect.CodeOutOfRange, connect.CodeAlreadyExists:
 		return true
 	}
-	return false
+	return rpcerr.IsFinal(err)
 }
 
 // tellActorVitals queues the vitals of the player characters a replayed action
@@ -370,29 +380,22 @@ func (c *combatTx) tellActorVitals(ev actionEvent) {
 	c.tellIDs = slices.Compact(c.tellIDs)
 }
 
-// completeAnswers tells the answers that released a held action what it became: an
-// attack roll's outcome, total and armor class (the master's log reads "17 → 13 contra CA
-// 15"), and a damage's final amount.
+// completeAnswers tells the answers that released a held action what it became (the answer's response reads it). The line of a lone
+// cut is complete with it: the master's log reads "17 → 13 contra CA 15", a damage's rolled and final amounts, or a check's totals.
+// A cut after others of the same roll stays marked, and the log completes the group together (joinCuts).
 func (s *Service) completeAnswers(c *combatTx, windows []playdb.ReactionWindow, st *replayState, done actionEvent) {
+	kind := st.hold.Kind
+	if kind != "attack" && kind != "cast" && kind != "damage" {
+		kind, done.CutTotal = "check", st.after
+	}
 	for _, ref := range answersOf(c, windows) {
-		switch st.hold.Kind {
-		case "attack":
-			if n, ok := cutNumbersOf("attack", done, st.reduction); ok {
-				ref.ev.fill(n)
-			}
-		case "damage":
-			ref.ev.Before = st.rolledTotal()
-			ref.ev.After = done.Amount
-		case "cast":
-			// A spell attack: the one roll the die came off (a Counterspell's answer keeps its own numbers).
-			if ref.ev.Kind == string(reaction.CuttingWords) {
-				if n, ok := cutNumbersOf("cast", done, st.reduction); ok {
-					ref.ev.fill(n)
-				}
-			}
-		default: // a check: the total it became (a hit rider's answer has nothing to learn from the rider)
-			ref.ev.After = st.after
-			ref.ev.Before = st.after + st.reduction
+		re := ref.ev
+		if re.Kind != string(reaction.CuttingWords) {
+			continue
+		}
+		if n, ok := cutNumbersOf(kind, done, re.Reduction); ok { // a roll with no numbers leaves the line for the log to end
+			re.fill(n)
+			re.Asked = re.Reduction != st.reduction
 		}
 	}
 }

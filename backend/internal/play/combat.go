@@ -233,7 +233,7 @@ func (s *Service) endOpenEncounter(ctx context.Context, tx pgx.Tx, q *playdb.Que
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("list the combatants: %w", err)
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), svc: s, actorUserID: actorUserID})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), svc: s, actorUserID: actorUserID, hints: &hints{}}) // never sent: the session is over, nobody is left to tell
 	if err != nil {
 		return nil, nil, "", err
 	}

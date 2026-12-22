@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -421,11 +422,11 @@ func (s *Service) readEffectSaveFacts(ctx context.Context, c *combatTx, x *effec
 	if f.creature, _, err = s.saveCreature(ctx, c.tx, c.session.CampaignID, x.reactor, s.sunOnce(ctx, c.q, c.enc), f.states, f.sheet.Traits); err != nil {
 		return f, err
 	}
-	against := effectSaveAgainst(conv.OrZero(x.st.SourceKey), x.def)
+	kinds := against.EffectSave(conv.OrZero(x.st.SourceKey), x.def)
 	if x.zone != nil { // a zone is a spell's: its save is against magic and what the spell imposes
-		against = effectAgainst(x.zone.z.row.SpellKey, nil)
+		kinds = against.Effect(x.zone.z.row.SpellKey, nil)
 	}
-	sources := combat.SaveMode(combat.SaveScene{Creature: f.creature, Ability: x.ability, EffectVisible: true, Against: against})
+	sources := combat.SaveMode(combat.SaveScene{Creature: f.creature, Ability: x.ability, EffectVisible: true, Against: kinds})
 	if x.t.OnDamage { // Riso Histérico: advantage on the save the damage asks (SRD)
 		sources = append(sources, combat.Source{Kind: combat.SourceEffectSave, Effect: combat.ModeAdvantage})
 	}

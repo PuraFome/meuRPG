@@ -6,10 +6,10 @@ import (
 )
 
 // deathSavesMigration is the version of the migration that adds the death save counts to
-// character_vitals (00375).
-const deathSavesMigration = 375
+// character_vitals (00377).
+const deathSavesMigration = 377
 
-// TestDeathSavesMigrationRunsTwice: 00375 runs, is taken down and runs again, and runs again over itself (a migration
+// TestDeathSavesMigrationRunsTwice: 00377 runs, is taken down and runs again, and runs again over itself (a migration
 // that failed halfway runs again), and leaves the same schema each time: both counts with their checks.
 func TestDeathSavesMigrationRunsTwice(t *testing.T) {
 	t.Parallel()
@@ -24,13 +24,13 @@ func TestDeathSavesMigrationRunsTwice(t *testing.T) {
 	}
 	before := schema(t, db)
 
-	// 00375 and every later migration run again: goose runs none lower than the database version.
-	exec(t, db, "DELETE FROM goose_db_version WHERE version_id >= 375")
+	// 00377 and every later migration run again: goose runs none lower than the database version.
+	exec(t, db, "DELETE FROM goose_db_version WHERE version_id >= 377")
 	if _, err := provider.Up(ctx); err != nil {
 		t.Fatalf("second Up() error = %v", err)
 	}
 	if after := schema(t, db); after != before {
-		t.Errorf("schema changed when 00375 ran again.\nbefore:\n%s\nafter:\n%s", before, after)
+		t.Errorf("schema changed when 00377 ran again.\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 
 	if _, err := provider.DownTo(ctx, deathSavesMigration-1); err != nil {
@@ -38,7 +38,7 @@ func TestDeathSavesMigrationRunsTwice(t *testing.T) {
 	}
 	for _, gone := range []string{"death_successes_valid", "death_failures_valid"} {
 		if strings.Contains(schema(t, db), "character_vitals_"+gone) {
-			t.Errorf("the Down of 00375 left character_vitals_%s behind", gone)
+			t.Errorf("the Down of 00377 left character_vitals_%s behind", gone)
 		}
 	}
 	if _, err := provider.Up(ctx); err != nil {
@@ -46,7 +46,7 @@ func TestDeathSavesMigrationRunsTwice(t *testing.T) {
 	}
 	after := schema(t, db)
 	if after != before {
-		t.Errorf("schema changed after the Down and Up of 00375.\nbefore:\n%s\nafter:\n%s", before, after)
+		t.Errorf("schema changed after the Down and Up of 00377.\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 	for _, want := range []string{"character_vitals_death_successes_valid", "character_vitals_death_failures_valid"} {
 		if !strings.Contains(after, want) {

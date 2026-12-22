@@ -9,11 +9,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -166,7 +166,7 @@ func (s *Service) AnswerHeldRoll(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(answerHeldResultOf(out)), nil
+	return connect.NewResponse(heldmsg.Answered(out)), nil
 }
 
 // answerOfHeldRoll reads the answer of an AnswerHeldRoll: the question it answers, the yes or no, and how the new die comes.
@@ -219,57 +219,6 @@ func rollPickOf(roll any) rollPick {
 		p.face = &r.TypedFace
 	}
 	return p
-}
-
-// answerHeldResultOf is the response of the path that was run again, in the arm of the oneof it belongs to, with the
-// next question of the same roll copied out of it.
-func answerHeldResultOf(out proto.Message) *playv1.AnswerHeldRollResponse {
-	res := &playv1.AnswerHeldRollResponse{}
-	switch o := out.(type) {
-	case *playv1.RollAttackResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_Attack{Attack: o}, o.GetHeldRollOffer()
-	case *playv1.CastSpellResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_SpellCast{SpellCast: o}, o.GetHeldRollOffer()
-	case *playv1.RollEffectSaveResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_EffectSave{EffectSave: o}, o.GetHeldRollOffer()
-	case *playv1.ResolveConcentrationSaveResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_ConcentrationSave{ConcentrationSave: o}, o.GetHeldRollOffer()
-	case *playv1.RollSceneCheckResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_SceneCheck{SceneCheck: o}, o.GetHeldRollOffer()
-	case *playv1.RollGroupCheckResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_GroupCheck{GroupCheck: o}, o.GetHeldRollOffer()
-	case *playv1.RollForPlayerResponse: // the master's roll for a player is a group check's, in the same arm
-		g := &playv1.RollGroupCheckResponse{GroupCheck: o.GetGroupCheck(), InspirationOffer: o.GetInspirationOffer(), LuckyOffer: o.GetLuckyOffer(), HeldRollOffer: o.GetHeldRollOffer()}
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_GroupCheck{GroupCheck: g}, g.GetHeldRollOffer()
-	default:
-		answerHeldCheckResultOf(out, res)
-	}
-	return res
-}
-
-// answerHeldCheckResultOf fills res for the checks outside the attack and save family: either side of a contest, Hide,
-// the Counterspell check, a death save, an initiative, a trap search and a puzzle hint.
-func answerHeldCheckResultOf(out proto.Message, res *playv1.AnswerHeldRollResponse) {
-	switch o := out.(type) {
-	case *playv1.StartContestResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_Contest{Contest: o}, o.GetHeldRollOffer()
-	case *playv1.RespondContestResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_ContestAnswer{ContestAnswer: o}, o.GetHeldRollOffer()
-	case *playv1.HideResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_Hide{Hide: o}, o.GetHeldRollOffer()
-	case *playv1.AnswerReactionResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_CounterspellCheck{CounterspellCheck: o}, o.GetHeldRollOffer()
-	case *playv1.RollDeathSaveResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_DeathSave{DeathSave: o}, o.GetHeldRollOffer()
-	case *playv1.SubmitInitiativeResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_Initiative{Initiative: o}, o.GetHeldRollOffer()
-	case *playv1.SearchForTrapsResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_TrapSearch{TrapSearch: o}, o.GetHeldRollOffer()
-	case *playv1.TryPuzzleHintResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_HintTry{HintTry: o}, o.GetHeldRollOffer()
-	case *playv1.RollMountSaveResponse:
-		res.Result, res.Next = &playv1.AnswerHeldRollResponse_MountSave{MountSave: o}, o.GetHeldRollOffer()
-	}
 }
 
 // ListHeldRolls implements playv1connect.ResourceServiceHandler.
@@ -446,14 +395,13 @@ func (s *Service) heldRollsChangedNoSession(ctx context.Context, campaignID stri
 	s.publishHeldRollsChanged(campaignID, userIDs...)
 }
 
-// errHeldWithoutHints is what the gate returns when it is about to write a held roll with no hints to tell it through: the row
-// would move no number and tell nobody.
-var errHeldWithoutHints = errors.New("a held roll is written outside the transaction of a session: it has no hints to tell")
+// errHeldWithoutHints refuses to write or forget a held roll with no hints to tell it through: it would move no number and tell nobody.
+var errHeldWithoutHints = errors.New("a held roll changes outside the transaction of a session: it has no hints to tell")
 
-// heldRowChanged is the gate's tell for a held roll it kept, answered or forgot: the session's number moves with the row (the write
+// heldRowChanged is the tell for a held roll that was kept, answered or forgotten: the session's number moves with the row (the write
 // touches, once however many rows change), and the master and the roller (and the combatant's player) are told, through the
 // transaction, that the questions changed, so the hint carries the number. Third players hear nothing of it, and the number moves
-// the same whether or not a question was kept. A gate with no hints refuses (errHeldWithoutHints), which rolls the write back.
+// the same whether or not a question was kept. With no hints it refuses (errHeldWithoutHints), which rolls the write back.
 func (env gateEnv) heldRowChanged(ctx context.Context, h heldRoll) error {
 	if env.h == nil {
 		return errHeldWithoutHints
@@ -472,19 +420,14 @@ func (env gateEnv) heldRowReplayed(ctx context.Context, h heldRoll) error {
 	return env.tellHeld(ctx, h)
 }
 
-// tellHeld collects HeldRollsChanged for the master, the roller and the combatant's player, once per attempt.
+// tellHeld collects HeldRollsChanged for the master, the roller and the combatant's player, each once per attempt.
 func (env gateEnv) tellHeld(ctx context.Context, h heldRoll) error {
-	if env.h.heldTold {
-		return nil
-	}
-	env.h.heldTold = true
 	users, err := env.heldUsers(ctx, h)
 	if err != nil {
 		return err
 	}
-	env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{Master: true}))
-	for _, id := range users {
-		env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{UserID: id, NotMaster: true}))
+	for _, to := range heldmsg.Untold(&env.h.heldTold, users) {
+		env.h.tell(h.CampaignID, heldRollsChangedEvent(live.Audience{Master: to == "", UserID: to, NotMaster: to != ""}))
 	}
 	return nil
 }

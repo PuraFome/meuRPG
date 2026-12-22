@@ -169,16 +169,20 @@ type Facts struct {
 	Incapacitated bool
 	// TriggerGone: what triggered the window is not there any more.
 	TriggerGone bool
+	// SecondStep: the window asks the further question of an answer already made and paid for, and its reactor is still in the
+	// combat (a reactor who left has no second step).
+	SecondStep bool
 }
 
 // Closure says whether a window must close by itself, and why. A window that
 // does not use the reactor's reaction (the concentration save, the master's check)
 // ignores ReactionUsed. Incapacitated wins over a spent reaction, and both over a
-// gone trigger: the reason a reactor reads is about itself first.
+// gone trigger: the reason a reactor reads is about itself first. A spell cast is cast (SRD 5.1): the saving throw that Hellish
+// Rebuke's second step asks is owed although its caster can no longer act.
 func Closure(kind Kind, f Facts) (Reason, bool) {
 	usesReaction := kind != Concentration && kind != MasterCheck && kind != Contest && kind != EffectSave && kind != LegendaryResistance && kind != MountSave
 	switch {
-	case f.Incapacitated && usesReaction:
+	case f.Incapacitated && usesReaction && (!f.SecondStep || kind != HellishRebukeKind):
 		return ReasonReactorIncapacitated, true
 	case f.ReactionUsed && usesReaction:
 		return ReasonReactionSpent, true
@@ -186,6 +190,12 @@ func Closure(kind Kind, f Facts) (Reason, bool) {
 		return ReasonTriggerGone, true
 	}
 	return ReasonNone, false
+}
+
+// KeepsFirstStep says a window that closes because its reactor cannot act closes as answered, with what its first step did: the
+// further choice of Deflect Missiles (throwing the caught missile back) is a new act, and the damage it already took off stays off.
+func KeepsFirstStep(kind Kind, f Facts) bool {
+	return kind == DeflectKind && f.SecondStep && f.Incapacitated
 }
 
 // Window is what the order needs of a window.

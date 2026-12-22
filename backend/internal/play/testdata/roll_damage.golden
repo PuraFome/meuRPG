@@ -81,8 +81,8 @@ hold damage | held | {"rolled": {"physical": true, "total": 6}}
 == a damage held for Cutting Words, then cut ==
 pending 
 event damage_rolled {"combatant_id": "Goblin", "hp_kept": true, "key": "basic:0", "pending_id": "?", "reaction": {"group": "?", "hold": true}, "round": 1, "target_id": "Toren"}
-event damage_rolled {"amount": 3, "combatant_id": "Goblin", "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 3, "target_id": "Toren", "total": 3}
-event reaction_answered {"combatant_id": "Reator", "reaction": {"after": 3, "before": 6, "die": 3, "die_sides": 6, "kind": "cutting_words", "roll": "damage", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
+event damage_rolled {"amount": 3, "combatant_id": "Goblin", "cut_group": "?", "cut_total": 6, "damage_type": "damage-type:slashing", "dice_count": 1, "dice_sides": 6, "key": "basic:0", "modifier": 2, "pending_id": "?", "physical": true, "round": 1, "shown": 3, "target_id": "Toren", "total": 3}
+event reaction_answered {"combatant_id": "Reator", "reaction": {"after": 3, "before": 6, "die": 3, "die_sides": 6, "group": "?", "kind": "cutting_words", "reduction": 3, "roll": "damage", "used": true, "window": "?"}, "round": 1, "target_id": "Goblin"}
 combatant Brisa | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 8 | 8 | false | false
 combatant Goblin | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 4 | 3 | false | false
 combatant Reator | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 4 | 4 | false | false

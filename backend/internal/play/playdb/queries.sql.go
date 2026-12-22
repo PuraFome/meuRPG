@@ -1789,14 +1789,20 @@ const deleteInspirationHold = `-- name: DeleteInspirationHold :many
 WITH changed AS (
 DELETE FROM inspiration_holds
 WHERE id = $1
-RETURNING id, campaign_id, character_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteInspirationHoldRow struct {
 	CampaignID     string
 	CharacterID    string
+	UserID         string
+	CombatantID    *string
+	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -1815,6 +1821,12 @@ func (q *Queries) DeleteInspirationHold(ctx context.Context, id string) ([]Delet
 		if err := rows.Scan(
 			&i.CampaignID,
 			&i.CharacterID,
+			&i.UserID,
+			&i.CombatantID,
+			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {
@@ -1834,9 +1846,9 @@ DELETE FROM inspiration_holds
 WHERE kind <> 'npc_check'
   AND ((encounter_id = $1 AND combatant_id = $2)
     OR (combatant_id IS NULL AND character_id = $3))
-RETURNING id, campaign_id, character_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteInspirationHoldsOfParams struct {
@@ -1848,6 +1860,12 @@ type DeleteInspirationHoldsOfParams struct {
 type DeleteInspirationHoldsOfRow struct {
 	CampaignID     string
 	CharacterID    string
+	UserID         string
+	CombatantID    *string
+	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -1869,6 +1887,12 @@ func (q *Queries) DeleteInspirationHoldsOf(ctx context.Context, arg DeleteInspir
 		if err := rows.Scan(
 			&i.CampaignID,
 			&i.CharacterID,
+			&i.UserID,
+			&i.CombatantID,
+			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {
@@ -2004,14 +2028,20 @@ WHERE h.campaign_id = $1 AND h.answer_key IS NULL AND h.round IS NULL
   AND NOT h.reroll_ask
   AND h.kind <> 'npc_check'
   AND NOT EXISTS (SELECT 1 FROM character_inspiration d WHERE d.character_id = h.character_id)
-RETURNING h.id, h.campaign_id, h.character_id, h.favor_spent, h.favor_prompt_id, h.answer_key
+RETURNING h.id, h.campaign_id, h.character_id, h.user_id, h.combatant_id, h.encounter_id, h.window_hold, h.idempotency_key, h.favor_spent, h.favor_prompt_id, h.answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteOrphanInspirationHoldsRow struct {
 	CampaignID     string
 	CharacterID    string
+	UserID         string
+	CombatantID    *string
+	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -2034,6 +2064,12 @@ func (q *Queries) DeleteOrphanInspirationHolds(ctx context.Context, campaignID s
 		if err := rows.Scan(
 			&i.CampaignID,
 			&i.CharacterID,
+			&i.UserID,
+			&i.CombatantID,
+			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {
@@ -4140,6 +4176,29 @@ func (q *Queries) GetTrapDamageBySettleKey(ctx context.Context, settleKey *strin
 		&i.SettleHash,
 	)
 	return i, err
+}
+
+const hasAskedCut = `-- name: HasAskedCut :one
+SELECT EXISTS (
+    SELECT 1 FROM session_events
+    WHERE encounter_id = $1 AND kind = 'reaction_answered'
+      AND payload->'reaction'->>'group' = $2::TEXT
+      AND payload->'reaction'->>'kind' = 'cutting_words'
+      AND payload->'reaction'->>'asked' = 'true'
+)
+`
+
+type HasAskedCutParams struct {
+	EncounterID *string
+	GroupID     string
+}
+
+// Whether a Cutting Words answer of the group took a die off a held roll of the combat.
+func (q *Queries) HasAskedCut(ctx context.Context, arg HasAskedCutParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAskedCut, arg.EncounterID, arg.GroupID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const hasCharacterFavor = `-- name: HasCharacterFavor :one
@@ -6430,6 +6489,18 @@ WHERE id = $1
 // until its own turn came.
 func (q *Queries) JoinCombatantTurn(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, joinCombatantTurn, id)
+	return err
+}
+
+const keepAnsweredWindowsOfLeaver = `-- name: KeepAnsweredWindowsOfLeaver :exec
+UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
+WHERE reactor_id = $1::UUID AND status = 'answered'
+`
+
+// The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
+// are not to reopen: what they took off a held roll is read from them.
+func (q *Queries) KeepAnsweredWindowsOfLeaver(ctx context.Context, reactorID string) error {
+	_, err := q.db.Exec(ctx, keepAnsweredWindowsOfLeaver, reactorID)
 	return err
 }
 
@@ -9081,7 +9152,7 @@ func (q *Queries) ListRecentPuzzleHintTries(ctx context.Context, runID string) (
 
 const listRecentSessionEvents = `-- name: ListRecentSessionEvents :many
 SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
-WHERE game_session_id = $1
+WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2
 `
@@ -9100,7 +9171,8 @@ type ListRecentSessionEventsRow struct {
 	IdempotencyKey *string
 }
 
-// The session's latest events, newest first (the undo looks for the last action).
+// The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
+// is no action of anybody's, and no walk over these rows may stop on it.
 func (q *Queries) ListRecentSessionEvents(ctx context.Context, arg ListRecentSessionEventsParams) ([]ListRecentSessionEventsRow, error) {
 	rows, err := q.db.Query(ctx, listRecentSessionEvents, arg.GameSessionID, arg.Limit)
 	if err != nil {
@@ -9851,10 +9923,11 @@ func (q *Queries) PlayerReadsScene(ctx context.Context, arg PlayerReadsScenePara
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1
+WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone')
 `
 
-// The undo of a reaction's answer: the window waits again.
+// The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+// nobody could answer it.
 func (q *Queries) ReopenReactionWindow(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, reopenReactionWindow, id)
 	return err

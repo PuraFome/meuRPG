@@ -18,7 +18,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -28,9 +30,6 @@ import (
 // eventConsumableUsed: a consumable was used up. Like the charge events it is not an undoable kind, so it closes the
 // undo chain; its payload (consumableUsedEvent) holds ids, numbers and the catalog's names, never free text.
 const eventConsumableUsed = "consumable_used"
-
-// sourceKindItem is the source of the effect an item leaves when it is used up: the card of the effect names the item.
-const sourceKindItem = "item"
 
 // consumableUsedEvent is the payload of consumable_used (consumable.Used).
 type consumableUsedEvent = consumable.Used
@@ -272,7 +271,7 @@ func (s *Service) healCharacter(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	if err != nil {
 		return 0, err
 	}
-	req, healed := healRequest(before, total)
+	req, healed := vitalsdiff.HealRequest(before, total)
 	if healed > 0 {
 		if _, _, err := s.changeVitals(ctx, q, tx, session.ID, use.m.CampaignID, use.target, req); err != nil {
 			return 0, err
@@ -297,7 +296,7 @@ func (s *Service) putPotionResistance(ctx context.Context, tx pgx.Tx, q *playdb.
 	}
 	seconds := consumable.Seconds(potion)
 	if _, err := q.InsertCharacterEffect(ctx, playdb.InsertCharacterEffectParams{
-		CampaignID: use.m.CampaignID, CharacterID: use.target, GroupID: group, SourceKey: key, SourceKind: sourceKindItem,
+		CampaignID: use.m.CampaignID, CharacterID: use.target, GroupID: group, SourceKey: key, SourceKind: effecttext.SourceItem,
 		ConditionKeys: []string{}, Modifiers: body, DurationKind: rules.EffectDurationRounds, SecondsLeft: &seconds,
 		PlayerVisible: true, Audience: audienceOwner, CreatedAt: s.now(),
 	}); err != nil {

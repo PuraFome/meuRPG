@@ -87,16 +87,18 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | Package | Holds |
 | --- | --- |
 | `play/link` | The plain types that cross to other modules (the seam below) |
+| `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
 | `play/voice` | The voice generator and its fake |
 | `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), and the Portuguese text of each step with the hiding of an effect the master does not show |
-| `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total and the checks the picker offers |
+| `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total, the checks the picker offers, the totals each bard's line of a group of cuts reads (`Chain`) and the master's line of a held action that was dropped (`Dropped`) |
+| `play/against` | What a saving throw is against, from its source (a spell, an effect that lasts, a trap), for the racial advantages that hold against one kind of source |
 | `play/advantage` | The roll modes as the database and the API spell them, the API's source kinds, and the sentence of each advantage source with the hiding of the ones a viewer may not know |
 | `play/deathsave` | The death saving throw over plain values: its outcomes as an event keeps them and as the API spells them, and what a d20 does to it |
 | `play/wall` | A wall (Wall of Fire) over plain values: the line or the ring a caster lays, its squares and the side that deals damage, the reading of a request's wall (the refusal is a typed error that `play` turns into the API's) and of a zone row's |
 | `play/consumable` | The dice and the healing of a potion, the resistance it gives, the text of a consumable with no effect and the payload and the answer of the use of a consumable |
-| `play/effecttext` | The words of the card of an effect on a character: its own title, the whole length it was given (told only when the catalog gave it) and the time it has left |
+| `play/effecttext` | The words of the card of an effect on a character: its own title, the whole length it was given (told only when the catalog gave it) the time it has left, and its duration and source kinds as the API spells them |
 | `play/infusion` | The session event kinds of an Artificer's infusions, their payload and the characters a set of changes names |
 | `play/steed` | The rules of Find Steed over plain values: the spells that reach the steed with the caster, the notes of such a cast, and the Intelligence floor read by Hideous Laughter |
 | `play/autopass` | The idempotency key of a reaction window's automatic pass, derived from the window's id as the master's screen derives it, and whether a key is that one |
@@ -105,7 +107,10 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
 | `play/freeroll` | The roll of the free dice roller: what may be asked, the dice, the formula and the log line, the roller's name, the payload of its event and its decode, and the proto of a roll |
 | `play/tvstage` | What the table screen shows, over plain values: the screen of the mirror order or of the pin with its notice, whether a map may go to the TV, whether the Conversa does, and the items of the master's panel with why each cannot be picked |
+| `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach and the marking of the targets that Distant Spell range leaves in reach |
+| `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
+| `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

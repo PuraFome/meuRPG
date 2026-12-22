@@ -296,7 +296,7 @@ func (ev *effectViewer) cardHead(f playdb.CombatantState, key string, def *rules
 		Id: f.ID, GroupId: group, EncounterId: f.EncounterID, SourceKey: key, SourceNamePt: ev.names(key),
 		Concentration: f.Concentration, ConditionKeys: f.ConditionKeys,
 	}
-	out.SourceKind = sourceKindProto(conv.OrZero(f.SourceKind), len(f.ConditionKeys) > 0 && def == nil)
+	out.SourceKind = effecttext.SourceKindProto(conv.OrZero(f.SourceKind), len(f.ConditionKeys) > 0 && def == nil)
 	if out.SourceNamePt == "" && len(f.ConditionKeys) > 0 {
 		out.SourceNamePt = ev.names(f.ConditionKeys[0])
 	}
@@ -304,23 +304,6 @@ func (ev *effectViewer) cardHead(f playdb.CombatantState, key string, def *rules
 		out.ConditionNamesPt = append(out.ConditionNamesPt, ev.names(k))
 	}
 	return out
-}
-
-// sourceKindProto is where an effect comes from; one the master made that only gives conditions
-// and is not in the catalog is a condition.
-func sourceKindProto(kind string, onlyConditions bool) playv1.EffectSourceKind {
-	switch kind {
-	case "spell":
-		return playv1.EffectSourceKind_EFFECT_SOURCE_KIND_SPELL
-	case "feature":
-		return playv1.EffectSourceKind_EFFECT_SOURCE_KIND_FEATURE
-	case sourceKindItem:
-		return playv1.EffectSourceKind_EFFECT_SOURCE_KIND_ITEM
-	}
-	if onlyConditions {
-		return playv1.EffectSourceKind_EFFECT_SOURCE_KIND_CONDITION
-	}
-	return playv1.EffectSourceKind_EFFECT_SOURCE_KIND_MASTER
 }
 
 // cardTargets names the targets the viewer may read (all of them, or the one of a player's card).
@@ -339,7 +322,7 @@ func (ev *effectViewer) cardTargets(out *playv1.LastingEffect, g effectGroup, on
 
 // cardClock puts the duration of the effect on its card: the kind, where it ends and the text.
 func (ev *effectViewer) cardClock(out *playv1.LastingEffect, f playdb.CombatantState, caster playdb.Combatant, casterSeen bool) {
-	out.DurationKind = durationKindProto(conv.OrZero(f.DurationKind))
+	out.DurationKind = effecttext.DurationKindProto(conv.OrZero(f.DurationKind))
 	if e := endsAtOf(f); e.Timed() {
 		end := &playv1.EffectEnd{Round: clamp32(e.Round, 0, 1<<20), CombatantId: e.CombatantID, Phase: phaseProto(e.Phase)}
 		round := max(ev.d.enc.Round, 1)
@@ -393,7 +376,7 @@ func (ev *effectViewer) originOf(f playdb.CombatantState, caster playdb.Combatan
 		return "O fim de " + name
 	}
 	switch {
-	case conv.OrZero(f.SourceKind) == sourceKindItem:
+	case conv.OrZero(f.SourceKind) == effecttext.SourceItem:
 		return "Do item " + ev.names(conv.OrZero(f.SourceKey))
 	case conv.OrZero(f.SourceKind) == "master" || f.SourceID == nil:
 		return "Do mestre"
@@ -484,40 +467,6 @@ func audienceProto(a string) playv1.EffectAudience {
 		return playv1.EffectAudience_EFFECT_AUDIENCE_ALL
 	}
 	return playv1.EffectAudience_EFFECT_AUDIENCE_OWNER
-}
-
-func durationKindProto(k string) playv1.EffectDurationKind {
-	switch k {
-	case rules.EffectDurationRounds:
-		return playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS
-	case rules.EffectDurationUntilStartOfTurnOf:
-		return playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_START_OF_TURN_OF
-	case rules.EffectDurationUntilEndOfTurnOf:
-		return playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_END_OF_TURN_OF
-	case rules.EffectDurationConcentration:
-		return playv1.EffectDurationKind_EFFECT_DURATION_KIND_CONCENTRATION
-	case rules.EffectDurationLongRest:
-		return playv1.EffectDurationKind_EFFECT_DURATION_KIND_LONG_REST
-	}
-	return playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_DISMISSED
-}
-
-func durationKindOf(k playv1.EffectDurationKind) string {
-	switch k {
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS:
-		return rules.EffectDurationRounds
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_START_OF_TURN_OF:
-		return rules.EffectDurationUntilStartOfTurnOf
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_END_OF_TURN_OF:
-		return rules.EffectDurationUntilEndOfTurnOf
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_CONCENTRATION:
-		return rules.EffectDurationConcentration
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_DISMISSED:
-		return rules.EffectDurationUntilDismissed
-	case playv1.EffectDurationKind_EFFECT_DURATION_KIND_LONG_REST:
-		return rules.EffectDurationLongRest
-	}
-	return ""
 }
 
 // modifierKindProto maps the kinds of modifier a card shows.

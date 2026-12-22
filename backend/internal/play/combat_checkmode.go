@@ -298,14 +298,3 @@ func notesOfSources(sources []combat.Source, hide func(combat.Source) bool) []ro
 	}
 	return out
 }
-
-// checkModeOfRoll is the mode the pure rules resolved, as a check's roll reads it.
-func checkModeOfRoll(m combat.RollMode) combat.CheckMode {
-	switch m {
-	case combat.ModeAdvantage:
-		return combat.CheckAdvantage
-	case combat.ModeDisadvantage:
-		return combat.CheckDisadvantage
-	}
-	return combat.CheckNormal
-}

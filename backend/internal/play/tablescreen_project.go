@@ -15,8 +15,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/tvline"
 	"github.com/PuraFome/meuRPG/backend/internal/play/tvstage"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The projector of the table screen: it copies a whitelist of fields into the Tv* messages from the reads a
@@ -220,7 +220,7 @@ func (s *Service) tvLog(ctx context.Context, tv authz.Membership, encounterID st
 	}
 	var lines []string
 	for _, e := range s.logViews(ctx, tv, &snap, v, "") {
-		if line, ok := tvLogLine(e); ok {
+		if line, ok := tvline.Of(e); ok {
 			lines = append(lines, line)
 			if len(lines) == tvMaxLogLines {
 				break
@@ -236,68 +236,6 @@ func (s *Service) tvLogViewer(ctx context.Context, tv authz.Membership) (combatV
 	v, err := s.logViewer(ctx, tv)
 	v.wholeKeys = true
 	return v, err
-}
-
-// tvLogLine is the sentence of one entry a player reads. A name of table content (RN-23) is not told: the
-// master may have hidden the entry, so the sentence says only that it was used.
-func tvLogLine(e *playv1.CombatLogEntry) (string, bool) {
-	actor, target := e.GetActorLabel(), e.GetTargetLabel()
-	what := ""
-	// A key with "@mesa" anywhere is table content (a spell, or an action of a table feature), which the master may
-	// have hidden. The name of a stat-block action of an NPC is the creature's own, as a player reads it.
-	if e.GetKeyNamePt() != "" && !rules.IsTableKeyAnywhere(e.GetKey()) {
-		what = e.GetKeyNamePt()
-	}
-	switch e.GetKind() {
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_COMBAT_BEGUN:
-		return "O combate começou", true
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_COMBAT_ENDED:
-		return "O combate terminou", true
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_DOOR_OPENED:
-		return "Uma porta foi aberta", true
-	}
-	if actor == "" {
-		return "", false
-	}
-	switch e.GetKind() {
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED:
-		return actor + " se moveu", true
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:
-		return tvAttackLine(e, actor, target, what)
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST:
-		if what == "" {
-			return actor + " conjurou uma magia", true
-		}
-		return actor + " conjurou " + what, true
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION_READIED:
-		return actor + " preparou uma ação", true
-	case playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION:
-		if what == "" {
-			return actor + " agiu", true
-		}
-		return actor + " usou " + what, true
-	}
-	return "", false
-}
-
-// tvAttackLine is "Toren atacou Goblin: acertou".
-func tvAttackLine(e *playv1.CombatLogEntry, actor, target, what string) (string, bool) {
-	if target == "" {
-		return "", false
-	}
-	line := actor + " atacou " + target
-	if what != "" {
-		line += " com " + what
-	}
-	switch e.GetOutcome() {
-	case playv1.AttackOutcome_ATTACK_OUTCOME_HIT:
-		return line + ": acertou", true
-	case playv1.AttackOutcome_ATTACK_OUTCOME_CRITICAL_HIT:
-		return line + ": acerto crítico", true
-	case playv1.AttackOutcome_ATTACK_OUTCOME_MISS:
-		return line + ": errou", true
-	}
-	return line, true
 }
 
 // projectRolls sets the free rolls for the whole table of the stage: newest first, at most tvMaxRolls. A
