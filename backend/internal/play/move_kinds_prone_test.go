@@ -12,9 +12,9 @@ import (
 // each foot, and it does not jump until it stands. These tests need the database
 // (MEURPG_TEST_DATABASE_URL).
 
-// reasonStandUpFirst is the refusal STAND_UP_FIRST, a prone creature asked to
-// jump. The generated enum does not have the name yet, so the number stands here.
-const reasonStandUpFirst = playv1.EncounterBlockedReason(153)
+// reasonStandUpFirst is the refusal of a prone creature asked to jump or to take
+// off.
+const reasonStandUpFirst = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST
 
 // proneTheatre is a combat without a map with Toren (30 ft, on turn) prone.
 func proneTheatre(t *testing.T) (*armed, *playv1.Encounter) {
@@ -138,5 +138,81 @@ func TestTheMasterMayJumpAProneCreature(t *testing.T) {
 	}
 	if _, err := c.master.combat.MoveCombatant(t.Context(), connect.NewRequest(req)); err != nil {
 		t.Fatalf("the master's jump of a prone creature = %v", err)
+	}
+}
+
+// Red: a prone creature in the air does not jump either: the condition decides,
+// not whether it crawls.
+func TestAProneFlierDoesNotJump(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 60)
+	conditioned("Toren", "condition:prone")(t, c)
+	_, err := c.move(t, c.caio, "Toren", 7, 7, jumpTo(longKind))
+	wantBlockedBy(t, "a prone flier's jump", err, reasonStandUpFirst)
+	_, err = c.jumpOptions(t, c.caio, "Toren")
+	wantBlockedBy(t, "a prone flier's jump preview", err, reasonStandUpFirst)
+	wantUsed(t, c, 0)
+}
+
+// Control: the master reads the long jump's squares of a prone creature.
+func TestTheMasterReadsTheJumpPreviewOfAProneCreature(t *testing.T) {
+	t.Parallel()
+	c := proneCave(t)
+	if _, err := c.jumpOptions(t, c.master, "Toren"); err != nil {
+		t.Fatalf("the master's GetMoveOptions(jump) = %v", err)
+	}
+}
+
+// standUpFirst reads JumpLimits.stand_up_first of Toren's options, as u.
+func standUpFirst(t *testing.T, a *armed, u *user) bool {
+	t.Helper()
+	j := a.mustOptions(t, u, a.get(t, u), "Toren").GetOptions().GetJumps()
+	if j == nil {
+		t.Fatal("the options have no jumps")
+	}
+	return j.GetStandUpFirst()
+}
+
+// Red: stand_up_first is true for the player of a prone creature, on the ground
+// or in the air, and false for the master's call.
+func TestTheJumpLimitsSayAPlayerMustStandUpFirst(t *testing.T) {
+	t.Parallel()
+	for name, fly := range map[string]int{"on the ground": 0, "in the air": 60} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := modeCave(t, 30, fly)
+			if standUpFirst(t, c.armed, c.caio) {
+				t.Error("standing: stand_up_first = true")
+			}
+			conditioned("Toren", "condition:prone")(t, c)
+			if !standUpFirst(t, c.armed, c.caio) {
+				t.Error("the player: stand_up_first = false, want true")
+			}
+			if standUpFirst(t, c.armed, c.master) {
+				t.Error("the master: stand_up_first = true, want false")
+			}
+		})
+	}
+}
+
+// Red: without a map the options still have the jumps, with no running start
+// after a spend, and say a prone player must stand up first.
+func TestTheJumpLimitsWithoutAMap(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.theatreThree(t)
+	a.mustSpend(t, a.caio, e, "Toren", 10)
+	if standUpFirst(t, a, a.caio) {
+		t.Error("standing: stand_up_first = true")
+	}
+	if a.mustOptions(t, a.caio, a.get(t, a.caio), "Toren").GetOptions().GetJumps().GetRunningStart() {
+		t.Error("running_start = true, want false: nothing measures the walk")
+	}
+	a.setConditions(t, e, "Toren", "condition:prone")
+	if !standUpFirst(t, a, a.caio) {
+		t.Error("the player: stand_up_first = false, want true")
+	}
+	if standUpFirst(t, a, a.master) {
+		t.Error("the master: stand_up_first = true, want false")
 	}
 }

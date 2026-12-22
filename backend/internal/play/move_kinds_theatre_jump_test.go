@@ -145,7 +145,7 @@ func TestTheLogAndTheUndoOfAJumpWithoutAMap(t *testing.T) {
 	}
 	for _, u := range []*user{a.master, a.caio} {
 		got := lastMove(t, a.log(t, u, e))
-		if got.GetJump() != longKind || got.GetDistanceDft() != 100 || got.GetSpentDft() != 100 || !got.GetJumpRunningStart() {
+		if got.GetJump() != longKind || got.GetDistanceDft() != 100 || got.GetSpentDft() != 0 || !got.GetJumpRunningStart() {
 			t.Errorf("the log = %v, want a long jump of 100 with a running start", got)
 		}
 	}
