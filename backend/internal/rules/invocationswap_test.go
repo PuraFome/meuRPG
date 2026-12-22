@@ -94,6 +94,7 @@ func TestAWarlockSwapGivesOneInvocationForAnother(t *testing.T) {
 		"one out, none in":                {devils, nil, true},
 		"the same one out and in":         {devils, []string{devils}, true},
 		"one the sheet lacks":             {armor, []string{mire}, true},
+		"one the sheet lacks, none in":    {armor, nil, true},
 		"the Pact Boon":                   {pact, []string{mire}, true},
 		"an unmet prerequisite":           {devils, []string{ascendant}, true},
 	}

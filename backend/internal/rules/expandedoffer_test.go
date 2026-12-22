@@ -31,6 +31,8 @@ func TestTheOfferNamesTheFiendsExpandedSpells(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	b := casterAt(t, c, "class:warlock", "subclass:fiend", 4)
+	// A patron spell the sheet already knows is not named again.
+	b.SpellsKnown[0] = "spell:burning-hands"
 	o := mustOffer(t, c, b, "class:warlock")
 	wantExpanded(t, expandedSpellsOf(t, &o), unknownOf(b, slices.Concat(fiendSpells...)))
 }
@@ -42,6 +44,7 @@ func TestTheOfferNamesATableSubclasssExpandedSpells(t *testing.T) {
 			t.Parallel()
 			c, class := expandedContent(t, expanded)
 			b := sweepUp(t, c, sweepBase(t, c, class, ""), class, expandedSub, 4)
+			b.SpellsKnown[0] = "spell:bless"
 			o := mustOffer(t, c, b, class)
 			var want []string
 			if expanded {
@@ -73,6 +76,9 @@ func TestAPatronSpellCanBeSwappedInAndOut(t *testing.T) {
 	swap := knownSpellSwapOf(t, mustOffer(t, c, b, "class:warlock"))
 	if !slices.Contains(namedKeys(swap.Picks), "spell:burning-hands") || !slices.Contains(namedKeys(swap.Pool), "spell:fireball") {
 		t.Errorf("picks %v, pool %v; want Burning Hands to give up and Fireball to take", namedKeys(swap.Picks), namedKeys(swap.Pool))
+	}
+	if slices.Contains(namedKeys(swap.Pool), "spell:burning-hands") {
+		t.Errorf("the pool %v holds a spell the sheet knows", namedKeys(swap.Pool))
 	}
 	news := satisfy(t, c, b, "class:warlock", "").Spells
 	for name, tc := range map[string]struct{ out, in string }{

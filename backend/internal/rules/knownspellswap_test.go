@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -65,8 +66,9 @@ func TestASorcererReplacesOneKnownSpellAtALevel(t *testing.T) {
 				in = append(in, tc.in)
 			}
 			ch, after := takeAs(t, c, b, "class:sorcerer", tc.out, in...)
-			if err := CheckLevelUpOf(b, after, ch, c); err == nil {
-				t.Errorf("accepted: known %v, cantrips %v", after.SpellsKnown, after.Cantrips)
+			err := CheckLevelUpOf(b, after, ch, c)
+			if _, ok := errors.AsType[*LevelUpError](err); !ok {
+				t.Errorf("CheckLevelUpOf() = %v, want a refusal: known %v, cantrips %v", err, after.SpellsKnown, after.Cantrips)
 			}
 		})
 	}
@@ -211,6 +213,7 @@ func TestTheSwapDoesNotAddToTheBardsSecrets(t *testing.T) {
 		"at 10, a third from another list": {nine, func() string { return onList(nine) }, true, true},
 		"at 11, an off list one given up":  {ten, func() string { return offListKnown(t, c, ten, "class:bard") }, false, false},
 		"at 11, another list's one taken":  {ten, func() string { return onList(ten) }, true, true},
+		"at 11, off list out and in":       {ten, func() string { return offListKnown(t, c, ten, "class:bard") }, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -236,8 +239,76 @@ func withSecondClass(t *testing.T, c *Content, b Build, class string) Build {
 	return mustApply(t, c, b, satisfy(t, c, b, class, sub))
 }
 
-// In a multiclass sheet only the spells of the class's own list may go: not a cleric's
-// prepared spell, nor a wizard's spell of the book.
+// A wizard and a cleric have no known spell to replace at a level.
+func TestAWizardAndAClericReplaceNoSpellAtALevel(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	t.Run("a wizard", func(t *testing.T) {
+		t.Parallel()
+		b := casterAt(t, c, "class:wizard", "subclass:evocation", 4)
+		news := satisfy(t, c, b, "class:wizard", "")
+		out := b.SpellsKnown[slices.IndexFunc(b.SpellsKnown, func(k string) bool {
+			return !slices.Contains(b.SpellsPrepared, k) && !slices.Contains(news.Prepared, k)
+		})]
+		in := pickSpells(c, "class:wizard", 1, 2, slices.Concat(b.SpellsKnown, news.Spells), 1, false)
+		ch, after := takeAs(t, c, b, "class:wizard", out, append(slices.Clone(news.Spells), in[len(in)-1])...)
+		wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonSpells, "full.known_spell_keys")
+	})
+	t.Run("a cleric", func(t *testing.T) {
+		t.Parallel()
+		b := casterAt(t, c, "class:cleric", "subclass:life", 4)
+		if len(b.SpellsPrepared) == 0 {
+			t.Fatal("the cleric has no prepared spell")
+		}
+		ch, after := takeAs(t, c, b, "class:cleric", b.SpellsPrepared[0], "spell:guiding-bolt")
+		wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonSpells, "full.known_spell_keys")
+	})
+}
+
+// With no other class that keeps known spells or a book, every known spell is the bard's to
+// give up, the ones of its Magical Secrets too.
+func TestABardBesideAClericGivesUpAnOffListSpell(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := withSecondClass(t, c, casterAt(t, c, "class:bard", "subclass:lore", 10), "class:cleric")
+	out := offListKnown(t, c, b, "class:bard")
+	if picks := namedKeys(knownSpellSwapOf(t, mustOffer(t, c, b, "class:bard")).Picks); !slices.Contains(picks, out) {
+		t.Fatalf("picks = %v, want %s", picks, out)
+	}
+	news := satisfy(t, c, b, "class:bard", "").Spells
+	in := pickSpells(c, "class:bard", 1, 5, slices.Concat(b.SpellsKnown, news), 1, false)
+	ch, after := takeAs(t, c, b, "class:bard", out, append(slices.Clone(news), in[len(in)-1])...)
+	if err := CheckLevelUpOf(b, after, ch, c); err != nil {
+		t.Errorf("CheckLevelUpOf() = %v", err)
+	}
+}
+
+// One level may hold the invocation swap, the known spell swap and the table's cantrip swap.
+func TestAWarlockMakesTheThreeSwapsAtOneLevel(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := fiendWith(t, c, 3, agonizing, devils)
+	ch, _ := warlockLevel(t, c, b, devils, armor)
+	o := mustOffer(t, c, b, "class:warlock")
+	group := o.PickSwaps[slices.IndexFunc(o.PickSwaps, func(g SwapGroup) bool { return g.Group == SwapGroupCantrip })]
+	free := slices.DeleteFunc(namedKeys(group.Pool), func(k string) bool { return slices.Contains(ch.Cantrips, k) })
+	cantrip := b.Cantrips[slices.IndexFunc(b.Cantrips, func(k string) bool { return k != blast })]
+	ch.Swap = PickSwap{Group: SwapGroupCantrip, From: cantrip, To: free[0]}
+	spell := b.SpellsKnown[0]
+	in := pickSpells(c, "class:warlock", 1, 2, slices.Concat(b.SpellsKnown, ch.Spells), 1, false)
+	ch.Spells = append(ch.Spells, in[len(in)-1])
+	setSwapKnownSpell(t, &ch, spell)
+	after := mustApply(t, c, b, ch)
+	if err := CheckLevelUpOf(b, after, ch, c); err != nil {
+		t.Fatalf("CheckLevelUpOf() = %v", err)
+	}
+	if slices.Contains(after.FeatureChoices, devils) || slices.Contains(after.Cantrips, cantrip) || slices.Contains(after.SpellsKnown, spell) {
+		t.Errorf("after: invocations and picks %v, cantrips %v, known %v; want the three given up", after.FeatureChoices, after.Cantrips, after.SpellsKnown)
+	}
+}
+
+// In a multiclass sheet a spell another class prepares is not a known spell, and a spell of a
+// wizard's book that is not on this class's list is not this class's to give up.
 func TestTheSwapOfAMulticlassSheetOffersTheClasssOwnSpells(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)

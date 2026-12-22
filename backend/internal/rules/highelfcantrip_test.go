@@ -57,6 +57,9 @@ func wantElfGrant(t *testing.T, d Derived) {
 		if sc.Class == "class:wizard" && (sc.Ability != INT || sc.AttackBonus != attack) {
 			t.Errorf("wizard spellcasting = %+v, want the wizard's own numbers", sc)
 		}
+		if sc.Class == "class:cleric" && (sc.Ability != WIS || sc.AttackBonus != d.ProficiencyBonus+2) {
+			t.Errorf("cleric spellcasting = %+v, want the cleric's own numbers", sc)
+		}
 	}
 	if len(d.GrantedSpells) != 1 || d.GrantedSpells[0].Spell.Key != "spell:fire-bolt" {
 		t.Fatalf("granted spells = %+v, want the fire bolt of the trait alone", d.GrantedSpells)

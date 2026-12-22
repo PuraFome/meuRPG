@@ -77,7 +77,9 @@ func TestOpenBardInstrumentsWarnAndDoNotStopTheLevelUp(t *testing.T) {
 	if offersChoice(o.LateChoices, bardToolKey) {
 		t.Errorf("late choices = %+v, want no instruments", o.LateChoices)
 	}
-	if err := CheckLevelUp(b, mustApply(t, c, b, satisfy(t, c, b, "class:bard", "")), c); err != nil {
+	ch := satisfy(t, c, b, "class:bard", "")
+	ch.LateChoices = slices.DeleteFunc(ch.LateChoices, func(k string) bool { return strings.HasPrefix(k, bardToolKey) })
+	if err := CheckLevelUp(b, mustApply(t, c, b, ch), c); err != nil {
 		t.Errorf("CheckLevelUp with the instruments open: %v", err)
 	}
 }
