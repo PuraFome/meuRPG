@@ -216,9 +216,17 @@ function atZero(target: Combatant | undefined): boolean {
   return target?.hitPointsCurrent === 0;
 }
 
+/** What an applied damage took: the server sends it apart when it is not the rolled amount. */
+export function landedAmount(p: PendingDamage): number | undefined {
+  return p.appliedAmount ?? p.amount;
+}
+
 /** What "Aplicar" applies: the damage after resistance, vulnerability and immunity, without the sources the master
- * ignores while the damage still waits. */
+ * ignores while the damage still waits; once applied, what landed. */
 export function totalOf(p: PendingDamage, ignored: readonly string[] = []): number {
+  if (p.status === PendingDamageStatus.APPLIED && p.appliedAmount !== undefined) {
+    return p.appliedAmount;
+  }
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }
 

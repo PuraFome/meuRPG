@@ -197,6 +197,11 @@
   background: var(--mr-ground);
 }
 
+/* The announced part: no box of its own, so its lines sit in the card's column. */
+.res__said {
+  display: contents;
+}
+
 .res__head {
   margin: 0;
   font-size: var(--mr-font-17);

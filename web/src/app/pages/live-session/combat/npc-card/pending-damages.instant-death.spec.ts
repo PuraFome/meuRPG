@@ -7,6 +7,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
+import { totalOf } from './pending-damage-card';
 import { PendingDamages } from './pending-damages';
 
 const flat = (n: Element | null | undefined) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -182,6 +183,39 @@ describe('PendingDamages: "Morte instantânea" (RN-03)', () => {
     tick(el, fixture);
     expect(flat(region())).toContain('sobram 26 de dano');
     expect([...el.querySelectorAll('button')].map(flat)).toContain('Aplicar 30 de dano');
+    expect(flat(el.querySelector('.after'))).toBe('Dano depois dos ajustes: 30');
+  });
+
+  it('carries the ignored source into the typed field and the discard question', () => {
+    const { fixture, el, click } = setup(
+      rolled({
+        amount: 30,
+        amountAfterSteps: 15,
+        steps: [step(DamageStepKind.RESISTANCE, 30, 15)],
+      }),
+    );
+    tick(el, fixture);
+    click('Aplicar outro valor');
+    expect(el.querySelector<HTMLInputElement>('.other__field input')!.value).toBe('30');
+    click('Voltar');
+    click('Não aplicar');
+    expect(flat(el.querySelector('.ask__text'))).toBe('Descartar o dano de 30?');
+  });
+
+  it('says what the server applied, even when the card expected another number', async () => {
+    const { fixture, el, click, enc } = setup(rolled(), 4, {
+      applyDamage: async () => ({ encounter: enc, pending: { amount: 20, appliedAmount: 10 } }),
+    });
+    click('Aplicar 20 de dano');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(flat(el.querySelector('.settled'))).toContain('Dano de 10 aplicado.');
+  });
+
+  it('counts what landed once the damage is applied', () => {
+    const p = { status: PendingDamageStatus.APPLIED, amountAfterSteps: 10 };
+    expect(totalOf(rolled({ ...p, appliedAmount: 20, amount: 30 }))).toBe(20);
+    expect(totalOf(rolled(p))).toBe(10);
   });
 
   it('takes the mark away when the master ignores a vulnerability', () => {

@@ -721,8 +721,8 @@ async function scanTrapScreens(browser: Browser, colorScheme: 'light' | 'dark', 
 
     // In a combat: the damage that waits for the master, and the player's note.
     await pensantusFirst(m, table);
-    await movePensantus(p, table, 9, 7);
     await openSessionPage(m, campaignId);
+    await movePensantus(p, table, 9, 7);
     await expect(m.getByRole('status').filter({ hasText: /Morte instantânea:/ }).first()).toBeVisible();
     await expectScreenPasses(m, `Combate com o dano de armadilha esperando, com a marca de morte instantânea ${where}`);
     await expectScreenPasses(p, `Combate, a nota da queda, jogador ${where}`);

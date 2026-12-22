@@ -104,7 +104,7 @@
         [rolls]="it.rolls"
         [steps]="it.steps"
         [amount]="it.p.amount"
-        [amountAfterSteps]="it.p.amountAfterSteps"
+        [amountAfterSteps]="it.p.amountAfterSteps === undefined ? undefined : it.total"
         [removable]="it.removable"
         [typeNames]="it.typeNames"
         [autoKeys]="it.autoKeys"

@@ -33,7 +33,7 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
-import { pendingCard, totalOf } from './pending-damage-card';
+import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
@@ -268,7 +268,8 @@ export class PendingDamages {
       this.renewKey(name);
       this.state().apply(res.encounter);
       const total = totalOf(p, ignore);
-      const done = amount ?? total;
+      // What landed is the server's number.
+      const done = amount ?? landedAmount(res.pending) ?? total;
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
       const hp =
         target?.hitPointsMax !== undefined
