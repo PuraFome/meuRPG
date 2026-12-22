@@ -1,4 +1,5 @@
-// Package statblock finds the stat block action that an attack of an NPC's basic sheet was made from, over plain values.
+// Package statblock reads the actions of a stat block over plain values: the one an attack of an NPC's basic sheet was made
+// from, its name and the action as the spell machinery reads it.
 package statblock
 
 import (
@@ -73,3 +74,50 @@ func cutName(name string) string {
 	}
 	return name
 }
+
+// Name is the action's name in Portuguese, or its English name when the content has no translation.
+func Name(plan rules.ActionPlan) string {
+	if plan.NamePT != "" {
+		return plan.NamePT
+	}
+	return plan.Name
+}
+
+// diceOfPlan is a damage part of an action as the spell machinery rolls it.
+func diceOfPlan(d rules.ActionDamage) link.Dice {
+	return link.Dice{Count: d.Dice.Count, Sides: d.Dice.Sides, Bonus: d.Dice.Bonus, DamageType: d.TypeKey}
+}
+
+// Spell is the action as the spell machinery reads it: the save and the damage it governs, and the
+// area. A save "other" (the text's own effect) is read as none: the engine knows no other. The key is the
+// action's, so that the pending damages it opens say where they come from.
+// Limitation: every action is spent as an action; the plan does not say whether a stat block action costs a
+// bonus action or a reaction.
+func Spell(plan rules.ActionPlan) link.Spell {
+	sp := link.Spell{Key: plan.Key, Name: Name(plan), Economy: rules.EconomyAction, RangeKind: rules.RangeSelf, Nonmagical: plan.Attack == nil || !plan.Attack.Spell}
+	if sv := plan.Save; sv != nil {
+		sp.SaveAbility, sp.SaveDC, sp.CasterDC = string(sv.Ability), sv.DC, sv.DC
+		sp.SaveOnSuccess = sv.OnSuccess
+		if sp.SaveOnSuccess != "half" {
+			sp.SaveOnSuccess = "none"
+		}
+		for _, d := range sv.Damage {
+			sp.Damages = append(sp.Damages, diceOfPlan(d))
+		}
+	}
+	if a := plan.Area; a != nil {
+		sp.Area, sp.AreaSizeFt, sp.AreaWidthFt = true, a.SizeFt, a.WidthFt
+		sp.AreaShape = a.Shape
+		switch a.Shape {
+		case rules.AreaRadius:
+			sp.AreaShape = rules.AreaSphere
+		case rules.AreaSphere, rules.AreaCylinder:
+			sp.RangeKind, sp.RangeFt = rules.RangeRanged, maxPlanPointFt
+		}
+	}
+	return sp
+}
+
+// maxPlanPointFt is how far from the creature the point of a sphere or cylinder may be: the stat block
+// words the distance in its text, and the master places the point.
+const maxPlanPointFt = 120

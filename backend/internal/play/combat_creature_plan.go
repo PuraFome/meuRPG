@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -25,6 +26,20 @@ import (
 // none (a player's character, an NPC made by hand).
 func (s *Service) monsterKeyOf(ctx context.Context, c *combatTx, who playdb.Combatant) (string, error) {
 	return s.monsterKeyIn(ctx, c.tx, c.session.CampaignID, who)
+}
+
+// naturalReachFt is the reach of who's grapple, shove and hold (reach.NaturalFor): the one road both the refusal and the
+// hold's end (beyondReachFt) and the listed targets take.
+func (s *Service) naturalReachFt(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, sheet link.Sheet) (int, error) {
+	key, err := s.monsterKeyIn(ctx, tx, campaignID, who)
+	if err != nil || key == "" {
+		return reach.Natural(sheet), err
+	}
+	content, err := s.roster.RulesContent(ctx, tx, campaignID)
+	if err != nil {
+		return 0, err
+	}
+	return reach.NaturalFor(content, key, sheet), nil
 }
 
 // monsterKeyIn is monsterKeyOf outside a write: tx is the open transaction, or nil for a read.
@@ -112,19 +127,6 @@ func planOfSheetAttack(p *rules.MonsterPlan, at link.Attack) (rules.ActionPlan, 
 	return plan, ok, nil
 }
 
-// nameOfPlan is the action's name in Portuguese, or its English name when the content has no translation.
-func nameOfPlan(plan rules.ActionPlan) string {
-	if plan.NamePT != "" {
-		return plan.NamePT
-	}
-	return plan.Name
-}
-
-// diceOfPlan is a damage part of an action as the spell machinery rolls it.
-func diceOfPlan(d rules.ActionDamage) link.Dice {
-	return link.Dice{Count: d.Dice.Count, Sides: d.Dice.Sides, Bonus: d.Dice.Bonus, DamageType: d.TypeKey}
-}
-
 // plannedParts are the damage parts of an attack after the first, as parts of the one pending damage:
 // each rolls with its own dice, doubles on a critical hit and takes the resistance of its own type. The
 // sheet keeps the first part only (an NPC's basic sheet, Derived.Attacks), so the others come from the
@@ -145,40 +147,6 @@ func plannedParts(plan rules.ActionPlan) []partRecord {
 
 // planPartKey is the key of the part of an action's damage at the index.
 func planPartKey(i int) string { return "plan-damage-" + strconv.Itoa(i) }
-
-// spellOfPlan is the action as the spell machinery reads it: the save and the damage it governs, and the
-// area. A save "other" (the text's own effect) is read as none: the engine knows no other. The key is the
-// action's, so that the pending damages it opens say where they come from.
-// Limitation: every action is spent as an action; the plan does not say whether a stat block action costs a
-// bonus action or a reaction.
-func spellOfPlan(plan rules.ActionPlan) link.Spell {
-	sp := link.Spell{Key: plan.Key, Name: nameOfPlan(plan), Economy: rules.EconomyAction, RangeKind: rules.RangeSelf, Nonmagical: plan.Attack == nil || !plan.Attack.Spell}
-	if sv := plan.Save; sv != nil {
-		sp.SaveAbility, sp.SaveDC, sp.CasterDC = string(sv.Ability), sv.DC, sv.DC
-		sp.SaveOnSuccess = sv.OnSuccess
-		if sp.SaveOnSuccess != "half" {
-			sp.SaveOnSuccess = "none"
-		}
-		for _, d := range sv.Damage {
-			sp.Damages = append(sp.Damages, diceOfPlan(d))
-		}
-	}
-	if a := plan.Area; a != nil {
-		sp.Area, sp.AreaSizeFt, sp.AreaWidthFt = true, a.SizeFt, a.WidthFt
-		sp.AreaShape = a.Shape
-		switch a.Shape {
-		case rules.AreaRadius:
-			sp.AreaShape = rules.AreaSphere
-		case rules.AreaSphere, rules.AreaCylinder:
-			sp.RangeKind, sp.RangeFt = rules.RangeRanged, maxPlanPointFt
-		}
-	}
-	return sp
-}
-
-// maxPlanPointFt is how far from the creature the point of a sphere or cylinder may be: the stat block
-// words the distance in its text, and the master places the point.
-const maxPlanPointFt = 120
 
 // shownKey is a key as the viewer may read it: the key of a stat block action ("monster:ghoul#claws")
 // names the creature's type, which a player must not learn from an NPC's line (RN-20). A player reads the

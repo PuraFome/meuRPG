@@ -661,13 +661,17 @@ func (s *Service) startContest(ctx context.Context, m authz.Membership, msg *pla
 // initiatorIsNPC says the combatant is not a player's.
 func initiatorIsNPC(c playdb.Combatant) bool { return c.UserID == nil }
 
-// beyondReachFt is how far dist is past the reach of who's grapple and shove (reach.Natural); a gone sheet reaches 5 ft.
+// beyondReachFt is how far dist is past the reach of who's grapple and shove (naturalReachFt); a gone sheet reaches 5 ft.
 func (s *Service) beyondReachFt(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, dist int32) (int32, error) {
 	if dist <= reach.TouchFt {
 		return 0, nil // no sheet read: every creature reaches this far
 	}
 	sheet, err := s.sheetOf(ctx, tx, campaignID, who)
-	return reach.Past(sheet, dist), ignoreGone(err)
+	if err := ignoreGone(err); err != nil {
+		return 0, err
+	}
+	ft, err := s.naturalReachFt(ctx, tx, campaignID, who, sheet)
+	return reach.Past(ft, dist), err
 }
 
 // mustBeInReach checks, for a player, that the target is a size the combatant may grapple or shove and within its reach

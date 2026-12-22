@@ -11,6 +11,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -691,14 +692,14 @@ func TestCreatureRider_UndoOfTheDamageTakesTheOfferBack(t *testing.T) {
 func TestCreatureAction_ItsSaveIsNotAgainstMagic(t *testing.T) {
 	t.Parallel()
 	plan := rules.ActionPlan{Key: "monster:x#breath", Save: &rules.ActionSave{Ability: "dex", DC: 12}}
-	if slices.Contains(against.Spell(spellOfPlan(plan)), combat.AgainstMagic) {
+	if slices.Contains(against.Spell(statblock.Spell(plan)), combat.AgainstMagic) {
 		t.Error("a breath's save is against magic")
 	}
 	if !slices.Contains(against.Spell(link.Spell{Key: "spell:fireball"}), combat.AgainstMagic) {
 		t.Error("a spell's save is not against magic")
 	}
 	spell := rules.ActionPlan{Key: "monster:x#bolt", Attack: &rules.ActionAttack{Spell: true}, Save: plan.Save}
-	if spellOfPlan(spell).Nonmagical {
+	if statblock.Spell(spell).Nonmagical {
 		t.Error("a spell attack action is not read as nonmagical")
 	}
 }
