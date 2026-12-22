@@ -21,43 +21,91 @@ func rangeFight(t *testing.T, toCol int32) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
-func TestIssue1258_TheMastersListedCastPastTheRangeIsWarned(t *testing.T) {
+func TestIssue1258_TheMastersCastPastTheRangeIsWarned(t *testing.T) {
 	t.Parallel()
-	a, e := rangeFight(t, 21) // 100 ft
-	a.wantWarnedUnspent(t, npcMage, "Hold Person at 100 ft", func() error {
-		_, err := a.cast(t, a.master, e, npcMage, holdPerson, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
-		return err
-	})
+	for name, state := range map[string]func(t *testing.T) (*armed, warned){
+		"Hold Person at 100 ft": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := rangeFight(t, 21)
+			return a, warned{
+				actor: npcMage, call: a.listedCall(t, e, npcMage, holdPerson, 2, a.at(t, "Toren"), noCastRoll), kept: a.masterLines(e),
+				breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 40, a.id(t, "Toren"))},
+			}
+		},
+		"Fireball at a point 200 ft away": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := rangeFight(t, 3)
+			c := &cave{armed: a}
+			call := func(confirmed ...playv1.MasterRule) error {
+				_, err := c.castArea(t, a.master, npcMage, fireball, slotOfLevel(3), at(41, 5), nil, confirmingCast(func(*playv1.CastSpellRequest) {}, confirmed))
+				return err
+			}
+			return a, warned{actor: npcMage, call: call, kept: a.masterLines(e), breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 50, "")}}
+		},
+		"Fire Bolt at 150 ft": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := rangeFight(t, 31)
+			return a, warned{
+				actor: npcMage, call: a.attackCall(t, e, npcMage, fireBolt, "Toren", twoD20(15)), kept: a.masterLines(e), // beyond the range: disadvantage
+				breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 30, a.id(t, "Toren"))},
+			}
+		},
+		"Misty Step 35 ft away": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := rangeFight(t, 20)
+			a.put(t, npcMage, 10, 5)
+			c := &cave{armed: a}
+			call := func(confirmed ...playv1.MasterRule) error {
+				_, err := c.castArea(t, a.master, npcMage, mistyStep, slotOfLevel(2), nil, nil,
+					confirmingCast(func(r *playv1.CastSpellRequest) { r.Destination = at(3, 5) }, confirmed))
+				return err
+			}
+			return a, warned{actor: npcMage, call: call, kept: a.masterLines(e), breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 5, "")}}
+		},
+		"Cure Wounds outside a combat, for an NPC, at 30 ft": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			c, priest := priestAndToren(t)
+			return c.armed, touchCall(t, c, priest)
+		},
+		"Cure Wounds outside a combat, for a player's cleric, at 30 ft": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			c := healerCave(t)
+			c.standOn(t, c.bri, brisaSquare)
+			c.standOn(t, c.toren, grid.Square{Col: 9, Row: 7})
+			return c.armed, touchCall(t, c, c.bri)
+		},
+		"Revivify at 30 ft": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := mortuaryReach(t)
+			e = a.passTo(t, e, "Irmã Lúcia")
+			return a, warned{
+				actor: "Irmã Lúcia", call: a.listedCall(t, e, "Irmã Lúcia", revivify, 3, a.deadTarget(t, "Goblin"), withDiamonds),
+				kept: a.masterLines(e), breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 25, a.id(t, "Goblin"))},
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, w := state(t)
+			a.statesWarning(t, w)
+		})
+	}
 }
 
-func TestIssue1258_TheMastersAreaPointPastTheRangeIsWarned(t *testing.T) {
+func TestIssue1258_TheMastersRevivifyListShowsTheFarCreatureAsTooFar(t *testing.T) {
 	t.Parallel()
-	a, _ := rangeFight(t, 3)
-	c := &cave{armed: a}
-	a.wantWarnedUnspent(t, npcMage, "Fireball at 200 ft", func() error {
-		_, err := c.castArea(t, a.master, npcMage, fireball, slotOfLevel(3), at(41, 5), nil)
-		return err
-	})
-}
-
-func TestIssue1258_TheMastersSpellAttackLinePastTheRangeIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := rangeFight(t, 31) // 150 ft
-	a.wantWarnedUnspent(t, npcMage, "Fire Bolt at 150 ft", func() error {
-		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", twoD20(15)) // beyond the range: disadvantage
-		return err
-	})
-}
-
-func TestIssue1258_TheMastersMistyStepPastItsReachIsWarned(t *testing.T) {
-	t.Parallel()
-	a, _ := rangeFight(t, 20)
-	a.put(t, npcMage, 10, 5)
-	c := &cave{armed: a}
-	a.wantWarnedUnspent(t, npcMage, "Misty Step 35 ft away", func() error {
-		_, err := c.castArea(t, a.master, npcMage, mistyStep, slotOfLevel(2), nil, nil, func(r *playv1.CastSpellRequest) { r.Destination = at(3, 5) })
-		return err
-	})
+	a, e := mortuaryReach(t)
+	pv, err := a.preview(t, a.master, e, "Irmã Lúcia")
+	if err != nil {
+		t.Fatalf("PreviewRevivify() error = %v", err)
+	}
+	goblin := a.id(t, "Goblin")
+	for _, u := range pv.GetUnavailable() {
+		if u.GetTargetId() == goblin && u.GetReason() == playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_TOO_FAR {
+			return
+		}
+	}
+	t.Errorf("the master's preview = %v, want the goblin unavailable as TOO_FAR", pv)
 }
 
 // priestAndToren is the healing cave with an NPC cleric on (3,7) and Toren 30 ft east of it.
@@ -71,26 +119,13 @@ func priestAndToren(t *testing.T) (*cave, *charactersv1.Character) {
 	return c, priest
 }
 
-func (c *cave) wantTouchWarned(t *testing.T, caster *charactersv1.Character) {
+// touchCall is the master's Cure Wounds at Toren, 30 ft away, outside a combat.
+func touchCall(t *testing.T, c *cave, caster *charactersv1.Character) warned {
 	t.Helper()
-	c.wantWarnedNoEvent(t, "Cure Wounds at 30 ft", func() error {
-		_, err := c.castOut(t, c.master, caster, cureWounds, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
-		return err
-	})
-}
-
-func TestIssue1258_TheMastersCastOutsideACombatPastTheReachIsWarned(t *testing.T) {
-	t.Parallel()
-	c, priest := priestAndToren(t)
-	c.wantTouchWarned(t, priest)
-}
-
-func TestIssue1258_TheMastersCastForAPlayersClericPastTheReachIsWarned(t *testing.T) {
-	t.Parallel()
-	c := healerCave(t)
-	c.standOn(t, c.bri, brisaSquare)
-	c.standOn(t, c.toren, grid.Square{Col: 9, Row: 7})
-	c.wantTouchWarned(t, c.bri)
+	return warned{
+		call: c.outsideCall(t, caster, cureWounds, c.toren), kept: c.masterCasts(),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 25, c.toren.GetId())},
+	}
 }
 
 // mortuaryReach puts the dead-to-be goblin 30 ft from Ilaria, who stands at (3,4), and from an NPC cleric at (15,4).
@@ -109,16 +144,6 @@ func mortuaryReach(t *testing.T) (*armed, *playv1.Encounter) {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
 	return a, e
-}
-
-func TestIssue1258_TheMastersRevivifyPastTheTouchIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := mortuaryReach(t)
-	e = a.passTo(t, e, "Irmã Lúcia")
-	a.wantWarnedUnspent(t, "Irmã Lúcia", "Revivify at 30 ft", func() error {
-		_, err := a.castRevivify(t, a.master, e, "Irmã Lúcia", "Goblin")
-		return err
-	})
 }
 
 func TestIssue1258_APlayersRevivifyPastTheTouchIsStillRefused(t *testing.T) {

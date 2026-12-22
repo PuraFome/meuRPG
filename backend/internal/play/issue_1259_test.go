@@ -27,28 +27,6 @@ func goblinShot(t *testing.T) (*armed, *playv1.Encounter, *flatMap) {
 	return a, e, o
 }
 
-func (a *armed) wantShotWarned(t *testing.T, e *playv1.Encounter) {
-	t.Helper()
-	a.wantWarnedUnspent(t, "Goblin", "a shot at a target in total cover", func() error {
-		_, err := a.attack(t, a.master, e, "Goblin", shortBow, "Toren", d20(15))
-		return err
-	})
-}
-
-func TestIssue1259_AShotThroughAWallIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e, o := goblinShot(t)
-	o.wall(shotWall)
-	a.wantShotWarned(t, e)
-}
-
-func TestIssue1259_AShotAtAMarkedTargetIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e, _ := goblinShot(t)
-	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
-	a.wantShotWarned(t, e)
-}
-
 func TestIssue1259_TheMastersTargetListMarksTheTargetUntargetable(t *testing.T) {
 	t.Parallel()
 	a, e, o := goblinShot(t)
@@ -78,49 +56,6 @@ func wizardWall(t *testing.T) (*armed, *playv1.Encounter) {
 	e := a.wizardFight(t, false, map[string][2]int32{npcMage: {1, 5}, "Toren": {9, 5}, "Pensantus": {1, 7}, "Brisa": {1, 8}})
 	o.wall(grid.Square{Col: 5, Row: 5})
 	return a, e
-}
-
-func TestIssue1259_ASpellAttackLineThroughAWallIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := wizardWall(t)
-	a.wantWarnedUnspent(t, npcMage, "Fire Bolt through a wall", func() error {
-		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", d20(15))
-		return err
-	})
-}
-
-func TestIssue1259_AListedCastThroughAWallIsWarned(t *testing.T) {
-	t.Parallel()
-	a, e := wizardWall(t)
-	a.wantWarnedUnspent(t, npcMage, "Hold Person through a wall", func() error {
-		_, err := a.cast(t, a.master, e, npcMage, holdPerson, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
-		return err
-	})
-}
-
-func (c *cave) wantHealingWordWarned(t *testing.T, caster *charactersv1.Character) {
-	t.Helper()
-	c.wantWarnedNoEvent(t, "Healing Word through a wall", func() error {
-		_, err := c.castOut(t, c.master, caster, healingWord, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
-		return err
-	})
-}
-
-func TestIssue1259_AHealingWordOutsideACombatThroughAWallIsWarned(t *testing.T) {
-	t.Parallel()
-	c := healerCave(t)
-	priest := c.clericNPC(t, "Irmã Lúcia")
-	c.onStage(t, priest)
-	c.standOn(t, priest, brisaSquare)
-	c.standOn(t, c.toren, torenSquare)
-	c.terrain.addWalls(wallBetween)
-	c.wantHealingWordWarned(t, priest)
-}
-
-func TestIssue1259_AHealingWordForAPlayersClericThroughAWallIsWarned(t *testing.T) {
-	t.Parallel()
-	c := walledPair(t)
-	c.wantHealingWordWarned(t, c.bri)
 }
 
 func TestIssue1259_APlayersShotThroughAWallIsStillRefused(t *testing.T) {
@@ -188,11 +123,85 @@ func TestIssue1259_APlayersShotAtAMarkedTargetWithoutAMapIsStillRefused(t *testi
 	wantEncounterBlocked(t, err, reasonCoverTotal)
 }
 
-func TestIssue1259_AShotAtAMarkedTargetWithoutAMapIsWarned(t *testing.T) {
+// coverWarned is the warning of total cover for one target.
+func coverWarned(actor string, call ruleCall, kept func(*testing.T) [][]playv1.MasterRule, target string) warned {
+	return warned{actor: actor, call: call, kept: kept, breaks: []*playv1.MasterRuleBreak{brk(ruleTotalCover, 0, target)}}
+}
+
+// shotCall is the goblin's shot at Toren through what block puts in the way.
+func shotCall(t *testing.T, block func(*armed, *flatMap)) (*armed, warned) {
+	t.Helper()
+	a, e, o := goblinShot(t)
+	block(a, o)
+	return a, coverWarned("Goblin", a.attackCall(t, e, "Goblin", shortBow, "Toren", d20(15)), a.masterLines(e), a.id(t, "Toren"))
+}
+
+// healingWordThroughAWall is the master's Healing Word at Toren behind the wall, outside a combat.
+func healingWordThroughAWall(t *testing.T, c *cave, caster *charactersv1.Character) (*armed, warned) {
+	t.Helper()
+	return c.armed, coverWarned("", c.outsideCall(t, caster, healingWord, c.toren), c.masterCasts(), c.toren.GetId())
+}
+
+func TestIssue1259_TheMastersCallThroughTotalCoverIsWarned(t *testing.T) {
 	t.Parallel()
-	a, e := markedInTheatre(t, "Batedor", "Toren")
-	a.wantWarnedUnspent(t, "Batedor", "a shot at a marked target without a map", func() error {
-		_, err := a.attack(t, a.master, e, "Batedor", shortBow, "Toren", d20(15))
+	for name, state := range map[string]func(t *testing.T) (*armed, warned){
+		"a shot through a wall": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			return shotCall(t, func(_ *armed, o *flatMap) { o.wall(shotWall) })
+		},
+		"a shot at a marked target": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			return shotCall(t, func(a *armed, _ *flatMap) { (&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL) })
+		},
+		"a spell attack line through a wall": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := wizardWall(t)
+			return a, coverWarned(npcMage, a.attackCall(t, e, npcMage, fireBolt, "Toren", d20(15)), a.masterLines(e), a.id(t, "Toren"))
+		},
+		"a listed cast through a wall": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := wizardWall(t)
+			call := a.listedCall(t, e, npcMage, holdPerson, 2, a.at(t, "Toren"), noCastRoll)
+			return a, coverWarned(npcMage, call, a.masterLines(e), a.id(t, "Toren"))
+		},
+		"a shot at a marked target without a map": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := markedInTheatre(t, "Batedor", "Toren")
+			return a, coverWarned("Batedor", a.attackCall(t, e, "Batedor", shortBow, "Toren", d20(15)), a.masterLines(e), a.id(t, "Toren"))
+		},
+		"a Healing Word of an NPC outside a combat": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			c := healerCave(t)
+			priest := c.clericNPC(t, "Irmã Lúcia")
+			c.onStage(t, priest)
+			c.standOn(t, priest, brisaSquare)
+			c.standOn(t, c.toren, torenSquare)
+			c.terrain.addWalls(wallBetween)
+			return healingWordThroughAWall(t, c, priest)
+		},
+		"a Healing Word of a player's cleric outside a combat": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			c := walledPair(t)
+			return healingWordThroughAWall(t, c, c.bri)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, w := state(t)
+			a.statesWarning(t, w)
+		})
+	}
+}
+
+// The attack that answers an offer is warned, and the confirmed call is the next try on the same offer.
+func TestIssue1259_AnAnswerToAnOfferThroughTotalCoverGoesOnceConfirmed(t *testing.T) {
+	t.Parallel()
+	a, e := spentReactorOffer(t)
+	offer := a.mustOffer(t, e, "Toren", "Batedor").GetEncounter().GetOpportunityOffers()[0].GetId()
+	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	call := func(confirmed ...playv1.MasterRule) error {
+		_, err := a.attackWithOffer(t, a.master, e, "Batedor", sword, "Toren", offer, confirmingAttack(d20(1), confirmed))
 		return err
-	})
+	}
+	a.statesWarning(t, coverWarned("Batedor", call, a.masterLines(e), a.id(t, "Toren")))
 }

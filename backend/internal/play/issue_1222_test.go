@@ -19,13 +19,37 @@ func countFight(t *testing.T) (*armed, *playv1.Encounter) {
 	return a, a.wizardFight(t, true, nil)
 }
 
-func TestIssue1222_HoldPersonPastItsCountIsWarned(t *testing.T) {
+func TestIssue1222_TheMastersCastPastItsCountIsWarned(t *testing.T) {
 	t.Parallel()
-	a, e := countFight(t)
-	a.wantWarnedUnspent(t, npcMage, "Hold Person at two with a 2nd-level slot", func() error {
-		_, err := a.cast(t, a.master, e, npcMage, holdPerson, slotOfLevel(2), a.at(t, "Toren", "Brisa"), noCastRoll)
-		return err
-	})
+	for name, state := range map[string]func(t *testing.T) (*armed, warned){
+		"Hold Person at two with a 2nd-level slot": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := countFight(t)
+			return a, warned{
+				actor: npcMage, call: a.listedCall(t, e, npcMage, holdPerson, 2, a.at(t, "Toren", "Brisa"), noCastRoll),
+				kept: a.masterLines(e), breaks: []*playv1.MasterRuleBreak{overCount(1)},
+			}
+		},
+		"four rays with a 2nd-level slot": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, e := countFight(t)
+			return a, warned{
+				actor: npcMage, call: a.listedCall(t, e, npcMage, scorchingRay, 2, rayTargets(t, a, map[string]int32{"Toren": 4}, "Toren"), poolInApp),
+				kept: a.masterLines(e), breaks: []*playv1.MasterRuleBreak{overCount(3)},
+			}
+		},
+		"a 1st-level Bless at four outside a combat": func(t *testing.T) (*armed, warned) {
+			t.Helper()
+			a, priest, four := blessTable(t)
+			return a, warned{call: a.outsideCall(t, priest, blessKey, four...), kept: a.masterCasts(), breaks: []*playv1.MasterRuleBreak{overCount(3)}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, w := state(t)
+			a.statesWarning(t, w)
+		})
+	}
 }
 
 func TestIssue1222_HoldPersonWithAThirdLevelSlotTakesTwoWithNoWarning(t *testing.T) {
@@ -57,15 +81,6 @@ func blessTable(t *testing.T) (*armed, *charactersv1.Character, []*charactersv1.
 	priest := a.clericNPC(t, "Irmã Lúcia")
 	a.onStage(t, priest)
 	return a, priest, []*charactersv1.Character{a.toren, a.pens, a.bri, a.castCharEnemy(t, "Guarda do Portão")}
-}
-
-func TestIssue1222_BlessPastItsCountOutsideACombatIsWarned(t *testing.T) {
-	t.Parallel()
-	a, priest, four := blessTable(t)
-	a.wantWarnedNoEvent(t, "a 1st-level Bless at four", func() error {
-		_, err := a.castOut(t, a.master, priest, blessKey, slotOfLevel(1), false, four)
-		return err
-	})
 }
 
 func TestIssue1222_BlessWithinItsCountGoesWithNoWarning(t *testing.T) {
