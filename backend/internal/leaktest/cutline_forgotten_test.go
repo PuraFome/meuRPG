@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -43,8 +44,8 @@ func TestTheDropOfACutQuestionReachesNoPlayer(t *testing.T) {
 			t.Errorf("%s reads %v after the drop, want the %v of before", p.name, now, before[p])
 		}
 		since := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: ct.campaign, EncounterId: ct.encounter.GetId(), SinceSeq: before[p].GetLastSeq()})
-		delta, ok := since.msg.(*playv1.ListCombatLogResponse)
-		if !ok || delta.GetFull() || len(delta.GetRounds()) != 0 || delta.GetLastSeq() != before[p].GetLastSeq() {
+		delta := must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: ct.campaign, EncounterId: ct.encounter.GetId(), SinceSeq: before[p].GetLastSeq()})))
+		if delta.GetFull() || len(delta.GetRounds()) != 0 || delta.GetLastSeq() != before[p].GetLastSeq() {
 			t.Errorf("%s's delta after the drop = %v, want nothing new and last_seq %d", p.name, delta, before[p].GetLastSeq())
 		}
 		for _, f := range ct.inspect(p, since, nil) {
@@ -53,6 +54,64 @@ func TestTheDropOfACutQuestionReachesNoPlayer(t *testing.T) {
 	}
 	ct.checkNothingOf(t, "after the drop", after)
 	ct.checkStreamsOf(t, watchers)
+}
+
+// The drop moves no number a player reads: the end of the turn that drops the question moves each player's revision, and
+// the revisions of the hints they hear, exactly as much as the same end of turn at a table where no question waits.
+func TestTheDropOfACutQuestionMovesNoPlayersNumber(t *testing.T) {
+	for name, fog := range map[string]bool{"a map with the fog of war": true, "a map without it": false} {
+		t.Run(name, func(t *testing.T) {
+			asked := newCutSetup(t, false, fog)
+			asked.attackAndCut(t, false)
+			got := asked.numbersOfTheTurnsEnd(t)
+			want := newCutSetup(t, false, fog).numbersOfTheTurnsEnd(t)
+			for who, n := range want {
+				if !reflect.DeepEqual(got[who], n) {
+					t.Errorf("%s: the numbers moved by %+v with a question waiting, want the %+v of the end of turn without one", who, got[who], n)
+				}
+			}
+		})
+	}
+}
+
+// turnNumbers is how far one player's numbers went: the revision they read, and the revision of each EncounterChanged they heard,
+// counted from the one read before (0 stays 0: the hint of a fog map says "read it again").
+type turnNumbers struct {
+	revision int32
+	hints    []int32
+}
+
+func (ct *cutTable) numbersOfTheTurnsEnd(t *testing.T) map[string]turnNumbers {
+	t.Helper()
+	players := []*person{ct.ana, ct.caio}
+	watchers := make([]*streamWatcher, len(players))
+	for i, p := range players {
+		watchers[i] = ct.watchStream(p)
+	}
+	ct.settle(watchers...)
+	before, heard := make([]int32, len(players)), make([]int, len(players))
+	for i, p := range players {
+		before[i], heard[i] = ct.encounterOf(p).GetRevision(), watchers[i].count()
+	}
+
+	ct.toTurn(labelToren)
+
+	ct.settle(watchers...)
+	out := map[string]turnNumbers{}
+	for i, p := range players {
+		m := turnNumbers{revision: ct.encounterOf(p).GetRevision() - before[i]}
+		for _, ev := range watchers[i].since(heard[i]) {
+			if hint := ev.GetEncounterChanged(); hint != nil {
+				n := hint.GetRevision()
+				if n != 0 {
+					n -= before[i]
+				}
+				m.hints = append(m.hints, n)
+			}
+		}
+		out[p.name] = m
+	}
+	return out
 }
 
 // checkStreamsOf ends the combat and the session and looks in every event the players heard.
