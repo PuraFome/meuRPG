@@ -54,3 +54,38 @@ func checkReactionReaders(t *testing.T, e *logEntry, byID map[string]playdb.Comb
 		t.Errorf("the master reads %v, want the line marked as hidden", master)
 	}
 }
+
+// The two lines of a missile that was caught and then kept name one attacker: once the master hides it, both are the monk's
+// player's and the master's.
+func TestTheLinesOfAKeptMissileFollowTheAttackerTheMasterHidLater(t *testing.T) {
+	t.Parallel()
+	a, e := reactorFight(t, monkThree)
+	hit := a.mustAttack(t, a.master, e, "Goblin", shortBow, "Reator", disadvantage(15))
+	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(6))
+	w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES)
+	a.mustAnswer(t, a.ana, e, w.GetId(), typedAnswer(8))
+	a.mustAnswer(t, a.ana, e, w.GetId(), passAnswer)
+	lines := func(u *user) int {
+		n := 0
+		for _, l := range a.logEntries(t, u, e) {
+			if strings.Contains(l.GetReactionTextPt(), "Defletir Projéteis") {
+				n++
+			}
+		}
+		return n
+	}
+	for name, u := range map[string]*user{"the master": a.master, "the monk's player": a.ana, "another player": a.caio} {
+		if got := lines(u); got != 2 {
+			t.Errorf("with the goblin shown, %s reads %d lines, want 2", name, got)
+		}
+	}
+	setHidden(t, a, e, "Goblin", true)
+	for name, r := range map[string]struct {
+		u    *user
+		want int
+	}{"the master": {a.master, 2}, "the monk's player": {a.ana, 2}, "another player": {a.caio, 0}} {
+		if got := lines(r.u); got != r.want {
+			t.Errorf("with the goblin hidden, %s reads %d lines, want %d", name, got, r.want)
+		}
+	}
+}

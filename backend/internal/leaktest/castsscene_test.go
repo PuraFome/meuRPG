@@ -45,7 +45,7 @@ func (w *world) checkNoNPCCast(t *testing.T, p *person) {
 	}
 }
 
-// A player out of a scene opened to some players reads no cast by or on an NPC, in the list, the log or the stream; their own
+// While a scene is open to some players, a player out of it reads no cast by or on an NPC, in the list, the log or the stream; their own
 // character's cast stays theirs, without the NPC target. The master and the players in the scene read them.
 func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 	w := newWorld(t)

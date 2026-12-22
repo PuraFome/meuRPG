@@ -109,7 +109,7 @@ func (s *Service) answerDeflect(ctx context.Context, c *combatTx, w playdb.React
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("the missile is thrown back with RollAttack and catch_window_id"))
 		}
 		byMaster := t.ByMaster || c.master
-		got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: byMaster, Caught: true, Before: t.Damage, After: 0}}
+		got.ev = actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, Used: true, ByMaster: byMaster, Caught: true, Before: t.Damage, After: 0}}
 		got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES, ByMaster: byMaster, Used: true}
 		_, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: byMaster, Used: true, Reduction: t.Reduced, Before: t.Damage, After: 0}, "")
 		return err

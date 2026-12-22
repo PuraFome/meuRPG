@@ -34,7 +34,7 @@ func TestRN10_TheCharacterEffectsListIsOfThePlayersCharacters(t *testing.T) {
 			}
 		}
 	}
-	check("during the combat")
+	check("during the combat") // the effect is the combatants' now: the list has it once the combat ends
 	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
 	check("after the combat")
 	if got := list(m); !got[w.seenNPC.GetId()] || !got[w.toren.GetId()] {
