@@ -1021,7 +1021,6 @@ internal/play	play	TestRN20_PlayersNeverReceiveHiddenCombatantsOrNPCNumbers	23	2
 internal/play	play	TestRN20_PlayersNeverReceiveSpellAndReactionSecrets	26	39
 internal/play	play	TestRN20_TableCreatureHitPointsOnlyToOwnerAndMaster	43	43
 internal/play	play	TestRN21_AProvokingMoveTellsWhoMustAnswer	12	36
-internal/play	play	TestRN21_DifficultTerrainAndOtherCreaturesCostMore	17	16
 internal/play	play	TestRN21_GetMoveOptionsDrawsTheCircle	27	40
 internal/play	play	TestRN21_LeavingAnEnemysReachOffersAnAttack	24	18
 internal/play	play	TestRN21_TheCircleCostsTheExactLine	20	12
