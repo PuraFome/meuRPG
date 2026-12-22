@@ -161,6 +161,26 @@ describe('PickList: a spell the master wrote (E10-11 state 4)', () => {
   });
 });
 
+describe("PickList: a patron's spell", () => {
+  it('tags it "Do patrono" beside its name, with the word and the icon, not in the small line', () => {
+    const fixture = TestBed.createComponent(PickList);
+    fixture.componentRef.setInput('pickId', 'spells');
+    fixture.componentRef.setInput('items', [
+      { key: 'spell:a', name: 'Alarme', sub: '1º nível' },
+      { key: 'spell:b', name: 'Comando', sub: '1º nível', patron: true },
+    ]);
+    fixture.componentRef.setInput('picked', new Set<string>());
+    fixture.componentRef.setInput('count', 1);
+    fixture.componentRef.setInput('title', 'Magias conhecidas');
+    fixture.detectChanges();
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.row'));
+    expect(rows[0].querySelector('.mr-tag')).toBeNull();
+    expect(rows[1].querySelector('.row__name .mr-tag')?.textContent).toContain('Do patrono');
+    expect(rows[1].querySelector('.row__name mat-icon')?.textContent).toBe('bookmark');
+    expect(rows[1].querySelector('.row__sub')?.textContent).toBe('1º nível');
+  });
+});
+
 describe('PickList: showAll', () => {
   @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,

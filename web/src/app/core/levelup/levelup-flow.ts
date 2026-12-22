@@ -131,6 +131,8 @@ export interface PickItem {
   readonly outside?: boolean;
   /** The master's own spell ("Da mesa"). */
   readonly table?: boolean;
+  /** A spell the patron adds to the class's list ("Do patrono"). */
+  readonly patron?: boolean;
   /** Why the row cannot be picked now ("Limite de 2 de outra classe"); empty or unset when it can. */
   readonly disabled?: string;
 }
@@ -180,7 +182,7 @@ export function cantripOptions(
 }
 
 /** The new spells for the book or the spells known: the class's list and the subclass's expanded one
- * (`expandedSpellKeys`, marked "Do patrono"), up to the highest circle it casts, minus what is known. A
+ * (`expandedSpellKeys`, tagged "Do patrono"), up to the highest circle it casts, minus what is known. A
  * Bard's Magical Secrets takes any class's list (the server checks how many may come from outside). */
 export function spellOptions(
   o: LevelUpOptions,
@@ -202,8 +204,8 @@ export function spellOptions(
     .map((s) => {
       const patron = !onList(s) && expanded.has(s.key);
       const outside = !onList(s) && !patron;
-      const extra = patron ? 'Do patrono' : outside ? 'de outra classe' : '';
-      return { ...toItem(s, extra), outside };
+      const item = toItem(s, outside ? 'de outra classe' : '');
+      return { ...item, outside, ...(patron ? { patron: true } : {}) };
     });
 }
 

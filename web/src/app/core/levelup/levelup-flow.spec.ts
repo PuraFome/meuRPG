@@ -166,7 +166,7 @@ describe('the pickers lists', () => {
       const item = spellOptions(o, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:fireball');
       expect(item).toBeDefined();
       expect(item?.outside ?? false).toBe(false);
-      expect(plain(item?.sub ?? '')).toContain('Do patrono');
+      expect(item?.patron).toBe(true);
       expect(plain(item?.sub ?? '')).not.toContain('de outra classe');
       // Another spell off the list is not the patron's: only "any class" lists it.
       const other = spellOptions(o, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:thunderwave');
@@ -186,7 +186,7 @@ describe('the pickers lists', () => {
     const item = spellOptions(picked, SPELLS, WIZARD_KEYS).find((i) => i.key === 'spell:fireball');
     expect(item).toBeDefined();
     expect(item?.outside ?? false).toBe(false);
-    expect(plain(item?.sub ?? '')).toContain('Do patrono');
+    expect(item?.patron).toBe(true);
   });
 
   it("does not offer another patron's expanded spell", () => {
