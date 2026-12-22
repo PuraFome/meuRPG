@@ -245,9 +245,9 @@ type heldReply struct {
 	as *authz.Membership
 	// caller is who answered, when it is not the roller: the member the response is rendered for. Set with as.
 	caller *authz.Membership
-	// makerIsMaster says who made the request, for a path that runs it as another: its rules are judged as the maker's
-	// (combatViewer.mayGoPast). Nil when the path runs as the maker.
-	makerIsMaster *bool
+	// maker is who made the request of a path that runs as the answerer all the same (a weapon attack): its rules are
+	// judged as theirs (combatViewer.mayGoPast). Nil when the answerer made it.
+	maker *authz.Membership
 }
 
 type heldReplyKey struct{}

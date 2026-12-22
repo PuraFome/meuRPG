@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -142,9 +143,10 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	if err != nil || ev == nil {
 		return made, err
 	}
-	if err := insertEvent(ctx, f.c, eventSpellCast, &f.c.actorUserID, nil, made); err != nil {
+	if err := insertEvent(ctx, f.c, eventSpellCast, &f.c.actorUserID, nil, f.c.keepRules(made)); err != nil {
 		return nil, err
 	}
+	f.c.warn = rulewarn.Collector{} // the rules are on the cast's own event: the trap's line has none
 	th.fired = ev
 	f.out.hook = th
 	f.c.kind = eventTrapTriggered

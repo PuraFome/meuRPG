@@ -81,3 +81,17 @@ func TestIssue1257_ADieOfTheMastersAttackWithAConfirmationIsAnswered(t *testing.
 		})
 	}
 }
+
+// What refuses the call whatever is confirmed comes before the warning.
+func TestIssue1257_AnOpenQuestionRefusesTheCastBeforeTheWarning(t *testing.T) {
+	t.Parallel()
+	a, e := inspiredBrisa(t, 40)
+	cast := func(confirmed ...playv1.MasterRule) (*playv1.CastSpellResponse, error) {
+		return a.cast(t, a.master, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"), confirmingCast(typedCastD20, confirmed))
+	}
+	if res, err := cast(ruleSpellRange); err != nil || res.GetHeldRollOffer() == nil {
+		t.Fatalf("CastSpell(master) = %v, %v; want the die's question", res, err)
+	}
+	_, err := cast()
+	wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING)
+}

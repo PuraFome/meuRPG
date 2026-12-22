@@ -318,7 +318,7 @@ func (f *castFlow) prepare(ctx context.Context) error {
 	}
 	f.aimAtCaster()
 	f.aimAtSteed()
-	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkFavor} {
+	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -718,7 +718,7 @@ func (f *castFlow) checkFavor(context.Context) error {
 	return favorRefusal(favorAsk{Own: ownsCharacter(f.v, f.caster)})
 }
 
-// checkFavorHeld validates the spend of a cast a reaction window holds: the replay makes the roll that spends it (and is no hold, so it
+// checkFavorHeld validates the spend of a cast a reaction window holds, before anything is asked or held: the replay makes the roll that spends it (and is no hold, so it
 // has nothing to validate: if the Inspiration cannot be spent by then, the roll is made without it).
 func (f *castFlow) checkFavorHeld(ctx context.Context) error {
 	if !f.req.GetSpendFavor() || f.c.replay != nil {
@@ -733,12 +733,6 @@ func (f *castFlow) checkFavorHeld(ctx context.Context) error {
 func (f *castFlow) holdForWindow(ctx context.Context) (bool, error) {
 	if f.sp.FeatureSummon {
 		return false, nil // a feature's summon is no spell to counter
-	}
-	if err := f.heldBlocked(ctx); err != nil {
-		return false, err
-	}
-	if err := f.checkFavorHeld(ctx); err != nil { // the replay would refuse it: refuse it now, before anything is held
-		return false, err
 	}
 	held, ok, err := f.s.holdCast(ctx, f.c, f.m, f.req, f.cs, f.caster, f.call.spellKey, int32(f.slotLevel), f.targs, f.sp.AttackType != "") //nolint:gosec // a slot level, 0 to 9
 	if err != nil {

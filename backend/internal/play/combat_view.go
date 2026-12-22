@@ -49,7 +49,7 @@ type combatViewer struct {
 	// wholeKeys keeps the key of a stat block action in the log entries (shownKey blanks it for a player). Only the
 	// table screen sets it, to decide on the key before it is shown: the entries never reach the TV.
 	wholeKeys bool
-	// makerIsMaster is heldReply's, on the viewer that checks a held request run again for its die.
+	// makerIsMaster is mayGoPast of heldReply's maker, on the viewer that checks a held request run again for its die.
 	makerIsMaster *bool
 	// unseen are the NPC combatants the viewer does not see on a map with the fog of
 	// war on (combat_fog.go): for them they are like hidden combatants. Nil on a map

@@ -236,6 +236,9 @@ func (f *attackFlow) run(ctx context.Context) (any, error) {
 	if err := f.prepare(ctx); err != nil {
 		return nil, err
 	}
+	if err := f.checkHeld(ctx); err != nil {
+		return nil, err
+	}
 	if err := f.c.settleRules(ctx, f.attacker.ID, f.req.GetConfirmedRules()); err != nil {
 		return nil, err
 	}
@@ -314,8 +317,8 @@ func (f *attackFlow) findAttacker(ctx context.Context) error {
 	}
 	f.cs = cs
 	f.v = f.c.viewer(f.m, cs)
-	if a, ok := heldReplyOf(ctx); ok {
-		f.v.makerIsMaster = a.makerIsMaster
+	if a, ok := heldReplyOf(ctx); ok && a.maker != nil {
+		f.v.makerIsMaster = new(viewerOf(*a.maker).mayGoPast())
 	}
 	f.out.v = f.v
 	if f.attacker, err = findCombatant(cs, f.call.attackerID, f.v); err != nil {
@@ -600,12 +603,9 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	return nil
 }
 
-// holdForWindow is what comes before a roll can be held or rolled. A Cutting Words can change the roll: it
-// waits for the windows, and is rolled when they are answered (PM-04, combat_reaction_hold.go). A roll that
-// waits for a Lucky or Bardic Inspiration answer comes first: nothing else rolls or opens a window until it
-// is answered, and the answer does not open the windows again (they were answered before the d20 was kept,
-// combat_inspiration.go). It says the roll is held by a window.
-func (f *attackFlow) holdForWindow(ctx context.Context) (bool, error) {
+// checkHeld refuses, before the master's warning asks anything, what would refuse the roll all the same: a question of the
+// attacker that is open and, for the master, an Inspiration the roll cannot take. It makes the roll's spec.
+func (f *attackFlow) checkHeld(ctx context.Context) error {
 	f.spec = rollSpec{
 		Kind: heldWeaponAttack, Key: f.call.key, Window: f.c.replay != nil, Roller: attackRoller(f.m, f.attacker, f.c.enc.Round),
 		Lucky:  f.sheet.Traits.Lucky, // a halfling: a d20 of 1 may be rolled again (combat_lucky.go)
@@ -613,8 +613,20 @@ func (f *attackFlow) holdForWindow(ctx context.Context) (bool, error) {
 		MayAsk: true,
 	}
 	if err := f.s.heldBlocked(ctx, combatGate(f.c), f.spec); err != nil {
-		return false, err
+		return err
 	}
+	if _, answering := heldReplyOf(ctx); answering || f.c.replay != nil || !f.v.mayGoPast() {
+		return nil
+	}
+	return f.checkFavor(ctx)
+}
+
+// holdForWindow is what comes before a roll can be held or rolled. A Cutting Words can change the roll: it
+// waits for the windows, and is rolled when they are answered (PM-04, combat_reaction_hold.go). A roll that
+// waits for a Lucky or Bardic Inspiration answer comes first: nothing else rolls or opens a window until it
+// is answered, and the answer does not open the windows again (they were answered before the d20 was kept,
+// combat_inspiration.go). It says the roll is held by a window.
+func (f *attackFlow) holdForWindow(ctx context.Context) (bool, error) {
 	if _, answering := heldReplyOf(ctx); answering {
 		return false, nil
 	}
