@@ -131,7 +131,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	if !ok {
 		return combatResult{}, fmt.Errorf("a held action wrote an event that is not an action: %T", payload)
 	}
-	// A check's event names the group of its cuts where it is written (nameCheckCut).
+	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup = st.hold.GroupID
 	}

@@ -58,17 +58,41 @@ func (s *Service) cutGroupOfAnswer(ctx context.Context, c *combatTx) (string, er
 	return held.Reaction.Group, nil
 }
 
-// answeredCut is what the Cutting Words took off the roll that the answer being run settles, 0 when no window held it.
-func (s *Service) answeredCut(ctx context.Context, c *combatTx) (int, error) {
+// noteCheckCut keeps the total of a check a die came off, for the check's event: group is the answer's, "" for a replay, whose
+// hold says it. A check nothing came off is not noted.
+func (c *combatTx) noteCheckCut(group string, total int32) {
+	if c.replay != nil && c.replay.reduction > 0 {
+		group = c.replay.hold.GroupID
+	}
+	if group != "" {
+		c.cutCheck, c.cutCheckTotal = group, total
+	}
+}
+
+// nameCheckCut names on the event of a check the group that cut it and the total it came to, which the event says nowhere else.
+func (c *combatTx) nameCheckCut(ev actionEvent) actionEvent {
+	if ev.Contest != nil && c.cutCheck != "" {
+		ev.CutGroup, ev.CutTotal = c.cutCheck, c.cutCheckTotal
+	}
+	return ev
+}
+
+// answeredCut is the group of the windows that cut the roll the answer being run settles and what they took off it: "" and 0 when
+// none did.
+func (s *Service) answeredCut(ctx context.Context, c *combatTx) (string, int, error) {
 	group, err := s.cutGroupOfAnswer(ctx, c)
 	if err != nil || group == "" {
-		return 0, err
+		return "", 0, err
 	}
 	windows, err := c.q.ListReactionWindowsOfGroup(ctx, playdb.ListReactionWindowsOfGroupParams{EncounterID: c.enc.ID, GroupID: group})
 	if err != nil {
-		return 0, fmt.Errorf("list the windows of a held roll: %w", err)
+		return "", 0, fmt.Errorf("list the windows of a held roll: %w", err)
 	}
-	return int(replayStateOf(playdb.ReactionHold{}, windows).reduction), nil
+	cut := int(replayStateOf(playdb.ReactionHold{}, windows).reduction)
+	if cut == 0 {
+		group = ""
+	}
+	return group, cut, nil
 }
 
 // cutJoin is the roll that ended a cut one, and the answer as it reads once the roll is written.

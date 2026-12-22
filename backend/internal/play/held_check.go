@@ -78,6 +78,8 @@ func cutOf(c *combatTx) int {
 type checkAs struct {
 	bonus, cut int
 	mode       combat.CheckMode
+	// group is the group of the windows that cut the roll of an answer, "" when none did.
+	group string
 }
 
 // gateCheck puts the check's d20 through the held-roll gate. A player's own check, or the master's for a player's
@@ -132,7 +134,7 @@ func (s *Service) asHeld(ctx context.Context, c *combatTx, spec *rollSpec, as *c
 	if spec.Modifier, spec.Mode, err = s.heldModifier(ctx, s.inspirationGate(c), *spec); err != nil {
 		return err
 	}
-	as.cut, err = s.answeredCut(ctx, c)
+	as.group, as.cut, err = s.answeredCut(ctx, c)
 	as.bonus, as.mode = spec.Modifier+as.cut, advantage.CheckOfRoll(spec.Mode)
 	return err
 }
@@ -160,6 +162,7 @@ func (s *Service) finishCheck(ctx context.Context, c *combatTx, who playdb.Comba
 		roll.Favor, roll.FavorPrompt = p.favor.Used, p.favor.Prompt
 		roll = cutRoll(c, roll)
 	}
+	c.noteCheckCut(gate.check.group, roll.Total)
 	if err := s.consumeCheckHelp(ctx, c, who, p.skill, cs); err != nil {
 		return contestRoll{}, err
 	}

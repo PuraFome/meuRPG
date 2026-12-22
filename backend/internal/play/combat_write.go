@@ -286,6 +286,9 @@ type combatTx struct {
 	// answered are the answers of this change whose event waits for what the replay
 	// of a held action made of the roll (combat_reaction_hold.go).
 	answered []answeredRef
+	// cutCheck and cutCheckTotal are the group and total of a check a Cutting Words die came off in this change.
+	cutCheck      string
+	cutCheckTotal int32
 }
 
 // combatResult is what a change leaves for the handler: the session, and
@@ -807,7 +810,7 @@ func (c *combatTx) keepUnseated(ev actionEvent) actionEvent {
 func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *string, payload any) (string, error) {
 	if ev, ok := payload.(actionEvent); ok {
 		var err error
-		ev = c.keepUnseated(ev)
+		ev = c.nameCheckCut(c.keepUnseated(ev))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}
