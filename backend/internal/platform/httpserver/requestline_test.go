@@ -70,6 +70,25 @@ func TestRefusedCallSaysWhyOnTheRequestLine(t *testing.T) {
 	}
 }
 
+func TestAcceptedCallHasNoCodeOnTheRequestLine(t *testing.T) {
+	t.Parallel()
+	logs := &bytes.Buffer{}
+	logger := logging.New(logs, slog.LevelInfo)
+	srv := httpserver.New(httpserver.Config{Logger: logger})
+	const procedure = "/test.Svc/Fine"
+	srv.Handle(procedure, connect.NewUnaryHandler(procedure,
+		func(context.Context, *connect.Request[campaignsv1.GetCampaignRequest]) (*connect.Response[campaignsv1.GetCampaignRequest], error) {
+			return connect.NewResponse(&campaignsv1.GetCampaignRequest{}), nil
+		}, connect.WithInterceptors(rpclog.Interceptor(logger))))
+
+	line := requestLine(t, srv, logs, procedure)
+	for _, key := range []string{"code", "reason", "tx_retries"} {
+		if v, has := line[key]; has {
+			t.Errorf("an accepted call has %s = %v", key, v)
+		}
+	}
+}
+
 func TestRateLimitedRequestSaysWhyOnTheRequestLine(t *testing.T) {
 	t.Parallel()
 	logs := &bytes.Buffer{}

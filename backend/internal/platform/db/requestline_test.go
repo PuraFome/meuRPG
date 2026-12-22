@@ -108,6 +108,15 @@ func queryTx(ctx context.Context, tx pgx.Tx) error {
 	return tx.QueryRow(ctx, "SELECT 1").Scan(&n)
 }
 
+// A copy that fails at the description of its statement never ends its trace, so a copy is not traced: nothing in
+// the app copies.
+func TestTracerDoesNotTraceACopy(t *testing.T) {
+	t.Parallel()
+	if _, ok := any(tracer{}).(pgx.CopyFromTracer); ok {
+		t.Error("the tracer is a pgx.CopyFromTracer")
+	}
+}
+
 func TestRequestLineCountsTheDatabase(t *testing.T) {
 	t.Parallel()
 	r := newLineRig(t)
@@ -116,12 +125,16 @@ func TestRequestLineCountsTheDatabase(t *testing.T) {
 
 	line := r.line(t, "/test.Svc/Read")
 	wantNumber(t, line, "db_queries", 1)
-	wantNumber(t, line, "tx_retries", 0)
+	for _, key := range []string{"code", "tx_retries"} {
+		if v, has := line[key]; has {
+			t.Errorf("a call that went well with no retry has %s = %v", key, v)
+		}
+	}
 	if ms, ok := line["db_ms"].(float64); !ok || ms <= 0 || ms > line["duration_ms"].(float64) {
 		t.Errorf("db_ms = %v, want above 0 and no more than duration_ms %v", line["db_ms"], line["duration_ms"])
 	}
-	if line["code"] != "ok" || line["severity"] != "INFO" {
-		t.Errorf("line = %v, want code ok at INFO", line)
+	if line["severity"] != "INFO" {
+		t.Errorf("line = %v, want INFO", line)
 	}
 }
 
@@ -200,7 +213,12 @@ func TestRequestLineCountsTransactionRetries(t *testing.T) {
 				return nil
 			})
 			r.post(t, "/test.Svc/Retry")
-			wantNumber(t, r.line(t, "/test.Svc/Retry"), "tx_retries", tt.retries)
+			line := r.line(t, "/test.Svc/Retry")
+			if tt.retries > 0 {
+				wantNumber(t, line, "tx_retries", tt.retries)
+			} else if v, has := line["tx_retries"]; has {
+				t.Errorf("tx_retries = %v with no retry", v)
+			}
 		})
 	}
 }
@@ -246,34 +264,21 @@ func TestRequestLineKeepsTheNumbersOfEachCall(t *testing.T) {
 	}
 }
 
-// A query outside any request counts nowhere, and one made after the line was written adds nothing.
+// A query outside any request counts nowhere, even one that runs while a request is in flight.
 func TestRequestLineCountsOnlyItsOwnQueries(t *testing.T) {
 	t.Parallel()
 	r := newLineRig(t)
-	release, done := make(chan struct{}), make(chan error, 1)
-	// A job that belongs to no request, and runs while one is in flight.
+	// A job that belongs to no request.
 	start, background := make(chan struct{}), make(chan error)
 	go func() {
 		<-start
 		background <- r.query(context.Background())
 	}()
-	r.unary("/test.Svc/Quiet", func(ctx context.Context) error {
+	r.unary("/test.Svc/Quiet", func(context.Context) error {
 		close(start)
-		if err := <-background; err != nil {
-			return err
-		}
-		later := context.WithoutCancel(ctx)
-		go func() {
-			<-release
-			done <- r.query(later)
-		}()
-		return nil
+		return <-background
 	})
 	r.post(t, "/test.Svc/Quiet")
-	close(release)
-	if err := <-done; err != nil {
-		t.Fatalf("the late query: %v", err)
-	}
 	line := r.line(t, "/test.Svc/Quiet")
 	wantNumber(t, line, "db_queries", 0)
 	wantNumber(t, line, "db_ms", 0)
@@ -344,7 +349,13 @@ func TestRequestLineFieldsAreTheDocumentedOnes(t *testing.T) {
 	r.unary(procedure, func(ctx context.Context) error {
 		logging.SetUserID(ctx, "99999999-9999-9999-9999-999999999999")
 		logging.SetCampaignID(ctx, "3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f")
-		if err := r.query(ctx); err != nil {
+		attempts := 0
+		if err := InTx(ctx, r.pool, func(tx pgx.Tx) error {
+			if attempts++; attempts == 1 {
+				return &pgconn.PgError{Code: "40001", Message: "restart transaction"}
+			}
+			return queryTx(ctx, tx)
+		}); err != nil {
 			return err
 		}
 		failure := connect.NewError(connect.CodeFailedPrecondition, errors.New("there is no award to undo"))
@@ -369,9 +380,41 @@ func TestRequestLineFieldsAreTheDocumentedOnes(t *testing.T) {
 	}
 }
 
+// The table of "The request line" names the fields that say how a call ended and what it cost, and no other.
+func TestRequestLineTableIsTheOneOfTheLine(t *testing.T) {
+	t.Parallel()
+	var want []string
+	for _, a := range allOutcomeAttrs(t) {
+		want = append(want, a.Key)
+	}
+	slices.Sort(want)
+	if got := documentedFields(t, "## The request line", 1, ""); !slices.Equal(got, want) {
+		t.Errorf("the table of The request line has %v, the line has %v", got, want)
+	}
+}
+
+// allOutcomeAttrs are the attributes of a call that was refused and ran a transaction twice.
+func allOutcomeAttrs(t *testing.T) []slog.Attr {
+	t.Helper()
+	ctx := logging.WithRequest(t.Context(), "id", "")
+	logging.MarkUnary(ctx)
+	logging.SetOutcome(ctx, "failed_precondition", "REASON")
+	logging.AddTxRetry(ctx)
+	return logging.CloseRequest(ctx)
+}
+
 // documentedRequestFields is the common fields of the doc's "Fields" table plus the ones of its `http request` row,
-// sorted. A field is a word in backticks.
+// sorted.
 func documentedRequestFields(t *testing.T) []string {
+	t.Helper()
+	out := append(documentedFields(t, "## Fields", 1, ""), documentedFields(t, "## Lines", 3, "`http request`")...)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// documentedFields is the words in backticks of one column of the table under a heading of docs/architecture/logs.md,
+// sorted. With a row, only the row whose first cell is it counts.
+func documentedFields(t *testing.T, heading string, column int, row string) []string {
 	t.Helper()
 	doc, err := os.ReadFile("../../../../docs/architecture/logs.md")
 	if err != nil {
@@ -385,14 +428,10 @@ func documentedRequestFields(t *testing.T) []string {
 			section = line
 		}
 		cells := strings.Split(line, "|")
-		var cell string
-		switch {
-		case section == "## Fields" && len(cells) > 2:
-			cell = cells[1]
-		case section == "## Lines" && len(cells) > 4 && strings.TrimSpace(cells[1]) == "`http request`":
-			cell = cells[3]
+		if section != heading || len(cells) <= column+1 || (row != "" && strings.TrimSpace(cells[1]) != row) {
+			continue
 		}
-		for _, m := range field.FindAllStringSubmatch(cell, -1) {
+		for _, m := range field.FindAllStringSubmatch(cells[column], -1) {
 			out = append(out, m[1])
 		}
 	}

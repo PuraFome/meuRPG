@@ -44,11 +44,49 @@ func TestDBTimeIsTheTimeAWaitWasOpen(t *testing.T) {
 		AddTxRetry(ctx)
 
 		for _, attrs := range []map[string]any{got, attrValues(CloseRequest(ctx))} {
-			if attrs["db_ms"] != 40.0 || attrs["db_queries"] != int64(4) || attrs["tx_retries"] != int64(0) {
+			if attrs["db_ms"] != 40.0 || attrs["db_queries"] != int64(4) {
 				t.Errorf("attrs = %v, want 40 ms, 4 queries, no retry", attrs)
 			}
 		}
 	})
+}
+
+// pgx ends a batch that fails early twice: the second end of a wait changes nothing.
+func TestDBWaitEndsOnce(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		ctx := WithRequest(context.Background(), "id", "")
+		MarkUnary(ctx)
+		step := func() { time.Sleep(10 * time.Millisecond) }
+
+		first := StartDBWait(ctx, 1)
+		step()
+		first()
+		first()
+		second := StartDBWait(ctx, 1)
+		step()
+		second()
+
+		if got := attrValues(CloseRequest(ctx))["db_ms"]; got != 20.0 {
+			t.Errorf("db_ms = %v, want 20", got)
+		}
+	})
+}
+
+// The number of retries is on the line only when there was one.
+func TestTxRetriesOnlyWhenThereWasOne(t *testing.T) {
+	t.Parallel()
+	for _, retries := range []int{0, 2} {
+		ctx := WithRequest(context.Background(), "id", "")
+		MarkUnary(ctx)
+		for range retries {
+			AddTxRetry(ctx)
+		}
+		got, has := attrValues(CloseRequest(ctx))["tx_retries"]
+		if has != (retries > 0) || (has && got != int64(retries)) {
+			t.Errorf("after %d retries, tx_retries = %v (present %v)", retries, got, has)
+		}
+	}
 }
 
 func TestOutcomeWithoutARequestCountsNowhere(t *testing.T) {
