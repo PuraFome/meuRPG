@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -78,7 +79,7 @@ type Config struct {
 	BaseURL string
 	Plan    plan.Plan
 	// API carries every request to the API; IdP the ones to the devidp.
-	API, IdP http.RoundTripper
+	API, IDP http.RoundTripper
 }
 
 // Prepare signs the people in and builds the table up to the open session with
@@ -120,12 +121,12 @@ func (t *Table) Close(ctx context.Context) error {
 // create a campaign, so that the same database serves many runs: the API has
 // no way to delete one.
 func (t *Table) signIn(ctx context.Context, cfg Config) error {
-	s := newSigner(cfg.BaseURL, cfg.API, cfg.IdP)
+	s := newSigner(cfg.BaseURL, cfg.API, cfg.IDP)
 	var people []*Person
 	for i := 1; i <= plan.Players+1; i++ {
 		cookie, err := s.signIn(ctx, fmt.Sprintf("devidp-mesa-%d", i))
 		if err != nil {
-			return fmt.Errorf("Mesa %d: %w", i, err)
+			return fmt.Errorf("account %d: %w", i, err)
 		}
 		people = append(people, &Person{
 			Name: fmt.Sprintf("Mesa %d", i), base: cfg.BaseURL,
@@ -139,7 +140,7 @@ func (t *Table) signIn(ctx context.Context, cfg Config) error {
 		}
 		if mastered < maxMasteredCampaigns {
 			t.Master = p
-			t.Players = append(people[:i:i], people[i+1:]...)
+			t.Players = slices.Delete(slices.Clone(people), i, i+1)
 			return nil
 		}
 	}

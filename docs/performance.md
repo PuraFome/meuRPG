@@ -159,8 +159,39 @@ Run them from `backend/`, without `-race` (the detector multiplies time and memo
 | Image resizing and the worst-case crop | `MEURPG_MEASURE=1 go test -run 'TestShrinkMemory\|TestCropFitMemory' -v ./internal/maps/images` |
 | Image generation answers | `MEURPG_MEASURE=1 go test -run TestMeasureMemory -v ./internal/maps/images/gen` |
 | Treasure and encounter generators | `go test ./internal/rules -run '^$' -bench 'GenerateTreasure\|GenerateEncounter' -benchmem` |
+| A full table over the public API | `make load-table` from the repository's root, [below](#a-full-table) |
 | What counting a request's database use costs per statement | `go test ./internal/platform/db -run '^$' -bench Tracer -benchmem` |
 | Puzzle maths | `go test ./internal/rules/puzzle -run '^$' -bench .` |
+
+### A full table
+
+`make load-table` plays a table against a stack of its own and prints what each procedure cost.
+It needs the native CockroachDB (`make db-native-start`).
+`DURATION` (30m) is how long the fight lasts and `SEED` (1) chooses the table, so two runs with one seed play the same one.
+It is never run by CI.
+On Linux the API has to resolve `idp.localhost` (systemd-resolved does it; otherwise add it to `/etc/hosts`).
+
+The stack is `deploy/local/native.sh` on ports 8280 and 9290 with the database `meurpg_load`, stopped when the run ends.
+It runs with `GOMEMLIMIT=400MiB`, `GOMAXPROCS=2`, `LOG_LEVEL=info`, `RATE_LIMIT_MULTIPLIER=1`, `MAX_CAMPAIGNS_PER_USER=10` and seven invented accounts.
+The driver (`backend/cmd/tableload`) signs them in, then makes over the public API a campaign, six SRD characters, six creatures, a map with a grid, walls and fog, the tokens and a session.
+It does not play turns yet, so `DURATION` changes nothing.
+Each run makes a new campaign, and the first account that is master of fewer than ten is its master.
+The API cannot delete a campaign, so after 70 runs on one database the driver stops and says to use another.
+
+What it does not reproduce:
+
+- Cloud Run holds the requests over its concurrency in front of the instance; the driver passes every request, streams included, through 50 slots of its own.
+- Nothing enforces the 1 GiB of memory; the report says when the process passed it.
+- The calls go over HTTP/1.1 on the same machine, with no network and no TLS.
+- The database is a local CockroachDB, with its own speed.
+
+The report:
+
+- One row per procedure, or per pattern of a plain route: calls, refused or failed, p50 and p95 (nearest rank) of the server's `duration_ms` and of the client's, the database share (sum of `db_ms` over sum of `duration_ms`), `db_queries` per call and `tx_retries`.
+- The server's numbers come from its `http request` lines, joined by `request_id`; [`db_queries`](architecture/logs.md#the-request-line) counts `BEGIN`, `COMMIT` and `ROLLBACK` too.
+- The refusals by code and reason.
+- The API process's resident memory, sampled each second: peak and median, and a `BUDGET` line when it passed 1 GiB.
+- The most streams open at once, the slots' peak and waits, and the calls with no log line.
 
 ### The map editor in the browser
 

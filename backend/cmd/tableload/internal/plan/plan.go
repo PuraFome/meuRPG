@@ -18,6 +18,7 @@ const (
 
 const (
 	wallSegments = 5
+	border       = 2
 	minWall      = 3
 	wallSpread   = 4
 )

@@ -62,6 +62,18 @@ func TestSummaryJoinsByRequestID(t *testing.T) {
 	if r.DBShare != 0.4 || r.QueriesPerCall != 3 || r.TxRetries != 1 {
 		t.Errorf("database of the row = %+v", r)
 	}
+}
+
+func TestSummaryCountsRefusalsAndMissingLines(t *testing.T) {
+	lines, err := report.ReadLog(strings.NewReader(log))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := report.Summarize([]wire.Call{
+		{Procedure: "S/M", Outcome: "http 429", RequestID: "b"},
+		{Procedure: "S/M", Outcome: "ok", RequestID: "gone"},
+		{Procedure: "A/B", Outcome: "transport error"},
+	}, lines)
 	if s.NoLine["S/M"] != 1 || s.NoLine["A/B"] != 1 {
 		t.Errorf("no line = %v", s.NoLine)
 	}

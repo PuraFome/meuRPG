@@ -112,7 +112,7 @@ func run(ctx context.Context, s settings, out io.Writer) error {
 }
 
 func play(ctx context.Context, s settings, api *wire.Transport) error {
-	t, err := table.Prepare(ctx, table.Config{BaseURL: s.baseURL, Plan: plan.New(s.seed), API: api, IdP: table.Dialer(1)})
+	t, err := table.Prepare(ctx, table.Config{BaseURL: s.baseURL, Plan: plan.New(s.seed), API: api, IDP: table.Dialer(1)})
 	if err == nil {
 		err = fight.Play(ctx, t, s.duration)
 	}

@@ -23,11 +23,16 @@ func (s *source) intn(n int) int {
 	return int(v) % n
 }
 
+// inside picks a coordinate from which a wall stays off the border of a side.
+func inside(r *source, side int) int {
+	return border + r.intn(side-minWall-wallSpread-border)
+}
+
 // walls draws straight wall segments, away from the border.
 func walls(r *source, taken map[Square]bool) []Square {
 	var out []Square
 	for range wallSegments {
-		at := Square{Col: 2 + r.intn(Columns-minWall-wallSpread-2), Row: 2 + r.intn(Rows-minWall-wallSpread-2)}
+		at := Square{Col: inside(r, Columns), Row: inside(r, Rows)}
 		across := r.intn(2) == 0
 		for range minWall + r.intn(wallSpread) {
 			if !taken[at] {

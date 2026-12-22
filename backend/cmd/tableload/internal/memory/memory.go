@@ -52,12 +52,22 @@ func Watch(ctx context.Context, logger *slog.Logger, pid int, interval time.Dura
 	}
 }
 
+// kib is the unit `ps` counts resident memory in.
+const kib = 1024
+
 // RSS returns the resident memory of a process in bytes, as `ps` reports it.
 func RSS(ctx context.Context, pid int) (int64, error) {
-	out, err := exec.CommandContext(ctx, "ps", "-o", "rss=", "-p", strconv.Itoa(pid)).Output()
+	// Every process is listed, so that no argument comes from outside.
+	out, err := exec.CommandContext(ctx, "ps", "-A", "-o", "pid=,rss=").Output()
 	if err != nil {
-		return 0, fmt.Errorf("ps of process %d: %w", pid, err)
+		return 0, fmt.Errorf("ps: %w", err)
 	}
-	kib, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
-	return kib * 1024, err
+	want := strconv.Itoa(pid)
+	for line := range strings.Lines(string(out)) {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == want {
+			n, err := strconv.ParseInt(f[1], 10, 64)
+			return n * kib, err
+		}
+	}
+	return 0, fmt.Errorf("ps lists no process %d", pid)
 }

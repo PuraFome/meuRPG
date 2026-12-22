@@ -24,15 +24,18 @@ import (
 
 const (
 	squarePx    = 40
+	opacity     = 0xff
 	basisPoints = 10000
 	mapName     = "Mesa de carga"
 )
 
+func opaque(r, g, b uint8) color.RGBA { return color.RGBA{R: r, G: g, B: b, A: opacity} }
+
 // picture draws the map: the floor and the plan's walls.
 func picture(walls []plan.Square) ([]byte, error) {
 	img := image.NewRGBA(image.Rect(0, 0, plan.Columns*squarePx, plan.Rows*squarePx))
-	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{R: 0xa8, G: 0x97, B: 0x7a, A: 0xff}), image.Point{}, draw.Src)
-	wall := image.NewUniform(color.RGBA{R: 0x2e, G: 0x2a, B: 0x26, A: 0xff})
+	draw.Draw(img, img.Bounds(), image.NewUniform(opaque(0xa8, 0x97, 0x7a)), image.Point{}, draw.Src)
+	wall := image.NewUniform(opaque(0x2e, 0x2a, 0x26))
 	for _, w := range walls {
 		square := image.Rect(w.Col*squarePx, w.Row*squarePx, (w.Col+1)*squarePx, (w.Row+1)*squarePx)
 		draw.Draw(img, square, wall, image.Point{}, draw.Src)
@@ -54,8 +57,8 @@ func (t *Table) upload(ctx context.Context, data []byte) (string, error) {
 	if ferr == nil {
 		_, ferr = file.Write(data)
 	}
-	if err = errors.Join(err, ferr, form.Close()); err != nil {
-		return "", err
+	if failed := errors.Join(err, ferr, form.Close()); failed != nil {
+		return "", failed
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.Master.base+"/uploads/images", &body)
 	if err != nil {

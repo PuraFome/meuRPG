@@ -2,6 +2,7 @@ package plan_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/plan"
@@ -20,7 +21,7 @@ func TestOtherSeedOtherPlan(t *testing.T) {
 	}
 }
 
-func TestPlanShape(t *testing.T) {
+func TestPartyShape(t *testing.T) {
 	p := plan.New(1)
 	if len(p.Characters) != plan.Players {
 		t.Fatalf("characters = %d, want %d", len(p.Characters), plan.Players)
@@ -35,19 +36,25 @@ func TestPlanShape(t *testing.T) {
 	if len(classes) != plan.Players {
 		t.Errorf("classes are not all different: %v", classes)
 	}
-	walls := map[plan.Square]bool{}
-	for _, w := range p.Walls {
-		walls[w] = true
+}
+
+func TestStartSquaresAreFree(t *testing.T) {
+	p := plan.New(1)
+	if len(p.PlayerStarts) != plan.Players || len(p.NPCStarts) != plan.NPCs || len(p.CreaturePicks) != plan.NPCs {
+		t.Fatalf("starts: %d players, %d NPCs, %d picks", len(p.PlayerStarts), len(p.NPCStarts), len(p.CreaturePicks))
 	}
-	seen := map[plan.Square]bool{}
-	starts := append(append([]plan.Square(nil), p.PlayerStarts...), p.NPCStarts...)
-	for _, s := range starts {
-		if walls[s] || seen[s] || s.Col < 0 || s.Col >= plan.Columns || s.Row < 0 || s.Row >= plan.Rows {
+	taken := map[plan.Square]bool{}
+	for _, w := range p.Walls {
+		taken[w] = true
+	}
+	for _, s := range slices.Concat(p.PlayerStarts, p.NPCStarts) {
+		if taken[s] || !onGrid(s) {
 			t.Errorf("bad start square %+v", s)
 		}
-		seen[s] = true
+		taken[s] = true
 	}
-	if len(p.PlayerStarts) != plan.Players || len(p.NPCStarts) != plan.NPCs || len(p.CreaturePicks) != plan.NPCs {
-		t.Errorf("starts: %d players, %d NPCs, %d picks", len(p.PlayerStarts), len(p.NPCStarts), len(p.CreaturePicks))
-	}
+}
+
+func onGrid(s plan.Square) bool {
+	return s.Col >= 0 && s.Col < plan.Columns && s.Row >= 0 && s.Row < plan.Rows
 }

@@ -107,7 +107,7 @@ func get(ctx context.Context, client *http.Client, target string, want int, cook
 func cookieNamed(cookies []*http.Cookie, name string) (*http.Cookie, error) {
 	for _, c := range cookies {
 		if c.Name == name {
-			return &http.Cookie{Name: c.Name, Value: c.Value}, nil
+			return c, nil
 		}
 	}
 	return nil, fmt.Errorf("no %s cookie", name)
