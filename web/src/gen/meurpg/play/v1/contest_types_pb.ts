@@ -260,7 +260,7 @@ export type CheckOption = Message<"meurpg.play.v1.CheckOption"> & {
 
   /**
    * This roll would fail with no die (as CheckRoll.auto_failed): no face is asked and the answer is the failure. Said
-   * before the roll, to whoever reads this option.
+   * before the roll, to whoever reads this option. Unset while a d20 of this save waits for an answer: that d20 decides.
    *
    * @generated from field: bool auto_fail = 5;
    */
@@ -1200,7 +1200,8 @@ export type GroupCheckMemberView = Message<"meurpg.play.v1.GroupCheckMemberView"
    * The member will fail this saving throw with no die (SRD 5.1: a creature that is Unconscious, Paralyzed, Petrified
    * or Stunned fails Strength and Dexterity saving throws, and a player's character at 0 hit points is Unconscious).
    * Set for the master alone, while the member has not answered, from the mode the roll uses: it follows the
-   * conditions as they are when the check is read.
+   * conditions as they are when the check is read. Unset while a d20 of the member's save for this check waits for an
+   * answer: that d20 decides.
    *
    * @generated from field: bool auto_fail = 7;
    */

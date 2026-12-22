@@ -105,6 +105,7 @@ The row is the character's too (`character_id`, the combatant's own for a creatu
 
 One question at a time: an open hold of the roller refuses a new roll (`INSPIRATION_PENDING`).
 A saving throw that fails with no die (a scene's, a group check's, an effect's, a mount's) passes the same gate (`rollSpec.NoDie`, `gateStanding`): a retry of the key that made a question reads it again, any other roll gets the refusal, with nothing written or spent, and the answer settles the drawn d20 as a die roll.
+A save rolled before the fall keeps all of its answers, "roll again" included: the roll was made.
 A weapon attack's Lucky answer keeps the new d20 on the row only when the die's question follows.
 A hold made in a combat records its `round`; one of an earlier round, or whose combatant no longer holds the die, is stale and forgotten by the next roll (`heldRoll.stale`).
 

@@ -663,7 +663,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		}
 		if v.hasMine {
 			view.AttemptsLeft = v.tally.left(a, v.mine.ID)
-			fail, err := s.saveFailureOf(ctx, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key)
+			fail, err := s.saveFailureOf(ctx, v.m.CampaignID, v.sessionID, v.mine.ID, a.Key, heldSceneCheck, a.ID)
 			if err != nil {
 				return nil, s.dbError(ctx, "work out whether a save fails with no die", err)
 			}

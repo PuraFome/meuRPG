@@ -664,7 +664,8 @@ export type SceneActionView = Message<"meurpg.play.v1.SceneActionView"> & {
    * Paralyzed, Petrified or Stunned fails Strength and Dexterity saving throws, and a character at 0 hit points is
    * Unconscious). Said before the roll, to the player who reads it; false for the master and for a player with no
    * living character. RollSceneCheck then takes either form of `roll`, whatever the table's dice rule, uses one
-   * attempt and spends no die, Help, maneuver or one-time effect; `spend_favor` is refused.
+   * attempt and spends no die, Help, maneuver or one-time effect; `spend_favor` is refused. False while a d20 of the
+   * character's save for this action waits for an answer: that d20 decides.
    *
    * @generated from field: bool auto_fail = 11;
    */

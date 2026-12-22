@@ -8,7 +8,9 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -62,14 +64,63 @@ type checkMode struct {
 }
 
 // saveFailureOf is why the character's save of a scene's or a group check's key fails with no die now. An ability or skill
-// check never does, and is not worked out.
-func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string) (advantage.Failure, error) {
+// check never does, and is not worked out. The kind and id name the save (unlessWaiting).
+func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string, kind heldKind, id string) (advantage.Failure, error) {
 	ability, isCheck := checkKey(key)
 	if isCheck {
 		return advantage.Failure{}, nil
 	}
 	cm, err := s.checkModeOf(ctx, nil, campaignID, sessionID, characterID, key, ability, false)
-	return cm.Fail, err
+	if err != nil {
+		return advantage.Failure{}, err
+	}
+	return s.unlessWaiting(ctx, cm.Fail, campaignID, characterID, kind, id)
+}
+
+// unlessWaiting is the failure with no die of a character's save of a scene's action or of a group check (its kind and
+// id), empty while a d20 of that save waits for an answer: that d20 decides. The holds are read only for a save that
+// fails by itself.
+func (s *Service) unlessWaiting(ctx context.Context, fail advantage.Failure, campaignID, characterID string, kind heldKind, id string) (advantage.Failure, error) {
+	if !fail.Failed() {
+		return fail, nil
+	}
+	waits, err := s.d20Waits(ctx, campaignID, characterID, kind, id)
+	return fail.Unless(waits), err
+}
+
+// d20Waits says a d20 of the save waits for the character's answer.
+func (s *Service) d20Waits(ctx context.Context, campaignID, characterID string, kind heldKind, id string) (bool, error) {
+	roller := heldRoller{CampaignID: campaignID, CharacterID: characterID}
+	st, err := s.rollerStateOf(ctx, gateEnv{q: s.queries}, roller)
+	if err != nil {
+		return false, err
+	}
+	open, err := newHeldStores(s.queries).openOf(ctx, roller.in(st))
+	if err != nil {
+		return false, err
+	}
+	for _, h := range open {
+		if h.Kind != kind || h.stale(st) {
+			continue
+		}
+		if of, err := heldSaveOf(h); err != nil || strings.EqualFold(of, id) {
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
+// heldSaveOf is the scene's action or the group check that the request of a held save rolls. The player's request of a
+// group check and the master's have its id in the field CloseGroupCheckRequest reads.
+func heldSaveOf(h heldRoll) (string, error) {
+	if h.Kind == heldSceneCheck {
+		var req playv1.RollSceneCheckRequest
+		err := proto.Unmarshal(h.Request, &req)
+		return req.GetActionId(), err
+	}
+	var req playv1.CloseGroupCheckRequest
+	err := proto.Unmarshal(h.Request, &req)
+	return req.GetGroupCheckId(), err
 }
 
 // checkModeOf works out the mode of a check or a saving throw of a player's character.

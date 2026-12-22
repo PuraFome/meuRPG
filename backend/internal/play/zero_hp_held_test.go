@@ -212,8 +212,12 @@ func TestZeroHPAHeldEffectSaveStandsForACharacterAtZero(t *testing.T) {
 	dice := c.h.roller.taken()
 	_, err = c.rollEffectSave(t, c.master, e, w.GetId(), inApp)
 	wantResourceBlocked(t, err, inspirationPending)
-	if _, err := c.answerOutside(t, c.caio, held.GetHeldRollOffer().GetHoldId(), false, false, 0); err != nil {
+	answer, err := c.answerOutside(t, c.caio, held.GetHeldRollOffer().GetHoldId(), false, false, 0)
+	if err != nil {
 		t.Fatalf("AnswerOutsideInspiration() error = %v", err)
+	}
+	if r := answer.GetEffectSave().GetResult(); r.GetD20() != 7 || r.GetAutoFail() {
+		t.Errorf("the result = %v, want the held 7 and no automatic failure", r)
 	}
 	if c.h.roller.taken() != dice {
 		t.Error("a die was drawn")
@@ -268,4 +272,48 @@ func TestZeroHPAKeptSaveOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
 	if got := save.GetRoll().GetFaces(); len(got) != 1 || got[0] != 20 || save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_SAVED {
 		t.Errorf("Toren's save = %v, want the kept 20, saved", save)
 	}
+}
+
+// While the d20 waits, the player does not read that the save fails by itself; another save of the same character does.
+func TestZeroHPAHeldSceneSaveIsNotToldToFail(t *testing.T) {
+	t.Parallel()
+	h := newHeldScene(t)
+	for who, u := range map[string]*user{"the player": h.a.caio, "the master": h.a.master} {
+		if v := actionView(t, h.a, u, h.action); v.GetAutoFail() || v.GetAutoFailReasonPt() != "" {
+			t.Errorf("%s reads %v, want no automatic failure", who, v)
+		}
+	}
+	strengthGroup(t, h.a)
+	wantWillFail(t, h.a, true, "0 PV")
+}
+
+func TestZeroHPAHeldGroupSaveIsNotToldToFail(t *testing.T) {
+	t.Parallel()
+	h := newHeldGroup(t)
+	wantNotTold(t, h.a)
+}
+
+// The master's held roll for a player counts as the player's own.
+func TestZeroHPAHeldGroupSaveOfTheMasterIsNotToldToFail(t *testing.T) {
+	t.Parallel()
+	a := newResourceTable(t)
+	if _, err := a.giveOutside(t, a.bia, a.toren.GetId()); err != nil {
+		t.Fatalf("GiveBardicInspirationOutside() error = %v", err)
+	}
+	h := heldGroup{a: a, check: strengthGroup(t, a).GetId()}
+	a.h.roller.queue(7)
+	if err := h.masterRolls(t); err != nil {
+		t.Fatalf("RollForPlayer() error = %v", err)
+	}
+	a.correct(t, a.toren, hpIs(0))
+	wantNotTold(t, a)
+}
+
+// wantNotTold checks that neither the player's option nor the master's row says Toren fails by himself.
+func wantNotTold(t *testing.T, a *armed) {
+	t.Helper()
+	if o := a.groupView(t, a.caio).GetYourOption(); o == nil || o.GetAutoFail() || o.GetAutoFailReasonPt() != "" {
+		t.Errorf("the player's option = %v, want no automatic failure", o)
+	}
+	wantWillFail(t, a, false, "")
 }

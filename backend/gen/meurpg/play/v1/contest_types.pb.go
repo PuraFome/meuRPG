@@ -1356,7 +1356,7 @@ type CheckOption struct {
 	Mode  RollModeKind `protobuf:"varint,3,opt,name=mode,proto3,enum=meurpg.play.v1.RollModeKind" json:"mode,omitempty"`
 	Notes []*RollNote  `protobuf:"bytes,4,rep,name=notes,proto3" json:"notes,omitempty"`
 	// This roll would fail with no die (as CheckRoll.auto_failed): no face is asked and the answer is the failure. Said
-	// before the roll, to whoever reads this option.
+	// before the roll, to whoever reads this option. Unset while a d20 of this save waits for an answer: that d20 decides.
 	AutoFail bool `protobuf:"varint,5,opt,name=auto_fail,json=autoFail,proto3" json:"auto_fail,omitempty"`
 	// Why, when `auto_fail`, in the words of CheckRoll.auto_fail_reason_pt. Empty otherwise.
 	AutoFailReasonPt string `protobuf:"bytes,6,opt,name=auto_fail_reason_pt,json=autoFailReasonPt,proto3" json:"auto_fail_reason_pt,omitempty"`
@@ -2933,7 +2933,8 @@ type GroupCheckMemberView struct {
 	// The member will fail this saving throw with no die (SRD 5.1: a creature that is Unconscious, Paralyzed, Petrified
 	// or Stunned fails Strength and Dexterity saving throws, and a player's character at 0 hit points is Unconscious).
 	// Set for the master alone, while the member has not answered, from the mode the roll uses: it follows the
-	// conditions as they are when the check is read.
+	// conditions as they are when the check is read. Unset while a d20 of the member's save for this check waits for an
+	// answer: that d20 decides.
 	AutoFail bool `protobuf:"varint,7,opt,name=auto_fail,json=autoFail,proto3" json:"auto_fail,omitempty"`
 	// Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. Empty
 	// otherwise.
