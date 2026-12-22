@@ -19757,6 +19757,17 @@ export const CombatService: GenService<{
    *     discard_pending_damage); the player's character is down and its death
    *     save is due (DEATH_SAVE_DUE: roll it first; the master rolls it for the
    *     character, and the part ends after it).
+   *   - `failed_precondition` (ResourceBlocked, with the pending reason:
+   *     LUCKY_PENDING, REROLL_PENDING, INDOMITABLE_PENDING,
+   *     STROKE_OF_LUCK_PENDING or INSPIRATION_PENDING): a held roll of the
+   *     member waits and the caller is its player, who answers it first. The
+   *     master's call drops the question instead, giving back the Inspiration
+   *     it spent.
+   *   - `failed_precondition` (EncounterBlocked, REACTION_PENDING): the attack
+   *     of an opportunity offer on the member waits, for a reaction window or
+   *     for its roller's answer about a die. This holds for the master too, who
+   *     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
+   *     first).
    *   - `aborted`: expected_combatant_id is not a member who still acts.
    *
    * @generated from rpc meurpg.play.v1.CombatService.EndTurn
@@ -20432,6 +20443,9 @@ export const CombatService: GenService<{
    *     COMBATANT_DOWN,
    *     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
    *     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
+   *     With opportunity_offer_id, also REACTION_PENDING while another attack
+   *     on the offer waits, for a reaction window or for its roller's answer
+   *     about a die.
    *
    * @generated from rpc meurpg.play.v1.CombatService.RollAttack
    */
@@ -20980,7 +20994,10 @@ export const CombatService: GenService<{
    *   - `permission_denied`: the caller is a player and the reactor is not theirs.
    *   - `aborted`: the offer is gone (the move was undone, or the combat's
    *     turn passed) or was answered already. The screen reads the combat again.
-   *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+   *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED); or
+   *     (EncounterBlocked, REACTION_PENDING) the attack of the offer waits,
+   *     for a reaction window or for its roller's answer about a die, and that
+   *     answer comes first.
    *
    * @generated from rpc meurpg.play.v1.CombatService.DeclineOpportunity
    */
@@ -20996,7 +21013,8 @@ export const CombatService: GenService<{
    *
    * Every stream gets `encounter_changed`.
    *
-   * Errors: as DeclineOpportunity, and `permission_denied` for a player.
+   * Errors: as DeclineOpportunity (REACTION_PENDING while the attack of the
+   * offer waits included), and `permission_denied` for a player.
    *
    * @generated from rpc meurpg.play.v1.CombatService.SkipOpportunity
    */
