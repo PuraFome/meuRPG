@@ -1,0 +1,200 @@
+package play
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// Landing: a move to the creature's own square on foot, by one in the air that
+// may walk. It is no movement: nothing is spent and nothing that a move sets off
+// happens, but an area on the ground is entered. These tests need the database
+// (MEURPG_TEST_DATABASE_URL).
+
+// wantLanded checks the newest move line u reads.
+func wantLanded(t *testing.T, c *cave, u *user) {
+	t.Helper()
+	got := lastMove(t, c.log(t, u, c.get(t, u)))
+	if got == nil || !got.GetLanded() || got.GetDistanceDft() != 0 || got.GetSpentDft() != 0 {
+		t.Errorf("the log = %v, want a landing of no distance and nothing spent", got)
+	}
+}
+
+// Red: nothing spent, the log says it landed, and the undo puts it back in the
+// air.
+func TestACreatureInTheAirLandsOnItsOwnSquare(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 6, 7, inMode(modeWalk))
+	wantUsed(t, c, 0)
+	wantAir(t, c, false)
+	for _, u := range []*user{c.master, c.caio, c.ana} {
+		wantLanded(t, c, u)
+	}
+	c.undoLast(t)
+	wantAir(t, c, true)
+}
+
+// Red: it is allowed with nothing left on foot.
+func TestLandingNeedsNoMovementLeftOnFoot(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 10, 80)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeFly))
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	wantUsed(t, c, 100)
+	wantAir(t, c, false)
+}
+
+// Red: a prone creature in the air lands and crawls from then on.
+func TestAProneFlierThatLandsCrawls(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 60)
+	conditioned("Toren", "condition:prone")(t, c)
+	c.mustMove(t, c.caio, "Toren", 6, 7, inMode(modeWalk))
+	wantUsed(t, c, 0)
+	wantAir(t, c, false)
+	if !c.who(t, c.master, "Toren").GetCrawling() {
+		t.Error("the landed prone creature is not said to crawl")
+	}
+}
+
+// Control: a move of no distance in the air, or by a creature on the ground, is
+// refused as today.
+func TestAMoveToTheOwnSquareIsOtherwiseRefused(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		fly  int
+		mode playv1.MoveMode
+		air  bool
+	}{
+		"flying":             {30, modeFly, true},
+		"a landed flier":     {30, modeWalk, false},
+		"a creature on foot": {0, modeWalk, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := modeCave(t, 30, tc.fly)
+			c.setAirborne(t, "Toren", tc.air)
+			_, err := c.move(t, c.caio, "Toren", 6, 7, inMode(tc.mode))
+			wantCode(t, name, err, connect.CodeInvalidArgument)
+			wantUsed(t, c, 0)
+		})
+	}
+}
+
+// Red: a landing offers no opportunity attack, with an enemy beside.
+func TestALandingDrawsNoOpportunityAttack(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.master, "Goblin 1", 6, 8)
+	c.mustMove(t, c.caio, "Toren", 6, 7, inMode(modeWalk))
+	if got := c.offersOf(t, c.master); len(got) != 0 {
+		t.Errorf("offers = %v, want none", got)
+	}
+}
+
+// Red: a landing triggers no trap.
+func TestALandingTriggersNoTrap(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.fight(t)
+	r.givenSpeeds(t, "Toren", 30, 30)
+	pit := r.trap(t, "Fosso de Ensaio", 6, 7)
+	r.mustMove(t, r.caio, "Toren", 6, 7, inMode(modeWalk))
+	if n := r.eventCount(t, eventTrapTriggered); n != 0 {
+		t.Errorf("trap_triggered events = %d, want 0", n)
+	}
+	if rev := r.revealedTo(t, pit.GetId()); len(rev) != 0 {
+		t.Errorf("the trap is revealed to %v, want nobody", rev)
+	}
+}
+
+// Red: the walk before a landing is no running start: the long jump is held to
+// the standing 8 ft.
+func TestALandingKeepsNoRunningStart(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	c.setAirborne(t, "Toren", true)
+	c.mustMove(t, c.caio, "Toren", 8, 7, inMode(modeWalk))
+	_, err := c.move(t, c.caio, "Toren", 10, 7, jumpTo(longKind))
+	if b := wantEncounterBlocked(t, err, reasonTooFar); b.GetJumpLimitDft() != 80 || b.GetJumpRunningStart() {
+		t.Errorf("limit %d, running %v; want 80 and false", b.GetJumpLimitDft(), b.GetJumpRunningStart())
+	}
+}
+
+// Red: landing in Grease is entering it: the save is made. Toren is put over the
+// grease by the table, so that nothing asked him before.
+func TestLandingInGreaseIsEnteringIt(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	c.castGrease(t, greaseOrigin)
+	c.passTo(t, c.get(t, c.master), "Toren")
+	flying("Toren", 80)(t, c)
+	c.execSQL(t, `UPDATE combatants SET grid_col = $2, grid_row = 7 WHERE id = $1`, c.id(t, "Toren"), greaseOrigin)
+	c.h.roller.queue(5) // the save on entering: failed
+	c.mustMove(t, c.caio, "Toren", greaseOrigin, 7, inMode(modeWalk))
+	if !c.isProne(t, "Toren") {
+		t.Error("Toren landed in the grease, failed the save and is not prone")
+	}
+	if got, want := c.zoneReasons(t, greaseKey), []string{"zone_enter"}; !slices.Equal(got, want) {
+		t.Errorf("reasons = %v, want %v", got, want)
+	}
+}
+
+// Red: a Web already held the flier in the air: landing in it does not enter it
+// again.
+func TestLandingInAWebDoesNotEnterItTwice(t *testing.T) {
+	t.Parallel()
+	c := webFlier(t)
+	c.h.roller.queue(20) // the save on flying in
+	c.mustMove(t, c.caio, "Toren", 17, 5)
+	before := len(c.zoneLines(t, c.master, webKey))
+	if before != 1 {
+		t.Fatalf("premise: web lines = %d, want 1", before)
+	}
+	c.mustMove(t, c.caio, "Toren", 17, 5, inMode(modeWalk))
+	wantAir(t, c, false)
+	if got := len(c.zoneLines(t, c.master, webKey)); got != before {
+		t.Errorf("web lines = %d, was %d", got, before)
+	}
+}
+
+// Red: a hidden creature's landing reaches a player with no line and no changed
+// state.
+func TestAHiddenCreaturesLandingTellsThePlayersNothing(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.mustMove(t, c.master, "Ogro", 9, 7)
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	c.hide(t, "Ogro")
+	players := []*user{c.caio, c.ana, c.bia}
+	read := func(u *user) string {
+		t.Helper()
+		e := c.get(t, u)
+		e.Revision = 0
+		return asJSONAny(t, e) + asJSONAny(t, c.log(t, u, e))
+	}
+	before := make([]string, len(players))
+	for i, u := range players {
+		before[i] = read(u)
+	}
+	if _, err := c.move(t, c.master, "Ogro", 9, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the master's landing of the Ogro = %v", err)
+	}
+	wantLanded(t, c, c.master)
+	for i, u := range players {
+		got := read(u)
+		if got != before[i] {
+			t.Errorf("a player's reply changed:\n%s\nwas\n%s", got, before[i])
+		}
+		if strings.Contains(got, `"landed"`) {
+			t.Errorf("a player's reply speaks of a landing: %s", got)
+		}
+	}
+}

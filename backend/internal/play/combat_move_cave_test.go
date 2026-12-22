@@ -122,6 +122,7 @@ func flying(label string, ft int) func(t *testing.T, c *cave) {
 	return func(t *testing.T, c *cave) {
 		t.Helper()
 		c.execSQL(t, `UPDATE combatants SET speed_fly_ft = $2 WHERE id = $1`, c.id(t, label), ft)
+		c.airborneFromSpeeds(t, label)
 	}
 }
 
