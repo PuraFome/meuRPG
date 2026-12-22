@@ -522,7 +522,7 @@ func (s *Service) rollRiderSave(ctx context.Context, c *combatTx, m authz.Member
 	if err != nil {
 		return false, err
 	}
-	if combat.AutoFailsSave(creature, ability) {
+	if c.replay.failsWithNoDie(target.ID, creature, ability) {
 		re.save = &saveRoll{DC: dc, Auto: true}
 		return s.resistRiderSave(ctx, c, target, re, false)
 	}

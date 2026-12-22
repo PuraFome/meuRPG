@@ -220,3 +220,52 @@ func TestZeroHPAHeldEffectSaveStandsForACharacterAtZero(t *testing.T) {
 	}
 	wantNoHoldOpen(t, c.armed)
 }
+
+// A mount save waiting on a Bardic die stands the same way.
+func TestZeroHPAHeldMountSaveStandsForACharacterAtZero(t *testing.T) {
+	t.Parallel()
+	c := riddenCave(t)
+	c.askSave(t, "Toren", causePushed)
+	c.execSQL(t, `UPDATE combatants SET inspiration_sides = 6, inspiration_expires_round = 100 WHERE id = $1`, c.id(t, "Toren"))
+	c.h.roller.queue(7)
+	held := c.mustRollSave(t, c.caio, "Toren", saveInApp)
+	if held.GetHeldRollOffer() == nil {
+		t.Fatalf("RollMountSave() = %v; want the Bardic die question", held)
+	}
+	c.correct(t, c.toren, hpIs(0))
+	dice := c.h.roller.taken()
+	_, err := c.rollSave(t, c.master, "Toren", saveInApp)
+	wantResourceBlocked(t, err, inspirationPending)
+	if _, err := c.answerOutside(t, c.caio, held.GetHeldRollOffer().GetHoldId(), false, false, 0); err != nil {
+		t.Fatalf("AnswerOutsideInspiration() error = %v", err)
+	}
+	if c.h.roller.taken() != dice {
+		t.Error("a die was drawn")
+	}
+	if c.mountSaveOf(t, c.master) != nil {
+		t.Error("the save still waits after the answer")
+	}
+	wantNoHoldOpen(t, c.armed)
+}
+
+// A cast held for the master's Legendary Resistance keeps the d20 of each target: one that drops to 0 while it waits
+// keeps its roll.
+func TestZeroHPAKeptSaveOfAHeldCastStandsForACharacterAtZero(t *testing.T) {
+	t.Parallel()
+	a, e := resistFight(t, "Draco")
+	a.put(t, "Draco", 8, 4)
+	a.put(t, "Toren", 8, 5)
+	a.h.roller.queue(1, 20)
+	if _, err := a.holdAt(t, "Draco", "Toren"); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	a.correct(t, a.toren, hpIs(0))
+	if _, err := a.resistUse(t, a.master, e, w, "Draco"); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	save := a.castSaveOf(t, a.master, a.get(t, a.master), "Toren")
+	if got := save.GetRoll().GetFaces(); len(got) != 1 || got[0] != 20 || save.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_SAVED {
+		t.Errorf("Toren's save = %v, want the kept 20, saved", save)
+	}
+}

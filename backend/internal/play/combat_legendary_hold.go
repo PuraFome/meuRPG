@@ -64,6 +64,13 @@ func (st *replayState) keptSave(id string) *saveRoll {
 	return nil
 }
 
+// failsWithNoDie says the target's saving throw fails with no d20: its creature cannot make it and the held cast kept no
+// d20 for it. A kept d20 stands.
+func (st *replayState) failsWithNoDie(target string, cr combat.Creature, ability string) bool {
+	k := st.keptSave(target)
+	return (k == nil || k.Auto) && combat.AutoFailsSave(cr, ability)
+}
+
 // resists says the master turned the target's failed save into a success.
 func (st *replayState) resists(id string) bool {
 	return st != nil && st.resisted[id]

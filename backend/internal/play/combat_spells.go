@@ -640,7 +640,7 @@ func spellSaveHurts(sp link.Spell, saved bool) bool {
 // the replay of a held cast.
 func (s *Service) settleSpellSave(ctx context.Context, c *combatTx, sp link.Spell, target playdb.Combatant, save link.Save, creature combat.Creature, targetSheet link.Sheet, sources []combat.Source, hit *castHit, modes *spellModes) (bool, error) {
 	var saved bool
-	if combat.AutoFailsSave(creature, sp.SaveAbility) {
+	if c.replay.failsWithNoDie(target.ID, creature, sp.SaveAbility) {
 		// Stunned, paralyzed, unconscious and petrified creatures fail Strength and
 		// Dexterity saves without rolling (SRD 5.1, Conditions).
 		hit.Save = &saveRoll{DC: clamp32(sp.SaveDC, 0, math.MaxInt32), Auto: true, Unknown: !save.Known}
