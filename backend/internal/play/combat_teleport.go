@@ -58,8 +58,12 @@ func (f *castFlow) checkTeleport(context.Context) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster is not on the map yet")
 	}
 	to := grid.Square{Col: int(dest.GetCol()), Row: int(dest.GetRow())}
-	if grid.RangeFt(squareOfCombatant(f.caster), to) > reach {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR, "that square is farther than the spell reaches")
+	if over := grid.RangeFt(squareOfCombatant(f.caster), to) - reach; over > 0 {
+		far := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: clamp32(over, 0, math.MaxInt32)}
+		if err := f.c.warn.Take(f.v.mayGoPast(), far,
+			errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR, "that square is farther than the spell reaches")); err != nil {
+			return err
+		}
 	}
 	if err := f.squareFree(to); err != nil {
 		return err
