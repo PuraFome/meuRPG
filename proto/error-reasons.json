@@ -622,9 +622,10 @@
         {
           "field": "rules",
           "enum": "MasterRule",
-          "reasons": [],
+          "reasons": [
+            "SPELL_RANGE"
+          ],
           "unsent": [
-            "SPELL_RANGE",
             "REACH",
             "TOTAL_COVER",
             "ACTION_USED",

@@ -25,6 +25,7 @@ Attacks and damage are in [Attacks and damage](attacks-and-damage.md), movement 
 | `table_effects.go` | The table's costed, healing and temporary hit point actions, the `on_event` hooks of a death save and of a drop to 0, and the pool that recharges on initiative |
 | `combat_gate.go` | Why a combatant cannot act now |
 | `combat_landing.go`, `combat_pending_view.go` | Where a damage or heal lands, and the pending damage as the viewer reads it |
+| `combat_warning.go`, `rulewarn` | The warning of a master's call that breaks a rule |
 | `combat_events.go`, `combat_log.go` | Event payloads and the log |
 | `combat_vitals.go` | Slots, uses and HP through `character_vitals` |
 | `combat_undo.go`, `combat_undo_kinds.go` | Undo |
@@ -120,6 +121,21 @@ Body armor is refused (`ARMOR_IN_COMBAT`), as donning it takes minutes (SRD 5.1)
 The master has the last word: no turn, no economy, armor included.
 A change writes no combat log line and is not in the undo, so the master's undo of an earlier event can give back the action an equip spent.
 The encounter revision goes up with a change, and the combat streams are told after the commit.
+
+## The master's warning
+
+A master's call that breaks a rule of `MasterRule` (`rule_warning.proto`) is refused with `failed_precondition` and the detail `MasterRuleWarning`, which lists every rule broken and, for each, the target and the numbers.
+Nothing is written, spent, rolled or held.
+The master sends the call again with those rules in `confirmed_rules`, and it goes ahead; a rule that the call does not break is ignored.
+It holds for whoever the master acts for: an NPC, a monster or a player's character.
+A player's call is refused as the rule says, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
+Today one rule is checked this way: the range of a spell's listed targets in a combat on a map (`SPELL_RANGE`); a caster or a target with no square is the master's to judge.
+
+The question is asked once, after the call's checks and before a reaction window can hold it.
+A held action that runs again, and the answer to a held roll, never ask.
+The event of the action keeps the rules it went past (`rules_passed`) and the combatant that broke them; the log line shows them to the master and to that combatant's player alone.
+
+A new rule takes one value of the enum, its sentence in the web (`combat-errors.ts`) and one check, which notes the break with `Collector.Take` in place of the refusal; a route asks with `combatTx.settleRules`.
 
 ## Legendary actions
 
