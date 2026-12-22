@@ -47,7 +47,7 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
   ],
   [
     EncounterBlockedReason.STAND_UP_FIRST,
-    'Quem está caído não salta nem levanta voo. Levante-se antes.',
+    'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.',
   ],
   [
     EncounterBlockedReason.MOUNTED,
