@@ -33,11 +33,16 @@ func (c *content) knownSpellSwap(b, bare Build, idx int, dBefore Derived, o Leve
 
 // spellsOfTheClass are the known spells of b that the class at index idx may give up. The sheet does not record which
 // class knows a spell: with another class that keeps known spells or a spellbook they are the ones on the class's list
-// or its patron's; with none, every one of them is the class's (a Bard's Magical Secrets too).
+// or its patron's; with none, every one of them is the class's (a Bard's Magical Secrets too). Beside a class that keeps
+// a spellbook, a spell on the sheet's prepared list stays out: it may be prepared from the book, which is the same list.
 func (c *content) spellsOfTheClass(b Build, idx int, dBefore Derived, list, patron string) []string {
-	shared := c.anotherClassKeepsSpells(b, idx, dBefore)
+	shared := c.anotherClassKeepsSpells(b, idx, dBefore, PreparationKnown, PreparationSpellbook)
+	book := c.anotherClassKeepsSpells(b, idx, dBefore, PreparationSpellbook)
 	var out []string
 	for _, k := range b.SpellsKnown {
+		if book && slices.Contains(b.SpellsPrepared, k) {
+			continue
+		}
 		if s := c.spells[k]; s != nil && s.Level >= 1 && (!shared || !c.offList(k, list, patron)) {
 			out = append(out, k)
 		}
@@ -45,13 +50,13 @@ func (c *content) spellsOfTheClass(b Build, idx int, dBefore Derived, list, patr
 	return out
 }
 
-// anotherClassKeepsSpells says a class of b other than the one at index idx casts by knowing spells or from a spellbook.
-func (c *content) anotherClassKeepsSpells(b Build, idx int, d Derived) bool {
+// anotherClassKeepsSpells says a class of b other than the one at index idx casts in one of these ways.
+func (c *content) anotherClassKeepsSpells(b Build, idx int, d Derived, kinds ...string) bool {
 	for i, cl := range b.Classes {
 		if i == idx || spellcastingOf(d, cl.Class) == nil {
 			continue
 		}
-		if cast, ok := c.castingFor(cl.Class, c.subclasses[cl.Subclass]); ok && preparation(cast.effect) != PreparationPrepared {
+		if cast, ok := c.castingFor(cl.Class, c.subclasses[cl.Subclass]); ok && slices.Contains(kinds, preparation(cast.effect)) {
 			return true
 		}
 	}

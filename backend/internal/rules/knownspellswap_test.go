@@ -329,7 +329,10 @@ func TestTheSwapOfAMulticlassSheetOffersTheClasssOwnSpells(t *testing.T) {
 			if !slices.Contains(*list, tc.other) {
 				*list = append(*list, tc.other)
 			}
-			own := slices.DeleteFunc(slices.Clone(b.SpellsKnown), func(k string) bool { return c.c.offList(k, tc.class, "") })
+			own := slices.DeleteFunc(slices.Clone(b.SpellsKnown), func(k string) bool {
+				// Beside a wizard, a prepared spell stays: the book has to keep holding it.
+				return c.c.offList(k, tc.class, "") || tc.second == "class:wizard" && slices.Contains(b.SpellsPrepared, k)
+			})
 			wantSameSpells(t, "picks", knownSpellSwapOf(t, mustOffer(t, c, b, tc.class)).Picks, own)
 			news := satisfy(t, c, b, tc.class, "").Spells
 			in := pickSpells(c, tc.class, 1, 2, slices.Concat(b.SpellsKnown, news), 1, false)
