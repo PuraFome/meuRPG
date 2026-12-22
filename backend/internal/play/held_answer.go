@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -88,10 +89,11 @@ func (s *Service) answerHeld(ctx context.Context, m authz.Membership, req answer
 	return out, nil
 }
 
-// closesQuestion says the failure of a held roll's rerun ends its question. A final refusal does, in a combat too. Any other leaves a
-// combat's question: what it was for may only be hidden, and the turn's end, its window or the end of the fight closes it.
+// closesQuestion says the failure of a held roll's rerun ends its question: what the roll was for is closed or gone (heldClosed).
+// In a combat a plain "not found" leaves it: what it was for may only be hidden, and the turn's end, its window or the end of the
+// fight closes it.
 func closesQuestion(h heldRoll, err error) bool {
-	return rpcerr.IsFinal(err) || (h.Round == nil && heldClosed(err))
+	return heldClosed(err) && (h.Round == nil || rpcerr.IsFinal(err) || connect.CodeOf(err) != connect.CodeNotFound)
 }
 
 // heldClosed says the rerun of a held roll failed because what the roll was for is closed or gone: the refusal is final, what it
@@ -108,7 +110,8 @@ func heldClosed(err error) bool {
 
 // forgetClosedHold drops, in a transaction of its own (the rerun's rolled back with its failure), the hold of a roll whose rerun
 // found what it was for closed, giving back the Inspiration it spent, so the gate lets the roller roll again. A
-// hold already gone or answered is left as the answer found it.
+// hold already gone or answered is left as the answer found it. A combat's question is read on its combatant, so dropping
+// it is a change of the combat: its revision moves and its hint is sent.
 func (s *Service) forgetClosedHold(ctx context.Context, h heldRoll) {
 	err := s.txOrNone(ctx, h.CampaignID, func(tx pgx.Tx, hh *hints, _ string) error {
 		env := s.outsideGate(tx, s.queries.WithTx(tx), hh)
@@ -120,7 +123,15 @@ func (s *Service) forgetClosedHold(ctx context.Context, h heldRoll) {
 		if err != nil {
 			return err
 		}
-		return stores.forget(ctx, now)
+		if err := stores.forget(ctx, now); err != nil || now.EncounterID == "" {
+			return err
+		}
+		enc, err := env.q.TouchEncounter(ctx, now.EncounterID)
+		if err != nil {
+			return fmt.Errorf("touch the encounter: %w", err)
+		}
+		s.tellEncounterRowAfter(hh, h.CampaignID, enc)
+		return nil
 	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "play: cannot forget a held roll whose question closed", "error", err)
