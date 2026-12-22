@@ -3511,6 +3511,8 @@ export type MoveCombatantRequest = Message<"meurpg.play.v1.MoveCombatantRequest"
    * cost and for where the creature ends, on the ground or in the air. UNSPECIFIED is as it stands now. A way the
    * creature does not have (flying with no fly speed, walking when it hovers or has no walking speed), and FLY with a
    * jump, are `invalid_argument`.
+   * WALK to the creature's own square, by one in the air that may choose, lands it: no movement is spent, no
+   * opportunity attack or trap, no running start, and an area that lies on the ground there is entered.
    *
    * @generated from field: meurpg.play.v1.MoveMode mode = 13;
    */

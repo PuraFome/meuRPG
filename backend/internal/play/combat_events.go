@@ -655,6 +655,8 @@ type actionEvent struct {
 	LandingDifficult bool       `json:"landing_difficult,omitempty"`
 	JumpRunning      bool       `json:"jump_running,omitempty"`
 	From             *moveState `json:"from,omitempty"`
+	// Landed says the creature was in the air and landed where it stands, with no distance.
+	Landed bool `json:"landed,omitempty"`
 	// StoppedEarly says a creature the mover did not see cut the move short.
 	StoppedEarly bool `json:"stopped_early,omitempty"`
 	// LockedDoor says a locked door stopped the move (RN-26); a replay of the move

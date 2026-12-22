@@ -11,6 +11,8 @@ type Step struct {
 	// Travels says the creature crossed the squares to get there: a walk or a push.
 	// A jump, a teleport and a placement do not cross them.
 	Travels bool
+	// Lands is the square a creature that ends a flight comes down on, which it enters there; nil for any other step.
+	Lands *grid.Square
 }
 
 // Traveled are the squares the creature crossed, the last being where it stands now.
@@ -41,9 +43,12 @@ func PathOf(from *grid.Square, to grid.Square, line bool) []grid.Square {
 	return out
 }
 
-// SquaresIn is the number of squares the creature crossed that has holds.
+// SquaresIn is the number of squares the creature crossed or came down on that has holds.
 func (st Step) SquaresIn(has func(grid.Square) bool) int {
 	n := 0
+	if st.Lands != nil && has(*st.Lands) {
+		n++
+	}
 	for _, sq := range st.Traveled() {
 		if has(sq) {
 			n++
@@ -53,8 +58,11 @@ func (st Step) SquaresIn(has func(grid.Square) bool) int {
 }
 
 // Enters says whether the step brought the creature into the area has holds: one of its squares is in the area and the one
-// before it was not.
+// before it was not. Coming down on the area is entering it.
 func (st Step) Enters(has func(grid.Square) bool) bool {
+	if st.Lands != nil && has(*st.Lands) {
+		return true
+	}
 	prev := st.From
 	for _, sq := range st.Path {
 		if has(sq) && (prev == nil || !has(*prev)) {

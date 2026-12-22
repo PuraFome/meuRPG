@@ -211,3 +211,47 @@ func TestAHiddenCreaturesLandingTellsThePlayersNothing(t *testing.T) {
 		}
 	}
 }
+
+// A mounted creature that lands carries its rider, and the undo gives both back.
+func TestAMountThatLandsCarriesItsRider(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.sitOn(t, "Toren", "Ogro")
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	before := c.rideRowOf(t, "Toren")
+	if _, err := c.move(t, c.master, "Ogro", 7, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the landing of the mount = %v", err)
+	}
+	wantLanded(t, c, c.master)
+	if c.who(t, c.master, "Ogro").GetAirborne() {
+		t.Error("the mount is still in the air")
+	}
+	if got := c.rideRowOf(t, "Toren"); got != before {
+		t.Errorf("the rider = %+v, want %+v", got, before)
+	}
+	c.undoLast(t)
+	if !c.who(t, c.master, "Ogro").GetAirborne() {
+		t.Error("the undo did not put the mount back in the air")
+	}
+	if got := c.rideRowOf(t, "Toren"); got != before {
+		t.Errorf("after the undo the rider = %+v, want %+v", got, before)
+	}
+}
+
+// Landing on Spike Growth hurts for the one square landed on.
+func TestLandingOnSpikesHurtsForThatSquare(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.castSpikes(t, 14, 7)
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	c.mustMove(t, c.master, "Ogro", 13, 7)
+	c.passTo(t, c.get(t, c.master), "Ogro")
+	if _, err := c.move(t, c.master, "Ogro", 13, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the landing of the Ogro = %v", err)
+	}
+	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 {
+		t.Errorf("damages = %v, want one, for the square landed on", got)
+	}
+}

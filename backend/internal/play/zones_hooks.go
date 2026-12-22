@@ -72,8 +72,12 @@ func withRiders(cs []playdb.Combatant, steps []zoneStep) []zoneStep {
 }
 
 // zoneAfterStep catches the creature that stepped when the step brought it into the zone.
-// Spike Growth hurts it for the squares it crossed instead.
+// Spike Growth hurts it for the squares it crossed instead. A creature that comes down enters an area that lies on the
+// ground where it lands (moving.Step.Lands); an area that fills the air held it already.
 func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zoneStep, mark string) error {
+	if !z.def.onGround() {
+		st.Lands = nil
+	}
 	if z.def.kind == zoneSpikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
@@ -317,14 +321,23 @@ func ownerHidden(cs []playdb.Combatant, z *zone) bool {
 	return !ok || o.Hidden
 }
 
-// zonesAfterMove looks at the zones for what a move put on a new square: the mover, and the creature it
-// dragged along.
+// zonesAfterMove looks at the zones for what a move put on a new square, or down on the ground: the mover, and the
+// creature it dragged along.
 func (s *Service) zonesAfterMove(ctx context.Context, a *moveAttempt) error {
-	if !a.squareChanged {
+	comesDown := a.wasAir && !a.target.Airborne
+	if !a.squareChanged && !comesDown {
 		return nil
 	}
 	from := squareOfState(a.made.From)
 	steps := []zoneStep{{Who: a.target.ID, From: from, Path: moving.PathOf(from, a.to, a.req.walking()), Travels: a.req.walking()}}
+	if comesDown {
+		// A walk or a jump comes down where it starts; a forced move or a placement, where it puts the creature.
+		at := a.to
+		if from != nil && (a.req.walking() || a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED) {
+			at = *from
+		}
+		steps[0].Lands = &at
+	}
 	if a.draggedMoved != nil {
 		steps = append(steps, zoneStep{Who: a.draggedMoved.ID, From: a.draggedFrom, Path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, Travels: a.req.walking()})
 	}

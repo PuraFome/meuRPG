@@ -627,6 +627,7 @@
     "rider_id": "x",
     "rider_cover": "x"
   },
+  "landed": true,
   "stopped_early": true,
   "locked_door": true,
   "move_id": "x",

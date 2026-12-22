@@ -267,5 +267,8 @@ A jump starts and ends on the ground and is paid by the walking speed; a creatur
 A player's prone creature on the ground does not take off (`STAND_UP_FIRST`, `moving.Body.MustStandUpFirst`); the master may.
 The master's free, forced and placing moves change where the creature is only when they say the way; a dragged, carried or pushed creature keeps its own.
 `Combatant.movement_left_dft` is the most left by any way it may choose; `GetMoveOptionsResponse` carries `mode`, `mode_choice`, `walk_left_dft`, `fly_left_dft` and `take_off_blocked`.
+A landing is `WALK` to the creature's own square by one in the air that may choose (`moveAttempt.lands`), asked by whoever moves it; a move of no distance is otherwise refused.
+It spends nothing, offers no opportunity attack, fires no trap and leaves no running start; the log says so (`CombatLogEntry.landed`) to whoever reads that creature's moves, and the undo puts it back in the air.
+A move that ends a flight (a landing, a walk or jump from the air, a forced move that says `WALK`) enters the areas that lie on the ground (Grease, Entangle, Spike Growth) on the square it comes down on (`moving.Step.Lands`); a mount's rider comes down with it.
 A jump runs on the floor speed (the fly speed for a flier) and charges its length.
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.

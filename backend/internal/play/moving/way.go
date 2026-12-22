@@ -57,8 +57,8 @@ func (b Body) MostLeftAt(sf grid.Surface) int {
 	return max(b.In(playv1.MoveMode_MOVE_MODE_WALK).Speeds().LeftAt(sf), b.In(playv1.MoveMode_MOVE_MODE_FLY).Speeds().LeftAt(sf))
 }
 
-// TakeOffBlocked says a player may not take off until the creature stands up: it may choose a way, is on the ground and
-// must stand up first (MustStandUpFirst, which the jump reads too).
-func (b Body) TakeOffBlocked(master bool) bool {
-	return b.MayChoose() && !b.InTheAir() && b.MustStandUpFirst(master)
+// TakeOffBlocked says whoever is held until the creature stands up (MustStandUpFirst, which the jump reads too) may not
+// take it off: it may choose a way and is on the ground.
+func (b Body) TakeOffBlocked(held bool) bool {
+	return held && b.MayChoose() && !b.InTheAir()
 }

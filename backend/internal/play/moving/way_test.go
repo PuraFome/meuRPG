@@ -47,7 +47,21 @@ func TestAJumpEndsOnTheGroundAndTakingOffProneIsBlocked(t *testing.T) {
 		t.Error("a creature that cannot walk was put on the ground")
 	}
 	prone := Body{WalkFt: 30, FlyFt: 30, Prone: true}
-	if !prone.TakeOffBlocked(false) || prone.TakeOffBlocked(true) || prone.In(playv1.MoveMode_MOVE_MODE_FLY).TakeOffBlocked(false) {
-		t.Error("take off blocked: want the player's prone creature on the ground only")
+	if !prone.TakeOffBlocked(true) || prone.TakeOffBlocked(false) || prone.In(playv1.MoveMode_MOVE_MODE_FLY).TakeOffBlocked(true) {
+		t.Error("take off blocked: want only one that is held, on the ground")
+	}
+}
+
+func TestAStepThatComesDownEntersTheSquareItLandsOn(t *testing.T) {
+	t.Parallel()
+	at := grid.Square{Col: 2, Row: 2}
+	has := func(sq grid.Square) bool { return sq == at }
+	landing := Step{From: &at, Path: PathOf(&at, at, true), Travels: true, Lands: &at}
+	if !landing.Enters(has) || landing.SquaresIn(has) != 1 {
+		t.Errorf("landing: enters %v, squares %d; want true and 1", landing.Enters(has), landing.SquaresIn(has))
+	}
+	landing.Lands = nil
+	if landing.Enters(has) || landing.SquaresIn(has) != 0 {
+		t.Error("a creature that did not move and did not come down entered the area")
 	}
 }

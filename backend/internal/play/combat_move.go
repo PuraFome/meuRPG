@@ -335,8 +335,9 @@ type moveAttempt struct {
 	th *trapHook
 	// from is where the target stood, and what it had walked, before the move.
 	from *moveState
-	// wasAir says the target was in the air before the move; target.Airborne is where the move leaves it.
-	wasAir bool
+	// wasAir says the target was in the air before the move; target.Airborne is where the move leaves it. landing says the
+	// move is a landing (lands).
+	wasAir, landing bool
 	// to is where the move ends; cost is what it spends, length how far it goes
 	// and last the running start it leaves, all in tenths of a foot.
 	to                 grid.Square
@@ -605,18 +606,42 @@ func (s *Service) planMove(ctx context.Context, a *moveAttempt) error {
 		}
 	}
 	if a.v.master {
-		if a.paysItsWay() {
-			a.paid = true
-			return a.planNPCWalk()
-		}
-		return a.planMasterWalk()
+		return a.planForMaster()
 	}
 	if a.readied == nil {
 		if err := s.mustNotWait(ctx, a.c, a.actor); err != nil {
 			return err
 		}
 	}
+	if a.lands() {
+		return a.planLanding()
+	}
 	return s.planPlayerMove(ctx, a)
+}
+
+// planForMaster is the master's move: a landing, an NPC's paid walk or a free move.
+func (a *moveAttempt) planForMaster() error {
+	switch {
+	case a.lands():
+		return a.planLanding()
+	case a.paysItsWay():
+		a.paid = true
+		return a.planNPCWalk()
+	}
+	return a.planMasterWalk()
+}
+
+// planLanding is a landing: no movement, so nothing to plan, nothing paid and no running start left.
+func (a *moveAttempt) planLanding() error {
+	a.landing, a.last = true, 0
+	return nil
+}
+
+// lands says the move is a landing: on foot to the creature's own square, by one in the air that may walk or fly. It is
+// no movement, so nothing a move sets off happens, but an area on the ground is entered (zonesAfterMove).
+func (a *moveAttempt) lands() bool {
+	return a.req.walking() && a.req.mode == playv1.MoveMode_MOVE_MODE_WALK && !a.req.place && a.req.legendary == "" && a.readied == nil &&
+		placed(a.target) && a.to == squareOfCombatant(a.target) && a.wasAir && bodyOf(a.target).MayChoose()
 }
 
 // startMove opens the move's event and the trap hook, and takes the move to be
@@ -649,7 +674,7 @@ func (s *Service) startMove(ctx context.Context, a *moveAttempt) error {
 // tokens for free, as administration (a token put right, a setup step), and is let
 // through. A legendary move is no administration: it is refused too, and spends nothing.
 func (a *moveAttempt) mustGoSomewhere() error {
-	if (a.v.master && a.req.legendary == "") || !a.req.walking() || !placed(a.target) || a.length > 0 {
+	if (a.v.master && a.req.legendary == "") || !a.req.walking() || !placed(a.target) || a.length > 0 || a.lands() {
 		return nil
 	}
 	return connect.NewError(connect.CodeInvalidArgument, errors.New("a move needs another square"))
@@ -950,10 +975,16 @@ func (a *moveAttempt) describeMove() {
 	case playv1.JumpKind_JUMP_KIND_HIGH:
 		made.Jump, made.HeightDFt = jumpHigh, a.req.height
 	}
-	a.logged = (a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || made.Jump == jumpHigh)
+	made.Landed = a.landing
+	a.logged = a.isALine()
 	if a.v.master && a.squareChanged && !a.paid {
 		a.th.landed(a.to) // the master's move is not a walk: only where it ends counts
 	}
+}
+
+// isALine says the move is a line of the combat log: a landing, or a move of the fight that went somewhere.
+func (a *moveAttempt) isALine() bool {
+	return a.landing || ((a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || a.made.Jump == jumpHigh))
 }
 
 // publishMove tells the streams about the move, after the commit.
@@ -1163,7 +1194,7 @@ func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Comb
 	}
 	out.Mode, out.ModeChoice = bodyOf(asked.who).Mode(), body.MayChoose()
 	out.WalkLeftDft, out.FlyLeftDft = leftIn(playv1.MoveMode_MOVE_MODE_WALK), leftIn(playv1.MoveMode_MOVE_MODE_FLY)
-	out.TakeOffBlocked = body.TakeOffBlocked(v.master)
+	out.TakeOffBlocked = body.TakeOffBlocked(v.mustStandUpFirst(who))
 }
 
 // moverToPlan finds the combatant whose moves are asked, which the caller may act for, and

@@ -590,3 +590,15 @@ func TestWithoutAMapAFlierStaysInTheAirAndDoesNotCrawl(t *testing.T) {
 		t.Errorf("used %d, want 150 (5 ft of jump and 10 ft, not doubled)", got)
 	}
 }
+
+// A creature whose fly speed hovers has no way to choose: walking is invalid.
+func TestAHoveringFormHasNoWayToChoose(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	c.execSQL(t, `UPDATE combatants SET hovers = true WHERE id = $1`, c.id(t, "Toren"))
+	_, err := c.move(t, c.caio, "Toren", 7, 7, inMode(modeWalk))
+	wantCode(t, "a hovering creature's walk", err, connect.CodeInvalidArgument)
+	if o := mustModeOptions(t, c, playv1.MoveMode_MOVE_MODE_UNSPECIFIED); o.GetModeChoice() || o.GetMode() != modeFly || o.GetWalkLeftDft() != 0 {
+		t.Errorf("choice %v, mode %v, walk %d; want none, flight and 0", o.GetModeChoice(), o.GetMode(), o.GetWalkLeftDft())
+	}
+}
