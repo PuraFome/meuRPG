@@ -20,6 +20,7 @@ var spells = map[string]bool{ // true: a heal
 // turn plays the current combatant's turn and ends it. It starts from the
 // master's own read: what a player's answer holds hides who is on turn.
 func (f *fight) turn(ctx context.Context, s script.Turn) error {
+	f.reroll = s.Reroll
 	f.read(ctx)
 	actor := f.combatant(f.enc.GetCurrentCombatantId())
 	wait(ctx, s.Think)
@@ -72,6 +73,9 @@ func (f *fight) play(ctx context.Context, actor *playv1.Combatant, s script.Turn
 		return
 	}
 	f.move(ctx, actor, s)
+	if f.fallen(actor) { // to an opportunity attack
+		return
+	}
 	wait(ctx, s.Move)
 	// The options again, from where the actor stands now.
 	res, err := send(ctx, f, "GetTurnOptions", client.GetTurnOptions, options)
@@ -85,6 +89,13 @@ func (f *fight) play(ctx context.Context, actor *playv1.Combatant, s script.Turn
 		return
 	}
 	f.approach(ctx, actor, s)
+}
+
+// fallen says whether the combatant can no longer act, as the master last read
+// it.
+func (f *fight) fallen(actor *playv1.Combatant) bool {
+	c := f.combatant(actor.GetId())
+	return c.GetDefeated() || (c.GetHitPointsMax() > 0 && c.GetHitPointsCurrent() == 0)
 }
 
 // approach is a turn with nobody in reach: a dash towards the closest foe, or a
@@ -176,12 +187,12 @@ func (f *fight) attack(ctx context.Context, actor *playv1.Combatant, res *playv1
 		if !enabled[a.GetAttackKey()] || len(targets) == 0 {
 			continue
 		}
-		_, err := send(ctx, f, "RollAttack", f.clients[f.person(actor)].RollAttack, &playv1.RollAttackRequest{
+		res, err := send(ctx, f, "RollAttack", f.clients[f.person(actor)].RollAttack, &playv1.RollAttackRequest{
 			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), AttackerId: actor.GetId(), AttackKey: a.GetAttackKey(),
 			TargetId: targets[s.Target%len(targets)], IdempotencyKey: uuid.NewString(),
 			Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
 		})
-		if err == nil {
+		if err == nil && f.held(ctx, res.GetHeldRollOffer()) {
 			f.stats.Attacks++
 		}
 		return err == nil
@@ -243,8 +254,8 @@ func (f *fight) cast(ctx context.Context, actor *playv1.Combatant, res *playv1.G
 	q.CampaignId, q.EncounterId, q.CasterId, q.IdempotencyKey = f.t.CampaignID, f.enc.GetId(), actor.GetId(), uuid.NewString()
 	q.Targets = []*playv1.SpellTarget{{CombatantId: c.targets[s.Target%len(c.targets)], Darts: darts(res, q)}}
 	q.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
-	_, err := send(ctx, f, "CastSpell", f.clients[f.person(actor)].CastSpell, q)
-	if err == nil {
+	cast, err := send(ctx, f, "CastSpell", f.clients[f.person(actor)].CastSpell, q)
+	if err == nil && f.held(ctx, cast.GetHeldRollOffer()) {
 		f.stats.Spells++
 	}
 	return err == nil

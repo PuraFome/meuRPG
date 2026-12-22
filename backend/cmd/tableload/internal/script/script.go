@@ -72,8 +72,12 @@ func (s *Script) Next() Turn {
 		Square: s.intn(1 << 20), Choice: s.intn(1 << 20), Target: s.intn(1 << 20),
 		Cast: s.intn(3) > 0, OutOfTurn: s.intn(outOfTurnOdds) == 0,
 		TakeOpportunity: s.intn(opportunityOdds) == 0,
+		Reroll:          s.Coin(),
 	}
 }
+
+// Coin returns yes or no, as likely.
+func (s *Script) Coin() bool { return s.intn(2) == 0 }
 
 // Pause returns how long somebody takes to do one thing, from shortest to
 // longest.

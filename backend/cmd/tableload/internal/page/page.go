@@ -36,6 +36,7 @@ type Page struct {
 	mu      sync.Mutex
 	copy    tabs.Copy
 	logSeq  int64
+	logGen  int             // how many times the log's position was put back to the start
 	fetched map[string]bool // the files in the browser's cache, by URL
 }
 
@@ -64,7 +65,13 @@ func (p *Page) Advance(revision int32, current string) {
 func (p *Page) FullLog() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.restartLog()
+}
+
+// restartLog puts the log's position back to the start; p.mu is held.
+func (p *Page) restartLog() {
 	p.logSeq = 0
+	p.logGen++
 }
 
 // SetMap sets the session's current map, as reading it does.
@@ -287,7 +294,7 @@ func encounter(ctx context.Context, p *Page) bool {
 		return false
 	}
 	if e.GetId() != p.copy.EncounterID {
-		p.logSeq = 0
+		p.restartLog()
 	}
 	p.copy.EncounterID, p.copy.Revision = e.GetId(), e.GetRevision()
 	p.copy.Theatre = e.GetMode() == playv1.EncounterMode_ENCOUNTER_MODE_THEATRE
@@ -307,7 +314,7 @@ func encounter(ctx context.Context, p *Page) bool {
 // combatLog reads the log of an open combat, from where the copy stops.
 func combatLog(ctx context.Context, p *Page, _ string) {
 	p.mu.Lock()
-	id, since, setup := p.copy.EncounterID, p.logSeq, p.copy.Setup
+	id, since, setup, gen := p.copy.EncounterID, p.logSeq, p.copy.Setup, p.logGen
 	p.mu.Unlock()
 	if id == "" || setup {
 		return
@@ -318,7 +325,9 @@ func combatLog(ctx context.Context, p *Page, _ string) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.logSeq = max(p.logSeq, res.GetLastSeq())
+	if gen == p.logGen { // else the whole log is still to be read
+		p.logSeq = max(p.logSeq, res.GetLastSeq())
+	}
 }
 
 // currentMap reads a map (the current one when id is empty) and its picture.

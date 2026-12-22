@@ -2,6 +2,7 @@ package fight
 
 import (
 	"context"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -23,16 +24,27 @@ func (f *fight) read(ctx context.Context) {
 }
 
 // settle answers the windows that wait and rolls and applies the damage that
-// does.
-func (f *fight) settle(ctx context.Context, actor *playv1.Combatant) {
+// does, of each of the attackers.
+func (f *fight) settle(ctx context.Context, attackers ...*playv1.Combatant) {
 	for range settleRounds {
 		f.read(ctx)
 		answered := f.answerWindows(ctx)
-		damaged := actor != nil && f.damage(ctx, actor)
+		damaged := false
+		for _, c := range attackers {
+			damaged = (c != nil && f.damage(ctx, c)) || damaged
+		}
 		if !answered && !damaged {
 			return
 		}
 	}
+}
+
+// settleAll settles everything that waits for any combatant: the questions of
+// held rolls, the offers (declined), the windows and the damage.
+func (f *fight) settleAll(ctx context.Context) {
+	f.answerHeld(ctx)
+	f.opportunities(ctx, false)
+	f.settle(ctx, f.enc.GetCombatants()...)
 }
 
 func (f *fight) answerWindows(ctx context.Context) bool {
@@ -47,10 +59,13 @@ func (f *fight) answerWindows(ctx context.Context) bool {
 			reactor = f.person(c)
 		}
 		if w.GetConcentrationSave() != nil {
-			_, _ = send(ctx, f, "ResolveConcentrationSave", f.clients[reactor].ResolveConcentrationSave, &playv1.ResolveConcentrationSaveRequest{
+			res, err := send(ctx, f, "ResolveConcentrationSave", f.clients[reactor].ResolveConcentrationSave, &playv1.ResolveConcentrationSaveRequest{
 				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), WindowId: w.GetId(), IdempotencyKey: uuid.NewString(),
 				Roll: &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true},
-			}) // counted by send
+			})
+			if err == nil {
+				f.held(ctx, res.GetHeldRollOffer())
+			}
 			continue
 		}
 		_, _ = send(ctx, f, "AnswerReaction", f.clients[reactor].AnswerReaction, &playv1.AnswerReactionRequest{
@@ -74,11 +89,11 @@ func (f *fight) answerWindows(ctx context.Context) bool {
 	return answered
 }
 
-// damage rolls what awaits a roll, as the attacker, and applies what was
-// rolled, as the master. It says whether it did anything.
-func (f *fight) damage(ctx context.Context, actor *playv1.Combatant) bool {
+// damage rolls the damage the attacker's hits left waiting, as its player, and
+// applies it, as the master. It says whether it did anything.
+func (f *fight) damage(ctx context.Context, attacker *playv1.Combatant) bool {
 	res, err := send(ctx, f, "GetTurnOptions", f.master().GetTurnOptions, &playv1.GetTurnOptionsRequest{
-		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: actor.GetId(),
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: attacker.GetId(),
 	})
 	if err != nil {
 		return false
@@ -86,11 +101,6 @@ func (f *fight) damage(ctx context.Context, actor *playv1.Combatant) bool {
 	did := false
 	for _, d := range res.GetPendingDamages() {
 		if d.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
-			// An opportunity attack's damage is its reactor's to roll.
-			attacker := actor
-			if c := f.combatant(d.GetAttackerId()); c != nil {
-				attacker = c
-			}
 			rolled, err := send(ctx, f, "RollDamage", f.clients[f.person(attacker)].RollDamage, &playv1.RollDamageRequest{
 				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), PendingDamageId: d.GetId(), IdempotencyKey: uuid.NewString(),
 				Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
@@ -111,38 +121,58 @@ func (f *fight) damage(ctx context.Context, actor *playv1.Combatant) bool {
 }
 
 // opportunities answers each opportunity offer the last move made: declined,
-// and now and then taken, so the mover's turn can end.
+// and now and then taken. What a taken one leaves is settled at once, before
+// anything else happens: the mover's turn waits for it.
 func (f *fight) opportunities(ctx context.Context, take bool) {
-	f.read(ctx)
-	for _, o := range f.enc.GetOpportunityOffers() {
-		client := f.master()
-		if c := f.combatant(o.GetReactorId()); c != nil {
-			client = f.clients[f.person(c)]
+	answered := map[string]bool{}
+	for {
+		// Read again: one answer may end another offer.
+		f.read(ctx)
+		offers := f.enc.GetOpportunityOffers()
+		i := slices.IndexFunc(offers, func(o *playv1.OpportunityOffer) bool { return !answered[o.GetId()] })
+		if i < 0 {
+			return
 		}
-		if take && len(o.GetAttacks()) > 0 {
-			_, err := send(ctx, f, "RollAttack", client.RollAttack, &playv1.RollAttackRequest{
-				CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), AttackerId: o.GetReactorId(), AttackKey: o.GetAttacks()[0].GetKey(),
-				TargetId: o.GetMoverId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
-				Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
-			})
-			if err == nil {
-				f.stats.Attacks++
-				continue
-			}
-		}
-		_, _ = send(ctx, f, "DeclineOpportunity", client.DeclineOpportunity, &playv1.DeclineOpportunityRequest{
-			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
-		}) // counted by send
+		answered[offers[i].GetId()] = true
+		f.answerOffer(ctx, offers[i], take)
 	}
+}
+
+func (f *fight) answerOffer(ctx context.Context, o *playv1.OpportunityOffer, take bool) {
+	reactor := f.combatant(o.GetReactorId())
+	client := f.master()
+	if reactor != nil {
+		client = f.clients[f.person(reactor)]
+	}
+	if take && len(o.GetAttacks()) > 0 {
+		res, err := send(ctx, f, "RollAttack", client.RollAttack, &playv1.RollAttackRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), AttackerId: o.GetReactorId(), AttackKey: o.GetAttacks()[0].GetKey(),
+			TargetId: o.GetMoverId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
+			Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
+		})
+		if err == nil {
+			if f.held(ctx, res.GetHeldRollOffer()) {
+				f.stats.Attacks++
+			}
+			f.settle(ctx, reactor)
+			return
+		}
+	}
+	_, _ = send(ctx, f, "DeclineOpportunity", client.DeclineOpportunity, &playv1.DeclineOpportunityRequest{
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), OpportunityOfferId: o.GetId(), IdempotencyKey: uuid.NewString(),
+	}) // counted by send
 }
 
 // deathSave rolls the save that is due at the start of a fallen character's
 // turn, which nobody can end before it.
 func (f *fight) deathSave(ctx context.Context, actor *playv1.Combatant) {
-	_, _ = send(ctx, f, "RollDeathSave", f.clients[f.person(actor)].RollDeathSave, &playv1.RollDeathSaveRequest{
+	res, err := send(ctx, f, "RollDeathSave", f.clients[f.person(actor)].RollDeathSave, &playv1.RollDeathSaveRequest{
 		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: actor.GetId(), IdempotencyKey: uuid.NewString(),
 		Roll: &playv1.RollDeathSaveRequest_RollInApp{RollInApp: true},
-	}) // counted by send
+	})
+	if err == nil {
+		f.held(ctx, res.GetHeldRollOffer())
+	}
 	f.read(ctx)
 }
 
@@ -204,7 +234,9 @@ func (f *fight) restoreCharacter(ctx context.Context, c *playv1.Combatant, revis
 }
 
 // endTurn ends the turn as its player would; if refused, the master ends it
-// and drops the damage that waits. When that fails too the fight cannot go on.
+// and drops the damage that waits. If that is refused too, everything that
+// waits is settled and the master tries once more. When that fails the fight
+// cannot go on.
 func (f *fight) endTurn(ctx context.Context, actor *playv1.Combatant) error {
 	f.read(ctx)
 	if c := f.combatant(actor.GetId()); c.GetDeathSaveDue() {
@@ -222,6 +254,11 @@ func (f *fight) endTurn(ctx context.Context, actor *playv1.Combatant) error {
 	if err != nil {
 		q.IdempotencyKey, q.DiscardPendingDamage = uuid.NewString(), true
 		res, err = send(ctx, f, "EndTurn (master)", f.master().EndTurn, q)
+	}
+	if err != nil {
+		f.settleAll(ctx)
+		q.IdempotencyKey = uuid.NewString()
+		res, err = send(ctx, f, "EndTurn (settled)", f.master().EndTurn, q)
 	}
 	if err != nil {
 		return err

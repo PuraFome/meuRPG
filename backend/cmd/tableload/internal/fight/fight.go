@@ -101,14 +101,7 @@ func (f *fight) openTabs(ctx context.Context) (func() tabs.Stats, error) {
 			all, done = append(all, tab), append(done, closed)
 		}
 	}
-	for i, tab := range all {
-		select {
-		case <-tab.Ready():
-		case <-done[i]: // its stream was refused; the report says how
-		case <-ctx.Done():
-		}
-	}
-	return func() tabs.Stats {
+	stop := func() tabs.Stats {
 		cancel()
 		var sum tabs.Stats
 		for i, tab := range all {
@@ -117,7 +110,19 @@ func (f *fight) openTabs(ctx context.Context) (func() tabs.Stats, error) {
 			sum.Hints, sum.Reopened = sum.Hints+s.Hints, sum.Reopened+s.Reopened
 		}
 		return sum
-	}, nil
+	}
+	deadline := time.NewTimer(f.openWait)
+	defer deadline.Stop()
+	for i, tab := range all {
+		select {
+		case <-tab.Ready():
+		case <-done[i]: // its stream was refused; the report says how
+		case <-ctx.Done():
+		case <-deadline.C:
+			return stop, fmt.Errorf("the tabs did not all open in %s", f.openWait)
+		}
+	}
+	return stop, nil
 }
 
 func wait(ctx context.Context, d time.Duration) {
@@ -190,6 +195,7 @@ func (f *fight) start(ctx context.Context) error {
 		return err
 	}
 	f.enc = started.GetEncounter()
+	f.reroll = f.script.Coin()
 	if err := f.initiative(ctx, f.enc.GetCombatants()); err != nil {
 		return err
 	}
@@ -218,13 +224,14 @@ func (f *fight) initiative(ctx context.Context, all []*playv1.Combatant) error {
 		if i > 0 {
 			wait(ctx, f.script.Pause(initiativeMin, initiativeMax))
 		}
-		_, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
+		res, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
 			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
 			Roll: &playv1.SubmitInitiativeRequest_RollInApp{RollInApp: true},
 		})
 		if err != nil {
 			return err
 		}
+		f.held(ctx, res.GetHeldRollOffer()) // or the initiative stays unset
 	}
 	return nil
 }
