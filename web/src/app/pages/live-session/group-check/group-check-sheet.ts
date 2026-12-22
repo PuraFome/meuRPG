@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -19,14 +20,19 @@ import type { Observable } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { AnswerHeldRollResponse } from '../../../../gen/meurpg/play/v1/resources_pb';
-import { type GroupCheckView, RollModeKind } from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import { EncounterBlockedReason } from '../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type CheckOption,
+  type GroupCheckView,
+  RollModeKind,
+} from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { effectivePreference } from '../../../core/campaigns/dice-labels';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { HeldFollow } from '../../../core/held-rolls/held-follow';
 import { HeldRollController } from '../../../core/held-rolls/held-roll-controller';
 import { ResourceClient } from '../../../core/resources/resources-client';
 import { RollAnimator, showOfCheck, showOfDice } from '../../../shared/roll-overlay/roll-animator';
-import { combatErrorMessage } from '../../../core/combat/combat-errors';
+import { combatErrorMessage, encounterBlocked } from '../../../core/combat/combat-errors';
 import {
   type CheckDie,
   ContestClient,
@@ -157,7 +163,14 @@ export class GroupCheckSheet {
     contestSteps(STEPS, this.stage() === 'roll' ? 0 : 1),
   );
   protected readonly open = computed(() => this.check()?.open ?? false);
-  protected readonly option = computed(() => this.check()?.yourOption);
+  /** The player's own option as the check has it now; while a request is out it stays as it was when it was sent. */
+  protected readonly option = linkedSignal<
+    { now: CheckOption | undefined; sent: boolean },
+    CheckOption | undefined
+  >({
+    source: () => ({ now: this.check()?.yourOption, sent: this.busy() }),
+    computation: ({ now, sent }, previous) => (sent && previous ? previous.value : now),
+  });
   protected readonly ability = computed(() => saveAbility(this.check()?.skillKey ?? ''));
   /** The roll written was a failure with no die. */
   protected readonly autoFailed = computed(() => this.roll()?.autoFailed ?? false);
@@ -212,6 +225,7 @@ export class GroupCheckSheet {
     this.busy.set(true);
     this.error.set('');
     const spend = this.fav.spend();
+    const noDie = this.option()?.autoFail ?? false;
     try {
       const made = await this.api.rollGroupCheck(
         this.data.campaignId,
@@ -238,7 +252,13 @@ export class GroupCheckSheet {
         this.sheet.close(true);
         return;
       }
-      this.error.set(this.fav.refused(err) ?? combatErrorMessage(err, 'rolar o teste'));
+      // A save that stopped failing by itself after the sheet drew it takes only the table's kind of roll: the check read
+      // again brings the form, with nothing to say.
+      const stale =
+        noDie && encounterBlocked(err)?.reason === EncounterBlockedReason.WRONG_DICE_MODE;
+      this.error.set(
+        stale ? '' : (this.fav.refused(err) ?? combatErrorMessage(err, 'rolar o teste')),
+      );
       // The check changed under the sheet (the master closed it): read it again.
       void this.data.state.load(this.api, this.data.campaignId);
     } finally {

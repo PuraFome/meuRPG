@@ -49,7 +49,7 @@ export interface AskPerson {
  * the characters ticked), the test (a skill, an ability check or a saving throw), "Teste em grupo" (the group passes if at least half
  * pass; two characters or more), the DC (empty for none) and "Mostrar a CD aos jogadores" (the players read passou or falhou, never
  * the DC). Waiting: who answered ("4 de 5 responderam"), each bonus, total and "Passou" or "Falhou", "Rolar por Ragna" for one who
- * did not, and "Encerrar o teste" (who did not answer counts as failed). The verdict is only the master's until the DC is shown. It
+ * did not, and "Encerrar o teste" (who did not answer counts as failed). The verdict is only the master's until the DC is shown.
  * A member whose save fails by itself reads "Falha automática" with the reason, counts as answered and has no "Rolar por". It
  * reads the check again on each `group_check_changed` (the page bumps `tick`); every write carries its own key. With `collapsible`
  * only a button "Pedir teste em grupo" shows until the master asks (the scene's own button, C3-01).

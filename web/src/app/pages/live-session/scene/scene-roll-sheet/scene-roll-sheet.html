@@ -67,8 +67,8 @@
       <mat-icon aria-hidden="true">info</mat-icon>
       <p role="status">{{ notice }}</p>
     </div>
-  } @else if (action.autoFail) {
-    <app-auto-fail-notice [ability]="ability" [reason]="action.autoFailReasonPt" />
+  } @else if (live().autoFail) {
+    <app-auto-fail-notice [ability]="ability" [reason]="live().autoFailReasonPt" />
     <p class="note">
       <mat-icon aria-hidden="true">visibility</mat-icon>O mestre vê o resultado e diz o que
       acontece.
@@ -135,7 +135,7 @@
         Voltar à cena
       </button>
     </div>
-  } @else if (action.autoFail && !held.offer()) {
+  } @else if (live().autoFail && !held.offer() && !follow.vanish.notice()) {
     <div foot>
       <button matButton="filled" type="button" class="done" [disabled]="busy()" (click)="rollWith({ inApp: true })">
         Continuar

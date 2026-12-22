@@ -92,7 +92,7 @@
   <div foot class="foot">
     @if (stage() === 'result') {
       @if (open()) {
-        <button matButton="outlined" type="button" class="foot__btn" (click)="close()">Fechar a folha</button>
+        <button #done matButton="outlined" type="button" class="foot__btn" (click)="close()">Fechar a folha</button>
       } @else {
         <button #done matButton="filled" type="button" class="foot__btn foot__btn--main" (click)="close()">Fechar</button>
       }

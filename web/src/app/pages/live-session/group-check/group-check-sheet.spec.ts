@@ -1,8 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import {
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   CheckOptionSchema,
   GroupCheckMemberViewSchema,
@@ -282,6 +287,67 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       expect(el.querySelector('app-contest-roll')).toBeNull();
       expect(text()).toContain('Esperando o mestre.');
       expect(button('Fechar a folha')).toBeTruthy();
+    });
+
+    it('turns into the roll form when the check read again says the save no longer fails', () => {
+      const { el, button, fixture, state } = setup(save());
+      state.apply(save({ yourOption: create(CheckOptionSchema, { modifier: 3, known: true }) }));
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="auto-fail"]')).toBeNull();
+      expect(button('Continuar')).toBeUndefined();
+      expect(button('Rolar no app')).toBeTruthy();
+    });
+
+    it('reads the check again, with no error, when "Continuar" gets the wrong-dice-mode answer', async () => {
+      const { el, button, settle } = setup(save(), { diceMode: DiceMode.PHYSICAL });
+      api.group = save({ yourOption: create(CheckOptionSchema, { modifier: 3, known: true }) });
+      api.rollGroupCheck = () =>
+        Promise.reject(
+          new ConnectError('x', Code.FailedPrecondition, undefined, [
+            {
+              desc: EncounterBlockedSchema,
+              value: create(EncounterBlockedSchema, {
+                reason: EncounterBlockedReason.WRONG_DICE_MODE,
+              }),
+            },
+          ]),
+        );
+      button('Continuar')!.click();
+      await settle();
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(el.querySelector('[data-testid="auto-fail"]')).toBeNull();
+      expect(el.querySelector('app-check-roll-form')).not.toBeNull();
+    });
+
+    it('focuses "Fechar a folha" once the failure is written', async () => {
+      const { button, settle } = setup(save());
+      api.group = save({
+        youRoll: false,
+        members: [member({ answered: true, roll: checkRoll({ faces: [], autoFailed: true }) })],
+      });
+      button('Continuar')!.click();
+      await settle();
+      expect(document.activeElement?.textContent).toContain('Fechar a folha');
+    });
+
+    it('says "Falhou" once, with no second line, after the master closes the check and shows the DC', () => {
+      const { el, text } = setup(
+        save({
+          open: false,
+          showDc: true,
+          youRoll: false,
+          members: [
+            member({
+              answered: true,
+              roll: checkRoll({ faces: [], autoFailed: true }),
+              passedKnown: true,
+              passed: false,
+            }),
+          ],
+        }),
+      );
+      expect(el.querySelector('.line b')).toBeNull();
+      expect(text().match(/Falhou/g)).toHaveLength(1);
     });
 
     it('is today’s sheet for a save the server rolls a die for', () => {
