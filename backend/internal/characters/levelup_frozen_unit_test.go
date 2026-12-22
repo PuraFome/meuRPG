@@ -343,6 +343,7 @@ func levelUpOfferEveryField() rules.LevelUpOffer {
 			Group: rules.SwapGroupInvocation, NamePT: "Invocação mística", Picks: named("feature:has", 2), Pool: named("feature:may", 2),
 			Blocked: []rules.LevelUpBlockedOption{{Key: "feature:not", NamePT: "Ainda não", ReasonPT: "Falta o nível"}},
 		},
+		KnownSpellSwap: rules.SwapGroup{Group: rules.SwapGroupKnownSpell, NamePT: "Magia conhecida", Picks: named("spell:has", 1), Pool: named("spell:may", 2)},
 	}
 }
 

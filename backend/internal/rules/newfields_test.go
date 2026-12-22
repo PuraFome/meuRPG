@@ -21,7 +21,7 @@ func fieldNamed(t *testing.T, ptr any, name string) reflect.Value {
 
 func setSwapKnownSpell(t *testing.T, ch *LevelUpChoices, key string) {
 	t.Helper()
-	fieldNamed(t, ch, "SwapKnownSpell").SetString(key)
+	ch.SwapKnownSpell = key
 }
 
 // swapOffer is one swap the offer lists: what may go, what may come and what is out of reach.
@@ -30,23 +30,18 @@ type swapOffer struct {
 	Blocked     []LevelUpBlockedOption
 }
 
-func offeredSwap(t *testing.T, o LevelUpOffer, name string) swapOffer {
-	t.Helper()
-	g := fieldNamed(t, &o, name).Addr().Interface()
-	picks, _ := fieldNamed(t, g, "Picks").Interface().([]NamedKey)
-	pool, _ := fieldNamed(t, g, "Pool").Interface().([]NamedKey)
-	blocked, _ := fieldNamed(t, g, "Blocked").Interface().([]LevelUpBlockedOption)
-	return swapOffer{Picks: picks, Pool: pool, Blocked: blocked}
+func offeredSwap(g SwapGroup) swapOffer {
+	return swapOffer{Picks: g.Picks, Pool: g.Pool, Blocked: g.Blocked}
 }
 
 func invocationSwapOf(t *testing.T, o LevelUpOffer) swapOffer {
 	t.Helper()
-	return swapOffer{Picks: o.InvocationSwap.Picks, Pool: o.InvocationSwap.Pool, Blocked: o.InvocationSwap.Blocked}
+	return offeredSwap(o.InvocationSwap)
 }
 
 func knownSpellSwapOf(t *testing.T, o LevelUpOffer) swapOffer {
 	t.Helper()
-	return offeredSwap(t, o, "KnownSpellSwap")
+	return offeredSwap(o.KnownSpellSwap)
 }
 
 // expandedSpellsOf are the expanded spells of the offer or of one of its subclasses (ptr).

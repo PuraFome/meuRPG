@@ -15,6 +15,9 @@ const (
 	SwapGroupMetamagic  = "metamagic"
 	SwapGroupInvocation = "invocation"
 	SwapGroupPactBoon   = "pact_boon"
+	// SwapGroupKnownSpell is the class's own swap of a known spell (LevelUpOffer.KnownSpellSwap), not one of the
+	// table's rule.
+	SwapGroupKnownSpell = "known_spell"
 )
 
 var swapGroupNames = map[string]string{

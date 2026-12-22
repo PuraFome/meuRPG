@@ -471,7 +471,7 @@ func hideFromPlayer(out *charactersv1.LevelUpOptions, t levelUpTarget) {
 		return (sub.GetArchived() || sub.GetOff()) && !slices.ContainsFunc(t.build.Classes, func(c rules.ClassLevel) bool { return c.Subclass == sub.GetKey() })
 	})
 	// Nor an option to swap to that the master retired or switched off.
-	for _, g := range slices.Concat(out.SwapGroups, []*charactersv1.LevelUpSwapGroup{out.InvocationSwap}) {
+	for _, g := range slices.Concat(out.SwapGroups, []*charactersv1.LevelUpSwapGroup{out.InvocationSwap, out.KnownSpellSwap}) {
 		hideSwapPool(g, t)
 	}
 	// Nor a reference to a hidden class the sheet does not use (a list a table
@@ -1043,7 +1043,7 @@ func levelUpChoicesFromProto(classKey string, c *charactersv1.LevelUpChoices, hp
 		Class: classKey, Subclass: c.GetSubclassKey(),
 		Cantrips: c.GetCantripKeys(), Spells: c.GetKnownSpellKeys(), Prepared: c.GetPreparedSpellKeys(),
 		FeatureChoices: c.GetFeatureChoiceKeys(), SkillProficiencies: c.GetSkillProficiencyKeys(), Expertise: c.GetExpertiseSkillKeys(),
-		LateChoices: c.GetLateChoiceKeys(), FeatureChoiceText: c.GetFeatureChoiceText(), SwapInvocation: c.GetSwapInvocationKey(), Swap: pickSwapFromProto(c.GetSwapPick()),
+		LateChoices: c.GetLateChoiceKeys(), FeatureChoiceText: c.GetFeatureChoiceText(), SwapInvocation: c.GetSwapInvocationKey(), SwapKnownSpell: c.GetSwapKnownSpellKey(), Swap: pickSwapFromProto(c.GetSwapPick()),
 		Feat: c.GetFeatKey(), HitPoints: hp, Instrument: c.GetInstrumentKey(), FeatureSwaps: featureSwapsFromProto(c.GetSwapFeatureOptions()),
 	}
 	for a, v := range abilityMap(c.GetAbilityIncrease()) {
@@ -1129,7 +1129,7 @@ func levelUpOptionsToProto(o rules.LevelUpOffer) *charactersv1.LevelUpOptions {
 		NewFeatures: levelUpNamedKeysToProto(o.NewFeatures), MasterAdds: levelUpNamedKeysToProto(o.MasterAdds), AnyClassSpells: i32(o.AnyClassSpells),
 		LateChoices: choiceGroupsToProto(o.LateChoices), NewChoices: choiceGroupsToProto(o.NewChoices),
 		CanSwapInvocation: o.CanSwapInvocation, SwapGroups: swapGroupsToProto(o.PickSwaps),
-		InvocationSwap: swapToProto(o.InvocationSwap),
+		InvocationSwap: swapToProto(o.InvocationSwap), KnownSpellSwap: swapToProto(o.KnownSpellSwap),
 	}
 	out.SpellsKind = spellsKindOf(o.SpellsKind)
 	out.IsNewClass = o.NewClass

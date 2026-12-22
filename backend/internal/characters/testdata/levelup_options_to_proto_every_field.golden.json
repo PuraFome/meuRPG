@@ -85,6 +85,26 @@
     ]
   },
   "isNewClass": true,
+  "knownSpellSwap": {
+    "group": "known_spell",
+    "namePt": "Magia conhecida",
+    "picks": [
+      {
+        "key": "spell:has:i",
+        "namePt": "Nome spell:hasi"
+      }
+    ],
+    "pool": [
+      {
+        "key": "spell:may:i",
+        "namePt": "Nome spell:mayi"
+      },
+      {
+        "key": "spell:may:ii",
+        "namePt": "Nome spell:mayii"
+      }
+    ]
+  },
   "lateChoices": [
     {
       "level": 1,

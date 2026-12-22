@@ -209,6 +209,9 @@ type LevelUpOffer struct {
 	// InvocationSwap is that swap: the invocations the sheet has, the ones it may take at the new level and the
 	// ones it cannot, with why. Zero where there is nothing to give up.
 	InvocationSwap SwapGroup
+	// KnownSpellSwap is the swap of one known spell, at each level of a class that knows its spells: the spells of the
+	// class the sheet may give up and the ones it may take. Zero where there is no such swap.
+	KnownSpellSwap SwapGroup
 	// PickSwaps are the groups of picks the level may swap one in, at a level with an
 	// Ability Score Improvement. The rules always list them; the server leaves them out
 	// unless the table plays with the swap rule.
@@ -323,6 +326,9 @@ type LevelUpChoices struct {
 	// SwapInvocation is an Eldritch Invocation the warlock gives up for another
 	// from FeatureChoices (one at each level of the class).
 	SwapInvocation string
+	// SwapKnownSpell is a known spell of the class given up for another one in Spells, which then holds the level's new
+	// spells and that one (one at each level of a class that knows its spells).
+	SwapKnownSpell string
 	// Swap is one pick given up for another of the same group, at a level with an
 	// Ability Score Improvement (the table's rule); zero for none.
 	Swap PickSwap
@@ -498,6 +504,7 @@ func levelUpOptionsWith(b Build, idx int, classKey string, c *content, sub *srd5
 
 	o.addSpells(c, dBefore, dBare, sub, gains.cantrips)
 	o.addMagicalSecrets(sub, subFeatures)
+	o.KnownSpellSwap = c.knownSpellSwap(b, bare, idx, dBefore, o)
 
 	// The choices the engine asks: the ones an earlier level left open, and the new
 	// level's that are not feature options.
@@ -1153,6 +1160,9 @@ func addAbilityIncrease(after *Build, increase map[Ability]int) {
 // swapped invocation first), their texts, skills, expertise and the instrument.
 func applyPicks(after *Build, ch LevelUpChoices, c *content) {
 	after.Cantrips = append(after.Cantrips, ch.Cantrips...)
+	if ch.SwapKnownSpell != "" {
+		after.SpellsKnown = slices.DeleteFunc(after.SpellsKnown, func(k string) bool { return k == ch.SwapKnownSpell })
+	}
 	after.SpellsKnown = append(after.SpellsKnown, ch.Spells...)
 	after.SpellsPrepared = append(after.SpellsPrepared, ch.Prepared...)
 	applySwap(after, ch.Swap)
@@ -1229,18 +1239,35 @@ func CheckLevelUpOf(before, after Build, ch LevelUpChoices, c *Content) error {
 	if ch.SwapInvocation != "" && ch.Class != classWarlock {
 		return refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "an option was removed")
 	}
-	if err := checkLevelUp(before, after, sentSwaps{known: true, swaps: ch.FeatureSwaps, invocation: ch.SwapInvocation}, c.c); err != nil {
+	if err := checkLevelUp(before, after, sentSwaps{known: true, swaps: ch.FeatureSwaps, invocation: ch.SwapInvocation, knownSpell: ch.SwapKnownSpell}, c.c); err != nil {
 		return err
 	}
 	return nil
 }
 
-// sentSwaps are the swaps a request sent: those of a table feature's options and the invocation the warlock gives up.
+// sentSwaps are the swaps a request sent: those of a table feature's options, the invocation the warlock gives up and
+// the known spell given up.
 // Without known, the check does not know what was sent and takes any swap the offer allows.
 type sentSwaps struct {
 	known      bool
 	swaps      []PickSwap
 	invocation string
+	knownSpell string
+}
+
+// spellLetGo says which known spell the level lets go, and whether that agrees with the ones the new sheet lost (gone):
+// the one the request sent, which must be one the offer lists and the only one gone. Without known, one lost spell that
+// the offer lists is taken as the swap.
+func (s sentSwaps) spellLetGo(gone []string, offer SwapGroup) (swapped, ok bool) {
+	give := s.knownSpell
+	if !s.known && len(gone) == 1 {
+		give = gone[0]
+	}
+	if give == "" {
+		return false, len(gone) == 0
+	}
+	listed := slices.ContainsFunc(offer.Picks, func(n NamedKey) bool { return n.Key == give })
+	return true, listed && slices.Equal(gone, []string{give})
 }
 
 // groups are the feature groups of the offer that removals may be excused by.
@@ -1298,7 +1325,7 @@ func checkLevelUp(before, after Build, sent sentSwaps, c *content) *LevelUpError
 	offer, _ := levelUpOptionsWith(before, idx, classKey, c, sub)
 	swap, swapped := swapOf(before, after, offer)
 	swaps := levelSwaps{pick: swap, picked: swapped, features: sent.groups(offer.FeatureSwaps), invocation: sent.invocation}
-	offOwnList, lerr := checkSpells(before, after, offer, offer.SpellList, swapped && swap.Group == SwapGroupCantrip, c)
+	offOwnList, lerr := checkSpells(before, after, offer, offer.SpellList, swapped && swap.Group == SwapGroupCantrip, sent, c)
 	if lerr != nil {
 		return lerr
 	}
@@ -1831,8 +1858,8 @@ func checkHitPoints(before, after Build, classIdx, die int, c *content) *LevelUp
 // prepared spells against what the level gives. It also returns the sheet
 // fields of the new known spells that are off the class's list, which the
 // Bard's Magical Secrets allow (up to offer.AnyClassSpells of them).
-func checkSpells(before, after Build, offer LevelUpOffer, list string, swapCantrip bool, c *content) (map[string]bool, *LevelUpError) {
-	newKnown, lerr := checkSpellCounts(before, after, offer, swapCantrip)
+func checkSpells(before, after Build, offer LevelUpOffer, list string, swapCantrip bool, sent sentSwaps, c *content) (map[string]bool, *LevelUpError) {
+	newKnown, lerr := checkSpellCounts(before, after, offer, swapCantrip, sent)
 	if lerr != nil {
 		return nil, lerr
 	}
@@ -1850,8 +1877,9 @@ func checkSpells(before, after Build, offer LevelUpOffer, list string, swapCantr
 }
 
 // checkSpellCounts checks the counts of the new cantrips, known (or spellbook)
-// spells and prepared spells, with none removed, and returns the new known ones.
-func checkSpellCounts(before, after Build, offer LevelUpOffer, swapCantrip bool) ([]string, *LevelUpError) {
+// spells and prepared spells, with none removed but for what a swap lets go, and returns the new known ones (with a
+// known spell swapped, the one taken too).
+func checkSpellCounts(before, after Build, offer LevelUpOffer, swapCantrip bool, sent sentSwaps) ([]string, *LevelUpError) {
 	newCantrips, removed := added(before.Cantrips, after.Cantrips)
 	want := offer.Cantrips
 	if swapCantrip {
@@ -1867,8 +1895,14 @@ func checkSpellCounts(before, after Build, offer LevelUpOffer, swapCantrip bool)
 	if removed || len(newCantrips) != want {
 		return nil, refuse("full.cantrip_keys", LevelUpReasonCantrips, "the level gives %d new cantrips, none removed", offer.Cantrips)
 	}
-	newKnown, removed := added(before.SpellsKnown, after.SpellsKnown)
-	if removed || len(newKnown) != offer.Spells {
+	newKnown, _ := added(before.SpellsKnown, after.SpellsKnown)
+	gone, _ := added(after.SpellsKnown, before.SpellsKnown)
+	swapSpell, agrees := sent.spellLetGo(gone, offer.KnownSpellSwap)
+	wantKnown := offer.Spells
+	if swapSpell {
+		wantKnown++
+	}
+	if !agrees || len(newKnown) != wantKnown {
 		return nil, refuse("full.known_spell_keys", LevelUpReasonSpells, "the level gives %d new spells, none removed", offer.Spells)
 	}
 	newPrepared, removed := added(before.SpellsPrepared, after.SpellsPrepared)

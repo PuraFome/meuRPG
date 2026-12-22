@@ -22,12 +22,6 @@ func protoField(t *testing.T, m proto.Message, name protoreflect.Name) protorefl
 	return fd
 }
 
-func levelUpSwapOf(t *testing.T, o *charactersv1.LevelUpOptions, name protoreflect.Name) *charactersv1.LevelUpSwapGroup {
-	t.Helper()
-	g, _ := o.ProtoReflect().Get(protoField(t, o, name)).Message().Interface().(*charactersv1.LevelUpSwapGroup)
-	return g
-}
-
 func invocationSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv1.LevelUpSwapGroup {
 	t.Helper()
 	return o.GetInvocationSwap()
@@ -35,7 +29,7 @@ func invocationSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv
 
 func knownSpellSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv1.LevelUpSwapGroup {
 	t.Helper()
-	return levelUpSwapOf(t, o, "known_spell_swap")
+	return o.GetKnownSpellSwap()
 }
 
 // blockedKeys are the options of a swap that are out of reach, each with its reason.
@@ -61,5 +55,5 @@ func expandedKeysOf(t *testing.T, m proto.Message) []string {
 
 func setSwapKnownSpell(t *testing.T, ch *charactersv1.LevelUpChoices, key string) {
 	t.Helper()
-	ch.ProtoReflect().Set(protoField(t, ch, "swap_known_spell_key"), protoreflect.ValueOfString(key))
+	ch.SwapKnownSpellKey = key
 }
