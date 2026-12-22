@@ -158,13 +158,21 @@ func TestAJumpThatDragsWithNoRoomIsRefused(t *testing.T) {
 }
 
 // Red: the square behind is held by a creature the player does not see: the
-// generic refusal, and no other square is chosen.
+// preview still says the goblin ends there, the move is refused with the generic
+// reason, and no other square is chosen.
 func TestAJumpThatDragsOntoAHiddenCreatureIsBlocked(t *testing.T) {
 	t.Parallel()
 	c := dragJumpCave(t)
 	c.mustMove(t, c.master, "Goblin 2", 7, 7)
 	c.hide(t, "Goblin 2")
 	c.withRunningStart(t, "Toren")
+	opts, err := c.jumpOptions(t, c.caio, "Toren")
+	if err != nil {
+		t.Fatalf("GetMoveOptions(jump) error = %v", err)
+	}
+	if r := squareAt(opts, 8, 7); r == nil || r.GetDraggedTo() == nil || r.GetDraggedTo().GetCol() != 7 || r.GetDraggedTo().GetRow() != 7 {
+		t.Errorf("(8,7) = %v, want the goblin left on (7,7): the player does not see who is there", r)
+	}
 	wantBlockedBy(t, "a jump dragging onto a hidden creature", longJump(t, c, c.caio, 8, 7), reasonMoveBlocked)
 	wantPair(t, c, [2]int32{6, 7}, [2]int32{6, 8}, 0)
 }
@@ -206,4 +214,18 @@ func TestAHighJumpKeepsTheHoldAndMovesNobody(t *testing.T) {
 	c := dragJumpCave(t)
 	c.mustMove(t, c.caio, "Toren", 6, 7, highJump(30))
 	wantPair(t, c, [2]int32{6, 7}, [2]int32{6, 8}, 30)
+}
+
+// Red: with no dry square free beside the landing, the goblin ends in water.
+func TestAJumpThatDragsUsesWaterAsTheLastResort(t *testing.T) {
+	t.Parallel()
+	c := dragJumpCave(t)
+	c.mustMove(t, c.master, "Escudeiro", 7, 7)
+	walledAt([2]int32{9, 7}, [2]int32{8, 8}, [2]int32{9, 8})(t, c)
+	c.terrain.paintSurface(grid.SurfaceWater, grid.Square{Col: 7, Row: 8})
+	c.withRunningStart(t, "Toren")
+	if err := longJump(t, c, c.caio, 8, 7); err != nil {
+		t.Fatalf("the jump = %v", err)
+	}
+	wantPair(t, c, [2]int32{8, 7}, [2]int32{7, 8}, 200)
 }
