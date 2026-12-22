@@ -617,6 +617,30 @@
     },
     {
       "module": "play",
+      "message": "meurpg.play.v1.MasterRuleWarning",
+      "fields": [
+        {
+          "field": "rules",
+          "enum": "MasterRule",
+          "reasons": [],
+          "unsent": [
+            "SPELL_RANGE",
+            "REACH",
+            "TOTAL_COVER",
+            "ACTION_USED",
+            "BONUS_ACTION_USED",
+            "REACTION_USED",
+            "ATTACKS_USED",
+            "BONUS_ACTION_SPELL_LIMIT",
+            "ACTION_RANGE",
+            "GRAPPLE_SIZE",
+            "TARGET_COUNT"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "play",
       "message": "meurpg.play.v1.ContestBlocked",
       "fields": [
         {

@@ -15,6 +15,7 @@ import "meurpg/characters/v1/characters.proto";
 import "meurpg/play/v1/combat_rolls.proto";
 import "meurpg/play/v1/contest_types.proto";
 import "meurpg/play/v1/lasting_effects.proto";
+import "meurpg/play/v1/rule_warning.proto";
 import "meurpg/rules/v1/rules.proto";
 
 // CombatService runs a combat (an "encounter") inside the campaign's open
@@ -2691,6 +2692,11 @@ message UseCreatureActionRequest {
     SpellDirection direction = 7;
   }
   string idempotency_key = 8;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 9;
 }
 
 // CreatureActionTarget is what an action did to one creature it affected.
@@ -3715,6 +3721,11 @@ message OfferOpportunityRequest {
   // The combatant whose reach it left, who may attack (a UUID): the one the
   // master chose ("Saiu do alcance de: Toren").
   string reactor_id = 5;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 6;
 }
 
 // OfferOpportunityResponse returns the combat with the offer in it
@@ -4412,6 +4423,11 @@ message GetTurnOptionsResponse {
   // player cannot see is never listed (RN-10); the master gets all. No entry can be picked: the action carries
   // DISABLED_REASON_CODE_NO_VALID_TARGET.
   repeated ResourceTargets feature_targets = 103;
+
+  // For each action of the combatant's stat block that picks its targets and whose text gives a distance, who it can pick,
+  // with the distance and `too_far` as in `attack_targets`.
+  // The master's alone: empty for a player.
+  repeated CreatureActionTargets creature_action_targets = 104;
 }
 
 // ManeuverDieOption is a weapon-attack table die the combatant can add to an attack roll.
@@ -4521,6 +4537,14 @@ message AttackTargets {
   // The combatants the caller sees, except the defeated, in turn order. The
   // attacker is left out of a weapon attack's list and listed in a spell
   // attack's (any spell attack): a caster may target itself.
+  repeated TargetInReach targets = 2;
+}
+
+// CreatureActionTargets lists who one action of a stat block can pick.
+message CreatureActionTargets {
+  // The action's key in the stat block, as in UseCreatureActionRequest.action_key.
+  string action_key = 1;
+  // The combatants it can pick, each with its distance from the creature; one beyond the distance is `too_far`.
   repeated TargetInReach targets = 2;
 }
 
@@ -4676,6 +4700,11 @@ message RollAttackRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 106;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 107;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.
@@ -5151,6 +5180,11 @@ message TakeActionRequest {
   // STATE_ALREADY_ON), and so is ending one that is not (STATE_NOT_ON); nothing is spent.
   // Ignored by an action that is not a state's.
   bool end_state = 105;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 106;
 }
 
 // PreserveLifeHeal is the hit points the cleric gives one creature with Preserve Life.
@@ -5470,6 +5504,11 @@ message CastSpellRequest {
   // attack roll, a roll_in_app, a spell with no attack roll. A wrong count of entries or of faces, or a face outside 1 to 20, is
   // `invalid_argument`.
   repeated RayRoll ray_rolls = 38;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 40;
 }
 
 // RayRoll is the physical d20s of one ray of a spell: one face, or two for advantage or disadvantage under the request's roll_mode.
@@ -5976,6 +6015,11 @@ message UseReactionRequest {
   // The slot Escudo is cast with: one of the prompt's.
   SpellSlot slot = 4;
   string idempotency_key = 5;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 6;
 }
 
 // ReactionOutcome is what Escudo did to the hit.
@@ -6618,6 +6662,11 @@ message CombatLogEntry {
   int64 seq = 116;
   // MOUNT_SAVE and RIDER_THROWN: the cause, the outcome and where the rider landed.
   CombatLogMountSave mount_save = 123;
+
+  // The rules the master went past in the call the line tells of (`confirmed_rules`); empty when none.
+  // Read by the master and by the player who owns the combatant that broke the rule, who is not always the actor of the line.
+  // Every other reader gets the line without it.
+  repeated MasterRule rules_passed = 134;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7761,6 +7810,12 @@ message AnswerReactionRequest {
   // target takes). Copied one to one into the request the release builds, which checks it as it does. `invalid_argument` on a
   // pass, on another kind of window, or on a row that is not a spell.
   repeated RayRoll ray_rolls = 21;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  // An answer that releases an attack, a spell or another action passes them to it.
+  repeated MasterRule confirmed_rules = 23;
 }
 
 // MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.

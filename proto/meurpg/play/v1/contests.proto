@@ -16,6 +16,7 @@ package meurpg.play.v1;
 
 import "meurpg/play/v1/combat.proto";
 import "meurpg/play/v1/contest_types.proto";
+import "meurpg/play/v1/rule_warning.proto";
 
 service ContestService {
   // GetContestState is every contest fact of the combat the caller may read: the
@@ -270,6 +271,11 @@ message StartContestRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 13;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 14;
 }
 
 // StartContestResponse returns the combat after it and the contest.
@@ -372,6 +378,11 @@ message HideRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 7;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 8;
 }
 
 // HideResponse returns the combat and the attempt, which waits for the master.
@@ -436,6 +447,11 @@ message HelpRequest {
   // ATTACK: the creature within 5 feet of the helper that the ally's first attack aims
   // at. Not for CHECK.
   string target_id = 8;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 9;
 }
 
 // HelpResponse returns the combat and the help.

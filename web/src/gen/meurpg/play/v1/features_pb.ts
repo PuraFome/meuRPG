@@ -10,13 +10,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Encounter } from "./combat_pb";
 import { file_meurpg_play_v1_combat } from "./combat_pb";
+import type { MasterRule } from "./rule_warning_pb";
+import { file_meurpg_play_v1_rule_warning } from "./rule_warning_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file meurpg/play/v1/features.proto.
  */
 export const file_meurpg_play_v1_features: GenFile = /*@__PURE__*/
-  fileDesc("Ch1tZXVycGcvcGxheS92MS9mZWF0dXJlcy5wcm90bxIObWV1cnBnLnBsYXkudjEivwEKEVVzZUZlYXR1cmVSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJEhQKDGVuY291bnRlcl9pZBgCIAEoCRIUCgxjb21iYXRhbnRfaWQYAyABKAkSEgoKYWN0aW9uX2tleRgEIAEoCRISCgp0YXJnZXRfaWRzGAUgAygJEg4KBmNob2ljZRgGIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYByABKAkSGAoQdXNlX2V4dHJhX2FjdGlvbhgIIAEoCCJjChJVc2VGZWF0dXJlUmVzcG9uc2USLAoJZW5jb3VudGVyGAEgASgLMhkubWV1cnBnLnBsYXkudjEuRW5jb3VudGVyEg4KBmhlYWxlZBgCIAEoBRIPCgd0ZW1wX2hwGAMgASgFMmUKDkZlYXR1cmVTZXJ2aWNlElMKClVzZUZlYXR1cmUSIS5tZXVycGcucGxheS52MS5Vc2VGZWF0dXJlUmVxdWVzdBoiLm1ldXJwZy5wbGF5LnYxLlVzZUZlYXR1cmVSZXNwb25zZUK7AQoSY29tLm1ldXJwZy5wbGF5LnYxQg1GZWF0dXJlc1Byb3RvUAFaPGdpdGh1Yi5jb20vUHVyYUZvbWUvbWV1UlBHL2JhY2tlbmQvZ2VuL21ldXJwZy9wbGF5L3YxO3BsYXl2MaICA01QWKoCDk1ldXJwZy5QbGF5LlYxygIOTWV1cnBnXFBsYXlcVjHiAhpNZXVycGdcUGxheVxWMVxHUEJNZXRhZGF0YeoCEE1ldXJwZzo6UGxheTo6VjFiBnByb3RvMw", [file_meurpg_play_v1_combat]);
+  fileDesc("Ch1tZXVycGcvcGxheS92MS9mZWF0dXJlcy5wcm90bxIObWV1cnBnLnBsYXkudjEi9AEKEVVzZUZlYXR1cmVSZXF1ZXN0EhMKC2NhbXBhaWduX2lkGAEgASgJEhQKDGVuY291bnRlcl9pZBgCIAEoCRIUCgxjb21iYXRhbnRfaWQYAyABKAkSEgoKYWN0aW9uX2tleRgEIAEoCRISCgp0YXJnZXRfaWRzGAUgAygJEg4KBmNob2ljZRgGIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYByABKAkSGAoQdXNlX2V4dHJhX2FjdGlvbhgIIAEoCBIzCg9jb25maXJtZWRfcnVsZXMYCSADKA4yGi5tZXVycGcucGxheS52MS5NYXN0ZXJSdWxlImMKElVzZUZlYXR1cmVSZXNwb25zZRIsCgllbmNvdW50ZXIYASABKAsyGS5tZXVycGcucGxheS52MS5FbmNvdW50ZXISDgoGaGVhbGVkGAIgASgFEg8KB3RlbXBfaHAYAyABKAUyZQoORmVhdHVyZVNlcnZpY2USUwoKVXNlRmVhdHVyZRIhLm1ldXJwZy5wbGF5LnYxLlVzZUZlYXR1cmVSZXF1ZXN0GiIubWV1cnBnLnBsYXkudjEuVXNlRmVhdHVyZVJlc3BvbnNlQrsBChJjb20ubWV1cnBnLnBsYXkudjFCDUZlYXR1cmVzUHJvdG9QAVo8Z2l0aHViLmNvbS9QdXJhRm9tZS9tZXVSUEcvYmFja2VuZC9nZW4vbWV1cnBnL3BsYXkvdjE7cGxheXYxogIDTVBYqgIOTWV1cnBnLlBsYXkuVjHKAg5NZXVycGdcUGxheVxWMeICGk1ldXJwZ1xQbGF5XFYxXEdQQk1ldGFkYXRh6gIQTWV1cnBnOjpQbGF5OjpWMWIGcHJvdG8z", [file_meurpg_play_v1_combat, file_meurpg_play_v1_rule_warning]);
 
 /**
  * @generated from message meurpg.play.v1.UseFeatureRequest
@@ -69,6 +71,15 @@ export type UseFeatureRequest = Message<"meurpg.play.v1.UseFeatureRequest"> & {
    * @generated from field: bool use_extra_action = 8;
    */
   useExtraAction: boolean;
+
+  /**
+   * The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+   * It covers only the rules it names: a call that breaks another is refused with the warning again.
+   * The master's alone: a player's call that carries it is `permission_denied`.
+   *
+   * @generated from field: repeated meurpg.play.v1.MasterRule confirmed_rules = 9;
+   */
+  confirmedRules: MasterRule[];
 };
 
 /**

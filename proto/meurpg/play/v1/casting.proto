@@ -12,6 +12,7 @@ package meurpg.play.v1;
 import "google/protobuf/timestamp.proto";
 import "meurpg/play/v1/combat.proto";
 import "meurpg/play/v1/play.proto";
+import "meurpg/play/v1/rule_warning.proto";
 import "meurpg/rules/v1/rules.proto";
 
 // CastingService casts spells for the characters of a campaign during its open
@@ -533,6 +534,11 @@ message CastSpellOutsideCombatRequest {
   // range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
   // For a spell whose other targets hang off the first (Chain Lightning) only the first target's mark holds. An id that is not in `target_ids` is `invalid_argument`.
   repeated string beyond_reach_ids = 14;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // It covers only the rules it names: a call that breaks another is refused with the warning again.
+  // The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 15;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.
@@ -673,6 +679,11 @@ message OutsideCast {
   bool secret = 26;
   // The creatures a summoning cast made (UUIDs), for the master and the caster's player.
   repeated string creature_ids = 27;
+
+  // The rules the master went past in this cast (`confirmed_rules`); empty when none.
+  // Read by the master and by the player who owns the character that broke the rule.
+  // Every other reader gets the cast without it.
+  repeated MasterRule rules_passed = 28;
 }
 
 // OutsideCastTarget is what a cast did to one target.
