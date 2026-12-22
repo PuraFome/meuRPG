@@ -30,6 +30,7 @@ func TestACorrectionInACombatGoesThroughWithAndWithoutTheFog(t *testing.T) {
 func TestTheMapMemoryIsSavedWhenACorrectionEndsACloud(t *testing.T) {
 	t.Parallel()
 	f := newFogCaveWith(t, obscureCave(t))
+	f.h.vision.SetService(f.msvc) // the harness only counts the refreshes: here the maps service makes them
 	e := f.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: f.ogre.GetId()}, {CharacterId: f.goblins.GetId()}},
 		npcRolls: []int{2, 2},
