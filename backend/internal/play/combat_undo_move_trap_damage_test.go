@@ -441,7 +441,7 @@ func closedWindow(kind string, trigger ...string) undoDelta {
 	var delta undoDelta
 	for _, l := range []string{
 		"closed_reason=trigger_gone", "encounter_id=#", "group_id=#", "hold_id=<nil>", "kind=" + kind, "outcome=<nil>", "pending_damage_id=<nil>", "reactor_id=#",
-		"seq=set", "status=closed", "step=1",
+		"status=closed", "step=1",
 	} {
 		delta = append(delta, "+ db/reaction_windows[#]."+l)
 	}
