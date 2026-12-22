@@ -12,12 +12,7 @@ import (
 // A character marked dead from its page while its combatant fights on is revived by Revivify from outside the combat (RN-03).
 func TestRevivifyOfACharacterMarkedDeadFromItsPageWhileItsCombatantStands(t *testing.T) {
 	t.Parallel()
-	a, e := newMortuary(t)
-	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ilaria"), IdempotencyKey: newKey(),
-	})); err != nil {
-		t.Fatalf("RemoveCombatant() error = %v", err)
-	}
+	a, _ := newMortuaryWithout(t, "Ilaria")
 	if _, err := a.master.characters.MarkCharacterDead(t.Context(), connect.NewRequest(&charactersv1.MarkCharacterDeadRequest{CampaignId: a.campaignID, CharacterId: a.toren.GetId()})); err != nil {
 		t.Fatalf("MarkCharacterDead() error = %v", err)
 	}

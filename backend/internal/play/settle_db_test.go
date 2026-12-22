@@ -53,12 +53,7 @@ func TestTheMapMemoryIsSavedWhenACorrectionEndsACloud(t *testing.T) {
 // correction of a character that is not in the combat answer.
 func TestOnlyAChangeThatSettlesIsRefusedWhileTheCombatKeepsChanging(t *testing.T) {
 	t.Parallel()
-	a, e := newMortuary(t)
-	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
-	})); err != nil {
-		t.Fatalf("RemoveCombatant() error = %v", err)
-	}
+	a, e := newMortuaryWithout(t, "Brisa")
 	correction := func(characterID string) *playv1.AdjustCharacterVitalsRequest {
 		return &playv1.AdjustCharacterVitalsRequest{
 			CampaignId: a.campaignID, CharacterId: characterID, IdempotencyKey: newKey(),
