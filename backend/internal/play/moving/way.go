@@ -39,6 +39,23 @@ func (b Body) Mode() playv1.MoveMode {
 	return playv1.MoveMode_MOVE_MODE_WALK
 }
 
+// Known says the value is a way of a move, or none said.
+func Known(mode playv1.MoveMode) bool {
+	_, ok := playv1.MoveMode_name[int32(mode)]
+	return ok
+}
+
+// FreshMostDFt is the most the creature could move from the start of a turn (nothing spent, no Dash), on any surface and by
+// any way it may choose, in tenths of a foot.
+func (b Body) FreshMostDFt() int {
+	b.UsedDFt, b.Dashed = 0, false
+	most := MostLeftDFt(b.Speeds())
+	if !b.MayChoose() {
+		return most
+	}
+	return max(MostLeftDFt(b.In(playv1.MoveMode_MOVE_MODE_WALK).Speeds()), MostLeftDFt(b.In(playv1.MoveMode_MOVE_MODE_FLY).Speeds()))
+}
+
 // Jumping is the creature in a jump, which starts and ends on the ground and is paid by the walking speed. One that cannot
 // walk, or hovers, stays where it is.
 func (b Body) Jumping() Body {

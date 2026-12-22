@@ -222,6 +222,8 @@ type moveState struct {
 	// changes square, and the undo gives it back (carryRiderBack).
 	RiderID    string `json:"rider_id,omitempty"`
 	RiderCover string `json:"rider_cover,omitempty"`
+	// RiderAir says the rider was in the air, which the carry gives the mount's: the undo gives it back.
+	RiderAir *bool `json:"rider_air,omitempty"`
 }
 
 func moveStateOf(c playdb.Combatant) *moveState {
@@ -290,6 +292,9 @@ func (r moveRequest) validate() error {
 	}
 	if r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED && r.mode == playv1.MoveMode_MOVE_MODE_FLY {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("a jump is not a flight"))
+	}
+	if !moving.Known(r.mode) {
+		return errNoSuchWay()
 	}
 	master := viewerOf(r.m).master
 	// A forced move (a teleport, a token put right) is the master's, and never
@@ -740,11 +745,17 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	}
 	a.opened = st.Opens
 	a.th.marked(st.Marked, st.MarkedAt)
+	if st.Reached == p.origin && a.to != p.origin {
+		a.stayAsItWas()
+	}
 	a.to, a.cost = st.Reached, st.CostDFt
 	a.length = grid.LengthDFt(p.origin, a.to)
 	a.last = moving.RunAfterWalk(a.last, a.length, p.mover.Flier)
 	return nil
 }
+
+// stayAsItWas is a move stopped before its first square: the mover neither takes off nor comes down.
+func (a *moveAttempt) stayAsItWas() { a.target.Airborne = a.wasAir }
 
 // noteLock tells a locked door the player knows of from a creature in the way.
 func (a *moveAttempt) noteLock(plan grid.Terrain, st grid.Stopped) error {
@@ -780,6 +791,7 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 	}
 	if a.terrain.Jump(p.origin, a.to, p.all, p.mover).Blocked { // a creature it does not see holds the landing
 		a.made.StoppedEarly, a.to, a.length = true, p.origin, 0
+		a.stayAsItWas()
 		return nil
 	}
 	a.cost, a.last = mv.CostDFt, 0
@@ -1014,7 +1026,10 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
-	s.publishRideAlong(ctx, campaignID, d, a.moved, squareOfState(a.made.From))
+	// A landing changes no square, so the rider has no move to tell.
+	if !a.landing {
+		s.publishRideAlong(ctx, campaignID, d, a.moved, squareOfState(a.made.From))
+	}
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
 	s.noticeAfterMove(ctx, campaignID, d.enc, a.moved) // a trap near where the mover ended may be noticed (MR-035)
@@ -1124,6 +1139,9 @@ func (s *Service) GetMoveOptions(
 	combID, err := parseCombatID(req.Msg.GetCombatantId(), "combatant")
 	if err != nil {
 		return nil, err
+	}
+	if !moving.Known(req.Msg.GetMode()) {
+		return nil, errNoSuchWay()
 	}
 	_, d, err := s.readEncounter(ctx, m.CampaignID, encID)
 	if err != nil {

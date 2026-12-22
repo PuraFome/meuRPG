@@ -602,3 +602,80 @@ func TestAHoveringFormHasNoWayToChoose(t *testing.T) {
 		t.Errorf("choice %v, mode %v, walk %d; want none, flight and 0", o.GetModeChoice(), o.GetMode(), o.GetWalkLeftDft())
 	}
 }
+
+// A readied move is held to the most of both speeds, whatever way the readier stands in: it may be released on foot or in
+// flight.
+func TestAReadiedMoveHoldsTheMostOfBothSpeeds(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		walk, fly int
+		air       bool
+		release   playv1.MoveMode
+	}{
+		"landed, released flying":   {30, 60, false, modeFly},
+		"in the air, released walk": {60, 30, true, modeWalk},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			e := a.threeAndAGoblin(t)
+			if _, err := a.frozenMove(t, a.master, "Toren", 1, 6, func(r *playv1.MoveCombatantRequest) { r.Forced = true }); err != nil {
+				t.Fatalf("the master puts Toren on the lane: %v", err)
+			}
+			a.execSQL(t, `UPDATE combatants SET speed_ft = $2, speed_fly_ft = $3 WHERE id = $1`, a.id(t, "Toren"), tc.walk, tc.fly)
+			a.setAirborne(t, "Toren", tc.air)
+			a.mustReady(t, a.caio, a.readyMoveRequest(t, e))
+			e = a.mustEndTurn(t, a.master, e)
+			if got := byLabel(t, a.get(t, a.master), "Toren").GetReadied().GetMoveFt(); got != 60 {
+				t.Fatalf("move_ft = %d, want 60", got)
+			}
+			a.mustFire(t, e, "Toren")
+			// 40 ft is past the 30 of the way Toren stands in.
+			_, err := a.frozenMove(t, a.caio, "Toren", 9, 6)
+			wantBlockedBy(t, "a move past the way Toren stands in", err, reasonTooFar)
+			if _, err := a.frozenMove(t, a.caio, "Toren", 9, 6, inMode(tc.release)); err != nil {
+				t.Fatalf("the readied move the other way: %v", err)
+			}
+		})
+	}
+}
+
+// A move that a creature the player does not see stops before its first square changes nothing: no take-off, no coming down.
+func TestAMoveStoppedUnseenBeforeItsFirstSquareKeepsTheWay(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		air  bool
+		col  int32
+		edit func(*playv1.MoveCombatantRequest)
+	}{
+		"a walk out of the air": {true, 8, inMode(modeWalk)},
+		"a take-off":            {false, 8, inMode(modeFly)},
+		"a jump out of the air": {true, 7, jumpTo(longKind)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := modeCave(t, 30, 30)
+			c.setAirborne(t, "Toren", tc.air)
+			c.mustMove(t, c.master, "Ogro", 7, 7)
+			c.hide(t, "Ogro")
+			c.mustMove(t, c.caio, "Toren", tc.col, 7, tc.edit)
+			wantAir(t, c, tc.air)
+			wantUsed(t, c, 0)
+			if got := c.rideRowOf(t, "Toren"); got.Col != 6 {
+				t.Errorf("Toren is on col %d, want 6", got.Col)
+			}
+		})
+	}
+}
+
+// A way that is none of the enum's is an invalid argument, in the move and in its options.
+func TestAnUnknownWayIsInvalid(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 30)
+	const unknown = playv1.MoveMode(7)
+	_, err := c.move(t, c.caio, "Toren", 7, 7, inMode(unknown))
+	wantCode(t, "a move of an unknown way", err, connect.CodeInvalidArgument)
+	_, err = modeOptions(t, c, unknown)
+	wantCode(t, "the options of an unknown way", err, connect.CodeInvalidArgument)
+	wantUsed(t, c, 0)
+}

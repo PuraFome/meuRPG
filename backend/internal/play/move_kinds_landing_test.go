@@ -255,3 +255,75 @@ func TestLandingOnSpikesHurtsForThatSquare(t *testing.T) {
 		t.Errorf("damages = %v, want one, for the square landed on", got)
 	}
 }
+
+// airOf is Combatant.airborne of the label as the master reads it.
+func (c *cave) airOf(t *testing.T, label string) bool {
+	t.Helper()
+	return c.who(t, c.master, label).GetAirborne()
+}
+
+// A rider with a fly speed of its own comes down with its mount, and the undo puts both back in the air.
+func TestARiderThatFliesComesDownWithItsMount(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.sitOn(t, "Toren", "Ogro")
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	c.givenSpeeds(t, "Toren", 30, 60)
+	if _, err := c.move(t, c.master, "Ogro", 7, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the landing of the mount = %v", err)
+	}
+	if c.airOf(t, "Toren") {
+		t.Error("the rider of a landed mount is in the air")
+	}
+	c.undoLast(t)
+	if !c.airOf(t, "Toren") || !c.airOf(t, "Ogro") {
+		t.Error("the undo did not put the rider and the mount back in the air")
+	}
+}
+
+// A creature that dismounts stands as its mount stood: on the ground from a grounded mount. The undo gives back what it was.
+func TestADismountFromAGroundedMountStandsOnTheGround(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.givenSpeeds(t, "Toren", 30, 60)
+	c.sitOn(t, "Toren", "Ogro")
+	if _, err := c.dismountAs(t, c.caio, "Toren", 6, 7); err != nil {
+		t.Fatalf("DismountCombatant() error = %v", err)
+	}
+	if c.airOf(t, "Toren") {
+		t.Error("Toren got off a grounded mount into the air")
+	}
+	c.undoLast(t)
+	if !c.airOf(t, "Toren") {
+		t.Error("the undo did not give back Toren's own airborne")
+	}
+}
+
+// A hidden mount's landing under a rider the players see sends them no move of the rider: nothing of it changed.
+func TestAHiddenMountsLandingSendsNoMoveOfItsRider(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.fight(t)
+	c.steed(t)
+	c.sitOn(t, "Toren", "Ogro")
+	c.givenSpeeds(t, "Ogro", 40, 60)
+	c.hide(t, "Ogro")
+	ws := []*watcher{c.caio.watch(t, c.campaignID), c.ana.watch(t, c.campaignID)}
+	for _, w := range ws {
+		w.ready(t)
+	}
+	if _, err := c.move(t, c.master, "Ogro", 7, 7, inMode(modeWalk)); err != nil {
+		t.Fatalf("the landing of the hidden mount = %v", err)
+	}
+	for i, heard := range c.streamsHeard(t, ws...) {
+		for _, ev := range heard {
+			if m := ev.GetCombatantMoved(); m != nil {
+				t.Errorf("player %d heard a move: %v", i, m)
+			}
+		}
+	}
+}

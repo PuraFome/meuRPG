@@ -168,6 +168,8 @@ func carryRider(ctx context.Context, q *playdb.Queries, mountID string) error {
 type unseat struct {
 	Rider string `json:"rider"`
 	Mount string `json:"mount"`
+	// Air says the rider was in the air, which getting off changes.
+	Air bool `json:"air,omitempty"`
 }
 
 // setRiderLink writes the mount the rider sits on (nil: none) and leaves the rest of the row as it is.
@@ -200,25 +202,38 @@ func seatRiders(ctx context.Context, q *playdb.Queries, cs []playdb.Combatant, u
 		if err := setRiderLink(ctx, q, *rider, &mount.ID); err != nil {
 			return err
 		}
+		if err := q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID, Airborne: u.Air}); err != nil {
+			return fmt.Errorf("put back where the rider was: %w", err)
+		}
 	}
 	return nil
 }
 
-// moveStateIn is moveStateOf for a combatant among cs: a mount keeps its rider's cover mark too.
+// moveStateIn is moveStateOf for a combatant among cs: a mount keeps its rider's cover mark and whether it was in the air too.
 func moveStateIn(cs []playdb.Combatant, c playdb.Combatant) *moveState {
 	st := moveStateOf(c)
 	if rider := riderOf(cs, c.ID); rider != nil {
-		st.RiderID, st.RiderCover = rider.ID, rider.CoverMark
+		air := rider.Airborne
+		st.RiderID, st.RiderCover, st.RiderAir = rider.ID, rider.CoverMark, &air
 	}
 	return st
 }
 
-// carryRiderBack is carryRider for an undo: the rider goes back with its mount and gets its cover mark back, which the carry cleared.
+// carryRiderBack is carryRider for an undo: the rider goes back with its mount and gets back what the carry changed, its cover
+// mark and whether it was in the air.
 func carryRiderBack(ctx context.Context, q *playdb.Queries, mountID string, from *moveState) error {
 	if err := carryRider(ctx, q, mountID); err != nil {
 		return err
 	}
-	if from == nil || from.RiderID == "" || from.RiderCover == "" || from.RiderCover == "none" {
+	if from == nil || from.RiderID == "" {
+		return nil
+	}
+	if from.RiderAir != nil {
+		if err := q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: from.RiderID, Airborne: *from.RiderAir}); err != nil {
+			return fmt.Errorf("put back where the rider was: %w", err)
+		}
+	}
+	if from.RiderCover == "" || from.RiderCover == "none" {
 		return nil
 	}
 	if err := q.SetCombatantCoverMark(ctx, playdb.SetCombatantCoverMarkParams{ID: from.RiderID, CoverMark: from.RiderCover}); err != nil {
@@ -300,6 +315,11 @@ func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error
 		MovementUsedFt: ev.From.UsedDFt / undoDFtPerFt, MovementUsedDft: ev.From.UsedDFt, MountMoveUsed: ev.MoveUsed, CoverMark: coverOrNone(ev.From.Cover),
 	}); err != nil {
 		return fmt.Errorf("put back the ride: %w", err)
+	}
+	if ev.From.Airborne != nil { // getting on or off set it from the mount's
+		if err := putAirBack(ctx, u.c, map[string]bool{who.ID: *ev.From.Airborne}); err != nil {
+			return err
+		}
 	}
 	return u.joinBack(ctx, ev.Join)
 }

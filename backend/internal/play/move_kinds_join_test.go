@@ -273,3 +273,33 @@ func TestAChangeOfTheWalkingSpeedDoesNotLiftALandedCreature(t *testing.T) {
 		wantAir(t, c, false)
 	}
 }
+
+// A trap's damage that fells the beast ends the form: its undo gives the landed owl back on the ground.
+func TestTheUndoOfATrapThatEndedAFormKeepsItLanded(t *testing.T) {
+	t.Parallel()
+	s, e := owlDruid(t)
+	landDruid(t, s.armed, e)
+	r := newTrapRigOn(t, &cave{armed: s.armed})
+	statue := r.trap(t, "Estátua de Ensaio", 15, 12, pit("1d6"))
+	r.h.roller.queue(4)
+	if _, err := r.fireByHand(t, statue, r.id(t, "Sálvia")); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	waiting := r.trapDamages(t)
+	if len(waiting) != 1 {
+		t.Fatalf("trap damages = %v, want one", waiting)
+	}
+	if _, err := r.master.play.ApplyTrapDamage(t.Context(), connect.NewRequest(&playv1.ApplyTrapDamageRequest{
+		CampaignId: r.campaignID, TrapDamageId: waiting[0].GetId(), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("ApplyTrapDamage() error = %v", err)
+	}
+	if s.vitals(t, s.bri).GetWildShape() != nil {
+		t.Fatal("premise: the trap ended no form")
+	}
+	s.undoLast(t, s.get(t, s.master))
+	if s.vitals(t, s.bri).GetWildShape() == nil {
+		t.Fatal("premise: the undo brought no form back")
+	}
+	wantDruidAir(t, s, "the trap's damage undone", false)
+}
