@@ -114,3 +114,32 @@ func TestServesDiscovery(t *testing.T) {
 		t.Errorf("authorization_endpoint = %v", doc["authorization_endpoint"])
 	}
 }
+
+// TestExtraUsers covers -extra-users, which the load test's table needs.
+func TestExtraUsers(t *testing.T) {
+	t.Parallel()
+
+	none, err := parseSettings(nil, env(nil))
+	if err != nil || len(users(none)) != 4 {
+		t.Fatalf("by default: users = %d, error = %v", len(users(none)), err)
+	}
+
+	two, err := parseSettings([]string{"-extra-users", "2"}, env(map[string]string{"DEVIDP_EXTRA_USERS": "9"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := users(two)
+	if len(got) != 6 {
+		t.Fatalf("users = %d, want 6", len(got))
+	}
+	last := got[5]
+	if last.Name != "Mesa 2" || last.Email != "mesa-2@example.com" || last.Subject != "devidp-mesa-2" || last.EmailVerified != true {
+		t.Errorf("last user = %+v", last)
+	}
+
+	for _, bad := range []string{"-1", "51", "many"} {
+		if _, err := parseSettings(nil, env(map[string]string{"DEVIDP_EXTRA_USERS": bad})); err == nil {
+			t.Errorf("DEVIDP_EXTRA_USERS=%s was accepted", bad)
+		}
+	}
+}

@@ -19,6 +19,10 @@
 #   API_PORT=8180 IDP_PORT=9190 DB_NAME=meurpg_2 deploy/local/native.sh up
 # and its tests run with E2E_BASE_URL=http://localhost:8180
 # E2E_IDP_ORIGIN=http://idp.localhost:9190.
+#
+# RATE_LIMIT_MULTIPLIER (10), MAX_CAMPAIGNS_PER_USER (off), LOG_LEVEL (debug)
+# and DEVIDP_EXTRA_USERS (0) can be set from outside; the API also inherits
+# GOMEMLIMIT and GOMAXPROCS when they are set.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -141,6 +145,7 @@ up() {
   # stops exactly them.
   DEVIDP_ISSUER=$ISSUER DEVIDP_LISTEN=127.0.0.1:$IDP_PORT DEVIDP_CLIENT_ID=$CLIENT_ID \
     DEVIDP_CLIENT_SECRET=$CLIENT_SECRET DEVIDP_REDIRECT_URIS=$REDIRECT_URL \
+    DEVIDP_EXTRA_USERS=${DEVIDP_EXTRA_USERS:-0} \
     nohup "$BIN_DIR/devidp" >"$RUN_DIR/devidp.log" 2>&1 &
   echo $! >"$RUN_DIR/devidp.pid"
   wait_for "http://localhost:$IDP_PORT/.well-known/openid-configuration" devidp 30
@@ -148,7 +153,7 @@ up() {
   DATABASE_URL=$DATABASE_URL PORT=$API_PORT LISTEN_HOST=127.0.0.1 MAX_CAMPAIGNS_PER_USER=${MAX_CAMPAIGNS_PER_USER:-off} IMAGE_DAILY_LIMIT=${IMAGE_DAILY_LIMIT:-10000} LOG_LEVEL=${LOG_LEVEL:-debug} \
     OIDC_ISSUER=$ISSUER OIDC_CLIENT_ID=$CLIENT_ID OIDC_CLIENT_SECRET=$CLIENT_SECRET \
     OIDC_REDIRECT_URL=$REDIRECT_URL OIDC_MAX_AGE=1h \
-    BLOB_DIR=$BLOB_DIR WEB_DIR=$WEB_DIR IMAGE_GENERATOR=fake TTS_GENERATOR=fake RATE_LIMIT_MULTIPLIER=10 \
+    BLOB_DIR=$BLOB_DIR WEB_DIR=$WEB_DIR IMAGE_GENERATOR=fake TTS_GENERATOR=fake RATE_LIMIT_MULTIPLIER=${RATE_LIMIT_MULTIPLIER:-10} \
     nohup "$BIN_DIR/api" >"$RUN_DIR/api.log" 2>&1 &
   echo $! >"$RUN_DIR/api.pid"
   wait_for "http://localhost:$API_PORT/readyz" api 60
