@@ -25,7 +25,7 @@ func wantNoOfferedQuestion(t *testing.T, e *playv1.Encounter) {
 func TestARefusedAnswerThatClosesAQuestionMovesTheCombatsRevision(t *testing.T) {
 	t.Parallel()
 	table := newRiderStrikeTable(t, "")
-	loss, q := riderLosses[0], riderQuestions[0]
+	loss, q := riderLosses[1], riderQuestions[0] // off the mount: the question waits for the answer
 	_, holdID := table.askOnTheRider(t, q)
 	loss.lose(t, table)
 	table.h.afterThePlayersChance()
@@ -43,6 +43,20 @@ func TestARefusedAnswerThatClosesAQuestionMovesTheCombatsRevision(t *testing.T) 
 	if again := table.get(t, table.master).GetRevision(); again != after {
 		t.Errorf("revision = %d after the second send, want %d", again, after)
 	}
+}
+
+// A loss that ends the question by itself is a change of the combat: the revision moves with it.
+func TestALossThatEndsAQuestionMovesTheCombatsRevision(t *testing.T) {
+	t.Parallel()
+	table := newRiderStrikeTable(t, "")
+	party, holdID := table.askOnTheRider(t, riderQuestions[0])
+	before := table.get(t, table.master).GetRevision()
+	riderLosses[0].lose(t, table)
+	if after := table.get(t, table.master).GetRevision(); after <= before {
+		t.Errorf("revision = %d after the loss, was %d; want it higher", after, before)
+	}
+	wantQuestionOver(t, party, holdID, true)
+	wantNoOfferedQuestion(t, table.get(t, table.caio))
 }
 
 // The mover's offers go with it when it is removed, and so does the question of the attack on one of them.

@@ -56,11 +56,14 @@ type riderLoss struct {
 	name  string
 	lose  func(t *testing.T, table *offerStrikeTable)
 	check func(t *testing.T, call string, err error)
+	// ends says the loss itself ends the question, as the combat has no rider to strike: the answer finds none.
+	ends bool
 }
 
 var riderLosses = []riderLoss{
 	{
 		name: "the rider is defeated",
+		ends: true,
 		lose: func(t *testing.T, table *offerStrikeTable) {
 			t.Helper()
 			if _, err := table.adjustHP(t, table.e, rider, damageHP(100)); err != nil {
@@ -69,7 +72,7 @@ var riderLosses = []riderLoss{
 		},
 		check: func(t *testing.T, call string, err error) {
 			t.Helper()
-			wantBlockedBy(t, call, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED)
+			wantCode(t, call, err, connect.CodeNotFound)
 		},
 	},
 	{
@@ -85,6 +88,7 @@ var riderLosses = []riderLoss{
 	},
 	{
 		name: "the rider left the combat",
+		ends: true,
 		lose: func(t *testing.T, table *offerStrikeTable) {
 			t.Helper()
 			if _, err := table.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
@@ -148,9 +152,13 @@ func (table *offerStrikeTable) spendOnTheOffer(t *testing.T, party *favorParty, 
 }
 
 // wantRiderQuestionDropped answers as the master, alone, and checks the refusal, that the question is gone with the Inspiration back
-// once, and that sending the answer again changes nothing.
+// once, and that sending the answer again changes nothing. A loss that ends the question by itself has done so before the answer.
 func (table *offerStrikeTable) wantRiderQuestionDropped(t *testing.T, loss riderLoss, q riderQuestion, party *favorParty, holdID string) {
 	t.Helper()
+	if loss.ends {
+		wantQuestionOver(t, party, holdID, true)
+		nobodyHasQuestions(t, table.armed)
+	}
 	table.h.afterThePlayersChance()
 	key := newKey()
 	_, err := table.answerHeldRollKey(t, table.master, holdID, key, q.answer)

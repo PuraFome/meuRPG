@@ -54,7 +54,7 @@ func waitScene() Scene {
 			{ID: "w", Kind: "effect_save", Reactor: "r"},
 			{ID: "m", Kind: "mount_save", Reactor: "r"},
 			{ID: "ready", Kind: "readied", Reactor: "o", Key: "bolt"},
-			{ID: "duel", Kind: "contest", Contest: "c"},
+			{ID: "duel", Kind: "contest", Contest: "c", Reactor: "o"},
 		},
 		Fighters: map[string]Fighter{"r": {InTurn: true}, "o": {}, "t": {}, "d": {Defeated: true}},
 	}
@@ -69,6 +69,9 @@ type waitCase struct {
 
 // with changes one fighter of the scene.
 func with(id string, f Fighter) func(*Scene) { return func(s *Scene) { s.Fighters[id] = f } }
+
+// windows replaces the open windows.
+func windows(w ...Window) func(*Scene) { return func(s *Scene) { s.Windows = w } }
 
 func status(v string) func(*Scene) { return func(s *Scene) { s.Status = v } }
 
@@ -159,6 +162,11 @@ func TestASpellAttackQuestionWaitsWhileTheSpellCanBeCast(t *testing.T) {
 func TestAQuestionOfAWindowWaitsWhileItsWindowIsOpen(t *testing.T) {
 	t.Parallel()
 	noWindow := func(s *Scene) { s.Windows = nil }
+	handed := func(s *Scene) {
+		for i := range s.Windows {
+			s.Windows[i].MasterOnly = true
+		}
+	}
 	checkWaits(t, []waitCase{
 		{"a concentration save", "concentration_save", "r", &playv1.ResolveConcentrationSaveRequest{WindowId: "W"}, nil, true},
 		{"its concentration save window closed", "concentration_save", "r", &playv1.ResolveConcentrationSaveRequest{WindowId: "w"}, noWindow, false},
@@ -169,6 +177,10 @@ func TestAQuestionOfAWindowWaitsWhileItsWindowIsOpen(t *testing.T) {
 		{"a rider's mount save", "mount_save", "r", &playv1.RollMountSaveRequest{RiderId: "R"}, nil, true},
 		{"another rider's", "mount_save", "o", &playv1.RollMountSaveRequest{RiderId: "o"}, nil, false},
 		{"a request of no window", "effect_save", "r", &playv1.RollEffectSaveRequest{}, noWindow, true},
+		{"a concentration save left to the master", "concentration_save", "r", &playv1.ResolveConcentrationSaveRequest{WindowId: "w"}, handed, false},
+		{"an effect's save left to the master", "effect_save", "r", &playv1.RollEffectSaveRequest{WindowId: "w"}, handed, false},
+		{"a mount save left to the master", "mount_save", "r", &playv1.RollMountSaveRequest{RiderId: "r"}, handed, false},
+		{"a window of another reactor", "effect_save", "o", &playv1.RollEffectSaveRequest{WindowId: "w"}, nil, false},
 	})
 }
 
@@ -178,9 +190,16 @@ func TestTheOtherQuestionsWaitForWhatTheirRollIsFor(t *testing.T) {
 	start := kept(t, &playv1.StartContestRequest{TargetId: "t"})
 	noWindow := func(s *Scene) { s.Windows = nil }
 	save := &playv1.RollDeathSaveRequest{CombatantId: "r"}
+	escape := kept(t, &playv1.StartContestRequest{Purpose: playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE})
+	search := &playv1.SearchForTrapsRequest{}
 	checkWaits(t, []waitCase{
 		{"the defender's answer", "contest_check", "o", answer, nil, true},
 		{"the defender's contest is over", "contest_check", "o", answer, noWindow, false},
+		{"another contest's window is open", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "other", Reactor: "o"}), false},
+		{"the defender's roll was left to the master", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "c"}), false},
+		{"the contest waits for another one", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "c", Reactor: "r"}), false},
+		{"an escape of a grappled creature", "contest_check", "r", escape, with("r", Fighter{InTurn: true, Grappled: true}), true},
+		{"the grapple it escapes is over", "contest_check", "r", escape, nil, false},
 		{"the initiator's contest", "contest_check", "r", start, noWindow, true},
 		{"the initiator's target fell", "contest_check", "r", start, with("t", Fighter{Defeated: true}), false},
 		{"the initiator is down", "contest_check", "r", start, with("r", Fighter{Down: true}), false},
@@ -191,5 +210,22 @@ func TestTheOtherQuestionsWaitForWhatTheirRollIsFor(t *testing.T) {
 		{"a scene check in the set-up", "scene_check", "", &playv1.RollSceneCheckRequest{}, status("setup"), true},
 		{"a group check", "group_check", "", &playv1.RollGroupCheckRequest{}, nil, true},
 		{"a Hide", "hide_check", "r", &playv1.RollAttackRequest{}, noWindow, true},
+		{"a trap search of a turn", "trap_search", "r", search, noWindow, true},
+		{"a trap search out of the combat", "trap_search", "", search, nil, true},
+		{"a Hide of one that is down", "hide_check", "r", search, with("r", Fighter{InTurn: true, Down: true}), false},
+		{"a trap search of one that cannot act", "trap_search", "r", search, with("r", Fighter{InTurn: true, CannotAct: true}), false},
+		{"a Hide off the turn", "hide_check", "o", search, nil, false},
+		{"a scene check of one that cannot act", "scene_check", "r", &playv1.RollSceneCheckRequest{}, with("r", Fighter{CannotAct: true}), true},
+		{"a hint try of one that is down", "hint_try", "r", &playv1.TryPuzzleHintRequest{}, with("r", Fighter{Down: true}), true},
 	})
+}
+
+// A request that does not read names nothing, so its question stays.
+func TestAQuestionWithAnUnreadableRequestStays(t *testing.T) {
+	t.Parallel()
+	for _, k := range []string{"weapon_attack", "spell_attack", "concentration_save", "effect_save", "counterspell_check", "mount_save", "contest_check"} {
+		if waits, decided := Waits(k, []byte{0xff}, "r", waitScene()); !waits || !decided {
+			t.Errorf("kind %q: Waits() = %v, %v; want the question kept", k, waits, decided)
+		}
+	}
 }
