@@ -191,15 +191,13 @@ func mustNotPassHeldOffers(ctx context.Context, c *combatTx, moverID string) err
 	if err != nil {
 		return fmt.Errorf("list the opportunity offers: %w", err)
 	}
+	var offers []string
 	for _, o := range pending {
-		if o.MoverID != moverID {
-			continue
-		}
-		if err := mustOfferNotBeHeld(ctx, c.q, c.enc.ID, o.ID, ""); err != nil {
-			return err
+		if o.MoverID == moverID {
+			offers = append(offers, o.ID)
 		}
 	}
-	return nil
+	return mustOfferNotBeHeld(ctx, c.q, c.enc.ID, "", offers...)
 }
 
 // mustHaveRolledDeathSave refuses a player whose character is down and has not rolled its death

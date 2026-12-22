@@ -64,9 +64,6 @@ type provoker struct {
 // meleeReachOf is how far a sheet's melee attacks reach (reach.Melee).
 func meleeReachOf(sheet link.Sheet) int { return reach.Melee(sheet.Attacks) }
 
-// meleeAttack says an attack can be an opportunity attack (reach.Opportunity).
-func meleeAttack(a link.Attack) bool { return reach.Opportunity(a) }
-
 // provokedBy filters the candidates down to the ones whose reach the straight
 // move from one square to another leaves.
 func provokedBy(cands []candidate, from, to grid.Square) []provoker {

@@ -69,3 +69,14 @@ func TestSourceOfTheTargetCreatureTypeIsTheMastersAlone(t *testing.T) {
 		t.Errorf("the sentence of an advantage for an undead = %q", got)
 	}
 }
+
+func TestOfCheckIsTheModeOfTheRoll(t *testing.T) {
+	t.Parallel()
+	for check, want := range map[combat.CheckMode]combat.RollMode{
+		combat.CheckNormal: combat.ModeNormal, combat.CheckAdvantage: combat.ModeAdvantage, combat.CheckDisadvantage: combat.ModeDisadvantage,
+	} {
+		if got := OfCheck(check); got != want {
+			t.Errorf("OfCheck(%v) = %v, want %v", check, got, want)
+		}
+	}
+}

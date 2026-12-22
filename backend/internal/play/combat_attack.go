@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -63,6 +64,7 @@ func readAttackCall(req *playv1.RollAttackRequest) (attackCall, error) {
 		if call.offerID, err = parseOfferID(raw); err != nil {
 			return call, err
 		}
+		req.OpportunityOfferId = call.offerID // the held request keeps the one spelling the offer is compared by
 	}
 	call.catchID = req.GetCatchWindowId()
 	call.asReaction = req.GetAsReaction() || call.offerID != "" || call.catchID != ""
@@ -252,19 +254,17 @@ func (f *attackFlow) run(ctx context.Context) (any, error) {
 // prepare is the part of the attack that checks and reads: who and what, the turn, the attack, the economy
 // and the cover. Nothing is written.
 func (f *attackFlow) prepare(ctx context.Context) error {
-	for _, phase := range []func(context.Context) error{f.findAttacker, f.findTarget, f.checkOffer, f.checkTiming, f.pickAttack, f.checkLegendary, f.checkLimit} {
+	for _, phase := range []func(context.Context) error{f.findAttacker, f.findTarget, f.checkOffer, f.checkTiming} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
 	}
-	if err := f.checkAttack(); err != nil {
-		return err
-	}
-	if err := f.checkManeuver(ctx); err != nil {
-		return err
-	}
-	if err := f.checkPowerAttack(ctx); err != nil {
-		return err
+	// What the request chose of the attacker's sheet: on an offer, one that does not pass would leave the offer waiting for an
+	// answer nobody can give.
+	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
+		if err := phase(ctx); err != nil {
+			return f.onOffer(err)
+		}
 	}
 	if err := f.checkEconomy(ctx); err != nil {
 		return err
@@ -273,6 +273,15 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 		return err
 	}
 	return f.checkAmmunition(ctx)
+}
+
+// onOffer marks a refusal of an attack on an opportunity offer as one no later try can pass, so that the question of the held
+// attack ends with it (heldmsg.Final). A common attack keeps its refusal and its question: the end of the turn closes it.
+func (f *attackFlow) onOffer(err error) error {
+	if f.call.offerID == "" || !clientError(err) {
+		return err
+	}
+	return heldmsg.Final(err)
 }
 
 // writeAttack is what the settled d20 does: the event, the economy, the damage it opens and the offer it answers.
@@ -317,6 +326,9 @@ func (f *attackFlow) findTarget(ctx context.Context) error {
 		}
 	}
 	if err != nil {
+		if !slices.ContainsFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.call.targetID }) {
+			err = f.onOffer(err) // left the combat, not only out of sight
+		}
 		return err
 	}
 	f.target = target
@@ -350,7 +362,7 @@ func (f *attackFlow) checkOffer(ctx context.Context) error {
 	}
 	f.offer = offer
 	if offer.ReactorID != f.attacker.ID || !offerTargets(f.cs, offer, f.target.ID) {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("an opportunity attack is made by the offer's reactor on its mover or the mover's rider"))
+		return f.onOffer(connect.NewError(connect.CodeInvalidArgument, errors.New("an opportunity attack is made by the offer's reactor on its mover or the mover's rider")))
 	}
 	if f.attacker.ReactionUsed {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")
@@ -360,7 +372,7 @@ func (f *attackFlow) checkOffer(ctx context.Context) error {
 	if _, answering := heldReplyOf(ctx); answering {
 		return nil
 	}
-	return mustOfferNotBeHeld(ctx, f.c.q, f.c.enc.ID, offer.ID, f.req.GetIdempotencyKey())
+	return mustOfferNotBeHeld(ctx, f.c.q, f.c.enc.ID, f.req.GetIdempotencyKey(), offer.ID)
 }
 
 // checkTiming checks it is the moment of the attack (the action's turn, or a reaction's), that the target
@@ -378,7 +390,7 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 		return err
 	}
 	if f.target.Defeated {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED, "the target is defeated")
+		return f.onOffer(errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED, "the target is defeated"))
 	}
 	if !f.v.master {
 		if err := f.s.mustRollThisWay(ctx, f.c.tx, f.m, f.call.in); err != nil {
@@ -432,7 +444,7 @@ func (f *attackFlow) catchMissile(ctx context.Context) error {
 
 // checkAttack checks the attack is a roll to hit: not a saving throw (CastSpell), and a melee weapon for an
 // opportunity attack, thrown or not (a dagger counts), not a bow or a spell.
-func (f *attackFlow) checkAttack() error {
+func (f *attackFlow) checkAttack(context.Context) error {
 	if f.attack.Save {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("this attack asks for a saving throw, not an attack roll: use CastSpell"))
 	}

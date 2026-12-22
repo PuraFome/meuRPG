@@ -108,3 +108,15 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 	combat.SourceSunlightSave:       playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SUNLIGHT_SAVE,
 	combat.SourceTargetCreatureType: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE,
 }
+
+// OfCheck is the mode of a roll for the mode of an ability check.
+func OfCheck(m combat.CheckMode) combat.RollMode {
+	switch m {
+	case combat.CheckAdvantage:
+		return combat.ModeAdvantage
+	case combat.CheckDisadvantage:
+		return combat.ModeDisadvantage
+	case combat.CheckNormal:
+	}
+	return combat.ModeNormal
+}

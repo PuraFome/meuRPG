@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -77,11 +78,12 @@ func cutOf(c *combatTx) int {
 // gateCheck puts the check's d20 through the held-roll gate. A player's own check, or the master's for a player's
 // character, may wait; any other rolls at once and the gate gives nothing back (finishCheck rolls it). The die Cutting
 // Words took off is part of the modifier the roll is kept with, so an answer settles it with the die already off.
-// A replayed check is rolled with as many of the typed dice as its mode takes by then, and the run that answers a question of it
-// settles on the dice the hold kept, whatever the request says; the result carries the dice to finishCheck.
+// A replayed check is rolled with as many of the typed dice as its mode takes by then, a die that is missing being rolled in the
+// app and one too many left out. The run that answers a question of it settles on the dice the hold kept, whatever the request
+// says; the result carries the dice to finishCheck.
 func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h checkHold) (gateResult, error) {
 	if c.replay != nil && !h.in.inApp {
-		in, err := s.diceForMode(rollInput{typedFaces: h.in.faces}, rollModeOfCheck(p.mode))
+		in, err := s.diceForMode(rollInput{typedFaces: h.in.faces}, advantage.OfCheck(p.mode))
 		if err != nil {
 			return gateResult{}, err
 		}
@@ -104,7 +106,7 @@ func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h
 	}
 	gate, err := s.heldGate(ctx, s.inspirationGate(c), rollSpec{
 		Kind: h.kind, Key: h.key, Request: h.req, Window: c.replay != nil, Roller: attackRoller(h.m, h.who, c.enc.Round),
-		In: rollInput{inApp: h.in.inApp, typedFaces: h.in.faces}, Modifier: p.n.Bonus - cutOf(c), Mode: rollModeOfCheck(p.mode), Floor: p.floor,
+		In: rollInput{inApp: h.in.inApp, typedFaces: h.in.faces}, Modifier: p.n.Bonus - cutOf(c), Mode: advantage.OfCheck(p.mode), Floor: p.floor,
 		Lucky: lucky, MayAsk: mayAsk, Stroke: opposedStrokeRule(), FavorSpent: p.favor.Used, FavorPrompt: p.favor.Prompt,
 	})
 	gate.dice = h.in.faces
@@ -150,18 +152,6 @@ func markedCut(c *combatTx, roll contestRoll) contestRoll {
 	}
 	c.replay.after = roll.Total
 	return roll
-}
-
-// rollModeOfCheck is the gate's mode for a check's.
-func rollModeOfCheck(m combat.CheckMode) combat.RollMode {
-	switch m {
-	case combat.CheckAdvantage:
-		return combat.ModeAdvantage
-	case combat.CheckDisadvantage:
-		return combat.ModeDisadvantage
-	case combat.CheckNormal:
-	}
-	return combat.ModeNormal
 }
 
 // keptAs is a request as a hold of a kind that two paths share keeps it: with its type, so that the answer runs the path

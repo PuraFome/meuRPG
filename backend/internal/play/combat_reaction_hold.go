@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -345,13 +346,10 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 	return fmt.Errorf("the replay of a held %s ended without an event", h.Kind)
 }
 
-// finalRefusalError marks a refusal no later try can pass. It adds nothing to the message, so the wire reads as without it.
-type finalRefusalError struct{ error }
-
 // errFinal is an aborted that tells the screen to read again, about something that can never happen any more: asking again is no
 // use, so what waits for it is dropped (clientError). An aborted that a new try can pass is made without it.
 func errFinal(message string) error {
-	return connect.NewError(connect.CodeAborted, finalRefusalError{errors.New(message)})
+	return heldmsg.Final(connect.NewError(connect.CodeAborted, errors.New(message)))
 }
 
 // clientError says an error is the caller's to fix (a refusal), not a failure of
@@ -362,8 +360,7 @@ func clientError(err error) bool {
 	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeNotFound, connect.CodePermissionDenied, connect.CodeOutOfRange, connect.CodeAlreadyExists:
 		return true
 	}
-	_, final := errors.AsType[finalRefusalError](err)
-	return final
+	return heldmsg.IsFinal(err)
 }
 
 // tellActorVitals queues the vitals of the player characters a replayed action

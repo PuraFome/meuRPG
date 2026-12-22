@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -143,16 +144,17 @@ func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID str
 	return nil
 }
 
-// forgetHoldsOfOffer drops the question kept for the attack of an opportunity offer nobody can answer any more, giving back the
-// Inspiration it spent.
-func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID, offerID string) error {
+// forgetHoldsOfOffer drops the question kept for the attack of opportunity offers that are over with no attack (nobody can answer
+// them, or their move is undone), giving back the Inspiration it spent.
+func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID string, offerIDs ...string) error {
 	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
 	if err != nil {
 		return fmt.Errorf("list the held rolls: %w", err)
 	}
 	for _, h := range holds {
 		var req playv1.RollAttackRequest
-		if heldKind(h.Kind) != heldWeaponAttack || proto.Unmarshal(h.Request, &req) != nil || !heldmsg.OnOffer(&req, offerID, "") {
+		if heldKind(h.Kind) != heldWeaponAttack || proto.Unmarshal(h.Request, &req) != nil ||
+			!slices.ContainsFunc(offerIDs, func(id string) bool { return heldmsg.OnOffer(&req, id, "") }) {
 			continue
 		}
 		if err := forgetHold(ctx, q, h.ID); err != nil {
@@ -160,6 +162,21 @@ func forgetHoldsOfOffer(ctx context.Context, q *playdb.Queries, encounterID, off
 		}
 	}
 	return nil
+}
+
+// forgetHoldsOfMove drops the questions of the attacks on the offers a move made, before the undo of the move deletes them.
+func forgetHoldsOfMove(ctx context.Context, q *playdb.Queries, encounterID, moveID string) error {
+	pending, err := q.ListPendingOpportunityOffers(ctx, encounterID)
+	if err != nil {
+		return fmt.Errorf("list the opportunity offers: %w", err)
+	}
+	var offers []string
+	for _, o := range pending {
+		if o.MoveID == moveID {
+			offers = append(offers, o.ID)
+		}
+	}
+	return forgetHoldsOfOffer(ctx, q, encounterID, offers...)
 }
 
 // windowOfHold is the window the request of a held save answers; empty when the request says none.

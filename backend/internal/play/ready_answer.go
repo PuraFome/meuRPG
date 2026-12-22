@@ -412,16 +412,17 @@ func readiedHeld(ctx context.Context, q *playdb.Queries, encID, windowID string)
 		func(cast []byte) (bool, error) { return heldRelease(ctx, q, encID, windowID, cast) })
 }
 
-// offerHeld says the attack of the opportunity offer still waits, for a reaction window or for its roller's answer about a die.
-// ownKey is the idempotency key of the call that asks, whose own held attack does not count; "" for a call that is no attack.
-func offerHeld(ctx context.Context, q *playdb.Queries, encID, offerID, ownKey string) (bool, error) {
-	return heldUse(ctx, q, encID, func(req *playv1.RollAttackRequest) bool { return heldmsg.OnOffer(req, offerID, ownKey) }, nil)
-}
-
-// mustOfferNotBeHeld refuses, for the master too, what would answer an offer a second time while its attack waits (offerHeld): the
-// reaction is being made. It is the refusal of any action while a reaction waits, and the answer to the window or to the question ends it.
-func mustOfferNotBeHeld(ctx context.Context, q *playdb.Queries, encID, offerID, ownKey string) error {
-	held, err := offerHeld(ctx, q, encID, offerID, ownKey)
+// mustOfferNotBeHeld refuses, for the master too, what would answer one of the opportunity offers a second time, or pass it over, while
+// its attack waits, for a reaction window or for its roller's answer about a die: the reaction is being made. It is the refusal of any
+// action while a reaction waits, and the answer to the window or to the question ends it. ownKey is the idempotency key of the call
+// that asks, whose own held attack does not count; "" for a call that is no attack.
+func mustOfferNotBeHeld(ctx context.Context, q *playdb.Queries, encID, ownKey string, offerIDs ...string) error {
+	if len(offerIDs) == 0 {
+		return nil
+	}
+	held, err := heldUse(ctx, q, encID, func(req *playv1.RollAttackRequest) bool {
+		return slices.ContainsFunc(offerIDs, func(id string) bool { return heldmsg.OnOffer(req, id, ownKey) })
+	}, nil)
 	if err != nil {
 		return err
 	}

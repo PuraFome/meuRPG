@@ -3,6 +3,7 @@ package reach
 import (
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -44,5 +45,32 @@ func TestBehindCoverNeedsBothSquaresAndAWall(t *testing.T) {
 	behind := BehindCover(walled, pos, "a")
 	if !behind("b") || behind("a") || behind("x") || BehindCover(walled, pos, "x")("b") {
 		t.Error("b should be behind the wall, and no one else (the caster, a character with no square, a caster with none)")
+	}
+}
+
+func TestMeleeIsTheLongestReachOfTheOpportunityAttacks(t *testing.T) {
+	t.Parallel()
+	sword := link.Attack{Melee: true}
+	glaive := link.Attack{Melee: true, ReachFt: 10}
+	thrown := link.Attack{Melee: true, RangeFt: 20, LongRangeFt: 60}
+	bow := link.Attack{RangeFt: 80, LongRangeFt: 320}
+	breath := link.Attack{Melee: true, Save: true, ReachFt: 15}
+	cases := []struct {
+		name    string
+		attacks []link.Attack
+		want    int
+	}{
+		{"the longest", []link.Attack{sword, glaive}, 10},
+		{"a thrown weapon reaches 5 ft", []link.Attack{thrown}, 5},
+		{"no melee attack", []link.Attack{bow, breath}, 0},
+		{"none", nil, 0},
+	}
+	for _, c := range cases {
+		if got := Melee(c.attacks); got != c.want {
+			t.Errorf("%s: Melee = %d, want %d", c.name, got, c.want)
+		}
+	}
+	if !Opportunity(sword) || Opportunity(bow) || Opportunity(breath) {
+		t.Error("Opportunity: want a melee attack rolled to hit, and no other")
 	}
 }
