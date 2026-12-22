@@ -716,6 +716,86 @@ test('as reações dos NPCs passam no axe e nas conferências de layout no tema 
   await scanReactionScreens(browser, 'dark', 390);
 });
 
+/** The reaction of an NPC that senses without sight: a blinded Morcego gigante (blindsight) offered the opportunity attack as
+ * Pensantus walks away, and a Lich (truesight) asked about Contramágica against him while he is invisible. The player's page
+ * names no sense. */
+async function scanSenseReactionScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  const senseHint = /às cegas|visão verdadeira|sentido sísmico/i;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade sentidos ${Date.now()}`, true, true, { sheet: pensantusCasting });
+    campaignId = table.campaignId;
+    let enc = await beginAttackCombatRPC(
+      m,
+      table,
+      { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4, 'Morcego gigante': 8, Lich: 9 },
+      { ...attackCombatSquares, 'Morcego gigante': [4, 7], Lich: [8, 8] },
+      [],
+      ['monster:giant-bat', 'monster:lich'],
+    );
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    enc = await setConditionsRPC(m, campaignId, enc, 'Morcego gigante', ['condition:blinded']);
+    await waitForEncounterRevision([m, p], enc);
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+
+    // The blinded bat feels Pensantus leave its reach.
+    await combatRPC(p, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id('Pensantus'), col: 7, row: 7 });
+    await expect(p.getByRole('status').filter({ hasText: 'Esperando o mestre.' })).toBeVisible();
+    await expect(p.getByText(senseHint)).toHaveCount(0);
+    await expectScreenPasses(p, `Sentidos, esperando o ataque de oportunidade ${where}`);
+    const offer = m.getByRole('group', { name: 'Ataque de oportunidade de Morcego gigante' });
+    await expect(offer.getByRole('button', { name: 'Não atacar' })).toBeVisible();
+    await expectScreenPasses(m, `Sentidos, a oferta do morcego cego ${where}`);
+    await offer.getByRole('button', { name: 'Não atacar' }).click();
+    await expect(offer).toHaveCount(0);
+
+    // The Lich sees the invisible caster.
+    enc = await setConditionsRPC(m, campaignId, await getEncounterRPC(m, campaignId), 'Pensantus', ['condition:invisible']);
+    await waitForEncounterRevision([m, p], enc);
+    const cast = await callRPC(p, 'meurpg.play.v1.CombatService/CastSpell', {
+      campaignId,
+      encounterId: enc.id,
+      casterId: id('Pensantus'),
+      spellKey: 'spell:magic-missile',
+      slot: { level: 1 },
+      targets: [{ combatantId: id('Goblin 1'), darts: 3 }],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(cast.ok(), await cast.text()).toBeTruthy();
+    const card = m.getByRole('region', { name: 'Lich' });
+    await expect(card.getByRole('button', { name: /Usar Contramágica/ })).toBeVisible();
+    await expect(p.getByText(senseHint)).toHaveCount(0);
+    await expectScreenPasses(p, `Sentidos, esperando a Contramágica ${where}`);
+    await expectScreenPasses(m, `Sentidos, a Contramágica do Lich ${where}`);
+    await card.getByRole('button', { name: 'Deixar passar' }).click();
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('as reações de um NPC que percebe sem ver passam no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@PM-04'] }, async ({ browser }) => {
+  test.setTimeout(400_000);
+  await scanSenseReactionScreens(browser, 'light', 1280);
+});
+
+test('as reações de um NPC que percebe sem ver passam no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@PM-04'] }, async ({ browser }) => {
+  test.setTimeout(400_000);
+  await scanSenseReactionScreens(browser, 'dark', 390);
+});
+
 /** The fighter's turn (Etapa 6, slice 6.5c): Extra Attack's "1 ataque restante", Retomar o
  * Fôlego's sheet and Surto de Ação's note. */
 async function scanFighterScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
