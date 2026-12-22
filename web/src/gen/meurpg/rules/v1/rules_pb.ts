@@ -2868,7 +2868,8 @@ export type CharacterSpell = Message<"meurpg.rules.v1.CharacterSpell"> & {
   /**
    * Whether the character can cast it today: every cantrip, every spell of
    * a class that knows its spells, and the spells on the sheet's prepared
-   * list.
+   * list. A cantrip that only a grant gives (the high elf's) is not prepared:
+   * the grant casts it.
    *
    * @generated from field: bool prepared = 2;
    */

@@ -6952,7 +6952,8 @@ type CharacterSpell struct {
 	Spell *Spell                 `protobuf:"bytes,1,opt,name=spell,proto3" json:"spell,omitempty"`
 	// Whether the character can cast it today: every cantrip, every spell of
 	// a class that knows its spells, and the spells on the sheet's prepared
-	// list.
+	// list. A cantrip that only a grant gives (the high elf's) is not prepared:
+	// the grant casts it.
 	Prepared      bool `protobuf:"varint,2,opt,name=prepared,proto3" json:"prepared,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

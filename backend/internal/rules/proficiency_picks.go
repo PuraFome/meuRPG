@@ -16,7 +16,7 @@ import (
 // speaks and a tool it already has are no option.
 //
 // A ranger's favored enemy teaches one language too (SRD 5.1, Ranger, Favored Enemy), picked in the choice of that
-// feature. It is one more language: it neither counts for nor blocks the picks of the race and the background.
+// feature. It is one more language: it neither counts for nor answers the picks of the race and the background.
 //
 // The sheet's free fields (Build.Languages, Build.ToolProficiencies) stay for what the master adds. A sheet
 // written before the picks existed answered them in those fields, so what is written there still answers the

@@ -930,7 +930,8 @@ type CharacterSpell struct {
 	Spell SpellEntry
 	// Prepared says whether it can be cast today: every cantrip, every
 	// spell of a class that knows its spells, the prepared list and the
-	// subclass's always-prepared spells.
+	// subclass's always-prepared spells. A cantrip that only a grant gives
+	// (the high elf's) is not prepared: the grant casts it.
 	Prepared bool
 	// FromBook says the spell is one of the two rituals of the warlock's Book of
 	// Ancient Secrets: known, outside the numbers of the class and cast only as a
