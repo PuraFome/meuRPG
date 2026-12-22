@@ -349,6 +349,7 @@ The master sees everything, and can open a map "as" a character to see exactly w
 A map and a point are born hidden, and the master reveals and hides each one.
 An NPC's token is born hidden. A player character's token is visible, and so is a creature's (a creature is on the group's side). Choosing the session's current map reveals it.
 The player sees the revealed map and the current map, with the revealed points and visible tokens only; a submap point leads only to a map the player also sees.
+While a combat runs on a map, no NPC token is on a player's map or on the table screen, with the fog of war or without; the token's own setting is kept and counts again when the combat ends.
 
 **Moving tokens outside combat** ([MR-012](stories.md#mr-012-follow-the-session)).
 Outside combat the master moves any character's token; a player moves only their own, alone, and only on a map where the master turned on "Os jogadores movem os próprios personagens" (off by default), and only while they see that token.

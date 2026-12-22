@@ -349,6 +349,7 @@ O mestre vê tudo, e pode abrir um mapa "como" um personagem para ver exatamente
 Um mapa e um ponto nascem escondidos, e o mestre revela e esconde cada um.
 O token de um NPC nasce escondido. O token de um personagem de jogador é visível, e o de uma criatura também (a criatura está do lado do grupo). Escolher o mapa atual da sessão o revela.
 O jogador vê o mapa revelado e o mapa atual, só com os pontos revelados e os tokens visíveis; um ponto de submapa leva só a um mapa que o jogador também vê.
+Enquanto um combate acontece num mapa, nenhum token de NPC está no mapa de um jogador nem na tela da mesa, com ou sem névoa de guerra; o ajuste do próprio token fica como está e volta a valer quando o combate termina.
 
 **Mover tokens fora do combate** ([MR-012](historias.md#mr-012-acompanhar-a-sessão)).
 Fora do combate o mestre move o token de qualquer personagem; o jogador move só o próprio, sozinho, e só num mapa em que o mestre ligou "Os jogadores movem os próprios personagens" (desligado por padrão), e só enquanto vê esse token.
