@@ -98,6 +98,10 @@ func (v combatViewer) mayGoPast() bool {
 	return v.master
 }
 
+// answersForPlayer says the call is the master answering the die of a request a player made: it is judged as the
+// player's, and the request passed its checks when it was made.
+func (v combatViewer) answersForPlayer() bool { return v.master && !v.mayGoPast() }
+
 // readsRulesOf says whether the viewer reads the rules the combatant broke in an action: the master, and its own player.
 func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.master || v.owns(breaker) }
 

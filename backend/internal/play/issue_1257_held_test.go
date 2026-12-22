@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -74,6 +76,40 @@ func TestIssue1257_ADieOfTheMastersAttackWithAConfirmationIsAnswered(t *testing.
 			}
 			if _, err := a.answerHeldRoll(t, u, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
 				t.Fatalf("the answer: error = %v", err)
+			}
+			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
+				t.Error("the action is not spent after the answer")
+			}
+			wantKept(t, "the master", a.loggedRules(t, a.master, e))
+		})
+	}
+}
+
+// The master answering the die of a player's attack is refused for no reach, though the target has moved out of it
+// since; the player answering is refused.
+func TestIssue1257_ADieOfAPlayersAttackAnsweredAfterTheTargetMovedAway(t *testing.T) {
+	t.Parallel()
+	for name, byMaster := range map[string]bool{"by the player": false, "by the master": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := inspiredBrisa(t, 2)
+			res, err := a.attack(t, a.bia, e, "Brisa", maceKey, "Goblin", d20(4))
+			if err != nil || res.GetHeldRollOffer() == nil {
+				t.Fatalf("RollAttack(player) = %v, %v; want the die's question", res, err)
+			}
+			if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(), Col: 30, Row: 5,
+			})); err != nil {
+				t.Fatalf("MoveCombatant() error = %v", err)
+			}
+			if !byMaster {
+				_, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
+				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH)
+				return
+			}
+			a.h.afterThePlayersChance()
+			if _, err := a.answerHeldRoll(t, a.master, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
+				t.Fatalf("the master's answer: error = %v", err)
 			}
 			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
 				t.Error("the action is not spent after the answer")

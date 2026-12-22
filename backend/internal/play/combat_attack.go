@@ -553,9 +553,13 @@ func (f *attackFlow) playerEconomy(ctx context.Context) error {
 }
 
 // checkReach is RN-21: the reach is a player's limit on a map, and the master's spell line past its range is noted
-// (SPELL_RANGE).
+// (SPELL_RANGE). The master answering the die of a request a player made is asked and refused nothing about the reach:
+// the player's request passed it when it was made, and the same holds for any rule checked here later.
 func (f *attackFlow) checkReach() error {
 	missing, refusal := f.reachRefusal()
+	if f.v.answersForPlayer() {
+		return nil
+	}
 	if !f.v.mayGoPast() {
 		return refusal
 	}
