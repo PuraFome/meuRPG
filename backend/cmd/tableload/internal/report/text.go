@@ -38,9 +38,9 @@ func Text(in Input) string {
 	writeRefusals(&b, in.Summary.Refusals)
 	writeMemory(&b, in.Memory)
 	fmt.Fprintf(&b, "Streams open, peak: %d\n", in.Wire.PeakStreams)
-	fmt.Fprintf(&b, "Slots (%d): peak %d (%d streams, %d calls), waits %d (%d given up), waited %s in all, %s at most\n",
+	fmt.Fprintf(&b, "Slots (%d): peak %d (%d streams, %d calls), waits %d (%d given up), waited %s in all, %s at most; all taken for %s in all\n",
 		in.Wire.Slots, in.Wire.PeakSlots, in.Wire.PeakSlotStreams, in.Wire.PeakSlots-in.Wire.PeakSlotStreams, in.Wire.Waited, in.Wire.Abandoned,
-		in.Wire.TotalWait.Round(time.Millisecond), in.Wire.MaxWait.Round(time.Millisecond))
+		in.Wire.TotalWait.Round(time.Millisecond), in.Wire.MaxWait.Round(time.Millisecond), in.Wire.AtLimit.Round(time.Millisecond))
 	writeNoLine(&b, in.Summary.NoLine)
 	writeBudgets(&b, in)
 	return b.String()

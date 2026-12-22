@@ -142,12 +142,14 @@ up() {
   DATABASE_URL=$DATABASE_URL "$BIN_DIR/migrate" up
 
   # nohup and a PID file per process: they outlive this script, and `down`
-  # stops exactly them. MEURPG_NEW_SESSION=1 also gives each its own session,
-  # so a Ctrl-C at the terminal does not reach them.
+  # stops exactly them. MEURPG_OWN_GROUP=1 also gives each its own process
+  # group (job control, which macOS's bash 3.2 has too), so a Ctrl-C at the
+  # terminal does not reach them.
+  if [ -n "${MEURPG_OWN_GROUP:-}" ]; then set -m; fi
   DEVIDP_ISSUER=$ISSUER DEVIDP_LISTEN=127.0.0.1:$IDP_PORT DEVIDP_CLIENT_ID=$CLIENT_ID \
     DEVIDP_CLIENT_SECRET=$CLIENT_SECRET DEVIDP_REDIRECT_URIS=$REDIRECT_URL \
     DEVIDP_EXTRA_USERS=${DEVIDP_EXTRA_USERS:-0} \
-    ${MEURPG_NEW_SESSION:+setsid} nohup "$BIN_DIR/devidp" >"$RUN_DIR/devidp.log" 2>&1 &
+    nohup "$BIN_DIR/devidp" >"$RUN_DIR/devidp.log" 2>&1 &
   echo $! >"$RUN_DIR/devidp.pid"
   wait_for "http://localhost:$IDP_PORT/.well-known/openid-configuration" devidp 30
 
@@ -155,8 +157,9 @@ up() {
     OIDC_ISSUER=$ISSUER OIDC_CLIENT_ID=$CLIENT_ID OIDC_CLIENT_SECRET=$CLIENT_SECRET \
     OIDC_REDIRECT_URL=$REDIRECT_URL OIDC_MAX_AGE=1h \
     BLOB_DIR=$BLOB_DIR WEB_DIR=$WEB_DIR IMAGE_GENERATOR=fake TTS_GENERATOR=fake RATE_LIMIT_MULTIPLIER=${RATE_LIMIT_MULTIPLIER:-10} \
-    ${MEURPG_NEW_SESSION:+setsid} nohup "$BIN_DIR/api" >"$RUN_DIR/api.log" 2>&1 &
+    nohup "$BIN_DIR/api" >"$RUN_DIR/api.log" 2>&1 &
   echo $! >"$RUN_DIR/api.pid"
+  set +m
   wait_for "http://localhost:$API_PORT/readyz" api 60
 
   echo "The app is on http://localhost:$API_PORT (devidp: $ISSUER, database $DB_NAME). Logs: make logs LOCAL_STACK=native. Stop: make down LOCAL_STACK=native (with the same API_PORT)"

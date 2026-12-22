@@ -28,6 +28,7 @@ type Call struct {
 type Stats struct {
 	Slots, PeakSlots, Waited int
 	TotalWait, MaxWait       time.Duration
+	AtLimit                  time.Duration // how long every slot was taken, in all
 	PeakStreams              int
 	PeakSlotStreams          int // of the slots at the peak, how many held a stream
 	Abandoned                int // canceled while waiting for a slot; counted in Waited too
@@ -42,6 +43,7 @@ type Transport struct {
 	stats          Stats
 	inUse, streams int
 	calls          []Call
+	full           time.Time // since when every slot is taken
 }
 
 // NewTransport returns a Transport over base with that many slots.
@@ -120,6 +122,9 @@ func (t *Transport) acquire(r *http.Request, stream bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.inUse++
+	if t.inUse == t.stats.Slots {
+		t.full = time.Now()
+	}
 	if stream {
 		t.streams++
 		t.stats.PeakStreams = max(t.stats.PeakStreams, t.streams)
@@ -151,6 +156,9 @@ func (t *Transport) finish(call Call, start time.Time) {
 	call.Duration = time.Since(start)
 	t.mu.Lock()
 	t.calls = append(t.calls, call)
+	if t.inUse == t.stats.Slots {
+		t.stats.AtLimit += time.Since(t.full)
+	}
 	t.inUse--
 	if call.Stream {
 		t.streams--

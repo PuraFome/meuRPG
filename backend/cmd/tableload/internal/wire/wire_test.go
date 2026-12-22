@@ -76,7 +76,7 @@ func TestSlotsHoldUntilTheBodyIsClosed(t *testing.T) {
 	<-done
 
 	s := tr.Stats()
-	if s.Slots != 1 || s.PeakSlots != 1 || s.Waited != 1 || s.TotalWait <= 0 || s.MaxWait <= 0 || s.PeakStreams != 1 {
+	if s.Slots != 1 || s.PeakSlots != 1 || s.Waited != 1 || s.TotalWait <= 0 || s.MaxWait <= 0 || s.PeakStreams != 1 || s.AtLimit < 30*time.Millisecond {
 		t.Errorf("stats = %+v", s)
 	}
 	calls := tr.Calls()

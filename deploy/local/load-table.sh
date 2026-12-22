@@ -37,7 +37,7 @@ trap 'exit 130' INT TERM
 bash "$ROOT/deploy/local/native.sh" down
 cockroach sql --insecure --host=localhost:26257 -e "DROP DATABASE IF EXISTS $DB_NAME CASCADE" >/dev/null
 rm -rf "$BLOB_DIR"
-GOMEMLIMIT=400MiB GOMAXPROCS=2 LOG_LEVEL=info RATE_LIMIT_MULTIPLIER=1 MAX_CAMPAIGNS_PER_USER=10 DEVIDP_EXTRA_USERS=7 MEURPG_NEW_SESSION=1 \
+GOMEMLIMIT=400MiB GOMAXPROCS=2 LOG_LEVEL=info RATE_LIMIT_MULTIPLIER=1 MAX_CAMPAIGNS_PER_USER=10 DEVIDP_EXTRA_USERS=7 MEURPG_OWN_GROUP=1 \
   bash "$ROOT/deploy/local/native.sh" up
 
 "$BIN" -base-url "http://localhost:$API_PORT" -log "$MEURPG_RUN_DIR/api.log" -pid "$MEURPG_RUN_DIR/api.pid" \
