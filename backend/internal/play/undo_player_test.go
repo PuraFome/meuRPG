@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash"
 	"hash/fnv"
+	"math"
 	"math/rand/v2"
 	"os"
 	"regexp"
@@ -93,12 +94,51 @@ func undoSeeds(text string) ([]uint64, error) {
 	return out, nil
 }
 
+// undoDice is a seeded generator: the same seed gives the same numbers.
+type undoDice struct{ src *rand.PCG }
+
 // undoRand is the only source of chance of a fight: the seed and the fight's name choose it.
-func undoRand(seed uint64, fight string) *rand.Rand {
+func undoRand(seed uint64, fight string) undoDice {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(fight))
-	return rand.New(rand.NewPCG(seed, h.Sum64()))
+	return undoDice{src: rand.NewPCG(seed, h.Sum64())}
 }
+
+// IntN is a number from 0 to n-1, n above 0.
+func (d undoDice) IntN(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	v := d.src.Uint64() % uint64(n)
+	if v > math.MaxInt32 {
+		return 0
+	}
+	return int(v)
+}
+
+// toInt32 is n as an int32, held within its range.
+func toInt32(n int) int32 {
+	if n < math.MinInt32 {
+		return math.MinInt32
+	}
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(n)
+}
+
+// Float64 is a number from 0 to 1, without 1.
+func (d undoDice) Float64() float64 { return float64(d.src.Uint64()>>11) / (1 << 53) }
+
+// Shuffle puts n items in a random order.
+func (d undoDice) Shuffle(n int, swap func(i, j int)) {
+	for i := n - 1; i > 0; i-- {
+		swap(i, d.IntN(i+1))
+	}
+}
+
+// split is another generator, seeded by this one.
+func (d undoDice) split() undoDice { return undoDice{src: rand.NewPCG(d.src.Uint64(), d.src.Uint64())} }
 
 var digitsText = regexp.MustCompile(`[0-9]+`)
 
@@ -202,14 +242,15 @@ type undoPlayer struct {
 	a     *armed
 	fight string
 	seed  uint64
-	rng   *rand.Rand
+	rng   undoDice
 	watch *undotest.Watch
 	out   *undoOut
 
 	heroes []*undoHero
 	owners map[string]*user // character ID -> its player
 	// theatre fights have no map.
-	theatre bool
+	theatre  bool
+	prepared map[string]string // a spell each class always takes
 
 	e    *playv1.Encounter // as the master reads it
 	opts map[string]*playv1.GetTurnOptionsResponse
@@ -293,20 +334,9 @@ func (p *undoPlayer) play(steps int) {
 // keepBothSidesStanding heals one fallen creature of a side with nobody standing, at most
 // undoMaxRevives times. It says whether the fight can go on.
 func (p *undoPlayer) keepBothSidesStanding() bool {
-	for _, party := range []bool{true, false} {
-		var fallen *playv1.Combatant
-		standing := false
-		for _, c := range p.combatants() {
-			if (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) == party {
-				continue
-			}
-			if !c.GetDefeated() && c.GetHitPointsCurrent() > 0 {
-				standing = true
-			} else if fallen == nil {
-				fallen = c
-			}
-		}
-		if standing || fallen == nil {
+	for _, foes := range []bool{false, true} {
+		fallen := p.fallenIfNoneStands(foes)
+		if fallen == nil {
 			continue
 		}
 		if p.st.revives >= undoMaxRevives {
@@ -322,6 +352,21 @@ func (p *undoPlayer) keepBothSidesStanding() bool {
 		p.refresh()
 	}
 	return true
+}
+
+// fallenIfNoneStands is a fallen combatant of the side when nobody of it stands, else nil.
+func (p *undoPlayer) fallenIfNoneStands(foes bool) *playv1.Combatant {
+	var fallen *playv1.Combatant
+	for _, c := range p.combatants() {
+		switch {
+		case isFoe(c) != foes:
+		case !c.GetDefeated() && c.GetHitPointsCurrent() > 0:
+			return nil
+		case fallen == nil:
+			fallen = c
+		}
+	}
+	return fallen
 }
 
 func (p *undoPlayer) refusedPick(pk undoPick, err error) {
@@ -527,10 +572,11 @@ func TestUndoPlayerDrawsTheSameSheetsForTheSameSeed(t *testing.T) {
 		}
 		return strings.Join(out, "\n")
 	}
-	if draw(1) != draw(1) {
+	first, again := draw(1), draw(1)
+	if first != again {
 		t.Error("the same seed drew other sheets")
 	}
-	if draw(1) == draw(2) {
+	if first == draw(2) {
 		t.Error("another seed drew the same sheets")
 	}
 }

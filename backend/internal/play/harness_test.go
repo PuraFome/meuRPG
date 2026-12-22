@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	mrand "math/rand/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -533,8 +532,11 @@ type scriptedRoller struct {
 	strict   bool
 	dice     []scriptedDie
 	problems []string
-	source   *mrand.Rand // when set and no face is queued, a face is drawn from it
+	source   faceSource // when set and no face is queued, a face is drawn from it
 }
+
+// faceSource draws a number from 0 to n-1.
+type faceSource interface{ IntN(n int) int }
 
 // scriptedDie is a die of the strict list: its sides and the face it rolls.
 type scriptedDie struct{ sides, face int }

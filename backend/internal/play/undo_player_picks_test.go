@@ -303,7 +303,7 @@ func (p *undoPlayer) spellAim(req *playv1.CastSpellRequest, tg *playv1.SpellTarg
 		req.Destination = &playv1.SpellOrigin{Col: col, Row: row}
 	}
 	if strings.Contains(req.GetSpellKey(), "wall-of") {
-		req.Wall = &playv1.SpellWall{Ring: p.chance(0.3), Direction: p.direction(), LengthFt: int32(10 * (1 + p.rng.IntN(3)))} //nolint:gosec // 10 to 30
+		req.Wall = &playv1.SpellWall{Ring: p.chance(0.3), Direction: p.direction(), LengthFt: toInt32(10 * (1 + p.rng.IntN(3)))}
 	}
 }
 
@@ -320,7 +320,7 @@ func (p *undoPlayer) standing() []*playv1.Combatant {
 
 func (p *undoPlayer) square() (int32, int32) {
 	cols, rows := max(int(p.e.GetGridColumns()), 8), max(int(p.e.GetGridRows()), 8)
-	return int32(p.rng.IntN(cols)), int32(p.rng.IntN(rows)) //nolint:gosec // a small map
+	return toInt32(p.rng.IntN(cols)), toInt32(p.rng.IntN(rows))
 }
 
 func (p *undoPlayer) direction() *playv1.SpellDirection {
@@ -429,7 +429,7 @@ func (p *undoPlayer) spellSummon(req *playv1.CastSpellRequest, level int32) {
 			forms = append(forms, f.Key)
 		}
 	}
-	summon := &playv1.SummonChoice{Option: int32(i)} //nolint:gosec // a few options
+	summon := &playv1.SummonChoice{Option: toInt32(i)}
 	for range o.Count {
 		summon.CreatureKeys = append(summon.CreatureKeys, one(p, forms))
 	}
@@ -502,7 +502,7 @@ func (p *undoPlayer) actionPicksOf(c *playv1.Combatant, o *playv1.GetTurnOptions
 func (p *undoPlayer) alliesOf(c *playv1.Combatant) []*playv1.Combatant {
 	var out []*playv1.Combatant
 	for _, o := range p.combatants() {
-		if (o.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) == (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) {
+		if isFoe(o) == isFoe(c) {
 			out = append(out, o)
 		}
 	}
@@ -517,7 +517,7 @@ func (p *undoPlayer) takeActionPick(c *playv1.Combatant, a *rulesv1.ActionOption
 	}
 	name := fmt.Sprintf("TakeAction %s %s", c.GetLabel(), act.GetKey())
 	if act.GetCostMax() > 1 {
-		req.Spend = int32(1 + p.rng.IntN(int(act.GetCostMax()))) //nolint:gosec // a few uses
+		req.Spend = toInt32(1 + p.rng.IntN(int(act.GetCostMax())))
 		name += fmt.Sprintf(" spend %d", req.Spend)
 	}
 	allies := p.alliesOf(c)
@@ -528,7 +528,7 @@ func (p *undoPlayer) takeActionPick(c *playv1.Combatant, a *rulesv1.ActionOption
 	}
 	if strings.Contains(act.GetKey(), "preserve-life") {
 		for _, t := range sample(p, allies, p.rng.IntN(3)) {
-			hp := int32(1 + p.rng.IntN(8)) //nolint:gosec // 1 to 8
+			hp := toInt32(1 + p.rng.IntN(8))
 			req.PreserveLife = append(req.PreserveLife, &playv1.PreserveLifeHeal{CombatantId: t.GetId(), HitPoints: hp})
 			name += fmt.Sprintf(" preserve %s %d", t.GetLabel(), hp)
 		}
@@ -596,7 +596,7 @@ func (p *undoPlayer) featurePick(c *playv1.Combatant, o *playv1.GetTurnOptionsRe
 
 func (p *undoPlayer) layOnHandsPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResponse, key string) undoPick {
 	target := one(p, p.resourceTargets(c, o.GetResourceTargets(), key))
-	amount := int32(1 + p.rng.IntN(8)) //nolint:gosec // 1 to 8
+	amount := toInt32(1 + p.rng.IntN(8))
 	cure := p.chance(0.2)
 	u := p.userOf(c)
 	campaign, enc, actor := p.a.campaignID, p.e.GetId(), c.GetId()
@@ -653,11 +653,19 @@ func (p *undoPlayer) readyPicks(c *playv1.Combatant, o *playv1.GetTurnOptionsRes
 	return out
 }
 
+// isFoe says the combatant fights the party.
+func isFoe(c *playv1.Combatant) bool {
+	if c.GetSide() == playv1.CombatantSide_COMBATANT_SIDE_UNSPECIFIED {
+		return c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC
+	}
+	return c.GetSide() == playv1.CombatantSide_COMBATANT_SIDE_ENEMY
+}
+
 // foesOf are the standing combatants of the other side.
 func (p *undoPlayer) foesOf(c *playv1.Combatant) []*playv1.Combatant {
 	var out []*playv1.Combatant
 	for _, o := range p.standing() {
-		if (o.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) != (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_NPC) {
+		if isFoe(o) != isFoe(c) {
 			out = append(out, o)
 		}
 	}
@@ -683,7 +691,7 @@ func (p *undoPlayer) spendMovementPicks(c *playv1.Combatant) []undoPick {
 	if left < 1 {
 		return nil
 	}
-	ft := int32(5 * (1 + p.rng.IntN(left))) //nolint:gosec // at most the speed
+	ft := toInt32(5 * (1 + p.rng.IntN(left)))
 	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
 	return []undoPick{p.pick("move", fmt.Sprintf("SpendMovement %s %d", c.GetLabel(), ft), func() error {
 		return undoCall(p, u.combat.SpendMovement, &playv1.SpendMovementRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, DistanceFt: ft, IdempotencyKey: newKey()})
@@ -782,7 +790,7 @@ func (p *undoPlayer) damagePicks() []undoPick {
 func (p *undoPlayer) applyPick(name, id string) undoPick {
 	var amount *int32
 	if p.chance(0.15) {
-		n := int32(p.rng.IntN(12)) //nolint:gosec // 0 to 11
+		n := toInt32(p.rng.IntN(12))
 		amount, name = &n, fmt.Sprintf("%s as %d", name, n)
 	}
 	campaign, enc := p.a.campaignID, p.e.GetId()
@@ -842,7 +850,7 @@ func (p *undoPlayer) windowPicks() []undoPick {
 
 func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
 	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
-	face := int32(1 + p.rng.IntN(20)) //nolint:gosec // a d20
+	face := toInt32(1 + p.rng.IntN(20))
 	pick := func(how string, edit func(*playv1.ResolveConcentrationSaveRequest)) undoPick {
 		return p.pick("window", "ResolveConcentrationSave "+name+" "+how, func() error {
 			r := &playv1.ResolveConcentrationSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
@@ -886,7 +894,7 @@ func (p *undoPlayer) reactionPicks(u *user, name string, w *playv1.ReactionWindo
 	if s := one(p, w.GetShield().GetSlots()); s != nil {
 		slot = &playv1.SpellSlot{Level: s.GetLevel(), Pact: s.GetPact(), Resource: s.GetResource()}
 	} else if p.chance(0.5) {
-		slot = &playv1.SpellSlot{Level: int32(1 + p.rng.IntN(3))} //nolint:gosec // 1 to 3
+		slot = &playv1.SpellSlot{Level: toInt32(1 + p.rng.IntN(3))}
 	}
 	pick := func(answer playv1.ReactionChoice, s *playv1.SpellSlot) undoPick {
 		return p.pick("window", fmt.Sprintf("AnswerReaction %s %s slot %d", name, answer, s.GetLevel()), func() error {
@@ -1123,7 +1131,7 @@ func (p *undoPlayer) hitPointPicks() []undoPick {
 	if c == nil {
 		return nil
 	}
-	damage, heal, temp := int32(1+p.rng.IntN(12)), int32(1+p.rng.IntN(10)), int32(1+p.rng.IntN(8)) //nolint:gosec // small numbers
+	damage, heal, temp := toInt32(1+p.rng.IntN(12)), toInt32(1+p.rng.IntN(10)), toInt32(1+p.rng.IntN(8))
 	return []undoPick{
 		p.adjust(c, "hit points", fmt.Sprintf("damage %d", damage), func(r *playv1.AdjustCombatantHitPointsRequest) {
 			r.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: damage}
@@ -1487,8 +1495,18 @@ func (p *undoPlayer) bodyPicks() []undoPick {
 			}))
 		}
 		out = append(out, p.mountPicks(c)...)
+		if p.heroClass(c.GetCharacterId()) == "class:barbarian" {
+			out = append(out, p.endRagePick(c))
+		}
 	}
 	return out
+}
+
+func (p *undoPlayer) endRagePick(c *playv1.Combatant) undoPick {
+	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
+	return p.pick("rage", "EndRage "+c.GetLabel(), func() error {
+		return undoCall(p, u.combat.EndRage, &playv1.EndRageRequest{CampaignId: campaign, EncounterId: enc, CombatantId: id, IdempotencyKey: newKey()})
+	})
 }
 
 func (p *undoPlayer) helpPicks(c *playv1.Combatant) []undoPick {
