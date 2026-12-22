@@ -68,3 +68,40 @@ func wantElfGrant(t *testing.T, d Derived) {
 		t.Errorf("grant = %+v, want at will, Intelligence, +%d and DC %d from %s", g, attack, dc, highElfCantrip)
 	}
 }
+
+// A spell focus counts for every spell attack of the character, so the granted cantrip attacks as the class's do.
+func TestASpellFocusAddsToTheHighElfsCantrip(t *testing.T) {
+	t.Parallel()
+	c := withOverlay(t, infusionRulesOverlay())
+	derive := func(focus bool) Derived {
+		b := infBuild(5, append(slices.Clone(infAll), ScopedChoice(highElfCantrip, "spell:fire-bolt"))...)
+		b.Race, b.Subrace = "race:elf", "subrace:high-elf"
+		b.Cantrips = []string{"spell:ray-of-frost"}
+		if focus {
+			rec := infObject("f1", infFoco, "Cajado de Prata")
+			rec.Attuned = true
+			b.Infusions = []InfusionRecord{rec}
+		}
+		return Derive(b, c)
+	}
+	plain, focused := derive(false), derive(true)
+	for _, tc := range []struct {
+		name  string
+		d     Derived
+		bonus int
+	}{
+		{"no focus", plain, 0},
+		{"a +1 focus", focused, 1},
+	} {
+		if len(tc.d.GrantedSpells) != 1 || len(tc.d.Spellcasting) != 1 {
+			t.Fatalf("%s: granted %+v, spellcasting %+v", tc.name, tc.d.GrantedSpells, tc.d.Spellcasting)
+		}
+		g, sc := tc.d.GrantedSpells[0], tc.d.Spellcasting[0]
+		if want := tc.d.ProficiencyBonus + tc.d.Abilities[slices.IndexFunc(tc.d.Abilities, func(a AbilityScore) bool { return a.Ability == INT })].Modifier + tc.bonus; g.AttackBonus != want || sc.AttackBonus != want {
+			t.Errorf("%s: the fire bolt attacks at %d and the class's spells at %d, want %d", tc.name, g.AttackBonus, sc.AttackBonus, want)
+		}
+		if g.SaveDC != sc.SaveDC {
+			t.Errorf("%s: the grant's save DC is %d, want %d", tc.name, g.SaveDC, sc.SaveDC)
+		}
+	}
+}
