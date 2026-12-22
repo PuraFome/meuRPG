@@ -163,6 +163,18 @@ describe('an option the master retired (RN-23, 10.1d)', () => {
     );
   });
 
+  it("sends a refused swap of the class's own to the step that holds the panel", () => {
+    for (const field of ['choices.swap_known_spell_key', 'choices.swap_invocation_key']) {
+      const err = refusedAt(LevelUpRefusalReason.SWAP_NOT_ALLOWED, field);
+      expect(describeLevelUpFailure(err, false)).toMatchObject({
+        step: 'picks',
+        message:
+          'Essa troca de escolha não vale neste nível ou nesta mesa. Tire a troca e confirme o nível.',
+      });
+      expect(describeLevelUpFailure(err, true)).toMatchObject({ step: 'abilities' });
+    }
+  });
+
   it('words the refusals of a feat and sends the player to the Habilidades step', () => {
     for (const reason of [
       LevelUpRefusalReason.FEAT,

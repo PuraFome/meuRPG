@@ -19,6 +19,7 @@ import {
   LevelUpDiceRule,
   LevelUpHitPointsRule,
   LevelUpRefusalReason,
+  LevelUpSpellsKind,
   LevelUpRefusalSchema,
   type LevelUpOptions,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
@@ -1831,6 +1832,94 @@ describe('LevelUpPage', () => {
       watcher.hint();
       await load(f);
       expect(text(f)).not.toContain('O mestre mudou');
+    });
+  });
+
+  describe("the class's own swaps (lu-03, lu-04)", () => {
+    const named = (key: string, namePt: string) => ({ key, namePt });
+    const options = () =>
+      wizardOptions({
+        abilityScoreImprovement: false,
+        cantrips: 0,
+        spells: 1,
+        prepares: false,
+        spellsKind: LevelUpSpellsKind.KNOWN,
+        knownSpellSwap: {
+          group: 'known_spell',
+          namePt: 'Magia conhecida',
+          picks: [named('spell:magic-missile', 'Mísseis Mágicos')],
+          pool: [named('spell:mirror-image', 'Reflexos'), named('spell:fireball', 'Bola de Fogo')],
+        },
+      });
+
+    const footReason = (f: ComponentFixture<LevelUpPage>) =>
+      el(f).querySelector('#foot-reason')?.textContent ?? '';
+    const radio = (f: ComponentFixture<LevelUpPage>, list: string, name: string) =>
+      Array.from(el(f).querySelectorAll<HTMLElement>(`#pick-swap-${list} .row`))
+        .find((r) => r.textContent?.includes(name))!
+        .querySelector('input');
+    async function panel() {
+      const f = await setup(options());
+      await click(f, button(f, 'Próximo'));
+      const group = Array.from(el(f).querySelectorAll('label.opt')).find((l) =>
+        l.textContent?.includes('Magia conhecida'),
+      )!;
+      await click(f, group.querySelector('input'));
+      return f;
+    }
+
+    it('waits on "Próximo" while the swap is half chosen (lu-03)', async () => {
+      const f = await panel();
+      await click(f, radio(f, 'from', 'Mísseis'));
+
+      expect(text(f)).toContain('Falta escolher. Magia conhecida: escolha de que abrir mão');
+      expect(footReason(f)).toContain('Falta escolher o que trocar em Magia conhecida.');
+      await click(f, radio(f, 'to', 'Reflexos'));
+      expect(text(f)).not.toContain('Falta escolher o que trocar');
+    });
+
+    it('turns the swap spell off among the new ones, lists the swap in the summary and sends it (lu-04, cards 6 and 7)', async () => {
+      const f = await panel();
+      await click(f, radio(f, 'from', 'Mísseis'));
+      await click(f, radio(f, 'to', 'Reflexos'));
+      await click(f, button(f, 'Próximo'));
+
+      expect(pickRow(f, 'Reflexos').textContent).toContain('Já entra pela troca deste nível');
+      expect(pickRow(f, 'Reflexos').querySelector('input')!.disabled).toBe(true);
+      await click(f, pickRow(f, 'Invisibilidade').querySelector('input'));
+      await click(f, button(f, 'Próximo'));
+      expect(text(f)).toContain('Magia conhecida');
+      expect(text(f)).toMatch(/Magia conhecida\s*Mísseis Mágicos para →Reflexos/);
+      await click(f, button(f, /Confirmar o nível/));
+      expect(client.levelUp.mock.calls[0][3]).toMatchObject({
+        swapKnownSpellKey: 'spell:magic-missile',
+        knownSpellKeys: ['spell:invisibility', 'spell:mirror-image'],
+      });
+    });
+
+    it('takes a refused swap back to the panel (lu-04, card 3)', async () => {
+      const f = await panel();
+      await click(f, radio(f, 'from', 'Mísseis'));
+      await click(f, radio(f, 'to', 'Reflexos'));
+      await click(f, button(f, 'Próximo'));
+      await click(f, pickRow(f, 'Invisibilidade').querySelector('input'));
+      await click(f, button(f, 'Próximo'));
+      client.levelUp.mockRejectedValue(
+        new ConnectError('refused', Code.FailedPrecondition, undefined, [
+          {
+            desc: LevelUpRefusalSchema,
+            value: {
+              reason: LevelUpRefusalReason.SWAP_NOT_ALLOWED,
+              field: 'choices.swap_known_spell_key',
+            },
+          },
+        ]),
+      );
+      await click(f, button(f, /Confirmar o nível/));
+
+      expect(text(f)).toContain('Essa troca de escolha não vale neste nível ou nesta mesa.');
+      await click(f, button(f, 'Ir para Escolhas'));
+      expect(el(f).querySelector('app-swap-picker')).not.toBeNull();
     });
   });
 });
