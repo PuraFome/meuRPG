@@ -498,7 +498,11 @@ func TestZeroHPGuardALevelGainedAtZeroClearsTheCounts(t *testing.T) {
 		}
 		a.toren = res.Msg.GetCharacter()
 	})
-	e := a.castersFight(t, 1)
+	alone := plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{20}, players: map[string]int32{"Toren": 5}, // the turn he falls on is not his
+		at: map[string][2]int32{"Toren": {6, 5}, "Goblin": {12, 9}},
+	}
+	e := a.start(t, alone)
 	torenSaves(t, a, e, 5, 5)
 	a.endCombat(t, e)
 	if _, err := a.caio.characters.LevelUpCharacter(t.Context(), connect.NewRequest(&charactersv1.LevelUpCharacterRequest{
@@ -514,7 +518,7 @@ func TestZeroHPGuardALevelGainedAtZeroClearsTheCounts(t *testing.T) {
 		t.Fatal("Toren has 0 hit points after the level")
 	}
 	a.correct(t, a.toren, hpIs(0))
-	e = a.castersFight(t, 1)
+	e = a.start(t, alone)
 	wantCounts(t, a, 0, 0)
 	wantSaveDue(t, a, e, true)
 }
