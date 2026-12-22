@@ -157,3 +157,47 @@ func TestAWarlockSwapsAnInvocationBesideTheTablesSwap(t *testing.T) {
 		t.Errorf("the offer's picks = %v, want Devil's Sight", got)
 	}
 }
+
+const (
+	tomeBoon  = "feature:pact-of-the-tome"
+	bladeBoon = "feature:pact-of-the-blade"
+)
+
+// takeBoon is the warlock's level 3 with this Pact Boon, giving up Devil's Sight for the Book of Ancient Secrets.
+func takeBoon(t *testing.T, c *Content, b Build, boon string) (LevelUpChoices, Build) {
+	t.Helper()
+	ch, _ := warlockLevel(t, c, b, devils, bookInvocation)
+	ch.FeatureChoices = append(slices.DeleteFunc(ch.FeatureChoices, func(k string) bool { return strings.HasPrefix(k, "feature:pact-of-the-") }), boon)
+	return ch, mustApply(t, c, b, ch)
+}
+
+// The invocation the warlock takes is judged with the Pact Boon the same level picks.
+func TestAWarlockSwapsForAnInvocationOfTheBoonTakenAtTheSameLevel(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := fiendWith(t, c, 2, agonizing, devils)
+	o := mustOffer(t, c, b, "class:warlock")
+	if pool := namedKeys(invocationSwapOf(t, o).Pool); !slices.Contains(pool, bookInvocation) {
+		t.Errorf("the pool lacks the Book of Ancient Secrets: %v", pool)
+	}
+	ch, after := takeBoon(t, c, b, tomeBoon)
+	if err := CheckLevelUpOf(b, after, ch, c); err != nil {
+		t.Errorf("the Book with the Pact of the Tome: %v", err)
+	}
+	ch, after = takeBoon(t, c, b, bladeBoon)
+	wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonFeatureChoice, "full.feature_choice_keys")
+}
+
+// At a level that asks for no Pact Boon, an invocation of a boon the sheet lacks stays blocked.
+func TestAnInvocationOfABoonStaysBlockedWhereTheLevelAsksForNone(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := fiendWith(t, c, 3, agonizing, devils)
+	b.FeatureChoices = slices.DeleteFunc(b.FeatureChoices, func(k string) bool { return strings.HasPrefix(k, "feature:pact-of-the-") })
+	swap := invocationSwapOf(t, mustOffer(t, c, b, "class:warlock"))
+	if !slices.ContainsFunc(swap.Blocked, func(o LevelUpBlockedOption) bool {
+		return o.Key == bookInvocation && strings.Contains(o.ReasonPT, "Você ainda não escolheu a Dádiva do Pacto.")
+	}) {
+		t.Errorf("blocked = %+v, want the Book with its reason", swap.Blocked)
+	}
+}

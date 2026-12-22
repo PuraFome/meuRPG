@@ -341,3 +341,67 @@ func TestTheSwapOfAMulticlassSheetOffersTheClasssOwnSpells(t *testing.T) {
 		})
 	}
 }
+
+// wizardSorcerer is a wizard 5 and sorcerer 1 that does not have Scorching Ray.
+func wizardSorcerer(t *testing.T, c *Content) Build {
+	t.Helper()
+	b := withSecondClass(t, c, casterAt(t, c, "class:wizard", "subclass:evocation", 5), "class:sorcerer")
+	drop := func(k string) bool { return k == "spell:scorching-ray" }
+	b.SpellsKnown = slices.DeleteFunc(b.SpellsKnown, drop)
+	b.SpellsPrepared = slices.DeleteFunc(b.SpellsPrepared, drop)
+	return b
+}
+
+// The new spells of a level are of a level the class that levels casts, whatever the slots of the whole sheet.
+func TestANewSpellIsOfALevelTheClassCasts(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := wizardSorcerer(t, c)
+	o := mustOffer(t, c, b, "class:sorcerer")
+	if o.MaxSpellLevel != 1 || o.Spells != 1 {
+		t.Fatalf("offer: max spell level %d, %d new spells, want 1 and 1", o.MaxSpellLevel, o.Spells)
+	}
+	picks := knownSpellSwapOf(t, o).Picks
+	i := slices.IndexFunc(picks, func(n NamedKey) bool { return !slices.Contains(b.SpellsPrepared, n.Key) })
+	if i < 0 {
+		t.Fatalf("no spell to give up in %v", picks)
+	}
+	out := picks[i].Key
+	first := swapPool(c, b, "class:sorcerer", 1)
+	for name, tc := range map[string]struct {
+		out     string
+		in      []string
+		refused bool
+	}{
+		"swap to the 2nd level":  {out, []string{first[0], "spell:scorching-ray"}, true},
+		"swap to the 1st level":  {out, []string{first[0], first[1]}, false},
+		"the new one at the 2nd": {"", []string{"spell:scorching-ray"}, true},
+		"the new one at the 1st": {"", []string{first[0]}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ch, after := takeAs(t, c, b, "class:sorcerer", tc.out, tc.in...)
+			err := CheckLevelUpOf(b, after, ch, c)
+			if tc.refused {
+				wantRefusal(t, err, LevelUpReasonSpells, "full.known_spell_keys")
+			} else if err != nil {
+				t.Errorf("CheckLevelUpOf() = %v", err)
+			}
+		})
+	}
+}
+
+// With another class that keeps a spellbook, a prepared spell is not offered to go: the book would no longer hold it.
+func TestTheSwapOffersNoSpellPreparedFromAnotherClasssBook(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	b := wizardSorcerer(t, c)
+	list := swapPool(c, b, "class:sorcerer", 1)
+	prepared, kept := list[0], list[1]
+	b.SpellsKnown = append(b.SpellsKnown, prepared, kept)
+	b.SpellsPrepared = append(b.SpellsPrepared, prepared)
+	picks := namedKeys(knownSpellSwapOf(t, mustOffer(t, c, b, "class:sorcerer")).Picks)
+	if slices.Contains(picks, prepared) || !slices.Contains(picks, kept) {
+		t.Errorf("picks = %v, want %s and not %s", picks, kept, prepared)
+	}
+}
