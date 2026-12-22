@@ -251,7 +251,7 @@ func leftByEndingAConcentrationOnTenCreatures() undoDelta {
 }
 
 // sizeWithFollowUps is how many bytes the event of the last conditions set takes in Go's encoding with
-// the lethargies in it, the last undo helper an event over undoHelpersBudget drops.
+// the lethargies in it, the last undo helper this event has to drop when it is over undoHelpersBudget.
 func sizeWithFollowUps(t *testing.T, a *armed) int {
 	t.Helper()
 	var body []byte
