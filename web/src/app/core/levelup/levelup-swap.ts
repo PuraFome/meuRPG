@@ -5,7 +5,10 @@ import type {
   LevelUpOptions,
   LevelUpSwapGroup,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
+import type { Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { isTableKey } from '../content/catalog';
 import type { LevelUpChoicesInit } from './levelup-client';
+import { type PickItem, spellSub } from './levelup-flow';
 import type { ChangeRow } from './levelup-summary-rows';
 
 /** One swap of one group: the pick to give up and the pick to take (either may still be empty). */
@@ -20,6 +23,8 @@ export interface WholeSwap {
   readonly fromKey: string;
   readonly toKey: string;
 }
+
+const COLLATOR = new Intl.Collator('pt-BR');
 
 /**
  * Whether a group is one of a table feature (`TableFeature.swap_levels`, sent in `swap_feature_options`) and not one
@@ -47,6 +52,39 @@ export class LevelUpSwap {
 
   readonly groups: () => readonly LevelUpSwapGroup[];
   readonly group = computed(() => this.groups().find((g) => g.group === this.groupKey()) ?? null);
+  /** The open group's picks are spells: its rows have the level line, the "?" and a search. */
+  readonly spellGroup = computed(() => this.group()?.picks[0]?.key.startsWith('spell:') ?? false);
+
+  /** "Abrir mão de" of the open group: a pick already given up in another group is off, with why. */
+  readonly fromItems = computed<PickItem[]>(() => {
+    const g = this.group();
+    if (!g) {
+      return [];
+    }
+    return this.ordered(g.picks).map((p) => {
+      const item = this.item(g, p);
+      return this.givenUpElsewhere(p.key)
+        ? { ...item, disabled: 'já sai em outro conjunto' }
+        : item;
+    });
+  });
+
+  /** "Pegar no lugar" of the open group: what can be taken, then the blocked options with the server's reason. */
+  readonly toItems = computed<PickItem[]>(() => {
+    const g = this.group();
+    if (!g) {
+      return [];
+    }
+    return [
+      ...this.ordered(g.pool).map((p) => this.item(g, p)),
+      ...g.blocked.flatMap((b) =>
+        b.option ? [{ ...this.item(g, b.option), disabled: b.reasonPt }] : [],
+      ),
+    ];
+  });
+
+  /** Opens the "?" of a spell; the session says how. */
+  describe: (key: string, name: string) => void = () => undefined;
 
   /** The pick to give up of the open group. */
   readonly fromKey = computed(() => this.selections()[this.groupKey()]?.from ?? '');
@@ -129,8 +167,32 @@ export class LevelUpSwap {
     () => this.groupKey() !== '' || Object.keys(this.selections()).length > 0,
   );
 
-  constructor(options: LevelUpOptions) {
+  private readonly spells: ReadonlyMap<string, Spell>;
+  private readonly patron: ReadonlySet<string>;
+
+  constructor(options: LevelUpOptions, spells: readonly Spell[] = []) {
     this.groups = () => options.swapGroups;
+    this.spells = new Map(spells.map((s) => [s.key, s]));
+    this.patron = new Set(options.expandedSpellKeys);
+  }
+
+  /** Spells go by level and then by name; the other options keep the server's order. */
+  private ordered(list: readonly LevelUpNamedKey[]): readonly LevelUpNamedKey[] {
+    const level = (p: LevelUpNamedKey) => this.spells.get(p.key)?.level ?? 0;
+    return this.spellGroup()
+      ? [...list].sort((a, b) => level(a) - level(b) || COLLATOR.compare(a.namePt, b.namePt))
+      : list;
+  }
+
+  private item(g: LevelUpSwapGroup, p: LevelUpNamedKey): PickItem {
+    const spell = this.spells.get(p.key);
+    return {
+      key: p.key,
+      name: plainName(g.namePt, p.namePt),
+      sub: spell ? spellSub(spell) : '',
+      ...(spell && isTableKey(p.key) ? { table: true } : {}),
+      ...(this.patron.has(p.key) ? { patron: true } : {}),
+    };
   }
 
   /** Opens a group in the panel; what was chosen in the other groups stays. */

@@ -181,6 +181,39 @@ describe("PickList: a patron's spell", () => {
   });
 });
 
+describe('PickList: under a heading of the page (no frame, title or count)', () => {
+  function bare() {
+    const fixture = TestBed.createComponent(PickList);
+    fixture.componentRef.setInput('pickId', 'swap-to');
+    fixture.componentRef.setInput('headingId', 'outside');
+    fixture.componentRef.setInput('items', [
+      { key: 'a', name: 'Alarme', sub: '' },
+      { key: 'b', name: 'Passo Ascendente', sub: '', disabled: 'Exige o nível 9 de Bruxo.' },
+    ]);
+    fixture.componentRef.setInput('picked', new Set<string>());
+    fixture.componentRef.setInput('count', 1);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('is the rows alone, named by that heading, and is never "missing"', () => {
+    const el = bare();
+    expect(el.querySelector('.mr-panel, h2, .list__count')).toBeNull();
+    expect(el.querySelector('[role="radiogroup"]')?.getAttribute('aria-labelledby')).toBe(
+      'outside',
+    );
+    expect(el.querySelector('section')?.hasAttribute('aria-labelledby')).toBe(false);
+    expect(el.hasAttribute('data-missing')).toBe(false);
+  });
+
+  it('turns off a row with a reason, which takes the place of the small line', () => {
+    const rows = Array.from(bare().querySelectorAll('.row'));
+    expect(rows[1].querySelector('input')?.disabled).toBe(true);
+    expect(rows[1].querySelector('.row__sub')?.textContent).toBe('Exige o nível 9 de Bruxo.');
+    expect(rows[0].querySelector('input')?.disabled).toBe(false);
+  });
+});
+
 describe('PickList: showAll', () => {
   @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,

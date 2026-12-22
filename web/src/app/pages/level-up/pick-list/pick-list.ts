@@ -16,6 +16,10 @@ const FIRST_ROWS = 4;
  * "?" for its description. The parent owns the picks: `pick` says a row was
  * tapped. A full list disables its unpicked rows, so nothing is picked past
  * the count.
+ *
+ * With `headingId` it is the rows alone (search, rows, "Ver as outras N"): no
+ * frame, title, count or lead, named by the caller's own heading (the swap
+ * panel's "Abrir mão de" and "Pegar no lugar").
  */
 @Component({
   selector: 'app-pick-list',
@@ -23,7 +27,7 @@ const FIRST_ROWS = 4;
   templateUrl: './pick-list.html',
   styleUrl: './pick-list.scss',
   host: {
-    '[attr.data-missing]': 'missing() ? "" : null',
+    '[attr.data-missing]': 'missing() && !headingId() ? "" : null',
     '[attr.data-all]': 'showAll() ? "" : null',
     '[id]': '"pick-" + pickId()',
   },
@@ -31,7 +35,9 @@ const FIRST_ROWS = 4;
 export class PickList {
   /** The picker's id, which the page uses to focus the first missing choice. */
   readonly pickId = input.required<string>();
-  readonly title = input.required<string>();
+  readonly title = input('');
+  /** The id of a heading outside, which names the rows in place of the frame and its title. */
+  readonly headingId = input('');
   readonly lead = input('');
   readonly items = input.required<readonly PickItem[]>();
   readonly picked = input.required<ReadonlySet<string>>();
@@ -62,6 +68,7 @@ export class PickList {
   readonly pick = output<string>();
   readonly describe = output<PickItem>();
 
+  protected readonly labelId = computed(() => this.headingId() || `pick-title-${this.pickId()}`);
   protected readonly single = computed(() => this.count() === 1);
   protected readonly done = computed(() => this.picked().size >= this.count());
   protected readonly missing = computed(() => this.picked().size < this.count());

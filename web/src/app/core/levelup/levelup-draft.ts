@@ -123,7 +123,7 @@ export class LevelUpDraft {
     readonly have: SheetKeys,
     readonly catalog: LevelUpCatalog,
   ) {
-    this.swap = new LevelUpSwap(options);
+    this.swap = new LevelUpSwap(options, catalog.spells);
     this.preparedMax.set(options.preparedMaxAfter);
     this.startCard = options.hitPointsRule === LevelUpHitPointsRule.ROLL_ONLY ? 'roll' : 'average';
     this.hpCard.set(this.startCard);

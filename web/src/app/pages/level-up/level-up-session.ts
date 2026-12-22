@@ -66,6 +66,7 @@ export class LevelUpSession {
   ) {
     this.options = options;
     this.draft = draft;
+    draft.swap.describe = describeSpell;
     this.before = character.derived!;
     this.revision.set(character.revision);
     this.multiclass = (character.derived?.classes.length ?? 0) >= 2 || options.isNewClass;
