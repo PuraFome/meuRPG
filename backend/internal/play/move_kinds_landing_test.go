@@ -127,7 +127,24 @@ func TestALandingKeepsNoRunningStart(t *testing.T) {
 	}
 }
 
-// Red: landing in Grease is entering it: the save is made. Toren is put over the
+// zoneSaveAsked is the save a zone asks Toren's player, or nil.
+func (c *cave) zoneSaveAsked(t *testing.T) *playv1.ReactionWindow {
+	t.Helper()
+	return c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+}
+
+// answerZoneSave rolls the save asked, with the face.
+func (c *cave) answerZoneSave(t *testing.T, w *playv1.ReactionWindow, face int32) {
+	t.Helper()
+	if w == nil {
+		t.Fatal("Toren's player is asked no save, want the zone's")
+	}
+	if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), w.GetId(), effectSaveFace(face)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+}
+
+// Red: landing in Grease is entering it: the save is asked. Toren is put over the
 // grease by the table, so that nothing asked him before.
 func TestLandingInGreaseIsEnteringIt(t *testing.T) {
 	t.Parallel()
@@ -136,8 +153,8 @@ func TestLandingInGreaseIsEnteringIt(t *testing.T) {
 	c.passTo(t, c.get(t, c.master), "Toren")
 	flying("Toren", 80)(t, c)
 	c.execSQL(t, `UPDATE combatants SET grid_col = $2, grid_row = 7 WHERE id = $1`, c.id(t, "Toren"), greaseOrigin)
-	c.h.roller.queue(5) // the save on entering: failed
 	c.mustMove(t, c.caio, "Toren", greaseOrigin, 7, inMode(modeWalk))
+	c.answerZoneSave(t, c.zoneSaveAsked(t), 2)
 	if !c.isProne(t, "Toren") {
 		t.Error("Toren landed in the grease, failed the save and is not prone")
 	}
@@ -147,19 +164,16 @@ func TestLandingInGreaseIsEnteringIt(t *testing.T) {
 }
 
 // Red: a Web already held the flier in the air: landing in it does not enter it
-// again. Only the save of flying in is rolled.
+// again. Its save is asked once, on flying in.
 func TestLandingInAWebDoesNotEnterItTwice(t *testing.T) {
 	t.Parallel()
 	c := webFlier(t)
-	c.h.roller.queueDice(scriptedDie{sides: 20, face: 20})
 	c.mustMove(t, c.caio, "Toren", 17, 5)
-	if p := c.h.roller.strictProblems(); p != nil {
-		t.Fatalf("premise: flying into the web: %v", p)
-	}
+	c.answerZoneSave(t, c.zoneSaveAsked(t), 20)
 	c.mustMove(t, c.caio, "Toren", 17, 5, inMode(modeWalk))
 	wantAir(t, c, false)
-	if p := c.h.roller.strictProblems(); p != nil {
-		t.Errorf("the landing rolled: %v", p)
+	if c.zoneSaveAsked(t) != nil {
+		t.Error("the landing asks the web's save again")
 	}
 }
 
