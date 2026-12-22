@@ -38,7 +38,10 @@ var Hints = map[protoreflect.Name]Hint{
 	}},
 	"heartbeat": {webStream, func(t *Tab, m *message) { t.heartbeat(m.GetHeartbeat().GetSessionSeq()) }},
 	"vitals_changed": {webEvents, func(t *Tab, m *message) {
-		t.read(Favor)
+		t.coalesced(&t.favor, Favor)
+		if t.isMaster {
+			t.scheduleCounts()
+		}
 		v := m.GetVitalsChanged().GetVitals()
 		if seen := v.GetFamiliarSight().GetCreatureId(); seen != t.familiar[v.GetCharacterId()] {
 			t.familiar[v.GetCharacterId()] = seen
@@ -82,10 +85,15 @@ var Hints = map[protoreflect.Name]Hint{
 		}
 		if c.EncounterID != moved.GetEncounterId() || c.Theatre || !c.Combatants[moved.GetCombatantId()] {
 			t.read(Encounter)
+			return
 		}
+		t.combatChanged(moved.GetCombatantId() == c.Own)
 	}},
-	"combat_log_changed": {webEvents, func(t *Tab, _ *message) {
-		t.read(Log)
+	"combat_log_changed": {webEvents, func(t *Tab, m *message) {
+		if m.GetCombatLogChanged().GetFull() {
+			t.page.FullLog()
+		}
+		t.touchLog()
 		if !t.page.Copy().Theatre {
 			t.read(TrapDamages)
 		}
@@ -107,12 +115,16 @@ var Hints = map[protoreflect.Name]Hint{
 			t.read(Sheet)
 		}
 	}},
-	"hidden_hit_pending":          nothing(),
-	"reaction_window_opened":      reads(webEvents, Encounter),
-	"reaction_window_closed":      reads(webEvents, Encounter),
-	"spell_casts_changed":         reads(webEvents, Casts),
+	"hidden_hit_pending":     nothing(),
+	"reaction_window_opened": reads(webEvents, Encounter),
+	"reaction_window_closed": reads(webEvents, Encounter),
+	"spell_casts_changed": {webEvents, func(t *Tab, _ *message) {
+		if !t.isMaster {
+			t.read(Casts) // the armor class Mage Armor gives
+		}
+	}},
 	"group_check_changed":         reads(webEvents, GroupCheck),
-	"revivify_changed":            reads(webEvents, Revivify),
+	"revivify_changed":            {webEvents, func(t *Tab, _ *message) { t.master(Revivify) }},
 	"character_changes_requested": nothing(),
 	"character_resubmitted":       nothing(),
 	"character_infusions_changed": nothing(),
@@ -136,7 +148,8 @@ func visionChanged(t *Tab, m *message) {
 	if c.EncounterID == "" {
 		return
 	}
-	t.read(Log)
+	t.page.FullLog()
+	t.touchLog()
 	if !t.isMaster && !c.Theatre {
 		t.read(Encounter)
 	}
@@ -149,7 +162,8 @@ func encounterChanged(t *Tab, m *message) {
 		t.scheduleVision()
 	}
 	if change.GetRevision() == 0 && c.EncounterID != "" {
-		t.read(Log)
+		t.page.FullLog()
+		t.touchLog()
 	}
 	if c.EncounterID != change.GetEncounterId() || change.GetRevision() == 0 || change.GetRevision() > c.Revision {
 		t.read(Encounter)
@@ -168,6 +182,7 @@ func turnChanged(t *Tab, m *message) {
 	case c.EncounterID != turn.GetEncounterId() || r > c.Revision+1:
 		t.read(Encounter)
 	case r == c.Revision+1:
-		t.page.Advance(r)
+		t.page.Advance(r, turn.GetCurrentCombatantId())
+		t.combatChanged(false)
 	}
 }

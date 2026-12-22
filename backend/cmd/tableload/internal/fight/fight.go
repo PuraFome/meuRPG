@@ -68,22 +68,32 @@ func newFight(t *table.Table, s *script.Script) *fight {
 	return f
 }
 
-// openTabs opens the tabs; the returned function closes them all.
+// openTabs opens the tabs, each at its own moment of a heartbeat, and returns
+// when all are open; the returned function closes them all.
 func (f *fight) openTabs(ctx context.Context) func() tabs.Stats {
 	ctx, cancel := context.WithCancel(ctx)
 	var all []*tabs.Tab
 	var done []chan struct{}
-	for i, person := range append([]*table.Person{f.t.Master}, f.t.Players...) {
+	people := append([]*table.Person{f.t.Master}, f.t.Players...)
+	opens := script.Opens(f.t.Plan.Seed, len(people)*tabsEach)
+	for i, person := range people {
 		character := ""
 		if i > 0 {
 			character = f.t.CharacterIDs[i-1]
 		}
 		for range tabsEach {
-			p := page.New(person, f.t.BaseURL, f.t.CampaignID, character)
-			tab := tabs.New(tabs.Config{Master: i == 0, Page: p, Open: p.Watch})
+			p := page.New(person, f.t.BaseURL, f.t.CampaignID, character, f.t.CharacterIDs)
+			tab := tabs.New(tabs.Config{Master: i == 0, Page: p, Open: p.Watch, Delay: opens[len(all)]})
 			closed := make(chan struct{})
 			safego.Go(nil, "tab", func() { defer close(closed); tab.Run(ctx) }, func() {})
 			all, done = append(all, tab), append(done, closed)
+		}
+	}
+	for i, tab := range all {
+		select {
+		case <-tab.Ready():
+		case <-done[i]: // its stream was refused; the report says how
+		case <-ctx.Done():
 		}
 	}
 	return func() tabs.Stats {

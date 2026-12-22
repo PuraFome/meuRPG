@@ -31,6 +31,7 @@ type Page struct {
 	base        string
 	campaignID  string
 	characterID string // the player's own
+	party       []string
 
 	mu      sync.Mutex
 	copy    tabs.Copy
@@ -39,8 +40,8 @@ type Page struct {
 }
 
 // New returns the page of a person's tab; characterID is empty for the master.
-func New(person *table.Person, baseURL, campaignID, characterID string) *Page {
-	return &Page{person: person, base: baseURL, campaignID: campaignID, characterID: characterID, fetched: map[string]bool{}}
+func New(person *table.Person, baseURL, campaignID, characterID string, party []string) *Page {
+	return &Page{person: person, base: baseURL, campaignID: campaignID, characterID: characterID, party: party, fetched: map[string]bool{}}
 }
 
 // Copy implements tabs.Page.
@@ -53,10 +54,24 @@ func (p *Page) Copy() tabs.Copy {
 }
 
 // Advance implements tabs.Page.
-func (p *Page) Advance(revision int32) {
+func (p *Page) Advance(revision int32, current string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.copy.Revision = revision
+	p.copy.Revision, p.copy.Current = revision, current
+}
+
+// FullLog implements tabs.Page.
+func (p *Page) FullLog() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.logSeq = 0
+}
+
+// SetMap sets the session's current map, as reading it does.
+func (p *Page) SetMap(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.copy.MapID = id
 }
 
 // Watch opens the session's stream.
@@ -69,12 +84,14 @@ func (p *Page) Watch(ctx context.Context) (tabs.Stream, error) {
 }
 
 // Do implements tabs.Page. A failed read is in the report; the copy stays.
-func (p *Page) Do(ctx context.Context, what tabs.Read, id string) {
-	read, ok := readers[what]
-	if !ok {
-		return
+func (p *Page) Do(ctx context.Context, what tabs.Read, id string) bool {
+	if what == tabs.Encounter {
+		return encounter(ctx, p)
 	}
-	read(ctx, p, id)
+	if read, ok := readers[what]; ok {
+		read(ctx, p, id)
+	}
+	return false
 }
 
 // call sends one request and returns the answer, or nil.
@@ -138,8 +155,7 @@ var readers = map[tabs.Read]reader{
 	tabs.LeftImages: func(ctx context.Context, p *Page, _ string) {
 		call(ctx, p.play().ListLeftImages, &playv1.ListLeftImagesRequest{CampaignId: p.campaignID})
 	},
-	tabs.Encounter: encounter,
-	tabs.Log:       combatLog,
+	tabs.Log: combatLog,
 	tabs.Scene: func(ctx context.Context, p *Page, _ string) {
 		call(ctx, p.play().GetOpenScene, &playv1.GetOpenSceneRequest{CampaignId: p.campaignID})
 	},
@@ -167,8 +183,19 @@ var readers = map[tabs.Read]reader{
 			call(ctx, p.play().ListTrapDamages, &playv1.ListTrapDamagesRequest{CampaignId: p.campaignID})
 		}
 	},
-	tabs.Map:    currentMap,
-	tabs.Vision: vision,
+	tabs.Map:         currentMap,
+	tabs.Vision:      vision,
+	tabs.Dark:        dark,
+	tabs.Counts:      counts,
+	tabs.TurnOptions: turnOptions,
+	tabs.Contest:     contests,
+	tabs.Effects:     effects,
+	tabs.Surprise:    surprise,
+	tabs.Gear: func(ctx context.Context, p *Page, _ string) {
+		p.sheet(ctx, p.characterID)
+	},
+	tabs.Open:   onOpen,
+	tabs.Active: onActive,
 	tabs.Image:  func(ctx context.Context, p *Page, url string) { p.download(ctx, url) },
 	tabs.Maps: func(ctx context.Context, p *Page, _ string) {
 		call(ctx, p.person.Maps().ListMaps, &mapsv1.ListMapsRequest{CampaignId: p.campaignID})
@@ -181,7 +208,7 @@ var readers = map[tabs.Read]reader{
 		call(ctx, p.person.Characters().ListCharacters, &charactersv1.ListCharactersRequest{CampaignId: p.campaignID})
 	},
 	tabs.Sheet: func(ctx context.Context, p *Page, _ string) {
-		call(ctx, p.person.Characters().GetCharacter, &charactersv1.GetCharacterRequest{CampaignId: p.campaignID, CharacterId: p.characterID})
+		p.sheet(ctx, p.characterID)
 		casts(ctx, p, "")
 	},
 	tabs.Casts: casts,
@@ -244,11 +271,11 @@ func (p *Page) combat() playv1connect.CombatServiceClient {
 }
 
 // encounter reads the combat; an answer older than the copy is dropped, as
-// the page drops it.
-func encounter(ctx context.Context, p *Page, _ string) {
+// the page drops it. It says whether the answer was applied.
+func encounter(ctx context.Context, p *Page) bool {
 	res := call(ctx, p.combat().GetEncounter, &playv1.GetEncounterRequest{CampaignId: p.campaignID})
 	if res == nil {
-		return
+		return false
 	}
 	e := res.GetEncounter()
 	if e.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_ENDED {
@@ -257,25 +284,32 @@ func encounter(ctx context.Context, p *Page, _ string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if e.GetId() == p.copy.EncounterID && e.GetRevision() < p.copy.Revision {
-		return
+		return false
 	}
 	if e.GetId() != p.copy.EncounterID {
 		p.logSeq = 0
 	}
 	p.copy.EncounterID, p.copy.Revision = e.GetId(), e.GetRevision()
 	p.copy.Theatre = e.GetMode() == playv1.EncounterMode_ENCOUNTER_MODE_THEATRE
+	p.copy.Setup = e.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_SETUP
+	p.copy.Active = e.GetStatus() == playv1.EncounterStatus_ENCOUNTER_STATUS_ACTIVE
+	p.copy.Current, p.copy.Own = e.GetCurrentCombatantId(), ""
 	p.copy.Combatants = map[string]bool{}
 	for _, c := range e.GetCombatants() {
 		p.copy.Combatants[c.GetId()] = true
+		if p.characterID != "" && c.GetCharacterId() == p.characterID {
+			p.copy.Own = c.GetId()
+		}
 	}
+	return true
 }
 
 // combatLog reads the log of an open combat, from where the copy stops.
 func combatLog(ctx context.Context, p *Page, _ string) {
 	p.mu.Lock()
-	id, since := p.copy.EncounterID, p.logSeq
+	id, since, setup := p.copy.EncounterID, p.logSeq, p.copy.Setup
 	p.mu.Unlock()
-	if id == "" {
+	if id == "" || setup {
 		return
 	}
 	res := call(ctx, p.combat().ListCombatLog, &playv1.ListCombatLogRequest{CampaignId: p.campaignID, EncounterId: id, SinceSeq: since})
@@ -311,28 +345,61 @@ func currentMap(ctx context.Context, p *Page, id string) {
 	}
 }
 
-// vision is what fog-view.ts and dark-watch.ts read: a player's vision, its
-// layers and the tiles it does not have; the master's list of who is in the
-// dark.
+// vision is what fog-view.ts reads of a fog map: the vision and the layers,
+// for the signed-in person, and for a player the tiles they do not have.
 func vision(ctx context.Context, p *Page, _ string) {
 	id := p.Copy().MapID
 	if id == "" {
 		return
 	}
-	if p.characterID == "" {
-		call(ctx, p.person.Maps().ListCharactersInTheDark, &mapsv1.ListCharactersInTheDarkRequest{CampaignId: p.campaignID, MapId: id})
+	var res *mapsv1.GetMapVisionResponse
+	together(
+		func() {
+			res = call(ctx, p.person.Maps().GetMapVision, &mapsv1.GetMapVisionRequest{CampaignId: p.campaignID, MapId: id})
+		},
+		func() {
+			call(ctx, p.person.Maps().GetMapLayers, &mapsv1.GetMapLayersRequest{CampaignId: p.campaignID, MapId: id})
+		},
+	)
+	if p.characterID == "" || res.GetTilesPath() == "" {
 		return
 	}
-	res := call(ctx, p.person.Maps().GetMapVision, &mapsv1.GetMapVisionRequest{CampaignId: p.campaignID, MapId: id})
-	call(ctx, p.person.Maps().GetMapLayers, &mapsv1.GetMapLayersRequest{CampaignId: p.campaignID, MapId: id})
-	if res == nil || res.GetTilesPath() == "" {
-		return
-	}
-	var wg sync.WaitGroup
+	var downloads []func()
 	for _, t := range res.GetTiles() {
 		url := fmt.Sprintf("%s%d/%d?r=%d", res.GetTilesPath(), t.GetTx(), t.GetTy(), t.GetRevision())
+		downloads = append(downloads, func() { p.download(ctx, url) })
+	}
+	together(downloads...)
+}
+
+// dark is dark-watch.ts's read: who sees nothing where they stand.
+func dark(ctx context.Context, p *Page, _ string) {
+	if id := p.Copy().MapID; id != "" {
+		call(ctx, p.person.Maps().ListCharactersInTheDark, &mapsv1.ListCharactersInTheDarkRequest{CampaignId: p.campaignID, MapId: id})
+	}
+}
+
+// counts is view-as.ts's: the vision of each character, read as the master.
+func counts(ctx context.Context, p *Page, _ string) {
+	id := p.Copy().MapID
+	if id == "" {
+		return
+	}
+	var all []func()
+	for _, character := range p.party {
+		all = append(all, func() {
+			call(ctx, p.person.Maps().GetMapVision, &mapsv1.GetMapVisionRequest{CampaignId: p.campaignID, MapId: id, AsCharacterId: character})
+		})
+	}
+	together(all...)
+}
+
+// together runs each at once and returns when all are done.
+func together(each ...func()) {
+	var wg sync.WaitGroup
+	for _, f := range each {
 		wg.Add(1)
-		safego.Go(nil, "download a tile", func() { defer wg.Done(); p.download(ctx, url) }, func() {})
+		safego.Go(nil, "page read", func() { defer wg.Done(); f() }, func() {})
 	}
 	wg.Wait()
 }
