@@ -31,10 +31,22 @@ import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
+import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard } from './pending-damage-card';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+
+/** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
+ * temporary hit points absorbed and the other damages of the same cast included), or `undefined` with no question. */
+function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number | undefined {
+  return (e.reactionWindows ?? [])
+    .flatMap((w) =>
+      w.reactorId === p.targetId && w.prompt.case === 'concentrationSave' ? [w.prompt.value] : [],
+    )
+    .filter((q) => q.dc === applied.concentrationDc)
+    .at(-1)?.damageTaken;
+}
 
 /**
  * The damage the master owes a hit (E6-11, E6-12, RN-02): "Rolar dano" for
@@ -51,6 +63,7 @@ import { runBusy } from '../../../../shared/sheet/run-busy';
   selector: 'app-pending-damages',
   imports: [
     DamageBreakdown,
+    InstantDeathNotice,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -266,21 +279,29 @@ export class PendingDamages {
           : `${done} de dano ${done === 1 ? 'aplicado' : 'aplicados'} (o dado deu ${total}).${hp}`,
       );
       this.other.set(null);
-      this.reminder.set(this.reminderFor(res.pending.concentrationDc, target));
+      this.reminder.set(
+        this.reminderFor(
+          res.pending.concentrationDc,
+          target,
+          blowOf(res.encounter, p, res.pending),
+        ),
+      );
       this.settledNote.emit();
     });
   }
 
-  /** "Toren está concentrado em Bênção. Teste de Constituição, CD 10. ..." */
+  /** "Toren está concentrado em Bênção. Teste de Constituição, 30 de dano, CD 15. ..." */
   private reminderFor(
     dc: number | undefined,
     target: { label: string; concentrationSpellNamePt: string } | undefined,
+    damage: number | undefined,
   ): string {
     if (dc === undefined || !target) {
       return '';
     }
     const he = article(target.label) === 'a' ? 'ela' : 'ele';
-    return `${target.label} está concentrad${article(target.label) === 'a' ? 'a' : 'o'} em ${target.concentrationSpellNamePt}. Teste de Constituição, CD ${dc}. O app só lembra: se ${he} falhar, encerre a concentração em "Condições…".`;
+    const blow = damage === undefined ? '' : `${damage} de dano, `;
+    return `${target.label} está concentrad${article(target.label) === 'a' ? 'a' : 'o'} em ${target.concentrationSpellNamePt}. Teste de Constituição, ${blow}CD ${dc}. O app só lembra: se ${he} falhar, encerre a concentração em "Condições…".`;
   }
 
   protected setIgnored(id: string, keys: readonly string[]): void {

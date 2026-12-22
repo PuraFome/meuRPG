@@ -211,6 +211,10 @@ function groupSumCard(
   };
 }
 
+function atZero(target: Combatant | undefined): boolean {
+  return target?.hitPointsCurrent === 0;
+}
+
 /** One pending damage as its card shows it. */
 export function pendingCard(
   p: PendingDamage,
@@ -249,6 +253,7 @@ export function pendingCard(
     zoneLabel: zoneLabel(p, e),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
+    targetDown: atZero(target),
     ...rollForm(p),
     effect: rolled && target ? effectLine(target, total) : '',
   };

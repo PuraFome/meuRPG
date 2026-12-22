@@ -28,6 +28,7 @@ import {
   createCharacterRPC,
   newSignedInContext,
   pensantus,
+  type CharacterBuild,
   openActionTab,
   openCombatLog,
   openSpentGroup,
@@ -2131,4 +2132,63 @@ for (const [colorScheme, theme] of [
       },
     );
   }
+}
+
+/** A level 1 wizard with a low Constitution: so few hit points that one scimitar blow kills outright. */
+const frail: CharacterBuild = { ...pensantus, subclassKey: undefined, subclass: undefined, level: 1, scores: { ...pensantus.scores, con: 6 } };
+
+/** The master's damage card with the "Morte instantânea" mark, the lowered amount that takes it away, and the question
+ * that follows the apply. */
+async function scanInstantDeath(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: width >= 768 ? 900 : 844 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade morte instantânea ${Date.now()}`, true, true, { build: frail, sheet: {} });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+    await openSessionPage(m, campaignId);
+    await m.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await m.getByLabel(/Role 1d20/).fill('18');
+    await m.getByRole('button', { name: 'Confirmar 18' }).click();
+    await m.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await m.getByLabel(/Role 1d6 para o dano/).fill('6');
+    await m.getByRole('button', { name: 'Confirmar 6' }).click();
+    const mark = m.getByRole('status').filter({ hasText: 'Morte instantânea' });
+    await expect(mark).toContainText(/sobram \d+ de dano, o máximo é \d+ PV\./);
+    await expect(mark).toContainText('Ao aplicar, Pensantus fica a 0 PV com três falhas, e você decide a morte.');
+    await expectScreenPasses(m, `Cartão do mestre, dano com a marca de morte instantânea ${where}`);
+    await m.getByRole('button', { name: 'Aplicar outro valor' }).click();
+    await m.getByLabel('Dano a aplicar').fill('1');
+    await expect(m.getByRole('status').filter({ hasText: 'Com 1 de dano não há morte instantânea.' })).toHaveCount(1);
+    await expect(mark).toHaveCount(0);
+    await expectScreenPasses(m, `Cartão do mestre, valor baixado sem a marca ${where}`);
+    await m.getByRole('button', { name: 'Voltar' }).click();
+    await m.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+    const question = m.getByRole('alertdialog', { name: /Confirmar a morte/ });
+    await expect(question).toContainText('Pensantus está com três falhas.');
+    await expectScreenPasses(m, `A pergunta da morte depois de um dano que mata na hora ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme, width] of [
+  ['light', 'claro', 1280],
+  ['dark', 'escuro', 390],
+] as const) {
+  test(`a marca de morte instantânea passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@RN-03'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanInstantDeath(browser, colorScheme, width);
+  });
 }
