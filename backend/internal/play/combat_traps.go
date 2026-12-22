@@ -130,6 +130,15 @@ func sourceRecs(sources []combat.Source) []sourceRec {
 	return out
 }
 
+// markedRecs are the circumstances of a roll with the ones of a condition in hidden marked (RN-10).
+func markedRecs(sources []combat.Source, hidden []string) []sourceRec {
+	recs := sourceRecs(sources)
+	for i := range recs {
+		recs[i].Hidden = slices.Contains(hidden, recs[i].Condition)
+	}
+	return recs
+}
+
 // shownRecs writes the circumstances for the viewer who may read them.
 func shownRecs(recs []sourceRec, names func(string) string, master bool) []*playv1.AdvantageSource {
 	var sources []combat.Source
@@ -314,10 +323,10 @@ func (s *Service) trapFallWindows(ctx context.Context, c *combatTx, prev maplink
 func (s *Service) caughtInCombat(ctx context.Context, c *combatTx, pointID string, who playdb.Combatant, o trapOutcome, hold bool) (trapCaughtEvent, error) {
 	cc := trapCaughtEvent{Target: who.ID, Character: who.CharacterID, Player: who.Kind == kindPlayer, Hidden: who.Hidden}
 	for _, a := range o.attacks {
-		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.target.attackSources, nil))
+		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.target.attackSources, o.target.hiddenConds))
 	}
 	cc.Saves = savesEventOf(o.saves)
-	cc.SaveSources = sourceRecs(o.target.saveSources)
+	cc.SaveSources = markedRecs(o.target.saveSources, o.target.hiddenConds)
 	if err := giveTrapConditions(ctx, c, &cc, &who, o.conditions); err != nil {
 		return trapCaughtEvent{}, err
 	}
@@ -378,13 +387,9 @@ func attackOutcome(a trapAttackRoll) string {
 
 // trapAttackEventOf is an attack roll as the event keeps it; hidden are the conditions whose origin no player reads.
 func trapAttackEventOf(a trapAttackRoll, sources []combat.Source, hidden []string) trapAttackEvent {
-	recs := sourceRecs(sources)
-	for i := range recs {
-		recs[i].Hidden = slices.Contains(hidden, recs[i].Condition)
-	}
 	return trapAttackEvent{
 		D20: conv.Int32(a.d20), Modifier: conv.Int32(a.bonus), Total: conv.Int32(a.total), Outcome: attackOutcome(a), TargetAC: conv.Int32(a.armorClass),
-		D20B: conv.Int32(a.other), Counted: conv.Int32(a.counted), Mode: advantage.ModeKey(a.mode), Sources: recs,
+		D20B: conv.Int32(a.other), Counted: conv.Int32(a.counted), Mode: advantage.ModeKey(a.mode), Sources: markedRecs(sources, hidden),
 	}
 }
 
@@ -919,7 +924,7 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 	if err != nil {
 		return err
 	}
-	out.facts = creature
+	out.facts, out.hiddenConds = creature, hiddenConditionsOf(states, c)
 	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
 	out.attackSources = attack.Sources
 	out.attackMode = combat.Resolve(attack.Sources)

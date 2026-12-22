@@ -26,6 +26,17 @@ const hiddenEffectNoteWord = "Efeito ativo"
 // Dexterity checks.
 func (w *world) putHiddenCheckEffect(target *playv1.Combatant) {
 	w.t.Helper()
+	w.putHiddenTableEffect(target, &rulesv1.TableSpellEffect{
+		Visibility: rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC,
+		Modifiers: []*rulesv1.TableEffectModifier{{
+			Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE, Abilities: []string{"str", "dex"},
+		}},
+	})
+}
+
+// putHiddenTableEffect puts the effect of a spell the table wrote on the combatant, hidden from the players.
+func (w *world) putHiddenTableEffect(target *playv1.Combatant, effect *rulesv1.TableSpellEffect) {
+	w.t.Helper()
 	ctx := w.t.Context()
 	spell := &rulesv1.TableSpell{
 		NamePt: "Marca de teste", Level: 1, SchoolKey: "school:evocation",
@@ -35,12 +46,7 @@ func (w *world) putHiddenCheckEffect(target *playv1.Combatant) {
 		Components:  &rulesv1.TableSpellComponents{Verbal: true, Somatic: true},
 		ClassKeys:   []string{"class:wizard"}, DescPt: []string{"Um efeito de teste da mesa."},
 		Target: &rulesv1.TableSpellTarget{Kind: rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE},
-		Effect: &rulesv1.TableSpellEffect{
-			Visibility: rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC,
-			Modifiers: []*rulesv1.TableEffectModifier{{
-				Kind: rulesv1.TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE, Abilities: []string{"str", "dex"},
-			}},
-		},
+		Effect: effect,
 	}
 	entry := must(w.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
