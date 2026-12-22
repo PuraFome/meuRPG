@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -408,7 +409,7 @@ func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combata
 	e := endsAtOf(f)
 	round := int(max(ev.d.enc.Round, 1))
 	if conv.OrZero(f.SourceKey) == wildShapeEffect {
-		return formTimeText(clamp32(e.RoundsLeft(round)*rules.SecondsPerRound, 0, 1<<30))
+		return effecttext.TimeLeft(clamp32(e.RoundsLeft(round)*rules.SecondsPerRound, 0, 1<<30))
 	}
 	who := func() string {
 		if a, ok := ev.byID[e.CombatantID]; ok && ev.v.sees(a) {
@@ -422,7 +423,7 @@ func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combata
 			return fmt.Sprintf("Resta o tempo da magia: acaba no turno de quem a conjurou, na rodada %d.", e.Round)
 		}
 		left := e.RoundsLeft(round)
-		return fmt.Sprintf("%s: acaba no %s, na rodada %d.", roundsLeftText(left), strings.TrimPrefix(who(), "o "), e.Round)
+		return fmt.Sprintf("%s: acaba no %s, na rodada %d.", effecttext.RoundsLeft(left), strings.TrimPrefix(who(), "o "), e.Round)
 	case rules.EffectDurationUntilStartOfTurnOf:
 		return fmt.Sprintf("Até o começo d%s, na rodada %d.", who(), e.Round)
 	case rules.EffectDurationUntilEndOfTurnOf:
@@ -438,24 +439,16 @@ func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combata
 	return "Dura até o mestre encerrar."
 }
 
-// roundsLeftText is "Resta 1 rodada" or "Restam N rodadas".
-func roundsLeftText(n int) string {
-	if n == 1 {
-		return "Resta 1 rodada"
-	}
-	return fmt.Sprintf("Restam %d rodadas", n)
-}
-
 // endText is the master's line of how an effect ends by itself.
 func (ev *effectViewer) endText(f playdb.CombatantState, caster playdb.Combatant) string {
 	e := endsAtOf(f)
 	a := ev.byID[e.CombatantID]
 	if conv.OrZero(f.SourceKey) == wildShapeEffect {
-		return formTimeText(clamp32(e.RoundsLeft(int(max(ev.d.enc.Round, 1)))*rules.SecondsPerRound, 0, 1<<30))
+		return effecttext.TimeLeft(clamp32(e.RoundsLeft(int(max(ev.d.enc.Round, 1)))*rules.SecondsPerRound, 0, 1<<30))
 	}
 	switch conv.OrZero(f.DurationKind) {
 	case rules.EffectDurationRounds:
-		return fmt.Sprintf("%s: acaba no turno de %s, rodada %d.", roundsLeftText(e.RoundsLeft(int(max(ev.d.enc.Round, 1)))), a.Label, e.Round)
+		return fmt.Sprintf("%s: acaba no turno de %s, rodada %d.", effecttext.RoundsLeft(e.RoundsLeft(int(max(ev.d.enc.Round, 1)))), a.Label, e.Round)
 	case rules.EffectDurationUntilStartOfTurnOf:
 		return fmt.Sprintf("Até o começo do turno de %s, rodada %d.", a.Label, e.Round)
 	case rules.EffectDurationUntilEndOfTurnOf:
