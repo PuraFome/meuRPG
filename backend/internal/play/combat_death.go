@@ -359,7 +359,7 @@ func (s *Service) confirmDeathWrite(ctx context.Context, c *combatTx, m authz.Me
 	if err != nil {
 		return nil, err
 	}
-	if err := mustBeDying(who); err != nil {
+	if err := s.mustBeDying(ctx, c, who); err != nil {
 		return nil, err
 	}
 	// Death ends what is on the character and the concentration it held (SRD 5.1, Dropping
@@ -385,12 +385,16 @@ func (s *Service) confirmDeathWrite(ctx context.Context, c *combatTx, m authz.Me
 }
 
 // mustBeDying refuses a death for anything but a player's character that failed three death
-// saves and is not dead yet.
-func mustBeDying(who playdb.Combatant) error {
+// saves, which stand (threeFailuresStand), and is not dead yet.
+func (s *Service) mustBeDying(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if who.Kind != kindPlayer {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("only a player's character dies: an NPC is defeated"))
 	}
-	if who.Defeated || who.DeathFailures < 3 {
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, who.CharacterID)
+	if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+		return err
+	}
+	if who.Defeated || who.DeathFailures < 3 || !threeFailuresStand(now) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_DYING, "the character has not failed three death saves, or is dead already")
 	}
 	return nil

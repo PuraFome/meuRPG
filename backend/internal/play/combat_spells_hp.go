@@ -89,17 +89,31 @@ func errTargetDead() error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD, "the target is dead and regains no hit points")
 }
 
-// isDead says whether a player's combatant is dead for a healing: the master confirmed its death, it failed three death
-// saves, or its character was marked dead (no longer an active character).
+// threeFailuresStand says whether three failed death saves mean anything for the character: it is at 0 hit points, or at
+// exhaustion 6, which is death and sets them whatever hit points it has (SRD 5.1). No vitals (nil) reads as 0.
+func threeFailuresStand(now *playv1.CharacterVitals) bool {
+	return now.GetHitPointsCurrent() == 0 || now.GetExhaustionLevel() >= combat.MaxExhaustion
+}
+
+// isDead says whether a player's combatant is dead for a healing: the master confirmed its death, its character was marked
+// dead (no longer an active character), or it failed three death saves and they stand (threeFailuresStand), on the
+// combatant or kept with its vitals.
 func (s *Service) isDead(ctx context.Context, tx pgx.Tx, campaignID string, t playdb.Combatant) (bool, error) {
 	if t.Kind != kindPlayer {
 		return false, nil
 	}
-	if t.Defeated || t.DeathFailures >= combat.DeathSaveGoal {
+	if t.Defeated {
 		return true, nil
 	}
-	if _, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, t.CharacterID); connect.CodeOf(err) == connect.CodeNotFound {
+	now, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, t.CharacterID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
 		return true, nil // marked dead: no longer an active character
+	}
+	if err != nil || !threeFailuresStand(now) {
+		return false, err
+	}
+	if t.DeathFailures >= combat.DeathSaveGoal {
+		return true, nil
 	}
 	_, failures, err := s.vitals.KeptDeathSaves(ctx, tx, t.CharacterID) // what a fight that ended left
 	return failures >= combat.DeathSaveGoal, err
