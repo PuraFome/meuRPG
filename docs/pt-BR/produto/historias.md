@@ -1400,7 +1400,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Dado** um subir de nível, **quando** o personagem tem escolhas que ficaram para trás, **então** "Escolhas que ficaram para trás" vem antes de "Próximo", e uma invocação que pede algo que a ficha não tem fica pontilhada com o motivo (RN-33).
 - **Dado** um bruxo que toma o Pacto do Tomo ou o Livro de Segredos Antigos num subir de nível, **quando** o jogador confirma sem os truques ou os rituais que eles abrem, **então** o nível é salvo com eles em aberto, e o nível seguinte os pede primeiro em "Escolhas que ficaram para trás" e recusa o nível sem eles (RN-33).
 - **Dado** um bruxo que troca o Livro de Segredos Antigos ou o Pacto do Tomo, **quando** o nível é confirmado, **então** os dois rituais ou os três truques vão junto, e uma única escolha deles nunca é removida sozinha (RN-33).
-- **Dado** um nível de uma classe que conhece as suas magias, **quando** o nível enviado troca uma delas por outra, ou o de um Bruxo troca uma invocação por outra, **então** o servidor aceita pelas regras da RN-01, e o registro do nível para o mestre nomeia o que saiu.
+- **Dado** um nível de uma classe que conhece as suas magias, **quando** o nível enviado troca uma delas por outra, ou o de um Bruxo troca uma invocação por outra, **então** o servidor aceita pelas regras da RN-01, e o registro do nível que o servidor guarda nomeia o que saiu.
 - **Dado** um bruxo com um patrono que expande a lista de magias (O Ínfero), ou que o escolhe neste nível, **quando** o jogador escolhe as magias novas, **então** as magias do patrono estão na lista, marcadas "Do patrono".
 
 #### No app

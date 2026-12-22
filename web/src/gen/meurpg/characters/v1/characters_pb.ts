@@ -4555,7 +4555,9 @@ export type LevelUpOptions = Message<"meurpg.characters.v1.LevelUpOptions"> & {
    * LevelUpChoices.swap_known_spell_key and sends the one taken in known_spell_keys,
    * beside the level's new spells. A player receives in `pool` no spell the table retired
    * or switched off. Unset for the classes without known spells and where there is nothing
-   * to give up or to take.
+   * to give up or to take. The pool does not count the subclass picked at this level: with
+   * one, the client adds that LevelUpSubclass.expanded_spell_keys to the pool, leaving out
+   * the spells the sheet knows.
    *
    * @generated from field: meurpg.characters.v1.LevelUpSwapGroup known_spell_swap = 49;
    */
@@ -4563,8 +4565,9 @@ export type LevelUpOptions = Message<"meurpg.characters.v1.LevelUpOptions"> & {
 
   /**
    * The keys of the spells that the character's subclass adds to the class's list
-   * (an expanded list, such as The Fiend's): they are the class's own spells, so they do
-   * not count as another class's. A player receives none the table retired or switched off.
+   * (an expanded list, such as The Fiend's), up to max_spell_level, without the known ones:
+   * they are the class's own spells, so they do not count as another class's. A player
+   * receives none the table retired or switched off.
    *
    * @generated from field: repeated string expanded_spell_keys = 50;
    */

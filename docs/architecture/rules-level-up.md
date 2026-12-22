@@ -50,9 +50,11 @@ What a chosen subclass adds (the Lore College's three skills, the Circle of the 
 `LevelUpOffer.KnownSpellSwap` (`levelup_knownswap.go`; `known_spell_swap` in the proto) and `LevelUpOffer.InvocationSwap` (`invocation_swap`) are each one group of `Picks` (what may go), `Pool` (what may come) and `Blocked` (what is out of reach, with why), and are empty where there is nothing to swap.
 
 - A known spell is swapped by a class that knows its spells, from the level after the first it casts at.
-  The picks are the class's known spells: with another class that keeps known spells or a spellbook, only those on this class's list or its patron's.
+  The picks are the class's known spells: with another class that keeps known spells or a spellbook, only those on this class's list or its patron's, and beside a spellbook none on the sheet's prepared list.
   The pool is that list up to the new level's highest spell level, without the spells the sheet knows.
+  A new known or spellbook spell, the level's own or a swap's, is of a level the class that levels casts.
 - An invocation is swapped by a Warlock, and the pool is judged on the sheet at the new level.
+  Where the level asks for the Pact Boon, an invocation that lacks only a boon is in the pool, and the level's check judges it with the boon sent.
 - `LevelUpChoices.SwapKnownSpell` (`swap_known_spell_key`) is the spell given up; the one taken is one more entry of `known_spell_keys` than the level gives.
   `SwapInvocation` (`swap_invocation_key`) is the invocation given up; the one taken is in `feature_choice_keys`.
 - A swap the level does not allow is refused with `SWAP_NOT_ALLOWED`, on the field `choices.swap_known_spell_key` or `choices.swap_invocation_key`.

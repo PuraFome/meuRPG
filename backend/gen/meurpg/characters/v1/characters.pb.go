@@ -9663,11 +9663,14 @@ type LevelUpOptions struct {
 	// LevelUpChoices.swap_known_spell_key and sends the one taken in known_spell_keys,
 	// beside the level's new spells. A player receives in `pool` no spell the table retired
 	// or switched off. Unset for the classes without known spells and where there is nothing
-	// to give up or to take.
+	// to give up or to take. The pool does not count the subclass picked at this level: with
+	// one, the client adds that LevelUpSubclass.expanded_spell_keys to the pool, leaving out
+	// the spells the sheet knows.
 	KnownSpellSwap *LevelUpSwapGroup `protobuf:"bytes,49,opt,name=known_spell_swap,json=knownSpellSwap,proto3" json:"known_spell_swap,omitempty"`
 	// The keys of the spells that the character's subclass adds to the class's list
-	// (an expanded list, such as The Fiend's): they are the class's own spells, so they do
-	// not count as another class's. A player receives none the table retired or switched off.
+	// (an expanded list, such as The Fiend's), up to max_spell_level, without the known ones:
+	// they are the class's own spells, so they do not count as another class's. A player
+	// receives none the table retired or switched off.
 	ExpandedSpellKeys []string `protobuf:"bytes,50,rep,name=expanded_spell_keys,json=expandedSpellKeys,proto3" json:"expanded_spell_keys,omitempty"`
 	// Multiclassing (SRD 5.1, "Multiclassing"). is_new_class says the character
 	// does not have class_key: the level is the class's first (from_level 0), the hit
