@@ -141,9 +141,8 @@ func (s *Service) contestTurnState(ctx context.Context, m authz.Membership, d *e
 	return state, nil
 }
 
-// attackBudget is how many attacks of the Attack action the combatant has left and why the
-// special attacks are off now (nil when they are on): the gate, or the action or attacks
-// spent. The master is never refused for the economy.
+// attackBudget is how many attacks of the Attack action the combatant has left and why the special attacks are off now
+// (nil when they are on): the gate, or the action or attacks spent. The master is never refused for the economy.
 func attackBudget(sheet link.Sheet, who playdb.Combatant, master bool, gate rulesv1.DisabledReasonCode) (int, *rulesv1.DisabledReason) {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)

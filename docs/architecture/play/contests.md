@@ -35,6 +35,8 @@ The service is `play/combat_contests*.go` (start, answer, shove choice, close, r
 - **Dragging.** `GetMoveOptions` halves the movement (`dragging_halved`, the path costs twice) and `MoveCombatant` carries the grappled creature to the penultimate square of the path (`NO_ROOM_TO_DRAG` when a creature the caller sees is on that square; for a player, a creature they do not see there gets the walk's generic `MOVE_BLOCKED` refusal, so the drag does not reveal it, RN-10).
   The dragged creature is not a reactor against its grappler (`opportunityReactors` skips it), while the other enemies the pair leaves still get their opportunity attacks.
   `pruneHolds` ends a grapple whose grappler is incapacitated or out of the fight, or whose target left the reach.
+- **Who makes a hold.** A won grapple, a grapple the master starts with an escape DC and the grapple rider of a creature's hit (`grapplingRider`) all go through `applyGrapple`.
+  A target already held passes to the new grappler.
 - **Natural reach.** A grapple, a shove and a hold reach `reach.Natural`: a character's unarmed strike, or a creature's longest melee attack that is not a reach weapon, never under 5 ft.
   `beyondReachFt` reads the sheet only past 5 ft, and a sheet that is gone reaches 5 ft.
   The Help action and the consumables keep 5 ft.

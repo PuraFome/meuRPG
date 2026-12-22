@@ -159,9 +159,8 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 	return contestResolved, "", nil
 }
 
-// The escape DC a master may give a grapple that came from an attack (SRD 5.1: the
-// monsters' "escape DC" runs from the low teens to the low twenties; the table's ceiling is
-// the highest DC of any check).
+// The escape DC a master may give a grapple that came from an attack (SRD 5.1: the monsters' "escape DC" runs from the
+// low teens to the low twenties; the table's ceiling is the highest DC of any check).
 const (
 	minEscapeDC = 1
 	maxEscapeDC = 40
@@ -478,9 +477,8 @@ func (s *Service) rollContestInitiator(ctx context.Context, r *contestRun, p pre
 	return nil
 }
 
-// instantWinner says who won a contest that nothing waits for, or "" when the defender
-// still has to answer: a grapple that came from an attack is won by its initiator, and an
-// escape against a fixed DC by whoever the roll puts ahead.
+// instantWinner says who won a contest that nothing waits for, or "" when the defender still has to answer: a grapple
+// that came from an attack is won by its initiator, and an escape against a fixed DC by whoever the roll puts ahead.
 func (r *contestRun) instantWinner() string {
 	switch {
 	case r.st.byAttack:
@@ -494,9 +492,8 @@ func (r *contestRun) instantWinner() string {
 	return ""
 }
 
-// writeContest is the write phase: the contest row and, when nothing waits, its effect (the
-// grapple or the release) and the settled state. It returns the contest, the log line and
-// who won ("" while the defender has to answer).
+// writeContest is the write phase: the contest row and, when nothing waits, its effect (the grapple or the release) and
+// the settled state. It returns the contest, the log line and who won ("" while the defender has to answer).
 func (s *Service) writeContest(ctx context.Context, r *contestRun) (contestID, line, winner string, err error) {
 	c := r.c
 	r.row.Status = contestAwaitingDefender
@@ -1009,10 +1006,9 @@ type pushPlan struct {
 	reallyBlocked bool
 }
 
-// pushPlanOf works out the push of a shove from the shover to the target: the square 5
-// feet straight away from the shover, free when it is on the grid, not a wall or a column
-// and not held by another creature. A player is told only what they know of the map and
-// see of the creatures (RN-10): a push that really is blocked by something they do not
+// pushPlanOf works out the push of a shove from the shover to the target: the square 5 feet straight away from the
+// shover, free when it is on the grid, not a wall or a column and not held by another creature. A player is told only
+// what they know of the map and see of the creatures (RN-10): a push that really is blocked by something they do not
 // see is offered and does not move the target. A rider is never pushed: its mount holds its square.
 func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, cs []playdb.Combatant, shover, target playdb.Combatant, v combatViewer) pushPlan {
 	if isTheatre(enc) || !placed(shover) || !placed(target) {
@@ -1102,9 +1098,8 @@ type shoveRun struct {
 	push   pushPlan
 }
 
-// readShoveRun is the read-and-validate phase of the transaction: the combat runs, the shove
-// is the caller's to resolve and waits for its winner, and the push is worked out as the
-// caller knows the map.
+// readShoveRun is the read-and-validate phase of the transaction: the combat runs, the shove is the caller's to resolve
+// and waits for its winner, and the push is worked out as the caller knows the map.
 func (s *Service) readShoveRun(ctx context.Context, c *combatTx, req shoveChoiceReq) (*shoveRun, error) {
 	if err := mustBeRunning(c); err != nil {
 		return nil, err
@@ -1190,8 +1185,7 @@ func shoveStaysPut(_ context.Context, r *shoveRun) (stored, line string, err err
 	return shoveStays, contestLineShoveStays, nil
 }
 
-// shoveOutcomes say what each outcome writes and what the stored outcome and the log line
-// are.
+// shoveOutcomes say what each outcome writes and what the stored outcome and the log line are.
 var shoveOutcomes = map[playv1.ShoveOutcome]func(context.Context, *shoveRun) (string, string, error){
 	playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE: shoveKnocksProne,
 	playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH:  shovePushes,

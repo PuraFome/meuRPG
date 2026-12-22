@@ -13,18 +13,16 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// The rider of a creature's attack (SRD 5.1, Monsters): a ghoul's claws and a giant spider's bite ask a
-// saving throw of the creature they hit (a condition, or extra damage with half on a success), and a
-// constrictor's attack grapples with no save (an escape DC). The stat block's plan says which attack has
-// one (rules.ActionPlan.Save.OnHit, HitCondition). Once the hit has landed (the damage applied,
-// afterDamage) the attack offers the rider to the master as a hit rider of the kind "creature", open until
-// answered or the round ends: Apply has the server roll the target's save as a spell's save is rolled,
-// open the damage the save governs as pending damage and give the condition to a target that fails; for a
-// grapple it gives the condition and notes the escape DC in the line. Decline skips it. The offer and
-// its line are the master's: the DC is a number of the stat block.
+// The rider of a creature's attack (SRD 5.1, Monsters): a ghoul's claws and a giant spider's bite ask a saving throw of
+// the creature they hit (a condition, or extra damage with half on a success), and a constrictor's attack grapples with
+// no save (an escape DC). The stat block's plan says which attack has one (rules.ActionPlan.Save.OnHit, HitCondition).
+// Once the hit has landed (the damage applied, afterDamage) the attack offers the rider to the master as a hit rider of
+// the kind "creature", open until answered or the round ends: Apply has the server roll the target's save as a spell's
+// save is rolled, open the damage the save governs as pending damage and give the condition to a target that fails; for
+// a grapple it gives the condition, makes the attacker's hold with the escape DC and notes it in the line. Decline
+// skips it. The offer and its line are the master's: the DC is a number of the stat block.
 
-// creatureRiderOf says whether the action has a rider: a save asked of the target of a hit, or a condition
-// a hit gives.
+// creatureRiderOf says whether the action has a rider: a save asked of the target of a hit, or a condition a hit gives.
 func creatureRiderOf(plan rules.ActionPlan) bool {
 	return plan.Attack != nil && ((plan.Save != nil && plan.Save.OnHit) || plan.HitCondition != nil)
 }
@@ -82,7 +80,7 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 	}
 	re.Result = riderApplied
 	if hc := plan.HitCondition; hc != nil {
-		if err := s.grapplingRider(ctx, c, target, hc, re); err != nil {
+		if err := s.grapplingRider(ctx, c, attacker, target, hc, re); err != nil {
 			return err
 		}
 	}
@@ -92,14 +90,20 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 	return nil
 }
 
-// grapplingRider gives the condition a hit gives with no save, and notes the escape DC.
-func (s *Service) grapplingRider(ctx context.Context, c *combatTx, target playdb.Combatant, hc *rules.ActionHitCondition, re *riderEvent) error {
+// grapplingRider gives the condition a hit gives with no save, and notes the escape DC. A grapple makes the attacker's
+// hold, as a won contest does, taking over another creature's; an immune target gets neither.
+func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, hc *rules.ActionHitCondition, re *riderEvent) error {
 	var given castHit
 	if err := s.giveCondition(ctx, c, target, hc.ConditionKey, &given); err != nil {
 		return err
 	}
-	re.ConditionKey, re.ConditionName, re.Given, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, given.CondSet, conv.Int32(hc.EscapeDC)
-	return nil
+	dc := conv.Int32(hc.EscapeDC)
+	re.ConditionKey, re.ConditionName, re.Given, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, given.CondSet, dc
+	if hc.ConditionKey != condGrappled || given.NoEffectWhy != "" {
+		return nil
+	}
+	re.Given = true // nothing was set on a target already grappled, and the hold is new all the same
+	return applyGrapple(ctx, c, attacker, target, &dc)
 }
 
 // savingRider has the server roll the target's save against the DC of the attack, as a spell's, opens the
@@ -109,6 +113,7 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return err
 	}
+	target, _ = combatantByID(cs, target.ID) // with the conditions a grapple of the same hit gave
 	sv, sp := plan.Save, spellOfPlan(plan)
 	modes, err := s.spellModes(ctx, c, m, c.viewer(m, cs), cs, attacker, &playv1.CastSpellRequest{}, "")
 	if err != nil {
