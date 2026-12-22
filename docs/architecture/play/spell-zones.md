@@ -27,10 +27,10 @@ A zone is laid only when the request chooses a point (`origin`): `placeArea` the
 `castFlow.affect` hands a placed cast of a zone spell to `affectZone`.
 Moonbeam, Spirit Guardians and Cloudkill hit nobody at the cast.
 Grease and Entangle catch the creatures standing in the area once the zone exists (`catchWhoIsInside`, reason `zone_cast`).
-Fog Cloud, Darkness and Silence (`zoneOpen`) catch nobody.
-Stinking Cloud (`zoneRetch`) catches at the start of a turn only.
-Spike Growth (`zoneSpikes`) catches nobody at the cast.
-Wall of Fire (`zoneWall`) catches the creatures inside the wall at the cast.
+Fog Cloud, Darkness and Silence (`zonedef.open`) catch nobody.
+Stinking Cloud (`zonedef.Retch`) catches at the start of a turn only.
+Spike Growth (`zonedef.Spikes`) catches nobody at the cast.
+Wall of Fire (`zonedef.Wall`) catches the creatures inside the wall at the cast.
 Web runs `hitTarget` and `applyLastingSpell`, so the creatures inside get the web's effect.
 `createZone` keeps `plan.origin` and `plan.squares` (what `planArea` worked out, walls included), the caster's DC, the damage at the cast's slot level and the end round (`SpellEffectRounds`).
 The cast's event records every creature a catch at the cast caught, whatever its save: `made.Hits` holds one `castHit` for each, with the save of an NPC the server rolled at once (none for a creature whose save waits), and the conditions a player's character had before for Grease.
@@ -77,7 +77,7 @@ None of the three is undoable (`undoableKinds`), so a move that caught someone c
 
 ## Zones that block sight
 
-Fog Cloud, Stinking Cloud and Wall of Fire are clouds (`sightCloud`); Darkness is magical darkness (`sightDark`).
+Fog Cloud, Stinking Cloud and Wall of Fire are clouds (`sightCloud`); Darkness is magical darkness (`zonedef.SightDark`).
 The squares of these zones reach the fog through `CombatPositions` (`mapseam.go`, `sightZonesOn`): `Clouds` and `MagicDark`.
 `vision.Scene.Clouds` and `MagicDark` are layers of the map's grid; the rules are in [Fog of war](../maps/fog.md#zones-that-block-sight).
 The scene's cache key (`litKeyOf`) hashes both lists, so a zone with other squares is another scene.
@@ -94,7 +94,7 @@ The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
 
 ## Silence
 
-Silence (`zoneOpen`, `silences`) asks nobody and the cast hits nobody; the zone is a sphere of 20 feet that does not spread around corners.
+Silence (`zonedef.open`, `Silences`) asks nobody and the cast hits nobody; the zone is a sphere of 20 feet that does not spread around corners.
 Its three effects are read where they matter, from the zones of the combat; none is stored on a creature.
 Creatures occupy one square, so "entirely inside" is the creature's square in the sphere.
 `occupiedSquares` (`zones_silence.go`) is the one place that says which squares a creature covers, and `zone.holds` asks that all of them are in the zone.
@@ -122,7 +122,7 @@ Creatures occupy one square, so "entirely inside" is the creature's square in th
 
 ## Spike Growth
 
-Spike Growth (`zoneSpikes`) is a cylinder of 20 feet of radius at a point, difficult terrain, concentration up to 10 minutes (100 rounds).
+Spike Growth (`zonedef.Spikes`) is a cylinder of 20 feet of radius at a point, difficult terrain, concentration up to 10 minutes (100 rounds).
 It asks no saving throw and the cast hits nobody.
 A creature that moves through the area takes 2d4 piercing damage for every square it enters inside it (`spikeCatch`).
 The damage is a pending damage awaiting its roll, with the caster as attacker, rolled by whoever rolls the caster's damage (`catchWithoutSave`).
@@ -139,7 +139,7 @@ The Perception check that lets a creature see the camouflaged ground is not rule
 
 ## Wall of Fire
 
-Wall of Fire (`zoneWall`, `zones_wall.go`) is a wall of fire laid from a point, concentration up to 1 minute (10 rounds).
+Wall of Fire (`zonedef.Wall`, `zones_wall.go`) is a wall of fire laid from a point, concentration up to 1 minute (10 rounds).
 The caster says the wall in `CastSpellRequest.wall` and `PreviewSpellAreaRequest.wall` (`SpellWall`), with the point in `origin`.
 
 - **The request.** A straight wall has a `direction` (one of the eight) and the side `LEFT` or `RIGHT`; a ring has no direction and the side `INNER` or `OUTER`.
@@ -222,7 +222,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A zone's save counts the spell as magic: advantages against magic apply, as for any save against a spell.
 - **No save.** A zone whose row has no save ability inserts a pending damage awaiting its roll with the caster as attacker (`catchWithoutSave`), rolled and applied by the paths of any damage.
 - **Ending.** `endZonesOf` writes an `ended` line for each zone (reason `concentration` or `concentration_replaced`), the clock writes `duration`, `EndSpellZone` (master only) writes `ended_by_master`. They are written at once, not held, because a concentration also ends outside the changes that flush the zone lines.
-- **Speed and terrain.** A zone with `slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature. A zone with `difficult` is added to the `ZoneDifficult` layer of `terrainOf` (`withZoneTerrain`, a layer of its own, so the map's `Difficult` layer is untouched). `Terrain.DifficultFor` reads both: a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
+- **Speed and terrain.** A zone with `Slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature. A zone with `Difficult` is added to the `ZoneDifficult` layer of `terrainOf` (`withZoneTerrain`, a layer of its own, so the map's `Difficult` layer is untouched). `Terrain.DifficultFor` reads both: a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
 
 ## The view and the privacy
 

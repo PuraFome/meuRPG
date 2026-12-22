@@ -41,10 +41,10 @@ import (
 //     it at the start of its turn makes a Constitution save, and a failure spends its action.
 //   - Silence: a sphere of 20 feet of radius at a point, ruling sound. It asks nobody. A creature whose square is
 //     in it is immune to thunder damage and deafened, and a caster there cannot cast a spell with a verbal
-//     component (zones_silence.go).
+//     component (play/zones_silence.go).
 //   - Spike Growth: a cylinder of 20 feet of radius at a point, difficult terrain. It asks no save: a creature
 //     that moves through it takes piercing damage for every square it enters inside, on every move.
-//   - Wall of Fire: a wall of fire, a line or a ring that the caster lays from a point (zones_wall.go). A Dexterity save
+//   - Wall of Fire: a wall of fire, a line or a ring that the caster lays from a point (play/zones_wall.go). A Dexterity save
 //     at the cast for the creatures inside it, fire damage, half on a pass.
 //     Later hits ask no save: a creature that enters the wall, or ends its turn inside it or within 10 feet of its
 //     damaging side, takes the damage dice.
@@ -74,7 +74,7 @@ const (
 	Retch
 	// Spikes asks no save: a creature that travels through the zone takes damage for every square it enters (Spike Growth).
 	Spikes
-	// Wall is a wall of squares the caster lays from the point of origin (zones_wall.go). The creatures inside it make a
+	// Wall is a wall of squares the caster lays from the point of origin (play/zones_wall.go). The creatures inside it make a
 	// saving throw for damage at the cast, half on a pass (Wall of Fire).
 	Wall
 )
@@ -118,7 +118,7 @@ type Def struct {
 	Sight Sight
 	// growsFt is how much the size grows for each slot level above the spell's own (Fog Cloud).
 	growsFt int
-	// Level is the spell's own Level: the slot of that level adds nothing, and each level above it adds growsFt.
+	// Level is the spell's own level: the slot of that level adds nothing, and each level above it adds growsFt.
 	Level int
 	// RestrainKey is the effect a failed save puts on the creature of a restraining zone.
 	RestrainKey string
