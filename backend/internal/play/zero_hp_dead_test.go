@@ -25,27 +25,40 @@ func torenMax(t *testing.T, a *armed) int32 {
 
 // massive is a hit on Toren with hp hit points and temp temporary ones, applied for the amount that
 // leaves extra more than the maximum after reaching 0.
-func massive(t *testing.T, hp, temp, extra int32) (*armed, *playv1.Encounter, string, int32) {
+func massive(t *testing.T, crit bool, hp, temp, extra int32) (*armed, *playv1.Encounter, string, int32) {
 	t.Helper()
-	a, e, id := zeroHPHit(t, false, hp, temp)
+	a, e, id := zeroHPHit(t, crit, hp, temp)
 	return a, e, id, temp + hp + torenMax(t, a) + extra
+}
+
+// withCounts gives Toren the death saves he has before the damage.
+func withCounts(t *testing.T, a *armed, successes, failures int32) {
+	t.Helper()
+	a.execSQL(t, `UPDATE combatants SET death_successes = $2, death_failures = $3 WHERE id = $1`, a.id(t, "Toren"), successes, failures)
 }
 
 func TestZeroHPInstantDeath(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		hp, temp, extra int32
-		want            deathTally
-		added           int32
+		crit                bool
+		hp, temp, extra     int32
+		successes, failures int32
+		want                deathTally
+		added               int32
 	}{
-		"from hit points":          {5, 0, 0, deathTally{failures: 3}, 3},
-		"at 0":                     {0, 0, 0, deathTally{failures: 3}, 3},
-		"at 0 past temporary":      {0, 5, 0, deathTally{failures: 3}, 3},
-		"at 0 with temporary less": {0, 5, -1, deathTally{failures: 1}, 1},
+		"from hit points":                 {false, 5, 0, 0, 0, 0, deathTally{failures: 3}, 3},
+		"from hit points, critical":       {true, 5, 0, 0, 0, 0, deathTally{failures: 3}, 3},
+		"at 0":                            {false, 0, 0, 0, 0, 0, deathTally{failures: 3}, 3},
+		"at 0, critical":                  {true, 0, 0, 0, 0, 0, deathTally{failures: 3}, 3},
+		"at 0 with successes and failure": {false, 0, 0, 0, 2, 1, deathTally{failures: 3}, 2},
+		"at 0 stable":                     {false, 0, 0, 0, 3, 0, deathTally{failures: 3}, 3},
+		"at 0 past temporary":             {false, 0, 5, 0, 0, 0, deathTally{failures: 3}, 3},
+		"at 0 with temporary less":        {false, 0, 5, -1, 0, 0, deathTally{failures: 1}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a, e, id, amount := massive(t, c.hp, c.temp, c.extra)
+			a, e, id, amount := massive(t, c.crit, c.hp, c.temp, c.extra)
+			withCounts(t, a, c.successes, c.failures)
 			zeroHPApply(t, a, e, id, amount)
 			wantTally(t, a, "Toren", c.want)
 			if got := appliedLine(t, a, a.master, e).GetDeathFailuresAdded(); got != c.added {
@@ -55,10 +68,46 @@ func TestZeroHPInstantDeath(t *testing.T) {
 	}
 }
 
+// aidedHit is the goblin's hit on Toren, whose maximum Aid raised by 5, at 5 hit points.
+func aidedHit(t *testing.T) (a *armed, e *playv1.Encounter, id string, sheetMax int32) {
+	t.Helper()
+	a = newTempHPCasters(t)
+	e = a.castersFight(t, 1)
+	sheetMax = torenMax(t, a)
+	a.passTo(t, e, "Brisa")
+	a.mustCast(t, a.bia, e, "Brisa", aidSpell, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
+	if got := torenMax(t, a); got != sheetMax+5 {
+		t.Fatalf("Toren's maximum with Aid = %d, want %d", got, sheetMax+5)
+	}
+	e = a.passTo(t, e, "Goblin")
+	a.put(t, "Goblin", 7, 5) // next to Toren
+	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", d20(19))
+	id = hit.GetPendingDamage().GetId()
+	actionsRestRolled(t, a, e, id, 4)
+	a.correct(t, a.toren, hpIs(5))
+	return a, e, id, sheetMax
+}
+
+// Aid's bonus is part of the maximum a massive damage is measured against.
+func TestZeroHPInstantDeathAtAidsMaximum(t *testing.T) {
+	t.Parallel()
+	a, e, id, sheetMax := aidedHit(t)
+	zeroHPApply(t, a, e, id, 5+sheetMax+5)
+	wantTally(t, a, "Toren", deathTally{failures: 3})
+}
+
+// Guard: what reaches the maximum of the sheet and not the raised one only drops.
+func TestZeroHPGuardInstantDeathCountsAidsMaximum(t *testing.T) {
+	t.Parallel()
+	a, e, id, sheetMax := aidedHit(t)
+	zeroHPApply(t, a, e, id, 5+sheetMax)
+	wantTally(t, a, "Toren", deathTally{})
+}
+
 // Guard: one point less than the maximum left over only drops the character.
 func TestZeroHPGuardOneLessThanTheMaximumOnlyDrops(t *testing.T) {
 	t.Parallel()
-	a, e, id, amount := massive(t, 5, 0, -1)
+	a, e, id, amount := massive(t, false, 5, 0, -1)
 	zeroHPApply(t, a, e, id, amount)
 	wantTally(t, a, "Toren", deathTally{})
 }
@@ -66,7 +115,7 @@ func TestZeroHPGuardOneLessThanTheMaximumOnlyDrops(t *testing.T) {
 // The state is DYING to the master, DOWN to the players, and only ConfirmDeath makes him dead.
 func TestZeroHPInstantDeathWaitsForTheMasterToConfirm(t *testing.T) {
 	t.Parallel()
-	a, e, id, amount := massive(t, 5, 0, 0)
+	a, e, id, amount := massive(t, false, 5, 0, 0)
 	zeroHPApply(t, a, e, id, amount)
 	for who, c := range map[string]struct {
 		u    *user
@@ -146,33 +195,77 @@ func TestZeroHPInstantDeathOfAHalfOrcKeepsItsTrait(t *testing.T) {
 
 func TestZeroHPUndoOfInstantDeathGivesEverythingBack(t *testing.T) {
 	t.Parallel()
-	a, e, id, amount := massive(t, 5, 3, 0)
-	a.undoes(t, "a massive damage", func() {
-		zeroHPApply(t, a, e, id, amount)
-		wantTally(t, a, "Toren", deathTally{failures: 3})
+	for name, c := range map[string]struct {
+		hp, temp, successes, failures int32
+	}{
+		"from hit points":                 {5, 3, 0, 0},
+		"at 0 with successes and failure": {0, 0, 2, 1},
+		"at 0 stable":                     {0, 0, 3, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, id, amount := massive(t, false, c.hp, c.temp, 0)
+			withCounts(t, a, c.successes, c.failures)
+			a.undoes(t, name, func() {
+				zeroHPApply(t, a, e, id, amount)
+				wantTally(t, a, "Toren", deathTally{failures: 3})
+			})
+			wantTally(t, a, "Toren", deathTally{c.hp, c.temp, c.successes, c.failures})
+		})
+	}
+}
+
+// wolfHit is the Capitão's hit on Sálvia, a druid in a wolf form with 1 hit point over her own 2,
+// waiting for the master, and her hit point maximum.
+func wolfHit(t *testing.T) (s *shapers, e *playv1.Encounter, id string, maximum int32) {
+	t.Helper()
+	s = newShapers(t)
+	a := s.armed
+	e = s.fight(t)
+	s.mustAssume(t, s.bia, s.bri, wolfKey)
+	s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) {
+		r.WildShapeHitPointsCurrent, r.HitPointsCurrent = new(int32(1)), new(int32(2))
 	})
-	wantTally(t, a, "Toren", deathTally{hp: 5, temp: 3})
+	maximum = a.vitals(t, s.bri).GetHitPointsMax()
+	e = a.passTo(t, e, "Capitão Goblin")
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Sálvia", d20(15))
+	id = hit.GetPendingDamage().GetId()
+	actionsRestRolled(t, a, e, id, 4)
+	return s, e, id, maximum
+}
+
+// wantFallen checks that Sálvia is at 0 in her own form with the failures.
+func wantFallen(t *testing.T, s *shapers, failures int32) {
+	t.Helper()
+	c := byLabel(t, s.get(t, s.master), "Sálvia")
+	if v := s.vitals(t, s.bri); v.GetHitPointsCurrent() != 0 || v.GetWildShape() != nil || c.GetDeathFailures() != failures {
+		t.Errorf("Sálvia = %d hit points, form %v, %d failures; want 0, none and %d", v.GetHitPointsCurrent(), v.GetWildShape(), c.GetDeathFailures(), failures)
+	}
 }
 
 // A druid in a beast form takes what carries over, and a massive carry-over kills her outright.
 func TestZeroHPInstantDeathThroughABeastForm(t *testing.T) {
 	t.Parallel()
-	s := newShapers(t)
-	a := s.armed
-	e := s.fight(t)
-	s.mustAssume(t, s.bia, s.bri, wolfKey)
-	s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) {
-		r.WildShapeHitPointsCurrent, r.HitPointsCurrent = new(int32(1)), new(int32(2))
-	})
-	maximum := a.vitals(t, s.bri).GetHitPointsMax()
-	e = a.passTo(t, e, "Capitão Goblin")
-	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Sálvia", d20(15))
-	id := hit.GetPendingDamage().GetId()
-	actionsRestRolled(t, a, e, id, 4)
-	zeroHPApply(t, a, e, id, 1+2+maximum)
-	c := byLabel(t, a.get(t, a.master), "Sálvia")
-	if v := a.vitals(t, s.bri); v.GetHitPointsCurrent() != 0 || v.GetWildShape() != nil || c.GetDeathFailures() != 3 {
-		t.Errorf("Sálvia = %d hit points, form %v, %d failures; want 0, none and 3", v.GetHitPointsCurrent(), v.GetWildShape(), c.GetDeathFailures())
+	s, e, id, maximum := wolfHit(t)
+	zeroHPApply(t, s.armed, e, id, 1+2+maximum)
+	wantFallen(t, s, 3)
+}
+
+// Guard: the form's hit point counts before the carry-over is measured.
+func TestZeroHPGuardABeastFormCarryOverShortOfTheMaximumOnlyDrops(t *testing.T) {
+	t.Parallel()
+	s, e, id, maximum := wolfHit(t)
+	zeroHPApply(t, s.armed, e, id, 2+maximum)
+	wantFallen(t, s, 0)
+}
+
+// The mark's threshold adds the form's hit points to the druid's.
+func TestZeroHPInstantDeathMarkOfABeastForm(t *testing.T) {
+	t.Parallel()
+	s, e, id, maximum := wolfHit(t)
+	mark := pendingRowOf(t, s.armed, s.master, e, "Capitão Goblin", id).GetInstantDeath()
+	if mark.GetFromAmount() != 1+2+maximum || mark.GetHitPointsMax() != maximum {
+		t.Errorf("the master's mark = %v, want from %d with a maximum of %d", mark, 1+2+maximum, maximum)
 	}
 }
 
@@ -206,30 +299,122 @@ func pendingRowOf(t *testing.T, a *armed, u *user, e *playv1.Encounter, attacker
 	return list[i]
 }
 
-// The master alone reads where a rolled damage kills outright: a player who rolls it, on another
-// player's character, gets no mark in the reply nor in their own pending list.
+// wantNoMark checks that a pending damage a player reads is there and has no mark.
+func wantNoMark(t *testing.T, where string, p *playv1.PendingDamage) {
+	t.Helper()
+	if p == nil {
+		t.Errorf("%s: no pending damage, want one with no mark", where)
+		return
+	}
+	if got := p.GetInstantDeath(); got != nil {
+		t.Errorf("%s: the player reads the mark %v", where, got)
+	}
+}
+
+// The master alone reads where a rolled damage kills outright: a player who rolls it gets no mark in
+// the reply nor in their own pending list, whether the target is another player's character or
+// their own.
 func TestZeroHPInstantDeathMarkIsTheMastersAlone(t *testing.T) {
 	t.Parallel()
-	a := newArmed(t)
-	e := a.threeAndAGoblin(t)
-	a.correct(t, a.toren, func(r *playv1.AdjustCharacterVitalsRequest) {
-		r.HitPointsCurrent, r.HitPointsTemporary = new(int32(5)), new(int32(3))
-	})
-	maximum := torenMax(t, a)
-	e = a.passTo(t, e, "Pensantus")
-	hit := a.mustAttack(t, a.ana, e, "Pensantus", fireBolt, "Toren", d20(15))
-	id := hit.GetPendingDamage().GetId()
-	reply := a.mustDamage(t, a.ana, e, id, typedDamage(4))
-	if got := reply.GetPendingDamage().GetInstantDeath(); got != nil {
-		t.Errorf("the player who rolled reads the mark %v", got)
+	for name, target := range map[string]string{"another player's character": "Toren", "their own character": "Pensantus"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			e := a.threeAndAGoblin(t)
+			hero := a.toren
+			if target == "Pensantus" {
+				hero = a.pens
+			}
+			a.correct(t, hero, func(r *playv1.AdjustCharacterVitalsRequest) {
+				r.HitPointsCurrent, r.HitPointsTemporary = new(int32(5)), new(int32(3))
+			})
+			maximum := a.vitals(t, hero).GetHitPointsMax()
+			e = a.passTo(t, e, "Pensantus")
+			hit := a.mustAttack(t, a.ana, e, "Pensantus", fireBolt, target, d20(15))
+			id := hit.GetPendingDamage().GetId()
+			reply := a.mustDamage(t, a.ana, e, id, typedDamage(4))
+			wantNoMark(t, "the reply to the roll", reply.GetPendingDamage())
+			wantNoMark(t, "the player's list", pendingRowOf(t, a, a.ana, e, "Pensantus", id))
+			mark := pendingRowOf(t, a, a.master, e, "Pensantus", id).GetInstantDeath()
+			if mark.GetFromAmount() != 3+5+maximum || mark.GetHitPointsMax() != maximum {
+				t.Errorf("the master's mark = %v, want from %d with a maximum of %d", mark, 3+5+maximum, maximum)
+			}
+		})
 	}
-	if got := pendingRowOf(t, a, a.ana, e, "Pensantus", id).GetInstantDeath(); got != nil {
-		t.Errorf("the player who rolled reads the mark %v in their list", got)
+}
+
+// The other damages of a cast that a player's roll settles carry no mark for that player either.
+func TestZeroHPInstantDeathMarkOfACastIsTheMastersAlone(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.h.roller.queue(1, 1) // both saves fail
+	cast := a.mustCast(t, a.ana, e, "Pensantus", burningHands, slotOfLevel(1), a.at(t, "Toren", "Brisa"), noCastRoll)
+	id := cast.GetCast().GetTargets()[0].GetPendingDamageId()
+	reply := a.mustDamage(t, a.ana, e, id, typedDamage(9))
+	if len(reply.GetCastPendingDamages()) != 1 {
+		t.Fatalf("the roll settled %v, want the other target's damage", reply.GetCastPendingDamages())
 	}
-	mark := pendingRowOf(t, a, a.master, e, "Pensantus", id).GetInstantDeath()
-	if mark.GetFromAmount() != 3+5+maximum || mark.GetHitPointsMax() != maximum {
-		t.Errorf("the master's mark = %v, want from %d with a maximum of %d", mark, 3+5+maximum, maximum)
+	wantNoMark(t, "the reply to the roll", reply.GetPendingDamage())
+	other := reply.GetCastPendingDamages()[0]
+	wantNoMark(t, "the other damage of the cast", other)
+	for _, pending := range []string{id, other.GetId()} {
+		wantNoMark(t, "the player's list", pendingRowOf(t, a, a.ana, e, "Pensantus", pending))
+		if pendingRowOf(t, a, a.master, e, "Pensantus", pending).GetInstantDeath() == nil {
+			t.Errorf("the master reads no mark on %s", pending)
+		}
 	}
+}
+
+// ---- the mark on a trap's damage ----
+
+// trapOnToren fires a trap on Toren, who has hp hit points, and returns the rig and the damage that
+// waits for the master.
+func trapOnToren(t *testing.T, fight bool, hp int32) (*trapRig, *playv1.TrapDamage) {
+	t.Helper()
+	r := newTrapRig(t)
+	p := r.trap(t, "Poço", 12, 7, manualTrap, attackTrap)
+	r.place(t, r.toren.GetId(), 12, 7)
+	target := r.toren.GetId()
+	if fight {
+		r.fight(t)
+		target = r.id(t, "Toren")
+	}
+	r.correct(t, r.toren, hpIs(hp))
+	if _, err := r.fireByHand(t, p, target); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	damages := r.trapDamages(t)
+	if len(damages) != 1 {
+		t.Fatalf("trap damages = %v, want one", damages)
+	}
+	return r, damages[0]
+}
+
+func TestZeroHPInstantDeathMarkOfATrapDamageInAFight(t *testing.T) {
+	t.Parallel()
+	r, d := trapOnToren(t, true, 1)
+	maximum := torenMax(t, r.armed)
+	if mark := d.GetInstantDeath(); mark.GetFromAmount() != 1+maximum || mark.GetHitPointsMax() != maximum {
+		t.Errorf("the master's mark = %v, want from %d with a maximum of %d", mark, 1+maximum, maximum)
+	}
+}
+
+// Guard: a trap damage outside a fight carries no mark.
+func TestZeroHPGuardATrapDamageOutsideAFightCarriesNoMark(t *testing.T) {
+	t.Parallel()
+	_, d := trapOnToren(t, false, 1)
+	if got := d.GetInstantDeath(); got != nil {
+		t.Errorf("the mark outside a fight = %v, want none", got)
+	}
+}
+
+// A trap damage that kills outright leaves three failures.
+func TestZeroHPATrapDamageThatKillsOutrightLeavesThreeFailures(t *testing.T) {
+	t.Parallel()
+	r, d := trapOnToren(t, true, 0)
+	zeroHPApply(t, r.armed, r.get(t, r.master), d.GetId(), torenMax(t, r.armed))
+	wantTally(t, r.armed, "Toren", deathTally{failures: 3})
 }
 
 // ---- the dead regain nothing ----

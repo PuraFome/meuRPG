@@ -69,6 +69,7 @@ func TestZeroHPDamageGoesThroughTemporaryHitPoints(t *testing.T) {
 		added  int32
 	}{
 		{"absorbed in full", false, 3, deathTally{temp: 2}, 0},
+		{"absorbed to the last point", false, 5, deathTally{}, 0},
 		{"partly absorbed", false, 8, deathTally{failures: 1}, 1},
 		{"partly absorbed, critical", true, 8, deathTally{failures: 2}, 2},
 		{"absorbed in full, critical", true, 4, deathTally{temp: 1}, 0},
@@ -235,6 +236,22 @@ func TestZeroHPAnNPCConcentrationDCCountsItsTemporaryHitPoints(t *testing.T) {
 	last := a.mustDamage(t, a.master, e, radiant, inAppDamage)
 	if got := last.GetPendingDamage().GetConcentrationDc(); got != 14 {
 		t.Errorf("the radiant damage reminds a DC %d, want 14 (half of 20 + 8)", got)
+	}
+}
+
+// A weapon hit on an NPC reads what its temporary hit points absorbed too.
+func TestZeroHPAWeaponHitOnAnNPCCountsItsTemporaryHitPointsForConcentration(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.concentrate(t, "Capitão Goblin", webSpell)
+	a.execSQL(t, `UPDATE combatants SET hp_temp = 30 WHERE id = $1`, a.id(t, "Capitão Goblin"))
+	a.put(t, "Toren", 5, 4) // next to the Capitão
+	e = a.passTo(t, e, "Toren")
+	hit := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Capitão Goblin", d20(19))
+	res := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(8))
+	if got := res.GetPendingDamage().GetConcentrationDc(); got != 10 {
+		t.Errorf("the hit reminds a DC %d, want 10", got)
 	}
 }
 
