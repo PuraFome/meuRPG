@@ -15,9 +15,10 @@ type Look struct {
 	Blinded, Deafened bool
 	// Invisible, Outlined (Faerie Fire), Unnoticed (a hide the observer did not notice) and Airborne are the subject's.
 	Invisible, Outlined, Unnoticed, Airborne bool
-	// DistanceFt is the distance between them; it counts only when Measured, when both have a square on a map.
-	DistanceFt int
-	Measured   bool
+	// DistanceSqFt is the squared distance between their squares' centers, as the fog map measures it (vision.DistSqFt); it
+	// counts only when Measured, when both have a square on a map.
+	DistanceSqFt int
+	Measured     bool
 }
 
 // Sees says whether the observer sees the subject. onMap says whether the map's light, walls and clouds let these senses
@@ -53,5 +54,5 @@ func (l Look) sensesLeft() (vision.Senses, bool) {
 
 // inRange says a sense of this range reaches the subject. A distance that is not measured is in every range.
 func (l Look) inRange(ft int) bool {
-	return ft > 0 && (!l.Measured || l.DistanceFt <= ft)
+	return ft > 0 && (!l.Measured || l.DistanceSqFt <= ft*ft)
 }

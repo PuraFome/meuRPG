@@ -218,12 +218,12 @@ func runTremor(t *testing.T, watcher, mover string, want bool) {
 		npcRolls: []int{20, 2},
 		players:  map[string]int32{"Toren": 5, "Pensantus": 4, "Brisa": 3},
 		reveal:   []string{"Alvo", "Vigia"},
-		at:       map[string][2]int32{"Toren": {1, 7}, "Pensantus": {2, 7}, "Brisa": {3, 7}, "Vigia": {9, 7}, "Alvo": {11, 7}},
+		at:       map[string][2]int32{"Toren": {1, 7}, "Pensantus": {2, 7}, "Brisa": {3, 7}, "Vigia": {9, 7}, "Alvo": {10, 7}},
 	})
 	c.side(t, "Vigia", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
 	c.setConditions(t, e, "Vigia", "condition:blinded")
 	c.passTo(t, e, "Alvo")
-	c.moveOffering(t, "Alvo", 13, 7)
+	c.moveOffering(t, "Alvo", 12, 7)
 	var offered []string
 	if want {
 		offered = []string{"Vigia"}

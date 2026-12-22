@@ -51,7 +51,7 @@ func TestReactorSeesWithTheSensesOfItsStatBlock(t *testing.T) {
 			t.Parallel()
 			reactor, actor := combatantAt("r", kindNPC, 0, 0), combatantAt("a", kindPlayer, tc.col, 0)
 			reactor.Conditions, actor.Conditions = oneCondition(tc.reactor), oneCondition(tc.actor)
-			c := &combatTx{session: playdb.GameSession{CampaignID: "campaign"}}
+			c := &combatTx{session: playdb.GameSession{CampaignID: "campaign"}, q: playdb.New(noRows{})}
 			if tc.theatre {
 				c.enc.Mode = modeTheatre
 			}

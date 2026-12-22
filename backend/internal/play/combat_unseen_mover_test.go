@@ -12,10 +12,10 @@ import (
 // provokes). These tests need the database (MEURPG_TEST_DATABASE_URL).
 
 // hidFrom records, as a hide would, whether the observer noticed the hider.
-func (c *cave) hidFrom(t *testing.T, e *playv1.Encounter, hider, observer string, noticed bool) {
+func (a *armed) hidFrom(t *testing.T, e *playv1.Encounter, hider, observer string, noticed bool) {
 	t.Helper()
-	if err := playdb.New(c.h.pool).UpsertHiding(t.Context(), playdb.UpsertHidingParams{
-		HiderID: c.id(t, hider), ObserverID: c.id(t, observer), EncounterID: e.GetId(), Noticed: noticed, Total: 20, Passive: 10, CreatedAt: time.Now(),
+	if err := playdb.New(a.h.pool).UpsertHiding(t.Context(), playdb.UpsertHidingParams{
+		HiderID: a.id(t, hider), ObserverID: a.id(t, observer), EncounterID: e.GetId(), Noticed: noticed, Total: 20, Passive: 10, CreatedAt: time.Now(),
 	}); err != nil {
 		t.Fatalf("UpsertHiding(%s from %s) error = %v", hider, observer, err)
 	}
@@ -152,6 +152,23 @@ func TestTheHandOfferRefusesAMoverTheReactorCannotNotice(t *testing.T) {
 			tc.make(t, c, e)
 			_, err := c.offer(t, c.master, e, "Toren", "Goblin 1")
 			wantBlockedBy(t, "offer on a mover nobody notices", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_OPPORTUNITY)
+		})
+	}
+}
+
+// SRD 5.1, "Parry": the creature must see the attacker. An attack from an unnoticed hide is parried neither by the
+// server nor by the master's answer, though the attack gives the attacker away.
+func TestAnUnnoticedAttackerIsNeverParried(t *testing.T) {
+	t.Parallel()
+	for name, fight := range map[string]func(*testing.T, string, string) (*armed, *playv1.Encounter){"server": autoParryFight, "asked": parryFight} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := fight(t, knightKey, knight)
+			a.hidFrom(t, e, "Toren", knight, false)
+			hit := a.mustAttack(t, a.master, e, "Toren", battleaxe, knight, d20(knightHit))
+			if hit.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT || a.windowOf(t, a.master, parryKind) != nil || a.reactionUsedBy(t, knight) {
+				t.Errorf("the attack = %v, the Parry's window = %v, want a hit nobody parries", hit.GetRoll(), a.windowOf(t, a.master, parryKind))
+			}
 		})
 	}
 }

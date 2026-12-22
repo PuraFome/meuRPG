@@ -1,0 +1,86 @@
+package play
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
+)
+
+// Who sees whom in a combat: the one place that makes a sight.Look of two combatants. A reaction window, an opportunity
+// attack and the master's warning of one all ask here.
+
+// eyes is what answers it: the hides, the effects, the areas of the combat and its fog (nil without one).
+type eyes struct {
+	hiding  []playdb.CombatHiding
+	states  map[string][]playdb.CombatantState
+	zones   []*zone
+	theatre bool
+	fog     *fogSight
+}
+
+// eyesOf reads the eyes of a change, once for all the pairs it asks about.
+func (s *Service) eyesOf(ctx context.Context, c *combatTx) (e eyes, err error) {
+	if c.eyes != nil {
+		return *c.eyes, nil
+	}
+	e = eyes{theatre: isTheatre(c.enc), fog: c.sight}
+	if e.hiding, err = c.q.ListHiding(ctx, c.enc.ID); err != nil {
+		return e, fmt.Errorf("list the hides: %w", err)
+	}
+	states, err := c.q.ListCombatantStates(ctx, c.enc.ID)
+	if e.states = statesOf(states); err == nil {
+		e.zones, err = readZonesOf(ctx, c.q, c.enc.ID)
+	}
+	c.eyes = &e // an error ends the change, so a half read one is never asked again
+	return e, err
+}
+
+// perceives says whether the observer, with the senses of its sheet, sees the subject now, each on the square it carries. No
+// sense passes the master's hidden mark against a player, whose player must also see the token (RN-10).
+func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
+	player := obs.Kind == kindPlayer
+	if player && subj.Kind == kindNPC && (subj.Hidden || (e.fog != nil && obs.UserID != nil && !e.fog.seesNPC(*obs.UserID, subj))) {
+		return false
+	}
+	look := sight.Look{
+		Senses:    senses,
+		Blinded:   slices.Contains(obs.Conditions, "condition:blinded"),
+		Deafened:  slices.Contains(obs.Conditions, conditionDeafened) || silencedBy(e.zones, obs),
+		Invisible: slices.Contains(subj.Conditions, "condition:invisible"),
+		Outlined:  hasEffect(e.states, subj.ID, "spell:faerie-fire"),
+		Unnoticed: slices.ContainsFunc(e.hiding, func(h playdb.CombatHiding) bool { return h.HiderID == subj.ID && h.ObserverID == obs.ID && !h.Noticed }),
+		Airborne:  flies(subj),
+	}
+	var onMap func(vision.Senses) bool
+	if placed(obs) && placed(subj) {
+		from, to := squareOfCombatant(obs), squareOfCombatant(subj)
+		look.DistanceSqFt, look.Measured = vision.DistSqFt(from, to), !e.theatre
+		if e.fog != nil {
+			onMap = func(v vision.Senses) bool { return e.fog.sight.CanSee(from, v, to) }
+		}
+	}
+	return look.Sees(onMap)
+}
+
+// seesMover is perceives for the mover of an opportunity attack: a mount and its rider are seen when either is.
+func (e eyes) seesMover(obs, mover playdb.Combatant, cs []playdb.Combatant, senses link.Senses) bool {
+	return e.perceives(obs, mover, senses) || slices.ContainsFunc(cs, func(c playdb.Combatant) bool {
+		c.GridCol, c.GridRow = mover.GridCol, mover.GridRow // the pair stands on the mover's square
+		return samePair(c, mover) && e.perceives(obs, c, senses)
+	})
+}
+
+// sees says whether the reactor sees the actor now, with the senses of its sheet.
+func (s *Service) sees(ctx context.Context, c *combatTx, r, actor playdb.Combatant) (bool, error) {
+	e, err := s.eyesOf(ctx, c)
+	if err != nil {
+		return false, err
+	}
+	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, r)
+	return err == nil && e.perceives(r, actor, sheet.Senses), err
+}

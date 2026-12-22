@@ -74,6 +74,22 @@ func AttackMelee(a link.Attack) int {
 	return ft
 }
 
+// IsMelee says an attack can be an opportunity attack: a melee weapon, rolled against the armor class.
+func IsMelee(a link.Attack) bool { return a.Melee && !a.Save }
+
+// OfSheet is how far a sheet's melee attacks reach: the largest of their reaches (a sheet that gives none
+// reaches 5 ft), 0 without a melee attack. An attack with a long range is a thrown weapon, whose range is not
+// a reach (AttackMelee).
+func OfSheet(sheet link.Sheet) int {
+	ft := 0
+	for _, a := range sheet.Attacks {
+		if IsMelee(a) {
+			ft = max(ft, AttackMelee(a))
+		}
+	}
+	return ft
+}
+
 // Attack is how far the attack reaches for a player: its range, or for an opportunity attack
 // the melee reach, whatever range the weapon has when thrown.
 func Attack(a link.Attack, asReaction bool) int32 {

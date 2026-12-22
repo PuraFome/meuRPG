@@ -39,7 +39,7 @@ func at(ft int, l Look) Look {
 	if l.Senses == (link.Senses{}) {
 		l.Senses = every
 	}
-	l.DistanceFt, l.Measured = ft, true
+	l.DistanceSqFt, l.Measured = ft*ft, true
 	return l
 }
 
@@ -53,9 +53,11 @@ func TestLookSees(t *testing.T) {
 		{name: "a wall or a cloud", look: at(10, Look{}), wall: true, askedBy: &ordinary},
 		{name: "blinded, blindsight at its edge", look: at(30, Look{Blinded: true}), want: true, askedBy: &blind},
 		{name: "blinded, past blindsight", look: at(31, Look{Blinded: true})},
+		{name: "blinded, one square foot past blindsight", look: Look{Blinded: true, Senses: every, DistanceSqFt: 30*30 + 1, Measured: true}},
+		{name: "blinded, 6 columns and 2 rows away is past 30 ft", look: Look{Blinded: true, Senses: every, DistanceSqFt: 30*30 + 10*10, Measured: true}},
 		{name: "blinded, no blindsight", look: at(5, Look{Blinded: true, Senses: link.Senses{TruesightFt: 60, DarkvisionFt: 60}})},
 		{name: "blinded, behind a wall", look: at(10, Look{Blinded: true}), wall: true, askedBy: &blind},
-		{name: "blinded, unmeasured", look: Look{Blinded: true, Senses: every, DistanceFt: 500}, want: true, askedBy: &blind},
+		{name: "blinded, unmeasured", look: Look{Blinded: true, Senses: every, DistanceSqFt: 250_000}, want: true, askedBy: &blind},
 		{name: "unnoticed, blindsight", look: at(30, Look{Unnoticed: true}), want: true, askedBy: &blind},
 		{name: "unnoticed, truesight does not pass", look: at(35, Look{Unnoticed: true})},
 		{name: "unnoticed and outlined", look: at(35, Look{Unnoticed: true, Outlined: true})},

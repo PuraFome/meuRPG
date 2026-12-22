@@ -10,6 +10,13 @@ import (
 func TestAnOutlinedCreatureGetsNothingFromBeingInvisible(t *testing.T) {
 	t.Parallel()
 	invisible := []string{"condition:invisible"}
+	unseen := kinds(AttackMode(AttackScene{
+		ReachFt: 5, AttackerUnseen: true, TargetUnseen: true,
+		Attacker: Creature{Conditions: invisible, Outlined: true}, Target: Creature{Conditions: invisible, Outlined: true},
+	}).Sources)
+	if !slices.Contains(unseen, SourceUnseenAttacker) || !slices.Contains(unseen, SourceUnseenTarget) {
+		t.Errorf("sources = %v, want a hide to count for an outlined creature, attacker and target", unseen)
+	}
 	tests := []struct {
 		name               string
 		outlined           bool
