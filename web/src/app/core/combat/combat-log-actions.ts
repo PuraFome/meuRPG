@@ -206,12 +206,12 @@ export function movedText(e: CombatLogEntry): string {
   }
   const length = e.distanceDft > 0 ? metersFixed(e.distanceDft / 10) : metersText(e.distanceFt);
   if (e.jump === JumpKind.LONG) {
-    return ` saltou ${length}${e.jumpRunningStart ? ', com corrida' : ''}${e.landingDifficult ? ' e caiu em terreno difícil. Acrobacia CD 10 ou cai Derrubado' : ''}`;
+    return ` saltou ${length}${e.jumpRunningStart ? ', com corrida' : ''}${e.moveDragging ? spentNote(e) : ''}${e.landingDifficult ? ' e caiu em terreno difícil. Acrobacia CD 10 ou cai Derrubado' : ''}`;
   }
   return ` anda ${length}${spentNote(e)}`;
 }
 
-/** What a walk spent when it is not the distance: ", gasta 6,2 m de movimento (terreno)". The reasons come from
+/** What a walk, or a long jump that drags, spent when it is not the distance: ", gasta 6,2 m de movimento (terreno)". The reasons come from
  * the SRD: another creature's space, rubble, water without a swim speed and a climb without a climb speed each
  * cost extra ("terreno": the log does not tell them apart), a drag halves the speed and a prone creature crawls at
  * double the cost. Nothing when the walk spent what it went (or the event is old). */

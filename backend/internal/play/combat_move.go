@@ -256,6 +256,9 @@ func (r moveRequest) walking() bool {
 	return !r.forced && r.jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED
 }
 
+// carries says the move takes the creature the mover holds along: a walk or a long jump.
+func (r moveRequest) carries() bool { return r.jump != playv1.JumpKind_JUMP_KIND_HIGH }
+
 // readMoveRequest authorizes the caller and reads what the call asks.
 func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (moveRequest, error) {
 	m, key, encID, err := memberCall(ctx, msg.GetCampaignId(), msg.GetIdempotencyKey(), msg.GetEncounterId())
@@ -483,7 +486,7 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 	if a.dragged, a.dragging, err = s.draggedBy(ctx, a.c.q, cs, a.target); err != nil {
 		return err
 	}
-	if a.dragging && a.dragged.MountedOnID != nil && a.req.walking() {
+	if a.dragging && a.dragged.MountedOnID != nil && a.req.carries() {
 		return mountedFor(a.v, cs, a.dragged, errMoveBlocked()) // the grappler cannot take a rider off its mount by dragging it
 	}
 	return s.readMoveOfMover(ctx, a)
@@ -526,7 +529,7 @@ func errNoSuchWay() error {
 // setFactor works out what a foot of path costs: twice when the mover drags a creature at half speed.
 func (a *moveAttempt) setFactor() {
 	a.factor = 1
-	if a.dragging && a.req.walking() && combat.DragHalvesSpeed(a.target.Size, a.dragged.Size) {
+	if a.dragging && a.req.carries() && combat.DragHalvesSpeed(a.target.Size, a.dragged.Size) {
 		a.factor, a.dragHalves = slowedFoot, true
 	}
 	// Crawling is no factor: its extra foot per foot is part of the cost (grid.Mover.Crawls), added to the
@@ -900,11 +903,18 @@ func (s *Service) writeMove(ctx context.Context, a *moveAttempt) error {
 
 // dragAlong moves the creature the mover holds to the square behind its path.
 func (s *Service) dragAlong(ctx context.Context, a *moveAttempt) error {
-	if !a.dragging || !a.req.walking() || !a.squareChanged || !placed(a.target) {
+	if !a.dragging || !a.req.carries() || !a.squareChanged || !placed(a.target) {
 		return nil
 	}
 	from := squareOfCombatant(a.dragged)
-	moved, err := s.dragTo(ctx, a.c, a.v, a.cs, a.target, a.dragged, moving.DragSquare(a.terrain, squareOfCombatant(a.target), a.to, moverOf(a.target)))
+	var sq grid.Square
+	var err error
+	if a.req.walking() {
+		sq = moving.DragSquare(a.terrain, squareOfCombatant(a.target), a.to, moverOf(a.target))
+	} else if sq, err = s.jumpDragSquare(ctx, a); err != nil {
+		return err
+	}
+	moved, err := s.dragTo(ctx, a.c, a.v, a.cs, a.target, a.dragged, sq)
 	if err != nil {
 		return err
 	}
@@ -963,7 +973,7 @@ func (a *moveAttempt) describeMove() {
 	made.Col, made.Row = a.newCol, a.newRow
 	made.CostDFt, made.CostFt = clamp32(a.cost, 0, math.MaxInt32), clamp32(a.cost/10, 0, math.MaxInt32)
 	made.DistanceDFt, made.DistanceFt = clamp32(a.length, 0, math.MaxInt32), clamp32(a.length/10, 0, math.MaxInt32)
-	if a.req.jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED && a.cost > 0 && a.req.legendary == "" && a.readied == nil { // what the walk spent: the path's cost, doubled by a drag and by a crawl
+	if (a.req.walking() || a.dragHalves) && a.cost > 0 && a.req.legendary == "" && a.readied == nil { // what was spent past the line: a walk's cost, doubled by a drag and by a crawl; a jump's, by a drag
 		made.SpentDFt, made.Dragging, made.Crawling = clamp32(a.cost*a.factor, 0, math.MaxInt32), a.dragHalves, bodyOf(a.target).Crawls() && !a.req.forced
 	}
 	switch a.req.jump {
@@ -1290,7 +1300,11 @@ func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *enco
 		if o.readied != nil && !actsNow(d.enc, who) { // a readied move is a walk: MoveCombatant takes no jump in its window
 			return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
 		}
-		return moving.JumpOptions(planOn(v, terrain, known), bodyOf(who), squareOfCombatant(who), mover, occupantsFor(d.cs, who, v)), nil
+		out, err := s.jumpOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, who, mover, v)
+		if err != nil {
+			return nil, s.dbError(ctx, "work out the drag", err)
+		}
+		return out, nil
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
 	}

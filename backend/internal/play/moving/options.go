@@ -20,10 +20,10 @@ func clamp32(n, lo, hi int) int32 {
 // that is not open, a creature holding the landing) and that the movement left
 // pays for. The running start is the one the combatant really has (what it walked
 // just before), as MoveCombatant uses it: the preview never offers a square the move
-// would refuse. Its cost is the length of the line.
-func JumpOptions(t grid.Terrain, b Body, from grid.Square, mover grid.Mover, occ grid.OccupantMap) *playv1.GetMoveOptionsResponse {
+// would refuse. Its cost is the length of the line, and div is what a foot of it costs (a drag).
+func JumpOptions(t grid.Terrain, b Body, from grid.Square, mover grid.Mover, occ grid.OccupantMap, div int) *playv1.GetMoveOptionsResponse {
 	sp := b.Speeds()
-	left := sp.LeftAt(grid.SurfaceFloor) // a jump is on foot: the floor's speed pays for it
+	left := sp.LeftAt(grid.SurfaceFloor) / div // a jump is on foot: the floor's speed pays for it
 	out := &playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(left, 0, math.MaxInt32), Flier: mover.Flier}
 	limit := min(b.LongJumpDFt(combat.HasRunningStart(int(b.RunDFt))), left)
 	if limit <= 0 {
@@ -38,7 +38,7 @@ func JumpOptions(t grid.Terrain, b Body, from grid.Square, mover grid.Mover, occ
 			}
 			if mv := t.Jump(from, sq, occ, mover); !mv.Blocked && mv.CostDFt <= left {
 				// What is left once it lands is at the speed of the surface it lands on, as the counter will read it.
-				leftAfter := sp.LeftAt(t.Surface.Get(col, row)) - mv.CostDFt
+				leftAfter := sp.LeftAt(t.Surface.Get(col, row))/div - mv.CostDFt
 				out.Reachable = append(out.Reachable, &playv1.ReachableSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), CostDft: clamp32(mv.CostDFt, 0, math.MaxInt32), LeftAfterDft: clamp32(leftAfter, 0, math.MaxInt32)})
 			}
 		}

@@ -4022,8 +4022,9 @@ export const GetMoveOptionsResponseSchema: GenMessage<GetMoveOptionsResponse> = 
   messageDesc(file_meurpg_play_v1_combat, 55);
 
 /**
- * DraggedSquare is the square a dragged creature ends on: the one the grappler left
- * just before the last square of its path, worked out by the server.
+ * DraggedSquare is the square a dragged creature ends on, worked out by the server.
+ * It is the one the grappler left just before the last square of its path.
+ * After a long jump it may be another square touching the landing, when that one cannot take the creature.
  *
  * @generated from message meurpg.play.v1.DraggedSquare
  */
@@ -10876,7 +10877,7 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
   jumpRunningStart: boolean;
 
   /**
-   * MOVED: the movement the walk, or a spend without a map, took, in tenths of a foot, when it is not the
+   * MOVED: the movement the walk, a long jump that drags, or a spend without a map took, in tenths of a foot, when it is not the
    * distance: the path's cost (a square of another creature or of difficult terrain
    * costs double), doubled again by a drag (`move_dragging`) or a crawl
    * (`move_crawling`). Zero when the move spent nothing (the master's free move) or

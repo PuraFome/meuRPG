@@ -355,6 +355,9 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     );
     // A jump keeps its own line.
     expect(walk({ spentDft: 207, jump: JumpKind.LONG })).toBe(' saltou 4,7 m');
+    expect(walk({ spentDft: 314, moveDragging: true, jump: JumpKind.LONG })).toBe(
+      ' saltou 4,7 m, gasta 9,4 m de movimento (arrastando)',
+    );
   });
 
   it('writes moves, standard actions, hit point changes, reveals, start and end', () => {
