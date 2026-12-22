@@ -175,25 +175,40 @@ func TestTheUndoOfLeavingAFormKeepsItLanded(t *testing.T) {
 // the owl back on the ground, not in the air its speeds would say. The undo of a condition brings no form back.
 func TestTheUndoOfAFormThatEndedByItselfKeepsItLanded(t *testing.T) {
 	t.Parallel()
-	for name, damage := range map[string]int32{
-		"the beast falls": 5,
-		"the druid drops": 500,
+	for name, own := range map[string]int32{
+		"the beast falls": 38,
+		"the druid drops": 5,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s, e := owlDruid(t)
-			if _, err := s.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
-				CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: s.id(t, "Sálvia"), IdempotencyKey: newKey(), Col: 6, Row: 4, Forced: true, Mode: modeWalk,
-			})); err != nil {
-				t.Fatalf("MoveCombatant() error = %v", err)
-			}
-			if _, err := s.adjustHP(t, e, "Sálvia", damageHP(damage)); err != nil {
-				t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-			}
+			landDruid(t, s.armed, e)
+			s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = new(own) })
+			hitDruid(t, s.armed)
 			wantDruidAir(t, s, "the form ended", false)
-			s.undoLast(t, e)
+			if got := s.vitals(t, s.bri); got.GetWildShape() != nil || (got.GetHitPointsCurrent() == 0) != (own == 5) {
+				t.Fatalf("premise: vitals = %v, want no form, and 0 hit points only for the druid of 5", got)
+			}
+			s.undoLast(t, s.get(t, s.master))
+			if s.vitals(t, s.bri).GetWildShape() == nil {
+				t.Fatal("premise: the undo brought no form back")
+			}
 			wantDruidAir(t, s, "the end undone", false)
 		})
+	}
+}
+
+// hitDruid has the Capitão hit Sálvia for 8.
+func hitDruid(t *testing.T, a *armed) {
+	t.Helper()
+	e := a.get(t, a.master)
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Sálvia", func(r *playv1.RollAttackRequest) {
+		r.Roll = &playv1.RollAttackRequest_D20Face{D20Face: 15}
+		r.AsReaction = true
+	})
+	dmg := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(6)).GetPendingDamage()
+	if _, err := a.settle(t, a.master, e, dmg.GetId(), true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
 }
 
@@ -225,10 +240,11 @@ func TestTheUndoOfADamageKeepsALandedFormOnTheGround(t *testing.T) {
 	e := s.fight(t)
 	s.mustAssume(t, s.bia, s.bri, "monster:giant-owl")
 	landDruid(t, s.armed, e)
-	if _, err := s.adjustHP(t, e, "Sálvia", damageHP(3)); err != nil {
-		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	hitDruid(t, s.armed)
+	if s.vitals(t, s.bri).GetWildShape() == nil {
+		t.Fatal("premise: the hit ended the form")
 	}
-	s.undoLast(t, e)
+	s.undoLast(t, s.get(t, s.master))
 	wantDruidAir(t, s, "the damage undone", false)
 }
 
