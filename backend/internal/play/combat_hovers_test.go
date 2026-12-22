@@ -23,7 +23,13 @@ func TestACombatKeepsWhoHovers(t *testing.T) {
 	t.Parallel()
 	a := newSummoners(t)
 	a.give(t, a.pens, "monster:air-elemental", "Vendaval")
-	e := a.summonersFight(t)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12, "Vendaval": 9},
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Sálvia": {6, 5}, "Vendaval": {5, 3}},
+	})
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name = "monster:invisible-stalker", 1, "Vulto"
 	})

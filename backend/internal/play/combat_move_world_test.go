@@ -37,30 +37,30 @@ func TestMoveCombatantFrozen_Doors(t *testing.T) {
 	for _, tc := range []doorMove{
 		{
 			name: "a player through a closed door", door: closed, col: 10,
-			want: moveWant{col: 10, row: 7, usedDft: 200, lastDft: 200, event: `{"col": 10, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "distance_dft": 200, "distance_ft": 20, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 200}`}, opened: `{"col": 8, "combatant_id": "<Toren>", "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "round": 1, "row": 7}`,
+			want: moveWant{col: 10, row: 7, usedDft: 200, lastDft: 200, event: `{"col": 10, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "distance_dft": 200, "distance_ft": 20, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 200}`}, opened: `{"col": 8, "combatant_id": "<Toren>", "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "round": 1, "row": 7}`,
 		},
 		{
 			name: "a player stopped by a locked door", door: locked, col: 10,
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, locked: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "locked_door": true, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, locked: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "locked_door": true, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
 		},
 		{name: "a player in front of a locked door", door: locked, setup: nextToTheDoor, col: 10, refused: doorLockedRefusal},
 		{name: "a player at a barred door", door: barred, col: 10, refused: new(blockedBy("MOVE_BLOCKED", "a wall, a column or a squeeze is in the way"))},
 		{
 			name: "the master through a closed door", door: closed, as: "master", col: 10,
-			want: moveWant{col: 10, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 10, "combatant_id": "<Toren>", "distance_dft": 200, "distance_ft": 20, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`}, opened: `{"col": 8, "combatant_id": "<Toren>", "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "round": 1, "row": 7}`,
+			want: moveWant{col: 10, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 10, "combatant_id": "<Toren>", "distance_dft": 200, "distance_ft": 20, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`}, opened: `{"col": 8, "combatant_id": "<Toren>", "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "round": 1, "row": 7}`,
 		},
 		{
 			name: "the master stopped by a locked door", door: locked, as: "master", col: 10,
-			want: moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, stopped: true, locked: true, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "locked_door": true, "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
+			want: moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, stopped: true, locked: true, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "locked_door": true, "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
 		},
 		{name: "the master in front of a locked door", door: locked, setup: nextToTheDoor, as: "master", col: 10, refused: doorLockedRefusal},
 		{
 			name: "the master stopped by a barred door", door: barred, as: "master", col: 10,
-			want: moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
+			want: moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
 		},
 		{
 			name: "the master, forced, ignores a locked door", door: locked, as: "master", col: 10, edit: []func(*playv1.MoveCombatantRequest){asForced},
-			want: moveWant{col: 10, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 10, "combatant_id": "<Toren>", "distance_dft": 200, "distance_ft": 20, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 10, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 10, "combatant_id": "<Toren>", "distance_dft": 200, "distance_ft": 20, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -97,7 +97,7 @@ func TestMoveCombatantFrozen_TheStateOfTheCombat(t *testing.T) {
 		_, err := c.frozenMove(t, c.caio, "Toren", 7, 7)
 		c.frozenWantRefusal(t, err, blockedBy("NOT_ACTIVE", "the combat is not running"))
 		// The master sets the board up in this state: a move off turn is free.
-		c.frozenCheck(t, c.master, "Toren", 7, 7, nil, nil, moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "row": 7}`})
+		c.frozenCheck(t, c.master, "Toren", 7, 7, nil, nil, moveWant{col: 7, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 7, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "row": 7}`})
 	})
 	t.Run("a combat that has ended", func(t *testing.T) {
 		t.Parallel()
@@ -139,11 +139,11 @@ func TestMoveCombatantFrozen_TheStateOfTheCombat(t *testing.T) {
 		c := newCave(t)
 		c.fight(t)
 		standAt(map[string][2]int32{"Goblin 1": {7, 8}})(t, c)
-		c.frozenCheck(t, c.caio, "Toren", 4, 6, nil, nil, moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`})
+		c.frozenCheck(t, c.caio, "Toren", 4, 6, nil, nil, moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`})
 		_, err := c.frozenMove(t, c.caio, "Toren", 3, 6)
 		c.frozenWantRefusal(t, err, blockedBy("OPPORTUNITY_PENDING", "an opportunity attack waits for its answer"))
 		// The master is never stopped by the wait.
-		c.frozenCheck(t, c.master, "Toren", 3, 6, nil, nil, moveWant{col: 3, row: 6, usedDft: 112, lastDft: 112, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 4, "cover": "none", "last_dft": 112, "placed": true, "row": 6, "used_dft": 112}, "on_turn": true, "round": 1, "row": 6}`})
+		c.frozenCheck(t, c.master, "Toren", 3, 6, nil, nil, moveWant{col: 3, row: 6, usedDft: 112, lastDft: 112, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 4, "cover": "none", "last_dft": 112, "placed": true, "row": 6, "used_dft": 112}, "on_turn": true, "round": 1, "row": 6}`})
 	})
 }
 
@@ -182,7 +182,7 @@ func TestMoveCombatantFrozen_ADrag(t *testing.T) {
 		t.Parallel()
 		a := newArmed(t)
 		c := dragFight(t, a, arenaPlan{})
-		c.frozenCheck(t, a.caio, "Toren", 3, 0, nil, nil, moveWant{col: 3, row: 0, usedDft: 300, lastDft: 150, event: `{"col": 3, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "dragged_from": {"col": 4, "cover": "none", "placed": true, "row": 3}, "dragged_id": "<Hobgoblin>", "dragging": true, "from": {"col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2, "spent_dft": 300}`})
+		c.frozenCheck(t, a.caio, "Toren", 3, 0, nil, nil, moveWant{col: 3, row: 0, usedDft: 300, lastDft: 150, event: `{"col": 3, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "dragged_from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 3}, "dragged_id": "<Hobgoblin>", "dragging": true, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2, "spent_dft": 300}`})
 		if got := c.square(t, c.hob); got != [2]int32{3, 1} {
 			t.Errorf("the dragged creature stands on %v, want (3, 1)", got)
 		}
@@ -194,7 +194,7 @@ func TestMoveCombatantFrozen_ADrag(t *testing.T) {
 		t.Parallel()
 		a := newArmed(t)
 		c := dragFight(t, a, arenaPlan{})
-		c.frozenCheck(t, a.master, "Toren", 3, 0, []func(*playv1.MoveCombatantRequest){asForced}, nil, moveWant{col: 3, row: 0, usedDft: 0, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "from": {"col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2}`})
+		c.frozenCheck(t, a.master, "Toren", 3, 0, []func(*playv1.MoveCombatantRequest){asForced}, nil, moveWant{col: 3, row: 0, usedDft: 0, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 2}`})
 		if got := c.square(t, c.hob); got != [2]int32{4, 3} {
 			t.Errorf("the creature stands on %v after a forced move, want where it was, (4, 3)", got)
 		}
@@ -203,7 +203,7 @@ func TestMoveCombatantFrozen_ADrag(t *testing.T) {
 		t.Parallel()
 		a := newArmed(t)
 		c := dragFight(t, a, arenaPlan{})
-		c.frozenCheck(t, a.caio, "Toren", 3, 2, []func(*playv1.MoveCombatantRequest){jumpTo(playv1.JumpKind_JUMP_KIND_LONG)}, nil, moveWant{col: 3, row: 2, usedDft: 100, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "dragged_from": {"col": 4, "cover": "none", "placed": true, "row": 3}, "dragged_id": "<Hobgoblin>", "dragging": true, "from": {"col": 3, "cover": "none", "placed": true, "row": 3}, "jump": "long", "on_turn": true, "round": 2, "row": 2, "spent_dft": 100}`})
+		c.frozenCheck(t, a.caio, "Toren", 3, 2, []func(*playv1.MoveCombatantRequest){jumpTo(playv1.JumpKind_JUMP_KIND_LONG)}, nil, moveWant{col: 3, row: 2, usedDft: 100, lastDft: 0, event: `{"col": 3, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "dragged_from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 3}, "dragged_id": "<Hobgoblin>", "dragging": true, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "jump": "long", "on_turn": true, "round": 2, "row": 2, "spent_dft": 100}`})
 		if got := c.square(t, c.hob); got != [2]int32{3, 3} {
 			t.Errorf("the dragged creature stands on %v after a jump, want (3, 3), behind the landing", got)
 		}
@@ -237,7 +237,7 @@ func TestMoveCombatantFrozen_Surprised(t *testing.T) {
 	_, err := c.frozenMove(t, a.caio, "Toren", 4, 3)
 	c.frozenWantRefusal(t, err, contestBlockedBy("SURPRISED", "the combatant is surprised"))
 	// The master, who moves a token off the rules, is not held by it.
-	c.frozenCheck(t, a.master, "Toren", 4, 2, nil, nil, moveWant{col: 4, row: 2, usedDft: 0, lastDft: 0, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 71, "distance_ft": 7, "from": {"col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 1, "row": 2}`})
+	c.frozenCheck(t, a.master, "Toren", 4, 2, nil, nil, moveWant{col: 4, row: 2, usedDft: 0, lastDft: 0, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 71, "distance_ft": 7, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 3}, "on_turn": true, "round": 1, "row": 2}`})
 }
 
 // An armed trap on the way stops the move, and fires where the move ends.
@@ -253,19 +253,19 @@ func TestMoveCombatantFrozen_Traps(t *testing.T) {
 	}{
 		{
 			name: "a walk stops on the first square of the area", trap: [2]int{9, 7}, col: 12,
-			want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, stopped: true, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150, "stopped_early": true}`},
+			want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, stopped: true, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150, "stopped_early": true}`},
 		},
 		{
 			name: "a walk that ends in the area is not cut short", trap: [2]int{9, 7}, col: 9,
-			want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150}`},
+			want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150}`},
 		},
 		{
 			name: "a long jump fires where it lands", trap: [2]int{7, 7}, col: 7, edit: []func(*playv1.MoveCombatantRequest){jumpTo(playv1.JumpKind_JUMP_KIND_LONG)},
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 0, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 0, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{
 			name: "the master's move fires where it ends", trap: [2]int{9, 7}, as: "master", col: 9,
-			want: moveWant{col: 9, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 9, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 9, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 9, "combatant_id": "<Toren>", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
