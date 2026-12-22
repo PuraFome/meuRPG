@@ -1,0 +1,89 @@
+package play
+
+import (
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+)
+
+// A creature that leaves the combat while a second bard decides about its cut roll, with no question asked of it, takes the roll
+// with it: the first bard's line stops waiting, the second window closes, and the fight goes on (RN-31).
+
+// wolfCutOnce is the attack of a dire wolf that Sálvia conjured, cut by the first of two enemy bards, with the second's window open.
+func wolfCutOnce(t *testing.T) (*forgottenCut, string) {
+	t.Helper()
+	var bardo, trova *charactersv1.Character
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, scores16(), []string{battleaxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:fighter", "race:human", 2, scores16(), []string{battleaxe}, nil)
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:human", 5,
+			&rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, nil, nil, nil,
+			[]string{conjureAnimals})
+		bardo, trova = enemyBard(t, a, "Bardo"), enemyBard(t, a, "Trova")
+	})
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: bardo.GetId()}, {CharacterId: trova.GetId()}, {CharacterId: a.goblin.GetId()}}, npcRolls: []int{3, 2, 1},
+		players: map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12}, reveal: []string{"Bardo", "Trova", "Goblin"},
+		at: map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Sálvia": {6, 7}, "Bardo": {6, 3}, "Trova": {6, 2}},
+	})
+	e = a.toSalvia(t, e)
+	if _, err := a.summonWolves(t, a.bia, e, 12); err != nil {
+		t.Fatalf("summonWolves() error = %v", err)
+	}
+	a.stand(t, map[string][2]int32{"Lobo atroz 1": {3, 4}})
+	e = a.mustEndTurn(t, a.bia, e)
+	a.mustAttack(t, a.bia, e, "Lobo atroz 1", direWolfBite, "Goblin", twoD20(10))
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)
+	if w == nil {
+		t.Fatalf("no Cutting Words window for the wolf: %v", a.windows(t, a.master))
+	}
+	a.mustAnswer(t, a.master, e, w.GetId(), typedAnswer(5))
+	if second := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); second == nil || second.GetReactorLabel() == w.GetReactorLabel() {
+		t.Fatalf("the window after the first cut = %v, want the second bard's", second)
+	}
+	if n := len(a.listHeldRolls(t, a.bia)); n != 0 {
+		t.Fatalf("the wolf's questions = %d, want none", n)
+	}
+	wolf := byLabel(t, a.get(t, a.master), "Lobo atroz 1").GetCreatureId()
+	bard := w.GetReactorLabel()
+	players := readers{"Pensantus's player": a.ana, "Toren's player": a.caio, "Sálvia's player": a.bia}
+	// The roller's name goes with its combatant.
+	return &forgottenCut{
+		a: a, e: e, players: players, bard: bard, roller: "Lobo atroz 1",
+		after: bard + cutWords + "d6 (5) subtraído do ataque.", playersAfter: bard + cutWords + "o ataque diminuiu.",
+	}, wolf
+}
+
+func TestACreatureThatLeavesEndsTheCutLinesOfItsRoll(t *testing.T) {
+	t.Parallel()
+	for _, road := range []struct {
+		name  string
+		leave func(t *testing.T, fc *forgottenCut, wolf string)
+	}{
+		{"its owner sends it away", func(t *testing.T, fc *forgottenCut, wolf string) {
+			t.Helper()
+			fc.a.dismissCreatureAs(t, fc.a.bia, wolf)
+		}},
+		{"the master removes it from the combat", func(t *testing.T, fc *forgottenCut, _ string) {
+			t.Helper()
+			fc.a.removeFromCombat(t, fc.e, "Lobo atroz 1")
+		}},
+		{"the summoner's concentration ends", func(t *testing.T, fc *forgottenCut, _ string) {
+			t.Helper()
+			dismissWolves(t, fc.a, fc.e)
+		}},
+	} {
+		t.Run(road.name, func(t *testing.T) {
+			t.Parallel()
+			fc, wolf := wolfCutOnce(t)
+			fc.forget = func(t *testing.T) { t.Helper(); road.leave(t, fc, wolf) }
+			fc.run(t)
+			if w := fc.a.windowOf(t, fc.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil {
+				t.Errorf("the second bard's window is still open: %v", w)
+			}
+			wantMasterPassesTheTurn(t, fc.a, fc.e)
+		})
+	}
+}
