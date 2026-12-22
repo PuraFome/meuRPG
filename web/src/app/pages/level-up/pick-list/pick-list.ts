@@ -18,8 +18,9 @@ const FIRST_ROWS = 4;
  * the count.
  *
  * With `headingId` it is the rows alone (search, rows, "Ver as outras N"): no
- * frame, title, count or lead, named by the caller's own heading (the swap
- * panel's "Abrir mão de" and "Pegar no lugar").
+ * frame, title or count, named by the caller's own heading (the swap panel's
+ * "Abrir mão de" and "Pegar no lugar"). The lead lines and the footnote still
+ * render if given: that caller passes none.
  */
 @Component({
   selector: 'app-pick-list',

@@ -168,7 +168,8 @@ function levelRows(
   return [total, classes];
 }
 
-/** The character's own scores that moved (an item's score can hide the increase on the sheet), with the sheet's modifier under them. */
+/** The character's own scores that moved (an item's score can hide the increase on the sheet). The line under one is
+ * the sheet's modifier, or, while an item's score holds the sheet's, "na ficha continua N, com o item". */
 function abilityRows(before: DerivedSheet, after: DerivedSheet): (ChangeRow | null)[] {
   const was = new Map(before.abilities.map((a) => [a.ability, a]));
   return after.abilities.flatMap((a) => {
