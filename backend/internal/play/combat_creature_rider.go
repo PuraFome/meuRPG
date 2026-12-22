@@ -69,7 +69,7 @@ func (s *Service) insertCreatureRider(ctx context.Context, c *combatTx, attacker
 // answerCreatureRider answers a creature's rider: a decline writes the line; an apply gives the grapple's
 // condition and rolls the save the attack asks.
 func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.Membership, row playdb.HitRider, attacker, target playdb.Combatant, choice string, re *riderEvent) error {
-	plan, ok, err := s.planOfAction(ctx, c, attacker, conv.OrZero(row.ActionKey))
+	plan, ok, err := s.planByKey(ctx, c, conv.OrZero(row.ActionKey))
 	if err != nil {
 		return err
 	}
