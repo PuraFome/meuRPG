@@ -99,18 +99,3 @@ func AnyAttack(kept [][]byte, match func(*playv1.RollAttackRequest) bool) (bool,
 	}
 	return false, nil
 }
-
-// saveRequest is the request of a saving throw that names the window it answers.
-type saveRequest interface {
-	proto.Message
-	GetWindowId() string
-}
-
-// WindowOf is the window the kept request of a save answers, read into req, the empty message of its type; empty when the request
-// says none or does not read.
-func WindowOf(request []byte, req saveRequest) string {
-	if proto.Unmarshal(request, req) != nil {
-		return ""
-	}
-	return req.GetWindowId()
-}

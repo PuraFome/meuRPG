@@ -102,20 +102,6 @@ func TestAnyAttackReadsTheKeptRequestsUntilOneMatches(t *testing.T) {
 	}
 }
 
-func TestWindowOfIsTheWindowTheRequestNames(t *testing.T) {
-	t.Parallel()
-	b, err := proto.Marshal(&playv1.RollEffectSaveRequest{WindowId: "w"})
-	if err != nil {
-		t.Fatalf("Marshal() error = %v", err)
-	}
-	if got := WindowOf(b, &playv1.RollEffectSaveRequest{}); got != "w" {
-		t.Errorf("WindowOf() = %q, want w", got)
-	}
-	if got := WindowOf([]byte{0xff}, &playv1.RollEffectSaveRequest{}); got != "" {
-		t.Errorf("WindowOf(unreadable) = %q, want empty", got)
-	}
-}
-
 func TestOutsideAnswersPutTheResponseInItsArm(t *testing.T) {
 	t.Parallel()
 	out := &playv1.RollGroupCheckResponse{}

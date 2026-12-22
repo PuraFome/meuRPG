@@ -10,9 +10,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // The one way to drop a held roll. A spend of the Inspiration deletes the character's row and the hold remembers it
@@ -122,20 +122,17 @@ func forgetHold(ctx context.Context, q *playdb.Queries, id string) error {
 	return nil
 }
 
-// forgetHoldsOfWindow drops the questions kept for one window that closed by itself, giving back the Inspiration the unanswered ones
-// spent. A hold has no column that names its window: the request it stores does (window_id), and a reactor can have two windows of one
-// kind open, so only the holds whose request names this window go. A kind that keeps no question forgets nothing.
+// forgetHoldsOfWindow drops the question kept for a window that closed (heldmsg.ForgetsOn), giving back the Inspiration it spent
+// when it was not answered. A hold has no column that names its window: the request it stores does (heldmsg.Names), and a reactor can
+// have two windows of one kind open, so only the holds whose request names this window go.
 func forgetHoldsOfWindow(ctx context.Context, q *playdb.Queries, encounterID string, w playdb.ReactionWindow) error {
-	kind, ok := heldKindOfWindow(reaction.Kind(w.Kind))
-	if !ok || w.ReactorID == nil {
-		return nil
-	}
-	holds, err := q.ListOpenInspirationHolds(ctx, playdb.ListOpenInspirationHoldsParams{EncounterID: &encounterID, CombatantID: w.ReactorID})
+	holds, err := q.ListOpenInspirationHoldsOfEncounter(ctx, &encounterID)
 	if err != nil {
-		return fmt.Errorf("list the held rolls of a combatant: %w", err)
+		return fmt.Errorf("list the held rolls: %w", err)
 	}
+	closing := heldmsg.Window{ID: w.ID, Kind: w.Kind, Reactor: conv.OrZero(w.ReactorID), Contest: windowTriggerOf(w).Contest}
 	for _, h := range holds {
-		if h.Kind == string(kind) && windowOfHold(kind, h.Request) == w.ID {
+		if heldmsg.Names(h.Kind, h.Request, closing) {
 			if err := forgetHold(ctx, q, h.ID); err != nil {
 				return err
 			}
@@ -177,38 +174,6 @@ func forgetHoldsOfMove(ctx context.Context, q *playdb.Queries, encounterID, move
 		}
 	}
 	return forgetHoldsOfOffer(ctx, q, encounterID, offers...)
-}
-
-// windowOfHold is the window the request of a held save answers; empty when the request says none.
-func windowOfHold(kind heldKind, request []byte) string {
-	switch kind {
-	case heldConcentrationSave:
-		return heldmsg.WindowOf(request, &playv1.ResolveConcentrationSaveRequest{})
-	case heldEffectSave:
-		return heldmsg.WindowOf(request, &playv1.RollEffectSaveRequest{})
-	}
-	return ""
-}
-
-// forgetHoldsOfKind drops the questions of one kind a combatant keeps open in a combat (the one a window kept for its roller, when the
-// window closes by itself), giving back the Inspiration the unanswered ones spent.
-func forgetHoldsOfKind(ctx context.Context, q *playdb.Queries, encounterID string, combatantID *string, kind string) error {
-	if combatantID == nil {
-		return nil
-	}
-	holds, err := q.ListOpenInspirationHolds(ctx, playdb.ListOpenInspirationHoldsParams{EncounterID: &encounterID, CombatantID: combatantID})
-	if err != nil {
-		return fmt.Errorf("list the held rolls of a combatant: %w", err)
-	}
-	for _, h := range holds {
-		if h.Kind != kind {
-			continue
-		}
-		if err := forgetHold(ctx, q, h.ID); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // forgetStaleHoldsOf drops the held rolls of a roller that went stale (heldRoll.stale), giving back what the unanswered ones spent. The
