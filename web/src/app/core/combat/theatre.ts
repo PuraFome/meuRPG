@@ -40,26 +40,15 @@ export const SPEND_STEP_FT = 5;
 /** The server's own limits of `SpendMovement.distance_ft`. */
 export const SPEND_MAX_FT = 600;
 
-/** What the movement sheet and the master's stepper work out from what is left. */
+/** What the movement sheet and the master's card read of the turn's movement: the sheet's sum and the bar. */
 export interface SpendPlan {
-  /** The amount now, in whole feet. */
-  readonly ft: number;
-  /** The most that can be spent (what is left, in whole feet; 0 when nothing is). */
-  readonly limitFt: number;
-  readonly canLess: boolean;
-  readonly canMore: boolean;
-  /** "1,5 m": the amount, as the field reads. */
-  readonly amount: string;
-  /** "3,0 m": what is left after spending this amount. */
-  readonly after: string;
   /** What is left now. */
   readonly left: string;
   /** What the turn has in all. */
   readonly total: string;
   /** What was already spent this turn. */
   readonly spent: string;
-  /** Percent of the turn's movement that is left after the amount, for the bar. */
-  readonly afterPercent: number;
+  /** Percent of the turn's movement that is left, for the bar. */
   readonly leftPercent: number;
 }
 
@@ -72,26 +61,15 @@ export function clampSpend(ft: number, leftFt: number): number {
   return Math.min(Math.max(SPEND_STEP_FT, Math.round(ft)), limit);
 }
 
-/** The plan of one amount on a combatant: all of it read from the server's `*_dft` numbers. */
+/** The turn's movement of a combatant: all of it read from the server's `*_dft` numbers. */
 export function spendPlan(
-  c: Pick<Combatant, 'speedDft' | 'movementLeftDft' | 'movementLeftFt' | 'movementUsedDft'>,
-  ft: number,
+  c: Pick<Combatant, 'speedDft' | 'movementLeftDft' | 'movementUsedDft'>,
 ): SpendPlan {
-  const limitFt = Math.max(0, c.movementLeftFt);
-  const amount = clampSpend(ft, limitFt);
   const total = Math.max(1, c.speedDft);
-  const afterDft = Math.max(0, c.movementLeftDft - amount * 10);
   return {
-    ft: amount,
-    limitFt,
-    canLess: amount > SPEND_STEP_FT,
-    canMore: amount < Math.min(limitFt, SPEND_MAX_FT),
-    amount: metersFixed(amount),
-    after: metersFixed(afterDft / 10),
     left: metersFixed(c.movementLeftDft / 10),
     total: metersFixed(total / 10),
     spent: metersFixed(c.movementUsedDft / 10),
-    afterPercent: Math.max(0, Math.min(100, (afterDft / total) * 100)),
     leftPercent: Math.max(0, Math.min(100, (c.movementLeftDft / total) * 100)),
   };
 }

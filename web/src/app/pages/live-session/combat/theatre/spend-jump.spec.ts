@@ -183,9 +183,15 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
     pick('Com corrida');
     pick('Parado');
     pick('Com corrida');
-    // The number was lowered to the standing limit and keeps it until the plus is pressed.
-    press('Aumentar a altura em 0,3 m', 9);
     expect(output(el)).toBe('1,8 m');
+    press('Diminuir a altura em 0,3 m');
+    expect(output(el)).toBe('1,5 m');
+    press('Aumentar a altura em 0,3 m');
+    expect(output(el)).toBe('1,8 m');
+    pick('Parado');
+    expect(output(el)).toBe('0,9 m');
+    expect(stop(el)).toBe('Seu salto vai até 0,9 m parado.');
+    pick('Com corrida');
     expect(plain(el.querySelector('.amount__cap')?.textContent)).toBe(
       'Até 1,8 m com corrida · em passos de 0,3 m',
     );
@@ -295,6 +301,147 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
     await fixture.whenStable();
     expect(calls).toEqual([{ ft: 15, jump: undefined, key: expect.any(String) }]);
   });
+
+  it('reads a crawl with less than one step left as no movement left', () => {
+    const { el } = sheet(spentSome(10, { crawling: true }), limits({ standUpFirst: true }));
+    expect(stop(el)).toBe('Você já gastou todo o movimento deste turno.');
+    expect(button(el, 'Rastejar 0,0 m').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('turns "Saltar" into the crawl when the creature falls prone with the sheet open', () => {
+    let jumps = limits();
+    const c = spentSome(300);
+    const state = new CombatState();
+    state.apply(theatre(c));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            campaignId: 'c',
+            encounterId: 'enc',
+            combatantId: c.id,
+            state,
+            jumps: () => jumps,
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: CombatClient, useValue: client(c, []) },
+      ],
+    });
+    const fixture = TestBed.createComponent(SpendSheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    radio(el, 'Saltar').click();
+    fixture.detectChanges();
+    const wrapper = el.querySelector('.mode [role="status"]');
+    expect(plain(wrapper?.textContent)).toBe('');
+    jumps = limits({ standUpFirst: true });
+    state.apply(theatre({ ...c, crawling: true }, 2));
+    fixture.detectChanges();
+    expect(el.querySelector('.mode [role="status"]')).toBe(wrapper);
+    expect(plain(wrapper?.textContent)).toContain('Levante-se antes de saltar.');
+    expect(el.querySelectorAll('app-segmented').length).toBe(1);
+    expect(go(el)).toBe('Rastejar 1,5 m');
+  });
+
+  it('lowers the limit and the number after a refusal read the combat again', async () => {
+    let jumps = limits({ longStandingDft: 80 });
+    const c = spentSome(300);
+    const state = new CombatState();
+    state.apply(theatre(c));
+    const err = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.TOO_FAR,
+          jumpLimitDft: 50,
+          missingDft: 30,
+        }),
+      },
+    ]);
+    const api = fakeCombatClient({
+      spendMovement: async () => {
+        jumps = limits({ longStandingDft: 50 });
+        throw err;
+      },
+      get: async () => theatre(c, 3),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            campaignId: 'c',
+            encounterId: 'enc',
+            combatantId: c.id,
+            state,
+            jumps: () => jumps,
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: CombatClient, useValue: api },
+      ],
+    });
+    const fixture = TestBed.createComponent(SpendSheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    radio(el, 'Saltar').click();
+    fixture.detectChanges();
+    button(el, 'Mais 1,5 m').click();
+    fixture.detectChanges();
+    expect(output(el)).toBe('2,4 m');
+    button(el, 'Saltar 2,4 m').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    });
+    expect(output(el)).toBe('1,5 m');
+    expect(plain(el.querySelector('.amount__cap')?.textContent)).toContain('Até 1,5 m parado');
+  });
+
+  it('holds the choices while a call is in the air, and reads the combat again after a lost answer', async () => {
+    const c = spentSome(300);
+    const state = new CombatState();
+    state.apply(theatre(c));
+    let lose: (e: unknown) => void = () => undefined;
+    const get = vi.fn(async () => theatre(c, 3));
+    const api = fakeCombatClient({
+      spendMovement: () => new Promise<never>((_, reject) => (lose = reject)),
+      get,
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            campaignId: 'c',
+            encounterId: 'enc',
+            combatantId: c.id,
+            state,
+            jumps: () => limits(),
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: CombatClient, useValue: api },
+      ],
+    });
+    const fixture = TestBed.createComponent(SpendSheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    radio(el, 'Saltar').click();
+    fixture.detectChanges();
+    button(el, 'Saltar 1,5 m').click();
+    fixture.detectChanges();
+    const inputs = Array.from(el.querySelectorAll('input'));
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(inputs.every((i) => i.disabled)).toBe(true);
+    lose(new ConnectError('gone', Code.Unavailable));
+    await vi.waitFor(() => expect(get).toHaveBeenCalled());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(inputs.every((i) => !i.disabled)).toBe(true);
+  });
 });
 
 function master(c: Combatant, jumps?: JumpLimits) {
@@ -361,9 +508,10 @@ describe('the master\'s "Movimento" without a map', () => {
   });
 
   it('crawls a prone NPC at double cost and keeps "Saltar" on', async () => {
+    // A prone creature's answer as the server gives it to the master: never held.
     const { fixture, el, calls, press } = master(
       { ...wight, crawling: true },
-      wightJumps, // the server never sets stand_up_first for the master
+      { ...wightJumps, standUpFirst: false },
     );
     expect(radio(el, 'Saltar').disabled).toBe(false);
     expect(plain(el.querySelector('.move__cap')?.textContent)).toBe(
@@ -374,5 +522,72 @@ describe('the master\'s "Movimento" without a map', () => {
     press('Gastar movimento');
     await fixture.whenStable();
     expect(calls).toEqual([{ ft: 10, jump: undefined, key: expect.any(String) }]);
+  });
+
+  it('sends a high jump from its maximum, and past the limit of the creature', async () => {
+    const { fixture, calls, press, pick } = master(wight, wightJumps);
+    pick('Saltar');
+    pick('Altura');
+    press('Aumentar a altura em 0,3 m', 2);
+    press('Saltar');
+    await fixture.whenStable();
+    expect(calls[0].jump).toEqual({
+      kind: 'high',
+      dft: 50,
+      runningStart: false,
+      landingDifficult: false,
+    });
+  });
+
+  it("says the server's sentence for a refused jump", async () => {
+    const state = new CombatState();
+    state.apply(theatre(wight));
+    const err = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, { reason: EncounterBlockedReason.MOUNTED }),
+      },
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            spendMovement: async () => {
+              throw err;
+            },
+            get: async () => theatre(wight, 3),
+          }),
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MasterSpend);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounterId', 'enc');
+    fixture.componentRef.setInput('subject', wight);
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('jumps', wightJumps);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    radio(el, 'Saltar').click();
+    fixture.detectChanges();
+    button(el, 'Saltar').click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(plain(el.querySelector('[role="alert"]')?.textContent)).toContain(
+        'Quem está montado anda com a montaria.',
+      );
+    });
+  });
+
+  it('reads a crawl with less than one step left as no movement left', () => {
+    const { el } = master({ ...wight, movementLeftFt: 1, movementLeftDft: 10, crawling: true });
+    expect(
+      button(el, 'Gastar movimento').disabled ||
+        button(el, 'Gastar movimento').getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+    expect(plain(el.querySelector('.move__why')?.textContent)).toBe(
+      'Wight já gastou todo o movimento.',
+    );
   });
 });

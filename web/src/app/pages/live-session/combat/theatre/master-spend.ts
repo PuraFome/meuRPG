@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { ConnectError } from '@connectrpc/connect';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -7,6 +7,7 @@ import {
   type Combatant,
   EncounterBlockedReason,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -39,7 +40,9 @@ let nextId = 0;
         <span class="bar__fill" [style.width.%]="plan().leftPercent"></span>
       </span>
       @if (subject().movementLeftFt > 0) {
-        <app-spend-rows [choice]="choice" />
+        <app-spend-rows [choice]="choice" [busy]="busy()" />
+      }
+      @if (subject().movementLeftFt > 0 && !view().spent) {
         @if (view().jumping) {
           <p class="move__limit" role="status">Limite {{ ofSubject() }}: <b>{{ view().limitText }}</b>. Para você, vale o número que escolher.</p>
         }
@@ -89,7 +92,7 @@ export class MasterSpend {
   );
   protected readonly view = this.choice.view;
   protected readonly capId = `ms-cap-${nextId++}`;
-  protected readonly plan = computed(() => spendPlan(this.subject(), 0));
+  protected readonly plan = computed(() => spendPlan(this.subject()));
   protected readonly ofSubject = computed(() => ofThe([this.subject().label]));
   /** The master's walk line says "Gastar," before the steps; a crawl and a jump say their own. */
   protected readonly caption = computed(() => {
@@ -118,8 +121,8 @@ export class MasterSpend {
 
   /** A refusal that means the screen is stale reads the combat again before it says so. */
   private async reread(err: unknown): Promise<void> {
-    const code = ConnectError.from(err).code;
-    if (code === Code.Aborted || code === Code.FailedPrecondition || code === Code.NotFound) {
+    // A lost answer (Unavailable, DeadlineExceeded) too: the server may have spent it, and the next press reads first.
+    if (STALE_CODES.has(ConnectError.from(err).code)) {
       try {
         this.state().apply(await this.api.turn.get(this.campaignId()));
       } catch {

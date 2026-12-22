@@ -48,8 +48,6 @@ describe('combat without a map', () => {
   });
 
   describe('the amount of "Gastar movimento"', () => {
-    const c = { speedDft: 300, movementLeftDft: 300, movementLeftFt: 30, movementUsedDft: 0 };
-
     it('is never less than one step, never more than what is left', () => {
       expect(clampSpend(1, 30)).toBe(5);
       expect(clampSpend(35, 30)).toBe(30);
@@ -62,35 +60,12 @@ describe('combat without a map', () => {
       expect(clampSpend(900, 1000)).toBe(600);
     });
 
-    it("says what is left after the amount, from the server's numbers (the artboard: 6,0 m of 9,0 m leaves 3,0 m)", () => {
-      const plan = spendPlan(c, 20);
-      expect(plan.amount).toBe(nb('6,0 m'));
-      expect(plan.after).toBe(nb('3,0 m'));
-      expect(plan.left).toBe(nb('9,0 m'));
-      expect(plan.total).toBe(nb('9,0 m'));
-      expect(plan.spent).toBe(nb('0,0 m'));
-      expect(plan.canLess).toBe(true);
-      expect(plan.canMore).toBe(true);
-      expect(Math.round(plan.afterPercent)).toBe(33);
-    });
-
-    it('stops the plus at the limit and the minus at one step', () => {
-      const all = spendPlan(c, 30);
-      expect(all.canMore).toBe(false);
-      expect(all.after).toBe(nb('0,0 m'));
-      const one = spendPlan(c, 5);
-      expect(one.canLess).toBe(false);
-      expect(one.amount).toBe(nb('1,5 m'));
-    });
-
-    it('reads what is left after a turn that already spent some', () => {
-      const plan = spendPlan(
-        { speedDft: 300, movementLeftDft: 100, movementLeftFt: 10, movementUsedDft: 200 },
-        5,
-      );
+    it("reads what is left, spent and in all from the server's numbers", () => {
+      const plan = spendPlan({ speedDft: 300, movementLeftDft: 100, movementUsedDft: 200 });
       expect(plan.spent).toBe(nb('6,0 m'));
       expect(plan.left).toBe(nb('3,0 m'));
-      expect(plan.after).toBe(nb('1,5 m'));
+      expect(plan.total).toBe(nb('9,0 m'));
+      expect(Math.round(plan.leftPercent)).toBe(33);
       expect(restamText(100)).toBe(`Restam ${nb('3,0 m')}`);
       expect(restamText(0)).toBe('Sem movimento');
     });

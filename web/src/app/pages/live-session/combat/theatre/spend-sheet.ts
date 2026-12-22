@@ -1,10 +1,11 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { ConnectError } from '@connectrpc/connect';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 
 import { EncounterBlockedReason } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -52,7 +53,7 @@ export interface SpendSheetData {
         </div>
       }
       @if (who()) {
-        <app-spend-rows [choice]="choice" />
+        <app-spend-rows [choice]="choice" [busy]="busy()" />
         <div class="amount">
           <span class="amount__cap" role="status" [id]="capId">{{ view().caption }}</span>
           <app-spend-stepper [view]="view()" [busy]="busy()" [label]="stepperLabel()" [describedBy]="capId" (step)="choice.step($event)" />
@@ -71,7 +72,7 @@ export interface SpendSheetData {
           </div>
         </div>
         @if (view().jumping && view().kind === 'long') {
-          <mat-checkbox class="landing" [checked]="choice.landingDifficult()" (change)="choice.setLanding($event.checked)">Cai em terreno difícil</mat-checkbox>
+          <mat-checkbox class="landing" [checked]="choice.landingDifficult()" [disabled]="busy()" (change)="choice.setLanding($event.checked)">Cai em terreno difícil</mat-checkbox>
         }
         <p class="note">
           <mat-icon aria-hidden="true">info</mat-icon>
@@ -113,10 +114,7 @@ export class SpendSheet {
   protected readonly view = this.choice.view;
   protected readonly capId = `spend-cap-${nextId++}`;
   protected readonly plan = computed(() =>
-    spendPlan(
-      this.who() ?? { speedDft: 1, movementLeftDft: 0, movementLeftFt: 0, movementUsedDft: 0 },
-      0,
-    ),
+    spendPlan(this.who() ?? { speedDft: 1, movementLeftDft: 0, movementUsedDft: 0 }),
   );
   /** The sum's rows: what this spend costs and what is left after it. */
   protected readonly sum = computed(() => {
@@ -143,8 +141,8 @@ export class SpendSheet {
   }
 
   private async reread(err: unknown): Promise<void> {
-    const code = ConnectError.from(err).code;
-    if (code === Code.Aborted || code === Code.FailedPrecondition || code === Code.NotFound) {
+    // A lost answer (Unavailable, DeadlineExceeded) too: the server may have spent it, and the next press reads first.
+    if (STALE_CODES.has(ConnectError.from(err).code)) {
       try {
         this.data.state.apply(await this.api.turn.get(this.data.campaignId));
       } catch {

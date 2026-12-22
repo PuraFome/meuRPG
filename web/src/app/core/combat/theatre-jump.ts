@@ -6,8 +6,9 @@ import { SPEND_MAX_FT, SPEND_STEP_FT, clampSpend } from './theatre';
 
 /**
  * "Gastar movimento" without a map, with its "Saltar" (#1170) and its crawl (#1164): the number, its stops and the words. The
- * limits are the server's (`options.jumps`), the movement left too (`movement_left_*`), and the server judges the request. The one
- * sum made here is the crawl's: `Combatant.crawling` says each foot costs one more. Pure functions.
+ * limits are the server's (`options.jumps`), the movement left too (`movement_left_*`), and the server judges the request. What is
+ * worked out here: a crawl costs one foot more per foot (`Combatant.crawling`), a jump costs its own length, and a player's jump
+ * is at most the lower of its limit and the movement left (the master is held by the movement alone). Pure functions.
  */
 
 /** Tenths of a foot in a foot. */
@@ -62,6 +63,8 @@ export interface SpendView {
   readonly canMore: boolean;
   /** Why the plus stopped, or `''`. The master's limit is the movement alone. */
   readonly stopLine: string;
+  /** A crawl with too little left for one step: it reads as no movement left. */
+  readonly spent: boolean;
   /** Something can be sent. */
   readonly can: boolean;
 }
@@ -85,6 +88,11 @@ function walkView(c: SpendSubject, pick: SpendPick, base: ViewBase): SpendView {
   const limitFt = c.crawling ? Math.floor(left / (2 * DFT_PER_FT)) : Math.max(0, c.movementLeftFt);
   const ft = clampSpend(Math.floor(pick.dft / DFT_PER_FT), limitFt);
   const canMore = ft < Math.min(limitFt, SPEND_MAX_FT);
+  const spent = c.crawling && limitFt === 0;
+  let stopLine = !canMore && limitFt > 0 ? `Só restam ${metersFixed(left / DFT_PER_FT)}.` : '';
+  if (spent) {
+    stopLine = 'Você já gastou todo o movimento deste turno.';
+  }
   return {
     ...base,
     ft,
@@ -95,7 +103,8 @@ function walkView(c: SpendSubject, pick: SpendPick, base: ViewBase): SpendView {
     limitText: '',
     canLess: ft > SPEND_STEP_FT,
     canMore,
-    stopLine: !canMore && limitFt > 0 ? `Só restam ${metersFixed(left / DFT_PER_FT)}.` : '',
+    stopLine,
+    spent,
     can: ft > 0,
   };
 }
@@ -142,6 +151,7 @@ function jumpView(
     canLess,
     canMore,
     stopLine,
+    spent: false,
     can: dft > 0,
   };
 }

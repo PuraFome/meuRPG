@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { JumpMode } from '../../../../core/combat/jump-plan';
 import { type Segment, Segmented } from '../../../../shared/segmented/segmented';
 import { KINDS, MODES } from '../move-page/move-page-view';
 import type { SpendChoice } from './spend-choice';
@@ -10,7 +9,7 @@ let nextId = 0;
 
 const RUNS: readonly Segment<'run' | 'stand'>[] = [
   { value: 'run', label: 'Com corrida', icon: 'directions_run' },
-  { value: 'stand', label: 'Parado', icon: 'man' },
+  { value: 'stand', label: 'Parado', icon: 'accessibility_new' },
 ];
 
 /**
@@ -26,7 +25,7 @@ const RUNS: readonly Segment<'run' | 'stand'>[] = [
     @if (choice().view(); as v) {
       @if (v.hasJump) {
         <div class="mode">
-          <app-segmented label="Como se mover" [segments]="modes()" [value]="v.jumping ? 'jump' : 'walk'" [describedBy]="whyId" (choose)="choice().setMode($event)" />
+          <app-segmented label="Como se mover" [segments]="modes()" [value]="v.jumping ? 'jump' : 'walk'" [describedBy]="v.jumpOff ? whyId : ''" (choose)="choice().setMode($event)" />
           <div role="status">
             @if (v.jumpOff) {
               <p class="why" [id]="whyId"><mat-icon aria-hidden="true">block</mat-icon><span>Levante-se antes de saltar.</span></p>
@@ -34,8 +33,8 @@ const RUNS: readonly Segment<'run' | 'stand'>[] = [
           </div>
         </div>
         @if (v.jumping) {
-          <app-segmented label="Tipo de salto" [segments]="kinds" [value]="v.kind" (choose)="choice().setKind($event)" />
-          <app-segmented label="Corrida antes do salto" [segments]="runs" [value]="v.running ? 'run' : 'stand'" (choose)="run($event)" />
+          <app-segmented label="Tipo de salto" [segments]="kinds()" [value]="v.kind" (choose)="choice().setKind($event)" />
+          <app-segmented label="Corrida antes do salto" [segments]="runs()" [value]="v.running ? 'run' : 'stand'" (choose)="run($event)" />
         }
       }
     }
@@ -71,13 +70,19 @@ const RUNS: readonly Segment<'run' | 'stand'>[] = [
 })
 export class SpendRows {
   readonly choice = input.required<SpendChoice>();
+  /** A request is in the air: every choice is off, as the stepper is. */
+  readonly busy = input(false);
   protected readonly whyId = `spend-why-${nextId++}`;
-  protected readonly kinds: readonly Segment<JumpMode>[] = KINDS;
-  protected readonly runs = RUNS;
+  protected readonly kinds = computed(() => this.held(KINDS));
+  protected readonly runs = computed(() => this.held(RUNS));
   protected readonly modes = computed(() => {
     const off = this.choice().view().jumpOff;
-    return MODES.map((m) => (m.value === 'jump' ? { ...m, disabled: off } : m));
+    return this.held(MODES.map((m) => (m.value === 'jump' ? { ...m, disabled: off } : m)));
   });
+
+  private held<T extends string>(segments: readonly Segment<T>[]): readonly Segment<T>[] {
+    return this.busy() ? segments.map((s) => ({ ...s, disabled: true })) : segments;
+  }
 
   protected run(value: 'run' | 'stand'): void {
     this.choice().setRunning(value === 'run');
