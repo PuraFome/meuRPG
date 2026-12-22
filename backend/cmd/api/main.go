@@ -230,7 +230,7 @@ func run(logger *slog.Logger, cfg config.Config) error {
 		// ratelimit.Middleware limits only the API prefixes, not /internal/tasks/.
 		srv.Handle(tasks.EndpointPrefix, taskEndpoint)
 	}
-	if err := mountWeb(ctx, logger, srv, cfg); err != nil {
+	if err := mountWeb(ctx, logger, srv, cfg, policy); err != nil {
 		return err
 	}
 	// Every handler is registered by now: the scheduled kinds begin.
@@ -458,7 +458,7 @@ func mountServices(ctx context.Context, logger *slog.Logger, srv *httpserver.Ser
 
 // mountWeb serves the Angular build when WEB_DIR has one; without it the
 // server runs API-only.
-func mountWeb(ctx context.Context, logger *slog.Logger, srv *httpserver.Server, cfg config.Config) error {
+func mountWeb(ctx context.Context, logger *slog.Logger, srv *httpserver.Server, cfg config.Config, _ ratelimit.Policy) error {
 	// Forms on the app's pages (the invite page's POST to /auth/login) are
 	// redirected to the provider, so its origin must pass the CSP's
 	// form-action. The issuer and its authorization endpoint share an origin
