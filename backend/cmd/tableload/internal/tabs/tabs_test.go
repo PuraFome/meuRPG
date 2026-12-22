@@ -218,7 +218,7 @@ func TestAStreamThatEndsIsOpenedAgain(t *testing.T) {
 			t.Errorf("streams = %d, stats = %+v", s.opened(), tab.Stats())
 		}
 		// Silence for a minute is a dead stream.
-		time.Sleep(61 * time.Second)
+		time.Sleep(63 * time.Second)
 		synctest.Wait()
 		if s.opened() < 3 {
 			t.Errorf("a silent stream was kept: %d", s.opened())

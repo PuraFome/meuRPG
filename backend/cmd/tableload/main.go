@@ -95,7 +95,7 @@ func run(ctx context.Context, s settings, out io.Writer) error {
 	stopMemory := memory.Watch(ctx, logger, pid, sampleEvery)
 	start := time.Now()
 
-	played := play(ctx, s, api)
+	fought, played := play(ctx, s, api)
 
 	took := time.Since(start)
 	samples, sampled := stopMemory()
@@ -110,20 +110,21 @@ func run(ctx context.Context, s settings, out io.Writer) error {
 	}
 	_, err = io.WriteString(out, report.Text(report.Input{
 		Seed: s.seed, Took: took, Summary: report.Summarize(calls, lines),
-		Memory: mem, Wire: api.Stats(),
+		Memory: mem, Wire: api.Stats(), Fight: fought,
 	}))
 	return errors.Join(played, err)
 }
 
-func play(ctx context.Context, s settings, api *wire.Transport) error {
+func play(ctx context.Context, s settings, api *wire.Transport) (report.Fight, error) {
 	t, err := table.Prepare(ctx, table.Config{BaseURL: s.baseURL, Plan: plan.New(s.seed), API: api, IDP: table.Dialer(1)})
+	var played report.Fight
 	if err == nil {
-		err = fight.Play(ctx, t, s.duration)
+		played, err = fight.Play(ctx, t, s.duration)
 	}
 	// The session is ended even after an interrupt.
 	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 	defer cancel()
-	return errors.Join(err, t.Close(closing))
+	return played, errors.Join(err, t.Close(closing))
 }
 
 func size(path string) (int64, error) {

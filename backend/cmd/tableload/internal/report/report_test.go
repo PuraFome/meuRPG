@@ -116,7 +116,7 @@ func TestText(t *testing.T) {
 	})
 	for _, want := range []string{
 		"seed 3", "nearest rank", "S/M", "40%", "resource_exhausted", "RATE_LIMITED",
-		"peak 1100 MiB", "passed 1 GiB", "Streams open, peak: 6", "Slots (50): peak 4, waits 2",
+		"peak 1100 MiB", "passed 1 GiB", "Streams open, peak: 6", "Slots (50): peak 4 (0 streams, 4 calls), waits 2 (0 given up)",
 		"Calls with no log line: 1", "A/B 1",
 	} {
 		if !strings.Contains(text, want) {

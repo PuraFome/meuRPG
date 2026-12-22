@@ -21,6 +21,7 @@ type Input struct {
 	Summary Summary
 	Memory  Memory
 	Wire    wire.Stats
+	Fight   Fight
 }
 
 // Text writes the report.
@@ -32,13 +33,16 @@ func Text(in Input) string {
 	}
 	fmt.Fprintf(&b, "Full table, seed %d: %d calls in %s.\n", in.Seed, calls, in.Took.Round(time.Second))
 	b.WriteString("Durations in ms; p50 and p95 by nearest rank; \"-\" where no line says.\n\n")
+	writeFight(&b, in.Fight)
 	writeRows(&b, in.Summary.Rows)
 	writeRefusals(&b, in.Summary.Refusals)
 	writeMemory(&b, in.Memory)
 	fmt.Fprintf(&b, "Streams open, peak: %d\n", in.Wire.PeakStreams)
-	fmt.Fprintf(&b, "Slots (%d): peak %d, waits %d, waited %s in all, %s at most\n",
-		in.Wire.Slots, in.Wire.PeakSlots, in.Wire.Waited, in.Wire.TotalWait.Round(time.Millisecond), in.Wire.MaxWait.Round(time.Millisecond))
+	fmt.Fprintf(&b, "Slots (%d): peak %d (%d streams, %d calls), waits %d (%d given up), waited %s in all, %s at most\n",
+		in.Wire.Slots, in.Wire.PeakSlots, in.Wire.PeakSlotStreams, in.Wire.PeakSlots-in.Wire.PeakSlotStreams, in.Wire.Waited, in.Wire.Abandoned,
+		in.Wire.TotalWait.Round(time.Millisecond), in.Wire.MaxWait.Round(time.Millisecond))
 	writeNoLine(&b, in.Summary.NoLine)
+	writeBudgets(&b, in)
 	return b.String()
 }
 
@@ -81,9 +85,6 @@ func writeMemory(b *strings.Builder, m Memory) {
 	fmt.Fprintf(b, "\nMemory of the API process (RSS, %d samples): peak %d MiB, median %d MiB\n", m.Samples, m.Peak/mib, m.Median/mib)
 	if m.Failed != "" {
 		fmt.Fprintf(b, "Some samples failed%s\n", reason(m.Failed))
-	}
-	if m.Over {
-		fmt.Fprintf(b, "BUDGET: it passed 1 GiB %s into the run (Cloud Run would have stopped the instance)\n", m.OverAt.Round(time.Second))
 	}
 }
 

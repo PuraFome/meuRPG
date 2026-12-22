@@ -66,6 +66,7 @@ type Table struct {
 	CampaignID, SessionID, MapID string
 	ImageID                      string
 	CharacterIDs, NPCIDs         []string
+	BaseURL                      string
 }
 
 // Config is what a table is prepared with.
@@ -79,7 +80,7 @@ type Config struct {
 // Prepare signs the people in and builds the table up to the open session with
 // the map shown.
 func Prepare(ctx context.Context, cfg Config) (*Table, error) {
-	t := &Table{Plan: cfg.Plan}
+	t := &Table{Plan: cfg.Plan, BaseURL: cfg.BaseURL}
 	steps := []struct {
 		name string
 		run  func(context.Context) error
@@ -108,6 +109,9 @@ func (t *Table) Close(ctx context.Context) error {
 	_, err := t.Master.Play().EndGameSession(ctx, connect.NewRequest(&playv1.EndGameSessionRequest{
 		CampaignId: t.CampaignID, GameSessionId: t.SessionID,
 	}))
+	if err == nil {
+		t.SessionID = ""
+	}
 	return err
 }
 

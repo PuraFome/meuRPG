@@ -1,13 +1,226 @@
-// Package fight plays the load test's fight on a prepared table.
+// Package fight plays the load test's fight on a prepared table, with two tabs
+// open for each of the seven.
 package fight
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/page"
+	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/report"
+	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/script"
 	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/table"
+	"github.com/PuraFome/meuRPG/backend/cmd/tableload/internal/tabs"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/safego"
 )
 
-// Play plays the fight for the duration. It does nothing yet: a run measures
-// the preparation of the table.
-func Play(context.Context, *table.Table, time.Duration) error { return nil }
+const (
+	tabsEach     = 2
+	retries      = 3
+	retryAfter   = 500 * time.Millisecond
+	closeTimeout = 30 * time.Second
+	// endHints is what the streams are given to hear that the session ended.
+	endHints = 2 * time.Second
+)
+
+type fight struct {
+	t       *table.Table
+	script  *script.Script
+	stats   report.Fight
+	enc     *playv1.Encounter
+	clients map[*table.Person]playv1connect.CombatServiceClient
+}
+
+// Play plays turns until the duration is over, ends the combat and the session,
+// and closes every tab.
+func Play(ctx context.Context, t *table.Table, duration time.Duration) (report.Fight, error) {
+	f := &fight{t: t, script: script.New(t.Plan.Seed), clients: map[*table.Person]playv1connect.CombatServiceClient{}}
+	f.stats.Unplanned = map[string]int{}
+	for _, p := range append([]*table.Person{t.Master}, t.Players...) {
+		f.clients[p] = playv1connect.NewCombatServiceClient(p.HTTP, t.BaseURL, connect.WithProtoJSON())
+	}
+	stopTabs := f.openTabs(ctx)
+	err := f.fight(ctx, duration)
+
+	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
+	defer cancel()
+	err = errors.Join(err, f.end(closing), t.Close(closing))
+	wait(closing, endHints)
+	seen := stopTabs()
+	f.stats.Hints, f.stats.Reopened = seen.Hints, seen.Reopened
+	return f.stats, err
+}
+
+// openTabs opens the tabs; the returned function closes them all.
+func (f *fight) openTabs(ctx context.Context) func() tabs.Stats {
+	ctx, cancel := context.WithCancel(ctx)
+	var all []*tabs.Tab
+	var done []chan struct{}
+	for i, person := range append([]*table.Person{f.t.Master}, f.t.Players...) {
+		character := ""
+		if i > 0 {
+			character = f.t.CharacterIDs[i-1]
+		}
+		for range tabsEach {
+			p := page.New(person, f.t.BaseURL, f.t.CampaignID, character)
+			tab := tabs.New(tabs.Config{Master: i == 0, Page: p, Open: p.Watch})
+			closed := make(chan struct{})
+			safego.Go(nil, "tab", func() { defer close(closed); tab.Run(ctx) }, func() {})
+			all, done = append(all, tab), append(done, closed)
+		}
+	}
+	return func() tabs.Stats {
+		cancel()
+		var sum tabs.Stats
+		for i, tab := range all {
+			<-done[i]
+			s := tab.Stats()
+			sum.Hints, sum.Reopened = sum.Hints+s.Hints, sum.Reopened+s.Reopened
+		}
+		return sum
+	}
+}
+
+func wait(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+}
+
+// send calls, retries what the page retries (aborted and unavailable) with the
+// same request, and counts any other refusal by its reason.
+func send[Q, A any](ctx context.Context, f *fight, what string, call func(context.Context, *connect.Request[Q]) (*connect.Response[A], error), q *Q) (*A, error) {
+	for attempt := 0; ; attempt++ {
+		res, err := call(ctx, connect.NewRequest(q))
+		if err == nil {
+			return res.Msg, nil
+		}
+		code := connect.CodeOf(err)
+		if (code == connect.CodeAborted || code == connect.CodeUnavailable) && attempt < retries {
+			f.stats.Retried++
+			wait(ctx, retryAfter)
+			continue
+		}
+		if ctx.Err() == nil {
+			f.stats.Unplanned[what+" "+code.String()+": "+message(err)]++
+		}
+		return nil, fmt.Errorf("%s: %w", what, err)
+	}
+}
+
+func message(err error) string {
+	var refused *connect.Error
+	if errors.As(err, &refused) {
+		return refused.Message()
+	}
+	return err.Error()
+}
+
+func (f *fight) master() playv1connect.CombatServiceClient { return f.clients[f.t.Master] }
+
+// person is who plays a combatant: its player, or the master.
+func (f *fight) person(c *playv1.Combatant) *table.Person {
+	for i, id := range f.t.CharacterIDs {
+		if c.GetCharacterId() == id {
+			return f.t.Players[i]
+		}
+	}
+	return f.t.Master
+}
+
+func (f *fight) combatant(id string) *playv1.Combatant {
+	for _, c := range f.enc.GetCombatants() {
+		if c.GetId() == id {
+			return c
+		}
+	}
+	return nil
+}
+
+// start opens the combat with everyone in it, rolls initiative and begins.
+func (f *fight) start(ctx context.Context) error {
+	var npcs []*playv1.Participant
+	for _, id := range f.t.NPCIDs {
+		npcs = append(npcs, &playv1.Participant{CharacterId: id, Count: 1})
+	}
+	started, err := send(ctx, f, "StartEncounter", f.master().StartEncounter, &playv1.StartEncounterRequest{
+		CampaignId: f.t.CampaignID, IdempotencyKey: uuid.NewString(), Name: "Emboscada", Participants: npcs,
+	})
+	if err != nil {
+		return err
+	}
+	f.enc = started.GetEncounter()
+	for _, c := range f.enc.GetCombatants() {
+		res, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
+			Roll: &playv1.SubmitInitiativeRequest_RollInApp{RollInApp: true},
+		})
+		if err != nil {
+			return err
+		}
+		f.enc = res.GetEncounter()
+	}
+	if err := f.breakTies(ctx); err != nil {
+		return err
+	}
+	begun, err := send(ctx, f, "BeginCombat", f.master().BeginCombat, &playv1.BeginCombatRequest{
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), IdempotencyKey: uuid.NewString(),
+	})
+	if err != nil {
+		return err
+	}
+	f.enc = begun.GetEncounter()
+	return nil
+}
+
+// breakTies keeps the order the server shows, which settles every tie.
+func (f *fight) breakTies(ctx context.Context) error {
+	var order []string
+	tied := false
+	for _, c := range f.enc.GetCombatants() {
+		order = append(order, c.GetId())
+		tied = tied || c.GetTieUnresolved()
+	}
+	if !tied {
+		return nil
+	}
+	res, err := send(ctx, f, "SetInitiativeOrder", f.master().SetInitiativeOrder, &playv1.SetInitiativeOrderRequest{
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantIds: order, IdempotencyKey: uuid.NewString(),
+	})
+	if err != nil {
+		return err
+	}
+	f.enc = res.GetEncounter()
+	return nil
+}
+
+func (f *fight) fight(ctx context.Context, duration time.Duration) error {
+	deadline := time.Now().Add(duration)
+	if err := f.start(ctx); err != nil {
+		return err
+	}
+	for time.Now().Before(deadline) && ctx.Err() == nil {
+		if err := f.turn(ctx, f.script.Next()); err != nil && ctx.Err() == nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f *fight) end(ctx context.Context) error {
+	if f.enc.GetId() == "" {
+		return nil
+	}
+	_, err := send(ctx, f, "EndEncounter", f.master().EndEncounter, &playv1.EndEncounterRequest{
+		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), IdempotencyKey: uuid.NewString(),
+	})
+	return err
+}
