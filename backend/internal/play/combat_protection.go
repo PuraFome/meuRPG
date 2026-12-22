@@ -140,12 +140,12 @@ func (f *attackFlow) applyProtection() error {
 	if f.c.replay == nil || len(f.c.replay.protectors) == 0 {
 		return nil
 	}
-	i := slices.IndexFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.c.replay.protectors[0] })
-	if i < 0 {
-		return nil
+	bearer := playdb.Combatant{Label: "Alguém"} // who left the combat after protecting
+	if i := slices.IndexFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.c.replay.protectors[0] }); i >= 0 {
+		bearer = f.cs[i]
 	}
 	before := f.truth.Mode
-	f.truth = f.truth.protectionMode(f.cs[i], f.v)
+	f.truth = f.truth.protectionMode(bearer, f.v)
 	if asked, ok := advantage.ModeFromProto(f.req.GetRollMode()); ok && asked == before && f.req.GetRollModeRequestId() == "" {
 		f.req = withoutRollMode(f.req)
 	}
@@ -194,7 +194,7 @@ func (f *attackFlow) protectedBy() []string {
 	if f.c.replay == nil {
 		return nil
 	}
-	return f.c.replay.protectors
+	return slices.DeleteFunc(slices.Clone(f.c.replay.protectors), func(id string) bool { return id == "" }) // one who left has no reaction to give back
 }
 
 // protectionBack gives back the reaction the Protection of an undone attack spent.

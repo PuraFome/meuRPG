@@ -269,3 +269,7 @@ func TestReviveCharacterWithoutPlay(t *testing.T) {
 		t.Errorf("log lines of the revival = %d, want 1", n)
 	}
 }
+
+func (*reviveHostSpy) SettlingSight(ctx context.Context, _ string, run func(context.Context) error) error {
+	return run(ctx)
+}

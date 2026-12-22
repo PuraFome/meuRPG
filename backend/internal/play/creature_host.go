@@ -47,7 +47,7 @@ func (s *Service) CreaturesLeaving(ctx context.Context, tx pgx.Tx, campaignID, a
 	if len(leaving) == 0 && len(blind) == 0 {
 		return "", nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, svc: s, hints: tellOf(t).h})
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: at, actorUserID: actorUserID, hints: tellOf(t).h})
 	if err != nil {
 		return "", err
 	}

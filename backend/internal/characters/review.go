@@ -370,6 +370,9 @@ type ReviewHost interface {
 	// for none) that a review changed or a character lives again. A hint with no content
 	// (RN-10): the reason is read, never streamed. Call it after the commit.
 	PublishCharacterEvent(ctx context.Context, campaignID, ownerUserID, characterID, event string)
+	// SettlingSight runs a write that may settle the campaign's combat: run opens the transaction, with the context it is
+	// given, which carries what the players see of the combat.
+	SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error
 	// ReviveInCombat puts the character back in the campaign's combat that is not ended,
 	// inside tx, if it is one of its combatants: no longer defeated, no death save counted,
 	// still in its place in the order, and acting on its next turn. It writes the line of

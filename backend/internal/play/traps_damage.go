@@ -195,7 +195,9 @@ func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key,
 		if err != nil {
 			return playdb.TrapDamage{}, nil, err
 		}
-		err = s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
+		err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
+			return s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
+		})
 		if err == nil {
 			return st.row, st.after, nil
 		}

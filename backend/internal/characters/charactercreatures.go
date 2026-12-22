@@ -77,6 +77,8 @@ var creatureAttackNumber = map[string]int32{"none": 1, "reaction": 2, "full": 3}
 // (SetCreatureHost); without it, a creature still lives on the list and
 // nothing reaches a combat, the history or the stream.
 type CreatureHost interface {
+	// SettlingSight is ReviewHost's: CreaturesLeaving settles the combat.
+	SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error
 	// CreaturesLeaving takes the combatants of these creatures out of the
 	// campaign's combat that is not ended, inside tx, and writes the combat's
 	// event. It returns the combat's ID, empty when none of them was in one.
@@ -181,6 +183,19 @@ func (s *Service) publishLocal(ctx context.Context, campaignID string, told *loc
 	for _, step := range told.steps {
 		step(ctx, discardOut{})
 	}
+}
+
+// settler is the hosts' SettlingSight.
+type settler interface {
+	SettlingSight(ctx context.Context, campaignID string, run func(context.Context) error) error
+}
+
+// settlingSight runs a write that may settle a combat through the host, or alone with no host connected.
+func (s *Service) settlingSight(ctx context.Context, host settler, campaignID string, run func(context.Context) error) error {
+	if host == nil {
+		return run(ctx)
+	}
+	return host.SettlingSight(ctx, campaignID, run)
 }
 
 // inSession runs fn on a transaction of the campaign's session, through the funnel when it is connected: the session's row is taken
@@ -625,14 +640,16 @@ func (s *Service) DismissCreature(
 	var v creatureView
 	var encounterID string
 	gone := false
-	err = s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
-		var err error
-		v, encounterID, gone, err = s.dismissCreatureInTx(ctx, tx, t, m, req.Msg.GetCreatureId(), reason, how)
-		if err == nil && !gone {
-			t.CreaturesChanged(conv.OrZero(v.ownerUserID))
-			t.EncounterChanged(encounterID)
-		}
-		return err
+	err = s.settlingSight(ctx, s.creatureHost, m.CampaignID, func(ctx context.Context) error {
+		return s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
+			var err error
+			v, encounterID, gone, err = s.dismissCreatureInTx(ctx, tx, t, m, req.Msg.GetCreatureId(), reason, how)
+			if err == nil && !gone {
+				t.CreaturesChanged(conv.OrZero(v.ownerUserID))
+				t.EncounterChanged(encounterID)
+			}
+			return err
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "dismiss a creature", err)

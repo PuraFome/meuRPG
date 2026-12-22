@@ -63,17 +63,20 @@ func (s *Service) ReviveCharacter(
 	var done revival
 	now := s.now()
 	// Under the funnel: the session's row first, then the character's, and the write moves the session's number once.
-	err = s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
-		var err error
-		done, err = s.reviveCharacterTx(ctx, tx, m, id, scoped, hash, now, t)
-		if err != nil {
-			return err
-		}
-		if done.replayed {
-			t.Replay() // the first call may have died before it told: the repeat tells again, with the number as it stands
-		}
-		tellRevived(t, done.row, done.encounterID)
-		return nil
+	// The revival settles the combat the character is in.
+	err = s.settlingSight(ctx, s.reviewHost, m.CampaignID, func(ctx context.Context) error {
+		return s.inSession(ctx, m.CampaignID, func(tx pgx.Tx, t sessiontell.Tell) error {
+			var err error
+			done, err = s.reviveCharacterTx(ctx, tx, m, id, scoped, hash, now, t)
+			if err != nil {
+				return err
+			}
+			if done.replayed {
+				t.Replay() // the first call may have died before it told: the repeat tells again, with the number as it stands
+			}
+			tellRevived(t, done.row, done.encounterID)
+			return nil
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "revive a character", err)

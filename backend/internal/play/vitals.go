@@ -79,9 +79,11 @@ func (s *Service) AdjustCharacterVitals(
 		return nil, err
 	}
 	var run adjustRun
-	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		run = adjustRun{} // a retry starts over
-		return s.adjustWrite(ctx, tx, h, session, call, &run)
+	err = s.SettlingSight(ctx, call.m.CampaignID, func(ctx context.Context) error {
+		return s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+			run = adjustRun{} // a retry starts over
+			return s.adjustWrite(ctx, tx, h, session, call, &run)
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "adjust a character's vitals", err)
@@ -347,7 +349,7 @@ type vitalsChange struct {
 // points loses, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
 // the rest), and then settleAndTell. enc becomes the row as it is left. It says whether a cloud went away (MR-036).
 func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, change vitalsChange, enc *playdb.Encounter) (zonesEnded bool, err error) {
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, svc: s, master: true, hints: h})
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, master: true, hints: h})
 	if err != nil {
 		return false, err
 	}
@@ -373,6 +375,9 @@ func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints,
 // questions and the windows nobody can take any more), and what the streams are told of it.
 func (s *Service) settleAndTell(ctx context.Context, c *combatTx) error {
 	if err := s.settleChange(ctx, c); err != nil {
+		return err
+	}
+	if err := flushZoneLines(ctx, c); err != nil { // what a replayed action left on the map's areas
 		return err
 	}
 	if c.hints != nil {

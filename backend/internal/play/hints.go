@@ -146,6 +146,9 @@ func (s *Service) txOn(ctx context.Context, starter db.TxStarter, sessionID stri
 		if _, err := q.LockSessionForHints(ctx, sessionID); err != nil {
 			return fmt.Errorf("lock the session: %w", err)
 		}
+		if err := s.checkSettleSight(ctx, q.GetOpenEncounter, sessionID); err != nil {
+			return err
+		}
 		if err := fn(tx, &h); err != nil {
 			return err
 		}

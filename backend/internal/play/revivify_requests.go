@@ -312,9 +312,11 @@ func (s *Service) ConfirmRevivifyTime(
 		return nil, err
 	}
 	out := &revivifyAnswered{}
-	err = s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		*out = revivifyAnswered{}
-		return s.answerRevivify(ctx, tx, h, session, m, in, out)
+	err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
+		return s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+			*out = revivifyAnswered{}
+			return s.answerRevivify(ctx, tx, h, session, m, in, out)
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "answer Revivify", err)

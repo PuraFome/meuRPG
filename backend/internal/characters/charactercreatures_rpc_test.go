@@ -662,3 +662,7 @@ func TestMR037_AdjustCreatureHitPoints(t *testing.T) {
 	}
 	wantCreatureCalls(t, "a damage without play", tb.spy)
 }
+
+func (*creatureHostSpy) SettlingSight(ctx context.Context, _ string, run func(context.Context) error) error {
+	return run(ctx)
+}

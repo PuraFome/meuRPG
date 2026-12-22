@@ -484,3 +484,7 @@ func TestRN10_TheReasonReachesOnlyTheMasterAndTheOwner(t *testing.T) {
 		t.Errorf("the server log does not carry the reason's length")
 	}
 }
+
+func (*hostSpy) SettlingSight(ctx context.Context, _ string, run func(context.Context) error) error {
+	return run(ctx)
+}
