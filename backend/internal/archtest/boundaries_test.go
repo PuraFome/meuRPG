@@ -378,6 +378,7 @@ var playSubpackages = map[string][]string{
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
+	"vitalsdiff":  {}, // the payload of the event of a correction of a character's vitals: its numbers before and after
 	"tvline":      {}, // the sentence of a combat log entry on the table screen
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 }
