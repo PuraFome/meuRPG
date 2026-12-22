@@ -302,6 +302,13 @@ func (p *undoPlayer) spellPicks() []undoPick {
 	return out
 }
 
+// oneAttackRoll says the casting makes a single attack roll, the only one an Inspiration can be spent on.
+func (p *undoPlayer) oneAttackRoll(req *playv1.CastSpellRequest) bool {
+	rays := slices.Contains([]string{"spell:scorching-ray", "spell:eldritch-blast"}, req.GetSpellKey())
+	details, ok := p.a.h.content.SpellDetails(req.GetSpellKey())
+	return ok && details.AttackType != "" && !rays && len(req.GetTargets()) == 1
+}
+
 func undoSpellTargets(o *playv1.GetTurnOptionsResponse, key string) *playv1.SpellTargets {
 	for _, s := range o.GetSpellTargets() {
 		if s.GetSpellKey() == key {
@@ -323,7 +330,7 @@ func (p *undoPlayer) spellPick(c *playv1.Combatant, o *playv1.GetTurnOptionsResp
 	p.spellChoices(req, c, sp, tg)
 	p.spellSummon(req, level)
 	name := fmt.Sprintf("CastSpell %s %s %s", c.GetLabel(), key, p.describeCast(req))
-	if p.spendsFavor(c) && tg.GetPlacement() == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
+	if p.oneAttackRoll(req) && p.spendsFavor(c) {
 		req.SpendFavor = true
 		name += " favor"
 	}
@@ -840,6 +847,7 @@ func (p *undoPlayer) pendingDamages() []*playv1.PendingDamage {
 			}
 		}
 	}
+	out = inOrder(p, out)
 	slices.SortStableFunc(out, func(a, b *playv1.PendingDamage) int {
 		return strings.Compare(p.damageName(a), p.damageName(b))
 	})
@@ -847,7 +855,7 @@ func (p *undoPlayer) pendingDamages() []*playv1.PendingDamage {
 }
 
 func (p *undoPlayer) damageName(d *playv1.PendingDamage) string {
-	return fmt.Sprintf("%s>%s %s %s %d", p.label(d.GetAttackerId()), p.label(d.GetTargetId()), d.GetAttackKey(), d.GetStatus(), d.GetAmount())
+	return fmt.Sprintf("%s>%s %s %s %d critical %v", p.label(d.GetAttackerId()), p.label(d.GetTargetId()), d.GetAttackKey(), d.GetStatus(), d.GetAmount(), d.GetCritical())
 }
 
 // damageExtras marks some of the extras the player may add to the damage: a smite with its slot, a maneuver.
@@ -976,6 +984,7 @@ func (p *undoPlayer) asPlayerOrMaster(u *user, do func(*user) error) error {
 func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.ReactionWindow) []undoPick {
 	campaign, enc, id := p.a.campaignID, p.e.GetId(), w.GetId()
 	face := toInt32(1 + p.rng.IntN(20))
+	favor := p.spendsFavor(p.byID(w.GetReactorId()))
 	pick := func(how string, edit func(*playv1.ResolveConcentrationSaveRequest)) undoPick {
 		return p.pick("window", "ResolveConcentrationSave "+name+" "+how, func() error {
 			r := &playv1.ResolveConcentrationSaveRequest{CampaignId: campaign, EncounterId: enc, WindowId: id, IdempotencyKey: newKey()}
@@ -984,7 +993,8 @@ func (p *undoPlayer) concentrationPicks(u *user, name string, w *playv1.Reaction
 		})
 	}
 	return []undoPick{
-		pick("in app", func(r *playv1.ResolveConcentrationSaveRequest) {
+		pick(fmt.Sprintf("in app favor %v", favor), func(r *playv1.ResolveConcentrationSaveRequest) {
+			r.SpendFavor = favor
 			r.Roll = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}
 		}),
 		pick(fmt.Sprintf("d20 %d", face), func(r *playv1.ResolveConcentrationSaveRequest) {
@@ -1555,11 +1565,12 @@ func (p *undoPlayer) contestAnswerPicks() []undoPick {
 
 func (p *undoPlayer) startContest(c *playv1.Combatant, targetID string, purpose playv1.ContestPurpose, maneuver string) undoPick {
 	u, campaign, enc, id := p.userOf(c), p.a.campaignID, p.e.GetId(), c.GetId()
-	name := fmt.Sprintf("StartContest %s > %s %s %s", c.GetLabel(), p.label(targetID), purpose, maneuver)
+	favor := p.spendsFavor(c)
+	name := fmt.Sprintf("StartContest %s > %s %s %s favor %v", c.GetLabel(), p.label(targetID), purpose, maneuver, favor)
 	return p.pick("contest", name, func() error {
 		return undoCall(p, u.contests.StartContest, &playv1.StartContestRequest{
 			CampaignId: campaign, EncounterId: enc, InitiatorId: id, TargetId: targetID, Purpose: purpose, ManeuverKey: maneuver,
-			Kind: playv1.ContestKind_CONTEST_KIND_CONTEST, Skill: playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, Roll: undoRollInApp(), IdempotencyKey: newKey(),
+			Kind: playv1.ContestKind_CONTEST_KIND_CONTEST, Skill: playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, Roll: undoRollInApp(), IdempotencyKey: newKey(), SpendFavor: favor,
 		})
 	})
 }

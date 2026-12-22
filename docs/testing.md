@@ -414,6 +414,7 @@ How `backend/internal/platform/dbtest` shapes the tests:
 The package `backend/internal/platform/undotest` takes a picture of a fight: the rows of the tables in `undotest.Read` and what the master and the players read.
 The undo tests of `internal/play` compare the picture before an action with the one after its undo.
 A time reads only as set or null in a picture, so no expected difference holds an exact time.
+So does `reaction_windows.seq`, which the database numbers.
 
 A query of `play`, `characters` or `maps` that writes a new table fails `TestEveryWrittenTableIsOnOneList` (no database).
 Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.

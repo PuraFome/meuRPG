@@ -36,7 +36,7 @@ const (
 	undoStepsEnv   = "MEURPG_UNDO_PLAYER_STEPS" // 60 when unset
 	undoFightEnv   = "MEURPG_UNDO_PLAYER_FIGHT" // a fight's name; all of them when unset
 	undoMaxPicks   = 2                          // tries of a source
-	undoMaxTries   = 40                         // tries of a step
+	undoMaxTries   = 40                         // options tried in a step, over all its actions
 	undoMaxRevives = 5
 )
 
@@ -222,12 +222,12 @@ func (o *undoOut) write(t *testing.T, v any) {
 
 // undoStats is what the footer of a fight counts.
 type undoStats struct {
-	actions, forGood, gaveUp, revives, redraws int
-	made, compared, refused                    int
-	notJudged                                  map[string]int // by the result of the record
-	byKind                                     map[string]int
-	refusals                                   map[string]int
-	ended                                      string // why the fight ended before its last step
+	steps, actions, forGood, gaveUp, revives, redraws int
+	made, compared, refused                           int
+	notJudged                                         map[string]int // by the result of the record
+	byKind                                            map[string]int
+	refusals                                          map[string]int
+	ended                                             string // why the fight ended before its last step
 }
 
 func newUndoStats() undoStats {
@@ -298,12 +298,12 @@ func (p *undoPlayer) finish() {
 	}
 	sum := fmt.Sprintf("%x", p.sum.Sum(nil))
 	p.out.write(p.t, map[string]any{
-		"type": "footer", "fight": p.fight, "seed": p.seed, "steps": p.step, "actions": p.st.actions, "for_good": p.st.forGood,
+		"type": "footer", "fight": p.fight, "seed": p.seed, "steps": p.st.steps, "actions": p.st.actions, "for_good": p.st.forGood,
 		"gave_up": p.st.gaveUp, "revives": p.st.revives, "ended": p.st.ended, "redraws": p.st.redraws,
 		"undos_made": p.st.made, "undos_compared": p.st.compared, "undos_refused": p.st.refused, "undos_not_judged": p.st.notJudged,
 		"undos_by_kind": p.st.byKind, "refused_picks": p.st.refusals, "sha256": sum,
 	})
-	p.t.Logf("%s seed %d: %d steps, %d actions, %d undos, sha256 %s", p.fight, p.seed, p.step, p.st.actions, p.st.made, sum)
+	p.t.Logf("%s seed %d: %d steps, %d actions, %d undos, sha256 %s", p.fight, p.seed, p.st.steps, p.st.actions, p.st.made, sum)
 }
 
 func undoSortedKeys[V any](m map[string]V) []string {
@@ -332,7 +332,7 @@ func (p *undoPlayer) refresh() bool {
 func (p *undoPlayer) play(steps int) {
 	p.sum = sha256.New()
 	for n := 1; n <= steps; n++ {
-		p.step = n
+		p.step, p.tries = n, 0
 		if !p.refresh() {
 			p.st.ended = "the combat ended"
 			return
@@ -341,6 +341,7 @@ func (p *undoPlayer) play(steps int) {
 			p.st.ended = "a side has nobody standing"
 			return
 		}
+		p.st.steps++
 		p.readAsPlayers()
 		if p.rng.Float64() < 0.2 {
 			p.chain()
@@ -423,6 +424,9 @@ func (p *undoPlayer) tryOf(from []undoSource) (undoPick, bool) {
 		var src undoSource
 		src, from = p.drawSource(from)
 		for _, pk := range sample(p, src.picks(p), undoMaxPicks) {
+			if p.tries >= undoMaxTries {
+				return undoPick{}, false
+			}
 			if p.try(pk) {
 				return pk, true
 			}
@@ -434,7 +438,6 @@ func (p *undoPlayer) tryOf(from []undoSource) (undoPick, bool) {
 // act does one pick the app accepts, or ends the turn for good.
 func (p *undoPlayer) act() (undoPick, bool) {
 	p.refresh()
-	p.tries = 0
 	if p.rng.Float64() < 0.75 {
 		if pk, ok := p.tryOf(undoWaiting()); ok {
 			return pk, true
