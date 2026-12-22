@@ -940,6 +940,22 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
     );
   });
 
+  it('writes both d20 of a death save with disadvantage, and the one that counts', () => {
+    const line = entry({
+      kind: CombatLogKind.DEATH_SAVE,
+      actorLabel: 'Brisa',
+      deathSave: {
+        roll: { diceCount: 2, diceSides: 20, faces: [17, 8], countedIndex: 1, total: 8 },
+        mode: RollMode.DISADVANTAGE,
+        outcome: 2,
+        failures: 1,
+      },
+    } as never);
+    expect(logLine(line)?.text).toBe(
+      ' rola o teste contra a morte: 2d20 (17, 8), vale o menor: 8, falha (0 sucessos, 1 falha)',
+    );
+  });
+
   it('keeps the roll when a stable save still carries it', () => {
     const stable = entry({
       kind: CombatLogKind.DEATH_SAVE,
