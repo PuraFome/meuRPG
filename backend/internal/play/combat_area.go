@@ -198,7 +198,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 			return nil, err
 		}
 		if in.wall != nil {
-			return in.wall.laid(in.terrain, p.origin), nil
+			return in.wall.Laid(in.terrain, p.origin), nil
 		}
 		return area.FromPoint(p.origin), nil
 	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
@@ -457,7 +457,7 @@ func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v co
 		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked,
 	}
 	if w := plan.wall; w != nil {
-		out.BurningSquares, out.LengthFt = squaresProto(w.burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
+		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
 	}
 	for _, t := range plan.targets {
 		if v.sees(t.who) { // a hidden creature, or one in the dark, is not named or counted

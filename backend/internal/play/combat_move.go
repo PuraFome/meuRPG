@@ -505,7 +505,7 @@ func (s *Service) chooseSquare(ctx context.Context, a *moveAttempt) error {
 		if err != nil {
 			return err
 		}
-		sq, ok := p.next()
+		sq, ok := p.Next()
 		if !ok {
 			return errNoRoom()
 		}

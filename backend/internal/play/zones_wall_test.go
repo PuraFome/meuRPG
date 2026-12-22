@@ -48,7 +48,7 @@ func TestWallStraightSquaresFollowTheMapsDistance(t *testing.T) {
 		{"5 ft", grid.Direction{Dx: -1}, 5, 1},
 	} {
 		w := wallSpec{Dir: tt.dir, LengthFt: tt.length, Side: playv1.WallSide_WALL_SIDE_LEFT}
-		got := w.squares(wsq(30, 30))
+		got := w.Squares(wsq(30, 30))
 		if len(got) != tt.want {
 			t.Errorf("%s: %d squares, want %d", tt.name, len(got), tt.want)
 		}
@@ -65,7 +65,7 @@ func TestWallRingSquares(t *testing.T) {
 		diameter, want, atFt int
 	}{{20, 16, 10}, {10, 8, 5}, {5, 8, 5}} {
 		w := wallSpec{Ring: true, LengthFt: tt.diameter, Side: playv1.WallSide_WALL_SIDE_INNER}
-		got := w.squares(origin)
+		got := w.Squares(origin)
 		if len(got) != tt.want {
 			t.Errorf("diameter %d: %d squares, want %d", tt.diameter, len(got), tt.want)
 		}
@@ -83,7 +83,7 @@ func TestWallIsCutByTheTerrain(t *testing.T) {
 	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g)}
 	terrain.Walls.Set(13, 5, true)
 	w := wallSpec{Dir: grid.Direction{Dx: 1}, LengthFt: 60, Side: playv1.WallSide_WALL_SIDE_LEFT}
-	got := w.laid(terrain, wsq(10, 5))
+	got := w.Laid(terrain, wsq(10, 5))
 	if want := []grid.Square{wsq(10, 5), wsq(11, 5), wsq(12, 5)}; !slices.Equal(got, want) {
 		t.Errorf("laid = %v, want %v: a wall of the map ends the wall", got, want)
 	}
@@ -121,7 +121,7 @@ func TestReadWallRefusesWhatIsMalformed(t *testing.T) {
 }
 
 func wallReachOf(w wallSpec, origin grid.Square) map[grid.Square]bool {
-	return w.reach(origin, w.squares(origin))
+	return w.Reach(origin, w.Squares(origin))
 }
 
 // For a wall that runs east the left is north (rows grow downward), within 10 ft, and the wall itself hurts from both.
@@ -488,7 +488,7 @@ func TestAPlayerInsideTheWallIsAskedTheSaveAtTheCast(t *testing.T) {
 
 func TestAWallWithNoDirectionLaysNothingInTheGeometry(t *testing.T) {
 	t.Parallel()
-	if got := (wallSpec{LengthFt: 60}).squares(wsq(5, 5)); len(got) != 0 {
+	if got := (wallSpec{LengthFt: 60}).Squares(wsq(5, 5)); len(got) != 0 {
 		t.Errorf("squares = %v, want none for a wall that runs nowhere", got)
 	}
 }

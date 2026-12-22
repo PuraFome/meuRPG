@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -76,49 +77,6 @@ func pushedStopped(m *forcedMove) bool { return m != nil && m.Short }
 // pushedNoMap says the push was left to the table: there is no map.
 func pushedNoMap(m *forcedMove) bool { return m != nil && m.NoMap }
 
-// forcedPlan is where a push would end.
-type forcedPlan struct {
-	to    grid.Square
-	short bool
-}
-
-// planPush works out the push of a creature standing on from, away from source, by feet: the
-// squares of the straight line (Euclidean, 5 ft a square) whose distance from the start is
-// within the feet, up to the first one the creature cannot enter. occ holds the other
-// creatures; any of them is in the way, whatever its size or side.
-func planPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source, from grid.Square, feet int) forcedPlan {
-	plan := forcedPlan{to: from}
-	line := pushLine(source, from, feet)
-	for i, step := range line {
-		if grid.LengthDFt(from, step.Square) > feet*10 {
-			break
-		}
-		mv := t.Move(plan.to, step.Square, occ, mover)
-		if mv.Blocked || len(mv.Opens) > 0 {
-			plan.short = true
-			return plan
-		}
-		plan.to = step.Square
-		if i == len(line)-1 {
-			return plan
-		}
-	}
-	return plan
-}
-
-// pushLine is the straight line from the target's square outwards, away from the source,
-// as far as the whole squares of the push reach.
-func pushLine(source, from grid.Square, feet int) []grid.Step {
-	dc, dr := from.Col-source.Col, from.Row-source.Row
-	norm := math.Hypot(float64(dc), float64(dr))
-	if norm == 0 {
-		return nil
-	}
-	n := float64(feet / grid.FeetPerSquare)
-	end := grid.Square{Col: from.Col + int(math.Round(float64(dc)/norm*n)), Row: from.Row + int(math.Round(float64(dr)/norm*n))}
-	return grid.Line(from, end)
-}
-
 // pushBlockers are the creatures that stand in the way of a push: every other placed
 // creature that is not defeated, as large as the pushed one and hostile, so that none can be
 // passed or shared.
@@ -170,16 +128,16 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 		return nil, nil
 	}
 	from := squareOfCombatant(target)
-	plan := planPush(p.terrain, pushBlockers(p.cs, target), moverOf(target), squareOfCombatant(p.source), from, p.rider.PushFeet)
-	if plan.to == from {
-		if !plan.short {
+	plan := moving.PlanPush(p.terrain, pushBlockers(p.cs, target), moverOf(target), squareOfCombatant(p.source), from, p.rider.PushFeet)
+	if plan.To == from {
+		if !plan.Short {
 			return nil, nil
 		}
 		// A wall or a creature leaves nowhere to go: the save failed, nothing moves, and the log says the push was stopped.
 		col, row := clamp32(from.Col, 0, math.MaxInt32), clamp32(from.Row, 0, math.MaxInt32)
 		return &forcedMove{Target: target.ID, From: moveStateIn(p.cs, target), Col: col, Row: row, Short: true}, nil
 	}
-	col, row := clamp32(plan.to.Col, 0, math.MaxInt32), clamp32(plan.to.Row, 0, math.MaxInt32)
+	col, row := clamp32(plan.To.Col, 0, math.MaxInt32), clamp32(plan.To.Row, 0, math.MaxInt32)
 	if err := p.c.q.SetCombatantPlace(ctx, playdb.SetCombatantPlaceParams{ID: target.ID, GridCol: &col, GridRow: &row, CoverMark: "none"}); err != nil {
 		return nil, fmt.Errorf("push the creature: %w", err)
 	}
@@ -188,7 +146,7 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	}
 	moved := forcedMove{
 		Target: target.ID, From: moveStateIn(p.cs, target), Col: col, Row: row,
-		DistanceFt: clamp32(grid.LengthDFt(from, plan.to)/10, 0, math.MaxInt32), Short: plan.short,
+		DistanceFt: clamp32(grid.LengthDFt(from, plan.To)/10, 0, math.MaxInt32), Short: plan.Short,
 	}
 	p.remember(target.ID, col, row)
 	if rider := riderOf(p.cs, target.ID); rider != nil {
@@ -197,7 +155,7 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	if err := p.s.mountPushed(ctx, p.c, target.ID); err != nil { // a mount that carries a rider owes it a save (combat_mount_save.go)
 		return nil, err
 	}
-	p.moved = append(p.moved, zoneStep{who: target.ID, from: &from, path: []grid.Square{plan.to}, travels: true})
+	p.moved = append(p.moved, zoneStep{Who: target.ID, From: &from, Path: []grid.Square{plan.To}, Travels: true})
 	return &moved, nil
 }
 

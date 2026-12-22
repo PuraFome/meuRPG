@@ -115,7 +115,7 @@ func TestTheBurningSideIsReadWhereTheViewerMay(t *testing.T) {
 	t.Parallel()
 	w := &wallSpec{Dir: grid.Direction{Dx: 1}, LengthFt: 15, Side: playv1.WallSide_WALL_SIDE_RIGHT}
 	origin := grid.Square{Col: 5, Row: 5}
-	wall := w.squares(origin)
+	wall := w.Squares(origin)
 	d := sightData(t, zoneRowOf(t, wallOfFireKey, wall, w))
 
 	master := d.zonesView(combatViewer{master: true}, nil)
@@ -151,7 +151,7 @@ func TestTheBurningSideIsReadWhereTheViewerMay(t *testing.T) {
 func TestAPlayerReadsTheFaceOfAWallThatBlocksTheirSight(t *testing.T) {
 	t.Parallel()
 	w := &wallSpec{Dir: grid.Direction{Dx: 1}, LengthFt: 25, Side: playv1.WallSide_WALL_SIDE_RIGHT}
-	wall := w.squares(grid.Square{Col: 5, Row: 5}) // (5,5) to (9,5)
+	wall := w.Squares(grid.Square{Col: 5, Row: 5}) // (5,5) to (9,5)
 	d := sightData(t, zoneRowOf(t, wallOfFireKey, wall, w))
 
 	zs := d.zonesView(playerSeeing(grid.Square{Col: 4, Row: 5}), nil) // the player stands west of its end
@@ -212,7 +212,7 @@ func TestAZoneHalfInSightReadsLikeOneWhollyInSight(t *testing.T) {
 func TestAWallSeenByItsEndTellsNeitherItsLengthNorItsSide(t *testing.T) {
 	t.Parallel()
 	w := &wallSpec{Dir: grid.Direction{Dx: 1}, LengthFt: 60, Side: playv1.WallSide_WALL_SIDE_RIGHT}
-	wall := w.squares(grid.Square{Col: 5, Row: 5})
+	wall := w.Squares(grid.Square{Col: 5, Row: 5})
 	d := sightData(t, zoneRowOf(t, wallOfFireKey, wall, w))
 
 	zs := d.zonesView(playerSeeing(grid.Square{Col: 4, Row: 5}), nil) // sees the end: only (5,5)

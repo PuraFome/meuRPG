@@ -1,5 +1,6 @@
 // Package moving is the arithmetic of a combatant's movement over plain values (SRD 5.1): its speed on each surface, how it
-// moves on the grid, the cost of standing up and mounting and the limits of its jumps, and the squares it can go to. It reads
+// moves on the grid, the cost of standing up and mounting and the limits of its jumps, the squares it can go to, is placed on or
+// is pushed to, and the area a step enters, a wall's included. It reads
 // no store: play fills a Body from the combatant.
 package moving
 

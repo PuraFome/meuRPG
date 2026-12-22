@@ -133,7 +133,7 @@ func (f *castFlow) teleport(ctx context.Context) error {
 	f.landed = &moved
 	from := squareOfCombatant(f.caster)
 	// The landing comes into the areas spells keep on the map as a step does (zones_hooks.go).
-	return f.s.zonesAfterSteps(ctx, f.c, zoneStep{who: f.caster.ID, from: &from, path: []grid.Square{*f.landing}})
+	return f.s.zonesAfterSteps(ctx, f.c, zoneStep{Who: f.caster.ID, From: &from, Path: []grid.Square{*f.landing}})
 }
 
 // leaveMount takes a rider that teleports off its mount and answers the mount's ID, "" for a caster on foot. The rider spends

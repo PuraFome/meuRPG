@@ -259,7 +259,7 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	made := rideEvent(c.enc, rider, mount, to, cost, done.secret)
 	made.Join = joined
 	// The rider steps onto another square of the same map as a move does: the areas spells keep on it and the traps look at it.
-	if err := s.zonesAfterSteps(ctx, c, zoneStep{who: rider.ID, from: done.from, path: []grid.Square{to}, travels: true}); err != nil {
+	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Travels: true}); err != nil {
 		return nil, err
 	}
 	return s.fireTrapOnRide(ctx, c, call, cs, rider, after, to, made, done)

@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -18,68 +19,8 @@ import (
 // write are held until the change's own event is written, so the log reads the move, then what it
 // brought.
 
-// zoneStep is a creature that changed square: where it stood (nil when it was not on the map) and
-// the squares it went through, the last being where it stands now.
-type zoneStep struct {
-	who  string
-	from *grid.Square
-	path []grid.Square
-	// travels says the creature crossed the squares to get there: a walk or a push.
-	// A jump, a teleport and a placement do not cross them.
-	travels bool
-}
-
-// traveled are the squares the creature crossed, the last being where it stands now.
-// It crossed none when the step did not travel.
-func (st zoneStep) traveled() []grid.Square {
-	if !st.travels || st.from == nil || len(st.path) == 0 {
-		return nil
-	}
-	steps := grid.Line(*st.from, st.path[len(st.path)-1])
-	out := make([]grid.Square, len(steps))
-	for i, step := range steps {
-		out[i] = step.Square
-	}
-	return out
-}
-
-// spikesIn is the number of squares of the step inside the zone.
-func (z *zone) spikesIn(st zoneStep) int {
-	n := 0
-	for _, sq := range st.traveled() {
-		if z.has(sq) {
-			n++
-		}
-	}
-	return n
-}
-
-// pathOf are the squares a creature goes through: the straight line for a walk, only the end for
-// anything else (a jump, a push, a forced move put it there).
-func pathOf(from *grid.Square, to grid.Square, line bool) []grid.Square {
-	if !line || from == nil {
-		return []grid.Square{to}
-	}
-	steps := grid.Line(*from, to)
-	out := make([]grid.Square, len(steps))
-	for i, st := range steps {
-		out[i] = st.Square
-	}
-	return out
-}
-
-// enteredBy says whether the step brought the creature into the zone: one of its squares is in the
-// zone and the one before it was not.
-func (z *zone) enteredBy(st zoneStep) bool {
-	prev := st.from
-	for _, sq := range st.path {
-		if z.has(sq) && (prev == nil || !z.has(*prev)) {
-			return true
-		}
-		prev = &sq
-	}
-	return false
-}
+// zoneStep is a creature that changed square (moving.Step).
+type zoneStep = moving.Step
 
 // currentMark is the turn that runs: the round and the first member of the group on turn.
 func currentMark(c *combatTx) string {
@@ -102,7 +43,7 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 		return err
 	}
 	for _, st := range withRiders(cs, steps) {
-		if err := s.followCaster(ctx, c, zs, st.who, mark, c.enc.Round); err != nil {
+		if err := s.followCaster(ctx, c, zs, st.Who, mark, c.enc.Round); err != nil {
 			return err
 		}
 		for _, z := range zs {
@@ -119,12 +60,12 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 func withRiders(cs []playdb.Combatant, steps []zoneStep) []zoneStep {
 	out := slices.Clone(steps)
 	for _, st := range steps {
-		rider := riderOf(cs, st.who)
-		if rider == nil || slices.ContainsFunc(steps, func(o zoneStep) bool { return o.who == rider.ID }) {
+		rider := riderOf(cs, st.Who)
+		if rider == nil || slices.ContainsFunc(steps, func(o zoneStep) bool { return o.Who == rider.ID }) {
 			continue
 		}
 		along := st
-		along.who = rider.ID
+		along.Who = rider.ID
 		out = append(out, along)
 	}
 	return out
@@ -136,10 +77,10 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	if z.def.kind == zoneSpikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
-	if !z.enteredBy(st) {
+	if !st.Enters(z.has) {
 		return nil
 	}
-	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.who)
+	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.Who)
 }
 
 // catchByID catches the creature with the id, as it stands now.
@@ -330,7 +271,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if !ok || !placed(owner) {
 		return nil
 	}
-	to := planPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), driftFt).to
+	to := moving.PlanPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), driftFt).To
 	if to == z.origin() {
 		return nil
 	}
@@ -383,9 +324,9 @@ func (s *Service) zonesAfterMove(ctx context.Context, a *moveAttempt) error {
 		return nil
 	}
 	from := squareOfState(a.made.From)
-	steps := []zoneStep{{who: a.target.ID, from: from, path: pathOf(from, a.to, a.req.walking()), travels: a.req.walking()}}
+	steps := []zoneStep{{Who: a.target.ID, From: from, Path: moving.PathOf(from, a.to, a.req.walking()), Travels: a.req.walking()}}
 	if a.draggedMoved != nil {
-		steps = append(steps, zoneStep{who: a.draggedMoved.ID, from: a.draggedFrom, path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, travels: a.req.walking()})
+		steps = append(steps, zoneStep{Who: a.draggedMoved.ID, From: a.draggedFrom, Path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, Travels: a.req.walking()})
 	}
 	return s.zonesAfterSteps(ctx, a.c, steps...)
 }
