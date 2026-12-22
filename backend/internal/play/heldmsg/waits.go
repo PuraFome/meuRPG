@@ -169,7 +169,8 @@ func mountSaveWaits(q question, s Scene) bool {
 }
 
 // contestWaits reads a held contest, which keeps its request as an Any since both rolls wait as the same kind: the defender's
-// waits while the window of its contest is the defender's own to answer, the initiator's while its target stands, it can act
+// waits while the window of its contest is the defender's own to answer (the master's own question while that window is open,
+// though it asks nobody once the roll is left to him), the initiator's while its target stands, it can act
 // and, in an escape, it is still grappled.
 func contestWaits(q question, s Scene) bool {
 	var kept anypb.Any
@@ -183,7 +184,7 @@ func contestWaits(q question, s Scene) bool {
 	switch req := msg.(type) {
 	case *playv1.RespondContestRequest:
 		return s.open(func(w Window) bool {
-			return strings.EqualFold(w.Contest, req.GetContestId()) && w.answeredBy(q.roller, s.ByMaster)
+			return strings.EqualFold(w.Contest, req.GetContestId()) && (s.ByMaster || w.answeredBy(q.roller, false))
 		})
 	case *playv1.StartContestRequest:
 		initiator := s.fighter(q.roller)

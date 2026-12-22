@@ -382,6 +382,7 @@ var playSubpackages = map[string][]string{
 	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
 	"tvline":      {}, // the sentence of a combat log entry on the table screen
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
+	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/settling"
 )
 
 // sendDrop is the test hook of send: it says whether an event is dropped, as a send lost after the commit would be.
@@ -140,13 +141,14 @@ func (s *Service) tx(ctx context.Context, sessionID string, fn func(pgx.Tx, *hin
 // txOn is tx on any transaction starter: a test passes one whose COMMIT fails.
 func (s *Service) txOn(ctx context.Context, starter db.TxStarter, sessionID string, fn func(pgx.Tx, *hints) error) error {
 	var h hints
+	read := settling.Of[*fogSight](ctx)
 	err := db.InTx(ctx, starter, func(tx pgx.Tx) error {
 		h.reset()
 		q := s.queries.WithTx(tx)
 		if _, err := q.LockSessionForHints(ctx, sessionID); err != nil {
 			return fmt.Errorf("lock the session: %w", err)
 		}
-		if err := s.checkSettleSight(ctx, q.GetOpenEncounter, sessionID); err != nil {
+		if err := noteSettling(ctx, read, q.GetOpenEncounter, sessionID); err != nil {
 			return err
 		}
 		if err := fn(tx, &h); err != nil {
@@ -165,6 +167,7 @@ func (s *Service) txOn(ctx context.Context, starter db.TxStarter, sessionID stri
 	if err != nil {
 		return err
 	}
+	read.Spend()
 	s.sendTold(ctx, &h)
 	return nil
 }

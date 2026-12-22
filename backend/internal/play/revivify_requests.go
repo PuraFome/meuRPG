@@ -447,7 +447,7 @@ func (s *Service) reviveOutside(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	if _, err := s.roster.ReviveDead(ctx, tx, m.CampaignID, row.TargetCharacterID, now); err != nil {
 		return nil, 0, "", err
 	}
-	encounterID, err := s.ReviveInCombat(ctx, tx, m.CampaignID, row.TargetCharacterID, m.UserID, now, &SessionTell{h: h})
+	encounterID, err := s.ReviveInCombat(ctx, tx, m.CampaignID, row.TargetCharacterID, m.UserID, now, &SessionTell{s: s, h: h, campaignID: m.CampaignID, sessionID: session.ID})
 	if err != nil {
 		return nil, 0, "", err
 	}
