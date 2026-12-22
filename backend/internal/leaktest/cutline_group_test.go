@@ -120,15 +120,14 @@ func (tc *twoCut) before() before {
 func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp) {
 	t.Helper()
 	start()
-	tc.cutOnce(t)
-	tc.cutOnce(t)
+	want := []string{playersWaiting(tc.cutOnce(t), "o ataque"), playersWaiting(tc.cutOnce(t), "o ataque")}
 	offers := tc.listHeld(tc.master)
 	if len(offers) != 1 || offers[0].GetDie() == nil {
 		t.Fatalf("the master's questions after the cuts = %v, want the skeleton's die", offers)
 	}
 	b := tc.before()
 	for _, p := range tc.players {
-		tc.neutralLines(t, p, "while the question waits", b.answers[p])
+		tc.wantLinesWhileWaiting(t, p, want, b.answers[p])
 	}
 	tc.needle(t, "cut-pending-master-line", cutPendingNeedle, tc.readsOfLog(tc.master))
 
@@ -153,11 +152,11 @@ func (tc *twoCut) runCheck(t *testing.T, start func(), total func() int32) {
 	second := tc.cutOnce(t)
 	tc.completed(t, b, completedCheck, total, func(p *person, lines []string) {
 		waiting := reactionTexts(logReplyOf(b.answers[p]).body)
-		if len(waiting) != 1 || !strings.HasSuffix(waiting[0], "diminuiu.") {
-			t.Errorf("%s reads %q while the second bard decides, want one line that says the roll went down", p.name, waiting)
+		if !slices.Equal(waiting, []string{playersWaiting(first, "o teste")}) {
+			t.Errorf("%s reads %q while the second bard decides, want %q", p.name, waiting, playersWaiting(first, "o teste"))
 			return
 		}
-		want := []string{waiting[0], strings.Replace(waiting[0], first, second, 1)}
+		want := []string{playersWaiting(first, "o teste"), playersWaiting(second, "o teste")}
 		slices.Sort(want)
 		slices.Sort(lines)
 		if !slices.Equal(lines, want) {
@@ -210,12 +209,19 @@ func (tc *twoCut) wantPlayersLines(t *testing.T, p *person, before, after []stri
 	}
 }
 
-// neutralLines checks a player reads two lines that say no more than that the roll went down.
-func (tc *twoCut) neutralLines(t *testing.T, p *person, when string, rs []reply) {
+// playersWaiting is a player's whole line of a bard's cut of the skeleton's roll while nothing says what the roll became.
+func playersWaiting(bard, roll string) string {
+	return bard + " usou Palavras de Interrupção: " + roll + " de Esqueleto diminuiu."
+}
+
+// wantLinesWhileWaiting checks a player reads the two whole lines that say no more than that the roll went down.
+func (tc *twoCut) wantLinesWhileWaiting(t *testing.T, p *person, want []string, rs []reply) {
 	t.Helper()
 	lines := reactionTexts(logReplyOf(rs).body)
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], "diminuiu.") || !strings.HasSuffix(lines[1], "diminuiu.") {
-		t.Errorf("%s reads %q %s, want two lines that say the roll went down", p.name, lines, when)
+	slices.Sort(lines)
+	slices.Sort(want)
+	if !slices.Equal(lines, want) {
+		t.Errorf("%s reads %q while the question waits, want %q", p.name, lines, want)
 	}
 }
 

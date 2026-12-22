@@ -183,15 +183,15 @@ func enemyBards(t *testing.T) *twoBards {
 	return &twoBards{a: a, e: e, roller: "Pipo", others: a.bardTableReaders()}
 }
 
-// enemyBardsAgainstASpell is Pensantus (a gnome, Ana's) casting Acid Arrow at Bardo, with Trova beside him.
-func enemyBardsAgainstASpell(t *testing.T) *twoBards {
+// enemyBardsAgainstASpell is Pensantus (a gnome, Ana's) with the spell prepared, to cast at Bardo, with Trova beside him.
+func enemyBardsAgainstASpell(t *testing.T, spell string) *twoBards {
 	t.Helper()
 	var bardo, trova *charactersv1.Character
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, scores16(), []string{battleaxe}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 3,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt},
-			[]string{acidArrow}, []string{acidArrow})
+			[]string{spell}, []string{spell})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores16(), []string{rapier}, nil)
 		bardo, trova = enemyBard(t, a, "Bardo"), enemyBard(t, a, "Trova")
 	})
@@ -251,7 +251,7 @@ func TestBothCutLinesAreCompletedByTheOneRoll(t *testing.T) {
 // A spell attack cut twice: the d20 15 is 21, 21 → 16 → 13, a hit against 12.
 func TestBothCutLinesOfASpellAttackAreCompleted(t *testing.T) {
 	t.Parallel()
-	tb := enemyBardsAgainstASpell(t)
+	tb := enemyBardsAgainstASpell(t, acidArrow)
 	if _, err := tb.a.castKey(t, tb.a.ana, tb.e, "Pensantus", acidArrow, slotOfLevel(2), tb.a.at(t, "Bardo"), d20Face(15), newKey()); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}

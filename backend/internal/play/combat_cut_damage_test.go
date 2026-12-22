@@ -13,7 +13,8 @@ import (
 
 // The lines of a cut damage start from the damage as rolled and the last cutter's ends on what landed, whatever changed it
 // after the dice: Uncanny Dodge, a resistance, a vulnerability, half on a save. With two bards, the first reads rolled to
-// rolled less its die and the last from there to what landed.
+// rolled less its die and the last from there to what landed. What landed is the pending damage as it is kept: a player's
+// character keeps its own resistance or vulnerability off it until the master applies the damage.
 
 // cutDamage is one damage roll: the line of each cutter, in the order they answered, by the totals of one cut and of two.
 type cutDamage struct {
@@ -51,17 +52,25 @@ func (c cutDamage) play(t *testing.T, tb *twoBards, bards [2]*user, pending stri
 
 func bothCounts() map[string]bool { return map[string]bool{"one bard": false, "two bards": true} }
 
-// The Goblin's typed 6 and +2 is 8 against Toren, cut by the players' bards: a rogue halves it after the dice, a raging
-// barbarian resists it.
+// The Goblin's typed 6 and +2 is 8 against Toren, cut by the players' bards: a rogue halves it after the dice. A raging
+// barbarian's resistance is applied when the master applies the damage, after the roll and the dice, so the lines of a
+// rage end on what the dice left.
 func TestCutDamageLinesStartFromTheRollAndEndOnWhatLanded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, class string
 		level       int32
 		rage        bool
+		want        cutDamage
 	}{
-		{name: "Uncanny Dodge after the cut", class: "class:rogue", level: 5},
-		{name: "resistance of a rage", class: "class:barbarian", level: 2, rage: true},
+		{
+			name: "Uncanny Dodge after the cut", class: "class:rogue", level: 5,
+			want: cutDamage{one: []string{"8 → 3"}, two: []string{"8 → 6", "6 → 2"}, landed: [2]int32{3, 2}},
+		},
+		{
+			name: "resistance of a rage", class: "class:barbarian", level: 2, rage: true,
+			want: cutDamage{one: []string{"8 → 6"}, two: []string{"8 → 6", "6 → 5"}, landed: [2]int32{6, 5}},
+		},
 	} {
 		for count, two := range bothCounts() {
 			t.Run(tc.name+", "+count, func(t *testing.T) {
@@ -79,8 +88,7 @@ func TestCutDamageLinesStartFromTheRollAndEndOnWhatLanded(t *testing.T) {
 				if !tc.rage {
 					dodge = func() { tb.dodge(t) }
 				}
-				halved := cutDamage{one: []string{"8 → 3"}, two: []string{"8 → 6", "6 → 2"}, landed: [2]int32{3, 2}}
-				halved.play(t, tb, [2]*user{tb.a.ana, tb.a.bia}, pending, two, dodge)
+				tc.want.play(t, tb, [2]*user{tb.a.ana, tb.a.bia}, pending, two, dodge)
 			})
 		}
 	}
@@ -192,9 +200,7 @@ func TestCutDamageLinesOfAVulnerableTarget(t *testing.T) {
 		t.Run(count, func(t *testing.T) {
 			t.Parallel()
 			tb, shrub := shrubTable(t, "Pensantus")
-			if _, err := tb.a.cast(t, tb.a.ana, tb.e, "Pensantus", fireBolt, nil, tb.a.at(t, shrub), d20Face(19)); err != nil {
-				t.Fatalf("CastSpell() error = %v", err)
-			}
+			tb.a.mustAttack(t, tb.a.ana, tb.e, "Pensantus", fireBolt, shrub, d20(19))
 			tb.passAttackCuts(t)
 			pending := tb.a.firstPending(t)
 			tb.a.mustDamage(t, tb.a.ana, tb.e, pending, typedDamage(6))

@@ -1,6 +1,8 @@
 package play
 
 import (
+	"maps"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -10,8 +12,8 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
-// A cast cut by one or two bards and countered rolls nothing to hit: every line of the group ends as a roll that never
-// happened, with no number and no outcome, whether the Counterspell is answered before or after the cuts.
+// A cast that is countered opens no Cutting Words window, so it has no cut line. A cast of several rays at one target is cut
+// but no single roll is the one cut: its lines end with the die and no number or outcome.
 
 // counteredCast is Pensantus casting Acid Arrow at Bardo, with Trova beside him and a wizard of the master's who has
 // Counterspell.
@@ -60,35 +62,50 @@ func (tb *twoBards) counter(t *testing.T) {
 	tb.a.mustAnswer(t, tb.a.master, tb.e, w.GetId(), useAnswer(3))
 }
 
-func TestTheCutLinesOfACounteredCastNeverRoll(t *testing.T) {
+func TestACounteredCastHasNoCutLine(t *testing.T) {
 	t.Parallel()
-	for name, before := range map[string]bool{"countered before the cut, ": true, "countered after the cut, ": false} {
-		for count, two := range bothCounts() {
-			t.Run(name+count, func(t *testing.T) {
-				t.Parallel()
-				counteredCase(t, before, two)
-			})
-		}
-	}
-}
-
-func counteredCase(t *testing.T, before, two bool) {
-	t.Helper()
 	tb := counteredCast(t)
 	if _, err := tb.a.castKey(t, tb.a.ana, tb.e, "Pensantus", acidArrow, slotOfLevel(2), tb.a.at(t, "Bardo"), d20Face(15), newKey()); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
-	if before {
-		tb.counter(t)
+	tb.counter(t)
+	if w := tb.a.windowOf(t, tb.a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS); w != nil {
+		t.Errorf("a Cutting Words window is open after the counter: %v", w)
+	}
+	users := map[string]*user{"the master": tb.a.master}
+	maps.Copy(users, tb.others)
+	for who, u := range users {
+		for _, l := range tb.a.cutLinesOf(t, u, tb.e) {
+			if strings.Contains(l, cutWords) {
+				t.Errorf("%s reads %q, want no Cutting Words line", who, l)
+			}
+		}
+	}
+}
+
+func TestTheCutLinesOfSeveralRaysHaveNoNumbers(t *testing.T) {
+	t.Parallel()
+	for count, two := range bothCounts() {
+		t.Run(count, func(t *testing.T) {
+			t.Parallel()
+			severalRaysCase(t, two)
+		})
+	}
+}
+
+// severalRaysCase sends the three rays of Scorching Ray at Bardo and has one or two bards cut the cast.
+func severalRaysCase(t *testing.T, two bool) {
+	t.Helper()
+	tb := enemyBardsAgainstASpell(t, scorchingRay)
+	rays := rayTargets(t, tb.a, map[string]int32{"Bardo": 3}, "Bardo")
+	if _, err := tb.a.cast(t, tb.a.ana, tb.e, "Pensantus", scorchingRay, slotOfLevel(2), rays, poolInApp); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
 	}
 	labels := []string{tb.cut(t, tb.a.master, cutWith(5))}
 	if two {
 		labels = append(labels, tb.cut(t, tb.a.master, cutWith(3)))
 	} else {
 		tb.cut(t, tb.a.master, passAnswer)
-	}
-	if !before {
-		tb.counter(t)
 	}
 	dice := []string{"d6 (5)", "d6 (3)"}
 	for i, bard := range labels {
