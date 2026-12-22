@@ -295,26 +295,27 @@ The leaktest has one row for each moment.
 
 After every write of a combat, `settleReactions` runs:
 
-1. it closes the windows that stopped being valid (the reactor spent the reaction, fell or is incapacitated, the trigger is gone) with a reason (`reaction.Closure`), but for the two second steps below;
+1. it closes the windows that stopped being valid (the reactor spent the reaction, fell or is incapacitated, the trigger is gone) with a reason (`reaction.Closure`), but for the Hellish Rebuke's second step below;
 2. it lets a hit whose windows are all closed go on to its damage roll;
 3. it replays the held actions in the combat's transaction (the same handler as the RPC, with what the answers decided in `replayState`: the countered cast, the Cutting Words die, the halved or deflected damage).
    Replaying a held request with its idempotency key returns the same answer.
 
 A second step was paid for by the first, so it never counts the reaction as spent.
 While its reactor is still in the combat but cannot act (incapacitated or at 0 HP), a Hellish Rebuke's second step stays open: the spell is cast, and the saving throw is owed.
-A Deflect Missiles' second step closes as answered (`reaction.KeepsFirstStep`): the reduction stays and there is no throw back.
+A Deflect Missiles' second step closes by itself like any other window and tells its reactor why, but it closes as answered (`reaction.KeepsFirstStep`): the reduction stays and there is no throw back.
 A reactor who left the combat has no second step, and a gone trigger closes it.
 
 A held action that can no longer happen is dropped with its window.
 The replay runs in a savepoint, and `settleReplay` reads how it ended.
 A refusal that is the caller's (`clientError`: `invalid_argument`, `failed_precondition`, `not_found`, `permission_denied`, `out_of_range`, `already_exists`, or a final one) rolls back all the replay wrote, marks the hold `dropped` and writes a secret line with the reason, which only the master reads.
-Any other failure aborts the transaction, and the whole call is tried again.
+Any other failure aborts the transaction: nothing of the call is written, so the hold still waits.
+`db.InTx` tries the call again only after a serialization conflict or a deadlock; any other error goes back to the caller, who can send the answer again.
 What the windows' answers spent (the reactor's slot and reaction) stays spent.
 
 `reactionGate` refuses `EndTurn`, a second action, `RollDamage` and `ApplyPendingDamage` with `REACTION_PENDING` (or `CONCENTRATION_SAVE_PENDING`, or `MOUNT_SAVE_PENDING`) while a window waits, for the master too (who ends the combat or answers).
 A READIED window holds the gate too, from `FireReadied` until it is answered or closes; a second `FireReadied` of its row is `REACTION_PENDING`.
 Windows are answered in the initiative order inside a group (`NOT_YOUR_TURN_TO_ANSWER` otherwise); two answers at once settle to one.
-A window the reactor can no longer use closes by itself (the second steps above are the exception) and says so, in words, only to its own reactor.
+A window the reactor can no longer use closes by itself (the Hellish Rebuke's second step above is the exception) and says so, in words, only to its own reactor.
 A dismount window that closes this way throws its rider (`fallWithWindow`), because nobody is left to answer it.
 Ending the combat discards every window and held action.
 

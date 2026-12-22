@@ -181,7 +181,7 @@ SRD 5.1, "Mounted Combat": a rider whose mount is moved against its will, or tha
 The question is a reaction window of kind `mount_save` that uses nobody's reaction and holds the turn like a concentration save.
 It reads as `Encounter.mount_save` for the master and for the player of a character that rides, and for nobody else.
 The save of a creature that rides is the master's: its owner is not prompted and cannot roll.
-`MOUNT_SAVE_PENDING` refuses a mount, a dismount, a move, an action and the end of the turn, for the master too, while it waits.
+`MOUNT_SAVE_PENDING` refuses a mount, a dismount, a move, an action and the end of the turn while it waits, for the master too, except his own `MoveCombatant`, which no window holds.
 A player who does not see the rider or its mount, because the master hid it or the fog hides it, is refused with `REACTION_PENDING`, which names nobody.
 There is one window for each rider, whatever opens it a second time.
 `Encounter.mount_save` is one field, so it shows the first of two windows that are open for two riders.

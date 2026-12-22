@@ -663,7 +663,7 @@ Leaving an enemy's reach provokes an opportunity attack, which the app offers to
 
 - The reactor must be hostile, see the mover, have its reaction free, be able to act (not incapacitated, prone or defeated) and have a melee attack. The reach is its longest melee reach, at least 1.5 m. A high jump moves nobody and does not provoke.
 - The reactor's controller (the player, or the master for an NPC) attacks, declines ("Não atacar") or, for an absent player, the master follows without waiting ("Seguir sem esperar"). The attack is read from the square the mover left, and cover counts from there.
-- **The mover's turn waits** ("Esperando a reação do mestre") until the offer and the damage of its attack are settled: the player cannot end the turn, act, attack, cast or move. The master may still act and move. Ending that turn passes the offers over; if the attack of an offer was already rolled and waits for an answer (about its die, or to a reaction to it), that answer comes first, and the master may give it. An offer nobody can answer any more is skipped by itself.
+- **The mover's turn waits** ("Esperando a reação do mestre") until the offer and the damage of its attack are settled: the player cannot end the turn, act, attack, cast or move. The wait for the offer itself does not hold the master: he may still act, move and end that turn, which passes the offers over. But while an attack already rolled for an offer waits for an answer (about its die, or to a reaction to it), that answer comes first for the master too: he cannot end that turn before it, and while a reaction is what waits he cannot act either, though he can still move pieces. He may give that answer himself. An offer nobody can answer any more is skipped by itself.
 - If the attack takes the mover to 0 hit points, they go back to the square where they left the reach.
 - The master can also offer one by hand ("Oferecer ataque de oportunidade"), for a reach the app did not see, on a map or off it; the same rules apply, except the places: reach and square are the master's word. Under fog the reactor's player must still see the mover to be asked; otherwise the master withdraws or skips the offer.
   The offer is a row of the NPC card's "Mais ações" menu, on a map or off it.
@@ -1222,7 +1222,7 @@ Nobody learns more than the rules let them.
 The player of an NPC's reaction reads "Esperando o mestre".
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
-Once the reaction is paid for, its second step is not lost when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction, with no throw back.
+What a paid reaction bought stays when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction; only the throw back is lost.
 
 | Reaction | What it does (SRD 5.1) |
 | --- | --- |

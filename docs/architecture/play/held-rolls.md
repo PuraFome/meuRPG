@@ -125,12 +125,16 @@ Out of a combat each of the three closes the question.
 In a combat (the hold has a `round`) a `not_found` that is not final keeps it, since what the roll was for may only be hidden.
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
 
-A closed question's refusal goes to the caller and the hold is forgotten, with the Inspiration it spent, in a transaction of its own (`forgetClosedHold`), so the character's next roll is not refused. In a combat that moves the combat's revision.
-A kept question is answered again. In a combat it also ends with the close of the reaction window it is kept for, with the end of the turn (below) or with the end of the combat.
+A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
+A kept question is answered again. In a combat it also ends with the close of the reaction window it is kept for, with the master's end of the turn when it has no window (below) or with the end of the combat.
 
 ### The end of the turn
 
-`EndTurn` reads the open question of the member whose part ends (`settleOwnQuestion`, `combat_endturn.go`).
+An open reaction window holds the end of the turn for everyone, the master too (`reactionGate`: `CONCENTRATION_SAVE_PENDING`, `MOUNT_SAVE_PENDING` or `REACTION_PENDING`), except a window that waits on a damage he discards with `discard_pending_damage`, which closes with it.
+A question asked inside a window (a concentration save's, for one) goes with that: whosever it is, the end of the turn does not drop it, and it ends with its answer or with its window's.
+The master can answer it himself with `AnswerHeldRoll` (after the player's first 10 s), or answer its window without the roll (`ResolveConcentrationSave` with keep, `RollEffectSave` with skip, "Deixar passar"), which forgets the question.
+
+For a question with no window, `EndTurn` reads the open question of the member whose part ends (`settleOwnQuestion`, `combat_endturn.go`).
 
 - A player's `EndTurn` is refused with the question's pending reason (`heldRefusal`): the question is answered first.
 - The master's `EndTurn` drops the question, since the roll has no turn left to happen in, and the Inspiration it spent goes back once.
