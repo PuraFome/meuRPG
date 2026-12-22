@@ -1044,6 +1044,9 @@ A marca só vale onde nenhum mapa dá a distância; onde dá, a distância medid
 As listas de alvos trazem todo combatente que as regras permitem (um NPC escondido nunca entra, RN-10).
 O jogador gasta o movimento por número ("Gastar movimento"), nunca mais do que o turno tem, e lê o que resta ("Restam 6 m"); o mestre gasta por qualquer um.
 Uma criatura derrubada no chão rasteja, então cada metro gasto custa dois.
+Um salto é gasto pelo comprimento (em distância) ou pela altura (em altura): o jogador fica no limite do salto e diz se correu antes, e a criatura derrubada não salta antes de se levantar.
+O mestre só fica no movimento que resta.
+Num salto em distância o jogador pode dizer que cai em terreno difícil, e o registro do mestre então lembra o teste de Acrobacia.
 O ataque de oportunidade é uma oferta do mestre, que vê quem saiu do alcance de quem e pode retirá-la ou seguir sem esperar.
 A cobertura é a que o mestre marca; a cobertura total deixa o alvo fora de alcance.
 **Os alvos de uma magia** seguem o número de criaturas do SRD também nesse modo.
@@ -1056,7 +1059,7 @@ Quem conjura pode ser o alvo do próprio ataque de magia, com mapa ou sem ele.
 Raio de Fogo ou Raio Guiador podem ser mirados em quem conjura, e a jogada é feita contra a Classe de Armadura de quem conjura.
 Um ataque com arma contra si mesmo continua recusado.
 Uma conjuração sem alvo nunca mira quem conjura por conta própria.
-Mover, pular, pôr no mapa, a prévia de alcance, armadilhas, névoa, portas, os lugares das criaturas invocadas e os olhos do familiar não existem nesse modo, e pedem um mapa.
+Mover por quadrados, pôr no mapa, a prévia de alcance, armadilhas, névoa, portas, os lugares das criaturas invocadas e os olhos do familiar não existem nesse modo, e pedem um mapa.
 Tudo o mais (iniciativa, turnos, ações, ataques, magias, dano, reações, condições, testes contra a morte, destaques, registro, desfazer, XP) é igual.
 Veja a ADR-0017, a [Arquitetura](../../architecture/play/theatre.md) e o [Design](../../design/README.md).
 

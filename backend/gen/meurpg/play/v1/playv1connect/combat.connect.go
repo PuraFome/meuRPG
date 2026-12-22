@@ -506,7 +506,7 @@ type CombatServiceClient interface {
 	//
 	// Only in GRID mode: in THEATRE mode there are no squares, so every move, jump
 	// and placement is refused with `failed_precondition` (EncounterBlocked,
-	// NEEDS_A_MAP). Spend the movement with SpendMovement instead.
+	// NEEDS_A_MAP). Spend the movement, or the jump, with SpendMovement instead.
 	MoveCombatant(context.Context, *connect.Request[v1.MoveCombatantRequest]) (*connect.Response[v1.MoveCombatantResponse], error)
 	// GetMoveOptions says where a combatant can go in one straight move: every
 	// square it reaches with its movement left, with what the move costs, and, for
@@ -553,6 +553,14 @@ type CombatServiceClient interface {
 	// master can undo it (UndoLastAction). It provokes nothing: the master offers
 	// the opportunity attack (OfferOpportunity).
 	//
+	// With `jump` it is a jump instead: `jump_dft` is its length (LONG) or height (HIGH), in
+	// tenths of a foot, and costs as much movement; `distance_ft` is ignored. A player is
+	// held to the jump's limit (options.jumps of GetTurnOptions) with the running start the
+	// request says (`jump_running_start`; nothing measures the walk), and a player's Prone
+	// creature does not jump. The master is held only to the movement left. A crawl does not
+	// double a jump. The log line is the one of a jump on a map; `landing_difficult` (LONG
+	// only) is written in the master's line, for the landing check.
+	//
 	// The answer tells what is left (`movement_left_dft`), so the screen says
 	// "Restam 3,0 m". Every stream gets `encounter_changed`.
 	//
@@ -561,12 +569,16 @@ type CombatServiceClient interface {
 	//     hidden NPC is not found for a player).
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     theirs.
-	//   - `invalid_argument`: `distance_ft` is not 1 to 600.
+	//   - `invalid_argument`: without `jump`, `distance_ft` is not 1 to 600; with it,
+	//     `jump` is not LONG or HIGH or `jump_dft` is not 1 to 1000; `landing_difficult`
+	//     without a LONG jump.
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
 	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
-	//     movement left (TOO_FAR, with missing_ft and missing_dft).
+	//     movement left (TOO_FAR, with missing_ft and missing_dft); for a player, a jump
+	//     past its limit (TOO_FAR, also with jump_limit_dft and jump_running_start) or of
+	//     a Prone creature (STAND_UP_FIRST).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
@@ -2805,7 +2817,7 @@ type CombatServiceHandler interface {
 	//
 	// Only in GRID mode: in THEATRE mode there are no squares, so every move, jump
 	// and placement is refused with `failed_precondition` (EncounterBlocked,
-	// NEEDS_A_MAP). Spend the movement with SpendMovement instead.
+	// NEEDS_A_MAP). Spend the movement, or the jump, with SpendMovement instead.
 	MoveCombatant(context.Context, *connect.Request[v1.MoveCombatantRequest]) (*connect.Response[v1.MoveCombatantResponse], error)
 	// GetMoveOptions says where a combatant can go in one straight move: every
 	// square it reaches with its movement left, with what the move costs, and, for
@@ -2852,6 +2864,14 @@ type CombatServiceHandler interface {
 	// master can undo it (UndoLastAction). It provokes nothing: the master offers
 	// the opportunity attack (OfferOpportunity).
 	//
+	// With `jump` it is a jump instead: `jump_dft` is its length (LONG) or height (HIGH), in
+	// tenths of a foot, and costs as much movement; `distance_ft` is ignored. A player is
+	// held to the jump's limit (options.jumps of GetTurnOptions) with the running start the
+	// request says (`jump_running_start`; nothing measures the walk), and a player's Prone
+	// creature does not jump. The master is held only to the movement left. A crawl does not
+	// double a jump. The log line is the one of a jump on a map; `landing_difficult` (LONG
+	// only) is written in the master's line, for the landing check.
+	//
 	// The answer tells what is left (`movement_left_dft`), so the screen says
 	// "Restam 3,0 m". Every stream gets `encounter_changed`.
 	//
@@ -2860,12 +2880,16 @@ type CombatServiceHandler interface {
 	//     hidden NPC is not found for a player).
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     theirs.
-	//   - `invalid_argument`: `distance_ft` is not 1 to 600.
+	//   - `invalid_argument`: without `jump`, `distance_ft` is not 1 to 600; with it,
+	//     `jump` is not LONG or HIGH or `jump_dft` is not 1 to 1000; `landing_difficult`
+	//     without a LONG jump.
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
 	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
-	//     movement left (TOO_FAR, with missing_ft and missing_dft).
+	//     movement left (TOO_FAR, with missing_ft and missing_dft); for a player, a jump
+	//     past its limit (TOO_FAR, also with jump_limit_dft and jump_running_start) or of
+	//     a Prone creature (STAND_UP_FIRST).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you

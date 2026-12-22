@@ -1044,6 +1044,9 @@ The mark is read only where no map gives the distance; where it does, the measur
 The lists of targets hold every combatant the rules allow (a hidden NPC never enters, RN-10).
 The player spends movement by number ("Gastar movimento"), never more than the turn has, and reads what remains ("Restam 6 m"); the master spends for anyone.
 A prone creature on the ground crawls, so each metre spent costs two.
+A jump is spent by its length (long) or height (high): a player is held to the jump's limit and says whether they ran first, and a prone creature does not jump until it stands.
+The master is held only to the movement left.
+For a long jump the player may say it lands in difficult terrain, and the master's log then reminds the Acrobatics check.
 The opportunity attack is an offer from the master, who sees who left whose reach and may withdraw it or go on without waiting.
 Cover is what the master marks; total cover puts the target out of reach.
 **Spell targets** keep the SRD's number of creatures in this mode too.
@@ -1056,7 +1059,7 @@ The caster may be the target of its own spell attack, on a map or without one.
 Fire Bolt or Guiding Bolt may be aimed at the caster, and the roll is made against the caster's own armor class.
 A weapon attack at oneself stays refused.
 A cast with no target is never aimed at the caster by itself.
-Moving, jumping, putting on the map, the reach preview, traps, fog, doors, summoned creatures' places and the familiar's eyes do not exist in this mode, and ask for a map.
+Moving on squares, putting on the map, the reach preview, traps, fog, doors, summoned creatures' places and the familiar's eyes do not exist in this mode, and ask for a map.
 Everything else (initiative, turns, actions, attacks, spells, damage, reactions, conditions, death saves, highlights, log, undo, XP) is the same.
 See ADR-0017, [Architecture](../architecture/play/theatre.md) and [Design](../design/README.md).
 

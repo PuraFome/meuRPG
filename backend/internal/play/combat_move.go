@@ -447,7 +447,7 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 		return err
 	}
 	if isTheatre(a.c.enc) {
-		return errNeedsAMap() // no squares: a move, a jump and a placement are the master's word (SpendMovement)
+		return errNeedsAMap() // no squares: a move and a placement are refused; movement and jumps are spent by number (SpendMovement)
 	}
 	cs, err := listCombatants(ctx, a.c)
 	if err != nil {
@@ -990,6 +990,9 @@ const (
 	jumpLong = "long"
 	jumpHigh = "high"
 )
+
+// jumpKeys are the jumps as a move event keeps them; a move that is no jump has none.
+var jumpKeys = map[playv1.JumpKind]string{playv1.JumpKind_JUMP_KIND_LONG: jumpLong, playv1.JumpKind_JUMP_KIND_HIGH: jumpHigh}
 
 // maxJumpDFt is the largest height a request may ask for: 100 ft, far above any
 // sheet's limit, so a typo cannot overflow the arithmetic.

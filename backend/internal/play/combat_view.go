@@ -139,6 +139,9 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
 }
 
+// mayJumpPastLimit says the caller is not held to the creature's jump limits.
+func (v combatViewer) mayJumpPastLimit() bool { return v.master }
+
 // mustStandUpFirst says the caller may not make the creature jump until it stands up (moving.Body.MustStandUpFirst).
 func (v combatViewer) mustStandUpFirst(c playdb.Combatant) bool {
 	return bodyOf(c).MustStandUpFirst(v.master)
