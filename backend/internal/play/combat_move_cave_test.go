@@ -292,11 +292,11 @@ func TestMoveCombatantFrozen_TheMaster(t *testing.T) {
 		},
 		{
 			name: "an NPC put on the map by a move", setup: unplaced("Goblin 1"), as: "master", label: "Goblin 1", col: 17, row: 5,
-			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "from": {"cover": "none"}, "round": 1, "row": 5}`},
+			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "from": {"airborne": false, "cover": "none"}, "round": 1, "row": 5}`},
 		},
 		{
 			name: "a placement", setup: unplaced("Goblin 1"), as: "master", label: "Goblin 1", col: 0, row: 0, edit: []func(*playv1.MoveCombatantRequest){asPlaced},
-			want: moveWant{col: 12, row: 8, usedDft: 0, lastDft: 0, event: `{"col": 12, "combatant_id": "<Goblin 1>", "from": {"cover": "none"}, "round": 1, "row": 8}`},
+			want: moveWant{col: 12, row: 8, usedDft: 0, lastDft: 0, event: `{"col": 12, "combatant_id": "<Goblin 1>", "from": {"airborne": false, "cover": "none"}, "round": 1, "row": 8}`},
 		},
 		{name: "a placement of a combatant already placed", as: "master", label: "Goblin 1", edit: []func(*playv1.MoveCombatantRequest){asPlaced}, refused: new(refuse(connect.CodeInvalidArgument, "the combatant is already on the map"))},
 		{name: "a placement that is a jump", as: "master", label: "Goblin 1", edit: []func(*playv1.MoveCombatantRequest){asPlaced, long}, refused: new(refuse(connect.CodeInvalidArgument, "a placement is not a jump"))},
@@ -392,11 +392,11 @@ func TestMoveCombatantFrozen_Conditions(t *testing.T) {
 		{
 			// A flier's walk is no run: it leaves no running start behind.
 			name: "a flier's move adds no running start", setup: flying("Toren", 60), col: 8, row: 7,
-			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
+			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": true, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
 		},
 		{
 			name: "a prone flier does not crawl", setup: then(flying("Toren", 60), conditioned("Toren", "condition:prone")), col: 8, row: 7,
-			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
+			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": true, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
 		},
 		{
 			name: "grappled has no speed", setup: conditioned("Toren", "condition:grappled"), col: 7, row: 7,

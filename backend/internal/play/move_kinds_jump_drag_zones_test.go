@@ -70,6 +70,7 @@ func TestACreatureAJumpSetsDownInGreaseSaves(t *testing.T) {
 	}
 	c.passTo(t, c.get(t, c.master), "Toren")
 	holdByTable(t, c, [2]int32{last, 7}, [2]int32{last, beside})
+	c.execSQL(t, `UPDATE combatants SET grid_col = 12, grid_row = 12 WHERE id = $1`, c.id(t, "Pensantus")) // the caster stood where the jump lands
 	c.h.roller.queue(2) // the goblin's Dexterity save: failed
 	if err := longJump(t, c, c.caio, last+1, 7); err != nil {
 		t.Fatalf("the jump = %v", err)

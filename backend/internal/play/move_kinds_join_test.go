@@ -289,10 +289,10 @@ func TestTheUndoOfATrapThatEndedAFormKeepsItLanded(t *testing.T) {
 	if len(waiting) != 1 {
 		t.Fatalf("trap damages = %v, want one", waiting)
 	}
-	if _, err := r.master.play.ApplyTrapDamage(t.Context(), connect.NewRequest(&playv1.ApplyTrapDamageRequest{
-		CampaignId: r.campaignID, TrapDamageId: waiting[0].GetId(), IdempotencyKey: newKey(),
+	if _, err := r.master.combat.ApplyPendingDamage(t.Context(), connect.NewRequest(&playv1.ApplyPendingDamageRequest{
+		CampaignId: r.campaignID, EncounterId: e.GetId(), PendingDamageId: waiting[0].GetId(), IdempotencyKey: newKey(),
 	})); err != nil {
-		t.Fatalf("ApplyTrapDamage() error = %v", err)
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
 	if s.vitals(t, s.bri).GetWildShape() != nil {
 		t.Fatal("premise: the trap ended no form")
