@@ -121,17 +121,13 @@ func (h heldRoll) afterLucky(a heldReply, spec rollSpec) heldRoll {
 // countedAfter is the die that counts once Lucky changed a face: 0 for a single d20; for a pair, the pick
 // of the roll's mode (the higher with advantage, the lower with disadvantage), as the path works it out
 // for the answer. Should the mode no longer roll two dice (a condition ended meanwhile), the pair's own
-// mode is read from the roll: the die that counted was the higher, or the lower.
+// mode is read from the roll (combat.ModeOfPair).
 func countedAfter(before []int, counted int, faces []int, mode combat.RollMode) int {
 	if len(faces) != pairDice || len(before) != pairDice {
 		return 0
 	}
 	if mode.Dice() != pairDice {
-		c := int(clamp32(counted, 0, 1))
-		mode = combat.ModeAdvantage
-		if before[c] < before[1-c] {
-			mode = combat.ModeDisadvantage
-		}
+		mode = combat.ModeOfPair(before, counted)
 	}
 	return mode.Pick(faces)
 }

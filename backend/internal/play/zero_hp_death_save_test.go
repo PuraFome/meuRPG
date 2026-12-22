@@ -1,13 +1,16 @@
 package play
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
 // The death saving throw is a saving throw (SRD 5.1: exhaustion 3 gives disadvantage on saving
@@ -270,5 +273,84 @@ func TestZeroHPWhoReadsTheModeOfADeathSave(t *testing.T) {
 				wantExhaustionMode(t, who+" in the log", line.GetMode(), line.GetSources(), v.reads)
 			}
 		})
+	}
+}
+
+// ---- the dice drawn say how a held save rolled ----
+
+// heldDeathSaveAcross rolls a death save at one level of exhaustion with a Bardic die held, changes the level while the
+// question waits, and answers with the die (a 3).
+func heldDeathSaveAcross(t *testing.T, from, to int32, dice ...int) *playv1.DeathSave {
+	t.Helper()
+	a, e := exhaustedDying(t, "", from)
+	a.giveCombatantDie(t, "Toren", e)
+	res := rollInApp(t, a, e, len(dice), dice...)
+	if res.GetHeldRollOffer().GetDie() == nil {
+		t.Fatalf("RollDeathSave() = %v, want the die's question", res)
+	}
+	if _, err := a.setExhaustion(t, e, "Toren", to, 0, false); err != nil {
+		t.Fatalf("SetExhaustion(%d) error = %v", to, err)
+	}
+	a.h.roller.queue(3)
+	out, err := a.answerHeldRoll(t, a.caio, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
+	if err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	return out.GetDeathSave().GetDeathSave()
+}
+
+func TestZeroHPAHeldDeathSaveOfOneDieStaysANormalRoll(t *testing.T) {
+	t.Parallel()
+	ds := heldDeathSaveAcross(t, 2, 3, 15)
+	wantDie(t, ds, []int32{15}, 0)
+	if ds.GetMode() != playv1.RollMode_ROLL_MODE_NORMAL || len(ds.GetSources()) != 0 || ds.GetOutcome() != playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_SUCCESS {
+		t.Errorf("the save = %v, want a normal success of the 15 with no source", ds)
+	}
+}
+
+func TestZeroHPAHeldDeathSaveOfTwoDiceKeepsCountingTheLower(t *testing.T) {
+	t.Parallel()
+	ds := heldDeathSaveAcross(t, 3, 2, 9, 4)
+	wantDie(t, ds, []int32{9, 4}, 1)
+	if ds.GetMode() != disadvantaged || ds.GetRoll().GetTotal() != 7 || ds.GetOutcome() != playv1.DeathSaveOutcome_DEATH_SAVE_OUTCOME_FAILURE {
+		t.Errorf("the save = %v, want a failure of 4 + the die 3 with disadvantage", ds)
+	}
+}
+
+// ---- the sun ----
+
+// sunWeakRoster gives one character the Sunlight Weakness trait.
+type sunWeakRoster struct {
+	CombatRoster
+	characterID string
+}
+
+func (r sunWeakRoster) CombatSheet(ctx context.Context, tx pgx.Tx, campaignID, characterID string) (link.Sheet, error) {
+	sheet, err := r.CombatRoster.CombatSheet(ctx, tx, campaignID, characterID)
+	sheet.Traits.SunlightWeakness = sheet.Traits.SunlightWeakness || characterID == r.characterID
+	return sheet, err
+}
+
+func TestZeroHPADeathSaveInTheSunWithSunlightWeaknessRollsWithDisadvantage(t *testing.T) {
+	t.Parallel()
+	a, e := dyingToren(t, "")
+	a.h.svc.roster = sunWeakRoster{CombatRoster: a.h.svc.roster, characterID: a.toren.GetId()}
+	a.mustSunlight(t, e, onSun)
+	for who, want := range map[string]struct {
+		u    *user
+		text string
+	}{"the master": {a.master, "Luz do sol (Fraqueza à Luz do Sol)"}, "Toren's player": {a.caio, "Outra fonte: desvantagem"}} {
+		c := byLabel(t, a.get(t, want.u), "Toren")
+		if got := c.GetDeathSaveSources(); c.GetDeathSaveMode() != disadvantaged || len(got) != 1 || got[0].GetTextPt() != want.text {
+			t.Errorf("%s reads mode %v and sources %v, want disadvantage from %q", who, c.GetDeathSaveMode(), got, want.text)
+		}
+	}
+	ds := rollInApp(t, a, e, 2, 15, 4).GetDeathSave()
+	wantDie(t, ds, []int32{15, 4}, 1)
+	if got := ds.GetSources(); ds.GetMode() != disadvantaged || len(got) != 1 || got[0].GetTextPt() != "Outra fonte: desvantagem" {
+		t.Errorf("the player reads %v, want disadvantage from another source", ds)
+	}
+	if line := deathSaveLine(t, a, a.master, e); len(line.GetSources()) != 1 || line.GetSources()[0].GetTextPt() != "Luz do sol (Fraqueza à Luz do Sol)" {
+		t.Errorf("the master reads %v, want the sun by its name", line)
 	}
 }

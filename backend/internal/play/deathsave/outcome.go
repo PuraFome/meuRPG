@@ -47,3 +47,16 @@ func OutcomeOf(face, bonus int) string {
 func Failed(outcome string) bool {
 	return outcome == Failure || outcome == Critical
 }
+
+// RolledMode is what a death save says about how it rolled, from the d20s drawn and the circumstances read when it is
+// written: one die is a normal roll with no sources; two dice take the circumstances while they roll two dice, and
+// otherwise the pair's own mode (combat.ModeOfPair) with no source.
+func RolledMode(faces []int, counted int, now []combat.Source) (combat.RollMode, []combat.Source) {
+	if len(faces) < combat.ModeAdvantage.Dice() {
+		return combat.ModeNormal, nil
+	}
+	if mode := combat.Resolve(now); mode.Dice() == len(faces) {
+		return mode, now
+	}
+	return combat.ModeOfPair(faces, counted), nil
+}

@@ -147,6 +147,7 @@ func (s *Service) deathSaveSources(ctx context.Context, tx pgx.Tx, campaignID st
 // deathSaveModes writes on each combatant whose death save is due, which only the master and its own player read, the
 // mode the save rolls with and its circumstances.
 func (s *Service) deathSaveModes(ctx context.Context, campaignID string, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
+	sun := sunlightFrom(d.enc, d.zones).read
 	for _, p := range out.GetCombatants() {
 		if !p.GetDeathSaveDue() {
 			continue
@@ -156,7 +157,7 @@ func (s *Service) deathSaveModes(ctx context.Context, campaignID string, d *enco
 		if err != nil {
 			return err
 		}
-		sources, err := s.deathSaveSources(ctx, nil, campaignID, who, s.sunOnce(ctx, s.queries, d.enc), statesOf(d.states), sheet.Traits)
+		sources, err := s.deathSaveSources(ctx, nil, campaignID, who, sun, statesOf(d.states), sheet.Traits)
 		if err != nil {
 			return err
 		}
@@ -234,9 +235,11 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 	}
 	out.made.Death = &after
 	out.made.D20B, out.made.Counted = clamp32(roll.otherFace(), 0, 20), clamp32(roll.Index, 0, 1)
-	out.made.SaveSources = sourceRecs(sources)
-	if mode != combat.ModeNormal { // an empty roll_mode is a normal roll
-		out.made.RollMode = advantage.ModeKey(mode)
+	// The dice drawn say how it rolled: a held d20 is settled with the circumstances as they are at the answer.
+	rolled, why := deathsave.RolledMode(roll.Faces, roll.Index, sources)
+	out.made.SaveSources = sourceRecs(why)
+	if rolled != combat.ModeNormal { // an empty roll_mode is a normal roll
+		out.made.RollMode = advantage.ModeKey(rolled)
 	}
 	if err := s.writeDeathSaves(ctx, c, who, playdb.SetCombatantDeathSavesParams{
 		DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: true, Defeated: who.Defeated,
