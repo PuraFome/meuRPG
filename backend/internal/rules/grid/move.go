@@ -81,9 +81,12 @@ type Terrain struct {
 	Walls *Layer
 	// Difficult is the terrain that costs 5 ft more for each square entered.
 	Difficult *Layer
-	// ZoneDifficult is the difficult terrain the areas spells keep on the map make (Web, Spike Growth): it costs the
-	// same as Difficult, but a mover that ignores the map's difficult terrain (Mover.IgnoresMapDifficult) still pays it.
+	// ZoneDifficult is the difficult terrain the areas spells keep on the ground make (Grease, Entangle, Spike Growth):
+	// it costs the same as Difficult, but a mover that ignores the map's difficult terrain (Mover.IgnoresMapDifficult)
+	// still pays it.
 	ZoneDifficult *Layer
+	// ZoneAir is the difficult terrain of the areas that fill their volume (Web): everyone pays it, a flier too.
+	ZoneAir *Layer
 	// Cover is the painted cover: three-quarters squares block movement
 	// like a wall (but not sight or light), half-cover squares can be crossed.
 	Cover *CoverLayer
@@ -121,7 +124,8 @@ func (t Terrain) Validate() error {
 // bitLayersMismatch says whether a one-bit layer present is sized for another grid than the terrain's.
 func (t Terrain) bitLayersMismatch() bool {
 	return (t.Walls != nil && t.Walls.Grid() != t.Grid) || (t.Difficult != nil && t.Difficult.Grid() != t.Grid) ||
-		(t.ZoneDifficult != nil && t.ZoneDifficult.Grid() != t.Grid) || (t.NoPass != nil && t.NoPass.Grid() != t.Grid)
+		(t.ZoneDifficult != nil && t.ZoneDifficult.Grid() != t.Grid) ||
+		(t.ZoneAir != nil && t.ZoneAir.Grid() != t.Grid) || (t.NoPass != nil && t.NoPass.Grid() != t.Grid)
 }
 
 // SightWalls is what stops sight and light on the terrain: the walls and the
@@ -159,12 +163,12 @@ func (t Terrain) Standable(sq Square) bool {
 	return !t.solidGround(sq) && !d.BlocksSight() && !d.BlocksMove()
 }
 
-// Mover says how a creature moves. A flier ignores difficult terrain (walls
-// stop everyone, and another creature's space still costs). Size decides
-// whether it may pass a hostile creature and whether it may share a square.
+// Mover says how a creature moves. A flier ignores the difficult terrain of the ground, not the one that fills the air
+// (Terrain.ZoneAir); walls stop everyone, and another creature's space still costs. Size decides whether it may pass a
+// hostile creature and whether it may share a square.
 type Mover struct {
 	Flier bool
-	// IgnoresMapDifficult skips the difficult terrain painted on the map, not the one a spell makes (ZoneDifficult).
+	// IgnoresMapDifficult skips the difficult terrain painted on the map, not the one a spell makes.
 	IgnoresMapDifficult bool
 	// Swims and Climbs say the mover has a swimming or a climbing speed (SRD 5.1, "Climbing, Swimming, and
 	// Crawling"): a creature without it pays 1 extra foot per foot over water or a climbed surface. A flier pays
@@ -451,14 +455,14 @@ func (t Terrain) blockedBy(sq Square) StopReason {
 	return StopWall
 }
 
-// DifficultFor says whether the square is difficult terrain for the mover: not for a flier, and not the map's own
-// for a mover that ignores it, but a spell's area always.
+// DifficultFor says whether the square is difficult terrain for the mover: what fills the air is, for everyone; the
+// ground's is not for a flier, and of it the map's own is not for a mover that ignores it, but a spell's area is.
 func (t Terrain) DifficultFor(sq Square, m Mover) bool {
-	return !m.Flier && ((!m.IgnoresMapDifficult && t.Difficult.Has(sq)) || t.ZoneDifficult.Has(sq))
+	return t.ZoneAir.Has(sq) || (!m.Flier && ((!m.IgnoresMapDifficult && t.Difficult.Has(sq)) || t.ZoneDifficult.Has(sq)))
 }
 
 // extraDFt is what entering a square costs on top of the line: 5 ft for
-// difficult terrain (not for a flier) or another creature's space, once even
+// difficult terrain (DifficultFor) or another creature's space, once even
 // if several things in the square count as it (SRD): rubble and a creature
 // standing on it.
 func (t Terrain) extraDFt(sq Square, occupied bool, m Mover) int {

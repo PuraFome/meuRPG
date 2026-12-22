@@ -120,8 +120,9 @@ type zoneDef struct {
 	// restrainKey is the effect a failed save puts on the creature of a restraining zone.
 	restrainKey string
 	// slows says a creature the zone catches moves at half speed for the turn (Spirit Guardians), and
-	// difficult says the squares are difficult terrain (Web, Grease, Entangle).
-	slows, difficult bool
+	// difficult says the squares are difficult terrain (Web, Grease, Entangle); fillsAir that the area fills its volume
+	// (Web), so a flier pays it too.
+	slows, difficult, fillsAir bool
 	// corners says the area spreads around corners: it is the part of the shape the origin reaches.
 	corners bool
 	// keepsCastHits says the cast still hits the creatures inside the area when the spell is cast (the
@@ -200,7 +201,7 @@ var zoneDefs = map[string]zoneDef{
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS,
 	},
 	"spell:web": {
-		kind: zoneRestrain, onEnter: true, onStart: true, shape: grid.ShapeCube, sizeFt: webFt, save: "dex", keepsCastHits: true, difficult: true,
+		kind: zoneRestrain, onEnter: true, onStart: true, shape: grid.ShapeCube, sizeFt: webFt, save: "dex", keepsCastHits: true, difficult: true, fillsAir: true,
 		restrainKey: webRestrainedKey,
 		placement:   playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},

@@ -129,7 +129,7 @@ The damage is a pending damage awaiting its roll, with the caster as attacker, r
 A move of several squares is one pending damage with the dice multiplied by the squares crossed inside.
 Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.travels`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
-A creature that flies is not hurt, as difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
+A creature that flies is not hurt, as the ground's difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
 A jump, a teleport and the master's placement hurt nobody, because the creature crosses no square.
 It spares nobody, the caster included.
 It is not once for each turn: the creature is hurt again on every move, so it has no hit mark.
@@ -222,7 +222,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A zone's save counts the spell as magic: advantages against magic apply, as for any save against a spell.
 - **No save.** A zone whose row has no save ability inserts a pending damage awaiting its roll with the caster as attacker (`catchWithoutSave`), rolled and applied by the paths of any damage.
 - **Ending.** `endZonesOf` writes an `ended` line for each zone (reason `concentration` or `concentration_replaced`), the clock writes `duration`, `EndSpellZone` (master only) writes `ended_by_master`. They are written at once, not held, because a concentration also ends outside the changes that flush the zone lines.
-- **Speed and terrain.** A zone with `slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature. A zone with `difficult` is added to the `ZoneDifficult` layer of `terrainOf` (`withZoneTerrain`, a layer of its own, so the map's `Difficult` layer is untouched). `Terrain.DifficultFor` reads both: a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
+- **Speed and terrain.** A zone with `slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature. A zone with `difficult` is added to a layer of its own in `terrainOf` (`withZoneTerrain`), so the map's `Difficult` layer is untouched: `ZoneAir` for one that fills its volume (`fillsAir`, Web) and `ZoneDifficult` for one on the ground (Grease, Entangle, Spike Growth). `Terrain.DifficultFor` reads them all: a flier pays only `ZoneAir`, and a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
 
 ## The view and the privacy
 

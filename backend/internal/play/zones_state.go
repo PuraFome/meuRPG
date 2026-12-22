@@ -175,8 +175,9 @@ func (z *zone) roundsLeft(round int32) int32 {
 	return max(*z.row.EndsRound-round, 0)
 }
 
-// withZoneTerrain adds the difficult terrain the areas spells keep on the map make (Web) to the terrain of the
-// map, in a layer of its own (a flag that ignores the map's difficult terrain does not ignore this one).
+// withZoneTerrain adds the difficult terrain the areas spells keep on the map make to the terrain of the map, in
+// layers of their own (a flag that ignores the map's difficult terrain does not ignore them): the ground's and, for
+// the areas that fill their volume (Web), the air's.
 func (s *Service) withZoneTerrain(ctx context.Context, tx pgx.Tx, enc playdb.Encounter, t grid.Terrain) (grid.Terrain, error) {
 	if enc.ID == "" || enc.Status != statusActive {
 		return t, nil
@@ -189,19 +190,27 @@ func (s *Service) withZoneTerrain(ctx context.Context, tx pgx.Tx, enc playdb.Enc
 	if err != nil {
 		return grid.Terrain{}, err
 	}
-	var squares []grid.Square
+	var ground, air []grid.Square
 	for _, z := range zs {
-		if z.def.difficult {
-			squares = append(squares, z.squares...)
+		switch {
+		case z.def.fillsAir:
+			air = append(air, z.squares...)
+		case z.def.difficult:
+			ground = append(ground, z.squares...)
 		}
 	}
+	t.ZoneDifficult, t.ZoneAir = layerOf(t.Grid, ground), layerOf(t.Grid, air)
+	return t, nil
+}
+
+// layerOf is the layer with the squares, nil when there is none.
+func layerOf(g grid.Grid, squares []grid.Square) *grid.Layer {
 	if len(squares) == 0 {
-		return t, nil
+		return nil
 	}
-	layer := grid.NewLayer(t.Grid)
+	layer := grid.NewLayer(g)
 	for _, sq := range squares {
 		layer.Set(sq.Col, sq.Row, true)
 	}
-	t.ZoneDifficult = layer
-	return t, nil
+	return layer
 }

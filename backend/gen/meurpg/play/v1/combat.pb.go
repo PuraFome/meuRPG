@@ -10480,7 +10480,7 @@ type GetMoveOptionsResponse struct {
 	// The squares inside the circle that it cannot go to, with the reason, in the
 	// same order.
 	Refused []*RefusedSquare `protobuf:"bytes,3,rep,name=refused,proto3" json:"refused,omitempty"`
-	// True when the mover moves as a flier: difficult terrain costs it nothing.
+	// True when the mover moves as a flier: the ground's difficult terrain costs it nothing, a Web's does.
 	Flier bool `protobuf:"varint,4,opt,name=flier,proto3" json:"flier,omitempty"`
 	// The creature the mover drags along: it holds it grappled, and a creature that
 	// is not two or more sizes smaller than the mover halves its speed while it moves
