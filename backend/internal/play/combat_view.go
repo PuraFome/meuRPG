@@ -49,6 +49,8 @@ type combatViewer struct {
 	// wholeKeys keeps the key of a stat block action in the log entries (shownKey blanks it for a player). Only the
 	// table screen sets it, to decide on the key before it is shown: the entries never reach the TV.
 	wholeKeys bool
+	// makerIsMaster is heldReply's, on the viewer that checks a held request run again for its die.
+	makerIsMaster *bool
 	// unseen are the NPC combatants the viewer does not see on a map with the fog of
 	// war on (combat_fog.go): for them they are like hidden combatants. Nil on a map
 	// without the fog, and for the master.
@@ -87,8 +89,14 @@ func (v combatViewer) hiddenFrom(stamped bool, c playdb.Combatant) bool {
 	return stamped && !v.master && !v.owns(c)
 }
 
-// mayGoPast says the viewer's call that breaks a rule is warned and may go past it, where a player's is refused (#1257).
-func (v combatViewer) mayGoPast() bool { return v.master }
+// mayGoPast says the viewer's call that breaks a rule is warned and may go past it, where a player's is refused (#1257). A
+// held request that is run again is judged as the member who made it, whoever answered its die.
+func (v combatViewer) mayGoPast() bool {
+	if v.makerIsMaster != nil {
+		return *v.makerIsMaster
+	}
+	return v.master
+}
 
 // readsRulesOf says whether the viewer reads the rules the combatant broke in an action: the master, and its own player.
 func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.master || v.owns(breaker) }

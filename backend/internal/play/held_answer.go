@@ -76,6 +76,13 @@ func (s *Service) answerHeld(ctx context.Context, m authz.Membership, req answer
 	if a.as != nil {
 		a.caller = &m
 	}
+	if h.Kind == heldWeaponAttack && h.UserID != "" && h.UserID != m.UserID { // the one path that runs as the answerer
+		role, err := s.holdRollerRole(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		a.makerIsMaster = new(viewerOf(authz.Membership{Role: role}).mayGoPast())
+	}
 	out, err := s.rerunHeld(ctx, h, a, state)
 	if err != nil {
 		if state != answerSettled && closesQuestion(h, err) {

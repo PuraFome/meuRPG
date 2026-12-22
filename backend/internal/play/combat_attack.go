@@ -139,14 +139,14 @@ func (s *Service) RollAttack(
 	req *connect.Request[playv1.RollAttackRequest],
 ) (*connect.Response[playv1.RollAttackResponse], error) {
 	req.Msg.PowerAttackPin = nil // only the server pins a trade (rerunAttack, a replay), never the caller
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	return s.rollAttackAgain(ctx, req)
 }
 
 // rollAttackAgain is RollAttack for a request the server keeps: a held roll's answer reruns it with its pinned trade.
 func (s *Service) rollAttackAgain(ctx context.Context, req *connect.Request[playv1.RollAttackRequest]) (*connect.Response[playv1.RollAttackResponse], error) {
-	if err := refuseConfirmed(ctx, req.Msg); err != nil {
-		return nil, err
-	}
 	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
@@ -162,7 +162,7 @@ func (s *Service) rollAttack(ctx context.Context, m authz.Membership, req *conne
 		return nil, err
 	}
 	out := &attackOut{v: viewerOf(m)}
-	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventAttackRolled, encounterID: call.encounterID, sameHeld: retryOfHeldAttack(req.Msg)}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventAttackRolled, encounterID: call.encounterID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
 		return newAttackFlow(s, c, m, req.Msg, call, out).run(ctx)
 	})
 	if err != nil {
@@ -314,6 +314,9 @@ func (f *attackFlow) findAttacker(ctx context.Context) error {
 	}
 	f.cs = cs
 	f.v = f.c.viewer(f.m, cs)
+	if a, ok := heldReplyOf(ctx); ok {
+		f.v.makerIsMaster = a.makerIsMaster
+	}
 	f.out.v = f.v
 	if f.attacker, err = findCombatant(cs, f.call.attackerID, f.v); err != nil {
 		return err

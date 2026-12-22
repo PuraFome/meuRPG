@@ -1,0 +1,83 @@
+package play
+
+import (
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// #1257: a call held for a die keeps the rules it broke and no other, and the answer is judged as the member who made the
+// call, whoever gives it. These tests need the database (MEURPG_TEST_DATABASE_URL).
+
+// inspiredBrisa is Brisa's turn with a Bardic Inspiration die, on a map wide enough to put the goblin past Guiding Bolt's
+// range (column 40, 195 ft) or next to her (column 2).
+func inspiredBrisa(t *testing.T, goblinCol int32) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a := newCasters(t)
+	a.useFlatMap(t, 48)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {goblinCol, 5}, "Pensantus": {10, 3}, "Brisa": {1, 5}},
+	})
+	a.passTo(t, e, "Brisa")
+	e = a.get(t, a.master)
+	a.giveCombatantDie(t, "Brisa", e)
+	return a, e
+}
+
+func typedCastD20(r *playv1.CastSpellRequest) { r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 4} }
+
+func TestIssue1257_APlayerAnswersTheDieOfTheMastersCastPastTheRange(t *testing.T) {
+	t.Parallel()
+	a, e := inspiredBrisa(t, 40)
+	key := newKey()
+	call := func() (*playv1.CastSpellResponse, error) {
+		return a.castKey(t, a.master, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"),
+			confirmingCast(typedCastD20, []playv1.MasterRule{ruleSpellRange, ruleReach}), key)
+	}
+	res, err := call()
+	if err != nil || res.GetCast() != nil || res.GetHeldRollOffer() == nil {
+		t.Fatalf("CastSpell(master) = %v, %v; want the die's question and no cast", res, err)
+	}
+	if _, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
+		t.Fatalf("the player's answer: error = %v", err)
+	}
+	wantKept(t, "the master", a.loggedRules(t, a.master, e), ruleSpellRange)
+	wantKept(t, "the caster's player", a.loggedRules(t, a.bia, e), ruleSpellRange)
+	events := a.events(t)
+	if _, err := call(); err != nil {
+		t.Fatalf("the master's retry of the answered cast: error = %v", err)
+	}
+	if got := a.events(t); got != events {
+		t.Errorf("%d events after the retry, want %d", got, events)
+	}
+}
+
+func TestIssue1257_ADieOfTheMastersAttackWithAConfirmationIsAnswered(t *testing.T) {
+	t.Parallel()
+	for name, byMaster := range map[string]bool{"by the player": false, "by the master": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := inspiredBrisa(t, 2)
+			res, err := a.attack(t, a.master, e, "Brisa", maceKey, "Goblin", confirmingAttack(d20(4), []playv1.MasterRule{ruleReach}))
+			if err != nil || res.GetHeldRollOffer() == nil {
+				t.Fatalf("RollAttack(master) = %v, %v; want the die's question", res, err)
+			}
+			u := a.bia
+			if byMaster {
+				u = a.master
+				a.h.afterThePlayersChance()
+			}
+			if _, err := a.answerHeldRoll(t, u, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
+				t.Fatalf("the answer: error = %v", err)
+			}
+			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
+				t.Error("the action is not spent after the answer")
+			}
+			wantKept(t, "the master", a.loggedRules(t, a.master, e))
+		})
+	}
+}

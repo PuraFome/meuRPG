@@ -99,7 +99,7 @@ func (s *Service) AnswerReaction(
 	}
 
 	var got answered
-	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(req.Msg), kind: eventReactionAnswered, altKind: eventReactionUsed, encounterID: in.encID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: in.key, hash: idem.Hash(req.Msg), kind: eventReactionAnswered, altKind: eventReactionUsed, encounterID: in.encID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
 		got = answered{}
 		return s.answerWindow(ctx, c, m, in, req.Msg, &got)
 	})

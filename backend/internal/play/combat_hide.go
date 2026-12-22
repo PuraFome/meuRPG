@@ -103,7 +103,7 @@ func (s *Service) hide(ctx context.Context, m authz.Membership, msg *playv1.Hide
 	var made actionEvent
 	var vitals *playv1.CharacterVitals // the resource a feature spent
 	var held *playv1.HeldRollOffer     // the d20 was kept for a question: nothing was spent or written
-	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(msg), kind: eventHideAttempted, encounterID: encID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(msg), kind: eventHideAttempted, encounterID: encID, sameHeld: retryOfHeld(msg)}, func(c *combatTx) (any, error) {
 		made, vitals, held = actionEvent{}, nil, nil
 		ev, spent, err := s.attemptHide(ctx, c, m, plan, &held)
 		if err != nil {
