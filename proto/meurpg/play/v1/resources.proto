@@ -408,9 +408,9 @@ message RestPreview {
   // The resources that come back, with the uses spent now. Only those with
   // something spent.
   repeated RestResourceBack resources = 3;
-  // A long rest of a character at 0 hit points gives nothing: "must have at least
-  // 1 hit point at the start of the rest" (SRD 5.1). The rest of the preview is
-  // empty then.
+  // A long rest of a character at 0 hit points gives nothing ("must have at least
+  // 1 hit point at the start of the rest", SRD 5.1), and no rest gives anything to
+  // one with three failed death saves there. The rest of the preview is empty then.
   bool no_benefit = 4;
   // A long rest: the hit points now and the maximum they go back to.
   int32 hit_points_current = 5;

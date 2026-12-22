@@ -313,10 +313,21 @@ func (s *Service) PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string,
 		return nil, err
 	}
 	out := make([]*playv1.RestPreview, 0, len(rows))
+	q := s.queries.WithTx(tx)
 	for _, r := range rows {
 		plan, err := planRest(k, r.view, r.m, nil)
 		if err != nil {
 			return nil, err
+		}
+		dead, err := failedThrice(ctx, q, r)
+		if err != nil {
+			return nil, err
+		}
+		if dead { // TakeRest gives it nothing (withoutTheDead)
+			plan.preview = &playv1.RestPreview{
+				CharacterId: r.view.GetCharacterId(), Name: r.view.GetName(), NoBenefit: true,
+				HitPointsCurrent: r.view.GetHitPointsCurrent(), HitPointsMax: r.view.GetHitPointsMax(),
+			}
 		}
 		out = append(out, plan.preview)
 	}

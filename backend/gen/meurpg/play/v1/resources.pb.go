@@ -519,9 +519,9 @@ type RestPreview struct {
 	// The resources that come back, with the uses spent now. Only those with
 	// something spent.
 	Resources []*RestResourceBack `protobuf:"bytes,3,rep,name=resources,proto3" json:"resources,omitempty"`
-	// A long rest of a character at 0 hit points gives nothing: "must have at least
-	// 1 hit point at the start of the rest" (SRD 5.1). The rest of the preview is
-	// empty then.
+	// A long rest of a character at 0 hit points gives nothing ("must have at least
+	// 1 hit point at the start of the rest", SRD 5.1), and no rest gives anything to
+	// one with three failed death saves there. The rest of the preview is empty then.
 	NoBenefit bool `protobuf:"varint,4,opt,name=no_benefit,json=noBenefit,proto3" json:"no_benefit,omitempty"`
 	// A long rest: the hit points now and the maximum they go back to.
 	HitPointsCurrent int32 `protobuf:"varint,5,opt,name=hit_points_current,json=hitPointsCurrent,proto3" json:"hit_points_current,omitempty"`

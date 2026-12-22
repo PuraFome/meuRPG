@@ -181,9 +181,9 @@ export type RestPreview = Message<"meurpg.play.v1.RestPreview"> & {
   resources: RestResourceBack[];
 
   /**
-   * A long rest of a character at 0 hit points gives nothing: "must have at least
-   * 1 hit point at the start of the rest" (SRD 5.1). The rest of the preview is
-   * empty then.
+   * A long rest of a character at 0 hit points gives nothing ("must have at least
+   * 1 hit point at the start of the rest", SRD 5.1), and no rest gives anything to
+   * one with three failed death saves there. The rest of the preview is empty then.
    *
    * @generated from field: bool no_benefit = 4;
    */

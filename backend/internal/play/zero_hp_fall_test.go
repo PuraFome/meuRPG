@@ -186,3 +186,27 @@ func TestZeroHPAnyItemToTheDeadBetweenFightsIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// The preview of a rest gives a character with three failures nothing, as the rest does.
+func TestZeroHPTheRestPreviewGivesThreeFailuresNothing(t *testing.T) {
+	t.Parallel()
+	for name, kind := range map[string]playv1.RestKind{"short": playv1.RestKind_REST_KIND_SHORT, "long": playv1.RestKind_REST_KIND_LONG} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := keptParty(t)
+			a.setResourceUsed(t, a.toren, "second_wind", 1)
+			e := a.castersFight(t, 1)
+			torenSaves(t, a, e, 1, 5)
+			a.endCombat(t, e)
+			res, err := a.master.resource.GetRestPreview(t.Context(), connect.NewRequest(&playv1.GetRestPreviewRequest{CampaignId: a.campaignID, Kind: kind}))
+			if err != nil {
+				t.Fatalf("GetRestPreview() error = %v", err)
+			}
+			for _, p := range res.Msg.GetCharacters() {
+				if p.GetCharacterId() == a.toren.GetId() && (!p.GetNoBenefit() || len(p.GetResources()) != 0) {
+					t.Errorf("Toren's preview = %v, want no benefit and no gain", p)
+				}
+			}
+		})
+	}
+}
