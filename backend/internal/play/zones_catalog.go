@@ -287,7 +287,8 @@ func defOfStored(raw []byte) (zoneDef, bool) {
 // burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
 func (d zoneDef) burns() bool { return d.kind == zoneDamage || d.kind == zoneWall }
 
-// onGround says the area lies on the ground, so a creature in the air passes over it untouched until it lands.
+// onGround says the area's difficult terrain lies on the ground: a creature in the air is spared that terrain and Spike
+// Growth's damage; its saves are as for any creature.
 func (d zoneDef) onGround() bool { return d.difficult && !d.fillsAir }
 
 // area is the zone's shape and size for the geometry of the map.

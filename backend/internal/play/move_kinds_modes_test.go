@@ -654,15 +654,22 @@ func TestAMoveStoppedUnseenBeforeItsFirstSquareKeepsTheWay(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c := modeCave(t, 30, 30)
+			c := spikeCave(t)
+			c.castSpikes(t, 6, 7) // over Toren's own square: a flight that ended on foot would enter it
+			for label, col := range map[string]int32{"Toren": 6, "Ogro": 7} {
+				c.execSQL(t, `UPDATE combatants SET grid_col = $2, grid_row = 7 WHERE id = $1`, c.id(t, label), col)
+			}
+			c.givenSpeeds(t, "Toren", 30, 30)
 			c.setAirborne(t, "Toren", tc.air)
-			c.mustMove(t, c.master, "Ogro", 7, 7)
 			c.hide(t, "Ogro")
 			c.mustMove(t, c.caio, "Toren", tc.col, 7, tc.edit)
 			wantAir(t, c, tc.air)
 			wantUsed(t, c, 0)
 			if got := c.rideRowOf(t, "Toren"); got.Col != 6 {
 				t.Errorf("Toren is on col %d, want 6", got.Col)
+			}
+			if got := c.spikeDamagesOf(t, "Toren"); len(got) != 0 {
+				t.Errorf("damages = %v, want no zone entered", got)
 			}
 		})
 	}

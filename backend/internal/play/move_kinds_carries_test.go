@@ -27,7 +27,7 @@ func TestOnlyAWalkAndALongJumpCarryTheGrappledCreature(t *testing.T) {
 	}
 }
 
-// The master's forced move of a grappler is never refused for the drag, with no square to leave the creature on. This one
+// The master's forced move of a grappler is never refused for the drag, with the square behind it taken. This one
 // needs the database (MEURPG_TEST_DATABASE_URL).
 func TestAForcedMoveIsNeverRefusedForTheDrag(t *testing.T) {
 	t.Parallel()
