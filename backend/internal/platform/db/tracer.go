@@ -11,12 +11,14 @@ import (
 
 // tracer records on the request's log fields what the request asks of the database: the statements sent and the time
 // spent waiting, a connection from the pool included. It reads no statement and no argument.
+//
+// It is no pgx.CopyFromTracer: pgx does not end the trace of a copy that fails at the description of its statement,
+// and nothing in the app copies.
 type tracer struct{}
 
 var (
 	_ pgx.QueryTracer       = tracer{}
 	_ pgx.BatchTracer       = tracer{}
-	_ pgx.CopyFromTracer    = tracer{}
 	_ pgxpool.AcquireTracer = tracer{}
 )
 
@@ -55,16 +57,6 @@ func (tracer) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryDat
 
 // TraceBatchEnd implements pgx.BatchTracer.
 func (tracer) TraceBatchEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceBatchEndData) { endWait(ctx) }
-
-// TraceCopyFromStart implements pgx.CopyFromTracer.
-func (tracer) TraceCopyFromStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceCopyFromStartData) context.Context {
-	return startWait(ctx, 1)
-}
-
-// TraceCopyFromEnd implements pgx.CopyFromTracer.
-func (tracer) TraceCopyFromEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceCopyFromEndData) {
-	endWait(ctx)
-}
 
 // TraceAcquireStart implements pgxpool.AcquireTracer.
 func (tracer) TraceAcquireStart(ctx context.Context, _ *pgxpool.Pool, _ pgxpool.TraceAcquireStartData) context.Context {

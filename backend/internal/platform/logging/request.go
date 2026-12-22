@@ -47,7 +47,7 @@ func MarkUnary(ctx context.Context) { update(ctx, func(o *outcome) { o.unary = t
 // MarkStream says the request is a live stream: its line has no database numbers.
 func MarkStream(ctx context.Context) { update(ctx, func(o *outcome) { o.stream = true }) }
 
-// SetOutcome records the code the call ended with and the reason it was refused for, or "". Both are words of closed
+// SetOutcome records the code a refused or failed call ended with and the reason it was refused for, or "". Both are words of closed
 // lists, never text a person or a client wrote.
 func SetOutcome(ctx context.Context, code, reason string) {
 	update(ctx, func(o *outcome) { o.code, o.reason = code, reason })
@@ -57,7 +57,8 @@ func SetOutcome(ctx context.Context, code, reason string) {
 func AddTxRetry(ctx context.Context) { update(ctx, func(o *outcome) { o.retries++ }) }
 
 // StartDBWait records that the request waits on the database and that it sent queries statements, and returns the
-// function that ends the wait. It returns nil when the wait counts nowhere. Waits that overlap are timed once.
+// function that ends the wait; only its first call counts. It returns nil when the wait counts nowhere. Waits that
+// overlap are timed once.
 func StartDBWait(ctx context.Context, queries int) (end func()) {
 	f := update(ctx, func(o *outcome) {
 		o.queries += queries
@@ -69,12 +70,14 @@ func StartDBWait(ctx context.Context, queries int) (end func()) {
 	if f == nil {
 		return nil
 	}
+	ended := false // guarded by f.mu
 	return func() {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		if f.closed {
+		if f.closed || ended {
 			return
 		}
+		ended = true
 		if f.open--; f.open == 0 {
 			f.waited += time.Since(f.since)
 		}
@@ -82,8 +85,8 @@ func StartDBWait(ctx context.Context, queries int) (end func()) {
 }
 
 // CloseRequest returns the outcome of the request as the attributes of its line, and ends the counting: what a
-// goroutine that outlives the request records afterwards is dropped. `db_ms`, `db_queries` and `tx_retries` are there
-// for a unary RPC and for a route that sent a statement, never for a stream.
+// goroutine that outlives the request records afterwards is dropped. `db_ms` and `db_queries` are there for a unary
+// RPC and for a route that sent a statement, and `tx_retries` with them when it is not zero. A stream has none.
 func CloseRequest(ctx context.Context) []slog.Attr {
 	f := fieldsFrom(ctx)
 	if f == nil {
@@ -106,8 +109,10 @@ func CloseRequest(ctx context.Context) []slog.Attr {
 	if !f.stream && (f.unary || f.queries > 0) {
 		attrs = append(attrs,
 			slog.Float64("db_ms", float64(f.waited.Microseconds())/1000),
-			slog.Int("db_queries", f.queries),
-			slog.Int("tx_retries", f.retries))
+			slog.Int("db_queries", f.queries))
+		if f.retries > 0 {
+			attrs = append(attrs, slog.Int("tx_retries", f.retries))
+		}
 	}
 	return attrs
 }

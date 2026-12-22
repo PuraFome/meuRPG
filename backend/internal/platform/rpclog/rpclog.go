@@ -7,7 +7,7 @@
 // interceptor or handler made it, and the user and campaign that the inner
 // interceptors recorded on the request's log fields (platform/logging).
 //
-// Each call also records its code and reason for the `http request` line.
+// A call that was refused or failed also records its code and reason for the `http request` line.
 //
 // It logs ids and codes, never messages: no request or response body, no
 // header. See docs/architecture/logs.md#logs.
@@ -191,7 +191,6 @@ func closeReasonOf(ctx context.Context, err error, sendFailed bool) string {
 // path), so it stays in the log and the client gets a fixed `internal`.
 func (i *interceptor) finish(ctx context.Context, procedure string, stream bool, start time.Time, err error) error {
 	if err == nil {
-		logging.SetOutcome(ctx, "ok", "")
 		i.logger.LogAttrs(ctx, slog.LevelDebug, "rpc",
 			slog.String("procedure", procedure), slog.String("code", "ok"), durationAttr(start), slog.Bool("stream", stream))
 		return nil
