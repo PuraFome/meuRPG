@@ -150,6 +150,16 @@ export function warlockBuild(level: number): CharacterBuild {
 }
 
 export const warlockSheet = {
+  3: {
+    cantripKeys: ['spell:eldritch-blast', 'spell:mage-hand'],
+    knownSpellKeys: ['spell:charm-person', 'spell:hellish-rebuke', 'spell:invisibility', 'spell:misty-step'],
+    featureChoiceKeys: ['feature:pact-of-the-tome', invocation('agonizing-blast'), invocation('armor-of-shadows')],
+  },
+  2: {
+    cantripKeys: ['spell:eldritch-blast', 'spell:mage-hand'],
+    knownSpellKeys: ['spell:charm-person', 'spell:hellish-rebuke', 'spell:expeditious-retreat'],
+    featureChoiceKeys: [invocation('agonizing-blast'), invocation('armor-of-shadows')],
+  },
   5: {
     cantripKeys: ['spell:eldritch-blast', 'spell:mage-hand', 'spell:prestidigitation'],
     knownSpellKeys: ['spell:charm-person', 'spell:hellish-rebuke', 'spell:invisibility', 'spell:misty-step', 'spell:hold-person', 'spell:counterspell'],

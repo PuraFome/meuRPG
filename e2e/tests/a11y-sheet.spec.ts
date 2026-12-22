@@ -317,6 +317,54 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 768], [
   });
 }
 
+// The class's groups at a level with an Ability Score Improvement, beside the table rule's (lu-04, card 8): the one panel
+// sits in "Habilidades". A warlock from 3 to 4.
+async function scanClassSwapAbilityStep(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const height = width < 768 ? 844 : 800;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: { width, height } });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: { width, height } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade trocas no aumento ${Date.now()}`, {
+      build: warlockBuild(3),
+      sheet: warlockSheet[3],
+    });
+    campaignId = table.campaignId;
+    await allowRulePickSwapRPC(m, campaignId);
+    await p.goto(`/campaigns/${campaignId}/characters/${table.characterId}/level-up`);
+    await passClassStep(p);
+    await expect(p.getByText(/Passo 2 de \d+ · Habilidades/)).toBeVisible();
+    await p.locator('label.row').filter({ hasText: 'Carisma' }).click();
+    await expect(p.getByText('Escolha uma habilidade para ver o que muda.')).toBeHidden();
+    const panel = p.getByRole('region', { name: 'Trocar escolhas' });
+    await expect(panel.getByRole('radio', { name: 'Truque' })).toBeVisible();
+    await expect(panel.getByRole('radio', { name: 'Magia conhecida' })).toBeVisible();
+    await expectScreenPasses(p, `Habilidades, os conjuntos da classe ao lado dos da mesa ${where}`);
+    await panel.locator('label.opt').filter({ hasText: 'Magia conhecida' }).click();
+    await panel.getByRole('radiogroup', { name: 'Abrir mão de' }).getByText('Enfeitiçar Pessoa').click();
+    await expect(p.locator('#foot-reason')).toContainText('Falta escolher o que trocar em Magia conhecida.');
+    await expectScreenPasses(p, `Habilidades, a troca de um conjunto da classe pela metade ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o passo Habilidades com os conjuntos da classe e os da mesa passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@MR-040'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanClassSwapAbilityStep(browser, scheme, width);
+  });
+}
+
 // "Trocar escolhas" with a table feature's group (#715): at a level with no ability step the one panel sits in "Escolhas"
 // (closed, a group open, half chosen, whole, then the summary); at an Ability Score Improvement level it holds the table rule's
 // group and the feature's together. Doran, Guerreiro 4 of the table's "Mestre das Posturas", goes to 5 and then to 6.
@@ -1410,6 +1458,14 @@ async function scanClassSwapScreens(browser: Browser, colorScheme: 'light' | 'da
     await p.getByRole('button', { name: 'Próximo' }).click();
     await expect(p.getByRole('region', { name: 'O que muda', exact: true })).toContainText('Padrão Hipnótico');
     await expectScreenPasses(p, `Resumo com as duas trocas da classe ${where}`);
+
+    // Back at the panel with another spell swapped in: the one picked as new is off, with why.
+    await p.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await p.getByRole('button', { name: 'Voltar', exact: true }).click();
+    await expect(panel).toBeVisible();
+    await panel.getByRole('searchbox', { name: 'Buscar magia' }).fill('Voo');
+    await expect(to).toContainText('Já escolhida como magia nova');
+    await expectScreenPasses(p, `Troca de magia, a magia já escolhida como nova ${where}`);
   } finally {
     await endOpenSessionRPC(m, campaignId);
     await master.close();
