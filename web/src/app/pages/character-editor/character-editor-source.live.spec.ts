@@ -4,6 +4,7 @@ import {
   CuttingWordsAsk,
   DamageType,
   FullSheet,
+  FullSheetSchema,
   HitPointsMethod,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { CharacterEditorSourceLive } from './character-editor-source.live';
@@ -252,6 +253,19 @@ describe('FullSheet round-trips load → save unchanged (integrator fix, phase 2
     expect(mergeFullSheetInit(loaded, form).magicItems?.map((m) => [m.key, m.attuned])).toEqual([
       ['item:ring-of-protection', true],
     ]);
+  });
+
+  it("keeps the item's part of the ability scores when another field changes", () => {
+    expect(FullSheetSchema.fields.map((f) => f.localName)).toContain('itemAbilityBonuses');
+    const part = { strength: 4 };
+    // The cast goes away once the message has the field.
+    const loaded = create(FullSheetSchema, {
+      ...fullyPopulatedFullSheet(),
+      itemAbilityBonuses: part,
+    } as object);
+    const form = { ...toFormFullSheet('Pensantus', loaded), experiencePoints: 1234 };
+    const saved = create(FullSheetSchema, mergeFullSheetInit(loaded, form));
+    expect(saved).toMatchObject({ experiencePoints: 1234, itemAbilityBonuses: part });
   });
 
   it('a fully populated FullSheet survives toFormFullSheet → mergeFullSheetInit, coins and feature_choice_keys included', () => {
