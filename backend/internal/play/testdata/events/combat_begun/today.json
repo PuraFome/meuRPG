@@ -239,6 +239,7 @@
           "used_dft": 1,
           "last_dft": 1,
           "cover": "x",
+          "airborne": true,
           "rider_id": "x",
           "rider_cover": "x"
         },
@@ -622,6 +623,7 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
@@ -640,6 +642,7 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
@@ -739,6 +742,9 @@
   "shape_before": {
     "beast": "x",
     "hp": 1
+  },
+  "air_before": {
+    "x": true
   },
   "stay": true,
   "stay_left": 1,
@@ -1060,6 +1066,7 @@
         "used_dft": 1,
         "last_dft": 1,
         "cover": "x",
+        "airborne": true,
         "rider_id": "x",
         "rider_cover": "x"
       },
@@ -1144,6 +1151,7 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
@@ -1155,6 +1163,7 @@
       "used_dft": 1,
       "last_dft": 1,
       "cover": "x",
+      "airborne": true,
       "rider_id": "x",
       "rider_cover": "x"
     },

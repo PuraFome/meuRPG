@@ -12,6 +12,9 @@ import (
 // Body is what a combatant's movement is worked out from. Speeds are in feet, distances in tenths of a foot.
 type Body struct {
 	WalkFt, FlyFt, SwimFt, ClimbFt int32
+	// Airborne says the creature is in the air, as the combat keeps it, and Hovers that its fly speed hovers (SRD 5.1,
+	// stat block).
+	Airborne, Hovers bool
 	// Prone is the Prone condition; Stopped a condition or effect that takes the speed away.
 	Prone, Stopped, Dashed bool
 	// SpeedAddFt and SpeedPct are what the effects add to each speed and leave of it (a percent; 0 changes nothing).
@@ -28,19 +31,28 @@ type Body struct {
 // what was spent this turn plus the cost up to it is within the speed of the surface it enters; switching from one speed to
 // another takes what was spent from the new one, and with nothing left the move ends.
 //
-// The floor's speed is the walking speed, or the flying one for a flier, and with neither the best of swimming and
+// The floor's speed is the flying one in the air and the walking one on the ground, and with neither the best of swimming and
 // climbing. The water's is the swim speed and the climbable surface's the climb speed, when the combatant has them; without
-// one the surface is held to the floor's speed and keeps its extra cost. A flier flies on every surface (fly is a mode of the
-// whole turn, see docs/architecture/play/movement.md). Dash, the effects and the conditions that take the speed away apply to each
+// one the surface is held to the floor's speed and keeps its extra cost. In the air a creature flies over every surface (see
+// docs/architecture/play/movement.md). Dash, the effects and the conditions that take the speed away apply to each
 // speed alike.
 
-// Flies says whether the creature moves on its fly speed: it has one and it is the better of its speeds, the one the floor's
-// speed is. A creature that walks faster than it flies (walk 60, fly 10) walks.
-func (b Body) Flies() bool { return b.FlyFt > 0 && b.FlyFt >= b.WalkFt }
+// Two questions, two methods. "Is it in the air now" is InTheAir, the fact the combat keeps: crawling, the terrain, the
+// zones, the pushes and the running start read it. "Does it fly at its best" is FliesBest, which only the speeds answer: for
+// a combat without a map and for the value a creature joins with.
 
-// Crawls says the creature moves by crawling: Prone, on foot. A creature that flies and is better in the air than on the ground
-// (the speed it moves on) is not crawling.
-func (b Body) Crawls() bool { return b.Prone && !b.Flies() }
+// InTheAir says the creature is in the air.
+func (b Body) InTheAir() bool { return b.Airborne }
+
+// FliesBest says the creature has a fly speed and it is the better of its speeds: one that walks faster than it flies (walk 60,
+// fly 10) does not.
+func (b Body) FliesBest() bool { return b.FlyFt > 0 && b.FlyFt >= b.WalkFt }
+
+// MayChoose says the creature may walk or fly: it has both speeds and does not hover.
+func (b Body) MayChoose() bool { return b.WalkFt > 0 && b.FlyFt > 0 && !b.Hovers }
+
+// Crawls says the creature moves by crawling: Prone and on the ground.
+func (b Body) Crawls() bool { return b.Prone && !b.InTheAir() }
 
 // MustStandUpFirst says a player may not jump until the creature stands up: it is Prone, in the air or not (SRD 5.1, "Being
 // Prone": its only movement option is to crawl). The master is never refused.
@@ -54,14 +66,25 @@ func (b Body) CrawlFactor() int {
 	return 1
 }
 
-// Mover says how the creature moves on the grid: one that moves on its fly speed is a flier (difficult terrain, water and
+// Mover says how the creature moves on the grid: one in the air is a flier (difficult terrain, water and
 // climbing cost it nothing); one with a swimming or a climbing speed swims or climbs for free (SRD 5.1: otherwise each foot costs
 // 1 extra); a prone one on foot crawls (1 extra foot per foot).
 func (b Body) Mover() grid.Mover {
-	return grid.Mover{Flier: b.Flies(), Swims: b.SwimFt > 0, Climbs: b.ClimbFt > 0, Crawls: b.Crawls(), Size: b.Size}
+	return grid.Mover{Flier: b.InTheAir(), Swims: b.SwimFt > 0, Climbs: b.ClimbFt > 0, Crawls: b.Crawls(), Size: b.Size}
 }
 
-// BestFt is the floor's speed, in feet: the better of walking and flying, and for a creature with neither (a shark, a spider on
+// floorFt is the floor's speed, in feet: the one of the way the creature moves now, else the other, else BestFt.
+func (b Body) floorFt() int32 {
+	switch {
+	case b.InTheAir() && b.FlyFt > 0:
+		return b.FlyFt
+	case b.WalkFt > 0:
+		return b.WalkFt
+	}
+	return b.BestFt()
+}
+
+// BestFt is the best speed on the floor, in feet: the better of walking and flying, and for a creature with neither (a shark, a spider on
 // its web) the better of swimming and climbing. A swim or climb speed is the speed of its own surface (Speeds, SRD 5.1 "Using
 // Different Speeds") and lifts the extra cost of the water and the climb (SRD 5.1, "Climbing, Swimming, and Crawling").
 func (b Body) BestFt() int32 {
@@ -88,9 +111,9 @@ func (b Body) speedAtDFt(ft int32) int {
 
 // Speeds is the speed on each surface and what was spent this turn.
 func (b Body) Speeds() grid.Speeds {
-	floor := b.speedAtDFt(b.BestFt())
+	floor := b.speedAtDFt(b.floorFt())
 	sp := grid.Speeds{UsedDFt: int(b.UsedDFt), FloorDFt: floor, WaterDFt: floor, ClimbDFt: floor}
-	if !b.Flies() {
+	if !b.InTheAir() {
 		if b.SwimFt > 0 {
 			sp.WaterDFt = b.speedAtDFt(b.SwimFt)
 		}

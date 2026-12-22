@@ -63,6 +63,8 @@ type Character struct {
 	Size string
 	// SpeedFlyFt is the fly speed in feet, 0 for none.
 	SpeedFlyFt int
+	// Hovers says the fly speed hovers (the stat block's); false for a character's own sheet.
+	Hovers bool
 	// SpeedSwimFt, SpeedClimbFt and SpeedBurrowFt are the other speeds in feet, 0 for none.
 	SpeedSwimFt, SpeedClimbFt, SpeedBurrowFt int
 	// JumpLongDFt and JumpHighDFt are the long and high jump with a running start,
@@ -1006,6 +1008,8 @@ type Creature struct {
 	// start, in tenths of a foot (rules/combat.JumpLimits of its Strength). What a
 	// combatant copies when it joins, as a character's.
 	SpeedFlyFt int
+	// Hovers says its stat block's fly speed hovers.
+	Hovers bool
 	// SpeedSwimFt, SpeedClimbFt and SpeedBurrowFt are its other speeds, 0 for none.
 	SpeedSwimFt, SpeedClimbFt, SpeedBurrowFt int
 	Size                                     string

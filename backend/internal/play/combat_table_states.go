@@ -141,7 +141,7 @@ func (s *Service) putStates(ctx context.Context, c *combatTx, who playdb.Combata
 		return nil, err
 	}
 	if len(chars) == 1 {
-		if err := applyBody(ctx, c, who, chars[0]); err != nil {
+		if err := applyBody(ctx, c, who, chars[0], false); err != nil {
 			return nil, err
 		}
 	}
@@ -330,7 +330,7 @@ func (s *Service) followEndedStates(ctx context.Context, c *combatTx, characterI
 		return err
 	}
 	if len(chars) == 1 {
-		if err := applyBody(ctx, c, cs[i], chars[0]); err != nil {
+		if err := applyBody(ctx, c, cs[i], chars[0], false); err != nil {
 			return err
 		}
 	}

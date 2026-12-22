@@ -192,12 +192,12 @@ INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at, xp_value,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft, jump_long_bonus_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16, $17, $18,
     $19, $20, $21, $22, $23, $24,
-    $25, $26, $27
+    $25, $26, $27, $28, $21 > 0 AND $21 >= $13
 )
 RETURNING *;
 
@@ -362,23 +362,38 @@ WHERE id = $1;
 -- name: SetCombatantBody :exec
 -- A character's numbers as a combatant change with its Wild Shape form (MR-037):
 -- the beast's speed, fly speed, size and jumps while it lasts, the character's own
--- again when it ends.
-UPDATE combatants
-SET speed_ft = $2, speed_fly_ft = $3, size = $4, jump_long_dft = $5, jump_high_dft = $6, jump_long_bonus_dft = $7,
-    speed_swim_ft = $8, speed_climb_ft = $9, speed_burrow_ft = $10
-WHERE id = $1;
-
--- name: SetCombatantBodyOfCharacter :exec
--- SetCombatantBody for a player's character, found by the character, in the session's
--- combat that is not ended: the form ended where only the vitals were at hand (the
--- druid fell to 0 hit points).
+-- again when it ends. airborne follows the new speeds when the form changes, or when
+-- what the speeds say changes (a state that gives or takes the flight); else it stays.
 UPDATE combatants
 SET speed_ft = sqlc.arg(speed_ft), speed_fly_ft = sqlc.arg(speed_fly_ft), size = sqlc.arg(size),
     jump_long_dft = sqlc.arg(jump_long_dft), jump_high_dft = sqlc.arg(jump_high_dft),
     jump_long_bonus_dft = sqlc.arg(jump_long_bonus_dft),
-    speed_swim_ft = sqlc.arg(speed_swim_ft), speed_climb_ft = sqlc.arg(speed_climb_ft), speed_burrow_ft = sqlc.arg(speed_burrow_ft)
+    speed_swim_ft = sqlc.arg(speed_swim_ft), speed_climb_ft = sqlc.arg(speed_climb_ft), speed_burrow_ft = sqlc.arg(speed_burrow_ft),
+    hovers = sqlc.arg(hovers),
+    airborne = CASE
+        WHEN sqlc.arg(form_changed)::BOOL OR (speed_fly_ft > 0 AND speed_fly_ft >= speed_ft) <> (sqlc.arg(speed_fly_ft)::INT4 > 0 AND sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4)
+        THEN sqlc.arg(speed_fly_ft)::INT4 > 0 AND sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4
+        ELSE airborne END
+WHERE id = sqlc.arg(id);
+
+-- name: SetCombatantBodyOfCharacter :exec
+-- SetCombatantBody for a player's character, found by the character, in the session's
+-- combat that is not ended: the form ended where only the vitals were at hand (the
+-- druid fell to 0 hit points). airborne follows the speeds it goes back to.
+UPDATE combatants
+SET speed_ft = sqlc.arg(speed_ft), speed_fly_ft = sqlc.arg(speed_fly_ft), size = sqlc.arg(size),
+    jump_long_dft = sqlc.arg(jump_long_dft), jump_high_dft = sqlc.arg(jump_high_dft),
+    jump_long_bonus_dft = sqlc.arg(jump_long_bonus_dft),
+    speed_swim_ft = sqlc.arg(speed_swim_ft), speed_climb_ft = sqlc.arg(speed_climb_ft), speed_burrow_ft = sqlc.arg(speed_burrow_ft),
+    hovers = sqlc.arg(hovers), airborne = sqlc.arg(speed_fly_ft)::INT4 > 0 AND sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4
 WHERE character_id = sqlc.arg(character_id) AND kind = 'player'
   AND encounter_id IN (SELECT e.id FROM encounters AS e WHERE e.game_session_id = sqlc.arg(game_session_id) AND e.status <> 'ended');
+
+-- name: SetCombatantAirborne :exec
+-- The undo of a move or of a change of form puts the combatant back in the air, or on the ground.
+UPDATE combatants
+SET airborne = $2
+WHERE id = $1;
 
 -- name: SetCombatantHitPoints :exec
 -- An NPC's hit points, temporary hit points and defeated flag (damage, healing,
@@ -897,13 +912,13 @@ INSERT INTO combatants (
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at,
     creature_id, monster_key, summon_attack, summon_group_id,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne
 ) VALUES (
     $1, $2, $3, $4, 'creature', false, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, 0, $14,
     $15, $16, $17, $18,
     'party', $19, $20, $21, $22,
-    $23, $24, $25, $26
+    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11
 )
 RETURNING *;
 

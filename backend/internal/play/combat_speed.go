@@ -17,6 +17,7 @@ import (
 // effects' (what combatCharacter copied when it entered), the creature's, or the Wild Shape form's.
 func bodyOf(c playdb.Combatant) moving.Body {
 	return moving.Body{
+		Airborne: c.Airborne, Hovers: c.Hovers,
 		WalkFt: c.SpeedFt, FlyFt: c.SpeedFlyFt, SwimFt: c.SpeedSwimFt, ClimbFt: c.SpeedClimbFt,
 		Prone: isProne(c), Stopped: c.EffectNoMove || slices.ContainsFunc(c.Conditions, func(k string) bool { return slices.Contains(noSpeed, k) }),
 		Dashed: c.Dashed, SpeedAddFt: c.EffectSpeedAddFt, SpeedPct: c.EffectSpeedPct,

@@ -216,6 +216,8 @@ type moveState struct {
 	UsedDFt int32  `json:"used_dft,omitempty"`
 	LastDFt int32  `json:"last_dft,omitempty"`
 	Cover   string `json:"cover,omitempty"`
+	// Airborne says the mover was in the air; nil in a move written before the combat kept it.
+	Airborne *bool `json:"airborne,omitempty"`
 	// RiderID and RiderCover are the rider of a mount and the master's cover mark it had: the move clears the mark of a rider that
 	// changes square, and the undo gives it back (carryRiderBack).
 	RiderID    string `json:"rider_id,omitempty"`
@@ -223,7 +225,7 @@ type moveState struct {
 }
 
 func moveStateOf(c playdb.Combatant) *moveState {
-	st := &moveState{UsedDFt: c.MovementUsedDft, LastDFt: c.LastMoveDft, Cover: c.CoverMark}
+	st := &moveState{UsedDFt: c.MovementUsedDft, LastDFt: c.LastMoveDft, Cover: c.CoverMark, Airborne: &c.Airborne}
 	if placed(c) {
 		st.Placed, st.Col, st.Row = true, *c.GridCol, *c.GridRow
 	}
@@ -1059,7 +1061,7 @@ func (s *Service) GetMoveOptions(
 	if isTheatre(d.enc) {
 		// Without a map there is nowhere to go: a valid, empty answer, with what
 		// SpendMovement can still spend.
-		return connect.NewResponse(&playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(movementLeftAtDFt(who, grid.SurfaceFloor), 0, math.MaxInt32), Flier: bodyOf(who).Flies()}), nil
+		return connect.NewResponse(&playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(movementLeftAtDFt(who, grid.SurfaceFloor), 0, math.MaxInt32), Flier: bodyOf(who).FliesBest()}), nil
 	}
 	jump := req.Msg.GetJump()
 	out, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: who, readied: readied}, jump)

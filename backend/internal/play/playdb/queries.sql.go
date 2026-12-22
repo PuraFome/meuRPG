@@ -4442,12 +4442,12 @@ INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at, xp_value,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft, jump_long_bonus_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, hovers, airborne
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15, $16, $17, $18,
     $19, $20, $21, $22, $23, $24,
-    $25, $26, $27
+    $25, $26, $27, $28, $21 > 0 AND $21 >= $13
 )
 RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers
 `
@@ -4480,6 +4480,7 @@ type InsertCombatantParams struct {
 	SpeedSwimFt      int32
 	SpeedClimbFt     int32
 	SpeedBurrowFt    int32
+	Hovers           bool
 }
 
 func (q *Queries) InsertCombatant(ctx context.Context, arg InsertCombatantParams) (Combatant, error) {
@@ -4511,6 +4512,7 @@ func (q *Queries) InsertCombatant(ctx context.Context, arg InsertCombatantParams
 		arg.SpeedSwimFt,
 		arg.SpeedClimbFt,
 		arg.SpeedBurrowFt,
+		arg.Hovers,
 	)
 	var i Combatant
 	err := row.Scan(
@@ -4693,13 +4695,13 @@ INSERT INTO combatants (
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at,
     creature_id, monster_key, summon_attack, summon_group_id,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne
 ) VALUES (
     $1, $2, $3, $4, 'creature', false, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, 0, $14,
     $15, $16, $17, $18,
     'party', $19, $20, $21, $22,
-    $23, $24, $25, $26
+    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11
 )
 RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers
 `
@@ -4731,6 +4733,7 @@ type InsertCreatureCombatantParams struct {
 	SpeedClimbFt    int32
 	SpeedBurrowFt   int32
 	MountKind       string
+	Hovers          bool
 }
 
 // The character's creatures in a combat (MR-037). A creature is a
@@ -4766,6 +4769,7 @@ func (q *Queries) InsertCreatureCombatant(ctx context.Context, arg InsertCreatur
 		arg.SpeedClimbFt,
 		arg.SpeedBurrowFt,
 		arg.MountKind,
+		arg.Hovers,
 	)
 	var i Combatant
 	err := row.Scan(
@@ -10229,6 +10233,23 @@ func (q *Queries) SetCombatantActionSurged(ctx context.Context, arg SetCombatant
 	return err
 }
 
+const setCombatantAirborne = `-- name: SetCombatantAirborne :exec
+UPDATE combatants
+SET airborne = $2
+WHERE id = $1
+`
+
+type SetCombatantAirborneParams struct {
+	ID       string
+	Airborne bool
+}
+
+// The undo of a move or of a change of form puts the combatant back in the air, or on the ground.
+func (q *Queries) SetCombatantAirborne(ctx context.Context, arg SetCombatantAirborneParams) error {
+	_, err := q.db.Exec(ctx, setCombatantAirborne, arg.ID, arg.Airborne)
+	return err
+}
+
 const setCombatantAttackState = `-- name: SetCombatantAttackState :exec
 UPDATE combatants
 SET action_attack_key = $2, bonus_attacks_left = $3
@@ -10267,13 +10288,19 @@ func (q *Queries) SetCombatantAttacksMade(ctx context.Context, arg SetCombatantA
 
 const setCombatantBody = `-- name: SetCombatantBody :exec
 UPDATE combatants
-SET speed_ft = $2, speed_fly_ft = $3, size = $4, jump_long_dft = $5, jump_high_dft = $6, jump_long_bonus_dft = $7,
-    speed_swim_ft = $8, speed_climb_ft = $9, speed_burrow_ft = $10
-WHERE id = $1
+SET speed_ft = $1, speed_fly_ft = $2, size = $3,
+    jump_long_dft = $4, jump_high_dft = $5,
+    jump_long_bonus_dft = $6,
+    speed_swim_ft = $7, speed_climb_ft = $8, speed_burrow_ft = $9,
+    hovers = $10,
+    airborne = CASE
+        WHEN $11::BOOL OR (speed_fly_ft > 0 AND speed_fly_ft >= speed_ft) <> ($2::INT4 > 0 AND $2::INT4 >= $1::INT4)
+        THEN $2::INT4 > 0 AND $2::INT4 >= $1::INT4
+        ELSE airborne END
+WHERE id = $12
 `
 
 type SetCombatantBodyParams struct {
-	ID               string
 	SpeedFt          int32
 	SpeedFlyFt       int32
 	Size             string
@@ -10283,14 +10310,17 @@ type SetCombatantBodyParams struct {
 	SpeedSwimFt      int32
 	SpeedClimbFt     int32
 	SpeedBurrowFt    int32
+	Hovers           bool
+	FormChanged      bool
+	ID               string
 }
 
 // A character's numbers as a combatant change with its Wild Shape form (MR-037):
 // the beast's speed, fly speed, size and jumps while it lasts, the character's own
-// again when it ends.
+// again when it ends. airborne follows the new speeds when the form changes, or when
+// what the speeds say changes (a state that gives or takes the flight); else it stays.
 func (q *Queries) SetCombatantBody(ctx context.Context, arg SetCombatantBodyParams) error {
 	_, err := q.db.Exec(ctx, setCombatantBody,
-		arg.ID,
 		arg.SpeedFt,
 		arg.SpeedFlyFt,
 		arg.Size,
@@ -10300,6 +10330,9 @@ func (q *Queries) SetCombatantBody(ctx context.Context, arg SetCombatantBodyPara
 		arg.SpeedSwimFt,
 		arg.SpeedClimbFt,
 		arg.SpeedBurrowFt,
+		arg.Hovers,
+		arg.FormChanged,
+		arg.ID,
 	)
 	return err
 }
@@ -10309,9 +10342,10 @@ UPDATE combatants
 SET speed_ft = $1, speed_fly_ft = $2, size = $3,
     jump_long_dft = $4, jump_high_dft = $5,
     jump_long_bonus_dft = $6,
-    speed_swim_ft = $7, speed_climb_ft = $8, speed_burrow_ft = $9
-WHERE character_id = $10 AND kind = 'player'
-  AND encounter_id IN (SELECT e.id FROM encounters AS e WHERE e.game_session_id = $11 AND e.status <> 'ended')
+    speed_swim_ft = $7, speed_climb_ft = $8, speed_burrow_ft = $9,
+    hovers = $10, airborne = $2::INT4 > 0 AND $2::INT4 >= $1::INT4
+WHERE character_id = $11 AND kind = 'player'
+  AND encounter_id IN (SELECT e.id FROM encounters AS e WHERE e.game_session_id = $12 AND e.status <> 'ended')
 `
 
 type SetCombatantBodyOfCharacterParams struct {
@@ -10324,13 +10358,14 @@ type SetCombatantBodyOfCharacterParams struct {
 	SpeedSwimFt      int32
 	SpeedClimbFt     int32
 	SpeedBurrowFt    int32
+	Hovers           bool
 	CharacterID      string
 	GameSessionID    string
 }
 
 // SetCombatantBody for a player's character, found by the character, in the session's
 // combat that is not ended: the form ended where only the vitals were at hand (the
-// druid fell to 0 hit points).
+// druid fell to 0 hit points). airborne follows the speeds it goes back to.
 func (q *Queries) SetCombatantBodyOfCharacter(ctx context.Context, arg SetCombatantBodyOfCharacterParams) error {
 	_, err := q.db.Exec(ctx, setCombatantBodyOfCharacter,
 		arg.SpeedFt,
@@ -10342,6 +10377,7 @@ func (q *Queries) SetCombatantBodyOfCharacter(ctx context.Context, arg SetCombat
 		arg.SpeedSwimFt,
 		arg.SpeedClimbFt,
 		arg.SpeedBurrowFt,
+		arg.Hovers,
 		arg.CharacterID,
 		arg.GameSessionID,
 	)

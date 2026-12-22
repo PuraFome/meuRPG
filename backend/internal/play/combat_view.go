@@ -704,7 +704,7 @@ func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surfa
 	out.Disengaged = c.Disengaged
 	out.StandUpCostDft = clamp32(standUpCostDFt(c, standing), 0, math.MaxInt32)
 	out.MountMoveUsed = c.MountMoveUsed
-	out.Crawling = bodyOf(c).Crawls()
+	out.Airborne, out.Crawling = c.Airborne, bodyOf(c).Crawls()
 }
 
 // markKeyOf is the cover the master marked, as an event keeps it ("" for none).

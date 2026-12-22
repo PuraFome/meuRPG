@@ -203,7 +203,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
 - **Turn and economy.** The creature has its own turn and economy, computed from `MonsterDerived`: attacks (each action with an attack bonus, the first damage part), Dash and the standard actions, without "Cast a spell".
   The familiar does not attack (no attacks nor the Attack action, even for the master: `CREATURE_CANNOT_ATTACK`); the Pact of the Chain's has its attacks disabled as an action (`REACTION_ONLY`) and only attacks with `as_reaction`; those of Animate Dead and Conjure Animals attack like any creature.
   On entering combat the creature copies, like the character, the side (`party`), the size, the flying, swimming, climbing and burrowing speeds (`size`, `speed_fly_ft`, `speed_swim_ft`, `speed_climb_ft`, `speed_burrow_ft`) and the jump (`combat.JumpLimits` from its Strength).
-  Movement uses the better of walking and flying; whoever moves on the fly speed ignores difficult terrain; swimming and climbing are never the speed on the map.
+  A creature that flies at least as fast as it walks joins in the air (`airborne`), moves on its fly speed and ignores difficult terrain; `hovers` is copied from the stat block; swimming and climbing are never the speed on the map.
   The owning player moves it on its turn and the master always; another player gets `permission_denied`.
   A dismissed combatant occupies no square and gives no cover.
 - **HP and defeat.** HP lives on the combatant, like an NPC's: damage lands at once, without waiting for the master (RN-02 is about character HP), and at 0 HP the creature is defeated (no death saves) and dismissed from the owner's list.

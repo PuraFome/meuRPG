@@ -104,6 +104,7 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 		Size: sizeKey(body.Size), JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
 		JumpLongBonusDft: clamp32(body.JumpLongBonusDFt, 0, 6000),
 		SpeedSwimFt:      clamp32(body.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(body.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(body.SpeedBurrowFt, 0, 600),
+		Hovers: body.Hovers,
 	}); err != nil {
 		return nil, fmt.Errorf("give the combatant its own numbers: %w", err)
 	}
@@ -152,7 +153,7 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	if err := takeFormClock(ctx, c, who.CharacterID); err != nil {
 		return err
 	}
-	if err := applyBody(ctx, c, who, body); err != nil {
+	if err := applyBody(ctx, c, who, body, true); err != nil {
 		return err
 	}
 	c.characterID = &who.CharacterID
@@ -213,12 +214,15 @@ func noSpellsIn(v *playv1.CharacterVitals, castsInForm bool) error {
 
 // applyBody gives a combatant the numbers a character has in its form: speed, fly
 // speed, size and jump limits (the beast's, or its own again when the form ends).
-func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character) error {
+// formChanged says a form was taken or left: the new speeds then say whether it is in
+// the air; a change of state keeps where it is unless it gives or takes the flight.
+func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character, formChanged bool) error {
 	if err := c.q.SetCombatantBody(ctx, playdb.SetCombatantBodyParams{
 		ID: who.ID, SpeedFt: clamp32(body.SpeedFt, 0, 600), SpeedFlyFt: clamp32(body.SpeedFlyFt, 0, 600), Size: sizeKey(body.Size),
 		JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
 		JumpLongBonusDft: clamp32(body.JumpLongBonusDFt, 0, 6000),
 		SpeedSwimFt:      clamp32(body.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(body.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(body.SpeedBurrowFt, 0, 600),
+		Hovers: body.Hovers, FormChanged: formChanged,
 	}); err != nil {
 		return fmt.Errorf("give the combatant its form's numbers: %w", err)
 	}
@@ -267,11 +271,12 @@ func (s *Service) damageBeast(ctx context.Context, c *combatTx, target playdb.Co
 	if err := takeFormClock(ctx, c, target.CharacterID); err != nil {
 		return nil, nil, err
 	}
-	if err := applyBody(ctx, c, target, body); err != nil {
+	if err := applyBody(ctx, c, target, body, true); err != nil {
 		return nil, nil, err
 	}
 	c.told = append(c.told, after)
 	ev.Carried = carried
+	ev.keepAir(target)
 	c.characterID = &target.CharacterID
 	if err := insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OwnerCharacter: target.CharacterID, Beast: w.GetBeastKey(),
@@ -584,7 +589,8 @@ func (s *Service) shapeSeal(ctx context.Context, c *combatTx, r *shapeRun) (any,
 	r.made.OwnerCharacter = r.characterID
 	if r.inCombat {
 		if !r.stay {
-			if err := applyBody(ctx, c, *r.who, r.body); err != nil {
+			r.made.keepAir(*r.who)
+			if err := applyBody(ctx, c, *r.who, r.body, true); err != nil {
 				return nil, err
 			}
 		}
@@ -673,7 +679,7 @@ func (s *Service) shapeUndoSet(ctx context.Context, c *combatTx, ev actionEvent,
 	keep(after)
 	c.told = append(c.told, after)
 	if ok {
-		return applyBody(ctx, c, who, body)
+		return applyBody(ctx, c, who, body, true)
 	}
 	return nil
 }

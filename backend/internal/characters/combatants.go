@@ -181,6 +181,7 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 		d := derive(content, sheet.GetFull(), beast, active, "", nil) // the initiative, the speeds, the size and the hit points read no infusion
 		c.InitiativeBonus, c.SpeedFt, c.HitPointsMax = d.Initiative, d.SpeedWalkFt, max(d.HitPointsMax, 0)
 		c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt = d.SpeedSwimFt, d.SpeedClimbFt, d.SpeedBurrowFt
+		c.Hovers = d.Hover
 		c.SpeedFlyFt, c.Size = d.SpeedFlyFt, raceSizeOf(content, d, sheet.GetFull().GetRaceKey())
 		if beast != nil && *beast != "" {
 			c.Size = beastSize(content, *beast)
@@ -205,6 +206,9 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 		c.PortraitImageID = b.GetPortraitImageId()
 		c.Size = sizeKey(b.GetSize())
 		c.CombatOnly, c.MonsterKey, c.ChallengeRating = b.GetCombatOnly(), b.GetMonsterKey(), b.GetChallengeRating()
+		if d, ok := content.MonsterDerived(c.MonsterKey); ok {
+			c.Hovers = d.Hover
+		}
 	default:
 		return link.Character{}, fmt.Errorf("%w: the sheet of character %s has no content", errCorruptDocument, id)
 	}

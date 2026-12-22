@@ -300,7 +300,7 @@ func (s *Service) touchCombatOf(ctx context.Context, q *playdb.Queries, sessionI
 		return nil, nil
 	}
 	if ownBody != nil {
-		if err := applyBody(ctx, &combatTx{q: q}, cs[i], *ownBody); err != nil {
+		if err := applyBody(ctx, &combatTx{q: q}, cs[i], *ownBody, true); err != nil {
 			return nil, err
 		}
 	}

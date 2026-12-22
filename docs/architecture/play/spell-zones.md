@@ -129,7 +129,7 @@ The damage is a pending damage awaiting its roll, with the caster as attacker, r
 A move of several squares is one pending damage with the dice multiplied by the squares crossed inside.
 Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.travels`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
-A creature that flies is not hurt, as the ground's difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
+A creature in the air (`airborne`) is not hurt, as the ground's difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
 A jump, a teleport and the master's placement hurt nobody, because the creature crosses no square.
 It spares nobody, the caster included.
 It is not once for each turn: the creature is hurt again on every move, so it has no hit mark.

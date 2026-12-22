@@ -199,7 +199,7 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 		return nil, err
 	}
 	u.c.told = append(u.c.told, restored)
-	return restored, applyBody(ctx, u.c, who, body)
+	return restored, applyBody(ctx, u.c, who, body, true)
 }
 
 // putCreatureOrVitals puts back the hit points of a combatant: an NPC or a creature
@@ -681,7 +681,10 @@ func (u *undoer) moverBack(ctx context.Context, who playdb.Combatant, ev actionE
 	}); err != nil {
 		return fmt.Errorf("put back the move: %w", err)
 	}
-	return nil
+	if ev.From.Airborne == nil {
+		return nil
+	}
+	return putAirBack(ctx, u.c, map[string]bool{who.ID: *ev.From.Airborne})
 }
 
 // trapTriggered: the trap armed again, the hit points and conditions it changed put

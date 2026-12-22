@@ -14,7 +14,7 @@ func TestAProneCreatureMustStandUpFirstUnlessTheMasterAsks(t *testing.T) {
 	}{
 		"standing":            {body: Body{WalkFt: 30}},
 		"prone":               {body: Body{WalkFt: 30, Prone: true}, want: true},
-		"prone in the air":    {body: Body{WalkFt: 30, FlyFt: 60, Prone: true}, want: true},
+		"prone in the air":    {body: Body{WalkFt: 30, FlyFt: 60, Airborne: true, Prone: true}, want: true},
 		"prone, the master's": {body: Body{WalkFt: 30, Prone: true}, master: true},
 	} {
 		if got := tc.body.MustStandUpFirst(tc.master); got != tc.want {
@@ -31,7 +31,7 @@ func TestOnlyACrawlingCreaturePaysTwiceForAFoot(t *testing.T) {
 	}{
 		"standing":         {body: Body{WalkFt: 30}, want: 1},
 		"prone":            {body: Body{WalkFt: 30, Prone: true}, want: 2},
-		"prone in the air": {body: Body{WalkFt: 30, FlyFt: 60, Prone: true}, want: 1},
+		"prone in the air": {body: Body{WalkFt: 30, FlyFt: 60, Airborne: true, Prone: true}, want: 1},
 	} {
 		if got := tc.body.CrawlFactor(); got != tc.want {
 			t.Errorf("%s: CrawlFactor = %d, want %d", name, got, tc.want)
@@ -85,6 +85,23 @@ func TestASpendProblemNamesWhatIsWrong(t *testing.T) {
 	} {
 		if got := SpendProblem(tc.req, 600, 1000); (got == "") != tc.valid {
 			t.Errorf("%s: SpendProblem = %q, want valid %v", name, got, tc.valid)
+		}
+	}
+}
+
+func TestOnlyACreatureWithBothSpeedsThatDoesNotHoverMayChoose(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		body Body
+		want bool
+	}{
+		"walks only":      {body: Body{WalkFt: 30}},
+		"flies only":      {body: Body{FlyFt: 30}},
+		"walks and flies": {body: Body{WalkFt: 10, FlyFt: 80}, want: true},
+		"hovers":          {body: Body{WalkFt: 30, FlyFt: 30, Hovers: true}},
+	} {
+		if got := tc.body.MayChoose(); got != tc.want {
+			t.Errorf("%s: MayChoose = %v, want %v", name, got, tc.want)
 		}
 	}
 }

@@ -537,6 +537,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
 		return err
 	}
+	if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
+		return err
+	}
 	// What the action ended or revealed is as it was (takeBack): the lines it wrote
 	// about it go too.
 	run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
@@ -953,4 +956,14 @@ func nilIfEmpty(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// putAirBack puts the combatants whose form the action changed back in the air or on the ground.
+func putAirBack(ctx context.Context, c *combatTx, air map[string]bool) error {
+	for id, airborne := range air {
+		if err := c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: id, Airborne: airborne}); err != nil {
+			return fmt.Errorf("put back where the combatant was: %w", err)
+		}
+	}
+	return nil
 }

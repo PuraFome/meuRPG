@@ -57,6 +57,14 @@ type shapeState struct {
 	HP    int32  `json:"hp"`
 }
 
+// keepAir notes where the combatant is before a change of its form.
+func (ev *actionEvent) keepAir(who playdb.Combatant) {
+	if ev.AirBefore == nil {
+		ev.AirBefore = map[string]bool{}
+	}
+	ev.AirBefore[who.ID] = who.Airborne
+}
+
 // hpStateOf is a player's character's hit points, and its form, in its vitals.
 func hpStateOf(v *playv1.CharacterVitals) hpState {
 	out := hpState{HP: v.GetHitPointsCurrent(), Temp: v.GetHitPointsTemporary()}
@@ -744,6 +752,8 @@ type actionEvent struct {
 	Carried     int32       `json:"carried_damage,omitempty"`
 	ShapeSet    bool        `json:"shape_set,omitempty"`
 	ShapeBefore *shapeState `json:"shape_before,omitempty"`
+	// AirBefore says, for each combatant whose form the action changed, whether it was in the air: the undo puts it back.
+	AirBefore map[string]bool `json:"air_before,omitempty"`
 	// Stay says a started form was the same beast again (a use spent, the clock reset, nothing
 	// else changed), with the game time the clock had left, in seconds, for the undo.
 	Stay        bool     `json:"stay,omitempty"`

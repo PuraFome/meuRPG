@@ -251,6 +251,7 @@ func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label strin
 		EncounterID: c.enc.ID, CharacterID: p.char.ID, Label: label, Kind: kindNPC, Hidden: p.hidden,
 		InitiativeBonus: clamp32(p.char.InitiativeBonus, -20, 40), OrderIndex: clamp32(len(j.all), 0, math.MaxInt32),
 		SpeedFt: clamp32(p.char.SpeedFt, 0, 600), CreatedAt: c.now,
+		Hovers: p.char.Hovers,
 		// Copied from the sheet, like the speed: the side, size and fly speed
 		// that decide who it can pass, and the jump limits (MR-034, RN-21).
 		Side: sideOfKind(kindNPC), Size: sizeKey(p.char.Size), SpeedFlyFt: clamp32(p.char.SpeedFlyFt, 0, 600),
