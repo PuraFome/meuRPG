@@ -18,7 +18,7 @@
   "choices: an invocation swapped": "accepted",
   "choices: an option from nowhere": "{Field:full.feature_choice_keys Reason:feature_choice Code: Message:an option the new features do not offer ClassKey: Ability: Minimum:0 Have:0}",
   "choices: an option removed": "{Field:full.feature_choice_keys Reason:feature_choice Code: Message:an option was removed ClassKey: Ability: Minimum:0 Have:0}",
-  "choices: an unmet prerequisite": "{Field:full.feature_choice_keys Reason:feature_choice Code: Message:feature:eldritch-invocation-thirsting-blade does not meet its prerequisite ClassKey: Ability: Minimum:0 Have:0}",
+  "choices: an unmet prerequisite": "{Field:full.feature_choice_keys Reason:feature_choice Code:prerequisite Message:feature:eldritch-invocation-thirsting-blade does not meet its prerequisite ClassKey: Ability: Minimum:0 Have:0}",
   "choices: the first invocation swapped": "accepted",
   "choices: two invocations removed": "{Field:full.feature_choice_keys Reason:feature_choice Code: Message:an option was removed ClassKey: Ability: Minimum:0 Have:0}",
   "classes: no level": "{Field:full.classes Reason:class Code: Message:no class gained a level ClassKey: Ability: Minimum:0 Have:0}",

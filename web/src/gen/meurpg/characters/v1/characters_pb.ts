@@ -5389,6 +5389,8 @@ export type LevelUpRefusal = Message<"meurpg.characters.v1.LevelUpRefusal"> & {
 
   /**
    * With SHEET_ISSUE: the Issue code, such as "spell_count" or "spell_level".
+   * With FEATURE_CHOICE: "prerequisite" when a pick does not meet its
+   * prerequisite, else empty.
    *
    * @generated from field: string issue_code = 3;
    */

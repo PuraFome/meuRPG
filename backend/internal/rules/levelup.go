@@ -100,7 +100,8 @@ const (
 type LevelUpError struct {
 	Field  string
 	Reason string
-	// Code is the Issue code, for LevelUpReasonSheetIssue only.
+	// Code is the Issue code for LevelUpReasonSheetIssue, and ChoiceProblemPrerequisite for a
+	// LevelUpReasonFeatureChoice whose pick does not meet its prerequisite.
 	Code string
 	// Message is English text for logs and tests, never for the app.
 	Message string
@@ -1676,7 +1677,9 @@ func choiceProblemRefusal(p ChoiceProblem, late, had bool) *LevelUpError {
 		// A problem the sheet already had is not the level's.
 		return nil
 	case p.Code == ChoiceProblemPrerequisite:
-		return refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "%s does not meet its prerequisite", p.OptionKey)
+		e := refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "%s does not meet its prerequisite", p.OptionKey)
+		e.Code = p.Code
+		return e
 	default:
 		return refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "an option the new features do not offer")
 	}
