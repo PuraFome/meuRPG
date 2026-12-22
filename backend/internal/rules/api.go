@@ -1184,7 +1184,7 @@ type Attack struct {
 	AbilityMod int
 	// Magical says the attack's damage is magical, for the resistances and
 	// immunities to nonmagical attacks: true for a spell, and for a creature's
-	// weapon attack when its stat block has the trait "Magic Weapons"; for a weapon of
+	// weapon attack when its stat block has the trait "Magic Weapons", "Angelic Weapons" or "Hellish Weapons"; for a weapon of
 	// a character, when the sheet's mark or a weapon_rule says so (weaponMarks), and for
 	// the unarmed strike, when a weapon_rule says so or it has Ki-Empowered Strikes.
 	Magical bool `json:",omitempty"`

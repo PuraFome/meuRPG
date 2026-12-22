@@ -882,9 +882,12 @@ func slugOf(name string) string {
 	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(name), "-"), "-")
 }
 
-// magicWeaponsTrait is the name of the SRD trait that makes a creature's weapon
-// attacks magical.
-const magicWeaponsTrait = "Magic Weapons"
+// The names of the SRD traits that make a creature's weapon attacks magical.
+const (
+	magicWeaponsTrait   = "Magic Weapons"
+	angelicWeaponsTrait = "Angelic Weapons"
+	hellishWeaponsTrait = "Hellish Weapons"
+)
 
 // monsterAttack reads an action with an attack bonus as an Attack: the to-hit,
 // the first damage part, the reach or range from the text, and whether it is a
@@ -898,8 +901,8 @@ func (c *content) monsterAttack(m *srd51.Monster, a srd51.MonsterAction, key str
 	if strings.Contains(a.Desc, "Spell Attack") {
 		at.Kind = "spell"
 	}
-	// A spell attack is magic; a weapon attack is only with the trait that says so.
-	at.Magical = at.Kind == "spell" || hasTrait(m, magicWeaponsTrait)
+	// A spell attack is magic; a weapon attack is only with a trait that says so.
+	at.Magical = at.Kind == "spell" || hasTrait(m, magicWeaponsTrait, angelicWeaponsTrait, hellishWeaponsTrait)
 	// The ability is the one whose modifier plus the proficiency bonus is the
 	// to-hit; otherwise the usual one for the attack.
 	at.Ability = STR

@@ -524,6 +524,7 @@ A formula that fails when it runs keeps the static value and is named in `Resolv
 The content's own block for a table creature (`MonsterDerived`) runs no formula: its own attacks have +0 to hit and the static damage bonus.
 
 A trait name is refused (`bad_name`) when it repeats a trait or an action of the base, compared by its letters `a` to `z` and digits, or when it is `Magic Weapons`, `Spellcasting` or `Innate Spellcasting`, ignoring case, because the engine reads those names.
+A trait named `Angelic Weapons` or `Hellish Weapons` is not refused, and it makes the weapon attacks magical as the SRD's does.
 An adjustment out of its range is `bad_value` at its field, a trait text out of its length is `bad_text` and too many traits is `limit`.
 The checks run before anything is built, so a creature reports every refusal at once.
 

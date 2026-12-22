@@ -111,7 +111,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
 - **Dano.** Os PV temporários vão primeiro, e os PV param em 0 (RN-03).
   - Num NPC, num monstro ou numa criatura de um personagem, o dano vale na hora, depois das resistências, vulnerabilidades e imunidades da criatura do SRD dele (imunidade zera, resistência divide por dois arredondando para baixo, vulnerabilidade dobra).
     Uma resistência ou imunidade "a ataques não mágicos" vale para um ataque que não é mágico.
-    Ela não vale para uma magia, para o ataque de uma criatura cujas armas são mágicas, nem para dano que não é ataque (uma armadilha, uma zona, um efeito de queimadura).
+    Ela não vale para uma magia, para o ataque de uma criatura cujas armas são mágicas (o traço Magic Weapons, Angelic Weapons ou Hellish Weapons), nem para dano que não é ataque (uma armadilha, uma zona, um efeito de queimadura).
     A arma de um personagem não é mágica, a menos que a ficha ou uma regra de arma a marque como mágica, prateada ou adamantina, ou que tenha um bônus mágico que vale.
     Os três qualificadores de um bloco de estatísticas (não mágico, exceto prateado, exceto adamantino) são aplicados pelo material da arma.
     Além de uma arma com bônus mágico que vale, só o golpe desarmado dos Golpes de Chi (monge a partir do nível 6, também como monge multiclasse) é mágico sem marca.

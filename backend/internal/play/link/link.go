@@ -475,7 +475,7 @@ type Attack struct {
 	Properties []string `json:",omitempty"`
 	Proficient bool     `json:",omitempty"`
 	// Magical says the attack's damage is magical (a spell; a creature's weapon attack
-	// with the trait "Magic Weapons"; any attack the sheet marks, such as an unarmed
+	// with a magic weapons trait; any attack the sheet marks, such as an unarmed
 	// strike): the resistances and immunities to nonmagical attacks do not cover it.
 	Magical bool
 	// Silvered and Adamantine say the attack's weapon is of that material: the resistances

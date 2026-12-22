@@ -558,7 +558,7 @@ func (f *damageFlow) settleSteps(ctx context.Context, g playdb.PendingDamage, tg
 // nonmagical attacks only (and, when they say so, not for a silvered or adamantine
 // weapon) and for the weapon damage reduction (Weapon). The damage of a spell is that of a
 // magical attack. An attack of the sheet or the stat block is magical when the sheet says so (a cantrip, a weapon the sheet or a
-// weapon_rule marks, a creature with the trait "Magic Weapons") and silvered or
+// weapon_rule marks, a creature with a magic weapons trait) and silvered or
 // adamantine by the same marks. A damage with no attack of the attacker behind it (a
 // trap, a hazard, an ongoing effect) is no attack, and those resistances do not cover it.
 // The action of a stat block is a weapon only when the plan has an attack that is no spell: a save action (a

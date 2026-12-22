@@ -111,7 +111,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
 - **Damage.** Temporary hit points go first, and hit points stop at 0 (RN-03).
   - On an NPC, a monster or a character's creature the damage lands at once, after resistances, vulnerabilities and immunities of its SRD creature (immunity makes it 0, resistance halves it rounded down, vulnerability doubles it).
     A resistance or immunity "from nonmagical attacks" applies to an attack that is not magical.
-    It does not apply to a spell, to an attack of a creature whose weapon attacks are magical, or to damage that is no attack (a trap, a zone, a burning effect).
+    It does not apply to a spell, to an attack of a creature whose weapon attacks are magical (the trait Magic Weapons, Angelic Weapons or Hellish Weapons), or to damage that is no attack (a trap, a zone, a burning effect).
     A character's weapon is nonmagical unless the sheet or a weapon rule marks it magical, silvered or adamantine, or it has a magic bonus that counts.
     The three qualifiers of a stat block (nonmagical, except silvered, except adamantine) are applied by the weapon's material.
     Besides a weapon with a counting magic bonus, only the Ki-Empowered unarmed strike (monk from level 6, also as a multiclass monk) is magical without a mark.
