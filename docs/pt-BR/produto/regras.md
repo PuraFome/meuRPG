@@ -724,7 +724,7 @@ O mestre define as condições de um combatente e encerra a concentração; o jo
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
-O cartão do mestre diz "Teste de Constituição, CD 10"; ninguém mais lê a CD.
+O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz qual terminou.
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.

@@ -33,7 +33,7 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
-import { pendingCard } from './pending-damage-card';
+import { pendingCard, totalOf } from './pending-damage-card';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
@@ -142,6 +142,7 @@ export class PendingDamages {
         this.pendings(),
         this.state().removals(),
         this.state().saves(),
+        this.ignored()[p.id],
       ),
     ),
   );
@@ -221,7 +222,7 @@ export class PendingDamages {
 
   protected askOther(p: PendingDamage): void {
     this.other.set(p.id);
-    this.otherText.set(String(p.amountAfterSteps ?? p.amount));
+    this.otherText.set(String(totalOf(p, this.ignored()[p.id])));
     // The button that opened the field is gone: the focus goes to the number,
     // selected, so typing replaces it.
     afterNextRender(
@@ -266,7 +267,7 @@ export class PendingDamages {
       );
       this.renewKey(name);
       this.state().apply(res.encounter);
-      const total = p.amountAfterSteps ?? p.amount;
+      const total = totalOf(p, ignore);
       const done = amount ?? total;
       const target = res.encounter.combatants.find((c) => c.id === p.targetId);
       const hp =
@@ -293,10 +294,12 @@ export class PendingDamages {
   /** "Toren está concentrado em Bênção. Teste de Constituição, 30 de dano, CD 15. ..." */
   private reminderFor(
     dc: number | undefined,
-    target: { label: string; concentrationSpellNamePt: string } | undefined,
+    target:
+      { label: string; concentrationSpellNamePt: string; hitPointsCurrent?: number } | undefined,
     damage: number | undefined,
   ): string {
-    if (dc === undefined || !target) {
+    // At 0 hit points the concentration has ended: there is nothing to remind of.
+    if (dc === undefined || !target?.concentrationSpellNamePt || target.hitPointsCurrent === 0) {
       return '';
     }
     const he = article(target.label) === 'a' ? 'ela' : 'ele';
@@ -358,7 +361,7 @@ export class PendingDamages {
       );
       this.state().apply(res.encounter);
       this.discarding.set(null);
-      this.settled.set(`Dano de ${p.amountAfterSteps ?? p.amount} descartado.`);
+      this.settled.set(`Dano de ${totalOf(p, this.ignored()[p.id])} descartado.`);
       this.reminder.set('');
       this.settledNote.emit();
     });

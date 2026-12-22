@@ -44,7 +44,7 @@
     }
     <app-instant-death-mark
       [death]="w.d.instantDeath"
-      [amount]="discarding() === w.d.id ? w.d.amount : w.amount"
+      [amount]="w.amount"
       [rolled]="w.d.amount"
       [name]="w.d.characterName"
       [down]="w.hp?.now === 0"

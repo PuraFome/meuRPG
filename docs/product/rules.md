@@ -724,7 +724,7 @@ The master sets a combatant's conditions and ends concentration; a player ends o
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.
-The master's card reads "Teste de Constituição, CD 10"; nobody else reads the DC.
+The master's card reads "Teste de Constituição, 22 de dano, CD 11", with the whole damage of the blow; nobody else reads the DC.
 Casting a second concentration spell ends the first, and the log says which one ended.
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.

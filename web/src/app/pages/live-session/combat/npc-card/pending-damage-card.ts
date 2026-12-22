@@ -1,3 +1,4 @@
+import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
 import {
   type Combatant,
   type Encounter,
@@ -215,6 +216,12 @@ function atZero(target: Combatant | undefined): boolean {
   return target?.hitPointsCurrent === 0;
 }
 
+/** What "Aplicar" applies: the damage after resistance, vulnerability and immunity, without the sources the master
+ * ignores while the damage still waits. */
+export function totalOf(p: PendingDamage, ignored: readonly string[] = []): number {
+  return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
+}
+
 /** One pending damage as its card shows it. */
 export function pendingCard(
   p: PendingDamage,
@@ -222,13 +229,13 @@ export function pendingCard(
   all: readonly PendingDamage[],
   removals: readonly Removal[] = [],
   saves: readonly SpellSave[] = [],
+  ignored?: readonly string[],
 ) {
   const attacker = e.combatants.find((c) => c.id === p.attackerId);
   const target = e.combatants.find((c) => c.id === p.targetId);
   const rolled = p.status === PendingDamageStatus.ROLLED;
   const applied = p.status === PendingDamageStatus.APPLIED;
-  // What "Aplicar" applies: the damage after resistance, vulnerability and immunity when a step changed it.
-  const total = p.amountAfterSteps ?? p.amount;
+  const total = totalOf(p, ignored);
   return {
     p,
     total,

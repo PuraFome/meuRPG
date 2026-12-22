@@ -2,6 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { CombatantKind, PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
@@ -153,6 +154,64 @@ describe('PendingDamages: "Morte instantânea" (RN-03)', () => {
   it('reads the damage after resistance, the one "Aplicar" applies', () => {
     const { region } = setup(rolled({ amountAfterSteps: 10 }));
     expect(flat(region())).toBe('');
+  });
+
+  const step = (kind: DamageStepKind, before: number, after: number) => ({
+    kind,
+    sourceKeys: ['race:x'],
+    labelPt: 'Traço',
+    before,
+    after,
+    damageTypeKey: 'damage-type:fire',
+    ignored: false,
+  });
+  const tick = (el: HTMLElement, fixture: { detectChanges(): void }) => {
+    el.querySelector<HTMLInputElement>('.step__toggle input')!.click();
+    fixture.detectChanges();
+  };
+
+  it('brings the mark and the whole amount when the master ignores a resistance', () => {
+    const { fixture, el, region } = setup(
+      rolled({
+        amount: 30,
+        amountAfterSteps: 15,
+        steps: [step(DamageStepKind.RESISTANCE, 30, 15)],
+      }),
+    );
+    expect(flat(region())).toBe('');
+    tick(el, fixture);
+    expect(flat(region())).toContain('sobram 26 de dano');
+    expect([...el.querySelectorAll('button')].map(flat)).toContain('Aplicar 30 de dano');
+  });
+
+  it('takes the mark away when the master ignores a vulnerability', () => {
+    const { fixture, el, region } = setup(
+      rolled({
+        amount: 10,
+        amountAfterSteps: 20,
+        steps: [step(DamageStepKind.VULNERABILITY, 10, 20)],
+      }),
+    );
+    expect(flat(region())).toContain('Morte instantânea:');
+    tick(el, fixture);
+    expect(flat(region())).toBe('');
+    expect([...el.querySelectorAll('button')].map(flat)).toContain('Aplicar 10 de dano');
+  });
+
+  it.each([
+    ['at 0 hit points after the apply', { concentrationSpellNamePt: 'Teia', hitPointsCurrent: 0 }],
+    ['with no spell held', { concentrationSpellNamePt: '', hitPointsCurrent: 4 }],
+  ])('gives no concentration reminder %s', async (_name, over) => {
+    const after = encounter({
+      combatants: [combatant({ id: 'bri', label: 'Brisa', kind: CombatantKind.PLAYER, ...over })],
+    });
+    const { fixture, el, click } = setup(rolled(), 4, {
+      applyDamage: async () => ({ encounter: after, pending: { concentrationDc: 15 } }),
+    });
+    click('Aplicar 20 de dano');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(flat(el)).not.toContain('está concentrad');
   });
 
   it('reminds of the concentration save with the whole damage of the open question', async () => {

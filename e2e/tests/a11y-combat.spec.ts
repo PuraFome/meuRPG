@@ -2158,10 +2158,11 @@ async function scanInstantDeath(browser: Browser, colorScheme: 'light' | 'dark',
     await m.getByRole('button', { name: 'Digitar o resultado' }).click();
     await m.getByLabel(/Role 1d20/).fill('18');
     await m.getByRole('button', { name: 'Confirmar 18' }).click();
-    await m.getByRole('button', { name: 'Digitar o resultado' }).click();
-    await m.getByLabel(/Role 1d6 para o dano/).fill('6');
+    const damage = m.getByRole('group', { name: /^Dano de Capitão Goblin em / });
+    await damage.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await damage.getByLabel(/Role 1d6 para o dano/).fill('6');
     await m.getByRole('button', { name: 'Confirmar 6' }).click();
-    const mark = m.getByRole('status').filter({ hasText: 'Morte instantânea' });
+    const mark = m.getByRole('status').filter({ hasText: /Morte instantânea:/ });
     await expect(mark).toContainText(/sobram \d+ de dano, o máximo é \d+ PV\./);
     await expect(mark).toContainText('Ao aplicar, Pensantus fica a 0 PV com três falhas, e você decide a morte.');
     await expectScreenPasses(m, `Cartão do mestre, dano com a marca de morte instantânea ${where}`);
