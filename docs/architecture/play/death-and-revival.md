@@ -15,7 +15,9 @@ stateDiagram-v2
     Down --> Down: death save (success or failure), damage at 0 HP (one failure; two on a critical)
     Down --> Stable: 3 successes
     Stable --> Down: damage (both counts were already clear: one failure counts)
-    Down --> Dying: 3 failures
+    Down --> Dying: 3 failures, or a damage that kills outright
+    Standing --> Dying: a damage that kills outright
+    Stable --> Dying: a damage that kills outright
     Dying --> Dead: the master confirms (ConfirmDeath)
     Down --> Standing: natural 20, or any heal (1 HP or more): the counts reset
     Stable --> Standing: any heal
@@ -27,6 +29,9 @@ stateDiagram-v2
   The d20 is the app's or typed, on each roll (RN-18).
 - **Damage at 0 HP** (`ApplyPendingDamage`): the temporary HP take it first, and the death save failure counts what got through them; when nothing does, the counts and a stable character stay as they were.
   The `damage_applied` event keeps the temporary HP before and after, which the undo puts back.
+- **Instant death** (SRD 5.1, `combat.KillsOutright`): the damage left after reaching 0 HP, or what got through the temporary HP at 0, equals or passes the maximum the vitals give (Aid and exhaustion included).
+  `applyDamageFlow.countFailures` decides it for a drop from above 0, a damage at 0 and the carry-over of a beast form: 0 HP, no success, three failures, `failures_added` what was missing; the combatant is not defeated and `ConfirmDeath` stays the master's.
+  The master reads the threshold before applying (`PendingDamage.instant_death`, and `TrapDamage.instant_death` for a trap's damage in a combat): temporary HP, HP (a beast form's added) and maximum; no other reader gets it.
 - **Attacks against someone at 0 HP.** The combatant keeps no `condition:unconscious` for it: `downCharacters` lists the player's characters whose vitals are at 0 and `modeFacts.scene` gives the target that condition for the attack rules, so weapon and spell attacks (the write path `readModeInputs` and the read path of `GetTurnOptions`, `TargetInReach.roll_mode` and `critical_on_hit`) have advantage, and a hit from within 5 ft is critical (`DamageWhileDown`: two failures).
 - **A `death_save_failed` hook.** On each failed roll (a failure or a natural 1, which fires it once, though it counts two failures) `RollDeathSave` runs the first `on_event` hook of the character for `death_save_failed` that it can pay (`deathSaveHook`), **before** the failure is added to the count.
   A hook that heals above 0 (its `heal` or `heal_percent_max`) stands the character up through `character_vitals` like a natural 20: the counts start over and the failure is not added, so the hook that comes with the third failure keeps the character alive; the uses it spends are written in the same vitals change.

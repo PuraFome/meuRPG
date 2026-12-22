@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -10,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The pending damage as the viewer reads it, and the event a write answers with.
@@ -86,6 +88,27 @@ func resultEvent(res combatResult, made actionEvent) (actionEvent, error) {
 		return made, nil
 	}
 	return readEvent(res.payload)
+}
+
+// markInstantDeath tells the master from which amount a rolled damage on a player's character kills it
+// outright. Nobody else gets the mark.
+func (s *Service) markInstantDeath(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, cs []playdb.Combatant, v combatViewer) {
+	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
+	if v.readsInstantDeath() && p.Status == pendingRolled && !p.Healing && i >= 0 && cs[i].Kind == kindPlayer {
+		out.InstantDeath = s.instantDeathOf(ctx, campaignID, cs[i].CharacterID)
+	}
+}
+
+// instantDeathOf is where a damage kills the character outright, from its vitals now; a beast form's hit
+// points stand in front of the druid's. Nil when the vitals cannot be read.
+func (s *Service) instantDeathOf(ctx context.Context, campaignID, characterID string) *playv1.InstantDeath {
+	v, err := s.vitals.GetVitals(ctx, campaignID, characterID)
+	if err != nil || v.GetHitPointsMax() <= 0 {
+		return nil
+	}
+	hp := int(v.GetHitPointsCurrent()) + int(v.GetWildShape().GetHitPointsCurrent())
+	from := combat.KillAmount(hp, int(v.GetHitPointsTemporary()), int(v.GetHitPointsMax()))
+	return &playv1.InstantDeath{FromAmount: clamp32(from, 0, math.MaxInt32), HitPointsMax: v.GetHitPointsMax()}
 }
 
 // pendingFor reads the pending damage an event is about, for the answer;

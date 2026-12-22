@@ -410,24 +410,18 @@ func takeOutOfTheTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, w
 	return nil
 }
 
-// failuresWhileDown adds the death save failures a damage causes to a character
-// at 0 hit points (RN-03): one, two for a critical hit. A stable character that
-// takes damage starts over (the SRD: it must make death saves again), so its
-// both counts reset first. amount is what got through the temporary hit points.
-// It returns the state before and after, and the failures added; nothing
-// changes when nothing got through.
-func (s *Service) failuresWhileDown(ctx context.Context, c *combatTx, target playdb.Combatant, critical bool, amount int32) (before, after *deathState, added int32, err error) {
+// addDeathFailures writes what a damage does to the death saves of a character
+// at 0 hit points, or killed outright (combat.DamageAtZero). left is what got
+// through the temporary hit points. It returns the state before and after, and
+// the failures added; nothing changes when nothing got through.
+func (s *Service) addDeathFailures(ctx context.Context, c *combatTx, target playdb.Combatant, critical, kills bool, left int32) (before, after *deathState, added int32, err error) {
 	before = deathOf(target)
-	if amount <= 0 {
+	if left <= 0 {
 		return before, before, 0, nil
 	}
-	successes, failures := int(target.DeathSuccesses), int(target.DeathFailures)
-	if successes >= 3 {
-		successes, failures = 0, 0 // stable: both counts start over
-	}
-	n := combat.DamageWhileDown(critical)
-	r := combat.AddFailures(successes, failures, n)
-	after = &deathState{Successes: clamp32(r.Successes, 0, 3), Failures: clamp32(r.Failures, 0, 3), Rolled: target.DeathSaveRolled, Dead: target.Defeated}
+	r, n := combat.DamageAtZero(int(target.DeathSuccesses), int(target.DeathFailures), critical, kills)
+	// A character killed outright owes no save this turn: the mark of a drop on its own turn stays.
+	after = &deathState{Successes: clamp32(r.Successes, 0, 3), Failures: clamp32(r.Failures, 0, 3), Rolled: target.DeathSaveRolled || kills, Dead: target.Defeated}
 	if err := c.q.SetCombatantDeathSaves(ctx, playdb.SetCombatantDeathSavesParams{
 		ID: target.ID, DeathSuccesses: after.Successes, DeathFailures: after.Failures, DeathSaveRolled: after.Rolled, Defeated: after.Dead,
 	}); err != nil {

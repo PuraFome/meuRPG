@@ -177,6 +177,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "death_successes", "the table keeps the death saves to the owner and the master (RN-24)", own},
 	{"meurpg.play.v1.PendingDamage", "steps", "an NPC's resistances are the master's; a player's character's go to its owner", func(w *world, _ *person, m protoreflect.Message) bool { return targetsPlayer(w, m) }},
 	{"meurpg.play.v1.PendingDamage", "amount_after_steps", "the damage after an NPC's resistances is the master's", func(w *world, _ *person, m protoreflect.Message) bool { return targetsPlayer(w, m) }},
+	{"meurpg.play.v1.PendingDamage", "instant_death", "from which amount the damage kills outright is the master's, the target's own player included", nil},
+	{"meurpg.play.v1.TrapDamage", "instant_death", "from which amount the damage kills outright is the master's", nil},
 	{"meurpg.play.v1.ReactionWindow", "trigger", "the numbers of what happened (total, armor class, damage) are the master's (RN-20); a FEATURE window names the creature and the feature to the reactor's player, and holds no number of an attack", featureWindow},
 	{"meurpg.play.v1.ReactionWindow", "answer_now", "the order the master answers in is his", nil},
 	{"meurpg.play.v1.Combatant", "death_failures", "the table keeps the death saves to the owner and the master (RN-24)", own},

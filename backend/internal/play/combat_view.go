@@ -111,6 +111,9 @@ func viewerOf(m authz.Membership) combatViewer {
 	return combatViewer{master: m.Role == authz.RoleMaster, userID: m.UserID}
 }
 
+// readsInstantDeath says the viewer reads from which amount a pending damage kills: the master alone.
+func (v combatViewer) readsInstantDeath() bool { return v.master }
+
 // readsKnownWalls says the viewer reads the walls the player knows of; the master judges, and reads none.
 func (v combatViewer) readsKnownWalls() bool { return !v.master }
 

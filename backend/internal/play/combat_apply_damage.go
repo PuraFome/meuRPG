@@ -294,12 +294,23 @@ func (f *applyDamageFlow) landDown(ctx context.Context) error {
 		}
 		f.out.vitals = after
 	}
-	deathBefore, death, added, err := f.s.failuresWhileDown(ctx, f.c, f.target, f.p.Critical, clamp32(dmg.Excess, 0, math.MaxInt32))
+	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
+	return f.countFailures(ctx, dmg)
+}
+
+// countFailures is what a damage does to a player's character's death saves (RN-03), on every road to it: at
+// 0 hit points, a drop from above 0 and the carry-over of a beast form. dmg is what the damage did to the
+// character's own hit points.
+func (f *applyDamageFlow) countFailures(ctx context.Context, dmg combat.DamageResult) error {
+	kills := combat.KillsOutright(dmg, int(f.now.GetHitPointsMax()))
+	if !f.down && !kills {
+		return nil
+	}
+	before, after, added, err := f.s.addDeathFailures(ctx, f.c, f.target, f.p.Critical, kills, clamp32(dmg.Excess, 0, math.MaxInt32))
 	if err != nil {
 		return err
 	}
-	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = deathBefore, death, added, f.c.rules.DeathSavesHidden
-	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
+	f.made.DeathBefore, f.made.Death, f.made.FailuresAdded, f.made.DeathHidden = before, after, added, f.c.rules.DeathSavesHidden
 	return nil
 }
 
@@ -314,6 +325,10 @@ func (f *applyDamageFlow) landBeast(ctx context.Context) error {
 	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
 	f.made.ConcentrationDC = concentrationDC(f.target, f.amount)
 	f.made.DeathBefore = deathOf(f.target)
+	carried := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), int(f.now.GetHitPointsTemporary()), int(f.made.Carried))
+	if err := f.countFailures(ctx, carried); err != nil {
+		return err
+	}
 	// The 0 hit points rule, as below: the damage that carried over dropped the druid to 0 on an
 	// opportunity attack.
 	return f.returnIfDropped(ctx)
@@ -350,6 +365,9 @@ func (f *applyDamageFlow) landNormal(ctx context.Context) error {
 	f.made.After = new(hpStateOf(after))
 	f.made.ConcentrationDC = concentrationDC(f.target, f.amount)
 	f.made.DeathBefore = deathOf(f.target) // the undo puts the turn's save back too
+	if err := f.countFailures(ctx, dmg); err != nil {
+		return err
+	}
 	// The 0 hit points rule: an opportunity attack that drops its mover to 0 takes it back to where it left
 	// the reach.
 	return f.returnIfDropped(ctx)

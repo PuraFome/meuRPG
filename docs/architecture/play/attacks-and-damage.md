@@ -137,6 +137,7 @@ The state goes `awaiting_reaction` → `awaiting_roll` → `rolled` (player char
 - **A player character's damage waits for the master** (RN-02): `ApplyPendingDamage` goes through `character_vitals` (the same path as the correction), with a floor at 0 and any `amount` the master wants in place of the rolled one; `DiscardPendingDamage` is "Não aplicar".
   At 0 HP the character is down: `GetEncounter` shows `COMBATANT_STATE_DOWN` ("Caído") to everyone who sees them, with no numbers.
   At 0 HP the temporary HP take the damage first, and the death save failure counts what got through them.
+  While it is rolled, the master alone reads the amount from which it kills outright (`instant_death`, see [Death and revival](death-and-revival.md)).
   Death saves are in [Death and revival](death-and-revival.md).
 - **`EndTurn` with open damage** of the combatant on turn refuses with `PENDING_DAMAGE`; only the master passes anyway (`discard_pending_damage`, "Passar o turno mesmo assim?"), and the open damage is discarded in the same transaction.
 - **A heal** is a pending damage that is a heal; `RollDamage` heals at once, up to the maximum, by NPC and by character (through `character_vitals`); whoever was at 0 rises and the death saves reset.
