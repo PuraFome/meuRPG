@@ -18,17 +18,28 @@ import (
 
 type msg = playv1.WatchGameSessionResponse
 
-// page records the reads.
+// page records the reads. A read in slow takes that long to answer.
 type page struct {
 	mu    sync.Mutex
 	reads []tabs.Read
 	copy  tabs.Copy
+	slow  map[tabs.Read]time.Duration
+	full  int // whole-log reads asked for
 }
 
-func (p *page) Do(_ context.Context, r tabs.Read, _ string) {
+func (p *page) Do(_ context.Context, r tabs.Read, _ string) bool {
+	p.mu.Lock()
+	p.reads = append(p.reads, r)
+	d := p.slow[r]
+	p.mu.Unlock()
+	time.Sleep(d)
+	return r == tabs.Encounter
+}
+
+func (p *page) FullLog() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.reads = append(p.reads, r)
+	p.full++
 }
 
 func (p *page) Copy() tabs.Copy {
@@ -37,10 +48,10 @@ func (p *page) Copy() tabs.Copy {
 	return p.copy
 }
 
-func (p *page) Advance(revision int32) {
+func (p *page) Advance(revision int32, current string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.copy.Revision = revision
+	p.copy.Revision, p.copy.Current = revision, current
 }
 
 func (p *page) count(r tabs.Read) int {
@@ -123,8 +134,14 @@ func changed(revision int32) *msg {
 
 func start(t *testing.T, p *page) (*server, *tabs.Tab, func()) {
 	t.Helper()
+	return startWith(t, tabs.Config{Page: p})
+}
+
+func startWith(t *testing.T, cfg tabs.Config) (*server, *tabs.Tab, func()) {
+	t.Helper()
 	s := &server{}
-	tab := tabs.New(tabs.Config{Page: p, Open: s.open, Random: func() float64 { return 0.5 }})
+	cfg.Open, cfg.Random = s.open, func() float64 { return 0.5 }
+	tab := tabs.New(cfg)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	safego.Go(nil, "tab", func() { defer close(done); tab.Run(ctx) }, func() {})
@@ -189,10 +206,13 @@ func TestTheCombatIsReadOnlyWhenAhead(t *testing.T) {
 
 func TestAHeartbeatAheadReadsOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		p := &page{}
+		// The snapshot takes a while, so the second heartbeat arrives while the
+		// first one's read is still out.
+		p := &page{slow: map[tabs.Read]time.Duration{tabs.LiveSession: time.Second}}
 		s, _, stop := start(t, p)
 		defer stop()
 		send(s, ready(3))
+		time.Sleep(2 * time.Second)
 		p.forget()
 		send(s, beat(3))
 		if n := p.count(tabs.LiveSession); n != 0 {
@@ -200,6 +220,8 @@ func TestAHeartbeatAheadReadsOnce(t *testing.T) {
 		}
 		send(s, beat(4))
 		send(s, beat(4))
+		time.Sleep(2 * time.Second)
+		synctest.Wait()
 		if n := p.count(tabs.LiveSession); n != 1 {
 			t.Errorf("reads = %d, want 1", n)
 		}

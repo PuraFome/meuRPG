@@ -41,3 +41,20 @@ func TestATurnTakesTwentyToFortySeconds(t *testing.T) {
 		t.Errorf("out of turn %d times in 200", outOfTurn)
 	}
 }
+
+func TestTabsOpenWithinAHeartbeat(t *testing.T) {
+	a, b := script.Opens(1, 14), script.Opens(1, 14)
+	if !reflect.DeepEqual(a, b) || len(a) != 14 {
+		t.Fatalf("one seed gave two openings: %v %v", a, b)
+	}
+	distinct := map[time.Duration]bool{}
+	for _, d := range a {
+		if d < 0 || d >= 25*time.Second {
+			t.Errorf("opens at %s", d)
+		}
+		distinct[d] = true
+	}
+	if len(distinct) < 12 {
+		t.Errorf("tabs open together: %v", a)
+	}
+}
