@@ -63,11 +63,11 @@ func helplessWays() map[string]helpless {
 			t.Helper()
 			inAFight(t, a)
 			a.correct(t, a.toren, hpIs(0))
-		}, "0 PV", "0 PV"},
+		}, "A 0 pontos de vida", "A 0 pontos de vida"},
 		"at 0 outside": {func(t *testing.T, a *armed) {
 			t.Helper()
 			a.correct(t, a.toren, hpIs(0))
-		}, "0 PV", "0 PV"},
+		}, "A 0 pontos de vida", "A 0 pontos de vida"},
 	}
 }
 
@@ -207,7 +207,7 @@ func TestZeroHPASceneSaveWithNoDieTakesEitherForm(t *testing.T) {
 			a.forceDice(t, c.mode)
 			taken := a.h.roller.taken()
 			res, err := sceneRollAny(a, a.caio, actions[0], c.typed)
-			wantAutoFailedRoll(t, a, taken, res, err, "0 PV")
+			wantAutoFailedRoll(t, a, taken, res, err, "A 0 pontos de vida")
 		})
 	}
 }
@@ -276,7 +276,7 @@ func TestZeroHPABardicDieIsKeptOnASaveWithNoDie(t *testing.T) {
 	actions := saveScene(t, a)
 	taken := a.h.roller.taken()
 	res, err := sceneRollAny(a, a.caio, actions[0], false)
-	wantAutoFailedRoll(t, a, taken, res, err, "0 PV")
+	wantAutoFailedRoll(t, a, taken, res, err, "A 0 pontos de vida")
 	if res.GetHeldRollOffer() != nil {
 		t.Errorf("the offer = %v, want none", res.GetHeldRollOffer())
 	}
@@ -433,7 +433,7 @@ func TestZeroHPTheMastersGroupRollFailsWithNoDie(t *testing.T) {
 	if a.h.roller.taken() != taken {
 		t.Error("a die was drawn")
 	}
-	wantAutoFailedMember(t, "the master", a.groupView(t, a.master), a.toren.GetId(), "0 PV")
+	wantAutoFailedMember(t, "the master", a.groupView(t, a.master), a.toren.GetId(), "A 0 pontos de vida")
 }
 
 // ---- what the others read ----
@@ -536,7 +536,7 @@ func TestZeroHPAnAutomaticFailureGoesWithItsCondition(t *testing.T) {
 		begin, ended func(t *testing.T, a *armed)
 	}{
 		"0 hit points": {
-			"0 PV",
+			"A 0 pontos de vida",
 			func(t *testing.T, a *armed) { t.Helper(); a.correct(t, a.toren, hpIs(0)) },
 			func(t *testing.T, a *armed) { t.Helper(); a.correct(t, a.toren, hpIs(5)) },
 		},

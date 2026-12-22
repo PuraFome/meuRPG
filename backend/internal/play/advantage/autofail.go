@@ -15,15 +15,15 @@ type Failure struct {
 var failingConditions = []string{"condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious"}
 
 // AutoFail says whether and why the creature fails a save of the ability with no die
-// (combat.AutoFailsSave decides it; an ability check never fails this way). down says it is at 0 hit points, which is the reason then, "0
-// PV"; otherwise the reason is the first condition a player may read, else the first one, hidden.
+// (combat.AutoFailsSave decides it; an ability check never fails this way). down says it is at 0 hit points, which is the reason then,
+// "A 0 pontos de vida"; otherwise the reason is the first condition a player may read, else the first one, hidden.
 // names are the conditions' Portuguese names; hide says which sources a player may not read.
 func AutoFail(cr combat.Creature, ability string, check, down bool, names map[string]string, hide func(combat.Source) bool) Failure {
 	if check || !combat.AutoFailsSave(cr, ability) {
 		return Failure{}
 	}
 	if down {
-		return Failure{Reason: "0 PV"}
+		return Failure{Reason: "A 0 pontos de vida"}
 	}
 	var hidden Failure
 	for _, key := range failingConditions {

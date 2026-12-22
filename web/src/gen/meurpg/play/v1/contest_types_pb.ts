@@ -213,7 +213,7 @@ export type CheckRoll = Message<"meurpg.play.v1.CheckRoll"> & {
   autoFailed: boolean;
 
   /**
-   * Why, when `auto_failed`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. A
+   * Why, when `auto_failed`: the condition's name in Portuguese ("Paralisado"), or "A 0 pontos de vida" for a character at 0. A
    * condition of an effect the master hides reads "Outra fonte" to a player (RN-10). Empty otherwise.
    *
    * @generated from field: string auto_fail_reason_pt = 22;
@@ -1208,7 +1208,7 @@ export type GroupCheckMemberView = Message<"meurpg.play.v1.GroupCheckMemberView"
   autoFail: boolean;
 
   /**
-   * Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. Empty
+   * Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "A 0 pontos de vida" for a character at 0. Empty
    * otherwise.
    *
    * @generated from field: string auto_fail_reason_pt = 8;

@@ -301,7 +301,7 @@ func TestZeroHPAHeldSceneSaveIsNotToldToFail(t *testing.T) {
 	if v := actionView(t, h.a, h.a.caio, h.action); v.GetAutoFail() || v.GetAutoFailReasonPt() != "" {
 		t.Errorf("the held save reads %v, want no automatic failure", v)
 	}
-	if v := actionView(t, h.a, h.a.caio, h.other); !v.GetAutoFail() || v.GetAutoFailReasonPt() != "0 PV" {
+	if v := actionView(t, h.a, h.a.caio, h.other); !v.GetAutoFail() || v.GetAutoFailReasonPt() != "A 0 pontos de vida" {
 		t.Errorf("the other save reads %v, want it to fail by itself", v)
 	}
 }

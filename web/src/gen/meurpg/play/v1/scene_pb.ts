@@ -672,7 +672,7 @@ export type SceneActionView = Message<"meurpg.play.v1.SceneActionView"> & {
   autoFail: boolean;
 
   /**
-   * Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. A
+   * Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "A 0 pontos de vida" for a character at 0. A
    * condition of an effect the master hides reads "Outra fonte" to the player (RN-10). Empty otherwise.
    *
    * @generated from field: string auto_fail_reason_pt = 12;

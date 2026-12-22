@@ -24,7 +24,7 @@ func TestAutoFail(t *testing.T) {
 		"no condition":                 {ability: "dex"},
 		"a save that rolls":            {conditions: []string{"condition:paralyzed"}, ability: "wis"},
 		"one condition":                {conditions: []string{"condition:stunned"}, ability: "str", master: "Atordoado", player: "Atordoado"},
-		"0 hit points wins":            {conditions: []string{"condition:paralyzed", "condition:unconscious"}, ability: "dex", down: true, master: "0 PV", player: "0 PV"},
+		"0 hit points wins":            {conditions: []string{"condition:paralyzed", "condition:unconscious"}, ability: "dex", down: true, master: "A 0 pontos de vida", player: "A 0 pontos de vida"},
 		"the first of two":             {conditions: []string{"condition:stunned", "condition:paralyzed"}, ability: "dex", master: "Paralisado", player: "Paralisado"},
 		"a hidden one":                 {conditions: []string{"condition:paralyzed"}, ability: "dex", hidden: []string{"condition:paralyzed"}, master: "Paralisado", player: "Outra fonte"},
 		"the one the player may read":  {conditions: []string{"condition:paralyzed", "condition:stunned"}, ability: "dex", hidden: []string{"condition:paralyzed"}, master: "Atordoado", player: "Atordoado"},

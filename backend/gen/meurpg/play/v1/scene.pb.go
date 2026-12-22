@@ -1241,7 +1241,7 @@ type SceneActionView struct {
 	// attempt and spends no die, Help, maneuver or one-time effect; `spend_favor` is refused. False while a d20 of the
 	// character's save for this action waits for an answer: that d20 decides.
 	AutoFail bool `protobuf:"varint,11,opt,name=auto_fail,json=autoFail,proto3" json:"auto_fail,omitempty"`
-	// Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "0 PV" for a character at 0. A
+	// Why, when `auto_fail`: the condition's name in Portuguese ("Paralisado"), or "A 0 pontos de vida" for a character at 0. A
 	// condition of an effect the master hides reads "Outra fonte" to the player (RN-10). Empty otherwise.
 	AutoFailReasonPt string `protobuf:"bytes,12,opt,name=auto_fail_reason_pt,json=autoFailReasonPt,proto3" json:"auto_fail_reason_pt,omitempty"`
 	unknownFields    protoimpl.UnknownFields
