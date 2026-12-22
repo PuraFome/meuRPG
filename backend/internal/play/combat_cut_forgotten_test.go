@@ -27,6 +27,8 @@ type forgottenCut struct {
 	players      readers
 	bard, roller string
 	forget       func(t *testing.T)
+	// endedByCombat says the combat's end ends the lines itself, so the forget writes no event: its windows are discarded first.
+	endedByCombat bool
 }
 
 func (fc *forgottenCut) dropEvents(t *testing.T) int {
@@ -58,8 +60,12 @@ func (fc *forgottenCut) run(t *testing.T) {
 			t.Errorf("%s reads %q after the forget, want the %q of before", who, got, before[who])
 		}
 	}
-	if n := fc.dropEvents(t); n != 1 {
-		t.Errorf("%d held_roll_dropped event(s), want one", n)
+	wantDrops := 1
+	if fc.endedByCombat {
+		wantDrops = 0
+	}
+	if n := fc.dropEvents(t); n != wantDrops {
+		t.Errorf("%d held_roll_dropped event(s), want %d", n, wantDrops)
 	}
 }
 
@@ -171,7 +177,7 @@ var forgetPaths = []struct {
 	{"the combat ends", func(t *testing.T) *forgottenCut {
 		t.Helper()
 		fc := goblinQuestion(t)
-		fc.forget = func(t *testing.T) { t.Helper(); fc.a.endCombat(t, fc.e) }
+		fc.forget, fc.endedByCombat = func(t *testing.T) { t.Helper(); fc.a.endCombat(t, fc.e) }, true
 		return fc
 	}},
 }

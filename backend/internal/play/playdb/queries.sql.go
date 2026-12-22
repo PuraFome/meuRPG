@@ -1789,9 +1789,9 @@ const deleteInspirationHold = `-- name: DeleteInspirationHold :many
 WITH changed AS (
 DELETE FROM inspiration_holds
 WHERE id = $1
-RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteInspirationHoldRow struct {
@@ -1800,6 +1800,9 @@ type DeleteInspirationHoldRow struct {
 	UserID         string
 	CombatantID    *string
 	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -1821,6 +1824,9 @@ func (q *Queries) DeleteInspirationHold(ctx context.Context, id string) ([]Delet
 			&i.UserID,
 			&i.CombatantID,
 			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {
@@ -1840,9 +1846,9 @@ DELETE FROM inspiration_holds
 WHERE kind <> 'npc_check'
   AND ((encounter_id = $1 AND combatant_id = $2)
     OR (combatant_id IS NULL AND character_id = $3))
-RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteInspirationHoldsOfParams struct {
@@ -1857,6 +1863,9 @@ type DeleteInspirationHoldsOfRow struct {
 	UserID         string
 	CombatantID    *string
 	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -1881,6 +1890,9 @@ func (q *Queries) DeleteInspirationHoldsOf(ctx context.Context, arg DeleteInspir
 			&i.UserID,
 			&i.CombatantID,
 			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {
@@ -2016,9 +2028,9 @@ WHERE h.campaign_id = $1 AND h.answer_key IS NULL AND h.round IS NULL
   AND NOT h.reroll_ask
   AND h.kind <> 'npc_check'
   AND NOT EXISTS (SELECT 1 FROM character_inspiration d WHERE d.character_id = h.character_id)
-RETURNING h.id, h.campaign_id, h.character_id, h.user_id, h.combatant_id, h.encounter_id, h.favor_spent, h.favor_prompt_id, h.answer_key
+RETURNING h.id, h.campaign_id, h.character_id, h.user_id, h.combatant_id, h.encounter_id, h.window_hold, h.idempotency_key, h.favor_spent, h.favor_prompt_id, h.answer_key
 )
-SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id
 `
 
 type DeleteOrphanInspirationHoldsRow struct {
@@ -2027,6 +2039,9 @@ type DeleteOrphanInspirationHoldsRow struct {
 	UserID         string
 	CombatantID    *string
 	EncounterID    *string
+	WindowHold     bool
+	IdempotencyKey string
+	Unanswered     bool
 	UnsettledFavor bool
 	FavorPromptID  *string
 }
@@ -2052,6 +2067,9 @@ func (q *Queries) DeleteOrphanInspirationHolds(ctx context.Context, campaignID s
 			&i.UserID,
 			&i.CombatantID,
 			&i.EncounterID,
+			&i.WindowHold,
+			&i.IdempotencyKey,
+			&i.Unanswered,
 			&i.UnsettledFavor,
 			&i.FavorPromptID,
 		); err != nil {

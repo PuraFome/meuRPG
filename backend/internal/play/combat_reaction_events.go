@@ -100,6 +100,9 @@ type reactionEvent struct {
 // reactionHeldDropped is the kind of the event that says a held action was dropped.
 const reactionHeldDropped = "held_dropped"
 
+// eventHeldRollDropped is the kind of the secret event of a held roll forgotten with no answer (endCutWait).
+const eventHeldRollDropped = "held_roll_dropped"
+
 func windowOpenedMessage(encounterID, windowID string) *playv1.WatchGameSessionResponse {
 	return &playv1.WatchGameSessionResponse{Event: &playv1.WatchGameSessionResponse_ReactionWindowOpened_{
 		ReactionWindowOpened: &playv1.WatchGameSessionResponse_ReactionWindowOpened{EncounterId: encounterID, WindowId: windowID},

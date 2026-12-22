@@ -3,6 +3,7 @@ package play
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -79,11 +80,45 @@ func dropped(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow
 			return err
 		}
 	}
+	if r.Unanswered && r.WindowHold {
+		if err := endCutWait(ctx, env, r); err != nil {
+			return err
+		}
+	}
 	if env.h == nil {
 		cmp.Or(env.log, slog.Default()).ErrorContext(ctx, "play: a held roll was dropped with nobody to tell", "campaign_id", r.CampaignID)
 		return nil
 	}
 	return env.heldRowChanged(ctx, heldRoll{CampaignID: r.CampaignID, CharacterID: r.CharacterID, UserID: r.UserID, CombatantID: deref(r.CombatantID), EncounterID: deref(r.EncounterID)})
+}
+
+// endCutWait writes the event that ends the wait of the Cutting Words lines of a window's roll forgotten with no answer: secret,
+// with the group of the cut and nothing of the roll. A roll no die came off writes none, and neither does a campaign with no open
+// session, whose end ended its combat and every line with it. It is written beside the change's own event, through a change of its
+// own, so that the change's stamp, lines and riders stay as they are; the transaction holds the session's row lock.
+func endCutWait(ctx context.Context, env gateEnv, r playdb.DeleteInspirationHoldRow) error {
+	session, err := env.q.GetOpenGameSession(ctx, r.CampaignID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find the open session: %w", err)
+	}
+	held, group, err := heldEventOf(ctx, env.q, session.ID, r.IdempotencyKey)
+	if err != nil || group == "" {
+		return err
+	}
+	cut, err := groupCut(ctx, env.q, deref(r.EncounterID), group)
+	if err != nil || cut == 0 {
+		return err
+	}
+	body, err := json.Marshal(actionEvent{Round: held.Round, Secret: true, Reaction: &reactionEvent{Kind: reactionHeldDropped, Group: group}})
+	if err != nil {
+		return fmt.Errorf("encode the drop of a held roll: %w", err)
+	}
+	beside := &combatTx{q: env.q, session: session, enc: playdb.Encounter{ID: deref(r.EncounterID)}, now: env.now}
+	_, err = insertRaw(ctx, beside, eventHeldRollDropped, nil, nil, body)
+	return err
 }
 
 // forgetHoldsOf drops every held roll of an owner (a combatant, or a character outside a combat), giving back the Inspiration the

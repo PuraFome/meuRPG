@@ -298,9 +298,9 @@ func chainProtection(c chainEvent) chainVerdict {
 }
 
 // chainReactionMode: the master's choice of how a monster's Parry is decided changes nothing an undo could put
-// back, so it never closes the chain: the undo goes on to the action before it.
+// back, and nor does the drop of a held roll, so neither closes the chain: the undo goes on to the action before it.
 func chainReactionMode(c chainEvent) chainVerdict {
-	if c.row.Kind == eventMonsterReactionSet {
+	if c.row.Kind == eventMonsterReactionSet || c.row.Kind == eventHeldRollDropped {
 		return chainSkip
 	}
 	return chainGoOn
