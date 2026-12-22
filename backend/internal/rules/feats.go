@@ -276,14 +276,27 @@ func (c *content) lostFeats(b Build, d Derived) map[string]*LostPrerequisite {
 	return lost
 }
 
+// increaseRoom is how much of an increase each ability can still take on d, the sheet at the new
+// level without the increase: its ceiling (20, or a feature's limit) less the character's own
+// score, never an item's. It is negative for a score already past the ceiling.
+func increaseRoom(d Derived) map[Ability]int {
+	room := map[Ability]int{}
+	for _, s := range d.Abilities {
+		own, ceiling := s.ownAndCeiling()
+		room[s.Ability] = ceiling - own
+	}
+	return room
+}
+
 // cappedAbilities are the abilities of an increase's list that would pass their ceiling with it.
 func cappedAbilities(inc *FeatIncrease, d Derived) []Ability {
 	if inc == nil {
 		return nil
 	}
 	var out []Ability
+	room := increaseRoom(d)
 	for _, s := range d.Abilities {
-		if own, ceiling := s.ownAndCeiling(); slices.Contains(inc.From, s.Ability) && own+inc.Value > ceiling {
+		if slices.Contains(inc.From, s.Ability) && inc.Value > room[s.Ability] {
 			out = append(out, s.Ability)
 		}
 	}

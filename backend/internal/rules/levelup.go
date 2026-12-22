@@ -796,12 +796,10 @@ func asiFeatureKey(row *srd51.Level) string {
 // to each, and no more than the room left under the ability's ceiling.
 func fixedIncrease(inc *FeatIncrease, d Derived) map[Ability]int {
 	out := map[Ability]int{}
-	for _, s := range d.Abilities {
-		if slices.Contains(inc.From, s.Ability) {
-			own, ceiling := s.ownAndCeiling()
-			if n := min(inc.Value, ceiling-own); n > 0 {
-				out[s.Ability] = n
-			}
+	room := increaseRoom(d)
+	for _, a := range inc.From {
+		if n := min(inc.Value, room[a]); n > 0 {
+			out[a] = n
 		}
 	}
 	return out
@@ -1105,11 +1103,12 @@ func ApplyLevelUp(before Build, ch LevelUpChoices, c *Content) (Build, error) {
 	if ch.Subclass != "" {
 		cl.Subclass = ch.Subclass
 	}
-	addAbilityIncrease(&after, applyFeat(&after, before, ch, cl.Level, c.c))
+	// The picks come first: a feature one of them brings may raise the ceiling of the increase.
+	applyPicks(&after, ch, c.c)
+	addAbilityIncrease(&after, applyFeat(&after, ch, cl.Level, c.c))
 	if ch.Feat != "" {
 		after.Feats = append(after.Feats, ch.Feat)
 	}
-	applyPicks(&after, ch, c.c)
 	return applyHitPoints(after, before, ch, idx, c.c), nil
 }
 
@@ -1117,7 +1116,7 @@ func ApplyLevelUp(before Build, ch LevelUpChoices, c *Content) (Build, error) {
 // Score Improvement at classLevel, and returns the ability increase of the level:
 // the player's, or the feat's own for a feat that raises every ability it lists
 // and nothing was sent.
-func applyFeat(after *Build, before Build, ch LevelUpChoices, classLevel int, c *content) map[Ability]int {
+func applyFeat(after *Build, ch LevelUpChoices, classLevel int, c *content) map[Ability]int {
 	increase := ch.AbilityIncrease
 	f, ok := c.feats[ch.Feat]
 	if !ok || ch.Feat == "" {
@@ -1130,7 +1129,7 @@ func applyFeat(after *Build, before Build, ch LevelUpChoices, classLevel int, c 
 	// A feat that raises every ability it lists has nothing to choose: the increase is
 	// the feat's own, stopping at 20 (SRD 5.1, Ability Score Improvement).
 	if e := c.featEntry(f); len(increase) == 0 && e.Increase != nil && e.Increase.Count == len(e.Increase.From) {
-		increase = fixedIncrease(e.Increase, derive(before, c))
+		increase = fixedIncrease(e.Increase, derive(*after, c))
 	}
 	return increase
 }
@@ -1268,7 +1267,7 @@ func checkLevelUp(before, after Build, sent sentSwaps, c *content) *LevelUpError
 		return lerr
 	}
 	dBefore, dAfter := derive(before, c), derive(after, c)
-	if lerr := checkLevelUpIncrease(before, after, dBefore, dAfter, c.classLevels[classKey][newLevel-1], c); lerr != nil {
+	if lerr := checkLevelUpIncrease(before, after, c.classLevels[classKey][newLevel-1], c); lerr != nil {
 		return lerr
 	}
 	if lerr := checkHitPoints(ext, after, idx, class.HitDie, c); lerr != nil {
@@ -1334,13 +1333,13 @@ func checkNewClass(before, after Build, c *content) (ext, tools Build, newClass 
 
 // checkLevelUpIncrease checks the feat and the ability increase of the level,
 // whose class table row is row.
-func checkLevelUpIncrease(before, after Build, dBefore, dAfter Derived, row *srd51.Level, c *content) *LevelUpError {
+func checkLevelUpIncrease(before, after Build, row *srd51.Level, c *content) *LevelUpError {
 	asi := isASILevel(row)
 	feat, lerr := checkFeat(before, after, c, asi)
 	if lerr != nil {
 		return lerr
 	}
-	return checkAbilities(before, after, dBefore, dAfter, asi, feat)
+	return checkAbilities(before, after, asi, feat, c)
 }
 
 // checkNewClassTools checks, for a new class, the instrument its multiclass
@@ -1710,19 +1709,26 @@ func checkFeat(before, after Build, c *content, asi bool) (*FeatEntry, *LevelUpE
 	entry := c.featEntry(f)
 	// The prerequisite is judged on the sheet with the level gained and without the
 	// feat and what it raises, as the guided level-up offered it.
-	pre := after.clone()
-	pre.Feats, pre.ExtraAbilityBonuses = slices.Clone(before.Feats), maps.Clone(before.ExtraAbilityBonuses)
+	pre := withoutIncrease(before, after)
 	if unmet := c.unmetPrerequisite(entry, pre, derive(pre, c)); len(unmet) > 0 {
 		return nil, refuse(field, LevelUpReasonFeatPrerequisite, "the character does not meet the prerequisite of the feat (%s)", unmet[0].Kind)
 	}
 	return &entry, nil
 }
 
+// withoutIncrease is the new sheet without the level's ability increase and feat: what the
+// prerequisite of a feat and the room of an increase are judged on.
+func withoutIncrease(before, after Build) Build {
+	pre := after.clone()
+	pre.Feats, pre.ExtraAbilityBonuses = slices.Clone(before.Feats), maps.Clone(before.ExtraAbilityBonuses)
+	return pre
+}
+
 // checkAbilities checks the ability increase: only at an ASI level, +2 in one
 // ability or +1 in two, and none above 20. With a feat taken in its place the
 // increase is the feat's own: its ability_increase effect's count of different
 // abilities from its list with its value each, and nothing when it has none.
-func checkAbilities(before, after Build, dBefore, dAfter Derived, asi bool, feat *FeatEntry) *LevelUpError {
+func checkAbilities(before, after Build, asi bool, feat *FeatEntry, c *content) *LevelUpError {
 	const field = "full.extra_ability_bonuses"
 	raised, total, lerr := abilityIncrease(before, after)
 	if lerr != nil {
@@ -1734,15 +1740,16 @@ func checkAbilities(before, after Build, dBefore, dAfter Derived, asi bool, feat
 	if !asi {
 		return refuse(field, LevelUpReasonAbilityNotDue, "this level has no Ability Score Improvement")
 	}
+	room := increaseRoom(derive(withoutIncrease(before, after), c))
 	switch {
 	case feat != nil && feat.Increase == nil:
 		return refuse(field, LevelUpReasonAbilityShape, "the feat gives no ability increase")
 	case feat != nil:
-		return checkFeatIncrease(feat.Increase, before, after, dBefore)
+		return checkFeatIncrease(feat.Increase, before, after, room)
 	case total != abilityScoreImprovementPoints:
 		return refuse(field, LevelUpReasonAbilityShape, "+2 in one ability or +1 in two")
 	}
-	return checkRaisedTo20(raised, before, after, dBefore, dAfter)
+	return checkRaisedWithinRoom(raised, before, after, room)
 }
 
 // maxAbilityStep is the most one ability goes up in one level.
@@ -1771,28 +1778,14 @@ func abilityIncrease(before, after Build) (raised []Ability, total int, lerr *Le
 	return raised, total, nil
 }
 
-// checkRaisedTo20 refuses a raised ability whose own score passes its ceiling (20,
-// or a feature's limit) with the increase. A feature's limit holds the sheet's score
-// down to it, so the score before plus the increase is judged too.
-func checkRaisedTo20(raised []Ability, before, after Build, dBefore, dAfter Derived) *LevelUpError {
+// checkRaisedWithinRoom refuses an ability raised by more than the room it has (see increaseRoom).
+func checkRaisedWithinRoom(raised []Ability, before, after Build, room map[Ability]int) *LevelUpError {
 	for _, a := range raised {
-		was, _ := abilityOfSheet(dBefore, a).ownAndCeiling()
-		own, ceiling := abilityOfSheet(dAfter, a).ownAndCeiling()
-		if max(own, was+after.ExtraAbilityBonuses[a]-before.ExtraAbilityBonuses[a]) > ceiling {
+		if after.ExtraAbilityBonuses[a]-before.ExtraAbilityBonuses[a] > room[a] {
 			return refuse("full.extra_ability_bonuses."+protoAbility[a], LevelUpReasonAbilityAbove20, "an ability score cannot pass 20")
 		}
 	}
 	return nil
-}
-
-// abilityOfSheet is the ability a of the sheet, or the zero score when it is not listed.
-func abilityOfSheet(d Derived, a Ability) AbilityScore {
-	for _, s := range d.Abilities {
-		if s.Ability == a {
-			return s
-		}
-	}
-	return AbilityScore{}
 }
 
 // checkHitPoints checks the hit points of the new level: the new entry is in
@@ -1924,13 +1917,8 @@ func checkDuplicates(b Build) *LevelUpError {
 // list as it asks, or as many as still have room when fewer do, each by its value and none above
 // its ceiling (SRD 5.1, Ability Score Improvement: an ability score cannot be raised above 20 by
 // it). The room is read from the character's own score, never from an item's.
-func checkFeatIncrease(inc *FeatIncrease, before, after Build, dBefore Derived) *LevelUpError {
+func checkFeatIncrease(inc *FeatIncrease, before, after Build, room map[Ability]int) *LevelUpError {
 	const field = "full.extra_ability_bonuses"
-	room := map[Ability]int{}
-	for _, s := range dBefore.Abilities {
-		own, ceiling := s.ownAndCeiling()
-		room[s.Ability] = ceiling - own
-	}
 	delta := func(a Ability) int { return after.ExtraAbilityBonuses[a] - before.ExtraAbilityBonuses[a] }
 	for _, a := range AllAbilities() {
 		if delta(a) != 0 && !slices.Contains(inc.From, a) {
