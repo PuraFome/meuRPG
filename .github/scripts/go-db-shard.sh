@@ -90,10 +90,7 @@ named_packages() { for g in $named_groups; do case_packages "$g" | tr ' ' '\n'; 
 # A split package's tests (Test*, Fuzz*, Example*), sorted, one per line, read
 # from the top-level `func` lines of its _test.go files (TestMain is not a test).
 split_tests() {
-  local prefix=$1 listed="SPLIT_TESTS_$1"
-  # --check reads once and passes the list on through the shell variable
-  # SPLIT_TESTS_<prefix>.
-  if [ -n "${!listed:-}" ]; then echo "${!listed}"; return; fi
+  local prefix=$1
   grep -hE '^func (Test|Fuzz|Example)([A-Z0-9_][A-Za-z0-9_]*)?\(' "$(split_path "$prefix")"/*_test.go \
     | sed -E 's/^func ([A-Za-z0-9_]+)\(.*/\1/' | grep -vx TestMain | sort -u
 }
@@ -128,10 +125,11 @@ hashed_parts() {
   done
 }
 
-# Part N (1-based) of the tests on stdin, for the split package $2: a pinned test is in its part and in no other; any other test
-# is in the (cksum mod number of hashed parts)-th of the parts that are not pinned.
-part_of() {
-  local n=$1 prefix=$2 name sum pname ppart
+# The part of each test on stdin, for the split package $1: one "<part> <test>" line per test, in the order read. A pinned test is
+# in its part and in no other; any other test is in the (cksum mod number of hashed parts)-th of the parts that are not pinned.
+# Each test starts a process, so a caller that needs every part reads this list once.
+assign_parts() {
+  local prefix=$1 name sum pname ppart
   local -A pin=()
   local -a hashed
   while read -r pname ppart; do
@@ -140,18 +138,21 @@ part_of() {
   mapfile -t hashed < <(hashed_parts "$prefix")
   while IFS= read -r name; do
     if [ -n "${pin[$name]:-}" ]; then
-      if [ "${pin[$name]}" -eq "$n" ]; then echo "$name"; fi
+      echo "${pin[$name]} $name"
       continue
     fi
-    sum=$(printf '%s' "$name" | cksum | cut -d' ' -f1)
-    if [ "${hashed[$((sum % ${#hashed[@]}))]}" -eq "$n" ]; then echo "$name"; fi
+    read -r sum _ < <(printf '%s' "$name" | cksum)
+    echo "${hashed[$((sum % ${#hashed[@]}))]} $name"
   done
 }
+
+# The tests of part $1, from the lines of assign_parts on stdin.
+part_of() { awk -v part="$1" '$1 == part { print $2 }'; }
 
 # The `-run` regex of group <prefix>-<n>.
 run_regex() {
   local prefix=$1 n=$2 tests
-  tests=$(split_tests "$prefix" | part_of "$n" "$prefix" | paste -sd'|' -)
+  tests=$(split_tests "$prefix" | assign_parts "$prefix" | part_of "$n" | paste -sd'|' -)
   if [ -z "$tests" ]; then
     echo "::error::$prefix part $n has no tests" >&2
     return 1
@@ -246,20 +247,23 @@ if [ "${1:-}" = "--check" ]; then
       echo "::error::every part of $prefix is pinned: no part is left for the other tests" >&2
       exit 1
     fi
-    # A shell variable, not an exported one: Linux refuses to start any program
-    # whose environment holds a string over 128 KiB (MAX_ARG_STRLEN), and a
-    # split package's list can be longer than that.
-    printf -v "SPLIT_TESTS_$prefix" '%s' "$tests"
-    parts=$(for i in $(seq 1 "$parts_count"); do echo "$tests" | part_of "$i" "$prefix"; done | sort)
+    # Read once, by the function --run reads: the parts judged here are the parts the jobs run.
+    assigned=$(echo "$tests" | assign_parts "$prefix")
+    parts=$(for i in $(seq 1 "$parts_count"); do part_of "$i" <<<"$assigned"; done | sort)
     if [ -z "$tests" ] || [ "$parts" != "$tests" ]; then
       echo "::error::the $prefix parts are not exactly the $prefix package's tests" >&2
       diff <(echo "$tests") <(echo "$parts") >&2 || true
       exit 1
     fi
-    for i in $(seq 1 "$parts_count"); do run_regex "$prefix" "$i" >/dev/null; done
+    for i in $(seq 1 "$parts_count"); do
+      if [ -z "$(part_of "$i" <<<"$assigned")" ]; then
+        echo "::error::$prefix part $i has no tests" >&2
+        exit 1
+      fi
+    done
     summary="$summary; $(echo "$tests" | wc -l | tr -d ' ') $prefix tests, every one in exactly one of $parts_count parts"
     if [ -n "$pinned" ]; then
-      sizes=$(for i in $(seq 1 "$parts_count"); do echo "$tests" | part_of "$i" "$prefix" | wc -l | tr -d ' '; done | paste -sd, -)
+      sizes=$(for i in $(seq 1 "$parts_count"); do part_of "$i" <<<"$assigned" | wc -l | tr -d ' '; done | paste -sd, -)
       summary="$summary ($prefix parts hold $sizes tests; pinned: $(echo "$pinned" | awk '{printf "%s%s to part %s", sep, $1, $2; sep=", "}'))"
     fi
   done
