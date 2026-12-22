@@ -165,7 +165,7 @@ func TestAnUnnoticedAttackerIsNeverParried(t *testing.T) {
 			t.Parallel()
 			a, e := fight(t, knightKey, knight)
 			a.hidFrom(t, e, "Toren", knight, false)
-			hit := a.mustAttack(t, a.master, e, "Toren", battleaxe, knight, d20(knightHit))
+			hit := a.mustAttack(t, a.master, e, "Toren", battleaxe, knight, twoD20(knightHit))
 			if hit.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT || a.windowOf(t, a.master, parryKind) != nil || a.reactionUsedBy(t, knight) {
 				t.Errorf("the attack = %v, the Parry's window = %v, want a hit nobody parries", hit.GetRoll(), a.windowOf(t, a.master, parryKind))
 			}
