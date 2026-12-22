@@ -43,7 +43,7 @@ func send(t *testing.T, rt http.RoundTripper, r *http.Request) *http.Response {
 func TestProcedure(t *testing.T) {
 	for path, want := range map[string]string{
 		"/meurpg.play.v1.PlayService/GetLiveSession": "PlayService/GetLiveSession",
-		"/images/5f0c": "/images/{id}",
+		"/images/5f0c":                "/images/{id}",
 		"/images/maps/5f0c/tiles/1/2": "/images/maps/{map}/tiles",
 		"/uploads/images":             "/uploads/images",
 		"/auth/login":                 "/auth/login",

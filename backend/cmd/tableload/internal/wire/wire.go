@@ -1,0 +1,162 @@
+// Package wire is the one HTTP transport every person of the load test calls
+// the API through. It lets at most a fixed number of requests in at once, as
+// the deployed instance's concurrency does, and records each call.
+package wire
+
+import (
+	"io"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Call is one finished request.
+type Call struct {
+	Procedure string
+	// Duration runs from the request leaving its slot's queue to the response
+	// body being closed; for a stream, its whole life.
+	Duration  time.Duration
+	Outcome   string // "ok", "http <status>" or "transport error"
+	RequestID string // the response's X-Request-Id
+	Stream    bool
+}
+
+// Stats is what the slots and the streams reached.
+type Stats struct {
+	Slots, PeakSlots, Waited int
+	TotalWait, MaxWait       time.Duration
+	PeakStreams              int
+}
+
+// Transport is an http.RoundTripper with slots. It is safe for concurrent use.
+type Transport struct {
+	base  http.RoundTripper
+	slots chan struct{}
+
+	mu             sync.Mutex
+	stats          Stats
+	inUse, streams int
+	calls          []Call
+}
+
+// NewTransport returns a Transport over base with that many slots.
+func NewTransport(base http.RoundTripper, slots int) *Transport {
+	return &Transport{base: base, slots: make(chan struct{}, slots), stats: Stats{Slots: slots}}
+}
+
+// Procedure names a request path for the report: the RPC without its proto
+// package, or the pattern of a plain route.
+func Procedure(path string) string {
+	switch {
+	case strings.HasPrefix(path, "/images/maps/"):
+		return "/images/maps/{map}/tiles"
+	case strings.HasPrefix(path, "/images/"):
+		return "/images/{id}"
+	case strings.Contains(path, ".v1."):
+		return path[strings.LastIndex(path, ".")+1:]
+	}
+	return path
+}
+
+// Stats returns what the slots and the streams reached so far.
+func (t *Transport) Stats() Stats {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.stats
+}
+
+// Calls returns the finished calls.
+func (t *Transport) Calls() []Call {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Clone(t.calls)
+}
+
+// RoundTrip waits for a slot and sends the request. The slot is held until the
+// response body is closed, so an open stream holds one.
+func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if err := t.acquire(r); err != nil {
+		return nil, err
+	}
+	call := Call{Procedure: Procedure(r.URL.Path), Stream: strings.HasPrefix(r.Header.Get("Content-Type"), "application/connect+")}
+	if call.Stream {
+		t.openStream()
+	}
+	start := time.Now()
+	resp, err := t.base.RoundTrip(r)
+	if err != nil {
+		call.Outcome = "transport error"
+		t.finish(call, start)
+		return nil, err
+	}
+	call.RequestID = resp.Header.Get("X-Request-Id")
+	call.Outcome = "ok"
+	if resp.StatusCode >= http.StatusBadRequest {
+		call.Outcome = "http " + strconv.Itoa(resp.StatusCode)
+	}
+	resp.Body = &body{ReadCloser: resp.Body, done: sync.OnceFunc(func() { t.finish(call, start) })}
+	return resp, nil
+}
+
+func (t *Transport) acquire(r *http.Request) error {
+	var waited time.Duration
+	select {
+	case t.slots <- struct{}{}:
+	default:
+		start := time.Now()
+		select {
+		case t.slots <- struct{}{}:
+			waited = time.Since(start)
+		case <-r.Context().Done():
+			if r.Body != nil {
+				_ = r.Body.Close()
+			}
+			return r.Context().Err()
+		}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.inUse++
+	t.stats.PeakSlots = max(t.stats.PeakSlots, t.inUse)
+	if waited > 0 {
+		t.stats.Waited++
+		t.stats.TotalWait += waited
+		t.stats.MaxWait = max(t.stats.MaxWait, waited)
+	}
+	return nil
+}
+
+func (t *Transport) openStream() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.streams++
+	t.stats.PeakStreams = max(t.stats.PeakStreams, t.streams)
+}
+
+func (t *Transport) finish(call Call, start time.Time) {
+	call.Duration = time.Since(start)
+	t.mu.Lock()
+	t.calls = append(t.calls, call)
+	t.inUse--
+	if call.Stream {
+		t.streams--
+	}
+	t.mu.Unlock()
+	<-t.slots
+}
+
+// body frees the slot when the response body is closed.
+type body struct {
+	io.ReadCloser
+	done func()
+}
+
+// Close closes the body and records the call.
+func (b *body) Close() error {
+	err := b.ReadCloser.Close()
+	b.done()
+	return err
+}

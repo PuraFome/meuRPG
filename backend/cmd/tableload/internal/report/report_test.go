@@ -17,7 +17,7 @@ func TestPercentileIsNearestRank(t *testing.T) {
 			t.Errorf("p%d = %v, want %v", p, got, want)
 		}
 	}
-	if got := report.Percentile(nil, 50); got != 0 {
+	if got := report.Percentile[float64](nil, 50); got != 0 {
 		t.Errorf("p50 of nothing = %v", got)
 	}
 }
