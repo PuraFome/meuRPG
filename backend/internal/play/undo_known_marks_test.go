@@ -1,12 +1,14 @@
 package play
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -248,9 +250,39 @@ func leftByEndingAConcentrationOnTenCreatures() undoDelta {
 	return out
 }
 
+// sizeWithFollowUps is how many bytes the event of the last conditions set takes in Go's encoding with
+// the lethargies in it, the last undo helper an event over undoHelpersBudget drops.
+func sizeWithFollowUps(t *testing.T, a *armed) int {
+	t.Helper()
+	var body []byte
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT payload FROM session_events WHERE kind = $1 ORDER BY seq DESC LIMIT 1`, eventConditionsSet).Scan(&body); err != nil {
+		t.Fatalf("read the event: %v", err)
+	}
+	var ev actionEvent
+	if err := json.Unmarshal(body, &ev); err != nil {
+		t.Fatalf("decode the event: %v", err)
+	}
+	if ev.FollowUps != nil || ev.EndedLines != nil || ev.FollowUpLines != nil {
+		t.Fatal("the event kept its undo helpers, want one over the budget")
+	}
+	rows, err := a.h.pool.Query(t.Context(), `SELECT id::text, combatant_id::text FROM combatant_states WHERE source_key = 'effect:lethargy'`)
+	if err != nil {
+		t.Fatalf("read the lethargies: %v", err)
+	}
+	if ev.FollowUps, err = pgx.CollectRows(rows, pgx.RowToStructByPos[effectRef]); err != nil {
+		t.Fatalf("read the lethargies: %v", err)
+	}
+	if body, err = json.Marshal(ev); err != nil {
+		t.Fatalf("encode the event: %v", err)
+	}
+	return len(body)
+}
+
 // Pensantus concentrates on Haste on ten creatures, more than an event keeps undo helpers for. The
-// master ends it and sets nine conditions in the same call: the undo gives the effects back, and
-// leaves the lethargy and the lines, which close the chain (an accepted limit).
+// ten rows have fixed times with no fraction of a second, the shortest a time is written, and even so
+// the event is over the budget by more than 500 bytes: no clock brings it under. The master ends it
+// and sets nine conditions in the same call: the undo gives the effects back, and leaves the lethargy
+// and the lines, which close the chain (an accepted limit).
 func TestUndoOfEndingAConcentrationOnTenCreatures(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
@@ -258,10 +290,10 @@ func TestUndoOfEndingAConcentrationOnTenCreatures(t *testing.T) {
 	targets := []string{"Toren", "Pensantus", "Brisa", "Goblin 1", "Goblin 2", "Goblin 3", "Goblin 4", "Goblin 5", "Goblin 6", "Goblin 7"}
 	a.mustAddEffect(t, e, "spell:haste", targets, func(r *playv1.AddLastingEffectRequest) {
 		withCaster(t, a, "Pensantus")(r)
-		r.PlayerLabel = strings.Repeat("🐉", 30) // the longest label, which every row keeps
+		r.PlayerLabel = strings.Repeat("<", 30) // the longest label, which every row keeps, of a sign JSON writes in 6 bytes
 	})
-	// The line of the end names the group's first row, and the ten share one time: Goblin 4's is the oldest.
-	a.execSQL(t, `UPDATE combatant_states SET created_at = created_at - interval '1 second' WHERE combatant_id = $1 AND kind = 'effect'`, a.id(t, "Goblin 4"))
+	// The line of the end names the group's first row: Goblin 4's is the oldest.
+	a.execSQL(t, `UPDATE combatant_states SET created_at = CASE WHEN combatant_id = $1 THEN TIMESTAMPTZ '2026-01-02 03:04:00Z' ELSE TIMESTAMPTZ '2026-01-02 03:05:00Z' END WHERE kind = 'effect'`, a.id(t, "Goblin 4"))
 	conditions := []string{"condition:blinded", "condition:charmed", "condition:deafened", "condition:frightened", "condition:invisible", "condition:poisoned", "condition:prone", "condition:restrained", "condition:exhaustion"}
 	w := newUndoWatch(t, a)
 	if _, err := a.adjustHP(t, e, "Goblin 1", damageHP(1)); err != nil {
@@ -276,9 +308,8 @@ func TestUndoOfEndingAConcentrationOnTenCreatures(t *testing.T) {
 		if cardOf(t, byLabel(t, a.get(t, a.master), "Goblin 7"), "spell:haste") != nil {
 			t.Fatal("Goblin 7 still has Haste")
 		}
-		ev := a.lastPayload(t, eventConditionsSet)
-		if ev["ended_lines"] != nil || ev["follow_ups"] != nil {
-			t.Fatal("the event kept its undo helpers, want one over the budget")
+		if n := sizeWithFollowUps(t, a); n < undoHelpersBudget+500 {
+			t.Fatalf("the event takes %d bytes with the lethargies, want over the budget of %d by 500", n, undoHelpersBudget)
 		}
 	})
 	wantChainClosed(t, a, damage)

@@ -182,7 +182,7 @@ var leftByDamageThatEndsAFrenziedRage = slices.Concat(
 	deltaOf("+", "bia master", "", `log R1 EXHAUSTION id=# Brisa> effect=COMBAT_LOG_EFFECT_CHANGE_UNSPECIFIED/frenzy`),
 	deltaOf("+", "bia master", "combat.combatants[0].", `conditionNamesPt[0]=Exaustão | conditions[0]=condition:exhaustion | exhaustionLevel=1`),
 	deltaOf("+", "db", "character_vitals[#].", `exhaustion_level=1`),
-	deltaOf("+", "db", "combatants[#].", `conditions[0]=condition:exhaustion | effect_conditions[0]=condition:exhaustion | exhaustion_level=1`),
+	deltaOf("+", "db", "combatants[#].", `conditions[0]=condition:exhaustion | effect_conditions[0]=condition:exhaustion | exhaustion_level=1 | took_damage=false`),
 	deltaOf("+", "master", "", `
 		log R1 ATTACK id=# Goblin>Brisa key=basic:0 outcome=ATTACK_OUTCOME_CRITICAL_HIT damage=14/PENDING_DAMAGE_STATUS_ROLLED/false
 		log.undoable=`),
@@ -190,6 +190,7 @@ var leftByDamageThatEndsAFrenziedRage = slices.Concat(
 	deltaOf("-", "ana bia caio master", "combat.combatants[0].states[0].", `
 		effectPt=Resistência a concussão, perfurante e cortante · +2 no dano corpo a corpo com Força · vantagem em testes e testes de resistência de Força · não conjura nem se concentra. Acaba no fim da vez se não atacar uma criatura hostil nem sofrer dano. Em frenesi: um ataque corpo a corpo como ação bônus em cada turno seguinte; quando a fúria acabar, ganha 1 nível de exaustão.
 		endsRound=11 | frenzy=true | id=# | kind=COMBATANT_STATE_KIND_RAGE | labelPt=Em frenesi`),
+	deltaOf("-", "bia master", "combat.combatants[0].", `tookDamageSinceLastTurn=true`),
 	deltaOf("-", "db", "character_vitals[#].", `exhaustion_level=0`),
 	deltaOf("-", "db", "combatant_states[#].", `
 		amount=2 | audience=all | combatant_id=# | concentration=false | condition_keys=[] | duration_kind=<nil> | encounter_id=#
@@ -197,15 +198,16 @@ var leftByDamageThatEndsAFrenziedRage = slices.Concat(
 		kind=rage | modifiers=[] | on_fail_effect=<nil> | player_label=<nil> | player_visible=true | save_dc=<nil> | source_id=#
 		source_key=<nil> | source_kind=<nil> | start_save_ability=<nil> | started_round=1 | trigger_damage_type=<nil>
 		trigger_dice=<nil> | trigger_max_triggers=<nil> | triggers_fired=0`),
-	deltaOf("-", "db", "combatants[#].", `conditions=[] | effect_conditions=[] | exhaustion_level=0`),
+	deltaOf("-", "db", "combatants[#].", `conditions=[] | effect_conditions=[] | exhaustion_level=0 | took_damage=true`),
 	deltaOf("-", "master", "", `
 		log R1 ATTACK id=# Goblin>Brisa key=basic:0 outcome=ATTACK_OUTCOME_CRITICAL_HIT undoable damage=14/PENDING_DAMAGE_STATUS_ROLLED/false
 		log.undoable=#`),
 )
 
-// Brisa rages in a frenzy with 5 hit points and no exhaustion, and a damage that takes her to 0
-// waits. The undo of applying it gives the hit points back, and not the rage nor the exhaustion the
-// frenzy's end cost; the damage roll cannot be undone.
+// Brisa rages in a frenzy with 5 hit points and no exhaustion, a damage since her last turn already
+// counts to keep the rage, and a damage that takes her to 0 waits. The undo of applying it gives the
+// hit points back, and not the rage, its mark of a damage taken nor the exhaustion the frenzy's end
+// cost; the damage roll cannot be undone.
 func TestUndoOfDamageThatEndsAFrenziedRage(t *testing.T) {
 	t.Parallel()
 	a, e := berserkerTable(t, 3, "subclass:berserker")
@@ -214,6 +216,15 @@ func TestUndoOfDamageThatEndsAFrenziedRage(t *testing.T) {
 	}
 	a.mustAttack(t, a.bia, e, "Brisa", battleaxe, "Goblin", d20(2)) // an attack keeps the rage
 	e = a.passTo(t, e, "Goblin")
+	a.h.roller.queue(1)
+	first := a.mustAttack(t, a.master, e, "Goblin", sword, "Brisa", d20(19)).GetPendingDamage().GetId()
+	a.mustDamage(t, a.master, e, first, inAppDamage)
+	if _, err := a.settle(t, a.master, e, first, true); err != nil {
+		t.Fatalf("ApplyPendingDamage(the first) error = %v", err)
+	}
+	if !byLabel(t, a.get(t, a.master), "Brisa").GetTookDamageSinceLastTurn() {
+		t.Fatal("the first damage did not count to keep the rage")
+	}
 	a.hurt(t, a.bri, 5)
 	w := newUndoWatch(t, a)
 	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Brisa", d20(20))
@@ -384,6 +395,54 @@ func TestUndoOfAnAttackThatKeepsTheRage(t *testing.T) {
 			t.Fatal("the attack did not count to keep the rage")
 		}
 	})
+	after, err := a.endTurn(t, a.bia, a.get(t, a.bia), false)
+	if err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	if after.GetRagePendingCombatantId() != "" || frenzyChip(t, a.get(t, a.master)) == nil {
+		t.Errorf("the turn ended with the rage question for %q, want it to pass with the rage on and no question", after.GetRagePendingCombatantId())
+	}
+}
+
+// leftByADamageThatKeepsTheRage is what the undo of TestUndoOfADamageThatKeepsTheRage leaves.
+var leftByADamageThatKeepsTheRage = slices.Concat(
+	deltaOf("+", "bia master", "combat.combatants[0].", `tookDamageSinceLastTurn=true`),
+	deltaOf("+", "db", "combatants[#].", `took_damage=true`),
+	deltaOf("-", "db", "combatants[#].", `took_damage=false`),
+)
+
+// Brisa rages and has not attacked or taken damage since her last turn. The Goblin's damage does not
+// fell her, the master undoes it and drops it, and she ends her turn without an attack: the undone
+// damage still counts, and the turn does not ask about the rage.
+func TestUndoOfADamageThatKeepsTheRage(t *testing.T) {
+	t.Parallel()
+	a, e := berserkerTable(t, 3, "subclass:berserker")
+	if _, err := a.rage(t, e, false); err != nil {
+		t.Fatalf("TakeAction(Rage) error = %v", err)
+	}
+	a.mustAttack(t, a.bia, e, "Brisa", battleaxe, "Goblin", d20(2)) // keeps the rage past this turn
+	e = a.passTo(t, e, "Goblin")
+	id := a.mustAttack(t, a.master, e, "Goblin", sword, "Brisa", d20(19)).GetPendingDamage().GetId()
+	a.h.roller.queue(1)
+	a.mustDamage(t, a.master, e, id, inAppDamage)
+	if c := byLabel(t, a.get(t, a.master), "Brisa"); c.GetAttackedHostileSinceLastTurn() || c.GetTookDamageSinceLastTurn() {
+		t.Fatal("Brisa already counts as having attacked or taken damage since her last turn")
+	}
+	w := newUndoWatch(t, a)
+
+	w.run(t, "a damage on a raging barbarian", leftByADamageThatKeepsTheRage, func() {
+		if _, err := a.settle(t, a.master, e, id, true); err != nil {
+			t.Fatalf("ApplyPendingDamage() error = %v", err)
+		}
+		c := byLabel(t, a.get(t, a.master), "Brisa")
+		if !c.GetTookDamageSinceLastTurn() || a.vitals(t, a.bri).GetHitPointsCurrent() == 0 {
+			t.Fatal("the damage did not count to keep the rage, or felled her")
+		}
+	})
+	if _, err := a.settle(t, a.master, e, id, false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+	a.passTo(t, a.get(t, a.master), "Brisa")
 	after, err := a.endTurn(t, a.bia, a.get(t, a.bia), false)
 	if err != nil {
 		t.Fatalf("EndTurn() error = %v", err)

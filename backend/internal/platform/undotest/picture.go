@@ -226,10 +226,11 @@ func rowKey(names *Names, table string, r tableRow) (key string, row map[string]
 	}
 	if table == "character_vitals" {
 		// One row for each character, made when a spell or a resource first spends something.
-		// A row of zeros says what no row says: it is no state.
+		// A row of zeros with no current hit points, which are full then, says what no row says: it is
+		// no state. A current of 0 is one.
 		owner, _ := r.row["character_id"].(string)
 		delete(r.row, "character_id")
-		return table + "[" + names.Name(owner) + "]", r.row, !emptyRow(r.row)
+		return table + "[" + names.Name(owner) + "]", r.row, r.row["hit_points_current"] != nil || !emptyRow(r.row)
 	}
 	// The key says the content already; only the times are not in it.
 	times := map[string]any{}

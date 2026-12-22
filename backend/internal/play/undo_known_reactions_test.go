@@ -263,11 +263,11 @@ func shieldWindows(t *testing.T, a *armed) []*playv1.ReactionWindow {
 }
 
 // leftByShieldAgainstOneOfTwoRays is what the undo of TestUndoOfShieldAgainstOneOfTwoRays leaves.
+// The zero in the Mage's count of slots is another action's too.
 var leftByShieldAgainstOneOfTwoRays = slices.Concat(
-	deltaOf("+", "db", "combatants[#].", `slots_used.1=0`),
+	deltaNPCSlotsZero,
 	deltaOf("+", "db", "pending_damages[#].", `status=awaiting_roll`),
 	deltaOf("+", "db", "reaction_windows[#].", `answered_at=set | closed_reason=reaction_spent | outcome={} | status=closed`),
-	deltaOf("-", "db", "combatants[#].", `slots_used={}`),
 	deltaOf("-", "db", "pending_damages[#].", `status=awaiting_reaction`),
 	deltaOf("-", "db", "reaction_windows[#].", `answered_at=null | closed_reason=<nil> | outcome=<nil> | status=open`),
 	deltaOf("-", "master", "combat.reactionPrompts[1].", `attackerId=# | attackerLabel=Pensantus | pendingDamageId=# | spellKey=spell:shield | spellNamePt=Escudo Arcano | targetId=#`),

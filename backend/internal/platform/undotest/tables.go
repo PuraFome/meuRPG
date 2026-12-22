@@ -35,7 +35,9 @@ const (
 
 // LeftOut are the written tables a picture does not hold, each with the reason.
 var LeftOut = map[string]string{
-	"session_events": "The history keeps the action and its undo, by design.",
+	"session_events":              "The history keeps the action and its undo, by design.",
+	"character_infusion_requests": "The answer of an infusion made or moved, kept for a retry of the same call: IDs and a hash, which no member reads.",
+	"character_master_notes":      "The master's private notes about a character, which no action of a fight writes.",
 
 	"session_messages":        aboutMessage,
 	"session_message_readers": aboutMessage,
@@ -49,12 +51,10 @@ var LeftOut = map[string]string{
 	"campaign_content_off":     aboutContent,
 	"campaign_content_state":   aboutContent,
 
-	"character_ability_rolls":     aboutBuilding,
-	"character_infusion_requests": aboutBuilding,
-	"character_level_up_rolls":    aboutBuilding,
-	"character_level_ups":         aboutBuilding,
-	"character_master_notes":      aboutBuilding,
-	"character_reviews":           aboutBuilding,
+	"character_ability_rolls":  aboutBuilding,
+	"character_level_up_rolls": aboutBuilding,
+	"character_level_ups":      aboutBuilding,
+	"character_reviews":        aboutBuilding,
 
 	"claim_links":    aboutClaim,
 	"claim_sign_ins": aboutClaim,

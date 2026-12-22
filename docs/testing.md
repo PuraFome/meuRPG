@@ -416,10 +416,11 @@ The undo tests of `internal/play` compare the picture before an action with the 
 A time reads only as set or null in a picture, so no expected difference holds an exact time.
 So does `reaction_windows.seq`, which the database numbers.
 
-A query of `play`, `characters` or `maps` that writes a new table fails `TestEveryWrittenTableIsOnOneList` (no database).
+`TestEveryWrittenTableIsOnOneList` (no database) reads the `.sql` files of `play`, `characters` and `maps`, and fails for a table they write that is on no list.
+A write in a statement of the Go code is not seen.
 Add the table to `Read`, or to `LeftOut` with the reason no action of a fight writes it.
 
-To compare around the undos of the tests, name a file for the records; every undo a test of `play` or `leaktest` makes gets a line, so choose with `-run` which tests run.
+To compare around the undos of the tests, name a file for the records; every undo a test of `play` or `leaktest` makes through the server of its harness gets a line, so choose with `-run` which tests run.
 The example runs the tests named after the undo; other tests undo as part of what they check.
 The run needs `MEURPG_TEST_DATABASE_URL`, and `-count=1`, since a cached run writes nothing.
 
@@ -429,10 +430,19 @@ cd backend && MEURPG_UNDO_WATCH=/path/undo.jsonl go test -count=1 -timeout 60m .
 
 The file gets one JSON line for each call of `UndoLastAction`: the test, the action, the result (`compared`, `refused`, `replayed`, `no picture`, `broken picture` or `overlap`) and, when compared, the differences.
 `diff` is what differs from before the action, and `between` is what something else wrote between the action and its undo.
+`also` has the kinds of the other events the undo took back, `left` the kinds of the events that the action's call wrote and no undo took back, and `times` compares the exact times, which `diff` reads only as set or null.
 The watch never fails a test.
-It takes a picture before and after every writing call, so the run is slow, and CI does not switch it on.
+It takes a picture before and after every writing call once a combat exists, so the run is slow, and CI does not switch it on.
 Its reads go through the service, so a test that counts reads or injects query faults can fail while it is on.
-Calls of the separate maps server of the scenario harness are not watched.
+Calls to a separate server that a test starts, such as one of its own for the maps, are not watched.
+
+The random player plays fights with random choices, undoes what it does and writes what the watch saw to a file; the same seed plays the same fight.
+`MEURPG_UNDO_PLAYER_SEEDS` is a seed or a range (`1` when unset), `MEURPG_UNDO_PLAYER_STEPS` the steps of a fight (60), and `MEURPG_UNDO_PLAYER_FIGHT` the name of one fight (all of them).
+Use at most five seeds in a run of all the fights: the watch keeps every picture in memory.
+
+```bash
+cd backend && MEURPG_UNDO_PLAYER=/path/player.jsonl MEURPG_UNDO_PLAYER_SEEDS=1-5 go test -count=1 -timeout 60m -run TestUndoRandomPlayer ./internal/play
+```
 
 ### Dice in tests
 

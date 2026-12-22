@@ -56,6 +56,25 @@ func TestRowKeyOfARowWithoutAnIDLeavesTheTimesOut(t *testing.T) {
 	}
 }
 
+func TestRowKeyOfVitalsIsAStateWithHitPoints(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		current any
+		used    float64
+		want    bool
+	}{
+		"full and nothing used": {nil, 0, false},
+		"0 hit points":          {0.0, 0, true},
+		"7 hit points":          {7.0, 0, true},
+		"full and a die used":   {nil, 1, true},
+	} {
+		row := map[string]any{"character_id": "c", "hit_points_current": tc.current, "hit_points_temporary": 0.0, "hit_dice_used": tc.used, "spell_slots_used": []any{}}
+		if _, _, ok := rowKey(NewNames(), "character_vitals", tableRow{row: row}); ok != tc.want {
+			t.Errorf("%s: rowKey() ok = %v, want %v", name, ok, tc.want)
+		}
+	}
+}
+
 func TestPathOf(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]string{
