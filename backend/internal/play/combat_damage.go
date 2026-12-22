@@ -566,7 +566,7 @@ func (f *damageFlow) settleSteps(ctx context.Context, g playdb.PendingDamage, tg
 func (f *damageFlow) originOf(ctx context.Context, g playdb.PendingDamage) (combat.Origin, error) {
 	switch {
 	case g.CastID != nil && strings.Contains(g.AttackKey, "#"): // a creature's action: magical only when the stat block says a spell attack
-		plan, ok, err := f.s.planOfAction(ctx, f.c, f.attacker, g.AttackKey)
+		plan, ok, err := f.s.planByKey(ctx, f.c, g.AttackKey)
 		attack := err == nil && ok && plan.Attack != nil
 		spell := attack && plan.Attack.Spell
 		return combat.Origin{Attack: true, Weapon: attack && !spell, Magical: spell}, err

@@ -1599,7 +1599,8 @@ The log line says which targets got it. A player reads the condition for a targe
 Some attacks of a stat block add to a hit: the ghoul's claws and the giant spider's bite ask a save of the target (a condition, or extra damage with half on a success), and a constrictor's attack grapples with no save (the SRD gives an escape DC).
 The attack itself is made as before, with the attack card.
 The rider is the stat block's, so a monster of the master's, a character's creature (a conjured wolf) and a druid in Wild Shape as that beast offer it alike.
-The offer goes to the master alone: the creature's player and the druid's player are asked nothing.
+The offer goes to the master alone: the creature's player and the druid's player neither read nor answer it.
+The extra damage it opens is the attacker's, so that player rolls it like the rest of the attack's damage (RN-20).
 The DC is the stat block's, never the druid's spell save DC.
 The druid who leaves the form, before or after the damage lands, keeps the rider of that hit.
 Once its damage has landed on a target from the other side, and the hit did not down the target, the master gets an offer beside the damage cards: "Pedir teste de resistência de Brisa (CD 10, Constituição). Se falhar: Paralisado" or "Agarrar (CD de fuga 12)", with "Aplicar" and "Dispensar".

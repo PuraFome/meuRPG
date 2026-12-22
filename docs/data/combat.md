@@ -316,7 +316,7 @@ Columns: `source_id` (a Berserker's frenzy has its own combatant as source), `en
 An on-hit effect (`weapon_hit_damage`) that ends with `spent_at` still `NULL` writes `unused: true` in the payload of its `lasting_effect_ended` event, so the log line says it ended with no hit.
 `combatant_states_effect_valid` requires the effect columns on an `effect`.
 
-`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an NPC attack with a rider (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the damage whose landing opened it, so that undoing that damage takes the offer back and an attack offers once for each damage.
+`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the damage whose landing opened it, so that undoing that damage takes the offer back and an attack offers once for each damage.
 
 ## `npc_spell_use`
 

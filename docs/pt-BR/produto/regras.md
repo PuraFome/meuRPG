@@ -1599,7 +1599,8 @@ A linha do registro diz quais alvos a receberam. Um jogador lê a condição de 
 Alguns ataques da ficha somam algo ao acerto: as garras do carniçal e a mordida da aranha gigante pedem um teste do alvo (uma condição, ou dano extra com metade se passar), e o ataque de uma serpente constritora agarra sem teste (o SRD dá uma CD de fuga).
 O ataque em si é feito como antes, com o cartão de ataque.
 O efeito é da ficha, então um monstro do mestre, a criatura de um personagem (um lobo conjurado) e um druida em Forma Selvagem como essa fera o oferecem do mesmo jeito.
-A oferta vai só para o mestre: nada é perguntado ao jogador da criatura nem ao do druida.
+A oferta vai só para o mestre: o jogador da criatura e o do druida não a leem nem respondem.
+O dano extra que ela abre é do atacante, então esse jogador o rola como o resto do dano do ataque (RN-20).
 A CD é a da ficha, nunca a CD das magias do druida.
 O druida que deixa a forma, antes ou depois de o dano cair, mantém o efeito daquele acerto.
 Depois que o dano caiu num alvo do outro lado, e o acerto não derrubou o alvo, o mestre recebe uma oferta ao lado dos cartões de dano: "Pedir teste de resistência de Brisa (CD 10, Constituição). Se falhar: Paralisado" ou "Agarrar (CD de fuga 12)", com "Aplicar" e "Dispensar".

@@ -95,7 +95,7 @@ func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc play
 		return err
 	}
 	if v.master {
-		e, err := s.eyesOf(ctx, &combatTx{q: s.queries, enc: enc, sight: f}) // a read, so no transaction
+		e, err := readEyes(ctx, s.queries, enc, f)
 		if err != nil {
 			return err
 		}

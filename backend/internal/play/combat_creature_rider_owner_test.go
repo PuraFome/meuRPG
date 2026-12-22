@@ -300,3 +300,27 @@ func TestOwnedCreatureRider_AWildShapeAttackHasEveryDamagePart(t *testing.T) {
 		t.Fatalf("part types = %v, want %v", types, want)
 	}
 }
+
+// The extra damage a creature's rider opens is the creature's: its player rolls it like the rest of its damage, and reads
+// no DC with it (RN-20).
+func TestOwnedCreatureRider_TheOwnerRollsTheDamageItOpens(t *testing.T) {
+	t.Parallel()
+	a, e, snake := conjured(t, "monster:giant-poisonous-snake")
+	bite := a.hitFor(t, a.bia, e, snake, "monster:giant-poisonous-snake#bite", banditLabel).GetId()
+	if a.mustDamage(t, a.bia, e, bite, typedDamage(2)).GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+		if _, err := a.settle(t, a.master, e, bite, true); err != nil {
+			t.Fatalf("apply the bite: %v", err)
+		}
+	}
+	o := a.wantCreatureOffer(t, snake, banditLabel, wantedRider{action: "monster:giant-poisonous-snake#bite", saveDC: 11})
+	a.h.roller.queue(1) // the bandit fails
+	if _, err := a.useRider(t, a.master, e, o.GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY); err != nil {
+		t.Fatalf("UseHitRider(apply) error = %v", err)
+	}
+	a.wantNoDC(t, a.bia)
+	opened := a.mustOptions(t, a.bia, a.get(t, a.bia), snake).GetPendingDamages()
+	if len(opened) != 1 || opened[0].GetDamageTypeKey() != "damage-type:poison" || opened[0].GetHalf() {
+		t.Fatalf("the damage the owner reads = %v, want the whole poison", opened)
+	}
+	a.mustDamage(t, a.bia, e, opened[0].GetId(), typedDamage(5))
+}

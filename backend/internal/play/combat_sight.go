@@ -11,10 +11,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
 
-// Who sees whom in a combat: the one place that makes a sight.Look of two combatants. A reaction window, an opportunity
-// attack and the master's warning of one all ask here.
-
-// eyes is what answers it: the hides, the effects, the areas of the combat and its fog (nil without one).
+// eyes is the one place that makes a sight.Look of two combatants, for a reaction window, an opportunity attack and the
+// master's warning of one: the hides, the effects, the areas of the combat and its fog (nil without one).
 type eyes struct {
 	hiding  []playdb.CombatHiding
 	states  map[string][]playdb.CombatantState
@@ -28,15 +26,21 @@ func (s *Service) eyesOf(ctx context.Context, c *combatTx) (e eyes, err error) {
 	if c.eyes != nil {
 		return *c.eyes, nil
 	}
-	e = eyes{theatre: isTheatre(c.enc), fog: c.sight}
-	if e.hiding, err = c.q.ListHiding(ctx, c.enc.ID); err != nil {
+	e, err = readEyes(ctx, c.q, c.enc, c.sight)
+	c.eyes = &e // an error ends the change, so a half read one is never asked again
+	return e, err
+}
+
+// readEyes reads the eyes of a combat with this fog.
+func readEyes(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, fog *fogSight) (e eyes, err error) {
+	e = eyes{theatre: isTheatre(enc), fog: fog}
+	if e.hiding, err = q.ListHiding(ctx, enc.ID); err != nil {
 		return e, fmt.Errorf("list the hides: %w", err)
 	}
-	states, err := c.q.ListCombatantStates(ctx, c.enc.ID)
+	states, err := q.ListCombatantStates(ctx, enc.ID)
 	if e.states = statesOf(states); err == nil {
-		e.zones, err = readZonesOf(ctx, c.q, c.enc.ID)
+		e.zones, err = readZonesOf(ctx, q, enc.ID)
 	}
-	c.eyes = &e // an error ends the change, so a half read one is never asked again
 	return e, err
 }
 
