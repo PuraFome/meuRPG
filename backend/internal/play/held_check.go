@@ -2,11 +2,9 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
@@ -79,9 +77,18 @@ func cutOf(c *combatTx) int {
 // gateCheck puts the check's d20 through the held-roll gate. A player's own check, or the master's for a player's
 // character, may wait; any other rolls at once and the gate gives nothing back (finishCheck rolls it). The die Cutting
 // Words took off is part of the modifier the roll is kept with, so an answer settles it with the die already off.
+// A replayed check is rolled with as many of the typed dice as its mode takes by then, and the run that answers a question of it
+// settles on the dice the hold kept, whatever the request says; the result carries the dice to finishCheck.
 func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h checkHold) (gateResult, error) {
-	if !h.in.inApp && len(h.in.faces) != p.mode.Dice() {
-		return gateResult{}, connect.NewError(connect.CodeAborted, errors.New("the roll's mode changed: read the options again"))
+	if c.replay != nil && !h.in.inApp {
+		in, err := s.diceForMode(rollInput{typedFaces: h.in.faces}, rollModeOfCheck(p.mode))
+		if err != nil {
+			return gateResult{}, err
+		}
+		h.in.faces = in.typedFaces
+	}
+	if _, answering := heldReplyOf(ctx); !answering && !h.in.inApp && len(h.in.faces) != p.mode.Dice() {
+		return gateResult{}, errFinal("the roll's mode changed: read the options again")
 	}
 	mayAsk := h.who.Kind == kindPlayer && backedByCharacter(h.who) && playedBy(h.who, h.m)
 	lucky := false
@@ -93,19 +100,22 @@ func (s *Service) gateCheck(ctx context.Context, c *combatTx, p preparedCheck, h
 		lucky = sheet.Traits.Lucky
 	}
 	if !mayAsk {
-		return gateResult{}, nil // rolled by finishCheck, as it always was
+		return gateResult{dice: h.in.faces}, nil // rolled by finishCheck, as it always was
 	}
-	return s.heldGate(ctx, s.inspirationGate(c), rollSpec{
+	gate, err := s.heldGate(ctx, s.inspirationGate(c), rollSpec{
 		Kind: h.kind, Key: h.key, Request: h.req, Window: c.replay != nil, Roller: attackRoller(h.m, h.who, c.enc.Round),
 		In: rollInput{inApp: h.in.inApp, typedFaces: h.in.faces}, Modifier: p.n.Bonus - cutOf(c), Mode: rollModeOfCheck(p.mode), Floor: p.floor,
 		Lucky: lucky, MayAsk: mayAsk, Stroke: opposedStrokeRule(), FavorSpent: p.favor.Used, FavorPrompt: p.favor.Prompt,
 	})
+	gate.dice = h.in.faces
+	return gate, err
 }
 
 // finishCheck is the roll of a prepared check: the gate's, when it settled the d20, else rolled here as it always was. It
 // uses the Help that covered the check and takes the die of Cutting Words off a replayed one.
 func (s *Service) finishCheck(ctx context.Context, c *combatTx, who playdb.Combatant, cs []playdb.Combatant, p preparedCheck, in checkInput, gate gateResult) (contestRoll, error) {
 	var roll contestRoll
+	in.faces = gate.dice
 	if gate.Settled {
 		roll = contestRoll{
 			Skill: p.skill, Faces: faces32(gate.Roll.Faces), Modifier: conv.Int32(p.n.Bonus),

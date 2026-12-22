@@ -61,27 +61,11 @@ type provoker struct {
 	sheet   link.Sheet
 }
 
-// meleeReachOf is how far a sheet's melee attacks reach: the largest of their reaches
-// (a sheet that gives none reaches 5 ft). An attack with a long range is a thrown
-// weapon, whose range is not a reach (`reach.AttackMelee`).
-func meleeReachOf(sheet link.Sheet) int {
-	ft, found := meleeReachFt, false
-	for _, a := range sheet.Attacks {
-		if !meleeAttack(a) {
-			continue
-		}
-		found = true
-		ft = max(ft, reach.AttackMelee(a))
-	}
-	if !found {
-		return 0
-	}
-	return ft
-}
+// meleeReachOf is how far a sheet's melee attacks reach (reach.Melee).
+func meleeReachOf(sheet link.Sheet) int { return reach.Melee(sheet.Attacks) }
 
-// meleeAttack says an attack can be an opportunity attack: a melee weapon, rolled
-// against the armor class.
-func meleeAttack(a link.Attack) bool { return a.Melee && !a.Save }
+// meleeAttack says an attack can be an opportunity attack (reach.Opportunity).
+func meleeAttack(a link.Attack) bool { return reach.Opportunity(a) }
 
 // provokedBy filters the candidates down to the ones whose reach the straight
 // move from one square to another leaves.
@@ -281,7 +265,7 @@ func parseOfferID(raw string) (string, error) {
 // undone, or the turn passed) or was answered already: the screen reads the
 // combat again.
 func errOfferGone() error {
-	return connect.NewError(connect.CodeAborted, errors.New("that opportunity offer was answered or is gone"))
+	return errFinal("that opportunity offer was answered or is gone")
 }
 
 // pendingOffer finds the offer inside the change's transaction: aborted when it

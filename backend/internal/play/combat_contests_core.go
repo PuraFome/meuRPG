@@ -352,7 +352,7 @@ func (s *Service) rollCheck(in checkInput, mode combat.CheckMode, modifier int, 
 		}
 		faces = res.Faces
 	} else if len(faces) != mode.Dice() {
-		return contestRoll{}, connect.NewError(connect.CodeAborted, errors.New("the roll's mode changed: read the options again"))
+		return contestRoll{}, errFinal("the roll's mode changed: read the options again")
 	}
 	kept := mode.PickD20(faces)
 	counted := countedFace(kept, floor) // a low d20 counts as the floor (the pick is the mode's either way)

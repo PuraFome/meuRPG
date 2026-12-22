@@ -219,6 +219,8 @@ type gateResult struct {
 	// Stroke is the use of Stroke of Luck the player made on the roll: a check's Roll already counts the 20, an attack's
 	// path turns the miss into a hit.
 	Stroke *strokeUse
+	// dice are the typed d20 of a check as gateCheck counted them, for finishCheck.
+	dice []int
 }
 
 // heldReply is the answer to a question, carried to the path that is run again.

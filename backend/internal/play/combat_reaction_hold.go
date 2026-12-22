@@ -345,6 +345,15 @@ func (s *Service) settleReplay(ctx context.Context, c *combatTx, h playdb.Reacti
 	return fmt.Errorf("the replay of a held %s ended without an event", h.Kind)
 }
 
+// finalRefusal marks a refusal no later try can pass. It adds nothing to the message, so the wire reads as without it.
+type finalRefusal struct{ error }
+
+// errFinal is an aborted that tells the screen to read again, about something that can never happen any more: asking again is no
+// use, so what waits for it is dropped (clientError). An aborted that a new try can pass is made without it.
+func errFinal(message string) error {
+	return connect.NewError(connect.CodeAborted, finalRefusal{errors.New(message)})
+}
+
 // clientError says an error is the caller's to fix (a refusal), not a failure of
 // the server: only these drop a held action; anything else is retried with the
 // transaction.
@@ -353,7 +362,8 @@ func clientError(err error) bool {
 	case connect.CodeInvalidArgument, connect.CodeFailedPrecondition, connect.CodeNotFound, connect.CodePermissionDenied, connect.CodeOutOfRange, connect.CodeAlreadyExists:
 		return true
 	}
-	return false
+	_, final := errors.AsType[finalRefusal](err)
+	return final
 }
 
 // tellActorVitals queues the vitals of the player characters a replayed action
