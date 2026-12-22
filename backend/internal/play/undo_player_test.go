@@ -323,10 +323,21 @@ func (p *undoPlayer) play(steps int) {
 			return
 		}
 		p.step = n
+		p.readAsPlayers()
 		if p.rng.Float64() < 0.2 {
 			p.chain()
 		} else {
 			p.single()
+		}
+	}
+}
+
+// readAsPlayers reads the fight as each player does, as their screens would.
+func (p *undoPlayer) readAsPlayers() {
+	for _, u := range []*user{p.a.caio, p.a.ana, p.a.bia} {
+		_, err := u.combat.GetEncounter(p.t.Context(), connect.NewRequest(&playv1.GetEncounterRequest{CampaignId: p.a.campaignID}))
+		if code := connect.CodeOf(err); err != nil && (code == connect.CodeInternal || code == connect.CodeUnknown) {
+			p.t.Errorf("%s seed %d step %d: GetEncounter: %v", p.fight, p.seed, p.step, err)
 		}
 	}
 }
