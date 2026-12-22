@@ -1,5 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, ErrorHandler, Injectable, InjectionToken, inject } from '@angular/core';
+import {
+  DestroyRef,
+  ErrorHandler,
+  Injectable,
+  InjectionToken,
+  Injector,
+  inject,
+} from '@angular/core';
+
+import { BROWSER_REPORTER, BROWSER_REPORTS } from './browser-report-loader';
 
 /** The `history.state` key that marks an entry whose page was already reloaded for a chunk load error. */
 export const CHUNK_RELOAD_MARKER = 'chunkReloaded';
@@ -76,21 +85,26 @@ export class ChunkReload {
   private readonly history = inject(DOCUMENT).defaultView?.history;
   private readonly reload = inject(PAGE_RELOAD);
   private readonly markedAtStart = isMarked(this.history?.state);
-  private leaving = false;
+  private pageLeaving = false;
 
   constructor() {
     const view = inject(DOCUMENT).defaultView;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onLeaving = () => {
-      this.leaving = true;
+      this.pageLeaving = true;
       clearTimeout(timer);
-      timer = setTimeout(() => (this.leaving = false), LEAVING_MS);
+      timer = setTimeout(() => (this.pageLeaving = false), LEAVING_MS);
     };
     view?.addEventListener('beforeunload', onLeaving);
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(timer);
       view?.removeEventListener('beforeunload', onLeaving);
     });
+  }
+
+  /** Whether a navigation away from the page began: what fails then is no fault of the app. */
+  get leaving(): boolean {
+    return this.pageLeaving;
   }
 
   /**
@@ -102,7 +116,7 @@ export class ChunkReload {
     if (!history || !isChunkLoadError(err)) {
       return false;
     }
-    if (this.leaving) {
+    if (this.pageLeaving) {
       return true;
     }
     if (this.markedAtStart || isMarked(history.state)) {
@@ -122,14 +136,27 @@ function isMarked(state: unknown): boolean {
   );
 }
 
-/** Reloads on a chunk load error, drops one the page is leaving over, and sends every other error, and a repeated one, to the default handler. */
+/**
+ * Reloads on a chunk load error, drops one the page is leaving over, and sends every other error, and a repeated
+ * one, to the default handler and then to the server.
+ */
 @Injectable()
 export class ChunkReloadErrorHandler extends ErrorHandler {
   private readonly chunkReload = inject(ChunkReload);
+  private readonly injector = inject(Injector);
+  private readonly reports = inject(BROWSER_REPORTS);
+  private readonly loadReporter = inject(BROWSER_REPORTER);
 
   override handleError(error: unknown): void {
-    if (!this.chunkReload.reloadOnce(error)) {
-      super.handleError(error);
+    if (this.chunkReload.reloadOnce(error)) {
+      return;
+    }
+    super.handleError(error);
+    if (this.reports && !this.chunkReload.leaving) {
+      // Nothing about reporting may raise an error of its own: the handler would take it again.
+      this.loadReporter()
+        .then((reporter) => this.injector.get(reporter).report(error))
+        .catch(() => undefined);
     }
   }
 }
