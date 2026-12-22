@@ -7007,10 +7007,11 @@ type Combatant struct {
 	// speed for the turn (twice after the Dash action), what was walked and what is
 	// left. `speed_dft` is the speed of the surface the combatant stands on, the
 	// one that applies to its next step (SRD 5.1, "Using Different Speeds"): its walking
-	// speed on the floor (its fly speed for a flier), its swim speed in water, its climb speed on
+	// speed on the floor (its fly speed in the air), its swim speed in water, its climb speed on
 	// a climbable surface, and the walking speed where it has no swim or climb speed.
-	// `movement_left_dft` is that speed less `movement_used_dft`, never below 0, so a swimmer
-	// that spent 20 ft on the floor reads what its swim speed leaves. A surface the viewer
+	// `movement_left_dft` is the most left by any way the creature may choose (walking or flying), each speed on that
+	// surface less `movement_used_dft` and never below 0, so a swimmer that spent 20 ft on the floor reads what its swim
+	// speed leaves. A surface the viewer
 	// has not seen is floor to them (RN-10). The `_ft` fields above are these rounded
 	// down. Same audience as `speed_ft`.
 	SpeedDft        int32 `protobuf:"varint,40,opt,name=speed_dft,json=speedDft,proto3" json:"speed_dft,omitempty"`
@@ -7202,7 +7203,7 @@ type Combatant struct {
 	// field, not even empty. Set only for a player's character with Cutting Words ("Palavras de Interrupção"), dead or alive; never
 	// for a creature. It gives the combat view what its row and the master's line read without the turn options.
 	CuttingWords *CombatantCuttingWords `protobuf:"bytes,124,opt,name=cutting_words,json=cuttingWords,proto3" json:"cutting_words,omitempty"`
-	// The creature is in the air: its last move was a flight, or it flies and has not landed. The screens read it to say
+	// The creature is in the air: its last move was a flight, or it joined flying and has not landed. The screens read it to say
 	// how it moves. Only the master, the combatant's own player, the rider's player who moves a controlled mount and the
 	// other players of the same joint turn (see `dashed`), as its speeds; false for everyone else.
 	Airborne bool `protobuf:"varint,127,opt,name=airborne,proto3" json:"airborne,omitempty"`
@@ -9613,7 +9614,9 @@ type MoveCombatantRequest struct {
 	// same as without it: their move is the release anyway.
 	ReleaseReadied bool `protobuf:"varint,12,opt,name=release_readied,json=releaseReadied,proto3" json:"release_readied,omitempty"`
 	// For a creature that may choose between walking and flying: the way this move is made, read by the server for its
-	// cost and for where the creature ends, on the ground or in the air. UNSPECIFIED is as it stands now.
+	// cost and for where the creature ends, on the ground or in the air. UNSPECIFIED is as it stands now. A way the
+	// creature does not have (flying with no fly speed, walking when it hovers or has no walking speed), and FLY with a
+	// jump, are `invalid_argument`.
 	Mode          MoveMode `protobuf:"varint,13,opt,name=mode,proto3,enum=meurpg.play.v1.MoveMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10469,10 +10472,9 @@ func (x *GetMoveOptionsRequest) GetMode() MoveMode {
 // GetMoveOptionsResponse is where the combatant can go in one straight move.
 type GetMoveOptionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The movement left, in tenths of a foot: the circle's radius. It is the same number
-	// `Combatant.movement_left_dft` carries for the viewer: what is left at the speed of the
-	// surface the combatant stands on. A line that goes on to other surfaces ends where
-	// `ReachableSquare.left_after_dft` says nothing is left.
+	// The movement left in the way of the answer (`mode`), in tenths of a foot: the circle's radius, what is left at the
+	// speed of the surface the combatant stands on. `Combatant.movement_left_dft` is the most left by any way. A line that
+	// goes on to other surfaces ends where `ReachableSquare.left_after_dft` says nothing is left.
 	MovementLeftDft int32 `protobuf:"varint,1,opt,name=movement_left_dft,json=movementLeftDft,proto3" json:"movement_left_dft,omitempty"`
 	// Every square it can go to, in reading order (row by row). The start is not
 	// in it.
@@ -10480,7 +10482,7 @@ type GetMoveOptionsResponse struct {
 	// The squares inside the circle that it cannot go to, with the reason, in the
 	// same order.
 	Refused []*RefusedSquare `protobuf:"bytes,3,rep,name=refused,proto3" json:"refused,omitempty"`
-	// True when the mover moves as a flier: the ground's difficult terrain costs it nothing, a Web's does.
+	// True when the answer moves as a flier: the ground's difficult terrain costs it nothing, a Web's does.
 	Flier bool `protobuf:"varint,4,opt,name=flier,proto3" json:"flier,omitempty"`
 	// The creature the mover drags along: it holds it grappled, and a creature that
 	// is not two or more sizes smaller than the mover halves its speed while it moves
@@ -10490,7 +10492,8 @@ type GetMoveOptionsResponse struct {
 	DraggingCombatantId string `protobuf:"bytes,20,opt,name=dragging_combatant_id,json=draggingCombatantId,proto3" json:"dragging_combatant_id,omitempty"`
 	// True when the dragged creature halves the speed.
 	DraggingHalved bool `protobuf:"varint,21,opt,name=dragging_halved,json=draggingHalved,proto3" json:"dragging_halved,omitempty"`
-	// The way this answer is for (WALK or FLY): the screen marks it as chosen.
+	// The way this answer is for (WALK or FLY): the screen marks it as chosen. UNSPECIFIED without a map, where nobody
+	// chooses a way, as `mode_choice`, `walk_left_dft`, `fly_left_dft` and `take_off_blocked` are then unset.
 	Mode MoveMode `protobuf:"varint,22,opt,name=mode,proto3,enum=meurpg.play.v1.MoveMode" json:"mode,omitempty"`
 	// The creature may choose between walking and flying: the screen offers both.
 	ModeChoice bool `protobuf:"varint,23,opt,name=mode_choice,json=modeChoice,proto3" json:"mode_choice,omitempty"`

@@ -246,7 +246,7 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatVie
 	}
 	// Never more than the movement the turn has (speed, Dash): the same limit a
 	// move on a map has, for the master too. The path is not judged.
-	if left := movementLeftAtDFt(target, grid.SurfaceFloor); spend.CostDFt > left { // no map: the floor's speed
+	if left := mostLeftDFt(target, grid.SurfaceFloor); spend.CostDFt > left { // no map: the better of walking and flying
 		return nil, tooFar(spend.CostDFt - left)
 	}
 	used := int(target.MovementUsedDft) + spend.CostDFt

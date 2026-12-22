@@ -40,6 +40,9 @@ func readiedSpeedsOf(c playdb.Combatant, moveFt int32) grid.Speeds {
 // movementLeftAtDFt is the movement the combatant has left on a surface, in tenths of a foot.
 func movementLeftAtDFt(c playdb.Combatant, sf grid.Surface) int { return speedsOf(c).LeftAt(sf) }
 
+// mostLeftDFt is the movement left on a surface by any way the combatant may choose (moving.Body.MostLeftAt).
+func mostLeftDFt(c playdb.Combatant, sf grid.Surface) int { return bodyOf(c).MostLeftAt(sf) }
+
 // speedOnDFt is the combatant's speed on a surface, in tenths of a foot.
 func speedOnDFt(c playdb.Combatant, sf grid.Surface) int { return speedsOf(c).Limit(sf) }
 

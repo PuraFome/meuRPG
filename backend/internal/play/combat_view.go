@@ -697,7 +697,7 @@ func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surfa
 	out.SpeedDft = clamp32(speedOnDFt(c, standing), 0, math.MaxInt32)
 	out.MovementUsedFt = c.MovementUsedDft / 10
 	out.MovementUsedDft = c.MovementUsedDft
-	left := movementLeftAtDFt(c, standing)
+	left := mostLeftDFt(c, standing)
 	out.MovementLeftFt = clamp32(left/10, 0, 1200) // twice the largest speed
 	out.MovementLeftDft = clamp32(left, 0, math.MaxInt32)
 	out.Dashed, out.ActionUsed, out.BonusActionUsed, out.ReactionUsed = c.Dashed, c.ActionUsed, c.BonusActionUsed, c.ReactionUsed

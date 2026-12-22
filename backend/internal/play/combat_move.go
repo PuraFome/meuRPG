@@ -240,6 +240,7 @@ type moveRequest struct {
 	col, row      int32
 	jump          playv1.JumpKind
 	height        int32
+	mode          playv1.MoveMode // the way the move is made; unspecified is as the creature stands
 	// forced (a teleport, a token put right) and place (the first square of a
 	// combatant that has none) are the master's.
 	forced, place bool
@@ -267,7 +268,7 @@ func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (mov
 	}
 	r := moveRequest{
 		m: m, key: key, encID: encID, combID: combID, col: msg.GetCol(), row: msg.GetRow(),
-		jump: msg.GetJump(), height: msg.GetJumpHeightDft(), forced: msg.GetForced(), place: msg.GetPlace(), legendary: msg.GetLegendaryOption(), release: msg.GetReleaseReadied(),
+		jump: msg.GetJump(), height: msg.GetJumpHeightDft(), forced: msg.GetForced(), place: msg.GetPlace(), mode: msg.GetMode(), legendary: msg.GetLegendaryOption(), release: msg.GetReleaseReadied(),
 	}
 	return r, r.validate()
 }
@@ -283,6 +284,9 @@ func (r moveRequest) validate() error {
 		}
 	default:
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be a kind of jump"))
+	}
+	if r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED && r.mode == playv1.MoveMode_MOVE_MODE_FLY {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("a jump is not a flight"))
 	}
 	master := viewerOf(r.m).master
 	// A forced move (a teleport, a token put right) is the master's, and never
@@ -331,6 +335,8 @@ type moveAttempt struct {
 	th *trapHook
 	// from is where the target stood, and what it had walked, before the move.
 	from *moveState
+	// wasAir says the target was in the air before the move; target.Airborne is where the move leaves it.
+	wasAir bool
 	// to is where the move ends; cost is what it spends, length how far it goes
 	// and last the running start it leaves, all in tenths of a foot.
 	to                 grid.Square
@@ -479,11 +485,41 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 	if a.dragging && a.dragged.MountedOnID != nil && a.req.walking() {
 		return mountedFor(a.v, cs, a.dragged, errMoveBlocked()) // the grappler cannot take a rider off its mount by dragging it
 	}
+	return s.readMoveOfMover(ctx, a)
+}
+
+// readMoveOfMover puts the mover in the way of the move, reads how it moves and what a foot of its path costs.
+func (s *Service) readMoveOfMover(ctx context.Context, a *moveAttempt) error {
+	err := a.takeWay()
+	if err != nil {
+		return err
+	}
 	if a.mover, err = s.moverWith(ctx, a.c.tx, a.req.m.CampaignID, a.target); err != nil {
 		return err
 	}
 	a.setFactor()
 	return nil
+}
+
+// takeWay puts the mover in the way the move is made (on the ground or in the air), which the rest of the move reads:
+// the way asked, else as it stands, and on the ground for a jump.
+func (a *moveAttempt) takeWay() error {
+	body := bodyOf(a.target)
+	if !body.Allows(a.req.mode) {
+		return errNoSuchWay()
+	}
+	a.wasAir = body.Airborne
+	body = body.In(a.req.mode)
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
+		body = body.Jumping()
+	}
+	a.target.Airborne = body.Airborne
+	return nil
+}
+
+// errNoSuchWay is the invalid_argument of a way the creature does not have.
+func errNoSuchWay() error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New("the creature cannot move that way"))
 }
 
 // setFactor works out what a foot of path costs: twice when the mover drags a creature at half speed.
@@ -592,6 +628,8 @@ func (s *Service) startMove(ctx context.Context, a *moveAttempt) error {
 	}
 	a.th = th
 	a.from = moveStateIn(a.cs, a.target)
+	wasAir := a.wasAir
+	a.from.Airborne = &wasAir
 	a.made = actionEvent{Round: a.c.enc.Round, Secret: a.target.Hidden, Actor: a.target.ID, OnTurn: a.onTurn, From: a.from, SpendCost: a.spent}
 	a.to = grid.Square{Col: int(a.col), Row: int(a.row)}
 	if a.req.jump == playv1.JumpKind_JUMP_KIND_HIGH {
@@ -622,7 +660,7 @@ func (a *moveAttempt) mustGoSomewhere() error {
 // do not see, without saying what it was (D1): the answer only says it was cut
 // short.
 func (s *Service) planPlayerMove(ctx context.Context, a *moveAttempt) error {
-	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED || (a.target.Airborne && !a.wasAir) { // a jump, or a take-off
 		if err := standUpRefusal(a.target, a.v); err != nil {
 			return err
 		}
@@ -805,6 +843,11 @@ func (s *Service) writeMove(ctx context.Context, a *moveAttempt) error {
 		MovementUsedFt: clamp32(a.used/10, 0, math.MaxInt32), MovementUsedDft: clamp32(a.used, 0, math.MaxInt32), LastMoveDft: clamp32(a.last, 0, math.MaxInt32), CoverMark: a.coverMark,
 	}); err != nil {
 		return fmt.Errorf("move the combatant: %w", err)
+	}
+	if a.target.Airborne != a.wasAir {
+		if err := a.c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: a.target.ID, Airborne: a.target.Airborne}); err != nil {
+			return fmt.Errorf("keep where the combatant is: %w", err)
+		}
 	}
 	if err := carryRider(ctx, a.c.q, a.target.ID); err != nil { // a mount takes its rider along (combat_mount.go)
 		return err
@@ -1064,17 +1107,63 @@ func (s *Service) GetMoveOptions(
 		return connect.NewResponse(&playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(movementLeftAtDFt(who, grid.SurfaceFloor), 0, math.MaxInt32), Flier: bodyOf(who).FliesBest()}), nil
 	}
 	jump := req.Msg.GetJump()
-	out, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: who, readied: readied}, jump)
+	asked, err := askedWay(who, v, req.Msg.GetMode(), jump)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.markProvokes(ctx, m, d.enc, d.cs, who, v, sight, out); err != nil {
+	out, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: asked, readied: readied}, jump)
+	if err != nil {
+		return nil, err
+	}
+	sayWays(out, v, who, moverOption{who: asked, readied: readied})
+	if err := s.markProvokes(ctx, m, d.enc, d.cs, asked, v, sight, out); err != nil {
 		return nil, s.dbError(ctx, "work out the opportunity attacks", err)
 	}
 	if !v.master {
-		s.markKnownTraps(ctx, m.CampaignID, d.enc, who, out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
+		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
 	}
 	return connect.NewResponse(out), nil
+}
+
+// askedWay is the combatant as the options are asked for: in the way asked, else as it stands, and on the ground for a
+// long jump. A player's take-off is refused as a jump is (standUpRefusal).
+func askedWay(who playdb.Combatant, v combatViewer, mode playv1.MoveMode, jump playv1.JumpKind) (playdb.Combatant, error) {
+	body := bodyOf(who)
+	jumps := jump == playv1.JumpKind_JUMP_KIND_LONG
+	if !body.Allows(mode) || (jumps && mode == playv1.MoveMode_MOVE_MODE_FLY) {
+		return who, errNoSuchWay()
+	}
+	way := body.In(mode)
+	takesOff := way.Airborne && !body.Airborne
+	if jumps {
+		way = way.Jumping()
+	}
+	who.Airborne = way.Airborne
+	if takesOff {
+		return who, standUpRefusal(who, v)
+	}
+	return who, nil
+}
+
+// sayWays fills what the options say of the ways: the one they are for, whether there is a choice, what is left to move
+// each way (halved by a drag, as the rest of the answer) and whether a player's creature may not take off.
+func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Combatant, asked moverOption) {
+	body := bodyOf(who)
+	div := 1
+	if out.DraggingHalved {
+		div = slowedFoot
+	}
+	leftIn := func(mode playv1.MoveMode) int32 {
+		if !body.Allows(mode) {
+			return 0
+		}
+		o := asked
+		o.who.Airborne = body.In(mode).Airborne
+		return clamp32(o.speeds().LeftAt(grid.SurfaceFloor)/div, 0, math.MaxInt32)
+	}
+	out.Mode, out.ModeChoice = bodyOf(asked.who).Mode(), body.MayChoose()
+	out.WalkLeftDft, out.FlyLeftDft = leftIn(playv1.MoveMode_MOVE_MODE_WALK), leftIn(playv1.MoveMode_MOVE_MODE_FLY)
+	out.TakeOffBlocked = body.TakeOffBlocked(v.master)
 }
 
 // moverToPlan finds the combatant whose moves are asked, which the caller may act for, and
