@@ -2,6 +2,7 @@ package fight
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -207,5 +208,24 @@ func TestEachTieIsSettledOnItsOwn(t *testing.T) {
 		if !s.did(want) {
 			t.Errorf("no %q in %v", want, s.calls)
 		}
+	}
+}
+
+func (s *server) SetCombatantHidden(_ context.Context, r *connect.Request[playv1.SetCombatantHiddenRequest]) (*connect.Response[playv1.SetCombatantHiddenResponse], error) {
+	s.note(who(r.Header()), fmt.Sprintf("SetCombatantHidden %s %v", r.Msg.GetCombatantId(), r.Msg.GetHidden()))
+	return connect.NewResponse(&playv1.SetCombatantHiddenResponse{}), nil
+}
+
+func TestTheMasterShowsTheHiddenCreatures(t *testing.T) {
+	hidden := npc()
+	hidden.Hidden = true
+	s := &server{}
+	f := newFightOn(t, s)
+	f.enc = combat("", pc(20), hidden)
+	if err := f.reveal(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !s.did("master SetCombatantHidden npc false") || s.did("master SetCombatantHidden pc false") {
+		t.Errorf("calls = %v", s.calls)
 	}
 }

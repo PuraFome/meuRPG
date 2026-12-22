@@ -187,7 +187,7 @@ What is played:
   The table from hint to reads is `backend/cmd/tableload/internal/tabs/hints.go`; a new kind of hint fails a test until it has a row.
 - A combat with everyone in it, on a map with fog and bright light, so the whole party sees; the initiatives are rolled over some seconds.
   Each turn starts from the master's read, the actor moves towards the closest foe and attacks or casts (a damage cantrip, a leveled damage spell or a heal), dashes or dodges when nobody is in reach, and ends the turn.
-  The master plays the creatures, applies the damage that waits, passes reactions, rolls concentration saves and, after each turn, brings back the hit points of anyone under half of them.
+  The master shows the creatures to the party, plays them, applies the damage that waits, passes reactions, rolls concentration saves and, after each turn, brings back the hit points of anyone under half of them.
   An opportunity offer is declined, and now and then taken; a fallen character rolls their death save.
   Now and then a player tries to end somebody else's turn and is refused.
 - A turn lasts 20 to 40 s of thinking pauses drawn from the seed, whatever `DURATION` is: a shorter run plays the same turns, only fewer.

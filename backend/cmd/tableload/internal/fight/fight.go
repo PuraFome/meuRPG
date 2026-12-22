@@ -183,6 +183,9 @@ func (f *fight) start(ctx context.Context) error {
 	}
 	// What a player's answer holds is their view: the order is the master's.
 	f.read(ctx)
+	if err := f.reveal(ctx); err != nil {
+		return err
+	}
 	if err := f.breakTies(ctx); err != nil {
 		return err
 	}
@@ -208,6 +211,21 @@ func (f *fight) initiative(ctx context.Context, all []*playv1.Combatant) error {
 			Roll: &playv1.SubmitInitiativeRequest_RollInApp{RollInApp: true},
 		})
 		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// reveal shows the party the creatures, which join a combat hidden.
+func (f *fight) reveal(ctx context.Context) error {
+	for _, c := range f.enc.GetCombatants() {
+		if !c.GetHidden() {
+			continue
+		}
+		if _, err := send(ctx, f, "SetCombatantHidden", f.master().SetCombatantHidden, &playv1.SetCombatantHiddenRequest{
+			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),
+		}); err != nil {
 			return err
 		}
 	}
