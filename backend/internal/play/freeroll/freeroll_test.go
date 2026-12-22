@@ -3,6 +3,7 @@ package freeroll
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -266,7 +267,11 @@ func TestToProtoCarriesTheNameAndTheDice(t *testing.T) {
 		got.GetFormula() != "1d20 + 5 com vantagem" || got.GetLogText() != ev.LogText("Brisa") || got.GetSecret() || got.GetByMaster() {
 		t.Errorf("proto = %v", got)
 	}
-	if len(got.GetDice()) != 2 || got.GetDice()[0].GetFace() != 14 || got.GetDice()[0].GetDiscarded() || got.GetDice()[1].GetFace() != 9 || !got.GetDice()[1].GetDiscarded() {
+	var dice []string
+	for _, d := range got.GetDice() {
+		dice = append(dice, fmt.Sprintf("%d %v", d.GetFace(), d.GetDiscarded()))
+	}
+	if !slices.Equal(dice, []string{"14 false", "9 true"}) {
 		t.Errorf("dice = %v, want 14 counted and 9 discarded", got.GetDice())
 	}
 	if !got.GetCreatedAt().AsTime().Equal(at) {
