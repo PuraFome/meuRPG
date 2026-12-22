@@ -101,6 +101,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/aid` | The arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back and what stays when one of several ends |
 | `play/mount` | The turn options of a mount that carries a rider, over plain values: the rows it disables, the ones its driver does not read and the reason it gives for an action of the mount |
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
+| `play/freeroll` | The roll of the free dice roller: what may be asked, the dice, the formula and the log line, the roller's name, the payload of its event and its decode, and the proto of a roll |
 | `play/tvstage` | What the table screen shows, over plain values: the screen of the mirror order or of the pin with its notice, whether a map may go to the TV, whether the Conversa does, and the items of the master's panel with why each cannot be picked |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach and the marking of the targets that Distant Spell range leaves in reach |
 
