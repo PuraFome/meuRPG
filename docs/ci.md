@@ -8,7 +8,7 @@ How to run the same checks locally is in [CONTRIBUTING.md](../CONTRIBUTING.md); 
 
 | Workflow | Runs on | Jobs |
 | --- | --- | --- |
-| `backend` | PRs (all of a train) and pushes to `main` touching `backend/`, `proto/`, `web/`, the `Makefile`, `.node-version` or the Go CI files; nightly; manual | `changes`, `go modules`, `proto`, `go`, `govulncheck`, `go-db` (nine groups, a group check, a list check and a gate), `go-coverage`, `report` |
+| `backend` | PRs (all of a train) and pushes to `main` touching `backend/`, `proto/`, `web/`, the `Makefile`, `.node-version` or the Go CI files; nightly; manual | `changes`, `go modules`, `proto`, `go`, `govulncheck`, `go-db` (its [groups](#what-each-job-checks), a group check, a list check and a gate), `go-coverage`, `report` |
 | `web` | `web/`, `proto/error-reasons.json`, `.node-version`, the workflow; every pull request of a train | `test and build`, `coverage` |
 | `e2e` | `backend/`, `proto/`, `web/`, `e2e/`, `deploy/local/`, the `Makefile`, `.node-version`, the workflow; never for a Markdown-only change, except in a train; nightly; manual | `plan`, `lint and typecheck`, `images`, `database`, `playwright` shards, `playwright mobile`, `playwright (every shard passed)`, `report` |
 | `codeql` | PRs (all of a train) touching `backend/`, `web/src/`, `e2e/` or workflows; every push to `main`; weekly | Go (built from `backend/`), JavaScript/TypeScript and GitHub Actions, with the `security-extended` queries; findings go to the Security tab |
@@ -64,7 +64,7 @@ A pull request that touches no file of a workflow still starts it, and its jobs 
 The heavy packages are named by hand and `rest` holds everything else, so a new package lands in `rest` and is never skipped.
 The `play`, `leaktest`, `rules` and `migrations` packages are split by test: each part that is not pinned runs the tests whose name hashes (`cksum`) to it, so a new test lands in a part by itself and adding one never moves the others.
 A test that takes more than about a sixth of the 25-minute `-timeout` on CockroachDB is pinned: `pinned_tests` in the script lists "test part" lines per split package, a pinned part runs its pinned tests and no hashed one, and may hold several, and the other tests are hashed over the parts that are not pinned.
-`play-9` and `play-10` hold the frozen-scenario tests of `play`, `leak-4` holds `TestAHiddenWriteMovesThePlayersNumberAndNothingElse`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
+`play-9` and `play-10` hold the slowest frozen tests of `play`, `leak-4` holds `TestAHiddenWriteMovesThePlayersNumberAndNothingElse`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
 To pin another test, add its line to `pinned_tests`, to a pinned part with room or to a new part (raise `split_parts` and add the part to the matrices of `backend.yml` and `nightly-hunt.yml`); `--check` fails for a pinned test that does not exist, a part outside the package's parts, and a package with every part pinned.
 
 A test's time is in the artifact `nightly-go-json-<group>` of a [nightly hunt](#the-nightly-hunt) run; this lists the slowest top-level tests, in seconds:
@@ -116,7 +116,7 @@ Read that step before anything else: a database that stopped is a red run with a
 
 ### How the test database image reaches the jobs
 
-The `go-db` groups and the list check do not pull the database image themselves: registries refuse an anonymous pull once a runner pool has used its data limit ("Data limit exceeded"), and seventeen jobs pulling the same image multiply it.
+The `go-db` groups and the list check do not pull the database image themselves: registries refuse an anonymous pull once a runner pool has used its data limit ("Data limit exceeded"), and a pull in every group multiplies it.
 The job `go-db database image` pulls the image the run needs (PostgreSQL in a preflight, CockroachDB in a train, as `test-database` decides) once, tags it `meurpg-test-db:<engine>`, and keeps it as the artifact `database-image` for one day.
 Every group and the list check download it with the action `.github/actions/load-database-image`, which loads it and gives the tag as its `image` output (it writes no environment file). The step that starts the database passes the tag as `TEST_POSTGRES_IMAGE` or `TEST_COCKROACH_IMAGE` (through the `image` input of `test-database`, or the step's `env:`); `test-database` refuses a tag that is not the picked database's.
 `start-postgres.sh` and `start-cockroach.sh` then run that local image with `--pull=never`: the "Start the test database" step of a group prints the image and says it is not pulled, and the only job of the run that touches a registry for it is `go-db database image`.

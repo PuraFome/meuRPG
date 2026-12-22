@@ -764,7 +764,7 @@ Safari does not accept it, so local sign-in is in Chrome or Firefox.
 
 | Layer                                                  | Job                              |
 | ------------------------------------------------------ | -------------------------------- |
-| Go tests (all packages, with `-race` and the database) | `go-db`, nine groups in parallel |
+| Go tests (all packages, with `-race` and the database) | `go-db`, its groups in parallel |
 | Web unit tests, lint, format, import rules, build      | `web / test and build`           |
 | Web coverage                                           | `web / coverage`                 |
 | Playwright tests and the accessibility checks          | `e2e`, in shards                 |
