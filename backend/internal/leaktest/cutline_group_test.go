@@ -29,6 +29,8 @@ type twoCut struct {
 	bia      *person
 	players  []*person
 	watchers map[*person]*streamWatcher
+	// name is the skeleton's name as the players read it.
+	name string
 }
 
 // attackOutcome is the word the players read for a cut attack, from the master's completed lines.
@@ -71,6 +73,7 @@ func newTwoCut(t *testing.T) *twoCut {
 	})))
 	rt.toTurn("Esqueleto")
 	rt.giveDie("Esqueleto")
+	tc.name = rt.combatantOf(rt.master, "Esqueleto").GetLabel()
 	tc.watchers = map[*person]*streamWatcher{}
 	for _, p := range tc.players {
 		tc.watchers[p] = rt.watchStream(p)
@@ -120,7 +123,7 @@ func (tc *twoCut) before() before {
 func (tc *twoCut) run(t *testing.T, start func(), done *regexp.Regexp) {
 	t.Helper()
 	start()
-	want := []string{playersWaiting(tc.cutOnce(t), "o ataque"), playersWaiting(tc.cutOnce(t), "o ataque")}
+	want := []string{tc.playersWaiting(tc.cutOnce(t), "o ataque"), tc.playersWaiting(tc.cutOnce(t), "o ataque")}
 	offers := tc.listHeld(tc.master)
 	if len(offers) != 1 || offers[0].GetDie() == nil {
 		t.Fatalf("the master's questions after the cuts = %v, want the skeleton's die", offers)
@@ -160,11 +163,11 @@ func (tc *twoCut) runCheck(t *testing.T, start func(), total func() int32) {
 			tc.wantNoLines(t, p, waiting, lines)
 			return
 		}
-		if !slices.Equal(waiting, []string{playersWaiting(first, "o teste")}) {
-			t.Errorf("%s reads %q while the second bard decides, want %q", p.name, waiting, playersWaiting(first, "o teste"))
+		if !slices.Equal(waiting, []string{tc.playersWaiting(first, "o teste")}) {
+			t.Errorf("%s reads %q while the second bard decides, want %q", p.name, waiting, tc.playersWaiting(first, "o teste"))
 			return
 		}
-		want := []string{playersWaiting(first, "o teste"), playersWaiting(second, "o teste")}
+		want := []string{tc.playersWaiting(first, "o teste"), tc.playersWaiting(second, "o teste")}
 		slices.Sort(want)
 		slices.Sort(lines)
 		if !slices.Equal(lines, want) {
@@ -227,8 +230,8 @@ func (tc *twoCut) wantNoLines(t *testing.T, p *person, before, after []string) {
 }
 
 // playersWaiting is a player's whole line of a bard's cut of the skeleton's roll while nothing says what the roll became.
-func playersWaiting(bard, roll string) string {
-	return bard + " usou Palavras de Interrupção: " + roll + " de Esqueleto diminuiu."
+func (tc *twoCut) playersWaiting(bard, roll string) string {
+	return bard + " usou Palavras de Interrupção: " + roll + " de " + tc.name + " diminuiu."
 }
 
 // wantLinesWhileWaiting checks a player reads the two whole lines that say no more than that the roll went down.
