@@ -7,6 +7,20 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/tablescreen"
+)
+
+// The screens and notices the table screen's tests ask for and read.
+const (
+	kIdle   = playv1.TableScreenKind_TABLE_SCREEN_KIND_IDLE
+	kMap    = playv1.TableScreenKind_TABLE_SCREEN_KIND_MAP
+	kImage  = playv1.TableScreenKind_TABLE_SCREEN_KIND_IMAGE
+	kScene  = playv1.TableScreenKind_TABLE_SCREEN_KIND_SCENE
+	kCombat = playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT
+
+	nNone     = playv1.TableScreenNotice_TABLE_SCREEN_NOTICE_UNSPECIFIED
+	nPinEnded = playv1.TableScreenNotice_TABLE_SCREEN_NOTICE_PIN_ENDED
+	nScene    = playv1.TableScreenNotice_TABLE_SCREEN_NOTICE_SCENE_NOT_FOR_ALL
 )
 
 // The master's table screen. These tests need the database (MEURPG_TEST_DATABASE_URL).
@@ -204,7 +218,7 @@ func TestSetTableScreenAtTheSameRevisionHasOneWinner(t *testing.T) {
 	const writers = 4
 	errs := make(chan error, writers)
 	for i := range writers {
-		pin := tvPinnable[i%len(tvPinnable)]
+		pin := tablescreen.Pinnable[i%len(tablescreen.Pinnable)]
 		go func() {
 			_, err := a.setScreen(a.master, 0, false, pin)
 			errs <- err

@@ -381,6 +381,7 @@ var playSubpackages = map[string][]string{
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
 	"tvline":      {}, // the sentence of a combat log entry on the table screen
+	"tablescreen": {}, // what the TV of the table shows: the screen the mirror or the pin gives, and whether a map may go to it
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
