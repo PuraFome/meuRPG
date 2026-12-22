@@ -147,20 +147,19 @@ func TestLandingInGreaseIsEnteringIt(t *testing.T) {
 }
 
 // Red: a Web already held the flier in the air: landing in it does not enter it
-// again.
+// again. Only the save of flying in is rolled.
 func TestLandingInAWebDoesNotEnterItTwice(t *testing.T) {
 	t.Parallel()
 	c := webFlier(t)
-	c.h.roller.queue(20) // the save on flying in
+	c.h.roller.queueDice(scriptedDie{sides: 20, face: 20})
 	c.mustMove(t, c.caio, "Toren", 17, 5)
-	before := len(c.zoneLines(t, c.master, webKey))
-	if before != 1 {
-		t.Fatalf("premise: web lines = %d, want 1", before)
+	if p := c.h.roller.strictProblems(); p != nil {
+		t.Fatalf("premise: flying into the web: %v", p)
 	}
 	c.mustMove(t, c.caio, "Toren", 17, 5, inMode(modeWalk))
 	wantAir(t, c, false)
-	if got := len(c.zoneLines(t, c.master, webKey)); got != before {
-		t.Errorf("web lines = %d, was %d", got, before)
+	if p := c.h.roller.strictProblems(); p != nil {
+		t.Errorf("the landing rolled: %v", p)
 	}
 }
 
