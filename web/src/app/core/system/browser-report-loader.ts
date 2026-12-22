@@ -23,7 +23,10 @@ export const BROWSER_REPORTER = new InjectionToken<() => Promise<Type<ErrorRepor
 const NO_IDLE_WAIT_MS = 3000;
 const IDLE_TIMEOUT_MS = 10_000;
 
-/** The reporter's one load. A failed one is forgotten, so the next call loads again. */
+/**
+ * The reporter's one load. A failed one is forgotten, so the next call asks for the import again. A browser that
+ * remembers a failed import answers it with the same failure until the page reloads.
+ */
 @Injectable({ providedIn: 'root' })
 export class ReporterLoad {
   private readonly load = inject(BROWSER_REPORTER);
@@ -39,7 +42,7 @@ export class ReporterLoad {
 
 /**
  * Loads the reporter while the page is healthy, once the first navigation settled and the browser is idle. A tab
- * older than the last deploy cannot fetch it later: its file is gone. A failure is silent; the next error tries again.
+ * older than the last deploy cannot fetch it later: its file is gone. A failure is silent.
  */
 export function preloadBrowserReporter(): void {
   const view = inject(DOCUMENT).defaultView;

@@ -159,11 +159,13 @@ export function ngCode(error: unknown): number | undefined {
 const V8_LINE = /^\s+at (?:.*\()?(https?:\/\/[^\s()]+):(\d+):(\d+)\)?$/;
 const GECKO_LOCATION = /^(https?:\/\/.+):(\d+):(\d+)$/;
 const AT_LINE = /^\s+at /;
+/** A script of our build: a name, a dash and the hash. */
+const BUILD_SCRIPT = /^[\w.-]+-[A-Z0-9]{8}\.js$/;
 
 /**
  * The part of a V8 stack after `Name: message`. The message may be several lines and look like frames, so it is
  * skipped as a whole, and nothing is kept when it is not found. A message changed after the stack was captured can
- * leave an old line that reads as a frame: the server takes only the names of its own files, and numbers.
+ * leave an old line that reads as a frame, which is sent only with the shape of a build file.
  */
 function afterHeader(stack: string, name: string, message: string): string[] {
   let end = stack.indexOf('\n');
@@ -193,7 +195,7 @@ function frameLines(stack: string, name: string, message: string): (RegExpExecAr
   return known && !quoted ? lines.map(location) : [];
 }
 
-/** The frame of a matched line, when it is a script at the top of the app's own origin. */
+/** The frame of a matched line, when it is a build script at the top of the app's own origin. */
 function frameOf(match: RegExpExecArray | null, origin: string): Frame | undefined {
   if (!match) {
     return undefined;
@@ -203,7 +205,7 @@ function frameOf(match: RegExpExecArray | null, origin: string): Frame | undefin
   const file = address.startsWith(prefix) ? address.slice(prefix.length) : '';
   const frame = { file, line: Number(line), column: Number(column) };
   const inRange = (n: number) => n >= 1 && n <= MAX_POSITION;
-  return /^[\w.-]+\.js$/.test(file) && inRange(frame.line) && inRange(frame.column)
+  return BUILD_SCRIPT.test(file) && inRange(frame.line) && inRange(frame.column)
     ? frame
     : undefined;
 }

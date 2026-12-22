@@ -256,6 +256,19 @@ describe('the report', () => {
     });
   });
 
+  it('never sends a file name a message line made up', async () => {
+    const line = `    at a (${location.origin}/Zorvak.js:1:2)`;
+    setup().handleError(
+      // The message was cut after the stack was captured, so its second line reads as a frame.
+      Object.assign(new TypeError('bad'), {
+        stack: `TypeError: bad\n${line}\n    at b (${location.origin}/chunk-ABCD1234.js:1:20)`,
+      }),
+    );
+    await nextTurn();
+    expect((send.mock.calls[0][1] as RequestInit).body).not.toContain('Zorvak');
+    expect(bodies()[0].frames).toEqual([FRAME]);
+  });
+
   it('takes any thrown value, and unwraps a rejection', async () => {
     const handler = setup();
     handler.handleError(TYPED);
@@ -329,7 +342,7 @@ describe('the report', () => {
       expect(load).toHaveBeenCalledTimes(1);
     });
 
-    it('is silent when that load fails, and loads again at the error', async () => {
+    it('is silent when that load fails, and asks again at the error', async () => {
       load.mockImplementationOnce(() => Promise.reject(new TypeError(TYPED)));
       const handler = await start();
       expect(console.error).not.toHaveBeenCalled();
@@ -342,12 +355,16 @@ describe('the report', () => {
     it('waits a moment where there is no idle callback', async () => {
       vi.stubGlobal('requestIdleCallback', undefined);
       vi.useFakeTimers();
-      setup();
-      TestBed.runInInjectionContext(() => preloadBrowserReporter());
-      await TestBed.inject(Router).navigateByUrl('/');
-      expect(load).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(load).toHaveBeenCalledTimes(1);
+      try {
+        setup();
+        TestBed.runInInjectionContext(() => preloadBrowserReporter());
+        await TestBed.inject(Router).navigateByUrl('/');
+        expect(load).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(load).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('loads nothing in a development build', async () => {

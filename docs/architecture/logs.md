@@ -84,7 +84,7 @@ The code is in `backend/internal/platform/browsererror` and `web/src/app/core/sy
 | `browser`, `browser_major` | The family (`chrome`, `chrome_ios`, `edge`, `firefox`, `safari`, `samsung`, `opera`, `other`) and the major version. |
 | `frames` | Up to 10 `file:line:column` of the build's own scripts; absent when there are none, and for an `older` build. |
 
-The error's message, its stack text and the page's address are never sent.
+The report has no field for the error's message, its stack text or the page's address ([what the app sends](web.md#errors-the-app-reports)).
 [Operations](../operations/logs.md#browser-errors) says how to turn a frame into a source line.
 
 ## Game events
