@@ -1,0 +1,188 @@
+package play
+
+import (
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// #1259: the master's attacks and casts at a target behind total cover are warned. These tests need the database
+// (MEURPG_TEST_DATABASE_URL).
+
+var shotWall = grid.Square{Col: 6, Row: 3}
+
+// goblinShot puts the goblin on turn at (9,3) and Toren at (3,3) on an open map.
+func goblinShot(t *testing.T) (*armed, *playv1.Encounter, *flatMap) {
+	t.Helper()
+	a := newArmed(t)
+	o := a.useFlatMap(t, gridColumns)
+	e := a.passTo(t, a.threeAndAGoblin(t), "Goblin")
+	a.put(t, "Goblin", 9, 3)
+	return a, e, o
+}
+
+func (a *armed) wantShotWarned(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	a.wantWarnedUnspent(t, "Goblin", "a shot at a target in total cover", func() error {
+		_, err := a.attack(t, a.master, e, "Goblin", shortBow, "Toren", d20(15))
+		return err
+	})
+}
+
+func TestIssue1259_AShotThroughAWallIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e, o := goblinShot(t)
+	o.wall(shotWall)
+	a.wantShotWarned(t, e)
+}
+
+func TestIssue1259_AShotAtAMarkedTargetIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e, _ := goblinShot(t)
+	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	a.wantShotWarned(t, e)
+}
+
+func TestIssue1259_TheMastersTargetListMarksTheTargetUntargetable(t *testing.T) {
+	t.Parallel()
+	a, e, o := goblinShot(t)
+	o.wall(shotWall)
+	toren := a.id(t, "Toren")
+	for _, at := range a.mustOptions(t, a.master, e, "Goblin").GetAttackTargets() {
+		if at.GetAttackKey() != shortBow {
+			continue
+		}
+		for _, tg := range at.GetTargets() {
+			if tg.GetCombatantId() == toren {
+				if !tg.GetUntargetable() {
+					t.Errorf("the master's Toren = %v, want untargetable", tg)
+				}
+				return
+			}
+		}
+	}
+	t.Fatal("the master's list of the shortbow has no Toren")
+}
+
+// wizardWall is the wizard at (1,5) and Toren at (9,5), 40 ft, with a wall between them.
+func wizardWall(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a := newArmed(t)
+	o := a.useFlatMap(t, gridColumns)
+	e := a.wizardFight(t, false, map[string][2]int32{npcMage: {1, 5}, "Toren": {9, 5}, "Pensantus": {1, 7}, "Brisa": {1, 8}})
+	o.wall(grid.Square{Col: 5, Row: 5})
+	return a, e
+}
+
+func TestIssue1259_ASpellAttackLineThroughAWallIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := wizardWall(t)
+	a.wantWarnedUnspent(t, npcMage, "Fire Bolt through a wall", func() error {
+		_, err := a.attack(t, a.master, e, npcMage, fireBolt, "Toren", d20(15))
+		return err
+	})
+}
+
+func TestIssue1259_AListedCastThroughAWallIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := wizardWall(t)
+	a.wantWarnedUnspent(t, npcMage, "Hold Person through a wall", func() error {
+		_, err := a.cast(t, a.master, e, npcMage, holdPerson, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
+		return err
+	})
+}
+
+func (c *cave) wantHealingWordWarned(t *testing.T, caster *charactersv1.Character) {
+	t.Helper()
+	c.wantWarnedNoEvent(t, "Healing Word through a wall", func() error {
+		_, err := c.castOut(t, c.master, caster, healingWord, slotOfLevel(1), false, []*charactersv1.Character{c.toren})
+		return err
+	})
+}
+
+func TestIssue1259_AHealingWordOutsideACombatThroughAWallIsWarned(t *testing.T) {
+	t.Parallel()
+	c := healerCave(t)
+	priest := c.clericNPC(t, "Irmã Lúcia")
+	c.onStage(t, priest)
+	c.standOn(t, priest, brisaSquare)
+	c.standOn(t, c.toren, torenSquare)
+	c.terrain.addWalls(wallBetween)
+	c.wantHealingWordWarned(t, priest)
+}
+
+func TestIssue1259_AHealingWordForAPlayersClericThroughAWallIsWarned(t *testing.T) {
+	t.Parallel()
+	c := walledPair(t)
+	c.wantHealingWordWarned(t, c.bri)
+}
+
+func TestIssue1259_APlayersShotThroughAWallIsStillRefused(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	o := a.useFlatMap(t, gridColumns)
+	e := a.passTo(t, a.threeAndAGoblin(t), "Pensantus")
+	o.wall(grid.Square{Col: 7, Row: 3}) // between Pensantus (10,3) and the goblin (4,3)
+	_, err := a.attack(t, a.ana, e, "Pensantus", fireBolt, "Goblin", d20(15))
+	wantEncounterBlocked(t, err, reasonCoverTotal)
+}
+
+func TestIssue1259_AShotAtHalfCoverRollsWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a, e, o := goblinShot(t)
+	base := byLabel(t, a.get(t, a.master), "Toren").GetArmorClass()
+	o.half = []grid.Square{shotWall}
+	res := a.mustAttack(t, a.master, e, "Goblin", shortBow, "Toren", d20(1))
+	if got := res.GetRoll().GetTargetArmorClass(); got != base+2 {
+		t.Errorf("armor class = %d, want %d (half cover)", got, base+2)
+	}
+}
+
+func TestIssue1259_AShotAfterTheMarkIsClearedRollsWithNoWarning(t *testing.T) {
+	t.Parallel()
+	a, e, _ := goblinShot(t)
+	c := &cave{armed: a}
+	c.mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	c.mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_UNSPECIFIED)
+	a.mustAttack(t, a.master, e, "Goblin", shortBow, "Toren", d20(1))
+}
+
+func TestIssue1259_AnAreaThatSeesTheTargetReachesItThroughTheCastersWall(t *testing.T) {
+	t.Parallel()
+	a, _ := wizardWall(t)
+	res := (&cave{armed: a}).mustCastArea(t, a.master, npcMage, fireball, slotOfLevel(3), at(10, 5), nil)
+	toren := byLabel(t, a.get(t, a.master), "Toren").GetId()
+	for _, tg := range res.GetCast().GetTargets() {
+		if tg.GetCombatantId() == toren {
+			return
+		}
+	}
+	t.Errorf("the Fireball %v does not reach Toren", res.GetCast().GetTargets())
+}
+
+// markedInTheatre is a combat without a map with target marked with total cover and on turn.
+func markedInTheatre(t *testing.T, turn, target string) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	e = a.passTo(t, e, turn)
+	(&cave{armed: a}).mark(t, target, playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	return a, e
+}
+
+func TestIssue1259_APlayersShotAtAMarkedTargetWithoutAMapIsStillRefused(t *testing.T) {
+	t.Parallel()
+	a, e := markedInTheatre(t, "Pensantus", "Batedor")
+	_, err := a.attack(t, a.ana, e, "Pensantus", fireBolt, "Batedor", d20(15))
+	wantEncounterBlocked(t, err, reasonCoverTotal)
+}
+
+func TestIssue1259_AShotAtAMarkedTargetWithoutAMapIsWarned(t *testing.T) {
+	t.Parallel()
+	a, e := markedInTheatre(t, "Batedor", "Toren")
+	a.wantWarnedUnspent(t, "Batedor", "a shot at a marked target without a map", func() error {
+		_, err := a.attack(t, a.master, e, "Batedor", shortBow, "Toren", d20(15))
+		return err
+	})
+}
