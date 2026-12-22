@@ -513,7 +513,8 @@ func TestWithTheSwitchOffNoReaderOffersALeftoverRerollQuestion(t *testing.T) {
 	r := usualD20RerollParty(t)
 	point, actions := r.h.newScene(r.mapID, "O muro do pátio", true, 5, sceneSpec{key: "skill:athletics", dc: new(int32(15))})
 	r.openScene(t, point)
-	if held, err := r.rollSceneTyped(t, r.caio, actions[0], newKey(), 2); err != nil || held.GetHeldRollOffer().GetReroll() == nil {
+	held, err := r.rollSceneTyped(t, r.caio, actions[0], newKey(), 2)
+	if err != nil || held.GetHeldRollOffer().GetReroll() == nil {
 		t.Fatalf("the check on a 2 = %v, %v; want the reroll question", held, err)
 	}
 	if list := r.listHeldRolls(t, r.caio); len(list) != 1 {
@@ -522,6 +523,10 @@ func TestWithTheSwitchOffNoReaderOffersALeftoverRerollQuestion(t *testing.T) {
 	r.h.svc.d20Rerolls = false
 	r.wantNoListedReroll(t)
 	r.h.svc.d20Rerolls = true
+	// The scene's question is answered before the fight, so that the fight's lists hold the attack's question alone.
+	if _, err := r.answerHeldRoll(t, r.caio, held.GetHeldRollOffer().GetHoldId(), rerollAnswer(false)); err != nil {
+		t.Fatalf("the answer to the scene's question error = %v", err)
+	}
 	e := r.closeFight(t)
 	res, err := r.attack(t, r.caio, e, "Toren", battleaxe, "Goblin", d20(2))
 	if err != nil || res.GetHeldRollOffer().GetReroll() == nil {
