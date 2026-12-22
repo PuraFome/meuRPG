@@ -26,8 +26,9 @@ type reactionEvent struct {
 	// roll names in CutGroup, and Reduction is this answer's own die. The log completes the line from that event when it reads
 	// (combat_cut_pending.go); the event itself is never changed.
 	Asked bool `json:"asked,omitempty"`
-	// NeverRolled is set by the log on its copy of an Asked answer whose roll is never written (the roller left, the combat ended,
-	// the held action was dropped or the cast ended with no roll to hit): it is not part of the payload.
+	// NeverRolled is set by the log on its copy of an Asked answer whose numbers are never read: the roll is never written (the
+	// roller left, the combat ended or the held action was dropped) or no single roll is the one cut (a cast of several rays at
+	// one target). It is not part of the payload.
 	NeverRolled bool `json:"-"`
 	// Kind is the reaction answered (reaction.Kind), Window the window and Used
 	// false for "Deixar passar".

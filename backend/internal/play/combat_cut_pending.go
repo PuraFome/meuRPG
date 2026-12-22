@@ -17,8 +17,9 @@ import (
 // the roller is asked about it (a halfling's Lucky, a Bardic Inspiration die), and no line of an earlier answer can when another
 // bard cuts the same roll after it. So every answer that takes a die off is marked when it is written (Asked, with the hold's group
 // and its own die), the event that ends the roll names the group (CutGroup), and the log joins them when it reads: until then the
-// line says nothing of the roll, and then each reads the total before and after its own die, in the order the bards answered
-// (completeAnswers fills the line of a lone cut at once). No event is ever changed.
+// line says nothing of the roll, and then each reads the total before and after its own die, in the order the bards answered,
+// but for the last line of a damage (or its only one), which ends on what the pending damage is kept as (cutting.Chain).
+// completeAnswers fills the line of a lone cut at once. No event is ever changed.
 
 // answersOf are the answers of this change that belong to the windows of a held action.
 func answersOf(c *combatTx, windows []playdb.ReactionWindow) []answeredRef {
@@ -137,8 +138,8 @@ func (b *logBuilder) noteCut(id, eventKind string, ev actionEvent) {
 
 // joinCuts lands the end of each group's roll on the lines of its cuts, once every event is read: the last bard's answer is written
 // after the roll it released. The lines host that event, so that their number moves with it, and read what the roll became, each
-// with its own totals (cutting.Chain). A dropped action and a roll with no numbers (a countered cast rolls nothing) leave their
-// lines never rolled. An undone roll is not read, and its lines wait again.
+// with its own totals (cutting.Chain). A dropped action and a roll with no numbers (a cast of several rays at one target) leave
+// their lines never rolled. An undone roll is not read, and its lines wait again.
 func (b *logBuilder) joinCuts() {
 	for group, hosts := range b.byCut {
 		if id, ok := b.dropped[group]; ok {
@@ -182,7 +183,7 @@ type cutNumbers struct {
 }
 
 // cutNumbersOf is the one rule of those numbers, by the kind of the roll: a weapon attack's outcome, armor class and total, the one
-// roll of a spell attack's ("cast"), a damage's amount or a check's total. After is the total, before the total with the die back on
+// roll of a spell attack's ("cast"), a damage's amount (the pending damage as it is kept) or a check's total. After is the total, before the total with the die back on
 // it. ok is false when the rule says nothing: a cast with no single hit (a spell that rolled no attack, or several rays) completes
 // nothing.
 func cutNumbersOf(kind string, final actionEvent, reduction int32) (cutNumbers, bool) {

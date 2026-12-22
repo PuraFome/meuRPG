@@ -503,9 +503,9 @@ func TestACutLineCompletesOnlyOnTheFinalEventOfChainedQuestions(t *testing.T) {
 		"Bardo usou Palavras de Interrupção: o ataque de Pipo ainda acertou.")
 }
 
-// Two bards cut one held roll that asks its roller: both lines wait, and the line of the bard whose answer released the replay completes
-// on the one roll with the whole of what the group took off (5 + 3): the goblin's 8 + 4 became 12 - 8 = 4. (The first bard's answer was
-// written before the replay, in a change of its own, and nothing completes it: it reads what it read before this change, #1061.)
+// Two bards cut one held roll that asks its roller: both lines wait and the log completes each with its own die on the one roll, so the
+// goblin's 8 + 4 reads 12 → 7 by the first and 7 → 4 by the second. The test reads the second bard's line, whose answer released
+// the replay.
 func TestTheLastOfTwoCutLinesCompletesOnTheHeldRoll(t *testing.T) {
 	t.Parallel()
 	a := newArmedWith(t, func(a *armed) {

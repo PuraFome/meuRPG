@@ -14,7 +14,7 @@ type Line struct {
 	Roller, Other string
 	// Full says the line carries the numbers and, for a die that did nothing, why.
 	Full bool
-	// Ineffect says the die did nothing, NeverRolled that the roll is never written and Waiting that it is not written yet.
+	// Ineffect says the die did nothing, NeverRolled that the roll's numbers are never read and Waiting that it is not written yet.
 	Ineffect, NeverRolled, Waiting bool
 	// AC and Hit are an attack's armor class and whether it hit, Before and After the total without and with the die off.
 	AC, Before, After int32
@@ -43,8 +43,8 @@ func (l Line) Text() string {
 	return l.short(target, actor)
 }
 
-// full is the line with the numbers the roll became, or, while its roll is not written, none of them. A roll that is never
-// written says no more than it knows.
+// full is the line with the numbers the roll became, or, while its roll is not written, none of them. A roll whose numbers are never
+// read says no more than it knows.
 func (l Line) full(kindText, actor string) string {
 	die := fmt.Sprintf("%s usou Palavras de Interrupção: d%d (%d) subtraído %s%s", l.Bard, l.Sides, l.Die, kindText, actor)
 	if l.NeverRolled {
