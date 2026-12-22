@@ -2,8 +2,10 @@ package play
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -534,6 +536,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 			return err
 		}
 	}
+	if c.endedAir, err = airOfFormsEnded(recent, last); err != nil { // putShape reads it
+		return err
+	}
 	if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
 		return err
 	}
@@ -956,6 +961,32 @@ func nilIfEmpty(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// airOfFormsEnded is where the combatants were whose form ended by itself inside the action taken back (the beast fell,
+// the druid dropped or fell asleep): the wild_shape_ended events of its transaction, which carry no idempotency key and
+// come before the action's own. recent is newest first.
+func airOfFormsEnded(recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) (map[string]bool, error) {
+	air := map[string]bool{}
+	for _, row := range recent {
+		if row.Seq >= last.Seq {
+			continue
+		}
+		if row.IdempotencyKey != nil {
+			break
+		}
+		if row.Kind != eventWildShapeEnded {
+			continue
+		}
+		var ended actionEvent
+		if err := json.Unmarshal(row.Payload, &ended); err != nil {
+			return nil, fmt.Errorf("read the form's end: %w", err)
+		}
+		if endsBySelf(ended.Reason) {
+			maps.Copy(air, ended.AirBefore)
+		}
+	}
+	return air, nil
 }
 
 // putAirBack puts the combatants whose form the action changed back in the air or on the ground.

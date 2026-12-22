@@ -7203,8 +7203,8 @@ type Combatant struct {
 	// for a creature. It gives the combat view what its row and the master's line read without the turn options.
 	CuttingWords *CombatantCuttingWords `protobuf:"bytes,124,opt,name=cutting_words,json=cuttingWords,proto3" json:"cutting_words,omitempty"`
 	// The creature is in the air: its last move was a flight, or it flies and has not landed. The screens read it to say
-	// how it moves. Only the master, the combatant's own player and the other players of the same joint turn (see
-	// `dashed`), as its speeds; false for everyone else.
+	// how it moves. Only the master, the combatant's own player, the rider's player who moves a controlled mount and the
+	// other players of the same joint turn (see `dashed`), as its speeds; false for everyone else.
 	Airborne bool `protobuf:"varint,127,opt,name=airborne,proto3" json:"airborne,omitempty"`
 	// It crawls: it is Prone and on the ground, so each foot costs one more. The screens read it to say so, with no rule
 	// of their own. Same audience as `airborne`.

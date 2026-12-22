@@ -38,8 +38,8 @@ type Body struct {
 // speed alike.
 
 // Two questions, two methods. "Is it in the air now" is InTheAir, the fact the combat keeps: crawling, the terrain, the
-// zones, the pushes and the running start read it. "Does it fly at its best" is FliesBest, which only the speeds answer: for
-// a combat without a map and for the value a creature joins with.
+// zones, the pushes and the running start read it, with or without a map. "Does it fly at its best" is FliesBest, which only
+// the speeds answer: GetMoveOptions reports it as the flier of a combat without a map.
 
 // InTheAir says the creature is in the air.
 func (b Body) InTheAir() bool { return b.Airborne }

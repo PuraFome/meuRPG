@@ -362,8 +362,8 @@ WHERE id = $1;
 -- name: SetCombatantBody :exec
 -- A character's numbers as a combatant change with its Wild Shape form (MR-037):
 -- the beast's speed, fly speed, size and jumps while it lasts, the character's own
--- again when it ends. airborne follows the new speeds when the form changes, or when
--- what the speeds say changes (a state that gives or takes the flight); else it stays.
+-- again when it ends. With no fly speed it is on the ground. airborne follows the new
+-- speeds when the form changes or a fly speed is gained; any other change keeps it.
 UPDATE combatants
 SET speed_ft = sqlc.arg(speed_ft), speed_fly_ft = sqlc.arg(speed_fly_ft), size = sqlc.arg(size),
     jump_long_dft = sqlc.arg(jump_long_dft), jump_high_dft = sqlc.arg(jump_high_dft),
@@ -371,8 +371,8 @@ SET speed_ft = sqlc.arg(speed_ft), speed_fly_ft = sqlc.arg(speed_fly_ft), size =
     speed_swim_ft = sqlc.arg(speed_swim_ft), speed_climb_ft = sqlc.arg(speed_climb_ft), speed_burrow_ft = sqlc.arg(speed_burrow_ft),
     hovers = sqlc.arg(hovers),
     airborne = CASE
-        WHEN sqlc.arg(form_changed)::BOOL OR (speed_fly_ft > 0 AND speed_fly_ft >= speed_ft) <> (sqlc.arg(speed_fly_ft)::INT4 > 0 AND sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4)
-        THEN sqlc.arg(speed_fly_ft)::INT4 > 0 AND sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4
+        WHEN sqlc.arg(speed_fly_ft)::INT4 <= 0 THEN false
+        WHEN sqlc.arg(form_changed)::BOOL OR speed_fly_ft <= 0 THEN sqlc.arg(speed_fly_ft)::INT4 >= sqlc.arg(speed_ft)::INT4
         ELSE airborne END
 WHERE id = sqlc.arg(id);
 
@@ -390,9 +390,10 @@ WHERE character_id = sqlc.arg(character_id) AND kind = 'player'
   AND encounter_id IN (SELECT e.id FROM encounters AS e WHERE e.game_session_id = sqlc.arg(game_session_id) AND e.status <> 'ended');
 
 -- name: SetCombatantAirborne :exec
--- The undo of a move or of a change of form puts the combatant back in the air, or on the ground.
+-- The undo of a move or of a change of form puts the combatant back in the air, or on the ground: never in the air
+-- with no fly speed, which it may have lost since.
 UPDATE combatants
-SET airborne = $2
+SET airborne = $2 AND speed_fly_ft > 0
 WHERE id = $1;
 
 -- name: SetCombatantHitPoints :exec

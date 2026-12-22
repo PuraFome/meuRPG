@@ -127,7 +127,7 @@ It asks no saving throw and the cast hits nobody.
 A creature that moves through the area takes 2d4 piercing damage for every square it enters inside it (`spikeCatch`).
 The damage is a pending damage awaiting its roll, with the caster as attacker, rolled by whoever rolls the caster's damage (`catchWithoutSave`).
 A move of several squares is one pending damage with the dice multiplied by the squares crossed inside.
-Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.travels`).
+Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.Travels`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
 A creature in the air (`airborne`) is not hurt, as the ground's difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
 A jump, a teleport and the master's placement hurt nobody, because the creature crosses no square.

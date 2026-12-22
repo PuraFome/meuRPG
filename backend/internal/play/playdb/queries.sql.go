@@ -10235,7 +10235,7 @@ func (q *Queries) SetCombatantActionSurged(ctx context.Context, arg SetCombatant
 
 const setCombatantAirborne = `-- name: SetCombatantAirborne :exec
 UPDATE combatants
-SET airborne = $2
+SET airborne = $2 AND speed_fly_ft > 0
 WHERE id = $1
 `
 
@@ -10244,7 +10244,8 @@ type SetCombatantAirborneParams struct {
 	Airborne bool
 }
 
-// The undo of a move or of a change of form puts the combatant back in the air, or on the ground.
+// The undo of a move or of a change of form puts the combatant back in the air, or on the ground: never in the air
+// with no fly speed, which it may have lost since.
 func (q *Queries) SetCombatantAirborne(ctx context.Context, arg SetCombatantAirborneParams) error {
 	_, err := q.db.Exec(ctx, setCombatantAirborne, arg.ID, arg.Airborne)
 	return err
@@ -10294,8 +10295,8 @@ SET speed_ft = $1, speed_fly_ft = $2, size = $3,
     speed_swim_ft = $7, speed_climb_ft = $8, speed_burrow_ft = $9,
     hovers = $10,
     airborne = CASE
-        WHEN $11::BOOL OR (speed_fly_ft > 0 AND speed_fly_ft >= speed_ft) <> ($2::INT4 > 0 AND $2::INT4 >= $1::INT4)
-        THEN $2::INT4 > 0 AND $2::INT4 >= $1::INT4
+        WHEN $2::INT4 <= 0 THEN false
+        WHEN $11::BOOL OR speed_fly_ft <= 0 THEN $2::INT4 >= $1::INT4
         ELSE airborne END
 WHERE id = $12
 `
@@ -10317,8 +10318,8 @@ type SetCombatantBodyParams struct {
 
 // A character's numbers as a combatant change with its Wild Shape form (MR-037):
 // the beast's speed, fly speed, size and jumps while it lasts, the character's own
-// again when it ends. airborne follows the new speeds when the form changes, or when
-// what the speeds say changes (a state that gives or takes the flight); else it stays.
+// again when it ends. With no fly speed it is on the ground. airborne follows the new
+// speeds when the form changes or a fly speed is gained; any other change keeps it.
 func (q *Queries) SetCombatantBody(ctx context.Context, arg SetCombatantBodyParams) error {
 	_, err := q.db.Exec(ctx, setCombatantBody,
 		arg.SpeedFt,

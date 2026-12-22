@@ -209,7 +209,7 @@ func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 	if err != nil {
 		return nil, adjusted, fmt.Errorf("next event number: %w", err)
 	}
-	encID, round, actor, hidden := s.shapeLine(ctx, q, sessionID, call.charText)
+	encID, round, actor, hidden, _ := s.shapeLine(ctx, q, sessionID, call.charText)
 	ended, err := json.Marshal(actionEvent{OwnerCharacter: call.charText, Beast: before.GetWildShape().GetBeastKey(), Reason: endedByMaster, EncounterID: encID, Round: round, Actor: actor, Secret: hidden})
 	if err != nil {
 		return nil, adjusted, fmt.Errorf("encode the event payload: %w", err)

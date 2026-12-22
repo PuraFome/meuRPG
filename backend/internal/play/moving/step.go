@@ -8,7 +8,7 @@ type Step struct {
 	Who  string
 	From *grid.Square
 	Path []grid.Square
-	// travels says the creature crossed the squares to get there: a walk or a push.
+	// Travels says the creature crossed the squares to get there: a walk or a push.
 	// A jump, a teleport and a placement do not cross them.
 	Travels bool
 }

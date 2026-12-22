@@ -2456,8 +2456,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The creature is in the air: its last move was a flight, or it flies and has not landed. The screens read it to say
-   * how it moves. Only the master, the combatant's own player and the other players of the same joint turn (see
-   * `dashed`), as its speeds; false for everyone else.
+   * how it moves. Only the master, the combatant's own player, the rider's player who moves a controlled mount and the
+   * other players of the same joint turn (see `dashed`), as its speeds; false for everyone else.
    *
    * @generated from field: bool airborne = 127;
    */
