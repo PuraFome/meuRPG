@@ -201,6 +201,12 @@ func TestTheOtherQuestionsWaitForWhatTheirRollIsFor(t *testing.T) {
 		{"the defender's contest is over", "contest_check", "o", answer, noWindow, false},
 		{"another contest's window is open", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "other", Reactor: "o"}), false},
 		{"the defender's roll was left to the master", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "c"}), false},
+		{"the master's own roll of a defence left to them", "contest_check", "o", answer, func(s *Scene) {
+			s.Windows, s.ByMaster = []Window{{ID: "duel", Kind: "contest", Contest: "c"}}, true
+		}, true},
+		{"the master's question once the contest is over", "contest_check", "o", answer, func(s *Scene) {
+			s.Windows, s.ByMaster = nil, true
+		}, false},
 		{"the contest waits for another one", "contest_check", "o", answer, windows(Window{ID: "duel", Kind: "contest", Contest: "c", Reactor: "r"}), false},
 		{"an escape of a grappled creature", "contest_check", "r", escape, with("r", Fighter{InTurn: true, Grappled: true}), true},
 		{"the grapple it escapes is over", "contest_check", "r", escape, nil, false},
