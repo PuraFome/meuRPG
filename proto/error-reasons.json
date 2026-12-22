@@ -623,7 +623,8 @@
           "field": "rules",
           "enum": "MasterRule",
           "reasons": [
-            "SPELL_RANGE"
+            "SPELL_RANGE",
+            "TARGET_COUNT"
           ],
           "unsent": [
             "REACH",
@@ -634,8 +635,7 @@
             "ATTACKS_USED",
             "BONUS_ACTION_SPELL_LIMIT",
             "ACTION_RANGE",
-            "GRAPPLE_SIZE",
-            "TARGET_COUNT"
+            "GRAPPLE_SIZE"
           ]
         }
       ]

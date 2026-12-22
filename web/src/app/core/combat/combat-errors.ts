@@ -140,6 +140,7 @@ export function rechargeText(recharge: Recharge): string {
 /** What the master's warning (`MasterRuleWarning`) calls each rule a call of the master breaks, by rule. */
 export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.SPELL_RANGE, 'Fora do alcance da magia'],
+  [MasterRule.TARGET_COUNT, 'Alvos demais para este espaço'],
 ]);
 
 /** What each refusal of the combat says when the words do not depend on a number: the Portuguese sentence, by reason. */

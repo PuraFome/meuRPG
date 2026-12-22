@@ -774,9 +774,9 @@ func (p *castPlan) planSlotted(in *playv1.SpellSlot) error {
 	return nil
 }
 
-// checkCastTargets checks how many targets the spell takes. The master is not held to the
-// number; a spell that reaches only the caster takes the caster by itself.
-func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membership, plan castPlan) error {
+// checkCastTargets checks how many targets the spell takes: a player is held to the number and the master's cast past it
+// is noted (checkCount); a spell that reaches only the caster takes the caster by itself.
+func (s *Service) checkCastTargets(_ context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
 	sp := plan.osp.Spell
 	switch {
 	case plan.osp.Effect == link.EffectSummon && !plan.osp.NPC:
@@ -791,9 +791,9 @@ func (s *Service) checkCastTargets(_ context.Context, _ *combatTx, m authz.Membe
 		if !sp.Area && len(plan.g.targets) == 0 && plan.osp.Effect != link.EffectNarrated {
 			return badCast("this spell needs a target")
 		}
-		if limit := sp.MaxTargetsAt(levelOf(plan)); limit > 0 && len(plan.g.targets) > limit && m.Role != authz.RoleMaster {
-			return badCast(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
-		}
+		limit := sp.MaxTargetsAt(levelOf(plan))
+		refusal := badCast(fmt.Sprintf("this spell takes at most %d targets with this slot", limit))
+		return checkCount(&c.warn, viewerOf(m), plan.g.caster.ID, len(plan.g.targets), limit, refusal)
 	}
 	return nil
 }

@@ -6,7 +6,6 @@
 #   queue: no reason. It can only shrink: turn the place into a reader question and delete or lower the line.
 #   permanent: "# permanent: <reason>" is the reader's own function. It is still listed, so that a new place in it is noticed.
 # A line whose count no longer matches fails the test, new place or fewer: the count is part of the entry.
-internal/play/casting.go (*Service).checkCastTargets role 1
 internal/play/casting.go (*Service).guardCast role 2
 internal/play/casting.go mayCastFor role 1
 internal/play/casting.go stageMapOf scene 1
@@ -290,8 +289,6 @@ internal/play/combat_speed.go surfaceUnder flag 1
 internal/play/combat_spell_targets.go spellTargetList flag 2
 internal/play/combat_spells.go (*Service).CastSpell role 1
 internal/play/combat_spells.go (*Service).spellSave flag 2
-internal/play/combat_spells.go checkRays flag 1
-internal/play/combat_spells.go checkTargetCount flag 1
 internal/play/combat_spells_view.go (*Service).castProto flag 2
 internal/play/combat_spells_view.go attackRollView flag 3
 internal/play/combat_spells_view.go creatureSaveView flag 1

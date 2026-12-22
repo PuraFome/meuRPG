@@ -1744,8 +1744,8 @@ export const CastingService: GenService<{
    *   - `invalid_argument`: the spell is not one of the caster's, or a cantrip with
    *     a slot, a slot that does not fit or is not free, `as_ritual` for a spell that is
    *     not a ritual or a caster that cannot cast it as one, a ritual with a slot, no
-   *     roll for a spell that rolls dice, more targets than the spell takes (the
-   *     master is not held to the number) or a repeated one, more than 10 targets,
+   *     roll for a spell that rolls dice, a player's cast at more targets than the
+   *     spell takes (the master's is warned instead, `TARGET_COUNT` in `MasterRuleWarning`) or a repeated one, more than 10 targets,
    *     `summon` for a spell that does not summon, or not for one that does; a
    *     `beyond_reach_ids` id that is not among the `target_ids`.
    *   - `aborted`: the session's map kept changing while the cast was written: try again.
