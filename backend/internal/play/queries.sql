@@ -75,6 +75,16 @@ ORDER BY started_at DESC, id;
 SELECT id, seq, kind, actor_user_id, character_id, payload, created_at, idempotency_hash FROM session_events
 WHERE game_session_id = $1 AND idempotency_key = $2;
 
+-- name: HasAskedCut :one
+-- Whether a Cutting Words answer of the group took a die off a held roll of the combat.
+SELECT EXISTS (
+    SELECT 1 FROM session_events
+    WHERE encounter_id = $1 AND kind = 'reaction_answered'
+      AND payload->'reaction'->>'group' = sqlc.arg(group_id)::TEXT
+      AND payload->'reaction'->>'kind' = 'cutting_words'
+      AND payload->'reaction'->>'asked' = 'true'
+);
+
 -- name: NextSessionEventSeq :one
 -- Events count from 1 in each session. The caller holds the session's row
 -- lock (GetOpenGameSessionForUpdate), so no other change reads the same
@@ -354,6 +364,12 @@ WHERE id = $1;
 UPDATE combatants
 SET action_surged = $2
 WHERE id = $1;
+
+-- name: KeepAnsweredWindowsOfLeaver :exec
+-- The windows a combatant that leaves had answered stay, with no reactor and closed_reason 'trigger_gone' as the mark that they
+-- are not to reopen: what they took off a held roll is read from them.
+UPDATE reaction_windows SET reactor_id = NULL, closed_reason = 'trigger_gone'
+WHERE reactor_id = sqlc.arg(reactor_id)::UUID AND status = 'answered';
 
 -- name: DeleteCombatant :exec
 DELETE FROM combatants
@@ -640,9 +656,10 @@ ORDER BY seq DESC
 LIMIT $2;
 
 -- name: ListRecentSessionEvents :many
--- The session's latest events, newest first (the undo looks for the last action).
+-- The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
+-- is no action of anybody's, and no walk over these rows may stop on it.
 SELECT id, seq, kind, encounter_id, payload, idempotency_key FROM session_events
-WHERE game_session_id = $1
+WHERE game_session_id = $1 AND kind <> 'held_roll_dropped'
 ORDER BY seq DESC
 LIMIT $2;
 
@@ -1790,10 +1807,11 @@ USING characters ch
 WHERE ch.id = npc_spell_use.character_id AND ch.campaign_id = $1;
 
 -- name: ReopenReactionWindow :exec
--- The undo of a reaction's answer: the window waits again.
+-- The undo of a reaction's answer: the window waits again. Not the answered one whose reactor left (KeepAnsweredWindowsOfLeaver):
+-- nobody could answer it.
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
-WHERE id = $1;
+WHERE id = $1 AND NOT (status = 'answered' AND reactor_id IS NULL AND closed_reason IS NOT DISTINCT FROM 'trigger_gone');
 
 -- name: CloseOpenReactionWindowsOfPending :exec
 -- The undo of a damage takes back the windows it opened (a concentration save, a
@@ -2107,9 +2125,9 @@ SELECT * FROM inspiration_holds WHERE encounter_id = $1 AND kind = 'weapon_attac
 WITH changed AS (
 DELETE FROM inspiration_holds
 WHERE id = $1
-RETURNING id, campaign_id, character_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 
 -- name: DeleteInspirationHoldsOf :many
 -- Every hold a roller owns, answered or not (ListOpenInspirationHolds says who owns what). Says which of them spent the
@@ -2122,9 +2140,9 @@ DELETE FROM inspiration_holds
 WHERE kind <> 'npc_check'
   AND ((encounter_id = sqlc.narg(encounter_id) AND combatant_id = sqlc.narg(combatant_id))
     OR (combatant_id IS NULL AND character_id = sqlc.narg(character_id)))
-RETURNING id, campaign_id, character_id, favor_spent, favor_prompt_id, answer_key
+RETURNING id, campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, favor_spent, favor_prompt_id, answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 
 -- name: AnswerInspirationHold :exec
 UPDATE inspiration_holds SET answer_key = $2 WHERE id = $1;
@@ -2178,9 +2196,9 @@ WHERE h.campaign_id = $1 AND h.answer_key IS NULL AND h.round IS NULL
   AND NOT h.reroll_ask
   AND h.kind <> 'npc_check'
   AND NOT EXISTS (SELECT 1 FROM character_inspiration d WHERE d.character_id = h.character_id)
-RETURNING h.id, h.campaign_id, h.character_id, h.favor_spent, h.favor_prompt_id, h.answer_key
+RETURNING h.id, h.campaign_id, h.character_id, h.user_id, h.combatant_id, h.encounter_id, h.window_hold, h.idempotency_key, h.favor_spent, h.favor_prompt_id, h.answer_key
 )
-SELECT campaign_id, character_id, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
+SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;
 
 -- name: InsertHitRider :one
 -- A rider a monk's hit offers (combat_riders.go).

@@ -3,14 +3,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CombatantKind,
+  HeldRollKind,
   JumpKind,
   OpportunityAttackSchema,
   OpportunityOfferSchema,
+  ReactionRollKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { AttackKind, AttackSchema } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { combatant, encounter } from './combat-testing';
+import { combatant, encounter, reactionWindow } from './combat-testing';
 import {
   attackLabel,
+  attackWaits,
   barText,
   masterAsk,
   masterNews,
@@ -200,6 +203,34 @@ describe('opportunity attacks in words', () => {
     const [b] = reactorAttacks(toToren, []);
     expect(b.attack).toBeNull();
     expect(attackLabel(b)).toBe('Atacar com Espada longa');
+  });
+});
+
+describe('attackWaits', () => {
+  // Toren answers the offer of Goblin 2 leaving his reach.
+  const asked = {
+    ...toren,
+    heldRollOffer: { kind: HeldRollKind.WEAPON_ATTACK, targetId: 'g2' },
+  } as typeof toren;
+  const window = (rollKind: ReactionRollKind) =>
+    reactionWindow({ id: 'w', trigger: { actorId: 'toren', targetId: 'g2', rollKind } } as never);
+
+  it('is true for the question of the attack on the mover, and for a window of its roll', () => {
+    expect(attackWaits(encounter({ combatants: [asked, g2] }), toToren)).toBe(true);
+    const waiting = encounter({
+      combatants: [toren, g2],
+      reactionWindows: [window(ReactionRollKind.ATTACK)],
+    });
+    expect(attackWaits(waiting, toToren)).toBe(true);
+  });
+
+  it('is false with nothing held, and for a window of another roll', () => {
+    const e = encounter({
+      combatants: [toren, g2],
+      reactionWindows: [window(ReactionRollKind.DAMAGE)],
+    });
+    expect(attackWaits(e, toToren)).toBe(false);
+    expect(attackWaits(encounter({ combatants: [asked, g2] }), toGoblin)).toBe(false);
   });
 });
 

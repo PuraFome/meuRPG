@@ -240,32 +240,8 @@ func (s *Service) closeWindow(ctx context.Context, c *combatTx, w playdb.Reactio
 	if err != nil {
 		return w, fmt.Errorf("close a reaction window: %w", err)
 	}
-	if status == windowClosed {
-		// The Bardic die or Lucky question kept for this window's save has nothing to settle once the window is gone.
-		if err := forgetHoldsOfWindow(ctx, c.q, c.enc.ID, w); err != nil {
-			return w, fmt.Errorf("forget the question kept for a closed window: %w", err)
-		}
-	}
-	if status == windowClosed && w.Kind == string(reaction.MountSave) && w.ReactorID != nil {
-		// The Bardic die or Lucky question kept for the rider's save has nothing to settle once the window is gone.
-		if err := forgetHoldsOfKind(ctx, c.q, c.enc.ID, w.ReactorID, string(heldMountSave)); err != nil {
-			return w, fmt.Errorf("forget the question kept for a closed window: %w", err)
-		}
-	}
 	c.reactionNotes = append(c.reactionNotes, reactionNote{window: closed, byItself: status == windowClosed, reason: reason, spentOn: spentOn})
 	return closed, nil
-}
-
-// heldKindOfWindow is the kind of held roll a save window keeps its question in: the windows that ask a roll of the reactor.
-func heldKindOfWindow(k reaction.Kind) (heldKind, bool) {
-	switch k {
-	case reaction.Concentration:
-		return heldConcentrationSave, true
-	case reaction.EffectSave:
-		return heldEffectSave, true
-	default:
-		return "", false
-	}
 }
 
 // errNotYourTurnToAnswer is the refusal of a window that was answered or closed
@@ -292,9 +268,9 @@ func openWindowsOf(ctx context.Context, c *combatTx) ([]playdb.ReactionWindow, e
 
 // reactionGate refuses what the turn cannot do while a window is open: moving,
 // attacking, casting, acting and passing the turn wait for every window (PM-04).
-// It holds the master too: he answers the window, for an NPC or for a player who
-// does not. The replay of a held action goes through it (it is the action the
-// windows were holding).
+// It holds the master too, except when he moves a token himself (planMove): he
+// answers the window, for an NPC or for a player who does not. The replay of a
+// held action goes through it (it is the action the windows were holding).
 func (s *Service) reactionGate(ctx context.Context, c *combatTx, ignoring ...string) error {
 	if c.replay != nil {
 		return nil
@@ -335,7 +311,8 @@ func (s *Service) factsOf(ctx context.Context, c *combatTx, w playdb.ReactionWin
 		if !ok {
 			f.Incapacitated = true // gone from the combat
 		} else {
-			f.ReactionUsed = r.ReactionUsed && w.Step == 1 // a second step comes after the reaction was spent
+			f.SecondStep = w.Step == stepSecond
+			f.ReactionUsed = r.ReactionUsed && !f.SecondStep // a second step comes after the reaction was spent
 			f.Incapacitated = r.Defeated || r.EffectNoReaction || slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
 			if !f.Incapacitated && r.Kind == kindPlayer {
 				down, err := s.isDown(ctx, c.tx, c.session.CampaignID, r)
@@ -471,8 +448,17 @@ func actorGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]playdb.
 // that stopped being valid (the reactor spent its reaction or fell, the trigger is
 // gone), then releases what a group held when none of its windows is open. It
 // repeats while a release changes something (a hit that goes on may open the
-// next group), a few times at most.
+// next group), a few times at most. It ends by forgetting the questions that wait for nothing, after whatever the
+// rounds and the turn that passed did.
 func (s *Service) settleReactions(ctx context.Context, c *combatTx) error {
+	if err := s.settleRounds(ctx, c); err != nil {
+		return err
+	}
+	return s.pruneQuestions(ctx, c)
+}
+
+// settleRounds is the closing and releasing of settleReactions, repeated while it changes something.
+func (s *Service) settleRounds(ctx context.Context, c *combatTx) error {
 	const maxRounds = 8
 	if err := s.syncContests(ctx, c); err != nil {
 		return err
@@ -497,6 +483,8 @@ type settleState struct {
 	holds   []playdb.ReactionHold
 	waiting []playdb.PendingDamage
 	byID    map[string]playdb.Combatant
+	// kept are the lines of the windows this round closed as answered.
+	kept []actionEvent
 }
 
 // settleOnce closes the open windows that stopped being valid and releases what no window holds
@@ -509,8 +497,12 @@ func (s *Service) settleOnce(ctx context.Context, c *combatTx) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	changed, err := s.closeInvalidWindows(ctx, c, st)
+	changed, err := s.closeInvalidWindows(ctx, c, &st)
 	if err != nil {
+		return false, err
+	}
+	// Before a held action goes on, whose replay may ask a question of its own.
+	if err := s.pruneQuestions(ctx, c); err != nil {
 		return false, err
 	}
 	open, err := openWindowsOf(ctx, c)
@@ -533,7 +525,18 @@ func (s *Service) settleOnce(ctx context.Context, c *combatTx) (bool, error) {
 		}
 		changed = true
 	}
-	return changed, nil
+	return changed, writeKept(ctx, c, st.kept)
+}
+
+// writeKept writes the line of each window closed as answered after what its answer released, as it is when the reactor's player
+// gives the answer.
+func writeKept(ctx context.Context, c *combatTx, kept []actionEvent) error {
+	for _, ev := range kept {
+		if err := insertEvent(ctx, c, eventReactionAnswered, &c.actorUserID, nil, ev); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // loadSettleState reads what settleOnce looks at; ok is false when there is nothing to settle (no
@@ -563,24 +566,39 @@ func (s *Service) loadSettleState(ctx context.Context, c *combatTx) (settleState
 }
 
 // closeInvalidWindows closes the open windows that stopped being valid.
-func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st settleState) (bool, error) {
+func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st *settleState) (bool, error) {
 	changed := false
 	for _, w := range st.open {
 		f, err := s.factsOf(ctx, c, w, st.byID)
 		if err != nil {
 			return false, err
 		}
-		if reason, closes := reaction.Closure(reaction.Kind(w.Kind), f); closes {
-			if _, err := s.closeWindow(ctx, c, w, windowClosed, reason, windowOutcome{}, c.lastAnswered); err != nil {
-				return false, err
-			}
-			if err := s.fallWithWindow(ctx, c, w, f, st.byID); err != nil {
-				return false, err
-			}
-			changed = true
+		reason, closes := reaction.Closure(reaction.Kind(w.Kind), f)
+		if !closes {
+			continue
 		}
+		if err := s.closeInvalidWindow(ctx, c, st, w, f, reason); err != nil {
+			return false, err
+		}
+		changed = true
 	}
 	return changed, nil
+}
+
+// closeInvalidWindow closes one of them: with its reason, or as answered when its first step stands (reaction.KeepsFirstStep).
+func (s *Service) closeInvalidWindow(ctx context.Context, c *combatTx, st *settleState, w playdb.ReactionWindow, f reaction.Facts, reason reaction.Reason) error {
+	if reaction.KeepsFirstStep(reaction.Kind(w.Kind), f) {
+		ev, err := s.keepMissile(ctx, c, w, st.byID[*w.ReactorID], windowTriggerOf(w).ByMaster)
+		if st.kept = append(st.kept, ev); err == nil {
+			n := &c.reactionNotes[len(c.reactionNotes)-1]
+			n.byItself, n.reason = true, reason // the server closed it, so the reactor's player reads why the prompt went
+		}
+		return err
+	}
+	if _, err := s.closeWindow(ctx, c, w, windowClosed, reason, windowOutcome{}, c.lastAnswered); err != nil {
+		return err
+	}
+	return s.fallWithWindow(ctx, c, w, f, st.byID)
 }
 
 // openIndexOf indexes the open windows: the groups that still hold an action, the pending damages

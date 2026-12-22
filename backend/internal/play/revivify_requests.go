@@ -312,9 +312,11 @@ func (s *Service) ConfirmRevivifyTime(
 		return nil, err
 	}
 	out := &revivifyAnswered{}
-	err = s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		*out = revivifyAnswered{}
-		return s.answerRevivify(ctx, tx, h, session, m, in, out)
+	err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
+		return s.txOpen(ctx, m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+			*out = revivifyAnswered{}
+			return s.answerRevivify(ctx, tx, h, session, m, in, out)
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "answer Revivify", err)
@@ -346,7 +348,7 @@ func (s *Service) answerRevivify(ctx context.Context, tx pgx.Tx, h *hints, sessi
 	status := revivifyDenied
 	if in.within {
 		status = revivifyConfirmed
-		if out.vitals, out.slotsLeft, out.encounterID, err = s.reviveOutside(ctx, tx, q, session, m, row); err != nil {
+		if out.vitals, out.slotsLeft, out.encounterID, err = s.reviveOutside(ctx, tx, q, h, session, m, row); err != nil {
 			return err
 		}
 	}
@@ -431,7 +433,7 @@ func (s *Service) tellAnswerAgain(ctx context.Context, q *playdb.Queries, h *hin
 // and the target lives again with 1 hit point. RN-03 may refuse, and nothing is spent then. If a
 // combat that is not ended still holds the character as defeated, its combatant lives again too,
 // as after the master's Reviver (it returns that combat's ID, "" for none).
-func (s *Service) reviveOutside(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, m authz.Membership, row playdb.RevivifyRequest) ([]*playv1.CharacterVitals, int32, string, error) {
+func (s *Service) reviveOutside(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, session playdb.GameSession, m authz.Membership, row playdb.RevivifyRequest) ([]*playv1.CharacterVitals, int32, string, error) {
 	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, svc: s})
 	if err != nil {
 		return nil, 0, "", err
@@ -445,7 +447,7 @@ func (s *Service) reviveOutside(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 	if _, err := s.roster.ReviveDead(ctx, tx, m.CampaignID, row.TargetCharacterID, now); err != nil {
 		return nil, 0, "", err
 	}
-	encounterID, err := s.ReviveInCombat(ctx, tx, m.CampaignID, row.TargetCharacterID, m.UserID, now)
+	encounterID, err := s.ReviveInCombat(ctx, tx, m.CampaignID, row.TargetCharacterID, m.UserID, now, &SessionTell{s: s, h: h, campaignID: m.CampaignID, sessionID: session.ID})
 	if err != nil {
 		return nil, 0, "", err
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 // The end of a readied spell before its release, and the undo of a readied spell. A held spell and its concentration go
-// together: settleReadiedSpells, in the settle step of every change, breaks the held spell whose concentration ended
+// together: settleReadiedSpellsOf, in the settle step of every change, breaks the held spell whose concentration ended
 // (whatever ended it: a failed concentration save, 0 hit points, an incapacitating condition, a new concentration
 // spell, the master or the player ending it), and ends the concentration of a readier whose spell stopped waiting
 // (lost at its next turn, defeated or dismissed, given up, let pass). The slot stays spent: nothing comes back.
@@ -30,16 +30,6 @@ func settleReadied(ctx context.Context, c *combatTx) (bool, error) {
 	}
 	broke, err := settleReadiedSpellsOf(ctx, c, rows, all)
 	return broke || len(rows) < before, err
-}
-
-// settleReadiedSpells keeps each held spell and its concentration together, outside settleChange (a correction), and
-// says whether a held spell broke.
-func settleReadiedSpells(ctx context.Context, c *combatTx) (bool, error) {
-	rows, all, err := readiedState(ctx, c)
-	if err != nil {
-		return false, err
-	}
-	return settleReadiedSpellsOf(ctx, c, rows, all)
 }
 
 // readiedState is the combat's waiting rows and all of its combatants, the dismissed too; nothing for no combat.
