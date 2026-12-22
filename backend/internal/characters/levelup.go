@@ -471,8 +471,8 @@ func hideFromPlayer(out *charactersv1.LevelUpOptions, t levelUpTarget) {
 		return (sub.GetArchived() || sub.GetOff()) && !slices.ContainsFunc(t.build.Classes, func(c rules.ClassLevel) bool { return c.Subclass == sub.GetKey() })
 	})
 	// Nor an option to swap to that the master retired or switched off.
-	for _, g := range out.SwapGroups {
-		g.Pool = slices.DeleteFunc(g.Pool, func(k *charactersv1.LevelUpNamedKey) bool { return hiddenOption(t, k.GetKey()) })
+	for _, g := range slices.Concat(out.SwapGroups, []*charactersv1.LevelUpSwapGroup{out.InvocationSwap}) {
+		hideSwapPool(g, t)
 	}
 	// Nor a reference to a hidden class the sheet does not use (a list a table
 	// class or subclass reuses).
@@ -488,6 +488,15 @@ func hideFromPlayer(out *charactersv1.LevelUpOptions, t levelUpTarget) {
 			sub.SpellListClassKey = ""
 		}
 	}
+}
+
+// hideSwapPool takes out of a group what the player never receives, blocked or not. The picks stay: they are the sheet's.
+func hideSwapPool(g *charactersv1.LevelUpSwapGroup, t levelUpTarget) {
+	if g == nil {
+		return
+	}
+	g.Pool = slices.DeleteFunc(g.Pool, func(k *charactersv1.LevelUpNamedKey) bool { return hiddenOption(t, k.GetKey()) })
+	g.Blocked = slices.DeleteFunc(g.Blocked, func(b *charactersv1.LevelUpBlockedOption) bool { return hiddenOption(t, b.GetOption().GetKey()) })
 }
 
 // hiddenOption says k is an option the player never receives: retired or switched off itself, or
@@ -1120,6 +1129,7 @@ func levelUpOptionsToProto(o rules.LevelUpOffer) *charactersv1.LevelUpOptions {
 		NewFeatures: levelUpNamedKeysToProto(o.NewFeatures), MasterAdds: levelUpNamedKeysToProto(o.MasterAdds), AnyClassSpells: i32(o.AnyClassSpells),
 		LateChoices: choiceGroupsToProto(o.LateChoices), NewChoices: choiceGroupsToProto(o.NewChoices),
 		CanSwapInvocation: o.CanSwapInvocation, SwapGroups: swapGroupsToProto(o.PickSwaps),
+		InvocationSwap: swapToProto(o.InvocationSwap),
 	}
 	out.SpellsKind = spellsKindOf(o.SpellsKind)
 	out.IsNewClass = o.NewClass
@@ -1135,8 +1145,32 @@ func levelUpOptionsToProto(o rules.LevelUpOffer) *charactersv1.LevelUpOptions {
 func swapGroupsToProto(groups []rules.SwapGroup) []*charactersv1.LevelUpSwapGroup {
 	var out []*charactersv1.LevelUpSwapGroup
 	for _, g := range groups {
-		out = append(out, &charactersv1.LevelUpSwapGroup{
-			Group: g.Group, NamePt: g.NamePT, Picks: levelUpNamedKeysToProto(g.Picks), Pool: levelUpNamedKeysToProto(g.Pool),
+		out = append(out, swapGroupToProto(g))
+	}
+	return out
+}
+
+// swapToProto is a class's own swap, or nil when there is nothing to give up.
+func swapToProto(g rules.SwapGroup) *charactersv1.LevelUpSwapGroup {
+	if len(g.Picks) == 0 {
+		return nil
+	}
+	return swapGroupToProto(g)
+}
+
+func swapGroupToProto(g rules.SwapGroup) *charactersv1.LevelUpSwapGroup {
+	return &charactersv1.LevelUpSwapGroup{
+		Group: g.Group, NamePt: g.NamePT, Picks: levelUpNamedKeysToProto(g.Picks), Pool: levelUpNamedKeysToProto(g.Pool),
+		Blocked: blockedOptionsToProto(g.Blocked),
+	}
+}
+
+// blockedOptionsToProto copies the options that cannot be taken, with why; none gives nil.
+func blockedOptionsToProto(in []rules.LevelUpBlockedOption) []*charactersv1.LevelUpBlockedOption {
+	var out []*charactersv1.LevelUpBlockedOption
+	for _, b := range in {
+		out = append(out, &charactersv1.LevelUpBlockedOption{
+			Option: &charactersv1.LevelUpNamedKey{Key: b.Key, NamePt: b.NamePT}, ReasonPt: b.ReasonPT,
 		})
 	}
 	return out
@@ -1173,11 +1207,7 @@ func levelUpFeatureChoicesToProto(in []rules.LevelUpFeatureChoice) []*characters
 			Feature:     &charactersv1.LevelUpNamedKey{Key: c.Feature.Key, NamePt: c.Feature.NamePT},
 			SubclassKey: c.Subclass, Choose: i32(c.Choose), Options: levelUpNamedKeysToProto(c.Options),
 		}
-		for _, b := range c.Blocked {
-			fc.Blocked = append(fc.Blocked, &charactersv1.LevelUpBlockedOption{
-				Option: &charactersv1.LevelUpNamedKey{Key: b.Key, NamePt: b.NamePT}, ReasonPt: b.ReasonPT,
-			})
-		}
+		fc.Blocked = blockedOptionsToProto(c.Blocked)
 		out = append(out, fc)
 	}
 	return out

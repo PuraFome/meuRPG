@@ -41,7 +41,7 @@ func offeredSwap(t *testing.T, o LevelUpOffer, name string) swapOffer {
 
 func invocationSwapOf(t *testing.T, o LevelUpOffer) swapOffer {
 	t.Helper()
-	return offeredSwap(t, o, "InvocationSwap")
+	return swapOffer{Picks: o.InvocationSwap.Picks, Pool: o.InvocationSwap.Pool, Blocked: o.InvocationSwap.Blocked}
 }
 
 func knownSpellSwapOf(t *testing.T, o LevelUpOffer) swapOffer {

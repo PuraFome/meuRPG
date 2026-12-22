@@ -30,7 +30,7 @@ func levelUpSwapOf(t *testing.T, o *charactersv1.LevelUpOptions, name protorefle
 
 func invocationSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv1.LevelUpSwapGroup {
 	t.Helper()
-	return levelUpSwapOf(t, o, "invocation_swap")
+	return o.GetInvocationSwap()
 }
 
 func knownSpellSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv1.LevelUpSwapGroup {
@@ -41,10 +41,8 @@ func knownSpellSwapOf(t *testing.T, o *charactersv1.LevelUpOptions) *charactersv
 // blockedKeys are the options of a swap that are out of reach, each with its reason.
 func blockedKeys(t *testing.T, g *charactersv1.LevelUpSwapGroup) map[string]string {
 	t.Helper()
-	list := g.ProtoReflect().Get(protoField(t, g, "blocked")).List()
 	out := map[string]string{}
-	for i := range list.Len() {
-		b, _ := list.Get(i).Message().Interface().(*charactersv1.LevelUpBlockedOption)
+	for _, b := range g.GetBlocked() {
 		out[b.GetOption().GetKey()] = b.GetReasonPt()
 	}
 	return out

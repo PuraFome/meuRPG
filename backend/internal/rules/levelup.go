@@ -206,8 +206,9 @@ type LevelUpOffer struct {
 	// invocation to swap: one may be replaced at each level (SRD 5.1, Warlock,
 	// Eldritch Invocations).
 	CanSwapInvocation bool
-	// InvocationSwaps are the Eldritch Invocations the warlock may take in the place of the one given up.
-	InvocationSwaps []NamedKey `json:"-"`
+	// InvocationSwap is that swap: the invocations the sheet has, the ones it may take at the new level and the
+	// ones it cannot, with why. Zero where there is nothing to give up.
+	InvocationSwap SwapGroup
 	// PickSwaps are the groups of picks the level may swap one in, at a level with an
 	// Ability Score Improvement. The rules always list them; the server leaves them out
 	// unless the table plays with the swap rule.
@@ -473,9 +474,6 @@ func levelUpOptionsWith(b Build, idx int, classKey string, c *content, sub *srd5
 		}
 	}
 
-	if classKey == classWarlock {
-		o.InvocationSwaps = c.invocationPool(b)
-	}
 	o.FeatureSwaps = c.featureSwapGroups(b, classKey, sub, newLevel, newClass)
 
 	// Features the level adds, by name; and the ones the guided flow does not
@@ -669,6 +667,9 @@ func (o *LevelUpOffer) askChoices(c *content, b, bare Build, classKey string) {
 		o.FeatureChoices[i] = blockOptions(o.FeatureChoices[i], atNewLevel)
 	}
 	o.CanSwapInvocation = classKey == classWarlock && slices.ContainsFunc(b.FeatureChoices, c.isInvocation)
+	if o.CanSwapInvocation {
+		o.InvocationSwap = c.invocationSwap(b, atNewLevel)
+	}
 }
 
 // blockOptions moves the options of a due choice that the sheet at the new level
@@ -710,11 +711,14 @@ func addBlockedReasons(reasons map[string]string, options []ChoiceOption) {
 	}
 }
 
-// invocationPool are the Eldritch Invocations the sheet does not have: what a warlock may take in the place of one.
-func (c *content) invocationPool(b Build) []NamedKey {
-	g := SwapGroup{Group: SwapGroupInvocation}
+// invocationSwap is the warlock's swap of one invocation: the ones the sheet has, and the ones it does not, parted by
+// whether the sheet at the new level meets what they ask (atNewLevel).
+func (c *content) invocationSwap(b Build, atNewLevel ChoiceSet) SwapGroup {
+	g := SwapGroup{Group: SwapGroupInvocation, NamePT: swapGroupNames[SwapGroupInvocation]}
 	c.fillChoiceGroup(&g, b)
-	return g.Pool
+	parted := blockOptions(LevelUpFeatureChoice{Feature: NamedKey{Key: invocationsFeature}, Options: g.Pool}, atNewLevel)
+	g.Pool, g.Blocked = parted.Options, parted.Blocked
+	return g
 }
 
 // isInvocation says whether a key is one of the Warlock's Eldritch Invocations.
@@ -1220,22 +1224,23 @@ func CheckLevelUp(before, after Build, c *Content) error {
 
 // CheckLevelUpOf is CheckLevelUp for a sheet that ApplyLevelUp made from the choices ch: a pick the new sheet lost is
 // excused only by a swap of a table feature's options that ch sent for it (or by the warlock's invocation swap), not
-// by one the offer merely allows.
+// by one the offer merely allows. An invocation ch gives up must be one the new sheet no longer has.
 func CheckLevelUpOf(before, after Build, ch LevelUpChoices, c *Content) error {
 	if ch.SwapInvocation != "" && ch.Class != classWarlock {
 		return refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "an option was removed")
 	}
-	if err := checkLevelUp(before, after, sentSwaps{known: true, swaps: ch.FeatureSwaps}, c.c); err != nil {
+	if err := checkLevelUp(before, after, sentSwaps{known: true, swaps: ch.FeatureSwaps, invocation: ch.SwapInvocation}, c.c); err != nil {
 		return err
 	}
 	return nil
 }
 
-// sentSwaps are the swaps of a table feature's options a request sent. Without known, the check does not know what was
-// sent and takes any swap the offer allows.
+// sentSwaps are the swaps a request sent: those of a table feature's options and the invocation the warlock gives up.
+// Without known, the check does not know what was sent and takes any swap the offer allows.
 type sentSwaps struct {
-	known bool
-	swaps []PickSwap
+	known      bool
+	swaps      []PickSwap
+	invocation string
 }
 
 // groups are the feature groups of the offer that removals may be excused by.
@@ -1292,7 +1297,7 @@ func checkLevelUp(before, after Build, sent sentSwaps, c *content) *LevelUpError
 	// subclass's, which are not in the options' top level while it is due.
 	offer, _ := levelUpOptionsWith(before, idx, classKey, c, sub)
 	swap, swapped := swapOf(before, after, offer)
-	swaps := levelSwaps{pick: swap, picked: swapped, features: sent.groups(offer.FeatureSwaps)}
+	swaps := levelSwaps{pick: swap, picked: swapped, features: sent.groups(offer.FeatureSwaps), invocation: sent.invocation}
 	offOwnList, lerr := checkSpells(before, after, offer, offer.SpellList, swapped && swap.Group == SwapGroupCantrip, c)
 	if lerr != nil {
 		return lerr
@@ -1490,6 +1495,8 @@ type levelSwaps struct {
 	pick     PickSwap
 	picked   bool
 	features []SwapGroup
+	// invocation is the one the request gives up, or "".
+	invocation string
 }
 
 // excuses says the swap of the table's rule gives up the pick k.
@@ -1498,7 +1505,8 @@ func (s levelSwaps) excuses(k string) bool {
 }
 
 // checkRemovedChoices refuses a pick of before that after lost, but for the one the table's rule swaps, one for each
-// group of a table feature's options and one Eldritch Invocation a warlock swaps.
+// group of a table feature's options and one Eldritch Invocation a warlock swaps. An invocation the request gives up
+// and the sheet did not lose (one it lacked, or took back) is refused too.
 func checkRemovedChoices(before, after Build, classKey string, swaps levelSwaps, c *content) *LevelUpError {
 	var gone []string
 	for _, k := range before.FeatureChoices {
@@ -1508,7 +1516,8 @@ func checkRemovedChoices(before, after Build, classKey string, swaps levelSwaps,
 	}
 	gone = slices.DeleteFunc(slices.Clone(gone), func(k string) bool { return ownedByAnyOf(gone, k) })
 	gone = unmatchedRemovals(gone, swaps.features)
-	if len(gone) > 1 || (len(gone) == 1 && (classKey != classWarlock || !c.isInvocation(gone[0]))) {
+	notGiven := swaps.invocation != "" && !slices.Contains(gone, swaps.invocation)
+	if notGiven || len(gone) > 1 || (len(gone) == 1 && (classKey != classWarlock || !c.isInvocation(gone[0]))) {
 		return refuse(levelUpChoicesField, LevelUpReasonFeatureChoice, "an option was removed")
 	}
 	return nil

@@ -210,7 +210,24 @@ func newLevelUpPlan(t levelUpTarget, choices *charactersv1.LevelUpChoices, offer
 			Field: "choices.swap_feature_options", Reason: charactersv1.LevelUpRefusalReason_LEVEL_UP_REFUSAL_REASON_SWAP_NOT_ALLOWED,
 		}
 	}
+	if field := refusedClassSwap(offer, choices); plan.refusal == nil && field != "" {
+		plan.refusal = &charactersv1.LevelUpRefusal{Field: field, Reason: charactersv1.LevelUpRefusalReason_LEVEL_UP_REFUSAL_REASON_SWAP_NOT_ALLOWED}
+	}
 	return plan
+}
+
+// refusedClassSwap is the field of the class's own swap that names what the sheet cannot give up, or takes back what it
+// gives up, or "".
+func refusedClassSwap(offer rules.LevelUpOffer, choices *charactersv1.LevelUpChoices) string {
+	if k := choices.GetSwapInvocationKey(); k != "" && (!givesUp(offer.InvocationSwap, k) || slices.Contains(choices.GetFeatureChoiceKeys(), k)) {
+		return "choices.swap_invocation_key"
+	}
+	return ""
+}
+
+// givesUp says k is one of the picks of the group.
+func givesUp(g rules.SwapGroup, k string) bool {
+	return slices.ContainsFunc(g.Picks, func(n rules.NamedKey) bool { return n.Key == k })
 }
 
 // levelUpHitPoints is the hit points a plan gives the level: what the rules take

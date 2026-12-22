@@ -98,6 +98,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -178,6 +185,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 4,
@@ -294,6 +308,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -665,6 +686,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": [
       {
         "Group": "fighting_style",
@@ -696,7 +724,8 @@
             "Key": "feature:fighter-fighting-style-two-weapon-fighting",
             "NamePT": "Estilo de Luta: Combate com Duas Armas"
           }
-        ]
+        ],
+        "Blocked": null
       }
     ],
     "FeatureSwaps": null,
@@ -970,6 +999,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 3,
@@ -1050,6 +1086,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 3,
@@ -1162,6 +1205,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -1378,6 +1428,158 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": true,
+    "InvocationSwap": {
+      "Group": "invocation",
+      "NamePT": "Invocação mística",
+      "Picks": [
+        {
+          "Key": "feature:eldritch-invocation-agonizing-blast",
+          "NamePT": "Invocação Mística: Explosão Agonizante"
+        },
+        {
+          "Key": "feature:eldritch-invocation-armor-of-shadows",
+          "NamePT": "Invocação Mística: Armadura de Sombras"
+        }
+      ],
+      "Pool": [
+        {
+          "Key": "feature:eldritch-invocation-beast-speech",
+          "NamePT": "Invocação Mística: Idioma Bestial"
+        },
+        {
+          "Key": "feature:eldritch-invocation-beguiling-influence",
+          "NamePT": "Invocação Mística: Influência Enganadora"
+        },
+        {
+          "Key": "feature:eldritch-invocation-devils-sight",
+          "NamePT": "Invocação Mística: Visão Diabólica"
+        },
+        {
+          "Key": "feature:eldritch-invocation-eldritch-sight",
+          "NamePT": "Invocação Mística: Visão Mística"
+        },
+        {
+          "Key": "feature:eldritch-invocation-eldritch-spear",
+          "NamePT": "Invocação Mística: Lança Mística"
+        },
+        {
+          "Key": "feature:eldritch-invocation-eyes-of-the-rune-keeper",
+          "NamePT": "Invocação Mística: Olhos do Guardião das Runas"
+        },
+        {
+          "Key": "feature:eldritch-invocation-fiendish-vigor",
+          "NamePT": "Invocação Mística: Vigor Abissal"
+        },
+        {
+          "Key": "feature:eldritch-invocation-gaze-of-two-minds",
+          "NamePT": "Invocação Mística: Olhar de Duas Mentes"
+        },
+        {
+          "Key": "feature:eldritch-invocation-mask-of-many-faces",
+          "NamePT": "Invocação Mística: Máscara das Muitas Faces"
+        },
+        {
+          "Key": "feature:eldritch-invocation-misty-visions",
+          "NamePT": "Invocação Mística: Visões nas Brumas"
+        },
+        {
+          "Key": "feature:eldritch-invocation-repelling-blast",
+          "NamePT": "Invocação Mística: Explosão Repulsiva"
+        },
+        {
+          "Key": "feature:eldritch-invocation-thief-of-five-fates",
+          "NamePT": "Invocação Mística: Larápio dos Cinco Destinos"
+        },
+        {
+          "Key": "feature:eldritch-invocation-voice-of-the-chain-master",
+          "NamePT": "Invocação Mística: Voz do Mestre das Correntes"
+        },
+        {
+          "Key": "feature:eldritch-invocation-mire-the-mind",
+          "NamePT": "Invocação Mística: Encharcar a Mente"
+        },
+        {
+          "Key": "feature:eldritch-invocation-one-with-shadows",
+          "NamePT": "Invocação Mística: Uno com as Sombras"
+        },
+        {
+          "Key": "feature:eldritch-invocation-sign-of-ill-omen",
+          "NamePT": "Invocação Mística: Sinal de Mau Agouro"
+        }
+      ],
+      "Blocked": [
+        {
+          "Key": "feature:eldritch-invocation-book-of-ancient-secrets",
+          "NamePT": "Invocação Mística: Livro de Segredos Antigos",
+          "ReasonPT": "Exige o Pacto do Tomo. Você tem o Pacto da Corrente."
+        },
+        {
+          "Key": "feature:eldritch-invocation-thirsting-blade",
+          "NamePT": "Invocação Mística: Lâmina Sedenta",
+          "ReasonPT": "Exige o Pacto da Lâmina. Você tem o Pacto da Corrente."
+        },
+        {
+          "Key": "feature:eldritch-invocation-bewitching-whispers",
+          "NamePT": "Invocação Mística: Sussurros Sedutores",
+          "ReasonPT": "Exige o nível 7 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-dreadful-word",
+          "NamePT": "Invocação Mística: Palavra Terrível",
+          "ReasonPT": "Exige o nível 7 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-sculptor-of-flesh",
+          "NamePT": "Invocação Mística: Escultor de Carne",
+          "ReasonPT": "Exige o nível 7 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-ascendant-step",
+          "NamePT": "Invocação Mística: Passo Ascendente",
+          "ReasonPT": "Exige o nível 9 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-minions-of-chaos",
+          "NamePT": "Invocação Mística: Lacaios do Caos",
+          "ReasonPT": "Exige o nível 9 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-otherworldly-leap",
+          "NamePT": "Invocação Mística: Salto Transcendental",
+          "ReasonPT": "Exige o nível 9 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-whispers-of-the-grave",
+          "NamePT": "Invocação Mística: Sussurros da Sepultura",
+          "ReasonPT": "Exige o nível 9 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-lifedrinker",
+          "NamePT": "Invocação Mística: Sorvedor de Vida",
+          "ReasonPT": "Exige o nível 12 de Bruxo e o Pacto da Lâmina. Você está no 5. Você tem o Pacto da Corrente."
+        },
+        {
+          "Key": "feature:eldritch-invocation-chains-of-carceri",
+          "NamePT": "Invocação Mística: Correntes de Cárceri",
+          "ReasonPT": "Exige o nível 15 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-master-of-myriad-forms",
+          "NamePT": "Invocação Mística: Mestre das Infindáveis Formas",
+          "ReasonPT": "Exige o nível 15 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-visions-of-distant-realms",
+          "NamePT": "Invocação Mística: Visões de Reinos Distantes",
+          "ReasonPT": "Exige o nível 15 de Bruxo. Você está no 5."
+        },
+        {
+          "Key": "feature:eldritch-invocation-witch-sight",
+          "NamePT": "Invocação Mística: Visão da Bruxa",
+          "ReasonPT": "Exige o nível 15 de Bruxo. Você está no 5."
+        }
+      ]
+    },
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -1495,6 +1697,13 @@
     "LateChoices": null,
     "NewChoices": null,
     "CanSwapInvocation": false,
+    "InvocationSwap": {
+      "Group": "",
+      "NamePT": "",
+      "Picks": null,
+      "Pool": null,
+      "Blocked": null
+    },
     "PickSwaps": [
       {
         "Group": "cantrip",
@@ -1558,7 +1767,8 @@
             "Key": "spell:true-strike",
             "NamePT": "Ataque Certeiro"
           }
-        ]
+        ],
+        "Blocked": null
       }
     ],
     "FeatureSwaps": null,
