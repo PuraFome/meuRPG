@@ -161,6 +161,23 @@ describe('DeathSaves with two d20', () => {
     expect(plain(el.querySelector('.d20__src')?.textContent)).toBe(`Desvantagem: ${EXHAUSTION}`);
   });
 
+  it('draws nothing under the sentence of a save of one d20, even when its sources cancel out', () => {
+    const { el } = setup({
+      own: { ...down(RollMode.NORMAL), deathSaveDue: false },
+      result: 'Teste contra a morte: 1d20 (14) = 14. Sucesso.',
+      save: create(DeathSaveSchema, {
+        roll: { diceCount: 1, diceSides: 20, faces: [14], total: 14 },
+        mode: RollMode.NORMAL,
+        sources: [
+          { effect: RollMode.ADVANTAGE, textPt: 'Outra fonte' },
+          { effect: RollMode.DISADVANTAGE, textPt: EXHAUSTION },
+        ],
+        outcome: DeathSaveOutcome.SUCCESS,
+      }),
+    });
+    expect(el.querySelector('app-d20-faces')).toBeNull();
+  });
+
   it('shows only the sentence of a hidden save that has no roll', () => {
     const save = create(DeathSaveSchema, { outcome: DeathSaveOutcome.SUCCESS });
     const { el } = setup({

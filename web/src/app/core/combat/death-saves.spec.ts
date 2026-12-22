@@ -152,6 +152,31 @@ describe('the death save of two d20', () => {
     );
   });
 
+  it('says what a feature raised the counted die to, before the bonus and the total', () => {
+    const raised = {
+      faces: [5, 17],
+      countedIndex: 0,
+      treatedAs: 10,
+      treatedAsSourceName: 'Olho Aguçado',
+    };
+    expect(
+      say(pair({ ...raised, total: 10 }), RollMode.DISADVANTAGE, DeathSaveOutcome.SUCCESS),
+    ).toBe(
+      'Teste contra a morte: 2d20 (5, 17), vale o menor: 5 → 10 (Olho Aguçado) = 10. Sucesso.',
+    );
+    expect(say(pair({ ...raised, modifier: 3, total: 13 }), RollMode.DISADVANTAGE)).toContain(
+      'vale o menor: 5 → 10 (Olho Aguçado) + 3 = 13.',
+    );
+    // The higher die counts and was not the one raised: nothing to say.
+    expect(
+      say(
+        pair({ ...raised, countedIndex: 1, total: 17 }),
+        RollMode.ADVANTAGE,
+        DeathSaveOutcome.SUCCESS,
+      ),
+    ).toBe('Teste contra a morte: 2d20 (5, 17), vale o maior: 17. Sucesso.');
+  });
+
   it('takes the natural 1 and the natural 20 from the outcome', () => {
     expect(
       say(

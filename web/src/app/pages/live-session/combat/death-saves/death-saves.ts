@@ -115,7 +115,7 @@ import { DeathMarks } from './death-marks';
         @if (result()) {
           <p class="result" role="status" aria-live="polite">{{ result() }}</p>
         }
-        @if (save(); as s) {
+        @if (pairSave(); as s) {
           <app-d20-faces [roll]="s.roll" [mode]="s.mode" [sources]="s.sources" />
         }
         @if (stable()) {
@@ -183,6 +183,11 @@ export class DeathSaves {
 
   /** The two d20 of the save that is due, when it has advantage or disadvantage. */
   protected readonly pair = computed(() => pairOf(this.own().deathSaveMode));
+  /** The save just rolled, when it took two d20: a save of one d20 is its sentence alone. */
+  protected readonly pairSave = computed(() => {
+    const save = this.save();
+    return save?.roll && pairOf(save.mode) ? save : null;
+  });
   protected readonly fields = SAVE_PAIR_FIELDS;
   protected readonly hint = savePairHint;
 

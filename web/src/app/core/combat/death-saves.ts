@@ -4,7 +4,7 @@ import {
   type DiceRoll,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { extraDiceText, modifierText, rollText } from './combat-dice';
+import { extraDiceText, modifierText, rollText, treatedSourceName } from './combat-dice';
 import { hookEffects } from './hook-text';
 
 /**
@@ -59,14 +59,19 @@ export function savePairHint(pair: SavePair): string {
 }
 
 /** The d20 of a death save for a sentence: a pair reads both faces and the one that counts ("2d20 (17, 8), vale o menor: 8",
- * with an added die "8 + 3 = 11"), marked "dado físico" when typed; a single d20 reads as any roll. */
+ * with an added die "8 + 3 = 11"; a die a feature raised "5 → 10 (Olho Aguçado) = 10"), marked "dado físico" when typed; a
+ * single d20 reads as any roll. */
 export function saveRollText(roll: DiceRoll, mode: RollMode): string {
   const pair = pairOf(mode);
   if (!pair || roll.faces.length < 2) {
     return rollText(roll);
   }
   const kept = roll.faces[roll.countedIndex] ?? roll.faces[0];
-  const added = modifierText(roll.modifier) + extraDiceText(roll).text;
+  const raised =
+    roll.treatedAs === undefined || kept >= roll.treatedAs
+      ? ''
+      : ` → ${roll.treatedAs} (${treatedSourceName(roll.treatedAsSource, roll.treatedAsSourceName)})`;
+  const added = raised + modifierText(roll.modifier) + extraDiceText(roll).text;
   const sum = added ? `${kept}${added} = ${roll.total}` : `${kept}`;
   const typed = roll.physical ? ' · dado físico' : '';
   return `2d20 (${roll.faces.join(', ')}), vale o ${pair.word}: ${sum}${typed}`;
