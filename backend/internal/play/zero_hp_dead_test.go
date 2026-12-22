@@ -618,3 +618,48 @@ func TestZeroHPGuardHealingRefusesTheDead(t *testing.T) {
 		"table action": tableActionOnTheDead,
 	})
 }
+
+// ---- a heal that lands on the dead ----
+
+// threeFailures leaves the combatant at three death save failures.
+func threeFailures(t *testing.T, a *armed, label string) {
+	t.Helper()
+	a.execSQL(t, `UPDATE combatants SET death_successes = 0, death_failures = 3 WHERE id = $1`, a.id(t, label))
+}
+
+// wantStillDead checks that the character is at 0 hit points with its three failures.
+func wantStillDead(t *testing.T, a *armed, label string, hitPoints int32) {
+	t.Helper()
+	if c := byLabel(t, a.get(t, a.master), label); hitPoints != 0 || c.GetDeathFailures() != 3 {
+		t.Errorf("%s = %d hit points, %d failures; want 0 and 3", label, hitPoints, c.GetDeathFailures())
+	}
+}
+
+func TestZeroHPAHealRolledAfterTheThirdFailureHealsNothing(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.castersFight(t, 1)
+	a.correct(t, a.toren, hpIs(0))
+	a.passTo(t, e, "Brisa")
+	cast := a.mustCast(t, a.bia, e, "Brisa", cureWounds, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
+	id := cast.GetCast().GetTargets()[0].GetPendingDamageId()
+	threeFailures(t, a, "Toren")
+	reply := a.mustDamage(t, a.bia, e, id, typedDamage(4))
+	if got := reply.GetPendingDamage().GetStatus(); got != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+		t.Errorf("the heal's status = %v, want applied", got)
+	}
+	wantStillDead(t, a, "Toren", a.vitals(t, a.toren).GetHitPointsCurrent())
+}
+
+func TestZeroHPADrainHealsNothingForADeadCaster(t *testing.T) {
+	t.Parallel()
+	a := newSrdParty(t)
+	e := a.rangeFight(t, "Mago", map[string][2]int32{"Capitão Goblin": {2, 4}, "Goblin 1": {14, 8}, "Goblin 2": {13, 8}})
+	res := a.takesWith(t, e, "Mago", vampiricTouch, slotOfLevel(3), []string{"Capitão Goblin"})
+	id := res.GetTargets()[0].GetPendingDamageId()
+	a.correct(t, a.pens, hpIs(0))
+	threeFailures(t, a, "Mago")
+	a.h.roller.queue(3, 3, 3)
+	a.mustDamage(t, a.master, e, id, inAppDamage)
+	wantStillDead(t, a, "Mago", a.vitals(t, a.pens).GetHitPointsCurrent())
+}

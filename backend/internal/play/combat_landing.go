@@ -6,6 +6,8 @@ import (
 	"math"
 	"time"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
@@ -76,7 +78,7 @@ func (s *Service) landDamage(ctx context.Context, c *combatTx, p playdb.PendingD
 }
 
 // healCombatant heals a combatant: an NPC's hit points, up to its maximum, or a player's character's through the vitals
-// (healed from 0 it gets up and its death saves reset, RN-03). A heal of 0 changes nothing. The hit says how much it
+// (healed from 0 it gets up and its death saves reset, RN-03). A heal of 0 changes nothing, and so does a heal of the dead. The hit says how much it
 // regained, with what an undo needs; the vitals are the character's after.
 func (s *Service) healCombatant(ctx context.Context, c *combatTx, target playdb.Combatant, amount int32) (damageHit, *playv1.CharacterVitals, error) {
 	hit := damageHit{Target: target.ID, Applied: true}
@@ -92,9 +94,18 @@ func (s *Service) healCombatant(ctx context.Context, c *combatTx, target playdb.
 		hit.Before, hit.After, hit.Amount = &before, &after, clamp32(r.Healed, 0, math.MaxInt32)
 		return hit, nil, nil
 	}
-	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, target.CharacterID)
+	dead, err := s.isDead(ctx, c.tx, c.session.CampaignID, target)
 	if err != nil {
 		return hit, nil, err
+	}
+	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, target.CharacterID)
+	switch {
+	case dead && connect.CodeOf(err) == connect.CodeNotFound: // no longer an active character
+		return hit, nil, nil
+	case err != nil:
+		return hit, nil, err
+	case dead:
+		amount = 0 // a heal that lands on the dead gives nothing back and leaves the counts
 	}
 	req, healed := healRequest(now, amount)
 	before, after := now, now
