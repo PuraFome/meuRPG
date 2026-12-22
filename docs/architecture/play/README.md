@@ -87,6 +87,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | Package | Holds |
 | --- | --- |
 | `play/link` | The plain types that cross to other modules (the seam below) |
+| `play/heldmsg` | The messages of a held action (RN-31) over their own values: what its kept request says, what the gate pins in it, the response of its answer, and the refusals that say what a held roll was for is closed (`ClosedBy`) |
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
 | `play/voice` | The voice generator and its fake |

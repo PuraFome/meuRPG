@@ -663,7 +663,7 @@ Sair do alcance de um inimigo provoca um ataque de oportunidade, que o app ofere
 
 - O reator precisa ser hostil, ver quem se move, ter a reação livre, poder agir (não incapacitado, derrubado nem derrotado) e ter um ataque corpo a corpo. O alcance é o maior alcance corpo a corpo dele, pelo menos 1,5 m. Um salto em altura não move ninguém e não provoca.
 - Quem controla o reator (o jogador, ou o mestre por um NPC) ataca, recusa ("Não atacar") ou, para um jogador ausente, o mestre segue sem esperar ("Seguir sem esperar"). O ataque é lido a partir do quadrado que quem se move deixou, e a cobertura conta dali.
-- **O turno de quem se move espera** ("Esperando a reação do mestre") até a oferta e o dano do ataque dele estarem resolvidos: o jogador não pode encerrar o turno, agir, atacar, conjurar nem se mover. O mestre nunca fica preso. Uma oferta que ninguém pode mais responder é pulada sozinha.
+- **O turno de quem se move espera** ("Esperando a reação do mestre") até a oferta e o dano do ataque dele estarem resolvidos: o jogador não pode encerrar o turno, agir, atacar, conjurar nem se mover. O mestre continua podendo agir e se mover. Encerrar esse turno pula as ofertas; se o ataque de uma oferta já foi rolado e espera uma resposta (sobre o dado dele, ou de uma reação a ele), essa resposta vem primeiro, e o mestre pode dar essa resposta. Uma oferta que ninguém pode mais responder é pulada sozinha.
 - Se o ataque leva quem se move a 0 PV, ele volta ao quadrado onde saiu do alcance.
 - O mestre também pode oferecer um por conta própria ("Oferecer ataque de oportunidade"), para um alcance que o app não viu, com mapa ou sem; valem as mesmas regras, menos os lugares: alcance e quadrado são a palavra do mestre. Na névoa, o jogador do reator ainda precisa ver quem se move para ser perguntado; senão o mestre retira a oferta ou segue sem esperar.
   A oferta é uma linha do menu "Mais ações" do cartão do NPC, com mapa ou sem.
@@ -1222,6 +1222,7 @@ Ninguém fica sabendo mais do que as regras deixam.
 O jogador da reação de um NPC lê "Esperando o mestre".
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
+Depois de paga a reação, o segundo passo dela não se perde quando o reator não pode mais agir: a Repreensão Infernal ainda pede a salvaguarda, e Defletir Projéteis mantém a redução, sem arremesso de volta.
 
 | Reação | O que faz (SRD 5.1) |
 | --- | --- |

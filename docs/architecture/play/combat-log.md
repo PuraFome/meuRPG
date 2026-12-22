@@ -93,13 +93,14 @@ They are unrelated to the live stream's `session_seq`, the hint number ([Live se
 
 ### A reaction line that waits for a roll
 
-A Cutting Words line is pending while the replay of the held attack or spell attack waits for its roller (a Bardic die or Lucky).
-The master reads the die and "(aguardando a rolagem)"; no one reads a total, an armor class or an outcome.
+A Cutting Words that takes a die off a held roll (an attack, a spell attack, a damage roll or a check) writes a line that is pending until the roll is written: while another window of its group is open, or while the replay waits for its roller (a Bardic die or Lucky).
+While it is pending, the master reads the die and "(aguardando a rolagem)", and no one reads a total, an armor class or an outcome.
 Every player reads the same neutral "diminuiu", whatever the question.
-The final `attack_rolled` or `spell_cast` of the held roll completes the line, linked to it by the reaction's group.
+The event that ends the roll completes the line, linked to it by the reaction's group: `attack_rolled`, `spell_cast`, `damage_rolled`, or a check's `contest_started`, `contest_resolved` or `hide_attempted`.
+The completed line of the master reads the totals. A player's says whether an attack still hit, and keeps "diminuiu" for a damage or a check.
 A player's line is completed only when that player hears the final event; for a hidden roller it stays neutral.
 Undoing the final event puts the line back to pending.
-A held roll forgotten with no answer ends the wait, whatever forgot it: the turn's end, a stale hold the gate meets, an offer nobody can answer, a refusal that closes the question, a closed window, a dismissed creature, a removed combatant or the combat's end.
+A window's held roll forgotten with no answer ends the wait, whatever forgot it: the turn's end, a stale hold the gate meets, an offer nobody can answer, a [refusal that closes the question](held-rolls.md#a-rerun-that-fails), a closed window, a dismissed creature, a removed combatant or the combat's end.
 `endCutWait` writes `held_roll_dropped` for it: secret, with the reaction's group and nothing of the roll, and only when the hold was a window's, was not answered and a Cutting Words answer of its group took a die off (read from the answers, which stay when a removed bard's windows go).
 It is no line of anybody's, it moves no number a player reads, it is off `deltaSafeKinds` (so the master's next read is a full one) and the undo never reads it (`ListRecentSessionEvents` leaves it out).
 The master's line then drops "(aguardando a rolagem)", and every player's stays as it was.
@@ -111,7 +112,8 @@ The end of the combat is not a delta-safe kind, so a delta read after it is a fu
 A spell attack's line is completed only by a final event with exactly one hit.
 The reaction's own event cannot be undone.
 A fresh read and a `since_seq` delta give the same line, because the builder decides it, not the stream.
-Only Cutting Words writes a line that depends on the replay; a held check (a contest, Hide) is not completed this way: its line keeps what the answer wrote when the replay asked, which has no total yet.
+A held action that the replay refuses is dropped, and its lines end their wait too ([Reactions](reactions.md#the-settle-step-and-the-gate)).
+Only Cutting Words writes a line that depends on the replay.
 
 ### When the answer is the whole log
 
