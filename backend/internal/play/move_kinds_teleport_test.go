@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -193,5 +194,53 @@ func TestMistyStepFromAHiddenMountTellsThePlayersNothingOfIt(t *testing.T) {
 	}
 	if lines := c.linesOfKind(t, c.master, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != 1 {
 		t.Errorf("the master reads the dismounted lines %v, want one", lines)
+	}
+}
+
+// Control: a hidden rider's dismount is not told to the players either.
+func TestMistyStepOfAHiddenRiderTellsThePlayersNothingOfIt(t *testing.T) {
+	t.Parallel()
+	c := mountedNPC(t)
+	c.hide(t, "Mago")
+	mageSteps(t, c, 7, 8)
+	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 8})
+	for _, u := range []*user{c.caio, c.ana, c.bia} {
+		if lines := c.linesOfKind(t, u, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != 0 {
+			t.Errorf("a player reads the dismounted lines %v, want none", lines)
+		}
+	}
+	if lines := c.linesOfKind(t, c.master, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != 1 {
+		t.Errorf("the master reads the dismounted lines %v, want one", lines)
+	}
+}
+
+// Control: the mount takes the place in the turn that it takes after a plain
+// dismount.
+func TestMistyStepLeavesTheTurnOrderAsADismountDoes(t *testing.T) {
+	t.Parallel()
+	order := func(leave func(c *cave)) []string {
+		c := newCaveWith(t, 5, []string{mistyStep})
+		e := c.fight(t)
+		c.mustMark(t, "Ogro", "controlled")
+		c.side(t, "Ogro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
+		c.mustMove(t, c.master, "Pensantus", 12, 7)
+		c.mustMove(t, c.master, "Ogro", 13, 7)
+		c.passTo(t, e, "Pensantus")
+		c.mustMount(t, c.ana, "Pensantus", "Ogro")
+		leave(c)
+		return labels(c.get(t, c.master))
+	}
+	dismounted := order(func(c *cave) {
+		if _, err := c.dismountAs(t, c.ana, "Pensantus", 11, 7); err != nil {
+			t.Fatalf("DismountCombatant() error = %v", err)
+		}
+	})
+	stepped := order(func(c *cave) {
+		if _, err := c.misty(t, c.ana, at(8, 7)); err != nil {
+			t.Fatalf("CastSpell(Misty Step) error = %v", err)
+		}
+	})
+	if !slices.Equal(stepped, dismounted) {
+		t.Errorf("order after the teleport = %v, after a dismount %v", stepped, dismounted)
 	}
 }
