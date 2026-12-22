@@ -260,7 +260,7 @@ func TestZeroHPAHeldMountSaveStandsForACharacterAtZero(t *testing.T) {
 		t.Fatalf("AnswerHeldRoll() error = %v", err)
 	}
 	r := answer.GetMountSave().GetResult()
-	if f := r.GetSave().GetFaces(); r.GetAutoFail() || len(f) != 1 || f[0] != 7 || r.GetHeld() != (r.GetSave().GetTotal() >= r.GetDc()) {
+	if f := r.GetSave().GetFaces(); r.GetAutoFail() || len(f) != 1 || f[0] != 7 || r.GetHeld() != (r.GetSave().GetTotal() >= mountSaveDC) {
 		t.Errorf("the result = %v, want the held 7, held by the total, and no automatic failure", r)
 	}
 	if c.h.roller.taken() != dice {
