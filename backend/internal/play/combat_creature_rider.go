@@ -22,7 +22,8 @@ import (
 // a grapple it gives the condition, makes the attacker's hold with the escape DC and notes it in the line. Decline
 // skips it. The offer and its line are the master's: the DC is a number of the stat block.
 
-// creatureRiderOf says whether the action has a rider: a save asked of the target of a hit, or a condition a hit gives.
+// creatureRiderOf says whether the action has a rider: a save asked of the target of a hit, or a condition
+// a hit gives.
 func creatureRiderOf(plan rules.ActionPlan) bool {
 	return plan.Attack != nil && ((plan.Save != nil && plan.Save.OnHit) || plan.HitCondition != nil)
 }

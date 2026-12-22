@@ -22,20 +22,22 @@ import (
 
 // Grapple, shove and escape (SRD 5.1, "Contests", "Grappling", "Shoving a Creature").
 //
-// A grapple or a shove is a special melee attack of the Attack action: it replaces one attack, and instead of an attack
-// roll the two sides roll Strength (Athletics) against Strength (Athletics) or Dexterity (Acrobatics), the defender's
-// choice. The initiator rolls first (StartContest, which spends the attack in the same transaction); the defender
-// answers (RespondContest): the player for their own character, the master for an NPC. The higher total wins and a tie
-// changes nothing. A won grapple makes the target Grappled (the condition, and combat_holds says who holds it); a won
-// shove waits for its winner's choice between knocking prone and pushing 5 feet (ResolveShove); an escape is the
-// grappled creature's action, against the grappler's Athletics or against the fixed escape DC of a grapple that came
-// from an attack.
+// A grapple or a shove is a special melee attack of the Attack action: it replaces one
+// attack, and instead of an attack roll the two sides roll Strength (Athletics) against
+// Strength (Athletics) or Dexterity (Acrobatics), the defender's choice. The initiator
+// rolls first (StartContest, which spends the attack in the same transaction); the
+// defender answers (RespondContest): the player for their own character, the master for
+// an NPC. The higher total wins and a tie changes nothing. A won grapple makes the
+// target Grappled (the condition, and combat_holds says who holds it); a won shove waits
+// for its winner's choice between knocking prone and pushing 5 feet (ResolveShove); an
+// escape is the grappled creature's action, against the grappler's Athletics or against
+// the fixed escape DC of a grapple that came from an attack.
 //
-// What each side reads (RN-10, RN-20): the player reads their own roll and who won, never the total, the skill or the
-// escape DC of an NPC, nor the other player's total.
+// What each side reads (RN-10, RN-20): the player reads their own roll and who won,
+// never the total, the skill or the escape DC of an NPC, nor the other player's total.
 //
-// The contest waits without a timeout; the master may answer for anyone or close it. The wait is a reaction window of
-// kind CONTEST (combat_contests_window.go).
+// The contest waits without a timeout; the master may answer for anyone or close it.
+// The wait is a reaction window of kind CONTEST (combat_contests_window.go).
 
 // mustBeRunning refuses a contest call when the combat is not running.
 func mustBeRunning(c *combatTx) error {
@@ -48,9 +50,10 @@ func mustBeRunning(c *combatTx) error {
 	return nil
 }
 
-// spendAttack spends one attack of the Attack action for a grapple or a shove: the action when it is the first, the
-// next attack of the Attack action when Extra Attack leaves one (SRD 5.1, "Grappling": the special attack replaces one
-// of them). A player is held to it; the master has the last word on an NPC and runs its attacks as he wants, as
+// spendAttack spends one attack of the Attack action for a grapple or a shove: the action
+// when it is the first, the next attack of the Attack action when Extra Attack leaves one
+// (SRD 5.1, "Grappling": the special attack replaces one of them). A player is held to
+// it; the master has the last word on an NPC and runs its attacks as he wants, as
 // RollAttack does.
 func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet link.Sheet, master bool) error {
 	perAction := max(sheet.AttacksPerAction, 1)
@@ -82,7 +85,8 @@ func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet l
 	return nil
 }
 
-// spendAction spends the action of a combatant that tries to escape; a player with the action spent is refused.
+// spendAction spends the action of a combatant that tries to escape; a player with the
+// action spent is refused.
 func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant, master bool) error {
 	if who.ActionUsed && !master {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
@@ -132,8 +136,9 @@ func winnerKey(w combat.ContestWinner) string {
 	return winnerTie
 }
 
-// settleContest applies what a contest decided: the grapple, the escape, or the shove that waits for its choice. It
-// returns the status the contest has now and the log line (empty when there is none yet).
+// settleContest applies what a contest decided: the grapple, the escape, or the shove that
+// waits for its choice. It returns the status the contest has now and the log line (empty
+// when there is none yet).
 func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, winner string, initiator, defender playdb.Combatant) (status, line string, err error) {
 	won := winner == winnerInitiator
 	switch row.Purpose {
@@ -159,8 +164,9 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 	return contestResolved, "", nil
 }
 
-// The escape DC a master may give a grapple that came from an attack (SRD 5.1: the monsters' "escape DC" runs from the
-// low teens to the low twenties; the table's ceiling is the highest DC of any check).
+// The escape DC a master may give a grapple that came from an attack (SRD 5.1: the
+// monsters' "escape DC" runs from the low teens to the low twenties; the table's ceiling is
+// the highest DC of any check).
 const (
 	minEscapeDC = 1
 	maxEscapeDC = 40
@@ -357,9 +363,9 @@ func (s *Service) spendContestAttack(ctx context.Context, r *contestRun, sheet l
 	return nil
 }
 
-// noteContestAttack records that a grapple or a shove is an attack on the target: it keeps a rage going (SRD 5.1, Rage:
-// the rage ends if the turn ends without having "attacked a hostile creature") and gives a hider's position away
-// ("Unseen Attackers and Targets").
+// noteContestAttack records that a grapple or a shove is an attack on the target: it keeps
+// a rage going (SRD 5.1, Rage: the rage ends if the turn ends without having "attacked a
+// hostile creature") and gives a hider's position away ("Unseen Attackers and Targets").
 func (s *Service) noteContestAttack(ctx context.Context, r *contestRun) error {
 	c, initiator := r.c, r.initiator
 	if oppositeSide(initiator, r.defender) {
@@ -477,8 +483,9 @@ func (s *Service) rollContestInitiator(ctx context.Context, r *contestRun, p pre
 	return nil
 }
 
-// instantWinner says who won a contest that nothing waits for, or "" when the defender still has to answer: a grapple
-// that came from an attack is won by its initiator, and an escape against a fixed DC by whoever the roll puts ahead.
+// instantWinner says who won a contest that nothing waits for, or "" when the defender
+// still has to answer: a grapple that came from an attack is won by its initiator, and an
+// escape against a fixed DC by whoever the roll puts ahead.
 func (r *contestRun) instantWinner() string {
 	switch {
 	case r.st.byAttack:
@@ -492,8 +499,9 @@ func (r *contestRun) instantWinner() string {
 	return ""
 }
 
-// writeContest is the write phase: the contest row and, when nothing waits, its effect (the grapple or the release) and
-// the settled state. It returns the contest, the log line and who won ("" while the defender has to answer).
+// writeContest is the write phase: the contest row and, when nothing waits, its effect (the
+// grapple or the release) and the settled state. It returns the contest, the log line and
+// who won ("" while the defender has to answer).
 func (s *Service) writeContest(ctx context.Context, r *contestRun) (contestID, line, winner string, err error) {
 	c := r.c
 	r.row.Status = contestAwaitingDefender
@@ -1006,9 +1014,10 @@ type pushPlan struct {
 	reallyBlocked bool
 }
 
-// pushPlanOf works out the push of a shove from the shover to the target: the square 5 feet straight away from the
-// shover, free when it is on the grid, not a wall or a column and not held by another creature. A player is told only
-// what they know of the map and see of the creatures (RN-10): a push that really is blocked by something they do not
+// pushPlanOf works out the push of a shove from the shover to the target: the square 5
+// feet straight away from the shover, free when it is on the grid, not a wall or a column
+// and not held by another creature. A player is told only what they know of the map and
+// see of the creatures (RN-10): a push that really is blocked by something they do not
 // see is offered and does not move the target. A rider is never pushed: its mount holds its square.
 func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, cs []playdb.Combatant, shover, target playdb.Combatant, v combatViewer) pushPlan {
 	if isTheatre(enc) || !placed(shover) || !placed(target) {
@@ -1098,8 +1107,9 @@ type shoveRun struct {
 	push   pushPlan
 }
 
-// readShoveRun is the read-and-validate phase of the transaction: the combat runs, the shove is the caller's to resolve
-// and waits for its winner, and the push is worked out as the caller knows the map.
+// readShoveRun is the read-and-validate phase of the transaction: the combat runs, the shove
+// is the caller's to resolve and waits for its winner, and the push is worked out as the
+// caller knows the map.
 func (s *Service) readShoveRun(ctx context.Context, c *combatTx, req shoveChoiceReq) (*shoveRun, error) {
 	if err := mustBeRunning(c); err != nil {
 		return nil, err
@@ -1185,7 +1195,8 @@ func shoveStaysPut(_ context.Context, r *shoveRun) (stored, line string, err err
 	return shoveStays, contestLineShoveStays, nil
 }
 
-// shoveOutcomes say what each outcome writes and what the stored outcome and the log line are.
+// shoveOutcomes say what each outcome writes and what the stored outcome and the log line
+// are.
 var shoveOutcomes = map[playv1.ShoveOutcome]func(context.Context, *shoveRun) (string, string, error){
 	playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE: shoveKnocksProne,
 	playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH:  shovePushes,
@@ -1420,8 +1431,9 @@ func holdBroken(by map[string]playdb.Combatant, h playdb.CombatHold) bool {
 		slices.ContainsFunc(grappler.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
 }
 
-// playerDown says one of two combatants is a player's character at 0 hit points, dead or not yet revived: it holds
-// nobody and is held by nobody (SRD 5.1, "Grappled": the grappler is incapacitated).
+// playerDown says one of two combatants is a player's character at 0 hit points, dead or
+// not yet revived: it holds nobody and is held by nobody (SRD 5.1, "Grappled": the grappler
+// is incapacitated).
 func (s *Service) playerDown(ctx context.Context, c *combatTx, pair ...playdb.Combatant) (bool, error) {
 	for _, who := range pair {
 		if who.Kind != kindPlayer {
@@ -1457,10 +1469,10 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 	return missing > 0, err
 }
 
-// pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1, Conditions, Grappled): the
-// condition ends when the grappler is incapacitated (or out of the fight), or when an effect removes the grappled
-// creature from the grappler's reach (a push, a forced move, a teleport); and when the master took the condition off,
-// the hold goes with it.
+// pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1,
+// Conditions, Grappled): the condition ends when the grappler is incapacitated (or out of the
+// fight), or when an effect removes the grappled creature from the grappler's reach (a push, a
+// forced move, a teleport); and when the master took the condition off, the hold goes with it.
 func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 	if c.enc.ID == "" {
 		return nil

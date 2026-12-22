@@ -17,9 +17,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// What GetTurnOptions says of the contests (SRD 5.1, "Grappling", "Shoving a Creature", "Hide", "Help", "Surprise"):
-// the special attacks under "Atacar", the facts of the combatant's turn (grappled, holding, hidden, surprised) and the
-// Hide and Help actions.
+// What GetTurnOptions says of the contests (SRD 5.1, "Grappling", "Shoving a Creature",
+// "Hide", "Help", "Surprise"): the special attacks under "Atacar", the facts of the
+// combatant's turn (grappled, holding, hidden, surprised) and the Hide and Help actions.
 
 // contestTargets lists who a grapple or a shove may aim at, as the viewer sees them: every combatant they see, not
 // defeated, within reachFt (the whole table without a map, where the master judges the reach); a creature more than one
@@ -141,8 +141,9 @@ func (s *Service) contestTurnState(ctx context.Context, m authz.Membership, d *e
 	return state, nil
 }
 
-// attackBudget is how many attacks of the Attack action the combatant has left and why the special attacks are off now
-// (nil when they are on): the gate, or the action or attacks spent. The master is never refused for the economy.
+// attackBudget is how many attacks of the Attack action the combatant has left and why the
+// special attacks are off now (nil when they are on): the gate, or the action or attacks
+// spent. The master is never refused for the economy.
 func attackBudget(sheet link.Sheet, who playdb.Combatant, master bool, gate rulesv1.DisabledReasonCode) (int, *rulesv1.DisabledReason) {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
@@ -162,8 +163,8 @@ func attackBudget(sheet link.Sheet, who playdb.Combatant, master bool, gate rule
 	return left, reason
 }
 
-// specialAttacks are the grapple and the shove that replace one attack of the Attack action. A combatant that cannot
-// attack, or whose character is gone, has none to list.
+// specialAttacks are the grapple and the shove that replace one attack of the Attack action.
+// A combatant that cannot attack, or whose character is gone, has none to list.
 func (s *Service) specialAttacks(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, who playdb.Combatant, gate rulesv1.DisabledReasonCode, r *contestReader) ([]*playv1.ContestAttackOption, error) {
 	if mayAttack(who, false) != nil {
 		return nil, nil //nolint:nilerr // a combatant that cannot attack has no special attack to list; that is no failure
@@ -209,9 +210,9 @@ func (s *Service) specialAttacks(ctx context.Context, m authz.Membership, d *enc
 	return out, nil
 }
 
-// contestOptionsFor works out the contest side of GetTurnOptions for a combatant: the special attacks that replace one
-// attack of the Attack action, and the state of its turn. gate is why the combatant cannot act now (UNSPECIFIED when it
-// can).
+// contestOptionsFor works out the contest side of GetTurnOptions for a combatant: the
+// special attacks that replace one attack of the Attack action, and the state of its turn. gate
+// is why the combatant cannot act now (UNSPECIFIED when it can).
 func (s *Service) contestOptionsFor(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, who playdb.Combatant, opts *rulesv1.TurnOptions, gate rulesv1.DisabledReasonCode) ([]*playv1.ContestAttackOption, *playv1.ContestTurnState, error) {
 	cd, err := s.loadContestData(ctx, s.queries, d.enc, d.cs)
 	if err != nil {
@@ -297,8 +298,9 @@ func (s *Service) hideOptionOf(ctx context.Context, who playdb.Combatant, state 
 	return nil
 }
 
-// hideAndHelpActions fills what the sheet's actions say of Hide and Help: the standard Hide and the features that give
-// it (Cunning Action), the Help, each with its economy and whether it can be taken now, and what a Hide would roll.
+// hideAndHelpActions fills what the sheet's actions say of Hide and Help: the standard Hide
+// and the features that give it (Cunning Action), the Help, each with its economy and
+// whether it can be taken now, and what a Hide would roll.
 func (s *Service) hideAndHelpActions(ctx context.Context, m authz.Membership, who playdb.Combatant, opts *rulesv1.TurnOptions, state *playv1.ContestTurnState, r *contestReader) error {
 	standardHideAndHelp(opts, state)
 	gone, err := s.featureHideActions(ctx, m, who, opts, state)

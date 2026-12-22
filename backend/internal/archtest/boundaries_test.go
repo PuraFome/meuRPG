@@ -379,6 +379,7 @@ var playSubpackages = map[string][]string{
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {}, // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
+	"statblock":   {}, // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

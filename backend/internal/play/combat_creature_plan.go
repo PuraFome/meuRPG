@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -19,10 +20,6 @@ import (
 // ask a saving throw or roll nothing (UseCreatureAction), the riders of an attack and the damage parts an
 // attack has after its first. The plan of a stat block comes from the content; a combatant is tied to
 // its stat block by its monster key.
-
-// maxPlanAttackName is the longest attack name a basic sheet keeps (characters.maxAttackNameLength): the
-// name of a sheet attack made from a stat block action is the action's, cut to it.
-const maxPlanAttackName = 40
 
 // monsterKeyOf is the stat block key of an NPC or a creature ("monster:ghoul"), "" when the combatant has
 // none (a player's character, an NPC made by hand).
@@ -107,7 +104,7 @@ func (s *Service) planOfAttack(ctx context.Context, c *combatTx, attacker playdb
 // planOfSheetAttack is planOfAttack for an attack of a basic sheet: the refusal of an attack that cannot be told
 // from another action that has a limit.
 func planOfSheetAttack(p *rules.MonsterPlan, at link.Attack) (rules.ActionPlan, bool, error) {
-	plan, ambiguous, ok := planByCutName(p, at)
+	plan, ambiguous, ok := statblock.ByCutName(p, at)
 	if ambiguous {
 		return rules.ActionPlan{}, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE,
 			"the attack cannot be told from another action of the stat block that has a limit")
@@ -115,74 +112,12 @@ func planOfSheetAttack(p *rules.MonsterPlan, at link.Attack) (rules.ActionPlan, 
 	return plan, ok, nil
 }
 
-// planByCutName finds the attack action that a basic sheet's attack is made from: the one whose name, cut to
-// the length a basic sheet keeps, is the attack's. When several share the cut name, the one whose numbers are
-// the attack's. Actions the numbers do not tell apart match none (a limit or a rider is never taken from the
-// wrong one), and ambiguous says that at least one of them is limited.
-func planByCutName(p *rules.MonsterPlan, at link.Attack) (plan rules.ActionPlan, ambiguous, ok bool) {
-	var found []rules.ActionPlan
-	for _, a := range p.Actions {
-		if a.Attack != nil && cutName(a.NamePT) == at.Name {
-			found = append(found, a)
-		}
-	}
-	if len(found) > 1 {
-		found = slices.DeleteFunc(found, func(a rules.ActionPlan) bool { return !sameNumbers(a, at) })
-		if len(found) > 1 {
-			return rules.ActionPlan{}, slices.ContainsFunc(found, func(a rules.ActionPlan) bool { return a.Usage.Limited() }), false
-		}
-	}
-	if len(found) != 1 {
-		return rules.ActionPlan{}, false, false
-	}
-	return found[0], false, true
-}
-
-// sameNumbers says the sheet's attack has the numbers of the action: the attack bonus, the first damage part
-// and the range as basicAttackOf writes them.
-func sameNumbers(a rules.ActionPlan, at link.Attack) bool {
-	if a.Attack == nil || len(a.Damage) == 0 {
-		return false
-	}
-	d := a.Damage[0]
-	return a.Attack.Bonus == at.ToHit && d.Dice.Count == at.DiceCount && d.Dice.Sides == at.DiceSides &&
-		d.Dice.Bonus == at.DiceBonus && d.TypeKey == at.DamageType && sheetRangeOf(a.Attack) == at.RangeFt
-}
-
-// sheetRangeOf is the range a basic sheet writes for the attack: the range of a ranged or thrown attack, else
-// the reach, and 0 for a melee attack at the normal reach.
-func sheetRangeOf(a *rules.ActionAttack) int {
-	reach := a.ReachFt
-	if a.RangeFt > 0 {
-		reach = a.RangeFt
-	}
-	if a.Melee && reach <= normalReachFt {
-		return 0
-	}
-	return min(reach, maxPlanRangeFt)
-}
-
-// normalReachFt is the reach of a melee attack a basic sheet writes as range 0; maxPlanRangeFt the longest
-// range it keeps (characters.maxRangeFt).
-const (
-	normalReachFt  = 5
-	maxPlanRangeFt = 600
-)
-
 // nameOfPlan is the action's name in Portuguese, or its English name when the content has no translation.
 func nameOfPlan(plan rules.ActionPlan) string {
 	if plan.NamePT != "" {
 		return plan.NamePT
 	}
 	return plan.Name
-}
-
-// cutName cuts an action's name to the length a basic sheet keeps.
-func cutName(name string) string {
-	if r := []rune(name); len(r) > maxPlanAttackName {
-		return string(r[:maxPlanAttackName])
-	}
-	return name
 }
 
 // diceOfPlan is a damage part of an action as the spell machinery rolls it.
