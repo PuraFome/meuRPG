@@ -20,11 +20,12 @@ func TestTheHighElfsCantripIsCastInCombatWithIntelligence(t *testing.T) {
 		level                 int32
 		toHit                 int
 		damage                string
+		picks                 []string
 	}{
-		{"a level 4 fighter", "class:fighter", "subclass:champion", 4, 5, "1d10+0 damage-type:fire"},
-		{"a level 5 fighter", "class:fighter", "subclass:champion", 5, 6, "2d10+0 damage-type:fire"},
-		{"a level 4 cleric", "class:cleric", "subclass:life", 4, 5, "1d10+0 damage-type:fire"},
-		{"a level 5 cleric", "class:cleric", "subclass:life", 5, 6, "2d10+0 damage-type:fire"},
+		{"a level 4 fighter", "class:fighter", "subclass:champion", 4, 5, "1d10+0 damage-type:fire", []string{"feature:fighter-fighting-style-defense"}},
+		{"a level 5 fighter", "class:fighter", "subclass:champion", 5, 6, "2d10+0 damage-type:fire", []string{"feature:fighter-fighting-style-defense"}},
+		{"a level 4 cleric", "class:cleric", "subclass:life", 4, 5, "1d10+0 damage-type:fire", nil},
+		{"a level 5 cleric", "class:cleric", "subclass:life", 5, 6, "2d10+0 damage-type:fire", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -33,7 +34,7 @@ func TestTheHighElfsCantripIsCastInCombatWithIntelligence(t *testing.T) {
 			p := h.newUser("Jogador")
 			campaign := h.newCampaign(master, "Mirathel", p)
 			// Intelligence 15 + 1 of the high elf = 16 (+3); Wisdom 10, so a cleric's own numbers differ.
-			sheet := casterSheet(tc.class, tc.subclass, tc.level, 14, 12, 14, 15, 10, 10, nil, nil, rules.ScopedChoice(source, "spell:fire-bolt"))
+			sheet := casterSheet(tc.class, tc.subclass, tc.level, 14, 12, 14, 15, 10, 10, nil, nil, append(tc.picks, rules.ScopedChoice(source, "spell:fire-bolt"))...)
 			sheet.GetFull().RaceKey, sheet.GetFull().SubraceKey = "race:elf", "subrace:high-elf"
 			ch := p.create(t, campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Ilvara", sheet)
 

@@ -92,3 +92,28 @@ func TestAFavoredEnemyAddsItsLanguageAndNoneAddsNothing(t *testing.T) {
 		})
 	}
 }
+
+// The language of the enemy is one more: the languages the race and the background let the player pick stay open.
+func TestTheFavoredEnemyLanguageLeavesTheOtherPicksOpen(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, tc := range []struct {
+		name, background string
+		open             int
+	}{{"human and acolyte", "background:acolyte", 3}, {"human alone", "", 1}} {
+		b := rangerOf("race:human", "", 1, enemyLanguages("language:giant")...)
+		b.Background, b.CustomBackgroundName, b.Languages = tc.background, "Soldado", nil
+		d := Derive(b, c)
+		if countKey(languageKeys(d), "language:giant") != 1 || openOf(d, OpenChoiceLanguages) != tc.open {
+			t.Errorf("%s: languages = %v with %d open, want Giant and %d open", tc.name, languageKeys(d), openOf(d, OpenChoiceLanguages), tc.open)
+		}
+	}
+}
+
+func TestAFavoredEnemyLanguageTheRaceGivesIsListedOnce(t *testing.T) {
+	t.Parallel()
+	got := languageKeys(Derive(rangerOf("race:elf", "subrace:high-elf", 6, enemyLanguages("language:elvish", "language:giant")...), loadForTest(t)))
+	if countKey(got, "language:elvish") != 1 || countKey(got, "language:giant") != 1 {
+		t.Errorf("languages = %v, want Elvish and Giant once each", got)
+	}
+}
