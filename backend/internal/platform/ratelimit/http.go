@@ -39,10 +39,10 @@ func IsRateLimited(err error) bool {
 }
 
 // limitedPrefixes are the routes that reach the database for a request that
-// may carry no valid session. /auth/ has its own, stricter limit
+// may carry no valid session, and /browser-errors, which anyone may post to. /auth/ has its own, stricter limit
 // (identity/login.go); the static app and /healthz touch none, and /readyz
 // shares one database ping per window (httpserver/health.go).
-var limitedPrefixes = []string{"/meurpg.", "/images/", "/uploads/", "/session-messages/"}
+var limitedPrefixes = []string{"/meurpg.", "/images/", "/uploads/", "/session-messages/", "/browser-errors"}
 
 // Middleware limits the API routes by client IP, before anything else
 // reads the session: the cheapest place to stop a script that sends
