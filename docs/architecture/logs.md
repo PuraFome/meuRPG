@@ -53,17 +53,18 @@ The `http request` line says how a call ended and what it cost the database, so 
 
 | Field | What it is |
 | --- | --- |
-| `code` | The Connect code the call ended with, or `ok`. |
+| `code` | The Connect code of a call that was refused or failed; a call that went well has none. |
 | `reason` | Why it was refused, a word of a closed list: the reason enum of an RPC's error detail, or the reason of a plain route's JSON error ([API](api.md#error-reasons)). |
-| `db_ms` | The milliseconds in which the call waited on the database: for a statement and the reading of its rows, a batch, a copy, or a connection from the pool. Waits that overlap count once, so it never passes `duration_ms`. |
+| `db_ms` | The milliseconds in which the call waited on the database: for a statement and the reading of its rows, a batch, or a connection from the pool. Waits that overlap count once, so it never passes `duration_ms`. |
 | `db_queries` | The statements sent, each one of a batch included, and `BEGIN`, `COMMIT` and `ROLLBACK` too: it is not the number of queries in the code. |
-| `tx_retries` | The runs of a transaction after its first, over every `db.InTx` and `db.ReadTx` of the call. |
+| `tx_retries` | The runs of a transaction after its first, over every `db.InTx` and `db.ReadTx` of the call; absent when there were none. |
 
-An RPC records `code` and `reason`.
+A refused or failed RPC records `code` and `reason`.
 A plain route and the rate limit record them when they answer a JSON error, through `rpcerr.RecordBody`.
-A request refused before the RPC interceptors (a body over its read limit, JSON that does not parse) has the status alone.
-A unary RPC always has `db_ms`, `db_queries` and `tx_retries`.
+A request refused before the RPC interceptors has no database field: the rate limit still records `code` and `reason`, and a body over its read limit or JSON that does not parse has the status alone.
+A unary RPC that reaches the interceptors always has `db_ms` and `db_queries`.
 A plain route has them when it sent a statement, and a stream never has them.
+`tx_retries` is on the line only with them and when it is not zero.
 A query made outside a request, or after the line was written, counts nowhere.
 These fields are on the `http request` line only.
 
