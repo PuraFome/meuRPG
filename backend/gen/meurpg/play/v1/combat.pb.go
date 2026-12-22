@@ -13662,7 +13662,8 @@ type SpellTargets struct {
 	AreaSizeFt  int32             `protobuf:"varint,9,opt,name=area_size_ft,json=areaSizeFt,proto3" json:"area_size_ft,omitempty"`
 	AreaWidthFt int32             `protobuf:"varint,10,opt,name=area_width_ft,json=areaWidthFt,proto3" json:"area_width_ft,omitempty"`
 	// How far the point of origin may be from the caster, in feet, for POINT; 0 for
-	// the others. The master is not held to it.
+	// the others. The preview does not refuse the master past it; the cast warns
+	// (MasterRule SPELL_RANGE).
 	RangeFt int32 `protobuf:"varint,11,opt,name=range_ft,json=rangeFt,proto3" json:"range_ft,omitempty"`
 	// A teleport spell (Passo Nebuloso) on a map with a grid: how far it takes the
 	// caster, in feet. The screen asks the player for the square (CastSpellRequest.

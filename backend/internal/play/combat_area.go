@@ -37,7 +37,8 @@ import (
 //     (the master's mark still counts).
 //   - A player's point that a wall hides comes into being on the near side of it
 //     (SRD, "Targets"); the master's does not. A player's range is the spell's,
-//     measured to the point they asked for; the master is never held to it.
+//     measured to the point they asked for; the master's point past it is warned
+//     (SPELL_RANGE).
 
 // placementOf says how a spell's area is set on a grid. A sphere or a cylinder is
 // centered on a point within range, or on the caster when the spell's range is

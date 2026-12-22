@@ -5847,7 +5847,8 @@ export type SpellTargets = Message<"meurpg.play.v1.SpellTargets"> & {
 
   /**
    * How far the point of origin may be from the caster, in feet, for POINT; 0 for
-   * the others. The master is not held to it.
+   * the others. The preview does not refuse the master past it; the cast warns
+   * (MasterRule SPELL_RANGE).
    *
    * @generated from field: int32 range_ft = 11;
    */
@@ -20946,7 +20947,7 @@ export const CombatService: GenService<{
    * connected to the origin instead. A point the caster does not see because a wall
    * is in the way comes into being on the near side of the wall (SRD, "Targets"):
    * `origin` of the answer is the effective one (the master is not held to this,
-   * and nor to the range).
+   * and the preview does not hold the master to the range: the cast warns).
    *
    * The cover of each target is measured from the point of origin, not from the
    * caster, and counts only when the spell's saving throw is a Dexterity one

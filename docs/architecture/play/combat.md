@@ -129,7 +129,7 @@ Nothing is written, spent, rolled or held.
 The master sends the call again with those rules in `confirmed_rules`, and it goes ahead; a rule that the call does not break is ignored.
 It holds for whoever the master acts for: an NPC, a monster or a player's character.
 A player's call is refused as the rule says, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
-Today one rule is checked this way, a spell's range on a map (`SPELL_RANGE`): the listed targets, the point of an area, a spell rolled as an attack line, the square of a teleport, Revivify's touch and the targets of a cast outside a combat; a caster or a target with no square is the master's to judge.
+Today one rule is checked this way, a spell's range on a map (`SPELL_RANGE`): the listed targets, the point of an area, a spell rolled as an attack line, the square of a teleport, Revivify's touch and the targets of a cast outside a combat. For listed targets, the attack line, Revivify and casts outside a combat, a caster or a target with no square is the master's to judge.
 
 The question is asked once, after the call's checks and before a reaction window can hold it.
 A casting that takes time is asked when it starts, not when it finishes.
