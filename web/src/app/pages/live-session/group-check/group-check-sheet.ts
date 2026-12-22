@@ -224,8 +224,9 @@ export class GroupCheckSheet {
     }
     this.busy.set(true);
     this.error.set('');
-    const spend = this.fav.spend();
     const noDie = this.option()?.autoFail ?? false;
+    // With no die there is nothing to add to: an Inspiração ticked on the roll form is not sent.
+    const spend = !noDie && this.fav.spend();
     try {
       const made = await this.api.rollGroupCheck(
         this.data.campaignId,

@@ -401,13 +401,15 @@ describe('SceneRollSheet', () => {
       expect(button('Continuar')).toBeUndefined();
     });
 
-    it('sends no maneuver die that was ticked before the save failed by itself', async () => {
+    it('sends no maneuver die and no Inspiração that were ticked before the save failed by itself', async () => {
       const { button, fixture, settle } = setup({ action: save() });
       const roll = vi.spyOn(api, 'roll');
       const sheet = fixture.componentInstance as unknown as {
         extra: { maneuver: { set(d: unknown): void } };
+        fav: { spend: () => boolean };
       };
       sheet.extra.maneuver.set({ key: 'maneuver:x' });
+      vi.spyOn(sheet.fav, 'spend').mockReturnValue(true);
       button('Continuar')!.click();
       await settle();
       expect(roll.mock.calls[0].slice(5)).toEqual(['', false]);

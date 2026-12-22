@@ -289,6 +289,16 @@ describe('GroupCheckSheet (board W7-Xc 10)', () => {
       expect(button('Fechar a folha')).toBeTruthy();
     });
 
+    it('sends no Inspiração that was ticked before the save failed by itself', async () => {
+      const { button, fixture, settle } = setup(save());
+      const sheet = fixture.componentInstance as unknown as { fav: { spend: () => boolean } };
+      vi.spyOn(sheet.fav, 'spend').mockReturnValue(true);
+      button('Continuar')!.click();
+      await settle();
+      expect(api.groupRolls).toHaveLength(1);
+      expect(api.groupRolls[0].spendFavor).toBeUndefined();
+    });
+
     it('turns into the roll form when the check read again says the save no longer fails', () => {
       const { el, button, fixture, state } = setup(save());
       state.apply(save({ yourOption: create(CheckOptionSchema, { modifier: 3, known: true }) }));
