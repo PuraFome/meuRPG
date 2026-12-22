@@ -61,10 +61,10 @@ func TestRemovingTheMoverTakesTheQuestionOfTheAttackOnItsOffer(t *testing.T) {
 			}
 			table.h.roller.queue(q.d20s...)
 			holdID := table.spendOnTheOffer(t, party, "Goblin")
-			key := newKey()
+			key, goblin := newKey(), table.id(t, "Goblin") // the second send looks up no combatant: it is gone by then
 			for range 2 {
 				if _, err := table.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-					CampaignId: table.campaignID, EncounterId: table.e.GetId(), CombatantId: table.id(t, "Goblin"), IdempotencyKey: key,
+					CampaignId: table.campaignID, EncounterId: table.e.GetId(), CombatantId: goblin, IdempotencyKey: key,
 				})); err != nil {
 					t.Fatalf("RemoveCombatant(Goblin) error = %v", err)
 				}
