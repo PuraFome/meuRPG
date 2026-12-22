@@ -326,6 +326,8 @@ The server records a pass that came alone: the master's call with the window's a
 It tells it, with the closed window, to the master and the window's reactor alone.
 The screens say "Passou sozinho" from that record, never from their own clock.
 The player's prompt only shows the countdown; their client never answers by itself.
+The same clock passes the opportunity attack offers a player's character answers (`core/combat/auto-pass.ts`, with `SkipOpportunity`).
+It leaves out an offer whose attack was rolled and waits, on the reactor's own question or on a window of that roll, and counts 30 s again if the attack stops waiting and the offer stays.
 
 **The player is rolling.** A physical die takes longer than 30 s to find, roll and type, so when a player taps "Usar" on an optional reaction and moves to the die step, their screen calls `MarkReactionRolling` (the reactor's player alone; others get `permission_denied`).
 It is idempotent, writes no event or log line, and stores `rolling` in the window's `trigger` JSON.
