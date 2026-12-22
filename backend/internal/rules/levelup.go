@@ -685,7 +685,8 @@ func (o *LevelUpOffer) askChoices(c *content, b, bare Build, classKey string) {
 	}
 	o.CanSwapInvocation = classKey == classWarlock && slices.ContainsFunc(b.FeatureChoices, c.isInvocation)
 	if o.CanSwapInvocation {
-		o.InvocationSwap = c.invocationSwap(b, atNewLevel)
+		boonAsked := slices.ContainsFunc(o.FeatureChoices, func(fc LevelUpFeatureChoice) bool { return fc.Feature.Key == pactBoonKey })
+		o.InvocationSwap = c.invocationSwap(b, atNewLevel, boonAsked)
 	}
 }
 
@@ -709,14 +710,21 @@ func blockOptions(fc LevelUpFeatureChoice, atNewLevel ChoiceSet) LevelUpFeatureC
 // new level cannot take, with why; only plain options (whose key is the one stored).
 func blockedReasons(choiceKey string, atNewLevel ChoiceSet) map[string]string {
 	reasons := map[string]string{}
-	for _, g := range atNewLevel.Groups {
+	addBlockedReasons(reasons, optionsOfChoice(choiceKey, atNewLevel))
+	return reasons
+}
+
+// optionsOfChoice are the options of the choice with this key in the set.
+func optionsOfChoice(choiceKey string, s ChoiceSet) []ChoiceOption {
+	var out []ChoiceOption
+	for _, g := range s.Groups {
 		for _, ch := range g.Choices {
 			if ch.Key == choiceKey {
-				addBlockedReasons(reasons, ch.Options)
+				out = append(out, ch.Options...)
 			}
 		}
 	}
-	return reasons
+	return out
 }
 
 // addBlockedReasons adds to reasons the plain options that carry a reason.
@@ -729,13 +737,42 @@ func addBlockedReasons(reasons map[string]string, options []ChoiceOption) {
 }
 
 // invocationSwap is the warlock's swap of one invocation: the ones the sheet has, and the ones it does not, parted by
-// whether the sheet at the new level meets what they ask (atNewLevel).
-func (c *content) invocationSwap(b Build, atNewLevel ChoiceSet) SwapGroup {
+// whether the sheet at the new level meets what they ask (atNewLevel). Where the level itself asks for the Pact Boon
+// (boonAsked) and the sheet has none, an invocation that lacks only a boon is in the pool: the level's check judges it
+// with the boon sent. A boon the table's rule swaps at the same level is judged as the sheet has it, before the swap.
+func (c *content) invocationSwap(b Build, atNewLevel ChoiceSet, boonAsked bool) SwapGroup {
 	g := SwapGroup{Group: SwapGroupInvocation, NamePT: swapGroupNames[SwapGroupInvocation]}
 	c.fillChoiceGroup(&g, b)
-	parted := blockOptions(LevelUpFeatureChoice{Feature: NamedKey{Key: invocationsFeature}, Options: g.Pool}, atNewLevel)
-	g.Pool, g.Blocked = parted.Options, parted.Blocked
+	blocked := blockOptions(LevelUpFeatureChoice{Feature: NamedKey{Key: invocationsFeature}, Options: g.Pool}, atNewLevel).Blocked
+	if boonAsked && !slices.ContainsFunc(b.FeatureChoices, c.isPactBoon) {
+		wanting := c.wantingOnlyBoon(atNewLevel)
+		blocked = slices.DeleteFunc(blocked, func(o LevelUpBlockedOption) bool { return wanting[o.Key] })
+	}
+	g.Pool = slices.DeleteFunc(g.Pool, func(n NamedKey) bool {
+		return slices.ContainsFunc(blocked, func(o LevelUpBlockedOption) bool { return o.Key == n.Key })
+	})
+	g.Blocked = blocked
 	return g
+}
+
+// wantingOnlyBoon are the invocations whose every unmet prerequisite is a Pact Boon.
+func (c *content) wantingOnlyBoon(atNewLevel ChoiceSet) map[string]bool {
+	other := func(p OptionPrerequisite) bool {
+		return !p.Met && (p.Kind != PrerequisiteFeature || !c.isPactBoon(p.Key))
+	}
+	out := map[string]bool{}
+	for _, opt := range optionsOfChoice(invocationsFeature, atNewLevel) {
+		if !slices.ContainsFunc(opt.Prerequisites, other) {
+			out[opt.Key] = true
+		}
+	}
+	return out
+}
+
+// isPactBoon says whether a key is one of the Warlock's Pact Boons, the SRD's or the table's.
+func (c *content) isPactBoon(key string) bool {
+	f := c.features[key]
+	return f != nil && f.Parent == pactBoonKey
 }
 
 // isInvocation says whether a key is one of the Warlock's Eldritch Invocations.
