@@ -1145,7 +1145,7 @@ Nos testes de resistência que o mestre rola por ele (o de um efeito e o de conc
 Uma rolagem que falha vira sucesso e gasta um uso.
 Uma rolagem que tem sucesso não gasta nada, uma criatura sem a característica ou sem usos é recusada sem nada mudar, e os usos de um monstro são do combate (um combate novo começa com todos).
 A linha do registro do mestre diz a rolagem e a escolha; a do jogador diz que o teste de resistência teve sucesso (RN-20).
-Quando a magia de um jogador com teste de resistência alcança o monstro (num alvo ou em vários), o lançamento espera o mestre (RN-31), quer o teste de resistência tenha passado, quer tenha falhado. Um d20 rolado para um lançamento ou um efeito extra de ataque que espera vale: o alvo que passe a falhar sozinho no teste nesse meio tempo é contado com os dados como foram rolados.
+Quando a magia de um jogador com teste de resistência alcança o monstro (num alvo ou em vários), o lançamento espera o mestre (RN-31), quer o teste de resistência tenha passado, quer tenha falhado. Um d20 rolado para um lançamento ou um efeito de acerto que espera vale: o alvo que passe a falhar sozinho no teste nesse meio tempo é contado com os dados como foram rolados.
 A espera não revela nada sobre a rolagem: o jogador lê a mesma espera e o mesmo resultado nos dois casos.
 Ele vê as rolagens que falharam e transforma as falhas que escolher, um uso cada, ou deixa como estão.
 Quando todos esses testes de resistência passaram, não há nada a oferecer e ele deixa o lançamento seguir.
