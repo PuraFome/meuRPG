@@ -121,6 +121,8 @@ export class AutoPassClock {
       if (!waiting.has(id)) {
         this.seen.delete(id);
         this.rollingSince.delete(id);
+        // One that waits again is a new wait: a pass the server refused meanwhile does not count.
+        this.sent.delete(id);
       }
     }
     for (const id of waiting) {
