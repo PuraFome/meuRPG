@@ -71,7 +71,8 @@
         "Prepares": false,
         "PreparedMaxAfter": 0,
         "Archived": false,
-        "Off": false
+        "Off": false,
+        "ExpandedSpells": null
       }
     ],
     "Cantrips": 0,
@@ -270,6 +271,7 @@
       ],
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -686,6 +688,7 @@
       ],
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 4,
@@ -762,7 +765,8 @@
         "Prepares": false,
         "PreparedMaxAfter": 0,
         "Archived": false,
-        "Off": false
+        "Off": false,
+        "ExpandedSpells": null
       },
       {
         "Key": "subclass:cavaleiro-runico@mesa",
@@ -781,7 +785,8 @@
         "Prepares": false,
         "PreparedMaxAfter": 0,
         "Archived": false,
-        "Off": false
+        "Off": false,
+        "ExpandedSpells": null
       }
     ],
     "Cantrips": 0,
@@ -816,6 +821,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -1201,6 +1207,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": [
       {
         "Group": "fighting_style",
@@ -1521,6 +1528,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 3,
@@ -1615,6 +1623,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 3,
@@ -1687,7 +1696,8 @@
         "Prepares": false,
         "PreparedMaxAfter": 0,
         "Archived": false,
-        "Off": false
+        "Off": false,
+        "ExpandedSpells": null
       },
       {
         "Key": "subclass:trapaceiro-mistico@mesa",
@@ -1706,7 +1716,8 @@
         "Prepares": true,
         "PreparedMaxAfter": 2,
         "Archived": false,
-        "Off": false
+        "Off": false,
+        "ExpandedSpells": null
       }
     ],
     "Cantrips": 0,
@@ -1741,6 +1752,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -2254,6 +2266,14 @@
       ],
       "Blocked": null
     },
+    "ExpandedSpells": [
+      "spell:blindness-deafness",
+      "spell:burning-hands",
+      "spell:command",
+      "spell:fireball",
+      "spell:scorching-ray",
+      "spell:stinking-cloud"
+    ],
     "PickSwaps": null,
     "FeatureSwaps": null,
     "ProficiencyBonusBefore": 2,
@@ -2385,6 +2405,7 @@
       "Pool": null,
       "Blocked": null
     },
+    "ExpandedSpells": null,
     "PickSwaps": [
       {
         "Group": "cantrip",

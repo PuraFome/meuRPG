@@ -212,6 +212,9 @@ type LevelUpOffer struct {
 	// KnownSpellSwap is the swap of one known spell, at each level of a class that knows its spells: the spells of the
 	// class the sheet may give up and the ones it may take. Zero where there is no such swap.
 	KnownSpellSwap SwapGroup
+	// ExpandedSpells are the spells the patron's expanded list adds to the class's list, of a level the class casts at
+	// the new level and not known yet.
+	ExpandedSpells []string
 	// PickSwaps are the groups of picks the level may swap one in, at a level with an
 	// Ability Score Improvement. The rules always list them; the server leaves them out
 	// unless the table plays with the swap rule.
@@ -276,6 +279,9 @@ type LevelUpSubclass struct {
 	// switch. The offer is for a character that has the class, so an off class does
 	// not hide it.
 	Off bool
+	// ExpandedSpells are as LevelUpOffer's, with this subclass as the patron, but with the ones the sheet knows too: the
+	// class is often new, so what is known came from another one.
+	ExpandedSpells []string
 }
 
 // LevelUpFeatureChoice is "choose Choose of Options" for a feature gained
@@ -504,6 +510,7 @@ func levelUpOptionsWith(b Build, idx int, classKey string, c *content, sub *srd5
 
 	o.addSpells(c, dBefore, dBare, sub, gains.cantrips)
 	o.addMagicalSecrets(sub, subFeatures)
+	o.ExpandedSpells = c.expandedSpells(b, patronOf(bare, o.Class, c), o.MaxSpellLevel)
 	o.KnownSpellSwap = c.knownSpellSwap(b, bare, idx, dBefore, o)
 
 	// The choices the engine asks: the ones an earlier level left open, and the new
@@ -593,6 +600,9 @@ func (o *LevelUpOffer) subclassPart(c *content, b Build, idx int, s, sub *srd51.
 		Cantrips: g.cantrips, SkillChoices: max(skills-base.skills, 0), ExpertiseChoices: max(expertise-base.expertise, 0), SkillSources: c.levelSkillSources(bareLevelUp(b, idx, o.Class, o.ToLevel, nil), with),
 	}
 	ls.SkillsAllowed, ls.ExpertiseAllowed = c.pickKeys(with)
+	if cast := spellcastingOf(derive(with, c), o.Class); cast != nil && s.ExpandedList {
+		ls.ExpandedSpells = c.expandedSpells(Build{}, key, cast.MaxSpellLevel)
+	}
 	if _, third := c.subCasting[key]; third && sub == nil {
 		// A third caster's table starts with the subclass: what it adds to
 		// the level's counts is the difference with the class alone.
@@ -1922,6 +1932,22 @@ func patronOf(b Build, classKey string, c *content) string {
 		}
 	}
 	return patron
+}
+
+// expandedSpells are the spells of the patron's expanded list (see patronOf) up to maxLevel that b does not know. None
+// for no patron.
+func (c *content) expandedSpells(b Build, patron string, maxLevel int) []string {
+	if patron == "" {
+		return nil
+	}
+	var out []string
+	for _, k := range c.sortedSpellKeys() {
+		s := c.spells[k]
+		if s.Level >= 1 && s.Level <= maxLevel && slices.Contains(s.Subclasses, patron) && !slices.Contains(b.SpellsKnown, k) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // offList says a spell the content has is on neither the list nor the patron's

@@ -474,6 +474,12 @@ func hideFromPlayer(out *charactersv1.LevelUpOptions, t levelUpTarget) {
 	for _, g := range slices.Concat(out.SwapGroups, []*charactersv1.LevelUpSwapGroup{out.InvocationSwap, out.KnownSpellSwap}) {
 		hideSwapPool(g, t)
 	}
+	// Nor a spell of an expanded list that the master retired or switched off.
+	hidden := func(k string) bool { return hiddenOption(t, k) }
+	out.ExpandedSpellKeys = slices.DeleteFunc(out.ExpandedSpellKeys, hidden)
+	for _, sub := range out.Subclasses {
+		sub.ExpandedSpellKeys = slices.DeleteFunc(sub.ExpandedSpellKeys, hidden)
+	}
 	// Nor a reference to a hidden class the sheet does not use (a list a table
 	// class or subclass reuses).
 	if hiddenListOf(t, out.GetSpellListClassKey()) {
@@ -1130,6 +1136,7 @@ func levelUpOptionsToProto(o rules.LevelUpOffer) *charactersv1.LevelUpOptions {
 		LateChoices: choiceGroupsToProto(o.LateChoices), NewChoices: choiceGroupsToProto(o.NewChoices),
 		CanSwapInvocation: o.CanSwapInvocation, SwapGroups: swapGroupsToProto(o.PickSwaps),
 		InvocationSwap: swapToProto(o.InvocationSwap), KnownSpellSwap: swapToProto(o.KnownSpellSwap),
+		ExpandedSpellKeys: o.ExpandedSpells,
 	}
 	out.SpellsKind = spellsKindOf(o.SpellsKind)
 	out.IsNewClass = o.NewClass
@@ -1268,6 +1275,7 @@ func levelUpSubclassesToProto(in []rules.LevelUpSubclass) []*charactersv1.LevelU
 			Spells: i32(sub.Spells), SpellsKind: spellsKindOf(sub.SpellsKind), SpellListClassKey: sub.SpellList, MaxSpellLevel: i32(sub.MaxSpellLevel),
 			Prepares: sub.Prepares, PreparedMaxAfter: i32(sub.PreparedMaxAfter),
 			SkillsAllowed: sub.SkillsAllowed, ExpertiseAllowed: sub.ExpertiseAllowed,
+			ExpandedSpellKeys: sub.ExpandedSpells,
 		})
 	}
 	return out

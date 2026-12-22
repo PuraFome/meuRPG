@@ -1,23 +1,6 @@
 package rules
 
-import (
-	"reflect"
-	"testing"
-)
-
-// The fields these helpers reach by name do not exist yet, so the tests compile without them
-// and fail saying which one is missing. Each name is written here only.
-
-// fieldNamed is the field of the struct ptr points to.
-func fieldNamed(t *testing.T, ptr any, name string) reflect.Value {
-	t.Helper()
-	v := reflect.ValueOf(ptr).Elem()
-	f := v.FieldByName(name)
-	if !f.IsValid() {
-		t.Fatalf("%s has no field %s", v.Type().Name(), name)
-	}
-	return f
-}
+import "testing"
 
 func setSwapKnownSpell(t *testing.T, ch *LevelUpChoices, key string) {
 	t.Helper()
@@ -47,6 +30,12 @@ func knownSpellSwapOf(t *testing.T, o LevelUpOffer) swapOffer {
 // expandedSpellsOf are the expanded spells of the offer or of one of its subclasses (ptr).
 func expandedSpellsOf(t *testing.T, ptr any) []string {
 	t.Helper()
-	keys, _ := fieldNamed(t, ptr, "ExpandedSpells").Interface().([]string)
-	return keys
+	switch o := ptr.(type) {
+	case *LevelUpOffer:
+		return o.ExpandedSpells
+	case *LevelUpSubclass:
+		return o.ExpandedSpells
+	}
+	t.Fatalf("%T has no expanded spells", ptr)
+	return nil
 }
