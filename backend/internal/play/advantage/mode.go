@@ -111,7 +111,7 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 
 // HeldMode is the mode a kept d20 was rolled with, read from its dice: one d20 is a normal roll; of a pair, the die that
 // counts says it was advantage (the higher) or disadvantage (the lower). Two equal dice say neither: the mode that stands
-// now decides, or disadvantage when it takes a single die.
+// now decides, or advantage, which counts the higher die, when it takes a single one.
 func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
 	if len(faces) != 2 {
 		return combat.ModeNormal
@@ -121,14 +121,12 @@ func HeldMode(faces []int, counted int, now combat.RollMode) combat.RollMode {
 		kept, other = other, kept
 	}
 	switch {
-	case kept > other:
-		return combat.ModeAdvantage
 	case kept < other:
 		return combat.ModeDisadvantage
-	case now.Dice() == 2:
+	case kept == other && now.Dice() == 2:
 		return now
 	}
-	return combat.ModeDisadvantage
+	return combat.ModeAdvantage
 }
 
 // CountedAfter is the die that counts once Lucky changed a face: 0 for a single d20; for a pair, the pick
