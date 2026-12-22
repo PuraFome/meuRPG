@@ -183,18 +183,19 @@ func (x *deriver) setScore(i, score int) {
 // carryPoundsPerStrength is the pounds each point of Strength lets a Small or Medium creature carry.
 const carryPoundsPerStrength = 15
 
+// carryFraction is a factor of the carrying capacity, num over den.
+type carryFraction struct{ num, den int }
+
+// carrySizes is the factor of each size that has one other than 1.
+var carrySizes = map[string]carryFraction{
+	"Tiny": {1, 2}, "Large": {2, 1}, "Huge": {4, 1}, "Gargantuan": {8, 1},
+}
+
 // carrySizeFactor is what a creature's size multiplies its carrying capacity by, as a fraction (SRD 5.1, "Size and
 // Strength"): doubled for each size above Medium, halved for Tiny, and 1 for Small, Medium and an unknown size.
 func carrySizeFactor(size string) (num, den int) {
-	switch size {
-	case "Tiny":
-		return 1, 2
-	case "Large":
-		return 2, 1
-	case "Huge":
-		return 4, 1
-	case "Gargantuan":
-		return 8, 1
+	if f, ok := carrySizes[size]; ok {
+		return f.num, f.den
 	}
 	return 1, 1
 }

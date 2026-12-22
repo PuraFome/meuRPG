@@ -12,11 +12,14 @@ const ceilingSub = "subclass:sangue" + tableSuffix
 func ceilingContent(t *testing.T) *Content {
 	t.Helper()
 	feat := func(key, name string, from []string) TableFeat {
-		return TableFeat{TableEntry: TableEntry{Key: key, NamePT: name}, DescPT: []string{"x"},
-			Effects: []Effect{{Type: "ability_increase", Count: 1, From: from, Value: "1"}}}
+		return TableFeat{
+			TableEntry: TableEntry{Key: key, NamePT: name}, DescPT: []string{"x"},
+			Effects: []Effect{{Type: "ability_increase", Count: 1, From: from, Value: "1"}},
+		}
 	}
-	return withOverlay(t, Overlay{Revision: 1,
-		Feats: []TableFeat{feat(itemHalfFeat, "Meio talento", []string{"str", "dex"}), feat(itemFixedFeat, "Braço forte", []string{"str"})},
+	return withOverlay(t, Overlay{
+		Revision: 1,
+		Feats:    []TableFeat{feat(itemHalfFeat, "Meio talento", []string{"str", "dex"}), feat(itemFixedFeat, "Braço forte", []string{"str"})},
 		Subclasses: []TableSubclass{{
 			TableEntry: TableEntry{Key: ceilingSub, NamePT: "Sangue antigo"}, Class: "class:fighter",
 			Levels: []TableSubclassLevel{{Level: 4, Features: []TableFeature{{
