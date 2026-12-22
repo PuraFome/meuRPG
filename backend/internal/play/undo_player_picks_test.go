@@ -50,15 +50,16 @@ func undoSources() []undoSource {
 		{5, (*undoPlayer).spellPicks},
 		{4, (*undoPlayer).actionPicks},
 		{3, (*undoPlayer).movePicks},
-		{3, (*undoPlayer).readiedPicks},
+		{5, (*undoPlayer).readiedPicks},
 		{2, (*undoPlayer).endTurnPicks},
 		{2, (*undoPlayer).contestPicks},
-		{3, (*undoPlayer).mountPicks},
-		{3, (*undoPlayer).shapePicks},
-		{3, (*undoPlayer).creaturePicks},
+		{6, (*undoPlayer).mountPicks},
+		{6, (*undoPlayer).shapePicks},
+		{5, (*undoPlayer).creaturePicks},
 		{1, (*undoPlayer).hitPointPicks},
 		{1, (*undoPlayer).conditionPicks},
 		{1, (*undoPlayer).masterPicks},
+		{4, (*undoPlayer).legendaryPicks},
 		{1, (*undoPlayer).favorPicks},
 		{1, (*undoPlayer).lastingPicks},
 		{1, (*undoPlayer).hidePicks},
@@ -1233,6 +1234,9 @@ func (p *undoPlayer) setVitals(c *playv1.Combatant, source, what string, edit fu
 // vitalsPicks correct the hit points of a character of the party: its own, or its beast's.
 func (p *undoPlayer) vitalsPicks(c *playv1.Combatant) []undoPick {
 	hp, temp := toInt32(p.rng.IntN(int(c.GetHitPointsMax())+1)), toInt32(1+p.rng.IntN(8))
+	if p.chance(0.3) {
+		hp = 0 // the death saves begin
+	}
 	out := []undoPick{p.setVitals(c, "hit points", fmt.Sprintf("temporary %d", temp), func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsTemporary = &temp })}
 	if c.GetWildShapeBeastKey() != "" {
 		return append(out, p.setVitals(c, "hit points", fmt.Sprintf("beast hit points %d", hp), func(r *playv1.AdjustCharacterVitalsRequest) { r.WildShapeHitPointsCurrent = &hp }))
@@ -1286,7 +1290,7 @@ func (p *undoPlayer) conditionPicks() []undoPick {
 }
 
 func (p *undoPlayer) masterPicks() []undoPick {
-	return slices.Concat(p.concentrationEndPicks(), p.hiddenPicks(), p.legendaryPicks())
+	return slices.Concat(p.concentrationEndPicks(), p.hiddenPicks())
 }
 
 func (p *undoPlayer) concentrationEndPicks() []undoPick {
