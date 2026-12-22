@@ -89,18 +89,18 @@ export class EditorSubmit {
     }
   }
 
-  /** After a submit with an invalid field: opens the step of the first one
-   * (and "Bônus manuais" or "Valor com item", if that is where it is), so the field and its
-   * error message are on screen. */
+  /** After a submit with an invalid field: opens the step of the first one, and every fold ("Bônus manuais",
+   * "Valor com item") that holds one, so each field and its error message are on screen. */
   openFirstInvalidStep(): void {
-    const [first] = this.host.draft.currentInvalidFullFields();
+    const invalid = this.host.draft.currentInvalidFullFields();
+    const [first] = invalid;
     if (!first?.step) {
       return;
     }
-    if (first.path.startsWith('extraAbilityBonuses.')) {
+    if (invalid.some((field) => field.path.startsWith('extraAbilityBonuses.'))) {
       this.host.bonusesOpen.set(true);
     }
-    if (first.path.startsWith('itemAbilityScores.')) {
+    if (invalid.some((field) => field.path.startsWith('itemAbilityScores.'))) {
       this.host.itemScoresOpen.set(true);
     }
     const stepper = this.host.stepper();

@@ -1697,6 +1697,83 @@ describe('CharacterEditor', () => {
       );
     });
 
+    it('refuses text that is not a number in an item field, and stops the save', async () => {
+      const { fixture, cmp, folds, text } = await renderFolds();
+      cmp.fullForm.patchValue({
+        name: 'Pensantus',
+        race: 'race:gnome',
+        className: 'class:wizard',
+        background: 'background:acolyte',
+      });
+      fixture.detectChanges();
+      const input = folds()[1].querySelector('input')!;
+      // jsdom does not keep the typed text of a number field: the browser's answer for "1e" is given here.
+      Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } });
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+
+      await cmp.submitting.submit();
+      fixture.detectChanges();
+
+      expect(fake.createCharacterCalls.length).toBe(0);
+      expect(cmp.itemScoresOpen()).toBe(true);
+      expect(text(folds()[1].querySelector('mat-error'))).toBe('De 1 a 30.');
+    });
+
+    it.each([
+      ['a manual bonus of 11', { extraAbilityBonuses: { dex: 11 } }, true],
+      ['a base score of 31', { abilities: { dex: 31 } }, false],
+    ])(
+      'opens every fold with an invalid number: %s and an item score of 31',
+      async (_, wrong, bonusesOpen) => {
+        const { fixture, cmp } = await renderFolds();
+        cmp.fullForm.patchValue({
+          name: 'Pensantus',
+          race: 'race:gnome',
+          className: 'class:wizard',
+          background: 'background:acolyte',
+          itemAbilityScores: { str: 31 },
+          ...wrong,
+        });
+        fixture.detectChanges();
+
+        await cmp.submitting.submit();
+        fixture.detectChanges();
+
+        expect(fake.createCharacterCalls.length).toBe(0);
+        expect(cmp.itemScoresOpen()).toBe(true);
+        expect(cmp.bonusesOpen()).toBe(bonusesOpen);
+      },
+    );
+
+    it('sends no score for an item field typed into and emptied', async () => {
+      const { fixture, cmp, folds } = await renderFolds();
+      cmp.fullForm.patchValue({
+        name: 'Pensantus',
+        race: 'race:gnome',
+        className: 'class:wizard',
+        background: 'background:acolyte',
+      });
+      fixture.detectChanges();
+      const input = folds()[1].querySelector('input')!;
+      for (const value of ['19', '']) {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      }
+
+      await cmp.submitting.submit();
+
+      expect(fake.createCharacterCalls.length).toBe(1);
+      expect(fake.createCharacterCalls[0].full?.itemAbilityScores).toEqual({
+        str: null,
+        dex: null,
+        con: null,
+        int: null,
+        wis: null,
+        cha: null,
+      });
+    });
+
     it('never shares the exact field name of a score with a manual bonus', async () => {
       configure({ id: 'camp-1' });
       const { fixture, el } = await render();
@@ -1918,6 +1995,33 @@ describe('CharacterEditor', () => {
         'Constituição 16 (+3 por nível)',
       );
     });
+
+    it.each([
+      [19, 'Constituição 19 (+4 por nível)'],
+      [12, 'Constituição 16 (+3 por nível)'],
+    ])(
+      "previews the hit points with an item's Constitution of %i against an own one of 16",
+      async (itemCon, note) => {
+        configure({ id: 'camp-1' });
+        const { fixture, el } = await render();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const cmp = fixture.componentInstance as any;
+        cmp.fullForm.patchValue({
+          race: 'race:gnome',
+          subrace: 'subrace:rock-gnome', // +1 CON in the fixture
+          className: 'class:wizard',
+          level: 3,
+          hitPointsMethod: 'rolled',
+          abilities: { con: 14 },
+          extraAbilityBonuses: { con: 1 },
+          itemAbilityScores: { con: itemCon },
+        });
+        fixture.detectChanges();
+        await openStep(fixture, 'Habilidades');
+
+        expect(el.querySelector('app-hit-points-rolls .hp__note')?.textContent).toContain(note);
+      },
+    );
 
     describe('the hit points the server derives', () => {
       // The box adds the server's `hit_points_from_effects` to its own rows (level 1: 6 + 2; two rolls of 4 and 3 give 6 + 5).

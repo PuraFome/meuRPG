@@ -5,6 +5,7 @@ import { MatInputModule } from '@angular/material/input';
 
 import { abilityLabel } from '../../../core/characters/character-labels';
 import { ABILITY_KEYS, AbilityKey } from '../../../core/characters/characters.types';
+import { BadInput } from './bad-input';
 
 export type AbilityFormGroup = FormGroup<Record<AbilityKey, FormControl<number>>>;
 /** The same six fields, each of which may stay empty ("Valor com item"). */
@@ -26,7 +27,7 @@ export type OptionalAbilityFormGroup = FormGroup<Record<AbilityKey, FormControl<
  */
 @Component({
   selector: 'app-ability-fields',
-  imports: [MatFormFieldModule, MatInputModule, ReactiveFormsModule],
+  imports: [BadInput, MatFormFieldModule, MatInputModule, ReactiveFormsModule],
   templateUrl: './ability-fields.html',
   styleUrl: './ability-fields.scss',
 })
