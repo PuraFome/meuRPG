@@ -1,7 +1,8 @@
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 
 import { type CombatTable, combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet, type Encounter } from './combat-support';
-import { endOpenSessionRPC } from './live-session-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, type CharacterBuild } from './support';
 
 // Setup for the combat-without-a-map specs (Etapa 10, slice 10.13b, MR-025, RN-24, RN-25, RN-20, ADR-0017), through the API:
@@ -89,3 +90,23 @@ export async function secondPlayer(
 }
 
 export { getEncounterRPC };
+
+/** A combat without a map begun with Toren on turn and one Goblin, both screens on the session page and up to date. */
+export async function torenTurn(t: TheatreTable): Promise<Encounter> {
+  const { m, p, table, campaignId } = t;
+  const started = await startTheatreRPC(m, table, [{ characterId: table.goblinId, count: 1, hidden: false }]);
+  await openSessionPage(m, campaignId);
+  await openSessionPage(p, campaignId);
+  const begun = await beginTheatreRPC(m, table, started, { Toren: 20, Goblin: 5 });
+  await waitForEncounterRevision([m, p], begun);
+  return begun;
+}
+
+/** The master makes a combatant fall prone, as the "Condições" dialog does, and both screens read it. */
+export async function fallProneRPC(t: TheatreTable, label: string): Promise<void> {
+  const { m, p, campaignId } = t;
+  const now = await getEncounterRPC(m, campaignId);
+  const combatantId = now.combatants.find((c) => c.label === label)!.id;
+  const after = await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId, conditions: { keys: ['condition:prone'] } });
+  await waitForEncounterRevision([m, p], after);
+}
