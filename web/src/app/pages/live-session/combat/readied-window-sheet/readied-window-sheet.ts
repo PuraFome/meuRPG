@@ -249,11 +249,11 @@ export class ReadiedWindowSheet {
     rays: () => this.roll()?.kind === 'rays',
     target: () => releaseTarget(this.target(), this.release().chosen),
   });
-  /** The window going away takes the focus to "Fechar", so it does not fall to the page behind. */
   /** No foot is drawn when it would hold nothing: no rule or room is left under the body. */
   protected readonly footed = computed(
     () => this.gone() || this.stage() === 'ask' || this.after.footed(),
   );
+  /** The window going away takes the focus to "Fechar", so it does not fall to the page behind. */
   protected readonly focusClose = effect(() => {
     if (this.gone()) {
       untracked(() => afterNextRender(() => this.focusInitial(true), { injector: this.injector }));
