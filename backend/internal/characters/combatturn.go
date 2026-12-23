@@ -483,6 +483,7 @@ func turnOptionsToProto(o combat.TurnOptions) *rulesv1.TurnOptions {
 		Action: slot(o.Economy.Action), BonusAction: slot(o.Economy.BonusAction), Reaction: slot(o.Economy.Reaction),
 		Movement:         &rulesv1.MovementLeft{SpeedFt: i32(o.Economy.Movement.SpeedFt), UsedFt: i32(o.Economy.Movement.UsedFt), LeftFt: i32(o.Economy.Movement.LeftFt)},
 		AttacksPerAction: i32(o.Economy.AttacksPerAction), AttacksLeft: i32(o.Economy.AttacksLeft),
+		AttacksReplaced: i32(o.Economy.AttacksReplaced),
 	}}
 	for _, a := range o.Attacks {
 		out.Attacks = append(out.Attacks, &rulesv1.AttackOption{
