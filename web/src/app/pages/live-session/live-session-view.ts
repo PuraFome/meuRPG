@@ -7,6 +7,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { acts } from '../../core/combat/joint-turn';
 import { mineTabs } from '../../core/combat/mine';
+import { openFightOf } from '../../core/play/session-end-warning';
 import { isTheatre } from '../../core/combat/theatre';
 import type { CluePlayer } from '../../core/maps/scene-clues';
 import { trapPoints, treasurePoints } from '../../core/traps/trap-text';
@@ -96,6 +97,8 @@ export class LiveSessionView {
   /** The traps and the treasures of the current map: the counts of their tabs under the combat's map. */
   readonly trapCount = computed(() => trapPoints(this.parts.mapState.points()).length);
   readonly treasureCount = computed(() => treasurePoints(this.parts.mapState.points()).length);
+  /** The fight that ending the session would take with it. */
+  readonly openFight = computed(() => openFightOf(this.parts.combat.encounter()?.status));
   readonly combatOnScreen = computed(() => {
     const e = this.parts.combat.shown();
     return e !== null && (this.state.isMaster() || e.status !== EncounterStatus.ENDED);
