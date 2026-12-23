@@ -638,7 +638,7 @@ func (s *Service) keepMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.
 		roll.Notes = append(rollnote.OfSources(spec.mode.Sources, spec.mode.hide), spec.mode.effectNotes(names)...)
 	}
 	roll.Favor, roll.FavorPrompt = spec.favor.Used, spec.favor.Prompt
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID, actorUserID: spec.actor})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID, actorUserID: spec.actor, castHints: groupHoldOf(ctx).h}) // both rolls of a group check set the hold
 	if err != nil {
 		return err
 	}
