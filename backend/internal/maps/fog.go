@@ -524,7 +524,8 @@ func (sg *sight) terrain() grid.Terrain {
 func (sg *sight) seeing(s grid.Space) []grid.Square { return sg.terrain().SeeingSquares(s) }
 
 // withinFamiliarSight says whether the familiar's square is within 30 m of the
-// character's: the straight line between the centers (RN-21).
+// character's: the straight line between the centers (RN-21). Between two spaces
+// the caller gives the offset of their nearest squares (grid.Gap).
 func withinFamiliarSight(character, familiar grid.Square) bool {
 	dc, dr := familiar.Col-character.Col, familiar.Row-character.Row
 	return dc*dc+dr*dr <= familiarSightSquares*familiarSightSquares

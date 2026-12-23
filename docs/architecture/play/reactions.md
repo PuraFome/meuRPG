@@ -154,7 +154,7 @@ The reaction windows that ask for sight (through `reactorSees`, which adds the 6
 | A range | Counts only when both have a square on a map; a map without fog asks no light or walls (`onMap` is nil) |
 | Mount and rider | For the mover of an opportunity attack, seeing either counts |
 
-A player's character looks with its own sheet's senses from its own square, and its player must also see the creature.
+A player's character looks with its own sheet's senses from the squares of its space, and its player must also see the creature.
 The hand offer (`refuseUnsensed`) asks the same with no fog, so ranges count and light and walls do not.
 A rule that asks for no sight does not ask `perceives`: Feather Fall (`reactorKnows`) asks the 60 ft range and `eyes.knows`, the RN-10 half of the row above, so a blinded reactor is asked about an invisible companion and never about a creature its player does not know of.
 An attack roll asks only the hide and the outline, never the attacker's senses (`combat_advantage.go`).

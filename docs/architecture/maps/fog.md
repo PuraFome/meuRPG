@@ -47,7 +47,7 @@ The squares of Wall of Fire are cloud squares, as Fog Cloud's are; the wall bloc
 In `rules/vision`:
 
 - A line that crosses a cloud square is blocked, as a wall blocks it, but the cloud square itself is not a wall.
-- A square in a cloud is not seen from outside, and a viewer in a cloud sees only its own square.
+- A square in a cloud is not seen from outside, and a viewer on a square in a cloud (a creature has one on each square of its space that looks out) sees only that square.
 - That a viewer inside a cloud sees only its own square, and that a line crossing a cloud is blocked, is the table's ruling.
 - The SRD heavy obscurement only blinds a creature trying to see something in the area.
 - Blindsight within its range sees through a cloud.
@@ -102,7 +102,7 @@ With the fog on and `base_light = 'bright'` ("Claro"), a player receives the ter
 
 `ListCharactersInTheDark(campaign_id, map_id)` (`maps/darkwarning.go`) tells the master which player characters see nothing where they stand. It is the master's alone: a player gets `permission_denied`, a non-member `not_found` (RN-10), because the answer is worked out from lights a player cannot see.
 
-- **One light model.** It builds the same scene as the players' views (`newSight`: the base light, the painted light, the Luz points and the carried lights, hidden NPCs' included, the walls and doors) and asks `vision.Lit.InTheDark` of each living player character that stands on the map (its token's square, or its combatant's while a combat runs). A character is in the dark when its own square is `grid.Dark` (the light is dark there, or the square is in a Darkness) and none of its darkvision, blindsight, truesight or Devil's Sight covers it.
+- **One light model.** It builds the same scene as the players' views (`newSight`: the base light, the painted light, the Luz points and the carried lights, hidden NPCs' included, the walls and doors) and asks `vision.Lit.InTheDark` of each living player character that stands on the map (its token's square, or its combatant's while a combat runs). A character is in the dark when every square it looks from (`Terrain.SeeingSquares` of its space) is `grid.Dark` (the light is dark there, or the square is in a Darkness) and none of its darkvision, blindsight, truesight or Devil's Sight covers it.
   A viewer with only darkvision in a Darkness is in the dark. `See` always marks the viewer's own square as known (grey in the dark), so this is a separate question over the same light and the same senses.
 - **What it lists.** Per character: id, name, square (`col`, `row`) and the cause (`DARKNESS_CAUSE_NO_LIGHT_NO_DARKVISION`), in the order the characters module lists the party. An empty list means nobody is in the dark.
   Fog off, a map without a grid, a character without a token on this map and a dead character list nobody.

@@ -31,7 +31,7 @@ type coverView struct {
 }
 
 // coverAgainst works out the cover target has against an attack from attacker's
-// square. cs are the combat's combatants: the ones standing between them give
+// space. cs are the combat's combatants: the ones standing between them give
 // half cover. A combatant with no square, or an attacker that is its own target
 // (a spell on itself), has none from the map.
 func coverAgainst(t grid.Terrain, attacker, target playdb.Combatant, cs []playdb.Combatant) coverView {
