@@ -1,6 +1,7 @@
 // Package plan decides, from a seed alone, everything the load test's table is
 // made of: the characters, the creatures, the walls and where each token
-// starts. It reaches nothing, so two runs with one seed play the same table.
+// starts. It reaches nothing, so two runs with one seed prepare the same table
+// from the same catalog; the fight's dice are the server's.
 package plan
 
 import (

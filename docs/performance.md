@@ -167,12 +167,14 @@ Run them from `backend/`, without `-race` (the detector multiplies time and memo
 
 `make load-table` plays a table against a stack of its own and prints what each procedure cost.
 It needs the native CockroachDB (`make db-native-start`).
-`DURATION` (30m) is how long the fight lasts and `SEED` (1) chooses the table, so two runs with one seed play the same one.
+`DURATION` (30m) is how long the fight lasts and `SEED` (1) is the seed of the table and of the fight.
+The seed fixes the characters' levels (the six are otherwise the same for every seed), the walls and starting squares of the map, the creatures, when each tab opens, the pauses and the picks.
+The dice are the server's, so two runs with one seed are alike, not equal.
 It is never run by CI.
 On Linux the API has to resolve `idp.localhost` (systemd-resolved does it; otherwise add it to `/etc/hosts`).
 
 The stack is `deploy/local/native.sh` on ports 8280 and 9290 with the database `meurpg_load`, stopped when the run ends.
-The script drops and creates that database and its images first, so a seed repeats the same table on the same data.
+The script drops and creates that database and its images first, so every run starts on the same data.
 It runs with `GOMEMLIMIT=400MiB`, `GOMAXPROCS=2`, `LOG_LEVEL=info`, `RATE_LIMIT_MULTIPLIER=1`, `MAX_CAMPAIGNS_PER_USER=10` and seven invented accounts.
 The driver (`backend/cmd/tableload`) signs them in, then makes over the public API a campaign, six SRD characters, six creatures, a map with a grid, walls and fog, the tokens and a session.
 The driver refuses a `-base-url` whose host is not `localhost` or a loopback IP.
@@ -193,7 +195,7 @@ What is played:
   A roll that waits for the halfling's Lucky is answered at once, rolled again or kept as the seed says.
   If the master cannot end a turn either, the driver settles everything that waits and tries once more; each refusal is in the report.
   Now and then a player tries to end somebody else's turn and is refused.
-- A turn lasts 20 to 40 s of thinking pauses drawn from the seed, whatever `DURATION` is: a shorter run plays the same turns, only fewer.
+- A turn lasts 20 to 40 s of thinking pauses drawn from the seed, whatever `DURATION` is: a shorter run draws the same pauses and picks, only fewer of them.
 
 What it does not reproduce:
 

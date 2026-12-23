@@ -265,7 +265,7 @@ db-test-cockroach-stop: ## Stop an in-memory test CockroachDB started by db-test
 		echo "The test CockroachDB on localhost:$(TEST_DB_PORT) is not running (no live $(TEST_DB_DIR)/cockroach.pid)"; \
 	fi
 
-# The fight's length and the table played (a seed always plays the same table).
+# The fight's length and the seed (it fixes the table and the picks, not the server's dice).
 DURATION ?= 30m
 SEED ?= 1
 

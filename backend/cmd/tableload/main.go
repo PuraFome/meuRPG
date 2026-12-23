@@ -7,7 +7,7 @@
 //	-log       the API's log file, one JSON line per request
 //	-pid       the API's PID file, to sample its memory
 //	-duration  how long the fight lasts (default 30m)
-//	-seed      which table is played (default 1)
+//	-seed      the seed of the table and the fight; the dice are the server's (default 1)
 //
 // The stack must run the devidp with DEVIDP_EXTRA_USERS of 7 or more.
 package main
@@ -71,7 +71,7 @@ func parseSettings(args []string) (settings, error) {
 	fs.StringVar(&s.logFile, "log", "", "the API's log file")
 	fs.StringVar(&s.pidFile, "pid", "", "the API's PID file")
 	fs.DurationVar(&s.duration, "duration", 30*time.Minute, "how long the fight lasts")
-	fs.Int64Var(&s.seed, "seed", 1, "which table is played")
+	fs.Int64Var(&s.seed, "seed", 1, "the seed of the table, the pauses and the picks; the dice are the server's")
 	if err := fs.Parse(args); err != nil {
 		return settings{}, err
 	}
