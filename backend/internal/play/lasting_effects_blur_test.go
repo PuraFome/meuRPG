@@ -25,15 +25,24 @@ const (
 // blurHeroes makes the three heroes of the Blur and perception fixtures.
 func blurHeroes(t *testing.T) func(a *armed) {
 	t.Helper()
+	pair := blurPair(t)
+	return func(a *armed) {
+		pair(a)
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
+			&rulesv1.AbilityScores{Strength: 10, Dexterity: 16, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey}, []string{sacredFlame}, nil,
+			[]string{cureWounds, healingWord, guidingBolt})
+	}
+}
+
+// blurPair are Toren and Pensantus of blurHeroes, for a test that makes its own Brisa.
+func blurPair(t *testing.T) func(a *armed) {
+	t.Helper()
 	spells := []string{magicMissileSpell, shieldSpell, blurKey, veilKey}
 	return func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 7,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
-		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
-			&rulesv1.AbilityScores{Strength: 10, Dexterity: 16, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey}, []string{sacredFlame}, nil,
-			[]string{cureWounds, healingWord, guidingBolt})
 	}
 }
 
