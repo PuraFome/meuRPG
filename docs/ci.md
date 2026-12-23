@@ -13,7 +13,7 @@ How to run the same checks locally is in [CONTRIBUTING.md](../CONTRIBUTING.md); 
 | `e2e` | `backend/`, `proto/`, `web/`, `e2e/`, `deploy/local/`, the `Makefile`, `.node-version`, the workflow; never for a Markdown-only change, except in a train; nightly; manual | `plan`, `lint and typecheck`, `images`, `database`, `playwright` shards, `playwright mobile`, `playwright (every shard passed)`, `report` |
 | `codeql` | PRs (all of a train) touching `backend/`, `web/src/`, `e2e/` or workflows; every push to `main`; weekly | Go (built from `backend/`), JavaScript/TypeScript and GitHub Actions, with the `security-extended` queries; findings go to the Security tab |
 | `osv-scan` | Every pull request of a train; changes to a lockfile (`backend/go.mod`, `backend/go.sum`, the `package-lock.json` of `web/`, `e2e/` and `e2e/lint/`), `osv-scanner.toml` or the workflow; pushes to `main`; nightly; manual | `osv-scanner (lockfiles)`, `report` |
-| `workflows-lint` | Changes under `.github/` or to `e2e/lint/package-lock.json`; every pull request of a train | `actionlint` and `zizmor`, at versions pinned by number and sha256; the unit tests of the CI scripts (`node --test`) |
+| `workflows-lint` | Changes under `.github/`, to `e2e/lint/package-lock.json` or to `deploy/local/compose.ci.yaml`; every pull request of a train | `actionlint` and `zizmor`, at versions pinned by number and sha256; the unit tests of the CI scripts (`node --test`) |
 | `repeat-changed` | PRs touching `e2e/`, `backend/` or its own files | `targets`, `images`, `playwright`, `go`: [the repeat of the changed tests](#repeat-of-the-changed-tests) |
 | `nightly-hunt` | Nightly, only in `PuraFome/meuRPG`; manual | `plan`, `image`, `playwright` shards, `go` groups, `report`: [the nightly hunt](#the-nightly-hunt) |
 | `flake-check` | Manual only | `plan`, `images`, `playwright` or `go` runners, `summary`: [flake-check](#flake-check) |
@@ -110,7 +110,8 @@ GitHub runs a limited number of the repository's jobs at once, and picks among t
 The long groups and the browser tests decide when a run ends, so some short groups ask for their places later: the job `go-db-shard-late` starts them when `go (lint)` ends, whatever its result.
 `go-db-shard` holds every other group and starts them as soon as the database image is ready.
 Both jobs run the same steps, written once (a YAML anchor), and `go-db`, `go (coverage)` and `report` wait for both.
-`go-db-shard.sh --check` fails when a group is in neither matrix or in two (also `nightly-hunt.yml`'s), and `workflows-lint` runs that check.
+`go-db-shard.sh --check`, which `go-db groups` runs, fails when a group is in neither matrix or in two (also `nightly-hunt.yml`'s).
+`workflows-lint` checks the matrices alone (`--check-matrix`, through the script tests).
 To move a group between the waves, move its name between the two `group:` lines of `backend.yml`; keep each list on one line.
 The late wave holds short groups only: a group there starts after `go (lint)` and then waits for a free place, so a long one would end the run.
 Compare the jobs of a few green runs of `main`:
@@ -303,7 +304,7 @@ The `e2e` workflow runs the Playwright suite against the local stack.
 - `plan` chooses the shards: three plain shards (`--grep-invert @a11y`) always, and eight accessibility shards (`--grep @a11y`) on `main`, nightly, manual runs, and pull requests that touch `web/`, `e2e/`, `deploy/local/`, the workflow, the split script or its reporter.
 - `lint and typecheck` needs no Docker, so a mistake fails in about a minute.
 - `images` builds the production image and the devidp image once (with the GitHub Actions layer cache) and hands both over as an artifact; each shard runs `docker load`, so a broken Dockerfile fails before any shard.
-- `database` hands the shards the migrated database as a backup, the artifact `e2e-database`, beside `images` ([The browser tests' database](#the-browser-tests-database)).
+- `database` hands the shards the migrated database as a backup, the artifact `e2e-database`, beside `images` ([The database main keeps](#the-database-main-keeps)).
 - Each shard runs a list of tests balanced by measured time, not Playwright's own `--shard`, which counts tests.
   `e2e-shards.mjs list <n>/<count> <grep flags>` (in `.github/scripts`) splits the tests the flags select, and the shard runs its list with `--test-list`.
   The split uses the durations in `e2e/timings.json`, so the shards of a group finish together.
@@ -339,12 +340,13 @@ The `e2e` workflow runs the Playwright suite against the local stack.
   One shard then checks that the production image does not contain the devidp, and every shard runs the tests on Chromium.
   A failed shard shows the stack logs and keeps them (`stack-logs/stack.log`, with timestamps) with its Playwright report in the artifact `playwright-report-<n>`.
 
-### The browser tests' database
+### The database main keeps
 
-The shards restore one backup of the migrated database instead of each running the migrations.
-The `database` job gets it through the action `.github/actions/e2e-database`, and `main` keeps a copy of it in the Actions cache.
+`main` keeps one copy of the migrated database in the Actions cache, so that neither the browser tests nor the Go tests run the migrations each time.
+The `database` job of `e2e` makes it through the action `.github/actions/e2e-database`; the shards restore it, and so do the `go-db` groups of `backend` ([below](#the-go-tests-template-from-the-copy)).
+The action `.github/actions/find-database-copy` holds the cache's key and path for both.
 A copy is the backup (`BACKUP DATABASE`, seed rows included) and a manifest: the CockroachDB image, the database name, a hash of what makes the database, and the hash of every migration and every file of the backup.
-`.github/scripts/e2e-db-copy.sh check` compares it with the checkout, and the job takes one of three roads.
+`.github/scripts/e2e-db-copy.sh check` compares it with the checkout, and the `database` job takes one of three roads.
 It says which and why in a notice.
 
 | Road | When | What the job does |
@@ -369,6 +371,21 @@ Every shard but the one the plan marks `fresh` (plain 1/3) restores the backup (
 The `fresh` shard starts from an empty database and runs every migration in every run, so a broken migration fails `e2e` whatever the copy holds.
 It waits for `database` but runs even when that job failed; the shards that restore then fail at the download of `e2e-database`.
 The other workflows that start the stack (`repeat-changed`, `flake-check`, `nightly-hunt`) migrate from an empty database.
+
+#### The Go tests' template from the copy
+
+`dbtest` copies every test database from a template, `meurpg_tpl_<fingerprint of the migrations>`, with a backup of it on the server ([Testing](testing.md#integration-tests)).
+A `go-db` group on CockroachDB gets both from the copy before `go test` (the action `.github/actions/go-test-template`, the script `.github/scripts/go-db-template.sh`), so the tests migrate nothing.
+It restores the copy under the template's name and backs that up.
+`dbtest` takes a template only when it has every migration and its backup, and the backup is the last thing made.
+
+The group uses a copy only when it `fits` and the image in its manifest is the one the group's server runs (`COCKROACH_IMAGE` in `backend.yml`, which a script test holds equal to the pin of `compose.ci.yaml`).
+In every other case the tests build the template from the migrations, which never turns a job red, and a restore that stops half-way is removed.
+The log says which road the group took and why, and after the tests how long the template took.
+
+The `rest` group builds its template from the migrations in every run, so every run has tests on a database made from nothing; the `migrations` groups migrate from an empty database too.
+The workflow only reads the cache.
+PostgreSQL runs, `flake-check`, `nightly-hunt`, `repeat-changed` and a laptop build the template from the migrations.
 
 ### The mobile job
 
@@ -455,7 +472,7 @@ What a change can reach from CI, and why a pull request from anywhere can run it
   `flake-check` runs refs that are not `main`'s and writes no cache ([flake-check](#flake-check)).
 - **Only the `go modules` job saves the Go module cache, and only on `main`.**
   Every other job that uses the cache restores it only ([The Go module cache](#the-go-module-cache)).
-- **Only `main`'s push and scheduled runs save the copy of the browser tests' database** ([The browser tests' database](#the-browser-tests-database)).
+- **Only `main`'s push and scheduled runs save the copy of the migrated database** ([The database main keeps](#the-database-main-keeps)).
 
 ## Pinning and dependencies
 

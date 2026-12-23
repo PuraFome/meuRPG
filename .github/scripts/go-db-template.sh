@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Gives a `go-db` group's CockroachDB the template database the Go tests look for, from main's copy of the migrated
+# database (docs/ci.md, "The database main keeps"). backend/internal/platform/dbtest names the template
+# meurpg_tpl_<fingerprint of the migrations> and takes it as finished when it has every migration and a backup at
+# nodelocal://1/<its name>; a group that finds neither builds them itself. Run it from anywhere.
+#
+#   go-db-template.sh fingerprint         the fingerprint of the migrations, as migrations.Fingerprint computes it
+#   go-db-template.sh take <copy> <name>  restores the copy of folder <copy> as the template, in the server of the
+#                                         container <name>. It exits 0 whatever happens: a copy that is not used leaves
+#                                         no template and no backup, and the tests build both
+#   go-db-template.sh report <name>       says how long the template took, after the tests
+#
+# Only a copy that fits (e2e-db-copy.sh check) and was made by the server's own image is used.
+# E2E_DB_COPY_ROOT names another checkout, as in e2e-db-copy.sh (the tests).
+set -euo pipefail
+export LC_ALL=C
+
+scripts=$(cd "$(dirname "$0")" && pwd)
+root=${E2E_DB_COPY_ROOT:-$(cd "$scripts/../.." && pwd)}
+# What `take` leaves for `report`: the seconds it took, when the template came from the copy.
+taken=${RUNNER_TEMP:-/tmp}/go-db-template-seconds
+
+# The name and the length of each file, then its bytes, in name order.
+fingerprint() {
+  local file
+  for file in "$root"/backend/migrations/*.sql; do
+    printf '%s\0%d\0' "${file##*/}" "$(wc -c <"$file")"
+    cat "$file"
+  done | sha256sum | cut -c1-12
+}
+
+sql() { docker exec "$container" cockroach sql --insecure --host=localhost:26257 "$@"; }
+
+today() {
+  echo "::notice::go-db template: the tests build it ($1)"
+  exit 0
+}
+
+# Removes what a restore or a backup that did not finish can leave.
+remove() {
+  sql -e "CANCEL JOBS (SELECT job_id FROM [SHOW JOBS] WHERE job_type IN ('RESTORE', 'BACKUP') AND status IN ('pending', 'running', 'paused'))" || true
+  sql -e "DROP DATABASE IF EXISTS $template CASCADE" || true
+  docker exec "$container" rm -rf "/cockroach-io/$template" /cockroach-io/main-copy /tmp/main-copy || true
+}
+
+take() {
+  local copy=$1 verdict image made reason started=$SECONDS
+  verdict=$("$scripts/e2e-db-copy.sh" check "$copy") || today "the copy cannot be checked"
+  reason=$(sed -n 's/^reason=//p' <<<"$verdict")
+  [ "$(sed -n 's/^road=//p' <<<"$verdict")" = fits ] || today "$reason"
+  # The check compared the copy with the image of the browser tests' server; this server's is backend.yml's.
+  image=$("$scripts/database-image.sh" ref cockroach) || today "the server's image cannot be read"
+  made=$(sed -n 's/^cockroach //p' "$copy/manifest")
+  [ "$made" = "$image" ] || today "the copy was made by another server: '$made', not '$image'"
+
+  template=meurpg_tpl_$(fingerprint)
+  # Through /tmp: `docker cp` does not reach into the tmpfs that holds the server's external-io-dir.
+  if ! { docker cp "$copy/backup/." "$container:/tmp/main-copy" &&
+    docker exec "$container" cp -r /tmp/main-copy /cockroach-io/main-copy; }; then
+    today "the copy's files did not reach the server"
+  fi
+  # RESTORE first and BACKUP last: the tests take the template only when both are done.
+  if ! { timeout 120 docker exec "$container" cockroach sql --insecure --host=localhost:26257 \
+    -e "RESTORE DATABASE meurpg FROM LATEST IN 'nodelocal://1/main-copy/e2e' WITH new_db_name = '$template'" &&
+    timeout 120 docker exec "$container" cockroach sql --insecure --host=localhost:26257 \
+      -e "BACKUP DATABASE $template INTO 'nodelocal://1/$template'"; }; then
+    remove
+    echo "::warning::go-db template: the copy does not restore"
+    today "the copy does not restore"
+  fi
+  docker exec "$container" rm -rf /cockroach-io/main-copy /tmp/main-copy || true
+  echo "$((SECONDS - started))" >"$taken"
+  echo "::notice::go-db template: from main's copy in $((SECONDS - started)) s ($reason)"
+}
+
+# The template built by the tests took from goose's first row to the end of its backup, both by the server's clock.
+report() {
+  local seconds
+  template=meurpg_tpl_$(fingerprint)
+  if [ -f "$taken" ]; then
+    echo "::notice::go-db template: took $(cat "$taken") s, from main's copy"
+    return
+  fi
+  seconds=$(sql --format=tsv -e "SELECT round(extract(epoch FROM (b.done::TIMESTAMP - g.first::TIMESTAMP)))::INT FROM (SELECT min(tstamp) AS first FROM $template.public.goose_db_version) AS g, (SELECT max(end_time) AS done FROM [SHOW BACKUP LATEST IN 'nodelocal://1/$template']) AS b" 2>/dev/null | tail -n 1) || seconds=
+  if [[ "$seconds" =~ ^[0-9]+$ ]]; then
+    echo "::notice::go-db template: took $seconds s, built by the tests"
+  else
+    echo "go-db template: none (no test of this group asked for one)"
+  fi
+}
+
+case "${1:-}" in
+  fingerprint) fingerprint ;;
+  take)
+    copy=${2:?the folder of the copy}
+    container=${3:?the container of the server}
+    take "$copy"
+    ;;
+  report)
+    container=${2:?the container of the server}
+    report
+    ;;
+  *)
+    echo "usage: go-db-template.sh fingerprint | take <copy> <container> | report <container>" >&2
+    exit 2
+    ;;
+esac

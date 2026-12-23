@@ -1,0 +1,136 @@
+// What a go-db group does with main's copy of the migrated database (go-db-template.sh), with a stand-in for docker, and
+// the facts its step rests on in the workflows: node --test .github/scripts/
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const scripts = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(scripts, 'go-db-template.sh');
+const repo = path.join(scripts, '..', '..');
+const read = (file) => fs.readFileSync(path.join(repo, file), 'utf8');
+const pinned = /^ {2}COCKROACH_IMAGE: (\S+)$/m.exec(read('.github/workflows/backend.yml'))[1];
+
+const write = (root, file, content) => {
+  const full = path.join(root, file);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, content);
+};
+
+// A checkout, a copy made from it with the given server image, and a docker that records its calls and fails the ones
+// whose arguments match FAIL.
+function fixture(t, image = pinned) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'go-db-template-'));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  write(root, 'deploy/local/compose.ci.yaml', `services:\n  cockroach:\n    image: ${image}\n`);
+  for (const file of ['deploy/local/compose.yaml', 'deploy/local/compose.ci-db.yaml', '.github/actions/e2e-database/action.yml']) write(root, file, `# ${file}\n`);
+  write(root, 'backend/go.mod', 'require github.com/pressly/goose/v3 v3.0.0\n');
+  write(root, 'backend/cmd/migrate/main.go', 'package main\n');
+  write(root, 'backend/migrations/migrations.go', 'package migrations\n');
+  write(root, 'backend/migrations/00001_a.sql', '-- a\n');
+  const copy = path.join(root, 'copy');
+  write(copy, 'backup/e2e/LATEST', '2026\n');
+  execFileSync('bash', [path.join(scripts, 'e2e-db-copy.sh'), 'manifest', copy], { env: { ...process.env, E2E_DB_COPY_ROOT: root } });
+  write(root, 'bin/docker', '#!/usr/bin/env bash\necho "$*" >>"$CALLS"\n[[ -z "${FAIL:-}" || ! "$*" =~ $FAIL ]]\n');
+  write(root, 'bin/timeout', '#!/usr/bin/env bash\nshift\nexec "$@"\n');
+  for (const name of ['docker', 'timeout']) fs.chmodSync(path.join(root, 'bin', name), 0o755);
+  return { root, copy };
+}
+
+function take({ root, copy }, fail = '') {
+  const calls = path.join(root, 'calls');
+  const env = { ...process.env, PATH: `${path.join(root, 'bin')}:${process.env.PATH}`, E2E_DB_COPY_ROOT: root, RUNNER_TEMP: root, CALLS: calls, FAIL: fail };
+  const run = spawnSync('bash', [script, 'take', copy, 'db'], { env, encoding: 'utf8' });
+  return {
+    status: run.status,
+    out: run.stdout,
+    calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [],
+    taken: fs.existsSync(path.join(root, 'go-db-template-seconds')),
+  };
+}
+
+const template = (root) => `meurpg_tpl_${execFileSync('bash', [script, 'fingerprint'], { env: { ...process.env, E2E_DB_COPY_ROOT: root }, encoding: 'utf8' }).trim()}`;
+
+test('a copy that fits is restored as the template, and its backup is taken after the restore', (t) => {
+  const made = fixture(t);
+  const run = take(made);
+  const name = template(made.root);
+  assert.equal(run.status, 0);
+  assert.match(run.out, /from main's copy in \d+ s/);
+  assert.ok(run.taken);
+  const restore = run.calls.findIndex((call) => call.includes(`RESTORE DATABASE meurpg FROM LATEST IN 'nodelocal://1/main-copy/e2e' WITH new_db_name = '${name}'`));
+  const backup = run.calls.findIndex((call) => call.includes(`BACKUP DATABASE ${name} INTO 'nodelocal://1/${name}'`));
+  assert.ok(restore >= 0 && backup > restore, run.calls.join('\n'));
+  assert.ok(!run.calls.some((call) => call.includes('DROP DATABASE')));
+});
+
+const unused = [
+  ['no copy', ({ copy }) => fs.rmSync(copy, { recursive: true }), /no copy/],
+  ['a copy with fewer migrations', ({ root }) => write(root, 'backend/migrations/00002_b.sql', '-- b\n'), /1 to run/],
+  ['a changed migration', ({ root }) => write(root, 'backend/migrations/00001_a.sql', '-- other\n'), /changed or removed/],
+  ['a damaged copy', ({ copy }) => write(copy, 'backup/e2e/LATEST', 'x'), /damaged/],
+];
+
+for (const [name, change, reason] of unused) {
+  test(`${name}: the server is not touched`, (t) => {
+    const made = fixture(t);
+    change(made);
+    const run = take(made);
+    assert.equal(run.status, 0);
+    assert.match(run.out, /the tests build it/);
+    assert.match(run.out, reason);
+    assert.deepEqual(run.calls, []);
+    assert.ok(!run.taken);
+  });
+}
+
+test("a copy made by another server than the group's is not used, though it fits the browser tests", (t) => {
+  const run = take(fixture(t, `registry.example/cockroach:v1.0.0@sha256:${'a'.repeat(64)}`));
+  assert.equal(run.status, 0);
+  assert.match(run.out, /made by another server/);
+  assert.deepEqual(run.calls, []);
+});
+
+for (const [name, fail] of [['the restore', 'RESTORE DATABASE'], ['the backup', 'BACKUP DATABASE']]) {
+  test(`${name} fails: the template and its backup are removed, and the step passes`, (t) => {
+    const made = fixture(t);
+    const run = take(made, fail);
+    const database = template(made.root);
+    assert.equal(run.status, 0);
+    assert.match(run.out, /does not restore/);
+    assert.ok(run.calls.some((call) => call.includes(`DROP DATABASE IF EXISTS ${database} CASCADE`)));
+    assert.ok(run.calls.some((call) => call.includes(`rm -rf /cockroach-io/${database} `)));
+    assert.ok(!run.taken);
+  });
+}
+
+test('the files that do not reach the server: the step passes and nothing is restored', (t) => {
+  const run = take(fixture(t), '^cp ');
+  assert.equal(run.status, 0);
+  assert.match(run.out, /did not reach the server/);
+  assert.ok(!run.calls.some((call) => call.includes('RESTORE')));
+});
+
+test("the go-db groups' server and the browser tests' server are the same image", () => {
+  const image = /^ {4}image: (\S+cockroach\S+)$/m.exec(read('deploy/local/compose.ci.yaml'))[1];
+  assert.equal(pinned, image);
+});
+
+test('one group, which the matrix has, builds its template from the migrations', () => {
+  const text = read('.github/workflows/backend.yml');
+  const excluded = [...text.matchAll(/matrix\.group != '([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(excluded, ['rest']);
+  assert.match(text, /group: \[[^\]]*\brest\b[^\]]*\]/);
+});
+
+test('the backend workflow reads the copy and never writes it', () => {
+  for (const file of ['.github/actions/go-test-template/action.yml', '.github/actions/find-database-copy/action.yml']) {
+    assert.doesNotMatch(read(file), /actions\/cache(\/save)?@/, file);
+  }
+  // The one save of backend.yml itself is the Go module cache.
+  const saves = [...read('.github/workflows/backend.yml').matchAll(/uses: actions\/cache(?:\/save)?@[^\n]+\n {8}with:\n {10}path: ([^\n]+)/g)].map((m) => m[1]);
+  assert.deepEqual(saves, ['${{ steps.modules.outputs.path }}']);
+});
