@@ -7,7 +7,9 @@ The code is `combat_undo.go` and `combat_undo_kinds.go`.
 The answer to a feature's offer of a push or a pull (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back, opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away, except when the answer was held for a Legendary Resistance: the held event stays under it and closes the chain, so the hit is not undone.
 Its undo is told to whoever was told of the answer (`publishRiderAnswered`).
 An answer is not undone when the move reached an area of RN-37: the area caught the creature, asks its save (pending or answered), or followed the creature as its own aura (`Area` in the event).
-The master then puts the creature back with a forced move, and discards or undoes the area's damage as RN-37 says.
+The master then puts the creature back with a forced move.
+An area's damage that still waits is discarded.
+One the app already applied (a non-player creature's, rolled with its save) has no undo of its own once its line closed the chain: the master gives the hit points back by hand.
 
 ## What can be undone
 
