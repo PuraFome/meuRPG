@@ -247,3 +247,22 @@ func TestMaxAttackKeyLenHoldsTheLongestRow(t *testing.T) {
 		t.Errorf("a row key has %d characters, the limit is %d", len(key), MaxAttackKeyLen)
 	}
 }
+
+// A weapon rule whose line is the dagger changes the cantrip made with the dagger too, and no other row.
+func TestAWeaponRuleOfTheDaggerChangesItsCantrip(t *testing.T) {
+	t.Parallel()
+	rule := stateOverlay([]Effect{{Type: "weapon_rule", Weapon: WeaponAny, Line: "equipment:dagger", AttackBonus: 2}})
+	c := cantripOverlay(t, rule.Subclasses...)
+	b := cantripBuild("class:wizard", 5)
+	plain := Derive(b, c)
+	b.Classes = []ClassLevel{{Class: "class:fighter", Level: 3, Subclass: stateSubclass}, {Class: "class:wizard", Level: 2}}
+	d := Derive(b, c)
+	row, ok := attackOf(d, emberSpell+"@equipment:dagger")
+	weapon, _ := attackOf(d, "equipment:dagger")
+	other, _ := attackOf(d, emberSpell+"@equipment:glaive")
+	glaive, _ := attackOf(d, "equipment:glaive")
+	was, _ := attackOf(plain, "equipment:dagger")
+	if !ok || row.AttackBonus != weapon.AttackBonus || weapon.AttackBonus < was.AttackBonus+2 || other.AttackBonus != glaive.AttackBonus {
+		t.Errorf("dagger %d (was %d), its cantrip %d, glaive %d, its cantrip %d", weapon.AttackBonus, was.AttackBonus, row.AttackBonus, glaive.AttackBonus, other.AttackBonus)
+	}
+}

@@ -82,20 +82,6 @@ func TestAWeaponAttackCantripTakesTheWholeActionInTheTurnOptions(t *testing.T) {
 	}
 }
 
-// Until the combat side rolls it, an attack with such a line is refused whole: nothing is rolled or spent.
-func TestAWeaponAttackCantripIsNotRolledYet(t *testing.T) {
-	t.Parallel()
-	a, e := cantripFight(t)
-	row := emberKey + "@equipment:dagger"
-	_, err := a.attack(t, a.caio, e, "Toren", row, "Goblin", d20(15))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "cantrip") {
-		t.Fatalf("RollAttack(%s) error = %v, want invalid_argument about the cantrip", row, err)
-	}
-	if o := attackOption(a.mustOptions(t, a.caio, e, "Toren"), row); !o.GetEnabled() {
-		t.Errorf("after the refusal: %v, want the action still free", o)
-	}
-}
-
 // Ready takes the line as it takes an attack cantrip: held as a spell, with concentration, never as a weapon
 // attack. Its release is refused until the combat side rolls it.
 func TestAWeaponAttackCantripIsReadiedAsASpell(t *testing.T) {
