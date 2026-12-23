@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -55,8 +56,8 @@ func characterGone(err error) bool { return connect.CodeOf(err) == connect.CodeN
 
 // checkOptionOf is what a check would roll, as an option reads it: the master reads whether
 // the number is known, a player always reads it.
-func checkOptionOf(n checkNumbers, notes []rollNote, master bool) *playv1.CheckOption {
-	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, master)}
+func checkOptionOf(n checkNumbers, notes []rollnote.Note, master bool) *playv1.CheckOption {
+	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: advantage.CheckProto(notesMode(notes)), Notes: rollnote.Protos(notes, master)}
 }
 
 // escapeAvailability says whether the grappled combatant can escape now, and if not why: the
@@ -85,7 +86,7 @@ func (s *Service) fillGrappled(ctx context.Context, d *encounterData, v combatVi
 		}
 		state.EscapeOptions = append(state.EscapeOptions, &playv1.ContestSkillOption{
 			Skill: skillEnum(sk), Modifier: conv.Int32(n.Bonus), Known: n.Known || !v.master,
-			Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, v.master),
+			Mode: advantage.CheckProto(notesMode(notes)), Notes: rollnote.Protos(notes, v.master),
 		})
 	}
 	return nil
@@ -245,7 +246,7 @@ func (s *Service) contestOptionsFor(ctx context.Context, m authz.Membership, d *
 }
 
 // contestRollOption is what the combatant's Strength (Athletics) check would roll.
-func (s *Service) contestRollOption(ctx context.Context, r *contestReader, who playdb.Combatant) (*playv1.CheckOption, []rollNote, error) {
+func (s *Service) contestRollOption(ctx context.Context, r *contestReader, who playdb.Combatant) (*playv1.CheckOption, []rollnote.Note, error) {
 	n, notes, err := r.optionOf(ctx, who, skillAthletics)
 	if err != nil {
 		return nil, nil, err

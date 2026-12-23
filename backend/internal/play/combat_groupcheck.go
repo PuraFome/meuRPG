@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -612,7 +613,7 @@ func (s *Service) gatedMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx
 // keepMemberRoll spends the Helps the roll used and keeps the roll on the member.
 func (s *Service) keepMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.Tx, session playdb.GameSession, spec memberRoll, roll contestRoll) error {
 	if roll.Fail == nil { // a line with no die has no mode to explain
-		roll.Notes = notesOfSources(spec.mode.Sources, spec.mode.hide)
+		roll.Notes = rollnote.OfSources(spec.mode.Sources, spec.mode.hide)
 	}
 	roll.Favor, roll.FavorPrompt = spec.favor.Used, spec.favor.Prompt
 	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID})
