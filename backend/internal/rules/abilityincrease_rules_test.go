@@ -191,14 +191,21 @@ func checkPreviewAndSave(t *testing.T, c *Content, b Build, picks []IncreasePick
 	if len(problems) > 0 {
 		return // the picks were not laid: the preview refuses them
 	}
-	laid, _ := c.LayAbilityIncreases(b, picks)
+	laid, refused := c.LayAbilityIncreases(b, picks)
 	saved, shownMissing := previewAndSaved(c.Choices(laid)), previewAndSaved(preview)
-	for key, missing := range shownMissing {
-		if saved[key] > missing {
-			t.Errorf("seed %d: %s misses %d in the preview and %d saved\nbuild %+v\npicks %+v", seed, key, missing, saved[key], b, picks)
+	// Nothing open in the preview: nothing open saved. Something open: the save is refused, as a player's sheet with a
+	// choice open or as an increase saved before the race's bonuses.
+	if open, after := sumOfMissing(shownMissing), sumOfMissing(saved)+len(refused); (open == 0) != (after == 0) {
+		t.Errorf("seed %d: preview %v, save %v, refused %v\nbuild %+v\npicks %+v", seed, shownMissing, saved, refused, b, picks)
+	}
+	// The picks are never read as the race's bonuses: its choices are those of the sheet without them.
+	before := c.Choices(b)
+	for key, missing := range previewAndSaved(before) {
+		if key != "increases" && shownMissing[key] != missing {
+			t.Errorf("seed %d: %s misses %d with the picks and %d without\nbuild %+v\npicks %+v", seed, key, shownMissing[key], missing, b, picks)
 		}
 	}
-	before, shown := c.Choices(b), owns(Derive(b, c))
+	shown := owns(Derive(b, c))
 	for _, ch := range increaseChoices(preview) {
 		for _, k := range ch.Picked {
 			shown[Ability(k[len(abilityPrefix):])] += choiceMisses(before, ch.Key) / len(ch.Picked)
@@ -207,6 +214,14 @@ func checkPreviewAndSave(t *testing.T, c *Content, b Build, picks []IncreasePick
 	if got := owns(Derive(laid, c)); !maps.Equal(shown, got) {
 		t.Errorf("seed %d: preview %v, save %v\nbuild %+v\npicks %+v", seed, shown, got, b, picks)
 	}
+}
+
+func sumOfMissing(m map[string]int) int {
+	n := 0
+	for _, v := range m {
+		n += v
+	}
+	return n
 }
 
 // choiceMisses is what the choice with the key misses.
@@ -235,6 +250,42 @@ func TestTheLaidPicksAreNotARacePlacedByHand(t *testing.T) {
 	}
 	if n := choiceMisses(set, BonusChoiceKey(b.Race, 2)); n != 1 {
 		t.Errorf("the race's +2 misses %d, want 1", n)
+	}
+	// The increases picked are done; the race stays a choice of its own.
+	if got := owed(set); len(got) != 0 {
+		t.Errorf("owed with the race open = %v, want nothing", got)
+	}
+}
+
+// Saved before the race's bonuses, an increase would be read as them: the save refuses it, unless they come with it.
+func TestAnIncreaseIsNotSavedBeforeTheRacesBonuses(t *testing.T) {
+	t.Parallel()
+	c, _ := propertyContent(t)
+	b := druidOf(4)
+	b.Race = "race:dois-um" + tableSuffix
+	picks := []IncreasePick{{ChoiceKey: druidASI1, Options: []string{"ability:str"}}}
+	_, problems := c.LayAbilityIncreases(b, picks)
+	checkIncreaseProblems(t, problems, ChoiceProblemRaceFirst)
+	if len(problems) > 0 && problems[0].LabelPT != "Escolha antes os bônus da raça." {
+		t.Errorf("reason = %q", problems[0].LabelPT)
+	}
+	b.FeatureChoices = append(b.FeatureChoices,
+		ScopedChoice(BonusChoiceKey(b.Race, 2), "ability:dex"), ScopedChoice(BonusChoiceKey(b.Race, 1), "ability:con"))
+	_, problems = c.LayAbilityIncreases(b, picks)
+	checkIncreaseProblems(t, problems, "")
+}
+
+// What a feat is taken to have written is the least it can have: its count less its abilities at the ceiling.
+func TestAFeatTakesOnlyTheLeastItCanHaveWritten(t *testing.T) {
+	t.Parallel()
+	c, _ := propertyContent(t)
+	feat := "feat:forca-destreza" + tableSuffix
+	b := increaseBuild(ClassLevel{Class: "class:fighter", Level: 6})
+	b.BaseScores[STR] = 17
+	b.Feats, b.FeatSlots = []string{feat}, map[string]string{feat: fighterASI2}
+	b.ExtraAbilityBonuses = map[Ability]int{STR: 2, DEX: 1}
+	if got := owed(c.Choices(b)); len(got) != 0 {
+		t.Errorf("owed = %v, want nothing: Strength is at 20", got)
 	}
 }
 

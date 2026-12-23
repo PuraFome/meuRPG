@@ -330,6 +330,8 @@ const (
 	ChoiceProblemNotOffered   = "not_offered"
 	// ChoiceProblemNotOpen is an increase pick for a choice the sheet does not have open (LayAbilityIncreases).
 	ChoiceProblemNotOpen = "not_open"
+	// ChoiceProblemRaceFirst is an increase saved while the bonuses the race lets the player place are not chosen.
+	ChoiceProblemRaceFirst = "race_first"
 )
 
 // ChoiceProblemsSince is ChoiceProblems of a sheet that is to replace the one whose stored picks (Build.FeatureChoices)
