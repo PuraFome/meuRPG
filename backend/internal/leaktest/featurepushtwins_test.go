@@ -33,6 +33,9 @@ func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
 	t.Helper()
 	var npc *charactersv1.Character
 	rt = newRollsTableWith(t, func(rt *rollsTable) {
+		// The second map is the marker that closes the events read (hiddenOnlyEvents).
+		image := rt.master.upload(rt.campaign, "marca.png", pngOf(240, 160, 4))
+		rt.map2 = must(rt.master.maps.CreateMap(rt.t.Context(), rq(&mapsv1.CreateMapRequest{CampaignId: rt.campaign, Name: "Marca", ImageId: image}))).GetMap().GetId()
 		if tw.toren {
 			rt.featurePushRace()
 		}

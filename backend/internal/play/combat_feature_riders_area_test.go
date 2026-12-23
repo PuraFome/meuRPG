@@ -136,8 +136,8 @@ func npcGreaseFight(t *testing.T) (*armed, *playv1.Encounter) {
 	orla := made.Msg.GetCharacter().GetId()
 	e := a.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: orla}},
-		npcRolls: []int{18},
-		players:  map[string]int32{"Pensantus": 30, "Ragna": 5, "Brisa": 1},
+		npcRolls: []int{15},
+		players:  map[string]int32{"Pensantus": 20, "Ragna": 5, "Brisa": 1}, // d20 faces
 		reveal:   []string{"Orla"},
 		at:       map[string][2]int32{"Ragna": {3, 3}, "Orla": {4, 3}, "Pensantus": {10, 3}, "Brisa": {8, 8}},
 	})
@@ -164,7 +164,7 @@ func vampirePush(t *testing.T, effect func() []*rulesv1.TableEffect) (*armed, *p
 	a, _ := areaFightOf(t, effect)
 	p := sturdyPlan(a, 8)
 	p.setup, p.at = true, nil
-	p.players = map[string]int32{"Pensantus": 30, "Ragna": 28, "Brisa": 1}
+	p.players = map[string]int32{"Pensantus": 20, "Ragna": 18, "Brisa": 1} // d20 faces
 	e := a.start(t, p)
 	a.h.roller.queue(1) // the vampire's initiative, after the players'
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
