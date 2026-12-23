@@ -118,58 +118,60 @@ func TestAFavoredEnemyLanguageTheRaceGivesIsListedOnce(t *testing.T) {
 	}
 }
 
+// rangerAcolyte is a human acolyte ranger of this level with the free language picks of both still open.
+func rangerAcolyte(level int, picks ...string) Build {
+	b := rangerOf("race:human", "", level, picks...)
+	b.Background, b.CustomBackgroundName, b.Languages = "background:acolyte", "", nil
+	return b
+}
+
+func giantBlocked(t *testing.T, c *Content, b Build, choice string) bool {
+	t.Helper()
+	return pickOption(t, choiceOf(t, c.Choices(b), choice), "language:giant").Blocked()
+}
+
 // RN-33: a pick is never a language the character already has, and the favored enemy's is one.
 func TestAFavoredEnemyLanguageIsNotOfferedToTheFreePicks(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	human, acolyte := LanguagePickKey("race:human"), LanguagePickKey("background:acolyte")
-	ranger := func(level int, picks ...string) Build {
-		b := rangerOf("race:human", "", level, picks...)
-		b.Background, b.CustomBackgroundName, b.Languages = "background:acolyte", "", nil
-		return b
+	s := c.Choices(rangerAcolyte(1, enemyLanguages("language:giant")...))
+	for _, key := range []string{LanguagePickKey("race:human"), LanguagePickKey("background:acolyte")} {
+		o := pickOption(t, choiceOf(t, s, key), "language:giant")
+		if !o.Blocked() || o.ReasonPT != "Você já fala este idioma." {
+			t.Errorf("%s: Giant blocked %v, %q", key, o.Blocked(), o.ReasonPT)
+		}
 	}
-	blocked := func(t *testing.T, b Build, choice, key string) bool {
-		t.Helper()
-		return pickOption(t, choiceOf(t, c.Choices(b), choice), key).Blocked()
+	if pickOption(t, choiceOf(t, s, LanguagePickKey(enemyFeatures[0])), "language:giant").Blocked() {
+		t.Error("the favored enemy's own pick is blocked")
 	}
+}
 
-	t.Run("blocked in the race's and the background's picks", func(t *testing.T) {
-		t.Parallel()
-		s := c.Choices(ranger(1, enemyLanguages("language:giant")...))
-		for _, key := range []string{human, acolyte} {
-			o := pickOption(t, choiceOf(t, s, key), "language:giant")
-			if !o.Blocked() || o.ReasonPT != "Você já fala este idioma." {
-				t.Errorf("%s: Giant blocked %v, %q", key, o.Blocked(), o.ReasonPT)
-			}
-		}
-		if pickOption(t, choiceOf(t, s, LanguagePickKey(enemyFeatures[0])), "language:giant").Blocked() {
-			t.Error("the favored enemy's own pick is blocked")
-		}
-	})
+func TestALanguagePickTheSheetHoldsStaysBesideTheFavoredEnemys(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	human := LanguagePickKey("race:human")
+	b := rangerAcolyte(1, append(enemyLanguages("language:giant"), ScopedChoice(human, "language:giant"))...)
+	if giantBlocked(t, c, b, human) {
+		t.Error("the held pick is blocked")
+	}
+	if !giantBlocked(t, c, b, LanguagePickKey("background:acolyte")) {
+		t.Error("the other pick still offers Giant")
+	}
+	if problems := c.Choices(b).ChoiceProblems(false); len(problems) != 0 {
+		t.Errorf("problems = %+v", problems)
+	}
+	d, without := Derive(b, c), Derive(rangerAcolyte(1, ScopedChoice(human, "language:giant")), c)
+	if len(d.Issues) != len(without.Issues) || countKey(languageKeys(d), "language:giant") != 1 {
+		t.Errorf("languages %v, issues %v", languageKeys(d), d.Issues)
+	}
+}
 
-	t.Run("a pick the sheet holds stays", func(t *testing.T) {
-		t.Parallel()
-		b := ranger(1, append(enemyLanguages("language:giant"), ScopedChoice(human, "language:giant"))...)
-		if blocked(t, b, human, "language:giant") {
-			t.Error("the held pick is blocked")
+func TestNoLanguageOfTheEnemyAndAnEnemyNotReachedBlockNothing(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, picks := range [][]string{enemyLanguages(LanguageNone), enemyLanguages(LanguageNone, "language:giant")} {
+		if giantBlocked(t, c, rangerAcolyte(1, picks...), LanguagePickKey("race:human")) {
+			t.Errorf("Giant is blocked with %v", picks)
 		}
-		if !blocked(t, b, acolyte, "language:giant") {
-			t.Error("the other pick still offers Giant")
-		}
-		if problems := c.Choices(b).ChoiceProblems(false); len(problems) != 0 {
-			t.Errorf("problems = %+v", problems)
-		}
-		if d := Derive(b, c); len(d.Issues) != len(Derive(ranger(1, ScopedChoice(human, "language:giant")), c).Issues) || countKey(languageKeys(d), "language:giant") != 1 {
-			t.Errorf("languages %v, issues %v", languageKeys(d), d.Issues)
-		}
-	})
-
-	t.Run("none and an enemy not reached block nothing", func(t *testing.T) {
-		t.Parallel()
-		for _, b := range []Build{ranger(1, enemyLanguages(LanguageNone)...), ranger(1, enemyLanguages(LanguageNone, "language:giant")...)} {
-			if blocked(t, b, human, "language:giant") {
-				t.Errorf("Giant is blocked with %v", b.FeatureChoices)
-			}
-		}
-	})
+	}
 }

@@ -1725,21 +1725,36 @@ func checkChoiceProblems(setBefore, setAfter ChoiceSet, opened map[string]bool) 
 		if p.Code == ChoiceProblemMissing && opens[p.ChoiceKey] {
 			continue
 		}
-		if p.pool != "" && pastAfter[p.pool] <= past[p.pool] {
-			// An overflow no greater than the sheet had is not new. The pick it holds is judged all the same.
-			if !setAfter.blocks(p.ChoiceKey, p.OptionKey) || setBefore.holds(p.ChoiceKey, p.OptionKey) {
-				continue
+		if p, excused := pastNotNew(p, past, pastAfter, setBefore, setAfter); !excused {
+			if lerr := refuseChoiceProblem(p, late, had, setBefore); lerr != nil {
+				return lerr
 			}
-			p.Code = ChoiceProblemPrerequisite
-		}
-		if lerr := choiceProblemRefusal(p, late[p.ChoiceKey], had[p.Code+"|"+p.ChoiceKey+"|"+p.OptionKey]); lerr != nil {
-			if setBefore.holds(p.ChoiceKey, p.OptionKey) {
-				lerr.Code = "" // the code tells apart a pick made at this level
-			}
-			return lerr
 		}
 	}
 	return nil
+}
+
+// pastNotNew says the problem p of an overflow is no problem of the level: the pool holds no more past its number than
+// the sheet had. A new pick it holds that cannot be taken is returned as one without its prerequisite.
+func pastNotNew(p ChoiceProblem, past, pastAfter map[string]int, setBefore, setAfter ChoiceSet) (ChoiceProblem, bool) {
+	if p.pool == "" || pastAfter[p.pool] > past[p.pool] {
+		return p, false
+	}
+	if !setAfter.blocks(p.ChoiceKey, p.OptionKey) || setBefore.holds(p.ChoiceKey, p.OptionKey) {
+		return p, true
+	}
+	p.Code = ChoiceProblemPrerequisite
+	return p, false
+}
+
+// refuseChoiceProblem is choiceProblemRefusal over what the sheet before had, with the code only for a pick made at
+// this level.
+func refuseChoiceProblem(p ChoiceProblem, late, had map[string]bool, setBefore ChoiceSet) *LevelUpError {
+	lerr := choiceProblemRefusal(p, late[p.ChoiceKey], had[p.Code+"|"+p.ChoiceKey+"|"+p.OptionKey])
+	if lerr != nil && setBefore.holds(p.ChoiceKey, p.OptionKey) {
+		lerr.Code = ""
+	}
+	return lerr
 }
 
 // overflowSizes is how many picks each pool holds past its number.

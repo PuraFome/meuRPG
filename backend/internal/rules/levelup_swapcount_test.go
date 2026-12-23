@@ -39,28 +39,37 @@ func TestAnInvocationSwapGivesOneForOneWhateverTheSheetHolds(t *testing.T) {
 			if tc.extra {
 				b.FeatureChoices = append(b.FeatureChoices, armor)
 			}
-			asked := 0
-			for _, fc := range mustOffer(t, c, b, "class:warlock").FeatureChoices {
-				if fc.Feature.Key == invocationsFeature {
-					asked += fc.Choose
-				}
-			}
-			if asked != tc.asked {
+			if asked := newInvocationsOffered(t, c, b); asked != tc.asked {
 				t.Fatalf("the offer asks %d new invocations, want %d", asked, tc.asked)
 			}
 			ch, after := warlockLevel(t, c, b, tc.out, tc.in...)
-			err := CheckLevelUpOf(b, after, ch, c)
-			if tc.refused {
-				wantRefusal(t, err, LevelUpReasonFeatureChoice, "full.feature_choice_keys")
-				return
-			}
-			if err != nil {
-				t.Fatalf("CheckLevelUpOf() = %v", err)
-			}
-			if tc.out != "" && slices.Contains(after.FeatureChoices, tc.out) {
-				t.Errorf("the given up invocation is still on the sheet: %v", after.FeatureChoices)
-			}
+			wantSwap(t, CheckLevelUpOf(b, after, ch, c), tc.refused, after, tc.out)
 		})
+	}
+}
+
+// newInvocationsOffered is how many new invocations the warlock's next level asks.
+func newInvocationsOffered(t *testing.T, c *Content, b Build) int {
+	t.Helper()
+	n := 0
+	for _, fc := range mustOffer(t, c, b, "class:warlock").FeatureChoices {
+		if fc.Feature.Key == invocationsFeature {
+			n += fc.Choose
+		}
+	}
+	return n
+}
+
+// wantSwap fails unless the swap was refused, or accepted with the invocation given up gone.
+func wantSwap(t *testing.T, err error, refused bool, after Build, out string) {
+	t.Helper()
+	switch {
+	case refused:
+		wantRefusal(t, err, LevelUpReasonFeatureChoice, "full.feature_choice_keys")
+	case err != nil:
+		t.Fatalf("CheckLevelUpOf() = %v", err)
+	case out != "" && slices.Contains(after.FeatureChoices, out):
+		t.Errorf("the given up invocation is still on the sheet: %v", after.FeatureChoices)
 	}
 }
 
