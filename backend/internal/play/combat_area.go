@@ -401,10 +401,12 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 		return link.Spell{}, err
 	}
 	slotLevel := int(row.SlotLevel)
-	if !held {
-		if slotLevel, err = previewSlotLevel(msg, cast); err != nil {
+	if !held { // the slot the request names, a free one of the caster's, else the grant's cast level, else the spell's own
+		slot, err := slotOf(msg.GetSlot(), cast)
+		if err != nil {
 			return link.Spell{}, err
 		}
+		slotLevel = cast.levelWith(slot)
 	}
 	sp, err := s.roster.GrantedCombatSpell(ctx, nil, m.CampaignID, caster.CharacterID, msg.GetSpellKey(), msg.GetGrantedBy(), slotLevel, "")
 	if err != nil {
@@ -415,16 +417,6 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 		sp = zonedef.WithSize(sp, slotLevel)
 	}
 	return sp, nil
-}
-
-// previewSlotLevel is the level a preview reads the spell at: the slot the request names, which must be a free one of the
-// caster's, else the cast level of the grant, else the spell's own.
-func previewSlotLevel(msg *playv1.PreviewSpellAreaRequest, cast castable) (int, error) {
-	slot, err := slotOf(msg.GetSlot(), cast)
-	if err != nil {
-		return 0, err
-	}
-	return cast.levelWith(slot), nil
 }
 
 // previewPlan places the area of a preview on the map as the viewer knows it.
