@@ -35,20 +35,3 @@ func RoundsLeft(ends *int32, round int32) int32 {
 	}
 	return max(*ends-round, 0)
 }
-
-// ShapeProto is the API's name of a grid shape.
-func ShapeProto(s grid.Shape) rulesv1.SpellAreaShape {
-	switch s {
-	case grid.ShapeCone:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CONE
-	case grid.ShapeCube:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CUBE
-	case grid.ShapeCylinder:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CYLINDER
-	case grid.ShapeLine:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE
-	case grid.ShapeSphere:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE
-	}
-	return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
-}

@@ -73,27 +73,6 @@ func TestSolveTarget(t *testing.T) {
 	}
 }
 
-func TestSolveLine(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		master  string
-		outcome playv1.PuzzleSolveOutcome
-		point   string
-		want    string
-	}{
-		{"A porta cede.", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED, "", "A porta cede."},
-		{"", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED, "", "Uma porta se abriu."},
-		{"", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED, "", "Algo apareceu no mapa."},
-		{"", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED, "O altar", "O altar apareceu no mapa."},
-		{"", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED, "", "Você ganhou uma pista."},
-		{"", playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_UNSPECIFIED, "", ""},
-	} {
-		if got := SolveLine(tc.master, tc.outcome, tc.point); got != tc.want {
-			t.Errorf("SolveLine(%q, %v, %q) = %q, want %q", tc.master, tc.outcome, tc.point, got, tc.want)
-		}
-	}
-}
-
 func TestParts(t *testing.T) {
 	t.Parallel()
 	part := func(id, text string) *playv1.PuzzlePart { return &playv1.PuzzlePart{CharacterId: id, Text: text} }

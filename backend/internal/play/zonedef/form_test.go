@@ -51,19 +51,3 @@ func TestRoundsLeft(t *testing.T) {
 		}
 	}
 }
-
-func TestShapeProto(t *testing.T) {
-	t.Parallel()
-	for in, want := range map[grid.Shape]rulesv1.SpellAreaShape{
-		grid.ShapeCone:     rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CONE,
-		grid.ShapeCube:     rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CUBE,
-		grid.ShapeCylinder: rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CYLINDER,
-		grid.ShapeLine:     rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE,
-		grid.ShapeSphere:   rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE,
-		grid.Shape(""):     rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED,
-	} {
-		if got := ShapeProto(in); got != want {
-			t.Errorf("ShapeProto(%v) = %v, want %v", in, got, want)
-		}
-	}
-}

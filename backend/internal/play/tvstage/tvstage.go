@@ -190,24 +190,6 @@ func ValidPin(kind playv1.TableScreenKind) bool {
 	return false
 }
 
-// StateOf is the word a player reads of a combatant (RN-20). A player character has a word only when it is
-// down, stable or dead; an up one has none, as in the player's own read.
-func StateOf(state playv1.CombatantState) playv1.TvState {
-	switch state {
-	case playv1.CombatantState_COMBATANT_STATE_UNHURT:
-		return playv1.TvState_TV_STATE_UNHURT
-	case playv1.CombatantState_COMBATANT_STATE_HURT:
-		return playv1.TvState_TV_STATE_HURT
-	case playv1.CombatantState_COMBATANT_STATE_BADLY_HURT:
-		return playv1.TvState_TV_STATE_VERY_HURT
-	case playv1.CombatantState_COMBATANT_STATE_DEFEATED, playv1.CombatantState_COMBATANT_STATE_DEAD:
-		return playv1.TvState_TV_STATE_DEFEATED
-	case playv1.CombatantState_COMBATANT_STATE_DOWN, playv1.CombatantState_COMBATANT_STATE_STABLE:
-		return playv1.TvState_TV_STATE_FALLEN
-	}
-	return playv1.TvState_TV_STATE_UNSPECIFIED
-}
-
 // AwaitsInitiative says whether the table reads of a combatant of a running combat that its initiative is missing: a
 // player's character or a creature of one. An NPC's initiative never reaches the players, and neither does the lack of it.
 func AwaitsInitiative(c *playv1.Combatant) bool {

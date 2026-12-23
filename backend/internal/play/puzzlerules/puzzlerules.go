@@ -160,23 +160,3 @@ func wrongTrap(in Package, name string, judges bool, on, out *playv1.PuzzleOnWro
 	}
 	return 0
 }
-
-// SolveLine is what the players read once the puzzle is solved: the master's own
-// text, or a generic line for what the action did, and nothing when it did nothing.
-func SolveLine(master string, outcome playv1.PuzzleSolveOutcome, pointName string) string {
-	if master != "" {
-		return master
-	}
-	switch outcome {
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED:
-		return "Uma porta se abriu."
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED:
-		if pointName == "" { // the players do not see the point: its name is not theirs to read
-			return "Algo apareceu no mapa."
-		}
-		return pointName + " apareceu no mapa."
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED:
-		return "Você ganhou uma pista." // the clue itself goes to the solver only
-	}
-	return ""
-}

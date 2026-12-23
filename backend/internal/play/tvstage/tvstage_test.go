@@ -179,23 +179,6 @@ func TestPinColumnIsTheEnumNumber(t *testing.T) {
 	}
 }
 
-func TestStateOf(t *testing.T) {
-	for in, want := range map[playv1.CombatantState]playv1.TvState{
-		playv1.CombatantState_COMBATANT_STATE_UNHURT:      playv1.TvState_TV_STATE_UNHURT,
-		playv1.CombatantState_COMBATANT_STATE_HURT:        playv1.TvState_TV_STATE_HURT,
-		playv1.CombatantState_COMBATANT_STATE_BADLY_HURT:  playv1.TvState_TV_STATE_VERY_HURT,
-		playv1.CombatantState_COMBATANT_STATE_DEFEATED:    playv1.TvState_TV_STATE_DEFEATED,
-		playv1.CombatantState_COMBATANT_STATE_DEAD:        playv1.TvState_TV_STATE_DEFEATED,
-		playv1.CombatantState_COMBATANT_STATE_DOWN:        playv1.TvState_TV_STATE_FALLEN,
-		playv1.CombatantState_COMBATANT_STATE_STABLE:      playv1.TvState_TV_STATE_FALLEN,
-		playv1.CombatantState_COMBATANT_STATE_UNSPECIFIED: playv1.TvState_TV_STATE_UNSPECIFIED,
-	} {
-		if got := StateOf(in); got != want {
-			t.Errorf("StateOf(%v) = %v, want %v", in, got, want)
-		}
-	}
-}
-
 func TestAwaitsInitiative(t *testing.T) {
 	for kind, want := range map[playv1.CombatantKind]bool{
 		playv1.CombatantKind_COMBATANT_KIND_PLAYER:      true,
