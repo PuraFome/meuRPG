@@ -37,13 +37,14 @@ export function keptToInit(kept: TableEffect): EffectInit {
 export function keptLines(
   d: EffectDraft,
   nameOf: (list: string, key: string) => string,
+  contentName: (key: string) => string = (key) => key,
 ): readonly (readonly [string, string])[] {
   const k = d.kept;
   if (!k) {
     return [];
   }
   if (k.type === 'hit_rider') {
-    return hitRiderLines(k, nameOf);
+    return hitRiderLines(k, nameOf, contentName);
   }
   const lines: [string, string][] = [
     ['Penalidade no ataque', signed(-k.attackPenalty)],
@@ -67,11 +68,12 @@ export function keptLines(
 function hitRiderLines(
   k: TableEffect,
   nameOf: (list: string, key: string) => string,
+  contentName: (key: string) => string,
 ): readonly (readonly [string, string])[] {
   const move = k.forcedMove === 'pull' ? 'puxar' : 'empurrar';
   const lines: [string, string][] = [
     ['Movimento', `${move} ${rangeMeters(k.forcedMoveFt)} m`],
-    ['Ataque', k.line === '' ? 'todo acerto com arma ou golpe desarmado' : k.line],
+    ['Ataque', k.line === '' ? 'todo acerto com arma ou golpe desarmado' : contentName(k.line)],
     ['Frequência', k.frequency === 'each_hit' ? 'em todo acerto' : 'uma vez por turno'],
   ];
   if (k.saveAbility !== '') {
@@ -103,10 +105,14 @@ export const HIT_RIDER_NOTE =
   'O editor não tem campos para este efeito. Ele é salvo como está; só dá para removê-lo.';
 
 /** What the picker draws for a kept effect: its lines and the note, or `null` for an effect the editor writes. */
-export function keptView(d: EffectDraft, menu: { nameOf(list: string, key: string): string }) {
+export function keptView(
+  d: EffectDraft,
+  menu: { nameOf(list: string, key: string): string },
+  catalog?: { nameOf(key: string): string } | null,
+) {
   if (!d.kept) {
     return null;
   }
   const note = d.kept.type === 'hit_rider' ? HIT_RIDER_NOTE : KEPT_NOTE;
-  return { rows: keptLines(d, (l, k) => menu.nameOf(l, k)), note };
+  return { rows: keptLines(d, (l, k) => menu.nameOf(l, k), catalog?.nameOf), note };
 }

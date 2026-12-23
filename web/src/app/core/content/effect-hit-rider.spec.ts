@@ -49,9 +49,13 @@ describe('a hit_rider in the editor', () => {
   });
 
   it('names the spell or weapon of its line, and shows the key only without a name', () => {
-    const names = (key: string) => (key === 'spell:eldritch-blast' ? 'Rajada Mística' : key);
+    const names = {
+      nameOf: (key: string) => (key === 'spell:eldritch-blast' ? 'Rajada Mística' : key),
+    };
     expect(keptView(draft(), menu, names)?.rows).toContainEqual(['Ataque', 'Rajada Mística']);
-    const other = effectToDraft(create(TableEffectSchema, { ...stored, line: 'weapon:sumida@mesa' }));
+    const other = effectToDraft(
+      create(TableEffectSchema, { ...stored, line: 'weapon:sumida@mesa' }),
+    );
     expect(keptView(other, menu, names)?.rows).toContainEqual(['Ataque', 'weapon:sumida@mesa']);
   });
 

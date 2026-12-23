@@ -71,6 +71,8 @@ function nameIndex(content: Content, entries: readonly TableEntry[]): Map<string
   for (const b of content.backgrounds) names.set(b.key, b.namePt);
   for (const s of content.skills) names.set(s.key, s.namePt);
   for (const s of content.spells) names.set(s.key, s.namePt);
+  for (const w of content.weapons) names.set(w.key, w.namePt);
+  names.set('attack:unarmed-strike', 'golpe desarmado');
   for (const e of entries) names.set(e.key, e.namePt);
   // What a table entry points at that is not an entry: the server names it for every member (a player has no menu).
   for (const n of content.languages) names.set(n.key, n.namePt);

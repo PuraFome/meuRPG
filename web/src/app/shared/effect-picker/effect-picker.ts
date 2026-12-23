@@ -182,7 +182,7 @@ export class EffectPicker {
   });
   /** In the feat editor (its effects and its options) the hints are one line. */
   protected readonly inFeat = computed(() => this.featEditor() || this.featOption());
-  protected readonly kept = computed(() => keptView(this.effect(), this.menu()));
+  protected readonly kept = computed(() => keptView(this.effect(), this.menu(), this.catalog()));
   /** What the picker does for a power attack: it draws a block of its own ahead of the optional fields. */
   protected readonly power = new PowerView({
     effect: this.effect,
