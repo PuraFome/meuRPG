@@ -45,6 +45,9 @@ import {
   tileRects,
   visionLegend,
 } from '../../../../core/maps/vision';
+import type { SpaceHeld } from '../../../../shared/combat-map/combat-map';
+import type { RefusedDrop } from '../move-space';
+import { MapLines } from '../map-lines/map-lines';
 
 /**
  * The map panel of a running combat or of its setup (E6-04, E6-05, E6-11):
@@ -77,6 +80,7 @@ const CROP_MAX_SHARE = 0.6;
     ZoneLayer,
     ZoneLetter,
     ZoneSwatch,
+    MapLines,
   ],
   templateUrl: './combat-map-card.html',
   styleUrl: './combat-map-card.scss',
@@ -140,6 +144,17 @@ export class CombatMapCard {
   }>();
   readonly doorTaps = input(false);
   readonly tokenDrop = output<TokenDrop>();
+  /** A big creature's drop the server turned down, until the next touch on the map. */
+  readonly refused = input<RefusedDrop | null>(null);
+  /** The name of the creature the last drop left squeezed. */
+  readonly squeezed = input('');
+  /** A touch or a key on the map: what was said of the last drop is over. */
+  readonly mapTouched = output<void>();
+  /** What the map says of the big creature held. */
+  protected readonly heldSpace = signal<SpaceHeld | null>(null);
+  protected readonly hasSqueezed = computed(() =>
+    this.encounter().combatants.some((c) => c.placed && c.squeezed),
+  );
   /** The master turned the reach on or off. */
   readonly reachChange = output<boolean>();
   /** The master turned "Movimento forçado" on or off. */

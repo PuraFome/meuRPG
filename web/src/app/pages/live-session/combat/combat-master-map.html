@@ -32,6 +32,9 @@
     [(painting)]="r.sunPainting"
     (sunlightChange)="r.sunFlow.ask($event)"
     (tokenDrop)="r.moves.drop($event)"
+    [refused]="r.moves.space.refused()"
+    [squeezed]="r.moves.space.squeezed()"
+    (mapTouched)="r.moves.space.clear()"
     (openMap)="r.state().mapOpen.set(true)"
   />
 } @else {

@@ -39,6 +39,10 @@ interface Internals {
     overAsk: () => { label: string; missing: string } | null;
     moveAnyway(): Promise<void>;
     dropOverAsk(): void;
+    space: {
+      refused: () => { state: string; who: readonly string[]; at: unknown } | null;
+      clear(): void;
+    };
   };
   error: () => string;
 }
@@ -219,5 +223,44 @@ describe("CombatView: an NPC's drag past the movement it has left (B4)", () => {
     await view.moves.drop({ id: 'p', col: 5, row: 5 });
     expect(view.moves.overAsk()).toBeNull();
     expect(view.error()).not.toBe('');
+  });
+});
+
+describe("CombatView: the master's refused drop of a big creature", () => {
+  const taken = (spaceSquares: number) =>
+    new ConnectError('occupied', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.SQUARE_OCCUPIED,
+          spaceSquares,
+          combatantIds: spaceSquares ? ['b'] : [],
+        }),
+      },
+    ]);
+
+  it('is kept for the line under the map, not said by the notice, until the next touch', async () => {
+    const { view } = setup(async () => {
+      throw taken(2);
+    });
+    await view.moves.drop({ id: 'p', col: 5, row: 5 });
+    expect(view.error()).toBe('');
+    expect(view.moves.space.refused()).toEqual({
+      id: 'p',
+      at: { col: 5, row: 5 },
+      state: 'taken',
+      who: ['Brisa'],
+    });
+    view.moves.space.clear();
+    expect(view.moves.space.refused()).toBeNull();
+  });
+
+  it('of one square, or met on the way, keeps the notice of today', async () => {
+    const { view } = setup(async () => {
+      throw taken(0);
+    });
+    await view.moves.drop({ id: 'p', col: 5, row: 5 });
+    expect(view.moves.space.refused()).toBeNull();
+    expect(view.error()).toBe('Ocupado: escolha outro quadrado.');
   });
 });

@@ -1164,7 +1164,7 @@
   },
   "src/app/pages/live-session/combat/combat-map-card/combat-map-card.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 24
+      "count": 22
     }
   },
   "src/app/pages/live-session/combat/combat-map-card/combat-map-card.ts": {
