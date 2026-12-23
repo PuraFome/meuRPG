@@ -271,6 +271,34 @@ describe('AttackSheet: the list of targets', () => {
     expect(sheet.detail).toContain('Reação');
   });
 
+  it("uses the familiar's own range and the server's word for an attack its warlock gave up", async () => {
+    const { sheet } = await open({
+      data: {
+        attack: dagger,
+        asReaction: true,
+        givenUpAttack: true,
+        targets: [reach('g', { distanceFt: 20 }), reach('b', { distanceFt: 80, tooFar: true })],
+      },
+    });
+    const blocked = (id: string) => sheet.rows().find((r: { id: string }) => r.id === id).blocked;
+    expect(blocked('g')).toBe('');
+    expect(blocked('b')).toContain('6 m');
+    expect(sheet.rangeText).toContain('6');
+    expect(sheet.detail).toContain('Reação');
+    expect(sheet.detail).toContain('6\u00a0m');
+    expect(sheet.spent()).toBe('Um ataque seu e a reação do familiar foram usados.');
+  });
+
+  it('keeps an opportunity attack at 5 ft, a thrown weapon included', async () => {
+    const { sheet } = await open({
+      data: { attack: dagger, asReaction: true, targets: [reach('g', { distanceFt: 20 })] },
+    });
+    expect(sheet.rows()[0].blocked).toContain('1,5');
+    expect(sheet.rangeText).toContain('1,5');
+    expect(sheet.detail).not.toContain('6\u00a0m');
+    expect(sheet.spent()).toBe('Sua reação foi usada.');
+  });
+
   it("reaches the long range for the throw back, keeping the server's word where it has no distance", async () => {
     const { sheet } = await open({
       data: {

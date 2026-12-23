@@ -9,6 +9,7 @@ import {
   CreatureDamagePartSchema,
   CreatureTraitSchema,
 } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { CreatureAttack } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { CreatureSource } from '../../../../gen/meurpg/characters/v1/characters_pb';
 import { CreaturesClient } from '../../../core/creatures/creatures-client';
 import {
@@ -76,12 +77,16 @@ describe('CreaturePage', () => {
   });
 
   describe('a table creature', () => {
-    async function open(monsterKey: string, ownerName: string): Promise<HTMLElement> {
+    async function open(
+      monsterKey: string,
+      ownerName: string,
+      over: object = {},
+    ): Promise<HTMLElement> {
       const api = new FakeCreaturesClient();
       api.blocks.set(monsterKey, raven());
       api.ownBlocks.set('cr-A', raven());
       api.list = vi.fn(async () => [
-        creature('cr-A', 'Lobo do Vale', { monsterKey, source: CreatureSource.TABLE }),
+        creature('cr-A', 'Lobo do Vale', { monsterKey, source: CreatureSource.TABLE, ...over }),
       ]) as never;
       TestBed.configureTestingModule({
         providers: [
@@ -108,6 +113,14 @@ describe('CreaturePage', () => {
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     }
+
+    it("says the familiar of the chain attacks on the warlock's turn, for an attack given up", async () => {
+      const el = await open('monster:imp', 'Mirela', { attack: CreatureAttack.REACTION });
+      expect(el.textContent).toContain(
+        'Lobo do Vale só ataca na vez do bruxo, com a reação, quando o bruxo cede um ataque.',
+      );
+      expect(el.textContent).not.toContain('sai do alcance');
+    });
 
     async function openTable(ownerName: string) {
       const api = new FakeCreaturesClient();
