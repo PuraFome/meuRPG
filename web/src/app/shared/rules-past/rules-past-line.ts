@@ -11,7 +11,7 @@ import type { RulesPast } from '../../core/combat/rules-past';
   template: `
     <mat-icon class="past__gavel" aria-hidden="true">gavel</mat-icon>
     <span class="past__text">
-      <span class="past__rule">{{ past().text }}</span>
+      &ngsp;<span class="past__rule">{{ past().text }}</span>&ngsp;
       @if (past().audience) {
         <span class="past__who">
           <mat-icon aria-hidden="true">{{ past().shared ? 'visibility' : 'visibility_off' }}</mat-icon>{{ past().audience }}
@@ -47,9 +47,9 @@ import type { RulesPast } from '../../core/combat/rules-past';
       overflow-wrap: anywhere;
     }
 
-    // The space is the rule's, so a reader's line that wraps starts where the rule does.
+    // The gap is the rule's, so a reader's line that wraps starts where the rule does.
     .past__rule {
-      margin-right: 8px;
+      margin-right: 4px;
     }
 
     .past__who {
