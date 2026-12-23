@@ -50,6 +50,7 @@ import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spellsTable } from './duplicates-support';
 import { setExhaustionRPC } from './effects-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2490,3 +2491,139 @@ test('o teste contra a morte com dois d20 passa no axe e nas conferências de la
   test.setTimeout(240_000);
   await scanDeathSavePairScreens(browser, 'dark', 390);
 });
+
+/**
+ * Reflexos (Mirror Image, #971): the player's attack on a wizard with duplicates, one turn for each result: a duplicate
+ * destroyed (the duplicates' d20 shows 14), the target itself (2), one more destroyed (15) and the last one. The dice are typed,
+ * so every result is known.
+ */
+async function scanDuplicatesAttack(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await spellsTable(browser, 'Acessibilidade reflexos ataque', { colorScheme, width }, {
+    faces: { Pensantus: 20, 'Capitão Goblin': 14, 'Goblin 1': 8, 'Goblin 2': 4 },
+    at: { Pensantus: [8, 9], 'Capitão Goblin': [9, 9], ...goblinsAway },
+    mirrored: 'Capitão Goblin',
+  });
+  const { p, campaignId } = t;
+  try {
+    await openSessionPage(p, campaignId);
+    const turns = [
+      { die: '14', attack: '19', left: '3', from: '6', says: ['d20 dos reflexos: 14. O ataque foi num reflexo.', 'Acertou um reflexo', 'O reflexo se desfez. Restam 2.', 'Sem dano: o ataque foi num reflexo.'] },
+      { die: '2', attack: '1', left: '2', from: '8', says: ['d20 dos reflexos: 2. O ataque foi no alvo.', 'Errou'] },
+      { die: '15', attack: '19', left: '2', from: '8', says: ['d20 dos reflexos: 15. O ataque foi num reflexo.', 'O reflexo se desfez. Resta 1.'] },
+      { die: '15', attack: '19', left: '1', from: '11', says: ['Era o último reflexo: a magia acabou.'] },
+    ];
+    for (const [i, turn] of turns.entries()) {
+      if (i > 0) {
+        await nextTurnOfPensantus(t);
+      }
+      const sheet = await openDaggerSheet(p);
+      const target = sheet.locator('label.target', { hasText: 'Capitão Goblin' });
+      const count = `${turn.left} ${turn.left === '1' ? 'reflexo' : 'reflexos'}`;
+      await expect(target).toContainText(count);
+      if (i === 0) {
+        await expectScreenPasses(p, `Reflexos, a lista de alvos com a etiqueta ${where}`);
+      }
+      await target.click();
+      const notice = sheet.locator('app-duplicates-notice');
+      await expect(notice).toContainText(`Capitão Goblin tem ${count}. O d20 dos reflexos vem antes do ataque: com ${turn.from} ou mais, o ataque vai num reflexo.`);
+      if (i === 0) {
+        await expectScreenPasses(p, `Reflexos, o passo Rolar com o aviso ${where}`);
+      }
+      // A short phone, once: the notice, both dice and "Confirmar" are on the screen together.
+      const short = i === 0 && width === 390;
+      if (short) {
+        await p.setViewportSize({ width: 390, height: 640 });
+      }
+      await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+      const die = duplicateField(sheet);
+      const d20 = sheet.getByRole('textbox', { name: /Role 1d20/ });
+      await expect(die).toBeFocused();
+      if (short) {
+        for (const part of [notice, die, d20, sheet.getByRole('button', { name: /^Confirmar/ })]) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+        }
+        await expectScreenPasses(p, `Reflexos, os dados digitados (390 × 640, ${colorScheme})`);
+        await p.setViewportSize(sizeOf(width));
+      }
+      await die.fill(turn.die);
+      await d20.fill(turn.attack);
+      if (i === 0) {
+        await expectScreenPasses(p, `Reflexos, os dois dados digitados ${where}`);
+      }
+      await sheet.getByRole('button', { name: /^Confirmar/ }).click();
+      const result = sheet.locator('app-attack-result');
+      for (const sentence of turn.says) {
+        await expect(result).toContainText(sentence);
+      }
+      await expectScreenPasses(p, `Reflexos, o resultado ${i + 1} ${where}`);
+      await sheet.getByRole('button', { name: 'Fechar' }).last().click();
+      await expect(sheet).toHaveCount(0);
+    }
+    const log = await openCombatLog(p);
+    await expect(log).toContainText('Capitão Goblin com Adaga e acertou um reflexo, que se desfez. Resta 1 reflexo.');
+    await expect(log).toContainText('Era o último reflexo: a magia acabou.');
+    await expectScreenPasses(p, `Reflexos, o registro do combate ${where}`);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+}
+
+/** Reflexos on the master's NPC card: the Capitão attacks Pensantus, who has duplicates, with typed dice. */
+async function scanDuplicatesNpcCard(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await spellsTable(browser, 'Acessibilidade reflexos carta', { colorScheme, width }, {
+    faces: { 'Capitão Goblin': 20, Pensantus: 14, 'Goblin 1': 8, 'Goblin 2': 4 },
+    at: { Pensantus: [8, 9], 'Capitão Goblin': [9, 9], ...goblinsAway },
+    mirrored: 'Pensantus',
+  });
+  const { m, campaignId } = t;
+  try {
+    await openSessionPage(m, campaignId);
+    await openTurn(m);
+    const card = m.locator('app-npc-card');
+    await card.getByRole('combobox', { name: 'Alvo' }).click();
+    await m.getByRole('option', { name: /^Pensantus/ }).click();
+    const notice = card.locator('app-duplicates-notice');
+    await expect(notice).toContainText('Pensantus tem 3 reflexos. O d20 dos reflexos vem antes do ataque: com 6 ou mais, o ataque vai num reflexo.');
+    await expectScreenPasses(m, `Reflexos, a carta do NPC com o aviso ${where}`);
+    await card.getByRole('button', { name: 'Digitar o resultado' }).click();
+    const die = duplicateField(card);
+    await expect(die).toBeFocused();
+    await die.fill('14');
+    await card.locator('app-roll-picker input').fill('19');
+    await expectScreenPasses(m, `Reflexos, a carta do NPC com os dados digitados ${where}`);
+    await card.getByRole('button', { name: /^Confirmar/ }).click();
+    const said = card.locator('.res__said');
+    for (const sentence of ['d20 dos reflexos: 14. O ataque foi num reflexo.', 'Acertou um reflexo', 'O reflexo se desfez. Restam 2.']) {
+      await expect(said).toContainText(sentence);
+    }
+    await expect(said).not.toContainText('contra CA');
+    await expectScreenPasses(m, `Reflexos, o resultado na carta do NPC ${where}`);
+    await openOrderRow(m, 'Pensantus');
+    await expect(m.locator('app-order-list .tag--dup')).toContainText('2 reflexos');
+    await expectScreenPasses(m, `Reflexos, a ordem com a etiqueta ${where}`);
+  } finally {
+    await t.done().catch(() => undefined);
+  }
+}
+
+for (const [theme, colorScheme, width] of [
+  ['claro, no celular', 'light', 390],
+  ['escuro, no desktop', 'dark', 1280],
+] as const) {
+  test(`o ataque do jogador num alvo com Reflexos passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-048'] }, async ({ browser }) => {
+    test.setTimeout(420_000);
+    await scanDuplicatesAttack(browser, colorScheme, width);
+  });
+}
+
+for (const [theme, colorScheme, width] of [
+  ['claro, no tablet', 'light', 768],
+  ['escuro, no celular', 'dark', 390],
+] as const) {
+  test(`o ataque do NPC num personagem com Reflexos passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-048'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanDuplicatesNpcCard(browser, colorScheme, width);
+  });
+}
