@@ -1171,11 +1171,11 @@ func (s *Service) GetMoveOptions(
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: asked, readied: readied}, jump)
+	out, halved, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: asked, readied: readied}, jump)
 	if err != nil {
 		return nil, err
 	}
-	sayWays(out, v, who, moverOption{who: asked, readied: readied})
+	sayWays(out, v, who, moverOption{who: asked, readied: readied}, halved)
 	if err := s.markProvokes(ctx, m, d.enc, d.cs, asked, v, sight, out); err != nil {
 		return nil, s.dbError(ctx, "work out the opportunity attacks", err)
 	}
@@ -1206,10 +1206,10 @@ func askedWay(who playdb.Combatant, v combatViewer, mode playv1.MoveMode, jump p
 }
 
 // sayWays fills what the options say of the ways (moving.Body.SayWays): what is left each way is halved by a drag, as the
-// rest of the answer.
-func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Combatant, asked moverOption) {
+// rest of the answer, also when what is dragged is not the caller's to know and the answer does not name it.
+func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Combatant, asked moverOption, halved bool) {
 	body, div := bodyOf(who), 1
-	if out.DraggingHalved {
+	if halved {
 		div = slowedFoot
 	}
 	body.SayWays(out, bodyOf(asked.who).Mode(), v.mustStandUpFirst(who), func(mode playv1.MoveMode) int32 {
@@ -1286,45 +1286,45 @@ func (o moverOption) speeds() grid.Speeds {
 
 // moveOptionsOn works out the squares the combatant on the map can go to, or land on with
 // a long jump.
-func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, error) {
+func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, bool, error) {
 	who := o.who
 	if !placed(who) {
-		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant is not on the map yet")
+		return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant is not on the map yet")
 	}
 	terrain, err := s.terrainOf(ctx, nil, m.CampaignID, d.enc)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain", err)
+		return nil, false, s.dbError(ctx, "read the terrain", err)
 	}
 	// A player's reach is worked out on what they know: the squares they do not see
 	// are floor, so the reach may offer one that is really a wall, and the move is
 	// then cut short (D1). No refusal names a wall or a creature they do not see.
 	known, err := sight.knownTerrain(ctx, nil, v)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain the player knows", err)
+		return nil, false, s.dbError(ctx, "read the terrain the player knows", err)
 	}
 	mover, err := s.moverWith(ctx, nil, m.CampaignID, who)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the sheet", err)
+		return nil, false, s.dbError(ctx, "read the sheet", err)
 	}
 	switch jump {
 	case playv1.JumpKind_JUMP_KIND_UNSPECIFIED:
 	case playv1.JumpKind_JUMP_KIND_LONG:
 		if o.readied != nil && !actsNow(d.enc, who) { // a readied move is a walk: MoveCombatant takes no jump in its window
-			return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
+			return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
 		}
-		out, err := s.jumpOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, who, mover, v)
+		out, halves, err := s.jumpOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, who, mover, v)
 		if err != nil {
-			return nil, s.dbError(ctx, "work out the drag", err)
+			return nil, false, s.dbError(ctx, "work out the drag", err)
 		}
-		return out, nil
+		return out, halves, nil
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
+		return nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
 	}
-	out, err := s.moveOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, o, mover, v)
+	out, halves, err := s.moveOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, o, mover, v)
 	if err != nil {
-		return nil, s.dbError(ctx, "work out the drag", err)
+		return nil, false, s.dbError(ctx, "work out the drag", err)
 	}
-	return out, nil
+	return out, halves, nil
 }
 
 // masterTargetCall is what the master's marks on a combatant read from their requests: who

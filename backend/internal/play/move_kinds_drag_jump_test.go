@@ -229,3 +229,22 @@ func TestAJumpThatDragsUsesWaterAsTheLastResort(t *testing.T) {
 	}
 	wantPair(t, c, [2]int32{8, 7}, [2]int32{7, 8}, 200)
 }
+
+// What is left each way is halved as what is left is, with the grappled creature in sight or not.
+func TestTheWaysAreHalvedWhileDraggingAnUnseenCreature(t *testing.T) {
+	t.Parallel()
+	for name, hidden := range map[string]bool{"seen": false, "unseen": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := dragJumpCave(t)
+			c.givenSpeeds(t, "Toren", 30, 50)
+			if hidden {
+				c.hide(t, "Goblin 1")
+			}
+			o := mustModeOptions(t, c, playv1.MoveMode_MOVE_MODE_UNSPECIFIED)
+			if o.GetWalkLeftDft() != 150 || o.GetFlyLeftDft() != 250 || o.GetMovementLeftDft() != 250 {
+				t.Errorf("walk left %d, fly left %d, left %d; want 150, 250 and 250", o.GetWalkLeftDft(), o.GetFlyLeftDft(), o.GetMovementLeftDft())
+			}
+		})
+	}
+}

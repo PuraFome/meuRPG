@@ -109,11 +109,12 @@ func (s *Service) jumpDragSquare(ctx context.Context, a *moveAttempt) (grid.Squa
 
 // jumpOptionsWithDrag is moving.JumpOptions for a combatant that may drag the creature it holds: the jumps the movement
 // left pays at the drag's cost, each square saying where the dragged creature would end. A jump that would take a rider off
-// its mount is offered nowhere.
-func (s *Service) jumpOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, error) {
+// its mount is offered nowhere. It says whether the drag halves what is left, which holds with a creature the caller does
+// not see too.
+func (s *Service) jumpOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, bool, error) {
 	dragged, dragging, err := s.draggedBy(ctx, s.queries, cs, who)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	halves, div := dragging && combat.DragHalvesSpeed(who.Size, dragged.Size), 1
 	if halves {
@@ -122,23 +123,23 @@ func (s *Service) jumpOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs
 	from := squareOfCombatant(who)
 	out := moving.JumpOptions(plan, bodyOf(who), from, mover, occupantsFor(cs, who, v), div)
 	if !dragging || !v.sees(dragged) {
-		return out, nil // the halving holds, but what it drags is not theirs to know
+		return out, halves, nil // the halving holds, but what it drags is not theirs to know
 	}
 	out.DraggingCombatantId, out.DraggingHalved = dragged.ID, halves
 	if mount := ridingOn(cs, dragged); mount != nil && v.sees(*mount) {
 		out.Reachable = nil
-		return out, nil
+		return out, halves, nil
 	}
 	free := func(sq grid.Square) bool { return dragRoom(cs, who, dragged, sq, &v) }
 	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) { return moving.JumpDragSquare(plan, from, to, mover, free) })
-	return out, nil
+	return out, halves, nil
 }
 
 // moveOptionsWithDrag is moving.Options for a combatant that may drag the creature it holds: the
 // movement left is the path that fits at half speed, and each square says where the dragged
 // creature would end (a square with no room for it is refused). A combatant that drags nobody
 // gets moving.Options as it is.
-func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, o moverOption, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, error) {
+func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, o moverOption, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, bool, error) {
 	who, sp := o.who, o.speeds()
 	occ := occupantsFor(cs, who, v)
 	dragged, dragging, err := s.draggedBy(ctx, s.queries, cs, who)
@@ -151,12 +152,12 @@ func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs
 	from := squareOfCombatant(who)
 	out := moving.Options(plan, from, mover, sp, occ, div)
 	if err != nil || !dragging || !v.sees(dragged) {
-		return out, err // the halving holds, but what it drags is not theirs to know
+		return out, halves, err // the halving holds, but what it drags is not theirs to know
 	}
 	out.DraggingCombatantId, out.DraggingHalved = dragged.ID, halves
 	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) {
 		sq := moving.DragSquare(plan, from, to, mover)
 		return sq, dragRoom(cs, who, dragged, sq, &v)
 	})
-	return out, nil
+	return out, halves, nil
 }
