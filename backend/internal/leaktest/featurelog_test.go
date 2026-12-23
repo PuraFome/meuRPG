@@ -151,6 +151,7 @@ func TestAMastersOverriddenFeatureUseIsReadByTheMasterAndTheUserAlone(t *testing
 	use(w.caio)
 	use(w.master, playv1.MasterRule_MASTER_RULE_BONUS_ACTION_USED) // the bonus action is spent: the master's override
 	w.secrets.add(&canary{needle: "rulesPassed", kind: "feature-use-rules-passed", readers: names([]*person{w.caio})})
+	w.breaker = w.caio // Toren broke the rule: his player reads it
 
 	for _, p := range []*person{w.master, w.caio} {
 		body := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}).body
