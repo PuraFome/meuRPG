@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -634,7 +636,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
 		Side:               sideProto(c.Side),
 		Size:               sizeProto(c.Size),
-		CoverMark:          coverDegreeProto(markKeyOf(c)),
+		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the

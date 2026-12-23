@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -412,6 +414,6 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 
 // withCover puts the cover a target has against the attacker on its list entry.
 func withCover(t *playv1.TargetInReach, cv coverView) *playv1.TargetInReach {
-	t.Cover, t.CoverSource = coverDegreeProto(cv.key()), cv.source
+	t.Cover, t.CoverSource = apiwords.CoverDegree(cv.key()), cv.source
 	return t
 }

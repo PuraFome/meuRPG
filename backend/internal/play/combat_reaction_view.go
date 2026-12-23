@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -24,28 +26,6 @@ import (
 // every window with its numbers; a player only the windows they answer, with what their
 // own character sees; everyone else only the line "Esperando ...", written for them.
 
-var reactionKindProto = map[reaction.Kind]playv1.ReactionKind{
-	reaction.Shield:              playv1.ReactionKind_REACTION_KIND_SHIELD,
-	reaction.UncannyDodgeKind:    playv1.ReactionKind_REACTION_KIND_UNCANNY_DODGE,
-	reaction.HellishRebukeKind:   playv1.ReactionKind_REACTION_KIND_HELLISH_REBUKE,
-	reaction.CounterspellKind:    playv1.ReactionKind_REACTION_KIND_COUNTERSPELL,
-	reaction.CuttingWords:        playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS,
-	reaction.DeflectKind:         playv1.ReactionKind_REACTION_KIND_DEFLECT_MISSILES,
-	reaction.ManeuverReduceKind:  playv1.ReactionKind_REACTION_KIND_MANEUVER_REDUCE,
-	reaction.ProtectionKind:      playv1.ReactionKind_REACTION_KIND_PROTECTION,
-	reaction.FeatherFall:         playv1.ReactionKind_REACTION_KIND_FEATHER_FALL,
-	reaction.SlowFall:            playv1.ReactionKind_REACTION_KIND_SLOW_FALL,
-	reaction.Concentration:       playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE,
-	reaction.MasterCheck:         playv1.ReactionKind_REACTION_KIND_MASTER_CHECK,
-	reaction.Contest:             playv1.ReactionKind_REACTION_KIND_CONTEST,
-	reaction.EffectSave:          playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE,
-	reaction.LegendaryResistance: playv1.ReactionKind_REACTION_KIND_LEGENDARY_RESISTANCE,
-	reaction.ParryKind:           playv1.ReactionKind_REACTION_KIND_PARRY,
-	reaction.Dismount:            playv1.ReactionKind_REACTION_KIND_DISMOUNT,
-	reaction.Readied:             playv1.ReactionKind_REACTION_KIND_READIED,
-	reaction.Feature:             playv1.ReactionKind_REACTION_KIND_FEATURE,
-}
-
 // reactionKindOf is the kind of a reaction a combatant spent, as it is recorded: a window's key or "opportunity";
 // anything else (a feature's key) is unspecified.
 func reactionKindOf(recorded *string) playv1.ReactionKind {
@@ -55,7 +35,7 @@ func reactionKindOf(recorded *string) playv1.ReactionKind {
 	if *recorded == reactionOpportunity {
 		return playv1.ReactionKind_REACTION_KIND_OPPORTUNITY
 	}
-	return reactionKindProto[reaction.Kind(*recorded)]
+	return apiwords.ReactionKinds[reaction.Kind(*recorded)]
 }
 
 // windowView is what the builders of a caller's windows share.
@@ -340,7 +320,7 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	kind := reaction.Kind(w.Kind)
 	mark := windowTriggerOf(w) // the master's and the reactor's player's alone: only they are given this window
 	out := &playv1.ReactionWindow{
-		Id: w.ID, Kind: reactionKindProto[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
+		Id: w.ID, Kind: apiwords.ReactionKinds[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
 		ForYou: true, HoldsNothing: !holds(w), SecondStep: w.Step == stepSecond, Rolling: mark.Rolling, WaitBeganAt: timestampOrNil(mark.WaitBegan), WaitedMs: waitedMs(mark.WaitBegan, wv.s.now()),
 	}
 	if reactor != nil {

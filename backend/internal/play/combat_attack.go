@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -1034,7 +1036,7 @@ func (s *Service) attackRollOf(ctx context.Context, m authz.Membership, ev actio
 	roll.Sources, roll.ModeReason = out.shown, out.reason
 	roll.D20.ExtraDice = extraDiceProto(ev.Extra, v.master, s.namesFor(ctx, m.CampaignID))
 	coverKey, coverSource := ev.coverFor(v)
-	roll.Cover, roll.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	roll.Cover, roll.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	if v.master {
 		roll.TargetArmorClass = new(ev.TargetAC) // "Acertou contra CA 18": never a player's
 	}

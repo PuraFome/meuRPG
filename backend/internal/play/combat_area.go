@@ -301,7 +301,7 @@ func previewTarget(t areaTarget, caster playdb.Combatant, origin grid.Square, co
 	}
 	if counts {
 		shown := t.cp.shown
-		out.Cover, out.CoverSource = coverDegreeProto(shown.key()), shown.source
+		out.Cover, out.CoverSource = apiwords.CoverDegree(shown.key()), shown.source
 		if shown.degree == grid.CoverNone {
 			out.CoverSource = playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 		}
