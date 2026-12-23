@@ -208,15 +208,21 @@ func TestTheUndoOfASecondGuidingBoltGivesTheFirstBackUnspent(t *testing.T) {
 	a, e := boltFight(t)
 	a.mustEndTurnDiscarding(t, e)
 	a.passTo(t, e, "Brisa")
-	a.h.roller.queue(19, 15)
-	a.mustCast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, bolted), func(r *playv1.CastSpellRequest) {
-		r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
-	})
+	again := func() *playv1.SpellTargetResult {
+		a.h.roller.queue(19, 15)
+		return a.mustCast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, bolted), func(r *playv1.CastSpellRequest) {
+			r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
+		}).GetCast().GetTargets()[0]
+	}
+	again()
 	a.wantBolt(t, e, "after the second hit", 1)
 	a.undoLast(t, e)
 	a.wantBolt(t, e, "after the undo", 1)
-	a.passTo(t, e, "Toren")
-	wantRoll(t, "the attack after the undo", a.swing(t, e, bolted, 2, 3), advantaged, 2, true)
+	// Brisa's turn goes on: the first one lasts to its end, so her next cast has its advantage.
+	hit := again()
+	if texts := sourceTextsOf(hit.GetAttackSources()); len(hit.GetAttackRoll().GetFaces()) != 2 || !strings.Contains(texts, boltName) {
+		t.Errorf("the cast after the undo: d20 %v, sources %q; want 2 dice, the spell named", hit.GetAttackRoll().GetFaces(), texts)
+	}
 }
 
 // Scorching Ray: the first ray takes the advantage, and each ray names the sources it rolled with (an enemy next to the

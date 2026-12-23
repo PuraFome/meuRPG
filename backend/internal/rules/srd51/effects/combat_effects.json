@@ -204,6 +204,7 @@
     "spell:chill-touch": {
       "applies": "hit",
       "visibility": "public",
+      "player_label_pt": "Não recupera PV",
       "duration": {"kind": "until_start_of_turn_of", "anchor": "caster"},
       "modifiers": [{"kind": "no_healing"}],
       "tags_pt": ["Não recupera PV até o início do próximo turno de quem conjurou"]
@@ -211,6 +212,7 @@
     "spell:guiding-bolt": {
       "applies": "hit",
       "visibility": "public",
+      "player_label_pt": "Envolto em luz",
       "duration": {"kind": "until_end_of_turn_of", "anchor": "caster"},
       "modifiers": [{"kind": "attacked_advantage", "once": true}],
       "tags_pt": ["O próximo ataque contra você tem vantagem"]
@@ -218,6 +220,7 @@
     "spell:ray-of-frost": {
       "applies": "hit",
       "visibility": "public",
+      "player_label_pt": "Deslocamento −3 m",
       "duration": {"kind": "until_start_of_turn_of", "anchor": "caster"},
       "modifiers": [{"kind": "speed_add", "value": -10}],
       "tags_pt": ["Deslocamento −3 m"]
@@ -225,6 +228,7 @@
     "spell:shocking-grasp": {
       "applies": "hit",
       "visibility": "public",
+      "player_label_pt": "Sem reações",
       "duration": {"kind": "until_start_of_turn_of"},
       "modifiers": [{"kind": "no_reaction"}],
       "tags_pt": ["Sem reações"]
