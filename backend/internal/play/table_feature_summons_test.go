@@ -56,6 +56,18 @@ type featureSummoners struct {
 
 func newFeatureSummoners(t *testing.T, castingTime ...*rulesv1.TableSpellCastingTime) *featureSummoners {
 	t.Helper()
+	return newFeatureSummonersOf(t, featureSummonClass(append(castingTime, nil)[0]), func(classKey string) *charactersv1.FullSheet {
+		return &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
+			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: classKey, Level: 5}},
+		}
+	})
+}
+
+// newFeatureSummonersOf is newFeatureSummoners with the summoning class and the guardian's sheet given: guardian is
+// called with the key the class got.
+func newFeatureSummonersOf(t *testing.T, class *rulesv1.TableClass, guardian func(classKey string) *charactersv1.FullSheet) *featureSummoners {
+	t.Helper()
 	f := &featureSummoners{}
 	f.armed = newArmedWith(t, func(a *armed) {
 		create := func(body *rulesv1.CreateTableEntryRequest) string {
@@ -70,13 +82,10 @@ func newFeatureSummoners(t *testing.T, castingTime ...*rulesv1.TableSpellCasting
 		create(&rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
 			NamePt: "Lobo de Prata", BaseKey: "monster:wolf", HitPointsFormula: "8 + 4 * slot()",
 		}}})
-		f.class = create(&rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableClass{TableClass: featureSummonClass(append(castingTime, nil)[0])}})
+		f.class = create(&rulesv1.CreateTableEntryRequest{Body: &rulesv1.CreateTableEntryRequest_TableClass{TableClass: class}})
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
-		f.gaia = a.ana.heroSheet(t, a.campaignID, "Pensantus", &charactersv1.FullSheet{
-			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
-			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: f.class, Level: 5}},
-		})
+		f.gaia = a.ana.heroSheet(t, a.campaignID, "Pensantus", guardian(f.class))
 		a.pens = f.gaia
 		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, nil, nil, nil, nil)
@@ -322,12 +331,9 @@ func TestMR578_ATableFeatureSummonsThroughCastSpellOutsideCombat(t *testing.T) {
 	}
 }
 
-// A feature's summon is no spell for a Counterspell to answer: the Mage next
-// to the guardian has Counterspell and the slot, and the cast still happens at once.
-func TestMR578_ATableFeatureSummonOpensNoCounterspellWindow(t *testing.T) {
-	t.Parallel()
-	f := newFeatureSummoners(t)
-	opts := f.featureOptions(t)
+// mageFight is the guardian's turn with a Mage beside her, shown, who has Counterspell and the slot.
+func (f *featureSummoners) mageFight(t *testing.T) *playv1.Encounter {
+	t.Helper()
 	e := f.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: f.goblin.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12}, setup: true,
@@ -350,7 +356,16 @@ func TestMR578_ATableFeatureSummonOpensNoCounterspellWindow(t *testing.T) {
 		}
 	}
 	f.begin(t, e)
-	e = f.turnOf(t, "Pensantus")
+	return f.turnOf(t, "Pensantus")
+}
+
+// A feature's summon is no spell for a Counterspell to answer: the Mage next
+// to the guardian has Counterspell and the slot, and the cast still happens at once.
+func TestMR578_ATableFeatureSummonOpensNoCounterspellWindow(t *testing.T) {
+	t.Parallel()
+	f := newFeatureSummoners(t)
+	opts := f.featureOptions(t)
+	e := f.mageFight(t)
 
 	f.h.roller.queue(4, 16)
 	res, err := f.cast(t, f.ana, e, "Pensantus", opts.GetSpellKey(), nil, nil, func(r *playv1.CastSpellRequest) {
