@@ -302,3 +302,39 @@ func TestSpaceSightSensesAskTheFogForTheSquaresThatLookOut(t *testing.T) {
 		t.Errorf("the space was asked %d times", sight.asked)
 	}
 }
+
+// lookingSight sees every square and looks out as the terrain says.
+type lookingSight struct {
+	sightFake
+	terrain grid.Terrain
+}
+
+func (l *lookingSight) Looking(s grid.Space) []grid.Square { return l.terrain.SeeingSquares(s) }
+
+// A sense reaches as far as from a square that looks out, not from one a wall parts from the rest of the space; tremorsense
+// feels through the wall.
+func TestSpaceSightASenseIsMeasuredFromTheSquaresThatLookOut(t *testing.T) {
+	t.Parallel()
+	g := grid.Grid{Columns: 10, Rows: 12}
+	walls := grid.NewLayer(g)
+	for row := 8; row <= 10; row++ {
+		walls.Set(2, row, true)
+	}
+	dragon := spaceFighter("dragon", "huge", 1, 8)
+	dragon.Conditions = []string{"condition:blinded"}
+	foe := spaceFighter("foe", "medium", 6, 3)
+	e := eyes{fog: &fogSight{sight: &lookingSight{sightFake: sightFake{canSee: true}, terrain: grid.Terrain{Grid: g, Walls: walls}}}}
+	for _, tc := range []struct {
+		name   string
+		senses link.Senses
+		want   bool
+	}{
+		{"blindsight 30 ft", link.Senses{BlindsightFt: 30}, false},
+		{"blindsight 40 ft", link.Senses{BlindsightFt: 40}, true},
+		{"tremorsense 30 ft", link.Senses{TremorsenseFt: 30}, true},
+	} {
+		if got := e.perceives(dragon, foe, tc.senses); got != tc.want {
+			t.Errorf("%s: perceives = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

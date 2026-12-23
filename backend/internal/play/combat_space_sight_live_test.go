@@ -24,15 +24,7 @@ func TestRN10_SpaceAnOgresMoveAndLineReachWhoSeesAFarSquare(t *testing.T) {
 	players := map[string]*user{"caio": f.caio, "ana": f.ana, "bia": f.bia}
 	s := f.watchAll(t)
 	f.mustMove(t, f.master, "Ogro", col, 7) // outside its turn: a placement, live but no line of the log
-	sees := map[string]bool{}
-	for name, u := range players {
-		for _, sq := range [][2]int{{0, 7}, {1, 7}, {0, 8}, {1, 8}} {
-			sees[name] = sees[name] || f.seesSquare(t, u, int(col)+sq[0], sq[1])
-		}
-	}
-	if !sees["caio"] || (sees["ana"] && sees["bia"]) {
-		t.Fatalf("the fixture: sees = %v, want Toren's player and not every player", sees)
-	}
+	sees := f.whoSeesTheOgreAt(t, players, col)
 	const marker = 15
 	f.markEnd(t, marker)
 	ogre := f.id(t, "Ogro")
@@ -42,7 +34,25 @@ func TestRN10_SpaceAnOgresMoveAndLineReachWhoSeesAFarSquare(t *testing.T) {
 			t.Errorf("%s hears the ogre's move: %v, want %v", name, heard, want)
 		}
 	}
+	f.mustMove(t, f.master, "Brisa", 17, 3) // back where she stood: her player sees as at the move
+	sees = f.whoSeesTheOgreAt(t, players, col)
 	f.wantOgreActionLine(t, players, sees)
+}
+
+// whoSeesTheOgreAt is who sees a square of the ogre on (col, 7); the fixture wants Toren's player among them and not
+// every player.
+func (f *fogCave) whoSeesTheOgreAt(t *testing.T, players map[string]*user, col int32) map[string]bool {
+	t.Helper()
+	sees := map[string]bool{}
+	for name, u := range players {
+		for _, sq := range [][2]int{{0, 7}, {1, 7}, {0, 8}, {1, 8}} {
+			sees[name] = sees[name] || f.seesSquare(t, u, int(col)+sq[0], sq[1])
+		}
+	}
+	if !sees["caio"] || (sees["ana"] && sees["bia"]) {
+		t.Fatalf("the fixture: sees = %v, want Toren's player and not every player", sees)
+	}
+	return sees
 }
 
 // wantOgreActionLine checks the line of an act of the ogre, on its own turn: it goes by the same squares as the move.
@@ -90,8 +100,8 @@ func TestRN10_SpaceCombatPositionsOfARider(t *testing.T) {
 	}
 }
 
-// A character that leaves the combat while its familiar's sight is changing has the change filed as one outside a combat.
-func TestMR036_SpaceFamiliarSightOfACharacterThatLeftIsFiledOutsideTheCombat(t *testing.T) {
+// A combat that ends while a familiar's sight is changing has the change filed as one outside a combat.
+func TestMR036_SpaceFamiliarSightOfACombatThatEndedIsFiledOutsideTheCombat(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)
 	s.nanquim(t)
@@ -102,11 +112,7 @@ func TestMR036_SpaceFamiliarSightOfACharacterThatLeftIsFiledOutsideTheCombat(t *
 	}
 	s.h.svc.afterSightRead = func(string) {
 		s.h.svc.afterSightRead = nil
-		if _, err := s.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-			CampaignId: s.campaignID, EncounterId: e.GetId(), CombatantId: s.id(t, "Pensantus"), IdempotencyKey: newKey(),
-		})); err != nil {
-			t.Errorf("RemoveCombatant() error = %v", err)
-		}
+		s.endCombat(t, e)
 	}
 	t.Cleanup(func() { s.h.svc.afterSightRead = nil })
 	s.mustSight(t, s.ana, s.pens, false)
@@ -116,5 +122,69 @@ func TestMR036_SpaceFamiliarSightOfACharacterThatLeftIsFiledOutsideTheCombat(t *
 	}
 	if combat != nil {
 		t.Errorf("the stop is filed under the combat %s", *combat)
+	}
+}
+
+// The table screen reads as a player with no character: under the fog neither its order nor its lines name an ogre, seen by
+// a far square, seen by nobody or hidden by the master.
+func TestRN10_SpaceTheTableScreenNamesNoOgreOfTheFog(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		far    bool
+		hidden bool
+	}{{"seen by a far square", true, false}, {"seen by no player", false, false}, {"hidden", true, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFogCave(t)
+			f.ogreActsUnderTheFog(t, tc.far, tc.hidden)
+			f.wantNoOgreOnTheTableScreen(t)
+		})
+	}
+}
+
+// ogreActsUnderTheFog puts the ogre where a player sees a far square of it (far) or nobody sees it, hides it when asked,
+// and has it dodge on its turn.
+func (f *fogCave) ogreActsUnderTheFog(t *testing.T, far, hidden bool) {
+	t.Helper()
+	f.spaceFight(t)
+	f.groupVision(t, false)
+	f.aim(t, map[string][2]int32{
+		"Goblin 1": {20, 2}, "Goblin 2": {21, 2}, "Goblin 3": {22, 2},
+		"Brisa": {17, 3}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
+	})
+	col := int32(21)
+	if far {
+		col = f.firstColumnAtTheEdgeOfSight(t)
+	}
+	f.mustMove(t, f.master, "Ogro", col, 7)
+	if hidden {
+		f.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, f.id(t, "Ogro"))
+	}
+	e := f.passTo(t, f.get(t, f.master), "Ogro")
+	if _, err := f.takeActionRaw(t, f.master, e, "Ogro", "standard:dodge", nil); err != nil {
+		t.Fatalf("TakeAction(standard:dodge) error = %v", err)
+	}
+}
+
+// wantNoOgreOnTheTableScreen checks the lines and the order the table screen shows, against the master's log, which names it.
+func (f *fogCave) wantNoOgreOnTheTableScreen(t *testing.T) {
+	t.Helper()
+	if !strings.Contains(f.logOf(t, f.master), "Ogro") {
+		t.Fatal("the fixture: the master's log does not name the ogre")
+	}
+	res, err := f.master.screen.GetTableScreen(t.Context(), connect.NewRequest(&playv1.GetTableScreenRequest{CampaignId: f.campaignID}))
+	if err != nil {
+		t.Fatalf("GetTableScreen() error = %v", err)
+	}
+	tv := res.Msg.GetStage().GetCombat()
+	if tv == nil {
+		t.Fatal("the fixture: the table screen does not show the combat")
+	}
+	if got := strings.Join(tv.GetLog(), "\n"); strings.Contains(got, "Ogro") {
+		t.Errorf("the table screen's lines name the ogre: %q", got)
+	}
+	if slices.ContainsFunc(tv.GetOrder(), func(c *playv1.TvCombatant) bool { return c.GetName() == "Ogro" }) {
+		t.Errorf("the table screen's order lists the ogre")
 	}
 }

@@ -3,7 +3,10 @@
 package sight
 
 import (
+	"slices"
+
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
 
@@ -26,12 +29,31 @@ type Look struct {
 // from a player is the caller's to leave out first: no sense passes that.
 func (l Look) Sees(onMap func(vision.Senses) bool) bool {
 	// Tremorsense feels through walls, light and clouds, but not what is in the air.
-	if !l.Airborne && l.inRange(l.Senses.TremorsenseFt) {
+	if l.feels() {
 		return true
 	}
 	senses, ok := l.sensesLeft()
 	return ok && (onMap == nil || onMap(senses))
 }
+
+// SeesFromAny is Sees for an observer that looks out of several squares (from): tremorsense goes by l's own distance,
+// that of its whole space, and every other sense by the distance from one of those squares to the subject's space (to)
+// and the map's answer from that square.
+func (l Look) SeesFromAny(from []grid.Square, to grid.Space, onMap func(grid.Space, vision.Senses) bool) bool {
+	if l.feels() {
+		return true
+	}
+	l.Senses.TremorsenseFt = 0
+	return slices.ContainsFunc(from, func(sq grid.Square) bool {
+		one := grid.Space{At: sq}
+		dc, dr := grid.Gap(one, to)
+		l.DistanceSqFt = vision.DistSqFt(grid.Square{}, grid.Square{Col: dc, Row: dr})
+		return l.Sees(func(v vision.Senses) bool { return onMap(one, v) })
+	})
+}
+
+// feels says whether tremorsense reaches the subject.
+func (l Look) feels() bool { return !l.Airborne && l.inRange(l.Senses.TremorsenseFt) }
 
 // sensesLeft are the senses that can see this subject; false when none can.
 func (l Look) sensesLeft() (vision.Senses, bool) {

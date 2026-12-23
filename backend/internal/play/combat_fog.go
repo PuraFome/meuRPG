@@ -55,7 +55,7 @@ type FogSource interface {
 	CombatMoved(ctx context.Context, campaignID, mapID string, npc bool, from, to grid.Square)
 }
 
-// SpreadFogSource is a FogSource that hears a move of a creature bigger than one square: every square it left and
+// SpreadFogSource is a FogSource that hears a move of an NPC bigger than one square: every square it left and
 // reached, at once.
 type SpreadFogSource interface {
 	CombatSpaceMoved(ctx context.Context, campaignID, mapID string, npc bool, watch []grid.Square)

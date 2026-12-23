@@ -118,6 +118,19 @@ type SpaceSight interface {
 	CanSeeSpace(from grid.Space, senses vision.Senses, to grid.Space) bool
 }
 
+// LookingSight is a CombatSight that says which squares of a space look out.
+type LookingSight interface {
+	Looking(s grid.Space) []grid.Square
+}
+
+// Looking are the squares a creature with the space sees from, or nil when the sight does not say.
+func Looking(s CombatSight, space grid.Space) []grid.Square {
+	if wide, ok := s.(LookingSight); ok {
+		return wide.Looking(space)
+	}
+	return nil
+}
+
 // CanSeeSpace says whether a viewer with the space from sees any square of the space to: from the squares a SpaceSight
 // says it looks out of, else from all of them.
 func CanSeeSpace(s CombatSight, from grid.Space, senses vision.Senses, to grid.Space) bool {

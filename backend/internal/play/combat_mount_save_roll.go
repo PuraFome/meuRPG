@@ -211,7 +211,7 @@ func (s *Service) writeMountSave(ctx context.Context, c *combatTx, call mountSav
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: rider.Hidden || mount.Hidden, Actor: rider.ID, Target: mount.ID}
 	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), Window: w.ID, ByMaster: master, SaveDC: mountSaveDC, Cause: t.Cause}
-	held, err := s.mountSaveOutcome(ctx, c, call, rider, &ev, run)
+	held, err := s.mountSaveOutcome(ctx, c, call, rider, mount, &ev, run)
 	if err != nil {
 		return nil, err
 	}
@@ -254,12 +254,12 @@ func (s *Service) mountOfWindow(ctx context.Context, c *combatTx, t windowTrigge
 
 // mountSaveOutcome rolls the save, or fails it with no d20 when the rider auto-fails Dexterity saves and no d20 waits for an answer. It answers whether the rider holds,
 // unless the gate kept the d20 for a question (the offers are in run).
-func (s *Service) mountSaveOutcome(ctx context.Context, c *combatTx, call mountSaveCall, rider playdb.Combatant, ev *actionEvent, run *mountSaveRun) (bool, error) {
+func (s *Service) mountSaveOutcome(ctx context.Context, c *combatTx, call mountSaveCall, rider, mount playdb.Combatant, ev *actionEvent, run *mountSaveRun) (bool, error) {
 	states, err := s.readStates(ctx, c.tx, c.enc.ID)
 	if err != nil {
 		return false, err
 	}
-	facts, err := s.mountSaveFacts(ctx, c.tx, c.session.CampaignID, rider, s.sunOnce(ctx, c.q, c.enc, rider), states)
+	facts, err := s.mountSaveFacts(ctx, c.tx, c.session.CampaignID, rider, s.sunOnce(ctx, c.q, c.enc, rider, mount), states)
 	if err != nil {
 		return false, err
 	}

@@ -67,6 +67,7 @@ func (s *Service) windowToAnswer(ctx context.Context, c *combatTx, m authz.Membe
 		if err != nil {
 			return none, reactor, err
 		}
+		c.held = cs
 		if r, ok := combatantByID(cs, *w.ReactorID); ok {
 			reactor = r
 		}

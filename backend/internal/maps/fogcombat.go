@@ -81,7 +81,13 @@ func (c *combatSight) CanSee(from grid.Square, senses vision.Senses, to grid.Squ
 	return c.sg.entry.lit.CanSee(vision.Viewer{At: from, Senses: senses}, to)
 }
 
-var _ link.SpaceSight = (*combatSight)(nil)
+var (
+	_ link.SpaceSight   = (*combatSight)(nil)
+	_ link.LookingSight = (*combatSight)(nil)
+)
+
+// Looking are the squares of the space that look out.
+func (c *combatSight) Looking(s grid.Space) []grid.Square { return c.sg.seeing(s) }
 
 // CanSeeSpace is CanSee from the squares of the space that look out to any square of the other.
 func (c *combatSight) CanSeeSpace(from grid.Space, senses vision.Senses, to grid.Space) bool {

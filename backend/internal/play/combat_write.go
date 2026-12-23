@@ -277,6 +277,8 @@ type combatTx struct {
 	// change answered, for the sentence of the windows it closed; tellIDs are the
 	// combatants whose character vitals a replayed action changed.
 	reactionNotes []reactionNote
+	// held are the combatants windowToAnswer read, for a reading that asks for a rider's mount.
+	held []playdb.Combatant
 	// landed are the riders a dismount or a fall of a window took off their mounts, told to the streams and the fog after the commit.
 	landed []riderLanded
 	replay *replayState
