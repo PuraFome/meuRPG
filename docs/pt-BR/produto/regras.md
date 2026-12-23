@@ -1335,6 +1335,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
 
 - **Uma reação opcional que o jogador não responde passa depois de 30 segundos** (Escudo Arcano, Esquiva Sobrenatural, a conjuração da Repreensão Infernal, Contramágica, Palavras de Interrupção, Defletir Projéteis, Proteção, Queda Suave, Queda Lenta, uma ação preparada que o mestre disparou, uma característica com reação cujo gatilho aconteceu e um ataque de oportunidade oferecido a um jogador). A tela do mestre a conta ("Passa sozinho em N s"), o aviso do jogador diz "Se você não responder, passa sozinho em N s.". Nunca um teste de resistência, uma disputa nem o teste do mestre.
 - **Um jogador que está rolando ganha mais tempo.** Enquanto o jogador rola um dado físico, a janela espera até 2 minutos: "Você está rolando: a mesa espera 2 min", e o mestre lê "Rolando… passa sozinho em N s". O mestre pode passá-la antes.
+  O mestre que responde pela janela de uma ação preparada do jogador também rola ali, no app ou digitando as faces, seja qual for o modo de dados da mesa; enquanto esse passo está aberto na tela do mestre, essa tela não passa a janela sozinha.
   A mesma espera vale para o jogador que escolhe os alvos ou os dardos de uma magia preparada.
   A mesma espera vale para o jogador que leva um movimento ou uma magia preparada ao mapa ("Mover agora", "Soltar no mapa").
   A mesma espera vale para o jogador no segundo passo de uma ação preparada, digitando ou rolando os dados dela.

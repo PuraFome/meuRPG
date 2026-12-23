@@ -133,6 +133,11 @@ A release with no roll (darts, a saving throw, a move) is answered from the firs
 After the answer the same sheet shows the result (`attackRoll` or the cast) and asks the damage of each hit (`RollDamage`).
 A held question (Lucky, the Inspiration die) is asked in the sheet first, and the result comes after it.
 
+The master's "Atacar por" and "Soltar por" of an action that rolls open the same step inside his queue row (`app-master-release-step`), whatever the table's dice mode.
+While it is open, that screen holds back the window's automatic pass and its clock waits (`MasterAnswering`, `AutoPassClock.hold`); nothing is told to the server, so another master screen and the player still answer.
+Closing the step, the answer or the window going away ends the hold.
+A window the player marked with `busy` `DICE` reads "<name> rola o dado" on the master's row and band.
+
 A use closes the window as answered, marks the row `fired` and writes the `readied_fired` line just before the action's own event.
 It records the reaction's kind as `readied` (`recordReaction`).
 The attack spends the reaction in its own economy, as an opportunity attack does.

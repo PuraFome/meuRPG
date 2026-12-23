@@ -1335,6 +1335,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
 
 - **An optional reaction a player does not answer passes after 30 seconds** (Shield, Uncanny Dodge, Hellish Rebuke's cast, Counterspell, Cutting Words, Deflect Missiles, Protection, Feather Fall, Slow Fall, a readied action the master fired, a reaction feature whose trigger happened and an opportunity attack offered to a player). The master's screen counts it ("Passa sozinho em N s"), the player's prompt reads "Se você não responder, passa sozinho em N s.". Never a saving throw, a contest or the master's check.
 - **A player who is rolling gets longer.** While the player rolls a physical die, the window waits up to 2 minutes: "Você está rolando: a mesa espera 2 min", and the master reads "Rolando… passa sozinho em N s". The master can pass it sooner.
+  The master answering a readied action for the player rolls there too, in the app or typing the faces, whatever the table's dice mode; while that step is open on the master's screen, that screen does not pass the window by itself.
   The same wait is for a player choosing the targets or the darts of a held spell.
   The same wait is for a player who takes a held move or a held spell to the map ("Mover agora", "Soltar no mapa").
   The same wait is for a player at the second step of a held action, typing or rolling its dice.
