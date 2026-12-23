@@ -211,7 +211,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	for i := range diceOf {
 		diceOf[i].CharacterID = characterID
 	}
-	hide := hiddenToRoller(states, who)
+	hide := hiddenToRoller(states, who, nil)
 	return checkMode{
 		Mode: combat.Resolve(sources), Sources: sources, Dice: diceOf, Bonuses: checkBonusesOf(states, who.ID, skillKey, check), Helps: helpIDs,
 		hide: hide, Fail: advantage.AutoFail(creature, ability, check, down, s.conditionNames, hide),

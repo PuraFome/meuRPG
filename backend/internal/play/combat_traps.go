@@ -942,7 +942,7 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 	if err != nil {
 		return err
 	}
-	out.facts, out.hide = creature, hiddenToRoller(states, c)
+	out.facts, out.hide = creature, hiddenToRoller(states, c, nil)
 	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
 	out.attackSources = attack.Sources
 	out.attackMode = combat.Resolve(attack.Sources)
