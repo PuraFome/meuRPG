@@ -9,7 +9,7 @@ import {
   PendingDamageStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter, spellZone } from './combat-testing';
-import { owedDamages } from './owed-damage';
+import { owedDamages, sheetDamages } from './owed-damage';
 
 const pen = combatant({ id: 'p', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true });
 const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER });
@@ -52,7 +52,8 @@ const owed = (
   e = enc,
 ) => owedDamages(e, options(mine), creatures);
 
-const spike = (id: string, targetId: string, diceCount: number, castId = 'k') =>
+// A zone's damage comes with no cast_id (`catchWithoutSave`); only a cast's does.
+const spike = (id: string, targetId: string, diceCount: number, castId?: string) =>
   pending({ id, targetId, attackKey: 'spell:spike-growth', castId, diceCount, diceSides: 4 });
 
 describe('owedDamages', () => {
@@ -173,5 +174,81 @@ describe('owedDamages', () => {
     expect(
       owedDamages(encounter({ combatants: [toren] }), options([pending({ id: 'a' })]), new Map()),
     ).toEqual([]);
+  });
+
+  it("puts a real cast's targets in one notice, and keeps two casts of a spell apart", () => {
+    const notices = owed([
+      spike('a', 'h', 6, 'k'),
+      spike('b', 'g', 6, 'k'),
+      spike('c', 't', 6, 'other'),
+    ]);
+    expect(notices.map((n) => n.lines.length)).toEqual([2, 1]);
+  });
+
+  it('keeps one line for each target when the dice come in two damages', () => {
+    const fire = (id: string, targetId: string) =>
+      pending({
+        id,
+        targetId,
+        attackKey: 'spell:spike-growth',
+        castId: 'k',
+        diceCount: 4,
+        diceSides: 6,
+      });
+    expect(owed([fire('a', 'h'), fire('b', 'h'), fire('c', 'g')])[0].lines).toEqual([
+      'Crescer Espinhos em Goblin 2: 4d6 + 4d6',
+      'Crescer Espinhos em Goblin 1: 4d6',
+    ]);
+    expect(owed([spike('a', 'h', 6), spike('b', 'h', 2)]).map((n) => n.lines)).toEqual([
+      ['Crescer Espinhos em Goblin 2: 6d4 + 2d4'],
+    ]);
+  });
+
+  it('never puts a healing and a damage in one notice', () => {
+    const heal = pending({
+      id: 'b',
+      targetId: 't',
+      attackKey: 'spell:spike-growth',
+      healing: true,
+      bonus: 3,
+    });
+    const notices = owed([spike('a', 'h', 6), heal]);
+    expect(notices.map((n) => [n.damage.healing, n.lines])).toEqual([
+      [false, ['Crescer Espinhos em Goblin 2: 6d4']],
+      [true, ['Crescer Espinhos em Toren: 1d8 + 3']],
+    ]);
+  });
+
+  it("shows a creature's damage to a player whose character is not in the fight", () => {
+    const e = encounter({ combatants: [wolf, second] });
+    const bite = pending({ id: 'c', attackerId: 'w', actionNamePt: 'Mordida' });
+    expect(owedDamages(e, null, new Map([['w', options([bite])]])).map((n) => n.lines)).toEqual([
+      ['Lobo 1: Mordida em Goblin 2'],
+    ]);
+  });
+
+  it('leaves out the damages already said elsewhere', () => {
+    const bites = ['c', 'd'].map((id) => pending({ id, attackerId: 'w', actionNamePt: 'Mordida' }));
+    const map = new Map([['w', options(bites)]]);
+    expect(owedDamages(enc, null, map, new Set(['c'])).map((n) => n.damage.id)).toEqual(['d']);
+  });
+});
+
+describe('sheetDamages', () => {
+  const ids = (mine: PendingDamage[], only: PendingDamage) =>
+    sheetDamages(options(mine), 'p', only.attackKey, only).map((p) => p.id);
+
+  it("takes every one of a zone's damages, and only its cast's when there is a cast", () => {
+    const zone = [spike('a', 'h', 6), spike('b', 'g', 2)];
+    const cast = spike('c', 't', 3, 'k');
+    expect(ids([...zone, cast], zone[0])).toEqual(['a', 'b']);
+    expect(ids([...zone, cast], cast)).toEqual(['c']);
+  });
+
+  it('keeps a healing and a damage apart', () => {
+    const heal = pending({ id: 'b', attackKey: 'spell:spike-growth', healing: true });
+    const harm = spike('a', 'h', 6);
+    expect(ids([harm, heal], harm)).toEqual(['a']);
+    expect(ids([harm, heal], heal)).toEqual(['b']);
   });
 });

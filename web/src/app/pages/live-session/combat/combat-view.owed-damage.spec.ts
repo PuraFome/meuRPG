@@ -53,8 +53,9 @@ function damage(id: string, over: Partial<PendingDamage> = {}): PendingDamage {
   return Object.assign(base, over);
 }
 
+// A zone's damage comes with no cast_id; only a cast's does.
 const spike = (id: string, targetId: string, diceCount: number) =>
-  damage(id, { targetId, attackKey: 'spell:spike-growth', castId: 'k', diceCount, diceSides: 4 });
+  damage(id, { targetId, attackKey: 'spell:spike-growth', diceCount, diceSides: 4 });
 
 const bite = damage('c', { attackerId: 'w', attackKey: 'attack:bite', actionNamePt: 'Mordida' });
 
@@ -160,8 +161,8 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
     const second = damage('b', { targetId: 'g' });
     const { el, opened } = await mount({ mine: [damage('a'), second], creature: [bite] });
     expect(notices(el).map((n) => button(n).getAttribute('aria-label'))).toEqual([
-      'Rolar o dano: Arco longo',
-      'Rolar o dano: Arco longo',
+      'Rolar o dano: Arco longo em Goblin 2',
+      'Rolar o dano: Arco longo em Goblin 1',
       'Rolar o dano: Lobo 1',
     ]);
     button(notices(el)[1]).click();
@@ -175,7 +176,90 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
     const other = damage('z', { attackKey: 'spell:spike-growth', castId: 'other', targetId: 't' });
     const { el, opened } = await mount({ mine: [spike('a', 'h', 6), other] });
     button(notices(el)[1]).click();
-    expect((opened[0].config.data['resume'] as PendingDamage[]).map((p) => p.id)).toEqual(['z']);
+    button(notices(el)[0]).click();
+    expect(
+      opened.map((o) => (o.config.data['resume'] as PendingDamage[]).map((p) => p.id)),
+    ).toEqual([['z'], ['a']]);
+  });
+
+  it('drops the line of a target already rolled and keeps the notice', async () => {
+    const rolled = { ...spike('a', 'h', 6), status: PendingDamageStatus.APPLIED };
+    const { el } = await mount({ mine: [rolled, spike('b', 'g', 2)] });
+    expect(notices(el).map(texts)).toEqual([
+      ['Falta rolar o dano', 'Crescer Espinhos em Goblin 1: 2d4'],
+    ]);
+  });
+
+  const cure = (over: Partial<PendingDamage> = {}) =>
+    damage('h', {
+      targetId: 't',
+      attackKey: 'spell:cure-wounds',
+      actionNamePt: 'Curar Ferimentos',
+      healing: true,
+      bonus: 3,
+      castId: 'cure',
+      ...over,
+    });
+
+  it('says a healing that waits for its roll', async () => {
+    const { el, opened } = await mount({ mine: [cure()] });
+    expect(texts(notices(el)[0])).toEqual([
+      'Falta rolar a cura',
+      'Curar Ferimentos em Toren: 1d8 + 3',
+    ]);
+    expect(plain(button(notices(el)[0]).textContent)).toBe('Rolar a cura');
+    button(notices(el)[0]).click();
+    expect((opened[0].config.data['resume'] as PendingDamage[]).map((p) => p.id)).toEqual(['h']);
+  });
+
+  it('waits for the master on a rolled healing', async () => {
+    const { el } = await mount({
+      mine: [cure({ status: PendingDamageStatus.ROLLED, amount: 8 })],
+    });
+    const wait = region(el)!.querySelector('app-master-wait')!;
+    expect(plain(wait.textContent)).toContain('Esperando o mestre aplicar 8 de cura');
+    expect(plain(wait.textContent)).toContain('Curar Ferimentos em Toren');
+  });
+
+  it('names a healing button for what and whom, beside a damage', async () => {
+    const { el } = await mount({ mine: [damage('a'), cure()] });
+    expect(notices(el).map((n) => button(n).getAttribute('aria-label'))).toEqual([
+      'Rolar o dano: Arco longo em Goblin 2',
+      'Rolar a cura: Curar Ferimentos em Toren',
+    ]);
+  });
+
+  it('gives two hits on the same target two names', async () => {
+    const { el } = await mount({ mine: [damage('a'), damage('b')] });
+    expect(notices(el).map((n) => button(n).getAttribute('aria-label'))).toEqual([
+      'Rolar o dano: Arco longo em Goblin 2',
+      'Rolar o dano: Arco longo em Goblin 2 (2)',
+    ]);
+  });
+
+  it("tells a creature's two hits apart", async () => {
+    const { el } = await mount({
+      creature: [bite, damage('d', { ...bite, id: 'd', targetId: 'g' })],
+    });
+    expect(notices(el).map((n) => button(n).getAttribute('aria-label'))).toEqual([
+      'Rolar o dano: Lobo 1, Mordida em Goblin 2',
+      'Rolar o dano: Lobo 1, Mordida em Goblin 1',
+    ]);
+  });
+
+  it('keeps the notice of a character down on their own turn', async () => {
+    const down = { ...pen, hitPointsCurrent: 0 };
+    const { el } = await mount({
+      mine: [damage('a')],
+      players: [down, goblin, second],
+      current: 'p',
+    });
+    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Arco longo em Goblin 2']]);
+  });
+
+  it("shows a creature's notice to a player whose character is not in the fight", async () => {
+    const { el } = await mount({ creature: [bite], players: [goblin, second, wolf] });
+    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
   });
 
   it('asks for the sum again', async () => {
@@ -236,5 +320,55 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
     const { el } = await mount({ mine: [damage('a', { attackerId: 't' })] });
     expect(notices(el)).toEqual([]);
     expect(plain(region(el)?.textContent)).toBe('');
+  });
+});
+
+describe('CombatView, a damage that waits with a creature’s tab open', () => {
+  const combatants = [pen, toren, goblin, second, wolf];
+  const tabRegion = (el: HTMLElement) =>
+    el.querySelector<HTMLElement>('app-combat-player-turn [data-testid="owed-damages"]');
+
+  async function mountOnWolf(setup: Setup) {
+    const view = await mount({ ...setup, current: 'w', players: combatants });
+    expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
+    return view;
+  }
+
+  async function passTurn(view: Awaited<ReturnType<typeof mount>>) {
+    view.state.apply(encounter({ combatants, currentCombatantId: 'g' }));
+    await settle(view.fixture);
+    expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
+  }
+
+  it('keeps an empty status region when nothing waits', async () => {
+    const { el } = await mountOnWolf({});
+    expect(tabRegion(el)?.getAttribute('role')).toBe('status');
+    expect(plain(tabRegion(el)?.textContent)).toBe('');
+  });
+
+  it('says the character’s damage on the creature’s turn and after it', async () => {
+    const view = await mountOnWolf({ mine: [damage('a')] });
+    expect(notices(view.el).map(texts)).toEqual([['Falta rolar o dano', 'Arco longo em Goblin 2']]);
+    await passTurn(view);
+    expect(notices(view.el).map(texts)).toEqual([['Falta rolar o dano', 'Arco longo em Goblin 2']]);
+    button(notices(view.el)[0]).click();
+    expect((view.opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe(
+      'a',
+    );
+  });
+
+  it('does not say again what the creature’s own banner says', async () => {
+    const more = damage('d', { ...bite, id: 'd', targetId: 'g' });
+    const view = await mountOnWolf({ mine: [damage('a')], creature: [bite, more] });
+    await passTurn(view);
+    expect(notices(view.el).map(texts)).toEqual([
+      ['Falta rolar o dano', 'Arco longo em Goblin 2'],
+      ['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 1'],
+    ]);
+    const names = [...view.el.querySelectorAll('button')]
+      .map((b) => b.getAttribute('aria-label') ?? '')
+      .filter((n) => n.startsWith('Rolar o dano'));
+    expect(names).toContain('Rolar o dano: Lobo 1, Mordida em Goblin 1');
+    expect(new Set(names).size).toBe(3);
   });
 });
