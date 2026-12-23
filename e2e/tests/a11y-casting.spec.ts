@@ -7,7 +7,7 @@ import {
   adjustVitalsRPC,
   attackCombatSquares,
   beginAttackCombatRPC,
-  combatRPC,
+  combatRPC, confirmActionUsed,
   getEncounterRPC,
   endTurnOf,
   passTurnsTo,
@@ -111,6 +111,10 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     // Escudo Arcano: the prompt, its answer, and the master's card meanwhile (the slots are given back: the cast took the last one).
     await adjustVitalsRPC(m, campaignId, table.characterId, { spellSlotsUsed: [{ level: 1, used: 2 }, { level: 2, used: 0 }] });
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    // The Capitão steps beside Pensantus, within the reach of its scimitar, for the attacks of its card.
+    await waitTurnLeaves(m, campaignId, 'Pensantus');
+    const near = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: begun.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 8, row: 8 });
+    await waitForEncounterRevision(m, near);
     await openTurn(m);
     const card = m.getByRole('region', { name: /Ações do Capitão Goblin|Vez do Capitão Goblin/ });
     await card.getByRole('button', { name: 'Digitar o resultado' }).click();
@@ -136,6 +140,7 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await card.getByRole('button', { name: 'Digitar o resultado' }).click();
     await card.getByLabel(/Role 1d20 para Cimitarra/).fill('20');
     await card.getByRole('button', { name: 'Confirmar 20' }).click();
+    await confirmActionUsed(m);
     await card.getByRole('button', { name: 'Rolar dano' }).click();
     await card.getByRole('button', { name: 'Não aplicar' }).click();
     await card.getByRole('button', { name: 'Descartar' }).click();
@@ -775,7 +780,7 @@ async function scanMoreZoneScreens(browser: Browser, colorScheme: 'light' | 'dar
       { label: 'Mago', at: [3, 12], face: 19 },
       { label: 'Bardo', at: [1, 6], face: 18 },
       { label: 'Ervas', at: [8, 5], face: 17 },
-      { label: 'Graxa', at: [18, 12], face: 16 },
+      { label: 'Graxa', at: [16, 12], face: 16 }, // within Grease's 18 m of Pensantus
       { label: 'Raiz', at: [10, 1], face: 15 },
     ],
     { width, colorScheme, fog: true },
@@ -1375,6 +1380,8 @@ async function scanCuttingWordsMaster(browser: Browser, colorScheme: 'light' | '
     await scan(t.m, 'o menu Mais do mestre');
     await t.m.keyboard.press('Escape');
     await cuttingMasterChanges(t, scan);
+    // The turns go round, so that Goblin 1 has its action again for this attack.
+    await passTurnsTo(t.m, t.campaignId, 'Goblin 2');
     await t.attack();
     const window = t.p.getByRole('alertdialog');
     await expect(window).toContainText('do seu lado');
