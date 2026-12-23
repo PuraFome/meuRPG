@@ -103,6 +103,8 @@ export class SaveFlow {
       ),
   );
   private readonly createKey = new ActionKey();
+  /** The server made this form's character: whatever happens to the navigation, the form does not make another. */
+  readonly created = signal(false);
 
   constructor(private readonly host: SaveFlowContext) {}
 
@@ -120,10 +122,14 @@ export class SaveFlow {
     this.classProblem.set(null);
     this.pickProblems.set(new Map());
     this.state.set({ status: 'idle' });
+    this.created.set(false);
   }
 
   /** Saves; the person may have left meanwhile, and then the save still ends on the server but nothing else happens. */
   async run(s: ReadyState, isBasic: boolean): Promise<void> {
+    if (s.mode === 'create' && this.created()) {
+      return;
+    }
     this.state.set({ status: 'saving' });
     this.pickProblems.set(new Map());
     // The save finishes on the server whatever the person does meanwhile; only the navigation depends on still being here.
@@ -164,6 +170,7 @@ export class SaveFlow {
       if (!stillHere()) {
         return false;
       }
+      this.created.set(true);
       this.host.saved?.();
       await this.host.navigate(afterCreateTarget(s, res.characterId));
     } else if (s.characterId) {

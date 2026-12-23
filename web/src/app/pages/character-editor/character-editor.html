@@ -932,7 +932,7 @@
             matButton="filled"
             type="button"
             class="editor__primary"
-            [disabled]="saving.state().status === 'saving'"
+            [disabled]="saving.state().status === 'saving' || saving.created()"
             [aria-disabled]="server.choicesBlocked()"
             [attr.aria-describedby]="server.choicesBlocked() ? 'choices-missing' : null"
             (click)="submitting.submit()"

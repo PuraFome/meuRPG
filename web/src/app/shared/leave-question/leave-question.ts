@@ -1,5 +1,13 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injector, afterNextRender, effect, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -45,6 +53,12 @@ export class LeaveQuestion {
     options: LeaveOptions = {},
   ) {
     inject(DestroyRef).onDestroy(() => this.resolve?.(true));
+    // What the question was about got saved while it waited: there is nothing to answer, and the person goes.
+    effect(() => {
+      if (this.question() !== null && this.words() === null) {
+        untracked(() => this.answer(true));
+      }
+    });
     if (!options.browser) {
       return;
     }
@@ -71,13 +85,14 @@ export class LeaveQuestion {
 
   /** For the route guard: `true` when there is nothing to lose, else the answer to the question. */
   confirm(): boolean | Promise<boolean> {
+    const words = this.words();
+    if (!words || this.signedOut()) {
+      this.answer(true); // an open question has nothing left to ask about
+      return true;
+    }
     // A second navigation while the question is open (the back button twice) waits for the same answer.
     if (this.pending) {
       return this.pending;
-    }
-    const words = this.words();
-    if (!words || this.signedOut()) {
-      return true;
     }
     const active = this.document.activeElement;
     this.trigger = active instanceof HTMLElement ? active : null;
