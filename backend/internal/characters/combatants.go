@@ -208,6 +208,8 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 		c.CombatOnly, c.MonsterKey, c.ChallengeRating = b.GetCombatOnly(), b.GetMonsterKey(), b.GetChallengeRating()
 		if d, ok := content.MonsterDerived(c.MonsterKey); ok {
 			c.Hovers = d.Hover
+			jumps := combat.JumpLimits(d)
+			c.JumpLongDFt, c.JumpHighDFt = jumps.LongRunning, jumps.HighRunning
 		}
 	default:
 		return link.Character{}, fmt.Errorf("%w: the sheet of character %s has no content", errCorruptDocument, id)
