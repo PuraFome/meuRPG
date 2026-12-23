@@ -125,6 +125,11 @@ func TestParts(t *testing.T) {
 		}
 	}
 
+}
+
+func TestPartsAccepted(t *testing.T) {
+	t.Parallel()
+	part := func(id, text string) *playv1.PuzzlePart { return &playv1.PuzzlePart{CharacterId: id, Text: text} }
 	in := newStageImport()
 	out, reason := Parts(in.pkg(), "Enigma", []*playv1.PuzzlePart{part(idPlayerA, " Um "), part("", "Dois"), part(idPlayerB, strings.Repeat("é", 300))})
 	if reason != 0 || len(out) != 3 || out[0].GetText() != "Um" || out[0].GetCharacterId() != "new-character-"+idPlayerA ||
@@ -171,6 +176,15 @@ func TestOnWrong(t *testing.T) {
 		if reason != tc.want || out != nil {
 			t.Errorf("%s: %v, %v; want only the reason %v", name, out, reason, tc.want)
 		}
+	}
+
+}
+
+func TestOnWrongAccepted(t *testing.T) {
+	t.Parallel()
+	judging, plain := true, false
+	trapOf := func(mapID, pointID string) *playv1.PuzzleTrapTarget {
+		return &playv1.PuzzleTrapTarget{MapId: mapID, PointId: pointID}
 	}
 
 	if out, reason := OnWrong(newStageImport().pkg(), "Enigma", judging, nil); out != nil || reason != 0 {
