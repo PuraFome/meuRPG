@@ -420,8 +420,13 @@ func TestTheHighestSpeedIncreaseAndTheLowestReductionBothApply(t *testing.T) {
 		pcts []int
 		want int
 	}{
-		{"none", nil, 100}, {"an increase alone", []int{200}, 200}, {"a reduction alone", []int{50}, 50}, {"no speed alone", []int{0}, 0},
-		{"Haste and Slow", []int{200, 50}, 100}, {"Slow and Haste", []int{50, 200}, 100}, {"two increases", []int{150, 200}, 200},
+		{"none", nil, 100},
+		{"an increase alone", []int{200}, 200},
+		{"a reduction alone", []int{50}, 50},
+		{"no speed alone", []int{0}, 0},
+		{"Haste and Slow", []int{200, 50}, 100},
+		{"Slow and Haste", []int{50, 200}, 100},
+		{"two increases", []int{150, 200}, 200},
 		{"two reductions", []int{50, 25}, 25},
 	} {
 		var mods []rules.EffectModifier
