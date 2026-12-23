@@ -185,29 +185,30 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
 
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.
+  A table feature's summon with no use left is the exception: it takes a `slot` without `also_with_slot` when the entry's `slot_min_level` lets one pay ([Creatures](creatures.md)), and outside a combat `GetCastOptions` then gives the grant `ready` while such a slot is free.
   A cast with no slot has the grant's `cast_level` (`CastingGrant.cast_level`, `SpellGrantOption.cast_level`), the spell's own level when the grant sets none: the dice, the healing and the targets the spell scales with follow it.
-  A cast with a slot has the slot's level.
+  A cast with a slot has the slot's level, except a feature's summon paid with one, which keeps the level a use gives.
   In a combat the dice of a cast through a grant are those at its `cast_level`, rolled in the app or physically.
   Outside a combat the server rolls and heals at the `cast_level`.
   The cast sheet shows the dice of the level it casts at: the slot's, else the grant's `cast_level`, else the spell's own.
   `CastingSpell.dice_by_level` holds the dice of each level from the spell's own to 9th, a cantrip's own only, and is empty when the cast rolls none.
   The server checks a typed sum against the dice of the level cast.
   `roll_dice` is the dice at the spell's own level.
-  The undo of a cast through a grant gives back no slot.
+  The undo of a cast through a grant gives back no slot, unless the slot paid a feature's summon: then the slot goes back and no use.
   A retried cast answers with the area at the cast level.
   `SpellTargets` lists one entry per enabled cast option of a spell, in the order of the options.
   The entry of a grant is the n-th entry of its spell key, n being the place of the grant among the enabled options of that key.
   It lists `max_targets`, the darts and the area at the grant's cast level, and a client counts `targets_per_level` from that level.
-  The outside cast row has `slot_level` 0 for a cast with no slot.
+  The outside cast row has `slot_level` 0 for a cast with no slot, and the slot's level when a slot was spent.
   A ritual-only grant takes `as_ritual`.
-  The use is spent when the cast starts, also for a long casting.
+  The use is spent when the cast starts, also for a long casting; a slot that pays a feature's summon is spent then too.
   The cast keeps the source of the grant it started through (`spell_casts.grant_source`), and the end of a long casting reads that grant again from the sheet: its cast level and its numbers.
   If that grant is no longer on the sheet, the end is refused and the casting stays open; the player can abandon it.
-  Abandoning a long casting through a grant gives back nothing: the use spent at the start stays spent.
+  Abandoning a long casting through a grant gives back nothing: the use, or the slot that paid a feature's summon, stays spent.
   In a combat the same grant is a turn option (`SpellOption.grant`) and `CastSpellRequest.granted_by` picks it; the undo gives the use back.
 - **One cast, two steps when it takes time.** An action, bonus action or reaction takes effect at once.
   A spell of a minute or more, and every ritual (casting time plus 10 minutes, no slot, no higher level: SRD 5.1 "Rituals"), starts in `casting`: nothing is spent and the caster concentrates on the casting from the start.
-  The master says the time has passed and calls `ConfirmCastTimePassed`, which spends the slot and applies the effect.
+  The master says the time has passed and calls `ConfirmCastTimePassed`, which spends the slot and applies the effect (a feature's summon was paid at the start).
   The app keeps no clock.
   If the concentration breaks, the cast fails (`interrupted`) and no slot is spent.
   The unique partial indexes make it a fact of the table: one `casting` row and one concentrating row per caster.

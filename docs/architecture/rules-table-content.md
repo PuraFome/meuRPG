@@ -341,7 +341,7 @@ The material components are waived only with `no_material_components`.
 A `note` effect with `spells` also lists a cantrip (or, when the feature has a `resource`, a once-per-rest spell) on the sheet without counting in the class numbers, beside any `granted_spell` of the same entry.
 No `granted_spell` exempts a typed key: a spell it grants that is typed in a class list counts against the class, its list and its numbers as usual, at every level.
 A feature's summon never counts so: its hidden spell typed on a sheet is refused.
-The effect fills `Derived.GrantedSpells`; `combat.Options` lists each one as a turn option with a `Grant` (no slots unless `also_with_slot`, disabled with `NO_USES` when the resource is spent), and `combat.OutsideSpells` as one more way to cast the spell. The players' catalog drops a hidden `spell` from the effect like it does for `spells`.
+The effect fills `Derived.GrantedSpells`; `combat.Options` lists each one as a turn option with a `Grant` (no slots unless `also_with_slot` or a feature's summon that a slot may pay, disabled with `NO_USES` when the resource is spent and no slot does), and `combat.OutsideSpells` as one more way to cast the spell. The players' catalog drops a hidden `spell` from the effect like it does for `spells`.
 `GrantedSpell`, `CastingGrant` and `SpellGrantOption` say the level of the cast as `cast_level`: the effect's, the spell's own level when it sets none, 0 for a cantrip.
 
 `CastSpell` and `CastSpellOutsideCombat` take `granted_by`, the grant's source key.
