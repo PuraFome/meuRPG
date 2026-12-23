@@ -225,6 +225,34 @@ describe('ConcentrationLine (#1627)', () => {
     expect(text()).toContain('Brisa rolou 7 contra CD 10: perdeu a concentração em Raio Lunar.');
   });
 
+  it('lets a typed refusal go when the concentration ends, as a waiting line goes', async () => {
+    askConcentrationSave.mockRejectedValueOnce(
+      new ConnectError('wait', Code.FailedPrecondition, undefined, [
+        {
+          desc: EncounterBlockedSchema,
+          value: create(EncounterBlockedSchema, {
+            reason: EncounterBlockedReason.CONCENTRATION_SAVE_PENDING,
+          }),
+        },
+      ]),
+    );
+    const { fixture, press, text, refused, resolved } = setup('character');
+    await press();
+    expect(refused()).not.toBe('');
+    state.apply(
+      encounter({
+        id: 'e1',
+        revision: 2,
+        combatants: [{ ...concentrating, concentrationSpell: '' }],
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(text()).toBe('');
+    expect(refused()).toBe('');
+    expect(resolved()).toBe(1);
+  });
+
   it('leaves when the server says the combatant no longer concentrates', async () => {
     askConcentrationSave.mockRejectedValue(new ConnectError('gone', Code.FailedPrecondition));
     const { press, text, resolved } = setup('character');

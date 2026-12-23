@@ -95,6 +95,15 @@ export class TrapPanel {
   });
 
   constructor() {
+    // A line belongs to the map it was applied on: another map on the page takes it, as an action does.
+    let shownMap: string | null = null;
+    effect(() => {
+      const id = this.mapId();
+      if (shownMap !== null && shownMap !== id) {
+        untracked(() => this.actions.update((n) => n + 1));
+      }
+      shownMap = id;
+    });
     // The first armed card is open to begin with; a card that went away is not open any more.
     effect(() => {
       const traps = this.traps();

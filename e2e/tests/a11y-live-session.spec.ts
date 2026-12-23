@@ -50,7 +50,7 @@ import { beginFogCombat, tableForFog } from './fog-support';
 import { authStatePath, callRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
 import { rollsTable, vex } from './combat-rolls-support';
 import { alliedTable, closeSheet, contestRPC, idOf, typeD20 } from './contests-support';
-import { concentrationOutside } from './concentration-support';
+import { concentrationOutside, trapResistanceOutside } from './concentration-support';
 import { trapRPC } from './trap-support';
 import { setTableRulesRPC } from './table-rules-support';
 import {
@@ -2366,4 +2366,17 @@ test('a linha da concentração fora do combate passa no axe e nas conferências
 
 test('a linha da concentração fora do combate passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
   await scanOutsideConcentrationScreens(browser, 'dark', 390);
+});
+
+/** The trap's card with the line of a resistance (#1166). */
+async function scanTrapResistanceScreen(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  await trapResistanceOutside(browser, colorScheme, width, (page, what) => expectScreenPasses(page, `${what} (${colorScheme}, ${width}px)`));
+}
+
+test('o cartão de dano de armadilha com resistência passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-02'] }, async ({ browser }) => {
+  await scanTrapResistanceScreen(browser, 'light', 1280);
+});
+
+test('o cartão de dano de armadilha com resistência passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-02'] }, async ({ browser }) => {
+  await scanTrapResistanceScreen(browser, 'dark', 390);
 });

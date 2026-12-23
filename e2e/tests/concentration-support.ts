@@ -1,14 +1,15 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { expectWordsByButton, sizeOf } from './a11y-support';
 import { openOrderRow } from './combat-layout';
-import { combatRPC, passTurnsTo, pensantusAttacks, startEncounterRPC, tableForCombat } from './combat-support';
+import { combatRPC, passTurnsTo, pensantusAttacks, startEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openSessionPage, showMapTool } from './live-session-support';
 import { authStatePath, callRPC, characterRpcBody, createCharacterRPC, pensantus } from './support';
 import { trapRPC } from './trap-support';
 
 // The master takes hit points of somebody who concentrates (#1627): each state of the line under "Dano/Cura" and under a trap's
-// damage. The accessibility rows scan each state and the screenshot spec shoots it, through the same steps.
+// damage; and a trap's damage on somebody who resists it (#1166). The accessibility rows scan each state and the screenshot
+// spec shoots it, through the same steps.
 
 export type Scheme = 'light' | 'dark';
 /** Called at each state: the page, what is on it, and the short name of its screenshot. */
@@ -167,6 +168,50 @@ export async function concentrationOutside(browser: Browser, colorScheme: Scheme
     await panel.getByRole('button', { name: 'Perdeu a concentração' }).click();
     await expect(panel).toContainText('Pensantus perdeu a concentração em Detectar Magia.');
     await visit(m, 'Dano de armadilha, a concentração perdida', 'armadilha-perdida');
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+/** A tiefling's trap card: 9 fire waiting, the line of the resistance, and 4 to apply (#1166). */
+export async function trapResistanceOutside(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+  test.setTimeout(120_000);
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, deviceScaleFactor });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade resistência ${Date.now()}`, true, true, {
+      build: { ...toren, raceKey: 'race:tiefling', race: 'Tiefling' },
+      sheet: torenSheet,
+    });
+    campaignId = table.campaignId;
+    const pointId = await trapRPC(m, table, 'Fosso em chamas', 6, 7, { noticeDc: 30, damage: '9', damageTypeKey: 'damage-type:fire' });
+    const fired = await callRPC(m, 'meurpg.play.v1.PlayService/FireTrap', {
+      campaignId,
+      mapId: table.mapId,
+      pointId,
+      targetIds: [table.characterId],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(fired.ok(), await fired.text()).toBeTruthy();
+
+    await openSessionPage(m, campaignId);
+    await showMapTool(m, 'Armadilhas');
+    const panel = m.getByRole('region', { name: 'Armadilhas do mapa' });
+    await expect(panel).toContainText(/Resistência a fogo.*9 → 4/);
+    await expect(panel).toContainText('Dano depois dos ajustes: 4');
+    await expect(panel.getByRole('textbox', { name: 'Dano de fogo a aplicar' })).toHaveValue('4');
+    await expect(panel.getByRole('button', { name: 'Aplicar 4 de dano' })).toBeVisible();
+    await visit(m, 'Dano de armadilha com resistência', 'armadilha-resistencia');
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);

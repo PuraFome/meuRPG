@@ -194,6 +194,14 @@ describe('TrapPanel', () => {
       expect(el.textContent).toContain('Toren se concentra em uma magia.');
     });
 
+    it('takes the line, and the panel it kept, away when the map on the page changes', async () => {
+      const { fixture, el, state } = await applied([]);
+      state.map.set({ id: 'm2' } as never);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('section')).toBeNull();
+    });
+
     it.each([
       ['Desarmar', undefined],
       ['Revelar para', trap('b', 'Fosso escondido', TrapState.ARMED)],

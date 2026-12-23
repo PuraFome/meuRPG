@@ -44,9 +44,22 @@ export function trapLabel(p: PendingDamage, all: readonly PendingDamage[]): stri
   return same.length > 1 ? `${word} (${same.indexOf(p) + 1} de ${same.length})` : word;
 }
 
+/** What the preview of a damage reads of its target: a combatant, or a character outside a combat. */
+export type HitPointsTarget = Pick<
+  Combatant,
+  | 'label'
+  | 'hitPointsCurrent'
+  | 'hitPointsMax'
+  | 'hitPointsTemporary'
+  | 'wildShapeBeastKey'
+  | 'wildShapeBeastNamePt'
+  | 'wildShapeHitPointsCurrent'
+  | 'wildShapeHitPointsMax'
+>;
+
 /** The target's own hit points before and after `total` damage, `temporary` ones first. */
 function plainLine(
-  target: Combatant,
+  target: HitPointsTarget,
   total: number,
   temporary = target.hitPointsTemporary ?? 0,
 ): string {
@@ -64,7 +77,7 @@ function plainLine(
 
 /** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
  * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
-export function effectLine(target: Combatant, total: number): string {
+export function effectLine(target: HitPointsTarget, total: number): string {
   const beastCurrent = target.wildShapeHitPointsCurrent;
   const beastMax = target.wildShapeHitPointsMax;
   if (target.wildShapeBeastKey === '' || beastCurrent === undefined || beastMax === undefined) {

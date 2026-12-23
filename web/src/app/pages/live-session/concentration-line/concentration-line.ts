@@ -32,7 +32,8 @@ const NO_ANSWER: readonly Code[] = [
 type Phase =
   | { at: 'waiting' }
   | { at: 'busy' }
-  | { at: 'refused'; why: string }
+  /** `lost`: the server gave no answer, so the call may have been made. */
+  | { at: 'refused'; why: string; lost?: boolean }
   | { at: 'asked' }
   | { at: 'rolled'; total: number; kept: boolean }
   | { at: 'lost' }
@@ -80,11 +81,13 @@ export class ConcentrationLine {
     return combatant !== undefined && !combatant.concentrationSpell;
   });
 
-  /** Only a line never pressed leaves by itself: a press whose answer was lost keeps its refusal and its retry. */
-  protected readonly view = computed<Phase>(() => {
+  /** The concentration is over and the line has nothing left to say: it was never pressed, or the server refused the
+   * press. A press whose answer may be lost keeps its refusal and its retry. */
+  private readonly left = computed(() => {
     const phase = this.phase();
-    return phase.at === 'waiting' && this.over() ? { at: 'gone' } : phase;
+    return this.over() && (phase.at === 'waiting' || (phase.at === 'refused' && !phase.lost));
   });
+  protected readonly view = computed<Phase>(() => (this.left() ? { at: 'gone' } : this.phase()));
   protected readonly action = computed(() => {
     switch (this.line().target.mode) {
       case 'character':
@@ -98,7 +101,9 @@ export class ConcentrationLine {
 
   constructor() {
     effect(() => {
-      if (this.over() && this.phase().at === 'waiting') {
+      if (this.left()) {
+        // The host takes the refusal away with the line.
+        this.refused.emit('');
         this.resolved.emit();
       }
     });
@@ -213,6 +218,10 @@ export class ConcentrationLine {
       return { at: 'gone' };
     }
     const what = target.mode === 'character' ? 'pedir o teste' : 'rolar o teste';
-    return { at: 'refused', why: combatErrorMessage(err, what) };
+    return {
+      at: 'refused',
+      why: combatErrorMessage(err, what),
+      lost: NO_ANSWER.includes(connectErr.code),
+    };
   }
 }

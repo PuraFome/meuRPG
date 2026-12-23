@@ -34,6 +34,8 @@ import {
   type ConcentrationLineData,
   castSpellName,
 } from '../../concentration-line/concentration-line.types';
+import { DamageBreakdown } from '../../combat/damage-parts/damage-breakdown';
+import { effectLine } from '../../combat/npc-card/pending-damage-card';
 
 /** A number typed for the damage to apply: a whole number from 0 to 1000 (what `ApplyTrapDamage` takes), or `null`. */
 export function parseAmount(text: string): number | null {
@@ -45,11 +47,18 @@ export function parseAmount(text: string): number | null {
   return n <= 1000 ? n : null;
 }
 
+/** What applying with no number typed lands: the rolled damage after the character's resistance, vulnerability and
+ * immunity, as the server worked it out. */
+function landing(d: TrapDamage): number {
+  return d.amountAfterSteps ?? d.amount;
+}
+
 /**
  * The damage a fired trap did to a player's character, waiting for the master (E9-08 4, MR-035, RN-02): it
  * appears on its own (a polite live region says who and how much), in a combat or outside one. The number
- * is editable ("Mude o número se houver resistência: o app não calcula."), the card shows the character's
- * hit points before and after, "Aplicar N de dano" is the one filled button and "Não aplicar" asks in place.
+ * is editable and starts from what the server says would land, under the combat card's line of resistance,
+ * vulnerability or immunity (#1166); the card shows the character's hit points before and after, "Aplicar N de
+ * dano" is the one filled button and "Não aplicar" asks in place.
  * In a combat the damage is a pending one, applied with the combat's own call (the combat on screen reads the
  * answer); outside one, with `ApplyTrapDamage` (the character's new vitals arrive on the stream). A damage outside a
  * combat that asks a concentration save puts the concentration line under "aplicado" until the panel's next action
@@ -57,7 +66,7 @@ export function parseAmount(text: string): number | null {
  */
 @Component({
   selector: 'app-trap-damages',
-  imports: [ConcentrationLine, InstantDeathNotice, MatButtonModule, MatIconModule],
+  imports: [ConcentrationLine, DamageBreakdown, InstantDeathNotice, MatButtonModule, MatIconModule],
   templateUrl: './trap-damages.html',
   styleUrl: './trap-damages.scss',
 })
@@ -105,11 +114,13 @@ export class TrapDamages {
 
   private describe(d: TrapDamage) {
     const vitals = this.vitals().find((v) => v.characterId === d.characterId);
-    const text = this.typed().get(d.id) ?? String(d.amount);
+    const base = landing(d);
+    const text = this.typed().get(d.id) ?? String(base);
     const amount = parseAmount(text);
     const typeWord = d.damageTypePt ? `de ${d.damageTypePt}` : '';
     return {
       d,
+      base,
       title: `${d.trapName || 'A armadilha'} pegou ${d.characterName || 'um personagem'}`,
       formula: d.roll ? damageFormula(d.roll, d.damageTypePt) : `${d.amount} de dano`,
       sub: joinDots(
@@ -118,6 +129,22 @@ export class TrapDamages {
       label: d.damageTypePt ? `Dano ${typeWord} a aplicar` : 'Dano a aplicar',
       text,
       amount,
+      beast:
+        vitals?.wildShape && amount !== null
+          ? effectLine(
+              {
+                label: d.characterName,
+                hitPointsCurrent: vitals.hitPointsCurrent,
+                hitPointsMax: vitals.hitPointsMax,
+                hitPointsTemporary: vitals.hitPointsTemporary,
+                wildShapeBeastKey: vitals.wildShape.beastKey,
+                wildShapeBeastNamePt: vitals.wildShape.beastNamePt,
+                wildShapeHitPointsCurrent: vitals.wildShape.hitPointsCurrent,
+                wildShapeHitPointsMax: vitals.wildShape.hitPointsMax,
+              },
+              amount,
+            )
+          : '',
       hp: vitals
         ? {
             name: d.characterName,
@@ -164,12 +191,14 @@ export class TrapDamages {
     afterNextRender(() => focusWithRing(this.safe()?.nativeElement), { injector: this.injector });
   }
 
-  /** "Aplicar N de dano": the typed number when it is not the rolled one. */
+  /** "Aplicar N de dano": the number is sent when it is not the one the card starts from. */
   protected async apply(d: TrapDamage, amount: number | null): Promise<void> {
     if (amount === null || this.busy()) {
       return;
     }
-    const changed = amount !== d.amount ? amount : undefined;
+    const changed = amount !== landing(d) ? amount : undefined;
+    // One key for each request the server can tell apart: with no number it works the amount out itself.
+    const scope = `apply-${changed ?? 'computed'}`;
     await this.run(async () => {
       let asked: { dc: number; castId: string } | undefined;
       if (d.encounterId) {
@@ -178,7 +207,7 @@ export class TrapDamages {
           d.encounterId,
           d.id,
           changed,
-          this.keyFor(`apply-${amount}`, d.id),
+          this.keyFor(scope, d.id),
         );
         this.combat()?.apply(res.encounter);
       } else {
@@ -186,7 +215,7 @@ export class TrapDamages {
           this.campaignId(),
           d.id,
           changed,
-          this.keyFor(`apply-${amount}`, d.id),
+          this.keyFor(scope, d.id),
         );
         asked = { dc: res.concentrationDc, castId: res.concentrationCastId };
       }
@@ -223,7 +252,7 @@ export class TrapDamages {
         await this.traps.discardDamage(this.campaignId(), d.id, this.keyFor('discard', d.id));
       }
       this.discarding.set(null);
-      this.done.set(`Dano de ${d.amount} descartado.`);
+      this.done.set(`Dano de ${landing(d)} descartado.`);
       this.settled.emit(d.id);
     });
   }

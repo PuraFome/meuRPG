@@ -49,6 +49,8 @@ export interface TrapSpecBody {
   manual?: boolean;
   /** A flat damage, so the number is known ("3" is 3 de concussão). */
   damage?: string;
+  /** Its damage type, as a content key; bludgeoning without one. */
+  damageTypeKey?: string;
   /** The skills besides Percepção and Investigação that find it ("Também acham com"), as content keys. */
   alsoFind?: string[];
 }
@@ -68,7 +70,7 @@ export async function trapRPC(m: Page, table: CombatTable, name: string, col: nu
       alsoFindSkillKeys: spec.alsoFind ?? [],
       areaSize: spec.areaSize ?? 1,
       trigger: spec.manual ? 'TRAP_TRIGGER_MANUAL' : 'TRAP_TRIGGER_ENTER',
-      effect: { damage: [{ dice: spec.damage ?? '3', damageTypeKey: 'damage-type:bludgeoning' }] },
+      effect: { damage: [{ dice: spec.damage ?? '3', damageTypeKey: spec.damageTypeKey ?? 'damage-type:bludgeoning' }] },
     },
   });
   expect(res.ok(), await res.text()).toBeTruthy();

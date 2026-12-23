@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { OutsideCastStatus } from '../../../../../gen/meurpg/play/v1/casting_pb';
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { CastingClient } from '../../../../core/casting/casting-client';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -84,7 +85,8 @@ describe('TrapDamages', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Fosso escondido pegou Toren');
     expect(el.textContent).toContain('2d6 (3, 4) = 7 de concussão');
-    expect(el.textContent).toContain('Mude o número se houver resistência: o app não calcula.');
+    // Nothing changes this damage: no line of steps.
+    expect(el.querySelector('app-damage-breakdown')).toBeNull();
     expect(el.querySelector('.td__hp')?.textContent?.replace(/\s+/g, ' ')).toContain('40 de 40');
     expect(el.querySelector('.td__hp')?.textContent).toContain('33');
     expect(el.querySelector('[aria-live=polite]')?.textContent).toContain('esperando você aplicar');
@@ -195,6 +197,106 @@ describe('TrapDamages', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('app-concentration-line')).toBeNull();
+  });
+
+  describe('a resistance counts against the trap (#1166)', () => {
+    const resisted = (extra = {}) =>
+      damage({
+        amount: 9,
+        damageTypePt: 'fogo',
+        amountAfterSteps: 4,
+        steps: [
+          {
+            kind: DamageStepKind.RESISTANCE,
+            labelPt: 'Resistência a fogo (tiefling)',
+            before: 9,
+            after: 4,
+          },
+        ],
+        ...extra,
+      });
+    const type = (s: ReturnType<typeof setup>, text: string) => {
+      const input = s.el.querySelector<HTMLInputElement>('.td__input')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      s.fixture.detectChanges();
+    };
+
+    it("draws the combat card's line, and starts from what the steps leave", () => {
+      const { el, button } = setup(resisted());
+      const flat = el.querySelector('app-damage-breakdown')!.textContent!.replace(/\s+/g, ' ');
+      expect(flat).toContain('Resistência a fogo (tiefling): 9 → 4');
+      expect(flat).toContain('Dano depois dos ajustes: 4');
+      // The master ignores nothing here: a typed number is how they change it.
+      expect(el.querySelector('input[type=checkbox]')).toBeNull();
+      expect(el.querySelector<HTMLInputElement>('.td__input')!.value).toBe('4');
+      expect(el.querySelector('.td__hp')?.textContent).toContain('36');
+      expect(button('Aplicar 4 de dano')).toBeTruthy();
+    });
+
+    it('sends no amount for the number it starts from', async () => {
+      const { fixture, el, button, calls } = setup(resisted());
+      button('Aplicar 4 de dano').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(calls).toEqual(['apply d1 undefined']);
+      expect(el.textContent).toContain('Dano de 4 aplicado a Toren.');
+    });
+
+    it('sends the rolled number the master typed back', async () => {
+      const s = setup(resisted());
+      type(s, '9');
+      s.button('Aplicar 9 de dano').click();
+      await s.fixture.whenStable();
+      expect(s.calls).toEqual(['apply d1 9']);
+    });
+
+    it('asks and says the discard with what would land', async () => {
+      const { fixture, el, button } = setup(resisted());
+      button('Não aplicar').click();
+      fixture.detectChanges();
+      expect(el.querySelector('[role=alertdialog]')?.textContent).toContain(
+        'Descartar o dano de 4?',
+      );
+      button('Descartar').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Dano de 4 descartado.');
+    });
+
+    it('marks instant death by what would land, and says when the typed number loses it', () => {
+      const s = setup(
+        resisted({
+          amount: 85,
+          amountAfterSteps: 42,
+          instantDeath: { fromAmount: 80, hitPointsMax: 40 },
+        }),
+      );
+      const mark = () => s.el.querySelector('app-instant-death-mark')!.textContent!.trim();
+      expect(mark()).toBe('');
+      type(s, '85');
+      expect(mark()).toContain('Morte instantânea');
+    });
+  });
+
+  it('previews a druid in a beast form as the combat card does: temporary, the beast, then her own', () => {
+    const { fixture, el } = setup(damage({ amount: 9 }));
+    fixture.componentRef.setInput('vitals', [
+      {
+        ...VITALS[0],
+        hitPointsTemporary: 4,
+        wildShape: {
+          beastKey: 'monster:wolf',
+          beastNamePt: 'Lobo',
+          hitPointsCurrent: 3,
+          hitPointsMax: 11,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(el.querySelector('.td__hp')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Lobo: 3 de 11 PV, depois 0; o resto (2) passa para Toren: 40 de 40 PV, depois 38',
+    );
   });
 
   describe('"Morte instantânea" (RN-03)', () => {
