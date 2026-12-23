@@ -281,11 +281,12 @@
         @if (md.hasTargets()) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
           <app-roll-mode-picker
-            [suggested]="md.suggested()"
+            [suggested]="md.unpicked() ? Mode.NORMAL : md.judged()"
             [sources]="md.sources()"
             [approval]="md.approval"
-            [mixed]="md.mixed() && s.picked() === null"
-            [mode]="md.chosen()"
+            [mixed]="md.unpicked()"
+            [differ]="md.mixed()"
+            [mode]="md.unpicked() ? Mode.UNSPECIFIED : md.chosen()"
             [lock]="fav.lock()"
             (modeChange)="md.set($event)"
             [(reason)]="s.reason"

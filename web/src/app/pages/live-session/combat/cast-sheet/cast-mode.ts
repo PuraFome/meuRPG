@@ -2,7 +2,7 @@ import { computed } from '@angular/core';
 
 import { DiceMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { d20Count, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
+import { d20Count, isBetter, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import type { CastChoices, CastHooks } from './cast-choices';
@@ -29,15 +29,28 @@ export class CastMode {
   readonly mixed = computed(
     () => new Set(this.attacked().map((t) => orNormal(t.rollMode))).size > 1,
   );
+  /** Targets that differ and no pick yet: nothing is chosen. */
+  readonly unpicked = computed(
+    () => this.fav.mode() === null && this.mixed() && this.s.picked() === null,
+  );
   readonly suggested = computed(() => orNormal(this.attacked()[0]?.rollMode ?? RollMode.NORMAL));
   readonly sources = computed(() =>
     this.attacked().length === 1 ? this.attacked()[0].sources : [],
   );
   readonly chosen = computed(() => this.fav.mode() ?? this.s.picked() ?? this.suggested());
+  /** The suggestion the pick is judged against. The server judges it for each target, so: the lowest one when the pick is
+   * better than it (blocked for a player), else one that differs from the pick (a reason is asked), if any does. */
+  readonly judged = computed(() => {
+    const all = this.attacked().map((t) => orNormal(t.rollMode));
+    const chosen = this.chosen();
+    return (
+      all.find((m) => isBetter(chosen, m)) ?? all.find((m) => m !== chosen) ?? this.suggested()
+    );
+  });
   private readonly state = computed(() =>
-    this.fav.mode() !== null || (this.mixed() && this.s.picked() === null)
+    this.fav.mode() !== null || this.unpicked()
       ? 'ready'
-      : modeStatus(this.approval, this.suggested(), this.chosen(), this.s.reason(), null),
+      : modeStatus(this.approval, this.judged(), this.chosen(), this.s.reason(), null),
   );
   /** The d20 of the attack may be rolled: the mode is settled. */
   readonly ready = computed(() => this.state() === 'ready');
