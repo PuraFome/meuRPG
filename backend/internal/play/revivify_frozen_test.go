@@ -388,7 +388,7 @@ func TestRevivifyFrozen_TheMastersCastIsHeldToTheWindowAndHisSwitchOnly(t *testi
 
 	// The master revives the hidden goblin from afar with the action already used.
 	pastTouch := func(r *playv1.CastSpellRequest) {
-		r.ConfirmedRules = []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_SPELL_RANGE}
+		r.ConfirmedRules = []playv1.MasterRule{ruleActionUsed, playv1.MasterRule_MASTER_RULE_SPELL_RANGE}
 	}
 	if _, err := a.castRevivifyRaw(t, a.master, a.revivifyBase(t, "Goblin", pastTouch)); err != nil {
 		t.Fatalf("the master's Revivify on the hidden goblin from afar error = %v", err)

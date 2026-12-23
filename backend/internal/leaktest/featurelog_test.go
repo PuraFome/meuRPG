@@ -143,13 +143,14 @@ func TestAMastersOverriddenFeatureUseIsReadByTheMasterAndTheUserAlone(t *testing
 
 	toren := w.combatant(w.toren)
 	key := w.featureKeyOf(toren, "Chamado Curto")
-	use := func(p *person) {
+	use := func(p *person, past ...playv1.MasterRule) {
 		must(p.feature.UseFeature(t.Context(), rq(&playv1.UseFeatureRequest{
-			CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: toren.GetId(), IdempotencyKey: newKey(), ActionKey: key,
+			CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: toren.GetId(), IdempotencyKey: newKey(), ActionKey: key, ConfirmedRules: past,
 		})))
 	}
 	use(w.caio)
-	use(w.master) // the bonus action is spent: the master's override
+	use(w.master, playv1.MasterRule_MASTER_RULE_BONUS_ACTION_USED) // the bonus action is spent: the master's override
+	w.secrets.add(&canary{needle: "rulesPassed", kind: "feature-use-rules-passed", readers: names([]*person{w.caio})})
 
 	for _, p := range []*person{w.master, w.caio} {
 		body := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}).body

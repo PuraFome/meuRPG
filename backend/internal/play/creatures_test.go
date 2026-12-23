@@ -206,11 +206,12 @@ func (a *armed) summonersFight(t *testing.T) *playv1.Encounter {
 // summonWolves casts Conjurar Animais in a combat as the druid's player: two
 // dire wolves (the option of two creatures of challenge rating 1), with the
 // given d20 for their initiative.
-func (a *armed) summonWolves(t *testing.T, u *user, e *playv1.Encounter, face int32) (*playv1.CastSpellResponse, error) {
+func (a *armed) summonWolves(t *testing.T, u *user, e *playv1.Encounter, face int32, confirmed ...playv1.MasterRule) (*playv1.CastSpellResponse, error) {
 	t.Helper()
 	return a.cast(t, u, e, "Sálvia", conjureAnimals, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
 		r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: face}
 		r.Summon = &playv1.SummonChoice{Option: 1, CreatureKeys: []string{direWolf, direWolf}}
+		r.ConfirmedRules = confirmed
 	})
 }
 
@@ -1352,7 +1353,7 @@ func TestMR037_UndoChainSurvivesTheCreaturesEvents(t *testing.T) {
 	if _, err := a.summonWolves(t, a.bia, e, 11); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
-	if _, err := a.summonWolves(t, a.master, e, 4); err != nil {
+	if _, err := a.summonWolves(t, a.master, e, 4, ruleActionUsed); err != nil {
 		t.Fatalf("CastSpell() again error = %v", err)
 	}
 	a.undoLast(t, e)

@@ -808,7 +808,7 @@ func TestRN02_DamageToAPlayerWaitsForTheMaster(t *testing.T) {
 	// rolled, nor rolled twice; "Não aplicar" drops it and the hit points stay.
 	pens := a.vitals(t, a.pens)
 	a.h.roller.queue(15, 6)
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", inAppRoll)
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed}))
 	id := hit.GetPendingDamage().GetId()
 	_, err = a.settle(t, a.master, e, id, true)
 	wantBlockedBy(t, "applying before rolling", err, blockedNotRolled)
@@ -1814,7 +1814,7 @@ func TestCombatActionsAreIdempotent(t *testing.T) {
 		t.Errorf("Toren = %d after the apply and its retry, want %d: applied once", got, torenHP-5)
 	}
 	a.h.roller.queue(15, 3)
-	hit = a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", inAppRoll)
+	hit = a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed}))
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
 	once("DiscardPendingDamage", func(key string) error {
 		_, err := a.master.combat.DiscardPendingDamage(ctx, connect.NewRequest(&playv1.DiscardPendingDamageRequest{

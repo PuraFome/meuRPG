@@ -159,7 +159,7 @@ func TestMR025_ATableSpellAttackInCombat(t *testing.T) {
 	}
 
 	// Upcast at the 2nd circle (the master casts again for him): 3d8. A 2 misses: no damage.
-	up := a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(2), a.at(t, "Goblin"), castDisadvantage(15))
+	up := a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(2), a.at(t, "Goblin"), confirmingCast(castDisadvantage(15), []playv1.MasterRule{ruleActionUsed}))
 	if p := up.GetCast().GetPendingDamages()[0]; p.GetDiceCount() != 3 || p.GetDiceSides() != 8 {
 		t.Errorf("at the 2nd circle: pending damage = %v, want 3d8", p)
 	}
@@ -259,7 +259,7 @@ func TestMR025_ATableAreaSpellWithASaveAgainstThreeTargets(t *testing.T) {
 
 	// At the 2nd circle: 4d6, and an area with no target at all is a cast too.
 	a.stand(t, map[string][2]int32{"Goblin 2": {0, 9}}) // the cone east holds the Capitão alone
-	up := a.mustCast(t, a.master, e, "Pensantus", tableBreath, slotOfLevel(2), a.at(t, "Capitão Goblin"), noCastRoll)
+	up := a.mustCast(t, a.master, e, "Pensantus", tableBreath, slotOfLevel(2), a.at(t, "Capitão Goblin"), confirmingCast(noCastRoll, []playv1.MasterRule{ruleActionUsed}))
 	if p := up.GetCast().GetPendingDamages(); len(p) != 1 || p[0].GetDiceCount() != 4 || p[0].GetDiceSides() != 6 {
 		t.Errorf("at the 2nd circle: pending damage = %v, want 4d6", p)
 	}
@@ -295,7 +295,7 @@ func TestMR025_ATableHealingSpell(t *testing.T) {
 		t.Errorf("Toren = %d PV, want 10", got)
 	}
 	// At the 2nd circle (the master casts again): 2d8 + 3.
-	up := a.mustCast(t, a.master, e, "Brisa", tableMend, slotOfLevel(2), a.at(t, "Toren"), noCastRoll)
+	up := a.mustCast(t, a.master, e, "Brisa", tableMend, slotOfLevel(2), a.at(t, "Toren"), confirmingCast(noCastRoll, []playv1.MasterRule{ruleActionUsed}))
 	if p := up.GetCast().GetPendingDamages()[0]; p.GetDiceCount() != 2 || p.GetDiceSides() != 8 || p.GetBonus() != 3 {
 		t.Errorf("at the 2nd circle: the heal = %v, want 2d8 + 3", p)
 	}
@@ -352,7 +352,7 @@ func TestMR025_SeveralCreaturesConcentrationAndOnlyTheCaster(t *testing.T) {
 	// replaces the concentration on the Eco.
 	_, err = a.cast(t, a.master, e, "Pensantus", tableWatch, slotOfLevel(1), a.at(t, "Goblin 1"), noCastRoll)
 	wantCode(t, "a target for a spell that reaches only the caster", err, connect.CodeInvalidArgument)
-	watch := a.mustCast(t, a.master, e, "Pensantus", tableWatch, slotOfLevel(1), nil, noCastRoll)
+	watch := a.mustCast(t, a.master, e, "Pensantus", tableWatch, slotOfLevel(1), nil, confirmingCast(noCastRoll, []playv1.MasterRule{ruleActionUsed}))
 	if watch.GetCast().GetConcentrationEndedSpellKey() != tableEcho || byLabel(t, watch.GetEncounter(), "Pensantus").GetConcentrationSpell() != tableWatch {
 		t.Errorf("the Vigia's cast = %v, want the Eco ended and the Vigia on", watch.GetCast())
 	}

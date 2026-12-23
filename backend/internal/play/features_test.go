@@ -324,7 +324,7 @@ func TestUseFeatureWithARestResource(t *testing.T) {
 		t.Fatalf("the option = %v, want the resource's 2 of 2 and no scope uses", row)
 	}
 	m.mustUse(t, m.ana, e, "Pensantus", "Chamado", nil)
-	m.mustUse(t, m.master, e, "Pensantus", "Chamado", nil)
+	m.mustUse(t, m.master, e, "Pensantus", "Chamado", func(r *playv1.UseFeatureRequest) { r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed} })
 	_, err := m.use(t, m.master, e, "Pensantus", "Chamado", nil)
 	wantBlockedBy(t, "Chamado with the resource spent", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES)
 	if left, _ := poolOf(m.vitals(t, m.pens), callsKey); left != 0 {
@@ -551,7 +551,9 @@ func TestUseFeatureOptionsAgreeWithTheCall(t *testing.T) {
 			row := m.row(t, u, e, "Pensantus", name)
 			valid := m.validArgs(t, name)
 			_, err := m.use(t, u, e, "Pensantus", name, func(r *playv1.UseFeatureRequest) {
-				valid(r)
+				if valid != nil {
+					valid(r)
+				}
 				if u != m.master || row.GetEnabled() {
 					return
 				}
@@ -772,8 +774,8 @@ func TestUseFeatureUndoPutsEverythingBack(t *testing.T) {
 	before := m.vitals(t, m.toren).GetHitPointsCurrent()
 	m.h.roller.queue(6)
 	m.mustUse(t, m.ana, e, "Pensantus", "Brado", m.aim(t, "Toren", "Brisa"))
-	m.mustUse(t, m.master, e, "Pensantus", "Chamado", nil) // the master may use the bonus action again
-	m.undoLast(t, e)                                       // the Chamado
+	m.mustUse(t, m.master, e, "Pensantus", "Chamado", func(r *playv1.UseFeatureRequest) { r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed} }) // the master may use the bonus action again
+	m.undoLast(t, e)                                                                                                                                     // the Chamado
 	if left, _ := poolOf(m.vitals(t, m.pens), callsKey); left != 2 {
 		t.Errorf("chamados left = %d after the undo, want 2", left)
 	}
