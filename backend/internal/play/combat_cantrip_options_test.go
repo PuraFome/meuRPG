@@ -22,12 +22,23 @@ type cantripCaster struct {
 	raceKey     string
 	cantripKeys []string
 	bonusType   string // the damage type of the feature's bonus; empty is the cantrip's own
+	dieSides    int32  // the bonus is one die of these sides; 0 is the fixed 3
+	fighter     int32  // levels of Fighter he has besides (Action Surge at 2)
 }
 
 var (
 	focusWizard  = cantripCaster{class: "class:wizard", subLevel: 2, level: 3, raceKey: "race:gnome", cantripKeys: []string{fireBolt, acidSplash}}
 	focusWarlock = cantripCaster{class: "class:warlock", subLevel: 1, level: 5, raceKey: "race:human", cantripKeys: []string{blast}}
 )
+
+// bonus is the feature's effect: 3 fixed, or a die.
+func (who cantripCaster) bonus() *rulesv1.TableEffect {
+	e := &rulesv1.TableEffect{Type: "spell_modifier", AppliesTo: rules.SpellAppliesCantrip, SpellChange: rules.SpellChangeBonusDamage, Value: "3", DamageType: who.bonusType}
+	if who.dieSides > 0 {
+		e.Value, e.Dice, e.DiceSides = "", "1", who.dieSides
+	}
+	return e
+}
 
 // newCantripTable makes Pensantus with a table subclass whose feature adds 3 to the damage of his cantrips, always on.
 func newCantripTable(t *testing.T, who cantripCaster) *armed {
@@ -37,7 +48,7 @@ func newCantripTable(t *testing.T, who cantripCaster) *armed {
 			NamePt: "Guardião do Foco", ClassKey: who.class, DescPt: []string{"Focos."},
 			Levels: []*rulesv1.TableSubclassLevel{{Level: who.subLevel, Features: []*rulesv1.TableFeature{{
 				NamePt: "Foco Ardente", DescPt: []string{"Opção de magia."},
-				Effects: []*rulesv1.TableEffect{{Type: "spell_modifier", AppliesTo: rules.SpellAppliesCantrip, SpellChange: rules.SpellChangeBonusDamage, Value: "3", DamageType: who.bonusType}},
+				Effects: []*rulesv1.TableEffect{who.bonus()},
 			}}}},
 		}
 		res, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
@@ -52,6 +63,10 @@ func newCantripTable(t *testing.T, who cantripCaster) *armed {
 			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 16},
 			RaceKey:    who.raceKey, Classes: []*charactersv1.ClassLevel{cl}, CantripKeys: who.cantripKeys,
 		}}}
+		if who.fighter > 0 {
+			full := sheet.GetFull()
+			full.Classes = append(full.Classes, &charactersv1.ClassLevel{ClassKey: "class:fighter", Level: who.fighter})
+		}
 		made, err := a.ana.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus", Sheet: sheet,
 		}))
