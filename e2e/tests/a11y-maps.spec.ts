@@ -17,7 +17,7 @@ import { generateSceneRPC, mapRoute, tableForImages } from './images-support';
 import { openCombatPanel, openMap, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { LIT, WIDTHS as SUN_WIDTHS, sunSpot as sunBar, mapCard as sunMapCard, paintStatus as sunPaintStatus, setSunlightRPC, shoot as shootSun, sunSwitch, sunlightTable, viewportOf as sunViewport } from './sunlight-support';
-import { expectScreenPasses, open } from './a11y-support';
+import { expectScreenPasses, open, sizeOf } from './a11y-support';
 
 /**
  * The maps' screens (Etapa 5, MR-008, MR-009, MR-012, MR-028): "Novo mapa",
@@ -1628,5 +1628,61 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
   test(`a luz do sol no combate passa no axe e nas conferências de layout no tema ${theme}: o interruptor, o aviso do NPC, o escopo e a pintura, em 390, 768 e 1280`, { tag: ['@a11y', '@RN-20', '@RN-29'] }, async ({ browser }) => {
     test.setTimeout(400_000);
     await scanSunlightScreens(browser, colorScheme);
+  });
+}
+
+/** "Sair sem salvar?" over the map editor (#1641, a computer only: a phone has no editor), and "Mudar a grade?" on the
+ * grid page of a painted map (#1639), at 390 and 1280. */
+async function scanLossQuestions(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport: sizeOf(1280), ...featShotScale });
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const m = await masterContext.newPage();
+    await m.goto('/');
+    const table = await tableForMaps(m, await playerContext.newPage(), `Acessibilidade perdas ${Date.now()}`);
+    const image = await uploadImageRPC(m, table.campaignId, 'Mapa', await canvasPng(m, 1200, 800, 'Mapa'));
+    const mapId = await createMapRPC(m, table.campaignId, 'Vale Seco', image);
+    await createPointRPC(m, table.campaignId, mapId, { kind: 'BATTLE', name: 'Fosso escondido', xBp: 4000, yBp: 6000 });
+    await setGridRPC(m, table.campaignId, mapId, 20);
+    const painted = await callRPC(m, 'meurpg.maps.v1.MapService/PaintMapCells', {
+      campaignId: table.campaignId,
+      mapId,
+      layer: 'MAP_LAYER_WALL',
+      value: 1,
+      squares: [{ col: 2, row: 2 }],
+    });
+    expect(painted.ok(), await painted.text()).toBeTruthy();
+
+    await open(m, editorRoute(table.campaignId, mapId));
+    await m.getByRole('button', { name: /^Fosso escondido, Batalha/ }).click();
+    await m.getByRole('textbox', { name: 'Nome', exact: true }).fill('Fosso escondido na trilha');
+    await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+    const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+    await expect(ask.getByRole('button', { name: 'Sair e descartar' })).toBeEnabled();
+    await expectScreenPasses(m, `Sair sem salvar? no editor do mapa (${colorScheme}, 1280px)`);
+    await shootFeat(m, '1641-editor-do-mapa', 1280, colorScheme);
+    await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+    await expect(ask).toBeHidden();
+
+    for (const width of [390, 1280]) {
+      await m.setViewportSize(sizeOf(width));
+      await open(m, `/campaigns/${table.campaignId}/maps/${mapId}/grid`);
+      await m.getByLabel('Quadrados de 1,5 m na largura').fill('21');
+      await m.getByRole('button', { name: 'Salvar grade' }).click();
+      await expect(m.getByRole('heading', { name: 'Mudar a grade?' })).toBeFocused();
+      await expect(m.getByRole('button', { name: 'Apagar e mudar a grade' })).toBeEnabled();
+      await expectScreenPasses(m, `Grade do mapa, Mudar a grade? (${colorScheme}, ${width}px)`);
+      await shootFeat(m, '1639-grade-pergunta', width, colorScheme);
+    }
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`as perguntas antes de perder o que foi digitado ou pintado passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-008', '@RN-25'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    await scanLossQuestions(browser, colorScheme);
   });
 }

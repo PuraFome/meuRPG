@@ -16,6 +16,7 @@ import { changeGuardianSkillListRPC, createGuardianRPC, createSheetRPC, emptyTab
 import { openCombatPanel } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { expectScreenPasses, open } from './a11y-support';
+import { leaveAnyway } from './leave-support';
 
 /**
  * The character editor's rolls and the spell "?" (MR-004, E6-20 to E6-23):
@@ -1577,7 +1578,7 @@ async function scanPickLists(browser: Browser, colorScheme: 'light' | 'dark', wi
     // leaves a pick the sources cannot hold together: the server's sentence is the error of that skill's field.
     const characterId = await createSheetRPC(page, campaignId, icaroSheetWith(guardian, raceKey, ['skill:athletics', 'skill:nature', 'skill:stealth']));
     const edit = `/campaigns/${campaignId}/characters/${characterId}/edit`;
-    await open(page, edit);
+    await leaveAnyway(page, () => open(page, edit));
     skills = await openSkills();
     // The expertise list is cut too: only athletics and nature take it, and the skill taken on outside them has its box off.
     await expect(skills.getByRole('checkbox', { name: 'Especialização em Atletismo' })).toBeEnabled();
@@ -1616,7 +1617,7 @@ async function scanPickLists(browser: Browser, colorScheme: 'light' | 'dark', wi
     // The refusal is the error of that option in the marked "Escolhas" step. The section is named by the choice's own title, "Ferramenta";
     // the trait's name is on its origin line.
     await updateEntryRPC(m, campaignId, raceKey, 'tableRace', skillTraitRaceBody(['skill:stealth'], ['skill:nature'], ['proficiency:smiths-tools', 'proficiency:tinkers-tools', 'proficiency:thieves-tools']));
-    await open(page, edit);
+    await leaveAnyway(page, () => open(page, edit));
     await page.getByRole('tab', { name: /^Escolhas/ }).click();
     const toolCard = page.getByRole('region', { name: 'Ferramenta', exact: true });
     // After the master narrowed the trait, the editor asks the server again (PreviewCharacter and PreviewChoices, seen after the save).
@@ -1667,7 +1668,7 @@ async function scanPickLists(browser: Browser, colorScheme: 'light' | 'dark', wi
     // The master narrows the lists: stealth is in none, and the stored sheet still holds it.
     await changeGuardianSkillListRPC(m, campaignId, guardian, ['skill:athletics', 'skill:nature']);
     await updateEntryRPC(m, campaignId, raceKey, 'tableRace', skillTraitRaceBody(['skill:animal-handling']));
-    await open(page, edit);
+    await leaveAnyway(page, () => open(page, edit));
     skills = await openSkills();
     await expect(skills.getByRole('checkbox', { name: 'Acrobacia', exact: true })).toHaveCount(0);
     await expect(skills.getByRole('checkbox', { name: 'Furtividade', exact: true })).toBeChecked();
