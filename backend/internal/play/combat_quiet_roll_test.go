@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -154,6 +155,9 @@ func lineTargetOf(targets []*playv1.CombatLogSpellTarget, id string) int {
 func TestQuietSave_TheSaveTheAnswerAsksHoldsNothing(t *testing.T) {
 	t.Parallel()
 	a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
 	a.concentrate(t, "Draco", webSpell)
 	w := areaAt(t, a, fireball, 3)
 	a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)

@@ -179,7 +179,7 @@ func cloudAt(t *testing.T, a *armed, col, row int32, faces ...int) *playv1.React
 // endTurnsUntil ends turns, as the master, until the combatant is on turn in the round or a later one.
 func (a *armed) endTurnsUntil(t *testing.T, label string, round int32) {
 	t.Helper()
-	for range 30 {
+	for range 80 {
 		e := a.get(t, a.master)
 		if e.GetRound() >= round && e.GetCurrentCombatantId() == byLabel(t, e, label).GetId() {
 			return

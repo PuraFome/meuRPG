@@ -84,7 +84,7 @@ func newQuietSaveTable(t *testing.T, spent bool) *quietSaveTable {
 		Participants: []*playv1.Participant{{CharacterId: seen.GetId(), Hidden: &shown}},
 	}))).GetEncounter().GetId()
 	must(m.combat.AddMonsters(ctx, rq(&playv1.AddMonstersRequest{
-		CampaignId: w.campaign, EncounterId: q.encounter, CreatureKey: dragonKey, Count: 1, Name: "Vulto", Hidden: &hide, IdempotencyKey: newKey(),
+		CampaignId: w.campaign, EncounterId: q.encounter, CreatureKey: "monster:adult-blue-dragon", Count: 1, Name: "Vulto", Hidden: &hide, IdempotencyKey: newKey(),
 	})))
 	for _, c := range q.read().GetCombatants() {
 		col, row := int32(10), int32(5)

@@ -15,6 +15,9 @@ import (
 
 // The undo of the master's answer to a kept save (MEURPG_TEST_DATABASE_URL).
 
+// blueDragon has Legendary Resistance and takes the damage of fire.
+const blueDragon = "monster:adult-blue-dragon"
+
 // fireballWithItsRoll casts Fireball on the hidden Draco and on a Goblin, rolls the Goblin's damage, which is the area's
 // one roll, and returns the window of Draco's failed save.
 func fireballWithItsRoll(t *testing.T, a *armed) *playv1.ReactionWindow {
@@ -77,7 +80,7 @@ type keptSaveUndo struct {
 
 func (tc keptSaveUndo) run(t *testing.T) {
 	t.Helper()
-	a, _ := quietFightAgainst(t, "monster:adult-blue-dragon", []string{"Draco"}, "Draco") // it takes the damage of fire
+	a, _ := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
 	a.put(t, "Goblin", 11, 5)
 	a.setRules(t, func(r *campaignsv1.TableRules) { r.HiddenAreaHits = tc.rule })
 	watch := newUndoWatch(t, a)
@@ -184,7 +187,7 @@ func TestUndoOfTheAnswerWithItsConcentrationSave(t *testing.T) {
 // the damage asks was answered or not.
 func undoWithAConcentrationSave(t *testing.T, answered bool) {
 	t.Helper()
-	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a, e := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
 	a.put(t, "Goblin", 11, 5)
 	a.setRules(t, func(r *campaignsv1.TableRules) {
 		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
@@ -253,7 +256,8 @@ func TestUndoOfTheAnswerPutsThePushedCreatureBack(t *testing.T) {
 func TestUndoOfTheAnswerAfterTheCreatureLeft(t *testing.T) {
 	t.Parallel()
 	a, e := quietFight(t, []string{"Draco"}, "Draco")
-	a.mustResist(t, quietWindow(t, a, 1))
+	a.put(t, "Goblin", 11, 5)
+	a.mustResist(t, fireballWithItsRoll(t, a)) // a creature leaves with no damage of its own to settle
 	undo := &playv1.UndoLastActionRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedEventId: a.log(t, a.master, e).GetUndoableEventId(),
 	}
