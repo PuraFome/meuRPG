@@ -576,7 +576,7 @@ func (f *castFlow) checkMembers(context.Context) error {
 
 // checkTargetList checks who the spell may touch: a summoning spell takes none, and the others are held to
 // their number, their darts and their range.
-func (f *castFlow) checkTargetList(context.Context) error {
+func (f *castFlow) checkTargetList(ctx context.Context) error {
 	if f.sp.Summon != (f.req.GetSummon() != nil) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("summon is for a summoning spell, and a summoning spell needs it"))
 	}
@@ -597,7 +597,25 @@ func (f *castFlow) checkTargetList(context.Context) error {
 	if err := f.s.checkMetaTargets(&f.c.warn, f.meta, f.v, planOn(f.v, f.terrain, f.known), f.cs, f.sp, f.caster, f.targs, dartList, f.sp.DartsAt(f.slotLevel), f.slotLevel, theatre); err != nil {
 		return err
 	}
+	if err := f.noteCovers(ctx); err != nil {
+		return err
+	}
 	return f.checkMarks(theatre)
+}
+
+// noteCovers reads who knows each total cover checkTargetList noted against the master's cast.
+func (f *castFlow) noteCovers(ctx context.Context) error {
+	for _, t := range f.targs {
+		if !f.c.warn.Broke(playv1.MasterRule_MASTER_RULE_TOTAL_COVER, t.ID) {
+			continue
+		}
+		cp, err := f.c.coverOf(ctx, f.v, f.terrain, nil, f.caster, t, f.cs)
+		if err != nil {
+			return err
+		}
+		f.c.warn.NoteCover(cp.restricted, cp.seenBy)
+	}
+	return nil
 }
 
 // checkMarks refuses a player's spell without an attack roll at a target the table marks beyond its reach, where no grid says how far it is (#1475); the master is not held (readsKnownWalls: the player).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -12,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -21,17 +23,15 @@ import (
 // A spell cast outside a combat does not reach a creature behind total cover (SRD 5.1, "A Clear Path to the Target"), as in a combat (RN-32).
 // A player's cast is measured on the walls the player knows of the session's current map (RN-10), the master's on the map's
 // walls; the master's past them is warned (TOTAL_COVER).
-// What the players see is read before the transaction opens, never inside it, as a combat does.
+// What the players see is read before the transaction opens, never inside it, as a combat does; the master's cast reads it to
+// say whether the caster's player knows the cover gone past.
 
 // errMapStale says the session's map changed after the sight was read: the cast reads it again (not errSightStale, which write retries).
 var errMapStale = errors.New("the session's map changed after the sight was read")
 
-// castSight is the open session's map and what the players see of it now, nil for the master, a map with no fog or no map. The
-// known terrain of the player is read with it, as sightForWrite does, so the transaction finds it read.
+// castSight is the open session's map and what the players see of it now, nil for a map with no fog or no map. The
+// known terrain of a player who casts is read with it, as sightForWrite does, so the transaction finds it read.
 func (s *Service) castSight(ctx context.Context, m authz.Membership) (string, maplink.CombatSight, error) {
-	if !viewerOf(m).readsKnownWalls() {
-		return "", nil, nil
-	}
 	mapID, sight, err := s.npcCheckSight(ctx, m.CampaignID)
 	if err != nil || sight == nil {
 		return mapID, nil, err
@@ -48,14 +48,16 @@ func (s *Service) castSight(ctx context.Context, m authz.Membership) (string, ma
 func (s *Service) writeOutside(ctx context.Context, w combatWrite, do func(c *combatTx) (any, error)) (combatResult, error) {
 	for try := 1; ; try++ {
 		mapID, sight, err := s.castSight(ctx, w.m)
-		if err != nil {
+		master := viewerOf(w.m).mayGoPast() // whose cast never depends on this read
+		if err != nil && !master {
 			return combatResult{}, err
 		}
 		res, err := s.write(ctx, w, func(c *combatTx) (any, error) {
-			if viewerOf(w.m).readsKnownWalls() && s.fog != nil && conv.OrZero(c.session.CurrentMapID) != mapID {
+			stale := s.fog != nil && conv.OrZero(c.session.CurrentMapID) != mapID
+			if stale && !master {
 				return nil, errMapStale
 			}
-			c.mapSight = sight
+			c.mapSight, c.sightLost = sight, stale || err != nil
 			return do(c)
 		})
 		if errors.Is(err, errMapStale) {
@@ -110,13 +112,10 @@ func (s *Service) coverFrom(ctx context.Context, tx pgx.Tx, session playdb.GameS
 	return reach.BehindCover(t, pos, casterID), nil
 }
 
-// coverOnSheet is coverFrom for the cast sheet, which reads the sight itself, outside any transaction; none for the master.
+// coverOnSheet is coverFrom for the cast sheet, which reads a player's sight itself, outside any transaction.
 func (s *Service) coverOnSheet(ctx context.Context, session playdb.GameSession, m authz.Membership, casterID string, pos map[string]grid.Square) (cover func(string) bool, err error) {
 	var sight maplink.CombatSight
-	if viewerOf(m).mayGoPast() {
-		return func(string) bool { return false }, nil
-	}
-	if s.fog != nil && session.CurrentMapID != nil {
+	if viewerOf(m).readsKnownWalls() && s.fog != nil && session.CurrentMapID != nil {
 		if sight, err = s.fog.CombatSight(ctx, session.CampaignID, *session.CurrentMapID); err != nil {
 			return nil, fmt.Errorf("read what the players see: %w", err)
 		}
@@ -125,14 +124,22 @@ func (s *Service) coverOnSheet(ctx context.Context, session playdb.GameSession, 
 }
 
 // checkCover measures the targets of a spell that is not an area against total cover on the map: a player is refused, and the
-// master's cast is noted (TOTAL_COVER). pos are the squares of the tokens, read once by the caller.
+// master's cast is noted (TOTAL_COVER), with whether the caster's player knows that cover. pos are the squares of the tokens, read once by the caller.
 func (s *Service) checkCover(ctx context.Context, c *combatTx, v combatViewer, plan castPlan, pos map[string]grid.Square) error {
-	if plan.osp.Spell.Area {
+	caster := plan.g.caster
+	if plan.osp.Spell.Area || !slices.ContainsFunc(plan.g.targets, func(t link.Character) bool { return t.ID != caster.ID }) {
 		return nil
 	}
 	behind, err := s.coverFrom(ctx, c.tx, c.session, v, plan.g.caster.ID, pos, c.mapSight)
 	if err != nil {
 		return err
+	}
+	var known func(string) bool // the cover on the terrain the caster's player knows; nil: none is told
+	if v.mayGoPast() && caster.Player && !c.sightLost {
+		player := c.actorSight(v, nil, playdb.Combatant{Kind: kindPlayer, UserID: &caster.PlayerUserID})
+		if known, err = s.coverFrom(ctx, c.tx, c.session, player, caster.ID, pos, c.mapSight); err != nil {
+			return err
+		}
 	}
 	for _, t := range plan.g.targets {
 		if !behind(t.ID) {
@@ -142,6 +149,7 @@ func (s *Service) checkCover(ctx context.Context, c *combatTx, v combatViewer, p
 		if err := c.warn.Take(v.mayGoPast(), covered, errCoverTotal()); err != nil {
 			return err
 		}
+		c.warn.NoteCover(known == nil || !known(t.ID), nil)
 	}
 	return nil
 }

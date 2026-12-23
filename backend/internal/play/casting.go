@@ -97,6 +97,8 @@ type castEvent struct {
 	Reason    string       `json:"reason,omitempty"`
 	// RulesPassed are the rules the master went past in the cast, on the event that records it; the breaker is the caster.
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
+	// CoverUnknown says the caster's player does not know the total cover of RulesPassed, and reads the rules without it.
+	CoverUnknown bool `json:"cover_unknown,omitempty"`
 }
 
 func readCastEvent(payload []byte) (castEvent, error) {
@@ -385,6 +387,7 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 		made, err := s.startLongCast(ctx, c, plan, closed)
 		made.vitals = append(spent, made.vitals...)
 		made.ev.RulesPassed = c.warn.Past()
+		made.ev.CoverUnknown, _ = c.warn.CoverWithheld()
 		return made, err
 	}
 	out, err := s.takeEffect(ctx, c, m, plan)
@@ -394,6 +397,7 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	out.vitals = append(spent, out.vitals...)
 	out.guard = plan.g
 	out.ev.RulesPassed = c.warn.Past()
+	out.ev.CoverUnknown, _ = c.warn.CoverWithheld()
 	c.characterID = &plan.g.caster.ID
 	return out, nil
 }

@@ -233,8 +233,9 @@ type combatTx struct {
 	// tells its caller and stamps who could see the event (combat_fog.go).
 	sight *fogSight
 	// mapSight is what the players see of the session's map, read before a player's cast outside a combat opened its transaction
-	// (nil for the master and for a map without the fog).
-	mapSight maplink.CombatSight
+	// (nil for a map without the fog). sightLost says a master's cast could not read it.
+	mapSight  maplink.CombatSight
+	sightLost bool
 	// unseated are the riders the dismissals of the change took off their mounts; the next event that names the dismissed creatures
 	// keeps them for the undo (insertEventID).
 	unseated []unseat

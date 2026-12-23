@@ -30,6 +30,8 @@ type Collector struct {
 	breaks               []Break
 	confirmed, inherited []playv1.MasterRule
 	heir                 string // the breaker of the inherited rules
+	coverOpen            bool
+	coverKnowers         []string // who knows the total cover gone past (NoteCover)
 }
 
 // Take is one check's outcome. refusal is what a player gets for breaking the rule, nil when it is kept: a player gets it
@@ -47,6 +49,31 @@ func (c *Collector) Note(b Break) {
 	if !slices.ContainsFunc(c.breaks, func(o Break) bool { return o.Rule == b.Rule && o.Target == b.Target }) {
 		c.breaks = append(c.breaks, b)
 	}
+}
+
+// Broke says a break of the rule was noted for the target.
+func (c *Collector) Broke(rule playv1.MasterRule, target string) bool {
+	return slices.ContainsFunc(c.breaks, func(b Break) bool { return b.Rule == rule && b.Target == target })
+}
+
+// NoteCover keeps who knows a total cover the call goes past: everybody when it is not restricted, else seenBy (user IDs).
+func (c *Collector) NoteCover(restricted bool, seenBy []string) {
+	c.coverOpen = c.coverOpen || !restricted
+	c.coverKnowers = append(c.coverKnowers, seenBy...)
+}
+
+// CoverWithheld says the action went past a total cover that not every reader of its rules knows, and who does know it.
+// An inherited total cover that nothing noted again is withheld.
+func (c *Collector) CoverWithheld() (bool, []string) {
+	if c.coverOpen || !slices.Contains(c.Past(), playv1.MasterRule_MASTER_RULE_TOTAL_COVER) {
+		return false, nil
+	}
+	return true, c.coverKnowers
+}
+
+// WithoutCover is the rules without TOTAL_COVER, for a reader who does not know the cover.
+func WithoutCover(rules []playv1.MasterRule) []playv1.MasterRule {
+	return slices.DeleteFunc(slices.Clone(rules), func(r playv1.MasterRule) bool { return r == playv1.MasterRule_MASTER_RULE_TOTAL_COVER })
 }
 
 // Confirm adds the rules this request names to be gone past. One that nothing breaks is ignored.

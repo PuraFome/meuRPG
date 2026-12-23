@@ -74,12 +74,12 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	}
 	l.name = names
 	// Only the casts whose rules the viewer reads are asked for.
-	l.rules, err = s.rulesOfCasts(ctx, slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
+	l.rules, err = s.rulesOfCasts(ctx, viewerOf(m), slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
 }
 
 // rulesOfCasts reads the rules each cast went past from the event that recorded it.
-func (s *Service) rulesOfCasts(ctx context.Context, rows []playdb.SpellCast) (map[string][]playv1.MasterRule, error) {
+func (s *Service) rulesOfCasts(ctx context.Context, v combatViewer, rows []playdb.SpellCast) (map[string][]playv1.MasterRule, error) {
 	out := map[string][]playv1.MasterRule{}
 	if len(rows) == 0 {
 		return out, nil
@@ -98,7 +98,7 @@ func (s *Service) rulesOfCasts(ctx context.Context, rows []playdb.SpellCast) (ma
 		if err != nil {
 			return nil, err
 		}
-		out[ev.CastID] = ev.RulesPassed
+		out[ev.CastID] = rulesFor(v, ev.RulesPassed, ev.CoverUnknown, nil)
 	}
 	return out, nil
 }

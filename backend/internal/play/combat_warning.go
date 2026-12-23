@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 )
 
 // confirming is a request that may name rules to go past.
@@ -77,5 +78,15 @@ func (c *combatTx) keepRules(payload any) any {
 		return payload
 	}
 	ev.RulesPassed, ev.RuleBreaker = c.warn.Past(), c.warn.Breaker()
+	ev.RulesCoverRestricted, ev.RulesCoverSeenBy = c.warn.CoverWithheld()
 	return ev
+}
+
+// rulesFor is the rules passed as the viewer, who reads them, takes them: TOTAL_COVER only for who knows the cover
+// (coverFor, RN-10), restricted and seenBy saying who that is.
+func rulesFor(v combatViewer, rules []playv1.MasterRule, restricted bool, seenBy []string) []playv1.MasterRule {
+	if key, _ := coverFor(v, "total", "", restricted, seenBy); key != "" {
+		return rules
+	}
+	return rulewarn.WithoutCover(rules)
 }

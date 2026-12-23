@@ -1276,7 +1276,7 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 	}
 	out.ByMaster = e.byMasterFor(c.actor)
 	if c.v.readsRulesOf(c.byID[e.ev.RuleBreaker]) { // the other players never read them
-		out.RulesPassed = e.ev.RulesPassed
+		out.RulesPassed = rulesFor(c.v, e.ev.RulesPassed, e.ev.RulesCoverRestricted, e.ev.RulesCoverSeenBy)
 	}
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)

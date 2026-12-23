@@ -614,7 +614,11 @@ func (f *attackFlow) checkTotalCover() error {
 		return nil
 	}
 	covered := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_TOTAL_COVER, Breaker: f.attacker.ID, Target: f.target.ID}
-	return f.c.warn.Take(f.v.mayGoPast(), covered, errCoverTotal())
+	if err := f.c.warn.Take(f.v.mayGoPast(), covered, errCoverTotal()); err != nil {
+		return err
+	}
+	f.c.warn.NoteCover(f.cp.restricted, f.cp.seenBy)
+	return nil
 }
 
 // checkHeld refuses, before the master's warning asks anything, what would refuse the roll all the same: a question of the
