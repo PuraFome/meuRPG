@@ -43,13 +43,15 @@ func clericSheet() *charactersv1.CharacterSheet {
 	}}}
 }
 
-// newKeptFight ends the world's combat and starts another with the casters.
+// newKeptFight ends the world's combat and starts another with the casters. The Mage Armor on Toren ends in between: the
+// table reads it, and everyone would be told as it went home with the second combat.
 func newKeptFight(t *testing.T) *keptFight {
 	t.Helper()
 	w := newWorld(t)
 	ctx := t.Context()
 	m := w.master
 	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
+	(&keptFight{world: w}).endEffect(t, w.toren.GetId(), "spell:mage-armor")
 	must(m.play.AdjustCharacterVitals(ctx, rq(&playv1.AdjustCharacterVitalsRequest{
 		CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: m.revisionOf(w, w.pens.GetId()), HitPointsCurrent: proto.Int32(7),
 	})))
@@ -240,12 +242,18 @@ func TestRN10_TheHintOfACastLeftByACombatReachesOnlyItsReaders(t *testing.T) {
 // endEffectOfKept has the master end, outside the combat, the casting of the effect on the character.
 func (f *keptFight) endEffectOfKept(t *testing.T, characterID string) {
 	t.Helper()
+	f.endEffect(t, characterID, keptSpell)
+}
+
+// endEffect has the master end, outside a combat, the casting of the spell with an effect on the character.
+func (f *keptFight) endEffect(t *testing.T, characterID, spell string) {
+	t.Helper()
 	effects := must(f.master.lasting.ListCharacterEffects(t.Context(), rq(&playv1.ListCharacterEffectsRequest{CampaignId: f.campaign}))).GetEffects()
 	i := slices.IndexFunc(effects, func(e *playv1.CharacterEffect) bool {
-		return e.GetCharacterId() == characterID && e.GetSourceKey() == keptSpell
+		return e.GetCharacterId() == characterID && e.GetSourceKey() == spell
 	})
 	if i < 0 {
-		t.Fatalf("no effect of the kept casting in %v", effects)
+		t.Fatalf("no effect of %s in %v", spell, effects)
 	}
 	must(f.master.lasting.EndLastingEffect(t.Context(), rq(&playv1.EndLastingEffectRequest{
 		CampaignId: f.campaign, EffectId: effects[i].GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP, IdempotencyKey: newKey(),
