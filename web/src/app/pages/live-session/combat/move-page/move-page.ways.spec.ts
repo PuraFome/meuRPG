@@ -114,8 +114,11 @@ describe('MovePage: "A pé" or "Voando"', () => {
 
   it('states the total of the way shown, not the most of the two, for a creature that landed', () => {
     const { el } = setup(
-      { ways: choice({ selected: MoveMode.WALK, walkDft: 30, flyDft: 150 }), options: answer(30) },
-      owl({ airborne: false, speedDft: 150, movementLeftDft: 150 }),
+      {
+        ways: choice({ selected: MoveMode.WALK, walkDft: 100, flyDft: 500 }),
+        options: answer(100),
+      },
+      owl({ airborne: false, speedDft: 500, movementLeftDft: 500 }),
     );
     expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 3,0 m de 3,0 m');
     expect(textOf(el.querySelector('.move__lead')!)).not.toContain('15,0 m');
@@ -263,6 +266,35 @@ describe('MovePage: "A pé" or "Voando"', () => {
     );
     choose(9, 7);
     expect(textOf(el.querySelector('.status__extra')!)).toContain('rastejando');
+  });
+
+  it('scrolls the page to a chosen square the cost card covers, and leaves one that shows', async () => {
+    const scrolled = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    // A phone: no media query holds (the unit tests' default is the wide layout).
+    const media = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    } as unknown as MediaQueryList);
+    const { fixture, el, choose } = setup();
+    const at = (top: number) => () => ({ top }) as DOMRect;
+    // The map starts 100px down, the dock at 300px; row 7 of 30px squares is 310 to 340.
+    const map = el.querySelector<HTMLElement>('.move__scroll')!;
+    map.getBoundingClientRect = at(100);
+    // Tall enough that the map itself has nothing to scroll.
+    Object.defineProperty(map, 'clientHeight', { value: 300 });
+    Object.defineProperty(map, 'clientWidth', { value: 390 });
+    map.scrollTop = 0;
+    el.querySelector<HTMLElement>('.move__dock')!.getBoundingClientRect = at(300);
+    choose(9, 7);
+    await fixture.whenStable();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ top: 48, behavior: 'smooth' });
+    scrolled.mockClear();
+    choose(9, 2);
+    await fixture.whenStable();
+    expect(scrolled).not.toHaveBeenCalled();
+    scrolled.mockRestore();
+    media.mockRestore();
   });
 
   it("says the server's refusal of a creature that fell prone (board state 6)", () => {

@@ -293,6 +293,23 @@ export function keepInViewScroll(
   };
 }
 
+/** The room kept between the chosen square and what covers the page above and below it, in px. */
+const PAGE_GAP = 8;
+
+/** A stretch of the screen from its top edge to its bottom edge, in px. */
+export interface Span {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** How far to scroll the page so the square is in the part of it that shows; `0` when it already is. */
+export function pageScrollBy(square: Span, visible: Span): number {
+  if (square.bottom + PAGE_GAP > visible.bottom) {
+    return square.bottom + PAGE_GAP - visible.bottom;
+  }
+  return Math.min(0, square.top - PAGE_GAP - visible.top);
+}
+
 /** The reach the map draws: the walk's squares, or the circle of the jump (a high jump has no map). */
 export function reachOf(
   readOnly: boolean,

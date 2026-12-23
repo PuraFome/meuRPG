@@ -28,6 +28,8 @@ import { Segmented } from '../../../../shared/segmented/segmented';
     :host {
       display: block;
       flex: 1 0 100%;
+      /* The head's rows touch: the choice keeps the card's own gap from the button over it. */
+      margin-top: 14px;
     }
 
     .card__way + .card__way {

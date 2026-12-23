@@ -177,6 +177,8 @@ export class MovePage {
   protected readonly focusDone = focusSafeWhenGone(this.doneButton);
   private readonly goButton = viewChild('goButton', { read: ElementRef<HTMLButtonElement> });
 
+  private readonly dock = viewChild<ElementRef<HTMLElement>>('dock');
+
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
   protected readonly cell = computed(() => ZOOMS[this.zoom()]);
@@ -347,13 +349,8 @@ export class MovePage {
   constructor() {
     // The map is bigger than the frame it scrolls in: open with the token in the middle of it.
     afterNextRender(() => this.scroll.centreOn(this.origin()));
-    // A chosen square never scrolls out of sight (or under the app bar).
-    effect(() => {
-      const to = this.chosen();
-      if (to) {
-        untracked(() => this.scroll.keepInView(to));
-      }
-    });
+    // A chosen square never scrolls out of sight, under the app bar or under the cost card.
+    this.scroll.follow(this.chosen, this.dock);
     // A drop on the main map starts here, on the square it was dropped on.
     effect(() => {
       const start = this.start();

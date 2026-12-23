@@ -657,6 +657,11 @@ describe('CombatMapCard: the way of the creature on turn (#1229)', () => {
     takeOffBlocked: false,
   };
 
+  it("keeps the card's own gap between the choice and the button over it", () => {
+    const { el } = mount({ forcedSwitch: true, wayChoices: [{ ...way, id: 'g' }] });
+    expect(getComputedStyle(el.querySelector('app-master-way')!).marginTop).toBe('14px');
+  });
+
   it('names the creature, shows what is left under each way and asks for the other', () => {
     const { fixture, el } = mount({ forcedSwitch: true, wayChoices: [{ ...way, id: 'g' }] });
     const group = el.querySelector('[role="radiogroup"]')!;
