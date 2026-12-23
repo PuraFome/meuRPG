@@ -20,6 +20,9 @@ type Step struct {
 	Space grid.Space
 	// Was is what it took before the step, when a ride changed it; nil is Space on From.
 	Was *grid.Space
+	// Ground says which squares of Space the creature holds on each square of the way (grid.Terrain.Held): the
+	// zero Terrain holds them all.
+	Ground grid.Terrain
 }
 
 // landsIn says whether the creature came down with a square of its space in has.

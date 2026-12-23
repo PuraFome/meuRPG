@@ -1,6 +1,8 @@
 package space
 
 import (
+	"slices"
+
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -74,5 +76,40 @@ func TestSpaceRoomNearGoesRingByRing(t *testing.T) {
 	}
 	if _, ok := Near(grid.Square{}, 1, func(grid.Square) bool { return false }); ok {
 		t.Error("Near found a square")
+	}
+}
+
+// The master may squeeze a big creature: walls refuse it only with no block free of them, and a creature only on a
+// square that is no wall.
+func TestSpaceRoomTheMasterSqueezesABigCreature(t *testing.T) {
+	t.Parallel()
+	big := grid.Space{At: grid.Square{Col: 2, Row: 2}, Side: 2}
+	m := grid.Mover{Size: grid.SizeLarge, Side: 2}
+	half := terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 3, Row: 3})
+	for name, tc := range map[string]struct {
+		t      grid.Terrain
+		bodies []Body
+		want   Refusal
+	}{
+		"half a wall":          {t: half, want: Fits},
+		"two corners":          {t: terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 2, Row: 3}), want: Wall},
+		"one square free":      {t: terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 3, Row: 3}, grid.Square{Col: 2, Row: 3}), want: Wall},
+		"a creature":           {t: half, bodies: []Body{body(2, 3, 1, grid.SizeMedium)}, want: Taken},
+		"a creature on a wall": {t: half, bodies: []Body{body(3, 3, 1, grid.SizeMedium)}, want: Fits},
+	} {
+		if got := ForMaster(tc.t, big, tc.bodies, m); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// Those standing on the squares of a space are named once each, in the order given.
+func TestSpaceRoomStandingOnASpace(t *testing.T) {
+	t.Parallel()
+	a, b, c := body(3, 3, 1, grid.SizeMedium), body(2, 2, 2, grid.SizeLarge), body(9, 9, 1, grid.SizeMedium)
+	a.ID, b.ID, c.ID = "a", "b", "c"
+	got := Standing(grid.Space{At: grid.Square{Col: 2, Row: 2}, Side: 2}, []Body{a, b, c})
+	if !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("Standing = %v", got)
 	}
 }

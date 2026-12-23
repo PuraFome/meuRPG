@@ -585,7 +585,7 @@ func (th *trapHook) stops() grid.Set {
 // marked records that the walk to to entered a stop square (Stopped.Marked): the step that did takes the whole space.
 func (th *trapHook) marked(st grid.Stopped, to grid.Square) {
 	if th != nil && st.Marked {
-		th.enter(moving.StepSpace(th.space.MoveTo(th.origin), to, st.MarkedAt))
+		th.enter(moving.StepSpace(grid.Terrain{}, th.space.MoveTo(th.origin), to, st.MarkedAt))
 	}
 }
 
@@ -750,7 +750,7 @@ func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc pla
 		return
 	}
 	for _, r := range out.Reachable {
-		moving.MarkTrapOnRoute(r, ahead, from, jump)
+		moving.MarkTrapOnRoute(r, ahead, grid.Terrain{}, from, jump)
 	}
 }
 

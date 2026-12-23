@@ -16,6 +16,8 @@ type Body struct {
 	Hostile bool
 	// Party says it is a player's character.
 	Party bool
+	// ID is the combatant, for Standing.
+	ID string
 }
 
 // Occupants says who stands on each square the bodies take: the largest size where several share one, hostile when
@@ -82,6 +84,11 @@ func ForMaster(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) Refusa
 		return Taken
 	}
 	return Fits
+}
+
+// Standing are the ids of the bodies that hold a square of s, each once, in the order given.
+func Standing(s grid.Space, bodies []Body) []string {
+	return nil
 }
 
 // Near is the first square that is free, ring by ring from 1 to rings squares around from, row by row in each.

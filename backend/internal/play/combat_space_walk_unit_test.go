@@ -106,14 +106,14 @@ func TestSpaceUnitOpportunityGoesBySpaces(t *testing.T) {
 	t.Parallel()
 	ogre := []candidate{{who: walker("ogre", "enemy", "large", 5, 5), reachFt: 5, side: 2}}
 	one := func(at grid.Square) grid.Space { return grid.Space{At: at} }
-	if got := provokedBy(ogre, one(walkSq(4, 5)), walkSq(4, 7)); len(got) != 0 {
+	if got := provokedBy(grid.Terrain{}, ogre, one(walkSq(4, 5)), walkSq(4, 7)); len(got) != 0 {
 		t.Errorf("walking along the ogre provokes %v", got)
 	}
-	if got := provokedBy(ogre, one(walkSq(7, 6)), walkSq(9, 6)); len(got) != 1 || got[0].left != walkSq(7, 6) {
+	if got := provokedBy(grid.Terrain{}, ogre, one(walkSq(7, 6)), walkSq(9, 6)); len(got) != 1 || got[0].left != walkSq(7, 6) {
 		t.Errorf("leaving its far side = %v, want one offer left at (7, 6)", got)
 	}
 	big := grid.Space{At: walkSq(3, 5), Side: 2} // its (c+1) is beside the ogre
-	if got := provokedBy(ogre, big, walkSq(1, 5)); len(got) != 1 {
+	if got := provokedBy(grid.Terrain{}, ogre, big, walkSq(1, 5)); len(got) != 1 {
 		t.Errorf("a big mover leaving = %v, want one offer", got)
 	}
 }

@@ -186,6 +186,13 @@ func (t Terrain) Stand(s Space) (Space, Room) {
 	return t.stand(s, func(sq Square) bool { return !t.Standable(sq) })
 }
 
+// Held is the space as a walk holds it on a square: squeezed where Stand would squeeze it, a closed door read as
+// open, since the walk opens it. A space with no room there, and every space on a zero Terrain, is whole.
+func (t Terrain) Held(s Space) Space {
+	held, _ := t.stand(s, t.solid)
+	return held
+}
+
 // stand is Stand with out saying which squares cannot be stood on.
 func (t Terrain) stand(s Space, out func(Square) bool) (Space, Room) {
 	s = s.Whole()

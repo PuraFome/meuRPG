@@ -102,7 +102,7 @@ func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc play
 		reactors = slices.DeleteFunc(reactors, func(r candidate) bool { return !e.seesMover(r.who, who, cs, r.sheet.Senses) })
 	}
 	for _, r := range out.Reachable {
-		for _, p := range provokedBy(reactors, spaceOf(cs, who), grid.Square{Col: int(r.Col), Row: int(r.Row)}) {
+		for _, p := range provokedBy(grid.Terrain{}, reactors, spaceOf(cs, who), grid.Square{Col: int(r.Col), Row: int(r.Row)}) {
 			r.ProvokesReactorIds = append(r.ProvokesReactorIds, p.reactor.ID)
 		}
 	}

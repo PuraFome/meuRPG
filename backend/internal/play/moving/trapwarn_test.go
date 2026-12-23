@@ -27,7 +27,7 @@ func TestMarkTrapOnRouteReadsTheWholeSpace(t *testing.T) {
 	}
 	for _, jump := range []bool{false, true} {
 		r := &playv1.ReachableSquare{Col: 2, Row: 0}
-		MarkTrapOnRoute(r, ahead, from, jump)
+		MarkTrapOnRoute(r, ahead, grid.Terrain{}, from, jump)
 		if r.GetKnownTrapPointId() != "far" {
 			t.Errorf("jump %v: trap %q, want far", jump, r.GetKnownTrapPointId())
 		}
@@ -80,7 +80,7 @@ func TestOptionsOfOneSquareDoNotChangeWithTheSide(t *testing.T) {
 // Every trap on the step of a bigger creature is entered; a creature of one square enters the first alone.
 func TestTrapsEnteredByTheStep(t *testing.T) {
 	armed := []maplink.Trap{{PointID: "a", Squares: []grid.Square{{Col: 3, Row: 0}}}, {PointID: "b", Squares: []grid.Square{{Col: 3, Row: 1}}}}
-	big := StepSpace(grid.Space{Side: 2}, grid.Square{Col: 6}, grid.Square{Col: 3})
+	big := StepSpace(grid.Terrain{}, grid.Space{Side: 2}, grid.Square{Col: 6}, grid.Square{Col: 3})
 	if big.At != (grid.Square{Col: 2}) {
 		t.Fatalf("the step that enters (3, 0) stands at %v, want (2, 0)", big.At)
 	}
