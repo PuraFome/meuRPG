@@ -54,7 +54,7 @@ func JumpDragSquare(t grid.Terrain, from, to grid.Square, mover grid.Mover, free
 
 // Drag is a grappler's move with the creature it holds (SRD 5.1, "Moving a Grappled Creature"). Between two creatures of
 // one square the dragged one takes DragSquare or JumpDragSquare. With a bigger one it ends beside the grappler's new space,
-// apart from it, where its whole space can be stood in.
+// apart from it, where its whole space can be stood in, else where it can squeeze.
 type Drag struct {
 	// Plan is the terrain the square is chosen on, what the mover's caller knows; Real is the one there is.
 	Plan, Real grid.Terrain
@@ -107,7 +107,9 @@ func (d Drag) Walk(free func(grid.Square) bool) (grid.Square, bool) {
 	}
 	d.Plan = d.opened(d.Plan)
 	ideal, back := d.behind()
-	found := slices.DeleteFunc(d.beside(free), func(sq grid.Square) bool { return !d.cameFrom(sq, back) })
+	behind := func(sq grid.Square) bool { return !d.cameFrom(sq, back) }
+	whole, smaller := d.beside(free)
+	found := firstOf(slices.DeleteFunc(whole, behind), slices.DeleteFunc(smaller, behind))
 	if len(found) == 0 {
 		return grid.Square{}, false
 	}
@@ -121,7 +123,7 @@ func (d Drag) Jump(free func(grid.Square) bool) (grid.Square, bool) {
 		return JumpDragSquare(d.Plan, d.From, d.To, d.Mover, free)
 	}
 	ideal, _ := d.behind()
-	found := d.beside(free)
+	found := firstOf(d.beside(free))
 	wet := func(sq grid.Square) bool {
 		on := grid.Space{At: sq, Side: d.Side}.Squares()
 		return grid.SurfaceOn(on, func(at grid.Square) grid.Surface { return d.Plan.Surface.Get(at.Col, at.Row) }) == grid.SurfaceWater
@@ -143,9 +145,9 @@ func (d Drag) Jump(free func(grid.Square) bool) (grid.Square, bool) {
 func (d Drag) MayLeave(sq grid.Square, walking bool) bool {
 	switch {
 	case !d.single() && walking:
-		return d.reaches(d.opened(d.Real), sq)
+		return d.reaches(d.opened(d.Real), sq) != grid.RoomNone
 	case !d.single():
-		return d.reaches(d.Real, sq)
+		return d.reaches(d.Real, sq) != grid.RoomNone
 	case walking:
 		return true
 	}
@@ -210,32 +212,40 @@ func (d Drag) cameFrom(sq, step grid.Square) bool {
 	return past(sq.Col, d.To.Col, step.Col) || past(sq.Row, d.To.Row, step.Row)
 }
 
-// beside are the stored squares around the grappler's new space where the dragged creature can be left, in reading order.
-func (d Drag) beside(free func(grid.Square) bool) []grid.Square {
-	var out []grid.Square
+// beside are the stored squares around the grappler's new space where the dragged creature can be left, in reading order:
+// the ones for its whole space, and the ones it would squeeze into.
+func (d Drag) beside(free func(grid.Square) bool) (whole, smaller []grid.Square) {
 	side := d.grappler().Side
 	for row := d.To.Row - d.Side; row <= d.To.Row+side; row++ {
 		for col := d.To.Col - d.Side; col <= d.To.Col+side; col++ {
-			if sq := (grid.Square{Col: col, Row: row}); d.reaches(d.Plan, sq) && free(sq) {
-				out = append(out, sq)
+			switch sq := (grid.Square{Col: col, Row: row}); {
+			case !free(sq):
+			case d.reaches(d.Plan, sq) == grid.RoomFree:
+				whole = append(whole, sq)
+			case d.reaches(d.Plan, sq) == grid.RoomSqueezed:
+				smaller = append(smaller, sq)
 			}
 		}
 	}
-	return out
+	return whole, smaller
 }
 
-// reaches says whether the dragged creature can stand on sq on t, apart from the grappler's new space, with a step from a
-// square of that space to one of its own.
-func (d Drag) reaches(t grid.Terrain, sq grid.Square) bool {
-	held, by := grid.Space{At: sq, Side: d.Side}, d.grappler()
-	if held.Overlaps(by) || held.Any(func(at grid.Square) bool { return !t.Standable(at) }) {
-		return false
+// reaches says the room the dragged creature has on sq on t, apart from the grappler's new space, with a step from a
+// square of that space to one of those it would hold: RoomNone when it cannot be left there.
+func (d Drag) reaches(t grid.Terrain, sq grid.Square) grid.Room {
+	held, room := t.Stand(grid.Space{At: sq, Side: d.Side})
+	by := d.grappler()
+	if room == grid.RoomNone || held.Overlaps(by) {
+		return grid.RoomNone
 	}
 	step := d.Mover
 	step.Side = 1
-	return grid.AnyPair(by, held, func(from, to grid.Square) bool {
+	if !grid.AnyPair(t.Held(by), held, func(from, to grid.Square) bool {
 		return max(from.Col-to.Col, to.Col-from.Col, from.Row-to.Row, to.Row-from.Row) == 1 && !t.Move(from, to, grid.OccupantMap{}, step).Blocked
-	})
+	}) {
+		return grid.RoomNone
+	}
+	return room
 }
 
 // SayDragged fills where the dragged creature ends for each square of a move's options, as place works it out, and refuses
