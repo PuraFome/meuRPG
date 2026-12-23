@@ -2,6 +2,7 @@ package play
 
 import (
 	"testing"
+	"time"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -29,7 +30,8 @@ func TestAHeldAttackWithAnUnneededConfirmedRuleIsTheSameCallWhenSentAgain(t *tes
 	if err != nil || held.GetHeldRollOffer() == nil {
 		t.Fatalf("RollAttack() = %v, %v; want the die's question", held, err)
 	}
-	answer, err := a.answer(t, a.caio, e, held.GetHeldRollOffer().GetHoldId(), keepTheDie)
+	a.h.clock.advance(heldPlayerFirst + time.Second) // the player had the first seconds: the master answers his own call
+	answer, err := a.answer(t, a.master, e, held.GetHeldRollOffer().GetHoldId(), keepTheDie)
 	if err != nil || answer.GetAttack().GetRoll() == nil {
 		t.Fatalf("AnswerBardicInspiration() = %v, %v; want the attack", answer, err)
 	}
@@ -56,10 +58,11 @@ func TestAReleasedReadiedAttackWithAnUnneededConfirmedRuleIsTheSameAnswerWhenSen
 		r.ConfirmedRules = []playv1.MasterRule{ruleReach}
 	}
 	held := a.mustAnswer(t, a.master, e, w.GetId(), set)
-	if held.GetResult().GetUsed() || held.GetHeldRollOffer() == nil {
-		t.Fatalf("AnswerReaction() = %v; want the die's question and no use yet", held)
+	if held.GetHeldRollOffer() == nil || held.GetAttackRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_UNSPECIFIED {
+		t.Fatalf("AnswerReaction() = %v; want the die's question and no outcome yet", held)
 	}
-	answer, err := a.answer(t, a.caio, e, held.GetHeldRollOffer().GetHoldId(), keepTheDie)
+	a.h.clock.advance(heldPlayerFirst + time.Second) // the player had the first seconds: the master answers his own call
+	answer, err := a.answer(t, a.master, e, held.GetHeldRollOffer().GetHoldId(), keepTheDie)
 	if err != nil || answer.GetAttack().GetRoll() == nil {
 		t.Fatalf("AnswerBardicInspiration() = %v, %v; want the attack", answer, err)
 	}
