@@ -78,20 +78,30 @@ func TestASpellModifierOfDiceIsWorkedOutWithThem(t *testing.T) {
 			e.AppliesTo = "school:evocation"
 			d := Derive(optBuild(5), withOverlay(t, spellModifierOverlay(e)))
 			if tc.want == 0 {
-				raw, _ := json.Marshal(d.Issues)
-				if len(d.SpellModifiers) != 0 || !strings.Contains(string(raw), "dano da opção de magia") {
-					t.Errorf("modifiers = %+v, issues %s; want the effect left out with its issue", d.SpellModifiers, raw)
-				}
+				wantLeftOut(t, d)
 				return
 			}
-			if len(d.SpellModifiers) != 1 {
-				t.Fatalf("spell modifiers = %+v, want one: issues %+v", d.SpellModifiers, d.Issues)
-			}
-			m := d.SpellModifiers[0]
-			if dice, sides := intField(t, m, "Dice"), intField(t, m, "Sides"); dice != tc.want || sides != 8 || m.Bonus != 0 || m.BonusType != "damage-type:cold" {
-				t.Errorf("modifier = %+v, want %dd8 of cold and no fixed bonus", m, tc.want)
-			}
+			wantDice(t, d, tc.want)
 		})
+	}
+}
+
+func wantLeftOut(t *testing.T, d Derived) {
+	t.Helper()
+	raw, _ := json.Marshal(d.Issues)
+	if len(d.SpellModifiers) != 0 || !strings.Contains(string(raw), "dano da opção de magia") {
+		t.Errorf("modifiers = %+v, issues %s; want the effect left out with its issue", d.SpellModifiers, raw)
+	}
+}
+
+func wantDice(t *testing.T, d Derived, want int) {
+	t.Helper()
+	if len(d.SpellModifiers) != 1 {
+		t.Fatalf("spell modifiers = %+v, want one: issues %+v", d.SpellModifiers, d.Issues)
+	}
+	m := d.SpellModifiers[0]
+	if dice, sides := intField(t, m, "Dice"), intField(t, m, "Sides"); dice != want || sides != 8 || m.Bonus != 0 || m.BonusType != "damage-type:cold" {
+		t.Errorf("modifier = %+v, want %dd8 of cold and no fixed bonus", m, want)
 	}
 }
 
