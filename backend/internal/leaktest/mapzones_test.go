@@ -59,8 +59,8 @@ func newZoneTable(t *testing.T, withCaster bool) *zoneTable {
 	return newZoneTableOf(t, nil)
 }
 
-// newZoneTableOf is newZoneTable with the hidden caster given (nil for none).
-func newZoneTableOf(t *testing.T, caster *hiddenCaster) *zoneTable {
+// newZoneTableOf is newZoneTable with the hidden caster given (nil for none) and the spells the wizard knows besides its own.
+func newZoneTableOf(t *testing.T, caster *hiddenCaster, wizardSpells ...string) *zoneTable {
 	t.Helper()
 	withCaster := caster != nil
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
@@ -81,7 +81,7 @@ func newZoneTableOf(t *testing.T, caster *hiddenCaster) *zoneTable {
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
 	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
 
-	spells := []string{"spell:fog-cloud", "spell:darkness"}
+	spells := append([]string{"spell:fog-cloud", "spell:darkness"}, wizardSpells...)
 	z.wizard = must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
