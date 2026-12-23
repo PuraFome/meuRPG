@@ -4,6 +4,8 @@
 It is a compensation, not an erasure: the history keeps both the action and the undo.
 The code is `combat_undo.go` and `combat_undo_kinds.go`.
 
+The answer to a feature's offer of a push or a pull (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back, opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away. An answer after which an area caught the creature is not undone, since the area's line closes the chain.
+
 ## What can be undone
 
 The last action is the session's latest `session_events` row that an undo has not yet undone (`lastAction`, looking at the latest 100 events).

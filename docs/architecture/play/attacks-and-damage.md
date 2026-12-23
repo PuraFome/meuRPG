@@ -520,7 +520,7 @@ The features reach play as `link.Traits.OpenHand`, `StunningStrike` and `KiSaveD
 `CombatService.UseHitRider` spends the ki, rolls the target's save in the transaction, and applies the failure: Prone as a condition, or a lasting effect from `combat_effects.json` (`effect:stunning-strike`, `effect:open-hand-no-reactions`) anchored to the monk's end of turn.
 The no-reactions effect uses the modifier `no_reaction`, which `refreshCombatants` copies to `combatants.effect_no_reaction`; the opportunity, reaction-window and `kit.canReact` gates read it.
 A failed Strength save on the push moves the target through the forced-movement mechanism (see [Movement](movement.md#forced-movement)); the answer records the move in `rider.pushed`.
-The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`) and cannot be undone.
+The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`). The answer to a monk's or a creature's offer cannot be undone; the answer to a feature's offer can ([Undo](undo.md)). A feature's offer of a creature with no player that the master dismisses is his alone: a secret line, and no player is told of a change.
 When the target is an NPC with Legendary Resistance and a use left, the answer waits for the master first, as a cast does (hold kind `hit_rider`; [Creatures](creatures.md#legendary-resistance)).
 Its log line carries the target's d20, save total and the DC only for the master, and for the target's player when a player's character made the save; the monk's player reads only the result, since an NPC's roll never reaches a player (`TestOpenHandRidersOnlyOnFlurryHits`).
 
