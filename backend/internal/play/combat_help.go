@@ -312,17 +312,17 @@ func helpTarget(c *combatTx, v combatViewer, cs []playdb.Combatant, helper playd
 		return target, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AN_ALLY, "the target is not a creature the ally can attack")
 	}
 	if !v.master && !isTheatre(c.enc) {
-		return target, mustBeWithinHelpReach(helper, target)
+		return target, mustBeWithinHelpReach(coverPool(cs, v), helper, target)
 	}
 	return target, nil
 }
 
 // mustBeWithinHelpReach checks that both are on the map and the helper is within 5 feet of the target.
-func mustBeWithinHelpReach(helper, target playdb.Combatant) error {
+func mustBeWithinHelpReach(cs []playdb.Combatant, helper, target playdb.Combatant) error {
 	if !placed(helper) || !placed(target) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
 	}
-	if dist, _ := distanceFt(helper, target); dist > combat.MeleeReachFt {
+	if dist, _ := distanceFt(cs, helper, target); dist > combat.MeleeReachFt {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond 5 feet of the helper",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - combat.MeleeReachFt })
 	}

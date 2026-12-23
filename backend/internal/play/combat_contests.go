@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -409,7 +410,7 @@ func (s *Service) resolveAttackContest(ctx context.Context, r *contestRun) error
 			return err
 		}
 	}
-	if err := s.mustBeInReach(ctx, r.c, r.v, r.initiator, defender); err != nil {
+	if err := s.mustBeInReach(ctx, r.c, r.v, r.cs, r.initiator, defender); err != nil {
 		return err
 	}
 	return mayAttack(r.initiator, false)
@@ -676,7 +677,7 @@ func (s *Service) beyondReachFt(ctx context.Context, tx pgx.Tx, campaignID strin
 
 // mustBeInReach checks, for a player, that the target is a size the combatant may grapple or shove and within its reach
 // (SRD 5.1, "Grappling"). The master has the last word, and judges the reach without a map.
-func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer, who, target playdb.Combatant) error {
+func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer, cs []playdb.Combatant, who, target playdb.Combatant) error {
 	if v.master {
 		return nil
 	}
@@ -689,7 +690,7 @@ func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer
 	if !placed(who) || !placed(target) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
 	}
-	dist, _ := distanceFt(who, target)
+	dist, _ := distanceFt(coverPool(cs, v), who, target)
 	missing, err := s.beyondReachFt(ctx, c.tx, c.session.CampaignID, who, dist)
 	if err != nil || missing == 0 {
 		return err
@@ -1468,7 +1469,7 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 	if isTheatre(c.enc) || !placed(grappled) || !placed(grappler) {
 		return false, nil
 	}
-	dist, _ := distanceFt(grappler, grappled)
+	dist, _ := distanceFt(slices.Collect(maps.Values(by)), grappler, grappled)
 	missing, err := s.beyondReachFt(ctx, c.tx, c.session.CampaignID, grappler, dist)
 	return missing > 0, err
 }

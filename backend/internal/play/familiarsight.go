@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // "Ver pelos olhos do familiar" (MR-036): the player of a character
@@ -79,17 +80,10 @@ func (s *Service) StopFamiliarSight(
 	return connect.NewResponse(&playv1.StopFamiliarSightResponse{Vitals: vitals, Encounter: enc}), nil
 }
 
-// squaresApart says whether two squares are within familiarSightRange of each
-// other.
-func withinSightRange(a, b [2]int32) bool {
-	dc, dr := int(a[0]-b[0]), int(a[1]-b[1])
-	return dc*dc+dr*dr <= familiarSightRange*familiarSightRange
-}
-
-// familiarSquares finds where the character and its familiar stand, in squares:
+// familiarSquares finds where the character and its familiar stand:
 // on the combat's map by their combatants while a combat runs, else on the
 // session's current map by their tokens. ok is false when either has no square.
-func (s *Service) familiarSquares(ctx context.Context, c *combatTx, who *playdb.Combatant, cs []playdb.Combatant, characterID, creatureID string) (me, it [2]int32, ok bool, err error) {
+func (s *Service) familiarSquares(ctx context.Context, c *combatTx, who *playdb.Combatant, cs []playdb.Combatant, characterID, creatureID string) (me, it grid.Space, ok bool, err error) {
 	if who != nil {
 		me, it, ok = combatantSquares(*who, cs, creatureID)
 		return me, it, ok, nil
@@ -99,17 +93,17 @@ func (s *Service) familiarSquares(ctx context.Context, c *combatTx, who *playdb.
 
 // combatantSquares finds the squares of the character's combatant and of its
 // familiar's, which must be in the combat and placed.
-func combatantSquares(who playdb.Combatant, cs []playdb.Combatant, creatureID string) (me, it [2]int32, ok bool) {
+func combatantSquares(who playdb.Combatant, cs []playdb.Combatant, creatureID string) (me, it grid.Space, ok bool) {
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return conv.OrZero(o.CreatureID) == creatureID && !o.Dismissed })
 	if i < 0 || !placed(who) || !placed(cs[i]) {
 		return me, it, false
 	}
-	return [2]int32{*who.GridCol, *who.GridRow}, [2]int32{*cs[i].GridCol, *cs[i].GridRow}, true
+	return spaceOf(cs, who), spaceOf(cs, cs[i]), true
 }
 
 // familiarMapSquares finds the squares of the character's token and of its familiar's on
 // the session's current map.
-func (s *Service) familiarMapSquares(ctx context.Context, c *combatTx, characterID, creatureID string) (me, it [2]int32, ok bool, err error) {
+func (s *Service) familiarMapSquares(ctx context.Context, c *combatTx, characterID, creatureID string) (me, it grid.Space, ok bool, err error) {
 	mapID := conv.OrZero(c.session.CurrentMapID)
 	if mapID == "" {
 		return me, it, false, nil
@@ -131,16 +125,16 @@ func (s *Service) familiarMapSquares(ctx context.Context, c *combatTx, character
 
 // squaresOfTokens finds, among a map's tokens, the squares of the character's and
 // of the creature's.
-func squaresOfTokens(g link.Grid, tokens []link.TokenPosition, characterID, creatureID string) (me, it [2]int32, ok bool) {
+func squaresOfTokens(g link.Grid, tokens []link.TokenPosition, characterID, creatureID string) (me, it grid.Space, ok bool) {
 	var gotMe, gotIt bool
 	for _, t := range tokens {
 		switch {
 		case t.CreatureID == "" && t.CharacterID == characterID:
 			col, row := squareOf(g, t.XBP, t.YBP)
-			me, gotMe = [2]int32{col, row}, true
+			me, gotMe = grid.Space{At: grid.Square{Col: int(col), Row: int(row)}}, true
 		case t.CreatureID == creatureID:
 			col, row := squareOf(g, t.XBP, t.YBP)
-			it, gotIt = [2]int32{col, row}, true
+			it, gotIt = grid.Space{At: grid.Square{Col: int(col), Row: int(row)}}, true
 		}
 	}
 	return me, it, gotMe && gotIt
@@ -341,7 +335,7 @@ func (s *Service) sightInReach(ctx context.Context, c *combatTx, r *sightRun, fa
 	if !found {
 		return errSight(playv1.FamiliarSightBlockedReason_FAMILIAR_SIGHT_BLOCKED_REASON_NOT_ON_MAP, "the character and the familiar are not both on the map")
 	}
-	if !withinSightRange(me, it) {
+	if !grid.SpaceWithin(me, it, familiarSightRange) {
 		return errSight(playv1.FamiliarSightBlockedReason_FAMILIAR_SIGHT_BLOCKED_REASON_TOO_FAR, "the familiar is more than 30 m away")
 	}
 	return nil

@@ -32,7 +32,7 @@ func contestTargets(enc playdb.Encounter, cs []playdb.Combatant, who playdb.Comb
 		}
 		target := &playv1.ContestTarget{CombatantId: t.ID, Size: sizeProto(t.Size), Eligible: true}
 		if !isTheatre(enc) {
-			dist, ok := distanceFt(who, t)
+			dist, ok := distanceFt(coverPool(cs, v), who, t)
 			switch {
 			case !ok && !v.master:
 				continue // a player cannot reach what has no square

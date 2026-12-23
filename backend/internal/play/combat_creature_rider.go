@@ -100,7 +100,12 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, tar
 	dc := conv.Int32(hc.EscapeDC)
 	re.ConditionKey, re.ConditionName, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, dc
 	if hc.ConditionKey == condGrappled && isGrappled(target) {
-		by := map[string]playdb.Combatant{attacker.ID: attacker, target.ID: target}
+		cs, err := listCombatants(ctx, c) // a rider is measured from its mount
+		if err != nil {
+			return err
+		}
+		by := combatantsByID(cs)
+		by[attacker.ID], by[target.ID] = attacker, target
 		ends, err := s.holdEnds(ctx, c, by, playdb.CombatHold{GrappledID: target.ID, GrapplerID: attacker.ID})
 		immune, immuneErr := c.immuneToCondition(ctx, target, condGrappled)
 		if ends || immune || err != nil || immuneErr != nil { // a hold that is another creature's stays

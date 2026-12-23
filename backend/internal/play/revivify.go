@@ -121,7 +121,7 @@ func revivifyVerdict(spec rules.ReviveSpec, enc playdb.Encounter, cs []playdb.Co
 	case master || isTheatre(enc): // without a grid the master judges the range (RN-25)
 		return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_UNSPECIFIED, since
 	}
-	if d, ok := distanceFt(caster, t); !ok || d > meleeReachFt {
+	if d, ok := distanceFt(coverPool(cs, sees), caster, t); !ok || d > meleeReachFt {
 		return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_TOO_FAR, since
 	}
 	return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_UNSPECIFIED, since

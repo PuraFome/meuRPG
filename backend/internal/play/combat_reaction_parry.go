@@ -41,17 +41,13 @@ func parryOf(st link.ReactionStats) (link.MonsterReaction, bool) {
 // parryWindows lists the window a hit opens for the Parry of its target: the target is an NPC the master asked to
 // be asked for (the others parry on their own, autoParry) that can react, has the reaction in its stat block, sees
 // the attacker, and the attack is a melee weapon attack. The kit is the target's, already known to be able to react.
-func (s *Service) parryWindows(ctx context.Context, c *combatTx, k kit, attacker playdb.Combatant, trigger windowTrigger) ([]windowSpec, error) {
+func (s *Service) parryWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, k kit, attacker playdb.Combatant, trigger windowTrigger) ([]windowSpec, error) {
 	p, ok := parryOf(k.st)
 	if !ok || k.who.Kind != kindNPC || !parryAsks(k.who) {
 		return nil, nil
 	}
-	melee, err := s.meleeWeaponUse(ctx, c, attacker, k.who, trigger.Key)
+	melee, err := s.meleeWeaponUse(ctx, c, cs, attacker, k.who, trigger.Key)
 	if err != nil || !melee {
-		return nil, err
-	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
 		return nil, err
 	}
 	_, sees, err := s.reactorSees(ctx, c, cs, k.who, attacker)
@@ -65,7 +61,7 @@ func (s *Service) parryWindows(ctx context.Context, c *combatTx, k kit, attacker
 
 // meleeWeaponUse says an attack of the attacker's sheet is used as a melee weapon attack on the target: a melee
 // weapon (not a spell), and not thrown from beyond its reach.
-func (s *Service) meleeWeaponUse(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string) (bool, error) {
+func (s *Service) meleeWeaponUse(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, key string) (bool, error) {
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, attacker)
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return false, nil
@@ -77,7 +73,7 @@ func (s *Service) meleeWeaponUse(ctx context.Context, c *combatTx, attacker, tar
 	if i < 0 || !sheet.Attacks[i].Melee || sheet.Attacks[i].Spell || sheet.Attacks[i].Save {
 		return false, nil
 	}
-	dist, both := distanceFt(attacker, target)
+	dist, both := distanceFt(cs, attacker, target)
 	return !shapeOfAttack(sheet.Attacks[i]).rangedAt(dist, both && !isTheatre(c.enc)), nil
 }
 

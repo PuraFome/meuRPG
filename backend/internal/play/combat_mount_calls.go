@@ -70,7 +70,7 @@ func mountVerdict(cs []playdb.Combatant, rider, mount playdb.Combatant, standing
 		return no(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_TAKEN, rulesv1.MountRefusal_MOUNT_REFUSAL_TAKEN, "the mount carries a rider", mount.ID)
 	case sizeToGrid[sizeKey(mount.Size)] <= sizeToGrid[sizeKey(rider.Size)]:
 		return no(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL, rulesv1.MountRefusal_MOUNT_REFUSAL_TOO_SMALL, "a mount is at least one size larger than its rider", mount.ID)
-	case !placed(rider) || !placed(mount) || grid.RangeFt(squareOfCombatant(rider), squareOfCombatant(mount)) > mountReach:
+	case !placed(rider) || !placed(mount) || grid.SpaceRangeFt(spaceOf(cs, rider), spaceOf(cs, mount)) > mountReach:
 		return no(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR, rulesv1.MountRefusal_MOUNT_REFUSAL_TOO_FAR, "the mount is not within 5 ft", mount.ID)
 	case rider.MountMoveUsed:
 		return no(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED, rulesv1.MountRefusal_MOUNT_REFUSAL_MOVE_USED, "the rider mounted or dismounted in this move already", rider.ID)
@@ -483,15 +483,15 @@ func dismountOptions(out *rulesv1.MountOptions, cs []playdb.Combatant, v combatV
 
 // listedMount says whether the options list the mount: a player's are the ones willingMount lets them mount; the master may mount any
 // combatant, so only the marked ones and the ones next to the rider are listed.
-func listedMount(v combatViewer, rider, mount playdb.Combatant) bool {
-	return !v.master || mount.MountKind != mountKindNone || (placed(rider) && grid.RangeFt(squareOfCombatant(rider), squareOfCombatant(mount)) <= mountReach)
+func listedMount(cs []playdb.Combatant, v combatViewer, rider, mount playdb.Combatant) bool {
+	return !v.master || mount.MountKind != mountKindNone || (placed(rider) && grid.SpaceRangeFt(spaceOf(cs, rider), spaceOf(cs, mount)) <= mountReach)
 }
 
 // mountChoices are the mounts the viewer sees that its rider could get on, each with the cost and why not.
 func mountChoices(cs []playdb.Combatant, v combatViewer, rider playdb.Combatant, standing grid.Surface) []*rulesv1.MountChoice {
 	var out []*rulesv1.MountChoice
 	for _, mount := range cs {
-		if mount.ID == rider.ID || mount.Defeated || !placed(mount) || !v.sees(mount) || !willingMount(v, mount) || !listedMount(v, rider, mount) || hiddenPair(cs, v, rider, mount) {
+		if mount.ID == rider.ID || mount.Defeated || !placed(mount) || !v.sees(mount) || !willingMount(v, mount) || !listedMount(cs, v, rider, mount) || hiddenPair(cs, v, rider, mount) {
 			continue
 		}
 		choice := &rulesv1.MountChoice{CombatantId: mount.ID, CostDft: clamp32(mountCostDFt(rider, standing), 0, math.MaxInt32)}

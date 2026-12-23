@@ -231,7 +231,11 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 // facts that rest on other creatures (an enemy near the attacker, an ally near the
 // target); nil is the whole truth.
 func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, shape attackShape, ownTurn bool, view *combatViewer) combat.AttackScene {
-	dist, known := distanceFt(attacker, target)
+	pool := f.cs
+	if view != nil {
+		pool = coverPool(f.cs, *view)
+	}
+	dist, known := distanceFt(pool, attacker, target)
 	known = known && !f.theatre
 	ranged := shape.rangedAt(dist, known)
 	reach, long := shape.RangeFt, shape.LongRangeFt
@@ -307,12 +311,16 @@ func (f modeFacts) helperOf(attacker, target playdb.Combatant) *playdb.Combatant
 // allyOf is an ally of the attacker, not incapacitated, within 5 ft of the target
 // (Pack Tactics). With a view, only an ally the viewer sees counts.
 func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer) *playdb.Combatant {
+	pool := f.cs
+	if view != nil {
+		pool = coverPool(f.cs, *view)
+	}
 	for i := range f.cs {
 		c := f.cs[i]
 		if c.ID == attacker.ID || c.ID == target.ID || c.Side != attacker.Side || !fighting(c) || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(c, target); ok && d <= meleeReachFt {
+		if d, ok := distanceFt(pool, c, target); ok && d <= meleeReachFt {
 			return &f.cs[i]
 		}
 	}
@@ -334,11 +342,15 @@ func (f modeFacts) hostileNear(attacker playdb.Combatant, view *combatViewer) bo
 	if slices.Contains(attacker.Conditions, "condition:invisible") && !hasEffect(f.states, attacker.ID, "spell:faerie-fire") {
 		return false
 	}
+	pool := f.cs
+	if view != nil {
+		pool = coverPool(f.cs, *view)
+	}
 	for _, c := range f.cs {
 		if c.ID == attacker.ID || c.Side == attacker.Side || !fighting(c) || slices.Contains(c.Conditions, "condition:blinded") || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(c, attacker); ok && d <= meleeReachFt {
+		if d, ok := distanceFt(pool, c, attacker); ok && d <= meleeReachFt {
 			return true
 		}
 	}

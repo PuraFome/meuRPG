@@ -547,7 +547,7 @@ func (f *attackFlow) checkReach() error {
 	if !placed(f.attacker) || !placed(f.target) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the attacker and the target must be on the map")
 	}
-	dist, _ := distanceFt(f.attacker, f.target)
+	dist, _ := distanceFt(coverPool(f.cs, f.v), f.attacker, f.target)
 	if limit := reach.Attack(f.attack, f.call.opportunity()); f.call.offerID == "" && dist > limit {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the attack's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit })
@@ -562,6 +562,10 @@ func (f *attackFlow) checkReach() error {
 func (f *attackFlow) readCover(ctx context.Context) error {
 	f.coverTarget = f.target
 	if f.call.offerID != "" && f.offer.LeftCol != nil && f.offer.LeftRow != nil { // an offer made by hand has no square
+		if m := ridingOn(coverPool(f.cs, f.v), f.target); m != nil {
+			f.coverTarget.Size = m.Size
+		}
+		f.coverTarget.EncounterID = "" // a stand-in on the square it left the reach at (spaceOf)
 		f.coverTarget.GridCol, f.coverTarget.GridRow = f.offer.LeftCol, f.offer.LeftRow
 	}
 	terrain, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
@@ -582,7 +586,7 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	// ranged attack of its kind (an opportunity attack is melee).
 	if !f.call.opportunity() {
 		shape := shapeOfAttack(f.attack)
-		dist, placedBoth := distanceFt(f.attacker, f.coverTarget)
+		dist, placedBoth := distanceFt(f.cs, f.attacker, f.coverTarget)
 		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(dist, placedBoth && !isTheatre(f.c.enc))))
 	}
 	f.cp = cp

@@ -224,7 +224,7 @@ func (sc featureScene) outOfTheFight(c playdb.Combatant) bool {
 
 // place writes where a candidate is: on the user, or the squares to the user, and whether that is too far for the reach.
 func (sc featureScene) place(c playdb.Combatant, self bool, rangeFt int, ignoreRange bool, cand *rules.FeatureCandidate, target *playv1.TargetInReach) {
-	switch dist, ok := distanceFt(sc.who, c); {
+	switch dist, ok := distanceFt(coverPool(sc.cs, sc.v), sc.who, c); {
 	case self:
 		cand.OnMap = true
 		target.DistanceFt = new(int32)

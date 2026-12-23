@@ -44,12 +44,12 @@ func errItemGone() error {
 // giftReach is the distance to a receiver the giver may hand a potion to, and whether it may: within 5 feet (a combat with no
 // map has no distance). A receiver is a player's character, and a player's combatant is never hidden, so no creature hidden from
 // the giver can be one.
-func giftReach(enc playdb.Encounter, giver, recv playdb.Combatant) (int32, bool) {
+func giftReach(cs []playdb.Combatant, enc playdb.Encounter, giver, recv playdb.Combatant) (int32, bool) {
 	switch {
 	case recv.ID == giver.ID, isTheatre(enc):
 		return 0, true
 	}
-	d, both := distanceFt(giver, recv)
+	d, both := distanceFt(cs, giver, recv)
 	return d, both && d <= combat.MeleeReachFt
 }
 
@@ -90,7 +90,7 @@ func (s *Service) gateConsumable(ctx context.Context, f *consumableFight, acts b
 		if err := s.mustActNow(ctx, f.c, *f.giver); err != nil {
 			return err
 		}
-		if _, ok := giftReach(f.c.enc, *f.giver, *f.recv); !ok {
+		if _, ok := giftReach(hiddenOut(f.cs, combatViewer{}), f.c.enc, *f.giver, *f.recv); !ok {
 			return errNotAdjacent()
 		}
 	}
@@ -284,7 +284,7 @@ func (s *Service) fightTargets(ctx context.Context, campaignID string, enc playd
 		if c.ID == giver.ID || c.Kind != kindPlayer || c.Dismissed {
 			continue
 		}
-		d, ok := giftReach(enc, giver, c)
+		d, ok := giftReach(hiddenOut(cs, combatViewer{master: master}), enc, giver, c)
 		if !ok {
 			continue
 		}

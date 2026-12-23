@@ -201,3 +201,33 @@ func (t Terrain) SpaceCover(attacker, target Space, creatures Set) Cover {
 	}
 	return best
 }
+
+// Nearest is the square of the space nearest to sq: sq itself when the space has it.
+func (s Space) Nearest(sq Square) Square {
+	n := s.side()
+	return Square{min(max(sq.Col, s.At.Col), s.At.Col+n-1), min(max(sq.Row, s.At.Row), s.At.Row+n-1)}
+}
+
+// Edge is the square of the space an area that goes toward d starts from: the
+// middle of the edge on that side for a straight direction (the top or left one
+// of the two middles of an even side), the corner for a diagonal one.
+func (s Space) Edge(d Direction) Square {
+	n := s.side()
+	on := func(dir int) int {
+		switch {
+		case dir > 0:
+			return n - 1
+		case dir < 0:
+			return 0
+		}
+		return (n - 1) / 2
+	}
+	return Square{s.At.Col + on(d.Dx), s.At.Row + on(d.Dy)}
+}
+
+// SpaceWithin says whether the nearest squares of the two spaces are within the
+// radius, in squares, center to center in a straight line.
+func SpaceWithin(a, b Space, radius int) bool {
+	dc, dr := Gap(a, b)
+	return dc*dc+dr*dr <= radius*radius
+}

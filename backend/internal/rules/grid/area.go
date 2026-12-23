@@ -245,12 +245,7 @@ func (t Terrain) OpenArea(origin Square, squares []Square, corners bool) []Squar
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b Square) int {
-		if a.Row != b.Row {
-			return a.Row - b.Row
-		}
-		return a.Col - b.Col
-	})
+	slices.SortFunc(out, readingOrder)
 	return out
 }
 
@@ -309,4 +304,44 @@ func (t Terrain) NearSide(caster, point Square) Square {
 		prev = s.Square
 	}
 	return point
+}
+
+// FromSpace is FromCaster for a caster that takes a space: the shape starts from
+// the square of the edge the direction leaves from (Space.Edge).
+func (a Area) FromSpace(s Space, d Direction) []Square {
+	if !d.Valid() {
+		return nil
+	}
+	return a.FromCaster(s.Edge(d), d)
+}
+
+// AroundSpace is the squares of an area centered on a creature, which spreads
+// from every square of its space: the union of FromPoint over them, in reading
+// order.
+func (a Area) AroundSpace(s Space) []Square {
+	return unionOf(s.Squares(), a.FromPoint)
+}
+
+// OpenAround is AroundSpace with the walls looked at: each square of the space
+// reaches what OpenArea says of the area centered on it.
+func (t Terrain) OpenAround(a Area, s Space, corners bool) []Square {
+	return unionOf(s.Squares(), func(o Square) []Square { return t.OpenArea(o, a.FromPoint(o), corners) })
+}
+
+// unionOf is the squares of every origin, in reading order, each once.
+func unionOf(origins []Square, of func(Square) []Square) []Square {
+	var out []Square
+	for _, o := range origins {
+		out = append(out, of(o)...)
+	}
+	slices.SortFunc(out, readingOrder)
+	return slices.Compact(out)
+}
+
+// readingOrder compares two squares row by row.
+func readingOrder(a, b Square) int {
+	if a.Row != b.Row {
+		return a.Row - b.Row
+	}
+	return a.Col - b.Col
 }

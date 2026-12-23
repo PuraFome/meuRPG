@@ -147,7 +147,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 			out = append(out, target)
 			continue
 		}
-		if dist, ok := distanceFt(caster, t); ok {
+		if dist, ok := distanceFt(pool, caster, t); ok {
 			target.DistanceFt = &dist
 			target.TooFar = limited && t.ID != caster.ID && reach.Beyond(dist, limit, clamp32(sp.ListedSlackFt(), 0, math.MaxInt32))
 		} else if t.ID == caster.ID {

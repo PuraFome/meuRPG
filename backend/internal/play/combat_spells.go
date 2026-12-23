@@ -242,7 +242,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 	if v.master {
 		return nil
 	}
-	if err := checkTargetsClose(sp, targs, theatre); err != nil {
+	if err := checkTargetsClose(coverPool(cs, v), sp, targs, theatre); err != nil {
 		return err
 	}
 	limit, limited := reachOf(sp)
@@ -256,7 +256,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
 		}
-		if err := checkTargetReach(caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
+		if err := checkTargetReach(coverPool(cs, v), caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
 			return err
 		}
 	}
@@ -264,7 +264,7 @@ func (s *Service) checkTargets(v combatViewer, terrain grid.Terrain, cs []playdb
 }
 
 // checkTargetsClose checks, on a map, how close the targets are (link.Spell.ClosePairs).
-func checkTargetsClose(sp link.Spell, targs []playdb.Combatant, theatre bool) error {
+func checkTargetsClose(cs []playdb.Combatant, sp link.Spell, targs []playdb.Combatant, theatre bool) error {
 	if theatre {
 		return nil
 	}
@@ -274,7 +274,7 @@ func checkTargetsClose(sp link.Spell, targs []playdb.Combatant, theatre bool) er
 		if !placed(a) || !placed(b) {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the targets must be on the map")
 		}
-		if dist, _ := distanceFt(a, b); dist > within {
+		if dist, _ := distanceFt(cs, a, b); dist > within {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the targets are too far from each other", func(blocked *playv1.EncounterBlocked) { blocked.MissingFt = dist - within })
 		}
 	}
@@ -357,11 +357,11 @@ func checkDarts(targs []playdb.Combatant, darts []int, dartsTotal int) error {
 }
 
 // checkTargetReach checks that the caster and the target are on the map and that the target is in reach.
-func checkTargetReach(caster, t playdb.Combatant, limit, slack int32) error {
+func checkTargetReach(cs []playdb.Combatant, caster, t playdb.Combatant, limit, slack int32) error {
 	if !placed(caster) || !placed(t) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster and the target must be on the map")
 	}
-	if dist, _ := distanceFt(caster, t); reach.Beyond(dist, limit, slack) {
+	if dist, _ := distanceFt(cs, caster, t); reach.Beyond(dist, limit, slack) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the spell's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit - slack })
 	}

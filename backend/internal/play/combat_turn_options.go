@@ -395,7 +395,7 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 			out = append(out, target)
 			continue
 		}
-		if dist, ok := distanceFt(attacker, t); ok {
+		if dist, ok := distanceFt(pool, attacker, t); ok {
 			target.DistanceFt = &dist
 			target.TooFar = dist > reach
 		} else {

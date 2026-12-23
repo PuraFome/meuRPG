@@ -128,6 +128,15 @@ func squareOfCombatant(c playdb.Combatant) grid.Square {
 	return grid.Square{Col: int(*c.GridCol), Row: int(*c.GridRow)}
 }
 
+// spaceOf is the squares the combatant takes on the grid, by its size and stored square; a rider takes its mount's. A
+// stand-in with no encounter (a point of origin, one square of a body) takes its own. Callers checked placed.
+func spaceOf(cs []playdb.Combatant, c playdb.Combatant) grid.Space {
+	if m := ridingOn(cs, c); m != nil && c.EncounterID != "" && placed(*m) {
+		c = *m
+	}
+	return grid.SpaceOf(squareOfCombatant(c), sizeToGrid[sizeKey(c.Size)])
+}
+
 // flies says whether the combatant moves on its fly speed: it has one and it is
 // the better of its speeds, the one the floor's speed is. A creature that walks faster
 // than it flies (walk 60, fly 10) walks.

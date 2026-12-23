@@ -46,11 +46,15 @@ func playerAgainstEnemy(actor, target playdb.Combatant) bool {
 // answers otherwise. total and ac are the attack's, for the master's card.
 func (s *Service) hitWindows(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string, critical, magic bool, total, ac int32) ([]windowSpec, error) {
 	trigger := windowTrigger{Actor: attacker.ID, Target: target.ID, Key: key, Total: total, AC: ac, Crit: critical, Magic: magic}
-	if d, ok := distanceFt(attacker, target); ok {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if d, ok := distanceFt(cs, attacker, target); ok {
 		trigger.Distance = d
 	}
 	if !critical || magic {
-		specs, err := s.targetReactionWindows(ctx, c, attacker, target, trigger, magic)
+		specs, err := s.targetReactionWindows(ctx, c, cs, attacker, target, trigger, magic)
 		if err != nil || len(specs) > 0 {
 			return specs, err
 		}
@@ -64,7 +68,7 @@ func (s *Service) hitWindows(ctx context.Context, c *combatTx, attacker, target 
 // targetReactionWindows is the window of the target's own reaction to a hit that is not a critical one (or is a
 // Magic Missile): its Shield when it can cast it, else, for a weapon attack, its stat block's Parry
 // (combat_reaction_parry.go). Magic Missile has no attack roll, so it is never parried.
-func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, trigger windowTrigger, magic bool) ([]windowSpec, error) {
+func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, trigger windowTrigger, magic bool) ([]windowSpec, error) {
 	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, target)
 	if err != nil || !ok || !k.canReact() {
 		return nil, err
@@ -75,7 +79,7 @@ func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, attack
 	if magic {
 		return nil, nil
 	}
-	return s.parryWindows(ctx, c, k, attacker, trigger)
+	return s.parryWindows(ctx, c, cs, k, attacker, trigger)
 }
 
 // openPendingWindows opens the windows of a hit on the pending damage it holds.
