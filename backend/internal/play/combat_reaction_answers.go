@@ -470,6 +470,11 @@ func (s *Service) rebukeSave(ctx context.Context, c *combatTx, reactor, aggresso
 	if err != nil {
 		return sv, err
 	}
+	states, err := s.readStatesAt(ctx, c.tx, c.enc.ID, nil)
+	if err != nil {
+		return sv, err
+	}
+	save = withRollBonus(save, states, aggressor.ID, "dex")
 	sv.bonus = save.Bonus
 	in := rollInput{inApp: true}
 	if aggressor.Kind != kindPlayer {

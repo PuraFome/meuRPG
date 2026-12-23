@@ -644,6 +644,8 @@ type Spell struct {
 	// above its own.
 	Area                bool
 	ExtraTargetPerLevel bool
+	// Picked says the caster names one creature or more, with no limit of count (rules.SpellTarget.Picked).
+	Picked bool
 	// AreaTarget says the spell's target is an area itself (Area also holds for "creatures of your choice" with no count).
 	AreaTarget bool
 	// Evocation says the spell is of the school of evocation, and Sculpts that the
