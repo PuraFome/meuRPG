@@ -355,21 +355,22 @@ Only the SRD effects write it: the table's menu has no `ability` on a choice.
 
 ### Spell modifier
 
-`spell_modifier` (menu name "Opção de magia"; fields `applies_to`, `spell_change`, `from`, `value`, `damage_type`, `count`, `resource`, `cost`, `when`, `text_pt`; `rules/spellmodifier.go`) is a cast option a feature offers for the spells it fits.
+`spell_modifier` (menu name "Opção de magia"; fields `applies_to`, `spell_change`, `from`, `value`, `dice`, `dice_sides`, `damage_type`, `count`, `resource`, `cost`, `when`, `text_pt`; `rules/spellmodifier.go`) is a cast option a feature offers for the spells it fits.
 `applies_to` is `damage_spell` (a spell that rolls damage), `cantrip`, an SRD school key (`school:evocation`) or an SRD damage type key (`damage-type:fire`: a spell that deals damage of that type); `spell_change` is the one change:
 
 | `spell_change` | Fields | What it does |
 | --- | --- | --- |
 | `damage_type_swap` | `from`: at least two different damage types | The damage of a type in the list becomes another type of the list, which the caster picks at the cast |
-| `bonus_damage` | `value`: a formula, 1 to 99 once worked out; `damage_type`: empty is the spell's own | Adds a fixed damage |
+| `bonus_damage` | `value` (a formula, 1 to 99 once worked out) or `dice` with `dice_sides` (the bounds and sides of [extra damage](#extra-damage): 1 to 20 dice once worked out, of 4, 6, 8, 10 or 12 sides), never both; `damage_type`: empty is the spell's own | Adds a fixed damage, or dice to [one damage roll of the cast](play/casting.md#casting-in-combat) |
 | `extra_dice_per_slot_over` | `count`: 1 to 6 | Adds that many dice of the spell's damage die for each slot level above the spell's own (none for a cantrip) |
 
 `resource`, when set, is one the entry or its class defines (`.resource`, `bad_reference`): the option is ticked on the cast sheet and spends `cost` uses of it (the `cost` formula of `grant_action`, empty is 1, checked as there: it needs the resource, is at least 1 and is refused at `.cost` when the resource can never pay it).
 Without a resource, `bonus_damage` and `extra_dice_per_slot_over` are always on and `damage_type_swap` is a free choice.
 A feature has at most one (`.type`, `forbidden_effect`).
-Checked at its fields: `.applies_to` and `.spell_change` (`bad_value`; `bad_reference` for a key the content does not have), `.from`, `.value` (`bad_formula`), `.damage_type` and `.count`; the fields of the other changes, and these fields on any other type, are refused for the entry being written.
+Checked at its fields: `.applies_to` and `.spell_change` (`bad_value`; `bad_reference` for a key the content does not have), `.from`, `.value` and `.dice` (`bad_formula`), `.dice_sides`, `.damage_type` and `.count`; the fields of the other changes, and these fields on any other type, are refused for the entry being written.
 `Derive` fills `Derived.SpellModifiers` with the amounts worked out; a resource the character does not have at that level leaves the effect out.
-An always-on `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`) of a player's character; an NPC's lines stay plain (`Build.NotPlayerCharacter`).
+An always-on fixed `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`) of a player's character; an NPC's lines stay plain (`Build.NotPlayerCharacter`).
+Dice are never on the line or in `Attack.damage` (the line has no field for them): they show in the damage step.
 How a cast and an attack roll apply it is in [Spells](play/casting.md#casting-in-combat).
 
 ### Ambush
