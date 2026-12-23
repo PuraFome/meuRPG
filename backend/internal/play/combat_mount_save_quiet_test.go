@@ -21,6 +21,13 @@ func quietRiderFight(t *testing.T, cloudPuts string) (*armed, *cx) {
 	return a, &cx{armed: a, e: a.get(t, a.master)}
 }
 
+// drop empties the queue of faces, so that the next roll takes the next face queued.
+func (r *scriptedRoller) drop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.faces = nil
+}
+
 func (a *armed) seatGoblinOnDraco(t *testing.T) {
 	t.Helper()
 	a.execSQL(t, `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, a.id(t, "Draco"), a.id(t, "Goblin"))
@@ -102,6 +109,7 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietSaveHold(t *testing.T) 
 			a.passTo(t, a.get(t, a.master), "Toren")
 			a.put(t, "Toren", mount.GetCol()-1, mount.GetRow())
 			c.refresh(t)
+			a.h.roller.drop() // the cast's damage is not rolled yet: its faces are still queued
 			a.h.roller.queue(18)
 			started := c.mustStart(t, a.caio, func(r *playv1.StartContestRequest) {
 				r.InitiatorId, r.TargetId, r.Purpose = c.id(t, "Toren"), c.id(t, tc.target), playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE
