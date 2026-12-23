@@ -150,7 +150,7 @@ func mountedNPC(t *testing.T) *cave {
 		npcRolls: []int{20, 2},
 		players:  map[string]int32{"Toren": 1, "Pensantus": 1, "Brisa": 1},
 		reveal:   []string{"Mago", "Ogro"},
-		at:       map[string][2]int32{"Mago": {12, 7}, "Ogro": {12, 8}, "Toren": {3, 7}, "Brisa": {3, 8}, "Pensantus": {4, 7}},
+		at:       map[string][2]int32{"Mago": {11, 7}, "Ogro": {12, 7}, "Toren": {3, 7}, "Brisa": {3, 8}, "Pensantus": {4, 7}},
 	})
 	c.mustMark(t, "Ogro", "controlled")
 	c.sitOn(t, "Mago", "Ogro")

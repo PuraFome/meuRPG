@@ -18,7 +18,7 @@ import (
 func keptFight(t *testing.T, race, coTarget string, prepare func(a *armed, e *playv1.Encounter), faces ...int) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a, e := resistFightOf(t, race, "Draco")
-	a.put(t, "Draco", 8, 4)
+	a.put(t, "Draco", 8, 2) // the 2 x 2 dragon beside (8,5), not over it
 	a.put(t, coTarget, 8, 5)
 	if prepare != nil {
 		prepare(a, e)

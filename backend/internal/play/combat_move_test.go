@@ -360,6 +360,7 @@ func TestRN21_TheCircleCostsTheExactLine(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	c.fight(t)
+	c.mustMove(t, c.master, "Ogro", 6, 11) // in the south room, off every square walked here
 
 	toren := c.who(t, c.caio, "Toren")
 	if toren.GetSpeedDft() != 300 || toren.GetMovementLeftDft() != 300 || toren.GetSide() != playv1.CombatantSide_COMBATANT_SIDE_PARTY ||
@@ -556,7 +557,7 @@ func TestRN21_DifficultTerrainAndOtherCreaturesCostMore(t *testing.T) {
 	_, err = c.move(t, c.caio, "Toren", 10, 8)
 	wantEncounterBlocked(t, err, reasonEnemy)
 	c.passTo(t, c.get(t, c.master), "Brisa")
-	c.mustMove(t, c.master, "Brisa", 6, 8)
+	c.mustMove(t, c.master, "Brisa", 7, 8) // the 2 x 2 ogre takes two columns of her way
 	c.mustMove(t, c.bia, "Brisa", 10, 8)
 	if got := c.who(t, c.bia, "Brisa"); got.GetMovementUsedDft() != 250 || got.GetSize() != rulesv1.CreatureSize_CREATURE_SIZE_SMALL {
 		t.Errorf("Brisa past the ogre = %d dft used, size %v; want 250 (25 ft), Small", got.GetMovementUsedDft(), got.GetSize())

@@ -85,6 +85,7 @@ func TestSpikeGrowthHurtsForEverySquareEnteredInside(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
+	c.givenSpeeds(t, "Ogro", 40, 0) // the SRD ogre's speed: 20 ft of way and 3 difficult steps are 35 ft
 	c.walkOgre(t, 11, 7)
 	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 6 {
 		t.Fatalf("damages of the ogre = %v, want one of 6 dice (2d4 three times)", got)
