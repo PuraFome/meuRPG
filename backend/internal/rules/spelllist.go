@@ -56,6 +56,17 @@ func (c *Content) SpellListOf(key string) (string, bool) {
 	return "", false
 }
 
+// ClassCouldCast says a class of the sheet could cast the spell: it is on that class's spell list, or on its
+// subclass's, at a level the class reaches alone.
+func (c *Content) ClassCouldCast(d Derived, key string) bool {
+	sp := c.c.spells[key]
+	return sp != nil && slices.ContainsFunc(d.Spellcasting, func(sc Spellcasting) bool {
+		return sp.Level <= sc.MaxSpellLevel && (c.c.onList(sp, sc.SpellList) || slices.ContainsFunc(d.Classes, func(dc DerivedClass) bool {
+			return dc.ClassKey == sc.Class && slices.ContainsFunc(sp.Subclasses, func(sub string) bool { return c.c.namePT(sub) == dc.SubclassNamePT })
+		}))
+	})
+}
+
 // ListSpells lists the catalog's spells that pass the filter, sorted by
 // Portuguese name (as Catalog().Spells is). The entries are shared: do not modify
 // them.

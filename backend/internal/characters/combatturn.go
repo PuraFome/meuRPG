@@ -388,10 +388,10 @@ func (s *Service) CombatTurnOptions(ctx context.Context, tx pgx.Tx, campaignID, 
 }
 
 // withDeclaredSpell lists as prepared the spell of a cast already declared (link.Declaring), when the list was changed
-// since; "" or a spell the content does not have changes nothing.
+// since. Nothing changes for "", a spell the content does not have, or one no class of the sheet could cast any more.
 func withDeclaredSpell(d rules.Derived, content *rules.Content, key string) rules.Derived {
 	det, ok := content.SpellDetails(key)
-	if !ok {
+	if !ok || !content.ClassCouldCast(d, key) {
 		return d
 	}
 	d.Spells = slices.Clone(d.Spells)
