@@ -22826,7 +22826,11 @@ type CombatLogEntry struct {
 	// Read by the master and by the player who owns the combatant that broke the rule, who is not always the actor of the line.
 	// Every other reader gets the line without it.
 	// Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
-	RulesPassed   []MasterRule `protobuf:"varint,134,rep,packed,name=rules_passed,json=rulesPassed,proto3,enum=meurpg.play.v1.MasterRule" json:"rules_passed,omitempty"`
+	RulesPassed []MasterRule `protobuf:"varint,134,rep,packed,name=rules_passed,json=rulesPassed,proto3,enum=meurpg.play.v1.MasterRule" json:"rules_passed,omitempty"`
+	// The labels of the creatures the action of the line made fall prone, in the order they fell. A reader gets the creatures
+	// whose conditions they may read; a hidden one is in the master's copy alone. A creature the line already calls prone is
+	// not in it.
+	Fell          []string `protobuf:"bytes,141,rep,name=fell,proto3" json:"fell,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -23361,6 +23365,13 @@ func (x *CombatLogEntry) GetLanded() bool {
 func (x *CombatLogEntry) GetRulesPassed() []MasterRule {
 	if x != nil {
 		return x.RulesPassed
+	}
+	return nil
+}
+
+func (x *CombatLogEntry) GetFell() []string {
+	if x != nil {
+		return x.Fell
 	}
 	return nil
 }
@@ -32990,7 +33001,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\x81\x1c\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\x96\x1c\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -33078,7 +33089,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\n" +
 	"mount_save\x18{ \x01(\v2\".meurpg.play.v1.CombatLogMountSaveR\tmountSave\x12\x17\n" +
 	"\x06landed\x18\x85\x01 \x01(\bR\x06landed\x12>\n" +
-	"\frules_passed\x18\x86\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\vrulesPassedB\x13\n" +
+	"\frules_passed\x18\x86\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\vrulesPassed\x12\x13\n" +
+	"\x04fell\x18\x8d\x01 \x03(\tR\x04fellB\x13\n" +
 	"\x11_hit_points_afterB\x15\n" +
 	"\x13_target_armor_class\"\xa3\x02\n" +
 	"\x12CombatLogMountSave\x124\n" +

@@ -6926,6 +6926,11 @@ message CombatLogEntry {
   // Every other reader gets the line without it.
   // Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
   repeated MasterRule rules_passed = 134;
+
+  // The labels of the creatures the action of the line made fall prone, in the order they fell. A reader gets the creatures
+  // whose conditions they may read; a hidden one is in the master's copy alone. A creature the line already calls prone is
+  // not in it.
+  repeated string fell = 141;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
