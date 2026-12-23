@@ -1,12 +1,18 @@
 // A spell that is several attack rolls, with physical dice: one typed d20 (or pair) for each ray (#947, RN-18).
+import { create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { CoverDegree, CoverSource } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { ActionEconomy, SpellAttackType } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  ActionEconomy,
+  MetamagicOptionSchema,
+  SpellAttackType,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -36,12 +42,26 @@ interface Opts {
   targets?: ReturnType<typeof tgt>[];
   /** A spell of several targets with one attack roll each, not Raio Ardente's rays. */
   multi?: boolean;
+  /** A spell of one target and one attack roll, cast by a caster who knows Twinned Spell. */
+  twinned?: boolean;
+  /** What the server answers each cast with. */
+  refusal?: unknown;
 }
+
+/** The server's refusal of a ray's dice, word for word (`d20With`, backend/internal/play/combat_advantage.go; the ray it
+ * names is asserted by `TestCastASpellWithSeveralAttackRollsTakesOneRayRollEach` in ray_rolls_test.go, whose prone goblin
+ * answers "ray_rolls[1]:"). */
+const takes = (ray: number, n: 1 | 2) =>
+  new ConnectError(
+    `ray_rolls[${ray}]: the roll takes ${n} d20: type ${n} face(s) in d20_faces`,
+    Code.InvalidArgument,
+  );
 
 async function open(opts: Opts = {}) {
   TestBed.resetTestingModule();
-  const castSpell = vi.fn().mockRejectedValue(new Error('recusado'));
-  const key = opts.multi ? 'spell:two-bolts' : 'spell:scorching-ray';
+  const castSpell = vi.fn().mockRejectedValue(opts.refusal ?? new Error('recusado'));
+  const several = opts.multi || opts.twinned;
+  const key = several ? 'spell:two-bolts' : 'spell:scorching-ray';
   const targets = opts.targets ?? [tgt('a', 'Goblin'), tgt('b', 'Esqueleto')];
   const data = {
     campaignId: 'c',
@@ -49,7 +69,7 @@ async function open(opts: Opts = {}) {
     casterId: 'm',
     round: 1,
     spellKey: key,
-    name: opts.multi ? 'Raio Duplo' : 'Raio Ardente',
+    name: several ? 'Raio Duplo' : 'Raio Ardente',
     level: 2,
     concentration: false,
     cantripDice: '',
@@ -60,10 +80,22 @@ async function open(opts: Opts = {}) {
     targets: {
       spellKey: key,
       targets,
-      maxTargets: opts.multi ? 2 : 0,
+      maxTargets: opts.multi ? 2 : opts.twinned ? 1 : 0,
       extraTargetPerLevel: false,
-      darts: opts.multi ? [] : [{ slotLevel: 2, darts: 3 }],
+      darts: several ? [] : [{ slotLevel: 2, darts: 3 }],
     },
+    metamagic: opts.twinned
+      ? [
+          create(MetamagicOptionSchema, {
+            key: 'feature:metamagic-twinned-spell',
+            namePt: 'Magia Duplicada',
+            cost: 2,
+            summaryPt: 'Um segundo alvo',
+            allowed: true,
+          }),
+        ]
+      : [],
+    sorceryPoints: opts.twinned ? { left: 5, total: 5 } : null,
     shieldFree: null,
     shieldName: 'Escudo Arcano',
     attackBonus: 7,
@@ -147,6 +179,19 @@ async function open(opts: Opts = {}) {
     }
   };
   const text = () => plain(el.textContent);
+  const values = () => fields().map((f) => f.value);
+  const reasonField = () => el.querySelector<HTMLInputElement>('.reason__field');
+  /** Waits for the refused cast to be on screen. */
+  const refused = async () => {
+    confirm()!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    });
+    await settle();
+  };
+  const alert = () =>
+    plain(el.querySelector('[role="alert"]')?.textContent).replace(/^error ?/, '');
   const confirm = () => buttons().find((b) => plain(b.textContent).startsWith('Confirmar os'));
   return {
     fixture,
@@ -165,6 +210,10 @@ async function open(opts: Opts = {}) {
     text,
     confirm,
     settle,
+    values,
+    reasonField,
+    refused,
+    alert,
   };
 }
 
@@ -294,5 +343,168 @@ describe('CastSheet: a typed d20 for each ray', () => {
     await s.fillAll(['12', '8', '3']);
     expect(s.confirm()!.getAttribute('aria-disabled')).toBe('true');
     expect(s.text()).toContain('Com dados físicos, escolha um alvo por vez.');
+  });
+
+  it('gives the ray the server names, and each one after it, the d20s it takes', async () => {
+    const s = await open({
+      targets: [tgt('a', 'Goblin', RollMode.DISADVANTAGE)],
+      refusal: takes(1, 1),
+    });
+    await s.give('Goblin', 3);
+    await s.fillAll(['17', '8', '2', '19', '5', '6']);
+    await s.refused();
+    expect(s.values()).toEqual(['17', '8', '', '']);
+    expect(s.alert()).toBe('Os raios 2 e 3 levam só um d20: digite de novo.');
+    expect(s.text()).not.toContain('ray_rolls');
+    expect(document.activeElement).toBe(s.fields()[2]);
+    expect(s.text()).toContain('Role 4d20 para Raio Ardente (+7)');
+    await s.fillAll(['17', '8', '12', '13']);
+    await s.refused();
+    const last = s.castSpell.mock.calls[s.castSpell.mock.calls.length - 1];
+    expect(last[6]).toEqual({ rays: [[17, 8], [12], [13]] });
+    expect(last[10]).toBeUndefined();
+  });
+
+  it('asks the second d20 the server says, keeping the face already typed for the rays after it', async () => {
+    const s = await open({ targets: [tgt('a', 'Goblin')], refusal: takes(1, 2) });
+    await s.give('Goblin', 3);
+    await s.fillAll(['15', '4', '18']);
+    await s.refused();
+    expect(s.values()).toEqual(['15', '', '', '18', '']);
+    expect(s.alert()).toBe('Os raios 2 e 3 levam dois d20: digite os dois.');
+    expect(document.activeElement).toBe(s.fields()[1]);
+  });
+
+  it('names one ray alone, and forgets the refusal when the rays change', async () => {
+    const s = await open({
+      targets: [tgt('a', 'Goblin', RollMode.ADVANTAGE), tgt('b', 'Esqueleto', RollMode.ADVANTAGE)],
+      refusal: takes(2, 1),
+    });
+    await s.give('Goblin', 3);
+    await s.fillAll(['1', '2', '3', '4', '5', '6']);
+    await s.refused();
+    expect(s.values()).toEqual(['1', '2', '3', '4', '']);
+    expect(s.alert()).toBe('Este raio leva só um d20: digite de novo.');
+    await s.take('Goblin');
+    await s.give('Esqueleto', 1);
+    expect(s.fields()).toHaveLength(6);
+    expect(s.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('asks one more d20 for the second target of a Twinned Spell, after the first', async () => {
+    const s = await open({
+      twinned: true,
+      targets: [tgt('a', 'Goblin'), tgt('b', 'Esqueleto')],
+    });
+    [
+      ...s.el.querySelectorAll<HTMLInputElement>('app-metamagic-picker input[type=checkbox]'),
+    ][0].click();
+    await s.settle();
+    await s.pick('Goblin');
+    [...s.el.querySelectorAll<HTMLInputElement>('app-metamagic-picker app-resource-pick input')]
+      .find((i) => i.closest('label')!.textContent!.includes('Esqueleto'))!
+      .click();
+    await s.settle();
+    expect(s.rows().map((r) => plain(r.querySelector('.ray__n')?.textContent))).toEqual([
+      'Raio 1 · Goblin',
+      'Raio 2 · Esqueleto',
+    ]);
+    await s.fillAll(['12', '8']);
+    s.confirm()!.click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][5]).toEqual([{ combatantId: 'a', darts: 0 }]);
+    expect(s.castSpell.mock.calls[0][6]).toEqual({ rays: [[12], [8]] });
+  });
+
+  it('keeps the rows, and the focus in the reason, while the mode waits for its reason', async () => {
+    const s = await open({ diceMode: DiceMode.PLAYERS_CHOOSE });
+    await s.give('Goblin', 3);
+    await s.press('Digitar o resultado');
+    await s.mode('Desvantagem');
+    const reason = s.reasonField()!;
+    reason.focus();
+    for (const typed of ['f', 'fu']) {
+      await s.type(reason, typed);
+      await s.settle();
+      expect(document.activeElement).toBe(reason);
+      expect(s.rows()).toHaveLength(3);
+    }
+  });
+
+  it('holds the confirm, with what it waits for, until the reason is written', async () => {
+    const s = await open();
+    await s.give('Goblin', 3);
+    await s.mode('Desvantagem');
+    expect(s.rows()).toHaveLength(3);
+    await s.fillAll(['9', '15', '3', '4', '5', '6']);
+    expect(s.confirm()!.getAttribute('aria-disabled')).toBe('true');
+    expect(s.text()).toContain('Escreva o motivo antes de confirmar.');
+  });
+
+  /** The first target listed is disadvantaged, the other is not. */
+  const mixedTargets = () =>
+    open({
+      targets: [tgt('a', 'Goblin', RollMode.DISADVANTAGE), tgt('b', 'Esqueleto')],
+    });
+
+  it('asks the reason of a pick that differs from any target’s suggested mode', async () => {
+    const s = await mixedTargets();
+    await s.give('Goblin', 2);
+    await s.give('Esqueleto', 1);
+    await s.mode('Desvantagem');
+    expect(s.reasonField()).not.toBeNull();
+    await s.fillAll(['12', '8', '3', '4', '5', '6']);
+    expect(s.confirm()!.getAttribute('aria-disabled')).toBe('true');
+    await s.type(s.reasonField()!, 'fumaça');
+    expect(s.confirm()!.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it.each(['Normal', 'Vantagem'])(
+    'blocks %s, better than what one of the targets suggests',
+    async (word) => {
+      const s = await mixedTargets();
+      await s.give('Goblin', 2);
+      await s.give('Esqueleto', 1);
+      await s.mode(word);
+      expect(s.text()).toContain(`Só o mestre dá ${word} aqui.`);
+      await s.fillAll(['12', '8', '3', '4', '5', '6'].slice(0, s.fields().length));
+      expect(s.confirm()!.getAttribute('aria-disabled')).toBe('true');
+    },
+  );
+
+  it('says under the steppers that every ray has a target', async () => {
+    const s = await open();
+    await s.give('Goblin', 3);
+    expect(s.text()).toContain('3 de 3 raios distribuídos.');
+  });
+
+  it('says above the app’s button how many rays still have no target', async () => {
+    const s = await open({ diceMode: DiceMode.PLAYERS_CHOOSE });
+    await s.give('Goblin', 2);
+    expect(plain(s.el.querySelector('.missing')?.textContent)).toContain(
+      'Distribua todos os raios: 2 de 3.',
+    );
+  });
+
+  it('empties the fields when the mode goes back to the suggested one, with no reason to write', async () => {
+    const s = await open({ targets: [tgt('a', 'Goblin', RollMode.ADVANTAGE)] });
+    await s.give('Goblin', 3);
+    await s.fillAll(['9', '15', '3', '4', '5', '6']);
+    await s.mode('Normal');
+    await s.mode('Vantagem');
+    expect(s.values()).toEqual(['', '', '', '', '', '']);
+  });
+
+  it('sends the targets in the order they are listed, however the rays were dealt', async () => {
+    const s = await open();
+    await s.give('Esqueleto', 1);
+    await s.give('Goblin', 2);
+    await s.fillAll(['15', '4', '18']);
+    s.confirm()!.click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][5]).toEqual([
+      { combatantId: 'a', darts: 2 },
+      { combatantId: 'b', darts: 1 },
+    ]);
   });
 });

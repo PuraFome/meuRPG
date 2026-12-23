@@ -106,6 +106,17 @@ describe('RayRoll', () => {
     expect(s.fields().map((f) => f.value)).toEqual(['15', '']);
   });
 
+  it('empties every field when the number of d20 a ray takes changes', async () => {
+    const s = await setup();
+    await s.type(0, '15');
+    await s.type(1, '4');
+    s.host.dice.set('higher');
+    await s.settle();
+    s.host.dice.set('one');
+    await s.settle();
+    expect(s.fields().map((f) => f.value)).toEqual(['', '']);
+  });
+
   it('says the outside reason in place of the missing one, and sends nothing', async () => {
     const s = await setup();
     await s.type(0, '15');
