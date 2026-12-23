@@ -211,6 +211,9 @@ type LevelUpOffer struct {
 	// InvocationSwap is that swap: the invocations the sheet has, the ones it may take at the new level and the
 	// ones it cannot, with why. Zero where there is nothing to give up.
 	InvocationSwap SwapGroup
+	// invocationSwapWithoutPickSwaps is InvocationSwap at a table that does not play with the swap rule, where the
+	// rule's swap of the Pact Boon changes it; nil where it does not (WithoutPickSwaps).
+	invocationSwapWithoutPickSwaps *SwapGroup
 	// KnownSpellSwap is the swap of one known spell, at each level of a class that knows its spells: the spells of the
 	// class the sheet may give up and the ones it may take. Zero where there is no such swap.
 	KnownSpellSwap SwapGroup
@@ -688,7 +691,22 @@ func (o *LevelUpOffer) askChoices(c *content, b, bare Build, classKey string) {
 	o.CanSwapInvocation = classKey == classWarlock && slices.ContainsFunc(b.FeatureChoices, c.isInvocation)
 	if o.CanSwapInvocation {
 		boonAsked := slices.ContainsFunc(o.FeatureChoices, func(fc LevelUpFeatureChoice) bool { return fc.Feature.Key == pactBoonKey })
-		o.InvocationSwap = c.invocationSwap(b, atNewLevel, boonAsked)
+		boonSwapped := slices.ContainsFunc(o.PickSwaps, func(g SwapGroup) bool { return g.Group == SwapGroupPactBoon })
+		boonOpen := boonAsked && !slices.ContainsFunc(b.FeatureChoices, c.isPactBoon)
+		o.InvocationSwap = c.invocationSwap(b, atNewLevel, boonOpen || boonSwapped)
+		if boonSwapped {
+			plain := c.invocationSwap(b, atNewLevel, boonOpen)
+			o.invocationSwapWithoutPickSwaps = &plain
+		}
+	}
+}
+
+// WithoutPickSwaps makes the offer the one of a table that does not play with the swap rule: no PickSwaps, and the
+// invocation swap as the sheet's own Pact Boon leaves it.
+func (o *LevelUpOffer) WithoutPickSwaps() {
+	o.PickSwaps = nil
+	if o.invocationSwapWithoutPickSwaps != nil {
+		o.InvocationSwap = *o.invocationSwapWithoutPickSwaps
 	}
 }
 
@@ -739,14 +757,14 @@ func addBlockedReasons(reasons map[string]string, options []ChoiceOption) {
 }
 
 // invocationSwap is the warlock's swap of one invocation: the ones the sheet has, and the ones it does not, parted by
-// whether the sheet at the new level meets what they ask (atNewLevel). Where the level itself asks for the Pact Boon
-// (boonAsked) and the sheet has none, an invocation that lacks only a boon is in the pool: the level's check judges it
-// with the boon sent. A boon the table's rule swaps at the same level is judged as the sheet has it, before the swap.
-func (c *content) invocationSwap(b Build, atNewLevel ChoiceSet, boonAsked bool) SwapGroup {
+// whether the sheet at the new level meets what they ask (atNewLevel). Where the Pact Boon is open at the level
+// (boonOpen: the level asks for it and the sheet has none, or the table's rule offers it for a swap), an invocation
+// that lacks only a boon is in the pool: the level's check judges it with the boon sent.
+func (c *content) invocationSwap(b Build, atNewLevel ChoiceSet, boonOpen bool) SwapGroup {
 	g := SwapGroup{Group: SwapGroupInvocation, NamePT: swapGroupNames[SwapGroupInvocation]}
 	c.fillChoiceGroup(&g, b)
 	blocked := blockOptions(LevelUpFeatureChoice{Feature: NamedKey{Key: invocationsFeature}, Options: g.Pool}, atNewLevel).Blocked
-	if boonAsked && !slices.ContainsFunc(b.FeatureChoices, c.isPactBoon) {
+	if boonOpen {
 		wanting := c.wantingOnlyBoon(atNewLevel)
 		blocked = slices.DeleteFunc(blocked, func(o LevelUpBlockedOption) bool { return wanting[o.Key] })
 	}
@@ -1715,6 +1733,9 @@ func checkChoiceProblems(setBefore, setAfter ChoiceSet, opened map[string]bool) 
 			p.Code = ChoiceProblemPrerequisite
 		}
 		if lerr := choiceProblemRefusal(p, late[p.ChoiceKey], had[p.Code+"|"+p.ChoiceKey+"|"+p.OptionKey]); lerr != nil {
+			if setBefore.holds(p.ChoiceKey, p.OptionKey) {
+				lerr.Code = "" // the code tells apart a pick made at this level
+			}
 			return lerr
 		}
 	}

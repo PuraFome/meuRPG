@@ -68,3 +68,16 @@ func wantPrerequisite(t *testing.T, err error, code string) {
 		t.Errorf("the refusal's code = %q (%s), want %q", refusal.Code, refusal.Message, code)
 	}
 }
+
+// A table without the swap rule has the pool the sheet's own boon leaves.
+func TestWithoutTheSwapRuleTheBoonStaysAsTheSheetHasIt(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	o := mustOffer(t, c, chainWarlock(t, c, agonizing, devils, beast, armor), "class:warlock")
+	o.WithoutPickSwaps()
+	swap := invocationSwapOf(t, o)
+	if o.PickSwaps != nil || slices.Contains(namedKeys(swap.Pool), thirsting) ||
+		!slices.ContainsFunc(swap.Blocked, func(b LevelUpBlockedOption) bool { return b.Key == thirsting }) {
+		t.Errorf("without the rule: swaps %v, pool %v, blocked %v", o.PickSwaps, namedKeys(swap.Pool), swap.Blocked)
+	}
+}
