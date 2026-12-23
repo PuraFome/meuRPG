@@ -288,7 +288,7 @@ func (s *Service) hitSave(ctx context.Context, c *combatTx, u hitUse, st playdb.
 	}
 	var conds []string
 	if !saved {
-		if conds, err = s.hitConditions(ctx, c, u.target, mod.OnFailConditions); err != nil {
+		if conds, err = s.hitConditions(ctx, c, u.attacker, u.target, mod.OnFailConditions); err != nil {
 			return err
 		}
 		if len(conds) > 0 {
@@ -373,8 +373,8 @@ func (s *Service) hitSaveLine(ctx context.Context, c *combatTx, u hitUse, st pla
 	return nil
 }
 
-// hitConditions are the conditions of the list the target is not immune to.
-func (s *Service) hitConditions(ctx context.Context, c *combatTx, target playdb.Combatant, conds []string) ([]string, error) {
+// hitConditions are the conditions of the list the target is not immune to, nor warded from the attacker's.
+func (s *Service) hitConditions(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, conds []string) ([]string, error) {
 	states, err := s.readStates(ctx, c.tx, c.enc.ID)
 	if err != nil {
 		return nil, err
@@ -385,7 +385,11 @@ func (s *Service) hitConditions(ctx context.Context, c *combatTx, target playdb.
 		if err != nil {
 			return nil, err
 		}
-		if !immune && !combat.ImmuneTo(effectModsOf(states, target.ID), k) {
+		kept, err := s.wardKeeps(ctx, c, attacker, target, k)
+		if err != nil {
+			return nil, err
+		}
+		if !immune && !kept && !combat.ImmuneTo(effectModsOf(states, target.ID), k) {
 			out = append(out, k)
 		}
 	}

@@ -98,9 +98,10 @@ func IsSunlight(src combat.Source) bool {
 func HidesSunlight(src combat.Source) bool { return IsSunlight(src) }
 
 // HidesFromPlayers is the hide of whoever is not the master: the sun's sources and the one that rests on the target's
-// creature type (RN-10: a player learns nothing of an enemy's type), which a player reads as "Outra fonte".
+// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), which a
+// player reads as "Outra fonte".
 func HidesFromPlayers(src combat.Source) bool {
-	return IsSunlight(src) || src.Kind == combat.SourceTargetCreatureType
+	return IsSunlight(src) || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard
 }
 
 // FromEffect says the source is the advantage or disadvantage an effect gives by itself, with no condition.
@@ -167,6 +168,8 @@ func (c TextContext) targetSentence(src combat.Source) (string, bool) {
 		return fmt.Sprintf("Alvo em %s: vantagem nos ataques contra ele", c.Names("feature:reckless-attack")), true
 	case combat.SourceTargetEffect:
 		return fmt.Sprintf("%s: desvantagem", c.Names(src.Condition)), true
+	case combat.SourceTargetWard:
+		return fmt.Sprintf("%s: %s", c.Names(src.Condition), modeWord(src.Effect)), true
 	case combat.SourceDodgingTarget:
 		return "Alvo Esquivando e vendo o atacante: desvantagem", true
 	}

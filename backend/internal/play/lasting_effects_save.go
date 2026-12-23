@@ -427,9 +427,15 @@ func (s *Service) readEffectSaveFacts(ctx context.Context, c *combatTx, x *effec
 		kinds = against.Effect(x.zone.z.row.SpellKey, nil)
 	}
 	sources := combat.SaveMode(combat.SaveScene{Creature: f.creature, Ability: x.ability, EffectVisible: true, Against: kinds})
-	if x.t.OnDamage { // Riso Histérico: advantage on the save the damage asks (SRD)
-		sources = append(sources, combat.Source{Kind: combat.SourceEffectSave, Effect: combat.ModeAdvantage})
+	var caster playdb.Combatant // the zero value when the effect does not know it
+	if i := slices.IndexFunc(x.cs, func(o playdb.Combatant) bool { return o.ID == conv.OrZero(x.st.SourceID) }); i >= 0 {
+		caster = x.cs[i]
 	}
+	extras, err := s.effectSaveExtras(ctx, c.tx, c.session.CampaignID, f.states, x.st, caster, x.reactor, x.t.OnDamage)
+	if err != nil {
+		return f, err
+	}
+	sources = append(sources, extras...)
 	f.sources, f.mode = sources, combat.Resolve(sources)
 	f.save, err = s.saveOf(ctx, c.tx, c.session.CampaignID, x.reactor, x.ability)
 	f.save = withRollBonus(f.save, f.states, x.reactor.ID, rules.RollAppliesSave)

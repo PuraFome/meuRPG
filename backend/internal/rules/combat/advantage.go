@@ -69,6 +69,9 @@ const (
 	// SourceTargetEffect is the disadvantage an effect or a feature of the target gives the attack rolls against it (Blur);
 	// Source.Condition is its key.
 	SourceTargetEffect = "target_effect"
+	// SourceTargetWard is what a ward of the target gives against a creature of its types: disadvantage on its attack
+	// rolls, or advantage on the target's new save against a condition it gave; Source.Condition is the ward's key.
+	SourceTargetWard = "target_ward"
 	// SourceProtection is the Protection fighting style of a shield-bearer next to the target.
 	SourceProtection = "protection"
 	// Saving throws and ability checks.
@@ -290,6 +293,9 @@ type Creature struct {
 	Perceived bool
 	// AttackedDisadvantage are the keys of the effects and features that give attack rolls against it disadvantage.
 	AttackedDisadvantage []string
+	// Type is its SRD creature type ("undead"), "" for none, and Wards what keeps creatures of some types off it.
+	Type  string
+	Wards []Ward
 	// SaveDisadvantage and CheckDisadvantage are the abilities an effect that lasts gives it
 	// disadvantage on the saving throws and the ability checks of.
 	SaveDisadvantage  []string
@@ -578,15 +584,20 @@ func attackerEffectSources(s AttackScene) []Source {
 	return out
 }
 
-// targetEffectSources are the disadvantage of attacking a creature that is hard to see by sight (SRD 5.1, Blur). An
-// attacker that does not rely on sight, a blinded one included, is spared.
+// targetEffectSources are the disadvantage of attacking a creature that is hard to see by sight (SRD 5.1, Blur), from
+// which an attacker that does not rely on sight, a blinded one included, is spared, and that of a ward against the
+// attacker's type, which no sense spares.
 func targetEffectSources(s AttackScene) []Source {
-	if s.AttackerNeedsNoSight || s.Attacker.Has(conditionBlinded) {
-		return nil
-	}
 	var out []Source
-	for _, key := range s.Target.AttackedDisadvantage {
-		out = append(out, Source{Kind: SourceTargetEffect, Effect: ModeDisadvantage, Condition: key})
+	if !s.AttackerNeedsNoSight && !s.Attacker.Has(conditionBlinded) {
+		for _, key := range s.Target.AttackedDisadvantage {
+			out = append(out, Source{Kind: SourceTargetEffect, Effect: ModeDisadvantage, Condition: key})
+		}
+	}
+	for _, w := range s.Target.Wards {
+		if w.Against(s.Attacker.Type) {
+			out = append(out, Source{Kind: SourceTargetWard, Effect: ModeDisadvantage, Condition: w.Key})
+		}
 	}
 	return out
 }

@@ -33,10 +33,7 @@ import (
 // no read that serves a player touches the saved encounter (the table battle_encounters).
 
 const (
-	// maxEncounterEntries is how many kinds of creature an encounter lists.
-	maxEncounterEntries = 20
-	// maxEntryCount is the most monsters of one creature in an entry: a combat holds 40.
-	maxEntryCount = 40
+	maxEncounterEntries, maxEntryCount = apiwords.MaxEncounterEntries, apiwords.MaxEntryCount
 	// maxExtraParty is how many NPCs the master may add to the party for an encounter.
 	maxExtraParty = 10
 	// maxPartyNpcName is the longest name of an extra party member.
@@ -220,34 +217,14 @@ func cmpName(given, own string) string {
 	return own
 }
 
-// encounterEntries reads and checks the creatures of a request: each an SRD creature, a count
-// of 1 to 40 (unset: 1), a creature once, at most 20 kinds, and a base name of 1 to 30
-// characters when there is one. The names, in the order of the entries, come back too.
+// encounterEntries reads and checks the creatures of a request (apiwords.EncounterEntries).
 func encounterEntries(c *rules.Content, in []*playv1.MonsterGroup) (entries []encounter.Entry, base []string, err error) {
-	if len(in) > maxEncounterEntries {
-		return nil, nil, invalid("an encounter has at most %d kinds of creature", maxEncounterEntries)
+	entries, base, unknown, err := apiwords.EncounterEntries(c, in, maxMonsterName)
+	if unknown != "" {
+		return nil, nil, errUnknownCreature(unknown)
 	}
-	for i, g := range in {
-		count := int(g.GetCount())
-		if count == 0 {
-			count = 1
-		}
-		switch {
-		case !c.HasCreature(g.GetCreatureKey()):
-			return nil, nil, errUnknownCreature(g.GetCreatureKey())
-		case count < 1 || count > maxEntryCount:
-			return nil, nil, invalid("entries[%d].count must be 1 to %d", i, maxEntryCount)
-		case slices.ContainsFunc(entries, func(e encounter.Entry) bool { return e.Key == g.GetCreatureKey() }):
-			return nil, nil, invalid("entries[%d] repeats a creature", i)
-		}
-		name := ""
-		if strings.TrimSpace(g.GetName()) != "" {
-			if name, err = names.Clean(g.GetName(), maxMonsterName); err != nil {
-				return nil, nil, invalid("entries[%d].name %v", i, err)
-			}
-		}
-		entries = append(entries, encounter.Entry{Key: g.GetCreatureKey(), Count: count})
-		base = append(base, name)
+	if err != nil {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return entries, base, nil
 }

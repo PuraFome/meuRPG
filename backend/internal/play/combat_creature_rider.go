@@ -108,7 +108,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, tar
 		}
 	}
 	var given castHit
-	if err := s.giveCondition(ctx, c, target, hc.ConditionKey, &given); err != nil {
+	if err := s.giveConditionFrom(ctx, c, attacker, target, hc.ConditionKey, &given); err != nil {
 		return err
 	}
 	re.Given = given.CondSet
@@ -150,7 +150,7 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	re.Result = riderFailed
 	if sv.ConditionKey != "" {
-		if err := s.giveCondition(ctx, c, target, sv.ConditionKey, &hit); err != nil {
+		if err := s.giveConditionFrom(ctx, c, attacker, target, sv.ConditionKey, &hit); err != nil {
 			return err
 		}
 		re.ConditionKey, re.ConditionName, re.Given = sv.ConditionKey, sv.ConditionNamePT, hit.CondSet

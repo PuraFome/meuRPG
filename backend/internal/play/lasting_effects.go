@@ -884,13 +884,24 @@ func effectAttackDisadvantage(states map[string][]playdb.CombatantState, id stri
 }
 
 // effectAttackedDisadvantage are the keys of the effects on a combatant that give the attack rolls against it
-// disadvantage (Blur).
+// disadvantage whatever the attacker's type (Blur).
 func effectAttackedDisadvantage(states map[string][]playdb.CombatantState, id string) []string {
 	var out []string
 	for _, st := range effectsOn(states, id) {
-		if slices.ContainsFunc(effectModifiers(st), func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierAttackedDisadvantage }) {
+		if slices.ContainsFunc(effectModifiers(st), func(m rules.EffectModifier) bool {
+			return m.Kind == rules.ModifierAttackedDisadvantage && len(m.CreatureTypes) == 0
+		}) {
 			out = append(out, conv.OrZero(st.SourceKey))
 		}
+	}
+	return out
+}
+
+// effectWards are the wards of the effects on a combatant (Protection from Evil and Good).
+func effectWards(states map[string][]playdb.CombatantState, id string) []combat.Ward {
+	var out []combat.Ward
+	for _, st := range effectsOn(states, id) {
+		out = append(out, combat.WardsOf(conv.OrZero(st.SourceKey), effectModifiers(st))...)
 	}
 	return out
 }

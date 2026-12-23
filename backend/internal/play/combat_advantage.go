@@ -74,6 +74,8 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 		Exhaustion: int(c.ExhaustionLevel), Outlined: hasEffect(states, c.ID, "spell:faerie-fire"), SaveAdvantage: effectSaveAdvantage(states, c.ID), CheckAdvantage: effectCheckAdvantage(states, c.ID),
 		AttackDisadvantage: attackDisadvantage, AttackDisadvantageSpares: spares, AttackAdvantage: effectAttackAdvantage(states, c.ID),
 		AttackedDisadvantage: append(effectAttackedDisadvantage(states, c.ID), traits.AttackedDisadvantage...),
+		Type:                 traits.CreatureType,
+		Wards:                effectWards(states, c.ID),
 		SaveDisadvantage:     abilitiesOfKind(states, c.ID, rules.ModifierSaveDisadvantage),
 		CheckDisadvantage:    abilitiesOfKind(states, c.ID, rules.ModifierCheckDisadvantage),
 		ArmorUntrained:       traits.ArmorUntrained,
@@ -217,9 +219,11 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	out := modeResult{Mode: combat.Resolve(combat.AttackMode(truth).Sources), Sources: combat.AttackMode(truth).Sources, CriticalOnHit: combat.AttackMode(truth).CriticalOnHit}
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
-	// As the viewer would expect it, with nobody's senses known.
+	// As the viewer would expect it, with nobody's senses and no creature's type known.
 	f.pair.seen = sight.Pair{}
-	expected := combat.AttackMode(f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)).Sources
+	untyped := attackerTraits
+	untyped.CreatureType = ""
+	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
 	// The viewer reads their own side's facts and the public ones; the critical hit
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.

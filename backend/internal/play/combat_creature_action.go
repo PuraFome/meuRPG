@@ -337,7 +337,7 @@ func (f *creatureFlow) giveCondition(ctx context.Context, t playdb.Combatant, hi
 	if sv == nil || sv.ConditionKey == "" || hit.Save == nil || hit.Save.Saved {
 		return nil
 	}
-	return f.s.giveCondition(ctx, f.c, t, sv.ConditionKey, hit)
+	return f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit)
 }
 
 // seal writes the last marks of the event: the cover seen, who it is secret from, the area, the hidden
