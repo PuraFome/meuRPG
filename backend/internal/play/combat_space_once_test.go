@@ -35,6 +35,7 @@ func onceStage(t *testing.T, who onceCreature) (*cave, *playv1.Encounter) {
 	t.Helper()
 	c := newCave(t)
 	e := c.spaceFight(t)
+	c.mustMove(t, c.master, "Ogro", 21, 2) // out of reach of the walk
 	if who.size != "" {
 		c.execSQL(t, `UPDATE combatants SET size = $2 WHERE id = $1`, c.id(t, who.label), who.size)
 	}
@@ -54,9 +55,9 @@ func (c *cave) walkedPast(t *testing.T, e *playv1.Encounter, w *watcher, res *pl
 		leftDft: toren.GetSpeedFt()*10 - toren.GetMovementUsedDft(),
 		stopped: res.GetStoppedEarly(), provoked: res.GetProvoked(),
 	}
-	for _, round := range c.log(t, c.caio, e).GetRounds() {
+	for _, round := range c.log(t, c.caio, e).GetRounds() { // the newest line first: the walk's
 		for _, line := range round.GetEntries() {
-			if line.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED && line.GetActorId() == toren.GetId() {
+			if out.lineFt == 0 && line.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED && line.GetActorId() == toren.GetId() {
 				out.lineFt = line.GetDistanceFt()
 			}
 		}
