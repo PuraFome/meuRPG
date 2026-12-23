@@ -14,9 +14,14 @@ import {
   PendingDamageStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { ChangeDetectionStrategy, Component, type TemplateRef, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { heldLucky } from '../../../core/held-rolls/held-roll-testing';
+import { MapState } from '../../../core/maps/map-state';
+import { mapMessage, mapResponse } from '../../../core/maps/maps-testing';
+import { onTestFinished } from 'vitest';
 import { settle } from '../../../../test-settle';
 import { mountCombatView, type MountOptions } from './combat-view-testing';
 
@@ -27,10 +32,10 @@ const plain = (t: string | null | undefined) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const tor = (over: object = {}) =>
+const brom = (over: object = {}) =>
   combatant({
     id: 't',
-    label: 'Tor',
+    label: 'Brom',
     kind: CombatantKind.PLAYER,
     mine: true,
     controlledByMe: true,
@@ -49,7 +54,7 @@ const owl = combatant({
   initiativeBonus: 1,
 });
 
-const fight = (me = tor(), over: object = {}, others = [goblin]) =>
+const fight = (me = brom(), over: object = {}, others = [goblin]) =>
   encounter({ combatants: [...others, me], currentCombatantId: 'g', ...over });
 
 const card = (el: HTMLElement) => el.querySelector<HTMLElement>('app-player-initiative .roll');
@@ -74,6 +79,39 @@ async function mount(opts: Partial<MountOptions> = {}) {
   return view;
 }
 
+@Component({
+  template: '<ng-template #t><p class="fake-chat">A conversa</p></ng-template>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ChatHost {
+  readonly template = viewChild.required<TemplateRef<unknown>>('t');
+}
+
+function chat(): TemplateRef<unknown> {
+  const host = TestBed.createComponent(ChatHost);
+  host.detectChanges();
+  return host.componentInstance.template();
+}
+
+/** A page that was open before the character came in: it rolled long ago, then the fight is read again without it. */
+async function arriving(opts: Partial<MountOptions> = {}) {
+  const view = await mount({ enc: fight(brom({ initiative: 12 })), matches: [LAPTOP], ...opts });
+  const arrive = async (revision = 2) => {
+    view.state.apply(fight(brom(), { revision }));
+    await settle(view.fixture, 2);
+  };
+  return { ...view, arrive };
+}
+
+/** Something else holds the focus or the screen, for the length of one test. */
+function onPage(tag: string, attrs: Record<string, string> = {}): HTMLElement {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+  document.body.append(node);
+  onTestFinished(() => node.remove());
+  return node;
+}
+
 describe('CombatView, a character without initiative in a running fight', () => {
   it('draws the roll card with its own kicker and lead, and no list of who rolled', async () => {
     const { el } = await mount();
@@ -87,7 +125,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
     );
     expect(plain(c.querySelector('.roll__dice')?.textContent)).toBe('1d20 + 3');
     expect(plain(c.querySelector('.roll__cap')?.textContent)).toBe(
-      'Bônus de iniciativa de Tor: +3',
+      'Bônus de iniciativa de Brom: +3',
     );
     expect(button(el, 'Rolar no app')).toBeTruthy();
     expect(button(el, 'Digitar o resultado')).toBeTruthy();
@@ -99,7 +137,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
   });
 
   it('keeps the creatures under the card, with outlined buttons', async () => {
-    const { el } = await mount({ enc: fight(tor(), {}, [goblin, owl]) });
+    const { el } = await mount({ enc: fight(brom(), {}, [goblin, owl]) });
     expect(plain(el.querySelector('.creatures')?.textContent)).toContain('Iniciativa de Coruja');
     expect(filled(el).map((b) => plain(b.textContent))).toEqual(['casinoRolar no app']);
   });
@@ -123,8 +161,120 @@ describe('CombatView, a character without initiative in a running fight', () => 
     expect(el.querySelector('.player')!.classList).toContain('player--mine');
   });
 
+  it('from 1024 px draws the card above the tab panels, so it is seen with "Conversa" open', async () => {
+    const host = chat();
+    const view = await arriving({ inputs: { chat: host } });
+    view.view.railTab.set('chat');
+    view.fixture.detectChanges();
+    await view.arrive();
+    const c = card(view.el)!;
+    expect(c.closest('[hidden]')).toBeNull();
+    expect(c.closest('[role="tabpanel"]')).toBeNull();
+    const rail = view.el.querySelector('app-session-rail')!;
+    expect(before(rail.querySelector('app-tab-list')!, c)).toBe(true);
+    expect(before(c, rail.querySelector('[role="tabpanel"]')!)).toBe(true);
+    expect(view.view.railTab()).toBe('chat');
+    expect(document.activeElement).toBe(title(view.el));
+  });
+
+  it.each([
+    ['input', {}],
+    ['textarea', {}],
+    ['div', { contenteditable: 'true', tabindex: '0' }],
+  ])('leaves the focus in the %s the player is typing in, for good', async (tag, attrs) => {
+    const view = await arriving();
+    const field = onPage(tag, attrs);
+    field.focus();
+    await view.arrive();
+    expect(card(view.el)).not.toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.blur();
+    await view.arrive(3);
+    expect(document.activeElement).not.toBe(title(view.el));
+  });
+
+  it('does not take the focus while a dialog is open, nor after it closes', async () => {
+    const view = await arriving();
+    const dialog = onPage('div', { role: 'dialog' });
+    await view.arrive();
+    expect(card(view.el)).not.toBeNull();
+    expect(document.activeElement).not.toBe(title(view.el));
+    dialog.remove();
+    await view.arrive(3);
+    expect(document.activeElement).not.toBe(title(view.el));
+  });
+
+  it('focuses the title when the card is first drawn, after the map page closes, once', async () => {
+    const mapState = new MapState(async () => mapResponse(mapMessage('map', 'Estrada')));
+    await mapState.open('map');
+    const view = await arriving({ mapState });
+    view.state.mapOpen.set(true);
+    await view.arrive();
+    expect(view.el.querySelector('app-move-page')).not.toBeNull();
+    expect(card(view.el)).toBeNull();
+    view.state.mapOpen.set(false);
+    await settle(view.fixture, 2);
+    expect(document.activeElement).toBe(title(view.el));
+    title(view.el)!.blur();
+    view.state.mapOpen.set(true);
+    await settle(view.fixture, 2);
+    view.state.mapOpen.set(false);
+    await settle(view.fixture, 2);
+    expect(document.activeElement).not.toBe(title(view.el));
+  });
+
+  it('keeps only the creature row, in the rail, once the character rolled', async () => {
+    const enc = fight(brom({ initiative: 18, firstTurn: FirstTurn.THIS_ROUND }), {}, [goblin, owl]);
+    const { el } = await mount({ enc, matches: [LAPTOP] });
+    const rail = el.querySelector('app-session-rail')!;
+    expect(card(el)).toBeNull();
+    expect(plain(rail.querySelector('.creatures')?.textContent)).toContain('Iniciativa de Coruja');
+    expect(plain(joined(el)?.textContent)).toContain('Você age nesta rodada.');
+  });
+
+  it('says nothing of who plays before a character without initiative', async () => {
+    const other = combatant({
+      id: 'b',
+      label: 'Brisa',
+      kind: CombatantKind.PLAYER,
+      initiative: 15,
+    });
+    const ally = combatant({ id: 'n', label: 'Nara', kind: CombatantKind.PLAYER, initiative: 15 });
+    const enc = fight(brom(), { currentCombatantId: 'b', turnGroupIds: ['b', 'n'] }, [
+      goblin,
+      other,
+      ally,
+    ]);
+    const rolled = await mount({
+      enc: fight(brom({ initiative: 2 }), { currentCombatantId: 'b', turnGroupIds: ['b', 'n'] }, [
+        goblin,
+        other,
+        ally,
+      ]),
+    });
+    expect(plain(rolled.el.querySelector('app-turn-panel')?.textContent)).toContain(
+      'A sua vez vem depois',
+    );
+    const { el } = await mount({ enc });
+    expect(el.textContent).not.toContain('A sua vez vem depois');
+  });
+
+  it('shows in the card the error of an initiative call only', async () => {
+    const view = await mount({
+      api: {
+        setConditions: () => {
+          throw new ConnectError('refused', Code.PermissionDenied);
+        },
+      },
+    });
+    await view.view.loseConcentration('t');
+    await settle(view.fixture);
+    expect(view.el.querySelectorAll('[role="alert"] p')).toHaveLength(1);
+    expect(card(view.el)!.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('keeps the rail and the card for a character at 0 hit points, with or without a map', async () => {
-    const down = tor({ hitPointsCurrent: 0, state: CombatantState.DYING });
+    const down = brom({ hitPointsCurrent: 0, state: CombatantState.DYING });
     for (const over of [{}, { mode: EncounterMode.THEATRE, mapId: '' }]) {
       const { el } = await mount({ enc: fight(down, over), matches: [LAPTOP] });
       expect(el.querySelector('app-session-rail')!.contains(card(el)!)).toBe(true);
@@ -167,14 +317,14 @@ describe('CombatView, a character without initiative in a running fight', () => 
   });
 
   it('focuses the title when the card arrives on an open page, once', async () => {
-    const view = await mount({ enc: fight(tor({ initiative: 12 })) });
+    const view = await mount({ enc: fight(brom({ initiative: 12 })) });
     expect(card(view.el)).toBeNull();
-    view.state.apply(fight(tor(), { revision: 2 }));
+    view.state.apply(fight(brom(), { revision: 2 }));
     await settle(view.fixture, 2);
     expect(title(view.el)!.getAttribute('tabindex')).toBe('-1');
     expect(document.activeElement).toBe(title(view.el));
     title(view.el)!.blur();
-    view.state.apply(fight(tor(), { revision: 3 }));
+    view.state.apply(fight(brom(), { revision: 3 }));
     await settle(view.fixture, 2);
     expect(document.activeElement).not.toBe(title(view.el));
   });
@@ -184,7 +334,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
     [FirstTurn.NEXT_ROUND, 'Iniciativa 18. Você age na próxima rodada.'],
   ])('says in the turn card when the character acts (%s)', async (firstTurn, text) => {
     const view = await mount();
-    view.state.apply(fight(tor({ initiative: 18, firstTurn }), { revision: 2 }));
+    view.state.apply(fight(brom({ initiative: 18, firstTurn }), { revision: 2 }));
     await settle(view.fixture);
     expect(card(view.el)).toBeNull();
     const notice = joined(view.el)!;
@@ -197,7 +347,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
   });
 
   it('says nothing when the server says nothing of the first turn', async () => {
-    const { el } = await mount({ enc: fight(tor({ initiative: 18 })) });
+    const { el } = await mount({ enc: fight(brom({ initiative: 18 })) });
     expect(card(el)).toBeNull();
     expect(joined(el)).toBeNull();
     expect(plain(region(el).textContent)).toBe('');
@@ -214,7 +364,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
       diceSides: 8,
     });
     const { el } = await mount({
-      enc: fight(tor({ initiative: 18, firstTurn: FirstTurn.THIS_ROUND })),
+      enc: fight(brom({ initiative: 18, firstTurn: FirstTurn.THIS_ROUND })),
       turnOptions: () => ({
         options: create(TurnOptionsSchema, {}),
         pendingDamages: [damage],
@@ -241,7 +391,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
     await settle(view.fixture, 2);
     const alert = card(view.el)!.querySelector('[role="alert"]');
     expect(plain(alert?.textContent)).toBe('errorSua iniciativa já foi rolada.');
-    view.state.apply(fight(tor({ initiative: 9 }), { revision: 2 }));
+    view.state.apply(fight(brom({ initiative: 9 }), { revision: 2 }));
     await settle(view.fixture);
     expect(card(view.el)).toBeNull();
   });
@@ -252,7 +402,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
       combatantId: 't',
       kind: HeldRollKind.INITIATIVE,
     });
-    const { el } = await mount({ enc: fight(tor({ heldRollOffer: offer })) });
+    const { el } = await mount({ enc: fight(brom({ heldRollOffer: offer })) });
     expect(card(el)!.querySelector('app-held-roll-prompt')).not.toBeNull();
     expect(button(el, 'Ficar com o 1')).toBeTruthy();
     expect(button(el, 'Rolar no app')).toBeUndefined();
@@ -260,7 +410,7 @@ describe('CombatView, a character without initiative in a running fight', () => 
 
   it('leaves the setup page as it was', async () => {
     const { el } = await mount({
-      enc: fight(tor(), { status: EncounterStatus.SETUP, currentCombatantId: '' }),
+      enc: fight(brom(), { status: EncounterStatus.SETUP, currentCombatantId: '' }),
     });
     const c = card(el)!;
     expect(plain(c.querySelector('.roll__kicker')?.textContent)).toBe(
