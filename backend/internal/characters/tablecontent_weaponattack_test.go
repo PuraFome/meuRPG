@@ -107,16 +107,16 @@ func TestAWeaponAttackCantripThatIsWrongIsRefusedAtItsField(t *testing.T) {
 // cantripTable is a campaign with the two cantrips and a race whose claws are a melee pseudo_weapon, next to a
 // natural_attack that no cantrip is made with.
 type cantripTable struct {
-	master, ana *user
-	campaign    string
-	race        string
+	master   *user
+	campaign string
+	race     string
 }
 
 func newCantripTable(t *testing.T) cantripTable {
 	t.Helper()
 	h := newHarness(t)
-	ct := cantripTable{master: h.newUser("Samuel"), ana: h.newUser("Ana")}
-	ct.campaign = h.newCampaign(ct.master, "Mirathel", ct.ana)
+	ct := cantripTable{master: h.newUser("Samuel")}
+	ct.campaign = h.newCampaign(ct.master, "Mirathel")
 	ct.master.addEntry(t, ct.campaign, emberBlade())
 	ct.master.addEntry(t, ct.campaign, boneChill())
 	race := testRace("Povo das Cinzas")
@@ -128,7 +128,8 @@ func newCantripTable(t *testing.T) cantripTable {
 	return ct
 }
 
-// lines creates a character of the class and level with the gear and both cantrips and returns its attack lines.
+// lines creates an NPC of the class and level with the gear and both cantrips and returns its attack lines. An NPC
+// may leave choices open, so the sheet carries only what the lines read.
 func (ct cantripTable) lines(t *testing.T, name, class string, level int32, weapons, carried []string) []*rulesv1.Attack {
 	t.Helper()
 	sheet := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -139,8 +140,8 @@ func (ct cantripTable) lines(t *testing.T, name, class string, level int32, weap
 		CarriedKeys: carried,
 		CantripKeys: []string{emberKey, boneKey},
 	}}}
-	c := ct.ana.create(t, ct.campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, name, sheet)
-	return ct.ana.get(t, ct.campaign, c.GetId()).GetDerived().GetAttacks()
+	c := ct.master.create(t, ct.campaign, charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, name, sheet)
+	return ct.master.get(t, ct.campaign, c.GetId()).GetDerived().GetAttacks()
 }
 
 func lineOf(t *testing.T, lines []*rulesv1.Attack, key string) *rulesv1.Attack {
@@ -184,6 +185,12 @@ func TestAWeaponAttackCantripAddsARowForEachMeleeWeapon(t *testing.T) {
 		t.Fatalf("cantrip rows = %v, want %v", got, want)
 	}
 
+	checkCantripRows(t, lines, weapons)
+}
+
+// checkCantripRows checks each row of the two cantrips against its weapon's line.
+func checkCantripRows(t *testing.T, lines []*rulesv1.Attack, weapons []string) {
+	t.Helper()
 	for _, tc := range []struct {
 		spell, spellName, adds string
 		reach                  map[string]int32
