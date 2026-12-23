@@ -148,7 +148,7 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 		return nil, err
 	}
 	for _, row := range late.Rows {
-		mine, turn, o := placeInTurns(cs, row.ID)
+		mine, turn, o := latejoin.InTurns(groupRuns(cs), row.ID, seat)
 		if row.Initiative == nil && o.Initiative != nil && (!*started || o.TurnState == turnIdle) {
 			late.Came = append(late.Came, latejoin.Came{ID: row.ID, Ahead: turn >= 0 && mine > turn})
 		}
@@ -157,22 +157,8 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 	return ev, nil
 }
 
-// placeInTurns are the place of the combatant's group in the order, that of the group on turn (-1 when nobody is) and
-// the combatant.
-func placeInTurns(cs []playdb.Combatant, id string) (mine, turn int, who playdb.Combatant) {
-	turn = -1
-	for i, group := range groupRuns(cs) {
-		for _, o := range group {
-			if o.ID == id {
-				mine, who = i, o
-			}
-			if o.TurnState != turnIdle {
-				turn = i
-			}
-		}
-	}
-	return mine, turn, who
-}
+// seat is a combatant as latejoin.InTurns reads it: its id and whether it is on turn.
+func seat(o playdb.Combatant) (string, bool) { return o.ID, o.TurnState != turnIdle }
 
 // firstTurnMarks reads, for a running fight, what its rolls left about the first turns.
 func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant) (map[string]latejoin.Mark, error) {
@@ -191,7 +177,7 @@ func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter
 // firstTurn is Combatant.first_turn.
 func (d *encounterData) firstTurn(id string) playv1.FirstTurn {
 	mark, ok := d.marks[id]
-	mine, turn, c := placeInTurns(d.cs, id)
+	mine, turn, c := latejoin.InTurns(groupRuns(d.cs), id, seat)
 	if !ok || c.Initiative == nil {
 		return playv1.FirstTurn_FIRST_TURN_UNSPECIFIED
 	}

@@ -65,3 +65,21 @@ func (m Mark) First(round int32, mine, turn int, inTurn bool) int32 {
 	}
 	return ThisRound
 }
+
+// InTurns are the place of id's group in the order, that of the group on turn (-1 when nobody is) and id's member
+// itself. seat reads a member's id and whether it is on turn; an id in no group has place 0 and the zero member.
+func InTurns[T any](groups [][]T, id string, seat func(T) (string, bool)) (mine, turn int, who T) {
+	turn = -1
+	for i, group := range groups {
+		for _, o := range group {
+			member, onTurn := seat(o)
+			if member == id {
+				mine, who = i, o
+			}
+			if onTurn {
+				turn = i
+			}
+		}
+	}
+	return mine, turn, who
+}

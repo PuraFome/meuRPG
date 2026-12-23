@@ -63,3 +63,31 @@ func TestCameLateOnlyAfterTheFightStarted(t *testing.T) {
 		}
 	}
 }
+
+func TestInTurns(t *testing.T) {
+	type member struct {
+		id     string
+		onTurn bool
+	}
+	seat := func(m member) (string, bool) { return m.id, m.onTurn }
+	groups := [][]member{{{id: "a"}}, {{id: "b", onTurn: true}, {id: "c"}}, {{id: "d"}}}
+	for _, tc := range []struct {
+		name       string
+		groups     [][]member
+		id         string
+		mine, turn int
+		who        string
+	}{
+		{"before the turn", groups, "a", 0, 1, "a"},
+		{"in the group on turn", groups, "c", 1, 1, "c"},
+		{"after the turn", groups, "d", 2, 1, "d"},
+		{"in no group", groups, "x", 0, 1, ""},
+		{"nobody on turn", [][]member{{{id: "a"}}, {{id: "b"}}}, "b", 1, -1, "b"},
+		{"no group", nil, "a", 0, -1, ""},
+	} {
+		mine, turn, who := InTurns(tc.groups, tc.id, seat)
+		if mine != tc.mine || turn != tc.turn || who.id != tc.who {
+			t.Errorf("%s: InTurns = %d, %d, %q; want %d, %d, %q", tc.name, mine, turn, who.id, tc.mine, tc.turn, tc.who)
+		}
+	}
+}
