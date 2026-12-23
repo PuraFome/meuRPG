@@ -227,8 +227,8 @@ func creaturesChangedEvent(ownerUserID string) live.Event {
 
 // tellCreaturesLeft tells, after the commit, the player whose creatures a lost concentration sent away.
 func (c *combatTx) tellCreaturesLeft(ownerUserID string) {
-	if c.hints != nil && ownerUserID != "" {
-		c.hints.tell(c.session.CampaignID, creaturesChangedEvent(ownerUserID))
+	if h := c.news(); h != nil && ownerUserID != "" {
+		h.tell(c.session.CampaignID, creaturesChangedEvent(ownerUserID))
 	}
 }
 
