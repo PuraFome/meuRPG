@@ -343,25 +343,25 @@ func TestPreparingTwoRacingOnOneWindow(t *testing.T) {
 	t.Parallel()
 	tb := newPrepareTable(t)
 	tb.rest(t, playv1.RestKind_REST_KIND_LONG)
+	// Both send the stored list, which moves no revision: each call's revision is right when it runs, so only the
+	// window decides between them.
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
-	for i, key := range []string{spShieldF, spSanctuary} {
+	for i := range errs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = tb.set(tb.dona, tb.pc, with(tb.list(), spBless, key))
+			_, errs[i] = tb.set(tb.dona, tb.pc, tb.list())
 		}()
 	}
 	wg.Wait()
-	ok := 0
-	for _, err := range errs {
-		if err == nil {
-			ok++
-		}
+	if errs[0] != nil {
+		errs[0], errs[1] = errs[1], errs[0]
 	}
-	if ok != 1 {
-		t.Fatalf("%d changes went through one window, want 1 (errors %v)", ok, errs)
+	if errs[0] != nil {
+		t.Fatalf("neither call went through: %v", errs)
 	}
+	wantBlocked(t, "the second call on one window", errs[1], needsLongRest)
 }
 
 func TestPreparingWritesAHistoryLineWithNoSpellNames(t *testing.T) {
