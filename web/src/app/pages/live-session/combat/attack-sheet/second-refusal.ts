@@ -8,13 +8,14 @@ export function secondLeft(err: unknown): boolean {
   return ConnectError.from(err, Code.Unavailable).code === Code.NotFound;
 }
 
+export const SECOND_LEFT =
+  'Essa criatura não está mais na lista. Nada foi rolado. Escolha de novo quem mais é atingido.';
+
 /** Nothing was rolled: says so and reads the damage again, with the list as it is now. */
 export async function readSecondAgain(s: AttackState, api: CombatClient): Promise<void> {
   const { data } = s;
   const waiting = s.pending();
-  s.error.set(
-    'Essa criatura não está mais na lista. Nada foi rolado. Escolha de novo quem mais é atingido.',
-  );
+  s.error.set(SECOND_LEFT);
   try {
     const res = await api.moves.turnOptions(data.campaignId, data.encounterId, data.attackerId);
     const now = res.pendingDamages.find((p) => p.id === waiting?.id);

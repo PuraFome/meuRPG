@@ -35,6 +35,7 @@ import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instan
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
 import { SecondChoice } from '../../../../core/combat/second-creature';
+import { SECOND_LEFT, secondLeft } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
@@ -213,15 +214,26 @@ export class PendingDamages {
     const second = choice.send(secondSum);
     return this.run(async () => {
       const name = `roll:${p.id}:${JSON.stringify([die, second])}`;
-      const res = await this.api.attacks.rollDamage(
-        this.campaignId(),
-        this.encounter().id,
-        p.id,
-        die,
-        this.keyFor(name),
-        undefined,
-        second,
-      );
+      const res = await this.api.attacks
+        .rollDamage(
+          this.campaignId(),
+          this.encounter().id,
+          p.id,
+          die,
+          this.keyFor(name),
+          undefined,
+          second,
+        )
+        .catch((err: unknown) => {
+          if (second && secondLeft(err)) {
+            this.error.set(SECOND_LEFT);
+            return null;
+          }
+          throw err;
+        });
+      if (!res) {
+        return;
+      }
       this.renewKey(name);
       this.state().apply(res.encounter);
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).

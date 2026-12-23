@@ -73,7 +73,7 @@ const damage = (more: Init = {}) =>
     secondDice: { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' },
     secondWithinFt: 5,
     ...more,
-  });
+  } as Init);
 
 const secondRolled = (targetId: string, status = PendingDamageStatus.APPLIED) =>
   create(PendingDamageSchema, {
@@ -91,7 +91,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
   const turnOptions = vi.fn();
   const state = new CombatState();
 
-  function open(pending = damage(), mode = EncounterMode.MAP, diceMode = DiceMode.APP) {
+  function open(pending = damage(), mode = EncounterMode.GRID, diceMode = DiceMode.APP) {
     state.apply(
       encounter({
         mode,
@@ -207,7 +207,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
   it('3 and typed: one more field, the last, and the total is the target alone', async () => {
     const { text, button, type, labels, settle } = open(
       damage(),
-      EncounterMode.MAP,
+      EncounterMode.GRID,
       DiceMode.PHYSICAL,
     );
     expect(labels().at(-1)).toBe('Lâmina de Brasa em Goblin 2: 1d8');
@@ -226,7 +226,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
   it('typed: the field goes with "Ninguém" and keeps its value between creatures', async () => {
     const { el, choose, type, labels } = open(
       damage({ secondCreatures: [goblin2, goblin3] }),
-      EncounterMode.MAP,
+      EncounterMode.GRID,
       DiceMode.PHYSICAL,
     );
     await choose('Goblin 2');
