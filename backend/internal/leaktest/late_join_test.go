@@ -131,6 +131,26 @@ func (w *lateJoinWorld) wantAsAPartyMember(t *testing.T, id string) {
 	}
 }
 
+// wantFirstTurnOfItsOwn: the master and the newcomer's player read when its first turn is; another player and the
+// table screen do not.
+func (w *lateJoinWorld) wantFirstTurnOfItsOwn(t *testing.T, id string) {
+	t.Helper()
+	for name, tc := range map[string]struct {
+		who  *person
+		read bool
+	}{"the master": {w.master, true}, "Duda": {w.duda, true}, "Ana": {w.ana, false}} {
+		for _, c := range w.encounterOf(tc.who).GetCombatants() {
+			if c.GetId() == id && (c.GetFirstTurn() != playv1.FirstTurn_FIRST_TURN_UNSPECIFIED) != tc.read {
+				t.Errorf("%s reads first_turn = %v, want it set: %v", name, c.GetFirstTurn(), tc.read)
+			}
+		}
+	}
+	screen := plain(t, must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign}))))
+	if strings.Contains(screen, "firstTurn") {
+		t.Errorf("the table screen reads first_turn: %s", screen)
+	}
+}
+
 // heardDuring is the kinds of event each player's stream heard during the script, each once.
 func (w *lateJoinWorld) heardDuring(t *testing.T, act func()) map[string]string {
 	t.Helper()
@@ -172,6 +192,7 @@ func lateJoinScript(t *testing.T, hidden bool) map[string]string {
 		w.reads(t, "after the roll", id, out)
 		out["a second roll"] = lateRefusal(w.roll(w.duda, id))
 		w.wantAsAPartyMember(t, id)
+		w.wantFirstTurnOfItsOwn(t, id)
 		master := plain(t, w.encounterOf(w.master))
 		if !strings.Contains(master, `"initiativeFace":15`) || strings.Contains(master, "hid-Tarde") != hidden {
 			t.Errorf("the master reads %s; want the newcomer's d20 and the hidden creature (%v)", master, hidden)

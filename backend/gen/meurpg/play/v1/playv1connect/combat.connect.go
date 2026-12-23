@@ -828,10 +828,10 @@ type CombatServiceClient interface {
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: no participants, more than 40 combatants in all,
-	//     a player character already in the combat, or
+	//   - `invalid_argument`: no participants, more than 40 combatants in all, or
 	//     a count outside 1 to 10.
-	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or a player
+	//     character is already in it (CHARACTER_ALREADY_IN_FIGHT).
 	AddCombatants(context.Context, *connect.Request[v1.AddCombatantsRequest]) (*connect.Response[v1.AddCombatantsResponse], error)
 	// AddMonsters puts N monsters of one SRD creature into the combat ("Pôr no
 	// combate", MR-042, RN-29). Only the master may call it, while the combat is
@@ -3187,10 +3187,10 @@ type CombatServiceHandler interface {
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
 	//   - `permission_denied`: the caller is a player.
-	//   - `invalid_argument`: no participants, more than 40 combatants in all,
-	//     a player character already in the combat, or
+	//   - `invalid_argument`: no participants, more than 40 combatants in all, or
 	//     a count outside 1 to 10.
-	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or a player
+	//     character is already in it (CHARACTER_ALREADY_IN_FIGHT).
 	AddCombatants(context.Context, *connect.Request[v1.AddCombatantsRequest]) (*connect.Response[v1.AddCombatantsResponse], error)
 	// AddMonsters puts N monsters of one SRD creature into the combat ("Pôr no
 	// combate", MR-042, RN-29). Only the master may call it, while the combat is

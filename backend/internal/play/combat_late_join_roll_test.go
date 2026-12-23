@@ -107,6 +107,7 @@ func lateKeptD20(t *testing.T, q lateQuestion) {
 	if _, err := a.answerHeldRoll(t, a.caio, res.GetHeldRollOffer().GetHoldId(), q.answer); err != nil {
 		t.Fatalf("AnswerHeldRoll() in the running fight error = %v", err)
 	}
+	a.wantFirstTurn(t, "Toren", playv1.FirstTurn_FIRST_TURN_NEXT_ROUND, a.master, a.caio)
 	toren := byLabel(t, a.get(t, a.master), "Toren")
 	if toren.GetInitiative() != q.want+toren.GetInitiativeBonus() {
 		t.Errorf("Toren's initiative = %d, want %d + %d", toren.GetInitiative(), q.want, toren.GetInitiativeBonus())

@@ -732,10 +732,10 @@ service CombatService {
   // Errors:
   //   - `not_found`: a participant is not a living character of the campaign.
   //   - `permission_denied`: the caller is a player.
-  //   - `invalid_argument`: no participants, more than 40 combatants in all,
-  //     a player character already in the combat, or
+  //   - `invalid_argument`: no participants, more than 40 combatants in all, or
   //     a count outside 1 to 10.
-  //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+  //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or a player
+  //     character is already in it (CHARACTER_ALREADY_IN_FIGHT).
   rpc AddCombatants(AddCombatantsRequest) returns (AddCombatantsResponse);
 
   // AddMonsters puts N monsters of one SRD creature into the combat ("Pôr no
@@ -2353,6 +2353,9 @@ enum EncounterBlockedReason {
   // MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
   // stands up first. Nothing is spent. The master is never refused.
   ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
+
+  // AddCombatants: a player's character of the request is already in this combat. Nothing of the request is added.
+  ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT = 158;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -3383,6 +3386,18 @@ message Combatant {
   // each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
   // them), for the master's NPC card. Same audience as `speed_dft`.
   CombatantSpeeds speeds_now = 129;
+  // Set for a combatant that rolled its initiative in a running combat and whose first turn
+  // has not begun. Only the master and the combatant's own player get it.
+  FirstTurn first_turn = 131;
+}
+
+// When a combatant that came into a running combat has its first turn (Combatant.first_turn).
+enum FirstTurn {
+  FIRST_TURN_UNSPECIFIED = 0;
+  // It acts in the round now running.
+  FIRST_TURN_THIS_ROUND = 1;
+  // It acts in the next round.
+  FIRST_TURN_NEXT_ROUND = 2;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).

@@ -201,7 +201,7 @@ func TestLateJoinRefusals(t *testing.T) {
 		who  *charactersv1.Character
 		code connect.Code
 	}{
-		"already in the fight": {"", a.toren, connect.CodeInvalidArgument},
+		"already in the fight": {"", a.toren, connect.CodeFailedPrecondition},
 		"another campaign":     {"", stranger, connect.CodeNotFound},
 		"dead":                 {"status = 'dead', died_at = now()", a.bri, connect.CodeNotFound},
 		"waiting for approval": {"status = 'pending'", a.bri, connect.CodeNotFound},
@@ -214,6 +214,9 @@ func TestLateJoinRefusals(t *testing.T) {
 			}
 			_, err := a.joinLate(t, e, tc.who)
 			wantCode(t, "AddCombatants", err, tc.code)
+			if name == "already in the fight" {
+				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT)
+			}
 			if name == "reserved" {
 				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_RESERVED)
 			}

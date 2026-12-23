@@ -174,6 +174,7 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "hit_points_max", "an NPC's numbers", func(w *world, p *person, m protoreflect.Message) bool { return ownOrAnyPlayerCharacter(w, p, m) }},
 	{"meurpg.play.v1.Combatant", "hit_points_temporary", "an NPC's numbers", func(w *world, p *person, m protoreflect.Message) bool { return ownOrAnyPlayerCharacter(w, p, m) }},
 	{"meurpg.play.v1.Combatant", "initiative_bonus", "only the master and the combatant's player", own},
+	{"meurpg.play.v1.Combatant", "first_turn", "only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_face", "only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_treated_as", "what the initiative d20 counted as goes with the face: only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_treated_as_source", "the feature that raised the initiative d20 goes with the face: only the master and the combatant's player", own},

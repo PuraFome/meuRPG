@@ -8065,6 +8065,37 @@ func (q *Queries) ListLastingEffects(ctx context.Context, encounterID string) ([
 	return items, nil
 }
 
+const listLateRolls = `-- name: ListLateRolls :many
+SELECT e.payload FROM session_events e
+WHERE e.encounter_id = $1 AND e.kind = 'initiative_submitted' AND e.payload->'late_roll' IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM session_events u
+    WHERE u.encounter_id = $1 AND u.kind = 'action_undone' AND u.payload->>'undone_id' = e.id::TEXT)
+ORDER BY e.seq DESC
+LIMIT 100
+`
+
+// The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
+func (q *Queries) ListLateRolls(ctx context.Context, encounterID *string) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, listLateRolls, encounterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var payload []byte
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		items = append(items, payload)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNPCsGivingBackToRest = `-- name: ListNPCsGivingBackToRest :many
 SELECT npc.character_id
 FROM npc_spell_use npc
