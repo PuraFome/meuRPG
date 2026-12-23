@@ -2,8 +2,6 @@ import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
 
-const ask = [(page: { confirmLeave(): boolean | Promise<boolean> }) => page.confirmLeave()];
-
 export const routes: Routes = [
   {
     path: '',
@@ -239,14 +237,13 @@ export const routes: Routes = [
   },
   {
     // The campaign document (MR-018), master only; the page tells a player
-    // so. Leaving edit mode with unsaved text asks first (the guard lives
-    // with the page, the page decides, so this file imports nothing of it).
+    // so. Leaving edit mode with unsaved text asks first (the guard is on the
+    // page's lazy route).
     path: 'campaigns/:id/document',
     title: 'Documento da campanha',
     canActivate: [authGuard],
-    canDeactivate: ask,
-    loadComponent: () =>
-      import('./pages/campaign-document/campaign-document').then((m) => m.CampaignDocumentPage),
+    loadChildren: () =>
+      import('./pages/campaign-document/campaign-document.routes').then((m) => m.DOCUMENT_ROUTES),
   },
   {
     // "Regras da mesa" (MR-025, RN-24, RN-09), master only: the page says so to a player.
@@ -303,9 +300,7 @@ export const routes: Routes = [
     path: 'campaigns/:id/maps/:mapId',
     title: 'Mapa',
     canActivate: [authGuard],
-    // The master's editor may hold strokes the server has not taken yet: it sends them, or asks, before the page goes.
-    canDeactivate: ask,
-    loadComponent: () => import('./pages/maps/map-page/map-page').then((m) => m.MapPage),
+    loadChildren: () => import('./pages/maps/map-page/map-page.routes').then((m) => m.MAP_ROUTES),
   },
   {
     // Public: read from the invite link's fragment (never a route param —
