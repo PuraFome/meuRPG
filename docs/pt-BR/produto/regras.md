@@ -1195,7 +1195,8 @@ O efeito então vale como o teste terminou: o ki é gasto e o efeito se aplica s
 Enquanto um efeito espera, nenhuma oferta de efeito de acerto do combate é respondida.
 O jogador lê só a espera e depois um teste que passou ou falhou, nunca a rolagem, os usos nem a característica (RN-20).
 O teste de resistência que a área de uma magia (por exemplo Raio Lunar ou Espíritos Guardiões) pede a essa criatura é pedido só ao mestre, como é pedido ao personagem de um jogador: ele rola e, numa falha, pode usar a característica.
-O jogador lê a espera e depois um teste que passou ou falhou, nunca a rolagem, os usos nem a característica (RN-20).
+Quando o jogador de quem conjurou a área vê a criatura, o jogador lê a espera e depois um teste que passou ou falhou, nunca a rolagem, os usos nem a característica (RN-20).
+Quando esse jogador não a vê, a pergunta não segura nada e o combate continua.
 Uma criatura sem a característica ou sem uso sobrando é rolada na hora.
 A característica não é oferecida em nenhum outro teste de resistência: o de uma armadilha, Expulsar Mortos-Vivos, Repreensão Infernal ou uma manobra de provocação.
 Um monstro com a reação Aparar (Capitão Bandido, Erínia, Gladiador, Cavaleiro, Marilith, Nobre) pode somar 2 a 5 à sua classe de armadura contra um ataque corpo a corpo com arma que o acertaria (RN-31).

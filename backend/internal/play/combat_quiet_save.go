@@ -101,15 +101,25 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 		return err
 	}
 	roller, _ := combatantByID(cs, c.roller)
-	if who, ok := combatantByID(cs, sp.reactor.ID); ok && roller.UserID != nil {
-		sp.trigger.Quiet = sp.trigger.Quiet || c.unseenBy(*roller.UserID, who, cs)
+	who, ok := combatantByID(cs, sp.reactor.ID)
+	if !ok || roller.UserID == nil || sp.trigger.Quiet {
+		return nil
 	}
-	return nil
+	sp.trigger.Quiet, err = c.unseenBy(ctx, *roller.UserID, who, cs)
+	return err
 }
 
-// unseenBy says the player does not see the creature: it is what makes a window on it quiet.
-func (c *combatTx) unseenBy(userID string, who playdb.Combatant, cs []playdb.Combatant) bool {
-	return who.Hidden || c.sight != nil && c.sight.unseenFor(userID, cs)[who.ID]
+// unseenBy says the player does not see the creature: it is what makes a window on it quiet. On a map with fog the sight
+// is read again inside the transaction, from the squares as the change leaves them.
+func (c *combatTx) unseenBy(ctx context.Context, userID string, who playdb.Combatant, cs []playdb.Combatant) (bool, error) {
+	if who.Hidden || c.sight == nil {
+		return who.Hidden, nil
+	}
+	now, err := c.svc.fog.CombatSight(ctx, c.tx, c.session.CampaignID, conv.OrZero(c.enc.MapID))
+	if err != nil || now == nil {
+		return false, err
+	}
+	return (&fogSight{sight: now}).unseenFor(userID, cs)[who.ID], nil
 }
 
 // openedNow says the change itself opened the window.
@@ -152,6 +162,12 @@ func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d 
 	default:
 		s.publishEncounterChangedFor(ctx, campaignID, d, changed...)
 	}
+}
+
+// fallSecret says the line of a rider's fall or landing is the master's alone: with a hidden one of the pair, or by a
+// quiet answer for a rider the master plays. A player's own rider reads what happens to it.
+func (c *combatTx) fallSecret(rider, mount playdb.Combatant) bool {
+	return rider.Hidden || mount.Hidden || c.unheard && rider.Kind == kindNPC
 }
 
 // heldBy are the creature and those its concentration has an effect on.

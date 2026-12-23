@@ -427,7 +427,7 @@ func quietZoneRun(t *testing.T, away, grease bool) quietSaveRead {
 	return out
 }
 
-func TestAQuietZoneSaveReadsAsNoneToThePlayers(t *testing.T) {
+func TestAQuietZoneSaveAgainstATableWithNothingInTheArea(t *testing.T) {
 	for name, grease := range map[string]bool{"Grease at the cast": true, "Moonbeam at the start of a turn": false} {
 		t.Run(name, func(t *testing.T) {
 			var with, without quietSaveRead

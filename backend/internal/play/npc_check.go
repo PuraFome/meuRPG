@@ -202,7 +202,7 @@ func (s *Service) npcCheckSight(ctx context.Context, campaignID string) (string,
 	if err != nil {
 		return "", nil, s.dbError(ctx, "find the open session", err)
 	}
-	sight, err := s.fog.CombatSight(ctx, campaignID, *open.CurrentMapID)
+	sight, err := s.fog.CombatSight(ctx, nil, campaignID, *open.CurrentMapID)
 	if err != nil {
 		return "", nil, fmt.Errorf("read what the players see: %w", err)
 	}

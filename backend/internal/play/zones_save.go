@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -20,11 +21,11 @@ import (
 // The saving throw a zone asks of a player's character, and the damage of a zone with no saving throw. The
 // question is the one an effect asks (RollEffectSave, lasting_effects_save.go): an EffectSave reaction window
 // whose trigger names the zone. The player rolls in the app or types the d20 as the table's dice say, the app
-// adds the bonus, the turn waits for the answer, and what the save does (the damage, halved on a pass, or the
+// adds the bonus, the turn waits for the answer (a quiet question holds nothing), and what the save does (the damage, halved on a pass, or the
 // restraint of the web) is done as the zone does it for an NPC. NPCs are rolled by the server at once, as the
 // saving throws of a cast are, except one with Legendary Resistance and a use left: the master is asked, as for any
 // save the master rolls for a creature, and the answer may name the trait (use_legendary_resistance). The window is
-// the master's alone, and a player reads the wait any window gives, never what it is for.
+// the master's alone. A player reads the wait any window gives, never what it is for, and no wait for a quiet one.
 
 // zoneWindowGroup is the group of the questions a creature owes on a turn: they are answered in the order
 // they were opened, which is the order the spells were cast (the windows of a group are answered one at a time).
@@ -37,8 +38,14 @@ func zoneWindowGroup(encounterID, reactorID, mark string) string {
 // catch holds nothing (holds) and keeps what the catch needs to land after the area is gone.
 func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) error {
 	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
-	if owner.Kind == kindPlayer && owner.UserID != nil && k.who.Kind == kindNPC && c.unseenBy(*owner.UserID, k.who, cs) {
-		trigger.Quiet, trigger.ZoneRow, trigger.Turn = true, &k.z.row, k.mark
+	if owner.Kind == kindPlayer && owner.UserID != nil && k.who.Kind == kindNPC {
+		quiet, err := c.unseenBy(ctx, *owner.UserID, k.who, cs)
+		if err != nil {
+			return err
+		}
+		if quiet {
+			trigger.Quiet, trigger.ZoneRow, trigger.Turn, trigger.TurnGroup = true, &k.z.row, k.mark, groupOfMark(cs, k.mark)
+		}
 	}
 	if k.made != nil { // a catch at the cast: the cast records the creature, with the conditions the answer may change
 		h := castHit{Target: k.who.ID, waits: trigger.Quiet}
@@ -134,7 +141,7 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 	k := zoneCatch{z: x.zone.z, who: x.reactor, why: x.t.Phase, round: c.enc.Round}
 	if x.t.Quiet { // a late answer of the master: what its landing opens is counted over the zone's owner
 		c.lateAnswer, c.roller = true, x.zone.owner.ID
-		if lands, err := s.stillLands(ctx, c, k, x.zone.owner, x.t.Turn); err != nil || !lands {
+		if lands, err := s.stillLands(ctx, c, k, x.zone.owner, x.t); err != nil || !lands {
 			return err
 		}
 	}
@@ -154,15 +161,28 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 
 // stillLands says whether a save answered after its catch still does something: the lost action is that of the turn of
 // the catch, and a creature the area holds already is not restrained again.
-func (s *Service) stillLands(ctx context.Context, c *combatTx, k zoneCatch, owner playdb.Combatant, caughtOn string) (bool, error) {
+func (s *Service) stillLands(ctx context.Context, c *combatTx, k zoneCatch, owner playdb.Combatant, t windowTrigger) (bool, error) {
 	switch k.z.def.kind {
 	case zoneRetch:
-		return caughtOn == currentMark(c) || strings.HasPrefix(caughtOn, currentMark(c)+":"), nil
+		sameRound := strings.HasPrefix(t.Turn, turnMark(c.enc.Round, ""))
+		return sameRound && slices.Contains(t.TurnGroup, conv.OrZero(c.enc.CurrentCombatantID)), nil
 	case zoneRestrain:
 		held, err := s.heldByZone(ctx, c, k.z, owner, k.who)
 		return !held, err
 	}
 	return true, nil
+}
+
+// groupOfMark are the creatures of the turn a mark was written on: the initiative group of the one it names.
+func groupOfMark(cs []playdb.Combatant, mark string) []string {
+	_, rest, _ := strings.Cut(mark, ":")
+	leader, _, _ := strings.Cut(rest, ":")
+	for _, run := range groupRuns(cs) {
+		if slices.ContainsFunc(run, func(o playdb.Combatant) bool { return o.ID == leader }) {
+			return livingIDs(run, "")
+		}
+	}
+	return []string{leader}
 }
 
 // keptZone is the zone a quiet window keeps from its catch.

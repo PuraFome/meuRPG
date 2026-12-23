@@ -297,3 +297,68 @@ func TestAQuietZoneSaveAnswerWithTheFog(t *testing.T) {
 		t.Errorf("the caster's player's log changed:\n%v\n%v", before, after)
 	}
 }
+
+// twoDragons is bossFight with two blue dragons of one initiative, both hidden on Pensantus's turn.
+func (c *cave) twoDragons(t *testing.T) *playv1.Encounter {
+	t.Helper()
+	e := c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}, {CharacterId: c.goblins.GetId()}},
+		npcRolls: []int{2, 2},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5},
+		reveal:   []string{"Ogro", "Goblin"},
+		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {16, 7}, "Goblin": {20, 7}},
+		setup:    true,
+	})
+	c.h.roller.queue(3, 3)
+	c.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = blueDragon, 2, "Draco", new(false)
+	})
+	c.begin(t, c.get(t, c.master))
+	c.mustMove(t, c.master, "Draco 1", 8, 7)
+	e = c.mustMove(t, c.master, "Draco 2", 10, 7)
+	c.passTo(t, e, "Pensantus")
+	c.setHidden(t, e, "Draco 1")
+	c.setHidden(t, e, "Draco 2")
+	return e
+}
+
+// A turn shared by two creatures is one turn: the first ends its part, and the second's failed save still takes its action.
+func TestAQuietStinkingCloudSaveInASharedTurn(t *testing.T) {
+	t.Parallel()
+	c := obscureCave(t)
+	e := c.twoDragons(t)
+	c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(10, 7), nil)
+	c.endTurnsUntilAsked(t, e)
+	second := c.windowFor(t, "Draco 2")
+	if second == nil || !second.GetHoldsNothing() {
+		t.Fatalf("the second dragon's window = %v, want its save, holding nothing", second)
+	}
+	c.mustEndTurn(t, c.master, c.get(t, c.master))
+	if _, err := c.answerBoss(t, second, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if !byLabel(t, c.get(t, c.master), "Draco 2").GetActionUsed() {
+		t.Error("the second dragon keeps its action")
+	}
+}
+
+// A late answer that takes its creature to 0 hit points tells who was held by its concentration.
+func TestAQuietZoneSaveAnswerThatEndsAConcentrationTellsWhoWasHeld(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	_, w := c.hiddenLichInMoonbeam(t)
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1, concentration_spell = 'spell:hold-person' WHERE id = $1`, c.id(t, "Lich"))
+	c.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-person', 'spell', 'concentration', true, $2 FROM combatants WHERE id = $1`,
+		c.id(t, "Pensantus"), c.id(t, "Lich"))
+	held := c.ana.watch(t, c.campaignID)
+	held.ready(t)
+	c.h.roller.queue(5, 5)
+	if _, err := c.answerBoss(t, w, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	c.master.markCurrentMap(t, c.campaignID, c.mapID, held)
+	if len(held.beforeMarker(t)) == 0 {
+		t.Error("the held character's player is told nothing")
+	}
+}

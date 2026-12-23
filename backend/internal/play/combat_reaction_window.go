@@ -135,6 +135,8 @@ type windowTrigger struct {
 	// Turn is the turn key (round and whose turn) when a FEATURE window opened: the reactor is asked once about the feature for the
 	// creature in each turn (askedThisTurn).
 	Turn string `json:"turn,omitempty"`
+	// TurnGroup are the creatures of the turn of a quiet zone save's catch.
+	TurnGroup []string `json:"turn_group,omitempty"`
 	// Quiet says the window holds nothing (holding), and Landing is what its answer lands.
 	Quiet   bool          `json:"quiet,omitempty"`
 	Landing *quietLanding `json:"landing,omitempty"`

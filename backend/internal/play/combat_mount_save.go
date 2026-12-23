@@ -116,7 +116,7 @@ func (s *Service) carrySaveOn(ctx context.Context, c *combatTx, w playdb.Reactio
 // throwDownRider is the fall of a rider at 0 hit points: the same fall and landing as a failed save, written as an automatic failure
 // with no d20 and no window.
 func (s *Service) throwDownRider(ctx context.Context, c *combatTx, rider, mount playdb.Combatant, cause playv1.MountSaveCause) error {
-	ev := actionEvent{Round: c.enc.Round, Secret: rider.Hidden || mount.Hidden, Actor: rider.ID, Target: mount.ID}
+	ev := actionEvent{Round: c.enc.Round, Secret: c.fallSecret(rider, mount), Actor: rider.ID, Target: mount.ID}
 	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), SaveDC: mountSaveDC, Cause: mountCauseKey(cause), AutoFail: true}
 	return s.throwRider(ctx, c, rider, mount, &ev)
 }

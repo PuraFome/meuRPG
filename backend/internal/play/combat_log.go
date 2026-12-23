@@ -26,6 +26,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -2059,7 +2060,7 @@ func (n *keyNames) of(ctx context.Context, c playdb.Combatant, key string) strin
 		}
 		n.byCharacter[sheetKey(c)] = sheet
 	}
-	if name, found := sheetActionName(sheet, key); found {
+	if name, found := statblock.ActionName(sheet, key); found {
 		return name
 	}
 	if strings.HasPrefix(key, "spell:") && !isCreature(c) {
@@ -2084,27 +2085,6 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 		}
 	}
 	return ""
-}
-
-// sheetActionName is the name of the key among the attacks, the actions and the feature
-// actions of a sheet, in that order; found says the sheet has the key.
-func sheetActionName(sheet link.Sheet, key string) (name string, found bool) {
-	for _, a := range sheet.Attacks {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.Actions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.FeatureActions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	return "", false
 }
 
 // contentName is the name of a content key in the campaign's content, "" when it

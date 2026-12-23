@@ -239,6 +239,7 @@ type effectSaveRun struct {
 	lucky  *playv1.LuckyOffer              // or for the halfling's Lucky question, which comes first
 	held   *playv1.HeldRollOffer           // the same question, in the one shape every held roll has
 	quiet  bool                            // the window held nothing
+	heldBy []string                        // the creature and those its concentration had an effect on before the answer
 }
 
 // RollEffectSave implements playv1connect.LastingEffectServiceHandler.
@@ -273,7 +274,7 @@ func (s *Service) effectSaveAnswer(ctx context.Context, m authz.Membership, res 
 		return connect.NewResponse(&playv1.RollEffectSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, []string{cmp.Or(run.made.Target, run.made.Actor)})
+		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, append(run.heldBy, cmp.Or(run.made.Target, run.made.Actor)))
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret)
 		if anyInTurn(d, run.made.Revealed) {
 			s.publishTurnChanged(ctx, m.CampaignID, d)
@@ -579,7 +580,7 @@ func (s *Service) settleEffectSave(ctx context.Context, c *combatTx, x *effectSa
 	if _, err := s.closeWindow(ctx, c, x.w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master, Used: true}, ""); err != nil {
 		return nil, err
 	}
-	if err := s.resolveSave(ctx, c, x, saved); err != nil {
+	if err := s.resolveHeld(ctx, c, x, saved); err != nil {
 		return nil, err
 	}
 	if x.unread {
@@ -598,6 +599,22 @@ func (s *Service) settleEffectSave(ctx context.Context, c *combatTx, x *effectSa
 	c.characterID = &x.reactor.CharacterID
 	x.run.made, x.run.quiet = x.ev, x.t.Quiet
 	return x.ev, nil
+}
+
+// resolveHeld is resolveSave that keeps who held an effect of the creature's concentration when the answer ended one.
+func (s *Service) resolveHeld(ctx context.Context, c *combatTx, x *effectSaveStep, saved bool) error {
+	before, err := heldBy(ctx, c, x.reactor.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.resolveSave(ctx, c, x, saved); err != nil {
+		return err
+	}
+	after, err := heldBy(ctx, c, x.reactor.ID)
+	if len(after) < len(before) {
+		x.run.heldBy = before
+	}
+	return err
 }
 
 // resolveSave does what the answered save does: to the effect it is for, or to the creature a zone caught.

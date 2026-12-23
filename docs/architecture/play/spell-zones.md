@@ -219,7 +219,8 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A zone that ends closes its windows (`closeZoneWindows`), except a quiet one that does not restrain.
 - **An NPC with Legendary Resistance.** The zone asks its save of the master, not of a player: the window is the master's alone, and the master answers it with the roll and may name the trait ([Creatures](creatures.md#legendary-resistance)).
   When the zone's owner is a player's character whose player does not see the creature at the catch, the window holds nothing: no wait, no refusal and no hint to a player.
-  It keeps the zone as it was at the catch (`windowTrigger.ZoneRow`), so its answer lands the damage, the fall or the lost action after the area ended; the lost action only while it is still the turn of the catch.
+  On a map with fog, `unseenBy` reads the sight again inside the transaction, from the squares as the change leaves them.
+  It keeps the zone as it was at the catch (`windowTrigger.ZoneRow`), so its answer lands the damage, the fall or the lost action after the area ended; the lost action only in the round of the catch while the turn is the initiative group's that was on turn (`windowTrigger.TurnGroup`).
   A restraint is held by the area, and its window closes with it.
   The undo of the cast closes every window of the cast.
   Under the rule that reveals hidden creatures hit by an area, a creature caught at the cast appears when the master answers (`revealCaught`), as an ordinary reveal, and the undo of the cast hides it again.

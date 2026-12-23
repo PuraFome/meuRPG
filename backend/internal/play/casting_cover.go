@@ -114,7 +114,7 @@ func (s *Service) coverOnSheet(ctx context.Context, session playdb.GameSession, 
 		return func(string) bool { return false }, nil
 	}
 	if s.fog != nil && session.CurrentMapID != nil {
-		if sight, err = s.fog.CombatSight(ctx, session.CampaignID, *session.CurrentMapID); err != nil {
+		if sight, err = s.fog.CombatSight(ctx, nil, session.CampaignID, *session.CurrentMapID); err != nil {
 			return nil, fmt.Errorf("read what the players see: %w", err)
 		}
 	}
