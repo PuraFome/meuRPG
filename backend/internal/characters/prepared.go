@@ -359,7 +359,7 @@ func (s *Service) fillCanPrepare(ctx context.Context, c *charactersv1.Character,
 		return nil
 	}
 	var inCombat bool
-	if err := db.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+	if err := db.ReadTx(ctx, s.pool, func(tx pgx.Tx) error {
 		var err error
 		inCombat, err = s.characterInCombat(ctx, tx, m.CampaignID, row.ID)
 		return err

@@ -194,7 +194,7 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 		ExhaustionLevel:          level,
 		ArmorClassBase:           conv.OrZero(row.ArmorClassBase),
 		AttunementOpen:           conv.OrZero(row.AttunementOpen),
-		PrepareOpen:              conv.OrZero(row.PrepareOpen),
+		PrepareOpen:              conv.OrZero(row.PrepareOpen) && m.prepares, // a sheet that no longer prepares has no window
 		ArcaneRecoveryAllowance:  i32(m.recoveryAllowance(rules.ArcaneRecovery)),
 		NaturalRecoveryAllowance: i32(m.recoveryAllowance(rules.NaturalRecovery)),
 		HitPointsMaxBonus:        bonus,

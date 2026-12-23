@@ -361,6 +361,10 @@ func (s *Service) returnToReserveTx(ctx context.Context, tx pgx.Tx, m authz.Memb
 	if err != nil {
 		return charactersdb.Character{}, wrap("return a character to the reserve", err)
 	}
+	// The window a long rest opened was its player's: the next one waits for a rest of their own.
+	if err := q.SetPrepareOpen(ctx, charactersdb.SetPrepareOpenParams{CharacterID: current.ID, Open: false, Now: now}); err != nil {
+		return charactersdb.Character{}, wrap("close the window to prepare spells", err)
+	}
 	// Whatever link is left (none is live: a used link is spent) cannot work again.
 	if _, err := q.RevokeLiveClaimLinks(ctx, charactersdb.RevokeLiveClaimLinksParams{CharacterID: current.ID, Now: &now}); err != nil {
 		return charactersdb.Character{}, wrap("revoke the live claim links", err)
