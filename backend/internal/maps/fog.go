@@ -210,6 +210,7 @@ type sight struct {
 	// combatant's square while a combat runs, else its token's. A character absent
 	// from it is not on the map.
 	stands map[string]grid.Square
+	spaces map[string]grid.Space // of those that take more than one square
 	// extra are the other pairs of eyes a player has right now, by character ID:
 	// the familiar they look through, at the square it stands on (MR-036).
 	extra map[string][]vision.Viewer
@@ -364,7 +365,7 @@ func (s *Service) newSight(ctx context.Context, tx pgx.Tx, in fogInput, points [
 	if err != nil {
 		return nil, err
 	}
-	sg := &sight{g: in.g, members: members, stands: map[string]grid.Square{}, group: in.group, combat: combat.Running, openPlan: in.base == grid.Bright}
+	sg := &sight{g: in.g, members: members, stands: map[string]grid.Square{}, spaces: combat.Spaces, group: in.group, combat: combat.Running, openPlan: in.base == grid.Bright}
 	for _, m := range members {
 		if sq, ok := where(m.CharacterID); ok && !m.Dead {
 			sg.stands[m.CharacterID] = sq
@@ -457,42 +458,61 @@ func (s *Service) familiarEyes(ctx context.Context, tx pgx.Tx, in fogInput, memb
 	var out map[string][]vision.Viewer
 	creatures := &creatureSquares{s: s, tx: tx, in: in}
 	for _, m := range members {
-		eyes, ok, err := familiarViewer(ctx, creatures, stands, combat, m)
+		eyes, err := familiarViewers(ctx, creatures, stands, combat, m)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		if len(eyes) == 0 {
 			continue
 		}
 		if out == nil {
 			out = map[string][]vision.Viewer{}
 		}
-		out[m.CharacterID] = append(out[m.CharacterID], eyes)
+		out[m.CharacterID] = append(out[m.CharacterID], eyes...)
 	}
 	return out, nil
 }
 
-// familiarViewer is the viewer the member's familiar is, if the member looks through
-// its eyes and it is in range of the character.
-func familiarViewer(ctx context.Context, creatures *creatureSquares, stands map[string]grid.Square, combat link.CombatPositions, m link.PartyMember) (vision.Viewer, bool, error) {
+// familiarViewers are the viewers the member's familiar is, one for each square it takes, if the member looks through
+// its eyes and it is in range of the character: the gap between the two spaces.
+func familiarViewers(ctx context.Context, creatures *creatureSquares, stands map[string]grid.Square, combat link.CombatPositions, m link.PartyMember) ([]vision.Viewer, error) {
 	if m.Eyes == nil {
-		return vision.Viewer{}, false, nil
+		return nil, nil
 	}
 	mine, ok := stands[m.CharacterID]
 	if !ok {
-		return vision.Viewer{}, false, nil
+		return nil, nil
 	}
 	at, ok := combat.Creatures[m.Eyes.CreatureID]
 	if !ok {
 		var err error
 		if at, ok, err = creatures.squareOf(ctx, m.Eyes.CreatureID); err != nil || !ok {
-			return vision.Viewer{}, false, err
+			return nil, err
 		}
 	}
-	if !withinFamiliarSight(mine, at) {
-		return vision.Viewer{}, false, nil
+	its := spaceOrSquare(combat.Spaces, m.Eyes.CreatureID, at)
+	dc, dr := grid.Gap(spaceOrSquare(combat.Spaces, m.CharacterID, mine), its)
+	if !withinFamiliarSight(grid.Square{}, grid.Square{Col: dc, Row: dr}) {
+		return nil, nil
 	}
-	return vision.Viewer{At: at, Senses: m.Eyes.Senses}, true, nil
+	var out []vision.Viewer
+	for _, sq := range its.Squares() {
+		out = append(out, vision.Viewer{At: sq, Senses: m.Eyes.Senses})
+	}
+	return out, nil
+}
+
+// spaceOrSquare is the space of the one with the ID, else the square it stands on.
+func spaceOrSquare(spaces map[string]grid.Space, id string, at grid.Square) grid.Space {
+	if s, ok := spaces[id]; ok {
+		return s
+	}
+	return grid.Space{At: at}
+}
+
+// viewSquares are the squares of spaceOrSquare.
+func viewSquares(spaces map[string]grid.Space, id string, at grid.Square) []grid.Square {
+	return spaceOrSquare(spaces, id, at).Squares()
 }
 
 // withinFamiliarSight says whether the familiar's square is within 30 m of the
@@ -672,7 +692,9 @@ func (sg *sight) viewOf(userID string) (view *vision.View, onMap bool) {
 		// surroundings (SRD): only the familiar's view is the player's, though the
 		// other characters' views still count for the party with "Visão do grupo".
 		if sq, ok := sg.stands[m.CharacterID]; ok && m.Eyes == nil {
-			views = append(views, sg.entry.see(vision.Viewer{At: sq, Senses: m.Senses}))
+			for _, at := range viewSquares(sg.spaces, m.CharacterID, sq) {
+				views = append(views, sg.entry.see(vision.Viewer{At: at, Senses: m.Senses}))
+			}
 		}
 		for _, extra := range sg.extra[m.CharacterID] {
 			views = append(views, sg.entry.see(extra))
@@ -1088,8 +1110,14 @@ func (s *Service) refreshVision(ctx context.Context, campaignID, mapID string, w
 // remembered. from and to are the combatant's squares; npc says whether it is an
 // NPC (a player character's move is public, and its view change is what is sent).
 func (s *Service) CombatMoved(ctx context.Context, campaignID, mapID string, npc bool, from, to grid.Square) {
+	s.CombatSpaceMoved(ctx, campaignID, mapID, npc, []grid.Square{from, to})
+}
+
+// CombatSpaceMoved is CombatMoved for a creature that takes more than one square: watch is every square it left and
+// reached.
+func (s *Service) CombatSpaceMoved(ctx context.Context, campaignID, mapID string, npc bool, watch []grid.Square) {
 	if npc {
-		s.refreshVision(ctx, campaignID, mapID, from, to)
+		s.refreshVision(ctx, campaignID, mapID, watch...)
 		return
 	}
 	s.refreshVision(ctx, campaignID, mapID)

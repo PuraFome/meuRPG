@@ -243,7 +243,7 @@ func (s *Service) ridersOf(ctx context.Context, c *combatTx, call rideCall) (cs 
 	if err := s.rideGates(ctx, c, call.m, v, rider); err != nil {
 		return nil, v, rider, mount, standing, err
 	}
-	if standing, err = s.standingSurface(ctx, c.tx, c.enc, combatViewer{master: true}, rider); err != nil { // the real surface: the server decides
+	if standing, err = s.standingSurface(ctx, c.tx, c.enc, combatViewer{master: true}, cs, rider); err != nil { // the real surface: the server decides
 		return nil, v, rider, mount, standing, fmt.Errorf("read the surface the rider stands on: %w", err)
 	}
 	return cs, v, rider, mount, standing, nil
@@ -446,7 +446,7 @@ func (s *Service) attachMountOptions(ctx context.Context, campaignID string, d *
 	if opts == nil || isTheatre(d.enc) || !placed(who) || who.Defeated {
 		return nil
 	}
-	standing, err := s.standingSurface(ctx, nil, d.enc, v, who)
+	standing, err := s.standingSurface(ctx, nil, d.enc, v, d.cs, who)
 	if err != nil {
 		return s.dbError(ctx, "read the surface the combatant stands on", err)
 	}

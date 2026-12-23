@@ -114,25 +114,25 @@ func (s *Service) surfaceLayerOf(ctx context.Context, tx pgx.Tx, enc playdb.Enco
 }
 
 // surfaceUnder is the surface the viewer may know a combatant stands on (RN-10): the real one for the master, for a player when the fog
-// lets them see the square (their own character's always) and for a map without the fog; a square the viewer does not see is floor to them.
-func surfaceUnder(layer *grid.SurfaceLayer, v combatViewer, c playdb.Combatant) grid.Surface {
+// lets them see the square (their own character's always) and for a map without the fog. A bigger creature is on the surface of most of the
+// squares of its space the viewer sees; with none seen it is floor to them. A player takes the space of a mount they see (cs).
+func surfaceUnder(layer *grid.SurfaceLayer, v combatViewer, cs []playdb.Combatant, c playdb.Combatant) grid.Surface {
 	if layer == nil || !placed(c) {
 		return grid.SurfaceFloor
 	}
-	sq := squareOfCombatant(c)
-	if v.master || v.sight == nil || v.sight.sight.Sees(v.userID, sq) {
-		return layer.Get(sq.Col, sq.Row)
-	}
-	return grid.SurfaceFloor
+	seen := slices.DeleteFunc(spreadOf(coverPool(cs, v), c, true).Squares(), func(sq grid.Square) bool {
+		return !layer.Grid().Contains(sq) || (!v.master && v.sight != nil && !v.sight.sight.Sees(v.userID, sq))
+	})
+	return grid.SurfaceOn(seen, func(sq grid.Square) grid.Surface { return layer.Get(sq.Col, sq.Row) })
 }
 
 // standingSurface is the surface one combatant stands on, as the viewer may know it.
-func (s *Service) standingSurface(ctx context.Context, tx pgx.Tx, enc playdb.Encounter, v combatViewer, c playdb.Combatant) (grid.Surface, error) {
+func (s *Service) standingSurface(ctx context.Context, tx pgx.Tx, enc playdb.Encounter, v combatViewer, cs []playdb.Combatant, c playdb.Combatant) (grid.Surface, error) {
 	layer, err := s.surfaceLayerOf(ctx, tx, enc)
 	if err != nil {
 		return grid.SurfaceFloor, err
 	}
-	return surfaceUnder(layer, v, c), nil
+	return surfaceUnder(layer, v, cs, c), nil
 }
 
 // standingSurfaces says what each combatant a view carries a counter of stands on, as the viewer may know it: the counter of a swimmer
@@ -149,7 +149,7 @@ func (s *Service) standingSurfaces(ctx context.Context, d *encounterData, v comb
 	}
 	out := make(map[string]grid.Surface)
 	for _, c := range d.cs {
-		if sf := surfaceUnder(layer, v, c); sf != grid.SurfaceFloor {
+		if sf := surfaceUnder(layer, v, d.cs, c); sf != grid.SurfaceFloor {
 			out[c.ID] = sf
 		}
 	}

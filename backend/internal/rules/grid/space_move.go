@@ -466,6 +466,27 @@ func mostSurface(tr *tread, of func(Square) Surface) Surface {
 		}
 		other.add(sf)
 	}
+	return commonest(floor, other)
+}
+
+// SurfaceOn is the surface most of the squares have, as of reads each, by the
+// rule of a move: the floor wins a tie, water wins over climb, and no square at
+// all is floor.
+func SurfaceOn(squares []Square, of func(Square) Surface) Surface {
+	var floor int
+	var other surfaceCount
+	for _, sq := range squares {
+		sf := of(sq)
+		if sf == SurfaceFloor {
+			floor++
+		}
+		other.add(sf)
+	}
+	return commonest(floor, other)
+}
+
+// commonest picks the surface from the count of each.
+func commonest(floor int, other surfaceCount) Surface {
 	switch {
 	case floor >= other.water && floor >= other.climb:
 		return SurfaceFloor

@@ -122,7 +122,7 @@ func (v combatViewer) seesAt(c playdb.Combatant, sq grid.Square) bool {
 	if v.sees(c) {
 		return true
 	}
-	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.sight.Sees(v.userID, sq)
+	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.seesAny(v.userID, spreadOf(nil, c, false).SquaresAt(sq))
 }
 
 // seesAtOffer is seesAt for the square an opportunity offer was made at. An offer
@@ -454,7 +454,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 		byCombatant: statesOf(d.states),
 		// Players in the same joint turn read each other's economy: they act
 		// together and say what each still has. A player outside the group does not.
-		sun:    sunlightFrom(d.enc, d.zones),
+		sun:    sunlightFrom(d.enc, d.zones, d.cs),
 		shared: !v.master && slices.ContainsFunc(d.cs, func(c playdb.Combatant) bool { return v.owns(c) && inTurn(d.enc, c) }),
 	}
 	for _, c := range d.cs {

@@ -55,6 +55,12 @@ type FogSource interface {
 	CombatMoved(ctx context.Context, campaignID, mapID string, npc bool, from, to grid.Square)
 }
 
+// SpreadFogSource is a FogSource that hears a move of a creature bigger than one square: every square it left and
+// reached, at once.
+type SpreadFogSource interface {
+	CombatSpaceMoved(ctx context.Context, campaignID, mapID string, npc bool, watch []grid.Square)
+}
+
 // SetFog connects the maps module's fog of war. play and maps need each other, so
 // cmd/api calls it once maps exists, before the server starts.
 func (s *Service) SetFog(f FogSource) { s.fog = f }
@@ -178,8 +184,39 @@ const maxSightTries = 3
 
 // seesNPC says whether the player sees the NPC combatant. An NPC with no square
 // (a combat in setup, an NPC the master has not placed) is seen by no player.
-func (f *fogSight) seesNPC(userID string, c playdb.Combatant) bool {
-	return placed(c) && f.sight.Sees(userID, squareOfCombatant(c))
+func (f *fogSight) seesNPC(userID string, cs []playdb.Combatant, c playdb.Combatant) bool {
+	return placed(c) && f.seesAny(userID, spreadOf(cs, c, false).Squares())
+}
+
+// seesAny says whether the player sees one of the squares.
+func (f *fogSight) seesAny(userID string, squares []grid.Square) bool {
+	return slices.ContainsFunc(squares, func(sq grid.Square) bool { return f.sight.Sees(userID, sq) })
+}
+
+// spreadOf is the space the combatant is seen or lit on: as big as it, or as its mount (with all, a hidden mount too),
+// on its own square, which may be one it stood on before.
+func spreadOf(cs []playdb.Combatant, c playdb.Combatant, all bool) grid.Space {
+	size := c.Size
+	if m := ridingOn(cs, c); m != nil && c.EncounterID != "" && (all || !m.Hidden) {
+		size = m.Size
+	}
+	s := grid.SpaceOf(grid.Square{}, sizeToGrid[sizeKey(size)])
+	if placed(c) {
+		s.At = squareOfCombatant(c)
+	}
+	return s
+}
+
+// seenSpace is spreadOf for a publisher, which has no combatants at hand: they are read for a rider alone.
+func (s *Service) seenSpace(ctx context.Context, e playdb.Encounter, c playdb.Combatant) grid.Space {
+	var cs []playdb.Combatant
+	if c.MountedOnID != nil {
+		var err error
+		if cs, err = s.queries.ListCombatants(ctx, e.ID); err != nil {
+			s.logger.ErrorContext(ctx, "play: cannot read a rider's mount", "error", err)
+		}
+	}
+	return spreadOf(cs, c, false)
 }
 
 // unseenFor lists the NPC combatants the player does not see. Players' characters
@@ -187,7 +224,7 @@ func (f *fogSight) seesNPC(userID string, c playdb.Combatant) bool {
 func (f *fogSight) unseenFor(userID string, cs []playdb.Combatant) map[string]bool {
 	out := map[string]bool{}
 	for _, c := range cs {
-		if c.Kind == kindNPC && !f.seesNPC(userID, c) {
+		if c.Kind == kindNPC && !f.seesNPC(userID, cs, c) {
 			out[c.ID] = true
 		}
 	}
@@ -363,7 +400,7 @@ func (c *combatTx) stampChannel(ev actionEvent, cs []playdb.Combatant) actionEve
 		if j < 0 || cs[j].Kind != kindNPC {
 			return
 		}
-		c.markNPC(&ev, s, cs[j], hidden, nil)
+		c.markNPC(&ev, s, cs, cs[j], hidden, nil)
 	}
 	for i := range ch.Heals {
 		mark(ch.Heals[i].Target, ch.Heals[i].HiddenAtAction, &ch.Heals[i].fogSeen)
@@ -394,15 +431,15 @@ func npcSquaresOf(kind string, ev actionEvent, cs []playdb.Combatant) [][]grid.S
 		if i < 0 || cs[i].Kind != kindNPC {
 			continue
 		}
-		npcSquares = append(npcSquares, npcSightSquares(kind, ev, cs[i]))
+		npcSquares = append(npcSquares, npcSightSquares(kind, ev, cs, cs[i]))
 	}
 	return npcSquares
 }
 
-// npcSightSquares is where an NPC of an event could have been seen: where it
-// stands and, for a move, where it left; an opportunity attack is judged on the
-// square the mover left.
-func npcSightSquares(kind string, ev actionEvent, npc playdb.Combatant) []grid.Square {
+// npcSightSquares is where an NPC of an event could have been seen: its space
+// where it stands and, for a move, where it left; an opportunity attack is judged
+// on the square the mover left.
+func npcSightSquares(kind string, ev actionEvent, cs []playdb.Combatant, npc playdb.Combatant) []grid.Square {
 	var squares []grid.Square
 	if placed(npc) {
 		squares = append(squares, squareOfCombatant(npc))
@@ -415,7 +452,7 @@ func npcSightSquares(kind string, ev actionEvent, npc playdb.Combatant) []grid.S
 		// is judged there, whatever the mover's square is now.
 		squares = []grid.Square{{Col: int(ev.Col), Row: int(ev.Row)}}
 	}
-	return squares
+	return spreadOf(cs, npc, false).SquaresAt(squares...)
 }
 
 // stampTrap fogs, in a copy of the firing, each NPC it caught with the players
@@ -430,7 +467,7 @@ func (c *combatTx) stampTrap(trap *trapFireEvent, cs []playdb.Combatant) *trapFi
 		}
 		t.Caught[i].Fogged, t.Caught[i].SeenBy = true, nil
 		for _, u := range c.sight.sight.Users() {
-			if c.sight.seesNPC(u, cs[j]) {
+			if c.sight.seesNPC(u, cs, cs[j]) {
 				t.Caught[i].SeenBy = append(t.Caught[i].SeenBy, u)
 			}
 		}
@@ -444,7 +481,7 @@ func (c *combatTx) seenByAll(npcSquares [][]grid.Square) []string {
 	for _, u := range c.sight.sight.Users() {
 		all := true
 		for _, squares := range npcSquares {
-			if !slices.ContainsFunc(squares, func(sq grid.Square) bool { return c.sight.sight.Sees(u, sq) }) {
+			if !c.sight.seesAny(u, squares) {
 				all = false
 				break
 			}
@@ -471,7 +508,7 @@ func (c *combatTx) stampPlacedCast(ev actionEvent, cs []playdb.Combatant) action
 			continue
 		}
 		anySeen, h.fogSeen = true, fogSeen{Fogged: true}
-		seenSome = c.markSeen(&ev, &h.fogSeen, cs[j], seenSome)
+		seenSome = c.markSeen(&ev, &h.fogSeen, cs, cs[j], seenSome)
 	}
 	if !anySeen {
 		return ev
@@ -486,9 +523,9 @@ func (c *combatTx) stampPlacedCast(ev actionEvent, cs []playdb.Combatant) action
 // markSeen records, for an NPC a line names (a hit of a spell, a target of an effect, a save or a heal of Channel
 // Divinity), each player who sees it: as a bit of the target's mask (of the event's CoverUsers) and in the list of the
 // players who saw some target. It returns that list.
-func (c *combatTx) markSeen(ev *actionEvent, s *fogSeen, npc playdb.Combatant, seenSome []string) []string {
+func (c *combatTx) markSeen(ev *actionEvent, s *fogSeen, cs []playdb.Combatant, npc playdb.Combatant, seenSome []string) []string {
 	for _, u := range c.sight.sight.Users() {
-		if !c.sight.sight.Sees(u, squareOfCombatant(npc)) {
+		if !c.sight.seesNPC(u, cs, npc) {
 			continue
 		}
 		k := slices.Index(ev.CoverUsers, u)
@@ -509,10 +546,10 @@ func (c *combatTx) markSeen(ev *actionEvent, s *fogSeen, npc playdb.Combatant, s
 // markNPC is the record of an NPC a save, a heal or an effect target names, made on a fog map: it is fogged, and each player
 // who sees it is marked (markSeen) unless the master had it hidden or it stands on no square, and then no one saw it. It returns
 // the list of players who saw some target, with this NPC's.
-func (c *combatTx) markNPC(ev *actionEvent, s *fogSeen, npc playdb.Combatant, hidden bool, seenSome []string) []string {
+func (c *combatTx) markNPC(ev *actionEvent, s *fogSeen, cs []playdb.Combatant, npc playdb.Combatant, hidden bool, seenSome []string) []string {
 	*s = fogSeen{Fogged: true}
 	if placed(npc) && !hidden {
-		return c.markSeen(ev, s, npc, seenSome)
+		return c.markSeen(ev, s, cs, npc, seenSome)
 	}
 	return seenSome
 }
@@ -595,7 +632,7 @@ func (c *combatTx) markTargets(ev *actionEvent, targets []string, cs []playdb.Co
 			continue
 		}
 		h := effectSeen{Target: id}
-		seenSome = c.markNPC(ev, &h.fogSeen, cs[j], cs[j].Hidden, seenSome)
+		seenSome = c.markNPC(ev, &h.fogSeen, cs, cs[j], cs[j].Hidden, seenSome)
 		seen = append(seen, h)
 	}
 	return seen, seenSome, anyChar
@@ -617,7 +654,7 @@ func (c *combatTx) stampDoor(ctx context.Context, ev actionEvent, cs []playdb.Co
 			ev.SeenBy = append(ev.SeenBy, u)
 			continue
 		}
-		if mover.npc && !slices.ContainsFunc(mover.squares, func(sq grid.Square) bool { return c.sight.sight.Sees(u, sq) }) {
+		if mover.npc && !c.sight.seesAny(u, mover.squares) {
 			continue
 		}
 		known, err := c.sight.knownTerrain(ctx, c.tx, combatViewer{userID: u})
@@ -661,6 +698,7 @@ func doorMoverOf(ev actionEvent, cs []playdb.Combatant) doorMover {
 	if ev.From != nil && ev.From.Placed {
 		m.squares = append(m.squares, grid.Square{Col: int(ev.From.Col), Row: int(ev.From.Row)})
 	}
+	m.squares = spreadOf(cs, cs[i], false).SquaresAt(m.squares...)
 	return m
 }
 
@@ -774,11 +812,12 @@ func (s *Service) publishMovedToPlayers(ctx context.Context, campaignID string, 
 		if memo := fogMemoOf(ctx); memo != nil {
 			pre = memo.pre
 		}
+		sp := s.seenSpace(ctx, e, c)
 		for _, u := range f.sight.Users() {
 			switch {
-			case f.seesNPC(u, c):
+			case f.seesAny(u, sp.Squares()):
 				s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatantMovedMessage(e, c)})
-			case pre != nil && from != nil && pre.sight.Sees(u, *from):
+			case pre != nil && from != nil && pre.seesAny(u, sp.SquaresAt(*from)):
 				s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: encounterChangedMessage(playdb.Encounter{ID: e.ID, Mode: e.Mode})})
 			}
 		}
@@ -797,6 +836,12 @@ func (s *Service) positionChanged(ctx context.Context, campaignID string, e play
 	to := squareOfCombatant(c)
 	if from == nil {
 		from = &to
+	}
+	if wide, ok := s.fog.(SpreadFogSource); ok {
+		if sp := s.seenSpace(ctx, e, c); sp.Side > 1 {
+			wide.CombatSpaceMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, sp.SquaresAt(*from, to))
+			return
+		}
 	}
 	s.fog.CombatMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, *from, to)
 }

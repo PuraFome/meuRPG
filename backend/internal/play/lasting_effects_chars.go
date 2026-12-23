@@ -251,6 +251,6 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
 		tags = tagsOfRow(d, mods)
 	}
-	tags = append(append([]string{}, tags...), modifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), narratedNotesPT(r.SourceKey, mods)...)
+	tags = append(append([]string{}, tags...), effecttext.ModifierTags(r.SourceKey, mods)...)
+	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotes(r.SourceKey, mods)...)
 }

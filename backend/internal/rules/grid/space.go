@@ -1,5 +1,7 @@
 package grid
 
+import "slices"
+
 // The space of a creature on the grid: a square block of squares, 1 up to
 // Medium, 2 by 2 for Large, 3 for Huge and 4 for Gargantuan (SRD 5.1,
 // "Creature Size"). The stored square of a creature is the top-left one.
@@ -31,6 +33,25 @@ func (s Space) Squares() []Square {
 		}
 	}
 	return out
+}
+
+// SquaresAt are the squares of a space of this side with its stored square on
+// each of at, in that order.
+func (s Space) SquaresAt(at ...Square) []Square {
+	var out []Square
+	for _, sq := range at {
+		out = append(out, s.MoveTo(sq).Squares()...)
+	}
+	return out
+}
+
+// AnyPair says whether ok holds from some square of a to some square of b. Two
+// one-square spaces ask it once.
+func AnyPair(a, b Space, ok func(from, to Square) bool) bool {
+	to := b.Squares()
+	return slices.ContainsFunc(a.Squares(), func(from Square) bool {
+		return slices.ContainsFunc(to, func(sq Square) bool { return ok(from, sq) })
+	})
 }
 
 // Has says whether the square is in the space.

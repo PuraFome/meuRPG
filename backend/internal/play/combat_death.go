@@ -147,7 +147,7 @@ func (s *Service) deathSaveSources(ctx context.Context, tx pgx.Tx, campaignID st
 // deathSaveModes writes on each combatant whose death save is due, which only the master and its own player read, the
 // mode the save rolls with and its circumstances.
 func (s *Service) deathSaveModes(ctx context.Context, campaignID string, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
-	sun := sunlightFrom(d.enc, d.zones).read
+	sun := sunlightFrom(d.enc, d.zones, d.cs).read
 	for _, p := range out.GetCombatants() {
 		if !p.GetDeathSaveDue() {
 			continue

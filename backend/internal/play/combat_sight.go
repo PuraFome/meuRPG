@@ -8,6 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
 
@@ -54,7 +55,7 @@ func (e eyes) knows(obs, subj playdb.Combatant) bool {
 	if obs.Kind != kindPlayer || subj.Kind != kindNPC {
 		return true
 	}
-	return !subj.Hidden && (e.fog == nil || obs.UserID == nil || e.fog.seesNPC(*obs.UserID, subj))
+	return !subj.Hidden && (e.fog == nil || obs.UserID == nil || e.fog.seesNPC(*obs.UserID, e.all, subj))
 }
 
 // inAir says the subject is in the air: a pair is when its mount is, whatever the speeds of its rider.
@@ -65,7 +66,8 @@ func (e eyes) inAir(subj playdb.Combatant) bool {
 	return flies(subj)
 }
 
-// perceives says whether the observer, with the senses of its sheet, sees the subject now, each on the square it carries. No
+// perceives says whether the observer, with the senses of its sheet, sees the subject now: any square of the one sees any
+// of the other, each from the square it carries, at the distance of the gap between them. No
 // sense passes the master's hidden mark against a player, whose player must also see the token (RN-10).
 func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	if !e.knows(obs, subj) {
@@ -82,10 +84,13 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	}
 	var onMap func(vision.Senses) bool
 	if placed(obs) && placed(subj) {
-		from, to := squareOfCombatant(obs), squareOfCombatant(subj)
-		look.DistanceSqFt, look.Measured = vision.DistSqFt(from, to), !e.theatre
+		from, to := spreadOf(e.all, obs, true), spreadOf(e.all, subj, obs.UserID == nil)
+		dc, dr := grid.Gap(from, to)
+		look.DistanceSqFt, look.Measured = vision.DistSqFt(grid.Square{}, grid.Square{Col: dc, Row: dr}), !e.theatre
 		if e.fog != nil {
-			onMap = func(v vision.Senses) bool { return e.fog.sight.CanSee(from, v, to) }
+			onMap = func(v vision.Senses) bool {
+				return grid.AnyPair(from, to, func(a, b grid.Square) bool { return e.fog.sight.CanSee(a, v, b) })
+			}
 		}
 	}
 	return look.Sees(onMap)
