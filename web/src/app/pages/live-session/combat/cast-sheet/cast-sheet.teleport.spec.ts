@@ -48,7 +48,12 @@ function refused(reason: EncounterBlockedReason): ConnectError {
 }
 
 async function open(
-  over: { master?: boolean; map?: boolean; castSpell?: ReturnType<typeof vi.fn> } = {},
+  over: {
+    master?: boolean;
+    npc?: boolean;
+    map?: boolean;
+    castSpell?: ReturnType<typeof vi.fn>;
+  } = {},
 ) {
   TestBed.resetTestingModule();
   const castSpell =
@@ -61,7 +66,8 @@ async function open(
   const data = {
     campaignId: 'c',
     encounterId: 'enc',
-    casterId: 'p',
+    casterId: over.npc ? 'g' : 'p',
+    npcName: over.npc ? 'Fanático do culto' : undefined,
     round: 2,
     spellKey: 'spell:misty-step',
     name: 'Passo Nebuloso',
@@ -81,7 +87,7 @@ async function open(
     attackBonus: 0,
     diceMode: DiceMode.PLAYERS_CHOOSE,
     preference: DicePreference.APP,
-    master: over.master ?? false,
+    master: over.master ?? over.npc ?? false,
     state: { encounter: signal(encounter({ combatants: [pensantus] })), apply: vi.fn() },
     map:
       over.map === false
@@ -191,6 +197,18 @@ describe('CastSheet: a teleport spell on the map', () => {
     cast().click();
     await settle(fixture);
     expect((castSpell.mock.calls[0] as unknown[])[12]).toEqual({ destination: { col: 9, row: 4 } });
+  });
+
+  it('picks the square for an NPC, and casts as that NPC', async () => {
+    const { fixture, cast, pickSquare, castSpell } = await open({ npc: true });
+    const map = fixture.debugElement.query(By.directive(TeleportMap)).componentInstance;
+    expect((map as TeleportMap).casterId()).toBe('g');
+    await pickSquare(6, 4);
+    cast().click();
+    await settle(fixture);
+    const call = castSpell.mock.calls[0] as unknown[];
+    expect(call[2]).toBe('g');
+    expect(call[12]).toEqual({ destination: { col: 6, row: 4 } });
   });
 
   it('has no picker without a map, and casts as before', async () => {

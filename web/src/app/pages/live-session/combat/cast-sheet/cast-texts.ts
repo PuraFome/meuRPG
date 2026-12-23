@@ -55,7 +55,7 @@ export class CastTexts {
           hpDone: this.hpDone(),
           placedArea: !!this.area.flow,
           typing: this.s.typing(),
-          npc: !!this.s.data.npcName,
+          npcName: this.s.data.npcName,
         }),
   );
   /** The release's own words: before the cast, while the held spell is placed. */

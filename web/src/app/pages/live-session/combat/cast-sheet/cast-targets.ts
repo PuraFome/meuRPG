@@ -165,7 +165,7 @@ export function listOverLimit(
           <p class="note">Não há ninguém ao alcance.</p>
         }
       </div>
-      @if (area()) {
+      @if (area() && !seesAll()) {
         <p class="note">O mestre confere quem está na área. Você não vê os pontos de vida dos inimigos.</p>
       }
     }

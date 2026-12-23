@@ -51,6 +51,9 @@ export interface CombatSheetsContext {
   readonly campaignId: () => string;
   readonly encounter: () => Encounter | null;
   readonly own: () => Combatant | null;
+  /** The combatant in the spotlight, whose `options()` these are and whose card the master reads: in a joint turn the NPC
+   * that still acts, not the group's first (`currentCombatantId`). */
+  readonly subject: () => Combatant | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
   readonly diceMode: () => DiceMode;

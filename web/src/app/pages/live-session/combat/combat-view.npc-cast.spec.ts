@@ -160,6 +160,68 @@ describe("CombatView sheets: casting from the NPC's card", () => {
     });
   });
 
+  it('takes the pact slots apart and falls back on the table for a spell with no slots listed', async () => {
+    const hex = spell('spell:hex', 'Bruxaria', 1, { slots: [] });
+    const pact = { ...slot(2, 1, 2), pact: true };
+    const m = await mount([hex], [], {
+      turnOptions: () =>
+        create(GetTurnOptionsResponseSchema, {
+          options: { spells: [hex] },
+          npcSpellSlots: [slot(1, 2, 4), pact],
+        } as never),
+    });
+    await tap(m, 'spell:hex');
+    expect(m.opened[0].config.data).toMatchObject({
+      usage: [{ level: 1, total: 4, used: 2 }],
+      pact: { slotLevel: 2, total: 2, used: 1 },
+      slots: [
+        { level: 1, pact: false, free: 2 },
+        { level: 2, pact: true, free: 1 },
+      ],
+    });
+  });
+
+  it('casts a granted spell through the grant, with the grant’s attack bonus', async () => {
+    const grant = { sourceKey: 'feat:x', sourceNamePt: 'Dom', usesLeft: 1, attackBonus: 7 };
+    const granted = spell('spell:bless', 'Bênção', 1, { slots: [], grant });
+    const m = await mount([granted]);
+    await tap(m, 'spell:bless#granted=feat:x');
+    expect(m.opened[0].config.data).toMatchObject({
+      casterId: 'g',
+      grant: { sourceKey: 'feat:x', usesLeft: 1 },
+      attackBonus: 7,
+    });
+  });
+
+  it('opens the sheet from a tap on a stat block’s attack cantrip', async () => {
+    const fireBolt = spell('spell:fire-bolt', 'Raio de Fogo', 0);
+    const m = await mount([fireBolt], [], {});
+    m.el.querySelector<HTMLButtonElement>('button[data-ref="spell:fire-bolt"]')!.click();
+    await settle(m.fixture, 3);
+    expect(m.opened[0].component).toBe(CastSheet);
+    expect(m.opened[0].config.data).toMatchObject({
+      casterId: 'g',
+      spellKey: 'spell:fire-bolt',
+      attackBonus: 5,
+    });
+  });
+
+  it.each([
+    ['the area picker', 'spell:fireball', true],
+    ['Revivificar', 'spell:revivify', false],
+  ])('gives focus back to the row when %s closes', async (_what, ref, mapped) => {
+    const spells = [
+      spell('spell:fireball', 'Bola de Fogo', 3),
+      spell('spell:revivify', 'Revivificar', 3),
+    ];
+    const targets = [{ spellKey: 'spell:fireball', placement: AreaPlacement.POINT }];
+    const m = await mount(spells, targets, {}, mapped);
+    const focus = vi.spyOn(card(m).componentInstance as NpcCard, 'focusSpell');
+    await tap(m, ref);
+    m.opened[0].close(true);
+    expect(focus).toHaveBeenCalledWith(ref);
+  });
+
   it('leaves the master acting for a character with that character as the caster', async () => {
     const own = combatant({
       id: 't',
@@ -185,4 +247,100 @@ describe("CombatView sheets: casting from the NPC's card", () => {
     expect(m.opened[0].config.data).toMatchObject({ casterId: 't', master: true });
     expect(m.opened[0].config.data['npcName']).toBeUndefined();
   });
+});
+
+/** A joint turn: the group's first is `current_combatant_id`, the card is of the NPC that still acts. */
+describe("CombatView sheets: casting from the NPC's card in a joint turn", () => {
+  const spells = [
+    spell('spell:hold-person', 'Imobilizar Pessoa', 2),
+    spell('spell:fireball', 'Bola de Fogo', 3),
+    spell('spell:revivify', 'Revivificar', 3),
+  ];
+  const spellTargets = [
+    holdTargets,
+    { spellKey: 'spell:fireball', placement: AreaPlacement.POINT },
+  ];
+  const first = combatant({
+    id: 'f',
+    label: 'Cultista 1',
+    kind: CombatantKind.NPC,
+    characterId: 'f-c',
+    placed: false,
+    turnPartEnded: true,
+  } as never);
+
+  const groups = [
+    { name: 'a player and an NPC', members: [toren, cultist] },
+    { name: 'two NPCs, the first done', members: [first, cultist] },
+  ];
+
+  async function joint(members: (typeof toren)[], mapped: boolean) {
+    return mount(
+      [],
+      [],
+      {
+        enc: encounter({
+          ...enc(mapped),
+          currentCombatantId: members[0].id,
+          turnGroupIds: members.map((c) => c.id),
+          combatants: members,
+        } as never),
+        turnOptions: (id) =>
+          id === 'g'
+            ? create(GetTurnOptionsResponseSchema, {
+                options: { spells },
+                spellTargets,
+                npcSpellSlots: [slot(2, 1, 3), slot(3, 1, 1)],
+              } as never)
+            : undefined,
+      },
+      mapped,
+    );
+  }
+
+  for (const { name, members } of groups) {
+    it(`casts as the card's NPC with its name and slots: ${name}`, async () => {
+      const m = await joint(members, false);
+      await tap(m, 'spell:hold-person');
+      expect(m.opened[0].config.data).toMatchObject({
+        casterId: 'g',
+        npcName: 'Fanático do culto',
+        usage: [
+          { level: 2, total: 3, used: 2 },
+          { level: 3, total: 1, used: 0 },
+        ],
+      });
+    });
+
+    it(`places an area as the card's NPC: ${name}`, async () => {
+      const m = await joint(members, true);
+      await tap(m, 'spell:fireball');
+      expect(m.opened[0].component).toBe(MasterAreaCast);
+      expect(m.opened[0].config.data).toMatchObject({
+        caster: { id: 'g' },
+        slot: { level: 3, pact: false },
+      });
+    });
+
+    it(`revives as the card's NPC: ${name}`, async () => {
+      const m = await joint(members, false);
+      await tap(m, 'spell:revivify');
+      expect(m.opened[0].config.data).toMatchObject({
+        casterName: 'Fanático do culto',
+        casterCharacterId: 'npc-c',
+        combat: { casterId: 'g' },
+      });
+    });
+
+    it(`uses a creature's shaped action as the card's NPC: ${name}`, async () => {
+      const m = await joint(members, true);
+      (card(m).componentInstance as NpcCard).creatureArea.emit({
+        action: { key: 'breath', name: 'Sopro', namePt: 'Sopro' },
+        placement: AreaPlacement.POINT,
+        done: () => undefined,
+      } as never);
+      await settle(m.fixture, 3);
+      expect(m.opened[0].config.data).toMatchObject({ actor: { id: 'g' } });
+    });
+  }
 });

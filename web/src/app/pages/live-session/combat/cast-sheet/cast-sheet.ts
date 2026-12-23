@@ -205,7 +205,7 @@ export class CastSheet {
       : null;
 
   protected readonly s = new CastState(this.data);
-  protected readonly caster = casterView(this.data, this.s.done);
+  protected readonly caster = casterView(this.data);
   protected readonly ar = new CastArea(this.s, this.api);
   private readonly pickers = viewChildren(RollPicker);
   private readonly hooks = {

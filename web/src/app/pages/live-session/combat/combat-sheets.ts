@@ -5,7 +5,6 @@ import {
   type PendingDamage,
   type SpellTargets,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { currentCombatant } from '../../../core/combat/combat-view';
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
@@ -38,7 +37,7 @@ import type { AttackOpen, CombatSheetsContext } from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
 
-/** The NPC on turn that casts from its card, and what runs when its sheet closes. */
+/** The NPC of the card that casts from its card, and what runs when its sheet closes. */
 interface NpcCaster {
   readonly who: Combatant;
   readonly closed: () => void;
@@ -172,12 +171,11 @@ export class CombatSheets {
   }
 
   /**
-   * A row of the NPC card's spells: the NPC on turn casts, with the cast sheet, the area picker for an area spell on a map,
+   * A row of the NPC card's spells: the card's NPC (`subject`) casts, with the cast sheet, the area picker for an area spell on a map,
    * or Revivificar. A summoning spell takes the common sheet too. `card` gets the focus back when it closes.
    */
   npcCast(ref: string, card: { focusSpell(ref: string): void }): void {
-    const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
+    const who = this.ctx.subject();
     if (!who) {
       return;
     }
@@ -297,7 +295,7 @@ export class CombatSheets {
   /** "Conjurar" on an NPC's area spell: the master's picker in a dialog (PM-02d state 11), the same steps as the player's. */
   masterArea(key: string, closed?: () => void): void {
     const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
+    const who = this.ctx.subject();
     const found = areaSpellOf(this.ctx.options(), key);
     const map = this.castMap();
     if (!e || !who || !found || !map) {
@@ -331,7 +329,7 @@ export class CombatSheets {
    * action is sent from the dialog; `done` gets what it did, or `null` when the master gave up or there is no map. */
   creatureArea(req: CreatureAreaRequest): void {
     const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
+    const who = this.ctx.subject();
     const map = this.castMap();
     if (!e || !who || !map) {
       req.done(null);

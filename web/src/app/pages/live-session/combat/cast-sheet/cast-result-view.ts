@@ -71,6 +71,9 @@ export function doneSubtitle(i: {
   return i.kind === 'pool' && n > 0 ? `${circle} · ${creaturesText(n)} na área` : circle;
 }
 
+/** "Imobilizar Pessoa": the first word is a verb (-ar, -er, -ir). */
+const VERB_FIRST = /^\S+[aei]r(?=\s|$)/i;
+
 /** The title of the sheet in each stage. */
 export function castTitle(i: {
   readonly name: string;
@@ -79,16 +82,19 @@ export function castTitle(i: {
   readonly hpDone: boolean;
   readonly placedArea: boolean;
   readonly typing: boolean;
-  /** An NPC cast: "Imobilizar Pessoa conjurada", not "Você conjurou". */
-  readonly npc?: boolean;
+  /** The NPC that cast: the done title speaks of it, not of "você". */
+  readonly npcName?: string;
 }): string {
   if (i.resume) {
     return `Role o dano de ${i.name}`;
   }
-  if (i.hpDone || ((i.placedArea || i.npc) && i.done)) {
-    // An NPC's spell named by a verb ("Imobilizar Pessoa conjurada") agrees with "magia", as the board writes it.
-    const feminine = article(i.name) === 'a' || (!!i.npc && /^\S+[aei]r\b/i.test(i.name));
-    return `${i.name} conjurad${feminine ? 'a' : 'o'}`;
+  if (i.npcName && i.done) {
+    // A name that starts with a verb agrees with "magia", as the board writes it; any other would need the spell's gender
+    // and number, so the NPC is named instead.
+    return VERB_FIRST.test(i.name) ? `${i.name} conjurada` : `${i.npcName} conjurou ${i.name}`;
+  }
+  if (i.hpDone || (i.placedArea && i.done)) {
+    return `${i.name} conjurad${article(i.name) === 'a' ? 'a' : 'o'}`;
   }
   if (i.done) {
     return `Você conjurou ${i.name}`;

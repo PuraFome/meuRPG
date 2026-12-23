@@ -14,11 +14,14 @@ import {
   ActionEconomy,
   SpellAttackType,
   SpellDetailsSchema,
+  SpellHitPointEffectKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { nextTurn, settle } from '../../../../../test-settle';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
@@ -47,7 +50,11 @@ describe('CastSheet: an NPC casts', () => {
       ),
     });
 
-  async function open(over: Record<string, unknown> = {}, details: object = {}, castSpell = vi.fn()) {
+  async function open(
+    over: Record<string, unknown> = {},
+    details: object = {},
+    castSpell = vi.fn(),
+  ) {
     TestBed.resetTestingModule();
     const data = {
       campaignId: 'c',
@@ -183,22 +190,108 @@ describe('CastSheet: an NPC casts', () => {
     expect(s.text()).toContain('Voltar à sua vez');
   });
 
-  it('rolls the d20 of a stat block’s attack cantrip, with the NPC’s bonus', async () => {
-    const s = await open(
-      {
-        spellKey: 'spell:fire-bolt',
-        name: 'Raio de Fogo',
-        level: 0,
-        concentration: false,
-        slots: [],
-        cantripDice: '2d10',
-        targets: targets(['t']),
-      },
-      { attackType: SpellAttackType.RANGED },
-      cast(false),
-    );
+  const fireBolt = {
+    spellKey: 'spell:fire-bolt',
+    name: 'Raio de Fogo',
+    level: 0,
+    concentration: false,
+    slots: [],
+    cantripDice: '2d10',
+  };
+  const attack = { attackType: SpellAttackType.RANGED };
+
+  it('rolls the d20 of a stat block’s attack cantrip in the app, as the NPC', async () => {
+    const s = await open({ ...fireBolt, targets: targets(['t']) }, attack, cast(false));
     await pick(s);
     await press(s, 'Conjurar e rolar no app');
-    expect(s.castSpell).toHaveBeenCalledTimes(1);
+    expect(s.castSpell.mock.calls[0][2]).toBe('g');
+    expect(s.castSpell.mock.calls[0][6]).toEqual({ inApp: true });
+  });
+
+  it('totals a typed d20 with the NPC’s own attack bonus', async () => {
+    const s = await open({ ...fireBolt, targets: targets(['t']) }, attack, cast(false));
+    await pick(s);
+    await press(s, 'Digitar o resultado');
+    const field = s.el.querySelector<HTMLInputElement>('input.type__field')!;
+    field.value = '10';
+    field.dispatchEvent(new Event('input'));
+    await settle(s.fixture);
+    expect(s.el.querySelector('.type__sum')!.textContent).toContain('15');
+  });
+
+  it('"Cancelar" on the warning keeps the picks, and a yes casts as the NPC with the listed rules', async () => {
+    const warned = warningError([MasterRule.SPELL_RANGE]);
+    const castSpell = vi
+      .fn()
+      .mockRejectedValueOnce(warned)
+      .mockRejectedValueOnce(warned)
+      .mockResolvedValue({ encounter: encounter(), cast: create(SpellCastSchema, {}) });
+    const s = await open({}, {}, castSpell);
+    const { opened } = answerWarnings(false, true);
+    await pick(s);
+    await press(s, 'Conjurar Imobilizar Pessoa');
+    expect(opened[0].subtitle).toBe('Fanático do culto · Imobilizar Pessoa');
+    expect(opened[0].quiet).toContain('Só você vê.');
+    expect(s.el.querySelector<HTMLInputElement>('app-cast-targets input')!.checked).toBe(true);
+    expect(castSpell).toHaveBeenCalledTimes(1);
+
+    await press(s, 'Conjurar Imobilizar Pessoa');
+    expect(castSpell).toHaveBeenCalledTimes(3);
+    const sent = castSpell.mock.calls[2];
+    expect(sent[2]).toBe('g');
+    expect(sent[5]).toEqual(castSpell.mock.calls[1][5]);
+    expect(sent[12]).toMatchObject({ confirmedRules: [MasterRule.SPELL_RANGE] });
+  });
+
+  it.each(['Luz', 'Mísseis Mágicos', 'Bênção'])(
+    'names the NPC and agrees nothing with "%s" on the done title',
+    async (name) => {
+      const s = await open({ name }, {}, cast(false));
+      await pick(s);
+      await press(s, `Conjurar ${name}`);
+      expect(s.el.querySelector('h2')?.textContent?.trim()).toBe(
+        `Fanático do culto conjurou ${name}`,
+      );
+    },
+  );
+
+  it('keeps the NPC’s name bold on the done step', async () => {
+    const s = await open({}, {}, cast(false));
+    await pick(s);
+    await press(s, 'Conjurar Imobilizar Pessoa');
+    expect(s.el.querySelector('.frame__sub b')?.textContent).toBe('Fanático do culto');
+  });
+
+  it('says only the board’s line about reach for an NPC’s area with no map', async () => {
+    const area = create(SpellTargetsSchema, {
+      spellKey: 'spell:sleep',
+      maxTargets: 3,
+      targets: [create(TargetInReachSchema, { combatantId: 't', label: 'Toren' })],
+    });
+    const sleep = {
+      spellKey: 'spell:sleep',
+      name: 'Sono',
+      level: 1,
+      concentration: false,
+      targets: area,
+    };
+    const pool = {
+      hitPointEffect: { kind: SpellHitPointEffectKind.POOL },
+      healBySlotLevel: {},
+      damage: [],
+      higherLevel: [],
+    };
+    const npc = await open(sleep, pool);
+    expect(npc.text()).toContain('Quem está na área da magia');
+    expect(npc.text()).toContain('Você decide quem está ao alcance.');
+    expect(npc.text()).not.toContain('O mestre confere');
+    expect(npc.text()).not.toContain('pontos de vida dos inimigos');
+    const theirs = await open({ ...sleep, ...player }, pool);
+    expect(theirs.text()).toContain('O mestre confere quem está na área.');
+  });
+
+  it('says nothing of the map’s absence when the combat has one', async () => {
+    const s = await open({ theatre: false });
+    expect(s.text()).not.toContain('Você decide quem está ao alcance');
   });
 });
