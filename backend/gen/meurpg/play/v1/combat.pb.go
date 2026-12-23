@@ -13035,8 +13035,9 @@ type PendingDamage struct {
 	// effect's Portuguese name ("Teia em chamas"). It has no attacker.
 	EffectSourceNamePt string `protobuf:"bytes,100,opt,name=effect_source_name_pt,json=effectSourceNamePt,proto3" json:"effect_source_name_pt,omitempty"`
 	// The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
-	// English name when it has none. Only when the viewer's `attack_key` holds a "#" (a stat
-	// block action), so a player never reads the name of an NPC's action; empty otherwise.
+	// English name when it has none. Filled in only when the viewer's `attack_key` holds a
+	// "#" (a stat block action), so it is empty where the key is kept back from the viewer. The
+	// rule is this field's alone: the combat log gives a player the action's name (RN-20).
 	ActionNamePt string `protobuf:"bytes,101,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
 	// Where this damage kills the target outright (SRD 5.1: the damage left after
 	// reaching 0 hit points, or all of it at 0, equals or passes the hit point

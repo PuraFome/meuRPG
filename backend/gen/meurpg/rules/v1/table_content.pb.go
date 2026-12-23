@@ -4276,7 +4276,8 @@ func (x *TableCreatureAttack) GetToHit() string {
 	return ""
 }
 
-// TableCreatureTrait is a trait of a table creature: a name and a text, no effects.
+// TableCreatureTrait is a trait of a table creature: a name and a text. The app does not read the text;
+// the names that take effect are listed at the `traits` of TableCreature.
 type TableCreatureTrait struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1 to 80 characters, on one line.

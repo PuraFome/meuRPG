@@ -42,12 +42,14 @@ type featherFogCase struct {
 
 func TestRN10_WhoSeesAFeatherFallsLineFollowsTheFog(t *testing.T) {
 	for name, tc := range map[string]featherFogCase{
-		"both in Ana's sight":                   {at: inTheRoom, first: inAnasSight, second: [2]int32{8, 8}, names: []int{0, 1}},
-		"one of the two in Ana's sight":         {at: inTheRoom, first: inAnasSight, second: outOfSight, names: []int{0}},
-		"none in Ana's sight":                   {at: inTheRoom, first: alsoOut, second: outOfSight},
-		"an NPC's, none in Ana's sight":         {npc: true, at: inAnasSight, first: belowHim, second: farBelowHim},
-		"an NPC's, one of the two in her sight": {npc: true, at: inAnasSight, first: [2]int32{8, 8}, second: belowHim, names: []int{0}},
-		"an NPC's out of her sight":             {npc: true, at: inTheRoom, first: inAnasSight, second: outOfSight},
+		"both in Ana's sight":                             {at: inTheRoom, first: inAnasSight, second: [2]int32{8, 8}, names: []int{0, 1}},
+		"one of the two in Ana's sight":                   {at: inTheRoom, first: inAnasSight, second: outOfSight, names: []int{0}},
+		"none in Ana's sight":                             {at: inTheRoom, first: alsoOut, second: outOfSight},
+		"an NPC's, none in Ana's sight":                   {npc: true, at: inAnasSight, first: belowHim, second: farBelowHim},
+		"an NPC's, one of the two in her sight":           {npc: true, at: inAnasSight, first: [2]int32{8, 8}, second: belowHim, names: []int{0}},
+		"an NPC's in her sight, on one out of it":         {npc: true, at: inAnasSight, first: outOfSight, second: alsoOut},
+		"an NPC's in her sight, on one in it and one out": {npc: true, at: inAnasSight, first: [2]int32{8, 8}, second: outOfSight, names: []int{0}},
+		"an NPC's out of her sight":                       {npc: true, at: inTheRoom, first: inAnasSight, second: outOfSight},
 	} {
 		t.Run(name, func(t *testing.T) { tc.check(t) })
 	}

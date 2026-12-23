@@ -369,6 +369,7 @@ test(
       const sheet = p.getByRole('dialog', { name: 'Role o dano de Mordida' });
       await expect(sheet).toBeVisible();
       await expect(sheet).not.toContainText('monster:');
+      await expect(sheet).not.toContainText('Truque');
       const answer = p.waitForResponse((res) => res.url().endsWith('/meurpg.play.v1.CombatService/RollDamage'));
       await sheet.getByRole('button', { name: 'Rolar 2d4 no app' }).click();
       // Goblin 1 is an NPC: the damage rolled lands on it at once.

@@ -5542,8 +5542,9 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
 
   /**
    * The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
-   * English name when it has none. Only when the viewer's `attack_key` holds a "#" (a stat
-   * block action), so a player never reads the name of an NPC's action; empty otherwise.
+   * English name when it has none. Filled in only when the viewer's `attack_key` holds a
+   * "#" (a stat block action), so it is empty where the key is kept back from the viewer. The
+   * rule is this field's alone: the combat log gives a player the action's name (RN-20).
    *
    * @generated from field: string action_name_pt = 101;
    */

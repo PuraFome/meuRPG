@@ -819,9 +819,9 @@ func TestCreatureRider_AResistedDamageShowsAnotherPlayerTheAmountAsRolled(t *tes
 	}
 }
 
-// The name of a monster's action goes with its pending damages to the master alone: in the answer of the action and in
-// the master's turn options, and nowhere in what a player reads (RN-20).
-func TestCreatureAction_OnlyTheMasterReadsTheActionsName(t *testing.T) {
+// action_name_pt goes with the key of a pending damage: the master reads both, in the answer of the action and in the turn
+// options, and a player's combat and turn options have neither. The log names the action to everyone (RN-20).
+func TestCreatureAction_APendingDamageNamesTheActionWhereItGivesItsKey(t *testing.T) {
 	t.Parallel()
 	a, e, hound := houndFight(t, true)
 	a.h.roller.queue(18, 3)

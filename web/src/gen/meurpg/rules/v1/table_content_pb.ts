@@ -1989,7 +1989,8 @@ export const TableCreatureAttackSchema: GenMessage<TableCreatureAttack> = /*@__P
   messageDesc(file_meurpg_rules_v1_table_content, 17);
 
 /**
- * TableCreatureTrait is a trait of a table creature: a name and a text, no effects.
+ * TableCreatureTrait is a trait of a table creature: a name and a text. The app does not read the text;
+ * the names that take effect are listed at the `traits` of TableCreature.
  *
  * @generated from message meurpg.rules.v1.TableCreatureTrait
  */

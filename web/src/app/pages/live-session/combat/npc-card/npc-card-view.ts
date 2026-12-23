@@ -94,7 +94,8 @@ function speedOf(c: Combatant, theatre: boolean, hover: boolean) {
   const now = c.speedsNow;
   const feet = (dft: number | undefined) => (dft ?? 0) / DFT_PER_FT;
   const walk = feet(now?.walkDft);
-  // With no walking speed, a flier reads 0 and any other creature the speed of the surface it stands on (swim or climb).
+  // An NPC of the bestiary with no walk joins with its best speed as its own `speedFt` (a shark, a ghost), and reads it here.
+  // Only one whose own `speedFt` is 0 reads 0 if it flies, and else the speed of the surface it stands on (swim or climb).
   const shown = c.speedFt === 0 && c.speedFlyFt === 0 ? feet(c.speedDft) : walk;
   return {
     meters: metersFixed(shown),

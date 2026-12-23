@@ -125,8 +125,8 @@ func Spell(plan rules.ActionPlan) link.Spell {
 const maxPlanPointFt = 120
 
 // NameActions writes on each pending damage whose attack_key names a stat block action (it holds a "#") that
-// action's Portuguese name. The key is the viewer's, so an NPC's action a player reads with no key stays unnamed
-// (RN-20). The content is read once, and only when some row needs it.
+// action's Portuguese name. The key is the viewer's, so a row whose key is kept back from the viewer has no
+// name here either. The content is read once, and only when some row needs it.
 func NameActions(rows []*playv1.PendingDamage, content func() (*rules.Content, error)) error {
 	var c *rules.Content
 	for _, p := range rows {

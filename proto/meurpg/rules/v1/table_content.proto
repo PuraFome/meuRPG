@@ -910,7 +910,8 @@ message TableCreatureAttack {
   string to_hit = 10;
 }
 
-// TableCreatureTrait is a trait of a table creature: a name and a text, no effects.
+// TableCreatureTrait is a trait of a table creature: a name and a text. The app does not read the text;
+// the names that take effect are listed at the `traits` of TableCreature.
 message TableCreatureTrait {
   // 1 to 80 characters, on one line.
   string name_pt = 1;

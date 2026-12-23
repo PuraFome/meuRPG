@@ -8,7 +8,7 @@ A Wild Shape form and a creature bring their own (`applyBody`).
 A basic sheet with a `monster_key` the content knows brings the fly, swim, climb and burrow speeds of the stat block; its walking speed is the sheet's (`statBlockSpeeds`).
 The NPC card lists those speeds from the combatant and the hover from the stat block.
 The numbers it prints are `Combatant.speeds_now` (walk, fly, swim, climb and burrow as the Dash, the effects and the conditions leave them, 0 for a kind it has not; same audience as `speed_dft`), not the sheet's `speed_*_ft`; burrow is only shown, the grid does not spend it.
-The first number it prints is `walk_dft`, which is also what its squares count; a creature with no walking and no flying speed (a shark) has `speed_dft` there instead, the speed of the surface it stands on, and a flier with no walking speed reads 0 there.
+The first number it prints is `walk_dft`, which is also what its squares count; an NPC of the bestiary with no walking speed (a shark, a ghost) joins with its best speed as its own `speed_ft`, so that is its first number. A combatant whose own `speed_ft` is 0 reads 0 there if it flies, and `speed_dft`, the speed of the surface it stands on, if it does not.
 What stays on the server (RN-20): the AC with cover never goes to a player.
 Without a grid (theatre of the mind) none of this applies; see [Theatre of the mind](theatre.md).
 

@@ -131,7 +131,7 @@ The server picks the rule from the state of the turn, so the request has no flag
 
 `pending_damages` stores a hit's damage, with the dice copied from the sheet at the time of the hit: a sheet changed later does not touch an open roll.
 A critical already comes with the table rule applied (see [Table rules in combat](table-rules.md)).
-The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); a player never gets the key or the name of an NPC's action.
+The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); where the key is kept back from the viewer, this field is empty too. The rule is this field's alone: the log gives a player the name of an NPC's action (RN-20).
 The state goes `awaiting_reaction` → `awaiting_roll` → `rolled` (player characters only) → `applied` or `discarded`. A take-out of a part of a typed group sends an applied or rolled damage to `awaiting_group_sum`, which waits for the sum of one damage type and goes back to `rolled` or `applied` when it is rolled.
 
 - **An NPC or creature applies at once** (`ApplyDamage`: temporary HP first, floor at 0); at 0 HP it is `defeated` and `nextTurn` skips it.

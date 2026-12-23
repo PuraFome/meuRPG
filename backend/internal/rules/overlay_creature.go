@@ -86,7 +86,8 @@ type TableCreature struct {
 	Attacks                                                                     []TableCreatureAttack
 }
 
-// TableCreatureTrait is a trait added to a table creature: a name and a text, no effects.
+// TableCreatureTrait is a trait added to a table creature: a name and a text. The app does not read the text;
+// the names that take effect are listed at readTraitNames.
 type TableCreatureTrait struct {
 	NamePT string
 	TextPT string
