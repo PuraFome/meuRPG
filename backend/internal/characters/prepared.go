@@ -155,7 +155,7 @@ func (s *Service) prepareIn(ctx context.Context, tx pgx.Tx, content *rules.Conte
 	came, went := countNew(in.keys, full.GetPreparedSpellKeys()), countNew(full.GetPreparedSpellKeys(), in.keys)
 	done := preparedResult{row: current, in: came, out: went}
 	if came+went > 0 {
-		if done.row, err = s.writePrepared(ctx, tx, m, current, full, next); err != nil {
+		if done.row, err = s.writePrepared(ctx, tx, content, m, current, full, next); err != nil {
 			return preparedResult{}, err
 		}
 		done.changed = true
@@ -272,10 +272,8 @@ func countNew(keys, before []string) int {
 }
 
 // writePrepared stores the sheet with the new list, with its known issues kept true.
-func (s *Service) writePrepared(ctx context.Context, tx pgx.Tx, m authz.Membership, current charactersdb.Character, stored, next *charactersv1.FullSheet) (charactersdb.Character, error) {
-	if err := s.refreshKnownIssues(ctx, tx, m.CampaignID, stored, next); err != nil {
-		return current, err
-	}
+func (s *Service) writePrepared(ctx context.Context, tx pgx.Tx, content *rules.Content, m authz.Membership, current charactersdb.Character, stored, next *charactersv1.FullSheet) (charactersdb.Character, error) {
+	next.KnownIssues = preparedKnownIssues(content, stored, next)
 	doc, err := storeJSON.Marshal(&charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: next}})
 	if err != nil {
 		return current, wrap("encode a sheet", err)
@@ -290,6 +288,11 @@ func (s *Service) writePrepared(ctx context.Context, tx pgx.Tx, m authz.Membersh
 		return current, wrap("update sheet", err)
 	}
 	return row, nil
+}
+
+// preparedKnownIssues is the known issues of the sheet with the new prepared list.
+func preparedKnownIssues(content *rules.Content, stored, next *charactersv1.FullSheet) []string {
+	return knownAfter(content, stored, next, issueByID)
 }
 
 // spellsPreparedPayload is what the session event keeps: the character and two counts (docs/privacy.md).
