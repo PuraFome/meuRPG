@@ -105,6 +105,15 @@ func wantMasterWarned(t *testing.T, call string, err error, breaks ...*playv1.Ma
 	}
 }
 
+// wantOnlyRule checks the warning names this rule alone.
+func wantOnlyRule(t *testing.T, call string, err error, rule playv1.MasterRule) {
+	t.Helper()
+	got, ok := warningOf(t, call, err).(*playv1.MasterRuleWarning)
+	if !ok || !slices.Equal(got.GetRules(), []playv1.MasterRule{rule}) {
+		t.Errorf("%s warning = %v, want %v alone", call, got, rule)
+	}
+}
+
 // ruleCall makes the call under test with these rules in confirmed_rules.
 type ruleCall func(confirmed ...playv1.MasterRule) error
 

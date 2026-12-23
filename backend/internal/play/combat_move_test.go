@@ -920,7 +920,7 @@ func TestMR034_CoverRaisesTheArmorClassOfTheTarget(t *testing.T) {
 	c.undoLast(t)
 
 	// A wall on the line is total cover: not a target, with the reason; the master
-	// still may.
+	// is warned, and goes once it confirms.
 	c.aim(t, map[string][2]int32{"Pensantus": {8, 10}, "Goblin 1": {13, 11}})
 	tg := listed(c.mustOptions(t, c.ana, c.get(t, c.ana), "Pensantus").GetAttackTargets()[0].GetTargets(), "Goblin 1", c, t)
 	if tg.GetCover() != playv1.CoverDegree_COVER_DEGREE_TOTAL || tg.GetCoverSource() != playv1.CoverSource_COVER_SOURCE_MAP {
@@ -928,8 +928,13 @@ func TestMR034_CoverRaisesTheArmorClassOfTheTarget(t *testing.T) {
 	}
 	_, err = bolt("Goblin 1", 15)
 	wantEncounterBlocked(t, err, reasonCoverTotal)
-	if _, err := c.attack(t, c.master, c.get(t, c.master), "Pensantus", fireBolt, "Goblin 1", d20(15)); err != nil {
-		t.Errorf("the master's attack through a wall = %v, want it allowed (he has the last word)", err)
+	through := func(confirmed ...playv1.MasterRule) error {
+		_, err := c.attack(t, c.master, c.get(t, c.master), "Pensantus", fireBolt, "Goblin 1", confirmingAttack(d20(15), confirmed))
+		return err
+	}
+	wantOnlyRule(t, "the master's attack through a wall", through(), ruleTotalCover)
+	if err := through(ruleTotalCover); err != nil {
+		t.Errorf("the master's confirmed attack through a wall = %v, want it allowed", err)
 	}
 	c.undoLast(t)
 
