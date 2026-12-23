@@ -9,6 +9,7 @@ import { tight } from '../format/text';
 import { metersText } from '../units';
 import { ownerOf } from './creature-names';
 import { acts } from './joint-turn';
+import { isTheatre } from './theatre';
 
 /**
  * A creature that acts with its owner's bonus action (#874): it has no initiative and no turn. The one place that
@@ -114,6 +115,8 @@ interface Facts {
   readonly bonus: string;
   readonly given: string;
   readonly master: boolean;
+  /** The combat has no map, so walking is an order too. */
+  readonly theatre: boolean;
 }
 
 interface Words {
@@ -160,6 +163,12 @@ const BY_BLOCK: Partial<Record<Code, (f: Facts) => Words>> = {
   }),
 };
 
+/** What spends the owner's bonus action. On a map the master only places the creature, so walking is not named to him. */
+const spends = (f: Facts): string =>
+  f.master && !f.theatre
+    ? `Atacar, usar uma ação ou levantar-se gasta ${bonusOf(f.owner)}.`
+    : `Andar ou atacar gasta ${bonusOf(f.master ? f.owner : '')}.`;
+
 function words(f: Facts): Words {
   const code = blockOf(f.c);
   if (code === Code.UNSPECIFIED) {
@@ -169,10 +178,7 @@ function words(f: Facts): Words {
           tab: f.master ? `Com o bônus de ${f.owner}` : 'Com o seu bônus',
           accent: true,
           tile: 'Disponível',
-          line: {
-            icon: 'info',
-            text: `Andar ou atacar gasta ${bonusOf(f.master ? f.owner : '')}.`,
-          },
+          line: { icon: 'info', text: spends(f) },
         };
   }
   const known = BY_BLOCK[code];
@@ -199,6 +205,7 @@ export function commandView(e: Encounter, c: Combatant, locked = '', master = fa
     bonus: owner?.bonusActionUsed ? 'Usada' : 'Disponível',
     given: `Gasta ${onCreature(c)}`,
     master,
+    theatre: isTheatre(e),
   });
   const bonus = bonusOf(master ? name : '');
   const blockedNow = blockOf(c) !== Code.UNSPECIFIED && !(master && passable(blockOf(c)));

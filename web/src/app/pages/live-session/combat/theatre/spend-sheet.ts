@@ -82,7 +82,7 @@ export interface SpendSheetData {
         }
         <p class="note">
           <mat-icon aria-hidden="true">info</mat-icon>
-          <span>O app não confere o caminho nem o alcance. Combine com o mestre onde você ficou.</span>
+          <span>O app não confere o caminho nem o alcance.{{ theCreature() ? '' : ' Combine com o mestre onde você ficou.' }}</span>
         </p>
       } @else {
         <p class="note" role="status">Esse combatente não está mais no combate.</p>
@@ -133,10 +133,12 @@ export class SpendSheet {
       percent: Math.min(100, (after / Math.max(1, c?.speedDft ?? 1)) * 100),
     };
   });
-  protected readonly subtitle = computed(() => turnHas(this.plan().total));
+  protected readonly subtitle = computed(() =>
+    turnHas(this.plan().total, this.theCreature() || undefined),
+  );
   protected readonly label = computed(() => spendGoLabel(this.view()));
   /** "O Canhão" for the master who spends for a commanded creature (#874); empty for the player, who reads "você". */
-  private readonly theCreature = computed(() => {
+  protected readonly theCreature = computed(() => {
     const c = this.who();
     return this.data.master && c?.actsOnOwnerBonus
       ? `${article(c.label) === 'a' ? 'A' : 'O'} ${c.label}`

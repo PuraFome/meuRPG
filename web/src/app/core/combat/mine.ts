@@ -36,6 +36,8 @@ export interface MineTab {
   readonly acting: readonly Combatant[];
   /** A creature that acts with its owner's bonus action (#874): its word and accent are these, and it has no turn. */
   readonly command?: CommandView;
+  /** The character's tab on the master's page while he acts for it (#874): its name, as the turn is not the reader's. */
+  readonly actedFor?: string;
 }
 
 /**
@@ -104,21 +106,24 @@ export function mineTabs(e: Encounter, actingId = ''): MineTab[] {
       initiative: members[0].initiative,
       acting: command ? [] : live,
       command,
+      actedFor: actingId && id === CHARACTER_TAB ? members[0].label : undefined,
     } satisfies MineTab;
   });
   // The character first, then the creatures in the order they act.
   return tabs.sort((a, b) => (a.id === CHARACTER_TAB ? -1 : b.id === CHARACTER_TAB ? 1 : 0));
 }
 
-/** The tab's word: "Sua vez · 10", "Já agiu · 13", "Espera · vez 10"; without the number when `compact` (a 320 px phone). */
+/** The tab's word: "Sua vez · 10" ("Vez de Brasa · 10" for the master acting for her), "Já agiu · 13", "Espera · vez 10"; without the number when `compact` (a 320 px phone). */
 export function tabWord(tab: MineTab, compact = false): string {
   if (tab.command) {
     return tab.command.tab;
   }
   const n = tab.initiative;
   switch (tab.state) {
-    case 'turn':
-      return compact || n === undefined ? 'Sua vez' : `Sua vez · ${n}`;
+    case 'turn': {
+      const whose = tab.actedFor ? `Vez de ${tab.actedFor}` : 'Sua vez';
+      return compact || n === undefined ? whose : `${whose} · ${n}`;
+    }
     case 'done':
       return compact || n === undefined ? 'Já agiu' : `Já agiu · ${n}`;
     default:
