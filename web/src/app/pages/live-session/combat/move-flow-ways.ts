@@ -4,7 +4,7 @@ import { type Combatant, type Encounter, MoveMode } from '../../../../gen/meurpg
 import type { CombatClient } from '../../../core/combat/combat-client';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import type { WayChoice } from '../../../core/combat/move-ways';
-import { paidFlyer } from './move-flow-subject';
+import { headFlyer } from './move-flow-subject';
 
 /** What `FlowWays` reads from the move flow. */
 export interface FlowWaysContext {
@@ -31,14 +31,14 @@ export class FlowWays {
   private readonly extras = signal<ReadonlyMap<string, MoveOptionsState>>(new Map());
   /** The "Mover" page's choice, when the server offers one to the mover. */
   readonly ofMover = computed(() => this.choiceOf(this.ctx.mover()?.id));
-  /** The same in the head of the master's map, one for each creature whose drag is paid and that has both ways; never held back. */
+  /** The same in the head of the master's map, one for each creature `headFlyer` names that has both ways; never held back. */
   readonly ofMaster = computed(() => {
     const e = this.ctx.encounter();
     if (!e || !this.ctx.isMaster()) {
       return [];
     }
     return e.combatants
-      .filter((c) => paidFlyer(e, c))
+      .filter((c) => headFlyer(e, c))
       .flatMap((c) => {
         const choice = this.choiceOf(c.id);
         return choice ? [{ ...choice, takeOffBlocked: false, id: c.id, name: c.label }] : [];
@@ -61,7 +61,7 @@ export class FlowWays {
       const subject = this.ctx.subject();
       const who =
         e && this.ctx.isMaster()
-          ? e.combatants.filter((c) => c.id !== subject && paidFlyer(e, c)).map((c) => c.id)
+          ? e.combatants.filter((c) => c.id !== subject && headFlyer(e, c)).map((c) => c.id)
           : [];
       void e?.revision;
       const modes = who.map((id) => this.chosen(id));

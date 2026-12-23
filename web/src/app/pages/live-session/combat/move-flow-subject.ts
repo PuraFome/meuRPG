@@ -20,20 +20,23 @@ export interface MoveSubjectInputs {
 }
 
 /**
- * A creature the master's drag is paid for now, as the server's `paysItsWay` says (acting this turn, on the map, owned by no
- * player), that has a fly speed: it may have a way to choose.
+ * A creature the master's map head offers "A pé ou voando" for: it has a fly speed and a square, and it is the current
+ * combatant, or one acting this turn whose drag is paid as the server's `paysItsWay` says (owned by no player).
  */
-export function paidFlyer(e: Encounter, c: Combatant): boolean {
+export function headFlyer(e: Encounter, c: Combatant): boolean {
+  if (!c.placed || !(c.speedFlyFt > 0)) {
+    return false;
+  }
   const owned =
     !!c.ownerCharacterId &&
     !e.combatants.some((o) => o.characterId === c.ownerCharacterId && o.kind === CombatantKind.NPC);
-  return c.placed && c.speedFlyFt > 0 && c.kind !== CombatantKind.PLAYER && !owned && acts(e, c);
+  return c.id === e.currentCombatantId || (c.kind !== CombatantKind.PLAYER && !owned && acts(e, c));
 }
 
 /**
  * Whose `GetMoveOptions` is read: the player's own on the "Mover" page; for the master the character he acts for on that page,
- * else the creature on turn with the reach on, or one whose drag is paid and that flies (its choice needs the two numbers
- * with the reach off too).
+ * else the creature on turn with the reach on, or one the head offers a choice for (it needs the two numbers with the
+ * reach off too).
  */
 export function moveSubject(i: MoveSubjectInputs): string | null {
   const e = i.encounter;
@@ -45,7 +48,7 @@ export function moveSubject(i: MoveSubjectInputs): string | null {
     return page;
   }
   const who = currentCombatant(e);
-  return who?.placed && (i.reachOn || paidFlyer(e, who)) ? who.id : null;
+  return who?.placed && (i.reachOn || headFlyer(e, who)) ? who.id : null;
 }
 
 /** The master's "Alcance de ..." switch, for the creature on turn that has a square. */

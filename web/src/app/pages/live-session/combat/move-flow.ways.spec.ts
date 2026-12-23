@@ -154,15 +154,13 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
     expect(move.mock.calls[0].slice(7)).toEqual([false, '', false, MoveMode.WALK]);
   });
 
-  it("has no choice for a player's creature, whose drag is free", async () => {
-    const { flow, move, settle } = setup(true, {
-      ...flyer,
-      kind: CombatantKind.CREATURE,
-      ownerCharacterId: 'char-player',
-    });
+  it("has no choice for a player's creature that is not the current one, whose drag is free", async () => {
+    const familiar = { ...second, kind: CombatantKind.CREATURE, ownerCharacterId: 'char-player' };
+    const { flow, move, settle } = setup(true, flyer, [familiar]);
     await settle();
-    expect(flow.ways.ofMaster()).toEqual([]);
-    await flow.drop({ id: 'g', col: 3, row: 2 });
+    await settle();
+    expect(flow.ways.ofMaster().map((w) => w.id)).toEqual(['g']);
+    await flow.drop({ id: 'g2', col: 7, row: 8 });
     expect(move.mock.calls[0]).toHaveLength(9);
   });
 

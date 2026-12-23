@@ -22,7 +22,7 @@ import { MoveSaves } from '../../../core/maps/move-saves';
 import type { Reach, TokenDrop } from '../../../shared/combat-map/combat-map';
 import type { JumpRequest } from './move-page/move-page';
 import { FlowLanding } from './move-flow-landing';
-import { moveSubject, paidFlyer, reachSwitchOf } from './move-flow-subject';
+import { moveSubject, headFlyer, reachSwitchOf } from './move-flow-subject';
 import { FlowWays } from './move-flow-ways';
 import {
   OverAsk,
@@ -261,9 +261,9 @@ export class MoveFlow {
     this.ctx
       .state()
       .applyMove({ encounterId: e.id, combatantId: c.id, col: drop.col, row: drop.row });
-    // A drag that is paid goes in the way chosen for the creature; a forced move and any other token are as before.
+    // The drag of a creature the head has a choice for goes in the way chosen; a forced move and any other token are as before.
     const way =
-      !forced && !legendary && paidFlyer(e, c) ? this.ways.sent(c.id) : MoveMode.UNSPECIFIED;
+      !forced && !legendary && headFlyer(e, c) ? this.ways.sent(c.id) : MoveMode.UNSPECIFIED;
     // One save at a time per combatant: `MoveSaves` is about positions, and
     // here a square's column and row stand in for x and y.
     await this.saves.move(
