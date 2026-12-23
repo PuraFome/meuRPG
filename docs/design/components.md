@@ -57,6 +57,15 @@ The campaign import says its `--danger` cards that way, because each card replac
 - **Refusals:** a bold lead for each ("Brisa morreu.", "Longe demais.", "Essa poção já foi usada."); the turn and the Ação are the ban line ("Só na sua vez.", "Ação já usada.") with the buttons dashed and described by it. After a refusal the sheet reads the list again; when it cannot read the sheet it says so ("Não conseguimos reler a ficha.", "Tentar de novo") and offers nothing until a read lands.
 - **The result:** `<app-consumable-notice>` is a box with the bold lead, the numbers and, when the item has a rarity or a text, one dashed box holding the rarity as its caption.
 
+## The level-up's pieces
+
+Two pieces of `pages/level-up` that are used by more than one of its steps.
+
+| Component | Use |
+| --- | --- |
+| `app-pick-list` (`pages/level-up/pick-list`) | One list of the level's choices (not the `<app-pick-list>` of `shared/form-fields`): a panel with its title, "1 de 2" and one row each, a radio when one is picked and a checkbox when several are. A search is optional (it shows only past four rows). A long list shows four rows, the picked ones too, then "Ver as outras N". A spell row may have the "?" details button. A row that cannot be picked is off, dashed, with why in its small line. A row may carry the tag "Da mesa" or "Do patrono". With `headingId` it is the rows alone, with no frame, title or count, named by the caller's heading (the swap panel's two lists) |
+| `app-swap-picker` (`pages/level-up/swap-picker`) | The panel "Trocar escolhas", in the ability step or, at a level without it, in "Escolhas". "Não trocar" and one radio box per group; a group with a whole swap has a check. "Trocas escolhidas" lists every whole swap ("Magia conhecida: X → Y") with "Vale ao confirmar o nível.". The open group has "Abrir mão de" and "Pegar no lugar" (side by side from 768 px), both frameless pick lists. Half a swap holds its step and says "Falta escolher.". Each class group ("Invocação mística", "Magia conhecida") and each table feature group takes a swap of its own; the groups of the table's rule share one |
+
 ## Sheets, dialogs and in-place questions
 
 - **`openSheet`** (`shared/sheet/sheet-host.ts`) opens one component as a bottom sheet under 768 px and as a dialog from a tablet up. The component asks `injectSheet` for its data and for closing.
