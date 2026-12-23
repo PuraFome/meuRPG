@@ -57,6 +57,8 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventActionReadied:     (*undoer).readiedBack,
 	eventReadiedFired:      (*undoer).readiedFiredBack,
 
+	eventLegendarySaveAnswered: (*undoer).savesAnswered,
+
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
 }
@@ -864,15 +866,8 @@ func (u *undoer) castEffectsBack(ctx context.Context, who playdb.Combatant, ev a
 			return err
 		}
 	}
-	if ev.Lasting != nil { // the effects the cast put on its targets
-		for _, id := range ev.Lasting.Effects {
-			if err := u.c.q.DeleteLastingEffect(ctx, id); err != nil {
-				return fmt.Errorf("take the effects of the cast away: %w", err)
-			}
-		}
-		if err := u.s.refreshCombatants(ctx, u.c, ev.Lasting.Targets...); err != nil {
-			return err
-		}
+	if err := u.lastingBack(ctx, ev); err != nil {
+		return err
 	}
 	if ev.Key == huntersMark { // the mark the cast put on its target
 		if err := u.s.clearHuntersMark(ctx, u.c, who, nil); err != nil {
@@ -880,6 +875,19 @@ func (u *undoer) castEffectsBack(ctx context.Context, who playdb.Combatant, ev a
 		}
 	}
 	return u.marksBack(ctx, ev.MarksBefore)
+}
+
+// lastingBack takes away the effects the cast put on its targets.
+func (u *undoer) lastingBack(ctx context.Context, ev actionEvent) error {
+	if ev.Lasting == nil {
+		return nil
+	}
+	for _, id := range ev.Lasting.Effects {
+		if err := u.c.q.DeleteLastingEffect(ctx, id); err != nil {
+			return fmt.Errorf("take the effects of the cast away: %w", err)
+		}
+	}
+	return u.s.refreshCombatants(ctx, u.c, ev.Lasting.Targets...)
 }
 
 // castZonesBack takes the zones of a cast away, with the questions they had open and the effects their answers added.

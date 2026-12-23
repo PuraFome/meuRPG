@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	movewords "github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -694,7 +695,7 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	a.th.marked(st.Marked, st.MarkedAt)
 	a.to, a.cost = st.Reached, st.CostDFt
 	a.length = grid.LengthDFt(p.origin, a.to)
-	a.last = runAfterWalk(a.last, a.length, p.mover.Flier)
+	a.last = movewords.RunAfterWalk(a.last, a.length, p.mover.Flier)
 	return nil
 }
 
@@ -719,18 +720,6 @@ func (a *moveAttempt) noteLock(plan grid.Terrain, st grid.Stopped) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED, "the door is locked")
 	}
 	return nil
-}
-
-// runAfterWalk is the running start after a walk of length: consecutive moves on
-// foot add up to it (10 ft just before); a flier's move is no run.
-func runAfterWalk(last, length int, flier bool) int {
-	switch {
-	case length == 0:
-		return last
-	case flier:
-		return 0
-	}
-	return last + length
 }
 
 // planLongJump is a player's long jump: within the limit of the jump, over no
@@ -1282,59 +1271,15 @@ func moveOptions(t grid.Terrain, who playdb.Combatant, mover grid.Mover, sp grid
 		reachable[r.Square] = true
 		out.Reachable = append(out.Reachable, &playv1.ReachableSquare{
 			Col: clamp32(r.Square.Col, 0, math.MaxInt32), Row: clamp32(r.Square.Row, 0, math.MaxInt32), CostDft: clamp32(r.CostDFt, 0, math.MaxInt32),
-			ExtraDft: clamp32(r.SurfaceDFt, 0, math.MaxInt32), SurfaceExtra: surfaceExtraOf(r.Surface), SwimExtraDft: clamp32(r.SurfaceDFt-r.ClimbDFt, 0, math.MaxInt32), ClimbExtraDft: clamp32(r.ClimbDFt, 0, math.MaxInt32), CrawlExtraDft: clamp32(r.CrawlDFt, 0, math.MaxInt32), PathDft: clamp32(r.CostDFt-r.SurfaceDFt-r.CrawlDFt, 0, math.MaxInt32),
+			ExtraDft: clamp32(r.SurfaceDFt, 0, math.MaxInt32), SurfaceExtra: movewords.SurfaceExtraOf(r.Surface), SwimExtraDft: clamp32(r.SurfaceDFt-r.ClimbDFt, 0, math.MaxInt32), ClimbExtraDft: clamp32(r.ClimbDFt, 0, math.MaxInt32), CrawlExtraDft: clamp32(r.CrawlDFt, 0, math.MaxInt32), PathDft: clamp32(r.CostDFt-r.SurfaceDFt-r.CrawlDFt, 0, math.MaxInt32),
 			LeftAfterDft: clamp32(r.LeftAfterDFt, 0, math.MaxInt32),
 		})
 	}
 	if most <= 0 {
 		return out
 	}
-	out.Refused = refusedSquares(t, from, most, reachable, occ, mover)
+	out.Refused = movewords.RefusedSquares(t, from, most, reachable, occ, mover)
 	return out
-}
-
-// surfaceExtraOf is the word of a line's swim or climb extra.
-func surfaceExtraOf(s grid.Surface) playv1.SurfaceExtra {
-	switch s {
-	case grid.SurfaceWater:
-		return playv1.SurfaceExtra_SURFACE_EXTRA_SWIM
-	case grid.SurfaceClimb:
-		return playv1.SurfaceExtra_SURFACE_EXTRA_CLIMB
-	}
-	return playv1.SurfaceExtra_SURFACE_EXTRA_UNSPECIFIED
-}
-
-// refusedSquares lists the squares inside the circle of the movement left that are not
-// reachable, and why not. They come in reading order too, like the reachable ones.
-func refusedSquares(t grid.Terrain, from grid.Square, left int, reachable map[grid.Square]bool, occ grid.OccupantMap, mover grid.Mover) []*playv1.RefusedSquare {
-	var refused []*playv1.RefusedSquare
-	radius := left/grid.DFtPerSquare + 1
-	for row := max(from.Row-radius, 0); row <= min(from.Row+radius, t.Grid.Rows-1); row++ {
-		for col := max(from.Col-radius, 0); col <= min(from.Col+radius, t.Grid.Columns-1); col++ {
-			sq := grid.Square{Col: col, Row: row}
-			if sq == from || reachable[sq] || grid.LengthDFt(from, sq) > left {
-				continue
-			}
-			reason := moveRefusalOf(t.Move(from, sq, occ, mover), occ, sq)
-			refused = append(refused, &playv1.RefusedSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), Reason: reason})
-		}
-	}
-	return refused
-}
-
-// moveRefusalOf is why a move to the square cannot be made: too costly unless something
-// stops it, and then an enemy, an occupant or a wall.
-func moveRefusalOf(mv grid.Move, occ grid.OccupantMap, sq grid.Square) playv1.MoveRefusal {
-	switch {
-	case mv.Blocked && mv.By == grid.StopOccupied:
-		if _, here := occ.At(sq); here {
-			return playv1.MoveRefusal_MOVE_REFUSAL_OCCUPIED
-		}
-		return playv1.MoveRefusal_MOVE_REFUSAL_ENEMY
-	case mv.Blocked:
-		return playv1.MoveRefusal_MOVE_REFUSAL_WALL
-	}
-	return playv1.MoveRefusal_MOVE_REFUSAL_TOO_COSTLY
 }
 
 // masterTargetCall is what the master's marks on a combatant read from their requests: who
@@ -1445,7 +1390,7 @@ func (s *Service) SetCombatantCover(
 	if err != nil {
 		return nil, err
 	}
-	mark, ok := coverMarkKey(req.Msg.GetCover())
+	mark, ok := movewords.CoverMarkKey(req.Msg.GetCover())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cover must be NONE, HALF, THREE_QUARTERS or TOTAL"))
 	}
@@ -1480,22 +1425,6 @@ func (s *Service) coverIn(ctx context.Context, c *combatTx, call masterTargetCal
 	}
 	c.characterID = &target.CharacterID
 	return actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, CoverMark: mark, CoverMarkBefore: target.CoverMark}, nil
-}
-
-// coverMarkKey is a cover as the table stores the master's mark, and false for
-// UNSPECIFIED (not a cover).
-func coverMarkKey(c playv1.CoverDegree) (string, bool) {
-	switch c {
-	case playv1.CoverDegree_COVER_DEGREE_NONE:
-		return "none", true
-	case playv1.CoverDegree_COVER_DEGREE_HALF:
-		return "half", true
-	case playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS:
-		return "three_quarters", true
-	case playv1.CoverDegree_COVER_DEGREE_TOTAL:
-		return "total", true
-	}
-	return "", false
 }
 
 // sideProto is a combatant's side as the API says it.

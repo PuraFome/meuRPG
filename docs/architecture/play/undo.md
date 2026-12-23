@@ -15,6 +15,9 @@ So only the spends after the last turn change can be undone.
 A legendary attack's undo gives back only the cost, since it spent no action, attack or reaction.
 The undo of a cast gives back the uses of Legendary Resistance the master spent on its saves with the slot and the damage.
 It also gives back the uses spent on the answers to the catches of the cast's zone (`zoneResistsBack`).
+The undo of the master's answer to a kept save (`legendary_save_answered`, `savesAnswered`) takes back what the answer landed: its damage rolls, the hits with their pending damages, forced moves, effects and conditions, the creatures it made appear and the use of Legendary Resistance.
+Its window opens again on the master's screen, and the players are told only what the answer told them.
+The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and it closes the chain like the turn change.
 The death confirmation cannot be undone, and neither can a contest, a hit rider, a turn passing, an effect's or a concentration's saving throw (so a use of Legendary Resistance on those saves, or on a rider's, is not given back; a zone's catch at a cast is the exception above).

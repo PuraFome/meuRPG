@@ -306,6 +306,7 @@ Its clock runs from the cast, and an end that has already passed lands nothing o
 Nothing lands on a creature that fell before the answer.
 The damage of a kept save is the area's one roll: a damage type already rolled lands with the answer, and one not rolled yet, or whose roll was taken back, waits for the roll with the others.
 The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
+The master can undo the answer, and the window opens again ([Undo](undo.md)).
 With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
 
 **The save of a hit rider** (`combat_legendary_rider.go`).

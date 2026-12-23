@@ -105,6 +105,9 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	if err != nil {
 		return err
 	}
+	if c.hpBefore, _, err = s.hpSnapshot(ctx, c); err != nil { // what the answer leaves is checked by its undo
+		return err
+	}
 	f := &castFlow{
 		s: s, c: c, m: m, req: &playv1.CastSpellRequest{}, call: castCall{spellKey: t.Key}, out: &castOut{},
 		v: c.viewer(m, cs), cs: cs, caster: caster, sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
@@ -199,7 +202,7 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 	if err != nil {
 		return nil, err
 	}
-	f.out.made.RevealedHits, f.out.made.RevealLines = true, lines
+	f.out.made.Revealed, f.out.made.RevealLines = ids, lines
 	return ids, nil
 }
 
@@ -372,4 +375,56 @@ func (u *undoer) castQuietBack(ctx context.Context, _ playdb.Combatant, ev actio
 		}
 	}
 	return nil
+}
+
+// savesAnswered takes the answer to a kept save back: each roll as the undo of a damage roll takes it, then what the
+// landing put on the creatures as the undo of a cast takes it, and the window waits again. A creature that left the
+// combat is offered no more, and a window with none left is closed by the combat's own check.
+func (u *undoer) savesAnswered(ctx context.Context, ev actionEvent) error {
+	for _, roll := range slices.Backward(ev.Rolls) {
+		if err := u.damageRolled(ctx, roll); err != nil {
+			return err
+		}
+	}
+	for _, back := range []func(context.Context, playdb.Combatant, actionEvent) error{u.castRevealBack, u.castHitsBack, u.resistedBack} {
+		if err := back(ctx, playdb.Combatant{}, ev); err != nil {
+			return err
+		}
+	}
+	if err := u.lastingBack(ctx, ev); err != nil {
+		return err
+	}
+	return u.s.reopenWindowOf(ctx, u.c, ev)
+}
+
+// takeBackAnswerCompanions takes back the concentrations the damage of the answer ended, and keeps the answer for who is told.
+func (s *Service) takeBackAnswerCompanions(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+	run.answer = &ev
+	pendings := make([]string, len(ev.Rolls))
+	for i, roll := range ev.Rolls {
+		pendings[i] = roll.Pending
+	}
+	return s.takeBackEndedConcentration(ctx, c, run, recent, last, pendings...)
+}
+
+// publishAnswerUndone tells the streams what the answer told them: the master, who sees a creature it touched, and
+// everybody when it had made one appear.
+func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d *encounterData, answer actionEvent) {
+	ids := make([]string, len(answer.Hits))
+	for i, h := range answer.Hits {
+		ids[i] = h.Target
+	}
+	revealed := answer.revealedIDs()
+	switch {
+	case len(revealed) > 0:
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+	case len(ids) == 0:
+		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+	default:
+		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
+	}
+	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0, true)
+	if anyInTurn(d, revealed) {
+		s.publishTurnChanged(ctx, campaignID, d)
+	}
 }
