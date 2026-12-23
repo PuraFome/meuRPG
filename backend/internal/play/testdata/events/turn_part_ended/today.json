@@ -185,6 +185,7 @@
     "pact": true,
     "resource": "x"
   },
+  "weapon": "x",
   "cast_level": 1,
   "slot_counted": true,
   "grant_use": "x",
