@@ -298,6 +298,11 @@ export function isCantrip(attack: Attack): boolean {
   return attack.kind === AttackKind.SPELL;
 }
 
+/** Whether the line is a cantrip's for the action it takes and for when it may be made: an attack cantrip, or a cantrip made with a weapon (only its roll and damage are a weapon's). */
+export function takesWholeAction(attack: Attack): boolean {
+  return isCantrip(attack) || attack.castSpellKey !== '';
+}
+
 /**
  * Where a granted spell comes from and what it costs: "Graça · À vontade", "Graça · 1 uso", "Graça · gasta 2 · 3 usos".
  * A grant that casts above the spell's own level (`spellLevel`) says so at the end: "Legado · 1 uso · no 2º nível".

@@ -187,7 +187,7 @@ describe('Ready (#582): the lists', () => {
     expect(held.map((r) => [r.id, r.spell, r.level])).toEqual([
       ['spell:x@equipment:longsword', true, 0],
     ]);
-    expect(plain(held[0].sub)).toBe('Truque · 1d8 + 3 cortante · corpo a corpo, 1,5 m');
+    expect(plain(held[0].sub)).toBe('Truque · 1d8 + 3 cortante · corpo a corpo');
   });
 
   it('lists a cantrip that attacks as a spell with no slot', () => {

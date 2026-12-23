@@ -36,6 +36,7 @@ import {
   groupState,
   isBonusAttack,
   isCantrip,
+  takesWholeAction,
   magicBonusOf,
   reasonText,
   spellLine,
@@ -430,7 +431,10 @@ export class ActionGroups {
   protected readonly extraWeapons = computed(() =>
     this.extraAction()?.allowedActions.includes('attack')
       ? this.options().attacks.filter(
-          (a) => a.attack?.kind === AttackKind.WEAPON && a.attack.saveDc === 0,
+          (a) =>
+            a.attack?.kind === AttackKind.WEAPON &&
+            !takesWholeAction(a.attack) &&
+            a.attack.saveDc === 0,
         )
       : [],
   );

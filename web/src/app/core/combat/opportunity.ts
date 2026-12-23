@@ -11,7 +11,7 @@ import { type Attack, AttackKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { GetTurnOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
 import { joinDots, tight, upFirst } from '../format/text';
 import { article } from './combat-log';
-import { attackName, attackTitle, damageText } from './combat-options';
+import { attackName, attackTitle, damageText, takesWholeAction } from './combat-options';
 import { listNames } from './joint-turn';
 import { ofThe } from './move-plan';
 import { isOpen } from './reactions';
@@ -197,7 +197,13 @@ const MELEE_REACH_FT = 5;
 export function reachingAttacks(opts: GetTurnOptionsResponse): { key: string; name: string }[] {
   return (opts.options?.attacks ?? []).flatMap((a) => {
     const atk = a.attack;
-    if (!atk || atk.kind !== AttackKind.WEAPON || atk.saveDc !== 0 || !atk.melee) {
+    if (
+      !atk ||
+      atk.kind !== AttackKind.WEAPON ||
+      takesWholeAction(atk) ||
+      atk.saveDc !== 0 ||
+      !atk.melee
+    ) {
       return [];
     }
     const inReach = opts.attackTargets

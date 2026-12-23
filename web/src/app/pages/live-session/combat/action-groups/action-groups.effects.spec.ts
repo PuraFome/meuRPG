@@ -40,11 +40,7 @@ const haste = (over: object = {}) =>
   });
 
 describe('ActionGroups: the extra action an effect gives (RN-22)', () => {
-  function setup(
-    extra: ReturnType<typeof haste> | null,
-    locked = '',
-    offered = [longsword],
-  ) {
+  function setup(extra: ReturnType<typeof haste> | null, locked = '', offered = [longsword]) {
     const fixture = TestBed.createComponent(ActionGroups);
     fixture.componentRef.setInput('options', create(TurnOptionsSchema, { attacks: offered }));
     fixture.componentRef.setInput(

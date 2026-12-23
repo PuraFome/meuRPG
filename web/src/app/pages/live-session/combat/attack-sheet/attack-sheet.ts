@@ -24,7 +24,7 @@ import {
   attackDetail,
   attackMarksOf,
   attackName,
-  isCantrip,
+  takesWholeAction,
 } from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
@@ -224,7 +224,7 @@ export class AttackSheet {
     : this.data.asReaction
       ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
       : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
-  protected readonly cantrip = isCantrip(this.attack);
+  protected readonly cantrip = takesWholeAction(this.attack);
   protected readonly rangeText = metersText(
     this.thrown
       ? this.attack.longRangeFt
