@@ -176,3 +176,13 @@ func (a *armed) hideCard(t *testing.T, e *playv1.Encounter, effectID string) {
 		t.Fatalf("SetLastingEffectVisibility() error = %v", err)
 	}
 }
+
+// wantOthersRead checks that a player who does not own Pensantus reads the label of his effect and no card of it.
+func (a *armed) wantOthersRead(t *testing.T, key, label string) {
+	t.Helper()
+	seen := byLabel(t, a.get(t, a.caio), "Pensantus")
+	labels := seen.GetEffectLabels()
+	if len(labels) != 1 || labels[0].GetTextPt() != label || cardOf(t, seen, key) != nil {
+		t.Errorf("another player reads labels %v and card %v, want %q and no card", labels, cardOf(t, seen, key), label)
+	}
+}

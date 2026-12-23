@@ -98,6 +98,7 @@ func TestBlurGivesAttacksAgainstTheCasterDisadvantageWhileItConcentrates(t *test
 	a := newBlurrers(t)
 	e := a.castersFight(t, 1)
 	a.blur(t, e)
+	a.wantOthersRead(t, blurKey, "Nublado")
 	card := a.mustBlur(t)
 	if !card.GetConcentration() || card.GetRoundsLeft() != 10 {
 		t.Errorf("the card = concentration %v, %d rounds left; want a concentration of 10 rounds", card.GetConcentration(), card.GetRoundsLeft())

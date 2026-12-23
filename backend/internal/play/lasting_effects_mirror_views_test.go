@@ -70,7 +70,7 @@ func TestAHiddenMirrorImageReadsAsAnOrdinaryMissToTheAttacker(t *testing.T) {
 	}
 
 	if _, err := a.master.lasting.EndLastingEffect(t.Context(), connect.NewRequest(&playv1.EndLastingEffectRequest{
-		CampaignId: a.campaignID, EffectId: card.GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS, IdempotencyKey: newKey(),
+		CampaignId: a.campaignID, EncounterId: e.GetId(), EffectId: card.GetId(), Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS, IdempotencyKey: newKey(),
 	})); err != nil {
 		t.Fatalf("EndLastingEffect() error = %v", err)
 	}

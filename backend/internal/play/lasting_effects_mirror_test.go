@@ -22,10 +22,7 @@ func TestMirrorImagePutsThreeDuplicatesOnTheCardForTenRounds(t *testing.T) {
 	}
 	a.wantDuplicates(t, "the cast", 3)
 	a.wantConcentrating(t, "")
-	seen := cardOf(t, byLabel(t, a.get(t, a.caio), "Pensantus"), mirrorKey)
-	if seen.GetPlayerLabel() != "3 reflexos" {
-		t.Errorf("another player's label = %q, want \"3 reflexos\"", seen.GetPlayerLabel())
-	}
+	a.wantOthersRead(t, mirrorKey, "3 reflexos")
 	e = a.passTo(t, e, "Toren")
 	for who, u := range map[string]*user{"the master": a.master, "Toren's player": a.caio} {
 		tg := a.battleaxeOn(t, u, e, "Pensantus")
