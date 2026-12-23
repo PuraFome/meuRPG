@@ -824,7 +824,7 @@ func TestRN02_DamageToAPlayerWaitsForTheMaster(t *testing.T) {
 	}
 
 	// A third one is left open: the master passes the turn anyway, which drops it.
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Brisa", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed}))
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Brisa", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed, ruleReach}))
 	left := hit.GetPendingDamage().GetId()
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn(discard_pending_damage) error = %v", err)
@@ -855,7 +855,7 @@ func TestRN02_DamageToAPlayerWaitsForTheMaster(t *testing.T) {
 	a.mustEndTurn(t, a.ana, e) // Pensantus
 	a.mustEndTurn(t, a.bia, e) // Brisa -> the Capitão, round 2
 	a.h.roller.queue(15, 6)    // 1d6 (6) + 2 = 8, more than the 3 she has
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", inAppRoll)
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleReach}))
 	id = hit.GetPendingDamage().GetId()
 	a.mustDamage(t, a.master, e, id, inAppDamage)
 	if _, err := a.settle(t, a.master, e, id, true); err != nil {
