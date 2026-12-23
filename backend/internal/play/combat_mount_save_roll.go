@@ -178,7 +178,8 @@ func (s *Service) mountSaveWindowOf(ctx context.Context, c *combatTx, call mount
 	if err != nil {
 		return none, rider, err
 	}
-	if call.m.Role != authz.RoleMaster && (rider.UserID == nil || *rider.UserID != call.m.UserID || isCreature(rider)) {
+	player := call.m.Role != authz.RoleMaster
+	if player && (rider.UserID == nil || *rider.UserID != call.m.UserID || isCreature(rider)) {
 		return none, rider, errWindowDenied()
 	}
 	open, err := openWindowsOf(ctx, c)
@@ -188,7 +189,7 @@ func (s *Service) mountSaveWindowOf(ctx context.Context, c *combatTx, call mount
 	i := slices.IndexFunc(open, func(w playdb.ReactionWindow) bool {
 		return w.Kind == string(reaction.MountSave) && conv.OrZero(w.ReactorID) == rider.ID
 	})
-	if i < 0 {
+	if i < 0 || (player && !holds(open[i])) { // one that holds nothing is, to a player, none
 		return none, rider, errNotYourTurnToAnswer()
 	}
 	w, reactor, err := s.windowToAnswer(ctx, c, call.m, open[i].ID)

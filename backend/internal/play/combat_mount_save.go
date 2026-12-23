@@ -178,7 +178,7 @@ func (wv *windowView) mountSaveWait(w playdb.ReactionWindow, reactor *playdb.Com
 }
 
 // mountSaveView builds Encounter.mount_save for the caller: the master and the player of a character that rides read it, nobody else (a
-// creature's save is the master's).
+// creature's save is the master's, and so is one that holds nothing).
 func (s *Service) mountSaveView(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer) (*playv1.MountSavePrompt, error) {
 	if d.enc.Status != statusActive || !slices.ContainsFunc(d.cs, func(c playdb.Combatant) bool { return c.MountedOnID != nil }) {
 		return nil, nil
@@ -187,8 +187,11 @@ func (s *Service) mountSaveView(ctx context.Context, m authz.Membership, d *enco
 	if err != nil {
 		return nil, s.dbError(ctx, "list the reaction windows", err)
 	}
-	byID := combatantsByID(d.cs)
-	for _, w := range open {
+	byID, readable := combatantsByID(d.cs), holding(open)
+	if v.answersQuietWindows() { // one that holds comes before one that does not
+		readable = append(readable, open...)
+	}
+	for _, w := range readable {
 		if w.Kind != string(reaction.MountSave) {
 			continue
 		}

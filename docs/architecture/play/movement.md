@@ -183,12 +183,12 @@ A mount carries one rider, and a combatant that rides is not a mount.
 
 SRD 5.1, "Mounted Combat": a rider whose mount is moved against its will, or that is knocked prone while mounted, makes a DC 10 Dexterity saving throw or falls.
 The question is a reaction window of kind `mount_save` that uses nobody's reaction and holds the turn like a concentration save.
-It reads as `Encounter.mount_save` for the master and for the player of a character that rides, and for nobody else.
+It reads as `Encounter.mount_save` for the master and for the player of a character that rides, and for nobody else; a save that holds nothing is the master's alone.
 The save of a creature that rides is the master's: its owner is not prompted and cannot roll.
 `MOUNT_SAVE_PENDING` refuses a mount, a dismount, a move, an action and the end of the turn while it waits, for the master too, except his own `MoveCombatant`, which no window holds.
 A player who does not see the rider or its mount, because the master hid it or the fog hides it, is refused with `REACTION_PENDING`, which names nobody.
 There is one window for each rider, whatever opens it a second time.
-`Encounter.mount_save` is one field, so it shows the first of two windows that are open for two riders.
+`Encounter.mount_save` is one field, so it shows the first of two windows that are open for two riders, and to the master a save that holds before one that does not.
 `RollMountSave` answers it: the rider's player rolls, or the master, who rolls for an NPC rider or a creature.
 The roll is the rider's Dexterity saving throw through the save machinery (proficiency, advantage and disadvantage, auto-failure of a paralyzed, stunned, unconscious or petrified rider), and it goes through the held-roll gate (Lucky and a Bardic Inspiration die).
 The circumstances of the d20 take the effect as seen (`SaveScene.EffectVisible` is always true), because the window does not keep what the rider sees of the cause.

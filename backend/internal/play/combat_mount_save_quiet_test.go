@@ -257,3 +257,40 @@ func TestMountedCombat_AQuietDefeatIsCountedUntilTheMountStandsAgain(t *testing.
 	}
 	wantQuiet("after the mount stood and fell again", false)
 }
+
+// A rider's save that holds nothing is the master's alone: its player reads no Encounter.mount_save and is answered as with no
+// save at all.
+func TestMountedCombat_ARidersSaveThatHoldsNothingIsTheMastersAlone(t *testing.T) {
+	t.Parallel()
+	c := newAreaCave(t)
+	c.mountedWave(t)
+	c.wave(t)
+	c.markOpenWindowsQuiet(t)
+	if got := c.mountSaveOf(t, c.caio); got != nil {
+		t.Errorf("the rider's player reads %v, want no save", got)
+	}
+	if got := c.mountSaveOf(t, c.master); got.GetRiderId() != c.id(t, "Toren") {
+		t.Errorf("the master reads %v, want the save of Toren", got)
+	}
+	if _, err := c.rollSave(t, c.caio, "Toren", saveFace(20)); err == nil || err.Error() != errNotYourTurnToAnswer().Error() {
+		t.Errorf("the rider's player rolls: %v, want %v", err, errNotYourTurnToAnswer())
+	}
+	c.execSQL(t, `UPDATE reaction_windows SET trigger = trigger - 'quiet' WHERE status = 'open'`)
+	if got := c.mountSaveOf(t, c.caio); got.GetRiderId() != c.id(t, "Toren") {
+		t.Errorf("the rider's player reads %v of a save that holds, want the save of Toren", got)
+	}
+}
+
+// With two riders' saves open, the master reads the one that holds before one opened earlier that holds nothing.
+func TestMountedCombat_TheMasterReadsTheSaveThatHoldsFirst(t *testing.T) {
+	t.Parallel()
+	c := newAreaCave(t)
+	c.mountedWave(t)
+	c.sitOn(t, "Brisa", "Capitão Goblin")
+	c.askSave(t, "Toren", causePushed)
+	c.markOpenWindowsQuiet(t)
+	c.askSave(t, "Brisa", causePushed)
+	if got := c.mountSaveOf(t, c.master); got.GetRiderId() != c.id(t, "Brisa") {
+		t.Errorf("the master reads %v, want the save of Brisa, which holds", got)
+	}
+}
