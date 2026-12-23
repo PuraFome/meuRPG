@@ -143,6 +143,9 @@ func (s *Service) useParry(ctx context.Context, c *combatTx, w playdb.ReactionWi
 	floor := int(reactor.EffectAcMin)
 	with := clamp32(combat.FinalArmorClass(floor, int(base), int(bonus)), 0, math.MaxInt32)
 	stopped := total < with
+	if err := c.settleRules(ctx, reactor.ID, nil); err != nil {
+		return err
+	}
 	if err := s.spendReaction(ctx, c, reactor, reaction.ParryKind); err != nil {
 		return err
 	}

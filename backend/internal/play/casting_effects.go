@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -461,11 +462,11 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	if plan.ritual && (!chk.CanRitual || !chk.Ritual) {
 		return badCast("the character cannot cast this spell as a ritual")
 	}
-	given, err := summonNames(plan.pick.GetNames(), len(chk.Creatures))
+	given, err := shaping.SummonNames(plan.pick.GetNames(), len(chk.Creatures))
 	if err != nil {
 		return err
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summonSpecs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, shaping.SummonSpecs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}

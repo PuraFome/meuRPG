@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -408,21 +407,6 @@ func (r d20Roll) otherFace() int {
 		return 0
 	}
 	return r.Faces[1-r.Index]
-}
-
-// typedD20Faces checks the faces of a physical d20 pair: one or two, 1 to 20 each.
-func typedD20Faces(raw []int32) ([]int, error) {
-	if len(raw) < 1 || len(raw) > 2 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("set roll_in_app, d20_face or d20_faces"))
-	}
-	out := make([]int, len(raw))
-	for i, f := range raw {
-		if f < 1 || f > 20 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("d20_faces must be 1 to 20 each"))
-		}
-		out[i] = int(f)
-	}
-	return out, nil
 }
 
 // d20With rolls the d20 of a roll with the mode: one die, or two with advantage or

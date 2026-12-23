@@ -97,7 +97,7 @@ func hintRollInput(msg *playv1.TryPuzzleHintRequest) (rollInput, error) {
 			return rollInput{}, connect.NewError(connect.CodeInvalidArgument, errors.New("d20_face must be 1 to 20"))
 		}
 	default:
-		faces, err := typedD20Faces(msg.GetD20Faces())
+		faces, err := shaping.TypedD20Faces(msg.GetD20Faces())
 		if err != nil {
 			return rollInput{}, err
 		}

@@ -183,7 +183,7 @@ func searchRollOf(msg *playv1.SearchForTrapsRequest, skill string) (rollInput, i
 		}
 	default:
 		var err error
-		if in.typedFaces, err = typedD20Faces(msg.GetD20Faces()); err != nil {
+		if in.typedFaces, err = shaping.TypedD20Faces(msg.GetD20Faces()); err != nil {
 			return in, 0, err
 		}
 	}

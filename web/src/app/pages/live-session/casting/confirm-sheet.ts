@@ -46,13 +46,18 @@ export function openCastConfirm(
   );
 }
 
-/** The same, asked from inside a sheet. On a phone a second bottom sheet would close the one that asks, so it is always a dialog. */
-export function openCastConfirmOver(dialog: MatDialog, data: CastConfirmData) {
-  return openDialog<CastConfirmSheet, CastConfirmData, boolean>(
-    dialog,
-    CastConfirmSheet,
-    sheetConfig(data),
-  );
+/**
+ * The same, asked from inside a sheet, as a promise: `true` only on a yes. On a phone a second bottom sheet would close the
+ * one that asks, so it is always a dialog.
+ */
+export function askCastConfirm(dialog: MatDialog, data: CastConfirmData): Promise<boolean> {
+  return new Promise((resolve) => {
+    openDialog<CastConfirmSheet, CastConfirmData, boolean>(
+      dialog,
+      CastConfirmSheet,
+      sheetConfig(data),
+    ).subscribe((r) => resolve(r === true));
+  });
 }
 
 /**

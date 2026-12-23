@@ -388,13 +388,17 @@ var playSubpackages = map[string][]string{
 	"tvline":      {},          // the sentence of a combat log entry on the table screen
 	"reach":       {},          // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {},          // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
-	"statblock":   {"reach"},   // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers, and the words of an action's dice and reach
+	"statblock":   {"reach"},   // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
 	"enchant":     {},          // a spell cast on a weapon (Magic Weapon): which weapons it takes, the bonus on their attack lines and what the card says
 	"sourcenames": {},          // the walk of a response for the messages that name the source of a roll
 	"mirror":      {},          // Mirror Image's duplicates: the number the d20 needs, a duplicate's armor class, what one attack does to them and what each viewer reads of it
 	"shaping":     {"enchant"}, // what play works out from plain values alone: a start's digest, a JSONB length, a sheet's names, a spell's dice by slot and a cast's reveal
-	"apiwords":    {},          // the API's values of what the server keeps as its own words: covers, surfaces, shapes, the critical rule, the TV's state word, the puzzles' alphabets and solve line, and a turn's sunlight trait, effect phase, move refusal and spell reason
+	"apiwords":    {},          // the API's values of what the server keeps as its own words: covers, surfaces, shapes, the critical rule, the TV's state word, the puzzles' alphabets and solve line, and a turn's sunlight trait, effect phase and move refusal
 	"settling":    {},          // what a change made outside a combat's write read before its transaction, against what the transaction found
+	"contestopts": {},          // the grapple, shove, Hide and Help of a combatant's turn options
+	"zonedef":     {"wall"},    // the catalog of the spell zones: what each does and the form a zone row stores
+	"spellreason": {},          // the sentence of a disabled spell of a turn's options, with the spell's name
+	"rulewarn":    {},          // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the
