@@ -244,6 +244,24 @@ func TestQuietSave_AConditionLandsWhileTheConcentrationLasts(t *testing.T) {
 	}
 }
 
+// What the answer reveals is told even when the caster no longer concentrates, so nothing of the spell lands after it.
+func TestQuietSave_WhatTheAnswerRevealsIsToldWithTheConcentrationEnded(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFight(t, []string{"Draco"}, "Draco")
+	w := cloudAt(t, a, 10, 5, 1)
+	a.stopConcentration(t)
+	player := a.bia.watch(t, a.campaignID)
+	player.ready(t)
+	a.mustResist(t, w)
+	a.master.markCurrentMap(t, a.campaignID, a.mapID, player)
+	if !slices.ContainsFunc(player.beforeMarker(t), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetCombatLogChanged() != nil }) {
+		t.Error("a player is not told of the line of the creature that appeared")
+	}
+	if byLabel(t, a.get(t, a.master), "Draco").GetHidden() {
+		t.Error("Draco stays hidden")
+	}
+}
+
 // An effect of a kept save runs from the cast: answered two rounds later, it ends with the other target's.
 func TestQuietSave_TheEffectEndsWithTheOtherTargets(t *testing.T) {
 	t.Parallel()
