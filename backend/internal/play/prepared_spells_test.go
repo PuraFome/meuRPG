@@ -97,7 +97,7 @@ func TestPreparingInACombatIsTheMastersAlone(t *testing.T) {
 	t.Parallel()
 	a := newPreparingParty(t)
 	a.longRest(t)
-	a.start(t, plan{})
+	a.start(t, plan{npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3}})
 	_, err := a.prepare(t, a.bia, cureWounds, shieldOfFaithKey, healingWord)
 	wantPreparedBlocked(t, "the owner in a combat", err, charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT)
 	if _, err := a.prepare(t, a.master, cureWounds, shieldOfFaithKey, healingWord); err != nil {
