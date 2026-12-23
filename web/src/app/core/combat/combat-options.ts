@@ -303,6 +303,11 @@ export function takesWholeAction(attack: Attack): boolean {
   return isCantrip(attack) || attack.castSpellKey !== '';
 }
 
+/** An attack an extra action may make: a weapon's, with no saving throw and not the whole action. */
+export function isExtraWeapon(attack: Attack | undefined): boolean {
+  return attack?.kind === AttackKind.WEAPON && !takesWholeAction(attack) && attack.saveDc === 0;
+}
+
 /**
  * Where a granted spell comes from and what it costs: "Graça · À vontade", "Graça · 1 uso", "Graça · gasta 2 · 3 usos".
  * A grant that casts above the spell's own level (`spellLevel`) says so at the end: "Legado · 1 uso · no 2º nível".

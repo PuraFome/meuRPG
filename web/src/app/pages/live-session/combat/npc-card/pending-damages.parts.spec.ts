@@ -121,7 +121,16 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
 
   const line =
     'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
-  const other = { id: 'p2', castId: 'p1', attackerId: 'cap', targetId: 'x', status: PendingDamageStatus.ROLLED, parts: [], partRolls: [], steps: [] } as never;
+  const other = {
+    id: 'p2',
+    castId: 'p1',
+    attackerId: 'cap',
+    targetId: 'x',
+    status: PendingDamageStatus.ROLLED,
+    parts: [],
+    partRolls: [],
+    steps: [],
+  } as never;
 
   it('says why in place of "Tirar" when a second creature\'s damage waits for the same roll', () => {
     const { el, plain } = setup({ pendings: [pending, other] });

@@ -17,7 +17,6 @@ import {
   type ActionOption,
   type Attack,
   type AttackOption,
-  AttackKind,
   type SpellDetails,
   type SpellOption,
   type TurnOptions,
@@ -36,7 +35,7 @@ import {
   groupState,
   isBonusAttack,
   isCantrip,
-  takesWholeAction,
+  isExtraWeapon,
   magicBonusOf,
   reasonText,
   spellLine,
@@ -433,12 +432,7 @@ export class ActionGroups {
   /** The weapon attacks the extra action may make (one weapon attack, SRD 5.1, Velocidade): no cantrip and no save. */
   protected readonly extraWeapons = computed(() =>
     this.extraAction()?.allowedActions.includes('attack')
-      ? this.options().attacks.filter(
-          (a) =>
-            a.attack?.kind === AttackKind.WEAPON &&
-            !takesWholeAction(a.attack) &&
-            a.attack.saveDc === 0,
-        )
+      ? this.options().attacks.filter((a) => isExtraWeapon(a.attack))
       : [],
   );
   /** The standard actions the extra action may be, but the attack: "Disparada", "Desengajar", "Esconder", "Usar um objeto". */
