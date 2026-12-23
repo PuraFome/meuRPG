@@ -88,6 +88,29 @@ export class AutoPassClock {
     { readonly w: ReactionWindow; readonly readAt: number }
   >();
   private readonly sent = new Set<string>();
+  /** Since when each window's clock waits, for one the master is answering on this screen (`hold`). */
+  private readonly heldSince = new Map<string, number>();
+
+  /**
+   * The windows whose clock waits from `now` on: they are not due, and once one leaves the list it goes on with the seconds it had. A
+   * wait the server dates (`wait_began_at`) is not stopped by this: it only holds the pass back.
+   */
+  hold(windowIds: ReadonlySet<string>, now: number): void {
+    for (const [id, since] of [...this.heldSince]) {
+      if (!windowIds.has(id)) {
+        this.heldSince.delete(id);
+        const seen = this.seen.get(id);
+        if (seen !== undefined) {
+          this.seen.set(id, seen + (now - since));
+        }
+      }
+    }
+    for (const id of windowIds) {
+      if (!this.heldSince.has(id)) {
+        this.heldSince.set(id, now);
+      }
+    }
+  }
 
   /** Looks at the open windows at `now` (ms; `mono` is the monotonic stamp of the same moment): forgets the gone ones, starts the clock of the new ones. */
   sync(windows: readonly ReactionWindow[], now: number, mono: number = now): void {
@@ -121,6 +144,7 @@ export class AutoPassClock {
       if (!waiting.has(id)) {
         this.seen.delete(id);
         this.rollingSince.delete(id);
+        this.heldSince.delete(id);
         // One that waits again is a new wait: a pass the server refused meanwhile does not count.
         this.sent.delete(id);
       }
@@ -133,7 +157,8 @@ export class AutoPassClock {
   }
 
   /** The seconds left of a window (rounded up, never below 0), or `null` for one with no clock. */
-  secondsLeft(windowId: string, now: number, mono: number = now): number | null {
+  secondsLeft(windowId: string, at: number, mono: number = at): number | null {
+    const now = this.heldSince.get(windowId) ?? at;
     const since = this.seen.get(windowId);
     if (since === undefined) {
       return null;
@@ -163,7 +188,11 @@ export class AutoPassClock {
   /** The windows whose 30 s are up and were not passed yet: each is returned once while it stays in the list. One the master's release is beginning the wait of waits for that call (checked again on the next tick). */
   due(now: number, mono: number = now): string[] {
     const ids = [...this.seen.keys()].filter(
-      (id) => !this.sent.has(id) && !beginningWait(id) && this.secondsLeft(id, now, mono) === 0,
+      (id) =>
+        !this.sent.has(id) &&
+        !this.heldSince.has(id) &&
+        !beginningWait(id) &&
+        this.secondsLeft(id, now, mono) === 0,
     );
     for (const id of ids) {
       this.sent.add(id);
