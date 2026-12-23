@@ -2,7 +2,6 @@ import {
   computed,
   effect,
   type EffectRef,
-  type Injector,
   runInInjectionContext,
   signal,
   untracked,
@@ -13,28 +12,22 @@ import {
   type Encounter,
   EncounterStatus,
   type ReactionWindow,
-  ReadiedKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
-import type { CombatClient } from '../../../../core/combat/combat-client';
-import type { AnswerResult, ReactionAnswer } from '../../../../core/combat/combat-client-types';
-import type { CombatState } from '../../../../core/combat/combat-state';
-import { aimedUse, releaseComplete } from '../../../../core/combat/readied-release';
-import type { SpellCatalog } from '../../../../core/combat/spell-catalog';
-import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
+import { aimedUse } from '../../../../core/combat/readied-release';
+import type { MasterReleaseHost } from './master-release-host';
 import type { MasterReleasePicked } from './master-release-picked';
 import { masterResult } from './master-release-result';
 import { heldWaitText } from './reaction-queue-text';
 import {
+  damageIdsNow,
   damagesLeft,
-  needsDetails,
-  pickedWithOptions,
+  readAgain,
   type ReleaseOf,
-  goneSentence,
-  passWasLogged,
-  RESOLVED_TEXT,
-  wasUsed,
+  waitingNow,
 } from './master-release-reads';
+import { MasterReleaseGone } from './master-release-gone';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {
   type ReleaseRoll,
@@ -48,8 +41,6 @@ import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { dieFields, rollDiceOf } from '../../../../core/effects/effects';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
-import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import type { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { answerWarned } from '../answer-warned';
 import { extraDiceProblem } from '../attack-sheet/attack-sheet-view';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
@@ -64,26 +55,6 @@ export type ReleaseUnread = 'options' | 'spell';
 interface ReleaseWaiting {
   readonly kind: 'held' | 'reactions';
   readonly text: string;
-}
-
-/** What one step needs of the screen that opened it. */
-export interface MasterReleaseHost {
-  readonly campaignId: string;
-  readonly state: CombatState;
-  readonly api: CombatClient;
-  readonly catalog: SpellCatalog;
-  readonly warning: MasterWarning;
-  readonly animator: RollAnimator;
-  readonly injector: Injector;
-  /** The answer went through: what the live region says of it. */
-  readonly answered: (
-    answer: ReactionAnswer,
-    result: NonNullable<AnswerResult['result']>['result'] | undefined,
-  ) => void;
-  /** The answer went through and its roll waits: what the live region says in the place of that. */
-  readonly waits: (text: string) => void;
-  /** The answer went through and nothing was rolled: the step has nothing to show. */
-  readonly nothing: () => void;
 }
 
 /**
@@ -116,10 +87,7 @@ export class MasterRelease {
   private readonly waiting = signal<ReleaseWaiting | null>(null);
   /** The roll that waited left nothing this screen can read: it was resolved elsewhere, or the window left with no roll. */
   private readonly lost = signal(false);
-  /** Whether the readied action was used when the window went away; `null` while it is open. Kept: a new turn frees the reaction. */
-  private readonly used = signal<boolean | null>(null);
-  /** The window went away unanswered here and the log has the pass. */
-  private readonly passed = signal(false);
+  private readonly left: MasterReleaseGone;
   /** This step sent an answer the server took. */
   private sent = false;
   private readonly watch: ReleaseWatch;
@@ -136,21 +104,12 @@ export class MasterRelease {
   private readonly gone = computed(
     () => !this.result() && !this.waiting() && !this.lost() && !this.busy() && this.watch.gone(),
   );
-  private readonly goneText = computed(() => {
-    if (this.used()) {
-      return RESOLVED_TEXT;
-    }
-    if (this.passed() && !this.host.state.passedAlone(this.window.id)) {
-      return `${this.window.reactorLabel} respondeu no próprio aparelho.`;
-    }
-    return goneSentence(this.watch.view(), this.chosen().readied.kind === ReadiedKind.SPELL);
-  });
   /** The sentence that stands in the place of the dice: what the roll waits for, or why there is nothing to roll. */
   readonly note = computed(() => {
     if (this.lost()) {
-      return this.goneText();
+      return this.left.text();
     }
-    return this.waiting()?.text ?? (this.gone() ? this.goneText() : '');
+    return this.waiting()?.text ?? (this.gone() ? this.left.text() : '');
   });
   /** "Fechar" is offered: nothing more comes to this step, and no damage is owed to it. */
   readonly closable = computed(() => {
@@ -201,8 +160,22 @@ export class MasterRelease {
           },
         ),
     );
+    this.left = new MasterReleaseGone(
+      window,
+      host,
+      this.encounterId,
+      this.chosen,
+      () => this.watch,
+    );
     runInInjectionContext(host.injector, () => {
-      this.watching = [...this.watching, effect(() => this.seeGone())];
+      this.watching = [
+        ...this.watching,
+        effect(() => {
+          if (this.watch.gone()) {
+            untracked(() => this.left.see(this.combat(), this.sent));
+          }
+        }),
+      ];
     });
     this.askExtraDice();
   }
@@ -212,27 +185,6 @@ export class MasterRelease {
 
   get picked(): MasterReleasePicked {
     return this.chosen();
-  }
-
-  /** The window left the combat: whether the action was used, and, when nothing was sent from here, whether the player passed. */
-  private seeGone(): void {
-    if (!this.watch.gone()) {
-      return;
-    }
-    untracked(() => {
-      if (this.used() !== null) {
-        return;
-      }
-      const { readied } = this.chosen();
-      const used = wasUsed(this.combat(), this.window.reactorId, readied.id);
-      this.used.set(used);
-      if (!used && !this.sent && this.window.reactorIsPlayer) {
-        const { api, campaignId } = this.host;
-        void passWasLogged(api, campaignId, this.encounterId, readied.id).then((passed) =>
-          this.passed.set(passed),
-        );
-      }
-    });
   }
 
   private askExtraDice(): void {
@@ -267,27 +219,18 @@ export class MasterRelease {
   }
 
   private reconcile(encounter: Encounter, waiting: ReleaseWaiting): void {
-    const reactor = encounter.combatants.find((c) => c.id === this.window.reactorId);
-    const offer = reactor ? heldOfferOf(reactor) : undefined;
-    const { readied } = this.chosen();
-    const mine =
-      !!offer &&
-      (offer.attackKey
-        ? offer.attackKey === readied.actionKey
-        : readied.kind === ReadiedKind.SPELL);
-    const window = encounter.reactionWindows.find((w) => w.id === this.window.id);
-    if (offer && mine) {
-      const text = heldWaitText(offer);
-      if (text !== waiting.text) {
-        this.waiting.set({ kind: 'held', text });
-      }
-    } else if (!window) {
+    const next = waitingNow(encounter, this.window, this.chosen().readied);
+    if (next === 'gone') {
       void this.recover();
-    } else if (window.answerNow) {
+    } else if (next === 'back') {
       this.giveBack();
-    } else if (waiting.kind === 'held') {
-      // The question was answered and the roll still waits for others: the window takes no answer yet.
-      this.waiting.set({ kind: 'reactions', text: this.othersText() });
+    } else if (next === 'others') {
+      // The question was answered and the roll still waits for others.
+      if (waiting.kind === 'held') {
+        this.waiting.set({ kind: 'reactions', text: this.othersText() });
+      }
+    } else if (next.held !== waiting.text) {
+      this.waiting.set({ kind: 'held', text: next.held });
     }
   }
 
@@ -298,7 +241,9 @@ export class MasterRelease {
   /** The server took the roll and then dropped it (the target fell meanwhile): the window takes an answer again, and so does the step. */
   private giveBack(): void {
     this.waiting.set(null);
-    this.error.set(`A jogada de ${this.window.reactorLabel} não aconteceu. Dá para enviar de novo.`);
+    this.error.set(
+      `A jogada de ${this.window.reactorLabel} não aconteceu. Dá para enviar de novo.`,
+    );
     this.focusWanted.set('first');
   }
 
@@ -331,15 +276,6 @@ export class MasterRelease {
     }
   }
 
-  private async owedNow(): Promise<readonly string[] | null> {
-    try {
-      const made = await damagesLeft(this.readsOf(), this.chosen().readied.actionKey, []);
-      return made.map((p) => p.id);
-    } catch {
-      return null;
-    }
-  }
-
   private readsOf(): ReleaseOf {
     const { api, campaignId } = this.host;
     return { api, campaignId, encounterId: this.encounterId, reactorId: this.window.reactorId };
@@ -353,25 +289,18 @@ export class MasterRelease {
     }
     this.busy.set(true);
     try {
-      let picked = this.chosen();
-      if (this.unread() === 'options') {
-        picked = await pickedWithOptions(this.readsOf(), picked, this.combat());
-        // Kept even if the details then fail: the next try and "Rolar no app" start from what was read.
-        this.chosen.set(picked);
+      const { campaignId, catalog } = this.host;
+      const read = await readAgain({
+        of: this.readsOf(),
+        chosen: this.chosen,
+        unread: this.unread,
+        combat: this.combat(),
+        details: (key) => catalog.details(campaignId, key),
+      });
+      if (read !== 'read') {
+        return read === 'failed';
       }
-      if (needsDetails(picked)) {
-        this.unread.set('spell');
-        const { campaignId, catalog } = this.host;
-        picked = {
-          ...picked,
-          details: await catalog.details(campaignId, picked.readied.actionKey),
-        };
-        if (!picked.details) {
-          return true;
-        }
-      }
-      this.chosen.set(picked);
-      if ((picked.plan && !releaseComplete(picked.plan, picked.pick)) || !this.roll()) {
+      if (!this.roll()) {
         return false;
       }
       this.unread.set(null);
@@ -452,8 +381,9 @@ export class MasterRelease {
     this.busy.set(true);
     this.error.set('');
     const { host, window } = this;
+    const { actionKey } = this.chosen().readied;
     const known = this.chosen().options?.pendingDamages.map((p) => p.id);
-    this.owed = known ?? (await this.owedNow());
+    this.owed = known ?? (await damageIdsNow(this.readsOf(), actionKey));
     try {
       const res = await answerWarned(
         host.warning,
@@ -480,7 +410,7 @@ export class MasterRelease {
           ? { kind: 'held', text: heldWaitText(res.held) }
           : { kind: 'reactions', text: this.othersText() };
         // With the options never loaded and no read before the use: what is owed now is older than the roll that waits.
-        this.owed ??= await this.owedNow();
+        this.owed ??= await damageIdsNow(this.readsOf(), actionKey);
         this.waiting.set(waiting);
         host.waits(waiting.text);
       } else {

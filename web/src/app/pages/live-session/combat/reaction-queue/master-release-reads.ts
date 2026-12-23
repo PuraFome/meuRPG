@@ -1,15 +1,22 @@
+import type { WritableSignal } from '@angular/core';
+
+import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type Encounter,
   type PendingDamage,
   PendingDamageStatus,
+  type ReactionWindow,
+  type ReadiedAction,
   ReadiedKind,
   ReadiedStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { readiedAim } from '../../../../core/combat/readied-aim';
-import { releaseStart } from '../../../../core/combat/readied-release';
+import { releaseComplete, releaseStart } from '../../../../core/combat/readied-release';
 import type { GoneView } from '../../../../core/combat/release-text';
+import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import { heldWaitText } from './reaction-queue-text';
 import type { MasterReleasePicked } from './master-release-picked';
 
 // What a step of the master reads from the server for itself (#938).
@@ -39,8 +46,7 @@ export async function damagesLeft(
 }
 
 /** What the master reads of a roll that happened and left nothing this screen can show: a miss, a pool, a countered spell. */
-export const RESOLVED_TEXT =
-  'Esta jogada já se resolveu. O resultado está no registro do combate.';
+export const RESOLVED_TEXT = 'Esta jogada já se resolveu. O resultado está no registro do combate.';
 
 /** Whether the readied action was used: the reaction is spent and its row no longer waits. */
 export function wasUsed(encounter: Encounter, reactorId: string, readiedId: string): boolean {
@@ -69,6 +75,18 @@ export async function passWasLogged(
   }
 }
 
+/** The ids of the damages owed now for the held action; `null` when they cannot be read. */
+export async function damageIdsNow(
+  of: ReleaseOf,
+  actionKey: string,
+): Promise<readonly string[] | null> {
+  try {
+    return (await damagesLeft(of, actionKey, [])).map((p) => p.id);
+  } catch {
+    return null;
+  }
+}
+
 /** The readier's turn options read again, with what they say of the held action. */
 export async function pickedWithOptions(
   of: ReleaseOf,
@@ -89,6 +107,58 @@ export async function pickedWithOptions(
 /** Whether the held spell's details say what it rolls: a move, a spell on the map and the darts need none. */
 export function needsDetails({ readied, plan }: MasterReleasePicked): boolean {
   return readied.kind === ReadiedKind.SPELL && !!plan && !plan.onMap && plan.rule.kind !== 'darts';
+}
+
+/**
+ * "Tentar de novo": reads what did not load, keeping each part as it arrives. `failed`: it still did not; `pick`: there is a pick to
+ * make, so the row takes over; `read`: nothing of the lists is missing.
+ */
+export async function readAgain(r: {
+  readonly of: ReleaseOf;
+  readonly chosen: WritableSignal<MasterReleasePicked>;
+  readonly unread: WritableSignal<'options' | 'spell' | null>;
+  readonly combat: Encounter;
+  readonly details: (actionKey: string) => Promise<SpellDetails | null>;
+}): Promise<'failed' | 'pick' | 'read'> {
+  let picked = r.chosen();
+  if (r.unread() === 'options') {
+    picked = await pickedWithOptions(r.of, picked, r.combat);
+    // Kept even if the details then fail: the next try and "Rolar no app" start from what was read.
+    r.chosen.set(picked);
+  }
+  if (needsDetails(picked)) {
+    r.unread.set('spell');
+    picked = { ...picked, details: await r.details(picked.readied.actionKey) };
+    if (!picked.details) {
+      return 'failed';
+    }
+  }
+  r.chosen.set(picked);
+  return picked.plan && !releaseComplete(picked.plan, picked.pick) ? 'pick' : 'read';
+}
+
+/**
+ * What a roll that waits is waiting for, as the combat has it: the roller's question (`held`, its words), others (the window takes
+ * no answer), nothing because the server dropped it (`back`: the window takes an answer again), or `gone` with its window.
+ */
+export function waitingNow(
+  encounter: Encounter,
+  window: ReactionWindow,
+  readied: ReadiedAction,
+): 'gone' | 'back' | 'others' | { readonly held: string } {
+  const reactor = encounter.combatants.find((c) => c.id === window.reactorId);
+  const offer = reactor ? heldOfferOf(reactor) : undefined;
+  const mine =
+    !!offer &&
+    (offer.attackKey ? offer.attackKey === readied.actionKey : readied.kind === ReadiedKind.SPELL);
+  if (offer && mine) {
+    return { held: heldWaitText(offer) };
+  }
+  const open = encounter.reactionWindows.find((w) => w.id === window.id);
+  if (!open) {
+    return 'gone';
+  }
+  return open.answerNow ? 'back' : 'others';
 }
 
 /** A window that went away, in one sentence. */
