@@ -162,13 +162,14 @@ func TestAnNPCCastsRevivify(t *testing.T) {
 	}
 }
 
-// The Mage's Fire Bolt through CastSpell rolls to hit: a hit opens its damage.
+// The Mage's Fire Bolt through CastSpell rolls to hit: a hit opens its damage. Toren stands next to it, so the ranged
+// attack has disadvantage and two d20.
 func TestAnNPCsAttackCantripThroughCastSpellRollsToHit(t *testing.T) {
 	t.Parallel()
 	a, e := mageFight(t)
 	e = a.passTo(t, e, "Mago")
 	res := a.mustCast(t, a.master, e, "Mago", fireBolt, nil, a.at(t, "Toren"), func(r *playv1.CastSpellRequest) {
-		r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 19}
+		r.Roll, r.D20Faces = nil, []int32{19, 18}
 	})
 	if got := res.GetCast().GetTargets(); len(got) != 1 || got[0].GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_HIT {
 		t.Errorf("targets = %v, want a hit", got)
