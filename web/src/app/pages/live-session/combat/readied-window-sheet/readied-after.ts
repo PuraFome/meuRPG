@@ -45,7 +45,7 @@ export interface ReadiedAfterHost {
   readonly api: CombatClient;
   readonly wait: ReadiedWindowWait;
   readonly stage: WritableSignal<ReadiedStage>;
-  readonly sheet: Pick<SheetHandle<unknown, void>, 'close' | 'allowDismiss'>;
+  readonly sheet: Pick<SheetHandle<unknown, void>, 'close' | 'allowDismiss' | 'restoreDismiss'>;
   readonly host: HTMLElement;
   /** The answer of the window is on its way. */
   readonly busy: WritableSignal<boolean>;
@@ -230,6 +230,8 @@ export class ReadiedAfter {
     this.useHeld.set(false);
     this.question.ask(null);
     this.askedTarget = '';
+    // The window is a question again: the leave the wait gave to close the sheet goes with it.
+    this.h.sheet.restoreDismiss();
     this.h.giveBack();
   }
 

@@ -11,6 +11,7 @@ function setup(run: () => Promise<string>) {
     inSheet: false,
     close: (r) => closed.push(r),
     allowDismiss: () => undefined,
+    restoreDismiss: () => undefined,
     lock: (l) => locks.push(l),
   };
   const flow = TestBed.runInInjectionContext(() => saveFlow(sheet, run));

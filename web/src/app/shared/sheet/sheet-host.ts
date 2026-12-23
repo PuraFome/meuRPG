@@ -124,6 +124,8 @@ export interface SheetHandle<D, R> {
   lock(locked: boolean): void;
   /** An alert whose question was answered: from now on Esc and the backdrop close it (a lock still holds them back). */
   allowDismiss(): void;
+  /** The question is back: the sheet dismisses again only as it was opened. */
+  restoreDismiss(): void;
 }
 
 export function injectSheet<D, R = void>(): SheetHandle<D, R> {
@@ -131,7 +133,8 @@ export function injectSheet<D, R = void>(): SheetHandle<D, R> {
   const sheetRef = inject<MatBottomSheetRef<unknown, R>>(MatBottomSheetRef, { optional: true });
   const data =
     inject<D | null>(MAT_DIALOG_DATA, { optional: true }) ?? inject<D>(MAT_BOTTOM_SHEET_DATA);
-  let opened = dialogRef?.disableClose ?? sheetRef?.disableClose ?? false;
+  const asOpened = dialogRef?.disableClose ?? sheetRef?.disableClose ?? false;
+  let opened = asOpened;
   let locked = false;
   const hold = () => {
     const off = locked || opened;
@@ -151,6 +154,10 @@ export function injectSheet<D, R = void>(): SheetHandle<D, R> {
     },
     allowDismiss: () => {
       opened = false;
+      hold();
+    },
+    restoreDismiss: () => {
+      opened = asOpened;
       hold();
     },
     lock: (value) => {
