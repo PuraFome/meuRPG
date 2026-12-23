@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -258,5 +259,378 @@ func TestTheReasonOfAHiddenLineNamesTheWeaponToTheMasterAlone(t *testing.T) {
 	}
 	if len(master) != 1 || master[0] != "Só vale com "+name {
 		t.Errorf("the master reads the reasons %v, want the weapon named", master)
+	}
+}
+
+// ---- the whole flow ----
+
+const (
+	featurePull    = playv1.HitRiderChoice_HIT_RIDER_CHOICE_PULL
+	featureDecline = playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE
+)
+
+func five(n int32) *int32 { return &n }
+
+// sturdyFight is ridersFight against a Goblin that survives several hits, with the fight started by the caller's plan.
+func sturdyFight(t *testing.T, effects ...*rulesv1.TableEffect) *armed {
+	t.Helper()
+	a := fxTable(t, fxTrait("Investida da Mesa", effects...))
+	a.goblin = a.master.npc(t, a.campaignID, "Goblin", 60, 12)
+	return a
+}
+
+// sturdyPlan is Ragna first at (3, 3) and the Goblin at the column of the row 3.
+func sturdyPlan(a *armed, goblinCol int32) plan {
+	return plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Ragna": 18, "Pensantus": 10, "Brisa": 1},
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Ragna": {3, 3}, "Goblin": {goblinCol, 3}, "Pensantus": {10, 8}, "Brisa": {12, 8}},
+	}
+}
+
+// wantRiderOver checks the one refusal of an offer that is not the caller's to answer.
+func wantRiderOver(t *testing.T, what string, err error) {
+	t.Helper()
+	wantBlockedBy(t, what, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
+}
+
+// answerFeature answers the first offer the attacker's player reads.
+func (a *armed) answerFeature(t *testing.T, e *playv1.Encounter, choice playv1.HitRiderChoice, ft *int32) {
+	t.Helper()
+	if _, err := a.useFeature(t, a.caio, e, a.featureOffers(t, a.caio)[0].GetId(), choice, ft); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+}
+
+// No offer on a miss, a target the damage took down, one hidden from the attacker's player or one of its own side.
+func TestNoFeatureOfferWhereTheHitDoesNotAllowOne(t *testing.T) {
+	t.Parallel()
+	push := moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)
+	t.Run("a miss", func(t *testing.T) {
+		t.Parallel()
+		a, e := ridersFight(t, push)
+		a.mustAttack(t, a.caio, e, "Ragna", greataxe, "Goblin", d20(1))
+		if got := a.featureOffers(t, a.master); len(got) != 0 {
+			t.Errorf("offers = %v, want none", got)
+		}
+	})
+	t.Run("a target taken down", func(t *testing.T) {
+		t.Parallel()
+		a, e := ridersFight(t, push)
+		pd := a.hitFor(t, a.caio, e, "Ragna", greataxe, "Goblin")
+		a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(12))
+		if got := a.featureOffers(t, a.master); len(got) != 0 {
+			t.Errorf("offers = %v, want none", got)
+		}
+	})
+	t.Run("a target hidden before the damage", func(t *testing.T) {
+		t.Parallel()
+		a, e := ridersFight(t, push)
+		pd := a.hitFor(t, a.caio, e, "Ragna", greataxe, "Goblin")
+		if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(), Hidden: true,
+		})); err != nil {
+			t.Fatalf("SetCombatantHidden() error = %v", err)
+		}
+		a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(1))
+		if got := a.featureOffers(t, a.master); len(got) != 0 {
+			t.Errorf("offers = %v, want none", got)
+		}
+	})
+	t.Run("a target of the attacker's side", func(t *testing.T) {
+		t.Parallel()
+		a, e := ridersFight(t, push)
+		if _, err := a.master.combat.SetCombatantSide(t.Context(), connect.NewRequest(&playv1.SetCombatantSideRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(),
+			Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY,
+		})); err != nil {
+			t.Fatalf("SetCombatantSide() error = %v", err)
+		}
+		pd := a.hitFor(t, a.master, e, "Ragna", greataxe, "Goblin")
+		a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(1))
+		if got := a.featureOffers(t, a.master); len(got) != 0 {
+			t.Errorf("offers = %v, want none", got)
+		}
+	})
+}
+
+// The push and the pull move the whole length or a shorter one, and the master may answer for the player.
+func TestAFeatureMovesTheWholeLengthOrLess(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		move   string
+		col    int32 // the Goblin's
+		ft     *int32
+		want   int32
+		pushed int32
+		master bool
+	}{
+		"push whole":   {move: rules.ForcedMovePush, col: 4, want: 6, pushed: 10},
+		"push shorter": {move: rules.ForcedMovePush, col: 4, ft: five(5), want: 5, pushed: 5},
+		"push by hand": {move: rules.ForcedMovePush, col: 4, want: 6, pushed: 10, master: true},
+		"pull whole":   {move: rules.ForcedMovePull, col: 8, want: 6, pushed: 10},
+		"pull shorter": {move: rules.ForcedMovePull, col: 8, ft: five(5), want: 7, pushed: 5},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := sturdyFight(t, moveEffect(tc.move, 10, rules.ExtraDamageEachHit))
+			e := a.start(t, sturdyPlan(a, tc.col))
+			weapon, choice := greataxe, featurePush
+			if tc.move == rules.ForcedMovePull {
+				weapon, choice = shortbowKey, featurePull
+			}
+			pd := a.hitFor(t, a.caio, e, "Ragna", weapon, "Goblin")
+			a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(1))
+			who := a.caio
+			if tc.master {
+				who = a.master
+			}
+			if _, err := a.useFeature(t, who, e, a.oneFeatureOffer(t, who).GetId(), choice, tc.ft); err != nil {
+				t.Fatalf("UseHitRider() error = %v", err)
+			}
+			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{tc.want, 3} {
+				t.Errorf("the Goblin stands at %v, want (%d, 3)", got, tc.want)
+			}
+			line := a.lastRiderLine(t)
+			if line.GetPushedFt() != tc.pushed || line.GetPulled() != (tc.move == rules.ForcedMovePull) || line.GetSourceNamePt() == "" {
+				t.Errorf("line = %v, want %d ft", line, tc.pushed)
+			}
+		})
+	}
+}
+
+// A creature in the way stops the push; a hidden one does too and no player reads its name; a rider of a mount is not
+// moved; with no map nobody moves and the line says so.
+func TestAFeaturesPushThatCannotGoThrough(t *testing.T) {
+	t.Parallel()
+	push := moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)
+	hit := func(t *testing.T, a *armed, e *playv1.Encounter) *playv1.CombatLogHitRider {
+		t.Helper()
+		a.hitFoe(t, e, "Goblin")
+		a.answerFeature(t, e, featurePush, nil)
+		return a.lastRiderLine(t)
+	}
+	t.Run("a creature", func(t *testing.T) {
+		t.Parallel()
+		a := sturdyFight(t, push)
+		p := sturdyPlan(a, 4)
+		p.at["Brisa"] = [2]int32{6, 3}
+		e := a.start(t, p)
+		line := hit(t, a, e)
+		if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{5, 3} || line.GetPushedFt() != 5 || !line.GetPushStopped() {
+			t.Errorf("the Goblin stands at %v, line %v; want (5, 3) and stopped at 5 ft", got, line)
+		}
+	})
+	t.Run("a hidden creature", func(t *testing.T) {
+		t.Parallel()
+		a := sturdyFight(t, push)
+		p := sturdyPlan(a, 4)
+		p.npcs = append(p.npcs, &playv1.Participant{CharacterId: a.capitao.GetId()})
+		p.npcRolls = []int{3, 2}
+		p.at["Capitão Goblin"] = [2]int32{6, 3}
+		e := a.start(t, p)
+		hit(t, a, e)
+		if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{5, 3} {
+			t.Errorf("the Goblin stands at %v, want (5, 3)", got)
+		}
+		if seen := asJSONAny(t, a.get(t, a.caio)) + asJSONAny(t, a.log(t, a.caio, a.get(t, a.caio))); strings.Contains(seen, "Capitão") {
+			t.Errorf("a player reads the hidden creature: %s", seen)
+		}
+	})
+	t.Run("a rider", func(t *testing.T) {
+		t.Parallel()
+		a := sturdyFight(t, push)
+		p := sturdyPlan(a, 4)
+		e := a.start(t, p)
+		if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, a.id(t, "Brisa"), a.id(t, "Goblin")); err != nil {
+			t.Fatalf("mount the Goblin: %v", err)
+		}
+		line := hit(t, a, e)
+		if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} || line.GetPushedFt() != 0 {
+			t.Errorf("the Goblin stands at %v, line %v; want it not moved", got, line)
+		}
+	})
+	t.Run("no map", func(t *testing.T) {
+		t.Parallel()
+		a := sturdyFight(t, push)
+		p := sturdyPlan(a, 4)
+		p.theatre, p.at = true, nil
+		e := a.start(t, p)
+		if line := hit(t, a, e); !line.GetPushNoMap() || line.GetPushedFt() != 0 {
+			t.Errorf("line = %v, want the move left to the table", line)
+		}
+	})
+}
+
+// A wall stops the push: the cave's east wall is at column 23.
+func TestAFeaturesPushStopsBeforeAWall(t *testing.T) {
+	t.Parallel()
+	c := newCaveFrom(t, func(a *armed) {
+		race := riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
+		scores := &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}
+		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", race, 5, scores, []string{greataxe}, nil)
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, scores, nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores, []string{rapier}, nil)
+	})
+	e := c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.goblins.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Ragna": 18, "Pensantus": 10, "Brisa": 1},
+		reveal:   []string{"Goblin"},
+		at:       map[string][2]int32{"Ragna": {20, 6}, "Goblin": {21, 6}, "Pensantus": {5, 8}, "Brisa": {4, 7}},
+	})
+	c.hitFoe(t, e, "Goblin")
+	c.answerFeature(t, e, featurePush, nil)
+	if got, line := c.squareOfLabel(t, "Goblin"), c.lastRiderLine(t); got != [2]int32{22, 6} || line.GetPushedFt() != 5 || !line.GetPushStopped() {
+		t.Errorf("the Goblin stands at %v, line %v; want (22, 6), stopped at 5 ft", got, line)
+	}
+}
+
+// Each hit keeps its own offer; once a turn closes the others when one is applied; "Dispensar" moves nobody and
+// spends nothing.
+func TestAFeaturesFrequencyAndRefusal(t *testing.T) {
+	t.Parallel()
+	for _, freq := range []string{rules.ExtraDamageEachHit, rules.ExtraDamageOncePerTurn} {
+		t.Run(freq, func(t *testing.T) {
+			t.Parallel()
+			a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, freq))
+			e := a.start(t, sturdyPlan(a, 4))
+			a.hitFoe(t, e, "Goblin")
+			a.hitFoe(t, e, "Goblin")
+			offers := a.featureOffers(t, a.caio)
+			if len(offers) != 2 || offers[0].GetHitNumber() != 1 || offers[1].GetHitNumber() != 2 {
+				t.Fatalf("offers = %v, want two, numbered", offers)
+			}
+			if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featureDecline, nil); err != nil {
+				t.Fatalf("decline: %v", err)
+			}
+			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+				t.Errorf("after a refusal the Goblin stands at %v", got)
+			}
+			if got := a.featureOffers(t, a.caio); len(got) != 1 {
+				t.Fatalf("offers after a refusal = %v, want the other", got)
+			}
+			a.answerFeature(t, e, featurePush, nil)
+			if got := a.featureOffers(t, a.caio); len(got) != 0 {
+				t.Errorf("offers = %v, want none", got)
+			}
+		})
+	}
+	t.Run("an applied once a turn closes the other", func(t *testing.T) {
+		t.Parallel()
+		a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, rules.ExtraDamageOncePerTurn))
+		e := a.start(t, sturdyPlan(a, 4))
+		a.hitFoe(t, e, "Goblin")
+		a.hitFoe(t, e, "Goblin")
+		offers := a.featureOffers(t, a.caio)
+		if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featurePush, nil); err != nil {
+			t.Fatalf("UseHitRider() error = %v", err)
+		}
+		if got := a.featureOffers(t, a.caio); len(got) != 0 {
+			t.Errorf("offers = %v, want the other closed", got)
+		}
+		_, err := a.useFeature(t, a.caio, e, offers[1].GetId(), featurePush, nil)
+		wantRiderOver(t, "the closed offer", err)
+	})
+}
+
+// A bad distance is refused and moves nobody; another player, an offer that does not exist and a late answer get the
+// same refusal.
+func TestAFeatureAnswerThatIsRefused(t *testing.T) {
+	t.Parallel()
+	a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
+	e := a.start(t, sturdyPlan(a, 4))
+	a.hitFoe(t, e, "Goblin")
+	id := a.oneFeatureOffer(t, a.caio).GetId()
+	for _, ft := range []int32{0, 7, 20} {
+		_, err := a.useFeature(t, a.caio, e, id, featurePush, &ft)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("distance %d: error = %v, want invalid_argument", ft, err)
+		}
+	}
+	_, err := a.useFeature(t, a.ana, e, id, featurePush, nil)
+	wantRiderOver(t, "another player", err)
+	_, err = a.useFeature(t, a.caio, e, newKey(), featurePush, nil)
+	wantRiderOver(t, "an offer that does not exist", err)
+	a.mustEndTurn(t, a.caio, e)
+	_, err = a.useFeature(t, a.caio, e, id, featurePush, nil)
+	wantRiderOver(t, "a late answer", err)
+	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
+	}
+}
+
+// saveEffect is a push that asks a Strength save of the target.
+func saveEffect() *rulesv1.TableEffect {
+	e := moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)
+	e.SaveAbility, e.Ability = "str", "str"
+	return e
+}
+
+// The target saves or fails after the answer; no player reads its roll.
+func TestAFeaturesSave(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		d20    int
+		result playv1.HitRiderLogResult
+		col    int32
+	}{
+		"failed": {1, playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_FAILED, 6},
+		"passed": {20, playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_SAVED, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := sturdyFight(t, saveEffect())
+			e := a.start(t, sturdyPlan(a, 4))
+			a.hitFoe(t, e, "Goblin")
+			a.h.roller.queue(tc.d20)
+			a.answerFeature(t, e, featurePush, nil)
+			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{tc.col, 3} {
+				t.Errorf("the Goblin stands at %v, want column %d", got, tc.col)
+			}
+			if line := a.lastRiderLine(t); line.GetResult() != tc.result || !line.GetNumbers() || line.GetDc() != 14 {
+				t.Errorf("the master's line = %v, want %v against DC 14", line, tc.result)
+			}
+			if line := a.lastRiderLineOf(t, a.caio); line.GetNumbers() || line.GetD20() != 0 || line.GetSaveTotal() != 0 {
+				t.Errorf("the attacker's player reads the roll: %v", line)
+			}
+		})
+	}
+}
+
+// A creature with Legendary Resistance holds the answer for the master, who turns the failed save into a success.
+func TestAFeaturesSaveAgainstLegendaryResistance(t *testing.T) {
+	t.Parallel()
+	a := sturdyFight(t, saveEffect())
+	p := sturdyPlan(a, 8)
+	p.setup, p.at = true, nil
+	e := a.start(t, p)
+	a.h.roller.queue(1)
+	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Draco", new(false)
+	})
+	a.begin(t, a.get(t, a.master))
+	a.put(t, "Ragna", 3, 3)
+	a.put(t, "Draco", 4, 3)
+	a.put(t, "Goblin", 3, 8)
+	e = a.get(t, a.master)
+	pd := a.mustAttack(t, a.caio, e, "Ragna", greataxe, "Draco", d20(20)).GetPendingDamage()
+	a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(2))
+	a.h.roller.queue(1, 1, 1)
+	a.answerFeature(t, e, featurePush, nil)
+	w := a.windowOf(t, a.master, resistKind)
+	if w == nil {
+		t.Fatalf("the master's windows = %v, want the Legendary Resistance window", a.windows(t, a.master))
+	}
+	if _, err := a.resistUse(t, a.master, e, w, "Draco"); err != nil {
+		t.Fatalf("AnswerReaction() error = %v", err)
+	}
+	if line := a.lastRiderLine(t); line.GetResult() != playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_SAVED || !line.GetResisted() {
+		t.Errorf("the master's line = %v, want a save the trait made a success", line)
+	}
+	if got := a.squareOfLabel(t, "Draco"); got != [2]int32{4, 3} {
+		t.Errorf("Draco stands at %v, want (4, 3)", got)
 	}
 }
