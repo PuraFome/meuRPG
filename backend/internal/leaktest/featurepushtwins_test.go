@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"cmp"
+	"maps"
 	"regexp"
 	"strings"
 	"testing"
@@ -48,16 +49,13 @@ type pushTwin struct {
 	act     func(t *testing.T, rt *rollsTable, offer string)
 }
 
-// run plays the hit and reads the table after act, with the events the streams carried during act.
-func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
+// run plays the hit and reads the table after act. read is what each reader's calls answer, followed by the events the
+// streams carried during act; calls is the answers alone, for two tables whose writes, and so whose events, differ.
+func (tw pushTwin) run(t *testing.T) (read, calls map[string]string) {
 	t.Helper()
 	npc := new(string)
-	rt = newRollsTableWith(t, func(rt *rollsTable) { *npc = tw.build(rt) })
-	for _, c := range rt.encounterOf(rt.master).GetCombatants() {
-		if c.GetCharacterId() == *npc {
-			rt.ids[tw.pusherName()] = c.GetId()
-		}
-	}
+	rt := newRollsTableWith(t, func(rt *rollsTable) { *npc = tw.build(rt) })
+	rt.nameCombatant(*npc, tw.pusherName())
 	rt.move(t, tw.pusherName(), 4, 4)
 	if tw.arrange != nil {
 		tw.arrange(t, rt)
@@ -66,27 +64,51 @@ func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
 	if tw.atHit == nil {
 		tw.damageHit(t, rt, pending)
 	}
-	var offer string
-	events := rt.hiddenOnlyEvents(func() {
-		if tw.atHit != nil {
-			tw.atHit(t, rt, pending)
+	events := rt.hiddenOnlyEvents(func() { calls = tw.playAndRead(t, rt, pending) })
+	return normalizedPushReads(withEvents(calls, events)), normalizedPushReads(calls)
+}
+
+// nameCombatant keeps the combatant of the character under the label.
+func (rt *rollsTable) nameCombatant(characterID, label string) {
+	for _, c := range rt.encounterOf(rt.master).GetCombatants() {
+		if c.GetCharacterId() == characterID {
+			rt.ids[label] = c.GetId()
 		}
-		offer = tw.offerOf(t, rt)
-		if tw.act != nil {
-			tw.act(t, rt, offer)
-		}
-		read = rt.pushReads(t, offer, tw.readers(rt))
-	})
+	}
+}
+
+// playAndRead is the part whose events are read: the damage that atHit replaces, the offer, act and the reads.
+func (tw pushTwin) playAndRead(t *testing.T, rt *rollsTable, pending string) map[string]string {
+	t.Helper()
+	if tw.atHit != nil {
+		tw.atHit(t, rt, pending)
+	}
+	offer := tw.offerOf(t, rt)
+	if tw.act != nil {
+		tw.act(t, rt, offer)
+	}
+	return rt.pushReads(t, offer, tw.readers(rt))
+}
+
+// withEvents is each reader's calls followed by the events that reader heard.
+func withEvents(calls map[string]string, events map[string][]string) map[string]string {
+	out := maps.Clone(calls)
 	for name, lines := range events {
-		if _, asked := read[name]; asked {
-			read[name] += strings.Join(lines, "\n")
+		if _, asked := out[name]; asked {
+			out[name] += strings.Join(lines, "\n")
 		}
 	}
-	for name, s := range read {
+	return out
+}
+
+// normalizedPushReads takes the revision, the session's counters, the ids and the times out of the reads.
+func normalizedPushReads(reads map[string]string) map[string]string {
+	out := map[string]string{}
+	for name, s := range reads {
 		s = readRevision.ReplaceAllString(s, `"revision":0`)
-		read[name] = normalizeRead(readCounters.ReplaceAllString(s, `"$1":"0"`))
+		out[name] = normalizeRead(readCounters.ReplaceAllString(s, `"$1":"0"`))
 	}
-	return read, rt
+	return out
 }
 
 // build makes the second map, Toren's feature and the enemy, and returns the enemy's character.
@@ -299,27 +321,50 @@ func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 	samePushReads(t, creature, wall, "Caio", "Ana", "screen")
 }
 
-// A push by an unseen enemy reads the same whatever the enemy and its feature are called, and names neither.
-func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
-	unseen := func(pusher, feature string) pushTwin {
-		return pushTwin{
-			npc: true, npcHidden: true, pusher: pusher, feature: feature,
-			// EscondidoA leaves the square Toren is pushed to: one diagonal square, 10 ft in a straight line.
-			arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); rt.move(t, "EscondidoA", 20, 14) },
-			act: func(t *testing.T, rt *rollsTable, offer string) {
-				t.Helper()
-				rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
-				rt.requireAt(t, labelToren, 2, 6)
-				if !strings.Contains(rt.logOf(rt.master).String(), feature) {
-					t.Errorf("the master reads no %q: the positive control", feature)
-				}
-			},
-		}
+// unseenPush is the twin where a hidden enemy, so named and with a feature so named, pushes Toren by the master's answer.
+func unseenPush(pusher, feature string) pushTwin {
+	return pushTwin{
+		npc: true, npcHidden: true, pusher: pusher, feature: feature, arrange: leaveThePushedSquare,
+		act: func(t *testing.T, rt *rollsTable, offer string) {
+			t.Helper()
+			rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
+			rt.requireAt(t, labelToren, 2, 6)
+			if !strings.Contains(rt.logOf(rt.master).String(), feature) {
+				t.Errorf("the master reads no %q: the positive control", feature)
+			}
+		},
 	}
-	var one, other map[string]string
-	t.Run("one enemy", func(t *testing.T) { one, _ = unseen(npcPusherName, featurePushName).run(t) })
-	t.Run("another", func(t *testing.T) { other, _ = unseen(otherPusherName, otherFeatureName).run(t) })
+}
+
+// unseenHitMovedByHand is the table without the push: the hidden enemy has no feature, and the master moves Toren to the
+// same square by hand. A placement on another's turn is no line of the log.
+func unseenHitMovedByHand() pushTwin {
+	return pushTwin{
+		npcHidden: true, arrange: leaveThePushedSquare,
+		act: func(t *testing.T, rt *rollsTable, _ string) {
+			t.Helper()
+			rt.move(t, labelToren, 2, 6)
+			rt.requireAt(t, labelToren, 2, 6)
+		},
+	}.enemy()
+}
+
+// leaveThePushedSquare takes EscondidoA from the square Toren is pushed to: one diagonal square, 10 ft in a straight line.
+func leaveThePushedSquare(t *testing.T, rt *rollsTable) {
+	t.Helper()
+	rt.move(t, "EscondidoA", 20, 14)
+}
+
+// A push by an unseen enemy reads the same whatever the enemy and its feature are called, names neither, and reads as
+// the same move by the master's hand. The stream events are compared between the two pushes alone: a push and a placement
+// are different writes.
+func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
+	var one, oneCalls, other, handCalls map[string]string
+	t.Run("one enemy", func(t *testing.T) { one, oneCalls = unseenPush(npcPusherName, featurePushName).run(t) })
+	t.Run("another", func(t *testing.T) { other, _ = unseenPush(otherPusherName, otherFeatureName).run(t) })
+	t.Run("by the master's hand", func(t *testing.T) { _, handCalls = unseenHitMovedByHand().run(t) })
 	samePushReads(t, one, other, "Caio", "Ana", "screen")
+	samePushReads(t, oneCalls, handCalls, "Caio", "Ana", "screen")
 	for name, s := range one {
 		if strings.Contains(s, "Zorvak4321") {
 			t.Errorf("%s reads the unseen enemy or its feature:\n%s", name, s)
@@ -340,9 +385,26 @@ func TestAnEndedOfferReadsAsNoOffer(t *testing.T) {
 		})
 	}
 	t.Run("the turn of an enemy, whose target is a player's", func(t *testing.T) {
-		step := func(t *testing.T, rt *rollsTable, _ string) { t.Helper(); rt.endTurn(rt.master) }
-		sameAsNoOffer(t, pushTwin{npc: true, act: step}, pushTwin{act: step}.enemy())
+		sameAsNoOffer(t, pushTwin{npc: true, act: endTheEnemysOfferedTurn}, pushTwin{act: endTheMastersTurn}.enemy())
 	})
+}
+
+func endTheMastersTurn(t *testing.T, rt *rollsTable, _ string) {
+	t.Helper()
+	rt.endTurn(rt.master)
+}
+
+// endTheEnemysOfferedTurn ends the turn of the enemy whose offer the master reads open before it, and closed after it: no
+// player ever reads it, so their reads alone would not tell that it ended.
+func endTheEnemysOfferedTurn(t *testing.T, rt *rollsTable, offer string) {
+	t.Helper()
+	if got := rt.featureOffersOf(rt.master); len(got) != 1 || got[0].GetId() != offer {
+		t.Errorf("the master reads %v before the turn ends, want the offer: the positive control", got)
+	}
+	endTheMastersTurn(t, rt, offer)
+	if got := rt.featureOffersOf(rt.master); len(got) != 0 {
+		t.Errorf("the master reads %v after the turn ended, want none", got)
+	}
 }
 
 // sameAsNoOffer runs the twin with the offer and the one without it and compares every reader.
