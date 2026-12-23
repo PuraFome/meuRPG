@@ -538,6 +538,7 @@ var (
 	blockedTargetDefeated = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED
 	blockedNotActive      = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE
 	blockedDown           = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN
+	blockedCannotAct      = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_ACT
 )
 
 func TestMR014_TurnOptionsFollowTheEconomy(t *testing.T) {

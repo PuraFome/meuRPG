@@ -264,11 +264,25 @@ var leftByUnconsciousThatEndsABeastForm = slices.Concat(
 		Sálvia.wildShape.armorClass=13 | Sálvia.wildShape.beastKey=monster:wolf | Sálvia.wildShape.beastNamePt=Lobo
 		Sálvia.wildShape.hitPointsCurrent=6 | Sálvia.wildShape.hitPointsMax=11 | Sálvia.wildShape.secondsLeft=7200
 		Sálvia.wildShape.secondsTotal=7200 | Sálvia.wildShape.timeLeftPt=2 h restantes`),
+	// The form's clock went with the form.
+	deltaOf("-", "bia master", "combat.combatants[0].effects[0].", `
+		casterId=# | clockTextPt=2 h restantes | durationKind=EFFECT_DURATION_KIND_ROUNDS | encounterId=# | endsAt=set
+		groupId=# | id=# | originPt=De Sálvia | roundsLeft=1200 | sourceKey=effect:wild-shape
+		sourceKind=EFFECT_SOURCE_KIND_FEATURE | sourceNamePt=Forma Selvagem
+		tagsPt[0]=Volta à forma normal quando o tempo acaba, a menos que você gaste outro uso de Forma Selvagem
+		targetIds[0]=# | targetLabels[0]=Sálvia`),
+	deltaOf("-", "master", "combat.combatants[0].effects[0].", `
+		audience=EFFECT_AUDIENCE_OWNER | endTextPt=2 h restantes | playerVisible=true | playersSeePt=Forma Selvagem`),
+	deltaOf("-", "db", "combatant_states[#].", `
+		amount=0 | audience=owner | combatant_id=# | concentration=false | condition_keys=[] | duration_kind=rounds | encounter_id=#
+		end_save_ability=<nil> | ends_combatant_id=# | ends_phase=start_of_turn | ends_round=1201 | follows_key=<nil> | group_id=#
+		kind=effect | modifiers=[] | on_fail_effect=<nil> | player_label=<nil> | player_visible=true | save_dc=<nil> | source_id=#
+		source_key=effect:wild-shape | source_kind=feature | start_save_ability=<nil> | started_round=1 | trigger_damage_type=<nil>
+		trigger_dice=<nil> | trigger_max_triggers=<nil> | triggers_fired=0`),
 )
 
 // A druid in a beast form, with hurt beast hit points, is made unconscious by the master. The undo
-// gives back neither the form nor its hit points, and the form's clock runs again on a druid with no
-// form (an accepted limit).
+// gives back neither the form, nor its hit points, nor the form's clock.
 func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)
@@ -286,8 +300,8 @@ func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 			t.Fatalf("the form's clock runs to round %d after the form ended, want none", round)
 		}
 	})
-	if round, _ := s.formClocks(t); round == -1 {
-		t.Error("the form has no clock after the undo, want its row back")
+	if round, _ := s.formClocks(t); round != -1 {
+		t.Errorf("the form's clock runs to round %d after the undo, want no clock left", round)
 	}
 }
 

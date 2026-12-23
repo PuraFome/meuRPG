@@ -171,23 +171,40 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	return insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, ended)
 }
 
-// refuseIfDown refuses a Wild Shape for a druid at 0 hit points or with a condition that incapacitates: it cannot take an
-// action (SRD 5.1). The conditions are the combatant's, or, outside a combat, those of the character's effects.
-func (s *Service) refuseIfDown(ctx context.Context, c *combatTx, v *playv1.CharacterVitals, characterID string, who *playdb.Combatant) error {
-	var conditions []string
-	if who != nil {
-		conditions = who.Conditions
-	} else {
-		rows, err := c.q.ListCharacterEffects(ctx, []string{characterID})
-		if err != nil {
-			return fmt.Errorf("list the character's effects: %w", err)
-		}
-		conditions = outsideEffectsOf(rows, "", false).creature.Conditions
+// refuseIfDown refuses a Wild Shape for a druid at 0 hit points or Unconscious (COMBATANT_DOWN) and, for a new form, with any
+// other condition that incapacitates (CANNOT_ACT): taking a form is an action (SRD 5.1); staying in one is not.
+func (s *Service) refuseIfDown(ctx context.Context, c *combatTx, r *shapeRun) error {
+	conditions, err := shapeConditions(ctx, c, r)
+	if err != nil {
+		return err
 	}
-	if (v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0) || (combat.Creature{Conditions: conditions}).Incapacitated() {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN, "the character is down or incapacitated")
+	if (r.before.GetHitPointsMax() > 0 && r.before.GetHitPointsCurrent() == 0) || slices.Contains(conditions, unconscious) {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN, "the character is down or unconscious")
+	}
+	if !r.stay && (combat.Creature{Conditions: conditions}).Incapacitated() {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_ACT, "the combatant cannot act now")
 	}
 	return nil
+}
+
+// shapeConditions are the druid's conditions: the combatant's, or, outside a combat, those of the character's effects. There a
+// player's call counts only the effects the player reads, so a refusal never tells of one the master hides (RN-10).
+func shapeConditions(ctx context.Context, c *combatTx, r *shapeRun) ([]string, error) {
+	if r.who != nil {
+		return r.who.Conditions, nil
+	}
+	rows, err := c.q.ListCharacterEffects(ctx, []string{r.characterID})
+	if err != nil {
+		return nil, fmt.Errorf("list the character's effects: %w", err)
+	}
+	rows = slices.DeleteFunc(rows, func(e playdb.CharacterEffect) bool { return !r.v.readsOwnEffect(e) })
+	return outsideEffectsOf(rows, "", false).creature.Conditions, nil
+}
+
+// readsOwnEffect says the viewer reads an effect on a character they may act for: the master all of them, a player what
+// ListCharacterEffects gives them on their own.
+func (v combatViewer) readsOwnEffect(e playdb.CharacterEffect) bool {
+	return v.master || playerReadsCharacterEffect(e, true)
 }
 
 // errShape turns the characters module's refusals into the typed ones.
@@ -486,7 +503,7 @@ func (s *Service) shapeCheck(ctx context.Context, c *combatTx, r *shapeRun) erro
 			}
 			r.stay = true
 		}
-		return s.refuseIfDown(ctx, c, now, r.characterID, r.who)
+		return s.refuseIfDown(ctx, c, r)
 	}
 	if now.GetWildShape() == nil {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_IN_WILD_SHAPE, "the character is in its own shape")

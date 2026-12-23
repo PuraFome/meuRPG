@@ -485,6 +485,7 @@ internal/play/traps_activity.go noticeActivity flag 1
 internal/play/traps_activity.go searchActivity flag 1
 internal/play/traps_fire.go (*Service).caughtByHand mint 1
 internal/play/wildshape.go (*Service).shapeCost flag 1
+internal/play/wildshape.go (combatViewer).readsOwnEffect flag 1 # permanent: a combatViewer question
 internal/play/zones_move.go (*Service).moveZoneIn flag 1
 internal/play/zones_move.go (*Service).zoneToMove flag 1
 internal/play/zones_save.go (*windowView).zoneSavePrompt flag 2

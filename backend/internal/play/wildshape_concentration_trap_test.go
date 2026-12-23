@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
@@ -232,7 +233,11 @@ func TestAnIncapacitatedDruidTakesNoFormOutsideACombat(t *testing.T) {
 			s := newShapers(t)
 			s.rpcGive(t, condition, s.bri)
 			_, err := s.assume(t, s.bia, s.bri, wolfKey)
-			wantEncounterBlocked(t, err, blockedDown)
+			want := blockedCannotAct
+			if condition == unconsciousC {
+				want = blockedDown
+			}
+			wantEncounterBlocked(t, err, want)
 			if w := s.vitals(t, s.bri).GetWildShape(); w != nil {
 				t.Errorf("the refused druid is in the form %v, want her own shape", w)
 			}
@@ -261,7 +266,47 @@ func TestAStunnedDruidTakesNoFormInACombat(t *testing.T) {
 	r.fight(t)
 	r.setConditions(t, r.get(t, r.master), "Toren", "condition:stunned")
 	_, err := r.assume(t, r.caio, r.toren, wolfKey)
-	wantEncounterBlocked(t, err, blockedDown)
+	wantEncounterBlocked(t, err, blockedCannotAct)
+}
+
+// "Permanecer na forma" takes no action: only 0 hit points and Unconscious refuse it.
+func TestAStunnedDruidStaysInHerForm(t *testing.T) {
+	t.Parallel()
+	for _, condition := range []string{"condition:paralyzed", "condition:stunned"} {
+		t.Run(condition, func(t *testing.T) {
+			t.Parallel()
+			s := newShapers(t)
+			s.mustAssume(t, s.bia, s.bri, wolfKey)
+			s.rpcGive(t, condition, s.bri)
+			if _, err := s.bia.play.AssumeWildShape(t.Context(), connect.NewRequest(&playv1.AssumeWildShapeRequest{
+				CampaignId: s.campaignID, CharacterId: s.bri.GetId(), BeastKey: wolfKey, IdempotencyKey: newKey(), Stay: true,
+			})); err != nil {
+				t.Fatalf("AssumeWildShape(stay) error = %v", err)
+			}
+		})
+	}
+}
+
+// Outside a combat a player's refusal counts only the effects the player reads; the master's counts all.
+func TestAHiddenStunningEffectDoesNotRefuseThePlayersForm(t *testing.T) {
+	t.Parallel()
+	hidden := func(r *playv1.AddCharacterEffectRequest) { r.PlayerVisible = new(false) }
+	form := func(give bool) *playv1.CharacterVitals {
+		s := newShapers(t)
+		if give {
+			s.rpcGive(t, "condition:stunned", s.bri, hidden)
+		}
+		v := proto.Clone(s.mustAssume(t, s.bia, s.bri, wolfKey).GetVitals()).(*playv1.CharacterVitals)
+		v.CharacterId, v.PlayerUserId, v.UpdatedAt = "", "", nil // another campaign's
+		return v
+	}
+	if with, without := form(true), form(false); !proto.Equal(with, without) {
+		t.Errorf("the player's answer with a hidden effect = %v, without it %v", with, without)
+	}
+	s := newShapers(t)
+	s.rpcGive(t, "condition:stunned", s.bri, hidden)
+	_, err := s.assume(t, s.master, s.bri, wolfKey)
+	wantEncounterBlocked(t, err, blockedCannotAct)
 }
 
 // A trap's damage is applied after the session ended: it asks the save and ends the concentration as in one.
@@ -288,18 +333,18 @@ func TestCreaturesDismissedAtZeroOutsideACombatTellTheirOwner(t *testing.T) {
 	roads := map[string]func(t *testing.T, a *armed) func() error{
 		"a trap": func(t *testing.T, a *armed) func() error {
 			t.Helper()
-			id := waitingTrapDamage(t, a, a.bri, 1000)
+			id, key := waitingTrapDamage(t, a, a.bri, 1000), newKey()
 			return func() error {
-				_, err := a.master.play.ApplyTrapDamage(t.Context(), connect.NewRequest(&playv1.ApplyTrapDamageRequest{CampaignId: a.campaignID, TrapDamageId: id, IdempotencyKey: newKey()}))
+				_, err := a.master.play.ApplyTrapDamage(t.Context(), connect.NewRequest(&playv1.ApplyTrapDamageRequest{CampaignId: a.campaignID, TrapDamageId: id, IdempotencyKey: key}))
 				return err
 			}
 		},
 		"a correction": func(t *testing.T, a *armed) func() error {
 			t.Helper()
-			revision := a.master.revisionOf(t, a.campaignID, a.bri.GetId())
+			revision, key := a.master.revisionOf(t, a.campaignID, a.bri.GetId()), newKey()
 			return func() error {
 				_, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
-					CampaignId: a.campaignID, CharacterId: a.bri.GetId(), IdempotencyKey: newKey(), ExpectedRevision: revision, HitPointsCurrent: new(int32(0)),
+					CampaignId: a.campaignID, CharacterId: a.bri.GetId(), IdempotencyKey: key, ExpectedRevision: revision, HitPointsCurrent: new(int32(0)),
 				}))
 				return err
 			}
@@ -324,6 +369,19 @@ func TestCreaturesDismissedAtZeroOutsideACombatTellTheirOwner(t *testing.T) {
 					t.Errorf("%s heard %v: creatures_changed %v, want %v", who, heard[who], got, want)
 				}
 			}
+			wantRetryTellsCreatures(t, g, call)
 		})
+	}
+}
+
+// wantRetryTellsCreatures repeats the write: the first call may have died before it told anyone, so the retry tells the owner and
+// the master creatures_changed again.
+func wantRetryTellsCreatures(t *testing.T, g *hintRig, call func() error) {
+	t.Helper()
+	again := kindsOf(g.replayAll(call))
+	for _, who := range []string{"master", "Bia"} {
+		if !slices.Contains(again[who], kCreaturesChanged) {
+			t.Errorf("%s heard %v on the retry, want creatures_changed", who, again[who])
+		}
 	}
 }

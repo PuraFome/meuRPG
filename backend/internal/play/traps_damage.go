@@ -578,7 +578,7 @@ func (s *Service) tellSettled(h *hints, st *trapSettle) {
 }
 
 // tellSettledAgain fills h for a settling whose key was found stored, with what the first call would have told, worked out from the
-// stored damage: the character's vitals as they stand when the damage was applied, the trap card, and the combat in progress when
+// stored damage: the character's vitals as they stand when the damage was applied and creatures_changed, the trap card, and the combat in progress when
 // the character is a player's combatant in it. Whether the beast form ended is not kept, so the fog is not told again. Nothing was
 // written, so h only replays.
 func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession) error {
@@ -586,6 +586,7 @@ func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hi
 	h.replay()
 	if st.row.Status == "applied" {
 		s.tellVitalsAfter(h, campaignID, st.row.CharacterID)
+		s.tellCreaturesOfCharacterAfter(h, campaignID, st.row.CharacterID)
 	}
 	h.tell(campaignID, masterMapChanged(""))
 	enc, cs, found, err := openCombatants(ctx, q, session.ID)
@@ -596,6 +597,19 @@ func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hi
 		s.tellEncounterRowAfter(h, campaignID, enc)
 	}
 	return nil
+}
+
+// tellCreaturesOfCharacterAfter tells creatures_changed to the master and the character's player once the transaction
+// committed: the first settling may have sent creatures away with a concentration lost at 0 hit points.
+func (s *Service) tellCreaturesOfCharacterAfter(h *hints, campaignID, characterID string) {
+	h.after(func(ctx context.Context, say func(string, live.Event)) {
+		v, err := s.vitals.GetVitals(ctx, campaignID, characterID)
+		if err != nil {
+			s.logger.WarnContext(ctx, "play: cannot read the vitals to tell a repeated trap damage", "error", err)
+			return
+		}
+		say(campaignID, creaturesChangedEvent(v.GetPlayerUserId()))
+	})
 }
 
 // trapDamageNames reads the names a trap damage's answer shows.

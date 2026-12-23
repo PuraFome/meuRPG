@@ -259,7 +259,7 @@ func tellCheck(h *hints, campaignID string, check concentrationCheck, ended bool
 // tellAdjustedAgain fills h for a correction whose key was found stored, with what the first call would have told, worked out
 // from the stored event: the first call may have died between its commit and its sending. Nothing was written, so h only
 // replays. What the first call told is not kept, so this tells a superset to the audiences it reached at most: the character's
-// vitals as they stand (to the master and its player), the casts to the master only (a concentration that ended told the
+// vitals as they stand and creatures_changed (to the master and its player), the casts to the master only (a concentration that ended told the
 // players when its cast was public: that is not recovered), the combat that has the character as a player's combatant and the
 // fog of the map the correction touched.
 func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall) error {
@@ -271,6 +271,7 @@ func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, se
 		return err
 	}
 	h.tell(campaignID, vitalsHint(v))
+	h.tell(campaignID, creaturesChangedEvent(v.GetPlayerUserId())) // a concentration lost at 0 hit points sends creatures away
 	h.tell(campaignID, castsChangedEvent(true))
 	visionMap := conv.OrZero(session.CurrentMapID)
 	enc, cs, found, err := openCombatants(ctx, q, session.ID)
