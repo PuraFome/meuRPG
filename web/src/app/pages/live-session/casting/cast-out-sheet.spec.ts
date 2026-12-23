@@ -9,6 +9,7 @@ import {
   CastingEffectKind,
   CastingGrantSchema,
   CastingReachSchema,
+  CastingTargetSchema,
   GetCastOptionsResponseSchema,
   OutsideCastStatus,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
@@ -753,5 +754,62 @@ describe('CastOutSheet (MR-048)', () => {
     await click('.roll-picker, button', 'Conjurar e rolar no app');
     expect(cast.mock.lastCall?.[0].confirmedRules).toEqual([MasterRule.SPELL_RANGE]);
     expect(cast.mock.lastCall?.[0].targetIds).toEqual(['toren']);
+  });
+
+  // Mending on the caster's own creatures (#874): the server offers them as targets with `creatureId`.
+  describe('Mending on the creatures of the caster', () => {
+    const mending = castingSpell('spell:mending', 'Consertar', 0, {
+      maxTargets: 0,
+      castingMinutes: 1,
+      castingTimePt: '1 minuto',
+    });
+    const own = (creatureId: string, name: string, disabledReasonPt = '') =>
+      create(CastingTargetSchema, { creatureId, name, disabledReasonPt });
+    const full = 'Já está com todos os pontos de vida.';
+    const targets = [
+      ...people,
+      own('cr-a', 'Relógio'),
+      own('cr-b', 'Sino', full),
+      own('cr-c', 'Corda'),
+    ];
+    const offer = (spell: ReturnType<typeof castingSpell>) => (api: FakeCastingClient) => {
+      api.options_ = create(GetCastOptionsResponseSchema, { spells: [spell], targets });
+    };
+    const rowOf = (el: HTMLElement, name: string) =>
+      Array.from(el.querySelectorAll('label.row')).find((r) => r.textContent?.includes(name));
+    const castIt = (click: (s: string, t?: string) => Promise<void>) => click('button.cast');
+
+    it('shows each creature as a target card, the full one off with its reason', async () => {
+      const { el, click } = await setup(offer(mending));
+      await click('label.row', 'Consertar');
+      expect(rowOf(el, 'Relógio')?.querySelector('input')?.disabled).toBe(false);
+      expect(rowOf(el, 'Sino')?.querySelector('input')?.disabled).toBe(true);
+      expect(plain(rowOf(el, 'Sino')?.textContent)).toContain(full);
+    });
+
+    it('takes one creature and sends it as the creature target', async () => {
+      const { api, click } = await setup(offer(mending));
+      await click('label.row', 'Consertar');
+      await click('label.row', 'Relógio');
+      await click('label.row', 'Corda');
+      await castIt(click);
+      expect(api.casts[0].req).toMatchObject({ creatureIds: ['cr-c'], targetIds: [] });
+    });
+
+    // Passes today: a guard. No creature picked is Mending as it was.
+    it('casts with no creature picked', async () => {
+      const { api, click } = await setup(offer(mending));
+      await click('label.row', 'Consertar');
+      await castIt(click);
+      expect(api.casts).toHaveLength(1);
+      expect(api.casts[0].req.targetIds).toEqual([]);
+    });
+
+    it('offers no creature for another spell', async () => {
+      const { el, click } = await setup(offer(cure));
+      await click('label.row', 'Curar Ferimentos');
+      expect(rowOf(el, 'Toren')).toBeTruthy();
+      expect(rowOf(el, 'Relógio')).toBeUndefined();
+    });
   });
 });

@@ -437,6 +437,26 @@ describe('CreaturesPanel (E9-10, MR-037, RN-20)', () => {
     await settle();
     expect(document.activeElement?.textContent?.trim()).toBe('Criaturas');
   });
+
+  // How long a summoned creature stays (#874).
+  const icons = (card: Element | null) =>
+    Array.from(card?.querySelectorAll('mat-icon') ?? [], (i) => i.textContent?.trim());
+
+  it('says on the card until when the creature stays, with the clock', async () => {
+    const stays = creature('cr-A', 'Canhão', { staysPt: 'Fica por até 1 hora.' });
+    const { el, flat } = await setup({ creatures: [stays] });
+    const card = el.querySelector('app-creature-card');
+    expect(flat(card)).toContain('Fica por até 1 hora.');
+    expect(icons(card)).toContain('schedule');
+  });
+
+  // Passes today: a guard.
+  it('draws no line and no clock for a creature with no time', async () => {
+    const { el, flat } = await setup({ creatures: [creature('cr-A', 'Nanquim')] });
+    const card = el.querySelector('app-creature-card');
+    expect(flat(card)).not.toContain('Fica por até');
+    expect(icons(card)).not.toContain('schedule');
+  });
 });
 
 function deferred<T>() {

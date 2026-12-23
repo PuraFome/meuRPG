@@ -115,6 +115,17 @@ describe('CreaturePage', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it.each(['creature:canhao@mesa', 'monster:raven'])(
+      'says until when the creature stays, with the clock (%s)',
+      async (monsterKey) => {
+        const el = await open(monsterKey, 'Pensantus', { staysPt: 'Fica por até 1 hora.' });
+        expect(flat(el)).toContain('Fica por até 1 hora.');
+        expect(Array.from(el.querySelectorAll('mat-icon'), (i) => i.textContent?.trim())).toContain(
+          'schedule',
+        );
+      },
+    );
+
     it.each([
       [false, 'um ataque seu'],
       [true, 'um ataque de Mirela'],
