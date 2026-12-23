@@ -8,8 +8,19 @@ ALTER TABLE pending_damages
 ALTER TABLE roll_mode_requests
     DROP CONSTRAINT IF EXISTS roll_mode_requests_key_length,
     ADD CONSTRAINT roll_mode_requests_key_length CHECK (char_length(attack_key) BETWEEN 1 AND 200);
+-- The offers a table feature's push or pull opens on a hit (#869): kind 'feature', and turn_key, the turn it was
+-- opened in (the offer ends with it).
+ALTER TABLE hit_riders ADD COLUMN IF NOT EXISTS turn_key TEXT NULL;
+ALTER TABLE hit_riders
+    DROP CONSTRAINT IF EXISTS hit_riders_kind_valid,
+    ADD CONSTRAINT hit_riders_kind_valid CHECK (kind IN ('open_hand', 'stunning_strike', 'creature', 'feature'));
 
 -- +goose Down
+DELETE FROM hit_riders WHERE kind = 'feature';
+ALTER TABLE hit_riders
+    DROP CONSTRAINT IF EXISTS hit_riders_kind_valid,
+    ADD CONSTRAINT hit_riders_kind_valid CHECK (kind IN ('open_hand', 'stunning_strike', 'creature'));
+ALTER TABLE hit_riders DROP COLUMN IF EXISTS turn_key;
 -- A row with a longer key would stop the narrower check: those rows go first. A reaction window of such a damage goes with
 -- it (ON DELETE CASCADE) and an opportunity offer lets go of it (ON DELETE SET NULL).
 DELETE FROM pending_damages WHERE char_length(attack_key) > 100;

@@ -2367,6 +2367,11 @@ enum EncounterBlockedReason {
   // MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
   // stands up first. Nothing is spent. The master is never refused.
   ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
+
+  // UseHitRider on a FEATURE offer: the offer no longer counts, or it is not one the caller has (the same refusal for
+  // both, so it tells nothing). The offer goes with the end of its turn, with the undo of its hit, or when another of a
+  // once-a-turn rider is applied. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER = 157;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -2693,6 +2698,9 @@ enum HitRiderKind {
   // A rider of a creature's attack: its save with a condition or extra damage, or the condition
   // of a grapple (the attack's plan in the stat block). Offered to the master alone.
   HIT_RIDER_KIND_CREATURE = 3;
+  // A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit. It opens when the
+  // hit's damage lands. The attacker's player and the master read and answer it.
+  HIT_RIDER_KIND_FEATURE = 4;
 }
 
 // HitRiderChoice is what the monk picks.
@@ -2711,6 +2719,8 @@ enum HitRiderChoice {
   // A creature's rider: apply it (the target's save, then the condition or the extra damage; or the
   // grapple's condition). DECLINE skips it.
   HIT_RIDER_CHOICE_APPLY = 6;
+  // A feature's offer that pulls the target toward the attacker (PUSH pushes it away).
+  HIT_RIDER_CHOICE_PULL = 7;
 }
 
 // HitRiderOffer is one open offer (Encounter.hit_riders).
@@ -2731,6 +2741,15 @@ message HitRiderOffer {
   string condition_key = 9;
   string condition_name_pt = 10;
   int32 escape_dc = 11;
+  // A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
+  // the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
+  // 2...), what it does (PUSH or PULL), the longest distance in feet (the answer picks 5 to this, in steps of 5) and
+  // the ability key of the target's saving throw, "" for none (`save_dc` is then its DC).
+  string hit_id = 12;
+  int32 hit_number = 13;
+  HitRiderChoice choice = 14;
+  int32 max_ft = 15;
+  string save_ability = 16;
 }
 
 // UseHitRiderRequest answers an offer.
@@ -2740,6 +2759,9 @@ message UseHitRiderRequest {
   string rider_id = 3;
   HitRiderChoice choice = 4;
   string idempotency_key = 5;
+  // PUSH or PULL of a feature's offer: how far, in feet, in steps of 5 up to the offer's `max_ft`; unset is the whole
+  // length. 0 is not a push.
+  optional int32 distance_ft = 6;
 }
 
 // UseHitRiderResponse returns the combat.
@@ -2921,6 +2943,11 @@ message CombatLogHitRider {
   // else, the attacker's player included, who reads the line of an effect that is not theirs to read (RN-10).
   string save_ability = 24;
   string save_ability_name_pt = 25;
+  // A feature's offer that pulled the target toward the attacker: `pushed_ft`, `push_no_map` and `push_stopped` then
+  // say the pull.
+  bool pulled = 26;
+  // The name of the feature of a feature's offer.
+  string source_name_pt = 27;
 }
 
 // HiddenRevealQuestion is one question the master has to answer: the area spell

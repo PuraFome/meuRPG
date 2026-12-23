@@ -394,6 +394,7 @@ type HitRider struct {
 	CreatedAt   time.Time
 	ActionKey   *string
 	PendingID   *string
+	TurnKey     *string
 }
 
 type InspirationHold struct {
