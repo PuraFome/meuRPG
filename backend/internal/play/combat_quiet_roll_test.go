@@ -147,6 +147,32 @@ func TestQuietSave_ARollTakenBackIsNotTaken(t *testing.T) {
 	}
 }
 
+// The roll stays when the creature it was made for leaves the combat: the answer takes it, and nobody rolls.
+func TestQuietSave_TheRollStaysWhenItsTargetLeaves(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		roll  func(*playv1.RollDamageRequest)
+		total int
+	}{
+		{"rolled by the app", inAppDamage, 24},
+		{"typed dice", typedDamage(31), 31},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
+			w := areaAt(t, a, fireball, 3)
+			a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+			a.rollGoblins(t, fire, tc.roll)
+			a.removeReactionCombatant(t, e, "Goblin")
+			a.mustResist(t, w)
+			if n := a.landed(t, "Draco", fire, tc.total, tc.total, false); n != 1 || a.waiting(t, "Draco") != 0 {
+				t.Errorf("landed = %d, waiting = %d; want 1 and 0", n, a.waiting(t, "Draco"))
+			}
+		})
+	}
+}
+
 func lineTargetOf(targets []*playv1.CombatLogSpellTarget, id string) int {
 	return slices.IndexFunc(targets, func(t *playv1.CombatLogSpellTarget) bool { return t.GetTargetId() == id })
 }

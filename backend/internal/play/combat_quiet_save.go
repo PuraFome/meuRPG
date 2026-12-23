@@ -339,20 +339,22 @@ func (s *Service) rollQuiet(ctx context.Context, c *combatTx, m authz.Membership
 		return nil, nil, err
 	}
 	sortByCombatOrder(cs, all)
+	made, err := castRolls(ctx, c, castID)
+	if err != nil {
+		return nil, nil, err
+	}
 	var rolls []actionEvent
 	var vitals []*playv1.CharacterVitals
 	for _, p := range all {
 		if p.Status != pendingAwaitingRoll || !slices.ContainsFunc(targets, func(t playdb.Combatant) bool { return t.ID == p.TargetID }) {
 			continue
 		}
-		made := slices.IndexFunc(all, func(o playdb.PendingDamage) bool {
-			return o.RollTotal != nil && o.DamageType == p.DamageType && o.Healing == p.Healing
-		})
-		if made < 0 {
+		i := slices.IndexFunc(made, func(r actionEvent) bool { return r.DamageType == p.DamageType && r.Heal == p.Healing })
+		if i < 0 {
 			continue
 		}
 		f := &damageFlow{s: s, c: c, m: m, out: &damageOut{}, p: p}
-		if err := f.landRoll(ctx, casterID, all[made]); err != nil {
+		if err := f.landRoll(ctx, casterID, made[i]); err != nil {
 			return nil, nil, err
 		}
 		rolls, vitals = append(rolls, f.out.made), append(vitals, f.out.vitals...)
@@ -360,9 +362,61 @@ func (s *Service) rollQuiet(ctx context.Context, c *combatTx, m authz.Membership
 	return rolls, vitals, nil
 }
 
+// castRolls are the damage rolls made for the pending damages of the cast that no undo took back, newest first. They are read
+// from the events, which stay when a creature leaves the combat and its pending damages go with it.
+func castRolls(ctx context.Context, c *combatTx, castID string) ([]actionEvent, error) {
+	events, err := liveEvents(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	var rolls []actionEvent
+	opened := map[string]bool{}
+	for _, e := range events {
+		if e.kind == eventDamageRolled && (e.ev.Reaction == nil || !e.ev.Reaction.Hold) {
+			rolls = append(rolls, e.ev)
+		}
+		if e.ev.CastID != castID {
+			continue
+		}
+		for _, h := range e.ev.Hits {
+			opened[h.Pending] = true
+			for _, id := range h.More {
+				opened[id] = true
+			}
+		}
+	}
+	return slices.DeleteFunc(rolls, func(r actionEvent) bool { return !opened[r.Pending] }), nil
+}
+
+// liveEvent is an event of the combat that no undo took back.
+type liveEvent struct {
+	kind string
+	ev   actionEvent
+}
+
+// liveEvents are the combat's events that no undo took back, newest first.
+func liveEvents(ctx context.Context, c *combatTx) ([]liveEvent, error) {
+	events, err := c.q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &c.enc.ID, Limit: logEventLimit})
+	if err != nil {
+		return nil, fmt.Errorf("list the combat's events: %w", err)
+	}
+	var out []liveEvent
+	undone := map[string]bool{}
+	for _, e := range events { // newest first
+		if e.Kind == eventActionUndone {
+			markUndone(undone, e.Payload)
+			continue
+		}
+		if ev, err := readEvent(e.Payload); err == nil && !undone[e.ID] {
+			out = append(out, liveEvent{kind: e.Kind, ev: ev})
+		}
+	}
+	return out, nil
+}
+
 // landRoll lands on the flow's pending damage the roll another damage of its cast was settled with: the dice and the total as
 // rolled, before the save's half and the target's resistances, which are its own.
-func (f *damageFlow) landRoll(ctx context.Context, casterID string, made playdb.PendingDamage) error {
+func (f *damageFlow) landRoll(ctx context.Context, casterID string, made actionEvent) error {
 	var err error
 	if f.cs, err = listCombatants(ctx, f.c); err != nil { // the damage before this one may have changed them
 		return err
@@ -372,8 +426,8 @@ func (f *damageFlow) landRoll(ctx context.Context, casterID string, made playdb.
 	if f.states, err = f.s.readStatesAt(ctx, f.c.tx, f.c.enc.ID, nil); err != nil {
 		return err
 	}
-	f.total, f.faces, f.rolledTotal = int(*made.RollTotal), made.Faces, *made.RollTotal
-	f.roll, f.counted = dice.Result{Physical: made.Physical}, readCountedDice(made.CountedDice)
+	f.total, f.faces, f.rolledTotal = int(made.Total), append([]int32{}, made.Faces...), made.Total // a typed sum has no faces, never NULL
+	f.roll, f.counted = dice.Result{Physical: made.Physical}, made.CountedDice
 	f.startEvent()
 	return f.land(ctx, f.p)
 }
@@ -392,21 +446,12 @@ func concentratesOn(ctx context.Context, c *combatTx, caster playdb.Combatant, k
 	}) {
 		return false, nil
 	}
-	events, err := c.q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &c.enc.ID, Limit: logEventLimit})
+	events, err := liveEvents(ctx, c)
 	if err != nil {
-		return false, fmt.Errorf("list the combat's events: %w", err)
+		return false, err
 	}
-	undone := map[string]bool{}
-	for _, e := range events { // newest first
-		if e.Kind == eventActionUndone {
-			markUndone(undone, e.Payload)
-			continue
-		}
-		if ev, err := readEvent(e.Payload); err == nil && !undone[e.ID] && ev.Concentrate && ev.Actor == caster.ID {
-			return ev.CastID == castID, nil
-		}
-	}
-	return false, nil
+	i := slices.IndexFunc(events, func(e liveEvent) bool { return e.ev.Concentrate && e.ev.Actor == caster.ID })
+	return i >= 0 && events[i].ev.CastID == castID, nil
 }
 
 // landClock is the combat's clock as it stood at a cast that lands later.
