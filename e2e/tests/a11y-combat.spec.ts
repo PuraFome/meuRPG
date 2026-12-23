@@ -2577,15 +2577,18 @@ async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', wi
     await expectScreenPasses(m, `Cartão do NPC, as duas abas, em "Ataques e ações" ${where}`);
 
     await spells.click();
-    const second = card.getByRole('button', { name: '2º nível, 3 livres de 3, 2 magias', exact: true });
+    // The level's name changes as it opens (folded, it lists the spells), so it is found by its group.
+    const second = card.locator('[data-group="l2"]');
     const hold = card.getByRole('button', { name: 'Conjurar Imobilizar Pessoa, 2º nível, 1 ação, concentração', exact: true });
     await expect(second).toHaveAttribute('aria-expanded', 'false');
-    await expect(card.getByRole('button', { name: 'Truques, 3 magias', exact: true })).toHaveAttribute('aria-expanded', 'false');
+    await expect(second).toHaveAccessibleName(/^2º nível, 3 livres de 3, 2 magias: /);
+    await expect(card.getByRole('button', { name: /^Truques, 3 magias: / })).toHaveAttribute('aria-expanded', 'false');
     await expect(hold).toBeHidden();
     await expectScreenPasses(m, `Magias do NPC, a lista fechada ${where}`);
 
     await second.click();
     await expect(second).toHaveAttribute('aria-expanded', 'true');
+    await expect(second).toHaveAccessibleName('2º nível, 3 livres de 3, 2 magias');
     await expect(hold).toBeVisible();
     await expectScreenPasses(m, `Magias do NPC, um nível aberto ${where}`);
 
@@ -2655,7 +2658,7 @@ async function scanNpcSpellsTheatre(browser: Browser, colorScheme: 'light' | 'da
   try {
     const card = await openNpcCard(m, campaignId, 'Fanático');
     await card.getByRole('tab', { name: /^Magias/ }).click();
-    await card.getByRole('button', { name: '2º nível, 3 livres de 3, 2 magias', exact: true }).click();
+    await card.getByRole('button', { name: /^2º nível, 3 livres de 3, 2 magias: / }).click();
     const hold = card.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ });
     await hold.click();
     const sheet = m.getByRole('dialog', { name: 'Conjurar Imobilizar Pessoa' });

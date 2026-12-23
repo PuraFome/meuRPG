@@ -12,23 +12,29 @@
             [attr.data-group]="g.id"
             [attr.aria-expanded]="shown"
             [attr.aria-controls]="uid + '-' + g.id"
-            [attr.aria-label]="g.label"
             (click)="toggle(g)"
           >
             <span class="lv__gutter">
-              <b class="lv__name">{{ g.title }}</b>
+              <b class="lv__name">{{ g.title }}<span class="punct">{{ g.titleComma }}</span></b>
+              <span class="mr-visually-hidden">{{ g.unit }}</span>
               @if (g.dots; as d) {
                 <app-slot-dots size="small" [total]="d.total" [used]="d.used" />
               }
             </span>
             <span class="lv__text">
               @if (shown) {
-                <span class="lv__count">{{ g.openText }}</span>
+                <span class="lv__count" [attr.aria-hidden]="g.openHidden"
+                  >{{ g.openText }}<span class="punct">{{ g.openComma }}</span></span
+                >
+                <span class="mr-visually-hidden">{{ g.openCount }}</span>
               } @else {
+                <span class="mr-visually-hidden">{{ g.foldedLead }}:</span>
                 <span class="lv__names">
                   @for (r of g.rows; track r.ref) {
                     <span class="nb">
                       @if (r.bonus) {<span class="tri" aria-hidden="true"></span>}{{ r.name }}@if (r.concentration) {<mat-icon class="hourglass" aria-hidden="true">hourglass_empty</mat-icon>}
+                      <span class="punct">{{ r.folded.comma }}</span>
+                      <span class="mr-visually-hidden">{{ r.folded.marks }}</span>
                     </span>
                     @if (!$last) {<i aria-hidden="true">·</i>}
                   }
@@ -51,15 +57,16 @@
                 class="sp"
                 [class.sp--off]="r.off"
                 [attr.data-ref]="r.ref"
-                [attr.aria-label]="r.label"
                 [attr.aria-disabled]="r.off ? 'true' : null"
                 [attr.aria-describedby]="describedBy(g, r)"
                 (click)="tap(g, r)"
               >
                 <span class="sp__text">
-                  <b class="sp__name">{{ r.name }}</b>
+                  <span class="mr-visually-hidden">Conjurar</span>
+                  <b class="sp__name">{{ r.name }}<span class="punct">,</span></b>
+                  <span class="mr-visually-hidden">{{ r.said }}</span>
                   @if (r.note) {
-                    <span class="sub" [class.sub--quiet]="!r.off" [id]="uid + '-' + r.ref + '-note'">
+                    <span class="sub" [class.sub--quiet]="!r.off">
                       @if (r.off) {<mat-icon aria-hidden="true">block</mat-icon>}{{ r.note }}
                     </span>
                   }

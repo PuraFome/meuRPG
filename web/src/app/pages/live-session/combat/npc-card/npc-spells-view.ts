@@ -33,18 +33,39 @@ export interface NpcSpellRow {
   readonly noSlot: boolean;
   /** The second line: the uses of a granted spell, or why it is off. */
   readonly note: string;
-  readonly label: string;
+  /** What the row's name says after the spell's: the level, the cost, the concentration. */
+  readonly words: string;
+  /** The marks in words, beside the name on a folded level; `''` without one. */
+  readonly marks: string;
+}
+
+/** A row with what closes each of its texts in a name: the commas between what is said. */
+export interface NamedSpellRow extends NpcSpellRow {
+  /** `words`, with a comma when the note follows. */
+  readonly said: string;
+  /** On the folded level: the comma after an unmarked name, or the marks with theirs. */
+  readonly folded: { readonly comma: string; readonly marks: string };
 }
 
 export interface NpcSpellGroup {
   readonly id: string;
   readonly title: string;
-  /** The level's line in words, for a screen reader. */
-  readonly label: string;
+  /** What the name says after the title; `''` for a group that is not a level. */
+  readonly unit: string;
+  /** The comma after a title that no `unit` follows. */
+  readonly titleComma: string;
+  /** What the name says before the spells of a folded level: the free slots and the count. */
+  readonly foldedLead: string;
+  readonly count: string;
   readonly dots: { readonly total: number; readonly used: number } | null;
   /** What the open line says instead of the names. */
   readonly openText: string;
-  readonly rows: readonly NpcSpellRow[];
+  /** `'true'` when the open line only says the title again, and so is left out of the name. */
+  readonly openHidden: 'true' | null;
+  readonly openComma: string;
+  /** What the name says after the open line. */
+  readonly openCount: string;
+  readonly rows: readonly NamedSpellRow[];
   readonly off: boolean;
   /** "Sem espaço", or where the slot comes from; `''` otherwise. */
   readonly sub: string;
@@ -92,14 +113,14 @@ interface Placed {
 
 const nameOf = (s: SpellOption): string => s.spell?.namePt || s.spell?.name || '';
 
-function labelOf(name: string, level: number, bonus: boolean, concentration: boolean): string {
+function wordsOf(level: number, bonus: boolean, concentration: boolean) {
   const words = [
-    `Conjurar ${name}`,
     level === 0 ? 'truque' : `${level}º nível`,
     bonus ? 'ação bônus' : '1 ação',
     ...(concentration ? ['concentração'] : []),
   ];
-  return words.join(', ');
+  const marks = [bonus ? 'ação bônus' : '', concentration ? 'concentração' : ''];
+  return { words: words.join(', '), marks: marks.filter(Boolean).join(', ') };
 }
 
 const SPENT: readonly DisabledReasonCode[] = [
@@ -164,7 +185,7 @@ function placedSpell(s: SpellOption): Placed {
       concentration,
       spent: !!s.reason && SPENT.includes(s.reason.code),
       ...stateOf(s),
-      label: labelOf(nameOf(s), level, bonus, concentration),
+      ...wordsOf(level, bonus, concentration),
     },
   };
 }
@@ -188,7 +209,7 @@ function placedCantrip(a: AttackOption): Placed {
       off,
       noSlot: false,
       note: off ? reasonText(a.reason, true) : '',
-      label: labelOf(name, 0, false, false),
+      ...wordsOf(0, false, false),
     },
   };
 }
@@ -240,15 +261,36 @@ const INNATE_GROUPS: Record<string, { title: string; openText: string }> = {
   daily: { title: 'Por dia', openText: 'usos de cada magia' },
 };
 
+/** The commas of the names: between the spells of a folded level, and before what follows them. */
+function named(rows: readonly NpcSpellRow[], sub: string): NamedSpellRow[] {
+  return rows.map((row, i) => {
+    const comma = i < rows.length - 1 || sub ? ',' : '';
+    const folded = row.marks
+      ? { comma: '', marks: `(${row.marks})${comma}` }
+      : { comma, marks: '' };
+    return { ...row, said: row.note ? `${row.words},` : row.words, folded };
+  });
+}
+
 function innateGroup(id: string, placed: readonly Placed[]): NpcSpellGroup {
   const { title, openText } = INNATE_GROUPS[id];
-  const rows = placed.map((p) => p.row);
+  const rows = named(
+    placed.map((p) => p.row),
+    '',
+  );
+  const repeats = openText === title.toLowerCase();
   return {
     id,
     title,
-    label: `${title}, ${countText(rows.length)}`,
+    unit: '',
+    titleComma: ',',
+    foldedLead: countText(rows.length),
+    count: countText(rows.length),
     dots: null,
     openText,
+    openHidden: repeats ? 'true' : null,
+    openComma: repeats ? '' : ',',
+    openCount: countText(rows.length),
     rows,
     off: rows.every((r) => r.off),
     sub: '',
@@ -271,14 +313,21 @@ function levelGroup(
   const sub = off ? 'Sem espaço' : above;
   const free = slots ? freeText(slots.free, slots.total) : pact;
   const title = level === 0 ? 'Truques' : `${level}º`;
-  const name = level === 0 ? title : `${title} nível`;
+  const openText = level === 0 ? 'à vontade' : free;
+  const count = countText(rows.length);
   return {
     id: `l${level}`,
     title,
-    label: [name, free, countText(rows.length), sub].filter(Boolean).join(', '),
+    unit: level === 0 ? '' : 'nível,',
+    titleComma: level === 0 ? ',' : '',
+    foldedLead: [free, count].filter(Boolean).join(', '),
+    count,
     dots: slots ? { total: slots.total, used: slots.total - slots.free } : null,
-    openText: level === 0 ? 'à vontade' : free,
-    rows,
+    openText,
+    openHidden: null,
+    openComma: openText ? ',' : '',
+    openCount: sub ? `${count},` : count,
+    rows: named(rows, sub),
     off,
     sub,
   };

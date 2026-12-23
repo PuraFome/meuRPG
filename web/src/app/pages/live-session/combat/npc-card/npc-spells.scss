@@ -42,6 +42,8 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+  // Holds the visually hidden words of the name.
+  position: relative;
 
   @media (min-width: 768px) {
     min-height: 44px;
@@ -82,6 +84,11 @@
 
 .nb {
   white-space: nowrap;
+}
+
+// A comma of the button's name that is not drawn, kept inline so it stays against the word before it.
+.punct {
+  font-size: 0;
 }
 
 .lv--off .lv__names,

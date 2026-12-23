@@ -19,7 +19,7 @@ test(
       await openSessionPage(p, campaignId);
       const card = await openNpcCard(m, campaignId, 'Fanático');
       await card.getByRole('tab', { name: /^Magias/ }).click();
-      await card.getByRole('button', { name: '2º nível, 3 livres de 3, 2 magias', exact: true }).click();
+      await card.getByRole('button', { name: /^2º nível, 3 livres de 3, 2 magias: / }).click();
       await card.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ }).click();
       const cast = m.getByRole('dialog');
       await pickChoice(cast, 'Pensantus');

@@ -45,13 +45,34 @@ const tab = (f: ComponentFixture<NpcCard>, name: string) =>
   [...el(f).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
     text(b).includes(name),
   )!;
+/**
+ * The name a browser computes from a button's content: what is `aria-hidden` is left out, and a space goes around each box
+ * that is not inline (a flex item, a visually hidden span), as Chrome and Playwright do.
+ */
+function nameOf(node: Node): string {
+  const walk = (n: Node): string => {
+    if (!(n instanceof Element)) {
+      return n.nodeType === Node.TEXT_NODE ? (n.textContent ?? '') : '';
+    }
+    if (n.getAttribute('aria-hidden') === 'true') {
+      return '';
+    }
+    const inner = [...n.childNodes].map(walk).join('');
+    const boxed =
+      n.classList.contains('mr-visually-hidden') ||
+      getComputedStyle(n.parentElement!).display.includes('flex') ||
+      !['', 'inline'].includes(getComputedStyle(n).display);
+    return boxed ? ` ${inner} ` : inner;
+  };
+  return [...node.childNodes].map(walk).join('').replace(/\s+/g, ' ').trim();
+}
 const level = (f: ComponentFixture<NpcCard>, label: string) =>
   [...el(f).querySelectorAll<HTMLButtonElement>('app-npc-spells button[aria-expanded]')].find((b) =>
-    b.getAttribute('aria-label')?.startsWith(label),
+    nameOf(b).startsWith(label),
   )!;
 const row = (f: ComponentFixture<NpcCard>, name: string) =>
   [...el(f).querySelectorAll<HTMLButtonElement>('app-npc-spells .sp')].find((b) =>
-    b.getAttribute('aria-label')?.startsWith(`Conjurar ${name}`),
+    nameOf(b).startsWith(`Conjurar ${name}`),
   )!;
 const click = (f: ComponentFixture<NpcCard>, b: HTMLElement) => {
   b.click();
@@ -146,9 +167,8 @@ describe('NpcCard: a row of a spell', () => {
     expect(sent).toEqual([]);
     expect(b.getAttribute('aria-disabled')).toBe('true');
     expect(b.disabled).toBe(false);
-    expect(
-      el(f).querySelector(`[id="${b.getAttribute('aria-describedby')}"]`)?.textContent,
-    ).toContain('Surpresa');
+    expect(nameOf(b)).toBe('Conjurar Luz, truque, 1 ação, Surpresa');
+    expect(b.getAttribute('aria-describedby')).toBeNull();
   });
 
   it('gives the focus back to the row, else its level, else the "Magias" tab', () => {
@@ -233,7 +253,7 @@ describe('NpcCard: what the spell list shows', () => {
         [{ ...slot(3, 1, 2), pact: true }],
       ),
     );
-    expect(level(f, '3º nível').getAttribute('aria-label')).toBe('3º nível, 1 livre de 2, 1 magia');
+    expect(nameOf(level(f, '3º nível'))).toBe('3º nível, 1 livre de 2, 1 magia');
     expect(level(f, '3º nível').querySelector('app-slot-dots')).not.toBeNull();
   });
 
@@ -270,5 +290,73 @@ describe('NpcCard: what the spell list shows', () => {
     expect(other.children).toHaveLength(0);
     expect(getComputedStyle(other).display).toBe('none');
     el(f).remove();
+  });
+});
+
+describe('NpcCard: the names of the levels and rows of a spell', () => {
+  const innate = (usesLeft: number) => ({
+    slots: [],
+    grant: {
+      sourceKey: 'creature:drow#innate-spellcasting',
+      sourceNamePt: 'Conjuração inata',
+      atWill: usesLeft === 0,
+      usesLeft,
+      usesCost: 1,
+      alsoWithSlot: false,
+    },
+  });
+  const buttons = (f: ComponentFixture<NpcCard>) =>
+    el(f).querySelectorAll<HTMLButtonElement>('app-npc-spells button[aria-expanded], .sp');
+
+  it('come from the content, with the level first and then the spells shown, marks in words', () => {
+    const f = render(cast());
+    expect([...buttons(f)].filter((b) => b.hasAttribute('aria-label'))).toEqual([]);
+    expect(nameOf(level(f, 'Truques'))).toBe('Truques, 1 magia: Luz');
+    expect(nameOf(level(f, '2º nível'))).toBe(
+      '2º nível, 3 livres de 3, 2 magias: Arma Espiritual (ação bônus), Imobilizar Pessoa (concentração)',
+    );
+    click(f, level(f, '2º nível'));
+    click(f, level(f, 'Truques'));
+    expect(nameOf(level(f, '2º nível'))).toBe('2º nível, 3 livres de 3, 2 magias');
+    expect(nameOf(level(f, 'Truques'))).toBe('Truques, à vontade, 1 magia');
+    expect(nameOf(row(f, 'Imobilizar Pessoa'))).toBe(
+      'Conjurar Imobilizar Pessoa, 2º nível, 1 ação, concentração',
+    );
+  });
+
+  it('end with the line of the slots when the level has one', () => {
+    const f = render(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, {
+            slots: [{ level: 2, pact: false, free: 3, total: 3 }],
+          }),
+          spell('spell:light', 'Luz', 0),
+        ],
+        [],
+        [slot(1, 0, 4), slot(2, 3, 3)],
+      ),
+    );
+    const sub = 'Sem espaço de 1º: gasta um de 2º.';
+    expect(nameOf(level(f, '1º nível'))).toBe(`1º nível, 0 livres de 4, 1 magia: Comando, ${sub}`);
+    click(f, level(f, '1º nível'));
+    expect(nameOf(level(f, '1º nível'))).toBe(`1º nível, 0 livres de 4, 1 magia, ${sub}`);
+  });
+
+  it('say "à vontade" once, and have the uses in the row and not in its description', () => {
+    const f = render(
+      turnOptions([
+        spell('spell:dancing-lights', 'Globos de Luz', 0, innate(0)),
+        spell('spell:darkness', 'Escuridão', 2, innate(1)),
+      ]),
+    );
+    expect(nameOf(level(f, 'À vontade'))).toBe('À vontade, 1 magia: Globos de Luz');
+    click(f, level(f, 'À vontade'));
+    click(f, level(f, 'Por dia'));
+    expect(nameOf(level(f, 'À vontade'))).toBe('À vontade, 1 magia');
+    expect(nameOf(level(f, 'Por dia'))).toBe('Por dia, usos de cada magia, 1 magia');
+    const dark = row(f, 'Escuridão');
+    expect(nameOf(dark)).toBe('Conjurar Escuridão, 2º nível, 1 ação, 1 uso');
+    expect(dark.getAttribute('aria-describedby')).toBeNull();
   });
 });

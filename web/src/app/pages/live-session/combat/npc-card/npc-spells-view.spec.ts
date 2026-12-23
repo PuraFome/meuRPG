@@ -53,15 +53,16 @@ describe('npc spells view', () => {
     expect(v.count).toBe(4);
     expect(v.groups.map((g) => g.title)).toEqual(['Truques', '1º']);
     expect(v.groups[0].rows.map((r) => r.name)).toEqual(['Chama Sagrada', 'Luz']);
-    expect(v.groups[0].label).toBe('Truques, 2 magias');
+    expect(v.groups[0]).toMatchObject({ unit: '', foldedLead: '2 magias' });
     expect(v.groups[0].openText).toBe('à vontade');
-    expect(v.groups[1].label).toBe('1º nível, 2 livres de 4, 2 magias');
+    expect(v.groups[1]).toMatchObject({ unit: 'nível,', foldedLead: '2 livres de 4, 2 magias' });
     expect(v.groups[1].dots).toEqual({ total: 4, used: 2 });
     expect(v.groups[1].openText).toBe('2 livres de 4');
-    expect(v.groups[1].rows[1].label).toBe(
-      'Conjurar Escudo da Fé, 1º nível, ação bônus, concentração',
-    );
-    expect(v.groups[0].rows[0].label).toBe('Conjurar Chama Sagrada, truque, 1 ação');
+    expect(v.groups[1].rows[1]).toMatchObject({
+      words: '1º nível, ação bônus, concentração',
+      marks: 'ação bônus, concentração',
+    });
+    expect(v.groups[0].rows[0]).toMatchObject({ words: 'truque, 1 ação', marks: '' });
     expect(v.groups[0].rows[0].ref).toBe('spell:sacred-flame');
   });
 
@@ -257,7 +258,7 @@ describe('npc spells view', () => {
     );
     expect(v.groups[0]).toMatchObject({
       openText: 'Espaços de pacto de 3º: 1 livre de 2',
-      label: '1º nível, Espaços de pacto de 3º: 1 livre de 2, 1 magia',
+      foldedLead: 'Espaços de pacto de 3º: 1 livre de 2, 1 magia',
       dots: null,
       sub: '',
     });

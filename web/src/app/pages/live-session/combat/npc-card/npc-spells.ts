@@ -22,6 +22,8 @@ let nextId = 0;
 /**
  * The spells an NPC can cast from its card (#1586): a line for each level, folded, that opens into a row for each spell. A row
  * is one button that hands the cast reference to the page; what cannot be a row is named under "Fora desta lista".
+ * A button's name is its content, with visually hidden words. A comma that closes a visible text is a `.punct` inside it:
+ * a hidden box is read with a space around it, which would leave the comma apart.
  */
 @Component({
   selector: 'app-npc-spells',
@@ -76,7 +78,6 @@ export class NpcSpells {
     const ids = [
       r.may ? `${this.uid}-warn` : '',
       r.noSlot && g.sub ? `${this.uid}-${g.id}-sub` : '',
-      r.note ? `${this.uid}-${r.ref}-note` : '',
     ].filter(Boolean);
     return ids.length ? ids.join(' ') : null;
   }
