@@ -232,30 +232,33 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
                   }),
                   create(AttackTargetsSchema, {
                     attackKey: 'equipment:longsword',
-                    targets: opts.gone?.()
-                      ? []
-                      : [
-                          create(TargetInReachSchema, {
-                            combatantId: 'z1',
-                            label: 'Zumbi 1',
-                            state: CombatantState.UNHURT,
-                            distanceFt: 5,
-                            rollMode: opts.rollMode ?? RollMode.NORMAL,
-                            sources: (opts.sources ?? []).map((s) =>
-                              create(AdvantageSourceSchema, s as never),
-                            ),
-                          }),
-                          ...(opts.second
-                            ? [
-                                create(TargetInReachSchema, {
-                                  combatantId: 'z2',
-                                  label: 'Zumbi 2',
-                                  state: CombatantState.UNHURT,
-                                  distanceFt: 5,
-                                }),
-                              ]
-                            : []),
-                        ],
+                    // The zombie that fell leaves the list; the second one stays.
+                    targets: [
+                      ...(opts.gone?.()
+                        ? []
+                        : [
+                            create(TargetInReachSchema, {
+                              combatantId: 'z1',
+                              label: 'Zumbi 1',
+                              state: CombatantState.UNHURT,
+                              distanceFt: 5,
+                              rollMode: opts.rollMode ?? RollMode.NORMAL,
+                              sources: (opts.sources ?? []).map((s) =>
+                                create(AdvantageSourceSchema, s as never),
+                              ),
+                            }),
+                          ]),
+                      ...(opts.second
+                        ? [
+                            create(TargetInReachSchema, {
+                              combatantId: 'z2',
+                              label: 'Zumbi 2',
+                              state: CombatantState.UNHURT,
+                              distanceFt: 5,
+                            }),
+                          ]
+                        : []),
+                    ],
                   }),
                 ],
               });

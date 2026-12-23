@@ -244,7 +244,11 @@ export class ReadiedWindowSheet {
     canApp: this.canApp,
     rays: () => this.roll()?.kind === 'rays',
     target: () => releaseTarget(this.target(), this.release().chosen),
-    giveBack: () => this.givenBack.take(),
+    giveBack: () => {
+      // A list still on screen (the use left from step 1) is read again: whoever fell meanwhile is not left picked.
+      this.aimList()?.reread();
+      this.givenBack.take();
+    },
   });
   /** A roll the server dropped after holding it gives its step back. */
   protected readonly givenBack: ReadiedGiveBack = new ReadiedGiveBack({

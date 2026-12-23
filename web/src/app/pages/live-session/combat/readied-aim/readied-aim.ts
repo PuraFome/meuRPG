@@ -139,16 +139,22 @@ export class ReadiedAimList implements OnInit {
   };
 
   ngOnInit(): void {
-    void this.read();
+    void this.read(this.keep());
   }
 
   /** Reads the list again after a failed load. */
   retry(): void {
     this.need.set('loading');
-    void this.read();
+    void this.read(this.keep());
   }
 
-  private async read(): Promise<void> {
+  /** Reads the list again where the combat may have changed under a pick: the pick is kept, and what can no longer be picked falls to none. */
+  reread(): void {
+    this.need.set('loading');
+    void this.read(true);
+  }
+
+  private async read(kept: boolean): Promise<void> {
     try {
       const res = await this.api.moves.turnOptions(
         this.campaignId(),
@@ -158,7 +164,7 @@ export class ReadiedAimList implements OnInit {
       this.result.set(res);
       this.options.set(res);
       const aim = this.aim();
-      if (this.keep()) {
+      if (kept) {
         const open = new Set(aim.rows.filter((r) => !r.blocked).map((r) => r.id));
         const target = this.target();
         this.target.set(target !== null && open.has(target) ? target : null);
