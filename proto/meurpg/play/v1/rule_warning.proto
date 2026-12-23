@@ -38,6 +38,8 @@ enum MasterRule {
   MASTER_RULE_GRAPPLE_SIZE = 10;
   // More targets, or rays, than the spell takes with this slot (SRD 5.1, "Spellcasting", "Targets").
   MASTER_RULE_TARGET_COUNT = 11;
+  // A command to a creature that acts with its owner's bonus action, beyond the distance its summon states.
+  MASTER_RULE_COMMAND_RANGE = 12;
 }
 
 // MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
@@ -56,7 +58,7 @@ message MasterRuleWarning {
 // MasterRuleBreak is one rule the call breaks, with what the warning says about it.
 message MasterRuleBreak {
   MasterRule rule = 1;
-  // SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, the point of origin or the destination of a teleport
+  // SPELL_RANGE, REACH, ACTION_RANGE, COMMAND_RANGE: how many feet the target, the point of origin or the destination of a teleport
   // is beyond the distance allowed.
   // 0 for the other rules.
   int32 missing_ft = 2;

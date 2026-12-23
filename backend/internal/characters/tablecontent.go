@@ -660,9 +660,10 @@ var (
 		rulesv1.TableHitConditionDuration_TABLE_HIT_CONDITION_DURATION_UNTIL_SPELL_END:        rules.ConditionDurationSpellEnd,
 	}
 	summonTurnOf = map[rulesv1.TableSummonTurnMode]string{
-		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWN_INITIATIVE:   rules.SummonTurnOwnInitiative,
-		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWNER_ROLL_GROUP: rules.SummonTurnOwnerRollGroup,
-		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_AFTER_OWNER:      rules.SummonTurnAfterOwner, // the engine refuses it
+		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWN_INITIATIVE:     rules.SummonTurnOwnInitiative,
+		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWNER_ROLL_GROUP:   rules.SummonTurnOwnerRollGroup,
+		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_AFTER_OWNER:        rules.SummonTurnAfterOwner, // the engine refuses it
+		rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWNER_BONUS_ACTION: rules.SummonTurnOwnerBonusAction,
 	}
 	summonRoleOf = map[rulesv1.TableSummonRole]string{
 		rulesv1.TableSummonRole_TABLE_SUMMON_ROLE_COMPANION: rules.SummonRoleCompanion,

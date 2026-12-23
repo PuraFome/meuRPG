@@ -12249,7 +12249,10 @@ type CharacterCreature struct {
 	CreatureType string `protobuf:"bytes,14,opt,name=creature_type,json=creatureType,proto3" json:"creature_type,omitempty"`
 	// Whether the creature is the character's bonded steed: dismissing it keeps the bond, and a new casting of
 	// Convocar Montaria brings the same steed back at full hit points.
-	Bonded        bool `protobuf:"varint,15,opt,name=bonded,proto3" json:"bonded,omitempty"`
+	Bonded bool `protobuf:"varint,15,opt,name=bonded,proto3" json:"bonded,omitempty"`
+	// How long the creature lasts, in words ("Fica por até 1 hora."); empty when its summon states no time. Only the
+	// master and its owner's player get it here.
+	StaysPt       string `protobuf:"bytes,16,opt,name=stays_pt,json=staysPt,proto3" json:"stays_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12387,6 +12390,13 @@ func (x *CharacterCreature) GetBonded() bool {
 		return x.Bonded
 	}
 	return false
+}
+
+func (x *CharacterCreature) GetStaysPt() string {
+	if x != nil {
+		return x.StaysPt
+	}
+	return ""
 }
 
 // ListCharacterCreaturesRequest names a character.
@@ -13294,7 +13304,10 @@ type SummonSpellOptions struct {
 	BondedSteed *CharacterCreature `protobuf:"bytes,17,opt,name=bonded_steed,json=bondedSteed,proto3" json:"bonded_steed,omitempty"`
 	// What the spell says besides its choices, in Portuguese, one sentence each (Find Steed: the telepathic bond, where the steed appears, its language).
 	// Empty for a spell with none.
-	Notes         []string `protobuf:"bytes,18,rep,name=notes,proto3" json:"notes,omitempty"`
+	Notes []string `protobuf:"bytes,18,rep,name=notes,proto3" json:"notes,omitempty"`
+	// The lowest circle of a spell slot that may pay for this feature's summon in place of a use
+	// (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots.
+	SlotMinLevel  int32 `protobuf:"varint,19,opt,name=slot_min_level,json=slotMinLevel,proto3" json:"slot_min_level,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13453,6 +13466,13 @@ func (x *SummonSpellOptions) GetNotes() []string {
 		return x.Notes
 	}
 	return nil
+}
+
+func (x *SummonSpellOptions) GetSlotMinLevel() int32 {
+	if x != nil {
+		return x.SlotMinLevel
+	}
+	return 0
 }
 
 // SummonCircle is what a spell may bring at one circle.
@@ -16087,7 +16107,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x1a:\n" +
 	"\fNamesPtEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe3\x04\n" +
 	"\x11CharacterCreature\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\x12\x1f\n" +
@@ -16107,7 +16127,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\varmor_class\x18\r \x01(\x05R\n" +
 	"armorClass\x12#\n" +
 	"\rcreature_type\x18\x0e \x01(\tR\fcreatureType\x12\x16\n" +
-	"\x06bonded\x18\x0f \x01(\bR\x06bonded\"c\n" +
+	"\x06bonded\x18\x0f \x01(\bR\x06bonded\x12\x19\n" +
+	"\bstays_pt\x18\x10 \x01(\tR\astaysPt\"c\n" +
 	"\x1dListCharacterCreaturesRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -16166,7 +16187,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\"\x94\x01\n" +
 	"\x18GetSummonOptionsResponse\x12@\n" +
 	"\x06spells\x18\x01 \x03(\v2(.meurpg.characters.v1.SummonSpellOptionsR\x06spells\x126\n" +
-	"\x05slots\x18\x02 \x03(\v2 .meurpg.characters.v1.SummonSlotR\x05slots\"\xc0\x05\n" +
+	"\x05slots\x18\x02 \x03(\v2 .meurpg.characters.v1.SummonSlotR\x05slots\"\xe6\x05\n" +
 	"\x12SummonSpellOptions\x12\x1b\n" +
 	"\tspell_key\x18\x01 \x01(\tR\bspellKey\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x14\n" +
@@ -16188,7 +16209,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\ftype_choices\x18\x0f \x03(\tR\vtypeChoices\x12\x17\n" +
 	"\amin_int\x18\x10 \x01(\x05R\x06minInt\x12J\n" +
 	"\fbonded_steed\x18\x11 \x01(\v2'.meurpg.characters.v1.CharacterCreatureR\vbondedSteed\x12\x14\n" +
-	"\x05notes\x18\x12 \x03(\tR\x05notes\"d\n" +
+	"\x05notes\x18\x12 \x03(\tR\x05notes\x12$\n" +
+	"\x0eslot_min_level\x18\x13 \x01(\x05R\fslotMinLevel\"d\n" +
 	"\fSummonCircle\x12\x16\n" +
 	"\x06circle\x18\x01 \x01(\x05R\x06circle\x12<\n" +
 	"\aoptions\x18\x02 \x03(\v2\".meurpg.characters.v1.SummonOptionR\aoptions\"\xe0\x01\n" +

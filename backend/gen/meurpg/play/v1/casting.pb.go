@@ -1042,8 +1042,12 @@ type CastingTarget struct {
 	// it (5 ft a square); distance_known is false without a map, a grid or a token.
 	DistanceFt    int32 `protobuf:"varint,4,opt,name=distance_ft,json=distanceFt,proto3" json:"distance_ft,omitempty"`
 	DistanceKnown bool  `protobuf:"varint,5,opt,name=distance_known,json=distanceKnown,proto3" json:"distance_known,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Set when the target is a creature of the caster's (a UUID, as CharacterCreature.id); `character_id` is then empty.
+	CreatureId string `protobuf:"bytes,7,opt,name=creature_id,json=creatureId,proto3" json:"creature_id,omitempty"`
+	// Why the creature cannot be picked, in Portuguese (its hit points are full); empty when it can.
+	DisabledReasonPt string `protobuf:"bytes,8,opt,name=disabled_reason_pt,json=disabledReasonPt,proto3" json:"disabled_reason_pt,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CastingTarget) Reset() {
@@ -1109,6 +1113,20 @@ func (x *CastingTarget) GetDistanceKnown() bool {
 		return x.DistanceKnown
 	}
 	return false
+}
+
+func (x *CastingTarget) GetCreatureId() string {
+	if x != nil {
+		return x.CreatureId
+	}
+	return ""
+}
+
+func (x *CastingTarget) GetDisabledReasonPt() string {
+	if x != nil {
+		return x.DisabledReasonPt
+	}
+	return ""
 }
 
 // GetCastOptionsRequest names the caster.
@@ -1321,8 +1339,11 @@ type CastSpellOutsideCombatRequest struct {
 	// It covers only the rules it names: a call that breaks another is refused with the warning again.
 	// The master's alone: a player's call that carries it is `permission_denied`.
 	ConfirmedRules []MasterRule `protobuf:"varint,15,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The creatures of the caster's that the spell targets (CharacterCreature IDs), for Mending: each one offered as a
+	// CastingTarget with `creature_id`. Empty for every other spell.
+	TargetCreatureIds []string `protobuf:"bytes,18,rep,name=target_creature_ids,json=targetCreatureIds,proto3" json:"target_creature_ids,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CastSpellOutsideCombatRequest) Reset() {
@@ -1460,6 +1481,13 @@ func (x *CastSpellOutsideCombatRequest) GetBeyondReachIds() []string {
 func (x *CastSpellOutsideCombatRequest) GetConfirmedRules() []MasterRule {
 	if x != nil {
 		return x.ConfirmedRules
+	}
+	return nil
+}
+
+func (x *CastSpellOutsideCombatRequest) GetTargetCreatureIds() []string {
+	if x != nil {
+		return x.TargetCreatureIds
 	}
 	return nil
 }
@@ -2576,14 +2604,17 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\fCastingReach\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x19\n" +
 	"\bin_range\x18\x02 \x01(\bR\ainRange\x12\x1b\n" +
-	"\treason_pt\x18\x03 \x01(\tR\breasonPt\"\xa0\x01\n" +
+	"\treason_pt\x18\x03 \x01(\tR\breasonPt\"\xef\x01\n" +
 	"\rCastingTarget\x12!\n" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
 	"\x03npc\x18\x03 \x01(\bR\x03npc\x12\x1f\n" +
 	"\vdistance_ft\x18\x04 \x01(\x05R\n" +
 	"distanceFt\x12%\n" +
-	"\x0edistance_known\x18\x05 \x01(\bR\rdistanceKnown\"[\n" +
+	"\x0edistance_known\x18\x05 \x01(\bR\rdistanceKnown\x12\x1f\n" +
+	"\vcreature_id\x18\a \x01(\tR\n" +
+	"creatureId\x12,\n" +
+	"\x12disabled_reason_pt\x18\b \x01(\tR\x10disabledReasonPt\"[\n" +
 	"\x15GetCastOptionsRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -2596,7 +2627,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"wild_shape\x18\x04 \x01(\bR\twildShape\x125\n" +
 	"\acasting\x18\x05 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\acasting\x12A\n" +
 	"\rconcentrating\x18\x06 \x01(\v2\x1b.meurpg.play.v1.OutsideCastR\rconcentrating\x120\n" +
-	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\xcf\x04\n" +
+	"\x14armor_not_proficient\x18\a \x01(\bR\x12armorNotProficient\"\xff\x04\n" +
 	"\x1dCastSpellOutsideCombatRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12.\n" +
@@ -2616,7 +2647,8 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\n" +
 	"granted_by\x18\f \x01(\tR\tgrantedBy\x12(\n" +
 	"\x10beyond_reach_ids\x18\x0e \x03(\tR\x0ebeyondReachIds\x12C\n" +
-	"\x0fconfirmed_rules\x18\x0f \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRulesB\x06\n" +
+	"\x0fconfirmed_rules\x18\x0f \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\x12.\n" +
+	"\x13target_creature_ids\x18\x12 \x03(\tR\x11targetCreatureIdsB\x06\n" +
 	"\x04roll\"\x80\x02\n" +
 	"\x1cConfirmCastTimePassedRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +

@@ -66,6 +66,10 @@ const REASON_TEXT: Partial<Record<DisabledReasonCode, string>> = {
   // A wall needs its shape, size and damaging side; the cast sheet's "Onde fica" sends them, so the server no longer lists the
   // spell with this reason. It stays so an answer that carries it still reads.
   [DisabledReasonCode.WALL_PLACEMENT_REQUIRED]: 'Falta dizer onde fica a muralha',
+  // A creature commanded with its owner's bonus action.
+  [DisabledReasonCode.COMMAND_OUT_OF_RANGE]: 'Longe demais de quem comanda',
+  [DisabledReasonCode.COMMAND_OWNER_CANNOT_ACT]: 'Quem comanda não pode agir',
+  [DisabledReasonCode.COMMAND_DONE]: 'Já agiu neste turno',
 };
 
 /** Why an option is disabled, in words, by code. `''` when there is none. */

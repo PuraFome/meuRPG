@@ -153,6 +153,7 @@ export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
     MasterRule.BONUS_ACTION_SPELL_LIMIT,
     'Depois de uma magia de ação bônus, só um truque de 1 ação',
   ],
+  [MasterRule.COMMAND_RANGE, 'Fora da distância do comando'],
 ]);
 
 /** What each refusal of the combat says when the words do not depend on a number: the Portuguese sentence, by reason. */
@@ -184,6 +185,8 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.NO_FREE_SQUARE, 'Não há quadrado livre longe dos jogadores neste mapa.'],
   [EncounterBlockedReason.TARGET_DEAD, 'Não dá para curar quem já morreu.'],
   [EncounterBlockedReason.ENEMY_IN_THE_WAY, 'Um inimigo está no caminho.'],
+  [EncounterBlockedReason.COMMAND_OUT_OF_RANGE, 'A criatura está longe demais de quem comanda.'],
+  [EncounterBlockedReason.COMMAND_OWNER_CANNOT_ACT, 'Quem comanda a criatura não pode agir.'],
   [EncounterBlockedReason.TARGET_COVER_TOTAL, 'O alvo está atrás de cobertura total.'],
   [EncounterBlockedReason.SQUARE_OCCUPIED, 'Ocupado: escolha outro quadrado.'],
   [EncounterBlockedReason.TELEPORT_TOO_FAR, 'Longe demais'],

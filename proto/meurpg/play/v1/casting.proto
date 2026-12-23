@@ -459,6 +459,10 @@ message CastingTarget {
   // it (5 ft a square); distance_known is false without a map, a grid or a token.
   int32 distance_ft = 4;
   bool distance_known = 5;
+  // Set when the target is a creature of the caster's (a UUID, as CharacterCreature.id); `character_id` is then empty.
+  string creature_id = 7;
+  // Why the creature cannot be picked, in Portuguese (its hit points are full); empty when it can.
+  string disabled_reason_pt = 8;
 }
 
 // GetCastOptionsRequest names the caster.
@@ -544,6 +548,10 @@ message CastSpellOutsideCombatRequest {
   // It covers only the rules it names: a call that breaks another is refused with the warning again.
   // The master's alone: a player's call that carries it is `permission_denied`.
   repeated MasterRule confirmed_rules = 15;
+
+  // The creatures of the caster's that the spell targets (CharacterCreature IDs), for Mending: each one offered as a
+  // CastingTarget with `creature_id`. Empty for every other spell.
+  repeated string target_creature_ids = 18;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.

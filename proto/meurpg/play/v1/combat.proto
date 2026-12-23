@@ -2367,6 +2367,12 @@ enum EncounterBlockedReason {
   // MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
   // stands up first. Nothing is spent. The master is never refused.
   ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
+
+  // An order to a creature commanded with its owner's bonus action: it is beyond the distance its summon states.
+  // Only the owner and the master read it.
+  ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE = 159;
+  // An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
+  ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT = 160;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -3402,6 +3408,19 @@ message Combatant {
   // each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
   // them), for the master's NPC card. Same audience as `speed_dft`.
   CombatantSpeeds speeds_now = 129;
+
+  // The creature has no initiative of its own: it acts when its owner (`owner_character_id`) spends a bonus action
+  // (TABLE_SUMMON_TURN_MODE_OWNER_BONUS_ACTION). Everyone who reads the combatant reads it.
+  bool acts_on_owner_bonus = 143;
+  // It was commanded in this turn of its owner. Only the owner and the master; false for everyone else. 144 is not used.
+  bool commanded = 145;
+  // The most feet from its owner for a command, 0 for no distance. Only the owner and the master; 0 for everyone else.
+  int32 command_range_ft = 146;
+  // Why no order can be given now; UNSPECIFIED when one can. Only the owner and the master; UNSPECIFIED for everyone else.
+  meurpg.rules.v1.DisabledReasonCode command_block = 147;
+  // How long the creature lasts, in words ("Fica por até 1 hora."); empty when its summon states no time. Only the owner
+  // and the master; empty for everyone else.
+  string stays_pt = 148;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).

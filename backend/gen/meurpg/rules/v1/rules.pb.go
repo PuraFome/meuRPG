@@ -1967,6 +1967,12 @@ const (
 	// Reserved: the server does not send it. The cast sheet sends the wall (CastSpellRequest.wall) that a spell like
 	// Wall of Fire needs, so the spell is listed as available.
 	DisabledReasonCode_DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED DisabledReasonCode = 113
+	// A creature commanded with its owner's bonus action is beyond the distance its summon states.
+	DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE DisabledReasonCode = 114
+	// The owner of such a creature cannot act (incapacitated) or is down, so it gives no order.
+	DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT DisabledReasonCode = 115
+	// Such a creature already took its action in this turn of its owner.
+	DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_DONE DisabledReasonCode = 116
 )
 
 // Enum value maps for DisabledReasonCode.
@@ -1997,6 +2003,9 @@ var (
 		102: "DISABLED_REASON_CODE_SPEED_ZERO",
 		112: "DISABLED_REASON_CODE_ARMOR_NOT_PROFICIENT",
 		113: "DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED",
+		114: "DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE",
+		115: "DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT",
+		116: "DISABLED_REASON_CODE_COMMAND_DONE",
 	}
 	DisabledReasonCode_value = map[string]int32{
 		"DISABLED_REASON_CODE_UNSPECIFIED":              0,
@@ -2024,6 +2033,9 @@ var (
 		"DISABLED_REASON_CODE_SPEED_ZERO":               102,
 		"DISABLED_REASON_CODE_ARMOR_NOT_PROFICIENT":     112,
 		"DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED":  113,
+		"DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE":     114,
+		"DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT": 115,
+		"DISABLED_REASON_CODE_COMMAND_DONE":             116,
 	}
 )
 
@@ -12929,8 +12941,11 @@ type ActionOption struct {
 	// the economy of the turn (the action, the bonus action or the reaction spent, a use of the turn spent, the attack action
 	// first): UseFeature lets the master use it anyway. False for every player and for any other reason.
 	MasterMayOverride bool `protobuf:"varint,18,opt,name=master_may_override,json=masterMayOverride,proto3" json:"master_may_override,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The text of a table creature's action that the app does not roll (TableCreature.text_actions). Read by the
+	// creature's owner and the master. Empty for every other action.
+	TextPt        string `protobuf:"bytes,19,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActionOption) Reset() {
@@ -13087,6 +13102,13 @@ func (x *ActionOption) GetMasterMayOverride() bool {
 		return x.MasterMayOverride
 	}
 	return false
+}
+
+func (x *ActionOption) GetTextPt() string {
+	if x != nil {
+		return x.TextPt
+	}
+	return ""
 }
 
 // FeatureChoice is one option of a feature's use: a key the server checks and the label the player reads.
@@ -15843,7 +15865,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x04pact\x18\x02 \x01(\bR\x04pact\x12\x12\n" +
 	"\x04free\x18\x03 \x01(\x05R\x04free\x12\x14\n" +
 	"\x05total\x18\x04 \x01(\x05R\x05total\x12\x1a\n" +
-	"\bresource\x18\x05 \x01(\tR\bresource\"\xf7\x05\n" +
+	"\bresource\x18\x05 \x01(\tR\bresource\"\x90\x06\n" +
 	"\fActionOption\x12/\n" +
 	"\x06action\x18\x01 \x01(\v2\x17.meurpg.rules.v1.ActionR\x06action\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x127\n" +
@@ -15866,7 +15888,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x0eresource_total\x18\x0f \x01(\x05R\rresourceTotal\x12(\n" +
 	"\x10via_ready_action\x18\x10 \x01(\bR\x0eviaReadyAction\x12&\n" +
 	"\x0fuse_question_pt\x18\x11 \x01(\tR\ruseQuestionPt\x12.\n" +
-	"\x13master_may_override\x18\x12 \x01(\bR\x11masterMayOverride\":\n" +
+	"\x13master_may_override\x18\x12 \x01(\bR\x11masterMayOverride\x12\x17\n" +
+	"\atext_pt\x18\x13 \x01(\tR\x06textPt\":\n" +
 	"\rFeatureChoice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
 	"\atext_pt\x18\x02 \x01(\tR\x06textPt\"\xae\x02\n" +
@@ -16218,7 +16241,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x14CREATURE_SIZE_MEDIUM\x10\x03\x12\x17\n" +
 	"\x13CREATURE_SIZE_LARGE\x10\x04\x12\x16\n" +
 	"\x12CREATURE_SIZE_HUGE\x10\x05\x12\x1c\n" +
-	"\x18CREATURE_SIZE_GARGANTUAN\x10\x06*\xad\b\n" +
+	"\x18CREATURE_SIZE_GARGANTUAN\x10\x06*\xb6\t\n" +
 	"\x12DisabledReasonCode\x12$\n" +
 	" DISABLED_REASON_CODE_UNSPECIFIED\x10\x00\x12$\n" +
 	" DISABLED_REASON_CODE_ACTION_USED\x10\x01\x12*\n" +
@@ -16245,7 +16268,10 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"$DISABLED_REASON_CODE_EFFECT_LETHARGY\x10e\x12#\n" +
 	"\x1fDISABLED_REASON_CODE_SPEED_ZERO\x10f\x12-\n" +
 	")DISABLED_REASON_CODE_ARMOR_NOT_PROFICIENT\x10p\x120\n" +
-	",DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED\x10q*\xbd\x01\n" +
+	",DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED\x10q\x12-\n" +
+	")DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE\x10r\x121\n" +
+	"-DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT\x10s\x12%\n" +
+	"!DISABLED_REASON_CODE_COMMAND_DONE\x10t*\xbd\x01\n" +
 	"\x0fBonusAttackRule\x12!\n" +
 	"\x1dBONUS_ATTACK_RULE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBONUS_ATTACK_RULE_OFF_HAND\x10\x01\x12\"\n" +

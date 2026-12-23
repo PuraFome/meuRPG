@@ -24,6 +24,8 @@ const (
 	SummonTurnOwnerRollGroup = "owner_roll_group"
 	// SummonTurnAfterOwner: the creatures act right after their owner. Reserved; the rules refuse it.
 	SummonTurnAfterOwner = "after_owner"
+	// SummonTurnOwnerBonusAction: the creature has no initiative and its owner's bonus action commands it.
+	SummonTurnOwnerBonusAction = "owner_bonus_action"
 )
 
 // The roles of the creatures a table spell summons.

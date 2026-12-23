@@ -2592,6 +2592,12 @@ enum DisabledReasonCode {
   // Reserved: the server does not send it. The cast sheet sends the wall (CastSpellRequest.wall) that a spell like
   // Wall of Fire needs, so the spell is listed as available.
   DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED = 113;
+  // A creature commanded with its owner's bonus action is beyond the distance its summon states.
+  DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE = 114;
+  // The owner of such a creature cannot act (incapacitated) or is down, so it gives no order.
+  DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT = 115;
+  // Such a creature already took its action in this turn of its owner.
+  DISABLED_REASON_CODE_COMMAND_DONE = 116;
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
@@ -2837,6 +2843,9 @@ message ActionOption {
   // the economy of the turn (the action, the bonus action or the reaction spent, a use of the turn spent, the attack action
   // first): UseFeature lets the master use it anyway. False for every player and for any other reason.
   bool master_may_override = 18;
+  // The text of a table creature's action that the app does not roll (TableCreature.text_actions). Read by the
+  // creature's owner and the master. Empty for every other action.
+  string text_pt = 19;
 }
 
 // UseScope is how long a use of a feature counts against its limit.

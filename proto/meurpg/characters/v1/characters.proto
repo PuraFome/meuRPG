@@ -3700,6 +3700,9 @@ message CharacterCreature {
   // Whether the creature is the character's bonded steed: dismissing it keeps the bond, and a new casting of
   // Convocar Montaria brings the same steed back at full hit points.
   bool bonded = 15;
+  // How long the creature lasts, in words ("Fica por até 1 hora."); empty when its summon states no time. Only the
+  // master and its owner's player get it here.
+  string stays_pt = 16;
 }
 
 // ListCharacterCreaturesRequest names a character.
@@ -3892,6 +3895,9 @@ message SummonSpellOptions {
   // What the spell says besides its choices, in Portuguese, one sentence each (Find Steed: the telepathic bond, where the steed appears, its language).
   // Empty for a spell with none.
   repeated string notes = 18;
+  // The lowest circle of a spell slot that may pay for this feature's summon in place of a use
+  // (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots.
+  int32 slot_min_level = 19;
 }
 
 // SummonCircle is what a spell may bring at one circle.
