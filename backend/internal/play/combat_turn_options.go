@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -376,7 +377,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 	}
 	out := make([]*playv1.ManeuverDieOption, 0, len(dice))
 	for _, m := range dice {
-		left, _ := poolLeft(vit, m.Resource)
+		left, _ := vitalsdiff.PoolLeft(vit, m.Resource)
 		out = append(out, &playv1.ManeuverDieOption{
 			Die: &rulesv1.RollDie{
 				Key: m.Key, NamePt: m.NamePT, Applies: m.Applies, Sides: clamp32(m.Sides, 0, 100), Resource: m.Resource,

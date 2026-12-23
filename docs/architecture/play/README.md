@@ -114,6 +114,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
 | `play/zonedef` | The catalog of the spells that keep an area on the map (spell zones): what each zone does, its size, how it is placed and moves, the zone of a table spell and the form a zone row stores |
 | `play/spellreason` | The sentence of a disabled spell of a turn's options, with the spell's name in it, and the reasons that keep the screen's short words |
+| `play/spelloptions` | The cast options a character's table features offer, over plain values: the ones that fit a spell, the list the cast sheet shows and what the ones that apply do to the damage |
 | `play/contestopts` | The grapple and the shove of a turn's options, and the standard Hide and Help, over plain values |
 | `play/rulewarn` | The master's warning over plain values: the rules a master's call breaks, the ones confirmed or inherited, the `MasterRuleWarning` and what the action's event keeps |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach, the marking of the targets that Distant Spell range leaves in reach, the target list of a grapple or a shove, and a creature's natural reach (its stat block's longest melee attack, reach weapons apart; its sheet's with no known key) |
@@ -122,7 +123,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
 | `play/apiwords` | The API's names and the sentences of plain values: a grid shape, the state word of the table screen, the critical rule, the line of a solved puzzle |
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
-| `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
+| `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

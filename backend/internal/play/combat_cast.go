@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spelloptions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -237,7 +238,7 @@ type castFlow struct {
 	abilityKey string
 	meta       *castMeta
 	// ticks are the options of the caster's table features ticked on the cast sheet.
-	ticks []tableTick
+	ticks []spelloptions.Tick
 	// known is what the player knows of the map, for the cover they are told; terrain is the real one.
 	known      *grid.Terrain
 	terrain    grid.Terrain
