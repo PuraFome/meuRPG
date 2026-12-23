@@ -87,6 +87,8 @@ type lastingEvent struct {
 	// Unused says an on-hit effect ended with its use still waiting (no hit spent it): the line is read from
 	// the event, so it keeps saying so after the rows are gone, and the undo takes it away with the line.
 	Unused bool `json:"unused,omitempty"`
+	// Quiet is the answer to a save as a player who may not read its effect gets it (effecttext.UnreadResult).
+	Quiet []byte `json:"quiet,omitempty"`
 }
 
 // effectSeen is the record of who saw one NPC target of an effect's line.

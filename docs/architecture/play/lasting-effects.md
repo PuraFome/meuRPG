@@ -76,6 +76,13 @@ The master reads everything; a player reads the effects the master leaves visibl
 The label of an effect that gives conditions (`labelFor`, `labelForOthers`) and the log's `CONDITIONS_CHANGED` line (`withoutOwnerOnly`) leave out the ones the viewer may not read, and a log line whose readable conditions did not change is not sent.
 An effect the master hides turns, in the sources of a roll, into `OTHER_SOURCE` ("Outra fonte") for everyone but the master, the roller included, whether the source is a condition the effect gives or a modifier: `advantage.HideFor` is the one rule and `combatViewer.hidesSource`, `hiddenToRoller` and `checkMode.hide` put it on every road.
 The DC of an effect is the master's and the caster's player's, and the player's whose creature rolls the save when the table rule `show_save_dc` is on (`combatViewer.saveDCFor`).
+`combatViewer.readsEffect` is the one reading of whether a viewer reads an effect.
+The saving throw of an effect its roller's player may not read reaches them as the ability and "Outra fonte".
+`effecttext.UnreadPrompt` shapes the question and `effecttext.UnreadResult` the answer: no DC, no `effect_ended`, no `text_pt`.
+The event keeps that answer (`lastingEvent.Quiet`), so a retry reads the same.
+The sources that exist because of what the effect is read "Outra fonte" (`advantage.HideWhatItIs`).
+A held roll of such a save is blind.
+An effect that a failed save adds keeps the visibility and the audience of the effect it comes from.
 On a fog map, a player's copy of the line of an effect is the line as if its targets were only the ones the player may read.
 Those are the characters, and the NPCs the player saw when the line was written that the master has not hidden since.
 A line whose actor is an NPC the player did not see is not theirs.

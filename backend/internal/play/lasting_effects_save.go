@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -278,7 +279,7 @@ func (s *Service) effectSaveAnswer(ctx context.Context, m authz.Membership, res 
 			}
 			showDC = rules.ShowSaveDC
 		}
-		run.result = savedResultOf(res, run.made, showDC)
+		run.result = savedResultOf(res, run.made, heldViewerIsMaster(ctx, m), showDC)
 	}
 	return connect.NewResponse(&playv1.RollEffectSaveResponse{Encounter: out, Result: run.result}), nil
 }
@@ -302,6 +303,8 @@ type effectSaveStep struct {
 	le      *lastingEvent
 	// legendary is the master's choice of Legendary Resistance for this save.
 	legendary legendaryResist
+	// unread says the player of who saves may not read the effect (combatViewer.readsEffect).
+	unread bool
 	// zone is set when the save is the one an area a spell keeps on the map asks (zones_save.go).
 	zone *zoneSaveStep
 }
@@ -355,6 +358,7 @@ func (s *Service) loadEffectSave(ctx context.Context, c *combatTx, x *effectSave
 		return fmt.Errorf("find the effect: %w", err)
 	}
 	x.st = st
+	x.unread = !viewerOf(authz.Membership{UserID: conv.OrZero(x.reactor.UserID)}).readsEffect(st, x.reactor) // as its player reads it
 	if x.content, err = s.contentOf(ctx, c); err != nil {
 		return err
 	}
@@ -401,6 +405,8 @@ type effectSaveFacts struct {
 	mode     combat.RollMode
 	// sources are the circumstances the mode is made of, before the Inspiration (favor_spend.go).
 	sources []combat.Source
+	// plain are, for an effect the player may not read, the sources of the roll without what it is against.
+	plain [][]combat.Source
 }
 
 // readEffectSaveFacts checks the way of rolling and reads the target's save and the mode it is
@@ -426,7 +432,12 @@ func (s *Service) readEffectSaveFacts(ctx context.Context, c *combatTx, x *effec
 	if x.zone != nil { // a zone is a spell's: its save is against magic and what the spell imposes
 		kinds = against.Effect(x.zone.z.row.SpellKey, nil)
 	}
-	sources := combat.SaveMode(combat.SaveScene{Creature: f.creature, Ability: x.ability, EffectVisible: true, Against: kinds})
+	scene := combat.SaveScene{Creature: f.creature, Ability: x.ability, EffectVisible: true, Against: kinds}
+	sources := combat.SaveMode(scene)
+	if x.unread {
+		scene.Against = nil
+		f.plain = append(f.plain, combat.SaveMode(scene))
+	}
 	if x.t.OnDamage { // Riso Histérico: advantage on the save the damage asks (SRD)
 		sources = append(sources, combat.Source{Kind: combat.SourceEffectSave, Effect: combat.ModeAdvantage})
 	}
@@ -448,7 +459,7 @@ func (s *Service) rollEffectSaveD20(ctx context.Context, c *combatTx, x *effectS
 	fails := !drawn && combat.AutoFailsSave(f.creature, x.ability)
 	var fv favorUse
 	if !fails {
-		if fv, err = s.favorOnSave(ctx, s.inspirationGate(c), x.call.m, x.reactor, heldEffectSave, x.call.key, x.msg.GetSpendFavor(), f.states, f.sources, true); err != nil {
+		if fv, err = s.favorOnSave(ctx, s.inspirationGate(c), x.call.m, x.reactor, heldEffectSave, x.call.key, x.msg.GetSpendFavor(), f.states, f.sources, true, f.plain...); err != nil {
 			return false, false, err
 		}
 		f.mode, x.ev.Favor, x.ev.FavorPrompt = fv.Mode, fv.Used, fv.Prompt
@@ -461,7 +472,7 @@ func (s *Service) rollEffectSaveD20(ctx context.Context, c *combatTx, x *effectS
 	// Indomitable (held_indomitable.go): the dice an effect adds after the gate move the total, so the roller may not
 	// know the result yet, as when the table hides the DC.
 	extras := len(effectDiceFor(f.states, x.reactor.ID, rules.RollAppliesSave)) > 0 || x.msg.GetManeuverKey() != ""
-	spec.Save = &saveRule{DC: int(x.dc), Blind: !c.rules.ShowSaveDC || extras}
+	spec.Save = &saveRule{DC: int(x.dc), Blind: !c.rules.ShowSaveDC || extras || x.unread}
 	step, err := s.heldGate(ctx, s.inspirationGate(c), spec)
 	if err != nil {
 		return false, false, err
@@ -554,6 +565,15 @@ func (s *Service) settleEffectSave(ctx context.Context, c *combatTx, x *effectSa
 	if err := s.resolveSave(ctx, c, x, saved); err != nil {
 		return nil, err
 	}
+	if x.unread {
+		quiet, kept, err := effecttext.UnreadResult(x.run.result)
+		if err != nil {
+			return nil, fmt.Errorf("keep the answer of the save: %w", err)
+		}
+		if x.le.Quiet = kept; !heldViewerIsMaster(ctx, x.call.m) {
+			x.run.result = quiet
+		}
+	}
 	x.ev.Lasting = x.le
 	if err := touch(ctx, c); err != nil {
 		return nil, err
@@ -604,6 +624,7 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 			caster = &cs[j]
 		}
 		made, err := s.addEffects(ctx, c, cs, effectSpec{
+			visible: &st.PlayerVisible, audience: st.Audience, // what a hidden effect adds stays hidden
 			key: save.OnFail, sourceKind: "spell", def: next, caster: caster, group: conv.OrZero(st.GroupID), targets: []playdb.Combatant{target},
 			dur: durationSpec{Kind: next.Duration.Kind}, concentration: st.Concentration, dc: st.SaveDc,
 		})
@@ -646,12 +667,15 @@ func (s *Service) effectDamageSaves(ctx context.Context, c *combatTx, target pla
 }
 
 // savedResultOf rebuilds the answer to a saving throw from the event it wrote, for a retry.
-func savedResultOf(res combatResult, made actionEvent, showDC bool) *playv1.EffectSaveResult {
+func savedResultOf(res combatResult, made actionEvent, master, showDC bool) *playv1.EffectSaveResult {
 	ev, err := resultEvent(res, made)
 	if err != nil || ev.Lasting == nil {
 		return &playv1.EffectSaveResult{}
 	}
 	le := ev.Lasting
+	if quiet, ok := effecttext.KeptResult(le.Quiet); ok && !master {
+		return quiet
+	}
 	out := &playv1.EffectSaveResult{D20: le.D20, Modifier: ev.Modifier, Total: le.Total, Physical: ev.Physical, Saved: le.Change == "saved", Skipped: le.Change == "skipped", EffectEnded: le.Reason == endSaved, Rerolled: ev.rerolls(), Resisted: ev.Resisted, ResistedLeft: ev.ResistLeft}
 	if ev.Res != nil && ev.Res.Kind == resBardicUse {
 		out.InspirationSides, out.InspirationFace = ev.Res.Sides, ev.Res.Face

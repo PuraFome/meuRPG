@@ -88,24 +88,13 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	return ev, nil
 }
 
-// readsEffect says the viewer reads an effect row on its target: the master always; the target's
-// own player when the master leaves it visible; the others when the master leaves it visible to everyone and they see the
-// target.
+// readsEffect is combatViewer.readsEffect for an effect on a combatant of this combat.
 func (ev *effectViewer) readsEffect(st playdb.CombatantState) bool {
 	if ev.v.master {
 		return true
 	}
 	target, ok := ev.byID[st.CombatantID]
-	if !ok {
-		return false
-	}
-	if !st.PlayerVisible {
-		return false // what the master hides is his alone, the target's player included (RN-10)
-	}
-	if ev.v.owns(target) {
-		return true
-	}
-	return ev.v.sees(target) && st.Audience == "all"
+	return ok && ev.v.readsEffect(st, target)
 }
 
 // conditionHidden says the viewer may not read a condition of a combatant: one with no outward
@@ -469,25 +458,6 @@ func audienceProto(a string) playv1.EffectAudience {
 	return playv1.EffectAudience_EFFECT_AUDIENCE_OWNER
 }
 
-// modifierKindProto maps the kinds of modifier a card shows.
-var modifierKindProto = map[string]playv1.EffectModifierKind{
-	rules.ModifierRollDie:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_DIE,
-	rules.ModifierACBonus:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_AC_BONUS,
-	rules.ModifierSpeedMultiplier:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SPEED_MULTIPLIER,
-	rules.ModifierSaveAdvantage:     playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_ADVANTAGE,
-	rules.ModifierExtraAction:       playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_EXTRA_ACTION,
-	rules.ModifierNoMove:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_MOVE,
-	rules.ModifierNoAction:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_ACTION,
-	rules.ModifierNoReaction:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_REACTION,
-	rules.ModifierRollBonus:         playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_BONUS,
-	rules.ModifierTempHP:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_TEMP_HP,
-	rules.ModifierResistance:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_RESISTANCE,
-	rules.ModifierAttackAdvantage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACK_ADVANTAGE,
-	rules.ModifierSaveDisadvantage:  playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_DISADVANTAGE,
-	rules.ModifierCheckDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE,
-	rules.ModifierWeaponHitDamage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_HIT_DAMAGE,
-}
-
 // rollKindProto maps the rolls a modifier touches.
 var rollKindProto = map[string]playv1.EffectRollKind{
 	rules.RollAppliesAttack: playv1.EffectRollKind_EFFECT_ROLL_KIND_ATTACK,
@@ -497,7 +467,7 @@ var rollKindProto = map[string]playv1.EffectRollKind{
 
 func modifierProto(m rules.EffectModifier) *playv1.EffectModifier {
 	out := &playv1.EffectModifier{
-		Kind: modifierKindProto[m.Kind], Die: clamp32(m.Die, 0, 100), Sign: clamp32(m.Sign, -1, 1), Value: clamp32(m.Value, -1000, 1000),
+		Kind: effecttext.ModifierKind[m.Kind], Die: clamp32(m.Die, 0, 100), Sign: clamp32(m.Sign, -1, 1), Value: clamp32(m.Value, -1000, 1000),
 		Abilities: m.Abilities, AllowedActions: m.Allowed, MaxWeaponAttacks: clamp32(m.MaxWeaponAttacks, 0, 10),
 		ResistanceKind: m.ResistanceKind, DamageTypes: m.DamageTypes,
 	}
