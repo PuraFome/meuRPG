@@ -10,7 +10,7 @@ import {
 
 import { MapLayer, type Map as MapMessage } from '../../../../gen/meurpg/maps/v1/maps_pb';
 import type { Square } from '../../../core/combat/combat-grid';
-import { type DoorKind, type MapLayers, hasPainted } from '../../../core/maps/layers';
+import { type DoorKind, type MapLayers, gridWouldErase } from '../../../core/maps/layers';
 import { editorErrorMessage } from '../../../core/maps/map-errors';
 import { MapsClient } from '../../../core/maps/maps-client';
 import {
@@ -131,8 +131,8 @@ export class EditorPainting {
     };
   });
   /** Something is painted or seen: a new grid or a new image would erase it. */
-  readonly erases = computed(
-    () => hasPainted(this.painted.layers()) || (this.map()?.fogEnabled ?? false),
+  readonly erases = computed(() =>
+    gridWouldErase(this.painted.layers(), this.map()?.fogEnabled ?? false),
   );
   /** Which painted light levels are on the map: the legend names only those. */
   readonly lightLevels = computed(() => {
