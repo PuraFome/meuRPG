@@ -104,6 +104,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
     answerHeld: (holdId, answer, key) =>
       this.injector.get(ResourceClient).answerHeldRoll(this.campaignId(), holdId, answer, key),
     calls: this.calls,
+    isMaster: () => this.isMaster(),
     campaignId: () => this.campaignId(),
     encounter: () => this.encounter(),
     ownId: () => this.own()?.id,

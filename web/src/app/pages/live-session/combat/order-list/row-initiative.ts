@@ -3,7 +3,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -109,7 +113,7 @@ export class RowHeld {
           [combatant]="c()"
           [busy]="busy()"
           (saved)="save($event)"
-          (cancelled)="typing.set(false)"
+          (cancelled)="cancel()"
         />
       } @else {
         <app-initiative-buttons
@@ -142,6 +146,19 @@ export class RowInitiative {
   protected readonly waiting = computed(() => lacksInitiative(this.encounter(), this.c()));
   /** The field is open; it closes once the initiative exists. */
   protected readonly typing = linkedSignal({ source: this.waiting, computation: () => false });
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+
+  /** Cancelar or Escape: back to "Digitar pelo jogador", the last of the two buttons, once it is drawn again. */
+  protected cancel(): void {
+    this.typing.set(false);
+    afterNextRender(
+      () =>
+        this.host.querySelector<HTMLElement>('app-initiative-buttons button:last-of-type')?.focus(),
+      { injector: this.injector },
+    );
+  }
 
   protected save(face: number): void {
     this.typing.set(false);

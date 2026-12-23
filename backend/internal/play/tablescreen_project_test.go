@@ -387,7 +387,7 @@ var tvFields = map[string]string{
 	"TvCombatant.state":             "the RN-20 word, never hit points",
 	"TvCombatant.on_turn":           "whose turn it is, among the combatants the table sees",
 	"TvCombatant.is_player":         "whether it is a player character",
-	"TvCombatant.awaits_initiative": "whether a player character still has to roll; never said of an NPC",
+	"TvCombatant.awaits_initiative": "whether a player's character or a creature of one still has to roll; never said of an NPC",
 	"TvRoll.who":                    "the roller of a free roll for the table",
 	"TvRoll.expression":             "the formula of a free roll for the table",
 	"TvRoll.total":                  "the total of a free roll for the table",

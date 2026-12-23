@@ -47,6 +47,7 @@ import { NudgeButton } from '../../nudge-button/nudge-button';
 import { joinDots, tieNumbers } from '../../../../core/format/text';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
 import { dismissText, heldSuffix, loseQuestion, loseText } from './lose-words';
+import { InitiativeFocus } from './initiative-focus';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
@@ -70,7 +71,7 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
+import { isDown, isDying, rowDetail, rowFacts, rowState, waitingDetail } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -202,6 +203,7 @@ export class OrderList {
   private readonly shields = new ShieldWatch();
   /** The combatant whose cover mark is open. */
   protected readonly marking = signal<string | null>(null);
+  protected readonly focus = new InitiativeFocus(() => this.encounter());
   protected readonly Party = CombatantSide.PARTY;
   protected readonly Enemy = CombatantSide.ENEMY;
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
@@ -283,7 +285,7 @@ export class OrderList {
   protected headName(c: Combatant): string {
     const pool = combatPool(c);
     const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
-    const waits = lacksInitiative(this.encounter(), c) ? 'Falta a iniciativa' : '';
+    const waits = this.waits(c) ? 'Falta a iniciativa' : '';
     return [c.label, this.current(c) ? 'é a vez' : '', rowState(c), waits, hp]
       .filter(Boolean)
       .join(', ');
@@ -293,8 +295,8 @@ export class OrderList {
   protected compactSub(c: Combatant, inGroup: boolean): string {
     const init = c.initiative !== undefined && !inGroup ? c.initiative : null;
     const state = rowState(c);
-    if (lacksInitiative(this.encounter(), c)) {
-      return state;
+    if (this.waits(c)) {
+      return waitingDetail(c, this.encounter(), state);
     }
     if (state) {
       return joinDots([state, init === null ? '' : `inic. ${init}`].filter(Boolean));
@@ -309,8 +311,10 @@ export class OrderList {
 
   /** Something comes before "Na luz do sol" in the line. */
   protected hasLead(c: Combatant, inGroup: boolean): boolean {
-    return !!this.compactSub(c, inGroup) || lacksInitiative(this.encounter(), c);
+    return !!this.compactSub(c, inGroup) || this.waits(c);
   }
+
+  protected readonly waits = (c: Combatant) => lacksInitiative(this.encounter(), c);
 
   /** The limits of a creature's actions, one line each in the opened row (the server sends them to the master and the controller only). */
   protected limits(c: Combatant): readonly LimitLine[] | null {
