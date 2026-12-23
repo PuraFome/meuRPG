@@ -116,8 +116,12 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 			t.Errorf("%s reads %d more damage than the dagger, want the spell's 5", name, got)
 		}
 		whole := name != "another player"
-		if got := len(l.GetDamage().GetParts()) - len(want.GetDamage().GetParts()); (whole && got != 1) || (!whole && got != 0) {
+		// The dagger alone has no parts; the cantrip's has the weapon's and the spell's.
+		if got := len(l.GetDamage().GetParts()) - len(want.GetDamage().GetParts()); (whole && got != 2) || (!whole && got != 0) {
 			t.Errorf("%s reads %d more parts than of the dagger", name, got)
+		}
+		if (l.HitPointsAfter == nil) != (want.HitPointsAfter == nil) || (name == "the master" && want.GetHitPointsAfter()-l.GetHitPointsAfter() != 5) {
+			t.Errorf("%s reads %v hit points after, the dagger %v: want the spell's 5 less for the master", name, l.HitPointsAfter, want.HitPointsAfter)
 		}
 		if a, b := comparableLine(l), comparableLine(want); !proto.Equal(a, b) {
 			t.Errorf("%s reads %v, want as the dagger %v", name, a, b)
@@ -130,6 +134,7 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 func comparableLine(l *playv1.CombatLogEntry) *playv1.CombatLogEntry {
 	c := proto.Clone(l).(*playv1.CombatLogEntry)
 	c.Id, c.ActorId, c.TargetId, c.At, c.Seq, c.Key, c.KeyNamePt = "", "", "", nil, 0, "", ""
+	c.HitPointsAfter = nil
 	if d := c.Damage; d != nil {
 		d.Amount, d.Roll, d.Parts = 0, nil, nil
 	}
@@ -144,7 +149,8 @@ type readLines struct {
 // daggerLines is what each reader gets of Toren's attack with the line of the key and its damage.
 func daggerLines(t *testing.T, key string, faces []int) readLines {
 	t.Helper()
-	a, e := cantripFight(t)
+	// The goblin survives both damages: a defeat would tell the two lines apart by itself.
+	a, e := cantripFightAgainst(t, &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"}}, 30)
 	hit := a.mustAttack(t, a.caio, e, "Toren", key, "Goblin", d20(15))
 	a.h.roller.queue(faces...)
 	a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), inAppDamage)
@@ -194,7 +200,7 @@ func TestAnUnseenAttackersCantripIsNotToldInAReactionPrompt(t *testing.T) {
 	t.Parallel()
 	a := weaponCantripParty(t, plainWizard(5))
 	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_STORY, Name: "Vulto",
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Vulto",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 14, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
 			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 5}},

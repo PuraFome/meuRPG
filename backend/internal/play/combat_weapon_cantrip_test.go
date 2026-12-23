@@ -27,6 +27,12 @@ func cantripFight(t *testing.T) (*armed, *playv1.Encounter) {
 // cantripFightWith is cantripFight with the cantrip's additions given.
 func cantripFightWith(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return cantripFightAgainst(t, adds, 0)
+}
+
+// cantripFightAgainst is cantripFightWith with a goblin of the hit points given; 0 keeps the party's (7).
+func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, goblinHP int32) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		spell := tableSpell("Lâmina de Brasa", 0, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
 		spell.WeaponAttack = adds
@@ -34,6 +40,9 @@ func cantripFightWith(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) (*arme
 			CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
 		})); err != nil {
 			t.Fatalf("CreateTableEntry() error = %v", err)
+		}
+		if goblinHP > 0 {
+			a.goblin = a.master.npc(t, a.campaignID, "Goblin", goblinHP, 12)
 		}
 		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",

@@ -49,7 +49,7 @@ func TestAWeaponCantripOfAHiddenAttackerOrTargetIsNotTold(t *testing.T) {
 		}))).GetCharacter()
 		npc = w.secrets.marker("hid-Vulto")
 		created := must(w.master.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
-			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_STORY, Name: npc,
+			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: npc,
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 				BaseScores: &rulesv1.AbilityScores{Strength: 14, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
 				RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 5}},
