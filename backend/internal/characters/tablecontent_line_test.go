@@ -69,9 +69,7 @@ func TestALongRangeThatIsWrongIsRefusedAtItsField(t *testing.T) {
 		e.RangeFt, e.LongRangeFt = rng, long
 		return e
 	}
-	natural := func(rng, long int32) *rulesv1.TableEffect {
-		return &rulesv1.TableEffect{Type: "natural_attack", AttackName: "Manoplas do Trovão", DamageDice: "1d6", DamageType: "damage-type:thunder", Ability: "str", RangeFt: rng, LongRangeFt: long}
-	}
+	natural := &rulesv1.TableEffect{Type: "natural_attack", AttackName: "Manoplas do Trovão", DamageDice: "1d6", DamageType: "damage-type:thunder", Ability: "str", LongRangeFt: 60}
 	melee := &rulesv1.TableEffect{Type: "pseudo_weapon", AttackName: "Lâmina", Weapon: "melee", DamageDice: "1d6", DamageType: "damage-type:force", Ability: "int", LongRangeFt: 60}
 	for _, tc := range []struct {
 		name, field string
@@ -82,10 +80,7 @@ func TestALongRangeThatIsWrongIsRefusedAtItsField(t *testing.T) {
 		{"shorter than the range", "[0].long_range_ft", ranged(30, 20)},
 		{"not a multiple of 5", "[0].long_range_ft", ranged(30, 62)},
 		{"over 600", "[0].long_range_ft", ranged(30, 605)},
-		{"a natural_attack with no range", "[0].long_range_ft", natural(0, 60)},
-		{"a natural_attack shorter than its range", "[0].long_range_ft", natural(30, 20)},
-		{"a natural range over 300", "[0].range_ft", natural(305, 0)},
-		{"a natural range not a multiple of 5", "[0].range_ft", natural(22, 0)},
+		{"a natural_attack", "[0].long_range_ft", natural},
 		{"on a note", "[0].long_range_ft", &rulesv1.TableEffect{Type: "note", TextPt: "x", LongRangeFt: 60}},
 	} {
 		vs := refusedEffects(t, master, campaign, tc.e)

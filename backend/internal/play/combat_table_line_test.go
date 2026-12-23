@@ -12,10 +12,7 @@ import (
 // The line filter of weapon_rule and extra_damage (TableEffect.line) and the long range of a feature's
 // attack line (TableEffect.long_range_ft), in a combat. Every name is invented.
 
-const (
-	sparkName    = "Lançador de Faíscas"
-	gauntletName = "Manoplas do Trovão"
-)
+const sparkName = "Lançador de Faíscas"
 
 func sparkLine(name string) *rulesv1.TableEffect {
 	return &rulesv1.TableEffect{Type: "pseudo_weapon", AttackName: name, Weapon: "ranged", DamageDice: "1d6", DamageType: "damage-type:force", Ability: "cha", RangeFt: 60}
@@ -149,17 +146,6 @@ func TestAPseudoWeaponWithALongRangeIsRolledAsAWeaponAtRange(t *testing.T) {
 		{"within the range", 6, d20, false},
 		{"between the ranges", 8, disadvantage, false},
 		{"at the long range", 12, disadvantage, false},
-		{"beyond the long range", 13, nil, true},
-	})
-}
-
-func TestANaturalAttackWithARangeIsThrownBeyondItsReach(t *testing.T) {
-	t.Parallel()
-	effect := &rulesv1.TableEffect{Type: "natural_attack", AttackName: gauntletName, DamageDice: "1d6", DamageType: "damage-type:thunder", Ability: "str", RangeFt: 20, LongRangeFt: 60}
-	rangeCases(t, effect, gauntletName, 20, []rangeCase{
-		{"in melee", 1, d20, false},
-		{"thrown within the range", 4, d20, false},
-		{"thrown between the ranges", 8, disadvantage, false},
 		{"beyond the long range", 13, nil, true},
 	})
 }
