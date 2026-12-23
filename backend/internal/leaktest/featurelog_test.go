@@ -154,8 +154,8 @@ func TestAMastersOverriddenFeatureUseIsReadByTheMasterAndTheUserAlone(t *testing
 
 	for _, p := range []*person{w.master, w.caio} {
 		body := p.call(playv1connect.CombatServiceListCombatLogProcedure, &playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}).body
-		if !bytes.Contains(body, []byte(`"overridden":true`)) {
-			t.Errorf("%s's log does not hold the override: the needle is unreachable (%s)", p.name, body)
+		if !bytes.Contains(body, []byte(`"overridden":true`)) || !bytes.Contains(body, []byte("rulesPassed")) {
+			t.Errorf("%s's log does not hold the override and its rule: a needle is unreachable (%s)", p.name, body)
 		}
 	}
 	for _, p := range []*person{w.ana, w.caio} {
