@@ -5,6 +5,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { AdjustNpc } from './adjust-npc';
+import { CastingClient } from '../../../../core/casting/casting-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 
 describe('AdjustNpc reads the live hit points', () => {
@@ -13,13 +14,15 @@ describe('AdjustNpc reads the live hit points', () => {
     const at10 = { ...at5, hitPointsCurrent: 10 };
     const state = new CombatState();
     state.apply(encounter({ id: 'e1', revision: 1, combatants: [at5] }));
-    const adjustHitPoints = vi.fn(async () =>
-      encounter({ id: 'e1', revision: 3, combatants: [at10] }),
-    );
+    const adjustHitPoints = vi.fn(async () => ({
+      encounter: encounter({ id: 'e1', revision: 3, combatants: [at10] }),
+      concentrationDc: 0,
+    }));
     const close = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         { provide: CombatClient, useValue: fakeCombatClient({ adjustHitPoints }) },
+        { provide: CastingClient, useValue: {} },
         { provide: MatDialogRef, useValue: { close } },
         {
           provide: MAT_DIALOG_DATA,
@@ -58,6 +61,7 @@ describe('AdjustNpc reads the live hit points', () => {
       TestBed.configureTestingModule({
         providers: [
           { provide: CombatClient, useValue: fakeCombatClient({ adjustHitPoints }) },
+          { provide: CastingClient, useValue: {} },
           { provide: MatDialogRef, useValue: { close } },
           {
             provide: MAT_DIALOG_DATA,
@@ -83,7 +87,14 @@ describe('AdjustNpc reads the live hit points', () => {
       const saving = cmp.save();
       cmp.close();
       expect(close).not.toHaveBeenCalled();
-      answer(encounter({ id: 'e1', revision: 2, combatants: [state.encounter()!.combatants[0]] }));
+      answer({
+        encounter: encounter({
+          id: 'e1',
+          revision: 2,
+          combatants: [state.encounter()!.combatants[0]],
+        }),
+        concentrationDc: 0,
+      });
       await saving;
       expect(close).toHaveBeenCalledWith(true);
     });
@@ -102,6 +113,91 @@ describe('AdjustNpc reads the live hit points', () => {
       const keys = adjustHitPoints.mock.calls.map((c) => c[4] as string);
       expect(keys[1]).toBe(keys[0]);
       expect(keys[2]).not.toBe(keys[0]);
+    });
+  });
+
+  describe('the concentration line (#1627)', () => {
+    const spell = { concentrationSpell: 'spell:bless', concentrationSpellNamePt: 'Escudo da Fé' };
+    const before = combatant({
+      id: 'f',
+      label: 'Fanático do culto',
+      hitPointsCurrent: 33,
+      hitPointsMax: 33,
+      ...spell,
+    });
+    const after = { ...before, hitPointsCurrent: 23 };
+
+    async function saved(dc: number, askConcentrationSave = vi.fn()) {
+      const state = new CombatState();
+      state.apply(encounter({ id: 'e1', revision: 1, combatants: [before] }));
+      const close = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: CombatClient,
+            useValue: fakeCombatClient({
+              askConcentrationSave,
+              adjustHitPoints: async () => ({
+                encounter: encounter({ id: 'e1', revision: 2, combatants: [after] }),
+                concentrationDc: dc,
+              }),
+            }),
+          },
+          { provide: CastingClient, useValue: {} },
+          { provide: MatDialogRef, useValue: { close } },
+          {
+            provide: MAT_DIALOG_DATA,
+            useValue: { campaignId: 'c1', encounterId: 'e1', combatant: before, state },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(AdjustNpc);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const cmp = fixture.componentInstance as unknown as { amount: { set(v: number): void } };
+      const settle = async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      const press = async (text: string) => {
+        Array.from(el.querySelectorAll('button'))
+          .find((b) => b.textContent?.trim() === text)!
+          .click();
+        await settle();
+      };
+      cmp.amount.set(10);
+      await press('Salvar ajuste');
+      return { el, press, close };
+    }
+
+    it('stays open with the line, and says what the creature rolled', async () => {
+      const ask = vi.fn(async () => ({
+        encounter: encounter({
+          id: 'e1',
+          revision: 3,
+          combatants: [{ ...after, concentrationSpell: '', concentrationSpellNamePt: '' }],
+        }),
+        roll: { total: 7 },
+        kept: false,
+      }));
+      const { el, press, close } = await saved(10, ask);
+      expect(close).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('Agora: 23 de 33 PV');
+      expect(el.textContent).toContain('Ajuste salvo.');
+      expect(el.textContent).toContain('Fanático do culto se concentra em Escudo da Fé.');
+
+      await press('Rolar o teste');
+      expect(ask).toHaveBeenCalledWith('c1', 'e1', 'f', 10, expect.any(String));
+      expect(el.textContent).toContain(
+        'Fanático do culto rolou 7 contra CD 10: perdeu a concentração em Escudo da Fé.',
+      );
+      await press('Fechar');
+      expect(close).toHaveBeenCalledWith(true);
+    });
+
+    it('closes as before with no DC', async () => {
+      const { close } = await saved(0);
+      expect(close).toHaveBeenCalledWith(true);
     });
   });
 });

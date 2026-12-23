@@ -334,6 +334,7 @@ The same key again stores nothing, tells `vitals_changed` again and answers with
 Event numbers come out as 1, 2, 3 without a gap, even for simultaneous corrections (`TestSessionEventsAreOrderedPerSession`).
 A correction during a combat with that character raises the encounter's revision and publishes `encounter_changed`.
 When it takes hit points (temporary and a beast form's among them) from a character that still concentrates, the answer carries the DC of the save (`concentration_dc`): on a cast outside a combat with its `concentration_cast_id`, and in a combat on the combatant's spell with none. The event keeps it, so a retry answers the same. Nothing opens by itself: in a combat the master asks the save with `AskConcentrationSave` ([Combat](combat.md)).
+In the web, "Dano/Cura" stays open when the answer has a DC and shows the concentration line (`concentration-line`). With a cast id the line names that cast's spell (`ListSpellCasts`) and "Perdeu a concentração" calls `EndActiveSpell`. Without one it takes the combatant of the character in the running combat and calls `AskConcentrationSave`, whose `damage` is the hit points lost, or twice the DC when those would give another DC. The sheet of a creature does the same from `AdjustCombatantHitPoints`, and a trap's damage outside a combat from `ApplyTrapDamage`.
 
 ## The nudge
 

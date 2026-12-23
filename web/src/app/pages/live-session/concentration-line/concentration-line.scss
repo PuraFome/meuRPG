@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+// A neutral notice on the page's ground: the words, and under them (beside them from a tablet up) the button.
+.conc {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px 14px;
+  background: var(--mr-ground);
+  color: var(--mr-ink);
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+.conc__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.conc__button {
+  min-height: 44px;
+}
+
+// The answer takes its own line, under the two that stay.
+.conc__res {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: 6px;
+  font-weight: 700;
+
+  .mat-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    font-size: var(--mr-font-18);
+  }
+}
+
+.conc__refused {
+  margin-top: var(--mr-space-2);
+}

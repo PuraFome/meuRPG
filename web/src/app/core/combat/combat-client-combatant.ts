@@ -1,5 +1,6 @@
 import {
   type CombatEffect,
+  type DiceRoll,
   type Encounter,
   SunlightScope,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -195,7 +196,7 @@ export class CombatCombatantCalls {
     combatantId: string,
     adjust: HpAdjust,
     key: string,
-  ): Promise<Encounter> {
+  ): Promise<{ readonly encounter: Encounter; readonly concentrationDc: number }> {
     const c = adjust.change;
     const res = await this.base.client.adjustCombatantHitPoints({
       campaignId,
@@ -211,6 +212,41 @@ export class CombatCombatantCalls {
             : { case: 'hitPoints', value: c.value },
       hitPointsTemporary: adjust.temporary,
     });
-    return need(res.encounter, 'AdjustCombatantHitPoints');
+    return {
+      encounter: need(res.encounter, 'AdjustCombatantHitPoints'),
+      concentrationDc: res.concentrationDc,
+    };
   }
+
+  /**
+   * The master asks the concentration save of hit points taken by hand (`AskConcentrationSave`): a player's character
+   * gets the window, an NPC or a creature is rolled at once (`roll` and `kept`).
+   */
+  async askConcentrationSave(
+    campaignId: string,
+    encounterId: string,
+    combatantId: string,
+    damage: number,
+    key: string,
+  ): Promise<ConcentrationAsk> {
+    const res = await this.base.client.askConcentrationSave({
+      campaignId,
+      encounterId,
+      combatantId,
+      damage,
+      idempotencyKey: key,
+    });
+    return {
+      encounter: need(res.encounter, 'AskConcentrationSave'),
+      roll: res.roll,
+      kept: res.kept,
+    };
+  }
+}
+
+export interface ConcentrationAsk {
+  readonly encounter: Encounter;
+  /** Unset while the save waits in its window. */
+  readonly roll?: DiceRoll;
+  readonly kept?: boolean;
 }

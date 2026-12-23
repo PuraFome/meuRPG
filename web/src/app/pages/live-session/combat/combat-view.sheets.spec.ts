@@ -1653,11 +1653,11 @@ describe('CombatView sheets: the door, the spell details and the small dialogs',
     expect(data(m)['state']).toBe(m.state);
   });
 
-  it('labels it by its title and makes it 440 px wide on a dialog', async () => {
+  it('labels it by its title and makes it 480 px wide on a dialog', async () => {
     const m = await setup({ master: true });
     m.view.sheets.actions.adjustNpc('g');
     expect(m.opened[0].config.ariaLabelledBy).toBe('adjust-npc-title');
-    expect(m.opened[0].config.width).toBe('440px');
+    expect(m.opened[0].config.width).toBe('480px');
   });
 
   it('opens Dano ou cura for nobody who is not in the combat', async () => {

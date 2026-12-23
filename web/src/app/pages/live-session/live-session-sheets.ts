@@ -154,6 +154,8 @@ export class LiveSessionSheets {
       sub: partyRowSub(info),
       playerName: info?.playerName ?? null,
       onStale: () => void this.loader.rereadVitals(),
+      combat: this.parts.combat,
+      onSaved: (saved) => changeVitals(state, this.parts, (list) => applyVitals(list, saved)),
     };
     const onPhone =
       services.document.defaultView?.matchMedia('(max-width: 767.98px)').matches ?? false;
@@ -173,7 +175,7 @@ export class LiveSessionSheets {
           .open<AdjustVitals, AdjustVitalsData, AdjustVitalsResult>(AdjustVitals, {
             data,
             injector: services.injector,
-            width: '440px',
+            width: '480px',
             maxWidth: 'calc(100vw - 32px)',
             ariaLabelledBy: 'adjust-title',
             autoFocus: 'first-heading',

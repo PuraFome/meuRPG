@@ -22,6 +22,37 @@
   overflow-y: auto;
 }
 
+// The saved state: what was saved and the concentration line. An empty region takes no room.
+.adj__after {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.adj__saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+  padding-top: 14px;
+}
+
+.adj__done {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mr-space-2);
+  margin: 0;
+  font-weight: 700;
+  line-height: 22px;
+
+  .mat-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    font-size: var(--mr-font-20);
+    color: var(--mr-success-ink);
+  }
+}
+
 .adj__handle {
   align-self: center;
   width: 36px;
@@ -104,5 +135,14 @@
   @media (min-width: 768px) {
     flex-direction: row-reverse;
     justify-content: flex-start;
+  }
+}
+
+// "Fechar" alone: full width on a phone, at the right in the dialog.
+.adj__buttons--saved button {
+  min-height: 44px;
+
+  @media (min-width: 768px) {
+    min-width: 120px;
   }
 }

@@ -22,6 +22,38 @@
   overflow-y: auto;
 }
 
+// The saved state: what was saved and the concentration line. An empty region takes no room.
+.adjust__after {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.adjust__saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+  padding: 14px 0;
+}
+
+.adjust__done {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mr-space-2);
+  margin: 0;
+  font-weight: 700;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+
+  .mat-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    font-size: var(--mr-font-20);
+    color: var(--mr-success-ink);
+  }
+}
+
 // The bottom sheet's grab bar: decoration only (the sheet closes with
 // "Cancelar", Escape or a tap outside).
 .adjust__handle {
@@ -103,5 +135,14 @@
     flex-direction: row-reverse;
     justify-content: flex-start;
     gap: var(--mr-space-2);
+  }
+}
+
+// "Fechar" alone: full width on a phone, at the right in the dialog.
+.adjust__buttons--saved button {
+  min-height: 44px;
+
+  @media (min-width: 768px) {
+    min-width: 120px;
   }
 }

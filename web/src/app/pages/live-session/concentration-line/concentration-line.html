@@ -1,0 +1,39 @@
+@if (view(); as v) {
+  @if (v.at !== 'gone') {
+    <div class="mr-notice conc">
+      <div class="mr-notice__said">
+        <mat-icon aria-hidden="true">{{ v.at === 'lost' || (v.at === 'rolled' && !v.kept) ? 'link_off' : 'self_improvement' }}</mat-icon>
+        <p class="conc__text">
+          @if (v.at === 'rolled') {
+            <span><strong>{{ line().name }}</strong> rolou {{ v.total }} contra CD {{ line().dc }}: {{ v.kept ? 'manteve' : 'perdeu' }} a concentração em {{ line().spell }}.</span>
+          } @else if (v.at === 'lost') {
+            <span><strong>{{ line().name }}</strong> perdeu a concentração em {{ line().spell }}.</span>
+          } @else {
+            <span><strong>{{ line().name }}</strong> se concentra em {{ line().spell }}.</span>
+            <span>Teste de Constituição, CD {{ line().dc }}.{{ line().target.mode === 'outside' ? ' A mesa rola o teste.' : '' }}</span>
+          }
+        </p>
+      </div>
+      @if (v.at === 'waiting' || v.at === 'busy' || v.at === 'refused') {
+        <button
+          matButton="outlined"
+          type="button"
+          class="conc__button"
+          [disabled]="v.at === 'busy'"
+          disabledInteractive
+          (click)="press()"
+        >
+          {{ action() }}
+        </button>
+      } @else if (v.at === 'asked') {
+        <p class="conc__res"><mat-icon aria-hidden="true">check</mat-icon><span>Teste pedido a {{ line().name }}.</span></p>
+      }
+    </div>
+    @if (v.at === 'refused') {
+      <div class="mr-notice mr-notice--danger conc__refused" role="alert">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <p>{{ v.why }}</p>
+      </div>
+    }
+  }
+}

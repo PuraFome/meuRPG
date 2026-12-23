@@ -67,9 +67,14 @@
     }
   </section>
 }
-@if (done()) {
-  <p class="td__done" role="status"><mat-icon aria-hidden="true">check</mat-icon>{{ done() }}</p>
-}
+<div class="td__said" role="status" [class.mr-visually-hidden]="!done()">
+  @if (done()) {
+    <p #said class="td__done" tabindex="-1"><mat-icon aria-hidden="true">check</mat-icon>{{ done() }}</p>
+  }
+  @if (line(); as asked) {
+    <app-concentration-line [line]="asked" (resolved)="focusDone()" />
+  }
+</div>
 @if (error()) {
   <div class="mr-notice mr-notice--danger" role="alert">
     <mat-icon aria-hidden="true">error</mat-icon>

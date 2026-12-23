@@ -142,6 +142,12 @@ app-instant-death-mark {
   color: var(--mr-danger-ink);
 }
 
+.td__said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
+}
+
 .td__done {
   display: flex;
   align-items: center;

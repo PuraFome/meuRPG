@@ -1,14 +1,39 @@
-import { Component, ElementRef, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
+import { EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CastingClient } from '../../../core/casting/casting-client';
+import { isPlayer } from '../../../core/combat/combat-view';
+import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { isStaleVitals } from '../../../core/play/live-error';
-import { LiveSessionSource, VitalsChange } from '../../../core/play/live-session.types';
+import {
+  AdjustedVitalsVm,
+  LiveSessionSource,
+  VitalsChange,
+  VitalsVm,
+} from '../../../core/play/live-session.types';
 import { dieName } from '../../../core/resources/hit-dice-text';
 import { slotLevelLabel, usedWords, whoSeesTheChange } from '../../../core/play/vitals';
+import { ConcentrationLine } from '../concentration-line/concentration-line';
+import {
+  ConcentrationLineData,
+  askDamage,
+  castSpellName,
+} from '../concentration-line/concentration-line.types';
 import { VitalsStepper } from '../vitals-stepper/vitals-stepper';
 import {
   AdjustVitalsData,
@@ -24,7 +49,9 @@ type SaveState =
   | { status: 'idle' }
   | { status: 'saving' }
   | { status: 'error'; title: string; detail: string }
-  | { status: 'ended' };
+  | { status: 'ended' }
+  /** Saved, and somebody who concentrates lost hit points: the sheet stays with the line. */
+  | { status: 'saved'; vitals: VitalsVm; line: ConcentrationLineData };
 
 /**
  * "Ajustar Brisa" (RN-02, artboard E5-05): the master's correction of a
@@ -36,10 +63,13 @@ type SaveState =
  * `AdjustCharacterVitals` with only what changed, under one idempotency key
  * (a UUID) per save: a retry after a failure sends the same key, so it
  * can't apply twice. It is the screen's one filled button.
+ *
+ * When the answer brings a concentration DC the sheet does not close: the numbers give way to what was saved, the
+ * concentration line and "Fechar" (#1627).
  */
 @Component({
   selector: 'app-adjust-vitals',
-  imports: [MatButtonModule, MatIconModule, VitalsStepper],
+  imports: [ConcentrationLine, MatButtonModule, MatIconModule, VitalsStepper],
   templateUrl: './adjust-vitals.html',
   styleUrl: './adjust-vitals.scss',
 })
@@ -47,6 +77,9 @@ export class AdjustVitals {
   private readonly source = inject(LiveSessionSource);
   private readonly auth = inject(AuthService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly casting = inject(CastingClient);
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   private readonly dialogRef = inject<MatDialogRef<AdjustVitals, AdjustVitalsResult>>(
     MatDialogRef,
     {
@@ -96,9 +129,15 @@ export class AdjustVitals {
   protected readonly beastHp = signal(this.initial.wildShapeHitPoints ?? 0);
 
   protected readonly saveState = signal<SaveState>({ status: 'idle' });
-  /** The save is in the air: Esc and the backdrop do not close the sheet under it. */
+  protected readonly saved = computed(() => {
+    const s = this.saveState();
+    return s.status === 'saved' ? s : null;
+  });
+  /** The concentration line's button is in the air. */
+  protected readonly lineBusy = signal(false);
+  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileSaving = effect(() => {
-    const saving = this.saveState().status === 'saving';
+    const saving = this.saveState().status === 'saving' || this.lineBusy();
     if (this.dialogRef) {
       this.dialogRef.disableClose = saving;
     }
@@ -186,16 +225,71 @@ export class AdjustVitals {
     }
     this.saveState.set({ status: 'saving' });
     try {
-      const vitals = await this.source.adjustVitals(
+      const answer = await this.source.adjustVitals(
         this.data.campaignId,
         this.v.characterId,
         this.lastTry.key,
         change,
         this.v.revision,
       );
-      this.close({ kind: 'saved', vitals });
+      const line = answer.concentrationDc > 0 ? await this.concentrationLine(answer) : null;
+      if (!line) {
+        this.close({ kind: 'saved', vitals: answer.vitals });
+        return;
+      }
+      this.data.onSaved?.(answer.vitals);
+      this.saveState.set({ status: 'saved', vitals: answer.vitals, line });
+      this.focusTitle();
     } catch (err) {
       this.saveState.set(this.describe(err));
+    }
+  }
+
+  /**
+   * The line of a damage that asks a save: the spell cast outside a combat when the answer names it, else the one of the
+   * character's combatant in the running combat. `null` when that combatant is not on the page.
+   */
+  private async concentrationLine(answer: AdjustedVitalsVm): Promise<ConcentrationLineData | null> {
+    const { concentrationDc: dc, concentrationCastId: castId, vitals } = answer;
+    const campaignId = this.data.campaignId;
+    if (castId) {
+      const spell = await castSpellName(this.casting, campaignId, castId);
+      return { name: vitals.name, spell, dc, target: { mode: 'outside', campaignId, castId } };
+    }
+    const state = this.data.combat;
+    const encounter = state?.encounter();
+    const combatant = encounter?.combatants.find(
+      (c) => isPlayer(c) && c.characterId === vitals.characterId,
+    );
+    if (!state || encounter?.status !== EncounterStatus.ACTIVE || !combatant?.concentrationSpell) {
+      return null;
+    }
+    const points = (v: VitalsVm) =>
+      v.hitPointsCurrent + v.hitPointsTemporary + (v.wildShape?.hitPointsCurrent ?? 0);
+    return {
+      name: vitals.name,
+      spell: combatant.concentrationSpellNamePt || 'uma magia',
+      dc,
+      target: {
+        mode: 'character',
+        campaignId,
+        encounterId: encounter.id,
+        combatantId: combatant.id,
+        damage: askDamage(points(this.v) - points(vitals), dc),
+        state,
+      },
+    };
+  }
+
+  /** The title, never "Fechar": a stray Enter closes nothing. */
+  protected focusTitle(): void {
+    afterNextRender(() => focusWithRing(this.title()?.nativeElement), { injector: this.injector });
+  }
+
+  /** "Fechar" of the saved state: the page already has the new vitals. */
+  protected closeSaved(): void {
+    if (!this.lineBusy()) {
+      this.close(undefined);
     }
   }
 

@@ -303,6 +303,15 @@ export interface VitalsChange {
   readonly wildShapeHitPointsCurrent?: number;
 }
 
+/** What a correction answers: the vitals, and the concentration save the damage in it asks for. */
+export interface AdjustedVitalsVm {
+  readonly vitals: VitalsVm;
+  /** 0 when nothing is asked (a heal, 0 hit points, nobody concentrating). */
+  readonly concentrationDc: number;
+  /** The cast outside a combat that is concentrated on; empty for the spell of a combatant. */
+  readonly concentrationCastId: string;
+}
+
 /**
  * The port the session page depends on, provided at the route level by
  * `LiveSessionSourceLive` (`live-session.routes.ts`), so the generated
@@ -319,7 +328,7 @@ export abstract class LiveSessionSource {
     idempotencyKey: string,
     change: VitalsChange,
     expectedRevision: number,
-  ): Promise<VitalsVm>;
+  ): Promise<AdjustedVitalsVm>;
   abstract endSession(campaignId: string, sessionId: string): Promise<void>;
   /** `SetCurrentMap`: the map the session shows (`null` clears it). */
   abstract setCurrentMap(campaignId: string, mapId: string | null): Promise<string | null>;

@@ -4,6 +4,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -15,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { TrapDamage } from '../../../../../gen/meurpg/play/v1/traps_pb';
+import { CastingClient } from '../../../../core/casting/casting-client';
 import { focusWithRing } from '../../../../core/creatures/focus-ring';
 import { hitPointsAfter } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -26,6 +28,11 @@ import { TrapsClient } from '../../../../core/traps/traps-client';
 import { joinDots } from '../../../../core/format/text';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
+import { ConcentrationLine } from '../../concentration-line/concentration-line';
+import {
+  type ConcentrationLineData,
+  castSpellName,
+} from '../../concentration-line/concentration-line.types';
 
 /** A number typed for the damage to apply: a whole number from 0 to 1000 (what `ApplyTrapDamage` takes), or `null`. */
 export function parseAmount(text: string): number | null {
@@ -43,24 +50,30 @@ export function parseAmount(text: string): number | null {
  * is editable ("Mude o número se houver resistência: o app não calcula."), the card shows the character's
  * hit points before and after, "Aplicar N de dano" is the one filled button and "Não aplicar" asks in place.
  * In a combat the damage is a pending one, applied with the combat's own call (the combat on screen reads the
- * answer); outside one, with `ApplyTrapDamage` (the character's new vitals arrive on the stream).
+ * answer); outside one, with `ApplyTrapDamage` (the character's new vitals arrive on the stream). A damage outside a
+ * combat that asks a concentration save puts the concentration line under "aplicado" until the panel's next action
+ * (#1627).
  */
 @Component({
   selector: 'app-trap-damages',
-  imports: [InstantDeathNotice, MatButtonModule, MatIconModule],
+  imports: [ConcentrationLine, InstantDeathNotice, MatButtonModule, MatIconModule],
   templateUrl: './trap-damages.html',
   styleUrl: './trap-damages.scss',
 })
 export class TrapDamages {
   private readonly traps = inject(TrapsClient);
   private readonly combatApi = inject(CombatClient);
+  private readonly casting = inject(CastingClient);
   private readonly injector = inject(Injector);
+  private readonly said = viewChild<ElementRef<HTMLElement>>('said');
 
   readonly damages = input.required<readonly TrapDamage[]>();
   readonly campaignId = input.required<string>();
   readonly vitals = input<readonly VitalsVm[]>([]);
   /** The combat on screen, which reads the answer of an apply made in it. */
   readonly combat = input<CombatState | null>(null);
+  /** The panel is doing something else (fire, disarm): the concentration line leaves. */
+  readonly panelBusy = input(false);
   /** An apply or a discard went through: the board reads again. */
   readonly settled = output<string>();
 
@@ -74,6 +87,7 @@ export class TrapDamages {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly done = signal('');
+  protected readonly line = signal<ConcentrationLineData | null>(null);
   private readonly keys = new Map<string, string>();
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
 
@@ -113,6 +127,19 @@ export class TrapDamages {
     };
   }
 
+  constructor() {
+    effect(() => {
+      if (this.panelBusy()) {
+        this.line.set(null);
+      }
+    });
+  }
+
+  /** The line's button left it: the focus goes to what was applied. */
+  protected focusDone(): void {
+    afterNextRender(() => focusWithRing(this.said()?.nativeElement), { injector: this.injector });
+  }
+
   protected type(id: string, event: Event): void {
     const value = (event.target as HTMLInputElement).value;
     this.typed.update((m) => new Map(m).set(id, value));
@@ -140,6 +167,7 @@ export class TrapDamages {
     }
     const changed = amount !== d.amount ? amount : undefined;
     await this.run(async () => {
+      let asked: { dc: number; castId: string } | undefined;
       if (d.encounterId) {
         const res = await this.combatApi.attacks.applyDamage(
           this.campaignId(),
@@ -150,15 +178,26 @@ export class TrapDamages {
         );
         this.combat()?.apply(res.encounter);
       } else {
-        await this.traps.applyDamage(
+        const res = await this.traps.applyDamage(
           this.campaignId(),
           d.id,
           changed,
           this.keyFor(`apply-${amount}`, d.id),
         );
+        asked = { dc: res.concentrationDc, castId: res.concentrationCastId };
       }
       this.done.set(`Dano de ${amount} aplicado a ${d.characterName}.`);
       this.settled.emit(d.id);
+      // A cast id with no DC is a concentration that ended at 0 hit points.
+      if (asked && asked.dc > 0 && asked.castId) {
+        const campaignId = this.campaignId();
+        this.line.set({
+          name: d.characterName,
+          spell: await castSpellName(this.casting, campaignId, asked.castId),
+          dc: asked.dc,
+          target: { mode: 'outside', campaignId, castId: asked.castId },
+        });
+      }
     });
   }
 
@@ -186,6 +225,7 @@ export class TrapDamages {
     }
     this.busy.set(true);
     this.error.set('');
+    this.line.set(null);
     try {
       await work();
     } catch (err) {

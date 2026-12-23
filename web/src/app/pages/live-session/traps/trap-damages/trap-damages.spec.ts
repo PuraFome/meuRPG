@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
+import { CastingClient } from '../../../../core/casting/casting-client';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { TrapsClient } from '../../../../core/traps/traps-client';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
@@ -42,12 +43,12 @@ describe('parseAmount', () => {
 });
 
 describe('TrapDamages', () => {
-  function setup(d = damage()) {
+  function setup(d = damage(), answer: object = {}) {
     const calls: string[] = [];
     const traps = {
       applyDamage: async (_c: string, id: string, amount?: number) => (
         calls.push(`apply ${id} ${amount}`),
-        {}
+        answer
       ),
       discardDamage: async (_c: string, id: string) => (calls.push(`discard ${id}`), {}),
     };
@@ -55,6 +56,10 @@ describe('TrapDamages', () => {
       providers: [
         { provide: TrapsClient, useValue: traps },
         { provide: CombatClient, useValue: {} },
+        {
+          provide: CastingClient,
+          useValue: { list: async () => ({ active: [{ id: 'cast-1', spellNamePt: 'Bênção' }] }) },
+        },
       ],
     });
     const fixture = TestBed.createComponent(TrapDamages);
@@ -111,6 +116,7 @@ describe('TrapDamages', () => {
       providers: [
         { provide: TrapsClient, useValue: {} },
         { provide: CombatClient, useValue: fakeCombatClient(combatApi) },
+        { provide: CastingClient, useValue: {} },
       ],
     });
     const fixture = TestBed.createComponent(TrapDamages);
@@ -135,6 +141,36 @@ describe('TrapDamages', () => {
     button('Descartar').click();
     await fixture.whenStable();
     expect(calls).toEqual(['discard d1']);
+  });
+
+  it('puts the concentration line under what was applied, until the panel does something else (#1627)', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 10,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const region = el.querySelector('.td__said')!;
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.textContent).toContain('Dano de 7 aplicado a Toren.');
+    expect(region.textContent).toContain('Toren se concentra em Bênção.');
+    expect(region.textContent).toContain('A mesa rola o teste.');
+    fixture.componentRef.setInput('panelBusy', true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(region.textContent).not.toContain('se concentra');
+  });
+
+  it('shows no line with no DC, as when the damage took the last hit points', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 0,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-concentration-line')).toBeNull();
   });
 
   describe('"Morte instantânea" (RN-03)', () => {

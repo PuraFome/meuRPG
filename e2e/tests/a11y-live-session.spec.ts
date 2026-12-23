@@ -26,6 +26,7 @@ import {
   startEncounterRPC,
   passTurnsTo,
   passTurnsToAndWait,
+  pensantusAttacks,
   pensantusCasting,
   tableForCombat,
   toren,
@@ -2353,3 +2354,85 @@ for (const [colorScheme, theme] of [
     );
   }
 }
+
+/** The concentration line outside a combat (#1627): after "Ajustar" and after a trap's damage, each with "Perdeu a
+ * concentração". Pensantus concentrates on Detectar Magia, cast through the API. */
+async function scanOutsideConcentrationScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  test.setTimeout(180_000);
+  const viewport = { width, height: width >= 768 ? 900 : 844 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const sheetKeys = {
+      ...pensantusAttacks,
+      knownSpellKeys: [...pensantusAttacks.knownSpellKeys, 'spell:detect-magic'],
+      preparedSpellKeys: [...pensantusAttacks.preparedSpellKeys, 'spell:detect-magic'],
+    };
+    const table = await tableForCombat(m, p, `Acessibilidade concentração fora ${Date.now()}`, true, true, { sheet: sheetKeys });
+    campaignId = table.campaignId;
+    const concentrate = async () => {
+      const cast = await callRPC(p, 'meurpg.play.v1.CastingService/CastSpellOutsideCombat', {
+        campaignId,
+        casterCharacterId: table.characterId,
+        spellKey: 'spell:detect-magic',
+        slot: { level: 1 },
+        targetIds: [],
+        idempotencyKey: crypto.randomUUID(),
+      });
+      expect(cast.ok(), await cast.text()).toBeTruthy();
+    };
+    await concentrate();
+
+    await openSessionPage(m, campaignId, 'grupo');
+    await m.getByRole('button', { name: 'Ajustar Pensantus' }).click();
+    const sheet = m.getByRole('dialog', { name: /Ajustar Pensantus/ });
+    await sheet.getByRole('button', { name: 'Tirar 5 PV' }).click();
+    await sheet.getByRole('button', { name: 'Salvar ajuste' }).click();
+    await expect(sheet.getByRole('status')).toContainText('Pensantus se concentra em Detectar Magia.');
+    await expectScreenPasses(m, `Ajuste salvo fora do combate ${where}`);
+    await sheet.getByRole('button', { name: 'Perdeu a concentração' }).click();
+    await expect(sheet.getByRole('status')).toContainText('Pensantus perdeu a concentração em Detectar Magia.');
+    await expectScreenPasses(m, `Ajuste salvo, a concentração perdida ${where}`);
+    await sheet.getByRole('button', { name: 'Fechar', exact: true }).click();
+
+    await concentrate();
+    const pointId = await trapRPC(m, table, 'Fosso escondido', 6, 7, { noticeDc: 30, damage: '3' });
+    const fired = await callRPC(m, 'meurpg.play.v1.PlayService/FireTrap', {
+      campaignId,
+      mapId: table.mapId,
+      pointId,
+      targetIds: [table.characterId],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(fired.ok(), await fired.text()).toBeTruthy();
+    await openSessionPage(m, campaignId);
+    await showMapTool(m, 'Armadilhas');
+    const panel = m.getByRole('region', { name: 'Armadilhas do mapa' });
+    await panel.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+    await expect(panel).toContainText('Pensantus se concentra em Detectar Magia.');
+    await expectScreenPasses(m, `Dano de armadilha aplicado, a linha da concentração ${where}`);
+    await panel.getByRole('button', { name: 'Perdeu a concentração' }).click();
+    await expect(panel).toContainText('Pensantus perdeu a concentração em Detectar Magia.');
+    await expectScreenPasses(m, `Dano de armadilha, a concentração perdida ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a linha da concentração fora do combate passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
+  await scanOutsideConcentrationScreens(browser, 'light', 1280);
+});
+
+test('a linha da concentração fora do combate passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
+  await scanOutsideConcentrationScreens(browser, 'dark', 390);
+});

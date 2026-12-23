@@ -3,6 +3,12 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
+import { EncounterStatus, CombatantKind } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { CastingClient } from '../../../core/casting/casting-client';
+import { CombatClient } from '../../../core/combat/combat-client';
+import { CombatState } from '../../../core/combat/combat-state';
+import { fakeCombatClient } from '../../../core/combat/combat-client-testing';
+import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { LiveErrorKind, LiveSessionSource, VitalsVm } from '../../../core/play/live-session.types';
 import { brisaVitals, pensantusVitals } from '../../../core/play/live-testing';
@@ -18,6 +24,15 @@ class KindError extends Error {
 describe('AdjustVitals (RN-02, E5-05)', () => {
   const adjustVitals = vi.fn();
   const close = vi.fn();
+  const askConcentrationSave = vi.fn();
+  const end = vi.fn();
+  const list = vi.fn();
+  const onSaved = vi.fn();
+  const answered = (vitals: VitalsVm, concentrationDc = 0, concentrationCastId = '') => ({
+    vitals,
+    concentrationDc,
+    concentrationCastId,
+  });
   const source = {
     adjustVitals,
     classifyError: (err: unknown) => (err instanceof KindError ? err.kind : 'transient'),
@@ -27,22 +42,30 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
     adjustVitals.mockReset();
     close.mockReset();
     onStale.mockReset();
+    onSaved.mockReset();
+    askConcentrationSave.mockReset();
+    end.mockReset();
+    list.mockReset();
   });
 
   const onStale = vi.fn();
 
-  function setup(vitals: VitalsVm, playerName: string | null = 'Ana') {
+  function setup(vitals: VitalsVm, playerName: string | null = 'Ana', combat?: CombatState) {
     const data: AdjustVitalsData = {
       campaignId: 'mirathel',
       vitals,
       sub: 'Ladina 3, de Ana',
       playerName,
       onStale,
+      onSaved,
+      combat,
     };
     TestBed.configureTestingModule({
       imports: [AdjustVitals],
       providers: [
         { provide: LiveSessionSource, useValue: source },
+        { provide: CombatClient, useValue: fakeCombatClient({ askConcentrationSave }) },
+        { provide: CastingClient, useValue: { list, end } },
         {
           provide: AuthService,
           useValue: { signIn: vi.fn(), state: signal({ status: 'signed-in' }) },
@@ -106,7 +129,7 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
 
   it('saves only what changed, with one idempotency key, and closes with the new vitals', async () => {
     const saved = brisaVitals({ hitPointsCurrent: 4, revision: 3 });
-    adjustVitals.mockResolvedValue(saved);
+    adjustVitals.mockResolvedValue(answered(saved));
     const { el, fixture } = setup(brisaVitals());
     byLabel(el, 'Tirar 5 PV').click();
     await settle(fixture);
@@ -125,7 +148,7 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
   it('reuses the key on a retry of the same numbers, and makes a new one for new numbers', async () => {
     adjustVitals.mockRejectedValueOnce(new Error('network'));
     adjustVitals.mockRejectedValueOnce(new Error('network'));
-    adjustVitals.mockResolvedValue(pensantusVitals());
+    adjustVitals.mockResolvedValue(answered(pensantusVitals()));
     const { el, fixture } = setup(pensantusVitals());
     byLabel(el, 'Usar 1 espaço de 2º nível').click();
     await settle(fixture);
@@ -188,7 +211,7 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
   });
 
   it('gives back a spent use of a resource, and sends only that resource', async () => {
-    adjustVitals.mockResolvedValue(brisaVitals());
+    adjustVitals.mockResolvedValue(answered(brisaVitals()));
     const { el, fixture } = setup(
       brisaVitals({
         resources: [
@@ -226,7 +249,7 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
   });
 
   it("adjusts the beast's hit points apart from the character's, and 0 ends the form", async () => {
-    adjustVitals.mockResolvedValue(brisaVitals());
+    adjustVitals.mockResolvedValue(answered(brisaVitals()));
     const wolf = {
       beastKey: 'monster:wolf',
       beastNamePt: 'Lobo',
@@ -250,6 +273,106 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
     expect(el.textContent).not.toContain('PV da fera');
     expect(el.querySelector('input[aria-label="Pontos de vida da fera"]')).toBeNull();
   });
+  describe('the concentration line (#1627)', () => {
+    const damaged = () => brisaVitals({ hitPointsCurrent: 4, revision: 3 });
+
+    async function save(fixture: ComponentFixture<AdjustVitals>, el: HTMLElement) {
+      byLabel(el, 'Tirar 5 PV').click();
+      await settle(fixture);
+      button(el, 'Salvar ajuste').click();
+      await settle(fixture);
+      await settle(fixture);
+    }
+
+    const fighting = () => {
+      const state = new CombatState();
+      state.apply(
+        encounter({
+          id: 'e1',
+          revision: 1,
+          status: EncounterStatus.ACTIVE,
+          combatants: [
+            combatant({
+              id: 'b',
+              label: 'Brisa',
+              kind: CombatantKind.PLAYER,
+              characterId: 'brisa',
+              concentrationSpell: 'spell:moonbeam',
+              concentrationSpellNamePt: 'Raio Lunar',
+            }),
+          ],
+        }),
+      );
+      return state;
+    };
+
+    it('stays open with what was saved and the line, and asks the save in the combat', async () => {
+      const vitals = damaged();
+      adjustVitals.mockResolvedValue(answered(vitals, 10));
+      const state = fighting();
+      askConcentrationSave.mockResolvedValue({ encounter: state.encounter() });
+      const { el, fixture } = setup(brisaVitals(), 'Ana', state);
+      await save(fixture, el);
+
+      expect(close).not.toHaveBeenCalled();
+      expect(onSaved).toHaveBeenCalledWith(vitals);
+      const region = el.querySelector('.adjust__after')!;
+      expect(region.getAttribute('role')).toBe('status');
+      expect(region.textContent).toContain('Ajuste salvo: Brisa com 4 de 24 PV.');
+      expect(region.textContent).toContain('Brisa se concentra em Raio Lunar.');
+      expect(region.textContent).toContain('Teste de Constituição, CD 10.');
+      expect(button(el, 'Salvar ajuste')).toBeUndefined();
+
+      button(el, 'Pedir o teste').click();
+      await settle(fixture);
+      const [campaignId, encounterId, combatantId, damage] = askConcentrationSave.mock.calls[0];
+      expect([campaignId, encounterId, combatantId]).toEqual(['mirathel', 'e1', 'b']);
+      // 5 hit points taken give the DC of 10.
+      expect(damage).toBe(5);
+      expect(el.textContent).toContain('Teste pedido a Brisa.');
+      button(el, 'Fechar').click();
+      expect(close).toHaveBeenCalledWith(undefined);
+    });
+
+    it('outside a combat names the spell of the cast, and ends it', async () => {
+      adjustVitals.mockResolvedValue(answered(damaged(), 10, 'cast-1'));
+      list.mockResolvedValue({ active: [{ id: 'cast-1', spellNamePt: 'Bênção' }] });
+      end.mockResolvedValue({});
+      const { el, fixture } = setup(brisaVitals());
+      await save(fixture, el);
+
+      expect(el.textContent).toContain('Brisa se concentra em Bênção.');
+      expect(el.textContent).toContain('CD 10. A mesa rola o teste.');
+      button(el, 'Perdeu a concentração').click();
+      await settle(fixture);
+      expect(end).toHaveBeenCalledWith('mirathel', 'cast-1', expect.any(String));
+      expect(el.textContent).toContain('Brisa perdeu a concentração em Bênção.');
+    });
+
+    it('does not close under the line while its request is in the air', async () => {
+      adjustVitals.mockResolvedValue(answered(damaged(), 10, 'cast-1'));
+      list.mockResolvedValue({ active: [] });
+      end.mockReturnValue(new Promise(() => undefined));
+      const { el, fixture } = setup(brisaVitals());
+      await save(fixture, el);
+
+      button(el, 'Perdeu a concentração').click();
+      fixture.detectChanges();
+      expect(button(el, 'Fechar').getAttribute('aria-disabled')).toBe('true');
+      button(el, 'Fechar').click();
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('closes as before with no DC', async () => {
+      const vitals = damaged();
+      adjustVitals.mockResolvedValue(answered(vitals));
+      const { el, fixture } = setup(brisaVitals(), 'Ana', fighting());
+      await save(fixture, el);
+      expect(close).toHaveBeenCalledWith({ kind: 'saved', vitals });
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+  });
+
   describe('hit dice of several sizes', () => {
     const multi = () =>
       brisaVitals({
@@ -273,7 +396,7 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
     });
 
     it('sends the sizes that changed, by die', async () => {
-      adjustVitals.mockResolvedValue(brisaVitals());
+      adjustVitals.mockResolvedValue(answered(brisaVitals()));
       const { el, fixture } = setup(multi());
       byLabel(el, 'Usar 1 dado de vida d6').click();
       byLabel(el, 'Devolver 1 dado de vida d10').click();
