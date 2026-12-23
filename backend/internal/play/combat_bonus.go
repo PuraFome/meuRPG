@@ -18,7 +18,7 @@ const flurryOfBlows = combat.FlurryOfBlowsKey
 
 // traitsOf is what the bonus action rules read of a sheet attack.
 func traitsOf(a link.Attack) combat.AttackTraits {
-	return combat.AttackTraits{Spell: a.Spell, Melee: a.Melee, Light: a.Light, Unarmed: a.Unarmed, MartialArts: a.MartialArts}
+	return combat.AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Unarmed, MartialArts: a.MartialArts}
 }
 
 // lastAttack is the sheet attack the combatant made last with its action this
@@ -47,11 +47,11 @@ func lastAttack(sheet link.Sheet, c playdb.Combatant) (link.Attack, bool) {
 // it a bonus action attack, or the error that says why it cannot be made.
 func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Attack, frenzy bool) (combat.BonusKind, error) {
 	last, hasLast := lastAttack(sheet, attacker)
-	if attack.Spell {
+	if attack.WholeAction() {
 		return spellAttackEconomy(attacker, attack, last, hasLast)
 	}
 	perAction := max(sheet.AttacksPerAction, 1)
-	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
+	castCantrip := hasLast && last.WholeAction() // the action went to a cantrip: no Attack action attacks left
 	turn := combat.TurnState{ActionUsed: attacker.ActionUsed, AttacksMade: int(attacker.AttacksMade)}
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
@@ -101,7 +101,7 @@ func bonusAttackEconomy(attacker playdb.Combatant, kind combat.BonusKind, castCa
 func lightMelee(sheet link.Sheet) int {
 	n := 0
 	for _, a := range sheet.Attacks {
-		if a.Melee && a.Light && !a.Spell {
+		if a.Melee && a.Light && !a.WholeAction() {
 			n++
 		}
 	}

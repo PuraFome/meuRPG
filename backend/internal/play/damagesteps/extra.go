@@ -5,11 +5,11 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// ExtraRefusal says why a table feature's extra damage cannot be added to a hit with the attack line of the key,
+// ExtraRefusal says why a table feature's extra damage cannot be added to a hit with the attack line,
 // made at range or not, on a target that is larger than the attacker or not; empty when it can.
-func ExtraRefusal(x link.ExtraDamage, key string, ranged, larger bool) string {
+func ExtraRefusal(x link.ExtraDamage, a link.Attack, ranged, larger bool) string {
 	switch {
-	case x.Line != "" && x.Line != key:
+	case x.Line != "" && !a.IsLineOf(x.Line):
 		return "Só vale com " + x.LineNamePT
 	case x.Weapon == rules.ExtraDamageMeleeWeapon && ranged:
 		return "Só vale com arma corpo a corpo"

@@ -1,0 +1,156 @@
+package rules
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The weapon attack cantrips as the sheet derives them. Every name is invented.
+
+const (
+	emberSpell = "spell:lamina-de-brasa@mesa"
+	boneSpell  = "spell:frio-nos-ossos@mesa"
+)
+
+func cantripEntry(key, name string, rng TableRange, w *TableSpellWeaponAttack) TableSpell {
+	return TableSpell{
+		TableEntry: TableEntry{Key: key, NamePT: name}, School: "school:evocation",
+		CastingTime: TableCastingTime{Unit: CastAction}, Range: rng, Duration: TableDuration{Kind: DurationInstantaneous},
+		Components: TableComponents{Verbal: true}, Classes: []string{"class:wizard"}, DescPT: []string{"Um golpe de teste."},
+		Target: SpellTarget{Kind: TargetCreature}, WeaponAttack: w,
+	}
+}
+
+func cantripOverlay(t *testing.T) *Content {
+	t.Helper()
+	return withOverlay(t, Overlay{Revision: 1, Spells: []TableSpell{
+		cantripEntry(emberSpell, "Lâmina de Brasa", TableRange{Kind: RangeTouch}, &TableSpellWeaponAttack{
+			Hit: &TableSpellTierDamage{Type: "damage-type:thunder", PerTier: "1d8"},
+			Second: &TableSpellSecondCreature{WithinFt: 5, Damage: TableSpellTierDamage{
+				Type: "damage-type:fire", PerTier: "1d8", AddsModifier: true,
+			}},
+		}),
+		cantripEntry(boneSpell, "Frio nos Ossos", TableRange{Kind: RangeRanged, DistanceFt: 10}, &TableSpellWeaponAttack{
+			Hit:    &TableSpellTierDamage{Type: "damage-type:cold", Dice: "1d6", PerTier: "1d6"},
+			OnMove: &TableSpellTierDamage{Type: "damage-type:cold", PerTier: "1d8"},
+		}),
+	}})
+}
+
+func cantripBuild(class string, level int) Build {
+	b := standard(class, level)
+	b.BaseScores[INT] = 15
+	b.Cantrips = []string{emberSpell, boneSpell}
+	b.Weapons = []string{"equipment:dagger", "equipment:glaive", "equipment:shortbow", "equipment:handaxe"}
+	b.Carried = []string{"equipment:handaxe"}
+	return b
+}
+
+func TestWeaponCantripRows(t *testing.T) {
+	t.Parallel()
+	c := cantripOverlay(t)
+	d := Derive(cantripBuild("class:wizard", 5), c)
+	var got []string
+	for _, a := range d.Attacks {
+		if a.CastSpellKey != "" {
+			got = append(got, a.Key)
+		}
+	}
+	want := []string{
+		emberSpell + "@equipment:dagger", emberSpell + "@equipment:glaive",
+		boneSpell + "@equipment:dagger", boneSpell + "@equipment:glaive",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rows = %v, want %v", got, want)
+	}
+	checkRows(t, d, map[string]int{want[0]: 5, want[1]: 5, want[2]: 5, want[3]: 10})
+	ember, _ := attackOf(d, want[0])
+	second := ember.CantripAdds.Second
+	if second == nil || second.Count != 1 || second.Sides != 8 || second.Bonus != 3 || second.WithinFt != 5 || ember.CantripAdds.Hit.Count != 1 || ember.CantripAdds.OnMove != nil {
+		t.Errorf("Lâmina de Brasa adds %+v, want 1d8 on the hit and 1d8 + 3 within 5 ft", ember.CantripAdds)
+	}
+	if d := Derive(cantripBuild("class:fighter", 5), c); slices.ContainsFunc(d.Attacks, func(a Attack) bool { return a.CastSpellKey != "" }) {
+		t.Errorf("a fighter has cantrip rows: %+v", d.Attacks)
+	}
+}
+
+// checkRows checks each row is its weapon's line, with the reach given and no throw.
+func checkRows(t *testing.T, d Derived, reaches map[string]int) {
+	t.Helper()
+	for key, reach := range reaches {
+		row, _ := attackOf(d, key)
+		weapon, _ := attackOf(d, row.WeaponKey)
+		if row.Kind != "weapon" || !row.WholeAction() || row.RangeFt != reach || row.LongRangeFt != 0 || row.Thrown || row.ReachFt != 0 {
+			t.Errorf("%s = %+v, want a weapon line of %d ft with no throw", key, row, reach)
+		}
+		if row.AttackBonus != weapon.AttackBonus || row.Damage != weapon.Damage || row.DamageDice != weapon.DamageDice || row.Light != weapon.Light {
+			t.Errorf("%s = %+v, want the weapon's numbers %+v", key, row, weapon)
+		}
+	}
+}
+
+func TestWeaponCantripAdditionsByTier(t *testing.T) {
+	t.Parallel()
+	c := cantripOverlay(t)
+	for _, tc := range []struct {
+		level       int
+		ember, bone string
+	}{
+		{1, "outra criatura a até 1,5 m: 3 de fogo", "+1d6 de frio no acerto"},
+		{4, "outra criatura a até 1,5 m: 3 de fogo", "+1d6 de frio no acerto"},
+		{5, "+1d8 trovejante no acerto; outra criatura a até 1,5 m: 1d8 + 3 de fogo", "+2d6 de frio no acerto; 1d8 de frio se o alvo se mover"},
+		{11, "+2d8 trovejante no acerto; outra criatura a até 1,5 m: 2d8 + 3 de fogo", "+3d6 de frio no acerto; 2d8 de frio se o alvo se mover"},
+	} {
+		d := Derive(cantripBuild("class:wizard", tc.level), c)
+		ember, _ := attackOf(d, emberSpell+"@equipment:dagger")
+		bone, _ := attackOf(d, boneSpell+"@equipment:dagger")
+		if ember.CastAddsPT != tc.ember || bone.CastAddsPT != tc.bone {
+			t.Errorf("level %d adds %q and %q, want %q and %q", tc.level, ember.CastAddsPT, bone.CastAddsPT, tc.ember, tc.bone)
+		}
+	}
+}
+
+func TestAWeaponCantripThatIsWrongIsRefusedAtItsField(t *testing.T) {
+	t.Parallel()
+	base := loadForTest(t)
+	good := func() TableSpell {
+		return cantripEntry(emberSpell, "Lâmina de Brasa", TableRange{Kind: RangeTouch}, &TableSpellWeaponAttack{
+			Second: &TableSpellSecondCreature{WithinFt: 30, Damage: TableSpellTierDamage{Type: "damage-type:fire", AddsModifier: true}},
+		})
+	}
+	if _, err := base.With(Overlay{Revision: 1, Spells: []TableSpell{good()}}); err != nil {
+		t.Fatalf("the modifier alone: %v", err)
+	}
+	for _, tc := range []struct {
+		field  string
+		mutate func(*TableSpell)
+	}{
+		{"weapon_attack", func(s *TableSpell) { s.WeaponAttack = &TableSpellWeaponAttack{} }},
+		{"level", func(s *TableSpell) { s.Level = 1 }},
+		{"casting_time.unit", func(s *TableSpell) { s.CastingTime.Unit = CastBonusAction }},
+		{"target.kind", func(s *TableSpell) { s.Target = SpellTarget{Kind: TargetCreatures, Count: 2} }},
+		{"range.kind", func(s *TableSpell) { s.Range = TableRange{Kind: RangeSight} }},
+		{"weapon_attack", func(s *TableSpell) { s.Attack = "melee" }},
+		{"weapon_attack.hit.per_tier", func(s *TableSpell) { s.WeaponAttack.Hit = &TableSpellTierDamage{Type: "damage-type:fire"} }},
+		{"weapon_attack.hit.per_tier", func(s *TableSpell) {
+			s.WeaponAttack.Hit = &TableSpellTierDamage{Type: "damage-type:fire", Dice: "1d6", PerTier: "1d8"}
+		}},
+		{"weapon_attack.hit.adds_modifier", func(s *TableSpell) {
+			s.WeaponAttack.Hit = &TableSpellTierDamage{Type: "damage-type:fire", PerTier: "1d8", AddsModifier: true}
+		}},
+		{"weapon_attack.on_move.damage_type_key", func(s *TableSpell) { s.WeaponAttack.OnMove = &TableSpellTierDamage{PerTier: "1d8"} }},
+		{"weapon_attack.second.damage.dice", func(s *TableSpell) { s.WeaponAttack.Second.Damage.Dice = "1d8+1" }},
+		{"weapon_attack.second.within_ft", func(s *TableSpell) { s.WeaponAttack.Second.WithinFt = 35 }},
+		{"weapon_attack.second.within_ft", func(s *TableSpell) { s.WeaponAttack.Second.WithinFt = 12 }},
+	} {
+		s := good()
+		tc.mutate(&s)
+		_, err := base.With(Overlay{Revision: 1, Spells: []TableSpell{s}})
+		oe, ok := errors.AsType[*OverlayError](err)
+		if !ok || !slices.ContainsFunc(oe.Violations(), func(v *OverlayError) bool { return strings.HasSuffix(v.Field, "."+tc.field) }) {
+			t.Errorf("%s: error = %v, want a violation at it", tc.field, err)
+		}
+	}
+}

@@ -1150,6 +1150,13 @@ type Attack struct {
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability
+	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon: the spell's key and the
+	// weapon line's. The line is the weapon's (Kind "weapon") with the key "<spell>@<weapon>"; CastAddsPT says
+	// in Portuguese what the spell adds at the character's level and CantripAdds holds the same for the combat.
+	CastSpellKey string       `json:",omitempty"`
+	WeaponKey    string       `json:",omitempty"`
+	CastAddsPT   string       `json:",omitempty"`
+	CantripAdds  *CantripAdds `json:",omitempty"`
 	// AttackBonus is added to the d20. For a spell that asks for a saving
 	// throw instead, it is 0 and SaveDC and SaveAbility are set.
 	AttackBonus int

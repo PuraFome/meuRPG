@@ -446,13 +446,13 @@ func (f *attackFlow) catchMissile(ctx context.Context) error {
 // checkAttack checks the attack is a roll to hit: not a saving throw (CastSpell), and a melee weapon for an
 // opportunity attack, thrown or not (a dagger counts), not a bow or a spell.
 func (f *attackFlow) checkAttack(context.Context) error {
-	if f.attack.Save {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("this attack asks for a saving throw, not an attack roll: use CastSpell"))
+	if why := f.attack.NotRolled(); why != "" {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
-	if f.attack.Spell && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
+	if f.attack.WholeAction() && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency
 		return errArmorNotProficient()
 	}
-	if f.call.opportunity() && !f.attack.Melee {
+	if f.call.opportunity() && !reach.Opportunity(f.attack) {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an opportunity attack is a melee attack"))
 	}
 	return nil
@@ -483,7 +483,7 @@ func (f *attackFlow) checkEconomy(ctx context.Context) error {
 // action) and a player's character the master acts for stay as they were: the master has the last word.
 func (f *attackFlow) routineLeft() error {
 	a := f.attacker
-	if a.Kind != kindNPC || f.call.asReaction || f.call.useExtra || f.attack.Spell || f.call.legendary != "" {
+	if a.Kind != kindNPC || f.call.asReaction || f.call.useExtra || f.attack.WholeAction() || f.call.legendary != "" {
 		return nil
 	}
 	if f.sheet.AttacksPerAction > 1 && a.ActionUsed && int(a.AttacksMade) >= f.sheet.AttacksPerAction {
@@ -513,7 +513,7 @@ func (f *attackFlow) spendLimit(ctx context.Context) error {
 
 // checkExtraAction checks the extra action Velocidade gives takes one weapon attack (SRD 5.1, Haste).
 func (f *attackFlow) checkExtraAction(ctx context.Context) error {
-	if f.attack.Spell {
+	if f.attack.WholeAction() {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE, "the extra action takes one weapon attack, not a spell")
 	}
 	return f.s.mustHaveExtraAction(ctx, f.c, f.attacker, "attack")
@@ -889,7 +889,7 @@ func (f *attackFlow) spendTurn(ctx context.Context, after *playdb.Combatant) err
 // beams are counted (Eldritch Blast), so a cast makes no more than its beams.
 func (f *attackFlow) countAttack(ctx context.Context) error {
 	a := f.attacker
-	if !f.attack.Spell || f.attack.Beams > 1 {
+	if !f.attack.WholeAction() || f.attack.Beams > 1 {
 		if err := f.c.q.SetCombatantAttacksMade(ctx, playdb.SetCombatantAttacksMadeParams{ID: a.ID, AttacksMade: a.AttacksMade + 1}); err != nil {
 			return fmt.Errorf("count the attack: %w", err)
 		}

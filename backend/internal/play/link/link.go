@@ -11,11 +11,13 @@
 package link
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // What a Wild Shape change refuses with (MR-037): the characters module returns
@@ -491,6 +493,28 @@ type Attack struct {
 	// weapon, a melee one, the improvised melee line of a bow, a spell, a creature's attack). Each attack roll made with
 	// a line that has it takes one piece.
 	Ammunition string `json:",omitempty"`
+	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon (rules.Attack), and
+	// CantripAdds is what the spell adds to it at the character's level.
+	CastSpellKey string             `json:",omitempty"`
+	WeaponKey    string             `json:",omitempty"`
+	CantripAdds  *rules.CantripAdds `json:",omitempty"`
+}
+
+// WholeAction says the line takes the whole action, as rules.Attack.WholeAction does.
+func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
+
+// IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
+func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
+
+// NotRolled says why RollAttack does not roll the line, empty when it does.
+func (a Attack) NotRolled() string {
+	switch {
+	case a.Save:
+		return "this attack asks for a saving throw, not an attack roll: use CastSpell"
+	case a.CastSpellKey != "":
+		return "a cantrip made with a weapon is not rolled yet"
+	}
+	return ""
 }
 
 // Action is a standard action: its key ("standard:dash") and Portuguese name.

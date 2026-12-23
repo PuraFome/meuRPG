@@ -722,7 +722,31 @@ func tableSpellOf(te rules.TableEntry, b *rulesv1.TableSpell) rules.TableSpell {
 	}
 	s.Summon = tableSummonOf(b.GetSummon())
 	s.Effect = tableSpellEffectOf(b.GetEffect())
+	s.WeaponAttack = tableWeaponAttackOf(b.GetWeaponAttack())
 	return s
+}
+
+// tableWeaponAttackOf is the weapon attack of a table spell's body, nil for none.
+func tableWeaponAttackOf(m *rulesv1.TableSpellWeaponAttack) *rules.TableSpellWeaponAttack {
+	if m == nil {
+		return nil
+	}
+	damage := func(d *rulesv1.TableSpellTierDamage) rules.TableSpellTierDamage {
+		return rules.TableSpellTierDamage{Type: d.GetDamageTypeKey(), Dice: d.GetDice(), PerTier: d.GetPerTier(), AddsModifier: d.GetAddsModifier()}
+	}
+	w := &rules.TableSpellWeaponAttack{}
+	if h := m.GetHit(); h != nil {
+		d := damage(h)
+		w.Hit = &d
+	}
+	if s := m.GetSecond(); s != nil {
+		w.Second = &rules.TableSpellSecondCreature{Damage: damage(s.GetDamage()), WithinFt: int(s.GetWithinFt())}
+	}
+	if h := m.GetOnMove(); h != nil {
+		d := damage(h)
+		w.OnMove = &d
+	}
+	return w
 }
 
 // tableSpellEffectOf is the lasting effect of a table spell's body, nil for none. An unset enum is the rules'

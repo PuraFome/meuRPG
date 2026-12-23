@@ -395,7 +395,7 @@ func (h hitFacts) extraDamageHolds(x link.ExtraDamage, sp partRecord, used featu
 	if sp.Once && used.used(x.Key, stateNowOf(h.enc)) {
 		return false, "Já usado neste turno"
 	}
-	why := damagesteps.ExtraRefusal(x, h.attack.Key, !h.attack.Melee || h.thrownAtRange(), combat.SizeRank(h.target.Size) > combat.SizeRank(h.attacker.Size))
+	why := damagesteps.ExtraRefusal(x, h.attack, !h.attack.Melee || h.thrownAtRange(), combat.SizeRank(h.target.Size) > combat.SizeRank(h.attacker.Size))
 	return why == "", why
 }
 

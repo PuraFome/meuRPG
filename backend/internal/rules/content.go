@@ -206,6 +206,8 @@ type content struct {
 	spellTargets map[string]SpellTarget
 	// spellZones are the areas the table's spells keep on the map while they last.
 	spellZones map[string]SpellZoneRule
+	// spellWeapons are the table's cantrips that are weapon attacks.
+	spellWeapons map[string]*weaponCantrip
 	// tableSpellEffects are the lasting effects of the table's spells; the SRD's are in combatEffects, which
 	// is shared with the SRD content and never written by a table layer.
 	tableSpellEffects map[string]*EffectDef

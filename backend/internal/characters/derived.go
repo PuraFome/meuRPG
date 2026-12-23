@@ -323,6 +323,9 @@ func attackToProto(a rules.Attack) *rulesv1.Attack {
 		Magical:             a.Magical,
 		MagicBonus:          i32(a.MagicBonus),
 		InfusionNamePt:      a.InfusionNamePT,
+		CastSpellKey:        a.CastSpellKey,
+		WeaponKey:           a.WeaponKey,
+		CastAddsPt:          a.CastAddsPT,
 	}
 }
 

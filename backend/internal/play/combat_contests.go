@@ -58,7 +58,7 @@ func mustBeRunning(c *combatTx) error {
 func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet link.Sheet, master bool) error {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
-	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
+	castCantrip := hasLast && last.WholeAction() // the action went to a cantrip: no Attack action attacks left
 	turn := combat.TurnState{ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade)}
 	if !master && (castCantrip || combat.AttacksLeft(perAction, turn) == 0) {
 		if !castCantrip && who.AttacksMade > 0 && perAction > 1 {
