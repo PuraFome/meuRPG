@@ -216,3 +216,31 @@ func TestTheJumpLimitsWithoutAMap(t *testing.T) {
 		t.Error("the master: stand_up_first = true, want false")
 	}
 }
+
+// Standing up is paid from the most left by any way the creature may choose, the number its counter shows: a flier on
+// the ground with nothing left on foot and 20 ft left in the air stands up, and with 10 ft left it does not.
+func TestAGroundedFlierStandsUpOnTheMostItHasLeft(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		used  int32
+		stood bool
+	}{"20 ft left in the air": {300, true}, "10 ft left in the air": {400, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := modeCave(t, 30, 50)
+			c.setAirborne(t, "Toren", false)
+			conditioned("Toren", "condition:prone")(t, c)
+			c.execSQL(t, `UPDATE combatants SET movement_used_dft = $2, movement_used_ft = $3 WHERE id = $1`, c.id(t, "Toren"), tc.used, tc.used/10)
+			_, err := c.standUp(t, c.caio, c.get(t, c.master), "Toren")
+			if !tc.stood {
+				wantBlockedBy(t, "standing up with less than it costs", err, reasonTooFar)
+				wantUsed(t, c, tc.used)
+				return
+			}
+			if err != nil {
+				t.Fatalf("StandUp() error = %v", err)
+			}
+			wantUsed(t, c, tc.used+150)
+		})
+	}
+}

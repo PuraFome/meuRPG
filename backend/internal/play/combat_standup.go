@@ -175,7 +175,8 @@ func standUpCostOf(target playdb.Combatant, standing grid.Surface) (int, error) 
 	if speedOnDFt(base, standing) == 0 {
 		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_STAND_UP, "the combatant cannot stand up: its speed is 0")
 	}
-	if left := movementLeftAtDFt(target, standing); cost > left {
+	// What is left is the most by any way it may choose, the number its counter shows.
+	if left := mostLeftDFt(target, standing); cost > left {
 		return 0, tooFar(cost - left)
 	}
 	return cost, nil
