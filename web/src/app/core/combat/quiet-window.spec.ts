@@ -2,7 +2,7 @@ import { CombatantKind, ReactionKind } from '../../../gen/meurpg/play/v1/combat_
 import { masterWaitNote } from './auto-pass';
 import { combatant, encounter, reactionWindow } from './combat-testing';
 import { legendaryResistanceCard } from './legendary-resistance-card';
-import { heldReason, windowsBarText } from './reaction-master';
+import { heldReason, reactionCards, windowsBarText } from './reaction-master';
 import { masterQueue } from './reaction-queue';
 import { holdingWindows, openWindows } from './reactions';
 
@@ -88,6 +88,25 @@ describe('a window that holds nothing', () => {
       ['held', 'Agora', ''],
       ['other', 'Agora', ''],
     ]);
+  });
+
+  it.each([
+    [true, 'Esperando a sua reação: o Ogro pode usar Desmontar.'],
+    [
+      false,
+      'Esperando a sua reação: o Ogro pode usar Desmontar. O jogador de Pensantus lê só “Esperando o mestre”.',
+    ],
+  ])('tells of a wait on a single card only when it holds (holdsNothing %s)', (nothing, text) => {
+    const dismount = reactionWindow({
+      id: 'dis',
+      kind: ReactionKind.DISMOUNT,
+      holdsNothing: nothing,
+      answerNow: true,
+      reactorId: 'ogr',
+      reactorLabel: 'Ogro',
+      trigger: { actorId: 'pen', actorLabel: 'Pensantus', actionNamePt: '' } as never,
+    } as never);
+    expect(reactionCards(combat(dismount))).toMatchObject([{ type: 'single', text }]);
   });
 
   it('says the spell was cast, for one creature and for more', () => {
