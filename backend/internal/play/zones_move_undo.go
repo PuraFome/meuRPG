@@ -18,77 +18,57 @@ import (
 )
 
 // zoneMoveUndo is what the undo of a move of an area by hand puts back.
-type zoneMoveUndo struct {
-	zonemove.Place
-	// HP, Conditions and Economy are what the creatures the move changed had before it.
-	HP         map[string]hpState     `json:"hp,omitempty"`
-	Conditions map[string][]string    `json:"conditions,omitempty"`
-	Economy    map[string]zoneEconomy `json:"economy,omitempty"`
-	// Effects, Pendings and Windows are the effects, the damages and the questions the move opened.
-	Effects  []string `json:"effects,omitempty"`
-	Pendings []string `json:"pending_ids,omitempty"`
-	Windows  []string `json:"window_ids,omitempty"`
-}
-
-// zoneEconomy is the action and the bonus action of a creature before a move changed them.
-type zoneEconomy struct {
-	Action bool `json:"action_used,omitempty"`
-	Bonus  bool `json:"bonus_action_used,omitempty"`
-}
+type zoneMoveUndo = zonemove.Undo[hpState]
 
 // zoneMoveShot is what stood before a move, to tell what it changed.
 type zoneMoveShot struct {
 	place          zonemove.Place
-	cs             []playdb.Combatant
+	creatures      []zonemove.Creature[hpState]
 	effects        []string
 	lines, windows int
 }
 
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
 func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, error) {
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return zoneMoveShot{}, err
-	}
-	effects, err := effectIDs(ctx, c)
-	if err != nil {
-		return zoneMoveShot{}, err
-	}
+	creatures, effects, err := zoneMoveReach(ctx, c)
 	return zoneMoveShot{
-		place: zonemove.At(z.row.ID, z.origin(), z.squares, maps.Clone(z.marks)),
-		cs:    cs, effects: effects, lines: len(c.zoneOut), windows: len(c.reactionNotes),
-	}, nil
+		place:     zonemove.At(z.row.ID, z.origin(), z.squares, maps.Clone(z.marks)),
+		creatures: creatures, effects: effects, lines: len(c.zoneOut), windows: len(c.reactionNotes),
+	}, err
 }
 
-func effectIDs(ctx context.Context, c *combatTx) ([]string, error) {
+// zoneMoveReach reads what the catches of a move may change: the creatures and the effects on them.
+func zoneMoveReach(ctx context.Context, c *combatTx) ([]zonemove.Creature[hpState], []string, error) {
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	creatures := make([]zonemove.Creature[hpState], len(cs))
+	for i, o := range cs {
+		creatures[i] = zonemove.Creature[hpState]{ID: o.ID, Conditions: o.Conditions, Economy: zonemove.Economy{Action: o.ActionUsed, Bonus: o.BonusActionUsed}}
+		if holdsHP(o) {
+			creatures[i].HP = new(hpOf(o))
+		}
+	}
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
-		return nil, fmt.Errorf("list the effects: %w", err)
+		return nil, nil, fmt.Errorf("list the effects: %w", err)
 	}
-	ids := make([]string, len(rows))
+	effects := make([]string, len(rows))
 	for i, r := range rows {
-		ids[i] = r.ID
+		effects[i] = r.ID
 	}
-	return ids, nil
+	return creatures, effects, nil
 }
 
 // changes is what the move changed since the shot, and marks the lines its catches left as the move's.
 func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, error) {
-	out := &zoneMoveUndo{Place: b.place, HP: map[string]hpState{}, Conditions: map[string][]string{}, Economy: map[string]zoneEconomy{}}
-	cs, err := listCombatants(ctx, c)
+	creatures, effects, err := zoneMoveReach(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	for _, was := range b.cs {
-		if now, ok := combatantByID(cs, was.ID); ok {
-			out.note(was, now)
-		}
-	}
-	effects, err := effectIDs(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	out.Effects = slices.DeleteFunc(effects, func(id string) bool { return slices.Contains(b.effects, id) })
+	out := zonemove.Changed(b.place, b.creatures, creatures, hpState.same)
+	out.Effects = zonemove.Opened(b.effects, effects)
 	for i := b.lines; i < len(c.zoneOut); i++ {
 		c.zoneOut[i].ev.ByZoneMove = true
 		if pending := c.zoneOut[i].ev.Pending; pending != "" {
@@ -101,19 +81,6 @@ func (b zoneMoveShot) changes(ctx context.Context, c *combatTx) (*zoneMoveUndo, 
 		}
 	}
 	return out, nil
-}
-
-// note keeps what a creature had before the move, for what the move changed of it.
-func (m *zoneMoveUndo) note(was, now playdb.Combatant) {
-	if holdsHP(was) && !hpOf(was).same(hpOf(now)) {
-		m.HP[was.ID] = hpOf(was)
-	}
-	if !slices.Equal(was.Conditions, now.Conditions) {
-		m.Conditions[was.ID] = append([]string{}, was.Conditions...)
-	}
-	if was.ActionUsed != now.ActionUsed || was.BonusActionUsed != now.BonusActionUsed {
-		m.Economy[was.ID] = zoneEconomy{Action: was.ActionUsed, Bonus: was.BonusActionUsed}
-	}
 }
 
 // zoneMoveBack puts an area moved by hand back where it stood, with its marks, and takes back what its catches did and
@@ -224,15 +191,15 @@ func (s *Service) takeBackZoneMoveCompanions(ctx context.Context, c *combatTx, r
 				continue
 			}
 		}
-		if ev.ZoneMove.left(row, i < at) {
+		if leftByZoneMove(ev.ZoneMove, row, i < at) {
 			run.alsoUndone = append(run.alsoUndone, row.ID)
 		}
 	}
 	return nil
 }
 
-// left says the event is a line the catches of the move left, newer or older than the move's own event.
-func (m *zoneMoveUndo) left(row playdb.ListRecentSessionEventsRow, newer bool) bool {
+// leftByZoneMove says the event is a line the catches of the move left, newer or older than the move's own event.
+func leftByZoneMove(m *zoneMoveUndo, row playdb.ListRecentSessionEventsRow, newer bool) bool {
 	line, err := readEvent(row.Payload)
 	if err != nil {
 		return false
