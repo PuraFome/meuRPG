@@ -25,6 +25,9 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, creatureAction, encounter } from '../../../../core/combat/combat-testing';
 import { settle } from '../../../../../test-settle';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { nextTurn } from '../../../../../test-settle';
 
 const breath = () =>
   creatureAction({
@@ -454,5 +457,30 @@ describe('CreatureActions: reading the stat block', () => {
     expect(root.querySelector('button.offer')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('#acts-title'));
     expect(document.activeElement?.tagName).not.toBe('BODY');
+  });
+});
+
+describe('CreatureActions: the master’s warning', () => {
+  it('"Cancelar" uses nothing, a yes sends the listed rules', async () => {
+    const warned = warningError([MasterRule.ACTION_USED]);
+    const useCreatureAction = vi
+      .fn()
+      .mockRejectedValueOnce(warned)
+      .mockRejectedValueOnce(warned)
+      .mockResolvedValue({ encounter: encounter({}), result: sentResult(), area: null });
+    const { fixture, root } = await open({ useCreatureAction, theatre: true });
+    answerWarnings(false, true);
+    const use = async () => {
+      root.querySelector<HTMLButtonElement>('button[aria-label^="Usar "]')!.click();
+      await nextTurn();
+      await settle(fixture);
+    };
+
+    await use();
+    expect(useCreatureAction).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+
+    await use();
+    expect(useCreatureAction.mock.lastCall?.at(-1)).toEqual([MasterRule.ACTION_USED]);
   });
 });
