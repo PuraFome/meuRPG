@@ -17,14 +17,6 @@ import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/
 
 let nextId = 0;
 
-/**
- * The target step of the cast sheet (E6-09): who the spell touches. One
- * creature is a radio group, several (an area) a group of checkboxes with the
- * limit said, and Magic Missile hands out its darts, and Raio Ardente its rays
- * (several to one target if the caster wants), with 44px steppers and a live
- * counter ("3 de 3 dardos distribuídos"). A target the spell cannot reach is
- * dashed and disabled, with the reason on its own line.
- */
 /** The count's line of a target list: darts or rays placed, else creatures ticked, past what the slot takes; else `''`. */
 export function listOverLimit(
   rule: TargetRule,
@@ -37,6 +29,14 @@ export function listOverLimit(
     : overLimitText(rule, chosen.length);
 }
 
+/**
+ * The target step of the cast sheet (E6-09): who the spell touches. One
+ * creature is a radio group, several (an area) a group of checkboxes with the
+ * limit said, and Magic Missile hands out its darts, and Raio Ardente its rays
+ * (several to one target if the caster wants), with 44px steppers and a live
+ * counter ("3 de 3 dardos distribuídos"). A target the spell cannot reach is
+ * dashed and disabled, with the reason on its own line.
+ */
 @Component({
   selector: 'app-cast-targets',
   imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote, OverLimitLine],
@@ -200,7 +200,7 @@ export class CastTargets {
 
   protected readonly id = `cast-targets-${nextId++}`;
   protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
-  /** The master picked past the slot's number: the line under the list says it. */
+  /** The master picked past the slot's number: the line under the list, or at the sheet's foot, says it. */
   protected readonly overLimit = computed(() =>
     listOverLimit(this.rule(), this.chosen(), this.dealt(), this.total()),
   );
