@@ -44,6 +44,11 @@
   line-height: 22px;
 }
 
+// What became of the duplicate, under its pill.
+.part__after {
+  margin-top: 6px;
+}
+
 .part__row {
   display: flex;
   flex-wrap: wrap;

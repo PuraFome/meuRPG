@@ -66,7 +66,7 @@ import {
               }
             </span>
             @if (duplicate()?.after; as after) {
-              <span class="part__line">{{ after }}</span>
+              <span class="part__line part__after">{{ after }}</span>
             }
             <app-d20-faces [roll]="r.d20" [mode]="r.mode" [suggested]="r.suggestedMode" [reason]="r.modeReason" [sources]="r.sources" />
             @if (tradeLine()) {
