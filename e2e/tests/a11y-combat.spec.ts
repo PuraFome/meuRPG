@@ -11,11 +11,8 @@ import {
   beginAttackCombatRPC,
   combatRPC,
   getEncounterRPC,
-  passTurnsTo,
   passTurnsToAndWait,
-  pensantusAttacks,
   pensantusCasting,
-  startEncounterRPC,
   tableForCombat,
   toren,
   torenSheet,
@@ -51,8 +48,9 @@ import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
+import { concentrationInCombat } from './concentration-support';
 import { setConditionsRPC } from './favor-support';
-import { expectScreenPasses, expectWordsByButton, open, sizeOf } from './a11y-support';
+import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2494,95 +2492,9 @@ test('o teste contra a morte com dois d20 passa no axe e nas conferências de la
   await scanDeathSavePairScreens(browser, 'dark', 390);
 });
 
-/** The concentration line of "Dano/Cura" in a combat (#1627): the save asked of a player's character (with the refusal
- * on the way) and rolled for the master's creature. Both concentrate on Teia, cast through the API. */
+/** Every state of the line under a saved "Dano/Cura" in a combat (#1627). */
 async function scanConcentrationScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
-  test.setTimeout(180_000);
-  const viewport = sizeOf(width);
-  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
-  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
-  const m = await master.newPage();
-  const p = await player.newPage();
-  const where = `(${colorScheme}, ${width}px)`;
-  let campaignId = '';
-  try {
-    await m.goto('/');
-    await p.goto('/');
-    const table = await tableForCombat(m, p, `Acessibilidade concentração ${Date.now()}`, true, true);
-    campaignId = table.campaignId;
-    const body = characterRpcBody('ENEMY', { ...pensantus, name: 'Goblin Mago' }) as { sheet: { full: object } };
-    body.sheet.full = { ...body.sheet.full, ...pensantusAttacks };
-    const made = await createCharacterRPC(m, campaignId, body);
-    expect(made.ok(), await made.text()).toBeTruthy();
-    const mageId = (await made.json()).character.id as string;
-
-    let enc = await startEncounterRPC(m, table, [{ characterId: mageId, count: 1, hidden: false }]);
-    for (const c of enc.combatants) {
-      enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: c.label === 'Goblin Mago' ? 20 : 2 });
-    }
-    const mage = enc.combatants.find((c) => c.label === 'Goblin Mago')!.id;
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: mage, col: 11, row: 5 });
-    enc = await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
-    const castWeb = async (page: Page, casterId: string) => {
-      const cast = await callRPC(page, 'meurpg.play.v1.CombatService/CastSpell', {
-        campaignId,
-        encounterId: enc.id,
-        casterId,
-        spellKey: 'spell:web',
-        slot: { level: 2 },
-        targets: [],
-        idempotencyKey: crypto.randomUUID(),
-      });
-      expect(cast.ok(), await cast.text()).toBeTruthy();
-    };
-    await castWeb(m, mage);
-    enc = await passTurnsTo(m, campaignId, 'Pensantus');
-    await castWeb(p, enc.combatants.find((c) => c.label === 'Pensantus')!.id);
-
-    await openSessionPage(m, campaignId);
-    await openOrderRow(m, 'Pensantus');
-    await m.getByRole('button', { name: 'Dano/Cura: Pensantus' }).click();
-    const sheet = m.getByRole('dialog', { name: /Ajustar Pensantus/ });
-    await sheet.getByRole('button', { name: 'Tirar 5 PV' }).click();
-    await sheet.getByRole('button', { name: 'Salvar ajuste' }).click();
-    await expect(sheet.getByRole('status')).toContainText('Pensantus se concentra em Teia.');
-    await expect(sheet.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
-    const ask = sheet.getByRole('button', { name: 'Pedir o teste' });
-    expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    if (width < 768) {
-      await expectWordsByButton(sheet.locator('app-concentration-line'));
-    }
-    await expectScreenPasses(m, `Ajuste salvo, a linha da concentração ${where}`);
-
-    const askRoute = '**/meurpg.play.v1.CombatService/AskConcentrationSave';
-    await m.route(askRoute, (route) => route.fulfill({ status: 503 }));
-    await ask.click();
-    await expect(sheet.getByRole('alert')).toContainText('o servidor não respondeu');
-    await expectScreenPasses(m, `Ajuste salvo, o pedido recusado ${where}`);
-    await m.unroute(askRoute);
-    await ask.click();
-    await expect(sheet.getByText('Teste pedido a Pensantus.')).toBeVisible();
-    await expectScreenPasses(m, `Ajuste salvo, o teste pedido ${where}`);
-    await sheet.getByRole('button', { name: 'Fechar', exact: true }).click();
-    await expect(sheet).toHaveCount(0);
-
-    await openOrderRow(m, 'Goblin Mago');
-    await m.getByRole('button', { name: 'Dano/Cura: Goblin Mago' }).click();
-    const npc = m.getByRole('dialog', { name: /Dano ou cura em Goblin Mago/ });
-    await npc.getByRole('button', { name: 'Somar 5' }).click();
-    await npc.getByRole('button', { name: 'Salvar ajuste' }).click();
-    await expect(npc.getByRole('status')).toContainText('Goblin Mago se concentra em Teia.');
-    await expectScreenPasses(m, `Dano/Cura salvo, a criatura se concentra ${where}`);
-    await npc.getByRole('button', { name: 'Rolar o teste' }).click();
-    await expect(npc.getByRole('status')).toContainText(/Goblin Mago rolou \d+ contra CD 10: (manteve|perdeu) a concentração em Teia\./);
-    await expectScreenPasses(m, `Dano/Cura salvo, o teste rolado ${where}`);
-  } finally {
-    if (campaignId) {
-      await endOpenSessionRPC(m, campaignId);
-    }
-    await master.close();
-    await player.close();
-  }
+  await concentrationInCombat(browser, colorScheme, width, (page, what) => expectScreenPasses(page, `${what} (${colorScheme}, ${width}px)`));
 }
 
 test('a linha da concentração no combate passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-22'] }, async ({ browser }) => {
