@@ -42,7 +42,7 @@ import (
 //     inside it is immune to thunder damage and deafened, and a caster there cannot cast a spell with a verbal
 //     component (zones_silence.go).
 //   - Spike Growth: a cylinder of 20 feet of radius at a point, difficult terrain. It asks no save: a creature
-//     that moves through it takes piercing damage for every square it enters inside, on every move.
+//     that moves through it takes piercing damage for each step ending with a square of it inside (a ride is one).
 //   - Wall of Fire: a wall of fire, a line or a ring that the caster lays from a point (zones_wall.go). A Dexterity save
 //     at the cast for the creatures inside it, fire damage, half on a pass.
 //     Later hits ask no save: a creature that enters the wall, or ends its turn inside it or within 10 feet of its
@@ -71,7 +71,7 @@ const (
 	// zoneRetch: a saving throw at the start of a turn of a creature completely inside; a failure spends its action
 	// (Stinking Cloud).
 	zoneRetch
-	// zoneSpikes: no save; a creature that travels through the zone takes damage for every square it enters (Spike Growth).
+	// zoneSpikes: no save; a creature takes damage for each step with a square of it inside, a ride one (Spike Growth).
 	zoneSpikes
 	// zoneWall: a wall of squares the caster lays from the point of origin (zones_wall.go). The creatures inside it make a
 	// saving throw for damage at the cast, half on a pass (Wall of Fire).

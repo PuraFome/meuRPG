@@ -67,19 +67,14 @@ func endsBySelf(reason string) bool {
 	return reason == endedByDamage || reason == endedAtZero || reason == endedAsleep || reason == endedByMaster || reason == endedExpired || reason == endedMasterEnded
 }
 
-// playerOf is the character's combatant among cs, the zero one when there is none.
-func playerOf(cs []playdb.Combatant, characterID string) playdb.Combatant {
-	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
-	if i < 0 {
-		return playdb.Combatant{}
-	}
-	return cs[i]
-}
-
 // characterCombatant is the character's combatant in the session's open combat, as it stands, with the combat.
 func characterCombatant(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (playdb.Encounter, playdb.Combatant, error) {
 	enc, cs, _, err := openCombatants(ctx, q, sessionID)
-	return enc, playerOf(cs, characterID), err
+	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
+	if i < 0 {
+		return enc, playdb.Combatant{}, err
+	}
+	return enc, cs[i], err
 }
 
 // shapeLine says where a form's end belongs in the combat log: the session's combat that is
@@ -334,7 +329,11 @@ type shapeRun struct {
 	turns    bool
 	before   *playv1.CharacterVitals
 	body     link.Character
+	sightOf  string // the combat whose sight a try reads: only when the side of the space changes
 }
+
+// errSideChanges stops a try with no sight whose form changes the side of the space: the areas that follow may catch.
+var errSideChanges = errors.New("the form changes the side of the space")
 
 // shapeChange is AssumeWildShape (leave false) and LeaveWildShape (leave true):
 // one transaction locks the session, spends what the change costs, changes the
@@ -358,13 +357,16 @@ func (s *Service) shapeChange(ctx context.Context, campaignID, rawCharacter, raw
 		kind = eventWildShapeEnded
 	}
 	r := &shapeRun{m: m, v: viewerOf(m), characterID: characterID, beast: beast, leave: leave, wantStay: stay}
-	_, cs, _, err := s.openCombat(ctx, campaignID)
-	if err != nil {
-		return nil, nil, s.dbError(ctx, "find the druid's combat", err)
+	change := func() (combatResult, error) {
+		return s.write(ctx, combatWrite{m: m, key: key, hash: requestHash(campaignID, rawCharacter, beast, strconv.FormatBool(leave), strconv.FormatBool(stay)), kind: kind, sightOf: r.sightOf, replayed: s.tellFormAgain(campaignID, characterID)}, func(c *combatTx) (any, error) {
+			return s.shapeTx(ctx, c, r)
+		})
 	}
-	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: requestHash(campaignID, rawCharacter, beast, strconv.FormatBool(leave), strconv.FormatBool(stay)), kind: kind, sightOf: playerOf(cs, characterID).EncounterID, replayed: s.tellFormAgain(campaignID, characterID)}, func(c *combatTx) (any, error) {
-		return s.shapeTx(ctx, c, r)
-	})
+	res, err := change()
+	if errors.Is(err, errSideChanges) {
+		r.sightOf = r.who.EncounterID
+		res, err = change()
+	}
 	if err != nil {
 		return nil, nil, s.dbError(ctx, "change a Wild Shape form", err)
 	}
@@ -580,6 +582,9 @@ func (s *Service) shapePay(ctx context.Context, c *combatTx, r *shapeRun, cost i
 // combat.
 func (s *Service) shapeSeal(ctx context.Context, c *combatTx, r *shapeRun) (any, error) {
 	r.made.OwnerCharacter = r.characterID
+	if r.sightOf == "" && r.turns && !r.stay && !isTheatre(c.enc) && sizeToGrid[sizeKey(r.who.Size)].Side() != sizeToGrid[sizeKey(r.body.Size)].Side() {
+		return nil, errSideChanges
+	}
 	if r.inCombat {
 		if !r.stay {
 			why := followGrew

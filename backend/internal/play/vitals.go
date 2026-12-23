@@ -197,6 +197,9 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 // touchOwnBody is touchCombatOf for the master's correction, which may give the combatant its own body back: the zones
 // that follow it are then laid again, on its own size.
 func (s *Service) touchOwnBody(ctx context.Context, tx pgx.Tx, q *playdb.Queries, sessionID string, call adjustCall, ownBody *link.Character) (*playdb.Encounter, error) {
+	if ownBody == nil { // no form ended: the side of its space is what it was
+		return s.touchCombatOf(ctx, q, sessionID, call.charText, nil)
+	}
 	_, was, err := characterCombatant(ctx, q, sessionID, call.charText) // in the beast's size still
 	if err != nil {
 		return nil, err

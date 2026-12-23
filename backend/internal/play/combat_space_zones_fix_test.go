@@ -66,25 +66,39 @@ func TestSpaceZonesAFormThatEndsByTheHitPointsShrinksTheArea(t *testing.T) {
 	}
 }
 
-func TestSpaceZonesAnEndAndAnUndoCatchNobody(t *testing.T) {
+// The end of the form makes the area smaller, which reaches nobody new; the undo of the end grows it onto (10, 5).
+func TestSpaceZonesTheUndoOfALeaveCatchesNobody(t *testing.T) {
 	t.Parallel()
 	s, e := guardiansShapers(t)
 	s.mustAssume(t, s.bia, s.bri, "monster:riding-horse")
-	// (9, 5) is the edge of the area in her own shape; (10, 5) is in the horse's only.
-	goblinAt := func(col int32) {
-		s.execSQL(t, `UPDATE combatants SET grid_col = $2, grid_row = 5 WHERE id = $1`, s.id(t, "Goblin"), col)
-	}
-	goblinAt(9)
 	s.mustLeave(t, s.bia, s.bri)
-	if n := s.catches(t); n != 0 {
-		t.Errorf("the end of the form caught %d, want none", n)
-	}
-	goblinAt(10)
+	// (10, 5) is in the horse's area only.
+	s.execSQL(t, `UPDATE combatants SET grid_col = 10, grid_row = 5 WHERE id = $1`, s.id(t, "Goblin"))
 	s.undoLast(t, e)
 	s.undoLast(t, e)
 	if n := s.catches(t); n != 0 {
 		t.Errorf("the undos caught %d, want none", n)
 	}
+}
+
+// A form of the same side reads no sight, so a combat that changes meanwhile does not abort it.
+func TestSpaceZonesAFormOfTheSameSideIsNotHeldToTheSight(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, newCaveOf(t, 9, []string{thunderwave}, func(a *armed) *charactersv1.Character {
+		return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 7, abilities(12, 12, 14, 16, 10),
+			nil, nil, nil, []string{moonbeamKey})
+	}))
+	e := f.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: f.goblins.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5},
+		at:       map[string][2]int32{"Toren": {6, 7}, "Pensantus": {18, 7}, "Brisa": {22, 2}, "Goblin": {3, 7}},
+	})
+	f.h.svc.afterSightRead = func(string) {
+		f.execSQL(t, `UPDATE encounters SET revision = revision + 1 WHERE id = $1`, e.GetId())
+	}
+	t.Cleanup(func() { f.h.svc.afterSightRead = nil })
+	f.mustAssume(t, f.caio, f.toren, "monster:wolf")
 }
 
 // Fog and no torch: of the two creatures the grown area reaches, Pensantus's darkvision sees the ogre and no player sees the goblin.
