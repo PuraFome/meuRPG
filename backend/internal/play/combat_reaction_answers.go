@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -76,7 +77,7 @@ func (s *Service) passWindow(ctx context.Context, c *combatTx, w playdb.Reaction
 		Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor,
 		Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, ByMaster: c.master},
 	}
-	got.result = &playv1.ReactionResult{Kind: reactionKindProto[reaction.Kind(w.Kind)], ByMaster: c.master}
+	got.result = &playv1.ReactionResult{Kind: apiwords.ReactionKinds[reaction.Kind(w.Kind)], ByMaster: c.master}
 	_, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master}, "")
 	return err
 }
@@ -237,7 +238,7 @@ func (s *Service) answerCuttingWords(ctx context.Context, c *combatTx, w playdb.
 		return err
 	}
 	c.lastAnswered = reaction.CuttingWords
-	cut := &playv1.CuttingWordsResult{Die: diceRoll(1, int32(sides), []int32{clamp32(face, 1, 20)}, 0, clamp32(face, 1, 20), r.Physical), Effective: effective, RollKind: rollKindOf(t.Roll)} //nolint:gosec // a die size
+	cut := &playv1.CuttingWordsResult{Die: diceRoll(1, int32(sides), []int32{clamp32(face, 1, 20)}, 0, clamp32(face, 1, 20), r.Physical), Effective: effective, RollKind: apiwords.RollKind(t.Roll)} //nolint:gosec // a die size
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS, ByMaster: c.master, Used: true, Result: &playv1.ReactionResult_CuttingWords{CuttingWords: cut}}
 	got.fill = cuttingFill(re, cut)
 	c.characterID = &reactor.CharacterID

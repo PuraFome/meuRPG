@@ -7,6 +7,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -18,7 +20,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
-	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -123,7 +124,7 @@ func readAttackRoll(req *playv1.RollAttackRequest) (rollInput, error) {
 		}
 	default:
 		var err error
-		if in.typedFaces, err = typedD20Faces(req.GetD20Faces()); err != nil {
+		if in.typedFaces, err = invalidArgument(apiwords.TypedD20Faces(req.GetD20Faces())); err != nil {
 			return in, err
 		}
 	}
@@ -1122,7 +1123,7 @@ func (s *Service) attackRollOf(ctx context.Context, m authz.Membership, ev actio
 	roll.Sources, roll.ModeReason = out.shown, out.reason
 	roll.D20.ExtraDice = extraDiceProto(ev.Extra, v.master, s.namesFor(ctx, m.CampaignID))
 	coverKey, coverSource := ev.coverFor(v)
-	roll.Cover, roll.CoverSource = coverwire.DegreeProto(coverKey), coverwire.SourceProto(coverSource)
+	roll.Cover, roll.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	if v.master {
 		roll.TargetArmorClass = new(ev.TargetAC) // "Acertou contra CA 18": never a player's
 	}

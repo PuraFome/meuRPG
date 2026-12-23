@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 
@@ -21,7 +22,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
-	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
@@ -177,6 +177,12 @@ func (v combatViewer) sees(c playdb.Combatant) bool {
 func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
+
+// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+func (v combatViewer) answersQuietWindows() bool { return v.master }
+
+// readsFailureCause says the viewer reads why a cast failed: the master alone.
+func (v combatViewer) readsFailureCause() bool { return v.master }
 
 // seesAtAction says the viewer reads a creature of an action as it was when the action was made: the master all of
 // them, a player one they see that the master had not hidden then. A combatant with no ID is one that is gone.
@@ -650,7 +656,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		Side:               sideProto(c.Side),
 		ActsOnOwnerBonus:   c.ActsOnOwnerBonus,
 		Size:               sizeProto(c.Size),
-		CoverMark:          coverwire.DegreeProto(markKeyOf(c)),
+		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the

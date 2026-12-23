@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
+	"github.com/PuraFome/meuRPG/backend/internal/play/eventkeys"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -152,6 +153,8 @@ const eventDoorOpened = "door_opened"
 const (
 	eventReactionAnswered        = "reaction_answered"
 	eventConcentrationSaveRolled = "concentration_save_rolled"
+	// eventLegendarySaveAnswered is the master's answer to a window that holds nothing, with what it landed.
+	eventLegendarySaveAnswered = "legendary_save_answered"
 )
 
 // The kinds of the attack rolls (migration 00198): a player's request for a better
@@ -207,7 +210,12 @@ type combatTx struct {
 	// unless the closure sets it to the altKind.
 	kind string
 	// castID is the id the pending damages of the spell being cast share.
-	castID string
+	landClock *landClock // set while a change lands a cast made earlier (combat_quiet_save.go)
+	castID    string
+	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast, and unheard
+	// that it answers a window that holds nothing (combat_quiet_save.go).
+	roller              string
+	lateAnswer, unheard bool
 	// meta is the Metamagic of the casting in progress (nil without it).
 	meta *castMeta
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in
@@ -265,6 +273,8 @@ type combatTx struct {
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
 	tempCleared []tempCleared
+	// madeHold are the quiet windows the change made hold (holdFrom), kept in the event so that the undo makes them quiet.
+	madeHold []string
 	// zoneOut are the lines of the areas spells keep on the map (a creature caught, an area that moved or
 	// ended): written after the change's own event, so the log reads the move and then what it brought.
 	zoneOut []zoneLine
@@ -275,10 +285,8 @@ type combatTx struct {
 	// opened: a critical hit and who sees the death saves follow them from the
 	// next roll on, and are never kept longer than the change.
 	rules tablerules.Rules
-	// castsChanged says the casts outside a combat changed in this change (a combat
-	// that began failed a casting, carried a concentration, ended one): castsUnchanged,
-	// castsMasterOnly or castsPublic. write tells the streams after the commit.
-	castsChanged int
+	// castHints is where the change notes the casts it altered when it has no hints of its own (casting_hint.go).
+	castHints *hints
 	// reactionNotes are the reaction windows the change opened or closed, told
 	// after the commit to their reactor and the master; replay is set while a held
 	// action is replayed (combat_reaction_hold.go); lastAnswered is the reaction the
@@ -480,14 +488,11 @@ func stillOpenOr(ctx context.Context, q *playdb.Queries, campaignID, wantID stri
 	return session, nil
 }
 
-// tellChange collects what the committed change leaves to tell: the casts outside a combat that changed, the vitals and the
+// tellChange collects what the committed change leaves to tell: the vitals and the
 // fog of a familiar's sight that ended, the fog of the zones that moved, and the reaction windows it opened and closed. The
 // change wrote an event, so the session's number moves whatever else it tells.
 func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 	h.touch()
-	if c.castsChanged != castsUnchanged {
-		h.tell(campaignID, castsChangedEvent(c.castsChanged == castsMasterOnly))
-	}
 	// A turn that started ended some familiar's sight (MR-036): the player's vitals
 	// and the fog's view change.
 	for _, v := range c.told {
@@ -517,7 +522,7 @@ func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 // tellReplayed fills h for a change whose key was found stored, with what the first call would have told, worked out from what
 // is stored: the first call may have died between its commit and its sending. Nothing was written, so h only replays (the
 // session's number stays as it is). What the first call told is not kept, so this tells a superset, to the audiences the
-// first call's would reach at most: the master's casts (a public cast change is not recovered: the level is not kept), the
+// first call's would reach at most: the master's casts (a public cast change is not recovered: the casts are not kept), the
 // vitals of the combat's players (each to the master and its own player), the open reaction windows (to their reactor and
 // the master), and the fog of the combat's map. The windows that closed are not recovered: the combat the retry reads shows them closed.
 func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {
@@ -528,7 +533,7 @@ func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {
 	}
 	encID := w.encounterID
 	if encID == "" {
-		encID = storedEncounterID(res.payload)
+		encID = eventkeys.EncounterID(res.payload)
 	}
 	if encID == "" {
 		return
@@ -539,17 +544,6 @@ func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {
 	h.after(func(ctx context.Context, say func(string, live.Event)) {
 		s.tellCombatAgain(ctx, say, campaignID, res.session.ID, encID, secret)
 	})
-}
-
-// storedEncounterID is the combat a stored event names in its payload, empty when it names none.
-func storedEncounterID(payload []byte) string {
-	var ev struct {
-		EncounterID string `json:"encounter_id"`
-	}
-	if json.Unmarshal(payload, &ev) != nil {
-		return ""
-	}
-	return ev.EncounterID
 }
 
 // tellCombatAgain is the after-commit step of a replay: it reads the combat as it stands and tells the vitals of its players,
@@ -628,7 +622,8 @@ func (s *Service) replayOfKey(ctx context.Context, q *playdb.Queries, session pl
 	if err != nil {
 		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
 	}
-	if done.Kind != w.kind && (w.altKind == "" || done.Kind != w.altKind) {
+	quietAnswer := w.kind == eventReactionAnswered && done.Kind == eventLegendarySaveAnswered
+	if done.Kind != w.kind && !quietAnswer && (w.altKind == "" || done.Kind != w.altKind) {
 		return false, errKeyReused()
 	}
 	// The key was used for another request of the same kind: a retry has the very same
@@ -730,11 +725,14 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 // them back (RN-22).
 func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
-	if !ok || len(c.endedEffects) == 0 || !slices.Contains(undoableKinds, c.kind) {
+	if !ok || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
-	ev.TempCleared = c.tempCleared
+	ev.MadeHold = c.madeHold
+	if len(c.endedEffects) > 0 {
+		ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
+		ev.TempCleared = c.tempCleared
+	}
 	return ev
 }
 
@@ -788,17 +786,6 @@ func (s *Service) logCombatEvent(ctx context.Context, res combatResult) {
 // left for the fog's stamp. It allows 16 KiB since migration 00200; what keeps any other
 // event under that is undoHelpersBudget (combat_event_budget.go).
 const eventPayloadBudget = 3500
-
-// fitPrefix is how many of the first n items fit: the largest count from 1 to n
-// for which fits is true (1 when none does: an item cannot be split further).
-func fitPrefix(n int, fits func(count int) bool) int {
-	for count := n; count > 1; count-- {
-		if fits(count) {
-			return count
-		}
-	}
-	return min(n, 1)
-}
 
 // insertEvent appends a session event inside the change's transaction. A firing
 // of a trap whose caught creatures do not fit one event is written as several
@@ -918,7 +905,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 			return err == nil && len(body) <= eventPayloadBudget
 		}
 	}
-	n := fitPrefix(len(caught), size(ev, *ev.Trap, 0))
+	n := eventkeys.FitPrefix(len(caught), size(ev, *ev.Trap, 0))
 	body, _, err := with(ev, *ev.Trap, 0, n)
 	if err != nil {
 		return "", err
@@ -934,7 +921,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 	part := actionEvent{Round: ev.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor}
 	trap := trapFireEvent{PointID: ev.Trap.PointID, MapID: ev.Trap.MapID, Manual: ev.Trap.Manual, ExtendsID: group, Part: true}
 	for at := n; at < len(caught); at += n {
-		n = fitPrefix(len(caught)-at, size(part, trap, at))
+		n = eventkeys.FitPrefix(len(caught)-at, size(part, trap, at))
 		body, _, err := with(part, trap, at, at+n)
 		if err != nil {
 			return "", err

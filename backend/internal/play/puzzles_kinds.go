@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlewire"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
@@ -286,7 +287,7 @@ func (lockKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 		return puzzleBuilt{}, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "start", "a lock needs its start")
 	}
 	solution, start := puzzlewire.Ints(in.solution.GetLock().GetWheels()), puzzlewire.Ints(in.start.GetLock().GetWheels())
-	if err := puzzle.ValidateLock(int(cfg.GetWheels()), puzzlewire.LockAlphabet(in.config), solution, start); err != nil {
+	if err := puzzle.ValidateLock(int(cfg.GetWheels()), apiwords.LockAlphabet(in.config), solution, start); err != nil {
 		field := "config.lock"
 		switch {
 		case errors.Is(err, puzzle.ErrSolved):
@@ -316,7 +317,7 @@ func (lockKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.PuzzleMo
 	if state.GetLock() == nil {
 		return moveOutcome{}, wrongKind("state")
 	}
-	next, err := puzzle.LockTurn(puzzlewire.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
+	next, err := puzzle.LockTurn(apiwords.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
 	if err != nil {
 		return moveOutcome{}, rulesError(err, "move.lock")
 	}
@@ -334,7 +335,7 @@ func (lockKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleM
 	if state.GetLock() == nil || d.solution.GetLock() == nil {
 		return nil, wrongKind("state")
 	}
-	moves, path := puzzle.LockMinimum(puzzlewire.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), puzzlewire.Ints(d.solution.GetLock().GetWheels()))
+	moves, path := puzzle.LockMinimum(apiwords.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), puzzlewire.Ints(d.solution.GetLock().GetWheels()))
 	out := &playv1.PuzzleMinimum{Solvable: true, Moves: clamp32(moves, 0, 1<<20)}
 	for _, st := range path {
 		out.Path = append(out.Path, &playv1.PuzzleMove{Kind: &playv1.PuzzleMove_Lock{Lock: &playv1.LockMove{Wheel: clamp32(st.Wheel, 0, 6), Delta: clamp32(st.Delta, -1, 1)}}})
@@ -344,7 +345,7 @@ func (lockKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleM
 
 func (lockKind) playerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
 func (lockKind) symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
-	return puzzlewire.Symbols(puzzlewire.LockAlphabet(cfg).Symbols())
+	return puzzlewire.Symbols(apiwords.LockAlphabet(cfg).Symbols())
 }
 
 // --- the turning symbols ---

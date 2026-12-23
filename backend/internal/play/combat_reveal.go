@@ -13,9 +13,9 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
 )
 
 // Hidden creatures an area spell hits (RN-10, RN-20, table rule
@@ -42,33 +42,19 @@ func errOnlyMasterReveals() error {
 	return connect.NewError(connect.CodePermissionDenied, errors.New("only the master decides whether hidden creatures are revealed"))
 }
 
-// revealDecision says what a cast does to the hidden creatures it hit: reveal them,
-// or ask the master. Neither means they stay hidden. The master's own choice wins;
-// without it the table's rule decides, and a rule that asks makes the cast hold the
-// turn, whoever casts.
-func revealDecision(rule tablerules.HiddenAreaHitRule, choice *bool) (reveal, ask bool) {
-	if choice != nil {
-		return *choice, false
-	}
-	switch rule {
-	case tablerules.HiddenAreaHitsKeepHidden:
-		return false, false
-	case tablerules.HiddenAreaHitsAsk:
-		return false, true
-	}
-	return true, false
-}
-
 // settleHidden is what a placed cast does to the hiding of the hidden creatures it
 // hit: it marks them in the cast's event (the players' view never lists them) and
 // reveals them, keeps them or opens the master's question. It runs inside the cast's
 // transaction, before the cast's own event is written.
-func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, plan areaPlan, spellKey string, choice *bool, made *actionEvent) error {
+func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, plan areaPlan, spellKey string, choice *bool, waiting []string, made *actionEvent) error {
 	hit := markHiddenHits(plan, made)
 	if !v.master {
 		choice = nil // a player never chooses (a request that tried was refused at its start)
 	}
-	reveal, ask := revealDecision(c.rules.HiddenAreaHits, choice)
+	reveal, ask := sight.RevealDecision(c.rules.HiddenAreaHits, choice)
+	if ask { // the question lists a hidden creature whose save waits quietly too
+		hit = append(hit, waiting...)
+	}
 	// Under "Perguntar a cada vez" a player's area spell holds the turn whether or
 	// not it hit a hidden creature: a wait only when one was there would tell the
 	// player that one was (RN-10). The master answers with one tap. His own cast
@@ -80,12 +66,25 @@ func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Members
 	case ask:
 		return s.openRevealQuestion(ctx, c, plan, spellKey, hit, made)
 	case reveal:
-		lines, err := s.revealCombatants(ctx, c, m, hit)
-		if err != nil {
-			return err
-		}
-		// The cast's undo hides them again and takes these lines back with it.
-		made.RevealedHits, made.RevealLines = true, lines
+		return s.revealHit(ctx, c, m, hit, made)
+	}
+	return nil
+}
+
+// revealHit reveals the hidden creatures the cast hit, but those whose save waits: they appear with its answer. The
+// cast's undo hides them again and takes these lines back with it.
+func (s *Service) revealHit(ctx context.Context, c *combatTx, m authz.Membership, hit []string, made *actionEvent) error {
+	now := slices.DeleteFunc(slices.Clone(hit), func(id string) bool {
+		return slices.ContainsFunc(made.Hits, func(h castHit) bool { return h.Target == id && h.waits })
+	})
+	lines, err := s.revealCombatants(ctx, c, m, now)
+	if err != nil {
+		return err
+	}
+	if made.RevealLines = lines; len(now) == len(hit) {
+		made.RevealedHits = true
+	} else {
+		made.Revealed = now
 	}
 	return nil
 }

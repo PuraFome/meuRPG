@@ -1,4 +1,4 @@
-// Package coverwire says a cover as the API does and takes it off what an attacker ignores it for.
+// Package coverwire takes a cover off what an attacker ignores it for.
 package coverwire
 
 import (
@@ -19,46 +19,6 @@ func ClearPartial(t *playv1.TargetInReach) {
 	if t.GetCover() == playv1.CoverDegree_COVER_DEGREE_HALF || t.GetCover() == playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS {
 		t.Cover, t.CoverSource = playv1.CoverDegree_COVER_DEGREE_NONE, playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 	}
-}
-
-// DegreeProto is a cover as the API says it: NONE when there is none.
-func DegreeProto(key string) playv1.CoverDegree {
-	switch key {
-	case "half":
-		return playv1.CoverDegree_COVER_DEGREE_HALF
-	case "three_quarters":
-		return playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS
-	case "total":
-		return playv1.CoverDegree_COVER_DEGREE_TOTAL
-	}
-	return playv1.CoverDegree_COVER_DEGREE_NONE
-}
-
-// SourceProto is a cover's source as the API says it: UNSPECIFIED for none.
-func SourceProto(key string) playv1.CoverSource {
-	switch key {
-	case "map":
-		return playv1.CoverSource_COVER_SOURCE_MAP
-	case "mark":
-		return playv1.CoverSource_COVER_SOURCE_MARK
-	}
-	return playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
-}
-
-// MarkKey is a cover as the table stores the master's mark, and false for
-// UNSPECIFIED (not a cover).
-func MarkKey(c playv1.CoverDegree) (string, bool) {
-	switch c {
-	case playv1.CoverDegree_COVER_DEGREE_NONE:
-		return "none", true
-	case playv1.CoverDegree_COVER_DEGREE_HALF:
-		return "half", true
-	case playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS:
-		return "three_quarters", true
-	case playv1.CoverDegree_COVER_DEGREE_TOTAL:
-		return "total", true
-	}
-	return "", false
 }
 
 // OrNone is a stored cover, "none" for an unset one.

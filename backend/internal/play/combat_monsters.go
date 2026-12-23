@@ -17,6 +17,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
+	"github.com/PuraFome/meuRPG/backend/internal/play/battleplan"
+	"github.com/PuraFome/meuRPG/backend/internal/play/eventkeys"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -30,7 +32,7 @@ import (
 
 // maxMonsterName is the longest base name: a label is the name, a space and a
 // number up to 10, and a label never passes copies.MaxLabel.
-const maxMonsterName = 30
+const maxMonsterName = battleplan.MaxMonsterName
 
 // monstersEvent is what the event of an add keeps, ids and numbers only (never a
 // name: the name is kept as a hash, to check a retry).
@@ -398,7 +400,7 @@ func (s *Service) joinStart(ctx context.Context, c *combatTx, m authz.Membership
 	// one event's payload holds for a big start: it is written as several lines, each
 	// with as many monsters as fit.
 	for at := 0; at < len(all); {
-		n := fitPrefix(len(all)-at, func(count int) bool {
+		n := eventkeys.FitPrefix(len(all)-at, func(count int) bool {
 			body, err := json.Marshal(actionEvent{Round: c.enc.Round, Monsters: &monstersEvent{Rolled: mon.rolled, Hidden: mon.hidden, Count: count, Items: all[at : at+count]}})
 			return err == nil && len(body) <= eventPayloadBudget
 		})

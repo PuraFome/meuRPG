@@ -756,6 +756,7 @@ type SpellCast struct {
 	CastAt             *time.Time
 	EndedAt            *time.Time
 	GrantSource        string
+	Audience           []string
 }
 
 type SpellZone struct {
