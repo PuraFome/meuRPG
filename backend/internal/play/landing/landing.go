@@ -44,7 +44,8 @@ type Facts struct {
 }
 
 // Judge answers one of three: free (false, ""), refused (true, why), with nothing spent, or a cast that fails
-// (false, why). A refusal is Far, Wall or Creature for the master, and Far or Unavailable for a player.
+// (false, why). A refusal is Wall or Creature for the master, whom the caller warns of the reach and for whom it never
+// sets Far, and Far or Unavailable for a player.
 func Judge(f Facts) (refused bool, why Why) {
 	switch {
 	case f.Accepted:

@@ -4543,7 +4543,8 @@ type Encounter struct {
 	// The Dexterity saving throw a mounted rider owes to stay on its mount (SRD 5.1, "Mounted Combat"): set while the window is
 	// open, read by the rider's player and the master and nobody else (RN-10: another player is told only "Esperando ..."
 	// through `reaction_wait`, and the outcome in the log, never the d20). It is not in `reaction_windows`: RollMountSave answers
-	// it. The turn, a move and a mount or a dismount wait for it (MOUNT_SAVE_PENDING).
+	// it. The turn, a move and a mount or a dismount wait for it (MOUNT_SAVE_PENDING). A save that holds nothing is read by the
+	// master alone, and nothing waits for it.
 	MountSave     *MountSavePrompt `protobuf:"bytes,35,opt,name=mount_save,json=mountSave,proto3" json:"mount_save,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
