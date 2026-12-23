@@ -346,6 +346,14 @@ export class MapEditor {
       }
     });
     effect(() => this.erasesChange.emit(this.paint.erases()));
+    // The page is reused from one map to another: what was chosen, and typed on it, stayed behind with the other map.
+    effect(() => {
+      this.mapId();
+      untracked(() => {
+        this.sel.removed();
+        this.sel.keepEditing();
+      });
+    });
   }
 
   // ---- the mode ----
