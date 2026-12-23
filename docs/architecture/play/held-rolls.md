@@ -197,8 +197,10 @@ It:
 
 **The dice of the effects.** A scene check, a group check, a hint try and a trap search keep the dice the effects added, each with its face and who gave it.
 The request the hold keeps is the request as it was sent.
-The dice go in the same column, in one record after the request (`heldmsg.Join` and `heldmsg.Split`); a row with no record is read as the request alone, and its answer rolls the dice of the effects as a first call does.
-The record is not a proto field, because a caller sends the request.
+The dice go in the same column, in one record after the request (`heldmsg.Join` and `heldmsg.Split`).
+The record is one length-delimited protobuf field whose number is in the range protobuf reserves (19000 to 19999), so a revision that reads the whole column as the request reads the request and skips it.
+A row with no record is read as the request alone. Its answer rolls the dice of the effects as a first call does, except that with typed dice and no face in the request it counts none (`heldmsg.Counted`).
+The record is no field the request declares, because a caller sends the request.
 The run that answers gives each die the face kept for the same giver: the effect or the maneuver, with its key, sides and sign (`heldmsg.Matched`).
 A die with no kept face is not counted and not spent: its effect began, or was cast again, while the question waited.
 A kept face with no die is not counted: its effect ended.
