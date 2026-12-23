@@ -930,7 +930,8 @@ func (x *SlotOption) GetDiceCount() int32 {
 type DamagePart struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "weapon", "sneak-attack", "divine-smite", "divine-smite-extra",
-	// "hunters-mark", "colossus-slayer", "rage", "improved-divine-smite".
+	// "hunters-mark", "colossus-slayer", "rage", "improved-divine-smite", and
+	// "cast-die:<feature>" for the die a table feature adds to one damage roll of a cast.
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// Its name for the line: "Espada curta", "Ataque Furtivo".
 	LabelPt string `protobuf:"bytes,2,opt,name=label_pt,json=labelPt,proto3" json:"label_pt,omitempty"`

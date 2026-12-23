@@ -256,7 +256,8 @@ export const SlotOptionSchema: GenMessage<SlotOption> = /*@__PURE__*/
 export type DamagePart = Message<"meurpg.play.v1.DamagePart"> & {
   /**
    * "weapon", "sneak-attack", "divine-smite", "divine-smite-extra",
-   * "hunters-mark", "colossus-slayer", "rage", "improved-divine-smite".
+   * "hunters-mark", "colossus-slayer", "rage", "improved-divine-smite", and
+   * "cast-die:<feature>" for the die a table feature adds to one damage roll of a cast.
    *
    * @generated from field: string key = 1;
    */
