@@ -6,6 +6,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
+// PhaseProto names the moment of a turn an effect's row keeps, as the API names it.
 func PhaseProto(p string) playv1.EffectPhase {
 	switch p {
 	case combat.PhaseStart:
@@ -16,36 +17,46 @@ func PhaseProto(p string) playv1.EffectPhase {
 	return playv1.EffectPhase_EFFECT_PHASE_UNSPECIFIED
 }
 
-// ModifierKindProto maps the kinds of modifier a card shows.
-var ModifierKindProto = map[string]playv1.EffectModifierKind{
-	rules.ModifierRollDie:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_DIE,
-	rules.ModifierACBonus:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_AC_BONUS,
-	rules.ModifierSpeedMultiplier:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SPEED_MULTIPLIER,
-	rules.ModifierSaveAdvantage:     playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_ADVANTAGE,
-	rules.ModifierExtraAction:       playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_EXTRA_ACTION,
-	rules.ModifierNoMove:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_MOVE,
-	rules.ModifierNoAction:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_ACTION,
-	rules.ModifierNoReaction:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_REACTION,
-	rules.ModifierRollBonus:         playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_BONUS,
-	rules.ModifierTempHP:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_TEMP_HP,
-	rules.ModifierResistance:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_RESISTANCE,
-	rules.ModifierAttackAdvantage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACK_ADVANTAGE,
-	rules.ModifierSaveDisadvantage:  playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_DISADVANTAGE,
-	rules.ModifierCheckDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE,
-	rules.ModifierWeaponHitDamage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_HIT_DAMAGE,
+// AudienceProto names who reads an effect the players see: everyone ("all"), else its owner.
+func AudienceProto(a string) playv1.EffectAudience {
+	if a == "all" {
+		return playv1.EffectAudience_EFFECT_AUDIENCE_ALL
+	}
+	return playv1.EffectAudience_EFFECT_AUDIENCE_OWNER
 }
 
-// RollKindProto maps the rolls a modifier touches.
-var RollKindProto = map[string]playv1.EffectRollKind{
-	rules.RollAppliesAttack: playv1.EffectRollKind_EFFECT_ROLL_KIND_ATTACK,
-	rules.RollAppliesSave:   playv1.EffectRollKind_EFFECT_ROLL_KIND_SAVE,
-	rules.RollAppliesCheck:  playv1.EffectRollKind_EFFECT_ROLL_KIND_CHECK,
+// SpentTagPT is the tag of an effect a roll used up while its clock still runs (Zombaria Viciosa:
+// the disadvantage of the next attack is gone, the effect stays until the target's turn ends).
+const SpentTagPT = "Já usada em um ataque"
+
+// SpentTagsPT is the tag of a spent effect, none for one that is not.
+func SpentTagsPT(spent bool) []string {
+	if !spent {
+		return nil
+	}
+	return []string{SpentTagPT}
 }
 
-// EnhanceNotesPT are what an Aprimorar Habilidade gives besides the advantage, which the app does
-// not count and the master narrates (SRD 5.1, Enhance Ability).
-var EnhanceNotesPT = map[string]string{
-	"con": "Resistência do Urso: 2d6 PV temporários, perdidos quando a magia acaba (o mestre concede).",
-	"str": "Força do Touro: a capacidade de carga dobra.",
-	"dex": "Graça do Gato: não sofre dano de queda de até 6 m se não estiver incapacitado.",
+// AddedAudience is who reads what an effect's failed save adds (rules.EffectVisibilityPublic or EffectVisibilityOwner):
+// the added effect's own entry, unless the master chose for the asking effect a narrower audience than its entry's
+// (stored is its owner's while own is public), which what it adds keeps. A choice that widened another entry binds nothing.
+func AddedAudience(stored, own, addedOwn string) string {
+	if stored == rules.EffectVisibilityOwner && own == rules.EffectVisibilityPublic {
+		return rules.EffectVisibilityOwner
+	}
+	return addedOwn
+}
+
+// ChosenAudience is who reads the effect once the master has chosen: the choice when there is one, else the effect's own
+// (rules.EffectVisibilityPublic or EffectVisibilityOwner). A value the server does not know is the master's alone.
+func ChosenAudience(choice playv1.EffectAudience, own string) string {
+	switch choice {
+	case playv1.EffectAudience_EFFECT_AUDIENCE_UNSPECIFIED:
+		return own
+	case playv1.EffectAudience_EFFECT_AUDIENCE_ALL:
+		return rules.EffectVisibilityPublic
+	case playv1.EffectAudience_EFFECT_AUDIENCE_OWNER:
+		return rules.EffectVisibilityOwner
+	}
+	return "master"
 }

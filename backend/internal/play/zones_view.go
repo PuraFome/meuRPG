@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
@@ -105,7 +107,7 @@ func (z *zone) view(owner playdb.Combatant, round int32, names func(string) stri
 	}
 	out := &playv1.SpellZone{
 		Id: z.row.ID, SpellKey: z.row.SpellKey, OwnerCombatantId: owner.ID, OwnerLabel: owner.Label,
-		Shape: spellarea.ShapeProto(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
+		Shape: apiwords.Shape(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
 		Origin: spellarea.OriginProto(z.origin()), Squares: spellarea.SquaresProto(z.squares),
 		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.Movement,
 		Visibility: playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,
