@@ -146,7 +146,8 @@ A dropped roll (the window still listed, taking an answer again, with no questio
 The player's window gives its step back too; the server says `answer_now` to the master only, so there the window takes an answer when the combat has no `reaction_wait`.
 `reaction_wait` carries only its two sentences, not the actor or the action it holds, so any wait the player reads keeps the step away, also one that is not about this release.
 The player's window is an alert again (a tap outside or Esc does not close it), the refusal of a held question goes, and the list of creatures is read again, so one that can no longer be picked is not left picked.
-At a table with typed dice, a step given back marks the dice again and so holds the automatic pass; at an app-only table no mark is set.
+The dice are marked again, and so the automatic pass held, only when the step given back is the roll step.
+A use sent from step 1 (a held spell that asks a saving throw, or any use at an app-only table) comes back to step 1 with no mark, so the automatic pass runs on.
 The step has no "Fechar" while a damage is owed to it.
 A step whose window went away before anything was sent reads the log once: a pass is told as one, without saying by whom.
 A step given back counts as nothing sent.
