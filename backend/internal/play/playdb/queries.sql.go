@@ -927,9 +927,10 @@ func (q *Queries) CloseFavorRefundPromptsOfSession(ctx context.Context, gameSess
 	return items, nil
 }
 
-const closeHitRidersOfTurn = `-- name: CloseHitRidersOfTurn :exec
+const closeHitRidersOfTurn = `-- name: CloseHitRidersOfTurn :many
 UPDATE hit_riders SET used = true
 WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+RETURNING id
 `
 
 type CloseHitRidersOfTurnParams struct {
@@ -939,15 +940,31 @@ type CloseHitRidersOfTurnParams struct {
 	TurnKey     *string
 }
 
-// A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close.
-func (q *Queries) CloseHitRidersOfTurn(ctx context.Context, arg CloseHitRidersOfTurnParams) error {
-	_, err := q.db.Exec(ctx, closeHitRidersOfTurn,
+// A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+// what the undo of the answer opens again.
+func (q *Queries) CloseHitRidersOfTurn(ctx context.Context, arg CloseHitRidersOfTurnParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, closeHitRidersOfTurn,
 		arg.EncounterID,
 		arg.AttackerID,
 		arg.ActionKey,
 		arg.TurnKey,
 	)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const closeOpenReactionWindowsOfPending = `-- name: CloseOpenReactionWindowsOfPending :exec
@@ -10238,6 +10255,21 @@ func (q *Queries) PlayerReadsScene(ctx context.Context, arg PlayerReadsScenePara
 	var reads bool
 	err := row.Scan(&reads)
 	return reads, err
+}
+
+const reopenHitRiders = `-- name: ReopenHitRiders :exec
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY($2::uuid[])
+`
+
+type ReopenHitRidersParams struct {
+	EncounterID string
+	Ids         []string
+}
+
+// The undo of an answer: the offer and the ones it closed are open again.
+func (q *Queries) ReopenHitRiders(ctx context.Context, arg ReopenHitRidersParams) error {
+	_, err := q.db.Exec(ctx, reopenHitRiders, arg.EncounterID, arg.Ids)
+	return err
 }
 
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec

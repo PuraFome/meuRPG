@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -39,6 +40,7 @@ var undoableKinds = []string{
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventLegendarySaveAnswered,
+	eventHitRider, // only the answer to a feature's offer (undoableRiderAnswer)
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
@@ -47,6 +49,7 @@ var leavesHPAlone = []string{
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventHitRider,
 }
 
 // recentEvents is how many of the session's latest events the search for the
@@ -358,12 +361,22 @@ func chainRevive(c chainEvent) chainVerdict {
 }
 
 // chainHideDecision: the master's decision on a hide attempt is not undone, his reveal of
-// a hider is.
+// a hider is. Of the answers to a hit's offers, only a feature's is.
 func chainHideDecision(c chainEvent) chainVerdict {
 	if c.row.Kind == eventHideResolved && !undoableHideResolved(c.row.Payload) {
 		return chainClose
 	}
+	if c.row.Kind == eventHitRider && !undoableRiderAnswer(c.row.Payload) {
+		return chainClose
+	}
 	return chainGoOn
+}
+
+// undoableRiderAnswer says a hit_rider event is the answer to a feature's offer: the monk's, a creature's and the line
+// of a spell's hit effect are not undone by themselves.
+func undoableRiderAnswer(payload []byte) bool {
+	ev, err := readEvent(payload)
+	return err == nil && ev.Key == riders.Feature && ev.Rider != nil && ev.Rider.RiderID != ""
 }
 
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
@@ -378,7 +391,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 		return chainGoOn
 	}
 	for _, e := range c.recent[i+1:] {
-		if slices.Contains(undoableKinds, e.Kind) {
+		if slices.Contains(undoableKinds, e.Kind) && (e.Kind != eventHitRider || undoableRiderAnswer(e.Payload)) {
 			break // the previous action's event: what is older is not this change's
 		}
 		if e.Kind != eventRiderThrown {
@@ -540,6 +553,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	run.unpushed = pushesOf(ev.Hits)
+	if ev.Rider != nil && ev.Rider.Pushed != nil {
+		run.unpushed = append(run.unpushed, ev.Rider.Pushed)
+	}
 	if id := creatureToPutBack(ev); id != "" {
 		if err := run.noteSnapBack(ctx, c, id); err != nil {
 			return err

@@ -135,9 +135,11 @@ func (s *Service) applyFeature(ctx context.Context, c *combatTx, m authz.Members
 		return nil
 	}
 	if riders.OncePerTurn(f.Rider) {
-		if err := c.q.CloseHitRidersOfTurn(ctx, playdb.CloseHitRidersOfTurnParams{EncounterID: c.enc.ID, AttackerID: attacker.ID, ActionKey: row.ActionKey, TurnKey: row.TurnKey}); err != nil {
+		closed, err := c.q.CloseHitRidersOfTurn(ctx, playdb.CloseHitRidersOfTurnParams{EncounterID: c.enc.ID, AttackerID: attacker.ID, ActionKey: row.ActionKey, TurnKey: row.TurnKey})
+		if err != nil {
 			return fmt.Errorf("close the other offers of the turn: %w", err)
 		}
+		re.Closed = closed
 	}
 	re.Result = riderApplied
 	if ability := f.Ability(); ability != "" {

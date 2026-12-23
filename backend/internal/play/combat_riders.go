@@ -92,6 +92,9 @@ type riderEvent struct {
 	ResistLeft int32 `json:"resist_left,omitempty"`
 	// SourceName is the name of the feature of a feature's offer (combat_feature_riders.go).
 	SourceName string `json:"source_name,omitempty"`
+	// RiderID is the offer a feature's answer used, and Closed the others it closed: what its undo opens again.
+	RiderID string   `json:"rider_id,omitempty"`
+	Closed  []string `json:"closed_rider_ids,omitempty"`
 	// save is the target's save as it was rolled, kept for the hold of a creature with Legendary Resistance; it is
 	// never stored with the event.
 	save *saveRoll
@@ -209,7 +212,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		return actionEvent{}, err
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: secretOf(attacker, target), Actor: attacker.ID, Target: target.ID, Key: row.Kind}
-	re := &riderEvent{Choice: choice, Result: riderDecl}
+	re := &riderEvent{Choice: choice, Result: riderDecl, RiderID: row.ID}
 	apply := func() error { return s.applyAnswer(ctx, c, m, cs, row, attacker, target, choice, re) }
 	if feature != nil {
 		apply = func() error { return s.applyFeature(ctx, c, m, cs, row, attacker, target, feature, re) }

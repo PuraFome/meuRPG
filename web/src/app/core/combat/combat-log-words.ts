@@ -41,13 +41,14 @@ export function pushText(push: {
   pushedFt: number;
   pushStopped: boolean;
   pushNoMap: boolean;
+  pulled?: boolean;
 }): string {
   if (push.pushNoMap) {
     return 'o mestre posiciona a criatura, porque o combate não tem mapa';
   }
   const blockers = 'parede, porta, borda do mapa ou criatura';
   if (push.pushedFt > 0) {
-    return `empurrão de ${distanceText(push.pushedFt)}${push.pushStopped ? `, que parou antes: ${blockers}` : ''}`;
+    return `${push.pulled ? 'puxão' : 'empurrão'} de ${distanceText(push.pushedFt)}${push.pushStopped ? `, que parou antes: ${blockers}` : ''}`;
   }
   return push.pushStopped ? `não saiu do lugar: ${blockers}` : '';
 }

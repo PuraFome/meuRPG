@@ -303,9 +303,7 @@ export function isSpellRider(e: CombatLogEntry): boolean {
 export function spellRiderText(e: CombatLogEntry, ctx: LogContext): string {
   const r = e.hitRider!;
   const who = upFirst(subject(e.targetLabel || 'alguém', ctx));
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   const verb = r.result === HitRiderLogResult.SAVED ? 'passou' : 'falhou';
   const given = r.conditionNamePt
     ? `: fica ${r.conditionNamePt}${r.durationText ? ` ${r.durationText}` : ''}`
@@ -318,6 +316,9 @@ export function spellRiderText(e: CombatLogEntry, ctx: LogContext): string {
 export function hitRiderText(e: CombatLogEntry): string {
   const r = e.hitRider;
   const target = e.targetLabel || 'alguém';
+  if (r && e.key === 'feature') {
+    return featureRiderText(e, r);
+  }
   if (r && (r.choice === HitRiderChoice.APPLY || r.actionNamePt)) {
     return creatureRiderText(e, r);
   }
@@ -331,9 +332,7 @@ export function hitRiderText(e: CombatLogEntry): string {
       'a Técnica da Mão Aberta (sem reações até o fim do próximo turno)',
     [HitRiderChoice.STUN]: 'o Golpe Atordoante',
   };
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   let result = '';
   if (r.result === HitRiderLogResult.SAVED) {
     result = r.resisted
@@ -348,9 +347,42 @@ export function hitRiderText(e: CombatLogEntry): string {
   return ` usou ${names[r.choice] ?? 'a técnica'} em ${target}${result}`;
 }
 
+/**
+ * The line of the push or the pull a feature offered on a hit: "usou Puxão Sombrio em Goblin: puxão de 3 m". The feature's
+ * name is empty for who may not read it (an NPC's); the roll comes for the master alone, and a stop never says what
+ * stopped the creature.
+ */
+function featureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hitRider']>): string {
+  const target = e.targetLabel || 'alguém';
+  const name = r.sourceNamePt || 'uma característica';
+  if (r.choice === HitRiderChoice.DECLINE) {
+    return ` dispensou ${name} em ${target}`;
+  }
+  const roll = rollText(r);
+  const moved = pushText(r) || 'não saiu do lugar';
+  let result = moved;
+  if (r.result === HitRiderLogResult.SAVED) {
+    result = r.resisted
+      ? resistedRiderSave(target, roll, r.resistedLeft)
+      : `${target} passou no teste${roll} e não saiu do lugar`;
+  } else if (r.result === HitRiderLogResult.FAILED) {
+    result = `${target} falhou no teste${roll}; ${moved}`;
+  }
+  return ` usou ${name} em ${target}: ${result}`;
+}
+
 /** The master's words for a rider's save he made a success (the server sends `resisted` to nobody else): "Dragão falhou no teste (d20 1, total 14 contra CD 16) e usou Resistência Lendária: sucesso (restam 2)". */
 function resistedRiderSave(target: string, roll: string, left: number): string {
   return `${target} falhou no teste${roll} e usou Resistência Lendária: sucesso (restam ${left})`;
+}
+
+/** The target's roll of a rider's save, for who reads it: " (d20 12, total 15 contra CD 14)", or "". */
+function rollText(r: NonNullable<CombatLogEntry['hitRider']>): string {
+  if (!r.numbers) {
+    return '';
+  }
+  const dc = r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : '';
+  return ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${dc})`;
 }
 
 /** The d20 a table feature's floor raised, from the fields the server sets beside the d20: `undefined` when it counted as it came up. */
@@ -375,9 +407,7 @@ function creatureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hit
   if (r.choice === HitRiderChoice.DECLINE) {
     return ` dispensou o efeito de ${name} em ${target}`;
   }
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   // The damage the save governs (a spider's poison), rolled and applied after the rider: its words follow the save's.
   const damage = r.damage ? [r.damage, ...r.moreDamages].map(damageText).join('') : '';
   const duration = r.durationText ? ` por ${durationPt(r.durationText)}` : '';

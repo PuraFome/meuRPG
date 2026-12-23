@@ -2269,10 +2269,16 @@ UPDATE hit_riders SET used = true, choice = $3 WHERE encounter_id = $1 AND id = 
 INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
 VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8);
 
--- name: CloseHitRidersOfTurn :exec
--- A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close.
+-- name: CloseHitRidersOfTurn :many
+-- A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+-- what the undo of the answer opens again.
 UPDATE hit_riders SET used = true
-WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used;
+WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+RETURNING id;
+
+-- name: ReopenHitRiders :exec
+-- The undo of an answer: the offer and the ones it closed are open again.
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ListFreeRollEvents :many
 -- The free dice roller's rolls of the session (MR-052), newest first. A player's list asks for

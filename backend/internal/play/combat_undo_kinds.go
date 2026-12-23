@@ -56,6 +56,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventLegendarySpent:    (*undoer).legendaryBack,
 	eventActionReadied:     (*undoer).readiedBack,
 	eventReadiedFired:      (*undoer).readiedFiredBack,
+	eventHitRider:          (*undoer).riderAnswered,
 
 	eventLegendarySaveAnswered: (*undoer).savesAnswered,
 
@@ -586,6 +587,26 @@ func (u *undoer) damageApplied(ctx context.Context, ev actionEvent) error {
 	}
 	if _, err := u.c.q.ClearPendingDamageApplied(ctx, ev.Pending); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("put back the pending damage: %w", err)
+	}
+	return nil
+}
+
+// riderAnswered: the answer to a feature's offer is taken back: the creature it moved is back, the offer is open again
+// with the ones it closed (the turn goes on, or the chain would have ended), and a Legendary Resistance the master spent
+// on its save is back.
+func (u *undoer) riderAnswered(ctx context.Context, ev actionEvent) error {
+	r := ev.Rider
+	if err := putPushedBack(ctx, u.c, r.Pushed); err != nil {
+		return err
+	}
+	ids := append([]string{r.RiderID}, r.Closed...)
+	if err := u.c.q.ReopenHitRiders(ctx, playdb.ReopenHitRidersParams{EncounterID: u.c.enc.ID, Ids: ids}); err != nil {
+		return fmt.Errorf("open the offer again: %w", err)
+	}
+	if _, here := u.find(ev.Target); here && r.Resisted {
+		if _, err := bumpCreatureSpent(ctx, u.c.q, ev.Target, spentLegendaryResistance, -1); err != nil {
+			return fmt.Errorf("give the Legendary Resistance back: %w", err)
+		}
 	}
 	return nil
 }
