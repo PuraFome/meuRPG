@@ -456,6 +456,10 @@ message CastingTarget {
   // it (5 ft a square); distance_known is false without a map, a grid or a token.
   int32 distance_ft = 4;
   bool distance_known = 5;
+  // The weapons of this target, for a spell that is cast on a weapon (Arma Mágica); empty for any
+  // other spell. A player reads the weapons of the player characters in touch reach; an NPC's
+  // weapons are the master's alone (RN-20).
+  repeated WeaponChoice weapon_choices = 6;
 }
 
 // GetCastOptionsRequest names the caster.
@@ -536,6 +540,9 @@ message CastSpellOutsideCombatRequest {
   // range ignores it unless the spell picks a creature at a reach (Eyebite); a Sight, unlimited or special range ignores it.
   // For a spell whose other targets hang off the first (Chain Lightning) only the first target's mark holds. An id that is not in `target_ids` is `invalid_argument`.
   repeated string beyond_reach_ids = 14;
+  // Arma Mágica only: the weapon of the target the spell is cast on, a WeaponChoice.key. A weapon
+  // that cannot take it is refused with WEAPON_NOT_ELIGIBLE.
+  string weapon_key = 16;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.
@@ -697,4 +704,8 @@ message OutsideCastTarget {
   // For ARMOR_CLASS, the master and the target's player only: the armor class the spell
   // gave (13 + Dexterity), which is the one in use when it is better than the sheet's.
   int32 armor_class = 8;
+  // What a spell that leaves an effect did to this target, one line in Portuguese written by the
+  // server, as SpellTargetResult.effect_text_pt. A number that is the target's own is written only
+  // for the master, the caster's player and the target's player (RN-20).
+  string effect_text_pt = 10;
 }

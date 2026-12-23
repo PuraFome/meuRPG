@@ -2304,6 +2304,14 @@ enum EncounterBlockedReason {
   // answer does not: a point or a direction on a map, an ability, a damage type, the creatures of a summon, or the dead creature of a
   // revival. Held, it could only be let pass. Nothing is spent.
   ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE = 148;
+
+  // RollAttack and CastSpell with physical dice: the target has duplicates the caller may read,
+  // and the face of their d20 (`duplicate_d20_face`) is missing. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED = 155;
+
+  // CastSpell and CastSpellOutsideCombat: the weapon cannot take the spell (Arma Mágica takes a
+  // weapon that is not magical already). The refusal says nothing about why. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE = 156;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -3325,6 +3333,11 @@ message Combatant {
   // them), for the master's NPC card. Same audience as `speed_dft`. Numbers 125 to 128 are
   // taken by other work in progress.
   CombatantSpeeds speeds_now = 129;
+
+  // The floor an effect puts under the armor class while it lasts (Pele de Árvore: 16); 0 without
+  // one. Only the master and the player who controls the combatant: anyone else has 0 and reads
+  // the effect's label alone (RN-20).
+  int32 armor_class_min = 130;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -4651,6 +4664,23 @@ message TargetInReach {
   // it. It is listed so the screen can dim it ("Pensantus não vê este alvo"); `untargetable` is true too. The server
   // refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
   bool not_seen = 12;
+  // The illusory duplicates it has left (Reflexos), and the lowest face of their d20 that sends an
+  // attack to one. 0 and 0 when it has none, or when the caller may not read the effect (RN-10).
+  int32 duplicates = 14;
+  int32 duplicate_from = 15;
+  // The weapons of this target, for a spell that is cast on a weapon (Arma Mágica). Set only in a
+  // SpellTargets entry of such a spell. A player reads the weapons of the player characters in
+  // touch reach; an NPC's weapons are the master's alone (RN-20).
+  repeated WeaponChoice weapon_choices = 16;
+}
+
+// WeaponChoice is one weapon of a target that a spell may be cast on.
+message WeaponChoice {
+  // The weapon's catalogue key on the sheet, sent back as `weapon_key`, and its name in Portuguese.
+  string key = 1;
+  string name_pt = 2;
+  // False: the weapon cannot take the spell. The app offers it disabled, with no other reason.
+  bool eligible = 3;
 }
 
 // RollAttackRequest rolls an attack.
@@ -4752,6 +4782,16 @@ message RollAttackRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 106;
+
+  // Physical dice: the face, 1 to 20, of the d20 rolled before the attack's when the target has
+  // illusory duplicates (Reflexos); 0 without one. A caller who may read the effect must send it
+  // (DUPLICATE_ROLL_NEEDED); for one who may not, the server rolls it and refuses nothing. With
+  // `roll_in_app` the server rolls it.
+  int32 duplicate_d20_face = 108;
+  // Set by the server alone, on the request it keeps for a roll that waits: the face of the
+  // duplicates' d20 as it was rolled, so the answer settles on the same face and it is never
+  // rolled again. A request from a client has it cleared.
+  DuplicatePin duplicate_pin = 109;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.
@@ -4764,6 +4804,14 @@ message PowerAttackPin {
   int32 damage_bonus = 3;
   // The resource each use spends; empty for none.
   string resource = 4;
+}
+
+// DuplicatePin is the faces of the duplicates' d20s of a roll or a cast that was held.
+message DuplicatePin {
+  // One entry for each attack roll, in the order of the request's attack rolls (RollAttack has
+  // one; a cast follows `ray_rolls`: the targets, and the rays of each). 0 for an attack roll that
+  // had no duplicates' d20.
+  repeated int32 d20_faces = 1;
 }
 
 // AttackRoll is the attack roll and what it did.
@@ -4803,6 +4851,9 @@ message AttackRoll {
   repeated AdvantageSource sources = 14;
   // A hit is a critical hit by the condition of the target, not by the die.
   bool critical_on_hit = 15;
+  // The d20 of the target's illusory duplicates and what came of it. Everyone who gets the roll
+  // gets it, with the face and the number needed for the master and the attacker's player only.
+  DuplicateRoll duplicate_roll = 16;
 }
 
 // InspirationDie is a Bardic Inspiration die a combatant holds (SRD 5.1, Bard): one
@@ -5547,11 +5598,26 @@ message CastSpellRequest {
   // attack roll, a roll_in_app, a spell with no attack roll. A wrong count of entries or of faces, or a face outside 1 to 20, is
   // `invalid_argument`.
   repeated RayRoll ray_rolls = 38;
+
+  // Physical dice: the face of the duplicates' d20 of a spell with a single attack roll, as in
+  // RollAttackRequest.duplicate_d20_face; several attack rolls take it in each entry of
+  // `ray_rolls`.
+  int32 duplicate_d20_face = 41;
+  // Set by the server alone, on the request it keeps for a cast that waits: the faces of the
+  // duplicates' d20s as they were rolled, so the answer settles on the same faces and none is
+  // rolled again. A request from a client has it cleared.
+  DuplicatePin duplicate_pin = 42;
+  // Arma Mágica only: the weapon of the target the spell is cast on, a WeaponChoice.key. A weapon
+  // that cannot take it is refused with WEAPON_NOT_ELIGIBLE.
+  string weapon_key = 43;
 }
 
 // RayRoll is the physical d20s of one ray of a spell: one face, or two for advantage or disadvantage under the request's roll_mode.
 message RayRoll {
   repeated int32 d20_faces = 1;
+  // The face of the duplicates' d20 of this attack roll, as in
+  // RollAttackRequest.duplicate_d20_face; 0 without one.
+  int32 duplicate_d20_face = 2;
 }
 
 // SpellOptionChoice is a table cast option ticked on a casting.
@@ -5859,6 +5925,15 @@ message SpellTargetResult {
   // A spell attack: the Bardic Inspiration die the player added after the d20, already in
   // the total of `attack_roll`.
   repeated BonusDie bonus_dice = 13;
+  // A spell attack: the d20 of the target's illusory duplicates and what came of it, as in
+  // AttackRoll.duplicate_roll. The face and the number needed are for the master and the caster's
+  // player only.
+  DuplicateRoll duplicate_roll = 14;
+  // What a spell that leaves an effect did to this target, one line in Portuguese written by the
+  // server ("CA mínima 16 por até 1 hora."); empty for the other spells. A number that is the
+  // target's own (its minimum armor class) is written only for the master, the caster's player
+  // and the target's player (RN-20).
+  string effect_text_pt = 102;
 }
 
 // SpellEffectKind is how a spell that reads hit points works. The same four kinds
@@ -6709,6 +6784,10 @@ message CombatLogEntry {
   int64 seq = 116;
   // MOUNT_SAVE and RIDER_THROWN: the cause, the outcome and where the rider landed.
   CombatLogMountSave mount_save = 123;
+  // ATTACK: the d20 of the target's illusory duplicates and what came of it, as in
+  // AttackRoll.duplicate_roll. The face and the number needed are for the master and the
+  // attacker's player only.
+  DuplicateRoll duplicate_roll = 135;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7049,6 +7128,9 @@ message CombatLogSpellTarget {
   // The push of `pushed_ft` ended before its whole distance: a wall, a door, the edge of the
   // grid or another creature stopped it.
   bool push_stopped = 17;
+  // A spell attack: the d20 of the target's illusory duplicates and what came of it. The face and
+  // the number needed are for the master and the caster's player only.
+  DuplicateRoll duplicate_roll = 18;
 }
 
 // CombatLogDeathSave is a death save in the log. When the table hides the death
