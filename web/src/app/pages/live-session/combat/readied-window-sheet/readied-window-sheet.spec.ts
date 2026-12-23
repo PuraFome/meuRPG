@@ -139,7 +139,7 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       reactorLabel: 'Tor',
       state,
       toMap: opts.toMap as ReadiedWindowSheetData['toMap'],
-      ...({ releasing: opts.releasing } as object),
+      releasing: opts.releasing as ReadiedWindowSheetData['releasing'],
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
