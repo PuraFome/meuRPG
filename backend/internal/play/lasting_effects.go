@@ -881,6 +881,18 @@ func effectAttackDisadvantage(states map[string][]playdb.CombatantState, id stri
 	return "", ""
 }
 
+// effectAttackedDisadvantage are the keys of the effects on a combatant that give the attack rolls against it
+// disadvantage (Blur).
+func effectAttackedDisadvantage(states map[string][]playdb.CombatantState, id string) []string {
+	var out []string
+	for _, st := range effectsOn(states, id) {
+		if slices.ContainsFunc(effectModifiers(st), func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierAttackedDisadvantage }) {
+			out = append(out, conv.OrZero(st.SourceKey))
+		}
+	}
+	return out
+}
+
 // effectCheckAdvantage are the abilities the effects on a combatant give advantage on the ability
 // checks of (Aprimorar Habilidade).
 func effectCheckAdvantage(states map[string][]playdb.CombatantState, id string) []string {

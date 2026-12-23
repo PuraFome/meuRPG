@@ -71,6 +71,12 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	if !e.knows(obs, subj) {
 		return false
 	}
+	look, onMap := e.look(obs, subj, senses)
+	return look.Sees(onMap)
+}
+
+// look is one combatant looking at another, and what the fog map lets those senses see (nil without one).
+func (e eyes) look(obs, subj playdb.Combatant, senses link.Senses) (sight.Look, func(vision.Senses) bool) {
 	look := sight.Look{
 		Senses:    senses,
 		Blinded:   slices.Contains(obs.Conditions, "condition:blinded"),
@@ -88,7 +94,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 			onMap = func(v vision.Senses) bool { return e.fog.sight.CanSee(from, v, to) }
 		}
 	}
-	return look.Sees(onMap)
+	return look, onMap
 }
 
 // seesMover is perceives for the mover of an opportunity attack: a mount and its rider are seen when either is.
@@ -107,4 +113,53 @@ func (s *Service) sees(ctx context.Context, c *combatTx, r, actor playdb.Combata
 	}
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, r)
 	return err == nil && e.perceives(r, actor, sheet.Senses), err
+}
+
+// attackPair is what the advantage rules read about the two of one attack besides the combat: who perceives whom, and
+// of the target's sheet its features that give attacks against it disadvantage.
+type attackPair struct {
+	seen   sight.Pair
+	target link.Traits
+}
+
+// pair is what the attacker and the target perceive of each other. The hidden mark of the master changes no roll, so
+// knows is not asked.
+func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, targetSheet link.Sheet) attackPair {
+	out, onMap := e.look(attacker, target, senses)
+	back, backOnMap := e.look(target, attacker, targetSheet.Senses)
+	return attackPair{
+		seen:   sight.Pair{TargetPerceived: out.Sees(onMap), AttackerPerceived: back.Sees(backOnMap), AttackerNeedsNoSight: out.WithoutSight(onMap)},
+		target: link.Traits{AttackedDisadvantage: targetSheet.Traits.AttackedDisadvantage},
+	}
+}
+
+// perceiving is the facts of one attack with what its two sides perceive of each other.
+func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, attacker, target playdb.Combatant, senses link.Senses) (modeFacts, error) {
+	e, err := s.eyesOf(ctx, c)
+	if err != nil {
+		return f, err
+	}
+	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, target)
+	f.pair = e.pair(attacker, target, senses, sheet)
+	return f, err
+}
+
+// pairsOf is perceiving for every possible target of a combatant, read outside a change.
+func (s *Service) pairsOf(ctx context.Context, campaignID string, d *encounterData, fog *fogSight, who playdb.Combatant, senses link.Senses) (map[string]attackPair, error) {
+	e, err := readEyes(ctx, s.queries, d.enc, fog)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]attackPair{}
+	for _, c := range d.cs {
+		if c.ID == who.ID || c.Dismissed {
+			continue
+		}
+		sheet, err := s.sheetOf(ctx, nil, campaignID, c)
+		if err != nil {
+			return nil, err
+		}
+		out[c.ID] = e.pair(who, c, senses, sheet)
+	}
+	return out, nil
 }

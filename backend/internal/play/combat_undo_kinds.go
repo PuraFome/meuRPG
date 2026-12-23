@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -555,7 +556,7 @@ func (u *undoer) damageApplied(ctx context.Context, ev actionEvent) error {
 	}
 	u.keep(after)
 	if ev.Relentless { // the use of Relentless Endurance comes back with the hit points
-		if err := u.spendResourceBack(ctx, who, resRelentlessEndurance); err != nil {
+		if err := u.spendResourceBack(ctx, who, damagesteps.ResRelentlessEndurance); err != nil {
 			return err
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -71,10 +72,11 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 		// throws an effect gives and the disadvantage one gives the creature's attack rolls.
 		Exhaustion: int(c.ExhaustionLevel), Outlined: hasEffect(states, c.ID, "spell:faerie-fire"), SaveAdvantage: effectSaveAdvantage(states, c.ID), CheckAdvantage: effectCheckAdvantage(states, c.ID),
 		AttackDisadvantage: attackDisadvantage, AttackDisadvantageSpares: spares, AttackAdvantage: effectAttackAdvantage(states, c.ID),
-		SaveDisadvantage:  abilitiesOfKind(states, c.ID, rules.ModifierSaveDisadvantage),
-		CheckDisadvantage: abilitiesOfKind(states, c.ID, rules.ModifierCheckDisadvantage),
-		ArmorUntrained:    traits.ArmorUntrained,
-		TaggedSaves:       taggedSavesOf(traits.TaggedSaves),
+		AttackedDisadvantage: append(effectAttackedDisadvantage(states, c.ID), traits.AttackedDisadvantage...),
+		SaveDisadvantage:     abilitiesOfKind(states, c.ID, rules.ModifierSaveDisadvantage),
+		CheckDisadvantage:    abilitiesOfKind(states, c.ID, rules.ModifierCheckDisadvantage),
+		ArmorUntrained:       traits.ArmorUntrained,
+		TaggedSaves:          advantage.TaggedSaves(traits.TaggedSaves),
 	}
 }
 
@@ -90,15 +92,6 @@ func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string
 		return combat.Creature{}, false, err
 	}
 	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), down, nil
-}
-
-// taggedSavesOf are the racial advantages on saves against a kind of source the sheet has.
-func taggedSavesOf(saves []link.TaggedSave) []combat.TaggedSave {
-	out := make([]combat.TaggedSave, 0, len(saves))
-	for _, t := range saves {
-		out = append(out, combat.TaggedSave{Source: t.Source, Against: t.Against, Abilities: t.Abilities, Disadvantage: t.Disadvantage})
-	}
-	return out
 }
 
 // incapacitatedKeys are the conditions that make a creature unable to act or to
@@ -184,6 +177,8 @@ type modeFacts struct {
 	surprised []string
 	// down are the player's characters at 0 hit points: unconscious for an attack against them.
 	down []string
+	// pair is what the attacker and the target of one attack perceive of each other (perceiving).
+	pair attackPair
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
 }
@@ -208,7 +203,10 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	truth := f.scene(attacker, target, attackerTraits, shape, ownTurn, nil)
 	out := modeResult{Mode: combat.Resolve(combat.AttackMode(truth).Sources), Sources: combat.AttackMode(truth).Sources, CriticalOnHit: combat.AttackMode(truth).CriticalOnHit}
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
-	shown := combat.AttackMode(seen)
+	known := combat.AttackMode(seen).Sources
+	// As the viewer would expect it, with nobody's senses known.
+	f.pair.seen = sight.Pair{}
+	expected := combat.AttackMode(f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)).Sources
 	// The viewer reads their own side's facts and the public ones; the critical hit
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
@@ -220,9 +218,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// What an effect the master hides gives is "Outra fonte" to a player (RN-10).
 	hide := v.hidesSource(f.states, attacker, target)
 	out.Hide = hide
-	for _, src := range shown.Sources {
-		out.Shown = append(out.Shown, advantage.SourceProto(src, ctx, hide))
-	}
+	out.Shown = advantage.ReaderList(expected, known, v.readsSenses(), ctx, hide)
 	out.Shown = append(out.Shown, bonusSources(rollBonusesOf(f.states, attacker.ID, rules.RollAppliesAttack), names, v.master, true)...)
 	return out
 }
@@ -239,13 +235,15 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 		reach, long = shape.MeleeReachFt, 0
 	}
 	s := combat.AttackScene{
-		Attacker: f.sun.facts(creatureFacts(attacker, f.states, traits), attacker), Target: f.sun.facts(creatureFacts(target, f.states, link.Traits{}), target),
-		Ranged: ranged, StrengthMelee: shape.Weapon && shape.Melee && !ranged && shape.UsesStrength, OwnTurn: ownTurn,
+		Attacker: f.sun.facts(creatureFacts(attacker, f.states, traits), attacker), Target: f.sun.facts(creatureFacts(target, f.states, f.pair.target), target),
+		AttackerNeedsNoSight: f.pair.seen.AttackerNeedsNoSight,
+		Ranged:               ranged, StrengthMelee: shape.Weapon && shape.Melee && !ranged && shape.UsesStrength, OwnTurn: ownTurn,
 		DistanceKnown: known, DistanceFt: int(dist), ReachFt: reach, LongRangeFt: long,
 		// A table feat's ranged_attack effect: the weapon keeps its aim at long range.
 		NoLongRangeDisadvantage:   shape.Weapon && traits.RangedWeaponNoLongRangeDisadvantage,
 		StrengthOrDexterityWeapon: shape.Weapon && shape.physical(),
 	}
+	s.Attacker.Perceived, s.Target.Perceived = f.pair.seen.AttackerPerceived, f.pair.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
 	s.AttackerUnseen = f.unseen(target, attacker)
@@ -472,6 +470,8 @@ type turnModes struct {
 	viewer  combatViewer
 	names   func(string) string
 	ownTurn bool
+	// pairs are what the combatant and each possible target perceive of each other, by target.
+	pairs map[string]attackPair
 }
 
 // turnModes reads the combat for the modes of a combatant's attacks.
@@ -500,8 +500,12 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
+	pairs, err := s.pairsOf(ctx, campaignID, d, sight, who, sheet.Senses)
+	if err != nil {
+		return turnModes{}, err
+	}
 	return turnModes{
-		who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
+		pairs: pairs, who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun},
 	}, nil
 }
@@ -549,6 +553,7 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		if j < 0 {
 			continue
 		}
+		t.facts.pair = t.pairs[tg.GetCombatantId()]
 		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
 		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
 	}
@@ -564,6 +569,8 @@ type spellModes struct {
 	ask    modeAsk
 	names  func(string) string
 	traits link.Traits
+	// senses are the caster's, for who perceives whom in a spell attack.
+	senses link.Senses
 	// attack and save are the circumstances by target, as the caller may read them.
 	attack, save map[string][]*playv1.AdvantageSource
 	// pre is the d20 of a spell attack settled before the cast spent anything, when the caster's
@@ -595,7 +602,7 @@ func (s *Service) spellModes(ctx context.Context, c *combatTx, m authz.Membershi
 		reader = c.viewer(who, cs)
 	}
 	return &spellModes{
-		in: in, v: v, reader: reader, names: names, traits: sheet.Traits, ask: modeAsk{want: req.GetRollMode(), reason: req.GetModeReason()},
+		in: in, v: v, reader: reader, names: names, traits: sheet.Traits, senses: sheet.Senses, ask: modeAsk{want: req.GetRollMode(), reason: req.GetModeReason()},
 		spend: req.GetSpendFavor(), key: key,
 		attack: map[string][]*playv1.AdvantageSource{}, save: map[string][]*playv1.AdvantageSource{},
 	}, nil

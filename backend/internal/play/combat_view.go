@@ -145,6 +145,9 @@ func (v combatViewer) readsInstantDeath() bool { return v.master }
 // readsKnownWalls says the viewer reads the walls the player knows of; the master judges, and reads none.
 func (v combatViewer) readsKnownWalls() bool { return !v.master }
 
+// readsSenses says the viewer reads who perceives whom by which sense: the master alone (RN-10, RN-20).
+func (v combatViewer) readsSenses() bool { return v.master }
+
 // sees says whether the viewer sees the combatant.
 func (v combatViewer) sees(c playdb.Combatant) bool {
 	return v.master || (!c.Hidden && !v.unseen[c.ID])

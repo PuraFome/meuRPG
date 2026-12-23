@@ -87,6 +87,14 @@
       "on_end": "effect:lethargy",
       "tags_pt": ["CA +2", "Deslocamento dobrado", "Vantagem em resistências de Destreza"]
     },
+    "spell:blur": {
+      "applies": "all",
+      "visibility": "public",
+      "modifiers": [{"kind": "attacked_disadvantage"}],
+      "player_label_pt": "Nublado",
+      "tags_pt": ["Ataques contra com desvantagem"],
+      "changes_pt": ["Não vale contra quem não depende da visão."]
+    },
     "spell:invisibility": {
       "applies": "all",
       "visibility": "owner",

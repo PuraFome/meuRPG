@@ -677,7 +677,11 @@ func (f *attackFlow) readTruth(ctx context.Context) error {
 		return err
 	}
 	f.modeIn = modeIn
-	f.truth = modeIn.facts(f.c.enc, f.c.sight).attackMode(f.attacker, f.coverTarget, f.sheet.Traits, f.modeShape(), actsNow(f.c.enc, f.attacker) && !f.call.asReaction, f.v, f.names)
+	facts, err := f.s.perceiving(ctx, f.c, modeIn.facts(f.c.enc, f.c.sight), f.attacker, f.coverTarget, f.sheet.Senses)
+	if err != nil {
+		return err
+	}
+	f.truth = facts.attackMode(f.attacker, f.coverTarget, f.sheet.Traits, f.modeShape(), actsNow(f.c.enc, f.attacker) && !f.call.asReaction, f.v, f.names)
 	return nil
 }
 

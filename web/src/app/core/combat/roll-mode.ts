@@ -59,10 +59,14 @@ const SENTENCE_SOURCES: ReadonlySet<AdvantageSourceKind> = new Set([
   AdvantageSourceKind.OTHER_SOURCE,
   AdvantageSourceKind.EFFECT_SAVE,
   AdvantageSourceKind.EFFECT_CHECK,
+  AdvantageSourceKind.PERCEIVES_INVISIBLE,
 ]);
 
-/** "Vantagem" or "Desvantagem" for the tag of a source. */
+/** "Vantagem" or "Desvantagem" for the tag of a source; "Sem efeito" for a circumstance a sense takes away. */
 export function sourceWord(source: AdvantageSource): string {
+  if (source.effect === RollMode.NORMAL) {
+    return 'Sem efeito';
+  }
   return source.effect === RollMode.ADVANTAGE ? 'Vantagem' : 'Desvantagem';
 }
 

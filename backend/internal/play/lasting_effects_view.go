@@ -477,6 +477,8 @@ var modifierKindProto = map[string]playv1.EffectModifierKind{
 	rules.ModifierSaveDisadvantage:  playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_DISADVANTAGE,
 	rules.ModifierCheckDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE,
 	rules.ModifierWeaponHitDamage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_HIT_DAMAGE,
+
+	rules.ModifierAttackedDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACKED_DISADVANTAGE,
 }
 
 // rollKindProto maps the rolls a modifier touches.

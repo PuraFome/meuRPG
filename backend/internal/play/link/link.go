@@ -309,6 +309,9 @@ type Traits struct {
 	// anyone who is not a monk.
 	OpenHand, StunningStrike bool
 	KiSaveDC                 int
+	// AttackedDisadvantage are the keys of the features that give attack rolls against the owner disadvantage, as
+	// Blur does.
+	AttackedDisadvantage []string
 	// PackTactics is a monster's trait.
 	PackTactics bool
 	// MagicResistance is a monster's trait.

@@ -321,7 +321,11 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 	if err != nil {
 		return zero, err
 	}
-	truth := modeInputs.facts(c.enc, c.sight).attackMode(ask.attacker, ask.target, ask.sheet.Traits, shapeOfAttack(ask.attack), actsNow(c.enc, ask.attacker), ask.viewer, names)
+	facts, err := s.perceiving(ctx, c, modeInputs.facts(c.enc, c.sight), ask.attacker, ask.target, ask.sheet.Senses)
+	if err != nil {
+		return zero, err
+	}
+	truth := facts.attackMode(ask.attacker, ask.target, ask.sheet.Traits, shapeOfAttack(ask.attack), actsNow(c.enc, ask.attacker), ask.viewer, names)
 	if !in.want.Better(truth.Mode) {
 		return zero, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode must be better than the suggestion: roll the suggested mode, or disadvantage, without asking"))
 	}

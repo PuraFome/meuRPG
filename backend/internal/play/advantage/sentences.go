@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -103,7 +104,7 @@ func HidesFromPlayers(src combat.Source) bool {
 // FromEffect says the source is the advantage or disadvantage an effect gives by itself, with no condition.
 func FromEffect(src combat.Source) bool {
 	switch src.Kind {
-	case combat.SourceOutlinedTarget, combat.SourceEffectSave, combat.SourceEffectCheck, combat.SourceEffectAttack:
+	case combat.SourceOutlinedTarget, combat.SourceEffectSave, combat.SourceEffectCheck, combat.SourceEffectAttack, combat.SourceTargetEffect:
 		return true
 	}
 	return false
@@ -121,6 +122,15 @@ func HideFor(conditions []string, anyHidden bool) func(combat.Source) bool {
 		}
 		return src.Condition != "" && slices.Contains(conditions, src.Condition)
 	}
+}
+
+// TaggedSaves are the racial advantages on saves against a kind of source the sheet has.
+func TaggedSaves(saves []link.TaggedSave) []combat.TaggedSave {
+	out := make([]combat.TaggedSave, 0, len(saves))
+	for _, t := range saves {
+		out = append(out, combat.TaggedSave{Source: t.Source, Against: t.Against, Abilities: t.Abilities, Disadvantage: t.Disadvantage})
+	}
+	return out
 }
 
 // attackerSentence writes a source that comes from the one who attacks.
@@ -153,6 +163,8 @@ func (c TextContext) targetSentence(src combat.Source) (string, bool) {
 		return fmt.Sprintf("Alvo %s: desvantagem", c.cond(src.Condition)), true
 	case combat.SourceRecklessTarget:
 		return fmt.Sprintf("Alvo em %s: vantagem nos ataques contra ele", c.Names("feature:reckless-attack")), true
+	case combat.SourceTargetEffect:
+		return fmt.Sprintf("%s: desvantagem", c.Names(src.Condition)), true
 	case combat.SourceDodgingTarget:
 		return "Alvo Esquivando e vendo o atacante: desvantagem", true
 	}

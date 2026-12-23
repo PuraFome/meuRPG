@@ -184,8 +184,10 @@ const (
 	// Mal: disadvantage). Only the master reads it: a player reads "Outra fonte" and never the type
 	// (RN-10).
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_WARD AdvantageSourceKind = 120
-	// A creature perceives the invisible one, so the invisibility gives and takes nothing against
-	// it. Only the master reads it: a player never learns another creature's senses (RN-10, RN-20).
+	// A sense takes a circumstance away: a creature perceives the invisible one, so the invisibility
+	// gives and takes nothing against it, or an attacker does not rely on sight, so Nublar does not
+	// hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
+	// another creature's senses (RN-10, RN-20).
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE AdvantageSourceKind = 121
 )
 
@@ -564,7 +566,7 @@ func (StatePhase) EnumDescriptor() ([]byte, []int) {
 type AdvantageSource struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  AdvantageSourceKind    `protobuf:"varint,1,opt,name=kind,proto3,enum=meurpg.play.v1.AdvantageSourceKind" json:"kind,omitempty"`
-	// ADVANTAGE or DISADVANTAGE, never NORMAL.
+	// ADVANTAGE or DISADVANTAGE; NORMAL only for PERCEIVES_INVISIBLE, which says what does not count.
 	Effect RollMode `protobuf:"varint,2,opt,name=effect,proto3,enum=meurpg.play.v1.RollMode" json:"effect,omitempty"`
 	// The sentence the screen shows, in Portuguese: "Alvo Derrubado a 1,5 m: vantagem".
 	TextPt        string `protobuf:"bytes,3,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`

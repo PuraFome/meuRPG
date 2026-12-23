@@ -194,7 +194,7 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 		disableAll(opts, code)
 		s.explainEffectReason(d, who, v, opts, code, s.namesFor(ctx, m.CampaignID))
 	} else {
-		explainSpellReasons(opts)
+		apiwords.ExplainSpellReasons(opts)
 	}
 	return opts, code, nil
 }

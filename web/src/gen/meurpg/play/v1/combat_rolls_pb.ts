@@ -36,7 +36,7 @@ export type AdvantageSource = Message<"meurpg.play.v1.AdvantageSource"> & {
   kind: AdvantageSourceKind;
 
   /**
-   * ADVANTAGE or DISADVANTAGE, never NORMAL.
+   * ADVANTAGE or DISADVANTAGE; NORMAL only for PERCEIVES_INVISIBLE, which says what does not count.
    *
    * @generated from field: meurpg.play.v1.RollMode effect = 2;
    */
@@ -1214,8 +1214,10 @@ export enum AdvantageSourceKind {
   TARGET_WARD = 120,
 
   /**
-   * A creature perceives the invisible one, so the invisibility gives and takes nothing against
-   * it. Only the master reads it: a player never learns another creature's senses (RN-10, RN-20).
+   * A sense takes a circumstance away: a creature perceives the invisible one, so the invisibility
+   * gives and takes nothing against it, or an attacker does not rely on sight, so Nublar does not
+   * hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
+   * another creature's senses (RN-10, RN-20).
    *
    * @generated from enum value: ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE = 121;
    */

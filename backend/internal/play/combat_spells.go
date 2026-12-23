@@ -450,7 +450,11 @@ func (s *Service) spellAttackD20(ctx context.Context, c *combatTx, sp link.Spell
 // that works it out for the two that need it, the cast that holds its d20 for a question and the one that rolls it. check only
 // validates the spend, for a cast a reaction window holds.
 func (s *Service) spellAttackTruth(ctx context.Context, c *combatTx, modes *spellModes, sp link.Spell, caster, target playdb.Combatant, check bool) (modeResult, error) {
-	truth := modes.in.facts(c.enc, c.sight).attackMode(caster, target, modes.traits, shapeOfSpell(sp), actsNow(c.enc, caster), modes.reader, modes.names)
+	facts, err := s.perceiving(ctx, c, modes.in.facts(c.enc, c.sight), caster, target, modes.senses)
+	if err != nil {
+		return modeResult{}, err
+	}
+	truth := facts.attackMode(caster, target, modes.traits, shapeOfSpell(sp), actsNow(c.enc, caster), modes.reader, modes.names)
 	fv, err := s.useFavor(ctx, s.inspirationGate(c), favorAsk{
 		Want: modes.spend, CampaignID: c.session.CampaignID, CharacterID: caster.CharacterID, Own: ownsCharacter(modes.v, caster),
 		Key: modes.key, Kind: heldSpellAttack, Sources: truth.Sources, Hide: truth.Hide, Rolls: true, Check: check,

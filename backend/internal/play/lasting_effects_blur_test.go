@@ -94,6 +94,7 @@ func TestBlurGivesAttacksAgainstTheCasterDisadvantageWhileItConcentrates(t *test
 		t.Errorf("the card = concentration %v, %d rounds left; want a concentration of 10 rounds", card.GetConcentration(), card.GetRoundsLeft())
 	}
 	a.wantConcentrating(t, blurKey)
+	a.put(t, "Capitão Goblin", 12, 2) // nobody hostile beside the caster of the bolt
 	own := targetOf(a.mustOptions(t, a.ana, e, "Pensantus"), fireBolt, "Goblin")
 	if own.GetRollMode() != playv1.RollMode_ROLL_MODE_NORMAL || carriesKind(own.GetSources(), targetEffectSource) {
 		t.Errorf("Pensantus's own fire bolt = %v %v, want normal and no source of the blur", own.GetRollMode(), own.GetSources())

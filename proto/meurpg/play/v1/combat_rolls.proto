@@ -118,8 +118,10 @@ enum AdvantageSourceKind {
   // Mal: disadvantage). Only the master reads it: a player reads "Outra fonte" and never the type
   // (RN-10).
   ADVANTAGE_SOURCE_KIND_TARGET_WARD = 120;
-  // A creature perceives the invisible one, so the invisibility gives and takes nothing against
-  // it. Only the master reads it: a player never learns another creature's senses (RN-10, RN-20).
+  // A sense takes a circumstance away: a creature perceives the invisible one, so the invisibility
+  // gives and takes nothing against it, or an attacker does not rely on sight, so Nublar does not
+  // hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
+  // another creature's senses (RN-10, RN-20).
   ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE = 121;
 }
 
@@ -128,7 +130,7 @@ enum AdvantageSourceKind {
 // RN-20): the roll's mode counts it, the list does not name it.
 message AdvantageSource {
   AdvantageSourceKind kind = 1;
-  // ADVANTAGE or DISADVANTAGE, never NORMAL.
+  // ADVANTAGE or DISADVANTAGE; NORMAL only for PERCEIVES_INVISIBLE, which says what does not count.
   RollMode effect = 2;
   // The sentence the screen shows, in Portuguese: "Alvo Derrubado a 1,5 m: vantagem".
   string text_pt = 3;
