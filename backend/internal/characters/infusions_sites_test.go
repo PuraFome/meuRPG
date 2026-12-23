@@ -80,6 +80,7 @@ var infusionSites = map[string]string{
 	"affectedSheets":          "none: it reads the keys of the sheets",
 	"characterUses":           "none: it reads the keys of the sheets",
 	"applyChoicePicksFor":     "none: it reads the choice engine's keys (option keys and the kept-out list) and only appends feature-choice keys and texts; Choices() derives a Build with no Infusions, and applyInfusions only adds item bonuses to AC, attacks and the spell attack, which none of these helpers read",
+	"layIncreasePicks":        "none: it reads the own ability scores and the manual bonuses, to lay an increase; an infusion adds item bonuses to AC, attacks and the spell attack, never to an ability score",
 	"newKeptOutPicks":         "none: it compares the choice engine's kept-out keys with the stored feature_choice_keys; Choices() derives a Build with no Infusions, and applyInfusions only adds item bonuses to AC, attacks and the spell attack, which none of these helpers read",
 	"newKeptOutField":         "none: it names a field from the rules' build keys (rules.BuildKeys); Choices() derives a Build with no Infusions, and applyInfusions only adds item bonuses to AC, attacks and the spell attack, which none of these helpers read",
 	"refusePickIn":            "none: it places the sheet's skill, expertise and tool picks in their sources; infusions only add item bonuses to AC, attacks and the spell attack, which no source reads",
