@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1/charactersv1connect"
@@ -118,14 +119,15 @@ func missingIncrease(groups []*charactersv1.ChoiceGroup) int32 {
 // must). An ability with a negative bonus takes none. It reports whether it moved any.
 func TradeForIncrease(ch *charactersv1.Choice, full *charactersv1.FullSheet) bool {
 	need := ch.GetMissing()
-	base := full.GetBaseScores()
-	if ch.GetKind() != charactersv1.ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT || need == 0 || base == nil {
+	if ch.GetKind() != charactersv1.ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT || need == 0 || full.GetBaseScores() == nil {
 		return false
 	}
-	if full.ExtraAbilityBonuses == nil {
-		full.ExtraAbilityBonuses = &rulesv1.AbilityScores{}
+	// Copies: a table of tests builds many sheets from one set of scores, which a payment must not lower.
+	base, x := proto.CloneOf(full.GetBaseScores()), &rulesv1.AbilityScores{}
+	if b := full.GetExtraAbilityBonuses(); b != nil {
+		x = proto.CloneOf(b)
 	}
-	x := full.ExtraAbilityBonuses
+	full.BaseScores, full.ExtraAbilityBonuses = base, x
 	from := []struct{ base, bonus *int32 }{
 		{&base.Strength, &x.Strength},
 		{&base.Dexterity, &x.Dexterity},
