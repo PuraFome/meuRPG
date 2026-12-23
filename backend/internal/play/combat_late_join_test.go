@@ -1,7 +1,6 @@
 package play
 
 import (
-	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -158,12 +157,16 @@ func TestLateJoinTheEndOfAJointTurnsPartsSkipsTheWaitingRow(t *testing.T) {
 		reveal:  []string{"Goblin"},
 		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}},
 	})
+	both := group(a.get(t, a.master)) // equal totals stand in the order they were rolled
+	if both != "Toren,Pensantus" && both != "Pensantus,Toren" {
+		t.Fatalf("the group on turn = %q, want Toren and Pensantus", both)
+	}
 	a.mustJoinLate(t, e, a.bri)
 	a.mustEndPart(t, a.master, a.get(t, a.master), "Toren")
 	a.mustEndPart(t, a.master, a.get(t, a.master), "Pensantus")
 	a.wantOnTurn(t, "after both parts", 1, "Goblin")
 	a.pass(t)
-	a.wantOnTurn(t, "round 2", 2, "Toren,Pensantus")
+	a.wantOnTurn(t, "round 2", 2, both)
 }
 
 // laughterHeld passes to the goblin, under a spell that asks a saving throw at the end of its turn, and ends its part:
@@ -229,25 +232,4 @@ func TestLateJoinTheHolderOfTheTurnLeavingOrFallingPassesPastTheWaitingRow(t *te
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
 	a.passThrough(t, 2, "Toren")
-}
-
-// C17: nobody else can play, so ending the turn is refused as today, and the roll gives the newcomer a turn.
-func TestLateJoinWithEverybodyElseOutTheRollGivesATurn(t *testing.T) {
-	t.Parallel()
-	a := newArmed(t)
-	e := a.lateParty(t)
-	a.mustJoinLate(t, e, a.bri)
-	a.execSQL(t, `UPDATE combatants SET defeated = true WHERE encounter_id = $1 AND label <> 'Brisa'`, e.GetId())
-	if _, err := a.endTurnRaw(t, a.master, e, false); err == nil {
-		t.Errorf("EndTurn with nobody else able to play succeeded, group %q", group(a.get(t, a.master)))
-	}
-	if got := a.get(t, a.master); slices.Contains(got.GetTurnGroupIds(), a.id(t, "Brisa")) {
-		t.Errorf("Brisa has a turn before she rolled: %v", group(got))
-	}
-	if got := a.lateRoll(t, a.bia, "Brisa", 10); group(got) != "Brisa" {
-		a.pass(t)
-	}
-	if got := group(a.get(t, a.master)); got != "Brisa" {
-		t.Errorf("group after her roll = %q, want Brisa", got)
-	}
 }

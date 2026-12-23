@@ -1,6 +1,12 @@
 package play
 
-import "testing"
+import (
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
 
 // Where a character that comes into a running fight stands (#1625, C15): its token's square when it is free, else
 // off the map until the master places it.
@@ -32,5 +38,26 @@ func TestLateJoinStandsOnItsTokenWhenTheSquareIsFree(t *testing.T) {
 				t.Errorf("Brisa placed %v at (%d, %d), want placed %v at (%d, %d)", c.GetPlaced(), c.GetCol(), c.GetRow(), tc.placed, tc.col, tc.row)
 			}
 		})
+	}
+}
+
+// Off the map the newcomer's player reads that and no reason: the same with no token and with one whose square is taken.
+func TestLateJoinOffTheMapThePlayerReadsOnlyThat(t *testing.T) {
+	t.Parallel()
+	read := func(token bool) *playv1.Combatant {
+		a := newArmed(t)
+		if token {
+			a.placeTokenOn(a.bri.GetId(), 4, 3) // the goblin's
+		}
+		a.mustJoinLate(t, a.lateParty(t), a.bri)
+		c := byLabel(t, a.get(t, a.bia), "Brisa")
+		if c.GetPlaced() || c.GetCol() != 0 || c.GetRow() != 0 {
+			t.Errorf("token %v: Brisa placed %v at (%d, %d), want off the map", token, c.GetPlaced(), c.GetCol(), c.GetRow())
+		}
+		c.Id, c.CharacterId = "", "" // two campaigns
+		return c
+	}
+	if with, without := read(true), read(false); !proto.Equal(with, without) {
+		t.Errorf("Brisa with a token on a taken square = %v\nwith no token = %v", with, without)
 	}
 }
