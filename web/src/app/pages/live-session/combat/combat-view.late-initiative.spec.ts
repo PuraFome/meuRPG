@@ -175,6 +175,12 @@ describe('CombatView, a character without initiative in a running fight', () => 
     expect(before(c, rail.querySelector('[role="tabpanel"]')!)).toBe(true);
     expect(view.view.railTab()).toBe('chat');
     expect(document.activeElement).toBe(title(view.el));
+    // Held at the top over the conversation only: over "Ações" it scrolls with what is under it.
+    const held = () => view.el.querySelector('.player__late--held') !== null;
+    expect(held()).toBe(true);
+    view.view.railTab.set('actions');
+    view.fixture.detectChanges();
+    expect(held()).toBe(false);
   });
 
   it.each([
