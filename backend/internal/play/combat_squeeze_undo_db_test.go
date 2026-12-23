@@ -66,6 +66,64 @@ func TestSqueezeUndoOfADismountIntoASmallerSpace(t *testing.T) {
 	}
 }
 
+// A player's own walk into a corridor one square wide and back out of it, each undone, leaves nothing behind.
+func TestSqueezeUndoOfAPlayersOwnWalk(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.execSQL(t, `UPDATE combatants SET size = 'large', speed_ft = 120 WHERE id = $1`, c.id(t, "Toren"))
+	c.terrain.addWalls(walkSq(10, 8), walkSq(11, 8), walkSq(12, 8))
+	walk := func(col int32) func() {
+		return func() {
+			if _, err := c.move(t, c.caio, "Toren", col, 7); err != nil {
+				t.Fatalf("the walk to (%d, 7) error = %v", col, err)
+			}
+		}
+	}
+	squeezed := func() bool { return c.who(t, c.master, "Toren").GetSqueezed() }
+	w := newUndoWatch(t, c.armed)
+	w.run(t, "a walk into a smaller space", nil, walk(10))
+	walk(10)()
+	if !squeezed() {
+		t.Fatal("Toren is not squeezed in the corridor")
+	}
+	w.run(t, "a walk out of a smaller space", nil, walk(8))
+	walk(8)()
+	if squeezed() {
+		t.Error("Toren is squeezed on open floor")
+	}
+}
+
+// A Large rider thrown off a Huge mount where only a smaller space is left squeezes there. A fall from a mount cannot be
+// undone, so the log offers nothing to take back.
+func TestSqueezeAFallIntoASmallerSpace(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.steed(t)
+	c.mustMount(t, c.caio, "Toren", "Ogro")
+	c.execSQL(t, `UPDATE combatants SET size = CASE WHEN id = $1 THEN 'huge' ELSE 'large' END WHERE id IN ($1, $2)`, c.id(t, "Ogro"), c.id(t, "Toren"))
+	c.mustMove(t, c.master, "Ogro", 16, 2)
+	var floor onlyFloor // the mount's (16..18, 2..4) and a corridor one square wide beside it
+	for row := 2; row <= 4; row++ {
+		for col := 16; col <= 19; col++ {
+			floor = append(floor, walkSq(col, row))
+		}
+	}
+	c.h.svc.terrain = floor
+	e := c.get(t, c.master)
+	c.execSQL(t, `UPDATE combatants SET reaction_used = true, reaction_kind = 'opportunity', reaction_round = $2 WHERE id = $1`, c.id(t, "Toren"), e.GetRound())
+	if _, err := c.adjustHP(t, e, "Ogro", damageHP(500)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	if got := c.who(t, c.master, "Toren"); got.GetCol() != 19 || !got.GetSqueezed() {
+		t.Errorf("Toren on (%d, %d), squeezed %v; want column 19, squeezed", got.GetCol(), got.GetRow(), got.GetSqueezed())
+	}
+	if id := c.log(t, c.master, e).GetUndoableEventId(); id != "" {
+		t.Errorf("the log offers %s to undo after the fall, want nothing", id)
+	}
+}
+
 // A druid that takes a Large form beside a wall is whole before, squeezed after, and whole again when the form ends and
 // when it is undone.
 func TestSqueezeAFormThatGrowsAndEnds(t *testing.T) {
