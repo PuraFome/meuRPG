@@ -362,6 +362,7 @@ Enquanto um combate acontece num mapa, nenhum token de NPC está no mapa de um j
 **Mover tokens fora do combate** ([MR-012](historias.md#mr-012-acompanhar-a-sessão)).
 Fora do combate o mestre move o token de qualquer personagem; o jogador move só o próprio, sozinho, e só num mapa em que o mestre ligou "Os jogadores movem os próprios personagens" (desligado por padrão), e só enquanto vê esse token.
 O token anda em direção ao quadrado e para antes de uma parede, de uma porta trancada ou de um quadrado marcado "Não dá para passar", sem limite de deslocamento.
+Ele também para no primeiro quadrado da área de uma armadilha que dispara ao entrar e que o personagem não conhece, e a armadilha dispara ([MR-035](historias.md#mr-035-armadilhas)).
 O mestre é avisado do motivo da parada; o jogador só quando o quadrado no caminho é um que ele vê ou lembra: do contrário a resposta diz apenas que parou, e o jogador nunca descobre o que há ali (um NPC escondido, um quadrado na névoa).
 O mestre retirar o interruptor enquanto um jogador se move faz o servidor recusar aquele movimento, e a tela do jogador diz "O mestre voltou a mover os tokens.".
 
@@ -420,7 +421,7 @@ O mestre pode abrir um ponto de cena escondido; a cena chega aos jogadores e o p
 - Uma busca por armadilha lê igual quando não há nada e quando o teste falhou. O jogador lê "passou" ou "falhou", nunca a CD.
 - Um tesouro escondido não carrega nem descrição nem valor. Depois de achado, todos que veem o mapa leem os dois e quem o achou. O histórico de XP que um jogador lê diz só quantos tesouros um "Voltar à cidade" converteu e o total de ouro.
 - Um ponto de luz nunca vai a um jogador (ele vê a luz, não o ponto). Das camadas pintadas, o jogador recebe só parede, terreno difícil e cobertura. Uma luz carregada vai só ao mestre e ao dono dela.
-- Um movimento interrompido por uma armadilha desconhecida diz só que parou.
+- Um movimento interrompido por uma armadilha desconhecida não diz nada dela antes. Num combate diz só que parou; fora dele, depois que a armadilha disparou, quem moveu e o mestre leem que uma armadilha parou o movimento.
 
 **Calabouços gerados.** A lista de salas e o registro do gerador são do mestre. Um jogador não lê nada deles, antes ou depois de o mapa ser revelado.
 
@@ -667,7 +668,7 @@ O mestre move qualquer um para qualquer lugar, mas não para dentro de uma pared
 | Teletransporte e movimentos forçados | O movimento forçado do mestre nunca provoca. Um teletransporte lançado (Passo Nebuloso) leva o conjurador ao espaço que o jogador escolheu, e também não provoca nada |
 
 - **O navegador não faz conta de movimento.** O servidor envia o alcance (cada quadrado e o custo dele) e a tela o desenha: um círculo tracejado do movimento restante, cada quadrado alcançável tingido, o custo em metros ao lado do quadrado escolhido. Um quadrado recusado dentro do círculo diz por quê (parede, inimigo, ocupado, custo extra) sem nomear o que está no caminho, e um fora dele diz só "Longe demais". O movimento restante passa para a parte seguinte ("Você já andou 3,0 m").
-- **Obstáculos não vistos.** O servidor para um movimento antes de uma parede, antes de uma criatura que não pode ser atravessada, antes do primeiro quadrado que o movimento restante não paga, ou no primeiro quadrado da área de uma armadilha. Se a causa é algo que o jogador não conhece, a tela diz só "Você parou antes: algo bloqueou o caminho." (RN-10).
+- **Obstáculos não vistos.** O servidor para um movimento antes de uma parede, antes de uma criatura que não pode ser atravessada, antes do primeiro quadrado que o movimento restante não paga, ou no primeiro quadrado da área de uma armadilha. Se a causa é algo que o jogador não conhece, a tela diz só "Você parou antes: algo bloqueou o caminho." (RN-10). Fora de um combate o movimento também para no primeiro quadrado da área de uma armadilha armada que dispara ao entrar e que o personagem não conhece; a armadilha dispara, e quem moveu e o mestre leem "Parou: uma armadilha disparou.". Uma armadilha conhecida é atravessada, e quem termina dentro de qualquer área armada a dispara. Num grupo cada armadilha para o primeiro token que entra nela (menos quadrados, depois a ordem pedida) e os demais chegam; tokens de PNJ não param nem disparam. O movimento só para onde um token que pousa dispararia a armadilha ([MR-035](historias.md#mr-035-armadilhas)).
 - **Cobertura** (SRD 5.1): meia +2, três quartos +5 na CA e nos testes de resistência de Destreza, calculada para cada ataque a partir da linha entre os dois quadrados. Os graus não se somam, e uma parede na linha é cobertura total. As magias que o SRD diz que ignoram cobertura (Chama Sagrada) não recebem nenhuma. O mestre pode marcar cobertura em um combatente. Quando um jogador ataca, criaturas escondidas dos jogadores não contam como cobertura. Ninguém mira num alvo em cobertura total: o jogador é recusado e o mestre é [avisado](#o-aviso-do-mestre); a marca do mestre e as paredes do mapa continuam dele.
 - **Lados.** Os personagens de jogador e suas criaturas são o grupo, os NPCs são inimigos, e o mestre pode marcar um NPC como "Aliado".
 

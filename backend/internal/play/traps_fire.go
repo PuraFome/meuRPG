@@ -897,22 +897,25 @@ func (s *Service) outsideTraits(ctx context.Context, tx pgx.Tx, campaignID strin
 // TokenDropped implements maps.TrapFirer: the master dropped a player's
 // character's token on a square, and the armed "Ao entrar na área" traps whose area
 // holds it fire (during a session, while no combat runs on the map; in a combat the
-// character's moves are the combat's). A failure is the maps module's to log.
-func (s *Service) TokenDropped(ctx context.Context, campaignID, mapID, characterID, actorUserID string, at grid.Square) error {
+// character's moves are the combat's). It says whether any fired. A failure is the maps module's to log.
+func (s *Service) TokenDropped(ctx context.Context, campaignID, mapID, characterID, actorUserID string, at grid.Square) (bool, error) {
 	traps, err := s.trapsDroppedOn(ctx, nil, campaignID, mapID, at)
 	if err != nil {
-		return err
+		return false, err
 	}
+	fired := false
 	for _, t := range traps {
 		targets := []string{characterID}
 		if t.Spec.GetEffect().GetTargets() != rulesv1.TrapTargets_TRAP_TARGETS_MANUAL {
 			targets = nil // everyone standing in the area, the one that landed included
 		}
-		if err := s.fireDropped(ctx, campaignID, actorUserID, t, targets, nil); err != nil {
-			return err
+		one, err := s.fireDropped(ctx, campaignID, actorUserID, t, targets, nil)
+		if err != nil {
+			return fired, err
 		}
+		fired = fired || one
 	}
-	return nil
+	return fired, nil
 }
 
 // TrapsToFire implements maps.TrapFirer, reading through tx: the ids of the traps a token dropped on the square fires, by the same rule as TokenDropped
@@ -945,18 +948,33 @@ func (s *Service) CreatureDropped(ctx context.Context, campaignID, mapID string,
 		if t.Spec.GetEffect().GetTargets() == rulesv1.TrapTargets_TRAP_TARGETS_MANUAL {
 			targets = []string{} // only the creature
 		}
-		if err := s.fireDropped(ctx, campaignID, actorUserID, t, targets, []maplink.MapCreature{creature}); err != nil {
+		if _, err := s.fireDropped(ctx, campaignID, actorUserID, t, targets, []maplink.MapCreature{creature}); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// trapsDroppedOn are the armed "Ao entrar na área" traps whose area holds the square a token or a
-// creature was dropped on, when they may fire: only during a session (the vitals and the history
-// need one), and not while a combat runs on the map, where the moves are the combat's, nor in a
-// combat without a map, which has no traps (RN-25).
+// trapsDroppedOn are the traps of trapsReadyOn whose area holds the square a token or a creature was
+// dropped on.
 func (s *Service) trapsDroppedOn(ctx context.Context, tx pgx.Tx, campaignID, mapID string, at grid.Square) ([]maplink.Trap, error) {
+	ready, err := s.trapsReadyOn(ctx, tx, campaignID, mapID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ready, func(t maplink.Trap) bool { return !t.Covers(at) }), nil
+}
+
+// TrapsReady implements maps.TrapFirer: the traps a move outside a combat stops at (trapsReadyOn).
+func (s *Service) TrapsReady(ctx context.Context, tx pgx.Tx, campaignID, mapID string) ([]maplink.Trap, error) {
+	return s.trapsReadyOn(ctx, tx, campaignID, mapID)
+}
+
+// trapsReadyOn are the armed "Ao entrar na área" traps of the map when a landing in their area may fire
+// them, and none otherwise: only during a session (the vitals and the history need one), and not while a
+// combat runs on the map, where the moves are the combat's, nor in a combat without a map, which has no
+// traps (RN-25).
+func (s *Service) trapsReadyOn(ctx context.Context, tx pgx.Tx, campaignID, mapID string) ([]maplink.Trap, error) {
 	if s.traps == nil {
 		return nil, nil
 	}
@@ -978,25 +996,19 @@ func (s *Service) trapsDroppedOn(ctx context.Context, tx pgx.Tx, campaignID, map
 	if err != nil {
 		return nil, err
 	}
-	var hit []maplink.Trap
-	for _, t := range traps {
-		if t.Armed() && t.OnEnter && t.Covers(at) {
-			hit = append(hit, t)
-		}
-	}
-	return hit, nil
+	return slices.DeleteFunc(traps, func(t maplink.Trap) bool { return !t.Armed() || !t.OnEnter }), nil
 }
 
 // fireDropped fires a trap a token or a creature was dropped in, outside a combat, and tells the
-// streams. A trap fired or disarmed since it was read does not fire twice.
-func (s *Service) fireDropped(ctx context.Context, campaignID, actorUserID string, t maplink.Trap, targets []string, creatures []maplink.MapCreature) error {
+// streams. A trap fired or disarmed since it was read does not fire twice. It says whether it fired now.
+func (s *Service) fireDropped(ctx context.Context, campaignID, actorUserID string, t maplink.Trap, targets []string, creatures []maplink.MapCreature) (bool, error) {
 	fired, _, _, err := s.fireOutsideCombat(ctx, campaignID, actorUserID, "", nil, t, targets, creatures, false, "")
 	if err != nil && connect.CodeOf(err) == connect.CodeFailedPrecondition {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	s.logFiring(ctx, fired, false) // the streams were told in the transaction
-	return nil
+	return true, nil
 }

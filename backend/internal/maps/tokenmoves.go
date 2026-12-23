@@ -22,8 +22,9 @@ import (
 // Tokens outside combat (plan B, B2): the master moves tokens freely, alone or as a group, and puts
 // the party on the map; a player moves their own character's token when the master allows it on the
 // map. A move walks the straight line and stops before a wall, a locked door or a square the master
-// marked "can't pass"; the answer says how far each token got and why it stopped. While a combat is
-// on the map the tokens move through the combat instead.
+// marked "can't pass", and on the first square of the area of a trap the character does not know,
+// which fires (tokentraps.go); the answer says how far each token got and why it stopped. While a
+// combat is on the map the tokens move through the combat instead.
 
 // maxMovedTokens bounds a move or a placement of a group: a combat has at most 40 combatants.
 const maxMovedTokens = 40
@@ -129,6 +130,8 @@ type moveOutcome struct {
 	after       []mapsdb.MapToken
 	plan        movePlan
 	doorsOpened bool
+	// fired says, per token, that its landing fired a trap: filled after the commit (announceMove).
+	fired []bool
 }
 
 // changed says whether the move wrote anything: a token left its square, or a door opened.
@@ -230,7 +233,7 @@ func errNotYourToken() error {
 // opens the closed doors the tokens walked through.
 func (s *Service) moveTx(ctx context.Context, tx pgx.Tx, ask tokenAsk, chars []*charactersv1.CharacterSummary) (moveOutcome, error) {
 	q := s.queries.WithTx(tx)
-	out := moveOutcome{chars: chars}
+	out := moveOutcome{chars: chars, fired: make([]bool, len(chars))}
 	var err error
 	if out.row, err = lockMap(ctx, q, ask.m.CampaignID, ask.id); err != nil {
 		return out, err
@@ -250,7 +253,11 @@ func (s *Service) moveTx(ctx context.Context, tx pgx.Tx, ask tokenAsk, chars []*
 	if err != nil {
 		return out, err
 	}
-	if out.plan, err = planTokens(out.g, set, out.before, ask); err != nil {
+	traps, err := s.trapsOnTheWay(ctx, tx, ask.m.CampaignID, out)
+	if err != nil {
+		return out, err
+	}
+	if out.plan, err = planTokens(out.g, set, out.before, ask, traps); err != nil {
 		return out, err
 	}
 	if out.after, err = s.writeMoves(ctx, q, ask, out); err != nil {
@@ -312,7 +319,7 @@ func (s *Service) layersOf(ctx context.Context, q *mapsdb.Queries, mapID string,
 
 // planTokens plans the move of the locked tokens on the map's terrain. On a map with no grid there
 // are no squares and no layers: the tokens keep their offset from the anchor and nothing stops them.
-func planTokens(g grid.Grid, set layerSet, tokens []mapsdb.MapToken, ask tokenAsk) (movePlan, error) {
+func planTokens(g grid.Grid, set layerSet, tokens []mapsdb.MapToken, ask tokenAsk, traps []moveTrap) (movePlan, error) {
 	if !g.Valid() {
 		return planFree(tokens, ask), nil
 	}
@@ -321,7 +328,7 @@ func planTokens(g grid.Grid, set layerSet, tokens []mapsdb.MapToken, ask tokenAs
 	for i, tk := range tokens {
 		starts[i] = g.SquareOf(int(tk.XBp), int(tk.YBp))
 	}
-	return planMove(t, starts, g.SquareOf(int(ask.x), int(ask.y))), nil
+	return planMove(t, starts, g.SquareOf(int(ask.x), int(ask.y)), traps), nil
 }
 
 // planFree is the plan of a map with no grid: no square to count, nothing to stop a token.
@@ -394,13 +401,17 @@ func (s *Service) openWalkedDoors(ctx context.Context, q *mapsdb.Queries, mapID 
 // announceMove tells the watchers of every token that moved, lets a trap react to it, and tells them
 // of the doors it opened. It runs after the commit and never fails the move.
 func (s *Service) announceMove(ctx context.Context, ask tokenAsk, out moveOutcome) {
+	var landed []int
 	for i, c := range out.chars {
 		if out.before[i].XBp == out.after[i].XBp && out.before[i].YBp == out.after[i].YBp {
 			continue
 		}
 		before := out.before[i]
 		s.publishTokenWritten(ctx, ask.m.CampaignID, out.row, ask.v.currentMap, &before, &out.after[i], isPlayerCharacter(c), true)
-		s.tokenLanded(ctx, ask.m.CampaignID, ask.m.UserID, ask.id, out.after[i], c)
+		landed = append(landed, i)
+	}
+	for _, i := range landingOrder(out.plan.steps, landed) {
+		out.fired[i] = s.tokenLanded(ctx, ask.m.CampaignID, ask.m.UserID, ask.id, out.after[i], out.chars[i])
 	}
 	if out.doorsOpened {
 		s.layersChanged(ctx, ask.m.CampaignID, out.row, true, true)
@@ -422,7 +433,7 @@ func (s *Service) moveAnswer(ctx context.Context, ask tokenAsk, out moveOutcome)
 		res.Moves = append(res.Moves, &mapsv1.MapTokenMove{
 			Token:        tokenToProto(out.after[i], out.chars[i], ask.v),
 			SquaresAsked: conv.Int32(step.asked), SquaresMoved: conv.Int32(step.moved),
-			StoppedBy: stopOf(step, out.g, ask, knows),
+			StoppedBy: stopOf(step, out.fired[i], ask, knows),
 		})
 	}
 	return res, nil
@@ -448,9 +459,15 @@ func (s *Service) squareKnower(ctx context.Context, ask tokenAsk) (func(grid.Squ
 
 // stopOf is the reason a token stopped, as the caller may read it: the square in the way is the next one
 // on the line past where the token ended, and a player who does not know it learns only that it stopped.
-func stopOf(step tokenStep, _ grid.Grid, ask tokenAsk, knows func(grid.Square) bool) mapsv1.MapMoveStop {
-	if step.stop == grid.StopNone {
+// A trap is the reason only when the landing did fire it (not one disarmed or fired meanwhile).
+func stopOf(step tokenStep, fired bool, ask tokenAsk, knows func(grid.Square) bool) mapsv1.MapMoveStop {
+	switch {
+	case step.stop == grid.StopNone:
 		return mapsv1.MapMoveStop_MAP_MOVE_STOP_UNSPECIFIED
+	case step.stop == grid.StopMarked && fired:
+		return mapsv1.MapMoveStop_MAP_MOVE_STOP_TRAP
+	case step.stop == grid.StopMarked:
+		return mapsv1.MapMoveStop_MAP_MOVE_STOP_BLOCKED
 	}
 	if !ask.v.master && !knows(step.inTheWay) {
 		return mapsv1.MapMoveStop_MAP_MOVE_STOP_BLOCKED

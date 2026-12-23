@@ -362,6 +362,7 @@ While a combat runs on a map, no NPC token is on a player's map or on the table 
 **Moving tokens outside combat** ([MR-012](stories.md#mr-012-follow-the-session)).
 Outside combat the master moves any character's token; a player moves only their own, alone, and only on a map where the master turned on "Os jogadores movem os próprios personagens" (off by default), and only while they see that token.
 A token walks toward the square and stops before a wall, a locked door or a square marked "Não dá para passar", with no limit of movement.
+It also stops on the first square of the area of a trap that fires on entering and that the character does not know, and the trap fires ([MR-035](stories.md#mr-035-traps)).
 The master is told why it stopped; a player is told why only when the square in the way is one they see or remember: otherwise the answer says only that it stopped, and the player never learns what is there (a hidden NPC, a square in the fog).
 The master taking the switch back while a player is moving makes the server refuse that move, and the player's screen says "O mestre voltou a mover os tokens.".
 
@@ -420,7 +421,7 @@ The master may open a hidden scene point; the scene reaches the players and the 
 - A trap search reads the same when there is nothing and when the test failed. The player reads "passou" or "falhou", never the DC.
 - A hidden treasure carries neither description nor value. Once found, everyone who sees the map reads both and who found it. The XP history a player reads says only how many treasures a "Voltar à cidade" converted and the total gold.
 - A light point never goes to a player (they see the light, not the point). Of the painted layers, a player receives only wall, difficult terrain and cover. A carried light goes only to the master and its owner.
-- A move cut short by an unknown trap only says that it stopped.
+- A move cut short by an unknown trap says nothing of it beforehand. In a combat it only says that it stopped; outside one, once the trap fired, its mover and the master are told that a trap stopped the move.
 
 **Generated dungeons.** The room list and the generator's record are the master's. A player reads nothing of them, before or after the map is revealed.
 
@@ -667,7 +668,7 @@ The master moves anyone anywhere, but not into a wall. The one exception is an N
 | Teleport and forced moves | The master's forced move never provokes. A teleport cast (Misty Step) moves the caster to the square the player picked, and provokes nothing either |
 
 - **The browser does no movement maths.** The server sends the reach (each square and its cost) and the screen draws it: a dashed circle of the remaining movement, each reachable square tinted, the cost in metres beside the chosen square. A square refused inside the circle says why (wall, enemy, occupied, extra cost) without naming what is in the way, and one outside says only "Longe demais". The remaining movement carries over to the next part ("Você já andou 3,0 m").
-- **Unseen obstacles.** The server stops a move before a wall, before a creature that cannot be crossed, before the first square the remaining movement cannot pay, or at the first square of a trap's area. If the cause is something the player does not know, the screen says only "Você parou antes: algo bloqueou o caminho." (RN-10).
+- **Unseen obstacles.** The server stops a move before a wall, before a creature that cannot be crossed, before the first square the remaining movement cannot pay, or at the first square of a trap's area. If the cause is something the player does not know, the screen says only "Você parou antes: algo bloqueou o caminho." (RN-10). Outside a combat a move also stops at the first square of the area of an armed trap that fires on entering and that the character does not know; the trap fires, and the mover and the master read "Parou: uma armadilha disparou.". A known trap is walked over, and whoever ends inside any armed area fires it. In a group each trap stops the first token to enter it (fewest squares, then the order asked) and the rest arrive; NPC tokens neither stop nor fire. A move stops only where a token landing would fire the trap ([MR-035](stories.md#mr-035-traps)).
 - **Cover** (SRD 5.1): half +2, three-quarters +5 to AC and Dexterity saves, worked out for each attack from the line between the two squares. Degrees do not add up, and a wall on the line is total cover. Spells the SRD says ignore cover (Sacred Flame) get none. The master may mark cover on a combatant. When a player attacks, creatures hidden from the players do not count as cover. Nobody aims at a target in total cover: a player is refused and the master is [warned](#the-masters-warning); the master's mark and the map's walls stay the master's.
 - **Sides.** Player characters and their creatures are the party, NPCs are enemies, and the master can mark an NPC as "Aliado".
 

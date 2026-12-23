@@ -168,6 +168,8 @@ function stopReason(stopped: MapMoveStop): string {
       return 'A próxima porta está trancada.';
     case MapMoveStop.BLOCKED:
       return 'Algo no caminho barrou o movimento.';
+    case MapMoveStop.TRAP:
+      return 'Parou: uma armadilha disparou.';
     default:
       return '';
   }
