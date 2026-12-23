@@ -1,6 +1,7 @@
 {
   "Pensantus, morto": {
     "ArmorClass": 13,
+    "DexMod": 3,
     "Attacks": [
       {
         "Key": "equipment:quarterstaff",
@@ -191,6 +192,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -227,6 +229,7 @@
   },
   "bardo do conhecimento 3": {
     "ArmorClass": 12,
+    "DexMod": 2,
     "Attacks": [
       {
         "Key": "attack:unarmed-strike",
@@ -378,6 +381,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -404,6 +408,7 @@
   },
   "bárbaro berserker 9": {
     "ArmorClass": 15,
+    "DexMod": 2,
     "Attacks": [
       {
         "Key": "attack:unarmed-strike",
@@ -555,6 +560,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -592,6 +598,7 @@
   },
   "goblin de ficha básica": {
     "ArmorClass": 15,
+    "DexMod": 0,
     "Attacks": [
       {
         "Key": "basic:0",
@@ -699,6 +706,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -725,6 +733,7 @@
   },
   "guerreiro campeão 5": {
     "ArmorClass": 11,
+    "DexMod": 1,
     "Attacks": [
       {
         "Key": "attack:unarmed-strike",
@@ -876,6 +885,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -902,6 +912,7 @@
   },
   "guerreiro de cota de malha": {
     "ArmorClass": 18,
+    "DexMod": 1,
     "Attacks": [
       {
         "Key": "equipment:longsword",
@@ -1082,6 +1093,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -1108,6 +1120,7 @@
   },
   "monge da mão aberta 5": {
     "ArmorClass": 17,
+    "DexMod": 4,
     "Attacks": [
       {
         "Key": "attack:unarmed-strike",
@@ -1343,6 +1356,7 @@
       "OpenHand": true,
       "StunningStrike": true,
       "KiSaveDC": 14,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -1369,6 +1383,7 @@
   },
   "ogro do bestiário": {
     "ArmorClass": 11,
+    "DexMod": -1,
     "Attacks": [
       {
         "Key": "basic:0",
@@ -1501,6 +1516,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
@@ -1527,6 +1543,7 @@
   },
   "paladino 2": {
     "ArmorClass": 10,
+    "DexMod": 0,
     "Attacks": [
       {
         "Key": "attack:unarmed-strike",
@@ -1678,6 +1695,7 @@
       "OpenHand": false,
       "StunningStrike": false,
       "KiSaveDC": 0,
+      "AttackedDisadvantage": null,
       "PackTactics": false,
       "MagicResistance": false,
       "SunlightSensitivity": false,
