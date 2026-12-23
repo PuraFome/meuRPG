@@ -396,8 +396,9 @@ internal/play/lasting_effects_rpc.go (*Service).addedCards mint 1
 internal/play/lasting_effects_rpc.go (*Service).cardAfter mint 1
 internal/play/lasting_effects_rpc.go (*Service).endLooseCondition mint 1
 internal/play/lasting_effects_save.go (*Service).readEffectSaveFacts flag 1
+internal/play/lasting_effects_save.go (*Service).refusePlayerSkip flag 1
 internal/play/lasting_effects_save.go (*Service).settleEffectSave flag 1
-internal/play/lasting_effects_save.go (*Service).writeEffectSave flag 2
+internal/play/lasting_effects_save.go (*Service).writeEffectSave flag 1
 internal/play/lasting_effects_table.go (*Service).ListLastingEffects mint 2
 internal/play/lasting_effects_turn.go (*Service).effectTurnInfo flag 1
 internal/play/lasting_effects_turn.go (*Service).explainEffectReason flag 1

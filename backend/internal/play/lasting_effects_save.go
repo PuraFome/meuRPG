@@ -309,8 +309,8 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("this window is not an effect's saving throw: use AnswerReaction"))
 	}
 	x.t = windowTriggerOf(x.w)
-	// A zone's save is the master's to skip; a player's skip of an effect's is judged once the effect is read.
-	if err := refuseSaveAnswer(x.t, c.master, call.skip && x.t.Zone != "", call.delegate); err != nil {
+	// A player's skip is judged once the effect is read (refusePlayerSkip).
+	if err := refuseSaveAnswer(x.t, c.master, false, call.delegate); err != nil {
 		return nil, err
 	}
 	if call.delegate {
@@ -319,10 +319,8 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 	if err := s.loadEffectSave(ctx, c, x); err != nil {
 		return nil, err
 	}
-	if call.skip && !c.master {
-		if err := s.refusePlayerSkip(ctx, c, x); err != nil {
-			return nil, err
-		}
+	if err := s.refusePlayerSkip(ctx, c, x); err != nil {
+		return nil, err
 	}
 	secret := x.ev.Secret
 	c.hushAnswer(x.t, &x.ev)
@@ -339,10 +337,13 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 	return s.settleEffectSave(ctx, c, x, saved)
 }
 
-// refusePlayerSkip judges a player's skip: only where the effect's row gives the save a condition and
-// the player may read the effect, else refused as a window they may not answer (RN-10). A d20 of this
-// save that waits for a question is answered first: a skip throws away no roll.
+// refusePlayerSkip judges a player's skip: only where the effect's row gives the save a condition (no
+// zone's does) and the player may read the effect, else refused as a window they may not answer
+// (RN-10). A d20 of this save that waits for a question is answered first: a skip throws away no roll.
 func (s *Service) refusePlayerSkip(ctx context.Context, c *combatTx, x *effectSaveStep) error {
+	if !x.call.skip || c.master {
+		return nil
+	}
 	if x.unread || !effecttext.SkipByRule(x.def, x.t.Phase == combat.PhaseStart) {
 		return errWindowDenied()
 	}
