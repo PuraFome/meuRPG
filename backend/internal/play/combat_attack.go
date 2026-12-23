@@ -851,6 +851,12 @@ func (f *attackFlow) record(ctx context.Context) error {
 	if f.out.made.CutGroup, err = f.s.cutGroupOfAnswer(ctx, f.c); err != nil {
 		return err
 	}
+	// An attack from beside puts the two together; a reaction does not, unless it is a readied attack.
+	if !f.call.asReaction || f.readied != nil {
+		if f.out.made.Beside, err = besideAfterMelee(ctx, f.c, f.modeShape(), f.attacker, f.target); err != nil {
+			return err
+		}
+	}
 	return f.s.afterAttack(ctx, f.c, f.attacker, f.target, f.cs, &f.out.made)
 }
 
@@ -1065,7 +1071,7 @@ func (s *Service) attackResponse(ctx context.Context, m authz.Membership, req *p
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.RollAttackResponse{Encounter: enc, PendingDamage: pending, Roll: s.attackRollOf(ctx, m, ev, v, out)}), nil
+	return connect.NewResponse(&playv1.RollAttackResponse{Encounter: enc, PendingDamage: pending, Roll: s.attackRollOf(ctx, m, ev, v, out), NowBeside: ev.Beside != nil && ev.Beside.New}), nil
 }
 
 // attackRollOf is the roll of an attack as the caller may read it: the d20, the outcome, the mode and why,

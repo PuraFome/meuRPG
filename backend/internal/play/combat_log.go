@@ -305,7 +305,7 @@ var deltaSafeKinds = map[string]bool{
 	eventAttackRolled: true, eventDamageRolled: true, eventDamageApplied: true, eventDamageDiscarded: true,
 	eventActionTaken: true, eventHitPointsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
 	eventConditionsSet: true, eventSpellCast: true, eventReactionUsed: true, eventReactionDeclined: true,
-	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true, eventLegendarySaveAnswered: true,
+	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true, eventLegendarySaveAnswered: true, eventBesideSet: true,
 }
 
 // sinceSeqOf is the number the log is filtered by: sinceSeq, or 0 (the whole log) when an event after it may have changed an

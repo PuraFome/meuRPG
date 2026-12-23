@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -187,6 +188,8 @@ type modeFacts struct {
 	down []string
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
+	// beside is who stands beside whom in a combat without a map: within 5 ft there.
+	beside beside.State
 }
 
 // modeResult is the mode of one roll: the truth, and what a viewer may read.
@@ -214,14 +217,18 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
 	self := v.master || v.owns(attacker)
-	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target)}
+	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target, nil)}
 	if h := f.helperOf(attacker, target); h != nil && (self || v.sees(*h)) {
 		ctx.Helper = h.Label
 	}
 	// What an effect the master hides gives is "Outra fonte" to a player (RN-10).
-	hide := v.hidesSource(f.states, attacker, target)
+	sources, hide := shown.Sources, v.hidesSource(f.states, attacker, target)
+	if f.theatre && !v.readsBesideOfAll() { // and so is what a creature they do not see gives from beside
+		sources, hide = advantage.UnnamedBeside(out.Sources, sources, hide)
+		ctx.AllyLabel = f.allyLabelNear(attacker, target, &v)
+	}
 	out.Hide = hide
-	for _, src := range shown.Sources {
+	for _, src := range sources {
 		out.Shown = append(out.Shown, advantage.SourceProto(src, ctx, hide))
 	}
 	out.Shown = append(out.Shown, bonusSources(rollBonusesOf(f.states, attacker.ID, rules.RollAppliesAttack), names, v.master, true)...)
@@ -234,6 +241,9 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, shape attackShape, ownTurn bool, view *combatViewer) combat.AttackScene {
 	dist, known := distanceFt(attacker, target)
 	known = known && !f.theatre
+	if f.theatre && f.beside.Has(attacker.ID, target.ID) {
+		dist, known = meleeReachFt, true
+	}
 	ranged := shape.rangedAt(dist, known)
 	reach, long := shape.RangeFt, shape.LongRangeFt
 	if shape.Thrown && !ranged {
@@ -251,8 +261,8 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.Helped = f.helperOf(attacker, target) != nil
 	s.AttackerUnseen = f.unseen(target, attacker)
 	s.TargetUnseen = f.unseen(attacker, target)
-	s.AllyNearTarget = known && traits.PackTactics && f.allyOf(attacker, target, view) != nil
-	s.HostileNearAttacker = known && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
+	s.AllyNearTarget = (known || f.theatre) && traits.PackTactics && f.allyOf(attacker, target, view) != nil
+	s.HostileNearAttacker = (known || f.theatre) && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
 	f.ambush(&s, target, traits)
 	return s
 }
@@ -305,6 +315,15 @@ func (f modeFacts) helperOf(attacker, target playdb.Combatant) *playdb.Combatant
 	return nil
 }
 
+// near says the two are within 5 ft of each other: by their squares, or beside each other without a map.
+func (f modeFacts) near(a, b playdb.Combatant) bool {
+	if f.theatre {
+		return f.beside.Has(a.ID, b.ID)
+	}
+	d, ok := distanceFt(a, b)
+	return ok && d <= meleeReachFt
+}
+
 // allyOf is an ally of the attacker, not incapacitated, within 5 ft of the target
 // (Pack Tactics). With a view, only an ally the viewer sees counts.
 func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer) *playdb.Combatant {
@@ -313,15 +332,15 @@ func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer)
 		if c.ID == attacker.ID || c.ID == target.ID || c.Side != attacker.Side || !fighting(c) || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(c, target); ok && d <= meleeReachFt {
+		if f.near(c, target) {
 			return &f.cs[i]
 		}
 	}
 	return nil
 }
 
-func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant) string {
-	if c := f.allyOf(attacker, target, nil); c != nil {
+func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant, view *combatViewer) string {
+	if c := f.allyOf(attacker, target, view); c != nil {
 		return c.Label
 	}
 	return ""
@@ -339,7 +358,7 @@ func (f modeFacts) hostileNear(attacker playdb.Combatant, view *combatViewer) bo
 		if c.ID == attacker.ID || c.Side == attacker.Side || !fighting(c) || slices.Contains(c.Conditions, "condition:blinded") || (view != nil && !view.sees(c)) {
 			continue
 		}
-		if d, ok := distanceFt(c, attacker); ok && d <= meleeReachFt {
+		if f.near(c, attacker) {
 			return true
 		}
 	}
@@ -496,7 +515,7 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	}
 	return turnModes{
 		who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
-		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun},
+		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
 	}, nil
 }
 
@@ -536,6 +555,7 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInReach) {
 	for _, tg := range targets {
 		tg.RollMode = playv1.RollMode_ROLL_MODE_NORMAL
+		tg.Beside = t.facts.beside.Has(t.who.ID, tg.GetCombatantId())
 		if shape == nil {
 			continue
 		}

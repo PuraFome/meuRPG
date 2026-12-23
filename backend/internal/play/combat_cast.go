@@ -1108,11 +1108,27 @@ func (f *castFlow) seal(ctx context.Context) error {
 	if err := f.giveAway(ctx); err != nil {
 		return err
 	}
+	if err := f.sealBeside(ctx); err != nil {
+		return err
+	}
 	if err := touch(ctx, f.c); err != nil {
 		return err
 	}
 	f.c.characterID = &f.caster.CharacterID
 	return nil
+}
+
+// sealBeside says what the cast that happened changes of who stands beside whom in a combat without a map: a teleport
+// takes the caster away from everybody, and a touch spell attack puts it beside its targets.
+func (f *castFlow) sealBeside(ctx context.Context) (err error) {
+	if _, teleports := landing.ReachFt[f.call.spellKey]; teleports {
+		f.out.made.Beside, err = besideLeft(ctx, f.c, f.caster.ID)
+		return err
+	}
+	if f.sp.AttackType != "" {
+		f.out.made.Beside, err = besideAfterMelee(ctx, f.c, shapeOfSpell(f.sp), f.caster, f.targs...)
+	}
+	return err
 }
 
 // sealPlaced marks the event of a cast with a placed area: where it landed, and what the hidden creatures it

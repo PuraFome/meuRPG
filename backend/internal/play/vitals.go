@@ -182,6 +182,9 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 		if run.zonesEnded, err = s.followVitalsInCombat(ctx, tx, h, q, session, change, run.touched); err != nil {
 			return err
 		}
+		if err := s.sayFell(ctx, q, *run.touched, call.m.UserID, call.charText, before, adjusted); err != nil {
+			return err
+		}
 	}
 	// Damage outside a combat asks the Constitution save of a spell the character
 	// concentrates on (casting.go).

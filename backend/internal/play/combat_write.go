@@ -75,6 +75,9 @@ const (
 	eventMonsterReactionSet = "monster_reaction_mode_set"
 	// The master switched the sunlight of the combat (combat_sunlight.go); secret, a line of no log.
 	eventSunlightSet = "sunlight_set"
+	// The master said who stands beside a combatant, or a change nothing takes back dropped one to 0 (combat_beside.go);
+	// secret, a line of no log.
+	eventBesideSet = "beside_set"
 	// A character drew or stowed a piece of gear in a running combat (equip_combat.go): the master's undo takes it back.
 	eventGearSwapped = "gear_swapped"
 	// A character used a feature that declares a use (UseFeature, features.go): the master's undo takes it back.
@@ -264,7 +267,9 @@ type combatTx struct {
 	// effects left behind (Haste's lethargy) and followUpLines the IDs of their "added"
 	// lines (leaveFollowUp), which the undo takes away.
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
-	hpBefore      map[string]hpState
+	hpBefore map[string]hpState
+	// standing are the combatants with hit points before a change to a combat without a map (standingOf).
+	standing      map[string]bool
 	endedEffects  []playdb.CombatantState
 	endedLines    []string
 	followUps     []effectRef
@@ -446,6 +451,9 @@ func (s *Service) changeInTx(ctx context.Context, tx pgx.Tx, h *hints, w combatW
 		return err
 	}
 	if err := s.snapshotHP(ctx, c, w); err != nil {
+		return err
+	}
+	if err := s.standingOf(ctx, c); err != nil {
 		return err
 	}
 	payload, err := do(c)
@@ -724,6 +732,9 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if err != nil {
 		return err
 	}
+	if payload, err = c.svc.keepFallen(ctx, c, c.kind, payload); err != nil {
+		return err
+	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {
 		return err
 	}
@@ -828,6 +839,9 @@ func (c *combatTx) keepUnseated(ev actionEvent) actionEvent {
 // several events, the first one's), for a change whose own event names it.
 func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *string, payload any) (string, error) {
 	if ev, ok := payload.(actionEvent); ok {
+		if ev.Beside != nil && !slices.Contains(besideKinds, kind) { // the reading asks for these kinds alone
+			return "", fmt.Errorf("an event of kind %s cannot say who stands beside whom", kind)
+		}
 		var err error
 		ev = c.nameCheckCut(c.keepUnseated(ev))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map

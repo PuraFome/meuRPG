@@ -1,4 +1,22 @@
 {
+  "beside": {
+    "on": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "off": [
+      [
+        "",
+        ""
+      ]
+    ],
+    "fell": [
+      "x"
+    ],
+    "new": true
+  },
   "round": 1,
   "secret": true,
   "attacker_hidden": true,

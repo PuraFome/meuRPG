@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -148,6 +149,8 @@ type attackModeInputs struct {
 	down []string
 	// sun is the combat's sunlight.
 	sun sunlight
+	// beside is who stands beside whom in a combat without a map.
+	beside beside.State
 }
 
 // readModeInputs reads the combat's states in the transaction.
@@ -172,12 +175,16 @@ func (s *Service) readModeInputs(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return attackModeInputs{}, err
 	}
-	return attackModeInputs{cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
+	near, err := besideOf(ctx, c.q, c.enc, cs)
+	if err != nil {
+		return attackModeInputs{}, err
+	}
+	return attackModeInputs{beside: near, cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
 }
 
 // facts is the combat as the advantage rules read it.
 func (in attackModeInputs) facts(enc playdb.Encounter, sight *fogSight) modeFacts {
-	return modeFacts{cs: in.cs, states: in.states, theatre: isTheatre(enc), sight: sight, hiding: in.hiding, helps: in.helps, enc: enc, surprised: in.surprised, down: in.down, sun: in.sun}
+	return modeFacts{cs: in.cs, states: in.states, theatre: isTheatre(enc), sight: sight, hiding: in.hiding, helps: in.helps, enc: enc, surprised: in.surprised, down: in.down, sun: in.sun, beside: in.beside}
 }
 
 // rollModeAsk is a RequestRollMode call once its fields are checked.

@@ -679,6 +679,17 @@ WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
 
+-- name: ListBesideEvents :many
+-- What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
+-- payload: the events of the kinds that can say something and say it, the turns passed and the undos.
+SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undone_id', '')::TEXT AS undone,
+       (payload->'undone_also')::JSONB AS undone_also
+FROM session_events
+WHERE encounter_id = $1
+  AND (kind IN ('turn_ended', 'action_undone')
+       OR (kind = ANY(sqlc.arg(kinds)::TEXT[]) AND payload->'beside' IS NOT NULL))
+ORDER BY seq;
+
 -- name: GetOfferRulesEvent :one
 -- The event of an offer by hand that went past a rule (`rules_passed`), for the attack that answers it.
 SELECT payload FROM session_events

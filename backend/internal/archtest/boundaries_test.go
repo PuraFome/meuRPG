@@ -367,6 +367,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
 	"battleplan":   {},             // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
+	"beside":       {},             // who stands beside whom in a combat without a map: the fact an event keeps and what the facts add up to
 	"castrow":      {},             // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
 	"contestopts":  {},             // the grapple, shove, Hide and Help of a combatant's turn options
 	"against":      {},             // what a saving throw is against, from its source: a spell, an effect that lasts or a trap

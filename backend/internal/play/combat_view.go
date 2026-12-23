@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
@@ -188,6 +189,9 @@ func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool
 	return v.master || (c.ID != "" && !hiddenAtAction && v.sees(c))
 }
 
+// readsBesideOfAll says the viewer reads who stands beside every creature, and what is new of it: the master.
+func (v combatViewer) readsBesideOfAll() bool { return v.master }
+
 // owns says whether the viewer's player plays the combatant: their own
 // character, or one of its creatures (which carry the owner's user_id). Only a
 // player's character is "mine" (Combatant.mine); controlled_by_me is this.
@@ -228,6 +232,8 @@ type encounterData struct {
 	readied []playdb.ReadiedAction
 	// openWindows are the open reaction windows, read before the rows that say what became of them (readied above).
 	openWindows []playdb.ReactionWindow
+	// beside is who stands beside whom in a combat without a map.
+	beside beside.State
 }
 
 // loadEncounter reads a combat's combatants, in turn order.
@@ -276,7 +282,11 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 		return nil, fmt.Errorf("list the readied actions: %w", err)
 	}
 	cs = withSilenceDeaf(cs, zones)
-	return &encounterData{enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
+	near, err := besideOf(ctx, q, enc, cs)
+	if err != nil {
+		return nil, err
+	}
+	return &encounterData{beside: near, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
 // openInitiatives are the questions of the initiatives of a combat in SETUP that wait for an answer, by character: the
@@ -552,6 +562,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	}
 	p := combatantToProto(c, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
 	mountFor(p, c, d.cs, v)
+	d.besideView(p, c, v)
 	if v.master {
 		r.masterView(p, c)
 	}

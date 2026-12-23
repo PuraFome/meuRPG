@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
@@ -295,6 +296,8 @@ type damageHit struct {
 // (the log, the undo) decodes the same struct, so a field absent from the
 // payload is its zero value.
 type actionEvent struct {
+	// Beside is who the event put beside whom or took away, in a combat without a map (combat_beside.go).
+	Beside *beside.Fact `json:"beside,omitempty"`
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
 	// Secret says a hidden combatant was in it when it happened: the players

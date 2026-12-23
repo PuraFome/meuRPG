@@ -162,6 +162,10 @@ func (s *Service) SpendMovement(
 	if err != nil {
 		return nil, s.dbError(ctx, "spend movement", err)
 	}
+	ev, err := resultEvent(res, actionEvent{})
+	if err != nil {
+		return nil, s.dbError(ctx, "read the movement", err)
+	}
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
 		s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
 		if run.onTurn {
@@ -171,7 +175,7 @@ func (s *Service) SpendMovement(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID)}), nil
+	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID), LeftIds: leftBeside(ev.Beside, call.combID, out.GetCombatants())}), nil
 }
 
 // movementLeftFromEncounter is what is left, from the combatant as the caller reads it: a replay answers
@@ -276,6 +280,12 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatVie
 	}
 	if jump == "" && spend.CostDFt != spend.DistanceDFt { // written when the movement spent is not the distance
 		made.SpentDFt, made.Crawling = made.CostDFt, spend.Crawls
+	}
+	if jump != jumpHigh { // a high jump comes down where it left
+		var err error
+		if made.Beside, err = besideLeft(ctx, c, target.ID); err != nil {
+			return nil, err
+		}
 	}
 	return made, nil
 }

@@ -316,9 +316,9 @@ func chainReactionMode(c chainEvent) chainVerdict {
 }
 
 // chainSunlight: the master's switch of the sunlight changes nothing an undo could put back, so it never closes
-// the chain either.
+// the chain either, and neither does his list of who stands beside a combatant, which stays.
 func chainSunlight(c chainEvent) chainVerdict {
-	if c.row.Kind == eventSunlightSet {
+	if c.row.Kind == eventSunlightSet || c.row.Kind == eventBesideSet {
 		return chainSkip
 	}
 	return chainGoOn

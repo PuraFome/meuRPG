@@ -204,7 +204,7 @@ func TestBeside_AHiddenHostileIsAnUnnamedSource(t *testing.T) {
 	res := a.mustAttack(t, a.caio, e, "Toren", longbowKey, "Goblin", inAppRoll)
 	wantMode(t, "the player's roll", res.GetRoll().GetMode(), res.GetRoll(), rolledDisadvantage, sourceOther)
 	for _, s := range append(tg.GetSources(), res.GetRoll().GetSources()...) {
-		if !strings.Contains(s.GetTextPt(), "Outra fonte") || strings.ContainsAny(s.GetTextPt(), "0123456789") {
+		if !strings.Contains(s.GetTextPt(), "Outra fonte") || strings.ContainsAny(s.GetTextPt(), "0123456789") { // canary-ok: a fixed short label, with no id or timestamp in it
 			t.Errorf("the source reads %q, want \"Outra fonte\" with no number", s.GetTextPt())
 		}
 	}

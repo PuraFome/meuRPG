@@ -6865,6 +6865,57 @@ func (q *Queries) ListBattleEncountersOfCampaign(ctx context.Context, campaignID
 	return items, nil
 }
 
+const listBesideEvents = `-- name: ListBesideEvents :many
+SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undone_id', '')::TEXT AS undone,
+       (payload->'undone_also')::JSONB AS undone_also
+FROM session_events
+WHERE encounter_id = $1
+  AND (kind IN ('turn_ended', 'action_undone')
+       OR (kind = ANY($2::TEXT[]) AND payload->'beside' IS NOT NULL))
+ORDER BY seq
+`
+
+type ListBesideEventsParams struct {
+	EncounterID *string
+	Kinds       []string
+}
+
+type ListBesideEventsRow struct {
+	ID         string
+	Kind       string
+	Beside     []byte
+	Undone     string
+	UndoneAlso []byte
+}
+
+// What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
+// payload: the events of the kinds that can say something and say it, the turns passed and the undos.
+func (q *Queries) ListBesideEvents(ctx context.Context, arg ListBesideEventsParams) ([]ListBesideEventsRow, error) {
+	rows, err := q.db.Query(ctx, listBesideEvents, arg.EncounterID, arg.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBesideEventsRow
+	for rows.Next() {
+		var i ListBesideEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Beside,
+			&i.Undone,
+			&i.UndoneAlso,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCampaignEncounterNames = `-- name: ListCampaignEncounterNames :many
 SELECT e.id, e.name FROM encounters AS e
 JOIN game_sessions AS gs ON gs.id = e.game_session_id

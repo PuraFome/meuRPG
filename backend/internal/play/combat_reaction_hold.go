@@ -143,6 +143,11 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
+	said, err := s.keepFallen(ctx, c, w.kind, ev)
+	if err != nil {
+		return combatResult{}, err
+	}
+	ev, _ = said.(actionEvent) // the same event, with who fell in it
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(ev)); err != nil {
 		return combatResult{}, err
 	}
