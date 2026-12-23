@@ -79,11 +79,8 @@ func newWholeChain(t *testing.T) *wholeChain {
 	mountSlowRPCs(srv, logger, canceled)
 	mountReaders(srv)
 	server := httptest.NewTestServer(t, srv.Handler())
-	// Like httpserver: HTTP/1.1 and HTTP/2 without TLS. The client speaks HTTP/1.1 unless told otherwise.
-	var protocols http.Protocols
-	protocols.SetHTTP1(true)
-	protocols.SetUnencryptedHTTP2(true)
-	server.Config.Protocols = &protocols
+	// HTTP/1.1 and HTTP/2 without TLS. The client speaks HTTP/1.1 unless told otherwise.
+	srv.Configure(server.Config)
 	return &wholeChain{t: t, server: server, canceled: canceled}
 }
 
@@ -103,8 +100,8 @@ func mountSlowRPCs(srv *httpserver.Server, logger *slog.Logger, canceled chan<- 
 		}, connectOptions(logger, nil)...))
 }
 
-// mountReaders mounts plain routes that read the whole body, and one at the
-// image upload's path that sets the upload's time, as the upload does.
+// mountReaders mounts plain routes that read the whole body, one with the time
+// of the middleware and one with its own.
 func mountReaders(srv *httpserver.Server) {
 	read := func(w http.ResponseWriter, r *http.Request) {
 		if _, err := io.Copy(io.Discard, r.Body); err != nil {
@@ -122,7 +119,6 @@ func mountReaders(srv *httpserver.Server) {
 	}
 	srv.Handle(plainPath, http.HandlerFunc(read))
 	srv.Handle(patientPath, readWithin(patientDeadline))
-	srv.Handle(maps.UploadPath, readWithin(2*time.Minute))
 }
 
 // dial opens a raw connection to the server.
@@ -183,6 +179,7 @@ func TestABodyThatStopsArrivingEndsWithinItsDeadline(t *testing.T) {
 		"another content type":            {post(plainPath, "text/plain", "ab"), limit, ""},
 		"no content type":                 {post(plainPath, "", "ab"), limit, ""},
 		"another method":                  {head(http.MethodPut, plainPath, "application/json", "", 200, "ab"), limit, ""},
+		"OPTIONS *":                       {head(http.MethodOptions, "*", "text/plain", "", 200, "ab"), limit, ""},
 		"an upload refused before its handler": {
 			head(http.MethodPost, maps.UploadPath, "multipart/form-data; boundary=b", refused, 200, "--b\r\n"), limit, "HTTP/1.1 403 ",
 		},
