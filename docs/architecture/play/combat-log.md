@@ -96,6 +96,9 @@ They are unrelated to the live stream's `session_seq`, the hint number ([Live se
 
 The line of a zone's damage with no save is written before the roll, with `awaits_roll` ([A damage that waits](spell-zones.md#a-damage-that-waits)).
 The app then says the damage is still to be rolled, never an amount of 0.
+A damage discarded before it landed sets `discarded` on the line instead ([Discarding](spell-zones.md#discarding-a-damage-that-waits)).
+An attack's or a cast's line that was never rolled reads "o dano foi descartado": it carries no amount, damage type or dice.
+The end of a fight discards every damage that is still open.
 
 ### A reaction line that waits for a roll
 

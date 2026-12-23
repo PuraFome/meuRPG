@@ -175,7 +175,8 @@ A hidden readier's window and lines are the master's alone.
 
 The damage of a readied attack, with a weapon or a spell, is rolled at once, off the readier's turn.
 The readier's player rolls it, or the master does, on anyone's turn.
-It holds nobody's turn.
+It holds no turn but its own roller's: on the readier's turn it is asked before the turn ends, as any open damage is.
+A discarded one reads "N de dano descartado", or "o dano foi descartado" when it was never rolled.
 
 ## Readied spells
 

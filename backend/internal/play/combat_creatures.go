@@ -434,11 +434,9 @@ func unseatRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, mount 
 	return err
 }
 
-// discardDamageOf drops, inside the change's transaction, the damage still to roll or to
-// apply that names one of the combatants (as the attacker or as the target) before they
-// leave the combat, with a damage_discarded event for each as passing a turn over it
-// writes: the row goes with the combatant, and the log would keep an attack whose damage
-// never lands. cs are the combatants of the combat.
+// discardDamageOf drops, in the change's transaction, the damage still to roll or to apply that names one of those leaving (all of them
+// when the combat ends), with a damage_discarded event for each, as passing a turn over it writes: or the log would keep a damage
+// that never lands. cs are the combatants of the combat.
 func (s *Service) discardDamageOf(ctx context.Context, c *combatTx, cs, leaving []playdb.Combatant) error {
 	open, err := c.q.ListOpenPendingDamages(ctx, c.enc.ID)
 	if err != nil {

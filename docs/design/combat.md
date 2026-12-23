@@ -148,7 +148,8 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A ring adds a card under its controls: "Anel de 6 m · 16 quadrados" and "Na muralha agora: …" with the creatures the server named.
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
-- **The damage of a readied attack** is rolled at once, by its player or by the master, on anyone's turn.
+- **The damage of a readied attack** off the readier's turn is rolled from the card by the master.
+  Its player rolls it on their own turn (the app draws no notice for a player off turn).
 - **Releasing a readied action** (#857, #856) opens the cast sheet, the master's area dialog or the Mover page with the release band under the title.
   The band (`app-release-band`) is the alarm icon, the bold lead ("Preparada:", "Ação preparada:") with the trigger in quotes, and under it what the action costs.
   The three screens use the same band, and it is not drawn once the window is gone.

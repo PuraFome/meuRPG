@@ -115,13 +115,18 @@ function endedLine(fx: CombatLogEffect, ctx: LogContext): string {
   return why ? `${base}: ${why}` : base;
 }
 
-/** The damage of an effect. A zone's damage that is not rolled yet (`awaitsRoll`) says so, never 0. */
+/** The damage of an effect. A zone's damage that is not rolled yet (`awaitsRoll`) or was thrown away (`discarded`) says so,
+ * never 0. */
 function damageLine(fx: CombatLogEffect, ctx: LogContext): string {
   const met = zoneMeeting(fx);
   if (fx.awaitsRoll && met) {
     return `${upFirst(effectTargets(fx, ctx))} ${met}: o dano ainda vai ser rolado`;
   }
   const harm = `${fx.amount} de dano${fx.damageTypePt ? ` ${fx.damageTypePt}` : ''}`;
+  if (fx.discarded && met) {
+    const what = fx.amount ? `${harm} descartado` : 'o dano foi descartado';
+    return `${upFirst(effectTargets(fx, ctx))} ${met}: ${what}`;
+  }
   return (
     zoneCatch(fx, ctx, `sofreu ${harm}`) ??
     `${fx.sourceNamePt} causou ${harm} ${effectTargets(fx, ctx, 'a')}`

@@ -68,7 +68,7 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
 None of the three is undoable (`undoableKinds`).
-A catch that asked a save closes the undo chain, so that movement cannot be undone as a movement.
+A catch that asked a save closes the undo chain once its line is written (an NPC's at once, a character's at the answer), so that movement cannot be undone as a movement.
 A catch that asks no save goes with the movement that opened it ([A damage that waits](#a-damage-that-waits)).
 
 ## A damage that waits
@@ -76,14 +76,30 @@ A catch that asks no save goes with the movement that opened it ([A damage that 
 A zone that asks no save opens a pending damage and writes its line before the roll (`catchWithoutSave`).
 The line is `spell_zone_triggered` with change `damage` and the pending damage in the event (`zoneDamageLine`).
 The log sets `CombatLogEffect.awaits_roll` on it until the damage is rolled.
+Whoever rolls the caster's damage may roll it on anyone's turn.
+It holds no turn but the caster's own, where it is asked before the turn ends, as any open damage is.
 The roll and the "Aplicar" land in the same line (`byPending`), as an attack's do.
 The line reads the amount an attack's line gives the same reader, and nothing else of the damage (`awaitedDamage`).
 A line whose event has no pending damage never waits.
+A damage discarded before it landed sets `CombatLogEffect.discarded` instead, never with `awaits_roll`.
+Its `amount` is what an attack's discarded damage gives the same reader, and 0 when it was never rolled.
+The app says "12 de dano perfurante descartado" or "o dano foi descartado".
+[Discarding](#discarding-a-damage-that-waits) lists the ways it happens.
 The undo of a movement (a move, a mount, a dismount or a cast that pushes or teleports) takes these damages away (`takeBackZoneDamages`).
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.
 No zone asks a damage with no save at the start of a turn.
+
+### Discarding a damage that waits
+
+- The master's `DiscardPendingDamage`. Its undo gives the line back as it was, waiting or with its amount.
+- The end of the caster's own turn with `discard_pending_damage`.
+- A character's creature sent away from the sheet: `discardDamageOf`, before its combatant goes.
+- The end of the fight: `closeEncounter` calls the same function for every open damage, attacks included.
+- A conjured creature that the end of a concentration takes out keeps its row, so nothing is written.
+  Nobody can roll a damage on it, and the line reads discarded while it is dismissed (`awaitedDamage`).
+- `RemoveCombatant` cannot: it refuses a combatant that a damage still names (`mayLeave`).
 
 ## Moving a zone
 
