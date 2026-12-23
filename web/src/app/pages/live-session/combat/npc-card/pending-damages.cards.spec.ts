@@ -159,12 +159,13 @@ describe('PendingDamages: the words of a card', () => {
     expect(gone.querySelector('.dmg__why')?.textContent).toContain('Espere a reação do alvo.');
   });
 
-  it('waits for the player who rolls the damage of their own attack', () => {
+  it("gives the master the roll of a player character's attack", () => {
     const el = open({ status: PendingDamageStatus.AWAITING_ROLL, attackerId: 'pen' }, [
       combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER }),
       combatant({ id: 'ana', label: 'Ana' } as never),
     ]);
-    expect(text(el)).toContain('Esperando Pensantus rolar o dano em Ana.');
+    expect(text(el)).toContain('Rolar dano');
+    expect(text(el)).not.toContain('Esperando Pensantus rolar');
   });
 
   it('asks the master for the roll of an NPC attack, with the dice of the hit', () => {
