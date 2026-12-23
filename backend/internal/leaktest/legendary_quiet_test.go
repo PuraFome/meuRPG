@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -160,6 +161,23 @@ func answered[T any](res *connect.Response[T], err error) string {
 	return jsonOf(msg)
 }
 
+// options are the caster's turn options, with the damage on the seen creature first: the damages of one cast have one
+// time, so the API orders them by their random ids.
+func (q *quietSaveTable) options(t *testing.T, p *person) *playv1.GetTurnOptionsResponse {
+	t.Helper()
+	out := must(p.combat.GetTurnOptions(t.Context(), rq(&playv1.GetTurnOptionsRequest{CampaignId: q.w.campaign, EncounterId: q.encounter, CombatantId: q.caster})))
+	slices.SortStableFunc(out.GetPendingDamages(), func(a, b *playv1.PendingDamage) int {
+		switch q.dragon {
+		case b.GetTargetId():
+			return -1
+		case a.GetTargetId():
+			return 1
+		}
+		return 0
+	})
+	return out
+}
+
 func (q *quietSaveTable) readAll(t *testing.T) {
 	t.Helper()
 	w, ctx := q.w, t.Context()
@@ -167,7 +185,7 @@ func (q *quietSaveTable) readAll(t *testing.T) {
 		q.say(p.name, jsonOf(must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))))
 		q.say(p.name, jsonOf(must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: q.encounter})))))
 	}
-	q.say("Ana", answered(w.ana.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: q.encounter, CombatantId: q.caster}))))
+	q.say("Ana", jsonOf(q.options(t, w.ana)))
 	q.say("screen", jsonOf(must(w.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))))
 }
 
@@ -196,7 +214,7 @@ func (q *quietSaveTable) goOn(t *testing.T) {
 	t.Helper()
 	w, ctx := q.w, t.Context()
 	pendings := func(p *person) []*playv1.PendingDamage {
-		return must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: q.encounter, CombatantId: q.caster}))).GetPendingDamages()
+		return q.options(t, p).GetPendingDamages()
 	}
 	for _, p := range pendings(w.ana) {
 		if p.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
