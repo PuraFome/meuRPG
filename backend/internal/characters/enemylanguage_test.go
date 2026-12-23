@@ -45,13 +45,11 @@ func TestASaveRefusesANewFreePickOfTheEnemysLanguageAsItDoesCommon(t *testing.T)
 	choiceRefusal(t, "creating with both at once", err)
 
 	// The race's pick held, the enemy's Giant chosen later, and both saved again.
-	held, err := tb.create(tb.ana, enemyRanger(rules.ScopedChoice(human, "language:giant")))
-	if err != nil {
-		t.Fatalf("create with the race's pick: %v", err)
-	}
+	complete := enemyRanger(rules.ScopedChoice(human, "language:giant"), rules.ScopedChoice(rules.LanguagePickKey(enemyType), rules.LanguageNone))
+	held := tb.openChoice(t, tb.caio, complete, enemyRanger(rules.ScopedChoice(human, "language:giant")))
 	both := enemyRanger(rules.ScopedChoice(human, "language:giant"), enemy)
 	for range 2 {
-		if held, err = tb.ana.update(t, held, held.GetName(), both); err != nil {
+		if held, err = tb.caio.update(t, held, held.GetName(), both); err != nil {
 			t.Fatalf("save beside the pick already held: %v", err)
 		}
 	}

@@ -144,6 +144,9 @@ type Choice struct {
 	// plain says the picks are options written as their own keys (a fighting style),
 	// which the level-up's feature choices carry; the others are scoped picks.
 	plain bool
+	// enemy are the picks of a free language choice that are a favored enemy's language: the sheet keeps them, and
+	// ChoiceProblemsSince refuses the ones the stored sheet lacks.
+	enemy []string
 	// legacy counts the selections a sheet made before they were asked here (a
 	// bonus cantrip in the cantrip list) without saying which ones.
 	legacy int
@@ -310,6 +313,28 @@ const (
 	ChoiceProblemNotOffered   = "not_offered"
 )
 
+// ChoiceProblemsSince is ChoiceProblems of a sheet that is to replace the one whose stored picks (Build.FeatureChoices)
+// are stored: beside them, a free language pick of a favored enemy's language that the stored sheet did not hold is a
+// pick of a language the character speaks already. The sheet alone cannot tell it from one it keeps.
+func (s ChoiceSet) ChoiceProblemsSince(stored []string, missing bool) []ChoiceProblem {
+	var out []ChoiceProblem
+	for _, g := range s.Groups {
+		for _, ch := range g.Choices {
+			for _, k := range ch.enemy {
+				if !slices.Contains(stored, ScopedChoice(ch.Key, k)) {
+					out = append(out, ch.unmet(k))
+				}
+			}
+		}
+	}
+	return append(out, s.ChoiceProblems(missing)...)
+}
+
+// unmet is the problem of the pick k of the choice, which the sheet cannot take.
+func (ch Choice) unmet(k string) ChoiceProblem {
+	return ChoiceProblem{Code: ChoiceProblemPrerequisite, ChoiceKey: ch.Key, Field: choiceKeysField, LabelPT: ch.LabelPT, Picked: len(ch.Picked), Required: ch.Picks, OptionKey: k}
+}
+
 // ChoiceProblems lists what the rules refuse in the picks of a Build: a prerequisite
 // that is not met, a pick the sheet does not offer or past the number it takes,
 // and (with missing set) a choice left open. They come in that order, so the first
@@ -340,7 +365,7 @@ func (s ChoiceSet) choiceProblems(out []ChoiceProblem, problemsOf func([]ChoiceP
 // unmetProblems are the picks of a choice whose prerequisite is not met.
 func unmetProblems(out []ChoiceProblem, ch Choice) []ChoiceProblem {
 	for _, k := range ch.Unmet {
-		out = append(out, ChoiceProblem{Code: ChoiceProblemPrerequisite, ChoiceKey: ch.Key, Field: choiceKeysField, LabelPT: ch.LabelPT, Picked: len(ch.Picked), Required: ch.Picks, OptionKey: k})
+		out = append(out, ch.unmet(k))
 	}
 	return out
 }

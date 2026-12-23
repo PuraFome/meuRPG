@@ -1615,7 +1615,7 @@ func checkLevelUpChoices(before, after Build, classKey string, swaps levelSwaps,
 			return refuse("full.feature_choice_text", LevelUpReasonLocked, "a text already written does not change")
 		}
 	}
-	if lerr := checkChoiceProblems(c.choiceSet(before), c.choiceSet(after), openedByPick(before, after)); lerr != nil {
+	if lerr := checkChoiceProblems(c.choiceSet(before), c.choiceSet(after), before.FeatureChoices, openedByPick(before, after)); lerr != nil {
 		return lerr
 	}
 	return checkInvocationSwapped(before, after, swaps, c)
@@ -1711,7 +1711,7 @@ func checkRemovedChoices(before, after Build, classKey string, swaps levelSwaps,
 // level left open, or a new one), an unmet prerequisite or an option not offered.
 // A choice that a plain option picked at this level opens (opened) may stay open:
 // the next level asks it as a late choice.
-func checkChoiceProblems(setBefore, setAfter ChoiceSet, opened map[string]bool) *LevelUpError {
+func checkChoiceProblems(setBefore, setAfter ChoiceSet, stored []string, opened map[string]bool) *LevelUpError {
 	had := map[string]bool{}
 	for _, p := range setBefore.ChoiceProblems(false) {
 		had[p.Code+"|"+p.ChoiceKey+"|"+p.OptionKey] = true
@@ -1722,7 +1722,7 @@ func checkChoiceProblems(setBefore, setAfter ChoiceSet, opened map[string]bool) 
 	}
 	opens := openedChoices(setBefore, setAfter, opened)
 	past, pastAfter := overflowSizes(setBefore), overflowSizes(setAfter)
-	for _, p := range setAfter.ChoiceProblems(true) {
+	for _, p := range setAfter.ChoiceProblemsSince(stored, true) {
 		if p.Code == ChoiceProblemMissing && opens[p.ChoiceKey] {
 			continue
 		}
