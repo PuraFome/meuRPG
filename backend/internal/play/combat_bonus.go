@@ -44,8 +44,7 @@ func lastAttack(sheet link.Sheet, c playdb.Combatant) (link.Attack, bool) {
 // otherwise the bonus action, when a bonus action attack rule lets it (Flurry
 // of Blows, the Berserker's Frenzy, Martial Arts, Two-Weapon Fighting). frenzy says a
 // frenzied rage that began in an earlier turn is on. It returns the rule that made
-// it a bonus action attack, or the error that says why it cannot be made. A line of a stat block is never a bonus
-// action attack: its count of attacks is the Multiattack's and nothing more.
+// it a bonus action attack, or the error that says why it cannot be made.
 func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Attack, frenzy bool) (combat.BonusKind, error) {
 	last, hasLast := lastAttack(sheet, attacker)
 	if attack.Spell {
@@ -57,14 +56,11 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
 	}
-	kind := combat.BonusNone
-	if !sheet.StatBlock {
-		kind = combat.BonusAttack(combat.BonusAttackTurn{
-			AttackAction: attacker.ActionUsed && attacker.AttacksMade > 0 && hasLast,
-			FlurryLeft:   int(attacker.BonusAttacksLeft), Last: traitsOf(last),
-			NoSecondLight: combat.SecondLightWeaponMissing(lightMelee(sheet)), FrenzyReady: frenzy,
-		}, traitsOf(attack))
-	}
+	kind := combat.BonusAttack(combat.BonusAttackTurn{
+		AttackAction: attacker.ActionUsed && attacker.AttacksMade > 0 && hasLast,
+		FlurryLeft:   int(attacker.BonusAttacksLeft), Last: traitsOf(last),
+		NoSecondLight: combat.SecondLightWeaponMissing(lightMelee(sheet)), FrenzyReady: frenzy,
+	}, traitsOf(attack))
 	return bonusAttackEconomy(attacker, kind, castCantrip, perAction)
 }
 
@@ -86,13 +82,14 @@ func spellAttackEconomy(attacker playdb.Combatant, attack, last link.Attack, has
 }
 
 // bonusAttackEconomy settles an attack the action cannot make: the bonus action attack rule
-// kind that lets it, or the refusal that says why it cannot be made.
+// kind that lets it, or the refusal that says why it cannot be made. A spent bonus action keeps the kind: a master who
+// goes past it still makes that bonus action attack.
 func bonusAttackEconomy(attacker playdb.Combatant, kind combat.BonusKind, castCantrip bool, perAction int) (combat.BonusKind, error) {
 	switch {
 	case kind == combat.BonusFlurry:
 		return kind, nil
 	case kind != combat.BonusNone && attacker.BonusActionUsed:
-		return combat.BonusNone, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")
+		return kind, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")
 	case kind != combat.BonusNone:
 		return kind, nil
 	case !castCantrip && attacker.AttacksMade > 0 && perAction > 1:

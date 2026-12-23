@@ -216,7 +216,6 @@ func (s *Service) CombatSheet(ctx context.Context, tx pgx.Tx, campaignID, charac
 	}
 	for _, a := range d.Attacks {
 		out.Attacks = append(out.Attacks, combatAttack(a))
-		out.StatBlock = out.StatBlock || strings.HasPrefix(a.Key, basicAttackPrefix)
 	}
 	for _, a := range d.StandardActions {
 		out.Actions = append(out.Actions, link.Action{Key: a.Key, Name: a.NamePT})

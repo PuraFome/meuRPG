@@ -234,14 +234,11 @@ func (s *Service) CastSpell(
 	return s.castSpell(ctx, m, req, false)
 }
 
-// checkTargets checks who a spell may touch.
-// A player is held to the number of targets, the master's past it is noted in warn (TARGET_COUNT, #1222), and Magic Missile's darts
-// must add up for everyone.
-// Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose).
-// The master's target beyond the range is noted in warn instead (#1258), one with no square is the master's to judge, and nobody is held to the range without a grid (RN-25).
-// The closeness is not asked of the master.
-// A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total
-// cover (D4): a player is refused, the master's is noted in warn (TOTAL_COVER, #1259). The master's viewer comes with the real terrain and every creature, a player's with what they know.
+// checkTargets checks who a spell may touch. A player is held to the number of targets, the master's past it is noted in warn (TARGET_COUNT, #1222), and
+// Magic Missile's darts must add up for everyone. Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says
+// (checkTargetsClose, not asked of the master). The master's target beyond the range is noted (#1258), one with no square is the master's to judge, and nobody
+// is held to the range without a grid (RN-25). A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target
+// spell may have total cover (D4): a player is refused, the master's is noted (TOTAL_COVER, #1259). The master's viewer comes with the real terrain and every creature, a player's with what they know.
 // It does not read the database.
 func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
 	if err := checkTargetCount(warn, v, sp, caster, targs, darts, dartsTotal, slotLevel); err != nil {

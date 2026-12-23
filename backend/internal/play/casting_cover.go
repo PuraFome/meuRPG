@@ -21,10 +21,9 @@ import (
 )
 
 // A spell cast outside a combat does not reach a creature behind total cover (SRD 5.1, "A Clear Path to the Target"), as in a combat (RN-32).
-// A player's cast is measured on the walls the player knows of the session's current map (RN-10), the master's on the map's
-// walls; the master's past them is warned (TOTAL_COVER).
-// What the players see is read before the transaction opens, never inside it, as a combat does; the master's cast reads it to
-// say whether the caster's player knows the cover gone past.
+// A player's cast is measured on the walls the player knows of the session's current map (RN-10), the master's on the map's walls; the master's past them is
+// warned (TOTAL_COVER). What the players see is read before the transaction opens, never inside it, as a combat does; the master's cast reads it to say
+// whether the caster's player knows the cover gone past.
 
 // errMapStale says the session's map changed after the sight was read: the cast reads it again (not errSightStale, which write retries).
 var errMapStale = errors.New("the session's map changed after the sight was read")

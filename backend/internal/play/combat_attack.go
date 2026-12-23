@@ -471,9 +471,8 @@ func (f *attackFlow) checkAttack(context.Context) error {
 	return nil
 }
 
-// checkEconomy is RN-18, then the economy, and the reach: a turn has one action (the Attack action's attacks, with Extra
-// Attack or a Multiattack), or the reaction. A player is refused past it and the master is warned (#1260). A legendary
-// attack has a count of its own (checkLegendary).
+// checkEconomy is RN-18, the economy and the reach: a turn has one action (the Attack action's attacks, with Extra Attack or a Multiattack), or the
+// reaction. A player is refused past it and the master is warned (#1260). A legendary attack has a count of its own (checkLegendary).
 func (f *attackFlow) checkEconomy(ctx context.Context) error {
 	f.bonusKind = combat.BonusNone
 	if f.call.useExtra {
@@ -534,9 +533,8 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 	return nil
 }
 
-// checkReach is RN-21: the reach is a player's limit on a map, and the master's spell line past its range is noted
-// (SPELL_RANGE). The master answering the die of a request a player made is asked and refused nothing about the reach:
-// the player's request passed it when it was made, and the same holds for any rule checked here later.
+// checkReach is RN-21: the reach is a player's limit on a map, and the master's spell line past its range is noted (SPELL_RANGE). The master answering
+// the die of a player's request is asked and refused nothing about the reach: the request passed it when it was made, as with any rule checked here later.
 func (f *attackFlow) checkReach() error {
 	missing, refusal := f.reachRefusal()
 	if f.v.answersForPlayer() {
@@ -551,9 +549,8 @@ func (f *attackFlow) checkReach() error {
 	return nil
 }
 
-// reachRefusal is what a player gets for the attack's reach, and how far it is missed (0 when the distance is not what
-// refuses). Without a map (RN-25) nobody has a square and the master judges the reach, so nothing is checked. An
-// opportunity attack comes right before the mover leaves the reach, so it asks no distance (the mover has moved already).
+// reachRefusal is a player's refusal for the reach and the feet missed (0 when the distance is not what refuses). Without a map (RN-25) the master judges
+// it. An opportunity attack comes right before the mover leaves the reach, so it asks no distance (the mover has moved already).
 func (f *attackFlow) reachRefusal() (int32, error) {
 	if isTheatre(f.c.enc) {
 		return 0, nil
@@ -639,11 +636,10 @@ func (f *attackFlow) checkHeld(ctx context.Context) error {
 	return f.checkFavor(ctx)
 }
 
-// holdForWindow is what comes before a roll can be held or rolled. A Cutting Words can change the roll: it
-// waits for the windows, and is rolled when they are answered (PM-04, combat_reaction_hold.go). A roll that
-// waits for a Lucky or Bardic Inspiration answer comes first: nothing else rolls or opens a window until it
-// is answered, and the answer does not open the windows again (they were answered before the d20 was kept,
-// combat_inspiration.go). It says the roll is held by a window.
+// holdForWindow is what comes before a roll can be held or rolled. A Cutting Words can change the roll: it waits for the windows, and is rolled when
+// they are answered (PM-04, combat_reaction_hold.go). A roll that waits for a Lucky or Bardic Inspiration answer comes first: nothing else rolls or
+// opens a window until it is answered, and the answer does not open the windows again (answered before the d20 was kept, combat_inspiration.go).
+// It says the roll is held by a window.
 func (f *attackFlow) holdForWindow(ctx context.Context) (bool, error) {
 	if _, answering := heldReplyOf(ctx); answering {
 		return false, nil

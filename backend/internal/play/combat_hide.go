@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -303,7 +304,8 @@ func (s *Service) checkHide(ctx context.Context, c *combatTx, m authz.Membership
 		}
 	}
 	if !option.GetEnabled() {
-		return option, fa, c.takeEconomy(v, who.ID, spentHideRefusal(option, feature, v.mayGoPast()))
+		a := option.GetAction()
+		return option, fa, cmp.Or(c.takeEconomy(v, who.ID, spentHideRefusal(option, feature, v.mayGoPast())), spentUses(a.GetResourceKey(), option.GetUsesLeft(), a.GetCost()))
 	}
 	return option, fa, nil
 }

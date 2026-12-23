@@ -18,9 +18,8 @@ import (
 
 // How far a spell cast outside a combat reaches (SRD 5.1, "Spell Range": Touch is within
 // reach, 5 ft; a ranged spell its distance). On the session's current map the server measures the squares between the
-// tokens (5 ft a square): a player's target farther than the reach is refused and the master's is warned (SPELL_RANGE).
-// Without a map, a grid or a token the master judges the distance, and a player's mark of a target as beyond reach refuses
-// a spell with no attack roll and no area (reach.MarkHolds; as in a combat without a map).
+// tokens (5 ft a square): a player's target farther than the reach is refused and the master's is warned (SPELL_RANGE). Without a map, a grid or a token the
+// master judges the distance, and a player's mark of a target as beyond reach refuses a spell with no attack roll and no area (reach.MarkHolds; as in a combat without a map).
 
 // tokenSquares are the squares where the characters' tokens stand on the session's current
 // map; empty without a map, a grid or tokens.

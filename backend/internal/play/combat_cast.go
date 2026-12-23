@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -415,7 +416,19 @@ func (f *castFlow) checkEnabled(ctx context.Context) error {
 				"this spell takes too long to cast in a fight: cast it outside the combat")
 		}
 	}
-	return f.c.takeEconomy(f.v, f.caster.ID, castError(f.cast.reason, false))
+	return cmp.Or(f.c.takeEconomy(f.v, f.caster.ID, castError(f.cast.reason, false)), f.behindEconomy())
+}
+
+// behindEconomy is what the options' one reason hides: the bonus action spell limit (warned too) and a spent grant.
+func (f *castFlow) behindEconomy() error {
+	turn := combat.TurnState{SpellCast: f.caster.SpellCast, BonusSpellCast: f.caster.BonusSpellCast}
+	if combat.SpellLimited(turn, economyWordOf(f.cast.economy), int(f.cast.level)) {
+		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT, Breaker: f.caster.ID})
+	}
+	if g := f.cast.grant; f.req.GetSlot() == nil {
+		return spentUses(g.GetResource(), g.GetUsesLeft(), g.GetUsesCost())
+	}
+	return nil
 }
 
 // pickSlot checks the slot the caster chose and reads the spell as it is at that level, with the damage type

@@ -49,9 +49,8 @@ func mustBeRunning(c *combatTx) error {
 	return nil
 }
 
-// attackRefusal is why the turn has no attack of the Attack action left for a grapple or a shove, nil when it has one: it
-// is the action when it is the first, the next attack of the Attack action when Extra Attack leaves one (SRD 5.1,
-// "Grappling": the special attack replaces one of them).
+// attackRefusal is why the turn has no attack left for a grapple or a shove, nil when it has one: the action when it is the first, the next attack of
+// the Attack action when Extra Attack leaves one (SRD 5.1, "Grappling": the special attack replaces one of them).
 func attackRefusal(who playdb.Combatant, sheet link.Sheet) error {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
@@ -344,9 +343,8 @@ func (s *Service) resolveEscape(ctx context.Context, r *contestRun) error {
 	return nil
 }
 
-// checkContestCost asks, before anything is rolled or spent, whether the turn still has what the contest costs: the action
-// of an escape, the attack of a grapple or a shove, or the bonus action and a use of the maneuver that starts a grapple.
-// A player is refused and the master is warned (#1260).
+// checkContestCost asks, before anything is rolled or spent, whether the turn still has what the contest costs: the action of an escape, the attack of a
+// grapple or a shove, or the bonus action and a use of the maneuver that starts a grapple. A player is refused and the master is warned (#1260).
 func (s *Service) checkContestCost(ctx context.Context, r *contestRun) error {
 	switch {
 	case r.st.purpose == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE:

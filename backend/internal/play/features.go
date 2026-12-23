@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -265,7 +266,8 @@ func (f *featureFlow) mayUse(ctx context.Context) error {
 	// The use got past a spent economy only because the master said so: the line keeps it.
 	f.fe.Overridden = f.v.master && !f.row.GetEnabled() && masterMayOverride(f.row.GetReason().GetCode())
 	if f.fe.Overridden {
-		return f.c.takeEconomy(f.v, f.who.ID, featureError(f.row.GetReason(), true))
+		a := f.row.GetAction()
+		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, featureError(f.row.GetReason(), true)), spentUses(a.GetResourceKey(), f.row.GetUsesLeft(), a.GetCost()))
 	}
 	return nil
 }

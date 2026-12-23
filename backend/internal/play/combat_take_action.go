@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -365,7 +366,8 @@ func (f *takeActionFlow) mayTake(ctx context.Context) error {
 		}
 	}
 	if !f.action.GetEnabled() && !f.call.useExtra {
-		return f.c.takeEconomy(f.v, f.who.ID, f.disabledError()) // a spent economy warns the master (#1260)
+		a := f.action.GetAction()
+		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, f.disabledError()), spentUses(a.GetResourceKey(), f.action.GetUsesLeft(), a.GetCost()))
 	}
 	return nil
 }
@@ -726,6 +728,14 @@ func featureError(r *rulesv1.DisabledReason, master bool) error {
 		return errFeatureTarget(nil)
 	}
 	return nil
+}
+
+// spentUses refuses a spent resource, which a spent economy hides and no confirmation goes past. After takeEconomy.
+func spentUses(resource string, left, cost int32) error {
+	if resource == "" || left >= max(cost, 1) {
+		return nil
+	}
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left")
 }
 
 // secondWindDieSides is the die Second Wind rolls: a d10.
