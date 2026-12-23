@@ -456,7 +456,6 @@ type undoRun struct {
 	rearmed    *trapFireEvent            // the trap an undone firing armed again
 	alsoUndone []string                  // the older parts of a firing that went with it
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
-	standing   string                    // a second damage that stays (actionEvent.standing)
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -527,7 +526,6 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	var err error
-	ev = ev.whole()
 	// Before anything is written: the hit points the action left must still be there.
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
@@ -606,7 +604,6 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	if err := s.takeBackTeleport(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
-	run.standing = ev.standing
 	switch last.Kind {
 	case eventDamageRolled, eventDamageApplied:
 		groups := []string{ev.Pending}
@@ -614,9 +611,6 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 			groups = append(groups, ev.Second.Pending)
 		}
 		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, groups...); err != nil {
-			return err
-		}
-		if err := s.takeBackCarriedConcentration(ctx, c, run, recent, ev); err != nil {
 			return err
 		}
 		if err := s.takeBackDrain(ctx, c, run, recent, last, ev.Pending); err != nil {
@@ -649,9 +643,6 @@ func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, r
 		}
 		var pe actionEvent
 		var ok bool
-		if _, kept := concentrationEndOf(older, run.standing); kept && run.standing != "" {
-			continue
-		}
 		for _, group := range groups {
 			if pe, ok = concentrationEndOf(older, group); ok {
 				break
@@ -884,7 +875,7 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 		return err
 	}
 	if damage {
-		return u.tempBack(ctx, actionEvent{TempCleared: ev.carriedTemp})
+		return u.tempBack(ctx, actionEvent{TempCleared: ev.TempBeforeSecond})
 	}
 	return u.tempBack(ctx, ev)
 }

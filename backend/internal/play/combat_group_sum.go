@@ -1,7 +1,6 @@
 package play
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,7 +48,6 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return actionEvent{}, err
 	}
-	keepCleared(rolled)
 	*run = undoRun{}
 	if err := s.takeBackAction(ctx, c, run, recent, row, onlyWhatComesOut(rolled, parts[pi])); err != nil {
 		return actionEvent{}, err
@@ -61,13 +59,7 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 	}); err != nil {
 		return actionEvent{}, fmt.Errorf("keep the damage that awaits the sum: %w", err)
 	}
-	two, settled := standingSecond(rolled)
-	secondRoll, secondWake := "", (*wake)(nil)
-	if two != nil {
-		secondRoll, secondWake = cmp.Or(rolled.SecondRoll, row.ID), rolled.SecondWake
-	}
 	return actionEvent{
-		Second: two, Settled: settled, SecondRoll: secondRoll, SecondWake: secondWake,
 		Round: c.enc.Round, Secret: secretOf(attacker, target), Fogged: rolled.Fogged, SeenBy: rolled.SeenBy, Actor: attacker.ID, Target: target.ID,
 		Pending: p.ID, Key: r.partKey, PartLabel: label, PartHidden: parts[pi].Hide || rolls[ri].Hide, AwaitsSum: awaited, DamageType: p.DamageType,
 		Undone: row.ID, UndoneKind: row.Kind, UndoneAlso: run.alsoUndone,
@@ -81,10 +73,6 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 // reroll rule stays the undo's: it is the roll's, and a new roll spends its own.
 func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	ev.Slot, ev.ManeuverSpent = nil, nil
-	if two := ev.Second; two != nil { // the second creature's damage is no part of the hit's: it stands
-		ev.Second, ev.SecondRoll, ev.SecondWake, ev.standing = nil, "", nil, two.Pending
-		ev.Settled = slices.DeleteFunc(slices.Clone(ev.Settled), func(h damageHit) bool { return h.Pending == two.Pending })
-	}
 	if ev.FeatureBefore == nil {
 		return ev
 	}
@@ -168,6 +156,7 @@ func isLastAction(recent []playdb.ListRecentSessionEventsRow, encounterID string
 // attacker's, applied, not a cast's, on a target that holds hit points, its roll is the last action (rollToTakeBack) and a part
 // of it can come out (mayComeOut). The checks that need the transaction (the target's hit points as the roll left them) stay
 // with the take-out, which refuses with UNDO_TARGET_CHANGED.
+// A damage with a second creature is listed too, though its take-out is refused (noSecondCreature): the screen says why there.
 func (s *Service) takeOutListing(ctx context.Context, d *encounterData, attacker playdb.Combatant) (playdb.PendingDamage, bool, error) {
 	recent, err := s.queries.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: d.enc.GameSessionID, Limit: recentEvents})
 	if err != nil {

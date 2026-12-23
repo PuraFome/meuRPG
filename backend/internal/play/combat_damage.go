@@ -143,9 +143,6 @@ type damageFlow struct {
 	rolledTotal int32
 	// second is the second damage of a weapon cantrip, when one was picked (combat_second_creature.go).
 	second *seconddmg.Roll
-	// carried is the take-out that left a second damage standing, which this roll of a sum carries (combat_second_line.go).
-	carried     *actionEvent
-	carriedFrom string
 }
 
 func newDamageFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.RollDamageRequest, call damageCall, out *damageOut) *damageFlow {
@@ -183,7 +180,6 @@ func (f *damageFlow) run(ctx context.Context) (any, error) {
 	if err := f.landAll(ctx); err != nil {
 		return nil, err
 	}
-	f.carrySecond()
 	if err := touch(ctx, f.c); err != nil {
 		return nil, err
 	}
@@ -224,9 +220,6 @@ func (f *damageFlow) prepare(ctx context.Context) error {
 		return err
 	}
 	if err := f.openGroup(ctx); err != nil {
-		return err
-	}
-	if err := f.findCarried(ctx); err != nil {
 		return err
 	}
 	if err := f.chooseSecond(ctx); err != nil {
@@ -482,7 +475,7 @@ func (f *damageFlow) land(ctx context.Context, g playdb.PendingDamage) error {
 			return err
 		}
 	}
-	if f.p.CastID != nil || f.p.Healing || f.second != nil || f.carried != nil {
+	if f.p.CastID != nil || f.p.Healing || f.second != nil {
 		f.out.made.Settled = append(f.out.made.Settled, hit)
 	}
 	return nil

@@ -186,8 +186,7 @@ func (f *damageFlow) landSecond(ctx context.Context) error {
 	// The landing reads the flow's roll: the second damage's stands in for the hit's.
 	f.total, f.faces, f.rolledTotal, f.counted = int(f.second.Total), f.second.Faces, f.second.Total, f.second.Counted
 	f.roll.Physical = f.second.Physical
-	mark := f.c.wakeSoFar()
-	err = f.land(ctx, row)
-	f.out.made.SecondWake = f.c.cutWake(mark)
-	return err
+	// The temporary hit points the hit took off this creature, before its own damage: that damage's "before" has none.
+	f.out.made.TempBeforeSecond = slices.DeleteFunc(slices.Clone(f.c.tempCleared), func(t tempCleared) bool { return t.Combatant != f.second.Target })
+	return f.land(ctx, row)
 }

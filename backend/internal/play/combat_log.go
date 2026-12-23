@@ -553,11 +553,6 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		finals:    map[string]cutFinal{},
 		dropped:   map[string]string{},
 		ruled:     map[string]actionEvent{},
-		carried:   map[string]bool{},
-		early:     map[string][]earlyDamage{},
-	}
-	for _, e := range events {
-		carriedBy(b.carried, e.Kind, e.Payload)
 	}
 	var out []*logEntry
 	for _, e := range events {
@@ -609,10 +604,6 @@ type logBuilder struct {
 	dropped map[string]string
 	// ruled are the events that started a contest past a rule and wrote no line: the line of its end shows the rules.
 	ruled map[string]actionEvent
-	// carried are the take-outs whose second damage a later roll carries (carriedBy).
-	carried map[string]bool
-	// early are the applies and discards of a damage no line holds yet, by pending damage (hostSecond).
-	early map[string][]earlyDamage
 }
 
 // logHandler fills the entry of an event of one kind and says whether the event is a line
@@ -949,9 +940,6 @@ func (b *logBuilder) partRemoved(e playdb.ListEncounterEventsRow, entry *logEntr
 		return true
 	}
 	host.hosts = append(host.hosts, e.ID)
-	if !b.carried[e.ID] { // the second creature's damage stands when the hit's is taken back
-		b.hostSecond(host, ev)
-	}
 	if ev.AwaitsSum != "" { // the damage was taken back and awaits a new sum: its roll is no line, the part's name is the event's
 		entry.partLabel, entry.partHidden = ev.PartLabel, ev.PartHidden
 		return true
@@ -1057,9 +1045,6 @@ func (b *logBuilder) reactionDeclined(e playdb.ListEncounterEventsRow, entry *lo
 func (b *logBuilder) damageEvent(e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	host, ok := b.byPending[entry.ev.Pending]
 	if !ok {
-		if e.Kind != eventDamageRolled {
-			b.early[entry.ev.Pending] = append(b.early[entry.ev.Pending], earlyDamage{e.ID, e.Kind, entry.ev})
-		}
 		return false
 	}
 	host.hosts = append(host.hosts, e.ID)

@@ -127,6 +127,9 @@ func (s *Service) removePartWrite(ctx context.Context, c *combatTx, run *undoRun
 	if p.Status == pendingApplied && !holdsHP(target) {
 		return actionEvent{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_RESOLVED, "the damage was applied to a character already")
 	}
+	if err := noSecondCreature(ctx, c, p); err != nil {
+		return actionEvent{}, err
+	}
 	parts, rolls := readParts(p.Parts), readPartRolls(p.PartRolls)
 	if inTypedGroup(rolls, r.partKey) {
 		made, err := s.takeOutOfGroup(ctx, c, run, r, p, attacker, target, parts, rolls)
@@ -303,6 +306,19 @@ func giveBackOnce(ctx context.Context, c *combatTx, attacker playdb.Combatant, k
 }
 
 // rolledPending finds a pending damage of the combat that was rolled.
+// noSecondCreature refuses the take-out from a damage whose roll also hurt a second creature: its rows carry the damage's
+// id as their cast_id (combat_second_creature.go). The master undoes the roll and it is rolled again without the extra.
+func noSecondCreature(ctx context.Context, c *combatTx, p playdb.PendingDamage) error {
+	rows, err := c.q.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: c.enc.ID, CastID: &p.ID})
+	if err != nil {
+		return fmt.Errorf("find the second creature's damage: %w", err)
+	}
+	if len(rows) > 0 {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE, "the damage also hurt a second creature")
+	}
+	return nil
+}
+
 func rolledPending(ctx context.Context, c *combatTx, id string) (playdb.PendingDamage, error) {
 	p, err := c.q.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: c.enc.ID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {

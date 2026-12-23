@@ -447,16 +447,9 @@ type actionEvent struct {
 	Settled    []damageHit `json:"settled,omitempty"`
 	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
 	Second *seconddmg.Roll `json:"second,omitempty"`
-	// SecondWake is what the second damage did beyond its pending damage (combat_second_line.go).
-	SecondWake *wake `json:"second_wake,omitempty"`
-	// SecondRoll is the event of the roll that made a second damage a take-out left standing, and Carries the take-out's
-	// event, on the roll of the awaited sum (combat_second_line.go).
-	SecondRoll string `json:"second_roll_id,omitempty"`
-	Carries    string `json:"carries_id,omitempty"`
-	// standing is the second damage a take-out leaves where it is (onlyWhatComesOut).
-	standing string
-	// carriedTemp are the temporary hit points the carried second damage cleared (actionEvent.whole).
-	carriedTemp []tempCleared
+	// TempBeforeSecond are the temporary hit points the hit took off the second creature before its damage landed
+	// (an effect the hit ended): the undo gives them back after that damage's "before".
+	TempBeforeSecond []tempCleared `json:"temp_before_second,omitempty"`
 	// Placed says the server worked out who an area spell hit, from the point or the
 	// direction the caster chose (AreaCol and AreaRow, Dx and Dy): the line of the
 	// cast is the players', with the hits on the hidden left out, instead of being
