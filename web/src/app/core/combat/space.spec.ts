@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+
+import { EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
+import type { MapLayers } from '../maps/layers';
+import { NO_LAYERS } from '../maps/layers';
+import { combatant } from './combat-testing';
+import { clampCorner, heldSquares, judgeSpace, refusedState, spaceSide } from './space';
+import { spaceLine, squeezedLine } from './space-line';
+
+const sq = (col: number, row: number) => ({ col, row });
+const troll = combatant({ id: 't', label: 'Troll', col: 0, row: 0, spaceSquares: 2 });
+const layers = (over: Partial<MapLayers>): MapLayers => ({
+  ...NO_LAYERS,
+  columns: 10,
+  rows: 8,
+  ...over,
+});
+
+function judge(
+  at: { col: number; row: number },
+  over: {
+    layers?: Partial<MapLayers>;
+    others?: ReturnType<typeof combatant>[];
+    mover?: typeof troll;
+  } = {},
+) {
+  const mover = over.mover ?? troll;
+  return judgeSpace({
+    mover,
+    at,
+    columns: 10,
+    rows: 8,
+    layers: over.layers ? layers(over.layers) : null,
+    combatants: [mover, ...(over.others ?? [])],
+  });
+}
+
+describe('the space of a creature', () => {
+  it('takes the side the server sends, and one square when it sends none', () => {
+    expect(spaceSide(troll)).toBe(2);
+    expect(spaceSide(combatant({ id: 'a', label: 'Lia' }))).toBe(1);
+  });
+
+  it('holds its whole block, or only the squares it squeezes on', () => {
+    expect(heldSquares(troll)).toEqual([sq(0, 0), sq(1, 0), sq(0, 1), sq(1, 1)]);
+    const squeezed = combatant({
+      id: 's',
+      label: 'Troll',
+      col: 3,
+      row: 3,
+      spaceSquares: 2,
+      squeezed: true,
+      squeezedSquares: [sq(3, 3), sq(4, 3)] as never,
+    });
+    expect(heldSquares(squeezed)).toEqual([sq(3, 3), sq(4, 3)]);
+  });
+
+  it('is stopped at the edge of the map', () => {
+    expect(clampCorner(sq(9, 7), 2, 10, 8)).toEqual(sq(8, 6));
+    expect(clampCorner(sq(-1, -2), 3, 10, 8)).toEqual(sq(0, 0));
+  });
+});
+
+describe('judgeSpace', () => {
+  it('is free on open ground, and says when it touches the edge', () => {
+    expect(judge(sq(3, 3)).state).toBe('free');
+    for (const at of [sq(0, 3), sq(3, 0), sq(8, 3), sq(3, 6)]) {
+      expect(judge(at).state).toBe('edge');
+    }
+  });
+
+  it('names every creature on the space, in combat order, and hatches the shared squares', () => {
+    const lia = combatant({ id: 'a', label: 'Lia', col: 4, row: 3 });
+    const toren = combatant({ id: 'b', label: 'Toren', col: 3, row: 4 });
+    const found = judge(sq(3, 3), { others: [lia, toren] });
+    expect(found.state).toBe('taken');
+    expect(found.who).toEqual(['Lia', 'Toren']);
+    expect(found.blocked).toEqual([sq(4, 3), sq(3, 4)]);
+  });
+
+  it('passes over itself, its mount or rider, the defeated and the unplaced', () => {
+    const rider = combatant({ id: 't', label: 'Troll', spaceSquares: 2, mountedOnId: 'm' });
+    const others = [
+      combatant({ id: 'm', label: 'Cavalo', col: 3, row: 3, spaceSquares: 2 }),
+      combatant({ id: 'd', label: 'Zumbi', col: 3, row: 3, defeated: true }),
+      combatant({ id: 'u', label: 'Lia', col: 3, row: 3, placed: false }),
+    ];
+    expect(judge(sq(3, 3), { others, mover: rider }).state).toBe('free');
+  });
+
+  it('counts only the squares a squeezed creature holds', () => {
+    const squeezed = combatant({
+      id: 's',
+      label: 'Lia',
+      col: 3,
+      row: 3,
+      spaceSquares: 2,
+      squeezed: true,
+      squeezedSquares: [sq(3, 3), sq(4, 3)] as never,
+    });
+    expect(judge(sq(3, 4), { others: [squeezed] }).state).toBe('free');
+    expect(judge(sq(3, 2), { others: [squeezed] }).state).toBe('taken');
+  });
+
+  it('squeezes where a block one square smaller can still be stood on', () => {
+    for (const blocking of [
+      { walls: [sq(3, 4), sq(4, 4)] },
+      { threeQuarters: [sq(3, 4), sq(4, 4)] },
+      { noPass: [sq(3, 4), sq(4, 4)] },
+      {
+        doors: [
+          { ...sq(3, 4), state: 2 as const, axis: 'h' as const },
+          { ...sq(4, 4), state: 3 as const, axis: 'h' as const },
+        ],
+      },
+    ]) {
+      const found = judge(sq(3, 3), { layers: blocking });
+      expect(found.state).toBe('squeezed');
+      expect(found.held).toEqual([sq(3, 3), sq(4, 3)]);
+      expect(found.blocked).toEqual([sq(3, 4), sq(4, 4)]);
+    }
+    expect(
+      judge(sq(3, 3), { layers: { doors: [{ ...sq(3, 3), state: 1, axis: 'h' }] } }).state,
+    ).toBe('free');
+  });
+
+  it('refuses a wall only when no block one square smaller is free of walls', () => {
+    const huge = combatant({ id: 'h', label: 'Gigante', spaceSquares: 3 });
+    const corridor = [sq(3, 4), sq(4, 4), sq(5, 4)];
+    expect(judge(sq(3, 3), { layers: { walls: corridor }, mover: huge }).state).toBe('wall');
+    const row = judge(sq(3, 3), { layers: { walls: [sq(3, 5), sq(4, 5), sq(5, 5)] }, mover: huge });
+    expect(row.state).toBe('squeezed');
+    expect(row.held).toHaveLength(6);
+    // The middle square walled leaves no 2 by 2 block.
+    const middle = judge(sq(3, 3), { layers: { walls: [sq(4, 4)] }, mover: huge });
+    expect(middle.state).toBe('wall');
+    expect(middle.blocked).toEqual([sq(4, 4)]);
+  });
+
+  it('does not refuse columns or shut doors, whatever they leave', () => {
+    const all = [sq(3, 3), sq(4, 3), sq(3, 4), sq(4, 4)];
+    expect(judge(sq(3, 3), { layers: { threeQuarters: all } }).state).toBe('free');
+  });
+
+  it('refuses a creature even beside a wall, but not one inside the wall', () => {
+    const lia = combatant({ id: 'a', label: 'Lia', col: 3, row: 3 });
+    const found = judge(sq(3, 3), { layers: { walls: [sq(3, 4), sq(4, 4)] }, others: [lia] });
+    expect(found.state).toBe('taken');
+    const inWall = combatant({ id: 'w', label: 'Lia', col: 3, row: 4 });
+    expect(
+      judge(sq(3, 3), { layers: { walls: [sq(3, 4), sq(4, 4)] }, others: [inWall] }).state,
+    ).toBe('squeezed');
+  });
+
+  it('never judges a creature of one square', () => {
+    const lia = combatant({ id: 'a', label: 'Lia' });
+    const other = combatant({ id: 'b', label: 'Toren', col: 3, row: 3 });
+    expect(
+      judge(sq(3, 3), { mover: lia, others: [other], layers: { walls: [sq(3, 3)] } }).state,
+    ).toBe('free');
+  });
+});
+
+describe('the refusal of the server', () => {
+  it('has a state for the three reasons of the room check, and none for the others', () => {
+    expect(refusedState(EncounterBlockedReason.WALL_ON_SQUARE)).toBe('wall');
+    expect(refusedState(EncounterBlockedReason.SQUARE_OCCUPIED)).toBe('taken');
+    expect(refusedState(EncounterBlockedReason.SPACE_OFF_MAP)).toBe('offMap');
+    expect(refusedState(EncounterBlockedReason.TOO_FAR)).toBeNull();
+  });
+});
+
+describe('the sentences under the map', () => {
+  const said = (...args: Parameters<typeof spaceLine>) => {
+    const line = spaceLine(...args);
+    return { ...line, text: (line.strong + line.rest).replaceAll('\u00a0', ' ') };
+  };
+
+  it('says the size and the answer for each state', () => {
+    expect(said('free', 'Troll', 2, [])).toMatchObject({
+      icon: 'check',
+      look: 'neutral',
+      text: 'Troll ocupa 3 m por 3 m. Solte para colocar aqui.',
+    });
+    expect(said('edge', 'Troll', 3, []).text).toBe(
+      'Troll ocupa 4,5 m por 4,5 m e encosta na borda do mapa. Solte para colocar aqui.',
+    );
+    expect(said('wall', 'Troll', 4, [])).toMatchObject({
+      icon: 'block',
+      look: 'danger',
+      text: 'Não cabe aqui: há uma parede nesse espaço. Troll ocupa 6 m por 6 m.',
+    });
+    expect(said('offMap', 'Troll', 2, []).text).toBe(
+      'Não cabe aqui: o espaço passa da borda do mapa. Troll ocupa 3 m por 3 m.',
+    );
+    expect(said('squeezed', 'Troll', 2, [])).toMatchObject({
+      icon: 'compress',
+      look: 'warning',
+      text: 'Aqui só cabe espremendo-se. Troll ocupa 3 m por 3 m. Solte para colocar.',
+    });
+  });
+
+  it('names one, two and three creatures, and keeps today’s sentence without a name', () => {
+    expect(said('taken', 'Troll', 2, ['Lia']).text).toBe(
+      'Não cabe aqui: Lia está nesse espaço. Troll ocupa 3 m por 3 m.',
+    );
+    expect(said('taken', 'Troll', 2, ['Lia', 'Toren']).strong).toBe(
+      'Não cabe aqui: Lia e Toren estão nesse espaço.',
+    );
+    expect(said('taken', 'Troll', 2, ['Lia', 'Toren', 'Zumbi']).strong).toBe(
+      'Não cabe aqui: Lia, Toren e Zumbi estão nesse espaço.',
+    );
+    expect(said('taken', 'Troll', 2, []).text).toBe('Ocupado: escolha outro quadrado.');
+  });
+
+  it('keeps a number with its unit', () => {
+    expect(spaceLine('free', 'Troll', 2, []).strong).toContain('3\u00a0m');
+  });
+
+  it('says what the drop left squeezed', () => {
+    const line = squeezedLine('Troll');
+    expect(line.strong + line.rest).toBe(
+      'Troll: Espremido. Move-se pelo dobro, ataca com desvantagem e sofre ataques com vantagem.',
+    );
+    expect(line).toMatchObject({ icon: 'compress', look: 'warning' });
+  });
+});
