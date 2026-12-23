@@ -766,3 +766,19 @@ describe('OrderList, the sun note', () => {
     expect(el.textContent).not.toContain('Na luz do sol');
   });
 });
+
+describe('OrderList: a squeezed creature (#973)', () => {
+  it('shows "Espremido" with its arrows under the name', () => {
+    const fixture = TestBed.createComponent(OrderList);
+    const ogre = combatant({
+      id: 'o',
+      label: 'Ogro',
+      effectLabels: [{ effectId: 'squeezed', textPt: 'Espremido' }] as never,
+    });
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [ogre] }));
+    fixture.detectChanges();
+    openAllRows(fixture);
+    const tag = (fixture.nativeElement as HTMLElement).querySelector('app-combatant-tags li.tag')!;
+    expect(tag.querySelector('mat-icon')?.textContent).toBe('compress');
+  });
+});

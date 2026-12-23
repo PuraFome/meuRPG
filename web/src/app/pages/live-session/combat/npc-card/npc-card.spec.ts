@@ -850,3 +850,28 @@ describe('NpcCard: a roll out of the rules', () => {
     expect(rollAttack.mock.lastCall?.at(-1)).toEqual({ confirmedRules: [MasterRule.ACTION_USED] });
   });
 });
+
+describe('NpcCard: an NPC squeezed (#973)', () => {
+  it('shows "Espremido" on the card', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: CombatClient, useValue: {} }] });
+    const fixture = TestBed.createComponent(NpcCard);
+    const ogre = combatant({
+      id: 'o',
+      label: 'Ogro',
+      effectLabels: [{ effectId: 'squeezed', textPt: 'Espremido' }] as never,
+    });
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [ogre] }));
+    fixture.componentRef.setInput('subject', ogre);
+    fixture.componentRef.setInput('state', {
+      apply: vi.fn(),
+      removals: () => [],
+      saves: () => [],
+      encounter: () => encounter({ combatants: [ogre] }),
+    } as unknown as CombatState);
+    fixture.detectChanges();
+    const states = (fixture.nativeElement as HTMLElement).querySelector('.card__states')!;
+    expect(states.querySelector('mat-icon')?.textContent).toBe('compress');
+  });
+});
