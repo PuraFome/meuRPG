@@ -1044,6 +1044,7 @@ func TestEveryMethodNeedsASession(t *testing.T) {
 	_, combat["ConfirmDeath"] = cc.ConfirmDeath(ctx, connect.NewRequest(&playv1.ConfirmDeathRequest{CampaignId: id}))
 	_, combat["SetCombatantConditions"] = cc.SetCombatantConditions(ctx, connect.NewRequest(&playv1.SetCombatantConditionsRequest{CampaignId: id}))
 	_, combat["EndConcentration"] = cc.EndConcentration(ctx, connect.NewRequest(&playv1.EndConcentrationRequest{CampaignId: id}))
+	_, combat["AskConcentrationSave"] = cc.AskConcentrationSave(ctx, connect.NewRequest(&playv1.AskConcentrationSaveRequest{CampaignId: id}))
 	_, combat["EndCombatEffect"] = cc.EndCombatEffect(ctx, connect.NewRequest(&playv1.EndCombatEffectRequest{CampaignId: id}))
 	_, combat["ListCombatLog"] = cc.ListCombatLog(ctx, connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: id}))
 	_, combat["GetCombatHighlights"] = cc.GetCombatHighlights(ctx, connect.NewRequest(&playv1.GetCombatHighlightsRequest{CampaignId: id}))

@@ -229,7 +229,8 @@ func TestCombatWriteRefusesWhenTheSessionItReadIsGoneBeforeTheLock(t *testing.T)
 			was := x.h.svc.queries
 			x.h.svc.queries = playdb.New(hook)
 			t.Cleanup(func() { x.h.svc.queries = was; x.h.svc.afterSightRead = nil })
-			x.h.svc.afterSightRead = func(string) { hook.armed.Store(true) } // the next read of the open session is writeOnce's
+			var once sync.Once                                                                   // the end of a session, inside the hook, settles the sight too
+			x.h.svc.afterSightRead = func(string) { once.Do(func() { hook.armed.Store(true) }) } // the next read of the open session is writeOnce's
 
 			key := newKey()
 			ran := false

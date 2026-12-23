@@ -1473,7 +1473,7 @@ combatant Brisa | true | false | false | false | false | -1 | -1 | 0 | false | {
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Pensantus | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
+combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {condition:prone} | {} | - | false | false | false | {} | false | false
 damage Brisa | Toren | spell:cure-wounds | awaiting_roll | false | 1 | 8 | 3 |  | false | true | 0 | 0 | true | 0 | 0
 vitals Brisa | <nil> | 0 | {1,0,0,0,0,0,0,0,0} | 0
 vitals Toren | 0 | 0 | {0,0,0,0,0,0,0,0,0} | 0
@@ -2144,8 +2144,8 @@ held false
 event spell_cast {"area_col": 7, "area_row": 5, "cast_id": "?", "combatant_id": "Pensantus", "dice_count": 5, "dice_sides": 8, "faces": [8, 8, 8, 8, 8], "fx_condition": "condition:unconscious", "fx_kind": "hp_pool", "hits": [{"cond_set": true, "fx": "affected", "hp_before": 17, "left": 16, "order": 2, "target_id": "Pensantus"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 44, "left": 16, "order": 5, "target_id": "Toren"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 24, "left": 16, "order": 3, "target_id": "Brisa"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 33, "order": 1, "target_id": "Goblin"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 27, "left": 16, "order": 4, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:sleep", "placed": true, "round": 1, "slot": {"level": 1}, "total": 40}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious} | {} | - | true | false | false | {} | false | false
+combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious,condition:prone} | {} | - | true | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {1,0,0,0,0,0,0,0,0} | 0
 == refused out of turn ==
@@ -2173,7 +2173,7 @@ event spell_cast {"cast_id": "?", "combatant_id": "Ilaria", "fx_kind": "revive",
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Ilaria | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
-combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
+combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {condition:prone} | {} | - | false | false | false | {} | false | false
 vitals Ilaria | <nil> | 0 | {0,0,1,0,0,0,0,0,0} | 0
 vitals Toren | 1 | 0 | {0,0,0,0,0,0,0,0,0} | 0
 == revivify on the living ==
@@ -2192,7 +2192,7 @@ event spell_cast {"cast_id": "?", "combatant_id": "Ilaria", "fx_kind": "revive",
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Ilaria | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
-combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
+combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {condition:prone} | {} | - | false | false | false | {} | false | false
 vitals Ilaria | <nil> | 0 | {0,0,1,0,0,0,0,0,0} | 0
 vitals Toren | 1 | 0 | {0,0,0,0,0,0,0,0,0} | 0
 == revivify with no diamonds ==
@@ -2367,8 +2367,8 @@ held false
 event spell_cast {"area_col": 4, "area_row": 4, "cast_id": "?", "combatant_id": "Pensantus", "dice_count": 5, "dice_sides": 8, "faces": [8, 8, 8, 8, 8], "fx_condition": "condition:unconscious", "fx_kind": "hp_pool", "hits": [{"cond_set": true, "fx": "affected", "hp_before": 17, "left": 16, "order": 2, "target_id": "Pensantus"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 44, "left": 16, "order": 5, "target_id": "Toren"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 24, "left": 16, "order": 3, "target_id": "Brisa"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 33, "order": 1, "target_id": "Goblin"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 27, "left": 16, "order": 4, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:sleep", "placed": true, "round": 1, "slot": {"level": 1}, "total": 40}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious} | {} | - | true | false | false | {} | false | false
+combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious,condition:prone} | {} | - | true | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {1,0,0,0,0,0,0,0,0} | 0
 == sleep rolled in the app ==
@@ -2383,8 +2383,8 @@ held false
 event spell_cast {"area_col": 7, "area_row": 5, "cast_id": "?", "combatant_id": "Pensantus", "dice_count": 5, "dice_sides": 8, "faces": [8, 8, 8, 8, 8], "fx_condition": "condition:unconscious", "fx_kind": "hp_pool", "hits": [{"cond_set": true, "fx": "affected", "hp_before": 17, "left": 16, "order": 2, "target_id": "Pensantus"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 44, "left": 16, "order": 5, "target_id": "Toren"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 24, "left": 16, "order": 3, "target_id": "Brisa"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 33, "order": 1, "target_id": "Goblin"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 27, "left": 16, "order": 4, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:sleep", "placed": true, "round": 1, "slot": {"level": 1}, "total": 40}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious} | {} | - | true | false | false | {} | false | false
+combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious,condition:prone} | {} | - | true | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {1,0,0,0,0,0,0,0,0} | 0
 == sleep with a typed pool from a second level slot ==
@@ -2399,8 +2399,8 @@ held false
 event spell_cast {"area_col": 7, "area_row": 5, "cast_id": "?", "combatant_id": "Pensantus", "dice_count": 7, "dice_sides": 8, "fx_condition": "condition:unconscious", "fx_kind": "hp_pool", "hits": [{"cond_set": true, "fx": "affected", "hp_before": 17, "left": 6, "order": 2, "target_id": "Pensantus"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 44, "left": 6, "order": 5, "target_id": "Toren"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 24, "left": 6, "order": 3, "target_id": "Brisa"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 23, "order": 1, "target_id": "Goblin"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 27, "left": 6, "order": 4, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:sleep", "physical": true, "placed": true, "round": 1, "slot": {"level": 2}, "total": 30}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious} | {} | - | true | false | false | {} | false | false
+combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {condition:unconscious,condition:prone} | {} | - | true | false | false | {} | false | false
 combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {0,1,0,0,0,0,0,0,0} | 0
 == spells rest, a caster-only spell aimed at another creature ==
@@ -2484,12 +2484,12 @@ held false
 event spell_cast {"area_col": 7, "area_row": 5, "cast_id": "?", "combatant_id": "Pensantus", "dice_count": 5, "dice_sides": 8, "faces": [8, 8, 8, 8, 8], "fx_condition": "condition:unconscious", "fx_kind": "hp_pool", "hits": [{"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 17, "left": 5, "order": 11, "target_id": "Pensantus"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 44, "left": 5, "order": 14, "target_id": "Toren"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 24, "left": 5, "order": 12, "target_id": "Brisa"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 33, "order": 1, "target_id": "Goblin 1"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 26, "order": 2, "target_id": "Goblin 2"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 19, "order": 3, "target_id": "Goblin 3"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 12, "order": 4, "target_id": "Goblin 4"}, {"cond_set": true, "fx": "affected", "hp_before": 7, "left": 5, "order": 5, "target_id": "Goblin 5"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 7, "left": 5, "order": 6, "target_id": "Goblin 6"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 7, "left": 5, "order": 7, "target_id": "Goblin 7"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 7, "left": 5, "order": 8, "target_id": "Goblin 8"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 7, "left": 5, "order": 9, "target_id": "Goblin 9"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 7, "left": 5, "order": 10, "target_id": "Goblin 10"}, {"fx": "unaffected", "fx_reason": "above_pool", "hp_before": 27, "left": 5, "order": 13, "target_id": "Capitão Goblin"}], "hp_kept": true, "key": "spell:sleep", "placed": true, "round": 1, "slot": {"level": 1}, "total": 40}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin 1 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
+combatant Goblin 1 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
 combatant Goblin 10 | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
-combatant Goblin 2 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Goblin 3 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Goblin 4 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
-combatant Goblin 5 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious} | {} | - | false | false | false | {} | false | false
+combatant Goblin 2 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Goblin 3 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Goblin 4 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
+combatant Goblin 5 | false | false | false | false | false | 7 | 0 | 0 | false | {condition:unconscious,condition:prone} | {} | - | false | false | false | {} | false | false
 combatant Goblin 6 | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin 7 | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin 8 | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
@@ -2615,11 +2615,11 @@ pending reveal false
 held false
 event combatant_moved {"col": 7, "combatant_id": "Capitão Goblin", "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 4, "cover": "none", "placed": true, "row": 4}, "round": 1, "row": 4}
 event combatant_moved {"col": 5, "combatant_id": "Toren", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 3}
-event spell_cast {"cast_id": "?", "combatant_id": "Pensantus", "fx_kind": "hp_threshold", "fx_limit": 100, "hits": [{"death_before": {}, "fx": "affected", "hp_before": 44, "restore": {"hp": 44}, "target_id": "Toren"}], "holds": {"Toren": {"hp": 0}}, "hp_kept": true, "key": "spell:power-word-kill", "round": 1, "slot": {"level": 9}}
+event spell_cast {"cast_id": "?", "combatant_id": "Pensantus", "fell": ["Toren"], "fx_kind": "hp_threshold", "fx_limit": 100, "hits": [{"death_before": {}, "fx": "affected", "hp_before": 44, "restore": {"hp": 44}, "target_id": "Toren"}], "holds": {"Toren": {"hp": 0}}, "hp_kept": true, "key": "spell:power-word-kill", "round": 1, "slot": {"level": 9}}
 combatant Brisa | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Capitão Goblin | false | false | false | false | false | 27 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Goblin | false | false | false | false | false | 7 | 0 | 0 | false | {} | {} | - | false | false | false | {} | false | false
 combatant Pensantus | true | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | true | false | false | {} | false | false
-combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {} | {} | - | false | false | false | {} | false | false
+combatant Toren | false | false | false | false | false | -1 | -1 | 0 | false | {condition:prone} | {} | - | false | false | false | {} | false | false
 vitals Pensantus | <nil> | 0 | {0,0,0,0,0,0,0,0,1} | 0
 vitals Toren | 0 | 0 | {0,0,0,0,0,0,0,0,0} | 0

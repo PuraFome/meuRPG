@@ -31,6 +31,7 @@ var replayRestoredBy = map[string]string{
 	"endedConcentrations": "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedEffects":        "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedLines":          "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
+	"fell":                "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"followUps":           "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"followUpLines":       "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"tempCleared":         "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
