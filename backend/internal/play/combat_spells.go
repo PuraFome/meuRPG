@@ -122,7 +122,7 @@ func castableOf(opts *rulesv1.TurnOptions, key, grantedBy string) (castable, err
 			return castable{level: sp.GetSpell().GetLevel(), economy: sp.GetEconomy(), slots: sp.GetSlots(), enabled: sp.GetEnabled(), reason: sp.GetReason(), grant: sp.GetGrant()}, nil
 		}
 	}
-	if grantedBy != "" {
+	if grantedBy != "" && !link.MadeWithWeapon(opts, key) {
 		return castable{}, connect.NewError(connect.CodeInvalidArgument, errors.New("granted_by is not a grant of this spell"))
 	}
 	for _, a := range opts.GetAttacks() {

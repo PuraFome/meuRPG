@@ -787,6 +787,8 @@ type Derived struct {
 	// plus the subclass's always-prepared spells), cantrips first, then by
 	// level and NamePT.
 	Spells []CharacterSpell
+	// HasMeleeWeapon says the sheet has a melee weapon line a cantrip can be made with.
+	HasMeleeWeapon bool `json:"-"`
 	// GrantedSpells are the spells the character's traits, feats and features grant
 	// (granted_spell effects), by level and name; see GrantedSpell.
 	GrantedSpells []GrantedSpell

@@ -195,28 +195,64 @@ func (b *overlayBuilder) checkTierDamage(c *entryErrors, key, path, at string, d
 	return out
 }
 
-// weaponCantripRows are the sheet's lines of the weapon attack cantrips the character knows and casts, one for
-// each melee line of the given ones: the weapon's line with the spell's facts.
+// weaponCantripRows are the sheet's lines of the weapon attack cantrips the character has, one for each melee
+// line of the given ones: the weapon's line with the spell's facts. It also says whether there is such a line.
 func (x *deriver) weaponCantripRows(lines []Attack) []Attack {
+	melee := slices.DeleteFunc(lines, func(a Attack) bool { return !a.Melee || a.Improvised })
+	x.d.HasMeleeWeapon = len(melee) > 0
 	var out []Attack
-	for _, key := range x.b.Cantrips {
-		w, s := x.c.spellWeapons[key], x.c.spells[key]
-		if w == nil || s == nil {
-			continue
-		}
-		sc := x.casterFor(s)
-		if sc == nil {
-			continue
-		}
-		adds := x.cantripAdds(w, sc.Ability)
+	for _, src := range x.weaponCantripSources() {
+		w, s := x.c.spellWeapons[src.key], x.c.spells[src.key]
+		adds := x.cantripAdds(w, src.ability)
 		spellFt := feet(s.Range)
 		if s.Range == "Touch" {
 			spellFt = unarmedReachFt
 		}
-		for _, line := range lines {
-			if line.Melee && !line.Improvised {
-				out = append(out, x.weaponCantripRow(key, s.Name, line, spellFt, adds))
+		for _, line := range melee {
+			out = append(out, x.weaponCantripRow(src.key, s.Name, line, spellFt, adds))
+		}
+	}
+	return out
+}
+
+// cantripSource is a weapon attack cantrip the character has, and the casting ability it is made with.
+type cantripSource struct {
+	key     string
+	ability Ability
+}
+
+// weaponCantripSources are the weapon attack cantrips the character makes, each once: first the ones a class casts
+// (typed on the sheet or picked through a feature), then the ones only a grant gives at will, with its ability.
+// A grant with a limit of uses is none: a line would spend no use.
+func (x *deriver) weaponCantripSources() []cantripSource {
+	var out []cantripSource
+	add := func(key string, ability Ability) {
+		if x.c.spellWeapons[key] == nil || x.c.spells[key] == nil || slices.ContainsFunc(out, func(s cantripSource) bool { return s.key == key }) {
+			return
+		}
+		out = append(out, cantripSource{key: key, ability: ability})
+	}
+	for _, key := range x.classCantrips() {
+		if s := x.c.spells[key]; s != nil {
+			if sc := x.casterFor(s); sc != nil {
+				add(key, sc.Ability)
 			}
+		}
+	}
+	for _, g := range x.d.GrantedSpells {
+		if g.AtWill && !g.AbilityPending && !g.RitualOnly {
+			add(g.Spell.Key, g.Ability)
+		}
+	}
+	return out
+}
+
+// classCantrips are the keys a class may cast as a cantrip: the typed ones, then the prepared spells of the list.
+func (x *deriver) classCantrips() []string {
+	out := slices.Clone(x.b.Cantrips)
+	for _, cs := range x.d.Spells {
+		if cs.Prepared {
+			out = append(out, cs.Spell.Key)
 		}
 	}
 	return out

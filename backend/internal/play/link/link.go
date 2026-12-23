@@ -530,6 +530,11 @@ func CantripLine(a *rulesv1.Attack) bool {
 	return a.GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL || a.GetCastSpellKey() != ""
 }
 
+// MadeWithWeapon says the options have attack lines of the cantrip made with a weapon.
+func MadeWithWeapon(opts *rulesv1.TurnOptions, spell string) bool {
+	return slices.ContainsFunc(opts.GetAttacks(), func(a *rulesv1.AttackOption) bool { return a.GetAttack().GetCastSpellKey() == spell })
+}
+
 // HeldCantripAttack is the attack cantrip of the key that Ready holds as a spell, if the options have one: an
 // attack roll, not a save. A cantrip made with a weapon is one, under its line's key: its release is that
 // line's attack.

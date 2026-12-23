@@ -68,6 +68,9 @@ const (
 	// ReasonNoMeleeWeapon: a cantrip made with a weapon, with no melee weapon
 	// on the sheet to make it with. The API has no code for it: it carries its sentence.
 	ReasonNoMeleeWeapon = "NO_MELEE_WEAPON"
+	// ReasonNoWeaponAttack: a cantrip made with a weapon that has no line for another cause (no class casts it,
+	// or a grant with a limit of uses). It carries its sentence, as ReasonNoMeleeWeapon does.
+	ReasonNoWeaponAttack = "NO_WEAPON_ATTACK"
 	// ReasonReactionOnlyWhenHit: Shield, which is only cast when an attack
 	// hits the caster, never on their own turn.
 	ReasonReactionOnlyWhenHit = "REACTION_ONLY_WHEN_HIT"
@@ -216,18 +219,47 @@ func Options(d rules.Derived, turn TurnState, u Usage) TurnOptions {
 			continue
 		}
 		o := spellOption(d, turn, u, cs.Spell)
-		if cs.Spell.WeaponAttack { // no line of it on the sheet: no melee weapon to make it with
-			o.Option, o.Slots = Option{Reason: &Reason{Code: ReasonNoMeleeWeapon}}, nil
+		if cs.Spell.WeaponAttack {
+			o = withoutWeaponLine(d, o)
 		}
 		out.Spells = append(out.Spells, o)
 	}
-	out.Spells = append(out.Spells, grantedOptions(d, turn, u)...)
+	out.Spells = append(out.Spells, grantedWithoutRows(d, turn, u, cantripAttacks)...)
 	sortSpells(out.Spells)
 	for _, a := range d.StandardActions {
 		out.StandardActions = append(out.StandardActions, actionOption(d, turn, u, a))
 	}
 	for _, a := range d.Actions {
 		out.FeatureActions = append(out.FeatureActions, flurryOption(d, turn, actionOption(d, turn, u, a)))
+	}
+	return out
+}
+
+// withoutWeaponLine is the option of a cantrip made with a weapon that has no line on the sheet: off.
+func withoutWeaponLine(d rules.Derived, o SpellOption) SpellOption {
+	code := ReasonNoWeaponAttack
+	if !d.HasMeleeWeapon {
+		code = ReasonNoMeleeWeapon
+	}
+	o.Option, o.Slots = Option{Reason: &Reason{Code: code}}, nil
+	return o
+}
+
+// grantedWithoutRows are the grants' options, without those of a cantrip made with a weapon that has attack lines:
+// it is rolled with them, never cast. One with no line is off.
+func grantedWithoutRows(d rules.Derived, turn TurnState, u Usage, cantripAttacks map[string]bool) []SpellOption {
+	var out []SpellOption
+	for _, o := range grantedOptions(d, turn, u) {
+		switch {
+		case !o.Spell.WeaponAttack:
+		case cantripAttacks[o.Spell.Key]:
+			continue
+		case o.Grant.AtWill:
+			o = withoutWeaponLine(d, o)
+		default: // a limit of uses, which a line would not spend
+			o.Option, o.Slots = Option{Reason: &Reason{Code: ReasonNoWeaponAttack}}, nil
+		}
+		out = append(out, o)
 	}
 	return out
 }

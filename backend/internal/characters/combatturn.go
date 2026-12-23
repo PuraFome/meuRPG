@@ -504,8 +504,8 @@ func turnOptionsToProto(o combat.TurnOptions) *rulesv1.TurnOptions {
 		so := &rulesv1.SpellOption{
 			Spell: spellToProto(sp.Spell), Economy: economyToProto[sp.Economy], Enabled: sp.Enabled, Reason: reasonProto(sp.Reason),
 		}
-		if sp.Reason != nil && sp.Reason.Code == combat.ReasonNoMeleeWeapon {
-			so.Reason.TextPt = cmp.Or(sp.Spell.NamePT, sp.Spell.Name) + " precisa de uma arma corpo a corpo na mão."
+		if text := weaponCantripReasonPT(sp); text != "" {
+			so.Reason.TextPt = text
 		}
 		for _, c := range sp.Slots {
 			so.Slots = append(so.Slots, &rulesv1.SlotChoice{Level: i32(c.Level), Pact: c.Pact, Free: i32(c.Free), Total: i32(c.Total)})
@@ -568,4 +568,22 @@ func reasonProto(r *combat.Reason) *rulesv1.DisabledReason {
 		return nil
 	}
 	return &rulesv1.DisabledReason{Code: reasonToProto[r.Code], MinLevel: i32(r.MinLevel), Recharge: rechargeToProto[r.Recharge]}
+}
+
+// weaponCantripReasonPT is the sentence of a cantrip made with a weapon that has no attack line, "" for any other
+// option: the API has no code for these reasons.
+func weaponCantripReasonPT(sp combat.SpellOption) string {
+	if sp.Reason == nil {
+		return ""
+	}
+	name := cmp.Or(sp.Spell.NamePT, sp.Spell.Name)
+	switch {
+	case sp.Reason.Code == combat.ReasonNoMeleeWeapon:
+		return name + " precisa de uma arma corpo a corpo na mão."
+	case sp.Reason.Code != combat.ReasonNoWeaponAttack:
+		return ""
+	case sp.Grant != nil && !sp.Grant.AtWill:
+		return "O app ainda não faz o ataque de " + name + " com usos limitados."
+	}
+	return name + " não tem ataque nesta ficha: nenhuma classe sua a conjura."
 }
