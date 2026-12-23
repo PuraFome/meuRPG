@@ -13,6 +13,10 @@ import (
 // A rider's one window that holds nothing, opened by the master's late answer to a kept save, takes a second cause. A cause that holds
 // makes the window hold; its answer is then everybody's to read (MEURPG_TEST_DATABASE_URL).
 
+// riderSaves is the rider's face in an area on its mount: it stands in the mount's space, so the area reaches it too, and
+// these tests are about the mount's save alone.
+const riderSaves = 20
+
 // quietRiderFight is the quiet fight against a hidden vampire that carries a Goblin the players do not see.
 func quietRiderFight(t *testing.T, cloudPuts string) (*armed, *cx) {
 	t.Helper()
@@ -91,7 +95,7 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietSaveHold(t *testing.T) 
 			caster := byLabel(t, a.get(t, a.master), "Pensantus")
 			a.put(t, "Draco", caster.GetCol()+1, caster.GetRow())
 			a.seatGoblinOnDraco(t)
-			a.h.roller.queue(1, 1, 1, 1)
+			a.h.roller.queue(riderSaves, 1, 1, 1)
 			if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", thunderwave, slotOfLevel(1), nil, func(r *playv1.CastSpellRequest) {
 				r.Area = &playv1.CastSpellRequest_Direction{Direction: toward(1, 0)}
 			}); err != nil {
@@ -158,7 +162,7 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietDismountHold(t *testing
 			t.Parallel()
 			a, _ := quietRiderFight(t, condProne)
 			a.seatGoblinOnDraco(t)
-			a.mustResist(t, cloudAt(t, a, 10, 5, 1, 1)) // the failed save stands: the mount falls prone
+			a.mustResist(t, cloudAt(t, a, 10, 5, riderSaves, 1)) // the failed save stands: the mount falls prone
 			a.showGoblin(t)
 			a.wantWait(t, "after the answer", false)
 			if w := a.windowOf(t, a.master, reactionDismount); w == nil || !w.GetHoldsNothing() {
@@ -239,7 +243,7 @@ func TestMountedCombat_AQuietDefeatIsCountedUntilTheMountStandsAgain(t *testing.
 	t.Parallel()
 	a, _ := quietRiderFight(t, condProne)
 	a.seatGoblinOnDraco(t)
-	a.mustResist(t, cloudAt(t, a, 10, 5, 20, 1))
+	a.mustResist(t, cloudAt(t, a, 10, 5, riderSaves, 1))
 	wantQuiet := func(what string, quiet bool) {
 		t.Helper()
 		if w := a.windowOf(t, a.master, reactionDismount); w == nil || w.GetHoldsNothing() != quiet {
@@ -306,7 +310,7 @@ func TestMountedCombat_TheUndoOfAReplayedCastMakesTheRidersSaveQuietAgain(t *tes
 	push := func() {
 		t.Helper()
 		a.h.roller.drop()
-		a.h.roller.queue(20, 1, 1, 1) // the rider, in the mount's space, makes its own save
+		a.h.roller.queue(riderSaves, 1, 1, 1)
 		if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", thunderwave, slotOfLevel(1), nil, func(r *playv1.CastSpellRequest) {
 			r.Area = &playv1.CastSpellRequest_Direction{Direction: toward(1, 0)}
 		}); err != nil {
