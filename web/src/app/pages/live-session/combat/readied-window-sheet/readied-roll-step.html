@@ -1,0 +1,77 @@
+@if (chosen(); as c) {
+  <app-chosen-row [icon]="c.icon" [caption]="c.caption"><b>{{ c.lead }}</b>{{ c.rest }}</app-chosen-row>
+}
+@if (roll(); as rl) {
+  @if (rl.kind === 'attack') {
+    <app-source-rows [sources]="rl.sources" [label]="modeLabel()" />
+    @if (modeNote()) {
+      <p class="mr-hint" role="status">{{ modeNote() }}</p>
+    }
+    @if (hasExtras() && (typing() || !canApp())) {
+      <app-extra-dice [fields]="extra().fields()" [(faces)]="extra().faces" />
+    }
+    @if (rl.faces === 1) {
+      <app-roll-picker
+        [compact]="true"
+        [canApp]="canApp()"
+        [canType]="canType()"
+        [preferApp]="preferApp()"
+        [label]="rl.label"
+        [hint]="rl.hint"
+        [totalNote]="rl.totalNote"
+        [modifier]="rl.bonus"
+        [typedFormula]="hasExtras() ? typedFormula : null"
+        [confirmTotal]="hasExtras()"
+        [waiting]="extrasPending()"
+        [busy]="busy()"
+        [sticky]="true"
+        [typeOutlined]="true"
+        backLabel="Voltar"
+        [(typing)]="typing"
+        (app)="app.emit()"
+        (typed)="typed.emit([$event])"
+        (back)="back.emit()"
+      />
+    } @else {
+      <app-multi-roll
+        [fields]="d20Fields"
+        [canApp]="canApp()"
+        [canType]="canType()"
+        [preferApp]="preferApp()"
+        [combine]="rl.combine"
+        [modifier]="pairModifier()"
+        [waiting]="extrasPending()"
+        [totalNote]="rl.totalNote"
+        appLabel="Rolar 2d20 no app"
+        [hint]="rl.hint"
+        [busy]="busy()"
+        backLabel="Voltar"
+        [(typing)]="typing"
+        (app)="app.emit()"
+        (typed)="typed.emit($event)"
+        (back)="back.emit()"
+      />
+    }
+  } @else {
+    <app-roll-picker
+      [compact]="true"
+      [canApp]="canApp()"
+      [canType]="canType()"
+      [preferApp]="preferApp()"
+      [label]="rl.label"
+      [hint]="rl.hint"
+      [totalNote]="rl.totalNote"
+      [min]="rl.min"
+      [max]="rl.max"
+      [modifier]="0"
+      [busy]="busy()"
+      [sticky]="true"
+      [typeOutlined]="true"
+      backLabel="Voltar"
+      [(typing)]="typing"
+      (app)="app.emit()"
+      (typed)="typed.emit([$event])"
+      (back)="back.emit()"
+    />
+  }
+}

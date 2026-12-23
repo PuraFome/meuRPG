@@ -1,9 +1,10 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ChosenRow } from './chosen-row';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChosenRow],
   template: `
     <app-chosen-row icon="swords" caption="Ataque preparado">

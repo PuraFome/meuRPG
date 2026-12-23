@@ -13,15 +13,29 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { ReactionWindow, ReadiedAction } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { CombatantState, ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import type {
+  GetTurnOptionsResponse,
+  ReactionWindow,
+  ReadiedAction,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
+import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { article } from '../../../../core/format/article';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { ownCombatant } from '../../../../core/combat/combat-view';
-import { isOptionalReaction, playerChoosingText } from '../../../../core/combat/reaction-autopass';
-import { otherDeviceText, playerWaitText } from '../../../../core/combat/readied-wait';
-import { ReleaseWatch } from '../../../../core/combat/release-watch';
+import {
+  type ReleaseTyped,
+  releaseAnswerOf,
+  releaseChosenIn,
+  releaseRollAsks,
+  releaseRollOf,
+} from '../../../../core/combat/release-roll';
+import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { dieFields, rollDiceOf } from '../../../../core/effects/effects';
+import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 import { moveOffText } from '../../../../core/combat/release-text';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
@@ -34,11 +48,17 @@ import {
   releaseComplete,
   releaseMapNotice,
 } from '../../../../core/combat/readied-release';
-import { readiedGoneText, readiedPrompt } from '../../../../core/combat/reaction-readied';
+import { readiedPrompt } from '../../../../core/combat/reaction-readied';
 import { ActionKey } from '../../../../core/connect/idempotency';
+import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
+import { extraDiceProblem } from '../attack-sheet/attack-sheet-view';
 import { ReadiedAimList } from '../readied-aim/readied-aim';
+import { ReadiedReleaseView } from './readied-release-view';
+import { ReadiedRollStep } from './readied-roll-step';
+import { ReadiedWindowWait } from './readied-window-wait';
+import { ReleaseResult, type ReleaseRolled } from './release-result';
 
 /** What the page hands the prompt of a readied action's window. */
 export interface ReadiedWindowSheetData {
@@ -55,6 +75,9 @@ export interface ReadiedWindowSheetData {
    * the release, with the plan the options gave for the spell (`null` for a move). Absent where the map cannot open.
    */
   readonly toMap?: (plan: ReleasePlan | null) => void;
+  /** The table's dice and the player's own preference, as the reaction sheet has them: at a table where the dice are typed the use of a held attack or pool spell has a second step (#938). */
+  readonly diceMode: DiceMode;
+  readonly preference: DicePreference;
 }
 
 /**
@@ -69,51 +92,20 @@ export interface ReadiedWindowSheetData {
 @Component({
   selector: 'app-readied-window-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, ReadiedAimList, SheetFrame],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    ReadiedAimList,
+    ReadiedReleaseView,
+    ReadiedRollStep,
+    SheetFrame,
+  ],
   templateUrl: './readied-window-sheet.html',
   styleUrls: [
     '../resource-pick/resource-sheet.scss',
     '../feature-window-sheet/feature-window-sheet.scss',
+    './readied-window-sheet.scss',
   ],
-  // The board (582-06) keeps the two answers side by side at 390 px; the shared pair stacks them under 380 px of room.
-  styles: `
-    .pair {
-      grid-template-columns: 1fr 1fr;
-    }
-    .pair:has(.pair__btn:only-child) {
-      grid-template-columns: 1fr;
-    }
-    .pair__btn {
-      white-space: normal;
-      line-height: 1.2;
-    }
-    .pair__btn--off {
-      border: 1px dashed currentColor;
-      background: transparent;
-      color: var(--mr-ink-muted);
-    }
-    .legend {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 8px;
-      font-size: 0.875rem;
-      line-height: 19px;
-    }
-    .legend li {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-    }
-    .legend mat-icon {
-      flex: none;
-      font-size: 18px;
-      width: 18px;
-      height: 18px;
-      margin-top: 1px; /* with the 19px line: the middle of the icon on the middle of the capitals */
-    }
-  `,
 })
 export class ReadiedWindowSheet {
   private readonly api = inject(CombatClient);
@@ -136,6 +128,55 @@ export class ReadiedWindowSheet {
   /** A held spell's pick (the darts dealt, the creatures ticked) and what the options say it asks. */
   protected readonly release = signal<ReleasePick>(NO_PICK);
   protected readonly plan = signal<ReleasePlan | null>(null);
+  /** The readier's own turn options as the list of creatures read them: the roll step reads the attack bonus and the mode the server suggests from them. */
+  protected readonly options = signal<GetTurnOptionsResponse | null>(null);
+  /** The held spell's details, read when its release may roll a pool of dice (Sono). */
+  private readonly details = signal<SpellDetails | null>(null);
+  /** The details of the held spell are being read: "Soltar" waits for them, so the step is there when the spell has one. */
+  private readonly detailsPending = signal(false);
+
+  // ---- the roll step (#938) ----
+  private readonly catalog = inject(SpellCatalog);
+  private readonly animator = inject(RollAnimator);
+  protected readonly canApp = this.data.diceMode !== DiceMode.PHYSICAL;
+  protected readonly canType = this.data.diceMode !== DiceMode.APP;
+  protected readonly preferApp =
+    effectivePreference(this.data.diceMode, this.data.preference) === DicePreference.APP;
+  /** Step 1 is the window as it was; step 2 is where the dice are typed; the result is what the release rolled. */
+  protected readonly stage = signal<'ask' | 'roll' | 'result'>('ask');
+  /** What the step asks for the held action; `null` for an action that rolls nothing here. */
+  protected readonly roll = computed(() =>
+    releaseRollOf({
+      readied: this.data.readied,
+      options: this.options(),
+      plan: this.plan(),
+      target: this.target(),
+      details: this.details(),
+    }),
+  );
+  /** The use of the held action has a second step: the table types its dice and the action rolls. */
+  protected readonly asksRoll = computed(
+    () => releaseRollAsks(this.data.diceMode) && !!this.roll(),
+  );
+  /** The dice an effect adds to the attack roll, typed beside the d20. */
+  protected readonly extra = new ExtraDiceState();
+  /** The line of what is released. */
+  protected readonly chosen = computed(() => {
+    const roll = this.roll();
+    return roll
+      ? releaseChosenIn({
+          roll,
+          readied: this.data.readied,
+          combatants: this.data.state.encounter()?.combatants ?? [],
+          options: this.options(),
+          target: this.target(),
+          pick: this.release(),
+        })
+      : null;
+  });
+
+  /** What the release rolled, once it was answered: the attack with its damage, or the cast. */
+  protected readonly result = signal<ReleaseResult | null>(null);
 
   /** "Atacar o Zumbi 1" once a creature is chosen; "Atacar" before it. */
   protected readonly useLabel = computed(() => {
@@ -156,7 +197,7 @@ export class ReadiedWindowSheet {
         return this.target() !== null;
       case 'optional': {
         const plan = this.plan();
-        return !plan || releaseComplete(plan, this.release());
+        return (!plan || releaseComplete(plan, this.release())) && !this.detailsPending();
       }
       case 'failed':
         return (this.data.readied?.targetCombatantId ?? '') !== '';
@@ -172,49 +213,6 @@ export class ReadiedWindowSheet {
   private readonly key = new ActionKey();
 
   protected readonly isMove = this.data.readied?.kind === ReadiedKind.MOVE;
-  /**
-   * The window as the combat has it: the master's screen passes it after 30 s, or after the one wait of 120 s once the player opened
-   * the map (on this device or another: `rolling`). A held spell or move says what became of it once the window went away.
-   */
-  private readonly watch = new ReleaseWatch(
-    () => this.data.state.encounter(),
-    (id) => this.data.state.passedAlone(id),
-    {
-      windowId: this.data.window.id,
-      readiedId: this.data.readied?.id ?? '',
-      reactorId: this.data.window.reactorId,
-      spellName:
-        this.data.readied?.kind === ReadiedKind.SPELL ? this.data.readied.actionNamePt : '',
-      move: this.isMove,
-    },
-  );
-  /**
-   * This sheet told the server the player is choosing (the first touch on the list of creatures or darts, see `choosing`). It is the
-   * same mark the map sets (`rolling`), so the one 120 s wait begins at whichever comes first.
-   */
-  private readonly choosingMarked = signal(false);
-  /** The mark is set by another device (this sheet did not set it). */
-  private readonly markedElsewhere = computed(
-    () => this.watch.window()?.rolling === true && !this.choosingMarked(),
-  );
-  /** The player is on the map in another device: this sheet reads the wait as theirs, not as a prompt of its own. */
-  protected readonly otherDevice = computed(() => this.markedElsewhere() && this.mapRelease());
-  protected readonly autoPass = computed(() => {
-    const seconds = this.watch.secondsLeft();
-    if (this.otherDevice()) {
-      return otherDeviceText(seconds);
-    }
-    // The mark also comes from choosing targets, on this device or another: the table waits the longer time for it.
-    return this.choosingMarked() || this.markedElsewhere()
-      ? playerChoosingText(seconds)
-      : playerWaitText(seconds);
-  });
-
-  /** The window is no longer in the combat: the time ran out, or the master answered for the player. */
-  protected readonly gone = computed(() => !this.busy() && this.watch.gone());
-  protected readonly goneView = computed(() =>
-    this.data.readied?.kind === ReadiedKind.SPELL || this.isMove ? this.watch.view() : null,
-  );
   /** The release opens the map: a spell the options place on it, or a move. */
   protected readonly mapRelease = computed(
     () => !!this.data.toMap && (this.isMove || this.plan()?.onMap === true),
@@ -233,6 +231,15 @@ export class ReadiedWindowSheet {
       ?.combatants.find((c) => c.id === this.data.window.reactorId);
     return moveOffText(who?.conditions.includes('condition:grappled') ?? false);
   });
+  /** The window's mark, its one wait and what became of it. */
+  protected readonly wait = new ReadiedWindowWait(this.api.attacks, this.data, {
+    rollStep: computed(() => this.stage() === 'roll'),
+    mapRelease: this.mapRelease,
+  });
+  /** The window is no longer in the combat: the time ran out, or the master answered for the player. */
+  protected readonly gone = computed(
+    () => this.stage() !== 'result' && !this.busy() && this.wait.gone(),
+  );
   /**
    * The use was sent and its roll was held for other windows: the window leaving the combat is then the use, not a time out. The
    * window's `answer_now` is the master's alone, so the readier is not told when the hold ends: both answers stay and the server
@@ -251,23 +258,39 @@ export class ReadiedWindowSheet {
       untracked(() => afterNextRender(() => this.focusInitial(true), { injector: this.injector }));
     }
   });
-  protected readonly goneText = computed(() => {
-    const e = this.data.state.encounter();
-    const own = e ? ownCombatant(e) : null;
-    return readiedGoneText({
-      reactionUsed: own?.reactionUsed ?? false,
-      down: own?.state === CombatantState.DOWN,
-      passedAlone: this.data.state.passedAlone(this.data.window.id),
-      afterMap: this.watch.waitedOnMap(),
-    });
-  });
 
   constructor() {
     if (this.isMove && this.data.toMap) {
       void this.readMoveLeft();
     }
+    // A held spell that may roll a pool of dice: its details say how many (Sono, Leque Cromático).
+    effect(() => {
+      const plan = this.plan();
+      const readied = this.data.readied;
+      if (!plan || plan.onMap || readied?.kind !== ReadiedKind.SPELL) {
+        return;
+      }
+      untracked(() => void this.readDetails(readied.actionKey));
+    });
     // The safe answer has the focus; the browser draws a ring only when the last input was a key.
     afterNextRender(() => this.focusInitial(), { injector: this.injector });
+  }
+
+  private detailsAsked = false;
+
+  private async readDetails(key: string): Promise<void> {
+    if (this.detailsAsked) {
+      return;
+    }
+    this.detailsAsked = true;
+    this.detailsPending.set(true);
+    try {
+      this.details.set(await this.catalog.details(this.data.campaignId, key));
+    } catch {
+      // The step does not open for a spell whose details cannot be read: the use answers from step 1, and the server decides.
+    } finally {
+      this.detailsPending.set(false);
+    }
   }
 
   /** What the move can spend in this window: the server's own number, so a grapple or a speed of 0 shows before the map opens. */
@@ -301,39 +324,13 @@ export class ReadiedWindowSheet {
     )?.focus(ring ? ({ focusVisible: true } as FocusOptions) : undefined);
   }
 
-  /**
-   * The player's first touch on the list of targets or darts: the master's clock would pass the window at 30 s in the middle of the
-   * choice, so the server is told they are at it (`MarkReactionRolling`, as the dice step of the other reactions does) and the longer
-   * wait counts from now. Best effort: if it fails the 30 s stay.
-   */
-  protected choosing(): void {
-    if (this.choosingTold || !isOptionalReaction(this.data.window)) {
-      return;
-    }
-    this.choosingTold = true;
-    void this.tellChoosing();
-  }
-
-  private choosingTold = false;
-
-  private async tellChoosing(): Promise<void> {
-    try {
-      const e = await this.api.attacks.markReactionRolling(
-        this.data.campaignId,
-        this.data.encounterId,
-        this.data.window.id,
-      );
-      this.data.state.apply(e);
-      this.choosingMarked.set(true);
-    } catch {
-      // The window may have been answered meanwhile; the stream shows the truth.
-      this.choosingTold = false;
-    }
-  }
-
-  /** "Atacar o Zumbi 1" or "Deixar passar": the answer to the window. */
+  /** "Atacar o Zumbi 1" or "Deixar passar": the answer to the window. A held attack or pool spell at a table that types its dice has a second step first. */
   protected async answer(use: boolean): Promise<void> {
     if (this.busy() || (use && !this.ready())) {
+      return;
+    }
+    if (use && this.asksRoll()) {
+      this.enterRoll();
       return;
     }
     const answer: ReactionAnswer | null = !use
@@ -341,9 +338,77 @@ export class ReadiedWindowSheet {
       : this.aims
         ? aimedUse(this.plan(), this.release(), this.target())
         : { use };
-    if (!answer) {
+    if (answer) {
+      await this.send(answer, use);
+    }
+  }
+
+  /** Step 2: the window is marked as the dice being typed, and nothing is sent until its last button. */
+  private enterRoll(): void {
+    this.error.set('');
+    const roll = this.roll();
+    if (roll?.kind === 'attack') {
+      this.extra.asked.set(
+        dieFields(
+          rollDiceOf(
+            this.data.state.encounter()?.combatants.find((c) => c.id === this.data.window.reactorId)
+              ?.effects,
+            EffectRollKind.ATTACK,
+          ),
+        ),
+      );
+    }
+    this.stage.set('roll');
+    this.wait.enterRoll();
+    // Step 2 opens on its field (or on the first button where the player chooses how to roll).
+    afterNextRender(
+      () =>
+        (
+          this.host.nativeElement.querySelector(
+            '[data-roll] :is(input, button)',
+          ) as HTMLElement | null
+        )?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** "Voltar": step 1 again with what was picked there; nothing was sent, and the mark comes off. */
+  protected back(): void {
+    if (this.busy()) {
       return;
     }
+    this.error.set('');
+    this.stage.set('ask');
+    this.wait.leaveRoll();
+    afterNextRender(
+      () =>
+        (this.host.nativeElement.querySelector('[data-use]') as HTMLButtonElement | null)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** The last button of step 2: the use with the dice the player rolled in the app or typed. */
+  protected async answerRoll(how: 'app' | readonly number[]): Promise<void> {
+    const roll = this.roll();
+    const base = this.aims ? aimedUse(this.plan(), this.release(), this.target()) : { use: true };
+    if (!roll || !base || this.busy()) {
+      return;
+    }
+    const typed: ReleaseTyped =
+      how === 'app'
+        ? 'app'
+        : { typed: how, extra: this.extra.fields().length ? (this.extra.faces() as number[]) : [] };
+    if (typed !== 'app' && roll.kind === 'attack') {
+      const problem = extraDiceProblem(this.extra.fields(), this.extra.faces());
+      if (problem) {
+        this.error.set(problem);
+        return;
+      }
+    }
+    await this.send(releaseAnswerOf(base, roll, typed), true);
+  }
+
+  private async send(answer: ReactionAnswer, use: boolean): Promise<void> {
     this.busy.set(true);
     this.error.set('');
     try {
@@ -362,10 +427,53 @@ export class ReadiedWindowSheet {
         this.useHeld.set(true);
         return;
       }
+      if (use && (res.attackRoll || res.cast)) {
+        this.showResult(res);
+        return;
+      }
       this.sheet.close();
     } catch (err) {
-      this.error.set(readiedRefusalText(err, this.data.readied, 'responder à reação', this.plan()));
+      this.error.set(
+        this.extra.fromRefusal(err) ||
+          readiedRefusalText(err, this.data.readied, 'responder à reação', this.plan()),
+      );
       this.busy.set(false);
     }
+  }
+
+  /** The answer rolled something: the same sheet shows it and, for a hit, asks the damage right there. */
+  private showResult(rolled: ReleaseRolled): void {
+    const readied = this.data.readied;
+    const combatants = this.data.state.encounter()?.combatants ?? [];
+    const target = this.target();
+    this.wait.finish();
+    this.result.set(
+      new ReleaseResult({
+        campaignId: this.data.campaignId,
+        encounterId: this.data.encounterId,
+        round: this.data.round,
+        attackerId: this.data.window.reactorId,
+        actionKey: readied?.actionKey ?? '',
+        name: readied?.actionNamePt ?? '',
+        targetLabel: combatants.find((c) => c.id === target)?.label ?? '',
+        rolled,
+        diceMode: this.data.diceMode,
+        preference: this.data.preference,
+        state: this.data.state,
+        canApp: this.canApp,
+        api: this.api,
+        animator: this.animator,
+      }),
+    );
+    this.stage.set('result');
+    afterNextRender(
+      () => (this.host.nativeElement.querySelector('h2') as HTMLElement | null)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** "Voltar à sessão": the result is read. */
+  protected done(): void {
+    this.sheet.close();
   }
 }

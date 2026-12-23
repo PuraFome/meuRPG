@@ -202,13 +202,9 @@ export class AttackRolls {
     return this.damageRolls.rollDamageParts(sums);
   }
 
-  rollAwaitedSum(sums: number[], typeKey: string): Promise<void> {
-    return this.damageRolls.rollAwaitedSum(sums, typeKey);
-  }
-
   /** The sum asked again after the master took an extra out of a group: that damage type alone. */
   rollAwaitedSum(sums: number[], typeKey: string): Promise<void> {
-    return this.rollDamage({ parts: true }, [{ damageType: typeKey, sum: sums[0] }]);
+    return this.damageRolls.rollAwaitedSum(sums, typeKey);
   }
 
   /** What a roll answered: the result and, for a hit, the damage; or, for a held roll, the d20 and its question (Lucky

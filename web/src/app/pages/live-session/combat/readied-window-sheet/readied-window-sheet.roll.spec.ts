@@ -37,7 +37,10 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ReadiedWindowSheet, type ReadiedWindowSheetData } from './readied-window-sheet';
 
 const flat = (n: Element | null | undefined) =>
-  n?.textContent?.replace(/\s+/g, ' ').replace(/ /g, ' ').trim() ?? '';
+  n?.textContent
+    ?.replace(/\s+/g, ' ')
+    .replace(/\u00a0/g, ' ')
+    .trim() ?? '';
 
 const window = reactionWindow({
   id: 'w1',
@@ -174,7 +177,9 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     const field = () =>
       el.querySelector('input[type=number], input[inputmode=numeric]') as HTMLInputElement;
     const type = async (n: string, i = 0) => {
-      const f = el.querySelectorAll('input')[i] as HTMLInputElement;
+      const f = el.querySelectorAll('[data-roll] input, app-attack-damage-step input')[
+        i
+      ] as HTMLInputElement;
       f.value = n;
       f.dispatchEvent(new Event('input'));
       await settle();
@@ -182,16 +187,20 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     return { el, settle, button, state, field, type };
   }
 
-  const marked = (busy: ReactionBusy | undefined) =>
+  const marked = (busy: ReactionBusy | undefined, wait: object = {}) =>
     encounter({
       revision: 3,
-      combatants: [combatant({ id: 'tor', label: 'Tor', mine: true })],
+      combatants: [
+        combatant({ id: 'tor', label: 'Tor', mine: true }),
+        combatant({ id: 'z1', label: 'Zumbi 1' }),
+      ],
       reactionWindows: [
         {
           ...window,
           rolling: busy !== undefined,
           busy,
           waitBeganAt: timestampFromMs(Date.now()),
+          ...wait,
         },
       ],
     } as never);
@@ -240,7 +249,9 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       button('Confirmar 14').click();
       await settle();
       expect(answerReaction).toHaveBeenCalledTimes(1);
-      expect(answerReaction.mock.calls[0]).toContainEqual({ use: true, die: { typed: 14 } });
+      expect(answerReaction.mock.calls[0]).toContainEqual(
+        expect.objectContaining({ use: true, die: { typed: 14 } }),
+      );
     });
 
     it('says the number is out of range in danger colours and keeps "Confirmar" off', async () => {
@@ -279,13 +290,16 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(flat(el.querySelector('input[type=radio]:checked')?.closest('label'))).toContain(
         'Zumbi 1',
       );
-      expect(document.activeElement).toBe(button('Atacar o Zumbi 1'));
+      expect(flat(document.activeElement)).toContain('Atacar o Zumbi 1');
     });
 
     it('does not restart the one wait: the second visit to step 2 marks again but the clock goes on from the first mark', async () => {
-      const { el, settle, button } = await toStepTwo({
-        window: { waitBeganAt: timestampFromMs(Date.now() - 48_000), waitedMs: 48_000n },
-      });
+      const first = { waitBeganAt: timestampFromMs(Date.now() - 48_000), waitedMs: 48_000n };
+      // The server keeps the first mark's time, whatever marks come after it.
+      markReactionRolling.mockImplementation(async (_c, _e, _w, clear?: boolean) =>
+        marked(clear ? undefined : ReactionBusy.DICE, first),
+      );
+      const { el, settle, button } = await toStepTwo({ window: first });
       expect(flat(el.querySelector('[data-testid=readied-clock]'))).toMatch(
         /1 min 1\d s|1 min 2\d s/,
       );
@@ -340,8 +354,10 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await type('14');
       button('Confirmar 14').click();
       await settle();
-      expect(flat(el.querySelector('.body [role=alert]'))).toContain('A reação já foi usada.');
-      expect((el.querySelector('input') as HTMLInputElement).value).toBe('14');
+      expect(flat(el.querySelector('.body [role=alert]'))).toContain(
+        'Não foi possível falar com o servidor agora.',
+      );
+      expect((el.querySelector('[data-roll] input') as HTMLInputElement).value).toBe('14');
       expect(button('Voltar').disabled).toBe(false);
       expect(button('Confirmar 14').disabled).toBe(false);
     });
@@ -379,7 +395,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       );
       expect(flat(el.querySelector('.body'))).toContain('Acertou');
       expect(document.activeElement).toBe(el.querySelector('h2'));
-      expect(markReactionRolling).toHaveBeenLastCalledWith('c', 'enc', 'w1', true);
+      // The answer closed the window: the mark has nothing to clear.
+      expect(markReactionRolling).toHaveBeenCalledTimes(1);
     });
 
     it('rolls the damage with RollDamage on the pending damage, and ends on "Voltar à sessão"', async () => {

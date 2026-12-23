@@ -1,0 +1,32 @@
+@if (result(); as r) {
+  @if (r.state.error()) {
+    <div class="mr-notice mr-notice--danger" role="alert">
+      <mat-icon aria-hidden="true">error</mat-icon>
+      <p>{{ r.state.error() }}</p>
+    </div>
+  }
+  @if (r.cast) {
+    <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
+  } @else {
+    <app-attack-result
+      [targetLabel]="r.targetLabel()"
+      [roll]="r.state.roll()"
+      [d20Formula]="r.d20Formula()"
+      [outcome]="r.outcome()"
+      [showDamage]="r.state.stage() === 'done'"
+      [damage]="r.state.damage()"
+      [waiting]="r.waiting()"
+      [damageLine]="r.damage.line()"
+    />
+    @if (r.asksDamage()) {
+      <app-attack-damage-step
+        [state]="r.state"
+        [damage]="r.damage"
+        [actions]="r.rolls"
+        [canApp]="canApp()"
+        [canType]="canType()"
+        [preferApp]="preferApp()"
+      />
+    }
+  }
+}

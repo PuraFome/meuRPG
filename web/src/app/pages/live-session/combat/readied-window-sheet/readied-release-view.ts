@@ -1,0 +1,35 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+
+import { AttackDamageStep } from '../attack-sheet/attack-damage-step';
+import { AttackResult } from '../attack-sheet/attack-result';
+import { CastResult } from '../cast-sheet/cast-result';
+import type { ReleaseResult } from './release-result';
+
+/**
+ * What a readied action released (#938, board 938-04): the done steps of the attack sheet with the damage a hit asks, or the cast
+ * sheet's own result.
+ */
+@Component({
+  selector: 'app-readied-release-view',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AttackDamageStep, AttackResult, CastResult, MatIconModule],
+  templateUrl: './readied-release-view.html',
+  styleUrls: [
+    '../resource-pick/resource-sheet.scss',
+    '../feature-window-sheet/feature-window-sheet.scss',
+  ],
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: var(--mr-space-3);
+    }
+  `,
+})
+export class ReadiedReleaseView {
+  readonly result = input.required<ReleaseResult>();
+  readonly canApp = input(false);
+  readonly canType = input(false);
+  readonly preferApp = input(false);
+}

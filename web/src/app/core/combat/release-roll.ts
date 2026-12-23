@@ -12,7 +12,7 @@ import { metersText } from '../units';
 import { spellKind } from './cast-flow';
 import type { ReactionAnswer } from './combat-client-types';
 import { poolDice } from './hp-effects';
-import type { ReleasePlan } from './readied-release';
+import type { ReleasePick, ReleasePlan } from './readied-release';
 import { orNormal } from './roll-mode';
 
 /**
@@ -81,55 +81,79 @@ export function releaseRollOf(i: ReleaseRollInput): ReleaseRoll | null {
   if (!r || !i.options) {
     return null;
   }
-  const aimed = i.options.attackTargets.find((x) => x.attackKey === r.actionKey);
+  const aimed = i.options.attackTargets.some((x) => x.attackKey === r.actionKey);
   if (r.kind === ReadiedKind.ATTACK || (r.kind === ReadiedKind.SPELL && aimed)) {
-    if (i.plan?.rule.kind === 'darts' && i.plan.rule.rays) {
-      return null;
-    }
-    const row = aimed?.targets.find((t) => t.combatantId === i.target);
-    if (!row) {
-      return null;
-    }
-    const attack = i.options.options?.attacks.find((a) => a.attack?.key === r.actionKey)?.attack;
-    const name = r.actionNamePt || attack?.namePt || r.actionKey;
-    const bonus = attack?.attackBonus ?? 0;
-    const mode = orNormal(row.rollMode);
-    const faces = mode === RollMode.NORMAL ? 1 : 2;
-    const combine = mode === RollMode.ADVANTAGE ? 'higher' : 'lower';
-    return {
-      kind: 'attack',
-      name,
-      bonus,
-      faces,
-      combine,
-      mode,
-      sources: row.sources,
-      label: `Role 1d20 para ${name} (${signed(bonus)})`,
-      hint:
-        faces === 1
-          ? 'Role o seu dado e digite o número que saiu (1 a 20).'
-          : `Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ${combine === 'lower' ? 'menor' : 'maior'}.`,
-      totalNote: 'Total do ataque',
-    };
+    return attackRollOf(i, r, i.options);
   }
-  if (r.kind === ReadiedKind.SPELL && i.plan && !i.plan.onMap && i.details) {
-    const pool =
-      spellKind(r.actionKey, i.details) === 'pool' ? poolDice(i.details, r.slotLevel) : null;
-    if (!pool) {
-      return null;
-    }
-    const name = r.actionNamePt || r.actionKey;
-    return {
-      kind: 'pool',
-      name,
-      min: pool.count,
-      max: pool.count * pool.sides,
-      label: `Role ${pool.count}d${pool.sides} para ${name}: some os dados`,
-      hint: `Digite a soma dos dados, de ${pool.count} a ${pool.count * pool.sides}.`,
-      totalNote: 'Total dos dados',
-    };
+  return r.kind === ReadiedKind.SPELL ? poolRollOf(i, r) : null;
+}
+
+function attackRollOf(
+  i: ReleaseRollInput,
+  r: ReadiedAction,
+  options: GetTurnOptionsResponse,
+): AttackRelease | null {
+  if (i.plan?.rule.kind === 'darts' && i.plan.rule.rays) {
+    return null;
   }
-  return null;
+  const row = options.attackTargets
+    .find((x) => x.attackKey === r.actionKey)
+    ?.targets.find((t) => t.combatantId === i.target);
+  if (!row) {
+    return null;
+  }
+  const { name, bonus } = attackOf(r, options);
+  const mode = orNormal(row.rollMode);
+  const faces = mode === RollMode.NORMAL ? 1 : 2;
+  const combine = mode === RollMode.ADVANTAGE ? 'higher' : 'lower';
+  return {
+    kind: 'attack',
+    name,
+    bonus,
+    faces,
+    combine,
+    mode,
+    sources: row.sources,
+    label: `Role 1d20 para ${name} (${signed(bonus)})`,
+    hint: faces === 1 ? ONE_D20_HINT : pairHint(combine),
+    totalNote: 'Total do ataque',
+  };
+}
+
+function attackOf(r: ReadiedAction, options: GetTurnOptionsResponse) {
+  const attack = options.options?.attacks.find((a) => a.attack?.key === r.actionKey)?.attack;
+  return {
+    name: r.actionNamePt || attack?.namePt || r.actionKey,
+    bonus: attack?.attackBonus ?? 0,
+  };
+}
+
+const ONE_D20_HINT = 'Role o seu dado e digite o número que saiu (1 a 20).';
+
+function pairHint(combine: 'higher' | 'lower'): string {
+  const which = combine === 'lower' ? 'menor' : 'maior';
+  return `Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ${which}.`;
+}
+
+function poolRollOf(i: ReleaseRollInput, r: ReadiedAction): PoolRelease | null {
+  if (!i.plan || i.plan.onMap || !i.details) {
+    return null;
+  }
+  const pool =
+    spellKind(r.actionKey, i.details) === 'pool' ? poolDice(i.details, r.slotLevel) : null;
+  if (!pool) {
+    return null;
+  }
+  const name = r.actionNamePt || r.actionKey;
+  return {
+    kind: 'pool',
+    name,
+    min: pool.count,
+    max: pool.count * pool.sides,
+    label: `Role ${pool.count}d${pool.sides} para ${name}: some os dados`,
+    hint: `Digite a soma dos dados, de ${pool.count} a ${pool.count * pool.sides}.`,
+    totalNote: 'Total dos dados',
+  };
 }
 
 /** The line of what is released, the attack sheet's own "chosen" row without "Trocar". */
@@ -177,6 +201,29 @@ export function releaseChosenOf(
     lead: roll.name,
     rest: where ? ` ${where}${far}` : '',
   };
+}
+
+/** The line of what is released, read from the window's own picks: the creature of a held attack, the spell's targets. */
+export function releaseChosenIn(i: {
+  readonly roll: ReleaseRoll;
+  readonly readied: ReadiedAction | undefined;
+  readonly combatants: readonly { readonly id: string; readonly label: string }[];
+  readonly options: GetTurnOptionsResponse | null;
+  readonly target: string | null;
+  readonly pick: ReleasePick;
+}): ReleaseChosen {
+  const aimed = i.target ? [i.target] : [];
+  const ticked = i.pick.chosen.length > 0 ? i.pick.chosen : [...i.pick.dealt.keys()];
+  const ids = i.roll.kind === 'attack' ? aimed : ticked;
+  const distance = i.options?.attackTargets
+    .find((x) => x.attackKey === i.readied?.actionKey)
+    ?.targets.find((t) => t.combatantId === i.target)?.distanceFt;
+  return releaseChosenOf(
+    i.roll,
+    i.readied,
+    ids.map((id) => ({ id, label: i.combatants.find((c) => c.id === id)?.label ?? '' })),
+    distance,
+  );
 }
 
 /** What the player did at the step: rolled in the app, or typed the numbers (the d20, its pair or the pool's sum) and the faces an effect adds. */
