@@ -258,7 +258,7 @@ func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v c
 func (s *Service) listSpellTargets(ctx context.Context, m authz.Membership, res *playv1.GetTurnOptionsResponse, d *encounterData, v combatViewer, sight *fogSight, who playdb.Combatant, terrain grid.Terrain, modes turnModes, distant map[string]bool) error {
 	scene := spellTargetScene{terrain: terrain, who: who, cs: d.cs, v: v, theatre: isTheatre(d.enc), modes: modes, distant: distant}
 	var err error
-	if res.SpellTargets, err = s.spellTargetsFor(ctx, m.CampaignID, scene, spellsToList(res.GetOptions())); err != nil {
+	if res.SpellTargets, err = s.spellTargetsFor(ctx, m.CampaignID, scene, spellsToList(res.GetOptions(), v.mayGoPast())); err != nil {
 		return s.dbError(ctx, "work out the spell targets", err)
 	}
 	if !actsNow(d.enc, who) { // the window opens off the turn, and on it an ordinary entry of the same spell could be listed too
