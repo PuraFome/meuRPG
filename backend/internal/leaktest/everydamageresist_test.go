@@ -203,7 +203,7 @@ func rebuke(t *testing.T, w *world, toren, hound string) {
 	}
 	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), AttackerId: hound, AttackKey: key, TargetId: toren, IdempotencyKey: newKey(),
-		Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
+		D20Faces: []int32{19, 19}, // two dice: the hound fights beside others
 	}))).GetPendingDamage().GetId()
 	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), PendingDamageId: hit, IdempotencyKey: newKey(), Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true}})))
 	must(m.combat.ApplyPendingDamage(ctx, rq(&playv1.ApplyPendingDamageRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), PendingDamageId: hit, IdempotencyKey: newKey()})))
