@@ -94,6 +94,11 @@ func (n Note) maskedKind() string {
 	return "other"
 }
 
+// Bonus is the note of a flat bonus an effect added to a roll, under the effect's name.
+func Bonus(label string, value int, hidden bool) Note {
+	return Note{Kind: EffectBonus, Label: label, Value: value}.Judged(hidden)
+}
+
 // DieText writes a die an effect added to a roll, with its face: "+1d4: 3", "-1d4: 2".
 func DieText(sign, faces, face int) string {
 	op := "+"

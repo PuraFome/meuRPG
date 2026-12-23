@@ -188,7 +188,7 @@ func (cm checkMode) shownCheck(names func(string) string, master bool) []*playv1
 func (cm checkMode) effectNotes(names func(string) string) []rollnote.Note {
 	var out []rollnote.Note
 	for _, b := range cm.Bonuses {
-		out = append(out, rollnote.Note{Kind: rollnote.EffectBonus, Label: names(b.Key), Value: b.Value}.Judged(b.Hidden))
+		out = append(out, rollnote.Bonus(names(b.Key), b.Value, b.Hidden))
 	}
 	for _, d := range cm.Rolled {
 		out = append(out, rollnote.Note{Kind: rollnote.EffectBonus, Label: names(d.Key), Die: rollnote.DieText(d.Sign, d.Faces, d.Face)}.Judged(d.Hidden))

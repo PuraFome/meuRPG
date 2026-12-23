@@ -598,7 +598,7 @@ func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID stri
 	notes = slices.Clone(notes)
 	for _, b := range bonuses {
 		n.Bonus += b.Value
-		notes = append(notes, rollnote.Note{Kind: rollnote.EffectBonus, Label: names(b.Key), Value: b.Value}.Judged(b.Hidden))
+		notes = append(notes, rollnote.Bonus(names(b.Key), b.Value, b.Hidden))
 	}
 	return n, notes, nil
 }
