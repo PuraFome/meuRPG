@@ -2256,7 +2256,7 @@ type RollGroupCheckRequest struct {
 	SpendFavor bool `protobuf:"varint,5,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
 	// The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
 	// the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
-	// otherwise. `invalid_argument` when the roll takes another number of dice or a face does not fit its die.
+	// otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
 	ExtraDieFaces []int32 `protobuf:"varint,6,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2431,7 +2431,7 @@ type RollForPlayerRequest struct {
 	Roll           *CheckRollInput        `protobuf:"bytes,5,opt,name=roll,proto3" json:"roll,omitempty"`
 	// The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
 	// the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
-	// otherwise. `invalid_argument` when the roll takes another number of dice or a face does not fit its die.
+	// otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
 	ExtraDieFaces []int32 `protobuf:"varint,6,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

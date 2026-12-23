@@ -1218,7 +1218,7 @@ export type RollGroupCheckRequest = Message<"meurpg.play.v1.RollGroupCheckReques
   /**
    * The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
    * the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
-   * otherwise. `invalid_argument` when the roll takes another number of dice or a face does not fit its die.
+   * otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
    *
    * @generated from field: repeated int32 extra_die_faces = 6;
    */
@@ -1317,7 +1317,7 @@ export type RollForPlayerRequest = Message<"meurpg.play.v1.RollForPlayerRequest"
   /**
    * The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
    * the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
-   * otherwise. `invalid_argument` when the roll takes another number of dice or a face does not fit its die.
+   * otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
    *
    * @generated from field: repeated int32 extra_die_faces = 6;
    */
