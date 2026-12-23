@@ -124,16 +124,14 @@
           <button matButton="filled" type="button" class="foot__one" data-testid="release-done" (click)="done()">
             Voltar à sessão
           </button>
-        } @else if (!r.nextRoll()?.pending?.healing) {
+        } @else {
           <p class="small foot__clock">O ataque já saiu e a reação foi usada. O dano não tem relógio.</p>
         }
       }
     } @else if (stage() === 'question') {
-      @if (!after.question.offer()) {
-        <button matButton="filled" type="button" class="foot__one" data-testid="release-done" (click)="done()">
-          Voltar à sessão
-        </button>
-      }
+      <button matButton="filled" type="button" class="foot__one" data-testid="release-done" (click)="done()">
+        Voltar à sessão
+      </button>
     } @else if (stage() === 'ask') {
       <p class="small foot__clock" role="status" data-testid="readied-clock">
         @if (wait.otherDevice()) {

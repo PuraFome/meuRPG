@@ -90,6 +90,14 @@ export class ReadiedAfter {
   /** A question is on screen: it is answered, not dismissed. */
   readonly asking = computed(() => this.h.stage() === 'question' && !!this.question.offer());
   readonly busy = computed(() => this.question.busy() || !!this.result()?.state.busy());
+  /** The sheet's foot holds something once the use was sent: "Voltar à sessão", or the note of a damage owed with no clock. */
+  readonly footed = computed(() => {
+    if (this.h.stage() === 'question') {
+      return !this.question.offer();
+    }
+    const r = this.h.stage() === 'result' ? this.result() : null;
+    return !!r && (!r.asksDamage() || !r.nextRoll()?.pending?.healing);
+  });
   private sent: ReadiedSent | null = null;
   private owed = false;
   private recovering = false;
