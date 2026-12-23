@@ -171,7 +171,7 @@ func TestAWeaponCantripMissAndCriticalHit(t *testing.T) {
 
 	b, eb := weaponDuel(t, plainWizard(5), 1)
 	p := b.mustAttack(t, b.caio, eb, "Toren", emberDagger, "Goblin", d20(20)).GetPendingDamage()
-	wantParts(t, p, daggerPart(1, true), emberPart(1, true))
+	wantParts(t, p, daggerPart(2, true), emberPart(2, true)) // a doubled part counts both sets of dice
 	b.h.roller.queue(3, 2, 5, 6)
 	if got := b.mustDamage(t, b.caio, eb, p.GetId(), inAppDamage).GetPendingDamage(); got.GetAmount() != 19 {
 		t.Errorf("critical amount = %d, want 3 + 2 + 3 and 5 + 6 = 19", got.GetAmount())
