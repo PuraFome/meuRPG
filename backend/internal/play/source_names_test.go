@@ -97,7 +97,7 @@ func TestEveryNamedSourcePairIsInTheTable(t *testing.T) {
 						continue
 					}
 					seen[md.FullName()] = true
-					if !slices.Contains(sourcenames.Fields[md.FullName()], sourcenames.Pair{k.Name(), protoreflect.Name(want)}) {
+					if !slices.Contains(sourcenames.Fields[md.FullName()], sourcenames.Pair{Key: k.Name(), Name: protoreflect.Name(want)}) {
 						t.Errorf("%s has %s with %s, which sourcenames.Fields does not list: no name would be filled", md.FullName(), n, want)
 					}
 				}

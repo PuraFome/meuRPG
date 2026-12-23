@@ -186,5 +186,8 @@ func (f *damageFlow) landSecond(ctx context.Context) error {
 	// The landing reads the flow's roll: the second damage's stands in for the hit's.
 	f.total, f.faces, f.rolledTotal, f.counted = int(f.second.Total), f.second.Faces, f.second.Total, f.second.Counted
 	f.roll.Physical = f.second.Physical
-	return f.land(ctx, row)
+	mark := f.c.wakeSoFar()
+	err = f.land(ctx, row)
+	f.out.made.SecondWake = f.c.cutWake(mark)
+	return err
 }

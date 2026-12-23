@@ -527,6 +527,7 @@ func (s *Service) undoInTx(ctx context.Context, c *combatTx, expected string, ru
 // a part of a group (combat_group_sum.go) both run it, so what depends on a damage is put back by the same code.
 func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
 	var err error
+	ev = ev.whole()
 	// Before anything is written: the hit points the action left must still be there.
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
@@ -641,7 +642,9 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, groups ...string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventReadiedLost { // the readied actions the change ended are written after it (settleChange)
+		// The readied actions the change ended are written after it (settleChange), and the lines of the effects a second
+		// concentration ended stand between the two concentrations' events.
+		if older.Kind == eventReadiedLost || older.Kind == eventLastingEnded || older.Kind == eventLastingAdded {
 			continue
 		}
 		var pe actionEvent

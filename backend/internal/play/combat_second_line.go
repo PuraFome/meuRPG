@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -112,10 +113,14 @@ func (f *damageFlow) findCarried(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("find the second creature's damage: %w", err)
 		}
-		if two.Status == pendingRolled || (two.Status == pendingApplied && ev.Settled[0].Applied) {
+		if two.Status != pendingRolled && (two.Status != pendingApplied || !ev.Settled[0].Applied) {
+			return nil
+		}
+		same, err := f.s.asLeft(ctx, f.c, ev.SecondWake)
+		if same {
 			f.carried, f.carriedFrom = &ev, row.ID
 		}
-		return nil
+		return err
 	}
 	return nil
 }
@@ -128,7 +133,86 @@ func (f *damageFlow) carrySecond() {
 	made := &f.out.made
 	made.Second, made.SecondRoll, made.Carries = f.carried.Second, f.carried.SecondRoll, f.carriedFrom
 	made.Settled = append(made.Settled, f.carried.Settled...)
-	made.Holds = maps.Clone(f.carried.Holds)
+	made.SecondWake = f.carried.SecondWake
+}
+
+// wake is what a damage did beyond its pending damage, which the undo of its roll puts back. The event's own fields of the
+// same names are the hit's alone; the second creature's damage keeps its own here.
+type wake struct {
+	Holds         map[string]hpState      `json:"holds,omitempty"`
+	Restore       []playdb.CombatantState `json:"restore,omitempty"`
+	EndedLines    []string                `json:"ended_lines,omitempty"`
+	FollowUps     []effectRef             `json:"follow_ups,omitempty"`
+	FollowUpLines []string                `json:"follow_up_lines,omitempty"`
+	TempCleared   []tempCleared           `json:"temp_cleared,omitempty"`
+}
+
+// wakeSoFar is what the change has noted until now, the mark cutWake cuts at.
+func (c *combatTx) wakeSoFar() wake {
+	return wake{Restore: c.endedEffects, EndedLines: c.endedLines, FollowUps: c.followUps, FollowUpLines: c.followUpLines, TempCleared: c.tempCleared}
+}
+
+// cutWake takes what was noted since the mark off the change's lists, into a wake of its own.
+func (c *combatTx) cutWake(mark wake) *wake {
+	return &wake{
+		Restore: cutAt(&c.endedEffects, len(mark.Restore)), EndedLines: cutAt(&c.endedLines, len(mark.EndedLines)),
+		FollowUps: cutAt(&c.followUps, len(mark.FollowUps)), FollowUpLines: cutAt(&c.followUpLines, len(mark.FollowUpLines)),
+		TempCleared: cutAt(&c.tempCleared, len(mark.TempCleared)),
+	}
+}
+
+func cutAt[T any](l *[]T, n int) []T {
+	tail := slices.Clone((*l)[n:])
+	*l = (*l)[:n]
+	return tail
+}
+
+// splitHolds moves to the second damage's wake the hit points it left: its creature's, and those of whoever lost temporary
+// hit points to it.
+func (ev *actionEvent) splitHolds() {
+	w := ev.SecondWake
+	theirs := []string{ev.Second.Target}
+	for _, t := range w.TempCleared {
+		theirs = append(theirs, t.Combatant)
+	}
+	for _, id := range theirs {
+		if held, ok := ev.Holds[id]; ok {
+			if w.Holds == nil {
+				w.Holds = map[string]hpState{}
+			}
+			w.Holds[id] = held
+			delete(ev.Holds, id)
+		}
+	}
+}
+
+// whole is the event with the second damage's wake put with the hit's, as the undo of the roll takes both back.
+func (ev actionEvent) whole() actionEvent {
+	w := ev.SecondWake
+	if w == nil {
+		return ev
+	}
+	holds := map[string]hpState{}
+	maps.Copy(holds, ev.Holds)
+	maps.Copy(holds, w.Holds)
+	ev.Holds, ev.SecondWake = holds, nil
+	ev.Restore, ev.EndedLines = slices.Concat(ev.Restore, w.Restore), slices.Concat(ev.EndedLines, w.EndedLines)
+	ev.FollowUps, ev.FollowUpLines = slices.Concat(ev.FollowUps, w.FollowUps), slices.Concat(ev.FollowUpLines, w.FollowUpLines)
+	ev.TempCleared = slices.Concat(ev.TempCleared, w.TempCleared)
+	return ev
+}
+
+// asLeft says the hit points the second damage left are still there. A creature damaged or healed again since keeps its
+// damage, which no roll then carries: carried, it would refuse the undo of the sum for good.
+func (s *Service) asLeft(ctx context.Context, c *combatTx, w *wake) (bool, error) {
+	if w == nil {
+		return true, nil
+	}
+	err := s.checkHolds(ctx, c, actionEvent{Holds: w.Holds})
+	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // carriedBy notes the take-out whose second damage a damage roll carries: the take-out's own event no longer has it,

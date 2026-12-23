@@ -61,16 +61,12 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 		return actionEvent{}, fmt.Errorf("keep the damage that awaits the sum: %w", err)
 	}
 	two, settled := standingSecond(rolled)
-	var holds map[string]hpState
-	secondRoll := ""
+	secondRoll, secondWake := "", (*wake)(nil)
 	if two != nil {
-		secondRoll = cmp.Or(rolled.SecondRoll, row.ID)
-		if held, ok := rolled.Holds[two.Target]; ok {
-			holds = map[string]hpState{two.Target: held}
-		}
+		secondRoll, secondWake = cmp.Or(rolled.SecondRoll, row.ID), rolled.SecondWake
 	}
 	return actionEvent{
-		Second: two, Settled: settled, SecondRoll: secondRoll, Holds: holds,
+		Second: two, Settled: settled, SecondRoll: secondRoll, SecondWake: secondWake,
 		Round: c.enc.Round, Secret: secretOf(attacker, target), Fogged: rolled.Fogged, SeenBy: rolled.SeenBy, Actor: attacker.ID, Target: target.ID,
 		Pending: p.ID, Key: r.partKey, PartLabel: label, PartHidden: parts[pi].Hide || rolls[ri].Hide, AwaitsSum: awaited, DamageType: p.DamageType,
 		Undone: row.ID, UndoneKind: row.Kind, UndoneAlso: run.alsoUndone,
@@ -85,9 +81,7 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	ev.Slot, ev.ManeuverSpent = nil, nil
 	if two := ev.Second; two != nil { // the second creature's damage is no part of the hit's: it stands
-		ev.Second, ev.SecondRoll, ev.standing = nil, "", two.Pending
-		ev.Holds = maps.Clone(ev.Holds)
-		delete(ev.Holds, two.Target)
+		ev.Second, ev.SecondRoll, ev.SecondWake, ev.standing = nil, "", nil, two.Pending
 		ev.Settled = slices.DeleteFunc(slices.Clone(ev.Settled), func(h damageHit) bool { return h.Pending == two.Pending })
 	}
 	if ev.FeatureBefore == nil {

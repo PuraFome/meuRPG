@@ -33,9 +33,18 @@ var undoHelpers = []struct {
 	drop func(*actionEvent) bool
 }{
 	{"reveal_lines", func(ev *actionEvent) bool { return dropList(&ev.RevealLines) }},
-	{"follow_up_lines", func(ev *actionEvent) bool { return dropList(&ev.FollowUpLines) }},
-	{"ended_lines", func(ev *actionEvent) bool { return dropList(&ev.EndedLines) }},
-	{"follow_ups", func(ev *actionEvent) bool { return dropList(&ev.FollowUps) }},
+	{"follow_up_lines", func(ev *actionEvent) bool {
+		hit := dropList(&ev.FollowUpLines)
+		return ev.SecondWake != nil && dropList(&ev.SecondWake.FollowUpLines) || hit
+	}},
+	{"ended_lines", func(ev *actionEvent) bool {
+		hit := dropList(&ev.EndedLines)
+		return ev.SecondWake != nil && dropList(&ev.SecondWake.EndedLines) || hit
+	}},
+	{"follow_ups", func(ev *actionEvent) bool {
+		hit := dropList(&ev.FollowUps)
+		return ev.SecondWake != nil && dropList(&ev.SecondWake.FollowUps) || hit
+	}},
 	{"marks_before", func(ev *actionEvent) bool { return dropList(&ev.MarksBefore) }},
 	{"closed_windows", func(ev *actionEvent) bool { return dropList(&ev.ClosedWindows) }},
 }
@@ -52,6 +61,9 @@ func dropList[T any](l *[]T) bool {
 // returns the last encoding, which is over the budget only when the event is that large
 // without any helper, and the names of the helpers it dropped.
 func trimUndoHelpers(ev actionEvent) ([]byte, []string, error) {
+	if ev.SecondWake != nil {
+		ev.SecondWake = new(*ev.SecondWake) // a copy: the caller's lists stay
+	}
 	body, err := json.Marshal(ev)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode the event payload: %w", err)
