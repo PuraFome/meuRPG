@@ -199,7 +199,7 @@ describe('CombatColumn item modifiers of the other numbers', () => {
   it('never says "no dano" for a target it does not know', () => {
     const el = setup({ itemModifiers: [mod('speed.walk', 'item:x')] });
     expect(el.querySelector('.modifiers__item')!.textContent).not.toContain('no dano');
-    expect(el.querySelector('.modifiers__target')).toBeNull();
+    expect(el.querySelector('.modifiers__target')!.textContent).toBe('');
   });
 
   it('gives one line to each number of an item', () => {
