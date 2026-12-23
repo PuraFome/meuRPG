@@ -153,7 +153,7 @@
               confirmLabel="Apagar e mudar a grade"
               describedBy="grid-erases"
               [busy]="saving()"
-              lockWhileBusy
+              [lockWhileBusy]="true"
               (cancel)="keep()"
               (confirm)="confirm()"
             >
