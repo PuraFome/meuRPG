@@ -1292,6 +1292,10 @@ message SceneAction {
   // it is refused as an action that does not exist (RN-10). Only the master's
   // copy says true.
   bool hidden = 7;
+
+  // Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where the character stands
+  // does not count.
+  bool not_by_sight = 8;
 }
 
 // MapToken is a character's token on a map.
@@ -1745,6 +1749,9 @@ message AddSceneActionRequest {
   // Add the action hidden from the players. False (the default) adds it where
   // the players see it. A hidden action is told to the master's stream only.
   bool hidden = 9;
+
+  // As SceneAction.not_by_sight. True with any key but "skill:perception" is `invalid_argument`.
+  bool not_by_sight = 10;
 }
 
 // AddSceneActionResponse returns the point's actions as they are now.
@@ -1779,6 +1786,10 @@ message UpdateSceneActionRequest {
   // from them at once; changing a hidden action that stays hidden tells only
   // the master's stream.
   optional bool hidden = 9;
+
+  // As SceneAction.not_by_sight. Unset keeps it. True on an action that is not "skill:perception" after the change is
+  // `invalid_argument`; a new key other than that one clears the mark.
+  optional bool not_by_sight = 10;
 }
 
 // UpdateSceneActionResponse returns the point's actions as they are now.

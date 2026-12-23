@@ -2101,7 +2101,10 @@ type SceneAction struct {
 	// scene or in the stream: not its name, DC, attempts or rolls, and a roll on
 	// it is refused as an action that does not exist (RN-10). Only the master's
 	// copy says true.
-	Hidden        bool `protobuf:"varint,7,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	Hidden bool `protobuf:"varint,7,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	// Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where the character stands
+	// does not count.
+	NotBySight    bool `protobuf:"varint,8,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2181,6 +2184,13 @@ func (x *SceneAction) GetMaxAttempts() int32 {
 func (x *SceneAction) GetHidden() bool {
 	if x != nil {
 		return x.Hidden
+	}
+	return false
+}
+
+func (x *SceneAction) GetNotBySight() bool {
+	if x != nil {
+		return x.NotBySight
 	}
 	return false
 }
@@ -4639,7 +4649,9 @@ type AddSceneActionRequest struct {
 	IdempotencyKey string `protobuf:"bytes,8,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Add the action hidden from the players. False (the default) adds it where
 	// the players see it. A hidden action is told to the master's stream only.
-	Hidden        bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	Hidden bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	// As SceneAction.not_by_sight. True with any key but "skill:perception" is `invalid_argument`.
+	NotBySight    bool `protobuf:"varint,10,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4737,6 +4749,13 @@ func (x *AddSceneActionRequest) GetHidden() bool {
 	return false
 }
 
+func (x *AddSceneActionRequest) GetNotBySight() bool {
+	if x != nil {
+		return x.NotBySight
+	}
+	return false
+}
+
 // AddSceneActionResponse returns the point's actions as they are now.
 type AddSceneActionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4816,7 +4835,10 @@ type UpdateSceneActionRequest struct {
 	// offers it to the players at once (`scene_changed`), and hiding it takes it
 	// from them at once; changing a hidden action that stays hidden tells only
 	// the master's stream.
-	Hidden        *bool `protobuf:"varint,9,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
+	Hidden *bool `protobuf:"varint,9,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
+	// As SceneAction.not_by_sight. Unset keeps it. True on an action that is not "skill:perception" after the change is
+	// `invalid_argument`; a new key other than that one clears the mark.
+	NotBySight    *bool `protobuf:"varint,10,opt,name=not_by_sight,json=notBySight,proto3,oneof" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4910,6 +4932,13 @@ func (x *UpdateSceneActionRequest) GetMaxAttempts() int32 {
 func (x *UpdateSceneActionRequest) GetHidden() bool {
 	if x != nil && x.Hidden != nil {
 		return *x.Hidden
+	}
+	return false
+}
+
+func (x *UpdateSceneActionRequest) GetNotBySight() bool {
+	if x != nil && x.NotBySight != nil {
+		return *x.NotBySight
 	}
 	return false
 }
@@ -7979,7 +8008,7 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"\fcharacter_id\x18\x01 \x01(\tR\vcharacterId\x12%\n" +
 	"\x0echaracter_name\x18\x02 \x01(\tR\rcharacterName\x12;\n" +
 	"\vrevealed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"revealedAt\"\xad\x01\n" +
+	"revealedAt\"\xcf\x01\n" +
 	"\vSceneAction\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x12\n" +
@@ -7988,7 +8017,9 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"check_name\x18\x04 \x01(\tR\tcheckName\x12\x0e\n" +
 	"\x02dc\x18\x05 \x01(\x05R\x02dc\x12!\n" +
 	"\fmax_attempts\x18\x06 \x01(\x05R\vmaxAttempts\x12\x16\n" +
-	"\x06hidden\x18\a \x01(\bR\x06hidden\"\xe4\x02\n" +
+	"\x06hidden\x18\a \x01(\bR\x06hidden\x12 \n" +
+	"\fnot_by_sight\x18\b \x01(\bR\n" +
+	"notBySight\"\xe4\x02\n" +
 	"\bMapToken\x12\x15\n" +
 	"\x06map_id\x18\x01 \x01(\tR\x05mapId\x12!\n" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\x12\x12\n" +
@@ -8186,7 +8217,7 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"\fcharacter_id\x18\x03 \x01(\tR\vcharacterId\x12\x1f\n" +
 	"\vcreature_id\x18\x04 \x01(\tR\n" +
 	"creatureId\"\x18\n" +
-	"\x16RemoveMapTokenResponse\"\x9a\x02\n" +
+	"\x16RemoveMapTokenResponse\"\xbc\x02\n" +
 	"\x15AddSceneActionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x15\n" +
@@ -8197,11 +8228,14 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"\x02dc\x18\x06 \x01(\x05R\x02dc\x12&\n" +
 	"\fmax_attempts\x18\a \x01(\x05H\x00R\vmaxAttempts\x88\x01\x01\x12'\n" +
 	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\x12\x16\n" +
-	"\x06hidden\x18\t \x01(\bR\x06hiddenB\x0f\n" +
+	"\x06hidden\x18\t \x01(\bR\x06hidden\x12 \n" +
+	"\fnot_by_sight\x18\n" +
+	" \x01(\bR\n" +
+	"notBySightB\x0f\n" +
 	"\r_max_attempts\"\x84\x01\n" +
 	"\x16AddSceneActionResponse\x123\n" +
 	"\x06action\x18\x01 \x01(\v2\x1b.meurpg.maps.v1.SceneActionR\x06action\x125\n" +
-	"\aactions\x18\x02 \x03(\v2\x1b.meurpg.maps.v1.SceneActionR\aactions\"\xc8\x02\n" +
+	"\aactions\x18\x02 \x03(\v2\x1b.meurpg.maps.v1.SceneActionR\aactions\"\x80\x03\n" +
 	"\x18UpdateSceneActionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x15\n" +
@@ -8212,12 +8246,16 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"\x04name\x18\x06 \x01(\tH\x01R\x04name\x88\x01\x01\x12\x13\n" +
 	"\x02dc\x18\a \x01(\x05H\x02R\x02dc\x88\x01\x01\x12&\n" +
 	"\fmax_attempts\x18\b \x01(\x05H\x03R\vmaxAttempts\x88\x01\x01\x12\x1b\n" +
-	"\x06hidden\x18\t \x01(\bH\x04R\x06hidden\x88\x01\x01B\x06\n" +
+	"\x06hidden\x18\t \x01(\bH\x04R\x06hidden\x88\x01\x01\x12%\n" +
+	"\fnot_by_sight\x18\n" +
+	" \x01(\bH\x05R\n" +
+	"notBySight\x88\x01\x01B\x06\n" +
 	"\x04_keyB\a\n" +
 	"\x05_nameB\x05\n" +
 	"\x03_dcB\x0f\n" +
 	"\r_max_attemptsB\t\n" +
-	"\a_hidden\"\x87\x01\n" +
+	"\a_hiddenB\x0f\n" +
+	"\r_not_by_sight\"\x87\x01\n" +
 	"\x19UpdateSceneActionResponse\x123\n" +
 	"\x06action\x18\x01 \x01(\v2\x1b.meurpg.maps.v1.SceneActionR\x06action\x125\n" +
 	"\aactions\x18\x02 \x03(\v2\x1b.meurpg.maps.v1.SceneActionR\aactions\"\xcc\x01\n" +

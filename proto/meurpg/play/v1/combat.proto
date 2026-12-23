@@ -3403,6 +3403,14 @@ message Combatant {
   // each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
   // them), for the master's NPC card. Same audience as `speed_dft`.
   CombatantSpeeds speeds_now = 129;
+
+  // Who stands within 5 ft of it in a combat without a map (THEATRE), as combatant ids: what an attack from beside, the
+  // master's mark, a movement and a fall leave (RN-25). The master reads it on every combatant. A player reads it on their
+  // own character and on each creature they play, with only the combatants they see; empty on every other. Always empty on a map,
+  // where the squares say it.
+  repeated string beside_ids = 150;
+  // The ones of `beside_ids` that an attack marked in the turn that runs, for the word "agora" on the master's panel. The master alone.
+  repeated string beside_new_ids = 151;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -3842,6 +3850,10 @@ message SpendMovementResponse {
   // The same number the combatant carries
   // (Combatant.movement_left_dft), for whoever reads only the answer.
   int32 movement_left_dft = 2;
+
+  // The combatants that stood within 5 ft of the mover and that this movement left ("Você saiu de perto de ..."), as combatant ids:
+  // only the ones the caller sees. Empty when it left nobody, and on a map.
+  repeated string left_ids = 3;
 }
 
 // OfferOpportunityRequest offers an opportunity attack by hand, in a THEATRE or a GRID combat.
@@ -4149,6 +4161,14 @@ message SetCombatantCoverRequest {
   string idempotency_key = 4;
   // NONE, HALF, THREE_QUARTERS or TOTAL.
   CoverDegree cover = 5;
+
+  // True when the call also says who stands beside the combatant (THEATRE only: `invalid_argument` on a map). False leaves
+  // who is beside whom as it is.
+  bool set_beside = 6;
+  // With `set_beside`: every combatant of another side that stands within 5 ft of it, the whole list, empty for nobody. The
+  // ones left out are beside it no more. One of its own side, itself, a repeated or a defeated one is `invalid_argument`. The mark has no line in the
+  // log, and only the master reads that it was made.
+  repeated string beside_ids = 7;
 }
 
 // SetCombatantCoverResponse returns the combat after the change.
@@ -4692,6 +4712,10 @@ message SpellTargets {
   // caster, in feet. The screen asks the player for the square (CastSpellRequest.
   // destination) within it. 0 for any other spell, and in a combat without a map.
   int32 teleport_range_ft = 12;
+
+  // The distances the caller may say for each target of a spell that rolls to hit, in a combat without a map
+  // (SpellTarget.distance). Empty on a map, for a spell with no attack roll and when there is nothing to ask.
+  repeated AttackDistanceOption distances = 20;
 }
 
 // AreaPlacement is how a spell's area is set on a map with a grid (SRD 5.1,
@@ -4715,6 +4739,35 @@ message DartsAtSlot {
   int32 darts = 2;
 }
 
+// How far a target is from the attacker in a combat without a map, where no square says it (RN-25). Whoever attacks says it.
+enum AttackDistance {
+  ATTACK_DISTANCE_UNSPECIFIED = 0;
+  // "Junto (1,5 m)": within 5 ft. The attack puts the two beside each other.
+  ATTACK_DISTANCE_BESIDE = 1;
+  // "Ao alcance": past 5 ft, within the attack's range.
+  ATTACK_DISTANCE_IN_REACH = 2;
+  // "Longe": past the normal range, within the long one: disadvantage.
+  ATTACK_DISTANCE_LONG = 3;
+  // "Além do alcance": the attack cannot reach.
+  ATTACK_DISTANCE_BEYOND = 4;
+}
+
+// One distance the caller may say, with the feet it covers for this attack.
+message AttackDistanceOption {
+  AttackDistance distance = 1;
+  // From how many feet and up to how many. `to_ft` is 0 for BEYOND, which has no end.
+  int32 from_ft = 2;
+  int32 to_ft = 3;
+}
+
+// How an attack rolls against one target from one distance, as the fields of the same names of TargetInReach.
+message TargetAtDistance {
+  AttackDistance distance = 1;
+  RollMode roll_mode = 2;
+  repeated AdvantageSource sources = 3;
+  bool critical_on_hit = 4;
+}
+
 // AttackTargets lists the targets one attack can choose.
 message AttackTargets {
   // The attack, as in rules.v1.Attack.key.
@@ -4723,6 +4776,10 @@ message AttackTargets {
   // attacker is left out of a weapon attack's list and listed in a spell
   // attack's (any spell attack): a caster may target itself.
   repeated TargetInReach targets = 2;
+
+  // The distances the caller may say for the target, in a combat without a map (RollAttackRequest.distance), in the order the
+  // sheet shows them. Empty on a map and when there is nothing to ask: a melee attack with a reach of 5 ft is always from beside.
+  repeated AttackDistanceOption distances = 3;
 }
 
 // CreatureActionTargets lists who one action of a stat block can pick.
@@ -4787,6 +4844,13 @@ message TargetInReach {
   // it. It is listed so the screen can dim it ("Pensantus não vê este alvo"); `untargetable` is true too. The server
   // refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
   bool not_seen = 12;
+
+  // In a combat without a map: how the roll goes from each distance the caller may say (`distances` of the entry), so the screen
+  // changes with the choice and works out no rule. `roll_mode`, `sources` and `critical_on_hit` above are the ones of the
+  // distance taken when nothing is said. Empty on a map and when there is nothing to ask.
+  repeated TargetAtDistance at_distance = 20;
+  // In a combat without a map: the attacker and this target stand within 5 ft of each other (Combatant.beside_ids). False on a map.
+  bool beside = 21;
 }
 
 // RollAttackRequest rolls an attack.
@@ -4894,6 +4958,15 @@ message RollAttackRequest {
   // It covers only the rules it names: a call that breaks another is refused with the warning again.
   // The master's alone: a player's call that carries it is `permission_denied`.
   repeated MasterRule confirmed_rules = 107;
+
+  // How far the target is, in a combat without a map: one of the `distances` of the attack. UNSPECIFIED takes BESIDE when the
+  // two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft and a thrown melee weapon are then from beside.
+  // Only the master's choice takes the two apart: a player's IN_REACH or LONG on a target beside them is rolled from beside.
+  // A player's BESIDE on a target that is not beside them is `permission_denied`, but for a thrown melee weapon. BEYOND is refused to a player
+  // with TARGET_OUT_OF_REACH and warns the master (MASTER_RULE_REACH, with no missing_ft); nothing is rolled or spent.
+  // `invalid_argument` on a map, for LONG with an attack that has no long range, and for IN_REACH or LONG with a melee attack
+  // that reaches 5 ft and is not thrown. An opportunity attack takes none.
+  AttackDistance distance = 111;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.
@@ -5232,6 +5305,9 @@ message RollAttackResponse {
   // the deprecated `inspiration_offer` and `lucky_offer`: set instead of the result, when the
   // roll waits for an answer (AnswerHeldRoll). Whoever may answer gets it; nobody else does (RN-10).
   HeldRollOffer held_roll_offer = 32;
+
+  // In a combat without a map: this attack put the attacker and the target beside each other, and they were not before.
+  bool now_beside = 33;
 }
 
 // RollDamageRequest rolls the damage of a hit.
@@ -5549,6 +5625,11 @@ message SpellTarget {
   // does the caster as target. For a spell whose other targets hang off the first (Chain Lightning) only the first
   // target's mark holds.
   bool beyond_reach = 4;
+
+  // How far the target is, for a spell that rolls to hit in a combat without a map: one of SpellTargets.distances, by the
+  // rules of RollAttackRequest.distance, and for every ray that goes to the target. The master is warned with MASTER_RULE_SPELL_RANGE.
+  // `invalid_argument` for a spell with no attack roll, whose mark is `beyond_reach`, and on a map.
+  AttackDistance distance = 6;
 }
 
 // CastSpellRequest casts a spell.
@@ -8054,6 +8135,11 @@ message AnswerReactionRequest {
   // The master's alone: a player's call that carries it is `permission_denied`.
   // An answer that releases an attack or a spell passes them to it; one that releases another action takes none.
   repeated MasterRule confirmed_rules = 23;
+
+  // READIED: how far the target of a readied attack is, in a combat without a map, as RollAttackRequest.distance. Copied into
+  // the request the release builds. A readied spell says it on each target (SpellTarget.distance). `invalid_argument` on
+  // any other answer.
+  AttackDistance distance = 27;
 }
 
 // MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
@@ -8296,6 +8382,9 @@ message RequestRollModeRequest {
   RollMode roll_mode = 6;
   string reason = 7;
   string idempotency_key = 8;
+
+  // How far the target is, as RollAttackRequest.distance: the mode asked for is compared with the server's suggestion from there.
+  AttackDistance distance = 10;
 }
 
 // RequestRollModeResponse returns the combat and the request.

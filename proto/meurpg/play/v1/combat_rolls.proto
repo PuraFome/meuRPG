@@ -111,6 +111,8 @@ enum AdvantageSourceKind {
   // The advantage or disadvantage a spell gives a save because of the target's creature type (Blight: disadvantage for a plant). Only
   // the master reads it: a player reads "Outra fonte" and never the type (RN-10).
   ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE = 118;
+  // The square the roller stands on is in dim light, or in darkness, and the Perception check relies on sight: disadvantage (RN-25, RN-37).
+  ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT = 125;
 }
 
 // AdvantageSource is one circumstance of a roll, as the caller may read it. A

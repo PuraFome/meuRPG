@@ -2146,7 +2146,10 @@ type RequestGroupCheckRequest struct {
 	// (SRD 5.1, "Working Together") and needs a DC to be known. False judges each roll alone,
 	// with no group verdict. Unset: true when no character_ids, false when some are named.
 	// True with only one character asked is `invalid_argument`.
-	Group         *bool `protobuf:"varint,7,opt,name=group,proto3,oneof" json:"group,omitempty"`
+	Group *bool `protobuf:"varint,7,opt,name=group,proto3,oneof" json:"group,omitempty"`
+	// Only for "skill:perception": the check does not rely on sight ("Pela audição ou pelo olfato"), so the light where each character stands
+	// does not count. True with any other key is `invalid_argument`.
+	NotBySight    bool `protobuf:"varint,8,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2226,6 +2229,13 @@ func (x *RequestGroupCheckRequest) GetCharacterIds() []string {
 func (x *RequestGroupCheckRequest) GetGroup() bool {
 	if x != nil && x.Group != nil {
 		return *x.Group
+	}
+	return false
+}
+
+func (x *RequestGroupCheckRequest) GetNotBySight() bool {
+	if x != nil {
+		return x.NotBySight
 	}
 	return false
 }
@@ -2879,7 +2889,7 @@ const file_meurpg_play_v1_contests_proto_rawDesc = "" +
 	"campaignId\"X\n" +
 	"\x15GetGroupCheckResponse\x12?\n" +
 	"\vgroup_check\x18\x01 \x01(\v2\x1e.meurpg.play.v1.GroupCheckViewR\n" +
-	"groupCheck\"\xf4\x01\n" +
+	"groupCheck\"\x96\x02\n" +
 	"\x18RequestGroupCheckRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12'\n" +
@@ -2888,7 +2898,9 @@ const file_meurpg_play_v1_contests_proto_rawDesc = "" +
 	"\x02dc\x18\x04 \x01(\x05R\x02dc\x12\x17\n" +
 	"\ashow_dc\x18\x05 \x01(\bR\x06showDc\x12#\n" +
 	"\rcharacter_ids\x18\x06 \x03(\tR\fcharacterIds\x12\x19\n" +
-	"\x05group\x18\a \x01(\bH\x00R\x05group\x88\x01\x01B\b\n" +
+	"\x05group\x18\a \x01(\bH\x00R\x05group\x88\x01\x01\x12 \n" +
+	"\fnot_by_sight\x18\b \x01(\bR\n" +
+	"notBySightB\b\n" +
 	"\x06_group\"\\\n" +
 	"\x19RequestGroupCheckResponse\x12?\n" +
 	"\vgroup_check\x18\x01 \x01(\v2\x1e.meurpg.play.v1.GroupCheckViewR\n" +
