@@ -340,7 +340,7 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 
 // refusePlayerSkip judges a player's skip: only where the effect's row gives the save a condition (no
 // zone's does) and the player may read the effect, else refused as a window they may not answer
-// (RN-10). A d20 of this save that waits for a question is answered first: a skip throws away no roll.
+// (RN-10). A d20 of this save that waits for a question is answered first (heldRefusal): a skip throws away no roll.
 func (s *Service) refusePlayerSkip(ctx context.Context, c *combatTx, x *effectSaveStep) error {
 	if !x.call.skip || c.master {
 		return nil
@@ -348,11 +348,13 @@ func (s *Service) refusePlayerSkip(ctx context.Context, c *combatTx, x *effectSa
 	if x.unread || !effecttext.SkipByRule(x.def, x.t.Phase == combat.PhaseStart) {
 		return errWindowDenied()
 	}
-	waiting, err := s.waitingSavesIn(ctx, combatGate(c), c.session.CampaignID, x.reactor.CharacterID, heldEffectSave)
-	if err != nil || slices.ContainsFunc(waiting, func(id string) bool { return strings.EqualFold(id, x.w.ID) }) {
-		return cmp.Or(err, resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING, "answer the question of the roll first"))
-	}
-	return nil
+	var refused error
+	err := s.eachWaitingSave(ctx, combatGate(c), c.session.CampaignID, x.reactor.CharacterID, heldEffectSave, func(id string, h heldRoll) {
+		if strings.EqualFold(id, x.w.ID) {
+			refused = heldRefusal(h)
+		}
+	})
+	return cmp.Or(err, refused)
 }
 
 // loadEffectSave reads what the save is about: the effect, its definition, the ability and the DC

@@ -1651,7 +1651,9 @@ type EffectSavePrompt struct {
 	// Whether the reader may leave the save unrolled. True for the master, always ("Pular o teste",
 	// a table option), and for the player of who saves where `skip_by_rule` is true. False for that
 	// player otherwise, and for any other reader: they may not skip it. A save handed to the master
-	// (`handed_to_master`) is false for its player and stays true for the master.
+	// (`handed_to_master`) is false for its player and stays true for the master. While a d20 of this
+	// save waits for a question the flag stays as it is, and the player's skip is refused until the
+	// question is answered.
 	Skippable bool `protobuf:"varint,15,opt,name=skippable,proto3" json:"skippable,omitempty"`
 	// The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
 	// Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
@@ -1668,6 +1670,8 @@ type EffectSavePrompt struct {
 	// saves. False means the row gives the save no condition, or the reader may not read the effect
 	// and is not told: that prompt offers the roll and the hand-over to the master, and no more. It is
 	// false too for the player of a save already handed to the master, and stays true for the master.
+	// While a d20 of this save waits for a question the flag stays as it is, and the player's skip is
+	// refused until the question is answered.
 	SkipByRule    bool `protobuf:"varint,20,opt,name=skip_by_rule,json=skipByRule,proto3" json:"skip_by_rule,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
