@@ -227,7 +227,7 @@ export class CastSheet {
   /** The count past the slot, said at the foot, over the buttons; the target list points to this id. */
   protected readonly overLineId = `cast-over-${nextId++}`;
   /** The sheet's foot: `plain` has the buttons; an attack spell's are in its roll, so its foot is only the count,
-   * when there is one. An area and a typed pool draw their own. */
+   * when there is one. An area draws its own; a typed pool has its button in its roll. */
   protected readonly foot = computed(() => {
     if (this.s.done() || this.gone()) {
       return '';
