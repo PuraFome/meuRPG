@@ -519,7 +519,7 @@ func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error
 // landTrapDamageOnVitals puts the damage on the character's vitals and tells the event what
 // changed. It returns the master's amount when he changed it, nil when the rolled one was applied.
 // RN-02: the damage goes through the character's vitals, temporary hit points first, never below
-// 0; a druid in a beast form takes it on the beast, and what is left goes to the druid when the
+// 0; a druid in a beast form takes the rest on the beast, and what is left goes to the druid when the
 // beast falls (MR-037). What changes is the open session's, even when the trap fired in an
 // earlier one.
 func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *playdb.Queries, st *trapSettle, session playdb.GameSession, hasSession bool, ev *actionEvent) (*int32, error) {
@@ -580,9 +580,8 @@ func (s *Service) trapDropHook(ctx context.Context, tx pgx.Tx, campaignID, chara
 	return nil
 }
 
-// trapDamageVitalsRequest is the change of the vitals a damage makes: on the beast for a druid in a
-// beast form (with what is left and what is carried over to the druid), else on the temporary hit
-// points first. The half-orc who would fall stays on its feet with 1 hit point (SRD 5.1), and the
+// trapDamageVitalsRequest is the change of the vitals a damage makes: on the temporary hit points first, then, for a
+// druid in a beast form, on the beast (with what is left and what is carried over to the druid). The half-orc who would fall stays on its feet with 1 hit point (SRD 5.1), and the
 // event says so.
 func trapDamageVitalsRequest(now *playv1.CharacterVitals, amount int32, ev *actionEvent) (req *playv1.AdjustCharacterVitalsRequest, left, carried int32) {
 	if now.GetWildShape() != nil {

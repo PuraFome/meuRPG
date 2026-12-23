@@ -60,7 +60,11 @@ func (w *world) wantNothingOfTemporaryHitPoints(t *testing.T, toren *playv1.Comb
 			t.Errorf("%s reads that the temporary hit points took %d, want nothing", p.name, line.GetTempHpAbsorbed())
 		}
 	}
-	if anyHolds(w.reads(w.ana), "tempHpAbsorbed") || anyHolds(w.reads(w.ana), "hitPointsTemporary\":817") {
+	const left = `hitPointsTemporary":796` // of 817, after a blow of 21
+	if !anyHolds(w.reads(w.master), left) {
+		t.Error("the master does not read 796 temporary hit points: the blow did not take them, and the search below proves nothing")
+	}
+	if anyHolds(w.reads(w.ana), "tempHpAbsorbed") || anyHolds(w.reads(w.ana), left) {
 		t.Error("Ana reads the temporary hit points")
 	}
 	if screen := protojsonText(w.readScreen(t, "after the blow", w.tvReader(), nil)); contains([]byte(screen), "tempHpAbsorbed") || contains([]byte(screen), "hitPointsTemporary") {
