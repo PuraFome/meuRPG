@@ -1085,7 +1085,7 @@
   },
   "src/app/pages/live-session/combat/attack-sheet/attack-sheet.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 12
+      "count": 9
     }
   },
   "src/app/pages/live-session/combat/attack-sheet/attack-steps.ts": {
