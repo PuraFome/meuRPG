@@ -88,6 +88,7 @@ export class MasterReleases {
       animator: this.animator,
       injector: this.injector,
       answered: (answer, result) => this.said.set(sayAnswer(window, answer, result)),
+      waits: (text) => this.said.set(text),
       nothing: () => this.end(window.id),
     });
     this.open.update((m) => new Map(m).set(window.id, release));

@@ -80,6 +80,8 @@ export interface MasterReleaseHost {
     answer: ReactionAnswer,
     result: NonNullable<AnswerResult['result']>['result'] | undefined,
   ) => void;
+  /** The answer went through and its roll waits: what the live region says in the place of that. */
+  readonly waits: (text: string) => void;
   /** The answer went through and nothing was rolled: the step has nothing to show. */
   readonly nothing: () => void;
 }
@@ -453,16 +455,19 @@ export class MasterRelease {
       this.sent = true;
       host.state.apply(res.encounter);
       this.heldSince = host.state.shown();
-      host.answered(answer, res.result?.result);
-      if (res.held) {
-        this.waiting.set({ kind: 'held', text: heldWaitText(res.held) });
-      } else if (res.result?.used === false) {
-        this.waiting.set({ kind: 'reactions', text: this.othersText() });
-      } else if (res.attackRoll || res.cast) {
-        this.show(res);
+      if (res.held || res.result?.used === false) {
+        const waiting: ReleaseWaiting = res.held
+          ? { kind: 'held', text: heldWaitText(res.held) }
+          : { kind: 'reactions', text: this.othersText() };
+        this.waiting.set(waiting);
+        host.waits(waiting.text);
       } else {
-        host.nothing();
-        return;
+        host.answered(answer, res.result?.result);
+        if (!res.attackRoll && !res.cast) {
+          host.nothing();
+          return;
+        }
+        this.show(res);
       }
       this.focusWanted.set('result');
     } catch (err) {
