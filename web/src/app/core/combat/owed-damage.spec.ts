@@ -85,7 +85,7 @@ describe('owedDamages', () => {
       attackKey: 'spell:spike-growth',
       parts: [
         { key: 'base', diceCount: 1, diceSides: 8, flat: 2, available: true },
-        { key: 'extra', diceCount: 2, diceSides: 6, available: true },
+        { key: 'extra', diceCount: 2, diceSides: 6, flat: 0, available: true },
       ] as PendingDamage['parts'],
     });
     expect(owed([p])[0].lines).toEqual(['Crescer Espinhos em Goblin 2: 1d8 + 2d6 + 2']);

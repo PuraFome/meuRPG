@@ -152,6 +152,7 @@
     } @else if (nextLine(); as next) {
       <p class="turn__next">{{ next.prefix }}<b>{{ next.name }}</b>.</p>
     }
+    <app-owed-damages [notices]="owed()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
     @if (own(); as me) {
       @if (dead()) {
         <!-- A dead character has no reaction to show. -->

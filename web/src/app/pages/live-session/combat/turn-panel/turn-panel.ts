@@ -18,11 +18,14 @@ import {
   type Combatant,
   CombatantState,
   type Encounter,
+  type GetTurnOptionsResponse,
+  type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ContestTurnState } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import type { EffectNote } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { contestNotes } from '../../../../core/combat/contest-view';
 import { noteParts } from '../../../../core/effects/effects';
+import { owedDamages } from '../../../../core/combat/owed-damage';
 import { article } from '../../../../core/combat/combat-log';
 import {
   combatantInitial,
@@ -57,6 +60,7 @@ import { JointPill } from '../joint-turn/joint-pill';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import { EndTurn } from './end-turn';
+import { OwedDamages } from './owed-damages';
 import { type OwnHitPoints, OwnNumbers, type OwnSlots } from './own-numbers';
 import { OrderStrip } from './order-strip';
 import { ConcentrationLine, TurnReaction } from './turn-extras';
@@ -96,6 +100,7 @@ import { CuttingWordsRow } from '../cutting-words/cutting-words-row';
     MatIconModule,
     NgTemplateOutlet,
     OrderStrip,
+    OwedDamages,
     OwnNumbers,
     RageStatus,
     ReadiedCard,
@@ -147,6 +152,15 @@ export class TurnPanel {
   readonly slots = input<OwnSlots>({ usage: [], pact: null });
   /** The player's hit points from its vitals, for the card's "PV 23 de 23" when the combatant has none of its own. */
   readonly hitPoints = input<OwnHitPoints | null>(null);
+
+  /** The turn's options and each creature's of the player's: off turn, the damages that wait for them. */
+  readonly options = input<GetTurnOptionsResponse | null>(null);
+  readonly creatureOptions = input<ReadonlyMap<string, GetTurnOptionsResponse>>(new Map());
+  /** "Rolar o dano" of one of those damages. */
+  readonly rollOwed = output<PendingDamage>();
+  protected readonly owed = computed(() =>
+    owedDamages(this.encounter(), this.options(), this.creatureOptions()),
+  );
 
   readonly endTurn = output<void>();
   /** "Ataque de oportunidade": the key of the melee attack. */

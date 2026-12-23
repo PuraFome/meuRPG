@@ -4,6 +4,7 @@ import { EncounterStatus, type PendingDamage } from '../../../../gen/meurpg/play
 import { searchRoute } from '../../../core/traps/trap-search';
 import { acts } from '../../../core/combat/joint-turn';
 import { awaitsRoll, featureNote } from '../../../core/combat/combat-derived';
+import { sheetDamages } from '../../../core/combat/owed-damage';
 import { CombatSheets } from './combat-sheets';
 import { pressedButton, revealMap } from './target-mode/reveal-map';
 import { TargetFlow } from './target-mode/target-flow';
@@ -391,9 +392,9 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     }
   }
 
-  /** "Rolar o dano" of a hit whose sheet was closed before the damage. */
-  protected rollPendingDamage(): void {
-    const p = this.ownPendingRoll();
+  /** "Rolar o dano" of a hit whose sheet was closed before the damage: `damage`, else the first one that waits. */
+  protected rollPendingDamage(damage?: PendingDamage): void {
+    const p = damage ?? this.ownPendingRoll();
     if (!p) {
       return;
     }
@@ -405,10 +406,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
       return;
     }
     // A spell's damage (Mísseis Mágicos, Mãos Flamejantes): the cast sheet, at the damage.
-    const own = this.own();
-    const owed = (this.options()?.pendingDamages ?? []).filter(
-      (x) => awaitsRoll(x) && x.attackerId === own?.id && x.attackKey === p.attackKey,
-    );
+    const owed = sheetDamages(this.options(), this.own()?.id, p.attackKey, damage);
     this.sheets.castSheet(p.attackKey, owed);
   }
 
@@ -436,8 +434,8 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   }
 
   /** "Rolar o dano" of a creature's hit: the attack sheet again, at the damage. */
-  protected rollCreatureDamage(id: string): void {
-    const p = this.creaturePending(id);
+  protected rollCreatureDamage(id: string, damage?: PendingDamage): void {
+    const p = damage ?? this.creaturePending(id);
     const who = this.encounter()?.combatants.find((c) => c.id === id);
     if (p && who) {
       this.sheets.attack({
