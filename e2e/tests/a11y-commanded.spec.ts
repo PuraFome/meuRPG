@@ -34,10 +34,10 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
   );
   const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
   let campaignId = '';
-  const scanWidths = async (page: Page, screen: string, shown: () => Locator, open?: () => Promise<void>) => {
+  const scanWidths = async (page: Page, screen: string, shown: () => Locator, open?: (width: number) => Promise<void>) => {
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: width < 768 ? 844 : 800 });
-      await open?.();
+      await open?.(width);
       await expect(shown()).toBeVisible();
       await expectScreenPasses(page, `${screen} (${colorScheme}, ${width}px)`);
     }
@@ -65,8 +65,12 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await scanWidths(p, 'O canhão comandado', () => p.getByRole('heading', { name: 'O Canhão age com a sua ação bônus' }));
 
     await m.goto(sessionRoute(campaignId));
-    const line = () => m.locator('app-order-list').getByText('Age com a ação bônus de Sálvia');
-    await scanWidths(m, 'A ordem do mestre, a linha do canhão aberta', line, () => openOrderRow(m, 'Canhão'));
+    const line = () => m.locator('app-order-list').getByRole('listitem').filter({ hasText: 'Age com a ação bônus de Sálvia' });
+    await scanWidths(m, 'A ordem do mestre, a linha do canhão aberta', () => line().getByRole('button', { name: /^Condições/ }), async (width) => {
+      // From 1280 px the order is a column with no tab: the row opens in the layout that is scanned.
+      await expect(m.getByRole('tab', { name: /^Ordem/ })).toBeVisible({ visible: width < 1280 });
+      await openOrderRow(m, 'Canhão');
+    });
 
     await t.goto(sessionRoute(campaignId));
     const other = () => t.locator('app-order-strip').getByText('Com Sálvia').or(t.locator('app-order-column').getByText('Age com a ação bônus de Sálvia'));
