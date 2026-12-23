@@ -231,6 +231,21 @@ export function totalOf(p: PendingDamage, ignored: readonly string[] = []): numb
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }
 
+const SECOND_CREATURE_LINE =
+  'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
+
+/** The extras that may come out, or, when the roll also hurt a second creature, none and the line that says what to do.
+ * The second creature's waiting damage carries this one's id as its cast; the log says it too, once applied. */
+function takeOutOf(p: PendingDamage, all: readonly PendingDamage[], seconded: ReadonlySet<string>) {
+  const removable = removableKeys(p);
+  const hurt =
+    all.some((q) => q.castId === p.id) || seconded.has(`${p.attackerId}>${p.targetId}`);
+  const offered = (p.partRolls ?? []).some((r) => r.counted && removable.has(r.partKey));
+  return hurt && offered
+    ? { removable: new Set<string>(), noTakeOut: SECOND_CREATURE_LINE }
+    : { removable, noTakeOut: '' };
+}
+
 /** One pending damage as its card shows it. */
 export function pendingCard(
   p: PendingDamage,
@@ -239,6 +254,7 @@ export function pendingCard(
   removals: readonly Removal[] = [],
   saves: readonly SpellSave[] = [],
   ignored?: readonly string[],
+  seconded: ReadonlySet<string> = new Set(),
 ) {
   const attacker = e.combatants.find((c) => c.id === p.attackerId);
   const target = e.combatants.find((c) => c.id === p.targetId);
@@ -248,8 +264,8 @@ export function pendingCard(
   return {
     p,
     total,
-    /** The extras the master may take out: the ones the player could choose, while they count, and no damage-type sum covers. */
-    removable: removableKeys(p),
+    /** The extras the master may take out (the ones the player could choose, while they count) and the line in their place. */
+    ...takeOutOf(p, all, seconded),
     plans: plansOf(p, attacker, target, saves),
     typeNames: typeNames(p),
     autoKeys: new Set((p.parts ?? []).filter((x) => x.auto).map((x) => x.key)),

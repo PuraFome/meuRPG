@@ -143,6 +143,7 @@ export class PendingDamages {
         this.state().removals(),
         this.state().saves(),
         this.ignored()[p.id],
+        this.state().seconded(),
       ),
     ),
   );

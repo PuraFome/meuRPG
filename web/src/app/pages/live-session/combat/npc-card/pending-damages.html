@@ -92,6 +92,9 @@
         (remove)="takeOut(it.p, $event)"
         (closed)="takeError.set(null)"
       />
+      @if (it.noTakeOut) {
+        <p class="dmg__effect">{{ it.noTakeOut }}</p>
+      }
     } @else if (it.rolled) {
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
@@ -117,6 +120,9 @@
         (remove)="takeOut(it.p, $event)"
         (closed)="takeError.set(null)"
       />
+      @if (it.noTakeOut) {
+        <p class="dmg__effect">{{ it.noTakeOut }}</p>
+      }
       @if (other() === it.p.id) {
         <mat-form-field appearance="outline" class="other__field" subscriptSizing="dynamic">
           <mat-label>Dano a aplicar</mat-label>

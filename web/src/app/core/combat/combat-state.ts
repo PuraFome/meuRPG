@@ -112,6 +112,8 @@ export class CombatState {
   readonly ownHit = signal<OwnHit | null>(null);
   /** The parts the master took out of a damage, from the combat log (the master's and the attacker's reading carry the reason). */
   readonly logged = signal<readonly Removal[]>([]);
+  /** The attacker and target pairs whose latest attack also hurt a second creature, from the combat log (`secondCreatureOf`). */
+  readonly seconded = signal<ReadonlySet<string>>(new Set());
   /** The saves of spell hit effects the log names, newest first: what undoing a hit effect says. */
   readonly saves = signal<readonly SpellSave[]>([]);
   private readonly noted = signal<readonly Removal[]>([]);
