@@ -157,6 +157,11 @@ func (z *zone) hitOn(who, mark string) bool { return z.marks[who] == mark }
 // markHit writes that the zone caught the creature on the turn.
 func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error {
 	z.marks[who] = mark
+	return z.writeMarks(ctx, c)
+}
+
+// writeMarks writes the turns the zone last caught each creature on.
+func (z *zone) writeMarks(ctx context.Context, c *combatTx) error {
 	body, _ := json.Marshal(z.marks) // strings cannot fail to encode
 	if err := c.q.SetSpellZoneHitMarks(ctx, playdb.SetSpellZoneHitMarksParams{ID: z.row.ID, HitMarks: body}); err != nil {
 		return fmt.Errorf("mark the creature the zone hit: %w", err)

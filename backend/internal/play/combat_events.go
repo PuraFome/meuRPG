@@ -907,6 +907,10 @@ type actionEvent struct {
 	// Reaction is what a reaction window did (PM-04), or marks the event that
 	// stands for a held action (combat_reaction_hold.go).
 	Reaction *reactionEvent `json:"reaction,omitempty"`
+	// ZoneMove is what the undo of a move of an area by hand puts back. An area that moved by itself has none, and is not
+	// undone by itself. ByZoneMove marks the lines the catches of a move by hand left: they go with it.
+	ZoneMove   *zoneMoveUndo `json:"zone_move,omitempty"`
+	ByZoneMove bool          `json:"by_zone_move,omitempty"`
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 	// RulesCoverRestricted says the total cover of RulesPassed is read only by who knows it: RulesCoverSeenBy (user IDs).

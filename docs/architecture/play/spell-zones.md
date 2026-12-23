@@ -69,13 +69,23 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
-None of the three is undoable (`undoableKinds`), so a move that caught someone cannot be undone as a move: the damage is a pending damage, discarded and undone as one.
+None of the three is undoable by itself: the drift and the end close the undo chain.
+A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [the undo](undo.md#what-can-be-undone) takes it back with its catches.
 
 ## Moving a zone
 
 - Spirit Guardians follows its caster (`followCaster`).
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
-- Moonbeam is moved by `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved`. A player must be the caster's player, on the caster's turn (`mustActNow`), with the action free (it is spent), and within `zonedef.MoveRangeFt` (60) of the zone's origin (`TARGET_OUT_OF_REACH` with `missing_ft`); the square must be on the map and not a wall. The master moves any zone but a wall, with none of that. A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again. A zone the caller does not read is `not_found`, as one that does not exist. The creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+- Moonbeam is moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved`.
+  The square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+  A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
+  A zone the caller does not read is `not_found`, as one that does not exist.
+- A player's move is the caster's: they must play the caster, on the caster's turn (`mustActNow`), and the cost of the zone's `Movement` (action or bonus action) is spent.
+  It reaches `MoveRangeFt` of the zone's definition (60 for Moonbeam) from the origin, else `TARGET_OUT_OF_REACH` with `missing_ft`.
+- The master's move with `by_caster` is the same move, made for the caster.
+  It needs the caster's turn too (`NOT_YOUR_TURN`), and a spent cost or the range are gone past with the master's warning (`SPELL_RANGE` with `missing_ft`), one confirmation for both.
+- The master's move without `by_caster` goes to any square on any turn and spends nothing.
+  A player's `by_caster` changes nothing, and a player's `confirmed_rules` are `permission_denied`.
 
 ## Zones that block sight
 
@@ -241,6 +251,8 @@ A player gets the zones of casters they `sees` (not hidden, not in the dark of a
 `rounds_left` is the round the zone ends at, minus the current round, 0 for a zone with no round count.
 The hint of a zone that moved goes to the master alone when the caster is hidden (`publishZoneMoved`).
 The event of a catch is `Secret` for a hidden caster or a hidden creature, and its actor is the caster and its target the creature, so the log's own rule hides it from a player who does not see either (RN-10); the DC is the master's, and the target's player's with `show_save_dc` on (`effectLogRoll`).
+The master and the caster's own player also read `catches` (when the zone catches: `enter`, `start`, `turn_end`, `travel`) and, for a zone moved by hand, `move_range_ft`, `move_offered` and `move_blocked`.
+`move_offered` is true on the caster's turn alone, and `move_blocked` says the cost is spent; no other player gets any of these.
 A player gets the numbers (`save_*`, damage, `notes`, `moves_per_turn_ft`, `rounds_left`) only for a zone of their own character; for another they get `details_hidden` and the name, shape, squares, concentration and the occupants they see. On a fog map a player reads the squares of a zone only where they see now (`onlySeen`, `zones_view.go`), never the squares they remember: a zone with none left is not sent, and the origin is one of the squares they read.
 A zone that blocks sight has no square the fog counts as seen, so its face counts: a square of it that touches a square the player sees now (`faces`).
 The answer of a zone half in sight is the same as a zone whose squares are all the ones they see: no flag and no count says there is more.

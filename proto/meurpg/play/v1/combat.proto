@@ -1254,15 +1254,20 @@ service CombatService {
   // (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
   // It costs the caster's action, and the creatures the zone now covers and had not
   // reached before are hit as the spell says. The master moves any zone without the
-  // action or the distance.
+  // action or the distance, or with `by_caster` acts for the caster: the caster's turn,
+  // action and distance then count, and the master goes past the last two by sending the
+  // rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
   //
   // Errors:
-  //   - `invalid_argument`: the zone is not one that moves by an action, or the square
-  //     is off the map or a wall.
+  //   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
+  //     with `by_caster`), or the square is off the map or a wall.
   //   - `not_found`: the zone is not in the combat (also for one a player does not see).
-  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED
-  //     (the action is spent), TARGET_OUT_OF_REACH (with missing_ft) beyond the 60 feet.
-  //   - `permission_denied`: the caller does not play the caster.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
+  //     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
+  //     missing_ft) beyond the range.
+  //   - `failed_precondition` (MasterRuleWarning): `by_caster` goes past a rule not confirmed.
+  //   - `permission_denied`: the caller does not play the caster, or is a player and sent
+  //     `confirmed_rules`.
   rpc MoveSpellZone(MoveSpellZoneRequest) returns (MoveSpellZoneResponse);
 
   // EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's

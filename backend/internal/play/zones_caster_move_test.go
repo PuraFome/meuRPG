@@ -328,6 +328,70 @@ func TestUndoOfAMoveByHandPutsEverythingBack(t *testing.T) {
 	}
 }
 
+// holdSpell makes an NPC of 1 hit point hold the concentration of a spell.
+func (c *cave) holdSpell(t *testing.T, label, spell string) {
+	t.Helper()
+	cur, _, _ := c.hp(t, label)
+	if _, err := c.adjustHP(t, c.get(t, c.master), label, damageHP(cur-1)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints(%s) error = %v", label, err)
+	}
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE combatants SET concentration_spell = $2 WHERE id = $1`, c.id(t, label), spell); err != nil {
+		t.Fatalf("give %s the concentration of %s: %v", label, spell, err)
+	}
+}
+
+// A move that drops the area's own caster ends the area. Its undo gives the hit points and the concentration back; the
+// area stays ended, as in the undo of any damage that ended one.
+func TestUndoOfAMoveThatEndedItsOwnArea(t *testing.T) {
+	t.Parallel()
+	c, z := nextBeam(t)
+	c.holdSpell(t, "Ogro", moonbeamKey)
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE spell_zones SET owner_id = $2 WHERE id = $1`, z.GetId(), c.id(t, "Ogro")); err != nil {
+		t.Fatalf("give the beam to the ogre: %v", err)
+	}
+	c.h.roller.queue(1, 1, 1)
+	c.mustMoveBeam(t, c.master, z.GetId(), 8, 7)
+	if zs := zonesOf(c.get(t, c.master), moonbeamKey); len(zs) != 0 {
+		t.Fatalf("zones after their caster fell = %v, want none", zs)
+	}
+	c.undoLast(t)
+	if cur, _, _ := c.hp(t, "Ogro"); cur != 1 {
+		t.Errorf("the ogre's hit points = %d, want 1", cur)
+	}
+	if got := byLabel(t, c.get(t, c.master), "Ogro").GetConcentrationSpell(); got != moonbeamKey {
+		t.Errorf("the ogre concentrates on %q, want %q", got, moonbeamKey)
+	}
+}
+
+// A move that ends one creature's concentration and then slows another leaves the second one's line in between: the undo
+// gives the concentration back all the same.
+func TestUndoOfAMoveOverTwoGivesAConcentrationBack(t *testing.T) {
+	t.Parallel()
+	c := zoneCave(t)
+	c.zoneFight(t)
+	c.castSpiritGuardians(t, 3)
+	if _, err := c.move(t, c.master, "Goblin", 9, 7); err != nil {
+		t.Fatalf("MoveCombatant(Goblin) error = %v", err)
+	}
+	c.holdSpell(t, "Ogro", blessKey)
+	z := c.oneZone(t, c.master, spiritGuardiansKey)
+	c.mustMoveBeam(t, c.master, z.GetId(), 16, 7)
+	w := newUndoWatch(t, c.armed)
+	w.run(t, "the aura moved over an ogre that concentrates and a goblin", nil, func() {
+		c.h.roller.queue(1, 1, 1, 1, 1, 1, 1, 1)
+		c.mustMoveBeam(t, c.master, z.GetId(), 8, 7)
+		if cur, _, _ := c.hp(t, "Ogro"); cur != 0 {
+			t.Fatalf("the ogre's hit points = %d, want 0", cur)
+		}
+		if cardOf(t, byLabel(t, c.get(t, c.master), "Goblin"), "effect:spirit-guardians-slowed") == nil {
+			t.Fatal("the goblin is not slowed")
+		}
+	})
+	if got := byLabel(t, c.get(t, c.master), "Ogro").GetConcentrationSpell(); got != blessKey {
+		t.Errorf("the ogre concentrates on %q, want %q", got, blessKey)
+	}
+}
+
 // A retry of an undone move with the same key is not a second move.
 func TestARetryAfterTheUndoOfAMoveMovesNothing(t *testing.T) {
 	t.Parallel()

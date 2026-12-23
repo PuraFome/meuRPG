@@ -117,6 +117,22 @@ func (q *Queries) DeleteSpellZonesOfCast(ctx context.Context, arg DeleteSpellZon
 	return err
 }
 
+const deleteUnansweredZoneMoveWindow = `-- name: DeleteUnansweredZoneMoveWindow :exec
+DELETE FROM reaction_windows
+WHERE id = $1 AND encounter_id = $2 AND status <> 'answered'
+`
+
+type DeleteUnansweredZoneMoveWindowParams struct {
+	ID          string
+	EncounterID string
+}
+
+// The undo of a move of an area by hand: a window its catches opened goes, unless it was answered.
+func (q *Queries) DeleteUnansweredZoneMoveWindow(ctx context.Context, arg DeleteUnansweredZoneMoveWindowParams) error {
+	_, err := q.db.Exec(ctx, deleteUnansweredZoneMoveWindow, arg.ID, arg.EncounterID)
+	return err
+}
+
 const getSpellZone = `-- name: GetSpellZone :one
 SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members FROM spell_zones
 WHERE id = $1 AND encounter_id = $2

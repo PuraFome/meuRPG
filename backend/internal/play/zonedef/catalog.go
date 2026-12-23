@@ -100,8 +100,10 @@ type Def struct {
 	SizeFt int
 	// Placement is how the cast puts the area on the map.
 	Placement playv1.AreaPlacement
-	// Movement is how the zone changes place, if it does.
-	Movement playv1.SpellZoneMovement
+	// Movement is how the zone changes place, if it does, and MoveRangeFt how far one move by hand takes it: 0 for one
+	// that is not moved by hand.
+	Movement    playv1.SpellZoneMovement
+	MoveRangeFt int
 	// Save is the ability of the saving throw.
 	Save string
 	// SparesAllies says the zone does not touch the caster or the caster's allies.
@@ -160,10 +162,10 @@ const (
 	spikeDamage = "damage-type:piercing"
 )
 
-// MoveRangeFt is how far the caster moves an area with an action (Moonbeam), and DriftFt how far a
+// moveRangeFt is how far the caster moves an area with an action (Moonbeam), and DriftFt how far a
 // drifting area goes at the start of each of the caster's turns (Cloudkill).
 const (
-	MoveRangeFt = 60
+	moveRangeFt = 60
 	DriftFt     = 10
 )
 
@@ -205,7 +207,7 @@ var Defs = map[string]Def{
 	},
 	"spell:moonbeam": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeCylinder, SizeFt: moonbeamFt, Save: "con",
-		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION,
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION, MoveRangeFt: moveRangeFt,
 	},
 	"spell:cloudkill": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: cloudkillFt, Save: "con", Corners: true,
@@ -296,10 +298,28 @@ func FromStored(raw []byte) (Def, bool) {
 	if json.Unmarshal(raw, &j) != nil || j.Shape == "" {
 		return Def{}, false
 	}
-	return Def{
+	d := Def{
 		Kind: Damage, Shape: grid.Shape(j.Shape), SizeFt: j.SizeFt, Placement: playv1.AreaPlacement(j.Placement),
 		Movement: playv1.SpellZoneMovement(j.Movement), Save: j.Save, OnEnter: j.OnEnter, OnStart: j.OnStart, Corners: j.Corners,
-	}, true
+	}
+	if d.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION || d.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION {
+		d.MoveRangeFt = moveRangeFt
+	}
+	return d, true
+}
+
+// CatchKeys says when the zone catches a creature, as the keys the screens read.
+func (d Def) CatchKeys() []string {
+	var out []string
+	for _, k := range []struct {
+		key string
+		on  bool
+	}{{"enter", d.OnEnter}, {"start", d.OnStart}, {"turn_end", d.OnTurnEnd}, {"travel", d.Kind == Spikes}} {
+		if k.on {
+			out = append(out, k.key)
+		}
+	}
+	return out
 }
 
 // Burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.

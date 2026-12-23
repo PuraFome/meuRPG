@@ -30,6 +30,7 @@ func (d *encounterData) zonesView(v combatViewer, names func(string) string) []*
 		view := z.view(owner, d.enc.Round, names)
 		if v.master || v.owns(owner) {
 			z.addDetails(view, names, v.master)
+			z.addMove(view, d.enc, owner)
 		} else {
 			view.DetailsHidden, view.RoundsLeft = true, 0
 			if !z.onlySeen(view, v) {
@@ -141,5 +142,19 @@ func (z *zone) addDetails(out *playv1.SpellZone, names func(string) string, mast
 		if z.row.DamageType != "" {
 			out.DamageTypeNamePt = names(z.row.DamageType)
 		}
+	}
+}
+
+// addMove adds what the master and the caster's own player read of the move by hand: when the area catches, how far one
+// move takes it, whether the caster may make it now and what stops it.
+func (z *zone) addMove(out *playv1.SpellZone, enc playdb.Encounter, owner playdb.Combatant) {
+	out.Catches = z.def.CatchKeys()
+	if z.def.MoveRangeFt == 0 {
+		return
+	}
+	out.MoveRangeFt = clamp32(z.def.MoveRangeFt, 0, math.MaxInt32)
+	out.MoveOffered = !owner.Defeated && actsNow(enc, owner)
+	if used, reason := z.moveCost(owner); out.MoveOffered && used {
+		out.MoveBlocked = reason
 	}
 }

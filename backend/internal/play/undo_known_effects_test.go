@@ -44,8 +44,8 @@ var leftByEndingAConcentrationThatTakesItsZoneAway = slices.Concat(
 	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[3].", `col=19 | row=7`),
 	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[4].", `col=18 | row=8`),
 	deltaOf("-", "caio master", "combat.zones[0].", `
-		damageDice=2d10 | damageTypeKey=damage-type:radiant | damageTypeNamePt=radiante | halfOnSave=true | roundsLeft=10
-		saveAbility=con | saveDc=13`),
+		catches[0]=enter | catches[1]=start | damageDice=2d10 | damageTypeKey=damage-type:radiant | damageTypeNamePt=radiante | halfOnSave=true | moveRangeFt=60
+		roundsLeft=10 | saveAbility=con | saveDc=13`),
 	deltaOf("-", "db", "spell_zones[#].", `
 		cast_id=# | concentration=true | damage_dice=2d10 | damage_type=damage-type:radiant | def=<nil> | encounter_id=#
 		ends_round=11 | hit_marks={} | members=<nil> | origin_col=18 | origin_row=7 | owner_id=# | save_ability=con | save_dc=13 | slot_level=2

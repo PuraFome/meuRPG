@@ -45,3 +45,8 @@ WITH changed AS (
 )
 SELECT * FROM changed
 ORDER BY created_at, id;
+
+-- name: DeleteUnansweredZoneMoveWindow :exec
+-- The undo of a move of an area by hand: a window its catches opened goes, unless it was answered.
+DELETE FROM reaction_windows
+WHERE id = sqlc.arg(id) AND encounter_id = sqlc.arg(encounter_id) AND status <> 'answered';

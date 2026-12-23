@@ -1347,6 +1347,53 @@
     ],
     "reduction": 1
   },
+  "zone_move": {
+    "zone_id": "x",
+    "col": 1,
+    "row": 1,
+    "runs": [
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "marks": {
+      "x": "x"
+    },
+    "hp": {
+      "x": {
+        "hp": 1,
+        "temp": 1,
+        "defeated": true,
+        "shape": {
+          "beast": "x",
+          "hp": 1
+        }
+      }
+    },
+    "conditions": {
+      "x": [
+        "x"
+      ]
+    },
+    "economy": {
+      "x": {
+        "action_used": true,
+        "bonus_action_used": true
+      }
+    },
+    "effects": [
+      "x"
+    ],
+    "pending_ids": [
+      "x"
+    ],
+    "window_ids": [
+      "x"
+    ]
+  },
+  "by_zone_move": true,
   "rules_passed": [
     1
   ],
