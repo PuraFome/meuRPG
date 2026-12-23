@@ -453,6 +453,9 @@ As notas de um jogador são privadas dele. O mestre não as lê.
 O menu do jogador é Percepção, Investigação e "Outra perícia…", com uma linha constante "Algumas armadilhas só se acham com uma perícia específica", seja o que for que esteja por perto.
 A Percepção alcança a CD de uma armadilha para notá-la e a Investigação a CD para encontrá-la. Outra perícia encontra só as armadilhas para as quais o mestre a listou; para as demais, a busca lê exatamente como uma busca que ficou aquém ("Achou" ou "Nada", nunca "Falhou"), ao mesmo custo.
 
+**A segunda criatura de um truque.**
+A lista de quem pode levar o dano, a recusa de uma criatura fora dela e a linha do ataque nunca contam ao jogador sobre uma criatura escondida, ou sobre uma que ele não viu.
+
 Os testes que provam isso estão descritos em [Testes](../../testing.md#leak-tests-rn-10): uma campanha com uma coisa escondida de cada tipo, toda leitura, todo evento ao vivo, toda imagem e todo ladrilho de névoa pedidos por todo tipo de pessoa, e uma guarda que falha quando um procedimento novo não é classificado.
 
 ## RN-11: Notas do mestre
@@ -843,7 +846,8 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Um truque pode ser um ataque com arma corpo a corpo.** O mestre escreve o que ele soma ao ataque (dano no acerto, em uma segunda criatura ou quando o alvo se move), por faixa do truque; a ficha e o turno mostram uma linha para cada arma corpo a corpo que pode fazê-lo. Vale para o truque que o personagem tenha de qualquer forma (pela classe, por uma escolha, ou por raça, talento ou característica que o conceda à vontade). O truque escolhido por uma característica de classe (Pacto do Tomo) usa a habilidade dessa classe. Uma escolha cuja fonte não nomeia habilidade, num personagem sem classe conjuradora, não mostra linha, como um truque de ataque. Uma concessão com limite de usos não mostra linha.
   A linha gasta a ação inteira, é preparada como magia e nunca é um ataque de oportunidade.
   É o ataque da arma, com o menor dos dois alcances; o acerto soma os dados da magia no nível do personagem, do tipo de dano da magia, dobrados no acerto crítico como os da arma.
-  Sem arma corpo a corpo a magia não pode ser conjurada. Uma preparada é liberada como o ataque da arma com a parte da magia. O app ainda não rola a segunda criatura nem o dano do movimento.
+  Sem arma corpo a corpo a magia não pode ser conjurada. Uma preparada é liberada como o ataque da arma com a parte da magia. O app ainda não rola o dano do movimento.
+  Quando a magia fere uma segunda criatura, o acerto pergunta qual, ou ninguém: uma criatura de pé perto do alvo, sem parede entre os dois, aliados incluídos, entre as que o jogador do atacante vê (o mestre, para um NPC). O dano dela é rolado junto com o do acerto, é só dela (com as resistências dela, nunca dobrado num acerto crítico) e aparece na linha do ataque. Nada diz que uma criatura escondida ficou de fora, e o jogador que não viu a segunda criatura lê o ataque sem ela.
 - **Uma magia pode deixar um efeito duradouro.**
   Uma magia da mesa pode pôr um efeito nos alvos enquanto dura.
   O efeito é um conjunto de condições e mudanças: um bônus na classe de armadura, nas jogadas de ataque, nos testes de resistência ou nos testes de habilidade (fixo ou um dado), pontos de vida temporários, resistência, imunidade ou vulnerabilidade a um tipo de dano, uma mudança de deslocamento, vantagem ou desvantagem numa jogada.

@@ -104,6 +104,8 @@ A grant with a limit of uses gives no line, since a line would spend no use.
 An entry with no line stays in the turn's list, disabled and with no reason code, and the cast is refused.
 Its sentence is "<spell> precisa de uma arma corpo a corpo na mão." when the sheet has no melee weapon line, "O app ainda não faz o ataque de <spell> com usos limitados." for a grant with a limit, and "<spell> não tem ataque nesta ficha: nenhuma classe sua a conjura." otherwise.
 
+The second damage of such a cantrip is rolled with the hit's damage, not by `CastSpell` ([The second creature](attacks-and-damage.md#the-second-creature)).
+
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says which ended (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 

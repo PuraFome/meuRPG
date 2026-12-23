@@ -453,6 +453,9 @@ A player's notes are private to them. The master does not read them.
 The player's menu is Perception, Investigation and "Outra perícia…", with a constant line "Algumas armadilhas só se acham com uma perícia específica", whatever is nearby.
 Perception meets a trap's DC to notice it and Investigation its DC to find it. Another skill finds only the traps whose master listed it; for the others the search reads exactly as a search that fell short ("Achou" or "Nada", never "Falhou"), at the same cost.
 
+**The second creature of a cantrip.**
+The list of who may take it, the refusal of a creature that is not on it and the attack's line never tell a player of a hidden creature, or of one they did not see.
+
 The tests that prove this are described in [Testing](../testing.md#leak-tests-rn-10): a campaign with one hidden thing of each kind, every read, every live event, every image and every fog tile asked by every kind of person, and a guard that fails when a new procedure is not classified.
 
 ## RN-11: Master notes
@@ -843,7 +846,8 @@ Members read the campaign's content, except creatures (below); only the master w
 - **A cantrip may be a melee weapon attack.** The master writes what it adds to the attack (damage on the hit, on a second creature or when the target moves), by cantrip tier; the sheet and the turn show one line for each melee weapon that may make it, however the character has the cantrip (a class, a pick, or a race, feat or feature that grants it at will). A cantrip picked through a class's feature (Pact of the Tome) uses that class's ability. A pick whose source names no ability, on a character with no casting class, shows no line, as an attack cantrip does not. A grant with a limit of uses shows none.
   The line takes the whole action and is readied as a spell, never an opportunity attack.
   It is the weapon's attack, with the shorter of the two reaches; a hit adds the spell's dice of the character's level, of the spell's damage type, doubled on a critical hit as the weapon's.
-  With no melee weapon the spell cannot be cast. A readied one is released as the weapon's attack with the spell's part. The app does not roll the second creature or the damage on a move yet.
+  With no melee weapon the spell cannot be cast. A readied one is released as the weapon's attack with the spell's part. The app does not roll the damage on a move yet.
+  When the spell hurts a second creature, the hit asks which one, or nobody: a standing creature near the target, with no wall between, allies included, among those the attacker's player sees (the master for an NPC). Its damage is rolled with the hit's, is its own (its own resistances, never doubled on a critical hit) and shows on the attack's line. Nothing says that a hidden creature was left out, and a player who did not see the second creature reads the attack without it.
 - **A spell may leave a lasting effect.**
   A table spell may put an effect on its targets while it lasts.
   The effect is a set of conditions and changes: a bonus to armor class, to attack rolls, saving throws or ability checks (flat or a die), temporary hit points, resistance, immunity or vulnerability to a damage type, a change of speed, advantage or disadvantage on a roll.

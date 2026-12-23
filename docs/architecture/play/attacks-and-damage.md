@@ -359,13 +359,27 @@ It is refused as an opportunity attack, with the extra action of Haste and in ar
 A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
 With no dice at the level there is no part, and a miss adds nothing.
 The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
-`second` and `on_move` are not rolled.
+`on_move` is not rolled.
 A readied one is released as this attack ([Readying](readying.md)).
 
 The log's attack line names the cantrip and the weapon to whoever reads it; a viewer who does not see the attacker or the target gets no line, as for a plain weapon attack.
 The dice and the parts of the damage are the master's and the attacker's player's.
 The table screen names no table spell (`tvline`).
 A reaction's prompt reads the attack's key and name (`ReactionTrigger`) for the master; a viewer who does not see the attacker is told no key and no name of the attack.
+
+### The second creature
+
+A hit of a cantrip with `second` lists who else may take damage (`PendingDamage.second_creatures`, `second_dice`, `second_within_ft`; `play/seconddmg`): standing creatures within the distance of the target with no wall between, allies included, never the attacker or the target, enemies first.
+The list is what the attacker's player sees, whoever acts; for an NPC of the master's, what the master sees; with no map, every creature that player sees.
+Nothing says that a creature was left out.
+`RollDamageRequest.second_target_id` picks one, empty for nobody; an id not on the list is refused as a combatant that does not exist, before anything is rolled.
+The damage is a pending damage of its own, rolled in the same call: `cast_id` is the hit's pending damage and `attack_key` the spell.
+It is a spell's damage: the cantrip's dice of the level plus the casting modifier when the spell says so, never below 0, with its own type and the creature's own resistances and hit point rules, never doubled on a critical hit.
+The table's minimum dice of its type count its dice; a damage reroll (weapon dice) does not.
+No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
+With physical dice its sum is one more typed part, `second`.
+The attack's line carries it (`CombatLogEntry.second_creature`), with the damage as rolled for whoever is not the creature's player.
+A reader has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
 
 ## Roll modes
 
