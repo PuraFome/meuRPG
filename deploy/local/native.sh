@@ -11,7 +11,8 @@
 # Usage: deploy/local/native.sh up | down | logs | status
 #
 # Each process writes a PID file and a log under the stack's run folder
-# (~/.meurpg/run by default). `down` stops exactly those PIDs, nothing else.
+# (~/.meurpg/run by default). `down` signals such a PID only while it still runs
+# that binary of this stack, and nothing else.
 #
 # A second stack, for a second e2e run at the same time, takes other ports
 # and its own database, run folder and images, so the two never share test
@@ -53,21 +54,32 @@ CLIENT_SECRET=meurpg-local-secret
 # PUBLIC_ORIGIN is the origin the browser opens when something in front of the API (e2e/tls-front.mjs) speaks https.
 REDIRECT_URL=${PUBLIC_ORIGIN:-http://localhost:$API_PORT}/auth/callback
 
-# is_running NAME: true when NAME's PID file names a live process.
+# is_running NAME: true when NAME's PID file names a live process. It is for
+# wait_for alone: between fork and exec the process's arguments are not yet
+# NAME's, so is_ours would say no.
 is_running() {
   local pid_file=$RUN_DIR/$1.pid
   [ -f "$pid_file" ] && kill -0 "$(cat "$pid_file")" 2>/dev/null
 }
 
-# stop NAME: stops the process in NAME's PID file, if it is alive.
+# is_ours NAME PID: true when PID runs NAME's binary of this stack, which up
+# starts by its path and with no argument. A number can pass to another process.
+is_ours() {
+  [ "$(ps -ww -p "$2" -o args= 2>/dev/null)" = "$BIN_DIR/$1" ]
+}
+
+# stop NAME: stops the process in NAME's PID file, if it is still NAME's.
 stop() {
-  local pid_file=$RUN_DIR/$1.pid
-  if is_running "$1"; then
-    local pid
+  local pid_file=$RUN_DIR/$1.pid pid
+  if [ -f "$pid_file" ]; then
     pid=$(cat "$pid_file")
-    kill "$pid"
-    while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
-    echo "$1 stopped"
+    if is_ours "$1" "$pid"; then
+      kill "$pid"
+      while is_ours "$1" "$pid"; do sleep 0.2; done
+      echo "$1 stopped"
+    elif ps -p "$pid" >/dev/null 2>&1; then
+      echo "PID $pid is not this stack's $1: no signal sent"
+    fi
   fi
   rm -f "$pid_file"
 }
@@ -176,7 +188,7 @@ logs() {
 
 status() {
   for name in api devidp; do
-    if is_running "$name"; then
+    if [ -f "$RUN_DIR/$name.pid" ] && is_ours "$name" "$(cat "$RUN_DIR/$name.pid")"; then
       echo "$name: running (PID $(cat "$RUN_DIR/$name.pid"))"
     else
       echo "$name: stopped"
