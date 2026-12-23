@@ -171,6 +171,7 @@
     "max_after": 1
   },
   "cast_id": "x",
+  "cast": "x",
   "slot": {
     "level": 1,
     "pact": true,
