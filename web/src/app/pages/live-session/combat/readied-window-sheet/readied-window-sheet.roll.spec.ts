@@ -57,6 +57,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { nextTurn } from '../../../../../test-settle';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { ReleaseAsking } from '../../../../core/combat/release-question';
 import { ReadiedWindowSheet, type ReadiedWindowSheetData } from './readied-window-sheet';
 
 const flat = (n: Element | null | undefined) =>
@@ -106,6 +107,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     onHeld?: (holdId: string) => void;
     /** The question the combat already has on Tor when the sheet opens. */
     held?: object;
+    /** What the sheet shares with the page about its own release. */
+    asking?: ReleaseAsking;
     /** A second creature the sword reaches. */
     second?: boolean;
   }
@@ -151,6 +154,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       diceMode: opts.mode ?? DiceMode.PHYSICAL,
       preference: opts.preference ?? DicePreference.PHYSICAL,
       onHeld: opts.onHeld,
+      asking: opts.asking,
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -1211,6 +1215,19 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await s.settle();
       await s.settle();
       expect(prompt(s.el)).not.toBeNull();
+    });
+
+    it('tells the page its call is in the air until the answer is back', async () => {
+      let answer!: (r: object) => void;
+      answerReaction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const asking = new ReleaseAsking({ kind: ReadiedKind.ATTACK, actionKey: 'x' }, window);
+      const s = await toStepTwo({ asking });
+      await toHeld(s);
+      expect(asking.inAir()).toBe(true);
+      answer({ encounter: windowsOpen(null, 5) });
+      await s.settle();
+      await s.settle();
+      expect(asking.inAir()).toBe(false);
     });
 
     it('asks once when the stream brings the question before the answer does', async () => {

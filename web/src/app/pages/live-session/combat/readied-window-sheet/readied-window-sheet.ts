@@ -409,6 +409,9 @@ export class ReadiedWindowSheet {
   private async send(answer: ReactionAnswer, use: boolean): Promise<void> {
     this.busy.set(true);
     this.error.set('');
+    if (use) {
+      this.after.sending();
+    }
     // Read before the answer: the combat that comes back no longer has what it is read from.
     const rolls = use && !!this.roll();
     const owed = (this.options()?.pendingDamages ?? []).map((p) => p.id);

@@ -220,7 +220,7 @@ export class CombatView extends CombatViewItemsDirective {
         !offer ||
         !ready ||
         this.attackSheetOpen() ||
-        this.sheets.reactions.asksHeld(this.own()?.id ?? '', offer.attackKey) ||
+        this.sheets.reactions.asksHeld(this.own()?.id ?? '', offer) ||
         e.status !== EncounterStatus.ACTIVE
       ) {
         return;

@@ -38,6 +38,7 @@ import {
   reactionWindow,
   spellZone,
 } from '../../../core/combat/combat-testing';
+import type { ReleaseAsking } from '../../../core/combat/release-question';
 import { settle } from '../../../../test-settle';
 import { PHONE_QUERY } from '../../../shared/map-view/media-query';
 import { spellDetailsFromGen } from '../../../shared/spell-details/spell-details-map';
@@ -1029,6 +1030,19 @@ describe('CombatView sheets: the held roll of a readied release', () => {
   it('opens the attack sheet, as without a window, at a question held before the window fired', async () => {
     const before = { ...offer, createdAt: timestampFromMs(1000) };
     const m = await setup({ enc: enc({ heldRollOffer: before }), turnOptions: options });
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
+  });
+
+  it("opens nothing while the window sheet's call is in the air, and decides once it is back", async () => {
+    const m = await setup({ enc: enc({}), turnOptions: options });
+    const asking = data(m)['asking'] as ReleaseAsking;
+    asking.inAir.set(true);
+    const before = { ...offer, createdAt: timestampFromMs(1000) };
+    m.state.apply({ ...enc({ heldRollOffer: before }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
+    asking.inAir.set(false);
+    await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
   });
 

@@ -12,11 +12,9 @@ import {
 } from '@angular/core';
 
 import {
-  HeldRollKind,
   type HeldRollOffer,
   type PendingDamage,
   PendingDamageStatus,
-  ReadiedKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
@@ -28,6 +26,7 @@ import {
   wasAnsweredHere,
 } from '../../../../core/held-rolls/held-roll-controller';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import { ReleaseAsking } from '../../../../core/combat/release-question';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { SheetHandle } from '../../../../shared/sheet/sheet-host';
@@ -98,6 +97,7 @@ export class ReadiedAfter {
     const r = this.h.stage() === 'result' ? this.result() : null;
     return !!r && (!r.asksDamage() || !r.nextRoll()?.pending?.healing);
   });
+  private readonly release: ReleaseAsking;
   private sent: ReadiedSent | null = null;
   private owed = false;
   private recovering = false;
@@ -105,7 +105,9 @@ export class ReadiedAfter {
   private destroyed = false;
 
   constructor(private readonly h: ReadiedAfterHost) {
+    this.release = h.data.asking ?? new ReleaseAsking(h.data.readied, h.data.window);
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    effect(() => this.release.inAir.set(h.busy() || this.question.busy()));
     effect(() => {
       if (this.dismissable()) {
         h.sheet.allowDismiss();
@@ -138,6 +140,11 @@ export class ReadiedAfter {
     });
   }
 
+  /** The use is on its way to the server. */
+  sending(): void {
+    this.release.sending(this.h.target());
+  }
+
   /** The answer of the window: what the sheet does next. */
   answered(
     res: ReleaseRolled & {
@@ -149,6 +156,7 @@ export class ReadiedAfter {
     this.sent = sent;
     if (sent.use && res.held) {
       // No outcome yet: this sheet asks the question, and shows the result once it is answered.
+      this.release.answeredWith(res.held.holdId);
       this.ask(res.held);
     } else if (sent.use && res.result?.used === false) {
       // The roll waits for other reactions: the window stays open, and so does this prompt.
@@ -184,19 +192,12 @@ export class ReadiedAfter {
       }
       return;
     }
-    if (open && this.isMine(open) && !wasAnsweredHere(open)) {
+    const mine = !!open && this.release.owns(open, this.h.data.state.encounter());
+    if (open && mine && !wasAnsweredHere(open)) {
       this.ask(open);
     } else if (gone && (stage === 'question' || this.useHeld())) {
       void this.recover();
     }
-  }
-
-  /** The question is of this release: the held weapon's, or a spell's when a spell was readied. */
-  private isMine(offer: HeldRollOffer): boolean {
-    const { readied } = this.h.data;
-    return offer.attackKey
-      ? offer.attackKey === readied?.actionKey
-      : offer.kind === HeldRollKind.SPELL_ATTACK && readied?.kind === ReadiedKind.SPELL;
   }
 
   private ask(offer: HeldRollOffer): void {
@@ -211,7 +212,9 @@ export class ReadiedAfter {
     if (res.result.case === 'attack') {
       const attack = attackResult(res.result.value);
       this.h.data.state.apply(attack.encounter);
-      if (!res.next) {
+      if (res.next) {
+        this.release.answeredWith(res.next.holdId);
+      } else {
         this.show({ attackRoll: attack.roll, pendingDamage: attack.pending, cast: undefined });
       }
       return;
@@ -221,6 +224,7 @@ export class ReadiedAfter {
       this.h.data.state.apply(held.encounter);
     }
     if (res.next) {
+      this.release.answeredWith(res.next.holdId);
       return;
     }
     if (held?.cast) {

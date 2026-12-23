@@ -1,5 +1,6 @@
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { ReactionWindow, ReadiedAction } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { ReleaseAsking } from '../../../../core/combat/release-question';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { ReleasePlan } from '../../../../core/combat/readied-release';
 
@@ -23,4 +24,6 @@ export interface ReadiedWindowSheetData {
   readonly preference: DicePreference;
   /** The release's roll waits for a question this sheet asks: the page does not open the attack sheet at it. */
   readonly onHeld?: (holdId: string) => void;
+  /** Shared with the page, which opens the attack sheet at a question that is not of this release. */
+  readonly asking?: ReleaseAsking;
 }
