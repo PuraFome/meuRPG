@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -51,7 +52,7 @@ func sunlightWrite(ctx context.Context, c *combatTx, req *playv1.SetSunlightRequ
 		return nil, err
 	}
 	enc, err := c.q.SetEncounterSunlight(ctx, playdb.SetEncounterSunlightParams{
-		ID: c.enc.ID, SunlightOn: req.GetOn(), SunlightScope: scope, SunlightSquares: squaresToJSON(squares),
+		ID: c.enc.ID, SunlightOn: req.GetOn(), SunlightScope: scope, SunlightSquares: zonedef.SquaresToJSON(squares),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("set the encounter's sunlight: %w", err)
@@ -102,7 +103,7 @@ func sunScopeOf(enc playdb.Encounter, ask playv1.SunlightScope) (string, error) 
 
 // editedSunSquares is the combat's sunlit squares with the removals and then the additions applied, sorted by row then column.
 func editedSunSquares(enc playdb.Encounter, adds, removes []*playv1.SunlightSquare) ([]grid.Square, error) {
-	set := squareSet(squaresOfJSON(enc.SunlightSquares))
+	set := squareSet(zonedef.SquaresOfJSON(enc.SunlightSquares))
 	for _, sq := range removes {
 		g, err := sunSquareOf(enc, sq)
 		if err != nil {
@@ -153,7 +154,7 @@ func (d *encounterData) sunlightView(v combatViewer, out *playv1.Encounter) {
 	case sunScopeSquares:
 		out.SunlightScope = playv1.SunlightScope_SUNLIGHT_SCOPE_SQUARES
 	}
-	for _, sq := range squaresOfJSON(d.enc.SunlightSquares) {
+	for _, sq := range zonedef.SquaresOfJSON(d.enc.SunlightSquares) {
 		out.SunlightSquares = append(out.SunlightSquares, &playv1.SunlightSquare{Col: clamp32(sq.Col, 0, math.MaxInt32), Row: clamp32(sq.Row, 0, math.MaxInt32)})
 	}
 }

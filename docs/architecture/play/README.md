@@ -107,10 +107,10 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
 | `play/moving` | The arithmetic of movement over plain values: the speed on each surface, how a creature moves on the grid, the cost of standing up and mounting, the limits of its jumps, the squares it can go to, is placed on and is pushed to, and the area a step enters |
 | `play/freeroll` | The roll of the free dice roller: what may be asked, the dice, the formula and the log line, the roller's name, the payload of its event and its decode, and the proto of a roll |
-| `play/tvstage` | What the table screen shows, over plain values: the screen of the mirror order or of the pin with its notice, whether a map may go to the TV, whether the Conversa does, and the items of the master's panel with why each cannot be picked |
+| `play/tvstage` | What the table screen shows, over plain values: the screen of the mirror order or of the pin with its notice, whether a map may go to the TV, whether the Conversa does, the items of the master's panel with why each cannot be picked and the word a player reads of a combatant |
 | `play/latejoin` | What the undo of a running fight's entry and initiative keeps, as plain values, what the rolls there left about the first turns and the place of a combatant and of the turn in the order |
 | `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
-| `play/zonedef` | The catalog of the spells that keep an area on the map (spell zones): what each zone does, its size, how it is placed and moves, the zone of a table spell and the form a zone row stores |
+| `play/zonedef` | The catalog of the spells that keep an area on the map (spell zones): what each zone does, its size, how it is placed and moves, the zone of a table spell, the form a zone row stores (the spell's row and the squares), the rounds a zone has left and the API's name of a shape |
 | `play/spellreason` | The sentence of a disabled spell of a turn's options, with the spell's name in it, and the reasons that keep the screen's short words |
 | `play/contestopts` | The grapple and the shove of a turn's options, and the standard Hide and Help, over plain values |
 | `play/rulewarn` | The master's warning over plain values: the rules a master's call breaks, the ones confirmed or inherited, the `MasterRuleWarning` and what the action's event keeps |
