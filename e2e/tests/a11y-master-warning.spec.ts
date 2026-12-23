@@ -1,42 +1,53 @@
 import { expect, type Locator } from '@playwright/test';
 
 import { expectScreenPasses } from './a11y-support';
-import { choiceCard, pickChoice } from './casting-support';
-import { passTurnsToAndWait } from './combat-support';
+import { choiceCard, pickChoice, pickTargetOf } from './casting-support';
+import { combatRPC, passTurnsToAndWait } from './combat-support';
 import { test } from './diagnostics';
 import {
   actAsBrisa,
   aimWightAtBrisa,
   brisaTable,
+  castOutTable,
   logOf,
+  markTotalCover,
   npcCardOf,
   npcTable,
   openBane,
+  openCastOutAsNpc,
   openGrapple,
   openMace,
+  idOf,
   openNpcGrapple,
   revisionOf,
   spendWightAction,
+  spendWightAttacks,
   tapFarOnMap,
   warning,
   type WarningTable,
 } from './master-warning-support';
 import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 
 // The master's warning (MR-014): the dialog "Isso quebra uma regra", the master's lists that show a gavel on what is out of
 // the rules, and the log line, in the light and the dark theme. The rows share one fight per test.
 
 /**
- * The open warning: "Cancelar" has the focus, the screen passes, Escape closes it and the combat was not written since
- * `before` (the revision read before the call that raised it).
+ * The open warning: "Cancelar" has the focus, the screen passes and Escape closes it. The button that sent the call takes
+ * the focus back and is free again, and the combat was not written since `before` (the revision read before that call).
  */
-async function refused(t: WarningTable, ask: Locator, before: number, screen: string): Promise<void> {
+async function refused(t: WarningTable, ask: Locator, sender: Locator, before: number, screen: string): Promise<void> {
   await expect(ask.getByRole('button', { name: 'Cancelar' })).toBeFocused();
   await expectScreenPasses(t.m, screen);
   await t.m.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
+  await expect(sender).toBeFocused();
+  await expect(sender).toBeEnabled();
   expect(await revisionOf(t)).toBe(before);
 }
+
+/** The line of one rule in the open warning. */
+const ruleIn = (ask: Locator, rule: string): Locator => ask.getByRole('listitem').filter({ hasText: rule });
 
 /** Closes the sheet or dialog on top with Escape. */
 async function closeSheets(t: WarningTable): Promise<void> {
@@ -62,12 +73,13 @@ for (const [colorScheme, theme] of themes) {
       const sheet = await openBane(t.m);
       await pickChoice(sheet, 'Capitão Goblin');
       const before = await revisionOf(t);
-      await sheet.getByRole('button', { name: 'Conjurar Perdição' }).click();
+      const cast = sheet.getByRole('button', { name: 'Conjurar Perdição' });
+      await cast.click();
       const ask = warning(t.m);
-      await expect(ask).toContainText('Fora do alcance da magia');
-      await expect(ask).toContainText('Só você e o dono de Brisa veem.');
-      await refused(t, ask, before, `O aviso sobre a folha de conjurar ${where}`);
-      await expect(sheet).toBeVisible();
+      await expect(ruleIn(ask, 'Fora do alcance da magia')).toContainText(/Capitão Goblin\s*faltam \d/);
+      await expect(ask).toContainText('Se você seguir, o registro guarda a regra. Só você e o dono de Brisa veem.');
+      await refused(t, ask, cast, before, `O aviso sobre a folha de conjurar ${where}`);
+      await expect(sheet.getByRole('checkbox', { name: /^Capitão Goblin/ })).toBeChecked();
     } finally {
       await t.done();
     }
@@ -81,12 +93,14 @@ for (const [colorScheme, theme] of themes) {
       await openSessionPage(t.m, t.campaignId);
       const card = await aimWightAtBrisa(t.m);
       const before = await revisionOf(t);
-      await card.getByRole('button', { name: 'Rolar ataque' }).click();
+      const roll = card.getByRole('button', { name: 'Rolar ataque' });
+      await roll.click();
       const ask = warning(t.m);
       await expect(ask).toHaveAccessibleName('Isso quebra 2 regras');
-      await expect(ask).toContainText('Fora do alcance');
+      await expect(ruleIn(ask, 'Fora do alcance')).toContainText(/Brisa\s*faltam \d/);
       await expect(ask).toContainText('A ação deste turno já foi usada');
-      await refused(t, ask, before, `O aviso sobre o cartão do NPC ${where}`);
+      await expect(ask).toContainText('Se você seguir, o registro guarda as regras. Só você vê.');
+      await refused(t, ask, roll, before, `O aviso sobre o cartão do NPC ${where}`);
     } finally {
       await t.done();
     }
@@ -104,10 +118,11 @@ for (const [colorScheme, theme] of themes) {
       await expect(sheet.getByRole('status').filter({ hasText: 'Alvos demais para este espaço: no máximo 3' })).toBeVisible();
       await expectScreenPasses(t.m, `A folha de conjurar com alvos demais ${where}`);
       const before = await revisionOf(t);
-      await sheet.getByRole('button', { name: 'Conjurar Perdição' }).click();
+      const cast = sheet.getByRole('button', { name: 'Conjurar Perdição' });
+      await cast.click();
       const ask = warning(t.m);
-      await expect(ask).toContainText('no máximo 3');
-      await refused(t, ask, before, `O aviso de alvos demais ${where}`);
+      await expect(ruleIn(ask, 'Alvos demais para este espaço')).toContainText(/4 escolhidos\s*no máximo 3/);
+      await refused(t, ask, cast, before, `O aviso de alvos demais ${where}`);
     } finally {
       await t.done();
     }
@@ -123,22 +138,32 @@ for (const [colorScheme, theme] of themes) {
       await expect(far).toBeEnabled();
       await expect(far).toHaveAccessibleDescription(/Longe demais: alcance de/);
       await expect(cast.getByText('Fora da regra:')).toBeVisible();
+      await expect(choiceCard(cast, 'Capitão Goblin').locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
       await choiceCard(cast, 'Capitão Goblin').scrollIntoViewIfNeeded();
       await expectScreenPasses(t.m, `Os alvos da magia com o martelo ${where}`);
       await closeSheets(t);
 
       const attack = await openMace(t.m);
-      await expect(attack.getByRole('radio', { name: /^Capitão Goblin/ })).toHaveAccessibleDescription(/Longe demais/);
+      const farAttack = attack.getByRole('radio', { name: /^Capitão Goblin/ });
+      await expect(farAttack).toBeEnabled();
+      await expect(farAttack).toHaveAccessibleDescription(/Longe demais/);
+      await expect(attack.getByText('Fora da regra:')).toBeVisible();
       await expectScreenPasses(t.m, `Os alvos do ataque com o martelo ${where}`);
       await closeSheets(t);
 
       const grapple = await openGrapple(t.m);
-      await expect(grapple.getByRole('radio', { name: /^Gigante do gelo/ })).toHaveAccessibleDescription(/Grande demais/);
+      const big = grapple.getByRole('radio', { name: /^Gigante do gelo/ });
+      await expect(big).toBeEnabled();
+      await expect(big).toHaveAccessibleDescription(/Grande demais/);
+      await expect(grapple.getByText('Fora da regra:')).toBeVisible();
       await expectScreenPasses(t.m, `Os alvos do agarrão com o martelo ${where}`);
       await closeSheets(t);
 
       const asking = await tapFarOnMap(t.m);
+      // A blocked creature writes the same words: only a picked one is named as the target and can be confirmed.
       await expect(asking).toContainText(/Capitão Goblin: fora de alcance/);
+      await expect(asking.getByRole('status').filter({ hasText: 'Capitão Goblin é o alvo' })).toHaveCount(1);
+      await expect(asking.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
       await expectScreenPasses(t.m, `O alvo fora da regra tocado no mapa ${where}`);
     } finally {
       await t.done();
@@ -167,36 +192,191 @@ for (const [colorScheme, theme] of themes) {
       await passTurnsToAndWait(t.m, t.campaignId, 'Múmia', t.m);
       const mummy = npcCardOf(t.m, 'Múmia');
       const brisa = mummy.getByRole('checkbox', { name: /^Alvo: Brisa,.*fora do alcance/ });
+      await expect(brisa).not.toBeChecked();
+      await expect(mummy.getByRole('listitem').filter({ has: brisa }).locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
       await brisa.check();
       await expectScreenPasses(t.m, `Os alvos da ação do bloco, um fora da distância ${where}`);
       const before = await revisionOf(t);
-      await mummy.getByRole('button', { name: 'Usar Olhar pavoroso' }).click();
+      const use = mummy.getByRole('button', { name: 'Usar Olhar pavoroso' });
+      await use.click();
       const ask = warning(t.m);
-      await expect(ask).toContainText('Fora do alcance da ação');
-      await refused(t, ask, before, `O aviso sobre a ação do bloco ${where}`);
+      await expect(ruleIn(ask, 'Fora do alcance da ação')).toContainText(/Brisa\s*faltam \d/);
+      await refused(t, ask, use, before, `O aviso sobre a ação do bloco ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`o aviso no celular baixo, e a cobertura total na lista, na linha do NPC e no aviso, tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-034'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await npcTable(browser, 'Cobertura total no NPC', phone);
+    try {
+      await spendWightAction(t);
+      await openSessionPage(t.m, t.campaignId);
+      const card = await aimWightAtBrisa(t.m);
+      const roll = card.getByRole('button', { name: 'Rolar ataque' });
+      const ask = warning(t.m);
+
+      await t.m.setViewportSize({ width: 390, height: 640 });
+      let before = await revisionOf(t);
+      await roll.click();
+      await expect(ask).toHaveAccessibleName('Isso quebra 2 regras');
+      await expect(ask.getByRole('button', { name: 'Cancelar' })).toBeInViewport({ ratio: 1 });
+      await expect(ask.getByRole('button', { name: 'Fazer mesmo assim' })).toBeInViewport({ ratio: 1 });
+      await refused(t, ask, roll, before, `O aviso de 2 regras num celular baixo ${where}`);
+
+      await t.m.setViewportSize(phone);
+      await waitForEncounterRevision(t.m, await markTotalCover(t, 'Brisa'));
+      await expect(card.getByText('Fora do alcance · Cobertura total (marcada pelo mestre) · Ação já usada. O app avisa antes de rolar.')).toBeVisible();
+      await expectScreenPasses(t.m, `A linha do NPC com cobertura total ${where}`);
+      await card.getByRole('combobox', { name: 'Alvo' }).click();
+      const option = t.m.getByRole('option', { name: /^Brisa .*Cobertura total \(marcada pelo mestre\)/ });
+      await expect(option.locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
+      await expectScreenPasses(t.m, `O Alvo do NPC aberto, com cobertura total ${where}`);
+      await t.m.keyboard.press('Escape');
+      await expect(t.m.getByRole('listbox')).toHaveCount(0);
+
+      before = await revisionOf(t);
+      await roll.click();
+      await expect(ask).toHaveAccessibleName('Isso quebra 3 regras');
+      await expect(ruleIn(ask, 'O alvo está atrás de cobertura total')).toContainText(/Brisa\s*marcada pelo mestre/);
+      await refused(t, ask, roll, before, `O aviso com cobertura total no celular ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`uma regra com dois alvos sobre a folha de conjurar, no computador, tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-034', '@MR-053'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await brisaTable(browser, 'Dois alvos cobertos', laptop);
+    try {
+      await actAsBrisa(t);
+      for (const name of ['Goblin 1', 'Goblin 2']) {
+        await waitForEncounterRevision(t.m, await markTotalCover(t, name));
+      }
+      const sheet = await openBane(t.m);
+      for (const name of ['Goblin 1', 'Goblin 2']) {
+        const covered = sheet.getByRole('checkbox', { name: new RegExp(`^${name}`) });
+        await expect(covered).toBeEnabled();
+        await expect(covered).toHaveAccessibleDescription(/Cobertura total \(marcada pelo mestre\)/);
+        await pickChoice(sheet, name);
+      }
+      await expect(sheet.getByText('Fora da regra:')).toBeVisible();
+      await expectScreenPasses(t.m, `Os alvos da magia com cobertura total ${where}`);
+      const before = await revisionOf(t);
+      const cast = sheet.getByRole('button', { name: 'Conjurar Perdição' });
+      await cast.click();
+      const ask = warning(t.m);
+      await expect(ask).toHaveAccessibleName('Isso quebra uma regra');
+      const covered = ruleIn(ask, 'O alvo está atrás de cobertura total');
+      await expect(covered).toContainText(/Goblin 1\s*marcada pelo mestre/);
+      await expect(covered).toContainText(/Goblin 2\s*marcada pelo mestre/);
+      await refused(t, ask, cast, before, `O aviso de uma regra com dois alvos ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`os ataques múltiplos já feitos e o "Usar" do bloco com a ação gasta, tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await npcTable(browser, 'Ataques e ação gastos', laptop);
+    try {
+      await spendWightAttacks(t);
+      await openSessionPage(t.m, t.campaignId);
+      const card = npcCardOf(t.m, 'Wight');
+      await expect(card.getByText('Ataques múltiplos concluídos.')).toBeVisible();
+      await pickChoice(card, 'Espada longa');
+      await card.getByRole('combobox', { name: 'Alvo' }).click();
+      await t.m.getByRole('option', { name: /^Capitão Goblin/ }).click();
+      await expect(card.getByText('Ataques já feitos. O app avisa antes de rolar.')).toBeVisible();
+      await expectScreenPasses(t.m, `O cartão do NPC depois dos ataques múltiplos ${where}`);
+      let before = await revisionOf(t);
+      const roll = card.getByRole('button', { name: 'Rolar ataque' });
+      await roll.click();
+      const ask = warning(t.m);
+      await expect(ask).toHaveAccessibleName('Isso quebra uma regra');
+      await expect(ask).toContainText('Os ataques da ação Atacar já foram feitos');
+      await refused(t, ask, roll, before, `O aviso dos ataques já feitos ${where}`);
+
+      await passTurnsToAndWait(t.m, t.campaignId, 'Múmia', t.m);
+      const spent = await combatRPC(t.m, 'TakeAction', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, 'Múmia'), actionKey: 'standard:dodge' });
+      await waitForEncounterRevision(t.m, spent);
+      const mummy = npcCardOf(t.m, 'Múmia');
+      const use = mummy.getByRole('button', { name: 'Usar Olhar pavoroso' });
+      await expect(use).toBeEnabled();
+      await expect(use).toHaveAccessibleDescription(/A ação deste turno já foi usada/);
+      await mummy.getByRole('checkbox', { name: /^Alvo: Capitão Goblin/ }).check();
+      await expectScreenPasses(t.m, `O "Usar" do bloco com a ação gasta ${where}`);
+      before = await revisionOf(t);
+      await use.click();
+      await expect(ask).toHaveAccessibleName('Isso quebra uma regra');
+      await expect(ask).toContainText('A ação deste turno já foi usada');
+      await refused(t, ask, use, before, `O aviso do "Usar" com a ação gasta ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`conjurar fora do combate marca o alvo fora do toque, avisa e guarda a linha no registro, no celular, tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-048'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await castOutTable(browser, 'Aviso fora do combate', phone);
+    try {
+      await openSessionPage(t.m, t.campaignId, 'grupo');
+      const sheet = await openCastOutAsNpc(t.m);
+      const far = sheet.getByRole('radio', { name: /^Pensantus/ }).or(sheet.getByRole('checkbox', { name: /^Pensantus/ }));
+      await expect(far).toBeEnabled();
+      await expect(far).toHaveAccessibleDescription(/Fora do alcance do toque/);
+      await expect(choiceCard(sheet, 'Pensantus').locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
+      await expect(sheet.getByText('Fora da regra:')).toBeVisible();
+      await pickTargetOf(sheet, 'Pensantus');
+      await expectScreenPasses(t.m, `Os alvos de fora do combate com o martelo ${where}`);
+
+      const cast = sheet.getByRole('button', { name: 'Conjurar Armadura Arcana em Pensantus' });
+      await cast.click();
+      const ask = warning(t.m);
+      await expect(ruleIn(ask, 'Fora do alcance da magia')).toContainText(/Pensantus\s*faltam \d/);
+      await expect(ask).toContainText('Se você seguir, o registro guarda a regra. Só você vê.');
+      await expect(ask.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+      await expectScreenPasses(t.m, `O aviso sobre a folha de fora do combate ${where}`);
+      await t.m.keyboard.press('Escape');
+      await expect(ask).toHaveCount(0);
+      await expect(cast).toBeFocused();
+      await expect(cast).toBeEnabled();
+
+      await cast.click();
+      await ask.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+      await expect(sheet.getByText(/CA \d+ \(13 \+ Destreza\)/)).toBeVisible();
+      await sheet.getByRole('button', { name: 'Fechar' }).last().click();
+      const panel = t.m.locator('app-casting-panel');
+      await panel.getByRole('button', { name: /O que foi conjurado nesta sessão/ }).click();
+      // One line only: the cast cancelled above wrote nothing.
+      const line = panel.getByRole('listitem').filter({ hasText: 'O mestre seguiu mesmo assim: fora do alcance da magia' });
+      await expect(line).toHaveCount(1);
+      await expect(line.getByText('Só você vê')).toBeVisible();
+      await expectScreenPasses(t.m, `O registro de fora do combate depois de seguir ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
+  test(`"Fazer mesmo assim" manda o ataque do NPC e o registro guarda as regras, tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await npcTable(browser, 'Seguir mesmo assim', laptop);
+    try {
+      await spendWightAction(t);
+      await openSessionPage(t.m, t.campaignId);
+      const card = await aimWightAtBrisa(t.m);
+      await card.getByRole('button', { name: 'Rolar ataque' }).click();
+      const ask = warning(t.m);
+      await ask.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+      await expect(ask).toHaveCount(0);
+      const log = await logOf(t.m);
+      const line = log.getByRole('listitem').filter({ hasText: /O mestre seguiu mesmo assim: .*fora do alcance/ });
+      await expect(line).toContainText(/O mestre seguiu mesmo assim: .*a ação deste turno já foi usada/);
+      await expect(line.getByText('Só você vê')).toBeVisible();
+      await expectScreenPasses(t.m, `O registro depois de seguir mesmo assim ${where}`);
     } finally {
       await t.done();
     }
   });
 }
-
-test('"Fazer mesmo assim" manda o ataque do NPC e o registro guarda as regras', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
-  test.setTimeout(240_000);
-  const t = await npcTable(browser, 'Seguir mesmo assim', { width: 1280, height: 900, colorScheme: 'light' });
-  try {
-    await spendWightAction(t);
-    await openSessionPage(t.m, t.campaignId);
-    const card = await aimWightAtBrisa(t.m);
-    await card.getByRole('button', { name: 'Rolar ataque' }).click();
-    const ask = warning(t.m);
-    await ask.getByRole('button', { name: 'Fazer mesmo assim' }).click();
-    await expect(ask).toHaveCount(0);
-    const log = await logOf(t.m);
-    await expect(log).toContainText(/O mestre seguiu mesmo assim: .*fora do alcance/);
-    await expect(log).toContainText(/O mestre seguiu mesmo assim: .*a ação deste turno já foi usada/);
-    await expect(log.getByText('Só você vê').first()).toBeVisible();
-    await expectScreenPasses(t.m, 'O registro depois de seguir mesmo assim (light)');
-  } finally {
-    await t.done();
-  }
-});

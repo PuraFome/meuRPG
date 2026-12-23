@@ -1,10 +1,11 @@
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { choiceCard, pickChoice } from './casting-support';
+import { castSheet, choiceCard, pickChoice, pickSlotRadio } from './casting-support';
+import { openMap, masterLog } from './combat-layout';
 import { beginAttackCombatRPC, brisa, brisaSheet, combatRPC, getEncounterRPC, passTurnsTo, tableForCombat, type Encounter } from './combat-support';
-import { masterLog } from './combat-layout';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { newSignedInContext, openActionTab, viaTargetList, type CharacterBuild } from './support';
+import { placeTokenRPC } from './maps-support';
+import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, openActionTab, pensantus, viaTargetList, type CharacterBuild } from './support';
 
 // What the specs of the master's warning share (MR-014, RN-20): a fight with a map where the rows find a creature that
 // breaks a rule, and the steps that reach each screen. The setups go through the API and are legal; each row only picks
@@ -16,6 +17,8 @@ export const brisaCasterSheet = { ...brisaSheet, preparedSpellKeys: ['spell:bane
 
 export interface WarningTable {
   m: Page;
+  /** The player's page: their own log of the combat. */
+  p: Page;
   campaignId: string;
   encounter: Encounter;
   done: () => Promise<void>;
@@ -57,7 +60,7 @@ const npcTurn: Layout = {
 async function tableFor(browser: Browser, name: string, look: Look, layout: Layout): Promise<WarningTable> {
   const scheme = { colorScheme: look.colorScheme, deviceScaleFactor: look.deviceScaleFactor };
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.height }, ...scheme });
-  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, ...scheme });
   const m = await master.newPage();
   const p = await player.newPage();
   await m.goto('/');
@@ -66,6 +69,7 @@ async function tableFor(browser: Browser, name: string, look: Look, layout: Layo
   const encounter = await beginAttackCombatRPC(m, table, layout.faces, layout.at, [], layout.monsters);
   return {
     m,
+    p,
     campaignId: table.campaignId,
     encounter,
     done: async () => {
@@ -78,6 +82,75 @@ async function tableFor(browser: Browser, name: string, look: Look, layout: Layo
 
 export const brisaTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, brisaTurn);
 export const npcTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, npcTurn);
+
+export interface CastOutTable {
+  m: Page;
+  campaignId: string;
+  done: () => Promise<void>;
+}
+
+/**
+ * No combat: an open session with Pensantus's token on the current map and, far from it, the token of an NPC wizard who has
+ * Armadura Arcana (touch, 1,5 m), so the list of targets of "Conjurar como NPC" has a creature past the reach.
+ */
+export async function castOutTable(browser: Browser, name: string, look: Look): Promise<CastOutTable> {
+  const scheme = { colorScheme: look.colorScheme, deviceScaleFactor: look.deviceScaleFactor };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.height }, ...scheme });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, ...scheme });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  await m.goto('/');
+  await p.goto('/');
+  const table = await tableForCombat(m, p, `${name} ${Date.now()}`);
+  const body = characterRpcBody('ENEMY', { ...pensantus, name: 'Mago da Estrada' }) as { sheet: { full: object } };
+  body.sheet.full = { ...body.sheet.full, knownSpellKeys: ['spell:mage-armor'], preparedSpellKeys: ['spell:mage-armor'] };
+  const made = await createCharacterRPC(m, table.campaignId, body);
+  expect(made.ok(), await made.text()).toBeTruthy();
+  await placeTokenRPC(m, table.campaignId, table.mapId, (await made.json()).character.id as string, 9000, 1000);
+  return {
+    m,
+    campaignId: table.campaignId,
+    done: async () => {
+      await endOpenSessionRPC(m, table.campaignId);
+      await master.close();
+      await player.close();
+    },
+  };
+}
+
+/** "Conjurar como NPC" of the wizard, up to the step where the targets of Armadura Arcana are listed. */
+export async function openCastOutAsNpc(m: Page): Promise<Locator> {
+  await m.locator('app-casting-panel').getByRole('button', { name: 'Conjurar como NPC' }).click();
+  const sheet = castSheet(m);
+  await choiceCard(sheet, 'Mago da Estrada').click();
+  await choiceCard(sheet, 'Armadura Arcana').click();
+  await pickSlotRadio(sheet, '1º nível');
+  return sheet;
+}
+
+/** The master marks a creature as behind total cover. */
+export async function markTotalCover(t: WarningTable, label: string): Promise<Encounter> {
+  return combatRPC(t.m, 'SetCombatantCover', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, label), cover: 'COVER_DEGREE_TOTAL' });
+}
+
+/** The Wight makes the two longsword attacks of its Multiattack on the Capitão beside it, both misses. */
+export async function spendWightAttacks(t: WarningTable): Promise<void> {
+  const res = await callRPC(t.m, 'meurpg.play.v1.CombatService/GetTurnOptions', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, 'Wight') });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const attacks = ((await res.json()).options?.attacks ?? []) as { attack: { key: string } }[];
+  const sword = attacks.find((a) => JSON.stringify(a.attack).includes('Espada longa'));
+  expect(sword, 'the Wight has its longsword').toBeTruthy();
+  for (let i = 0; i < 2; i++) {
+    await combatRPC(t.m, 'RollAttack', {
+      campaignId: t.campaignId,
+      encounterId: t.encounter.id,
+      attackerId: idOf(t, 'Wight'),
+      attackKey: sword!.attack.key,
+      targetId: idOf(t, 'Capitão Goblin'),
+      d20Face: 1,
+    });
+  }
+}
 
 export const idOf = (t: WarningTable, label: string): string => t.encounter.combatants.find((c) => c.label === label)!.id;
 
@@ -148,11 +221,7 @@ export async function tapFarOnMap(m: Page): Promise<Locator> {
   await m.getByRole('button', { name: 'Atacar com Maça' }).click();
   const asking = m.getByRole('region', { name: 'Escolha do alvo' });
   await expect(asking).toBeVisible();
-  // On a phone the map is another tab of the combat; on a laptop it is on the screen already.
-  const mapTab = m.getByRole('tab', { name: 'Mapa' });
-  if ((m.viewportSize()?.width ?? 0) < 768) {
-    await mapTab.click();
-  }
+  await openMap(m);
   // The name of the button is "Escolher … como alvo" for a creature that can be tapped, and "…: reason" for one that cannot.
   await m.getByRole('button', { name: /^(Escolher Capitão Goblin como alvo|Capitão Goblin: )/ }).click();
   return asking;
