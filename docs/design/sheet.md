@@ -9,8 +9,12 @@ The browser draws what the server sends and computes no rule: multiclass prerequ
 - **Scores an item gives:** the medallion shows the higher of the character's own score and the item's. The notice "Habilidade acima de 20." reads the own score, so an item never causes it. After the server's sentence, whoever can edit reads "O valor que um item dá vai em “Valor com item”, no editor." while the sheet has no item score.
 - **Order:** see [Principles](README.md#principles). One column under 768 px, two on a tablet, four from 1200 px.
 - **Pending problems** become one notice under the header; reminders stay in "Características e traços" ([README](README.md#rules-every-screen-follows)).
-- **Spell list** (`combat-column`): one `h3` per level ("Truques", "1º nível"); each spell is a 44 px button that opens its description, with `mr-tag` tags below it ("Ritual", "Concentração", "Reação", then the state: "Preparada" with the `success` border, or "No grimório" / "Conhecida" plain) and the 44 px "?" (`app-spell-help`) at the end.
+- **Lembretes** (`features-panel`): the server's reminders, one per line. A magic item's starts with the item's name ("Botas élficas: vantagem em…", the sentence's first letter lower-case unless it is an acronym such as "CA"); an item the sheet no longer lists, and any other source, shows the text alone.
+- **Spell list** (`combat-column`): one `h3` per level ("Truques", "1º nível"); each spell is a 44 px button that opens its description, with `mr-tag` tags below it ("Ritual", "Concentração", "Reação", then the state: "Preparada" or, on a spell a subclass always prepares, "Sempre preparada" in its place, both with the `success` border, or "No grimório" / "Conhecida" plain) and the 44 px "?" (`app-spell-help`) at the end.
   The state is a word, never colour alone.
+  Above the levels, a class that prepares has one line: "4 preparadas.", with "e 3 só no grimório" or "só conhecidas" after the count.
+  With spells a subclass always prepares, the line is "4 de 8 preparadas. Mais 4 sempre preparadas, do Círculo da Terra, fora do limite.": the count is the server's, and "Mais 1 sempre preparada" for one.
+  A name that begins with "Círculo", "Domínio", "Juramento" or "Colégio" takes "do" ("do X e do Y"); when any name does not, all go in parentheses with commas ("Mais 2 sempre preparadas (Caçador), fora do limite.").
 - **Granted spells** (`combat-column`): a "Magias concedidas" panel after "Magias" (it exists without a spellcasting class), one row per spell like the spell list's, with the level as the first tag and how it is cast as the others ("À vontade", "Gasta um uso de <recurso>", "Também com espaço", "Só como ritual", "Conhecida"); under the row, the source and the numbers it gives ("Carisma · CD 14 · ataque +6"), or the instruction to pick the casting ability in the sheet's choices.
 - **Equipamento** (`equipment-panel`): `gear-list` with "Equipado" and "Carregado" as `h3` groups.
   The "Equipado" head carries "CA N" on the right, the server's number; a screen reader hears "Classe de armadura N" in its place.
@@ -61,8 +65,9 @@ The browser draws what the server sends and computes no rule: multiclass prerequ
   The master sees "Muda a ficha de Tor: depois da trava, só você muda marcas e bônus. Tor os lê na ficha e nos ataques."
   Saved, the panel says "Marcas e bônus salvos." and the focus returns to the weapon's "⋮".
   An equipped weapon's chip is its attack's (the sheet's mark or a table rule); a carried weapon's is the sheet's.
-- **Modificadores de itens** (`combat-column`): an open block below the combat numbers, with one line for each piece that adds a magic bonus: "+N · name".
-  The target is on the right: "na CA" or "no ataque e no dano".
+- **Modificadores de itens** (`combat-column`): an open block below the combat numbers, with one line for each number a piece or a magic item adds to: "+N · name".
+  The target is on the right: "na CA", "no ataque e no dano" (a weapon's two numbers share a line), "nos testes de resistência", "na iniciativa", "nas perícias" or "no ataque de magia"; a target the app has no word for shows none.
+  A copy of an item that does not count has its own lines, apart from the ones of the copy that does.
   The name keeps 96 px beside it; when the target does not fit beside that, it drops under the name, at its x.
   A piece that does not count now is muted and gives its reason once under its line.
   Without entries there is no block.
