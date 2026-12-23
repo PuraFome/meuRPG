@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/steed"
@@ -53,7 +54,7 @@ func (s *Service) applyLastingSpell(
 	if !ok || len(targs) == 0 || len(made.Hits) != len(targs) {
 		return nil
 	}
-	if _, hits := hitModifierOf(def.Modifiers); hits { // the damage it adds to the caster's weapon hits (lasting_effects_hit.go)
+	if _, hits := effecttext.HitModifierOf(def.Modifiers); hits { // the damage it adds to the caster's weapon hits (lasting_effects_hit.go)
 		return s.applyHitSpell(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)
 	}
 	_, err = s.putLastingOnTargets(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)

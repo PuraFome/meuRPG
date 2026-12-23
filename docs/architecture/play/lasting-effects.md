@@ -181,7 +181,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   A character outside a combat has no hit to spend it on: the cast is refused with `failed_precondition` before a slot is spent (`checkNotAHitSpell`).
 - **The card.**
   `EffectModifier.hit` (`WeaponHitDamage`: `trigger`, `die`, `dice`, `per_slot_dice`, `max_dice`, `damage_type_key`, `damage_type_pt`, `save`, `condition_keys`, `condition_names_pt`, `condition_duration`) is set by `effectViewer.modifierCard`, and `LastingEffect.spent` says a `next_hit` was used.
-  The card of the caster says "pending" or "used"; its tags read the damage ("+1d6 no próximo golpe com arma, ...", `tagsOfRow`), and a row on a target reads what the spell does to that creature, never the damage.
+  The card of the caster says "pending" or "used"; its tags read the damage ("+1d6 no próximo golpe com arma, ...", `effecttext.TagsOfRow`), and a row on a target reads what the spell does to that creature, never the damage.
   Only the master and the combatant's own player are given a card at all (`decorateCard`), and a mark has no modifier, so no other player is ever given these numbers: they read the label alone.
 - **The marked creature's id.**
   `LastingEffect.marked_combatant_id` is set on the caster's row of a `marked_target` spell (`effectViewer.markedIDOf`) and read by the master and the caster's player; every other row and reader gets it empty.

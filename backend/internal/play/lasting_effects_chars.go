@@ -129,7 +129,7 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 	}
 	e.TagsPt = effectTagsPT(r, content)
 	if master {
-		e.PlayerVisible, e.Audience = r.PlayerVisible, audienceProto(r.Audience)
+		e.PlayerVisible, e.Audience = r.PlayerVisible, effecttext.AudienceProto(r.Audience)
 	}
 	return e
 }
@@ -249,8 +249,8 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	if d, ok := content.CombatEffect(r.SourceKey); ok {
 		tags = d.TagsPT
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
-		tags = tagsOfRow(d, mods)
+		tags = effecttext.TagsOfRow(d, mods)
 	}
-	tags = append(append([]string{}, tags...), modifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), narratedNotesPT(r.SourceKey, mods)...)
+	tags = append(append([]string{}, tags...), effecttext.ModifierTagsPT(r.SourceKey, mods)...)
+	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
 }

@@ -44,17 +44,3 @@ func TestAnUnknownVisibilityAudienceHidesTheEffectFromPlayers(t *testing.T) {
 		t.Errorf("an unknown audience is stored as visible=%v audience=%q, want hidden from players and owner", visible, audience)
 	}
 }
-
-func TestTheAudienceOnTheWireFailsClosed(t *testing.T) {
-	t.Parallel()
-	for stored, want := range map[string]playv1.EffectAudience{
-		"all":     playv1.EffectAudience_EFFECT_AUDIENCE_ALL,
-		"owner":   playv1.EffectAudience_EFFECT_AUDIENCE_OWNER,
-		"":        playv1.EffectAudience_EFFECT_AUDIENCE_OWNER,
-		"unknown": playv1.EffectAudience_EFFECT_AUDIENCE_OWNER,
-	} {
-		if got := audienceProto(stored); got != want {
-			t.Errorf("audienceProto(%q) = %v, want %v", stored, got, want)
-		}
-	}
-}
