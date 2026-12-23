@@ -6,12 +6,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
@@ -231,37 +231,20 @@ func TestAPlayerWhoNeverSawTheSecondCreatureReadsNone(t *testing.T) {
 	}
 }
 
-// A change to the second damage alone does not move the attack's line for a reader who reads no second creature.
+// A change to the second damage alone does not move the attack's line for a reader who reads no second creature. It takes
+// no database: a damage that can be unread is an NPC's, which lands as it is rolled, so no call makes the later change.
 func TestTheSecondDamageDoesNotMoveTheLineOfAReaderWithoutIt(t *testing.T) {
 	t.Parallel()
-	a := weaponCantripParty(t, secondWizard())
-	vulto := a.npcSheet(t, "Vulto", &charactersv1.FullSheet{
-		BaseScores: &rulesv1.AbilityScores{Strength: 14, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
-		RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 5}},
-		WeaponKeys: []string{"equipment:dagger"}, CantripKeys: []string{emberKey},
-	})
-	e := a.start(t, plan{
-		npcs: []*playv1.Participant{{CharacterId: vulto}}, npcRolls: []int{20},
-		players: map[string]int32{"Toren": 5, "Pensantus": 4, "Brisa": 1},
-		reveal:  []string{"Vulto"},
-		at:      map[string][2]int32{"Vulto": {3, 3}, "Pensantus": {4, 3}, "Toren": {5, 3}, "Brisa": {8, 8}},
-	})
-	toren := a.id(t, "Toren")
-	a.hideSet(t, e, toren, true)
-	hit := a.mustAttack(t, a.master, e, "Vulto", emberDagger, "Pensantus", d20(19))
-	a.h.roller.queue(3, 4, 5)
-	res := a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), second(toren))
-	a.hideSet(t, e, toren, false)
-	before := a.log(t, a.bia, e)
-	line := a.attackLineOf(t, a.bia, e)
-	if _, err := a.settle(t, a.master, e, res.GetCastPendingDamages()[0].GetId(), true); err != nil {
-		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	events := []playdb.ListEncounterEventsRow{
+		{ID: "roll", Seq: 1, Kind: eventDamageRolled, Payload: []byte(`{}`)},
+		{ID: "apply", Seq: 2, Kind: eventDamageApplied, Payload: []byte(`{"pending_id":"two"}`)},
 	}
-	if got := a.attackLineOf(t, a.bia, e); !proto.Equal(got, line) {
-		t.Errorf("the line of a reader with no second creature moved: %v, was %v", got, line)
-	}
-	if _, sent, _ := a.secondOfDelta(t, a.bia, e, before.GetLastSeq()); sent {
-		t.Error("the delta re-sends the line to a reader with no second creature")
+	for hidden, want := range map[bool]int64{true: 1, false: 2} {
+		entry := &logEntry{hosts: []string{"roll", "apply"}, second: &seconddmg.Roll{Pending: "two", Target: "vulto", Hidden: hidden}}
+		stampSeqs([]*logEntry{entry}, events, combatViewer{userID: "bia"}, []playdb.Combatant{{ID: "vulto", Hidden: hidden}})
+		if entry.seq != want {
+			t.Errorf("second creature hidden %v: the line's number = %d, want %d", hidden, entry.seq, want)
+		}
 	}
 }
 
