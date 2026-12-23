@@ -73,15 +73,24 @@ func TestABigDragEndsBesideTheNewSpaceWhereItFits(t *testing.T) {
 		d := DragOf(terrain, by, held, grid.Mover{Size: grid.SizeLarge})
 		d.To = drawnSquare(r)
 		for _, walking := range []bool{true, false} {
-			got, ok := d.Place(walking, func(grid.Square) bool { return true })
-			if !ok {
-				continue
-			}
-			left, now := held.MoveTo(got), by.MoveTo(d.To)
-			if dc, dr := grid.Gap(now, left); max(dc, -dc, dr, -dr) != 1 || left.Any(func(at grid.Square) bool { return !terrain.Standable(at) }) {
-				t.Fatalf("walking %v: %+v of %+v ends on %v, not beside %v on free ground", walking, held, by, got, now)
-			}
+			wantBeside(t, d, held, by, walking)
 		}
+	}
+}
+
+// wantBeside checks where d leaves held: apart from the grappler's new space, beside it and on free ground.
+func wantBeside(t *testing.T, d Drag, held, by grid.Space, walking bool) {
+	t.Helper()
+	got, ok := d.Place(walking, func(grid.Square) bool { return true })
+	if !ok {
+		return
+	}
+	left, now, stand := held.MoveTo(got), by.MoveTo(d.To), d.Plan
+	if walking { // the doors its walk opens are open
+		stand = d.opened(d.Plan)
+	}
+	if dc, dr := grid.Gap(now, left); max(dc, -dc, dr, -dr) != 1 || left.Any(func(at grid.Square) bool { return !stand.Standable(at) }) {
+		t.Fatalf("walking %v: %+v of %+v ends on %v, not beside %v on free ground", walking, held, by, got, now)
 	}
 }
 
@@ -186,5 +195,25 @@ func TestTheOptionsOfAJumpGoByTheWholeSpace(t *testing.T) {
 	// Most of the landing on (3, 1) is water, whose speed of 10 ft the 15 ft jump is past: nothing is left.
 	if at, ok := got[cell(3, 1)]; !ok || at[1] != 0 {
 		t.Errorf("(3, 1) = %v, %v; want it offered with what the water leaves", at, ok)
+	}
+}
+
+// The doors a walk opens are open where a big pair's held creature ends.
+func TestADragThroughTheDoorsItsWalkOpens(t *testing.T) {
+	t.Parallel()
+	terrain := terrainWith()
+	for row := range terrain.Grid.Rows {
+		terrain.Walls.Set(4, row, row != 3 && row != 4)
+	}
+	terrain.Doors.Set(4, 3, grid.DoorClosed)
+	terrain.Doors.Set(4, 4, grid.DoorClosed)
+	d := DragOf(terrain, grid.Space{At: cell(2, 3), Side: 2}, grid.Space{At: cell(1, 3), Side: 1}, grid.Mover{Size: grid.SizeLarge})
+	d.To = cell(5, 3)
+	sq, ok := d.Place(true, func(grid.Square) bool { return true })
+	if !ok || sq != cell(4, 3) || !d.MayLeave(sq, true) {
+		t.Errorf("the held creature ends on %v, %v; want (4, 3), in the doorway the walk opened", sq, ok)
+	}
+	if terrain.Doors.Get(4, 3) != grid.DoorClosed {
+		t.Error("the drag changed the terrain it was given")
 	}
 }

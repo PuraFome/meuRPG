@@ -46,7 +46,7 @@ func dragRoom(cs []playdb.Combatant, grappler, dragged playdb.Combatant, sq grid
 		cs = coverPool(cs, *v)
 	}
 	return !slices.ContainsFunc(cs, func(o playdb.Combatant) bool {
-		return o.ID != grappler.ID && o.ID != dragged.ID && !samePair(o, dragged) && !o.Defeated && placed(o) && spaceOf(cs, o).Overlaps(room)
+		return o.ID != grappler.ID && o.ID != dragged.ID && !samePair(o, dragged) && (!samePair(o, grappler) || spaceOf(cs, grappler).Side <= 1) && !o.Defeated && placed(o) && spaceOf(cs, o).Overlaps(room)
 	})
 }
 

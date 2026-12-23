@@ -102,6 +102,7 @@ func (d Drag) Walk(free func(grid.Square) bool) (grid.Square, bool) {
 		sq := DragSquare(d.Real, d.From, d.To, d.Mover)
 		return sq, free(sq)
 	}
+	d.Plan = d.opened(d.Plan)
 	ideal, back := d.behind()
 	found := slices.DeleteFunc(d.beside(free), func(sq grid.Square) bool { return !d.cameFrom(sq, back) })
 	if len(found) == 0 {
@@ -138,12 +139,31 @@ func (d Drag) Jump(free func(grid.Square) bool) (grid.Square, bool) {
 // MayLeave says whether the dragged creature may really end on sq, the one Walk or Jump chose.
 func (d Drag) MayLeave(sq grid.Square, walking bool) bool {
 	switch {
+	case !d.single() && walking:
+		return d.reaches(d.opened(d.Real), sq)
 	case !d.single():
 		return d.reaches(d.Real, sq)
 	case walking:
 		return true
 	}
 	return CanLeave(d.Real, d.From, d.To, sq, d.Mover)
+}
+
+// opened is t with the closed doors the grappler's walk from From to To opens read as open.
+func (d Drag) opened(t grid.Terrain) grid.Terrain {
+	opens := t.Move(d.From, d.To, grid.OccupantMap{}, d.Mover).Opens
+	if len(opens) == 0 {
+		return t
+	}
+	doors, err := grid.DecodeDoorLayer(t.Grid, t.Doors.Encode())
+	if err != nil {
+		return t
+	}
+	for _, sq := range opens {
+		doors.Set(sq.Col, sq.Row, grid.DoorOpen)
+	}
+	t.Doors = doors
+	return t
 }
 
 func boolRank(b bool) int {

@@ -72,3 +72,14 @@ func TestSpaceUnitALandingIsDifficultOnAnySquare(t *testing.T) {
 		t.Error("rubble on the far square of the landing was not told")
 	}
 }
+
+// A big grappler's own rider is not in the way of the creature it drags.
+func TestSpaceUnitABigGrapplersRiderIsNotInTheWayOfTheDrag(t *testing.T) {
+	t.Parallel()
+	mount, rider := walker("mount", "party", "large", 0, 0), walker("rider", "party", "medium", 0, 0)
+	rider.MountedOnID = &mount.ID
+	cs := []playdb.Combatant{mount, rider, walker("gob", "enemy", "small", 2, 0)}
+	if !dragRoom(cs, cs[0], cs[2], walkSq(1, 0), nil) {
+		t.Error("the rider keeps the held creature out of where the mount stood")
+	}
+}
