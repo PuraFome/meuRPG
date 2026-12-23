@@ -294,3 +294,45 @@ func TestMountedCombat_TheMasterReadsTheSaveThatHoldsFirst(t *testing.T) {
 		t.Errorf("the master reads %v, want the save of Brisa, which holds", got)
 	}
 }
+
+// The second cause may come from a cast held for Legendary Resistance and replayed: the event of the replayed cast keeps the
+// window it made hold, so its undo makes it quiet again.
+func TestMountedCombat_TheUndoOfAReplayedCastMakesTheRidersSaveQuietAgain(t *testing.T) {
+	t.Parallel()
+	a, _ := quietRiderFight(t, "condition:charmed")
+	caster := byLabel(t, a.get(t, a.master), "Pensantus")
+	a.put(t, "Draco", caster.GetCol()+1, caster.GetRow())
+	a.seatGoblinOnDraco(t)
+	push := func() {
+		t.Helper()
+		a.h.roller.drop()
+		a.h.roller.queue(1, 1, 1, 1)
+		if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", thunderwave, slotOfLevel(1), nil, func(r *playv1.CastSpellRequest) {
+			r.Area = &playv1.CastSpellRequest_Direction{Direction: toward(1, 0)}
+		}); err != nil {
+			t.Fatalf("CastSpell() error = %v", err)
+		}
+		a.mustResist(t, a.windowOf(t, a.master, resistKind)) // the failed save stands
+	}
+	push()
+	a.wantSaveHolds(t, "after the first cast", false)
+
+	a.showGoblin(t)
+	if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: a.campaignID, EncounterId: a.get(t, a.master).GetId(), CombatantId: a.id(t, "Draco"), IdempotencyKey: newKey(), Hidden: false,
+	})); err != nil {
+		t.Fatalf("SetCombatantHidden(Draco) error = %v", err)
+	}
+	a.passTo(t, a.get(t, a.master), "Toren")
+	a.passTo(t, a.get(t, a.master), "Pensantus")
+	mount := byLabel(t, a.get(t, a.master), "Draco")
+	a.put(t, "Pensantus", mount.GetCol()-1, mount.GetRow())
+	push()
+	a.wantSaveHolds(t, "after the replayed cast", true)
+
+	e := a.get(t, a.master)
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	a.wantSaveHolds(t, "after the undo", false)
+}
