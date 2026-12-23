@@ -27,6 +27,8 @@ export interface RollField {
   readonly hint?: string;
   readonly min: number;
   readonly max: number;
+  /** Typed with the others but not part of the live total (the damage of another creature). */
+  readonly apart?: boolean;
 }
 
 /**
@@ -69,6 +71,8 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
+  /** A choice is still to be made: the roll buttons are dashed, keep the focus and do nothing. */
+  readonly blocked = input(false);
   /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
   readonly describedBy = input('');
   readonly typing = model(false);
@@ -95,7 +99,7 @@ export class MultiRoll {
     if (!this.complete() || this.waiting()) {
       return null;
     }
-    const v = this.values() as number[];
+    const v = (this.values() as number[]).filter((_, i) => !this.fields()[i].apart);
     const base =
       this.combine() === 'higher'
         ? Math.max(...v)
@@ -122,6 +126,12 @@ export class MultiRoll {
     this.texts.set({});
   }
 
+  protected rollApp(): void {
+    if (!this.blocked()) {
+      this.app.emit();
+    }
+  }
+
   protected startTyping(): void {
     this.typing.set(true);
     afterNextRender(() => this.inputs()[0]?.nativeElement.focus(), { injector: this.injector });
@@ -136,7 +146,7 @@ export class MultiRoll {
   }
 
   protected confirm(): void {
-    if (this.complete() && !this.busy()) {
+    if (this.complete() && !this.busy() && !this.blocked()) {
       this.typed.emit(this.values() as number[]);
     }
   }

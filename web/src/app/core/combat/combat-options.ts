@@ -94,7 +94,7 @@ export function isReactionHint(reason: DisabledReason | undefined): boolean {
 }
 
 /** "1d8 + 3": the dice as the sheet writes them, with the sign spaced and a real minus. */
-function spacedDice(dice: string): string {
+export function spacedDice(dice: string): string {
   return dice.replace(/\s*([+-])\s*/g, (_, sign: string) => ` ${sign === '-' ? '−' : '+'} `);
 }
 

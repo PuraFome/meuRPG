@@ -196,7 +196,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     expect(checked()).toHaveLength(1);
     answers();
     button(roll).click();
-    expect(rollDamage.mock.calls[0]).toContain('g2');
+    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"targetId":"g2"');
   });
 
   it('2: says on a critical hit that the second dice do not double', () => {
@@ -219,8 +219,8 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     answers();
     button('Aplicar 12 de dano').click();
     await settle();
-    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('{"partKey":"second","sum":4}');
-    expect(rollDamage.mock.calls[0]).toContain('g2');
+    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"sum":4');
+    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"targetId":"g2"');
   });
 
   it('typed: the field goes with "Ninguém" and keeps its value between creatures', async () => {
@@ -257,7 +257,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     answers([]);
     button(roll).click();
     expect(rollDamage).toHaveBeenCalled();
-    expect(rollDamage.mock.calls[0]).not.toContain('br');
+    expect(JSON.stringify(rollDamage.mock.calls[0])).not.toContain('targetId');
   });
 
   it('4: an ally alone is never chosen', () => {

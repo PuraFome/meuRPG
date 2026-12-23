@@ -86,6 +86,14 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
                 <span class="part__num">{{ d.amount }}</span>
                 <span class="part__formula">{{ damageLine() }}{{ d.roll?.physical ? ' · dado físico' : '' }}</span>
               </span>
+              @if (also(); as a) {
+                <span class="part__line">
+                  <b>Também em {{ a.label }}:</b> {{ a.words }}
+                  @if (a.formula) {
+                    <span class="part__also">· {{ a.formula }}</span>
+                  }
+                </span>
+              }
               @if (breakdown()) {
                 <app-damage-breakdown
                   [rolls]="d.partRolls"
@@ -123,6 +131,8 @@ export class AttackResult {
   /** The hit's damage waits for the target's reaction (Escudo): it is not a miss. */
   readonly waiting = input(false);
   readonly damageLine = input('');
+  /** The second creature of a weapon cantrip and what it took; `formula` is empty for a player's character. */
+  readonly also = input<{ label: string; words: string; formula: string } | null>(null);
   /** What each part of the damage rolled, and the steps resistance took, once there is any. */
   protected readonly breakdown = computed(() => {
     const d = this.damage();

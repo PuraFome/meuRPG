@@ -201,6 +201,7 @@
         [waiting]="waiting()"
         [damageLine]="dmg.line()"
         [asking]="s.asking()"
+        [also]="s.also()"
       />
 
       @if (s.asking() && question.offer(); as o) {
@@ -255,6 +256,7 @@
               (typed)="rollAwaitedSum($event, a.typeKey)"
             />
           } @else if (dmg.parts().length) {
+            <app-second-question [second]="s.second" [target]="targetLabel()" whyId="second-why" />
             <app-damage-parts [parts]="dmg.parts()" [(picks)]="s.picks" [disabled]="s.busy()" />
             <app-multi-roll
               [fields]="dmg.fields()"
@@ -263,9 +265,11 @@
               [preferApp]="preferApp"
               [modifier]="dmg.flat()"
               [wide]="true"
-              [note]="dmg.bonusLine()"
+              [note]="dmg.note()"
               [confirmLabel]="dmg.applyLabel"
               [appLabel]="dmg.partsLabel()"
+              [blocked]="s.second.missing()"
+              [describedBy]="s.second.describedBy('second-why')"
               [busy]="s.busy()"
               [(typing)]="s.typing"
               (app)="rollDamage({ inApp: true })"
@@ -306,7 +310,7 @@
             {{ dmg.after() }}
           </p>
         }
-        @for (line of waitingEffects(); track line) {
+        @for (line of waitingLines(); track line) {
           <p class="sheet__note" data-testid="hit-waiting">
             <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
             {{ line }}

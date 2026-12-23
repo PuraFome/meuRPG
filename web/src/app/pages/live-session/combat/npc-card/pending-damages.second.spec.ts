@@ -63,6 +63,6 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     await fixture.whenStable();
     fixture.detectChanges();
     button().click();
-    expect(rollDamage.mock.calls[0]).toContain('to');
+    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"targetId":"to"');
   });
 });

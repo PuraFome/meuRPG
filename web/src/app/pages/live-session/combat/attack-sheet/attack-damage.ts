@@ -10,6 +10,7 @@ import {
   removalFor,
   sumFormula,
 } from '../../../../core/combat/group-take-out';
+import { cantripNames } from '../../../../core/combat/second-creature';
 import { article } from '../../../../core/format/article';
 import { typedBonusLine, typedFields } from '../../../../core/combat/typed-fields';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
@@ -41,14 +42,21 @@ export class AttackDamage {
   readonly parts = computed(() => this.s.pending()?.parts ?? []);
   /** One field for each damage type of the damage that is marked, for physical dice. */
   readonly typed = computed(() => typedFields(this.parts(), this.s.picks()));
-  readonly fields = computed<readonly RollField[]>(() =>
-    this.typed().map((f) => ({
+  readonly fields = computed<readonly RollField[]>(() => {
+    const own = this.typed().map((f) => ({
       key: f.key,
       label: f.label,
       hint: f.hint,
       min: f.min,
       max: f.max,
-    })),
+    }));
+    // The second creature's field is the last.
+    const second = this.s.second.field(cantripNames(this.name).spell);
+    return second ? [...own, second] : own;
+  });
+  /** Under the typed fields: what the app adds, to the target and to a second creature. */
+  readonly note = computed(() =>
+    this.s.second.note(this.flat(), this.targetLabel(), this.bonusLine()),
   );
   /** "Sem o + 3: o app soma o bônus.": the fixed number the player does not type. */
   readonly bonusLine = computed(() =>

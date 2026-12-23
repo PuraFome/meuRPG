@@ -5,9 +5,11 @@ import {
   type AttackRoll,
   AttackRollSchema,
   type PendingDamage,
+  PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
+import { SecondChoice, secondWords } from '../../../../core/combat/second-creature';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData } from './attack-sheet-types';
 
@@ -21,6 +23,14 @@ function initialStage(data: AttackSheetData): AttackStage {
     return 'damage';
   }
   return data.opportunity || data.target ? 'roll' : 'target';
+}
+
+/** The second creature of the roll that was just made. */
+export interface SecondTaken {
+  readonly label: string;
+  /** A player's character: its damage waits for the master, and its dice are not told. */
+  readonly player: boolean;
+  readonly pending: PendingDamage;
 }
 
 /** What the attack sheet is showing, shared by the parts that read and write it. */
@@ -46,6 +56,26 @@ export class AttackState {
   readonly pending: WritableSignal<PendingDamage | null>;
   /** The damage rolled, once it is. */
   readonly damage = signal<PendingDamage | null>(null);
+  /** "Quem mais é atingido?": the second creature of a weapon cantrip. */
+  readonly second: SecondChoice;
+  /** What that creature took, once rolled: who was picked and its damage. */
+  readonly secondTaken = signal<SecondTaken | null>(null);
+  /** The second creature's words under the damage, once rolled; a player's character's dice are not told. */
+  readonly also = computed(() => {
+    const t = this.secondTaken();
+    if (!t) {
+      return null;
+    }
+    const { words, formula } = secondWords(t.pending);
+    return { label: t.label, words, formula: t.player ? '' : formula };
+  });
+  /** "O dano em Brasa espera o mestre.", while it waits. */
+  readonly secondWaits = computed(() => {
+    const t = this.secondTaken();
+    return t && t.pending.status === PendingDamageStatus.ROLLED
+      ? [`O dano em ${t.label} espera o mestre.`]
+      : [];
+  });
   /** The extras marked in the damage step. */
   readonly picks = signal<readonly ExtraPick[]>([]);
 
@@ -66,5 +96,9 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
+    this.second = new SecondChoice(
+      this.pending,
+      computed(() => data.state.encounter()),
+    );
   }
 }

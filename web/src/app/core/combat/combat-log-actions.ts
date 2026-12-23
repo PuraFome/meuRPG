@@ -13,6 +13,7 @@ import { CombatantStateKind } from '../../../gen/meurpg/play/v1/combat_rolls_pb'
 import { d20TotalText, type TreatedD20 } from './combat-dice';
 import { damageText } from './combat-log-attack';
 import { luckyText } from './lucky';
+import { isWeaponCantripKey } from './second-creature';
 import { modeWord } from './roll-mode';
 import { conditionName, listNames } from './conditions';
 import { circleLabel } from './combat-options';
@@ -141,7 +142,7 @@ export function conditionsText(e: CombatLogEntry): string {
 export function actionText(e: CombatLogEntry): string {
   // The heal a spell gives its caster (Toque Vampírico): the amount and the spell.
   // Only who may read the numbers gets the damage, so the others read the plain line below.
-  if (e.damage?.healing && e.key.startsWith('spell:')) {
+  if (e.damage?.healing && e.key.startsWith('spell:') && !isWeaponCantripKey(e.key)) {
     return ` recupera ${e.damage.amount} PV${e.keyNamePt ? ` (${e.keyNamePt})` : ''}`;
   }
   switch (e.key) {

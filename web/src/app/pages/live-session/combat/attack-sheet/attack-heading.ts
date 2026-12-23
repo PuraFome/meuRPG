@@ -1,3 +1,5 @@
+import { cantripNames } from '../../../../core/combat/second-creature';
+import { spacedDice } from '../../../../core/combat/combat-options';
 import type { AttackSheetData } from './attack-sheet-types';
 
 /** What the head of the attack sheet is made from. */
@@ -21,7 +23,8 @@ export function headingTitle(h: Heading): string {
   if (h.data.opportunity) {
     return `Ataque de oportunidade\u00a0· ${h.name}`;
   }
-  return h.data.legendary?.title ?? `Atacar com ${h.name}`;
+  const name = h.data.attack.castSpellKey ? cantripNames(h.name).spell : h.name;
+  return h.data.legendary?.title ?? `Atacar com ${name}`;
 }
 
 /** An opportunity attack names who attacks and what it costs; the numbers of the weapon are on the list. */
@@ -36,5 +39,18 @@ export function headingSubtitle(h: Heading): string {
   if (h.data.opportunity) {
     return who ? `${who} · gasta a sua reação` : 'Gasta a sua reação';
   }
-  return h.data.legendary?.subtitle ?? h.detail;
+  if (h.data.legendary) {
+    return h.data.legendary.subtitle;
+  }
+  return h.data.attack.castSpellKey ? cantripLine(who ?? '', h) : h.detail;
+}
+
+/** "Faísca · com Adaga · +6 · 1d4 + 3 perfurante": a cantrip made with a weapon, the spell being in the title. */
+function cantripLine(who: string, h: Heading): string {
+  const a = h.data.attack;
+  const bonus = `${a.attackBonus < 0 ? '−' : '+'}${Math.abs(a.attackBonus)}`;
+  const weapon = cantripNames(h.name).weapon;
+  return [who, weapon && `com ${weapon}`, bonus, `${spacedDice(a.damage)} ${a.damageTypePt}`]
+    .filter(Boolean)
+    .join(' · ');
 }

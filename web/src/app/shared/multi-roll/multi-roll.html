@@ -7,9 +7,10 @@
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="!preferApp() && canType()"
-        [disabled]="busy()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="busy() || blocked()"
         disabledInteractive
-        (click)="app.emit()"
+        (click)="rollApp()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
       </button>
@@ -84,8 +85,8 @@
         type="submit"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
-        [class.pick__main--off]="!complete()"
-        [disabled]="!complete() || busy()"
+        [class.pick__main--off]="!complete() || blocked()"
+        [disabled]="!complete() || busy() || blocked()"
         disabledInteractive
       >
         {{ confirmText() }}

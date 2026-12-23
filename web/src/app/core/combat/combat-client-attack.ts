@@ -1,3 +1,4 @@
+import { SECOND_PART_KEY, type SecondPick } from './second-creature';
 import { ReactionChoice, type Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
 import { spendFavorOf } from '../play/favor-errors';
 import { heldOfferOf } from '../held-rolls/held-roll-offer';
@@ -97,7 +98,17 @@ export class CombatAttackCalls {
     die: DamageDie | { readonly parts: true },
     key: string,
     choice?: DamageChoice,
+    second?: SecondPick,
   ): Promise<DamageResult> {
+    // One of the two keys on each entry: the server refuses both, and an empty one reads as no key.
+    const typedParts = [
+      ...(choice?.typedParts ?? []).map((t) =>
+        'damageType' in t
+          ? { damageType: t.damageType, sum: t.sum }
+          : { partKey: t.partKey, sum: t.sum },
+      ),
+      ...(second?.sum === undefined ? [] : [{ partKey: SECOND_PART_KEY, sum: second.sum }]),
+    ];
     const res = await this.base.client.rollDamage({
       campaignId,
       encounterId,
@@ -117,14 +128,10 @@ export class CombatAttackCalls {
               pact: x.pact,
             })),
             extrasChosen: true,
-            // One of the two keys on each entry: the server refuses both, and an empty one reads as no key.
-            typedParts: (choice.typedParts ?? []).map((t) =>
-              'damageType' in t
-                ? { damageType: t.damageType, sum: t.sum }
-                : { partKey: t.partKey, sum: t.sum },
-            ),
           }
         : {}),
+      ...(typedParts.length > 0 ? { typedParts } : {}),
+      ...(second ? { secondTargetId: second.targetId } : {}),
     });
     return {
       encounter: need(res.encounter, 'RollDamage'),

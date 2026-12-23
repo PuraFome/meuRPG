@@ -55,6 +55,7 @@ import {
 } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
+import { readSecondAgain, secondLeft } from './second-refusal';
 
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
@@ -204,11 +205,14 @@ export class AttackRolls {
   async rollDamage(
     die: DamageDie | { readonly parts: true },
     typedParts?: readonly TypedEntry[],
+    secondSum?: number,
   ): Promise<void> {
     const p = this.s.pending();
-    if (!p || this.s.busy()) {
+    if (!p || this.s.busy() || this.s.second.missing()) {
       return;
     }
+    const who = this.s.second.creature();
+    const second = this.s.second.send(secondSum);
     const { data } = this.s;
     await runBusy(
       this.s.busy,
@@ -224,22 +228,34 @@ export class AttackRolls {
           data.encounterId,
           p.id,
           die,
-          this.damageKeys.keyFor({ die, choice }),
+          this.damageKeys.keyFor({ die, choice, second }),
           choice,
+          second,
         );
         data.state.apply(res.encounter);
         this.s.damage.set(res.pending);
+        const taken = res.cast.find((c) => c.targetId === who?.combatantId);
+        this.s.secondTaken.set(
+          who && taken ? { label: who.label, player: who.player, pending: taken } : null,
+        );
         this.play(damageShow(res.pending));
         this.s.typing.set(false);
         this.s.stage.set('done');
       },
-      (err) => this.fail(err),
+      (err) =>
+        who && secondLeft(err) ? void readSecondAgain(this.s, this.host.api) : this.fail(err),
     );
   }
 
   /** The sums typed for each damage type (or part that needs its own key), in the order of the fields. */
   rollDamageParts(sums: number[]): Promise<void> {
-    return this.rollDamage({ parts: true }, typedEntries(this.damage.typed(), sums));
+    const typed = this.damage.typed();
+    // The second creature's field, when there is one, is the last.
+    return this.rollDamage(
+      { parts: true },
+      typedEntries(typed, sums.slice(0, typed.length)),
+      sums[typed.length],
+    );
   }
 
   /** What a roll answered: the result and, for a hit, the damage; or, for a held roll, the d20 and its question (Lucky

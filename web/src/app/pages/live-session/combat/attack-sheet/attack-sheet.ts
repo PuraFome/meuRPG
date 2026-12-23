@@ -49,6 +49,7 @@ import { DamageParts } from '../damage-parts/damage-parts';
 import { GroupSumParts } from './group-sum-parts';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
+import { SecondQuestion } from '../second-question/second-question';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
@@ -104,6 +105,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     WeaponTags,
     BonusChip,
     AttackSteps,
+    SecondQuestion,
     CombatantToken,
     DamageParts,
     ExtraDice,
@@ -162,10 +164,11 @@ export class AttackSheet {
   );
   protected readonly mode: AttackMode = new AttackMode(this.s, this.modes, this.fav);
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
-  /** After a miss: the caster's own hit effects that still wait for a weapon hit. */
-  protected readonly waitingEffects = computed(() =>
-    waitingEffectsOf(this.data.state.encounter(), this.data.attackerId, this.outcome()?.hit),
-  );
+  /** What still waits: the second creature's damage for the master, and, after a miss, the caster's own hit effects. */
+  protected readonly waitingLines = computed(() => [
+    ...this.s.secondWaits(),
+    ...waitingEffectsOf(this.data.state.encounter(), this.data.attackerId, this.outcome()?.hit),
+  ]);
   protected readonly dmg = new AttackDamage(
     this.s,
     this.name,

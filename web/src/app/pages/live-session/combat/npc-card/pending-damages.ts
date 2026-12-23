@@ -34,7 +34,8 @@ import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
-import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
+import { SecondChoice } from '../../../../core/combat/second-creature';
+import { DamageRoll } from './damage-roll';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
 /** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
@@ -68,7 +69,7 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    RollPicker,
+    DamageRoll,
   ],
   templateUrl: './pending-damages.html',
   styleUrl: './pending-damages.scss',
@@ -152,6 +153,21 @@ export class PendingDamages {
     null,
   );
 
+  private readonly seconds = new Map<string, SecondChoice>();
+
+  /** "Quem mais é atingido?" of one damage waiting for its roll: the same question the attacker's sheet asks (#868). */
+  protected secondOf(id: string): SecondChoice {
+    let second = this.seconds.get(id);
+    if (!second) {
+      second = new SecondChoice(
+        computed(() => this.pendings().find((p) => p.id === id)),
+        this.encounter,
+      );
+      this.seconds.set(id, second);
+    }
+    return second;
+  }
+
   private keyFor(id: string): string {
     let key = this.keys.get(id);
     if (!key) {
@@ -181,19 +197,30 @@ export class PendingDamages {
     return this.rolled(p, { inApp: true });
   }
 
-  protected rollTyped(p: PendingDamage, sum: number): Promise<void> {
-    return this.rolled(p, { sum });
+  protected rollTyped(p: PendingDamage, sum: number, secondSum?: number): Promise<void> {
+    return this.rolled(p, { sum }, secondSum);
   }
 
-  private rolled(p: PendingDamage, die: { inApp: true } | { sum: number }): Promise<void> {
+  private rolled(
+    p: PendingDamage,
+    die: { inApp: true } | { sum: number },
+    secondSum?: number,
+  ): Promise<void> {
+    const choice = this.secondOf(p.id);
+    if (choice.missing()) {
+      return Promise.resolve();
+    }
+    const second = choice.send(secondSum);
     return this.run(async () => {
-      const name = `roll:${p.id}:${JSON.stringify(die)}`;
+      const name = `roll:${p.id}:${JSON.stringify([die, second])}`;
       const res = await this.api.attacks.rollDamage(
         this.campaignId(),
         this.encounter().id,
         p.id,
         die,
         this.keyFor(name),
+        undefined,
+        second,
       );
       this.renewKey(name);
       this.state().apply(res.encounter);
