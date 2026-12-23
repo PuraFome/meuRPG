@@ -84,10 +84,11 @@ func TestAWeaponCantripOfAHiddenAttackerOrTargetIsNotTold(t *testing.T) {
 		t.Fatalf("the master's damage = %v, want the spell's part", rolled)
 	}
 
-	// Toren on a creature the master hides.
+	// Toren on a creature the master hides before the damage is rolled: a player's character cannot attack one its player
+	// does not see, whoever acts. Nothing is read between the attack and the hiding.
 	rt.toTurn(labelToren)
-	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["EscondidoB"], IdempotencyKey: newKey(), Col: 4, Row: 4, Forced: true})))
-	own := rt.mustAttack(m, labelToren, heroKey+"@"+dagger, "EscondidoB", []int32{19}, nil)
+	own := rt.mustAttack(m, labelToren, heroKey+"@"+dagger, "Esqueleto", []int32{19}, nil)
+	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(), Hidden: true})))
 	rt.ask(t, "the hit on a hidden target")
 	rolled = rt.damage(m, own.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true} })
 	rt.ask(t, "the damage of a hidden target")

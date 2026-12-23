@@ -189,7 +189,7 @@ func (r *Roll) Reroll(roller dice.Roller, atMost int, source string, count func(
 		if err != nil {
 			return false, fmt.Errorf("reroll the second damage: %w", err)
 		}
-		to := int32(n)                                                                                  //nolint:gosec // a die face
+		to := int32(n) //nolint:gosec // a die face
 		r.Rerolled = append(r.Rerolled, Reroll{Index: int32(i), From: face, To: to, SourceKey: source})
 		r.Faces[i], changed = to, true
 	}

@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -37,78 +38,173 @@ func (rt *rollsTable) move(t *testing.T, label string, col, row int32) {
 	must(rt.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], IdempotencyKey: newKey(), Col: col, Row: row, Forced: true})))
 }
 
-func TestTheSecondCreatureOfAWeaponCantripIsToldOnlyWhereItMay(t *testing.T) {
-	var key string
-	const npc = "Mago Visivel"
-	rt := newRollsTableWith(t, func(rt *rollsTable) {
+// secondTable is the rolls' table with Toren a wizard too and a visible enemy wizard, both with the cantrip that hurts a
+// second creature.
+type secondTable struct {
+	*rollsTable
+	key, npc string
+}
+
+func newSecondTable(t *testing.T) *secondTable {
+	t.Helper()
+	st := &secondTable{npc: "Mago Visivel"}
+	st.rollsTable = newRollsTableWith(t, func(rt *rollsTable) {
 		w, ctx := rt.world, rt.t.Context()
-		key = rt.secondCantrip("Lâmina de Teste")
+		st.key = rt.secondCantrip("Lâmina de Teste")
 		sheet := w.toren.GetSheet()
 		full := sheet.GetFull()
 		full.Classes = append(full.Classes, &charactersv1.ClassLevel{ClassKey: "class:wizard", Level: 5})
-		full.CantripKeys = []string{key}
+		full.CantripKeys = []string{st.key}
 		full.BaseScores.Intelligence = 14
 		w.toren = must(w.master.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
 			CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: sheet,
 		}))).GetCharacter()
 		created := must(w.master.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
-			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: npc,
+			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: st.npc,
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 				BaseScores: &rulesv1.AbilityScores{Strength: 14, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
 				RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 5}},
-				WeaponKeys: []string{dagger}, CantripKeys: []string{key},
+				WeaponKeys: []string{dagger}, CantripKeys: []string{st.key},
 			}}},
 		}))).GetCharacter()
 		rt.more = []*playv1.Participant{{CharacterId: created.GetId()}}
 	})
-	m, caio, ana := rt.master, rt.caio, rt.ana
-	rt.buildRows()
+	return st
+}
+
+func secondInApp(second string) func(*playv1.RollDamageRequest) {
+	return func(r *playv1.RollDamageRequest) {
+		r.Roll, r.SecondTargetId = &playv1.RollDamageRequest_RollInApp{RollInApp: true}, second
+	}
+}
+
+func (st *secondTable) hide(t *testing.T, label string, hidden bool) {
+	t.Helper()
+	must(st.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: st.campaign, EncounterId: st.encounter.GetId(), CombatantId: st.ids[label], IdempotencyKey: newKey(), Hidden: hidden})))
+}
+
+// torenAgain passes a whole round, so that Toren has his action again.
+func (st *secondTable) torenAgain() {
+	st.endTurn(st.master)
+	st.toTurn(labelToren)
+}
+
+// listed says the hit's pending damage lists the creature as a second one.
+func listed(p *playv1.PendingDamage, id string) bool {
+	return slices.ContainsFunc(p.GetSecondCreatures(), func(c *playv1.SecondCreature) bool { return c.GetCombatantId() == id })
+}
+
+func TestTheSecondCreatureOfAWeaponCantripIsToldOnlyWhereItMay(t *testing.T) {
+	st := newSecondTable(t)
+	st.buildRows()
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatalf("the table: %v", r)
 		}
 	}()
-	inApp := func(second string) func(*playv1.RollDamageRequest) {
-		return func(r *playv1.RollDamageRequest) {
-			r.Roll, r.SecondTargetId = &playv1.RollDamageRequest_RollInApp{RollInApp: true}, second
-		}
-	}
-	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[npc], IdempotencyKey: newKey(), Hidden: false})))
-	hidden := rt.ids["EscondidoB"]
+	st.hide(t, st.npc, false)
+	st.toTurn(labelToren)
+	st.beside(t)
+	st.picked(t)
+	st.waiting(t)
+	st.unseenAttacker(t)
+	st.hiddenPicked(t)
+}
 
-	// Toren hits Pensantus with the hidden creature beside him: the list and the refusal say nothing of it.
-	rt.toTurn(labelToren)
-	rt.move(t, labelPens, 4, 5)
-	rt.move(t, "EscondidoB", 5, 5)
-	own := rt.mustAttack(caio, labelToren, key+"@"+dagger, labelPens, []int32{19}, nil)
-	rt.ask(t, "the list beside a hidden creature")
+// beside: Toren hits Pensantus with a hidden creature beside him: the list and the refusal say nothing of it.
+func (st *secondTable) beside(t *testing.T) {
+	t.Helper()
+	st.move(t, labelPens, 4, 5)
+	st.move(t, "EscondidoB", 5, 5)
+	own := st.mustAttack(st.caio, labelToren, st.key+"@"+dagger, labelPens, []int32{19}, nil)
+	st.keepReply(t, st.caio, "Caio's attack beside a hidden creature", own)
+	st.ask(t, "the list beside a hidden creature")
 	refusal := func(id string) string {
-		req := &playv1.RollDamageRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), PendingDamageId: own.GetPendingDamage().GetId(), IdempotencyKey: newKey()}
-		inApp(id)(req)
-		_, err := caio.combat.RollDamage(t.Context(), rq(req))
+		req := &playv1.RollDamageRequest{CampaignId: st.campaign, EncounterId: st.encounter.GetId(), PendingDamageId: own.GetPendingDamage().GetId(), IdempotencyKey: newKey()}
+		secondInApp(id)(req)
+		_, err := st.caio.combat.RollDamage(t.Context(), rq(req))
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("a second target off the list: error = %v, want not found", err)
 		}
 		return err.Error()
 	}
-	if a, b := refusal(hidden), refusal("018f0000-0000-7000-8000-000000000000"); a != b {
+	if a, b := refusal(st.ids["EscondidoB"]), refusal("018f0000-0000-7000-8000-000000000000"); a != b {
 		t.Errorf("a hidden creature is refused as %q, an unknown one as %q", a, b)
 	}
-	rt.damage(caio, own.GetPendingDamage().GetId(), inApp(""))
+	st.keepReply(t, st.caio, "Caio's damage beside a hidden creature", st.damage(st.caio, own.GetPendingDamage().GetId(), secondInApp("")))
+}
 
-	// The visible NPC picks the hidden creature, on the master's eyes: the line of the players has no second creature.
-	rt.toTurn(npc)
-	rt.move(t, npc, 3, 5)
-	hit := rt.mustAttack(m, npc, key+"@"+dagger, labelPens, []int32{19}, nil)
-	rolled := rt.damage(m, hit.GetPendingDamage().GetId(), inApp(hidden))
-	rt.ask(t, "the hidden second creature")
+// picked: the list has a creature in sight and Caio picks it (the control: without it, every refusal above would pass);
+// hidden after the roll, it leaves the line of every player.
+func (st *secondTable) picked(t *testing.T) {
+	t.Helper()
+	st.torenAgain()
+	hit := st.mustAttack(st.caio, labelToren, st.key+"@"+dagger, "Esqueleto", []int32{19}, nil)
+	if !listed(hit.GetPendingDamage(), st.ids["Arbusto"]) {
+		t.Fatalf("the list of the hit = %v, want the shrub beside the skeleton", hit.GetPendingDamage().GetSecondCreatures())
+	}
+	st.keepReply(t, st.caio, "Caio's attack with a list", hit)
+	st.keepReply(t, st.caio, "Caio's damage with a second creature", st.damage(st.caio, hit.GetPendingDamage().GetId(), secondInApp(st.ids["Arbusto"])))
+	check := func(when string, has bool) {
+		t.Helper()
+		for _, p := range []*person{st.caio, st.ana} {
+			line := st.attackLine(p, labelToren, "Esqueleto")
+			if line == nil || (line.GetSecondCreature() != nil) != has {
+				t.Errorf("%s, %s reads %v, want the line with the second creature %v", when, p.name, line, has)
+			}
+		}
+	}
+	check("at the roll", true)
+	st.hide(t, "Arbusto", true)
+	check("hidden later", false)
+	st.ask(t, "the second creature hidden later")
+	st.hide(t, "Arbusto", false)
+}
+
+// waiting: the second creature is a player's character, so its damage waits for the master.
+func (st *secondTable) waiting(t *testing.T) {
+	t.Helper()
+	st.torenAgain()
+	st.move(t, labelPens, 2, 4)
+	hit := st.mustAttack(st.caio, labelToren, st.key+"@"+dagger, "Bandido", []int32{19}, nil)
+	rolled := st.damage(st.caio, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelPens]))
+	st.keepReply(t, st.caio, "Caio's damage with a second damage that waits", rolled)
+	st.ask(t, "a second damage that waits")
+	if got := st.attackLine(st.ana, labelToren, "Bandido").GetSecondCreature().GetDamage().GetStatus(); got != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
+		t.Errorf("Ana reads the second damage %v, want waiting", got)
+	}
+}
+
+// unseenAttacker: the enemy the players do not see when it rolls hurts two creatures they do see: they have no line.
+func (st *secondTable) unseenAttacker(t *testing.T) {
+	t.Helper()
+	st.hide(t, st.npc, true)
+	st.toTurn(st.npc)
+	st.move(t, st.npc, 1, 4)
+	hit := st.mustAttack(st.master, st.npc, st.key+"@"+dagger, labelPens, []int32{19}, nil)
+	st.damage(st.master, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelToren]))
+	st.ask(t, "an unseen attacker with a second creature in sight")
+	for _, p := range []*person{st.caio, st.ana} {
+		if line := st.attackLine(p, st.npc, labelPens); line != nil {
+			t.Errorf("%s reads the attack of an unseen enemy: %v", p.name, line)
+		}
+	}
+	st.hide(t, st.npc, false)
+}
+
+// hiddenPicked: the visible enemy picks a creature the master hides, on the master's eyes: the line of the players has no
+// second creature.
+func (st *secondTable) hiddenPicked(t *testing.T) {
+	t.Helper()
+	st.endTurn(st.master)
+	st.toTurn(st.npc)
+	st.move(t, "EscondidoB", 2, 3)
+	hit := st.mustAttack(st.master, st.npc, st.key+"@"+dagger, labelPens, []int32{19}, nil)
+	rolled := st.damage(st.master, hit.GetPendingDamage().GetId(), secondInApp(st.ids["EscondidoB"]))
+	st.ask(t, "the hidden second creature")
 	if len(rolled.GetCastPendingDamages()) != 1 {
 		t.Fatalf("the master's damage = %v, want the second creature's row", rolled)
 	}
-	rt.keepReply(t, ana, "Ana's log", rt.logOf(ana))
-	rt.keepReply(t, caio, "Caio's log", rt.logOf(caio))
-
-	// The same with the attacker unseen.
-	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[npc], IdempotencyKey: newKey(), Hidden: true})))
-	rt.ask(t, "the attacker hidden after")
+	st.keepReply(t, st.ana, "Ana's log", st.logOf(st.ana))
+	st.keepReply(t, st.caio, "Caio's log", st.logOf(st.caio))
 }
