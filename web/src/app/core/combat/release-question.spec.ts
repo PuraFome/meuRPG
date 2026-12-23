@@ -7,7 +7,12 @@ import {
   ReadiedActionSchema,
   ReadiedKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { isReleaseQuestion, type ReleaseFacts, ReleaseAsking } from './release-question';
+import {
+  isReleaseQuestion,
+  type ReleaseFacts,
+  ReleaseAsking,
+  releaseTarget,
+} from './release-question';
 import { encounter, reactionWindow } from './combat-testing';
 
 const sword = create(ReadiedActionSchema, {
@@ -94,5 +99,14 @@ describe('ReleaseAsking (#938)', () => {
     expect(release.owns(offer(), null)).toBe(false);
     release.answeredWith('h1');
     expect(release.owns(offer(), null)).toBe(true);
+  });
+});
+
+describe('releaseTarget (#938)', () => {
+  it('is the creature picked, else the only one chosen, and none of several', () => {
+    expect(releaseTarget('z1', ['z2', 'z3'])).toBe('z1');
+    expect(releaseTarget(null, ['z2', 'z2'])).toBe('z2');
+    expect(releaseTarget(null, ['z2', 'z3'])).toBe('');
+    expect(releaseTarget(null, [])).toBeUndefined();
   });
 });

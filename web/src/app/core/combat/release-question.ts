@@ -43,6 +43,16 @@ export function isReleaseQuestion(offer: HeldRollOffer, release: ReleaseFacts): 
   return !sentTarget || !offer.targetId || offer.targetId === sentTarget;
 }
 
+/** The creature a release is aimed at, from the one picked in the list or the spell's picks; `''` when those are several, which
+ * have no single name. */
+export function releaseTarget(
+  picked: string | null,
+  chosen: readonly string[],
+): string | undefined {
+  const creatures = [...new Set(chosen)];
+  return picked ?? (creatures.length > 1 ? '' : creatures[0]);
+}
+
 /** What one release sheet and the combat page share to tell whose a held question is. */
 export class ReleaseAsking {
   /** A call of the sheet is on its way: its answer says what is asked. */

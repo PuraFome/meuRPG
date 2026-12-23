@@ -30,6 +30,7 @@ import {
   releaseRollOf,
   singleDiceRefusal,
 } from '../../../../core/combat/release-roll';
+import { releaseTarget } from '../../../../core/combat/release-question';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { dieFields, rollDiceOf } from '../../../../core/effects/effects';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
@@ -246,7 +247,7 @@ export class ReadiedWindowSheet {
     busy: this.busy,
     canApp: this.canApp,
     rays: () => this.roll()?.kind === 'rays',
-    target: () => this.target() ?? this.release().chosen[0],
+    target: () => releaseTarget(this.target(), this.release().chosen),
   });
   /** The window going away takes the focus to "Fechar", so it does not fall to the page behind. */
   /** No foot is drawn when it would hold nothing: no rule or room is left under the body. */

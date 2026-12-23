@@ -50,7 +50,7 @@ export interface ReadiedAfterHost {
   readonly canApp: boolean;
   /** The held action is released ray by ray. */
   readonly rays: () => boolean;
-  /** The creature the release is aimed at. */
+  /** The creature the release is aimed at; `''` when it is aimed at more than one. */
   readonly target: () => string | undefined;
 }
 
@@ -99,6 +99,8 @@ export class ReadiedAfter {
   });
   private readonly release: ReleaseAsking;
   private sent: ReadiedSent | null = null;
+  /** The creature a question of this release names; the only one a sheet that sent nothing knows. */
+  private askedTarget = '';
   private owed = false;
   private recovering = false;
   /** The sheet is gone: a read that comes back late shows nothing. */
@@ -203,6 +205,7 @@ export class ReadiedAfter {
   private ask(offer: HeldRollOffer): void {
     this.h.data.onHeld?.(offer.holdId);
     this.h.wait.finish();
+    this.askedTarget = offer.targetId;
     this.question.ask(offer);
     this.h.stage.set('question');
   }
@@ -260,8 +263,14 @@ export class ReadiedAfter {
     const one = this.h.rays() || made.length > 1 ? undefined : made[0];
     this.show(
       { attackRoll: undefined, pendingDamage: one, cast: undefined, castResume: one ? [] : made },
-      made[0].targetId,
+      this.namedBy(made),
     );
+  }
+
+  /** The one creature the damages found are of; `''` when the release was at more than one. */
+  private namedBy(made: readonly PendingDamage[]): string {
+    const several = this.h.target() === '' || new Set(made.map((p) => p.targetId)).size > 1;
+    return several ? '' : made[0].targetId;
   }
 
   /** The damages the held release left, read from the readier's turn options; none when they cannot be read. */
@@ -286,8 +295,11 @@ export class ReadiedAfter {
   }
 
   /** The same sheet shows what was rolled and, for a hit, asks the damage right there. */
-  private show(rolled: ReleaseRolled, targetId = this.h.target()): void {
+  private show(rolled: ReleaseRolled, targetId = this.askedTarget || this.h.target()): void {
     const { data } = this.h;
+    // A spell's result says who it was aimed at; with more than one creature there is no single name.
+    const aimed = [...new Set(rolled.cast?.targets.map((t) => t.combatantId))];
+    const named = aimed.length > 1 ? '' : (aimed[0] ?? targetId);
     const combatants = data.state.encounter()?.combatants ?? [];
     this.h.wait.finish();
     const result = new ReleaseResult({
@@ -297,7 +309,7 @@ export class ReadiedAfter {
       attackerId: data.window.reactorId,
       actionKey: data.readied?.actionKey ?? '',
       name: data.readied?.actionNamePt ?? '',
-      targetLabel: combatants.find((c) => c.id === targetId)?.label ?? '',
+      targetLabel: combatants.find((c) => c.id === named)?.label ?? '',
       rolled,
       diceMode: data.diceMode,
       preference: data.preference,

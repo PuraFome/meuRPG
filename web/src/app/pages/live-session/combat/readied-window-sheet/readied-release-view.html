@@ -6,9 +6,12 @@
     </div>
   }
   @if (r.cast) {
-    @if (r.targetLabel()) {
-      <p class="what"><b>{{ r.targetLabel() }}</b> · {{ r.actionName }}</p>
-    }
+    <p class="what">
+      @if (r.targetLabel()) {
+        <b>{{ r.targetLabel() }}</b> ·
+      }
+      {{ r.actionName }}
+    </p>
     <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
     @if (r.castMissed) {
       <p class="mr-hint">A reação foi usada; ela volta no começo da sua vez.</p>
