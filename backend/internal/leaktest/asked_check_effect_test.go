@@ -108,7 +108,7 @@ func TestAHiddenEffectOnAnAskedCheckIsNamedToTheMasterAlone(t *testing.T) {
 			anchor := w.combatant(w.pens).GetId()
 			must(w.master.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
 				CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: c.key,
-				TargetIds: []string{w.combatant(w.toren).GetId()}, CasterId: anchor,
+				TargetIds:     []string{w.combatant(w.toren).GetId()}, // no caster: what a caster concentrates on is public
 				Duration:      &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 10, AnchorCombatantId: anchor},
 				PlayerVisible: new(false),
 			})))

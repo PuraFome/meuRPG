@@ -254,7 +254,10 @@ func TestAnAskedCheckEndsTheConcentrationOfACastGuidance(t *testing.T) {
 func TestAnAskedCheckInACombatEndsTheConcentrationOfACastGuidance(t *testing.T) {
 	t.Parallel()
 	a := newBlessersParty(t)
-	e := a.closeFight(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3}, players: map[string]int32{"Toren": 18, "Brisa": 1},
+		reveal: []string{"Goblin"}, at: map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Brisa": {4, 4}},
+	})
 	a.passTo(t, e, "Brisa")
 	e = a.get(t, a.master)
 	inApp := func(r *playv1.CastSpellRequest) { r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true} }
