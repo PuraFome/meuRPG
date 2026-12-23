@@ -163,7 +163,7 @@ func (x *deriver) resourcesAndActions() {
 	x.auraEffects()
 	x.extraDamages()
 	x.powerAttacks()
-	x.dropSpellModifiersWithoutResource()
+	x.spellModifiers()
 	x.ambushes()
 	for _, a := range x.active {
 		if a.effect.Type != "grant_action" || !x.applies(a) {

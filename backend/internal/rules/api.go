@@ -179,6 +179,9 @@ type Build struct {
 	// Infusions are the live infusion records of the character as holder (infusion.go). The loader sets them; the sheet
 	// never stores them.
 	Infusions []InfusionRecord `json:",omitempty"`
+	// NotPlayerCharacter says the sheet is an NPC's: the cast options of table features (SpellModifiers) are a
+	// player's character's, so nothing adds them to its attack lines. The zero value is a player's sheet.
+	NotPlayerCharacter bool `json:",omitempty"`
 	// Cantrips are level-0 spells. SpellsKnown is the list of spells the
 	// character knows (the wizard's spellbook, the sorcerer's known
 	// spells). SpellsPrepared are the prepared ones, for classes that

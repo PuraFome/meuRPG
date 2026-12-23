@@ -83,7 +83,8 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
 Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them.
-A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`):
+A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`).
+This is a player's character's sheet only, as the cast options are: an NPC's lines, rolls and casts stay plain (`rules.Build.NotPlayerCharacter`).
 
 - a bonus with no type, or of the line's type, is in `Attack.damage` and `damage_dice` (`spell_dice` stays the plain dice), so each beam has it;
 - a bonus of another type is in `Attack.bonus_parts`, and the hit's pending damage has a fixed part of that type, which resistance reads by itself;

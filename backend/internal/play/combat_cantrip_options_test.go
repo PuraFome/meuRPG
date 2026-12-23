@@ -161,18 +161,135 @@ func TestAFireBoltHitAddsTheAlwaysOnBonus(t *testing.T) {
 	}
 }
 
+// Under "maximum plus a roll" the die's maximum is kept and the bonus is added once, not doubled.
+func TestACriticalOfMaximumPlusARollKeepsTheBonusOnce(t *testing.T) {
+	t.Parallel()
+	g := newCantripTable(t, focusWizard)
+	g.setRules(t, criticalIs(maxRoll))
+	e := g.focusFight(t)
+	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.ana, e, "Pensantus", fireBolt, "Capitão Goblin", d20(20)), crit)
+	wantCritical(t, "fire bolt", pending, playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_MAX_PLUS_ROLL, 1, 10)
+	g.h.roller.queue(4)
+	wantRolled(t, "fire bolt", g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage(), 17, []int32{4}, 13)
+}
+
 func TestEveryEldritchBlastBeamAddsTheAlwaysOnBonus(t *testing.T) {
 	t.Parallel()
 	g := newCantripTable(t, focusWarlock)
 	e := g.focusFight(t)
-	for _, face := range []int{4, 5} {
+	for _, face := range []int32{4, 5} {
 		pending := wantHit(t, "beam", g.mustAttack(t, g.ana, e, "Pensantus", blast, "Capitão Goblin", d20(15)), hit)
 		wantPendingWithBonus(t, pending, 1)
-		g.h.roller.queue(face)
-		wantRolledWithBonus(t, g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage(), int32(face)+3)
+		g.h.roller.queue(int(face))
+		wantRolledWithBonus(t, g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage(), face+3)
 	}
 	if cur, _, _ := g.hp(t, "Capitão Goblin"); cur != 27-7-8 {
 		t.Errorf("the Capitão has %d PV, want %d", cur, 27-7-8)
+	}
+}
+
+func TestEveryEldritchBlastBeamAddsAPartOfAnotherType(t *testing.T) {
+	t.Parallel()
+	who := focusWarlock
+	who.bonusType = "damage-type:cold"
+	g := newCantripTable(t, who)
+	e := g.focusFight(t)
+	for _, face := range []int32{4, 5} {
+		pending := wantHit(t, "beam", g.mustAttack(t, g.ana, e, "Pensantus", blast, "Capitão Goblin", d20(15)), hit)
+		if p := pending.GetParts(); len(p) != 2 || p[1].GetFlat() != 3 || pending.GetBonus() != 0 {
+			t.Fatalf("pending damage = %v, want the force dice and a cold part of 3", pending)
+		}
+		g.h.roller.queue(int(face))
+		if got := g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage().GetAmount(); got != face+3 {
+			t.Errorf("damage = %d, want %d", got, face+3)
+		}
+	}
+	if cur, _, _ := g.hp(t, "Capitão Goblin"); cur != 27-7-8 {
+		t.Errorf("the Capitão has %d PV, want %d", cur, 27-7-8)
+	}
+}
+
+func TestTypedDiceOfACantripsHitLeaveTheBonusPartFixed(t *testing.T) {
+	t.Parallel()
+	g := newCantripTable(t, coldFocus)
+	e := g.focusFight(t)
+	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.ana, e, "Pensantus", fireBolt, "Capitão Goblin", d20(15)), hit)
+	if _, err := g.damage(t, g.ana, e, pending.GetId(), typedParts(&playv1.TypedPart{PartKey: partWeapon, Sum: 11})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a typed 11 on a d10 = %v, want invalid_argument", err)
+	}
+	rolled := g.mustDamage(t, g.ana, e, pending.GetId(), typedParts(&playv1.TypedPart{PartKey: partWeapon, Sum: 6})).GetPendingDamage()
+	if rolled.GetAmount() != 9 {
+		t.Errorf("damage = %d, want the 6 typed and 3 of cold", rolled.GetAmount())
+	}
+}
+
+// The options of table features are a player's: an NPC with a full sheet of the same subclass has the plain line,
+// the plain roll and the plain cast.
+func TestAnNPCOfTheSameSubclassGetsNoAlwaysOnBonus(t *testing.T) {
+	t.Parallel()
+	g := newCantripTable(t, focusWizard)
+	made, err := g.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa", Sheet: g.pens.GetSheet(),
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+	}
+	npc := made.Msg.GetCharacter()
+	preview, err := g.master.characters.PreviewCharacter(t.Context(), connect.NewRequest(&charactersv1.PreviewCharacterRequest{
+		CampaignId: g.campaignID, CharacterId: npc.GetId(), Sheet: npc.GetSheet(),
+	}))
+	if err != nil {
+		t.Fatalf("PreviewCharacter(Brasa) error = %v", err)
+	}
+	wantPlainLines(t, "the sheet", npc.GetDerived().GetAttacks())
+	wantPlainLines(t, "the preview", preview.Msg.GetDerived().GetAttacks())
+
+	e := g.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: npc.GetId(), Hidden: new(false)}, {CharacterId: g.capitao.GetId(), Hidden: new(false)}},
+		npcRolls: []int{20, 1},
+		players:  map[string]int32{"Pensantus": 10, "Toren": 8, "Brisa": 5},
+		at:       map[string][2]int32{"Brasa": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
+	})
+	option := attackOption(g.mustOptions(t, g.master, e, "Brasa"), fireBolt).GetAttack()
+	wantPlainLines(t, "the turn's option", []*rulesv1.Attack{option})
+
+	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.master, e, "Brasa", fireBolt, "Capitão Goblin", d20(15)), hit)
+	g.h.roller.queue(4)
+	if got := g.mustDamage(t, g.master, e, pending.GetId(), inAppDamage).GetPendingDamage(); got.GetAmount() != 4 || got.GetRoll().GetModifier() != 0 {
+		t.Errorf("damage = %v, want a plain 4", got)
+	}
+}
+
+// wantPlainLines checks that no line of the cantrips carries the option.
+func wantPlainLines(t *testing.T, where string, attacks []*rulesv1.Attack) {
+	t.Helper()
+	plain := map[string]string{fireBolt: "1d10", acidSplash: "1d6"}
+	for _, at := range attacks {
+		if want, ok := plain[at.GetKey()]; ok && (at.GetDamage() != want || len(at.GetBonusParts()) != 0) {
+			t.Errorf("%s: %s = %q with parts %v, want a plain %s", where, at.GetKey(), at.GetDamage(), at.GetBonusParts(), want)
+		}
+	}
+}
+
+func TestAnNPCsCastGetsNoAlwaysOnBonus(t *testing.T) {
+	t.Parallel()
+	g := newCantripTable(t, focusWizard)
+	made, err := g.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa", Sheet: g.pens.GetSheet(),
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+	}
+	e := g.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId(), Hidden: new(false)}, {CharacterId: g.capitao.GetId(), Hidden: new(false)}},
+		npcRolls: []int{20, 1},
+		players:  map[string]int32{"Pensantus": 10, "Toren": 8, "Brisa": 5},
+		at:       map[string][2]int32{"Brasa": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
+	})
+	g.h.roller.queue(2) // the Capitão's save
+	cast := g.mustCast(t, g.master, e, "Brasa", acidSplash, nil, g.at(t, "Capitão Goblin"), noCastRoll)
+	if p := pendingOf(cast, "damage-type:acid"); p == nil || p.GetDiceCount() != 1 || p.GetDiceSides() != 6 || p.GetBonus() != 0 {
+		t.Fatalf("pending damages = %v, want one plain 1d6 of acid", cast.GetCast().GetPendingDamages())
 	}
 }
 
@@ -249,20 +366,22 @@ func TestACantripsBonusOfAnotherTypeIsAPartOfItsOwn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name      string
-		tiefling  bool // the target resists fire, not cold
+		mod       *rulesv1.TableCreatureDamageMod // of the creature hit; nil hits the Capitão
 		face      int32
 		outcome   playv1.AttackOutcome
 		faces     []int
 		fire, all int32
 	}{
-		{"a hit", false, 15, hit, []int{4}, 4, 7},
-		{"a critical", false, 20, crit, []int{4, 6}, 10, 13},
-		{"a target that resists the cantrip's type", true, 15, hit, []int{5}, 5, 5},
+		{"a hit", nil, 15, hit, []int{4}, 4, 7},
+		{"a critical", nil, 20, crit, []int{4, 6}, 10, 13},
+		{"a target that resists the cantrip's type", creatureMod("resist", "damage-type:fire"), 15, hit, []int{5}, 5, 5},
+		{"a target that resists the bonus's type", creatureMod("resist", "damage-type:cold"), 15, hit, []int{4}, 4, 5},
+		{"a target immune to the bonus's type", creatureMod("immune", "damage-type:cold"), 15, hit, []int{4}, 4, 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			g := newCantripTable(t, coldFocus)
-			target, e := g.coldFight(t, tc.tiefling)
+			target, e := g.coldFight(t, tc.mod)
 			g.wantColdBonusOnTheLines(t, e)
 			before, _, _ := g.hp(t, target)
 			pending := wantHit(t, tc.name, g.mustAttack(t, g.ana, e, "Pensantus", fireBolt, target, d20(tc.face)), tc.outcome)
@@ -271,12 +390,8 @@ func TestACantripsBonusOfAnotherTypeIsAPartOfItsOwn(t *testing.T) {
 			}
 			g.h.roller.queue(tc.faces...)
 			rolled := g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage()
-			logged := g.loggedParts(t, e)
-			for name, rolls := range map[string][]*playv1.DamagePartRoll{"the roll": rolled.GetPartRolls(), "the log": logged} {
-				if len(rolls) != 2 || rolls[0].GetSum() != tc.fire-rolls[0].GetFlat() || rolls[1].GetFlat() != 3 || rolls[1].GetDamageTypeKey() != "damage-type:cold" {
-					t.Errorf("%s: parts = %v, want %d of fire and 3 of cold", name, rolls, tc.fire)
-				}
-			}
+			wantColdParts(t, "the roll", rolled.GetPartRolls(), tc.fire)
+			wantColdParts(t, "the log", g.loggedParts(t, e), tc.fire)
 			if after, _, _ := g.hp(t, target); before-after != tc.all {
 				t.Errorf("%s lost %d PV, want %d", target, before-after, tc.all)
 			}
@@ -284,25 +399,44 @@ func TestACantripsBonusOfAnotherTypeIsAPartOfItsOwn(t *testing.T) {
 	}
 }
 
-// coldFight is focusFight, with a tiefling enemy in the Capitão's place when the target is to resist fire.
-func (a *armed) coldFight(t *testing.T, tiefling bool) (target string, e *playv1.Encounter) {
+// wantColdParts checks the parts of a rolled damage: the fire dice and the fixed 3 of cold.
+func wantColdParts(t *testing.T, where string, rolls []*playv1.DamagePartRoll, fire int32) {
 	t.Helper()
-	if !tiefling {
+	if len(rolls) != 2 || rolls[0].GetSum() != fire-rolls[0].GetFlat() || rolls[1].GetFlat() != 3 || rolls[1].GetDamageTypeKey() != "damage-type:cold" {
+		t.Errorf("%s: parts = %v, want %d of fire and 3 of cold", where, rolls, fire)
+	}
+}
+
+func creatureMod(kind, damageType string) *rulesv1.TableCreatureDamageMod {
+	return &rulesv1.TableCreatureDamageMod{Kind: kind, DamageTypes: []string{damageType}}
+}
+
+// coldFight is focusFight, or a fight without a map against a table creature with that damage modifier.
+func (a *armed) coldFight(t *testing.T, mod *rulesv1.TableCreatureDamageMod) (target string, e *playv1.Encounter) {
+	t.Helper()
+	if mod == nil {
 		return "Capitão Goblin", a.focusFight(t)
 	}
-	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa",
-		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-			BaseScores: abilities(10, 10, 14, 10, 8), RaceKey: "race:tiefling", Classes: []*charactersv1.ClassLevel{classLevel("class:fighter", 2, "")},
-		}}},
+	entry, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
+			NamePt: "Lobo de Brasa", BaseKey: "monster:wolf", HitPoints: tableResistantHP, DamageMods: []*rulesv1.TableCreatureDamageMod{mod},
+		}},
 	}))
 	if err != nil {
-		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+		t.Fatalf("CreateTableEntry(creature) error = %v", err)
 	}
-	return "Brasa", a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: res.Msg.GetCharacter().GetId(), Hidden: new(false)}},
-		npcRolls: []int{1},
-		players:  map[string]int32{"Pensantus": 20, "Toren": 15, "Brisa": 10},
-		at:       map[string][2]int32{"Pensantus": {10, 3}, "Brasa": {4, 3}, "Toren": {3, 8}, "Brisa": {8, 8}},
+	e = a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Pensantus": 20, "Toren": 15, "Brisa": 10}, setup: true, theatre: true,
 	})
+	a.h.roller.queue(1)
+	res := a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Hidden = entry.Msg.GetEntry().GetKey(), 1, new(false)
+	})
+	for _, c := range res.GetEncounter().GetCombatants() {
+		if c.GetId() == res.GetCombatantIds()[0] {
+			target = c.GetLabel()
+		}
+	}
+	return target, a.begin(t, a.get(t, a.master))
 }

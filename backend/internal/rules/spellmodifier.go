@@ -210,11 +210,15 @@ func (x *deriver) cantripBonuses(s *srd51.Spell) (own int, others []DamageBonus)
 	return own, others
 }
 
-// spellModifiers fills Derived.SpellModifiers from the spell_modifier effects the character has.
-// dropSpellModifiersWithoutResource then leaves out the ones whose resource the character does not have.
+// spellModifiers fills Derived.SpellModifiers from the spell_modifier effects the character has. A resource
+// the character does not have at this level leaves the effect out.
 func (x *deriver) spellModifiers() {
 	for _, a := range x.active {
-		if a.effect.Type != "spell_modifier" || !x.applies(a) {
+		e := a.effect
+		if e.Type != "spell_modifier" || !x.applies(a) {
+			continue
+		}
+		if e.Resource != "" && !slices.ContainsFunc(x.d.Resources, func(r Resource) bool { return r.Key == e.Resource }) {
 			continue
 		}
 		if m, ok := x.spellModifierOf(a); ok {
@@ -223,12 +227,25 @@ func (x *deriver) spellModifiers() {
 	}
 }
 
-// dropSpellModifiersWithoutResource leaves out the options that spend a resource the character does not have at
-// this level. It runs once the resources are worked out.
-func (x *deriver) dropSpellModifiersWithoutResource() {
-	x.d.SpellModifiers = slices.DeleteFunc(x.d.SpellModifiers, func(m SpellModifier) bool {
-		return m.Resource != "" && !slices.ContainsFunc(x.d.Resources, func(r Resource) bool { return r.Key == m.Resource })
-	})
+// cantripOptions writes the always-on bonus damage on the attack lines of the cantrips. The options are a
+// player's character's: the lines of any other sheet stay plain.
+func (x *deriver) cantripOptions() {
+	if x.b.NotPlayerCharacter {
+		return
+	}
+	for i := range x.d.Attacks {
+		a := &x.d.Attacks[i]
+		s, ok := x.c.spells[a.Key]
+		if !ok || s.Level != 0 {
+			continue
+		}
+		own, others := x.cantripBonuses(s)
+		if own != 0 {
+			a.DamageDice.Bonus += own
+			a.Damage = withModifier(a.SpellDice, a.DamageDice.Bonus)
+		}
+		a.DamageBonuses = others
+	}
 }
 
 // spellModifierOf works out one spell_modifier for the character: the cost (at least 1) and the fixed damage. A

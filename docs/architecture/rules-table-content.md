@@ -369,7 +369,7 @@ Without a resource, `bonus_damage` and `extra_dice_per_slot_over` are always on 
 A feature has at most one (`.type`, `forbidden_effect`).
 Checked at its fields: `.applies_to` and `.spell_change` (`bad_value`; `bad_reference` for a key the content does not have), `.from`, `.value` (`bad_formula`), `.damage_type` and `.count`; the fields of the other changes, and these fields on any other type, are refused for the entry being written.
 `Derive` fills `Derived.SpellModifiers` with the amounts worked out; a resource the character does not have at that level leaves the effect out.
-An always-on `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`).
+An always-on `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`) of a player's character; an NPC's lines stay plain (`Build.NotPlayerCharacter`).
 How a cast and an attack roll apply it is in [Spells](play/casting.md#casting-in-combat).
 
 ### Ambush

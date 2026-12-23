@@ -220,11 +220,11 @@ func deriverOf(b Build, c *content, lost map[string]*LostPrerequisite) *deriver 
 	x.spellcasting()
 	x.rangedAttacks()
 	x.spellRanges()
-	x.spellModifiers() // before the attacks: a cantrip's line carries the always-on bonus damage
 	x.attacks()
 	x.itemModifiers()
 	x.infusionStatuses()
 	x.resourcesAndActions()
+	x.cantripOptions() // after the options are worked out: they need the resources
 	x.effectHints()
 	x.choiceEffects()
 	x.checkChoices()
