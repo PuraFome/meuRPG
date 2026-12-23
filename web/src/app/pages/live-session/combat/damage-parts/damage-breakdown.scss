@@ -67,6 +67,12 @@
   }
 }
 
+/* The words wrap beside the icon, never under it; the toggle goes below when both do not fit. */
+.step__text {
+  flex: 1 1 0;
+  min-width: 9rem;
+}
+
 .step--ignored .step__text {
   text-decoration: line-through;
 }
