@@ -58,15 +58,15 @@ func (c *cave) largeBrisaAttacksAndCasts(t *testing.T, e *playv1.Encounter) {
 	c.mustEndTurn(t, c.bia, c.get(t, c.bia))
 }
 
-// largeBrisaSaves has Pensantus catch Brisa in Burning Hands, her d20 a 1.
+// largeBrisaSaves has Pensantus catch Brisa in Burning Hands, her d20 a 2 (a halfling rolls a 1 again).
 func (c *cave) largeBrisaSaves(t *testing.T, e *playv1.Encounter, dice []int) {
 	t.Helper()
 	c.passTo(t, e, "Pensantus")
 	c.h.roller.queue(dice...)
 	c.mustCastArea(t, c.ana, "Pensantus", burningHands, slotOfLevel(1), nil, toward(1, 0))
 	sv := c.castTargetsOf(t, c.get(t, c.master))["Brisa"].GetSave()
-	if sv.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || sv.GetRoll().GetTotal() != 5 || sv.GetDc() != 15 {
-		t.Errorf("Brisa's save = %v, want failed with a total of 5 against DC 15", sv)
+	if sv.GetOutcome() != playv1.SaveOutcome_SAVE_OUTCOME_FAILED || sv.GetRoll().GetTotal() != 6 || sv.GetDc() != 15 {
+		t.Errorf("Brisa's save = %v, want failed with a total of 6 against DC 15", sv)
 	}
 }
 
@@ -80,11 +80,11 @@ func TestSpaceRunningFightEveryActionStillGoes(t *testing.T) {
 		burningDice        []int
 	}{
 		// Brisa on (22..23, 5..6): column 23 is wall.
-		{name: "over a wall", at: [2]int32{22, 5}, goblin: [2]int32{21, 4}, caster: [2]int32{21, 6}, burningDice: []int{1}},
+		{name: "over a wall", at: [2]int32{22, 5}, goblin: [2]int32{21, 4}, caster: [2]int32{21, 6}, burningDice: []int{2}},
 		// Brisa on (17..18, 5..6): Goblin 2 is on (18, 6).
-		{name: "over a creature", at: [2]int32{17, 5}, goblin: [2]int32{16, 5}, caster: [2]int32{16, 6}, inside: true, burningDice: []int{1, 1}},
+		{name: "over a creature", at: [2]int32{17, 5}, goblin: [2]int32{16, 5}, caster: [2]int32{16, 6}, inside: true, burningDice: []int{2, 2}},
 		// Brisa on (23..24, 7..8), open floor: column 24 is past the edge.
-		{name: "past the edge", at: [2]int32{23, 7}, goblin: [2]int32{22, 7}, caster: [2]int32{22, 8}, open: true, burningDice: []int{1}},
+		{name: "past the edge", at: [2]int32{23, 7}, goblin: [2]int32{22, 7}, caster: [2]int32{22, 8}, open: true, burningDice: []int{2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
