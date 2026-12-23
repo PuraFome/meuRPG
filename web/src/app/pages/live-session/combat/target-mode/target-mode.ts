@@ -114,8 +114,10 @@ export class TargetMode {
       this.note.set({ id, text });
       return;
     }
-    this.note.set(null);
     this.picks.update((p) => tapped(s.rule, p, id));
+    // The master's warned creature keeps its chip while it is picked.
+    const kept = row.warn && this.picks().includes(id);
+    this.note.set(kept ? { id, text: `${row.label}: ${row.warn}`, warn: true } : null);
   }
 
   /** "Desfazer": the last dart (or mark) goes. */

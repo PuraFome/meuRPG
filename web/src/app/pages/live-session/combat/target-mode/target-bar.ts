@@ -36,7 +36,12 @@ import type { TargetMode } from './target-mode';
           <mat-icon class="head__icon" aria-hidden="true">{{ s.rule.kind === 'darts' ? 'auto_fix_high' : 'my_location' }}</mat-icon>
           <div class="head__text">
             <b #head class="head__title" tabindex="-1">{{ title() }}</b>
-            <span class="head__hint">{{ hint() }}</span>
+            <span class="head__hint">
+              @if (warned()) {
+                <mat-icon class="head__gavel" aria-hidden="true">gavel</mat-icon>
+              }
+              {{ hint() }}
+            </span>
           </div>
         </div>
         <div class="links">
@@ -132,6 +137,14 @@ import type { TargetMode } from './target-mode';
     }
 
     // Two lines at most: the bar leaves the map card its room above it.
+    .head__gavel {
+      width: 16px;
+      height: 16px;
+      font-size: var(--mr-font-16);
+      vertical-align: text-bottom;
+      color: var(--mr-warning-ink);
+    }
+
     .head__hint {
       display: -webkit-box;
       overflow: hidden;
@@ -218,6 +231,10 @@ export class TargetBar {
       ? 'Escolha o alvo no mapa'
       : (words?.title ?? '');
   });
+  /** The bar's line says a rule the master may go past. */
+  protected readonly warned = computed(
+    () => this.variant() === 'bar' && !!this.mode().note()?.warn,
+  );
   protected readonly hint = computed(() => {
     const m = this.mode();
     const words = m.words();
