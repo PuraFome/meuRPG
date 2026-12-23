@@ -34,7 +34,7 @@ func TestSqueezeAWarnedTeleportWritesNothing(t *testing.T) {
 	// No whole space there: refused, warned or not.
 	_, err := c.misty(t, c.master, at(2, 7))
 	wantBlockedBy(t, "a teleport onto a wall past the range", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE)
-	_, err = c.misty(t, c.master, at(2, 11))
+	_, err = c.misty(t, c.master, at(2, 9))
 	wantOnlyRule(t, "a teleport past the range", err, ruleSpellRange)
 	if pens := c.who(t, c.master, "Pensantus"); pens.GetSqueezed() || pens.GetCol() != 12 || pens.GetRow() != 7 {
 		t.Errorf("after the warning Pensantus = %v, want as before", pens)

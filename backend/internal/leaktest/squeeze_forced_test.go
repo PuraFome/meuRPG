@@ -43,18 +43,18 @@ func (w *world) unnamed(t *testing.T, hidden *playv1.Combatant, answer string) {
 	}
 }
 
-// The goblin, Large on (9, 7), is shoved toward a hidden creature standing just past the side it goes to.
+// The goblin, Large in the corridor or in the passage south of it, is shoved toward a hidden creature standing just past the side it goes to.
 func TestSqueezeAPushStoppedByAHiddenCreatureTellsNothingOnEachSide(t *testing.T) {
-	for name, tc := range map[string]struct{ shover, hidden [2]int32 }{
-		"east":  {[2]int32{8, 7}, [2]int32{11, 7}},
-		"west":  {[2]int32{11, 7}, [2]int32{8, 7}},
-		"south": {[2]int32{9, 6}, [2]int32{9, 9}},
-		"north": {[2]int32{9, 9}, [2]int32{9, 6}},
+	for name, tc := range map[string]struct{ goblin, shover, hidden [2]int32 }{
+		"east":  {[2]int32{9, 7}, [2]int32{8, 7}, [2]int32{11, 7}},
+		"west":  {[2]int32{9, 7}, [2]int32{11, 7}, [2]int32{8, 7}},
+		"south": {[2]int32{8, 10}, [2]int32{8, 9}, [2]int32{8, 12}},
+		"north": {[2]int32{8, 10}, [2]int32{8, 12}, [2]int32{8, 9}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, hidden := walkerWorld(t, tc.shover, tc.hidden, false)
 			goblin := w.combatant(w.seenNPC).GetId()
-			w.large(t, goblin, 9, 7)
+			w.large(t, goblin, tc.goblin[0], tc.goblin[1])
 			contest := w.winContest(goblin, playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE)
 			res, err := w.ana.contests.ResolveShove(t.Context(), rq(&playv1.ResolveShoveRequest{
 				CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), ContestId: contest, Outcome: playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH,
@@ -64,8 +64,8 @@ func TestSqueezeAPushStoppedByAHiddenCreatureTellsNothingOnEachSide(t *testing.T
 			}
 			w.unnamed(t, hidden, jsonOf(res.Msg))
 			for _, c := range w.encounterOf(w.master).GetCombatants() {
-				if c.GetId() == goblin && (c.GetCol() != 9 || c.GetRow() != 7) {
-					t.Errorf("the goblin stands on (%d, %d), want kept on (9, 7)", c.GetCol(), c.GetRow())
+				if c.GetId() == goblin && [2]int32{c.GetCol(), c.GetRow()} != tc.goblin {
+					t.Errorf("the goblin stands on (%d, %d), want kept on %v", c.GetCol(), c.GetRow(), tc.goblin)
 				}
 			}
 		})
@@ -78,8 +78,8 @@ func TestSqueezeADragStoppedByAHiddenCreatureTellsNothingOnEachSide(t *testing.T
 	for name, tc := range map[string]struct{ goblin, to, hidden [2]int32 }{
 		"east, bottom left":  {[2]int32{7, 7}, [2]int32{12, 7}, [2]int32{10, 8}},
 		"east, bottom right": {[2]int32{7, 7}, [2]int32{12, 7}, [2]int32{11, 8}},
-		"south, top right":   {[2]int32{9, 5}, [2]int32{9, 10}, [2]int32{10, 8}},
-		"south, far corner":  {[2]int32{9, 5}, [2]int32{9, 10}, [2]int32{10, 9}},
+		"south, top left":    {[2]int32{9, 5}, [2]int32{9, 10}, [2]int32{8, 8}},
+		"south, bottom left": {[2]int32{9, 5}, [2]int32{9, 10}, [2]int32{8, 9}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, hidden := walkerWorld(t, [2]int32{9, 7}, tc.hidden, false)
