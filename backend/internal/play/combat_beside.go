@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -50,19 +51,10 @@ func (c *combatTx) storedBeside(ctx context.Context) (beside.State, error) {
 	return *c.besideRead, nil
 }
 
-// besideOf is who stands beside whom now: the pairs of opposite sides still in the combat and not defeated.
-func besideOf(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant) (beside.State, error) {
-	stored, err := besideStored(ctx, q, enc)
-	if err != nil || len(stored) == 0 {
-		return nil, err
-	}
-	return stored.Among(beside.Sides(fightersOf(cs))), nil
-}
-
 func fightersOf(cs []playdb.Combatant) []beside.Fighter {
 	out := make([]beside.Fighter, len(cs))
 	for i, c := range cs {
-		out[i] = beside.Fighter{ID: c.ID, Side: c.Side, Defeated: c.Defeated}
+		out[i] = beside.Fighter{ID: c.ID, Side: c.Side, Defeated: c.Defeated, Hidden: c.Hidden, User: conv.OrZero(c.UserID)}
 	}
 	return out
 }
@@ -245,24 +237,8 @@ func (s *Service) besideListFact(ctx context.Context, c *combatTx, call masterTa
 	}
 	now := stored.Among(beside.Sides(fightersOf(cs)))
 	f, changed := now.Listed(target.ID, target.Side, listed, fightersOf(cs))
-	run.players = playersWhoSee(target, changed, cs)
+	run.players = beside.Watchers(target.ID, changed, fightersOf(cs))
 	return f, nil
-}
-
-// playersWhoSee are the players whose own creature is in one of the changed pairs with one they see.
-func playersWhoSee(target playdb.Combatant, changed []string, cs []playdb.Combatant) []string {
-	var out []string
-	for _, o := range cs {
-		if !slices.Contains(changed, o.ID) {
-			continue
-		}
-		for _, end := range [][2]playdb.Combatant{{target, o}, {o, target}} {
-			if end[0].UserID != nil && !end[1].Hidden && !slices.Contains(out, *end[0].UserID) {
-				out = append(out, *end[0].UserID)
-			}
-		}
-	}
-	return out
 }
 
 // publishBeside tells who hears of the master's list: the master, and the players whose view changed to

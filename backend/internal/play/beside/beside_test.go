@@ -89,3 +89,21 @@ func TestFoldRefusesWhatItCannotRead(t *testing.T) {
 		})
 	}
 }
+
+func TestWatchersAreThoseWhoSeeTheOtherEnd(t *testing.T) {
+	t.Parallel()
+	fighters := []Fighter{{ID: "a", User: "ana"}, {ID: "b", Hidden: true}, {ID: "c", User: "bia"}, {ID: "d", User: "caio"}}
+	for name, tc := range map[string]struct {
+		id      string
+		changed []string
+		want    []string
+	}{
+		"a hidden one tells nobody":  {id: "b", changed: []string{"a"}, want: nil},
+		"both ends, each once":       {id: "a", changed: []string{"c", "b"}, want: []string{"ana", "bia"}},
+		"an unchanged one is no end": {id: "b", changed: []string{"d"}, want: nil},
+	} {
+		if got := Watchers(tc.id, tc.changed, fighters); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: Watchers = %v, want %v", name, got, tc.want)
+		}
+	}
+}

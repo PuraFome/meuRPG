@@ -282,11 +282,11 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 		return nil, fmt.Errorf("list the readied actions: %w", err)
 	}
 	cs = withSilenceDeaf(cs, zones)
-	near, err := besideOf(ctx, q, enc, cs)
+	stored, err := besideStored(ctx, q, enc)
 	if err != nil {
 		return nil, err
 	}
-	return &encounterData{beside: near, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
+	return &encounterData{beside: stored.Among(beside.Sides(fightersOf(cs))), enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
 // openInitiatives are the questions of the initiatives of a combat in SETUP that wait for an answer, by character: the

@@ -162,6 +162,27 @@ func (s State) Among(sides map[string]string) State {
 type Fighter struct {
 	ID, Side string
 	Defeated bool
+	// Hidden keeps it from the players' screens; User is the player who plays it, "" for none.
+	Hidden bool
+	User   string
+}
+
+// Watchers are the players whose view changed when the pairs of id with the changed fighters did: each
+// who plays one end of such a pair and sees the other (RN-10).
+func Watchers(id string, changed []string, fighters []Fighter) []string {
+	at := slices.IndexFunc(fighters, func(f Fighter) bool { return f.ID == id })
+	var out []string
+	for _, o := range fighters {
+		if at < 0 || !slices.Contains(changed, o.ID) {
+			continue
+		}
+		for _, end := range [][2]Fighter{{fighters[at], o}, {o, fighters[at]}} {
+			if end[0].User != "" && !end[1].Hidden && !slices.Contains(out, end[0].User) {
+				out = append(out, end[0].User)
+			}
+		}
+	}
+	return out
 }
 
 // Sides holds the side of each fighter that is not defeated (Among).
