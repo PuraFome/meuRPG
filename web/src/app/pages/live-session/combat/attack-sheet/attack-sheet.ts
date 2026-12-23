@@ -58,6 +58,7 @@ import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
 import { AttackResult } from './attack-result';
+import { watchLostFocus } from './second-refusal';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
@@ -327,6 +328,7 @@ export class AttackSheet {
     const { s } = this;
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
+    watchLostFocus(s);
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);

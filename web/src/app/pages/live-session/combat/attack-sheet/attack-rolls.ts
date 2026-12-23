@@ -242,9 +242,7 @@ export class AttackRolls {
         this.s.stage.set('done');
       },
       (err) =>
-        who
-          ? void refuseSecond(this.s, this.host.api, who.combatantId, err, () => this.fail(err))
-          : this.fail(err),
+        who ? refuseSecond(this.s, this.host.api, who, err, () => this.fail(err)) : this.fail(err),
     );
   }
 

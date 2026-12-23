@@ -81,8 +81,8 @@ export class MultiRoll {
   /** Why the roll waits, said right above its button, in the live line `reasonId`; no line without an id. */
   readonly reason = input('');
   readonly reasonId = input('');
-  /** "Digitar o resultado" scrolls the sheet until the fields are in view. */
-  readonly bringIntoView = input(false);
+  /** The sheet's scrolling body: "Digitar o resultado" scrolls it, and it alone, until the fields are in view. */
+  readonly scrollBody = input<HTMLElement | null>(null);
   readonly typing = model(false);
 
   readonly app = output<void>();
@@ -145,13 +145,13 @@ export class MultiRoll {
     this.typing.set(true);
     afterNextRender(
       () => {
-        const into = this.bringIntoView();
-        if (into) {
-          this.host.nativeElement.querySelector('.type__fields')?.scrollIntoView?.({
-            block: 'start',
-          });
+        const body = this.scrollBody();
+        const fields = this.host.nativeElement.querySelector('.type__fields');
+        if (body && fields) {
+          // `scrollIntoView` would also scroll the ancestors that hide their overflow: the head would leave the screen.
+          body.scrollTop += fields.getBoundingClientRect().top - body.getBoundingClientRect().top;
         }
-        this.inputs()[0]?.nativeElement.focus({ preventScroll: into });
+        this.inputs()[0]?.nativeElement.focus({ preventScroll: !!body });
       },
       { injector: this.injector },
     );

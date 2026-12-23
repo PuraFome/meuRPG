@@ -85,7 +85,7 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
         notes: [
           modeNote(e.modeChange),
           rerollNote(e.attackRoll),
-          ...damageNotes(e.damage),
+          ...damageNotes(e.damage, e.key),
           secondNote(e.secondCreature),
         ].filter(Boolean),
       };

@@ -15,7 +15,7 @@ import { DamageStepKind } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { extraDiceOf, physicalSplitFormula, splitFormula } from './combat-dice';
 import { countedOf, countedSources, partLine, rolledLine } from './combat-log-dice';
 import { modeWord } from './roll-mode';
-import { isWeaponCantripKey } from './second-creature';
+import { isWeaponCantripKey, weaponAlone } from './second-creature';
 import { listNames } from './conditions';
 import { circleLabel } from './combat-options';
 import { metamagicName } from '../resources/metamagic';
@@ -296,7 +296,7 @@ export function modeNote(m: CombatLogModeChange | undefined): string {
 
 /** The dice of each part of a damage, "Espada curta 1d6 (4) + 2 = 6", the steps resistance took, and the dice a floor raised
  * ("2d10 (1 → 2, 7) = 9", "Chama Insistente: o 1 contou como 2."). */
-export function damageNotes(d: CombatLogDamage | undefined): string[] {
+export function damageNotes(d: CombatLogDamage | undefined, attackKey = ''): string[] {
   if (!d) {
     return [];
   }
@@ -314,7 +314,9 @@ export function damageNotes(d: CombatLogDamage | undefined): string[] {
   });
   // The +10 of a power attack is told once, in the sentence ("com ataque poderoso (−5 no ataque, +10 no dano)"), so its part with
   // numbers adds no line of its own; the part another player reads (no numbers) names the source and stays.
-  const shown = d.parts.filter((p) => !(p.partKey === TRADE_PART_KEY && p.flat !== 0));
+  const shown = weaponAlone(attackKey, d.parts).filter(
+    (p) => !(p.partKey === TRADE_PART_KEY && p.flat !== 0),
+  );
   return [
     ...shown.map((p) => partLine(p, d.parts)),
     ...rolledLine(d),

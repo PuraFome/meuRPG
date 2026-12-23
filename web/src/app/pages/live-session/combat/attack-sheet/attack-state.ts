@@ -42,6 +42,8 @@ export class AttackState {
   readonly typing = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
+  /** A refusal redrew the damage step: the focus is put back if what held it went away. */
+  readonly lostFocus = signal(false);
   /** The refusal of two checks that spend one pool with a use for one: drawn under the checks, not at the top of the sheet. */
   readonly poolNotice = signal('');
 

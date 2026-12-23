@@ -46,15 +46,16 @@ export function cantripNames(name: string): { spell: string; weapon: string } {
 
 /** The rows of a damage as the damage step names them: the weapon's row of a weapon cantrip is the weapon alone, the
  * spell having its own row. */
-export function weaponAlone<T extends { readonly key: string; readonly labelPt: string }>(
-  attackKey: string,
-  parts: readonly T[],
-): readonly T[] {
+export function weaponAlone<
+  T extends { readonly key?: string; readonly partKey?: string; readonly labelPt: string },
+>(attackKey: string, parts: readonly T[]): readonly T[] {
   if (!isWeaponCantripKey(attackKey)) {
     return parts;
   }
   return parts.map((x) =>
-    x.key === 'weapon' ? { ...x, labelPt: cantripNames(x.labelPt).weapon || x.labelPt } : x,
+    (x.key ?? x.partKey) === 'weapon'
+      ? { ...x, labelPt: cantripNames(x.labelPt).weapon || x.labelPt }
+      : x,
   );
 }
 

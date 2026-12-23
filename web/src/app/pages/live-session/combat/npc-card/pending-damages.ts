@@ -35,7 +35,7 @@ import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instan
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
-import { SECOND_LEFT, secondGone } from '../attack-sheet/second-refusal';
+import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
@@ -214,6 +214,7 @@ export class PendingDamages {
       return Promise.resolve();
     }
     const second = choice.send(secondSum);
+    const label = choice.creature()?.label ?? '';
     return this.run(async () => {
       const name = `roll:${p.id}:${JSON.stringify([die, second])}`;
       // Named only when a creature was picked: without one the request is the one it always was.
@@ -226,8 +227,9 @@ export class PendingDamages {
             encounterId: this.encounter().id,
             attackerId: p.attackerId,
           };
-          if (second && (await secondGone(this.api, where, p.id, second.targetId, err))) {
-            this.error.set(SECOND_LEFT);
+          const now = second && (await secondGone(this.api, where, p.id, second.targetId, err));
+          if (now && now !== 'unsure') {
+            this.error.set(secondLeftText(now, label));
             return null;
           }
           throw err;

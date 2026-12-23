@@ -5,6 +5,7 @@ import type { AttackRoll, PendingDamage } from '../../../../../gen/meurpg/play/v
 import { article } from '../../../../core/combat/combat-log';
 import { coverBonusText, degreeWord, sourceWord } from '../../../../core/combat/cover';
 import { luckyText } from '../../../../core/combat/lucky';
+import { weaponAlone } from '../../../../core/combat/second-creature';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
 import { upFirst } from '../../../../core/format/text';
@@ -96,7 +97,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
               }
               @if (breakdown()) {
                 <app-damage-breakdown
-                  [rolls]="d.partRolls"
+                  [rolls]="rolls()"
                   [steps]="d.steps"
                   [amount]="d.amount"
                   [amountAfterSteps]="d.amountAfterSteps"
@@ -141,6 +142,11 @@ export class AttackResult {
   /** The roll is held for a question (Lucky, the Bardic Inspiration die): the d20 is shown, the result is not (and there
    * is no armor class). */
   readonly asking = input(false);
+  /** The rows of the breakdown: a weapon cantrip's weapon row names the weapon alone. */
+  protected readonly rolls = computed(() => {
+    const d = this.damage();
+    return weaponAlone(d?.attackKey ?? '', d?.partRolls ?? []);
+  });
   /** "Sortudo: 1 → 14": the d20 the halfling's Lucky rolled again; the faces and the total are already the new ones. */
   protected readonly luckyLine = computed(() => luckyText(this.roll()?.d20));
   /** "+ 6 no d8 da Inspiração de Bardo": the die the player added after the d20; the total already has it. */

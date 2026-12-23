@@ -1,4 +1,5 @@
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
+import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
   type Combatant,
   type Encounter,
@@ -271,7 +272,7 @@ export function pendingCard(
     /** A part of a typed group was taken out: the damage waits for the sum of that type alone. */
     ...groupSumCard(p, removals, target),
     weapon: weaponName(p),
-    rolls: p.partRolls ?? [],
+    rolls: weaponAlone(p.attackKey ?? '', p.partRolls ?? []),
     steps: p.steps ?? [],
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
