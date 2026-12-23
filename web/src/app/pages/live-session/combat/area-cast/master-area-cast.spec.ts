@@ -14,6 +14,7 @@ import {
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
 import { CombatClient } from '../../../../core/combat/combat-client';
+import { slotRows } from '../../../../core/combat/cast-flow';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
@@ -36,6 +37,7 @@ async function open(
   grantedBy = '',
   slotless = false,
   send?: ReturnType<typeof vi.fn>,
+  over: Partial<MasterAreaCastData> = {},
 ) {
   TestBed.resetTestingModule();
   const castSpell =
@@ -81,6 +83,7 @@ async function open(
       encounter: signal(encounter({ combatants: [zuk, toren, g3] })),
       apply: vi.fn(),
     } as never,
+    ...over,
   };
   TestBed.configureTestingModule({
     providers: [
@@ -231,5 +234,49 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
     expect(sent.slice(8, 12)).toEqual(asked.slice(8, 12));
     expect(sent[12]).toEqual({ ...asked[12], confirmedRules: [MasterRule.ACTION_USED] });
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  const rows = slotRows(
+    3,
+    [{ level: 4, pact: false, free: 1 }],
+    [
+      { level: 3, total: 3, used: 3 },
+      { level: 4, total: 2, used: 1 },
+      { level: 5, total: 1, used: 0 },
+    ],
+  );
+  const npcSlots = { slot: { level: 4, pact: false }, slotRows: rows };
+
+  it("offers the NPC's slots above the map, the empty ones dashed, and casts with the picked one", async () => {
+    const { el, button, settle, castSpell, previewSpellArea } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      npcSlots,
+    );
+    const picker = el.querySelector('.col app-slot-picker')!;
+    expect(picker.compareDocumentPosition(el.querySelector('app-area-map')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    const radios = () => Array.from(picker.querySelectorAll<HTMLInputElement>('input'));
+    expect(radios().map((r) => [r.disabled, r.checked])).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
+    expect(previewSpellArea.mock.calls.at(-1)?.[4]).toEqual({ level: 4, pact: false });
+    radios()[2].click();
+    await settle();
+    expect(plain(el.textContent)).toContain('espaço de 5º nível');
+    button('Conjurar Bola de Fogo').click();
+    await settle();
+    expect(castSpell.mock.calls[0][4]).toEqual({ level: 5, pact: false });
+  });
+
+  it('has no slot picker without rows (a cantrip, a grant, a release)', async () => {
+    const { el } = await open(HiddenAreaHitRule.REVEAL, false);
+    expect(el.querySelector('app-slot-picker')).toBeNull();
   });
 });

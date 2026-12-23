@@ -326,6 +326,54 @@ describe('the master casting an NPC area spell', () => {
     expect(withSlot.slot).toEqual({ level: 3, pact: false });
   });
 
+  const npcTurn = (level: number, over: object = {}) => {
+    const o = options(level, []);
+    Object.assign(o.options!.spells[0]!, over);
+    o.npcSpellSlots = [
+      { level: 2, free: 2, total: 2, pact: false },
+      { level: 3, free: 0, total: 3, pact: false },
+      { level: 4, free: 1, total: 1, pact: false },
+    ] as never;
+    return o;
+  };
+  const npcData = (o: GetTurnOptionsResponse, key = 'spell:fireball') =>
+    masterAreaCastData({
+      campaignId: 'c',
+      encounter: enc,
+      caster,
+      key,
+      found: areaSpellOf(o, key)!,
+      map: { mapName: 'Cripta' } as never,
+      state: new CombatState(),
+    });
+
+  it("lists the NPC's levels from the spell's own up and picks the lowest free one", () => {
+    const data = npcData(npcTurn(3));
+    expect(data.slotRows?.map((r) => [r.level, r.enabled, r.free, r.total])).toEqual([
+      [3, false, 0, 3],
+      [4, true, 1, 1],
+    ]);
+    expect(data.slot).toEqual({ level: 4, pact: false });
+  });
+
+  it('offers no picker for a cantrip or a spell cast through a grant', () => {
+    expect(npcData(npcTurn(0)).slotRows ?? []).toEqual([]);
+    const granted = npcTurn(3, { grant: { sourceKey: 'trait:inato', alsoWithSlot: true } });
+    expect(npcData(granted, 'spell:fireball#granted=trait:inato').slotRows ?? []).toEqual([]);
+  });
+
+  it.each([
+    ['spell:conjure-animals', true, false],
+    ['spell:conjure-animals', false, true],
+    ['spell:conjure-elemental', true, true],
+  ])('%s with npc %s lists targets: %s', (key, npc, listed) => {
+    const entry = { spellKey: key, targets: [{ combatantId: 'z' }] };
+    const data = castSheetData(
+      request({ key, npc, turn: turn([spellOption(key)], [], [entry]) }),
+    );
+    expect(!!data.targets).toBe(listed);
+  });
+
   it("casts with the lowest slot the options offer, or the spell's own level", () => {
     expect(
       dataFor(3, [

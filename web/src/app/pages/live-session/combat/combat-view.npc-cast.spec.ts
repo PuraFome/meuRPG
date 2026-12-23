@@ -131,6 +131,10 @@ describe("CombatView sheets: casting from the NPC's card", () => {
     const m = await mount([fireball], [targets], {}, true);
     await tap(m, 'spell:fireball');
     expect(m.opened[0].component).toBe(MasterAreaCast);
+    expect(m.opened[0].config.data).toMatchObject({
+      slot: { level: 3, pact: false },
+      slotRows: [{ level: 3, free: 1, total: 1 }],
+    });
   });
 
   it('opens the cast sheet for a single target spell on a map', async () => {
@@ -142,9 +146,11 @@ describe("CombatView sheets: casting from the NPC's card", () => {
   it('opens the cast sheet for a summoning spell, asking nothing about creatures', async () => {
     const summonOptions = vi.fn();
     const animals = spell('spell:conjure-animals', 'Conjurar Animais', 3);
-    const m = await mount([animals], [], { creatures: { summonOptions } });
+    const targets = { spellKey: 'spell:conjure-animals', targets: [{ combatantId: 't' }] };
+    const m = await mount([animals], [targets], { creatures: { summonOptions } });
     await tap(m, 'spell:conjure-animals');
     expect(m.opened[0].component).toBe(CastSheet);
+    expect(m.opened[0].config.data['targets']).toBeUndefined();
     expect(summonOptions).not.toHaveBeenCalled();
   });
 
