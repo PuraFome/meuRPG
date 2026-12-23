@@ -20,6 +20,7 @@ var replayRestoredBy = map[string]string{
 	"sculpted":      "castFlow assigns a new map (combat_cast.go) and nothing writes into the old one",
 	"svc":           "not changed by a replay: the service's own state (its seams, hub and caches) is not written by a combat change",
 	"told":          "append only during a replay: the restored header hides what it added",
+	"spaceTerrain":  "a memo of the terrain, dropped (nil) when a door opens and never written through: the copy puts the old pointer back, which matches the doors the refusal puts back",
 	"sight":         "its maps memoize a read of what the replay does not write (combat sight, maps/fogcombat.go): a refusal leaves what a fresh read gives",
 	"mapSight":      "set by writeOutside before the change runs and only read (coverFrom): its maps memoize a read of what the replay does not write (maps/fogcombat.go), so a refusal leaves what a fresh read gives",
 	"eyes":          "eyesOf assigns a new pointer and nothing writes into what the old one holds: the copy puts the old one back",
