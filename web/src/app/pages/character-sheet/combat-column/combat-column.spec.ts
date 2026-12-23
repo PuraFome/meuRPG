@@ -178,3 +178,148 @@ describe('CombatColumn "Ataques" +N chip', () => {
     expect(el.textContent).not.toMatch(/flecha|munição/i);
   });
 });
+
+describe('CombatColumn item modifiers of the other numbers', () => {
+  const targets = (over: ItemModifierVm[]) =>
+    Array.from(setup({ itemModifiers: over }).querySelectorAll('.modifiers__item')).map(
+      (li) => li.querySelector('.modifiers__target')?.textContent ?? '',
+    );
+
+  for (const [target, words] of [
+    ['save.all', 'nos testes de resistência'],
+    ['initiative', 'na iniciativa'],
+    ['skill.all', 'nas perícias'],
+    ['spell_attack', 'no ataque de magia'],
+  ]) {
+    it(`says where ${target} is added`, () => {
+      expect(targets([mod(target, 'item:x')])).toEqual([words]);
+    });
+  }
+
+  it('never says "no dano" for a target it does not know', () => {
+    const el = setup({ itemModifiers: [mod('speed.walk', 'item:x')] });
+    expect(el.querySelector('.modifiers__item')!.textContent).not.toContain('no dano');
+    expect(el.querySelector('.modifiers__target')).toBeNull();
+  });
+
+  it('gives one line to each number of an item', () => {
+    expect(
+      targets([
+        mod('ac', 'item:ring'),
+        mod('save.all', 'item:ring'),
+        mod('initiative', 'item:ring'),
+      ]),
+    ).toEqual(['na CA', 'nos testes de resistência', 'na iniciativa']);
+  });
+
+  it('keeps the counting line and the idle copy of an item, with its reason', () => {
+    const idle = { counts: false, reasonPt: 'Outra cópia do item já conta.' };
+    const el = setup({
+      itemModifiers: [
+        mod('ac', 'item:ring'),
+        mod('save.all', 'item:ring'),
+        mod('ac', 'item:ring', idle),
+        mod('save.all', 'item:ring', idle),
+      ],
+    });
+    const rows = Array.from(el.querySelectorAll('.modifiers__item')).map((li) => [
+      li.querySelector('.modifiers__target')!.textContent,
+      li.classList.contains('modifiers__item--idle'),
+      li.querySelector('.modifiers__reason')?.textContent?.replace('block', '').trim() ?? '',
+    ]);
+    expect(rows).toEqual([
+      ['na CA', false, ''],
+      ['nos testes de resistência', false, ''],
+      ['na CA', true, 'Outra cópia do item já conta.'],
+      ['nos testes de resistência', true, 'Outra cópia do item já conta.'],
+    ]);
+  });
+});
+
+describe('CombatColumn spells a subclass always prepares', () => {
+  const spell = (key: string, over: object = {}) => ({
+    key,
+    namePt: key,
+    level: 1,
+    prepared: true,
+    ritual: false,
+    concentration: false,
+    reaction: false,
+    alwaysPrepared: false,
+    alwaysPreparedSourcePt: '',
+    ...over,
+  });
+  const circle = (key: string, source = 'Círculo da Terra') =>
+    spell(key, { alwaysPrepared: true, alwaysPreparedSourcePt: source });
+  const druid = {
+    className: 'Druida',
+    ability: 'wis',
+    saveDc: 13,
+    attackBonus: 5,
+    cantripsKnown: 2,
+    spellsPreparedMax: 8,
+    spellsKnownMax: 0,
+    spellbook: false,
+  };
+  const picked = ['a', 'b', 'c', 'd'].map((k) => spell(k));
+
+  const column = (spells: object[], counted: number, caster: object = druid) =>
+    setup({
+      spells,
+      preparedSpellsCounted: counted,
+      spellcasting: [caster],
+    } as unknown as Partial<FullSheetVm>);
+  const summary = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('.spells__limits'))
+      .map((p) => p.textContent!.trim())
+      .find((t) => t.includes('preparad') && !t.startsWith('Até'));
+
+  it('counts from the server and names the circle', () => {
+    const el = column([...picked, ...['e', 'f', 'g', 'h'].map((k) => circle(k))], 4);
+    expect(summary(el)).toBe(
+      '4 de 8 preparadas. Mais 4 sempre preparadas, do Círculo da Terra, fora do limite.',
+    );
+  });
+
+  it('tags an always prepared spell "Sempre preparada" in place of "Preparada"', () => {
+    const el = column([spell('a'), circle('b')], 1);
+    const tags = Array.from(el.querySelectorAll('.spell__tags')).map((t) => t.textContent!.trim());
+    expect(tags).toEqual(['Preparada', 'Sempre preparada']);
+  });
+
+  it('says one in the singular, and keeps the book part after the count', () => {
+    const el = column([circle('e'), spell('b', { prepared: false })], 0, {
+      ...druid,
+      spellbook: true,
+    });
+    expect(summary(el)).toBe(
+      '0 de 8 preparadas e 1 só no grimório. Mais 1 sempre preparada, do Círculo da Terra, fora do limite.',
+    );
+  });
+
+  for (const [sources, words] of [
+    [['Caçador', 'Caçador'], ' (Caçador)'],
+    [['Círculo da Terra', 'Domínio da Vida'], ', do Círculo da Terra e do Domínio da Vida'],
+    [
+      ['Juramento de Devoção', 'Colégio do Saber'],
+      ', do Juramento de Devoção e do Colégio do Saber',
+    ],
+    [['Círculo da Terra', 'Caçador'], ' (Círculo da Terra, Caçador)'],
+  ] as const) {
+    it(`names ${sources.join(' and ')}`, () => {
+      const el = column([circle('a', sources[0]), circle('b', sources[1])], 0);
+      expect(summary(el)).toBe(
+        `0 de 8 preparadas. Mais 2 sempre preparadas${words}, fora do limite.`,
+      );
+    });
+  }
+
+  it('reads as before for a character with none', () => {
+    expect(summary(column(picked, 4))).toBe('4 preparadas.');
+  });
+
+  it('says no line for a class that knows its spells', () => {
+    const el = column(picked, 0, { ...druid, spellsPreparedMax: 0, spellsKnownMax: 4 });
+    expect(summary(el)).toBeUndefined();
+  });
+});
