@@ -19,6 +19,7 @@ import {
   stepSquare,
 } from '../../core/combat/combat-grid';
 import { clampCorner, spaceSide } from '../../core/combat/space';
+import { type Chosen, ChosenFrame } from './chosen-frame';
 import type { DoorSquare, MapLayers } from '../../core/maps/layers';
 import { conditionTags } from '../../core/combat/conditions';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
@@ -35,6 +36,7 @@ import { centreOf, drawnSide, hitBoxes, standingSquares, tokenBox } from './spac
 import { type DragRules, type RefusedSpace, SpaceHold, type SpaceHeld } from './space-hold';
 import { SpaceLayer } from './space-layer';
 
+export type { Chosen } from './chosen-frame';
 export type { PickMark, PickNote } from './pick-layer';
 export type { DragRules, RefusedSpace, SpaceHeld } from './space-hold';
 
@@ -52,16 +54,6 @@ export interface Reach {
   readonly origin: Square;
   readonly leftDft: number;
   readonly squares: readonly Square[];
-}
-
-/** A square the person chose; `refused` when the server said it cannot be
- * moved to, and `label` the cost ("2,1 m") written beside it. */
-export interface Chosen {
-  readonly square: Square;
-  readonly refused: boolean;
-  readonly label?: string;
-  /** A second label under the square ("Cai fora do alcance"): the cost then goes above it. */
-  readonly note?: string;
 }
 
 /** A reactor whose reach a pending opportunity offer is about, and the square
@@ -111,7 +103,15 @@ export interface TokenDrop extends Square {
  */
 @Component({
   selector: 'app-combat-map',
-  imports: [CombatantToken, DoorPicks, FogBase, MapLayersOverlay, MatIconModule, SpaceLayer],
+  imports: [
+    ChosenFrame,
+    CombatantToken,
+    DoorPicks,
+    FogBase,
+    MapLayersOverlay,
+    MatIconModule,
+    SpaceLayer,
+  ],
   templateUrl: './combat-map.html',
   styleUrl: './combat-map.scss',
 })
@@ -200,6 +200,7 @@ export class CombatMap {
     keyboardId: () => (this.pickSquares() ? null : this.keyboardId()),
     refused: () => this.refused(),
     rules: () => this.dragRules(),
+    chosen: () => this.chosen()?.space ?? null,
   });
   private readonly surfaceEl = viewChild<ElementRef<HTMLElement>>('surface');
   protected readonly layer = new PickLayer(
@@ -506,14 +507,15 @@ export class CombatMap {
     if (!base) {
       return;
     }
-    const next = stepSquare(base, key, this.columns(), this.rows());
+    // The space of a big creature stops at the edge.
+    const mover = this.shown().find((c) => c.id === this.keyboardId());
+    const side = mover ? spaceSide(mover) : 1;
+    const step = stepSquare(base, key, this.columns(), this.rows());
+    const next = clampCorner(step, side, this.columns(), this.rows());
     if (this.pickSquares()) {
       this.choose.emit(next);
     } else {
-      // The space of a big creature stops at the edge.
-      const mover = this.shown().find((c) => c.id === this.keyboardId());
-      const side = mover ? spaceSide(mover) : 1;
-      this.cursor.set(clampCorner(next, side, this.columns(), this.rows()));
+      this.cursor.set(next);
     }
   }
 

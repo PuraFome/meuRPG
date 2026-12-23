@@ -680,7 +680,7 @@ describe('CreatureActions: a squeezed target (#973)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.squeezed mat-icon')?.textContent).toBe('compress');
-    expect(el.querySelector('input')?.getAttribute('aria-label')).toBe(
+    expect(el.querySelector('app-check-box .mr-visually-hidden')?.textContent).toBe(
       'Alvo: Ogro, a 3,0 m, Espremido',
     );
   });

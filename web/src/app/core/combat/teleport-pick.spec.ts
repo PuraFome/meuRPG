@@ -127,7 +127,7 @@ describe('pickableSquares and the words', () => {
   });
 
   it('says the square, its distance and whether it was picked', () => {
-    const from = { col: 2, row: 4 };
+    const from = [{ col: 2, row: 4 }];
     expect(plain(squareSpoken({ col: 5, row: 4 }, from, 'ok'))).toBe(
       'Coluna 6, linha 5, a 4,5 m. Escolhido.',
     );

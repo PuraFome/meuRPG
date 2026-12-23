@@ -15,7 +15,7 @@ function setup(id: string) {
       effectLabels: [{ effectId: 'x', textPt: 'Espremido' }] as never,
     }),
   ]);
-  fixture.componentRef.setInput('id', id);
+  fixture.componentRef.setInput('who', id);
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
 }

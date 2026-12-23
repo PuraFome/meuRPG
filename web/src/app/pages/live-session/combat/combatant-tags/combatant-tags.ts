@@ -6,6 +6,7 @@ import type {
   CombatantEffect,
   ConditionSource,
 } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { squeezedLabel } from '../../../../core/combat/squeezed-label';
 import { conditionSourceText, stateChip } from './state-text';
 
 let nextId = 0;
@@ -36,6 +37,9 @@ let nextId = 0;
             </li>
           } @else {
             <li class="tag">
+              @if (t.icon) {
+                <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
+              }
               {{ t.text }}
               @if (t.by) {
                 <span class="tag__by">, {{ t.by }}</span>
@@ -74,6 +78,14 @@ let nextId = 0;
       line-height: 18px;
       // A long tag ("Três quartos · marcada pelo mestre") wraps in a narrow chip instead of being cut.
       overflow-wrap: anywhere;
+    }
+
+    .tag .mat-icon {
+      width: 13px;
+      height: 13px;
+      margin-right: 3px;
+      font-size: var(--mr-font-13);
+      vertical-align: -2px;
     }
 
     .tag--more {
@@ -124,21 +136,29 @@ export class CombatantTags {
   readonly sources = input<readonly ConditionSource[]>([]);
   /** The combatants of the combat, to name whose turn ends a state. */
   readonly people = input<readonly Pick<Combatant, 'id' | 'label'>[]>([]);
+  /** The server's labels (`Combatant.effect_labels`): only "Espremido" is read here, for its icon, and added where the names
+   * are the conditions alone. */
+  readonly effectLabels = input<Combatant['effectLabels']>([]);
 
   protected readonly uid = `state-${nextId++}-`;
 
-  private readonly all = computed(() => [
-    ...this.states().map((s) => {
-      const chip = stateChip(s, this.people());
-      return { key: `state:${s.id}`, text: chip.text, by: '', state: chip };
-    }),
-    ...this.names().map((n) => ({
-      key: `tag:${n}`,
-      text: n,
-      by: conditionSourceText(n, this.sources(), this.people()),
-      state: null,
-    })),
-  ]);
+  private readonly all = computed(() => {
+    const squeezed = squeezedLabel(this.effectLabels());
+    const names = this.names();
+    return [
+      ...this.states().map((s) => {
+        const chip = stateChip(s, this.people());
+        return { key: `state:${s.id}`, text: chip.text, by: '', icon: '', state: chip };
+      }),
+      ...(squeezed && !names.includes(squeezed) ? [...names, squeezed] : names).map((n) => ({
+        key: `tag:${n}`,
+        text: n,
+        by: conditionSourceText(n, this.sources(), this.people()),
+        icon: n === squeezed ? 'compress' : '',
+        state: null,
+      })),
+    ];
+  });
   protected readonly shown = computed(() => (this.compact() ? this.all().slice(0, 1) : this.all()));
   protected readonly more = computed(() =>
     this.compact() ? Math.max(0, this.all().length - 1) : 0,

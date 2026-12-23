@@ -351,6 +351,9 @@ describe('TurnPanel, the wait line (PM-04)', () => {
 });
 
 describe('TurnPanel: the own creature squeezed (#973)', () => {
+  beforeEach(onPhone);
+  afterEach(() => vi.unstubAllGlobals());
+
   it('shows "Espremido" in the turn of the player, and none of the other effect labels', () => {
     const fixture = TestBed.createComponent(TurnPanel);
     const own = combatant({

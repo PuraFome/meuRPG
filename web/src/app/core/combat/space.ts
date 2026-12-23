@@ -106,7 +106,12 @@ function fitsSmaller(at: Square, side: number, out: ReadonlySet<string>): boolea
 }
 
 /** The other creatures that stand on one of `squares`, and the squares they share with it. */
-function inTheWay(q: SpaceQuestion, squares: readonly Square[]) {
+function inTheWay(
+  q: Pick<SpaceQuestion, 'walks' | 'grapples' | 'combatants'> & {
+    readonly mover: Pick<Combatant, 'id' | 'mountedOnId' | 'riderId'>;
+  },
+  squares: readonly Square[],
+) {
   const mine = keys(squares);
   // A walk takes along the creature the mover holds, so that one is not in the way.
   const carried = q.walks ? q.grapples.find((g) => g.grapplerId === q.mover.id)?.grappledId : '';
@@ -124,6 +129,38 @@ function inTheWay(q: SpaceQuestion, squares: readonly Square[]) {
     }
   }
   return { who, shared: squares.filter((s) => shared.has(keyOf(s))) };
+}
+
+/** A creature that lands somewhere instead of walking there: whose space has to be free, and of whom. */
+export interface LandingQuestion {
+  readonly mover: Pick<Combatant, 'id' | 'spaceSquares' | 'riderId'>;
+  readonly columns: number;
+  readonly rows: number;
+  readonly layers: MapLayers | null;
+  readonly combatants: readonly Combatant[];
+}
+
+/**
+ * Whether the whole space from a top left square is free for a landing (a teleport), which never squeezes: on the map,
+ * every square one can stand on and nobody else there. A rider lands without its mount, so the mount's squares are
+ * taken for it. One square of a creature of one square is kept out by a wall alone, as the server's rule says.
+ */
+export function freeForLanding(q: LandingQuestion): (at: Square) => boolean {
+  const side = spaceSide(q.mover);
+  const solid = side > 1 ? unstandable(q.layers, false) : keys(q.layers?.walls);
+  const question = {
+    ...q,
+    mover: { ...q.mover, mountedOnId: '' },
+    walks: false,
+    grapples: [],
+  };
+  return (at) => {
+    const block = blockSquares(at, side);
+    const onMap = at.col + side <= q.columns && at.row + side <= q.rows;
+    return (
+      onMap && !block.some((s) => solid.has(keyOf(s))) && inTheWay(question, block).who.length === 0
+    );
+  };
 }
 
 /**

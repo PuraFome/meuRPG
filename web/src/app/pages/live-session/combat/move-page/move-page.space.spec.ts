@@ -150,7 +150,8 @@ describe('MovePage: a big mover (#973)', () => {
     }
     // 12 columns: the last corner of a 2 by 2 space is column 10 (the refused square is drawn dashed).
     expect(path('dashed')).toContain('M10.07 ');
-    expect(path('dashed')).not.toMatch(/M11\.93 |M12/);
+    expect(path('dashed')).toContain('L11.93 ');
+    expect(path('dashed')).not.toMatch(/[ML]1[2-9]/);
   });
 
   it('leaves the page of a creature of one square as it was', () => {

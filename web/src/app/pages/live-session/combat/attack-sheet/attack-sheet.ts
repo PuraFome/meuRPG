@@ -77,6 +77,7 @@ import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingEffectsOf } from './waiting-effects';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 
 /** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
 const REACTION_REACH_FT = 5;
@@ -98,6 +99,7 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    SqueezedMark,
     OutsideRuleNote,
     RowReason,
     AttackResult,

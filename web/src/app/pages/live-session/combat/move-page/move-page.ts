@@ -21,7 +21,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
-import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
+import type { Square } from '../../../../core/combat/combat-grid';
 import {
   HEIGHT_STEP_DFT,
   type JumpMode,
@@ -72,6 +72,7 @@ import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
 import { PageWays } from './move-page-ways';
+import { nudged, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
@@ -291,16 +292,11 @@ export class MovePage {
   }));
   /** The frame on the chosen square: the cost beside it when the move can be made, the
    * refusal's title ("Sem caminho") when it cannot. */
-  protected readonly frame = computed(() =>
-    frameOf(
-      this.chosen(),
-      this.summary(),
-      this.jumping(),
-      this.kind(),
-      this.verdict(),
-      this.jumpCost(),
-    ),
-  );
+  protected readonly frame = computed(() => {
+    const [at, kind, verdict] = [this.chosen(), this.kind(), this.verdict()];
+    const frame = frameOf(at, this.summary(), this.jumping(), kind, verdict, this.jumpCost());
+    return spaceFrame(frame, this.own(), this.encounter(), this.layers(), verdict);
+  });
   /** A long jump that leaves an enemy's reach: Desengajar can be chosen and spent with it. */
   protected readonly jumpProvokes = computed(
     () =>
@@ -405,8 +401,7 @@ export class MovePage {
   }
 
   protected nudge(key: string): void {
-    const e = this.encounter();
-    this.choose(stepSquare(this.chosen() ?? this.origin(), key, e.gridColumns, e.gridRows));
+    this.choose(nudged(this.own(), this.chosen() ?? this.origin(), key, this.encounter()));
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {

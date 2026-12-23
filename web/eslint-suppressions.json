@@ -2080,7 +2080,7 @@
   },
   "src/app/shared/combat-map/combat-map.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 6
+      "count": 4
     }
   },
   "src/app/shared/combat-map/combat-map.ts": {

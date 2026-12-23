@@ -83,7 +83,7 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
             @if (c.wildShapeBeastKey && !c.mine) {
               <app-form-tag [beast]="c.wildShapeBeastNamePt" />
             }
-            <app-combatant-tags [names]="tags(c)" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="encounter().combatants" />
+            <app-combatant-tags [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="encounter().combatants" />
           </span>
         </li>
       </ng-template>

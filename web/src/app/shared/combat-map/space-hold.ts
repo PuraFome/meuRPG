@@ -12,6 +12,7 @@ import {
   spaceSide,
   type SpaceState,
 } from '../../core/combat/space';
+import type { ChosenSpace } from '../../core/combat/space-choice';
 import { combatantInitial, isPlayer } from '../../core/combat/combat-view';
 import { isCreature } from '../../core/combat/creature-names';
 import type { MapLayers } from '../../core/maps/layers';
@@ -49,6 +50,8 @@ export interface SpaceHoldSources {
   readonly keyboardId: () => string | null;
   readonly refused: () => RefusedSpace | null;
   readonly rules: () => DragRules;
+  /** The outline of the square chosen on "Mover", which the page judged. */
+  readonly chosen: () => ChosenSpace | null;
 }
 
 /** The states the outline draws dashed: what does not fit. */
@@ -64,14 +67,14 @@ export class SpaceHold {
     return this.from.master() && id && at ? this.judge(id, at) : null;
   });
 
-  /** The outline of the space held, else of the drop the server turned down. */
+  /** The outline of the space held, else of the drop the server turned down, else of the square chosen. */
   readonly outline = computed(() => {
     const refused = this.from.refused();
     const held = this.held();
     const judged = held ?? (refused ? this.judge(refused.id, refused.at) : null);
     const state = held?.state ?? refused?.state;
     if (!judged || !state || (!held && state === 'offMap')) {
-      return null;
+      return this.from.chosen();
     }
     const block = blockSquares(judged.at, judged.side);
     if (NO_FIT.includes(state)) {

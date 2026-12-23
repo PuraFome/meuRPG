@@ -78,6 +78,7 @@ import {
 import { actionChipOf, routineCount, routinesOf, routineUnderWay } from './multiattack';
 import { NpcCardMenu } from './npc-card-menu';
 import { PendingDamages } from './pending-damages';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 
 /**
  * The master's card of the one on turn (E6-11, E6-12): "Ações do Capitão
@@ -95,6 +96,7 @@ import { PendingDamages } from './pending-damages';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-npc-card',
   imports: [
+    SqueezedMark,
     AttackChoice,
     CombatantTags,
     CombatantToken,

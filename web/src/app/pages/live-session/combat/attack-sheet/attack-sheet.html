@@ -46,6 +46,7 @@
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
               <span class="target__sub">{{ t.sub }}</span>
+              <app-squeezed-mark [combatants]="data.state.encounter()?.combatants ?? []" [who]="t.id" />
               @if (t.cover) {
                 <span class="cover">
                   @if (t.coverMark) {

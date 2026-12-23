@@ -181,7 +181,7 @@
               }
             </div>
           }
-          <app-combatant-tags [names]="tags(c)" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" />
+          <app-combatant-tags [names]="tags(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="rows()" />
           @if (c.wildShapeBeastKey) {
             <app-form-tag [beast]="c.wildShapeBeastNamePt" [time]="formTimes().get(c.characterId) ?? ''" named />
           }

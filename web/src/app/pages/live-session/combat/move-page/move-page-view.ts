@@ -2,6 +2,7 @@ import {
   type Combatant,
   type GetMoveOptionsResponse,
   MoveRefusal,
+  type ReachableSquare,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { JumpMode } from '../../../../core/combat/jump-plan';
@@ -44,6 +45,11 @@ const refused = (title: string, detail: string): MoveSummary => ({
   warning: '',
   trap: '',
 });
+
+/** The warning of a move that ends squeezed or pays for squeezing. */
+function squeezeOf(square: ReachableSquare): Pick<MoveSummary, 'squeeze'> {
+  return square.endsSqueezed || square.squeezeExtraDft > 0 ? { squeeze: true } : {};
+}
 
 /** What the page knows about the jump that is picked. */
 export interface JumpScene {
@@ -133,6 +139,7 @@ function longJumpSummary(scene: JumpScene): MoveSummary {
   const names = read?.kind === 'ok' ? provokedBy(read.square, scene.combatants) : [];
   return {
     kind: 'ok',
+    ...(read?.kind === 'ok' ? squeezeOf(read.square) : {}),
     title: `Saltar ${metersFixed(scene.cost / DFT_PER_FT)}`,
     detail: jumpCardText(
       scene.cost,
@@ -172,6 +179,7 @@ export function walkSummary(
         .join(' '),
       warning: names.length > 0 ? provokeWarning(names) : '',
       trap: v.square.knownTrapName,
+      ...squeezeOf(v.square),
       ...(extra.parts.length > 0 ? { extra } : {}),
     };
   }

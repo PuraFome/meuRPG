@@ -7,12 +7,13 @@ import {
   DFT_PER_FOOT,
   type TeleportScene,
   type Verdict,
+  casterSpace,
+  rangeFromSpace,
   pickableSquares,
   squareSpoken,
   teleportJudge,
   verdictText,
 } from '../../core/combat/teleport-pick';
-import { rangeFt } from '../../core/combat/spell-area';
 import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
 import { metersFixed, metersText } from '../../core/units';
@@ -114,6 +115,8 @@ export class TeleportMap {
     rows: this.rows(),
   }));
   private readonly judge = computed(() => teleportJudge(this.scene()));
+  /** The squares the distances are measured from. */
+  private readonly held = computed(() => casterSpace(this.scene()));
 
   protected readonly hint = computed(() => {
     const reach = metersText(this.reachFt());
@@ -138,11 +141,11 @@ export class TeleportMap {
     if (!square) {
       return null;
     }
-    const from = this.caster();
+    const held = this.held();
     return {
       square,
       refused: !!tried && tried.verdict !== 'ok',
-      ...(from ? { label: metersFixed(rangeFt(from, square)) } : {}),
+      ...(held.length > 0 ? { label: metersFixed(rangeFromSpace(held, square)) } : {}),
     };
   });
   protected readonly refusal = computed(() => verdictText(this.tried()?.verdict ?? 'ok'));
@@ -151,7 +154,7 @@ export class TeleportMap {
   protected choose(square: Square): void {
     const verdict = this.judge()(square);
     this.tried.set({ square, verdict });
-    this.spoken.set(squareSpoken(square, this.caster(), verdict));
+    this.spoken.set(squareSpoken(square, this.held(), verdict));
     this.pick.emit(verdict === 'ok' ? square : null);
   }
 
@@ -160,7 +163,7 @@ export class TeleportMap {
     const tried = this.tried();
     const square = tried?.square ?? this.picked();
     if (square) {
-      this.spoken.set(squareSpoken(square, this.caster(), tried?.verdict ?? 'ok'));
+      this.spoken.set(squareSpoken(square, this.held(), tried?.verdict ?? 'ok'));
     }
   }
 }
