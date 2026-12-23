@@ -172,9 +172,10 @@ func TestStinkingCloudDoesNotAskWhoBeginsItsTurnOutside(t *testing.T) {
 	t.Parallel()
 	c := obscureCave(t)
 	c.passTo(t, c.zoneFight(t), "Pensantus")
+	c.mustMove(t, c.master, "Ogro", 17, 7)
 	c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(7, 14), nil)
-	if z := c.oneZone(t, c.master, stinkingCloudKey); zoneHas(z, 7, 7) {
-		t.Fatal("the cloud covers the ogre's square, so the test proves nothing")
+	if z := c.oneZone(t, c.master, stinkingCloudKey); zoneHas(z, 17, 7) || zoneHas(z, 18, 7) || zoneHas(z, 17, 8) || zoneHas(z, 18, 8) {
+		t.Fatal("the cloud covers a square of the ogre, so the test proves nothing")
 	}
 	c.nextTurnOf(t, "Ogro")
 	if byLabel(t, c.get(t, c.master), "Ogro").GetActionUsed() || len(c.zoneLines(t, c.master, stinkingCloudKey)) != 0 {

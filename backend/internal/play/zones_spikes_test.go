@@ -79,14 +79,14 @@ func TestSpikeGrowthIsATwentyFootDifficultCylinderThatAsksNobody(t *testing.T) {
 	}
 }
 
-// The ogre walks from (7,7) to (11,7): of the squares it enters, (10,7) and (11,7) are inside, so 2d4 twice.
+// The ogre takes 2 x 2 squares and walks from (7,7) to (11,7): its far column is inside from the step to (9,7), so 3 steps in, 2d4 each.
 func TestSpikeGrowthHurtsForEverySquareEnteredInside(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
 	c.walkOgre(t, 11, 7)
-	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 4 {
-		t.Fatalf("damages of the ogre = %v, want one of 4 dice (2d4 twice)", got)
+	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 6 {
+		t.Fatalf("damages of the ogre = %v, want one of 6 dice (2d4 three times)", got)
 	}
 }
 
@@ -111,9 +111,9 @@ func TestSpikeGrowthDoesNotHurtTheSquaresOutside(t *testing.T) {
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
 	c.mustMove(t, c.master, "Ogro", 11, 7)
-	c.walkOgre(t, 9, 7) // (10,7) is inside, (9,7) is out
-	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 2 {
-		t.Errorf("damages after leaving = %v, want one of 2 dice: one square inside", got)
+	c.walkOgre(t, 9, 7) // on (9,7) the ogre's far column, 10, is still inside
+	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 4 {
+		t.Errorf("damages after leaving = %v, want one of 4 dice: two steps inside", got)
 	}
 }
 
@@ -138,7 +138,7 @@ func TestSpikeGrowthDamageIsRolledAsPiercing(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
-	c.walkOgre(t, 11, 7)
+	c.walkOgre(t, 10, 7)
 	var id string
 	if err := c.h.pool.QueryRow(t.Context(), `SELECT id FROM pending_damages WHERE target_id = $1 AND attack_key = $2`, c.id(t, "Ogro"), spikeGrowthKey).Scan(&id); err != nil {
 		t.Fatalf("no damage waits for the ogre: %v", err)

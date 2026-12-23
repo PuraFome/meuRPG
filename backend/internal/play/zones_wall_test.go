@@ -417,9 +417,9 @@ func TestTheWallHurtsWhoEndsItsTurnWhereItReaches(t *testing.T) {
 	}{
 		{"inside the wall", 9, 7, []int{5}},
 		{"inside the wall and within 10 ft: once", 9, 8, []int{5}},
-		{"10 ft from the damaging side", 7, 7, []int{5}},
-		{"5 ft from the damaging side", 8, 7, []int{5}},
-		{"15 ft from the damaging side", 6, 7, nil},
+		{"10 ft from the damaging side", 6, 7, []int{5}},
+		{"5 ft from the damaging side", 7, 7, []int{5}},
+		{"15 ft from the damaging side", 5, 8, nil}, // the ogre's far column is 6; Toren stands on (5,7)
 		{"5 ft on the other side", 10, 7, nil},
 		{"10 ft on the other side", 11, 7, nil},
 	} {

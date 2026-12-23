@@ -187,7 +187,7 @@ func TestSilenceDeafensWhoIsInsideAndOnlyWhileInside(t *testing.T) {
 	if hasCondition(c.get(t, c.master), t, "Ogro", conditionDeafened) {
 		t.Error("the ogre outside is still deafened")
 	}
-	c.mustMove(t, c.master, "Ogro", 7, 8)
+	c.mustMove(t, c.master, "Ogro", 8, 7)
 	if !hasCondition(c.get(t, c.master), t, "Ogro", conditionDeafened) {
 		t.Error("the ogre back inside is not deafened")
 	}
