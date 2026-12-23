@@ -413,6 +413,15 @@ func TestQuietSave_TheWindowClosesWithNothingLanded(t *testing.T) {
 			t.Helper()
 			a.removeReactionCombatant(t, e, "Draco")
 		}},
+		// A player's character cannot leave a running combat, so this caster is made an NPC first: the road out is the real one.
+		{"the caster left", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.execSQL(t, `UPDATE combatants SET kind = 'npc', hp_max = 20, hp_current = 20, hp_temp = 0 WHERE id = $1`, a.id(t, "Pensantus"))
+			a.removeReactionCombatant(t, e, "Pensantus")
+			if n := a.count(t, `SELECT count(*) FROM combatants WHERE id = $1 AND hp_current < hp_max`, a.id(t, "Draco")); n != 0 || a.resistSpentBy(t, "Draco") != 0 {
+				t.Errorf("Draco was hit (%d) or spent a use", n)
+			}
+		}},
 		{"the combat ended", func(t *testing.T, a *armed, e *playv1.Encounter) {
 			t.Helper()
 			a.endCombat(t, e)

@@ -299,7 +299,7 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	}
 	if f.sp.Concentration {
 		if on, err := concentratesOn(ctx, f.c, f.caster, f.call.spellKey, land.CastID); err != nil || !on {
-			return nil, err
+			return revealed, err // what appeared is told whatever else lands
 		}
 	}
 	f.c.landClock = landClockOf(f.c.enc, f.cs, land.Round, land.Turn)
