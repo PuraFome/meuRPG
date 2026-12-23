@@ -1337,6 +1337,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
 - **A player who is rolling gets longer.** While the player rolls a physical die, the window waits up to 2 minutes: "Você está rolando: a mesa espera 2 min", and the master reads "Rolando… passa sozinho em N s". The master can pass it sooner.
   The same wait is for a player choosing the targets or the darts of a held spell.
   The same wait is for a player who takes a held move or a held spell to the map ("Mover agora", "Soltar no mapa").
+  The same wait is for a player at the second step of a held action, typing or rolling its dice.
   The 2 minutes run once per window, from the first time the player is on the map: going back to the window and onto the map again does not start them over.
   While the player is on the map the master's screen says so ("No mapa"), and the window passes by itself only when the 2 minutes end.
   A player who is only choosing the targets or the darts is not on the map, and the master's screen says that and not "No mapa".
@@ -1350,6 +1351,8 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   Released, the spell takes effect as a reaction and spends no slot again; Counterspell can still stop it.
   The targets and the split of the darts are chosen when the spell is released, not at Ready.
   At a table with physical dice, a readied action released from the window takes the faces typed, as on the player's turn: the d20 (the pair for advantage or disadvantage) of an attack, and the sum of the dice of a spell that rolls a pool (Sleep, Color Spray); a spell with several rays (Scorching Ray) takes one typed d20, or pair, for each ray.
+  A die an effect adds to the attack (Bless, Bane) is typed beside the d20.
+  Typing is a second step of the window, and nothing is sent before its last button; a hit asks its damage in the same sheet, with no clock.
   The creature named at Ready is only a suggestion for the release.
   A spell that asks an ability, a damage type, the creatures of a summon or a revival cannot be released, and Ready refuses it.
   A spell placed on the map (a point, a direction, a wall) or that lays a zone there is released on the map while the window is open ("Soltar no mapa"), not by the window's "Use".

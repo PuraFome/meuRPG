@@ -123,6 +123,16 @@ The fire event (`readied_fired` with `opened`) writes no log line.
 - **other**: the `TakeAction` path, charged to the reaction instead of the action.
 - **spell**: the `CastSpell` path as a reaction: see [Readied spells](#readied-spells).
 
+### The window's second step
+
+At a table whose dice may be typed, "Usar" of a held action that rolls (a weapon or spell attack, a pool of dice) is the second step of the window's own sheet (`app-readied-roll-step`, `core/combat/release-roll.ts`).
+Nothing is sent before its last button, and "Voltar" shows the first step again with what was picked there.
+The bonus, the mode and its reason come from the readier's turn options: a weapon or cantrip from `attack_targets`, a levelled spell from its entry in `spell_targets`.
+The step marks the window with `busy` `DICE` and begins the one wait of 120 s; a second device of the player reads "Você está rolando em outro aparelho.".
+A release with no roll (darts, a saving throw, a move) is answered from the first step.
+After the answer the same sheet shows the result (`attackRoll` or the cast) and asks the damage of each hit (`RollDamage`).
+A held question (Lucky, the Inspiration die) is asked in the sheet first, and the result comes after it.
+
 A use closes the window as answered, marks the row `fired` and writes the `readied_fired` line just before the action's own event.
 It records the reaction's kind as `readied` (`recordReaction`).
 The attack spends the reaction in its own economy, as an opportunity attack does.

@@ -1337,6 +1337,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
 - **Um jogador que está rolando ganha mais tempo.** Enquanto o jogador rola um dado físico, a janela espera até 2 minutos: "Você está rolando: a mesa espera 2 min", e o mestre lê "Rolando… passa sozinho em N s". O mestre pode passá-la antes.
   A mesma espera vale para o jogador que escolhe os alvos ou os dardos de uma magia preparada.
   A mesma espera vale para o jogador que leva um movimento ou uma magia preparada ao mapa ("Mover agora", "Soltar no mapa").
+  A mesma espera vale para o jogador no segundo passo de uma ação preparada, digitando ou rolando os dados dela.
   Os 2 minutos correm uma vez por janela, desde a primeira vez que o jogador está no mapa: voltar à janela e ir ao mapa de novo não os reinicia.
   Enquanto o jogador está no mapa, a tela do mestre diz isso ("No mapa"), e a janela só passa sozinha quando os 2 minutos acabam.
   O jogador que só escolhe os alvos ou os dardos não está no mapa, e a tela do mestre diz isso, não "No mapa".
@@ -1350,6 +1351,8 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Liberada, a magia tem efeito como reação e não gasta espaço de novo; a Contramágica ainda pode barrá-la.
   Os alvos e a divisão dos dardos são escolhidos ao liberar a magia, não ao preparar.
   Numa mesa com dados físicos, uma ação preparada liberada pela janela usa as faces digitadas, como no turno do jogador: o d20 (o par, com vantagem ou desvantagem) de um ataque e a soma dos dados de uma magia que rola um conjunto (Sono, Leque Cromático); uma magia com vários raios (Raio Ardente) pede um d20, ou um par, para cada raio.
+  O dado que um efeito soma ao ataque (Bênção, Perdição) é digitado junto do d20.
+  Digitar é um segundo passo da janela, e nada é enviado antes do último botão dele; um acerto pede o dano na mesma folha, sem relógio.
   A criatura nomeada ao preparar é só uma sugestão para a liberação.
   Uma magia que pede uma habilidade, um tipo de dano, as criaturas de uma invocação ou a volta de uma criatura morta à vida não pode ser liberada, e o Preparar a recusa.
   Uma magia colocada no mapa (um ponto, uma direção, uma parede) ou que deixa uma zona nele é liberada no mapa enquanto a janela está aberta ("Soltar no mapa"), e não pelo "Usar" da janela.
