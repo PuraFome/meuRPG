@@ -201,14 +201,30 @@ func TestAFailedCharmSaveLeavesCharmedThatNoRoundEnds(t *testing.T) {
 	}
 }
 
+// Each charm takes one more creature for each slot level above 1st (SRD 5.1); the caster's player is held to the count.
 func TestACharmTakesOneMoreCreatureForEachSlotLevel(t *testing.T) {
 	t.Parallel()
-	a, e := charmTable(t, banditA, banditB)
-	if _, err := a.cast(t, a.ana, e, "Pensantus", charmPersonSpell, slotOfLevel(1), a.at(t, "Bandido", "Bandida"), noCastRoll); err == nil {
-		t.Fatal("two targets at slot level 1 were accepted, want a refusal")
+	for _, tc := range []struct {
+		name, spell   string
+		first, second tableMonster
+	}{
+		{"Charm Person", charmPersonSpell, banditA, banditB},
+		{"Animal Friendship", animalFriendshipSpell, wolfOne, tableMonster{"Loba", "monster:wolf"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a, e := charmTable(t, tc.first, tc.second)
+			both := a.at(t, tc.first.name, tc.second.name)
+			if _, err := a.cast(t, a.ana, e, "Pensantus", tc.spell, slotOfLevel(1), both, noCastRoll); err == nil {
+				t.Fatal("two targets at slot level 1 were accepted, want a refusal")
+			}
+			a.h.roller.queue(1, 1, 1, 1)
+			if _, err := a.cast(t, a.ana, e, "Pensantus", tc.spell, slotOfLevel(2), both, noCastRoll); err != nil {
+				t.Fatalf("two targets at slot level 2: error = %v", err)
+			}
+			a.wantCharmed(t, e, "slot level 2", tc.spell, tc.first.name, tc.second.name)
+		})
 	}
-	a.castCharm(t, a.ana, e, charmPersonSpell, 2, []int{1, 1, 1, 1}, "Bandido", "Bandida")
-	a.wantCharmed(t, e, "slot level 2", charmPersonSpell, "Bandido", "Bandida")
 }
 
 // blankBonus takes the creature's own bonus out of a save, which differs between creatures in any save.
@@ -294,7 +310,7 @@ func TestAnimalFriendshipPassesOverTheWrongCreatureAndOnlyTheMasterReadsWhy(t *t
 	}
 }
 
-// Animal Friendship takes one target, so the caster's player casts it once on each.
+// The caster's player casts it once on each.
 func TestAPlayerReadsNoReasonForACreatureAnimalFriendshipPassesOver(t *testing.T) {
 	t.Parallel()
 	a, e := charmTable(t, banditA, eagleOne)
