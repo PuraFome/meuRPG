@@ -768,7 +768,7 @@ func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effec
 		return trapTarget{}, err
 	}
 	if trapNeedsAC(effect) {
-		attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
+		attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true, AttackerNeedsNoSight: true}) // a trap relies on no sight
 		t.attackSources, t.attackMode, t.hide = attack.Sources, combat.Resolve(attack.Sources), hide
 		sheet, err := s.roster.CombatSheet(ctx, c.tx, campaignID, ch.ID)
 		if err != nil {

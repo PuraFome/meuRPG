@@ -21,6 +21,8 @@ type TextContext struct {
 	Attacker, Target, AllyLabel string
 	// Helper is the label of the creature whose Help holds.
 	Helper string
+	// Protector is the label of who used the Protection style on the attack.
+	Protector string
 }
 
 // subject is "Você" or "O atacante".
@@ -189,6 +191,8 @@ func (c TextContext) situationSentence(src combat.Source) (string, bool) {
 		return "Atacante que o alvo não vê: vantagem", true
 	case combat.SourceUnseenTarget:
 		return "Alvo que o atacante não vê: desvantagem", true
+	case combat.SourceProtection:
+		return "Proteção de " + c.Protector + ": desvantagem", true
 	case combat.SourceLongRange:
 		return "Além do alcance normal: desvantagem", true
 	case combat.SourceHostileNearby:

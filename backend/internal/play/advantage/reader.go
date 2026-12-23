@@ -38,12 +38,42 @@ func agreeingLine(lines []combat.Source, want combat.RollMode) (combat.RollMode,
 	return combat.ModeNormal, false
 }
 
+// Reading is what the list of an attack roll is written from, with ReaderList's arguments, kept so that a circumstance
+// that joins the roll later writes the list again.
+type Reading struct {
+	Expected, Known []combat.Source
+	Master          bool
+	Ctx             TextContext
+	Hide            func(combat.Source) bool
+}
+
+// List is ReaderList of the reading.
+func (r Reading) List() []*playv1.AdvantageSource {
+	return ReaderList(r.Expected, r.Known, r.Master, r.Ctx, r.Hide)
+}
+
+// With is the reading with one more circumstance, which the reader expects and which holds.
+func (r Reading) With(src combat.Source) Reading {
+	r.Expected = append(slices.Clone(r.Expected), src)
+	r.Known = append(slices.Clone(r.Known), src)
+	return r
+}
+
+// AlsoHide is hide with the sources of one more kind, which the reader may not read either.
+func AlsoHide(hide func(combat.Source) bool, kind string) func(combat.Source) bool {
+	return func(src combat.Source) bool { return src.Kind == kind || (hide != nil && hide(src)) }
+}
+
 // ReaderList writes the circumstances of an attack roll for a reader. expected are what the reader's facts give with
 // nobody's senses known, known what they give with the senses. The master reads what holds, then a note for each
-// circumstance a sense takes away; a player reads AgreeingList.
+// circumstance a sense takes away; a player reads AgreeingList, where what hide says they may not read is expected only
+// when it holds: otherwise it is nothing they know to be true.
 func ReaderList(expected, known []combat.Source, master bool, ctx TextContext, hide func(combat.Source) bool) []*playv1.AdvantageSource {
 	lines, other := known, combat.ModeNormal
 	if !master {
+		if hide != nil {
+			expected = slices.DeleteFunc(slices.Clone(expected), func(s combat.Source) bool { return hide(s) && !slices.Contains(known, s) })
+		}
 		lines, other = AgreeingList(expected, known)
 	}
 	var out []*playv1.AdvantageSource

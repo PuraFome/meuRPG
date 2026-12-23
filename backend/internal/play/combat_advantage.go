@@ -195,6 +195,18 @@ type modeResult struct {
 	CriticalOnHit bool
 	// Hide says which of Sources the viewer reads as "Outra fonte" (RN-10); nil when they read them all.
 	Hide func(combat.Source) bool
+	// read and notes write Shown: the circumstances, then the bonus lines.
+	read  advantage.Reading
+	notes []*playv1.AdvantageSource
+}
+
+// add is the mode with one more circumstance, which the viewer knows: the list is written again.
+func (m modeResult) add(src combat.Source) modeResult {
+	m.Sources = append(slices.Clone(m.Sources), src)
+	m.Mode = combat.Resolve(m.Sources)
+	m.read = m.read.With(src)
+	m.Shown = append(m.read.List(), m.notes...)
+	return m
 }
 
 // attackMode works out the mode of an attack roll. v is the viewer who reads the
@@ -218,8 +230,9 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// What an effect the master hides gives is "Outra fonte" to a player (RN-10).
 	hide := v.hidesSource(f.states, attacker, target)
 	out.Hide = hide
-	out.Shown = advantage.ReaderList(expected, known, v.readsSenses(), ctx, hide)
-	out.Shown = append(out.Shown, bonusSources(rollBonusesOf(f.states, attacker.ID, rules.RollAppliesAttack), names, v.master, true)...)
+	out.read = advantage.Reading{Expected: expected, Known: known, Master: v.readsSenses(), Ctx: ctx, Hide: hide}
+	out.notes = bonusSources(rollBonusesOf(f.states, attacker.ID, rules.RollAppliesAttack), names, v.master, true)
+	out.Shown = append(out.read.List(), out.notes...)
 	return out
 }
 
@@ -470,8 +483,8 @@ type turnModes struct {
 	viewer  combatViewer
 	names   func(string) string
 	ownTurn bool
-	// pairs are what the combatant and each possible target perceive of each other, by target.
-	pairs map[string]attackPair
+	// pairs are what the combatant and each listed target perceive of each other.
+	pairs *sight.Book[playdb.Combatant, attackPair]
 }
 
 // turnModes reads the combat for the modes of a combatant's attacks.
@@ -500,12 +513,8 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
-	pairs, err := s.pairsOf(ctx, campaignID, d, sight, who, sheet.Senses)
-	if err != nil {
-		return turnModes{}, err
-	}
 	return turnModes{
-		pairs: pairs, who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
+		pairs: s.pairsOf(ctx, campaignID, d, sight, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun},
 	}, nil
 }
@@ -553,7 +562,7 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		if j < 0 {
 			continue
 		}
-		t.facts.pair = t.pairs[tg.GetCombatantId()]
+		t.facts.pair = t.pairs.Of(tg.GetCombatantId(), t.facts.cs[j])
 		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
 		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
 	}

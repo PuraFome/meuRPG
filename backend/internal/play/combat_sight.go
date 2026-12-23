@@ -144,22 +144,22 @@ func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, atta
 	return f, err
 }
 
-// pairsOf is perceiving for every possible target of a combatant, read outside a change.
-func (s *Service) pairsOf(ctx context.Context, campaignID string, d *encounterData, fog *fogSight, who playdb.Combatant, senses link.Senses) (map[string]attackPair, error) {
-	e, err := readEyes(ctx, s.queries, d.enc, fog)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]attackPair{}
-	for _, c := range d.cs {
-		if c.ID == who.ID || c.Dismissed {
-			continue
+// pairsOf is perceiving for the targets a combatant's attacks list, read outside a change: once for each, and nothing
+// when no attack lists a target. The caller checks Err after the lists.
+func (s *Service) pairsOf(ctx context.Context, campaignID string, d *encounterData, fog *fogSight, who playdb.Combatant, senses link.Senses) *sight.Book[playdb.Combatant, attackPair] {
+	var e *eyes
+	return sight.NewBook(func(c playdb.Combatant) (attackPair, error) {
+		if e == nil {
+			read, err := readEyes(ctx, s.queries, d.enc, fog)
+			if err != nil {
+				return attackPair{}, err
+			}
+			e = &read
 		}
 		sheet, err := s.sheetOf(ctx, nil, campaignID, c)
 		if err != nil {
-			return nil, err
+			return attackPair{}, err
 		}
-		out[c.ID] = e.pair(who, c, senses, sheet)
-	}
-	return out, nil
+		return e.pair(who, c, senses, sheet), nil
+	})
 }

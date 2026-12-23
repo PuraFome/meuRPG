@@ -920,7 +920,7 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 		return err
 	}
 	out.facts, out.hide = creature, hiddenToRoller(states, c)
-	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
+	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true, AttackerNeedsNoSight: true}) // a trap relies on no sight
 	out.attackSources = attack.Sources
 	out.attackMode = combat.Resolve(attack.Sources)
 	if ability != "" {

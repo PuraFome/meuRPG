@@ -95,6 +95,9 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 	if err := s.listSpellTargets(ctx, m, res, d, v, sight, who, terrain, modes, reads.distant); err != nil {
 		return err
 	}
+	if modes.pairs.Err != nil {
+		return s.dbError(ctx, "work out who perceives whom", modes.pairs.Err)
+	}
 	if err := s.listPendingDamage(ctx, m, res, d, v, who); err != nil {
 		return err
 	}

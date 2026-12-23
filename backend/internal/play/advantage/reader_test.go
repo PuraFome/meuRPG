@@ -60,3 +60,45 @@ func TestReaderListKeepsTheSenseNoteForTheMaster(t *testing.T) {
 		t.Errorf("the player reads %v, want the blur and one other source", player)
 	}
 }
+
+// A circumstance the player may not read is nothing they know to be true: hidden and false, it is no line; hidden and
+// holding, it is one "Outra fonte" (RN-10).
+func TestReaderListLeavesOutAHiddenSourceThatDoesNotHold(t *testing.T) {
+	t.Parallel()
+	blur := combat.Source{Kind: combat.SourceTargetEffect, Effect: combat.ModeDisadvantage, Condition: "spell:blur"}
+	veil := combat.Source{Kind: combat.SourceInvisibleTarget, Effect: combat.ModeDisadvantage, Condition: "condition:invisible"}
+	restrained := combat.Source{Kind: combat.SourceRestrainedTarget, Effect: combat.ModeAdvantage, Condition: "condition:restrained"}
+	const otherDis = "Outra fonte: desvantagem"
+	for name, tc := range map[string]struct {
+		expected, known []combat.Source
+		want            []string
+	}{
+		"hidden blur a sense beats":              {[]combat.Source{blur}, nil, nil},
+		"hidden invisibility a sense beats":      {[]combat.Source{veil}, nil, nil},
+		"hidden invisibility beaten, restrained": {[]combat.Source{veil, restrained}, []combat.Source{restrained}, []string{"restrained"}},
+		"hidden blur that holds":                 {[]combat.Source{blur}, []combat.Source{blur}, []string{otherDis}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			hide := func(s combat.Source) bool {
+				t.Helper()
+				return s != restrained
+			}
+			ctx := TextContext{Names: func(k string) string {
+				t.Helper()
+				return k
+			}}
+			var got []string
+			for _, s := range ReaderList(tc.expected, tc.known, false, ctx, hide) {
+				if s.GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_RESTRAINED_TARGET {
+					got = append(got, "restrained")
+					continue
+				}
+				got = append(got, s.GetTextPt())
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("ReaderList() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
