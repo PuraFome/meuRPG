@@ -162,9 +162,12 @@ func (s *Service) projectCombat(ctx context.Context, tv authz.Membership, sessio
 		onTurn[id] = true
 	}
 	for _, c := range enc.GetCombatants() {
+		isPlayer := c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER
 		out.Order = append(out.Order, &playv1.TvCombatant{
 			Name: c.GetLabel(), Initial: initialOf(c.GetLabel()), State: tvstage.StateOf(c.GetState()),
-			OnTurn: onTurn[c.GetId()], IsPlayer: c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER,
+			OnTurn: onTurn[c.GetId()], IsPlayer: isPlayer,
+			// Only of a player: an NPC's initiative is masked, and a missing one must not read as "has not rolled".
+			AwaitsInitiative: isPlayer && c.Initiative == nil,
 		})
 	}
 	if out.Log, err = s.tvLog(ctx, tv, d.enc.ID); err != nil {

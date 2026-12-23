@@ -27,7 +27,7 @@ export interface TvRollVm {
 export interface TvCombatantVm {
   readonly name: string;
   readonly initial: string;
-  /** "Ileso", "Ferido"…; `null` when the server tells nothing (a player character). */
+  /** "Ileso", "Ferido"…, or "Esperando a iniciativa"; `null` when the server tells nothing (a player character). */
   readonly stateWord: string | null;
   readonly onTurn: boolean;
   readonly isPlayer: boolean;
@@ -81,6 +81,9 @@ const STATE_WORDS: Partial<Record<TvState, string>> = {
   [TvState.FALLEN]: 'Caído',
 };
 
+/** The word of a player character who came into the fight and has not rolled. */
+const AWAITS_INITIATIVE = 'Esperando a iniciativa';
+
 function toMapVm(map: TvMap): TvMapVm {
   return {
     name: map.name,
@@ -120,7 +123,7 @@ function toStageVm(res: GetTableScreenResponse): TvStageVm {
         order: c.order.map((o) => ({
           name: o.name,
           initial: o.initial,
-          stateWord: STATE_WORDS[o.state] ?? null,
+          stateWord: STATE_WORDS[o.state] ?? (o.awaitsInitiative ? AWAITS_INITIATIVE : null),
           onTurn: o.onTurn,
           isPlayer: o.isPlayer,
         })),
