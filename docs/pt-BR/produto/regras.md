@@ -786,7 +786,9 @@ Os efeitos de um monstro terminam com o combate.
   Um motivo da rolagem que existe por causa do que o efeito é diz "Outra fonte".
   Ele lê se passou no teste, e nada do que passar ou falhar faz.
   Ele não lê a CD, mesmo quando a mesa mostra a CD dos testes de resistência.
-  Um efeito que um teste falho adiciona mantém a visibilidade e o público do efeito de onde ele vem.
+  O que um efeito escondido adiciona com um teste falho é escondido.
+  Qualquer outro efeito adicionado tem o público da sua própria entrada no catálogo.
+  Se o mestre restringiu à mão o público do primeiro efeito, o que ele adiciona mantém esse público menor.
   O mestre lê tudo.
 - **O mestre.** "Adicionar um efeito" (magia, efeito ou condição; alvos; conjurador; duração), "Mudar a duração" e "Encerrar" funcionam num combate ("Encerrar" também fora dele, para um efeito ou para uma concentração inteira). Fora de um combate, um efeito vem de uma magia conjurada ali (RN-32) ou do mestre que o dá a um personagem. Uma magia que pede um teste de resistência (Perdição, Imobilizar Pessoa) não tem efeito fora de um combate.
 

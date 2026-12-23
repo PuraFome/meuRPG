@@ -86,7 +86,9 @@ The saving throw of an effect its roller's player may not read reaches them as t
 The event keeps that answer (`lastingEvent.Quiet`), so a retry reads the same.
 The sources that exist because of what the effect is read "Outra fonte" (`advantage.HideWhatItIs`).
 A held roll of such a save is blind.
-An effect that a failed save adds keeps the visibility and the audience of the effect it comes from.
+What a hidden effect adds with a failed save is hidden.
+Any other added effect has the audience of its own entry in the catalogue (`effecttext.AddedAudience`).
+If the master narrowed the audience of the first effect by hand, what it adds keeps that narrower one.
 On a fog map, a player's copy of the line of an effect is the line as if its targets were only the ones the player may read.
 Those are the characters, and the NPCs the player saw when the line was written that the master has not hidden since.
 A line whose actor is an NPC the player did not see is not theirs.

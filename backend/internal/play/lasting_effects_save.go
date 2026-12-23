@@ -658,7 +658,7 @@ func (s *Service) resolveEffectSave(ctx context.Context, c *combatTx, cs []playd
 			caster = &cs[j]
 		}
 		made, err := s.addEffects(ctx, c, cs, effectSpec{
-			visible: &st.PlayerVisible, audience: st.Audience, // what a hidden effect adds stays hidden
+			visible: &st.PlayerVisible, audience: effecttext.AddedAudience(st.Audience, def.Visibility, next.Visibility), // hidden stays hidden
 			key: save.OnFail, sourceKind: "spell", def: next, caster: caster, group: conv.OrZero(st.GroupID), targets: []playdb.Combatant{target},
 			dur: durationSpec{Kind: next.Duration.Kind}, concentration: st.Concentration, dc: st.SaveDc,
 		})

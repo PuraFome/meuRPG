@@ -786,7 +786,9 @@ A monster's effects end with the combat.
   A reason of the roll that exists because of what the effect is reads "Outra fonte".
   They read whether the save passed, and nothing of what a pass or a failure does.
   They read no DC, even when the table shows the DC of a save.
-  An effect that a failed save adds keeps the visibility and the audience of the effect it comes from.
+  What a hidden effect adds with a failed save is hidden.
+  Any other added effect has the audience of its own entry in the catalogue.
+  If the master narrowed the audience of the first effect by hand, what it adds keeps that narrower one.
   The master reads everything.
 - **The master.** "Adicionar um efeito" (spell, effect or condition; targets; caster; duration), "Mudar a duração" and "Encerrar" work in a combat ("Encerrar" also outside it, for one effect or a whole concentration). Outside a combat an effect comes from a spell cast there (RN-32), or from the master giving it to a character. A spell that asks a saving throw (Bane, Hold Person) has no effect outside a combat.
 

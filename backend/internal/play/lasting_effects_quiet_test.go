@@ -7,9 +7,9 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// Web asks its save at the start of the turn, and a failure adds another effect (RN-22): the added one
-// keeps the visibility and the audience of the web, so who reads it is who reads the web (RN-10).
-func TestAnEffectAFailedSaveAddsKeepsTheVisibilityAndAudienceOfItsSource(t *testing.T) {
+// Web asks its save at the start of the turn, and a failure adds another effect (RN-22): the added one has the
+// audience of its own entry in the catalog (public, the web's being its owner's), and is hidden with a hidden web (RN-10).
+func TestWhatAFailedSaveAddsHasItsOwnAudienceAndIsHiddenWithAHiddenEffect(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		visible  bool
@@ -64,11 +64,10 @@ func checkAddedEffectReaders(t *testing.T, visible bool, audience playv1.EffectA
 	if card == nil {
 		t.Fatal("the master reads no added effect")
 	}
-	toAll := visible && audience == playv1.EffectAudience_EFFECT_AUDIENCE_ALL
 	for name, who := range map[string]struct {
 		u    *user
 		want bool
-	}{"Toren's player": {a.caio, visible}, "another player": {a.ana, toAll}} {
+	}{"Toren's player": {a.caio, visible}, "another player": {a.ana, visible}} {
 		labels := byLabel(t, a.get(t, who.u), "Toren").GetEffectLabels() // the card is the owner's; the label is every reader's
 		if got := slices.ContainsFunc(labels, func(l *playv1.EffectLabel) bool { return l.GetEffectId() == card.GetId() }); got != who.want {
 			t.Errorf("%s reads the label of the added effect = %v, want %v", name, got, who.want)

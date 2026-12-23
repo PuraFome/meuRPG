@@ -37,6 +37,16 @@ func SpentTagsPT(spent bool) []string {
 	return []string{SpentTagPT}
 }
 
+// AddedAudience is who reads what an effect's failed save adds (rules.EffectVisibilityPublic or EffectVisibilityOwner):
+// the added effect's own entry, unless the master chose for the asking effect a narrower audience than its entry's
+// (stored is its owner's while own is public), which what it adds keeps.
+func AddedAudience(stored, own, addedOwn string) string {
+	if stored == rules.EffectVisibilityOwner && own != rules.EffectVisibilityOwner {
+		return rules.EffectVisibilityOwner
+	}
+	return addedOwn
+}
+
 // ChosenAudience is who reads the effect once the master has chosen: the choice when there is one, else the effect's own
 // (rules.EffectVisibilityPublic or EffectVisibilityOwner). A value the server does not know is the master's alone.
 func ChosenAudience(choice playv1.EffectAudience, own string) string {
