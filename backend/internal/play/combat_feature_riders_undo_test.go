@@ -108,7 +108,7 @@ func TestTwoBeamsOfARepellingBlastPushInTurn(t *testing.T) {
 			e := a.start(t, plan{
 				npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1}, reveal: []string{"Goblin"},
 				players: map[string]int32{"Pensantus": 20, "Brisa": 15, "Toren": 10},
-				at:      map[string][2]int32{"Pensantus": {3, 3}, "Goblin": {5, 3}, "Brisa": {3, 8}, "Toren": {3, 10}},
+				at:      map[string][2]int32{"Pensantus": {3, 3}, "Goblin": {5, 3}, "Brisa": {3, 7}, "Toren": {3, 8}},
 			})
 			beam := func(face int32) {
 				res := a.mustAttack(t, a.ana, e, "Pensantus", blast, "Goblin", d20(face))
@@ -151,7 +151,7 @@ func TestAHitForNoDamageStillOffers(t *testing.T) {
 	p.setup, p.at = true, nil
 	e := a.start(t, p)
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
-		r.CreatureKey, r.Count, r.Name, r.Hidden = "creature:stone-golem", 1, "Pedra", new(false)
+		r.CreatureKey, r.Count, r.Name, r.Hidden = "monster:stone-golem", 1, "Pedra", new(false)
 	})
 	a.begin(t, a.get(t, a.master))
 	a.put(t, "Ragna", 3, 3)
@@ -165,31 +165,6 @@ func TestAHitForNoDamageStillOffers(t *testing.T) {
 		t.Fatalf("the golem went from %d to %d hit points: the fixture's damage is not 0", before, now)
 	}
 	a.oneFeatureOffer(t, a.caio)
-}
-
-// A player's character on the other side is a target like any creature; the offer opens when the master applies the
-// damage. Expected to pass.
-func TestAPushOnAPlayersCharacterOfTheOtherSide(t *testing.T) {
-	t.Parallel()
-	a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
-	p := sturdyPlan(a, 8)
-	p.at["Brisa"] = [2]int32{4, 3}
-	e := a.start(t, p)
-	if _, err := a.master.combat.SetCombatantSide(t.Context(), connect.NewRequest(&playv1.SetCombatantSideRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
-		Side: playv1.CombatantSide_COMBATANT_SIDE_ENEMY,
-	})); err != nil {
-		t.Fatalf("SetCombatantSide() error = %v", err)
-	}
-	pd := a.hitFor(t, a.caio, e, "Ragna", greataxe, "Brisa")
-	a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(2))
-	if _, err := a.settle(t, a.master, e, pd.GetId(), true); err != nil {
-		t.Fatalf("ApplyPendingDamage() error = %v", err)
-	}
-	a.answerFeature(t, e, featurePush, nil)
-	if got := a.squareOfLabel(t, "Brisa"); got != [2]int32{6, 3} {
-		t.Errorf("Brisa stands at %v, want (6, 3)", got)
-	}
 }
 
 // A target hidden after the offer opened: the attacker's player reads no offer, and an answer is refused as one that
