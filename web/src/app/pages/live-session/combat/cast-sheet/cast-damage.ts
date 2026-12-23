@@ -1,12 +1,20 @@
 import { type WritableSignal, computed, signal } from '@angular/core';
 
-import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type PendingDamage,
+  PendingDamageStatus,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { rollGroups } from '../../../../core/combat/cast-flow';
 import { type CombatClient } from '../../../../core/combat/combat-client';
 import { type DamageChoice, type DamageDie } from '../../../../core/combat/combat-client-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { partsFlat, splitFields, typedEntries } from '../../../../core/combat/typed-fields';
+import {
+  CAST_DIE_PREFIX,
+  partsFlat,
+  splitFields,
+  typedEntries,
+} from '../../../../core/combat/typed-fields';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { showOfDice, type RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 
@@ -22,6 +30,30 @@ export interface CastDamageContext {
   /** The sheet's one request in the air, and its refusal. */
   readonly busy: WritableSignal<boolean>;
   readonly error: WritableSignal<string>;
+}
+
+/**
+ * The damages without the die that the one just rolled took: the die goes to one damage of the casting, so the ones still
+ * to roll no longer ask for it (the rays carry nothing that says which casting they are of: the list is this cast's).
+ */
+function withoutTaken(
+  all: ReadonlyMap<string, PendingDamage>,
+  rolled: PendingDamage,
+): ReadonlyMap<string, PendingDamage> {
+  const taken = new Set(
+    (rolled.partRolls ?? []).map((r) => r.partKey).filter((k) => k.startsWith(CAST_DIE_PREFIX)),
+  );
+  return new Map(
+    [...all].map(([id, p]) => {
+      if (
+        p.status !== PendingDamageStatus.AWAITING_ROLL ||
+        !p.parts?.some((x) => taken.has(x.key))
+      ) {
+        return [id, p];
+      }
+      return [id, { ...p, parts: p.parts.filter((x) => !taken.has(x.key)) }];
+    }),
+  );
 }
 
 /**
@@ -97,7 +129,7 @@ export class CastDamage {
       for (const settled of [res.pending, ...res.cast]) {
         next.set(settled.id, settled);
       }
-      this.pendings.set(next);
+      this.pendings.set(withoutTaken(next, res.pending));
       const show = showOfDice('Dano', res.pending.roll, {
         withTotal: true,
         note: res.pending.damageTypePt || undefined,

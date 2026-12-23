@@ -6,7 +6,7 @@ import { type ExtraPick, activeParts, initialPicks, partDice } from './damage-pa
 const OWN_KEY_PARTS: ReadonlySet<string> = new Set(['divine-smite-extra']);
 
 /** How the key of a feature's die on a cast starts (`rules/combat.ExtraCastDie`): it has a field of its own too. */
-const CAST_DIE_PREFIX = 'cast-die:';
+export const CAST_DIE_PREFIX = 'cast-die:';
 
 /** One number the player types for physical dice: the sum of one damage type, or of one part that needs its own key. */
 export interface TypedField {
