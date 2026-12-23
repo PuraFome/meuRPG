@@ -3104,6 +3104,10 @@ message LevelUpOptions {
   // they are the class's own spells, so they do not count as another class's. A player
   // receives none the table retired or switched off.
   repeated string expanded_spell_keys = 50;
+  // At an Ability Score Improvement level: the abilities the increase cannot raise, each with
+  // why (a negative manual bonus). LevelUpCharacter refuses one with ABILITY_SHAPE and
+  // issue_code "negative_bonus".
+  repeated LevelUpBlockedAbility blocked_abilities = 51;
 
   // Multiclassing (SRD 5.1, "Multiclassing"). is_new_class says the character
   // does not have class_key: the level is the class's first (from_level 0), the hit
@@ -3524,6 +3528,13 @@ enum LevelUpRefusalReason {
 // LevelUpRefusal is the first rule the choices break: the sheet field and a
 // reason code. It is the detail of LevelUpCharacter's `failed_precondition`,
 // and PreviewLevelUp returns it as data.
+// An ability a level-up's increase cannot raise.
+message LevelUpBlockedAbility {
+  meurpg.rules.v1.Ability ability = 1;
+  // Why, in Portuguese.
+  string reason_pt = 2;
+}
+
 message LevelUpRefusal {
   // The sheet field, with the CharacterSheet field names, such as
   // "full.extra_ability_bonuses" or "full.cantrip_keys".
@@ -3533,6 +3544,7 @@ message LevelUpRefusal {
   // With FEATURE_CHOICE: "prerequisite" when a pick made at this level does not
   // meet its prerequisite, else empty (also when a swap leaves a pick the sheet
   // already had without its prerequisite).
+  // With ABILITY_SHAPE: "negative_bonus" when the raised ability has a negative manual bonus.
   string issue_code = 3;
   // With the MULTICLASS_PREREQUISITE reasons: the class, the ability the
   // character lacks, the score the class asks for and the one the character has.
