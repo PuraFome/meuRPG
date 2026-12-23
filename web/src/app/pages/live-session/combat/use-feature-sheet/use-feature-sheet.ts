@@ -100,7 +100,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
           </div>
         }
         @if (overrideText(); as why) {
-          <p class="override" role="status">
+          <p class="override" [class.override--warn]="warns()" role="status">
             <mat-icon aria-hidden="true">{{ warns() ? 'gavel' : 'info' }}</mat-icon>{{ why }}
           </p>
         }

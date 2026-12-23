@@ -76,12 +76,14 @@
             </span>
           </label>
           @for (o of maneuvers(); track o.key) {
-            <label class="card" [class.card--on]="maneuverKey() === o.key" [class.card--off]="!o.enabled">
+            @let warned = maneuverWarned(o);
+            <label class="card" [class.card--on]="maneuverKey() === o.key" [class.card--off]="!o.enabled && !warned">
               <input
                 type="radio"
                 class="mr-check-input"
                 name="contest-maneuver"
-                [disabled]="!o.enabled"
+                [disabled]="!o.enabled && !warned"
+                [attr.aria-describedby]="warned ? 'contest-maneuver-' + o.key : null"
                 [checked]="maneuverKey() === o.key"
                 (change)="pickManeuver(o.key)"
               />
@@ -89,6 +91,8 @@
                 <span class="card__name">{{ o.namePt }}</span>
                 @if (o.enabled) {
                   <span class="card__sub">{{ maneuverWhy(o) }}</span>
+                } @else if (warned) {
+                  <app-row-reason [id]="'contest-maneuver-' + o.key" [warn]="maneuverWhy(o)" />
                 } @else {
                   <span class="card__why"><mat-icon aria-hidden="true">lock</mat-icon>{{ maneuverWhy(o) }}</span>
                 }

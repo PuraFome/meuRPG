@@ -25,6 +25,18 @@ let nextId = 0;
  * counter ("3 de 3 dardos distribuídos"). A target the spell cannot reach is
  * dashed and disabled, with the reason on its own line.
  */
+/** The count's line of a target list: darts or rays placed, else creatures ticked, past what the slot takes; else `''`. */
+export function listOverLimit(
+  rule: TargetRule,
+  chosen: readonly string[],
+  dealt: Dealt,
+  total: number,
+): string {
+  return rule.kind === 'darts'
+    ? overLimitText(rule, dartsPlaced(dealt), total)
+    : overLimitText(rule, chosen.length);
+}
+
 @Component({
   selector: 'app-cast-targets',
   imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote, OverLimitLine],
@@ -150,7 +162,9 @@ let nextId = 0;
     @if (outside()) {
       <app-outside-rule-note [id]="id + '-out'" />
     }
-    <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
+    @if (!footLine()) {
+      <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
+    }
   `,
   styleUrl: './cast-targets.scss',
 })
@@ -161,6 +175,8 @@ export class CastTargets {
   readonly dealt = input<Dealt>(new Map());
   /** Magic Missile: how many darts the slot makes. */
   readonly total = input(0);
+  /** The id of the count's line when the sheet draws it at its foot; empty: the list draws it under its rows. */
+  readonly footLine = input('');
   /** The ids of the NPCs, drawn as squares. */
   readonly npcs = input<ReadonlySet<string>>(new Set());
   /** The targets that are a player's creatures: the round dashed token, not the NPC's rounded square. */
@@ -185,16 +201,16 @@ export class CastTargets {
   protected readonly id = `cast-targets-${nextId++}`;
   protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
   /** The master picked past the slot's number: the line under the list says it. */
-  protected readonly overLimit = computed(() => {
-    const r = this.rule();
-    return r.kind === 'darts'
-      ? overLimitText(r, this.placed(), this.total())
-      : overLimitText(r, this.chosen().length);
-  });
+  protected readonly overLimit = computed(() =>
+    listOverLimit(this.rule(), this.chosen(), this.dealt(), this.total()),
+  );
   /** What says more about the picker: the note on the marked rows and the line past the number. */
   protected readonly describedBy = computed(
     () =>
-      [this.outside() ? `${this.id}-out` : '', this.overLimit() ? `${this.id}-over` : '']
+      [
+        this.outside() ? `${this.id}-out` : '',
+        this.overLimit() ? this.footLine() || `${this.id}-over` : '',
+      ]
         .filter(Boolean)
         .join(' ') || null,
   );

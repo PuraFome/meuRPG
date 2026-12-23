@@ -51,6 +51,7 @@ import { injectSheet, openSheet } from '../../../shared/sheet/sheet-host';
 import { AbilityPicker } from '../effects/ability-picker/ability-picker';
 import { RollPicker } from '../../../shared/roll-picker/roll-picker';
 import { SlotPicker } from '../../../shared/slot-picker/slot-picker';
+import { OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
 import { ChoiceCards } from './choice-cards';
 import {
   castRequestOf,
@@ -97,6 +98,7 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
   selector: 'app-cast-out-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverLimitLine,
     AbilityPicker,
     ChoiceCards,
     MatButtonModule,
@@ -203,6 +205,7 @@ export class CastOutSheet {
     const s = this.spell();
     return s ? targetRuleOf(s, this.level(), this.data.master) : { kind: 'none' as const, max: 0 };
   });
+  protected readonly overLineId = 'cast-out-over';
   protected readonly overTargets = computed(() =>
     overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
   );

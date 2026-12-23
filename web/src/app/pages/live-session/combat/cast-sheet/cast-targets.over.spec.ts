@@ -51,6 +51,18 @@ describe('CastTargets: past the number of the slot', () => {
     expectLine(mount(rays, [], new Map([['a', 4]]), 3), '.darts', 3);
   });
 
+  it('leaves the line to the sheet when it draws it at the foot, and stays tied to it', () => {
+    const fixture = TestBed.createComponent(CastTargets);
+    fixture.componentRef.setInput('rows', [row('a'), row('b')]);
+    fixture.componentRef.setInput('rule', growing);
+    fixture.componentRef.setInput('chosen', ['a', 'b']);
+    fixture.componentRef.setInput('footLine', 'foot-line');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-over-limit')).toBeNull();
+    expect(el.querySelector('.targets')?.getAttribute('aria-describedby')).toContain('foot-line');
+  });
+
   it('says nothing where there is no number', () => {
     const el = mount({ kind: 'multi', max: 10, min: 0 }, ['a', 'b']);
     expect(el.querySelector('app-over-limit [role="status"]')).toBeNull();

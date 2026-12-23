@@ -78,6 +78,14 @@ describe('CastSheet: Twinned Spell on a spell whose number grows with the slot',
     change(boxes()[1]);
     await settle();
     expect(boxes().map((b) => b.checked)).toEqual([true, true]);
+    // The count is said at the foot, over the buttons, once, and the list points to it.
+    const lines = [...el.querySelectorAll('app-over-limit')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0].closest('[foot]')).not.toBeNull();
+    expect(lines[0].querySelector('[role="status"]')?.textContent).toContain('no máximo 1');
+    expect(
+      el.querySelector('app-cast-targets .targets')?.getAttribute('aria-describedby'),
+    ).toContain(lines[0].id);
 
     change(el.querySelector('app-metamagic-picker input[type=checkbox]') as HTMLInputElement);
     await settle();

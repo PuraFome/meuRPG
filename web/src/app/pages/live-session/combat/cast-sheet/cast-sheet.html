@@ -1,3 +1,5 @@
+<!-- The sheet's plain foot: a spell that is no area, attack or typed pool. -->
+@let footed = !s.done() && !gone() && !ar.flow && ch.kind() !== 'attack' && !(ch.kind() === 'pool' && ch.usesPicker());
 <app-sheet-frame [title]="tx.title()" [subtitle]="tx.subtitle()" [subtitleLead]="release && !s.done() ? releaseLead : ''" [icon]="release && !s.done() ? 'alarm' : ''" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
@@ -180,6 +182,7 @@
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
           [total]="ch.dartsTotal()"
+          [footLine]="footed ? overLineId : ''"
           [npcs]="ch.npcs()"
           [creatures]="ch.creatures()"
           [area]="ch.hpArea()"
@@ -439,7 +442,7 @@
       }
     </div>
   }
-  @if (!s.done() && !gone() && !ar.flow && ch.kind() !== 'attack' && !(ch.kind() === 'pool' && ch.usesPicker())) {
+  @if (footed) {
     <div foot>
       @if (tx.endsConcentration(); as ends) {
         <!-- A concentration spell cast over another one: what it ends, and what goes with it (the combat's own data). -->
@@ -450,6 +453,7 @@
       } @else if (ch.dartsLine()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.dartsLine() }}</p>
       }
+      <app-over-limit [id]="overLineId" [text]="overLimit()" />
       @if (s.listAsking()) {
         <div class="actions actions--stack">
           <button matButton="filled" type="button" class="cast" [disabled]="s.busy()" (click)="caller.castAnyway()">

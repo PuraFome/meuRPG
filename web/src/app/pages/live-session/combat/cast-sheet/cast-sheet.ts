@@ -81,7 +81,8 @@ import { CastQuestions } from './cast-questions';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
-import { CastTargets } from './cast-targets';
+import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
+import { CastTargets, listOverLimit } from './cast-targets';
 import { CastTexts } from './cast-texts';
 import { DamageTypePicker } from './damage-type-picker';
 import { MetamagicPicker } from './metamagic-picker';
@@ -89,6 +90,8 @@ import { SculptPicker } from './sculpt-picker';
 import { TableOptionPicker } from './table-option-picker';
 
 export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types';
+
+let nextId = 0;
 
 /**
  * "Conjurar Mísseis Mágicos" (MR-014, E6-09): the player's cast in a bottom
@@ -117,6 +120,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     CastResult,
     CastSlots,
     CastTargets,
+    OverLimitLine,
     AbilityPicker,
     CheckRow,
     DamageTypePicker,
@@ -219,6 +223,11 @@ export class CastSheet {
     this.hooks,
     this.canApp,
     this.canTypeDamage,
+  );
+  /** The count past the slot, said at the foot, over the buttons; the target list points to this id. */
+  protected readonly overLineId = `cast-over-${nextId++}`;
+  protected readonly overLimit = computed(() =>
+    listOverLimit(this.ch.rule(), this.s.chosen(), this.s.dealt(), this.ch.dartsTotal()),
   );
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */

@@ -113,6 +113,7 @@ export class CombatCastCalls {
     slot: SlotRef,
     deadTargetId: string,
     key: string,
+    confirmedRules?: MasterRule[],
   ): Promise<CastResult> {
     const res = await this.base.client.castSpell({
       campaignId,
@@ -123,6 +124,7 @@ export class CombatCastCalls {
       targets: [{ deadTargetId }],
       materialConfirmed: true,
       idempotencyKey: key,
+      ...confirmedBody(confirmedRules),
     });
     return {
       encounter: need(res.encounter, 'CastSpell'),
