@@ -347,7 +347,7 @@ func (s *Service) refusePlayerSkip(ctx context.Context, c *combatTx, x *effectSa
 	if x.unread || !effecttext.SkipByRule(x.def, x.t.Phase == combat.PhaseStart) {
 		return errWindowDenied()
 	}
-	waiting, err := s.waitingSaves(ctx, c.session.CampaignID, x.reactor.CharacterID, heldEffectSave)()
+	waiting, err := s.waitingSavesIn(ctx, combatGate(c), c.session.CampaignID, x.reactor.CharacterID, heldEffectSave)
 	if err != nil || slices.ContainsFunc(waiting, func(id string) bool { return strings.EqualFold(id, x.w.ID) }) {
 		return cmp.Or(err, resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING, "answer the question of the roll first"))
 	}
