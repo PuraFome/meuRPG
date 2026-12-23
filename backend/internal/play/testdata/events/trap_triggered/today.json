@@ -1153,7 +1153,12 @@
     ],
     "resisted": true,
     "resist_left": 1,
-    "source_name": "x"
+    "source_name": "x",
+    "rider_id": "x",
+    "area": true,
+    "closed_rider_ids": [
+      "x"
+    ]
   },
   "feature": {
     "scope": "x",
