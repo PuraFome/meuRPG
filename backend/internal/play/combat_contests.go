@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -1057,7 +1058,9 @@ func pushBlocks(terrain, plan grid.Terrain, cs []playdb.Combatant, target playdb
 	dest := spaceOf(cs, target).MoveTo(out.to)
 	mover := moverOf(target)
 	mover.Side = dest.Side
-	wallIn := func(t grid.Terrain) bool { return t.Move(from, out.to, grid.OccupantMap{}, mover).Blocked }
+	wallIn := func(t grid.Terrain) bool {
+		return moving.Bars(t.Move(from, out.to, grid.OccupantMap{}, mover), dest.MoveTo(from))
+	}
 	switch {
 	case wallIn(plan):
 		out.blocked, out.why = true, playv1.ShoveBlockedReason_SHOVE_BLOCKED_REASON_WALL
