@@ -22,6 +22,7 @@ import { galleryImage, galleryUsage } from '../../core/images/gallery-testing';
 import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
 import type { FullForm } from './full-form';
 import { CharacterEditor } from './character-editor';
+import { AuthService } from '../../core/auth/auth.service';
 import { createAttackGroup } from './npc-short-form/basic-form';
 import {
   AbilityRollsVm,
@@ -3592,5 +3593,162 @@ describe('CharacterEditor, the bard\'s "Perguntar" setting for Palavras de Inter
     cmp.fullForm.patchValue({ cuttingWordsAsk: 'never' });
     await cmp.submitting.submit();
     expect(fake.updateCharacterCalls[0].full?.cuttingWordsAsk).toBe('never');
+  });
+});
+
+describe('CharacterEditor, leaving with something typed (#1641)', () => {
+  let fake: FakeCharacterEditorSource;
+  let auth: { status: 'signed-in' | 'signed-out' };
+
+  function configure(params: Record<string, string>): void {
+    auth = { status: 'signed-in' };
+    TestBed.configureTestingModule({
+      imports: [CharacterEditor],
+      providers: [
+        provideRouter([]),
+        { provide: CharacterEditorSource, useClass: FakeCharacterEditorSource },
+        { provide: ActivatedRoute, useValue: routeParams(params) },
+        { provide: AuthService, useValue: { state: () => auth } },
+      ],
+    });
+    fake = TestBed.inject(CharacterEditorSource) as unknown as FakeCharacterEditorSource;
+  }
+
+  async function render() {
+    const fixture = TestBed.createComponent(CharacterEditor);
+    const settle = async () => {
+      fixture.detectChanges();
+      await nextTurn();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const cmp = fixture.componentInstance as any;
+    const leave = (): boolean | Promise<boolean> | undefined => cmp.confirmLeave?.();
+    const press = async (label: string) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.trim() === label)!
+        .click();
+      await settle();
+    };
+    /** The question shown for a leave that does not go at once, with its sentence. */
+    const asked = async () => {
+      const answer = leave();
+      await settle();
+      return { answer, text: el.textContent ?? '' };
+    };
+    const prevented = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    return { fixture, el, cmp, leave, press, asked, prevented, settle };
+  }
+
+  it("asks on a player's new sheet, and not while it is empty or typed back", async () => {
+    configure({ id: 'camp-1' });
+    const s = await render();
+    expect(s.leave()).toBe(true);
+    s.cmp.fullForm.controls.name.setValue('Ícaro');
+    s.cmp.fullForm.controls.name.setValue('');
+    expect(s.leave()).toBe(true);
+    s.cmp.picks.toggleSkill('skill:arcana');
+    s.cmp.picks.toggleSkill('skill:arcana');
+    expect(s.leave()).toBe(true);
+    s.cmp.fullForm.controls.name.setValue('Ícaro');
+    const { answer, text } = await s.asked();
+    expect(text).toContain('Sair sem salvar?');
+    expect(text).toContain('O que você escreveu nesta ficha ainda não foi salvo.');
+    expect(text).toContain('Se sair agora, ele se perde.');
+    await s.press('Continuar editando');
+    expect(await answer).toBe(false);
+  });
+
+  it('asks on the short NPC form, and the browser asks only while it holds something', async () => {
+    configure({ id: 'camp-1', kind: 'minion' });
+    const s = await render();
+    expect(s.leave()).toBe(true);
+    expect(s.prevented()).toBe(false);
+    s.cmp.basicForm.controls.name.setValue('Goblin da ponte');
+    await s.settle();
+    expect(s.prevented()).toBe(true);
+    const { answer, text } = await s.asked();
+    expect(text).toContain('O que você escreveu neste NPC ainda não foi salvo.');
+    await s.press('Sair e descartar');
+    expect(await answer).toBe(true);
+    s.cmp.basicForm.controls.name.setValue('');
+    await s.settle();
+    expect(s.prevented()).toBe(false);
+  });
+
+  it('asks on the full NPC form', async () => {
+    configure({ id: 'camp-1', kind: 'boss' });
+    const s = await render();
+    expect(s.leave()).toBe(true);
+    s.cmp.fullForm.controls.name.setValue('Capitão Goblin');
+    const { text } = await s.asked();
+    expect(text).toContain('neste NPC');
+  });
+
+  it('asks nothing after a successful save', async () => {
+    configure({ id: 'camp-1', kind: 'minion' });
+    const s = await render();
+    s.cmp.basicForm.patchValue({ name: 'Goblin' });
+    await s.cmp.submitting.submit();
+    await s.settle();
+    expect(fake.createCharacterCalls.length).toBe(1);
+    expect(s.leave()).toBe(true);
+    expect(s.prevented()).toBe(false);
+  });
+
+  it('asks nothing after the session ended', async () => {
+    configure({ id: 'camp-1', kind: 'minion' });
+    const s = await render();
+    s.cmp.basicForm.controls.name.setValue('Goblin');
+    await s.settle();
+    auth.status = 'signed-out';
+    expect(s.leave()).toBe(true);
+    expect(s.prevented()).toBe(false);
+  });
+
+  it('asks on the edit of a saved sheet only when it differs from what loaded', async () => {
+    configure({ id: 'camp-1', characterId: 'char-9' });
+    fake.loadCharacterForEditFn = () => Promise.resolve(fullSheetFor());
+    const s = await render();
+    expect(s.leave()).toBe(true);
+    const name = s.cmp.fullForm.controls.name.value as string;
+    s.cmp.fullForm.controls.name.setValue(name + ' II');
+    s.cmp.fullForm.controls.name.setValue(name);
+    expect(s.leave()).toBe(true);
+    s.cmp.fullForm.controls.name.setValue(name + ' II');
+    const { text } = await s.asked();
+    expect(text).toContain('O que você escreveu nesta ficha ainda não foi salvo.');
+  });
+
+  it("does not count the table's way of making scores filling its step as typing", async () => {
+    configure({ id: 'camp-1' });
+    fake.abilityTable = {
+      standardArray: false,
+      pointBuy: true,
+      rolled4d6: false,
+      typed: false,
+      standardValues: [15, 14, 13, 12, 10, 8],
+      pointBuyCosts: [0, 1, 2, 3, 4, 5, 7, 9],
+      pointBuyMinScore: 8,
+      pointBuyBudget: 27,
+      typedMin: 3,
+      typedMax: 18,
+      hitPoints: 'player_chooses',
+      physicalDice: false,
+      diceForced: false,
+      rolls: null,
+    };
+    const s = await render();
+    await openStep(s.fixture, 'Habilidades');
+    await s.settle();
+    expect(s.cmp.fullForm.controls.abilities.controls.str.value).toBe(8);
+    expect(s.leave()).toBe(true);
   });
 });

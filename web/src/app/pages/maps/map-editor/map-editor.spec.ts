@@ -996,6 +996,109 @@ describe('MapEditor', () => {
     });
   });
 
+  describe('leaving with something typed on a point (#1641)', () => {
+    const openTrap = async () => {
+      await setup();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Fosso escondido'))!
+        .click();
+      await settle();
+    };
+    const typeFindDc = async (value: string) => {
+      const field = Array.from(el.querySelectorAll('mat-form-field'))
+        .find(
+          (f) =>
+            f.querySelector('mat-label')?.textContent?.trim() === 'CD para achar (Investigação)',
+        )!
+        .querySelector('input')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const prevented = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const ask = async () => {
+      const answer = fixture.componentInstance.confirmLeave();
+      await settle();
+      return answer;
+    };
+    const question = () => text().includes('Sair sem salvar?');
+
+    it('asks, naming the point, before leaving; "Continuar editando" stays', async () => {
+      await openTrap();
+      await typeFindDc('12');
+      const answer = fixture.componentInstance.confirmLeave();
+      await settle();
+      expect(text()).toContain('Sair sem salvar?');
+      expect(text()).toContain('O que você escreveu em Fosso escondido ainda não foi salvo.');
+      expect(text()).toContain('Se sair agora, ele se perde.');
+      button('Continuar editando').click();
+      await settle();
+      expect(await answer).toBe(false);
+      expect(question()).toBe(false);
+    });
+
+    it('"Sair e descartar" leaves', async () => {
+      await openTrap();
+      await typeFindDc('12');
+      const answer = fixture.componentInstance.confirmLeave();
+      await settle();
+      button('Sair e descartar').click();
+      expect(await answer).toBe(true);
+    });
+
+    it('asks nothing for an untouched point, one typed back, or one saved', async () => {
+      await openTrap();
+      expect(await ask()).toBe(true);
+      await typeFindDc('12');
+      await typeFindDc('15');
+      expect(await ask()).toBe(true);
+      await typeFindDc('12');
+      button('Salvar ponto').click();
+      await settle();
+      expect(await ask()).toBe(true);
+      expect(question()).toBe(false);
+    });
+
+    it('the browser asks on a reload only while the point is unsaved', async () => {
+      await openTrap();
+      expect(prevented()).toBe(false);
+      await typeFindDc('12');
+      expect(prevented()).toBe(true);
+      await typeFindDc('15');
+      expect(prevented()).toBe(false);
+    });
+
+    it('with strokes the server did not take and a changed point, asks about the strokes first', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Parede').click();
+      api.failWith = new ConnectError('down', Code.Unavailable);
+      surface()!.stroke.emit({ centers: [{ col: 3, row: 4 }], erase: false });
+      await flush();
+      radio('Pontos').click();
+      await settle();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Fosso escondido'))!
+        .click();
+      await settle();
+      await typeFindDc('12');
+      const answer = fixture.componentInstance.confirmLeave();
+      await flush();
+      expect(text()).toContain('Há traços que o servidor não recebeu');
+      expect(question()).toBe(false);
+      button('Sair e perder os traços').click();
+      await settle();
+      expect(text()).toContain('O que você escreveu em Fosso escondido ainda não foi salvo.');
+      button('Sair e descartar').click();
+      expect(await answer).toBe(true);
+    });
+  });
+
   describe('a grid change under strokes that wait', () => {
     it('drops them: they were made on squares the map no longer has', async () => {
       await setup();

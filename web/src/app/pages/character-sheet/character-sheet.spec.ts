@@ -972,6 +972,60 @@ describe('CharacterSheetPage', () => {
     expect(fake.getMasterNotesCalls).toEqual([]);
   });
 
+  it('asks before leaving with notes typed and not saved (#1641)', async () => {
+    configure();
+    fake.getCharacterSheetFn = () =>
+      Promise.resolve(vm({ isMaster: true, canAccessMasterNotes: true }));
+    fake.getMasterNotesFn = () => Promise.resolve('Teme o fogo.');
+    const fixture = TestBed.createComponent(CharacterSheetPage);
+    const settle = async () => {
+      fixture.detectChanges();
+      await nextTurn();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const page = fixture.componentInstance as unknown as {
+      confirmLeave?(): boolean | Promise<boolean>;
+    };
+    const leave = () => page.confirmLeave?.();
+    const type = async (value: string) => {
+      const field = el.querySelector('textarea')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const press = async (label: string) => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => b.textContent?.trim() === label)!
+        .click();
+      await settle();
+    };
+    const prevented = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(leave()).toBe(true);
+    await type('Teme o fogo. E a água.');
+    await type('Teme o fogo.');
+    expect(leave()).toBe(true);
+    expect(prevented()).toBe(false);
+    await type('Teme o fogo. E a água.');
+    expect(prevented()).toBe(true);
+    const answer = leave();
+    await settle();
+    expect(el.textContent).toContain('Sair sem salvar?');
+    expect(el.textContent).toContain('O que você escreveu nas notas ainda não foi salvo.');
+    await press('Continuar editando');
+    expect(await answer).toBe(false);
+    await press('Salvar notas');
+    expect(leave()).toBe(true);
+    expect(prevented()).toBe(false);
+  });
+
   it('loads and shows the master notes panel for the master, never for a player', async () => {
     configure();
     fake.getCharacterSheetFn = () =>
