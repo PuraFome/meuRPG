@@ -416,7 +416,7 @@ Quando um comportamento veio de uma resposta do produto, o [arquivo](../../archi
 - **Dado** o registro do combate, **quando** qualquer pessoa o lê, **então** ele mostra as rodadas, as mais recentes primeiro, como cada público pode lê-las, com o cabeçalho "Em andamento desde 20:05". O mestre desfaz a última ação pelo nome ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 
 **Descansos e recursos de classe**
-- **Dado** que o mestre faz um descanso curto ou longo, **quando** ele confirma a lista do que volta, **então** os recursos recarregam como o SRD diz; um jogador gasta dados de vida por tamanho de dado num descanso curto (com um bardo no grupo, o primeiro dado de cada descanso curto também traz o dado de Canção de Descanso).
+- **Dado** que o mestre faz um descanso curto ou longo, **quando** ele confirma a lista do que volta, **então** os recursos recarregam como o SRD diz; um jogador gasta dados de vida por tamanho de dado ao fim de um descanso curto (com um bardo no grupo, o primeiro dado de cada descanso curto também traz o dado de Canção de Descanso).
 - **Dado** Cura pelas Mãos, Conjuração Flexível, Metamagia e Inspiração de Bardo, **quando** o jogador os usa, **então** cada um tem a própria ação. O dado de Inspiração de Bardo é usado depois do d20 e antes do resultado, num teste de habilidade, num ataque com arma ou mágico contra um alvo, ou num teste de resistência que o jogador rola (incluindo a busca por armadilhas, a tentativa de dica de quebra-cabeça, o teste de resistência de um efeito e o teste de concentração); testes de resistência que o app rola por um alvo não perguntam. Cura pelas Mãos num morto-vivo ou constructo não faz nada e nunca diz o motivo.
 
 #### No app

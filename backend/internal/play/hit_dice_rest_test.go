@@ -5,6 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -149,6 +150,19 @@ func TestACombatInSetupDoesNotChangeTheNoShortRestRefusal(t *testing.T) {
 	a := newArmed(t)
 	a.setUpCombat(t)
 	a.wantNoShortRest(t, a.caio)
+}
+
+// A player who rolls in the app at a table of real dice is told about the rest first, then about the dice, and only then
+// about the hit points, which are at the maximum here.
+func TestTheWayOfRollingIsRefusedAfterTheRestAndBeforeFullHitPoints(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	if _, err := a.master.campaigns.SetCampaignDiceMode(t.Context(), connect.NewRequest(&campaignsv1.SetCampaignDiceModeRequest{CampaignId: a.campaignID, Mode: campaignsv1.DiceMode_DICE_MODE_PHYSICAL})); err != nil {
+		t.Fatalf("SetCampaignDiceMode() error = %v", err)
+	}
+	wantResourceBlocked(t, a.spendDie(t, a.caio), playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_SHORT_REST)
+	a.takeRest(t, playv1.RestKind_REST_KIND_SHORT)
+	wantEncounterBlocked(t, a.spendDie(t, a.caio), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WRONG_DICE_MODE)
 }
 
 // The rest belongs to its session: the next one has had none.

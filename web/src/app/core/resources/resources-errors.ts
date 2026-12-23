@@ -104,8 +104,8 @@ export function restErrorMessage(err: unknown): string {
   });
 }
 
-/** A hit die spent: the combat in the way ("Há um combate em andamento."), no die of that size, the wrong way of
- * rolling (the combat's wording), no open session. */
+/** A hit die spent: the combat in the way ("Há um combate em andamento."), no short rest to end, hit points already
+ * at the maximum, no die of that size, the wrong way of rolling (the combat's wording), no open session. */
 export function hitDiceErrorMessage(err: unknown): string {
   const blocked = resourceBlocked(err);
   if (blocked) {

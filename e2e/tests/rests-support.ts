@@ -1,7 +1,11 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
-import { adjustVitalsRPC, combatRPC, getEncounterRPC, startEncounterRPC, type CombatTable, type Encounter } from './combat-support';
-import { createCharacterRPC, callRPC, type CharacterBuild } from './support';
+import { sizeOf } from './a11y-support';
+import { adjustVitalsRPC, combatRPC, getEncounterRPC, startEncounterRPC, tableForCombat, toren, torenSheet, type CombatTable, type Encounter } from './combat-support';
+import type { Scheme, Visit } from './concentration-support';
+import { test } from './diagnostics';
+import { endOpenSessionRPC, openSessionPage, openSheetTab } from './live-session-support';
+import { authStatePath, createCharacterRPC, callRPC, type CharacterBuild } from './support';
 
 // Setup for the rest and class resource specs (Etapa 8, MR-012, MR-014, RN-02), through the API: the master's
 // rests, the hit dice sheet, Lay on Hands, Flexible Casting, Metamagic and Bardic Inspiration. These tests prove
@@ -151,4 +155,49 @@ export async function spendForRestRPC(master: Page, campaignId: string, characte
       { key: 'action_surge', used: 1 },
     ],
   });
+}
+
+/** The player opens "Gastar dados de vida", presses the roll and reads the refusal as the sheet's alert, whole on the screen. */
+async function refusedHitDie(p: Page, sentence: string, visit: Visit, what: string, shot: string): Promise<void> {
+  await p.getByRole('button', { name: 'Gastar dados de vida' }).click();
+  const dice = p.getByRole('dialog', { name: 'Gastar dados de vida' });
+  await dice.getByRole('button', { name: /^Rolar d10 no app/ }).click();
+  const alert = dice.getByRole('alert');
+  await expect(alert.getByText(sentence, { exact: true })).toBeVisible();
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(dice.getByRole('list', { name: 'Dados gastos agora' })).toHaveCount(0);
+  await visit(p, what, shot);
+  await dice.locator('button', { hasText: 'Fechar' }).click();
+  await expect(p.getByRole('dialog')).toHaveCount(0);
+}
+
+/**
+ * The two refusals of a hit die on the sheet (#1248): before the master took a rest, and at full hit points after a short one. The
+ * accessibility rows scan each state and the screenshot spec shoots it, through these steps.
+ */
+export async function hitDiceRefusals(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+  test.setTimeout(180_000);
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, deviceScaleFactor });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Dados de vida recusados ${Date.now()}`, true, true, { build: toren, sheet: torenSheet });
+    campaignId = table.campaignId;
+    await openSessionPage(p, campaignId);
+    await openSheetTab(p);
+    await refusedHitDie(p, 'Os dados de vida se gastam ao fim de um descanso curto que o mestre fizer.', visit, 'Gastar dados de vida, sem descanso', 'sem-descanso');
+    await takeShortRestRPC(m, campaignId);
+    await refusedHitDie(p, 'Os pontos de vida já estão no máximo.', visit, 'Gastar dados de vida, pontos de vida no máximo', 'pv-no-maximo');
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
 }

@@ -416,7 +416,7 @@ Where a behaviour came from a product answer, the [archive](../archive/decisions
 - **Given** the combat log, **when** anyone reads it, **then** it shows the rounds, newest first, as each audience may read it, with the header "Em andamento desde 20:05". The master undoes the last action by name ("Desfazer o ataque do Capitão Goblin ao Toren (5 de dano)?").
 
 **Rests and class resources**
-- **Given** the master takes a short or long rest, **when** they confirm the list of what comes back, **then** the resources recharge as the SRD says; a player spends hit dice by die size on a short rest (with a bard in the party, the first die of each short rest also brings the Song of Rest die).
+- **Given** the master takes a short or long rest, **when** they confirm the list of what comes back, **then** the resources recharge as the SRD says; a player spends hit dice by die size at the end of a short rest (with a bard in the party, the first die of each short rest also brings the Song of Rest die).
 - **Given** Lay on Hands, Flexible Casting, Metamagic and Bardic Inspiration, **when** the player uses them, **then** each has its own action. The Bardic Inspiration die is used after the d20 and before the result, on an ability check, a weapon or spell attack against one target, or a saving throw the player rolls (including the trap search, the puzzle hint try, an effect's save and the concentration save); saves the app rolls for a target do not ask. Lay on Hands on an undead or construct does nothing and never says why.
 
 #### In the app
