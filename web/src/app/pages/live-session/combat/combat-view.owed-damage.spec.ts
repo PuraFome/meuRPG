@@ -314,9 +314,9 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
     expect(plain(region(el)?.textContent)).toBe('');
   });
 
-  it('changes nothing on the player’s own turn', async () => {
+  it('says nothing of the character’s own on the player’s own turn', async () => {
     const { el } = await mount({ mine: [damage('a')], current: 'p' });
-    expect(region(el)).toBeNull();
+    expect(plain(region(el)?.textContent)).toBe('');
     expect(notices(el)).toEqual([]);
   });
 
