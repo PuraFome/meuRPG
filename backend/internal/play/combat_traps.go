@@ -344,6 +344,11 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 	if len(keys) == 0 {
 		return nil
 	}
+	now, err := asNow(ctx, c, *who)
+	if err != nil {
+		return err
+	}
+	*who = now
 	merged := slices.Clone(who.Conditions)
 	for _, k := range keys {
 		if immune, err := c.immuneToCondition(ctx, *who, k); err != nil {

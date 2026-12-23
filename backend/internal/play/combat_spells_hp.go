@@ -384,6 +384,10 @@ const (
 // giveCondition adds the condition to a target's conditions, when it does not
 // have it and has room for it, and notes what was there for an undo.
 func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Combatant, key string, h *castHit) error {
+	t, err := asNow(ctx, c, t)
+	if err != nil {
+		return err
+	}
 	if key == "" || slices.Contains(t.Conditions, key) || len(t.Conditions) >= maxConditions {
 		return nil
 	}
@@ -428,7 +432,7 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 		if err := c.q.SetCombatantHitPoints(ctx, playdb.SetCombatantHitPointsParams{ID: t.c.ID, HpCurrent: &zero, HpTemp: &zero, Defeated: true}); err != nil {
 			return nil, fmt.Errorf("defeat the target: %w", err)
 		}
-		return nil, nil
+		return nil, s.breakConcentration(ctx, c, &t.c, nil)
 	}
 	now, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, t.c.CharacterID)
 	if err != nil {
@@ -453,7 +457,7 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 	}); err != nil {
 		return nil, fmt.Errorf("fail the death saves: %w", err)
 	}
-	return after, nil
+	return after, s.breakConcentration(ctx, c, &t.c, nil)
 }
 
 // giveTempHP gives a target temporary hit points: they do not stack, so the target

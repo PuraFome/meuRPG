@@ -750,8 +750,9 @@ A concentração não acaba com o combate: um personagem, NPCs inclusive, que ai
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.
 O "desfazer" do mestre devolve a concentração e as mesmas criaturas.
-Um conjurador que fica incapacitado perde a concentração, seja o que for que deu a condição: o mestre, uma magia, uma criatura, uma armadilha ou um efeito (SRD 5.1); uma criatura imune à condição não a recebe e continua concentrada.
-Num combate, o "desfazer" do mestre sobre a mudança que deu a condição traz de volta a concentração com os efeitos, as criaturas e a Marca do Caçador (o efeito de um golpe de criatura aplicado num acerto não tem "desfazer").
+Um conjurador que fica incapacitado perde a concentração, seja o que for que deu a condição: o mestre, uma magia, uma criatura, uma armadilha ou um efeito (SRD 5.1).
+Uma magia, uma criatura ou uma armadilha não dá a condição a uma criatura imune a ela, que continua concentrada; as condições que o mestre marca, e um efeito dado fora de um combate, não levam a imunidade em conta.
+Num combate, quando a mudança que deu a condição tem "desfazer" (as condições que o mestre marca, uma magia, uma armadilha), desfazê-la traz de volta a concentração com os efeitos, as criaturas e a Marca do Caçador; uma mudança sem "desfazer" (um efeito que o mestre acrescenta, o efeito de um golpe de criatura aplicado num acerto) não traz nada de volta.
 Fora de um combate, o mestre ou uma magia que incapacita um personagem encerra a magia em que ele se concentra, uma conjuração demorada falha, e tirar a condição não traz nada de volta.
 Uma magia que força um teste de resistência mais tarde (Esfera Flamejante, Nevasca, Terremoto) rola os testes e o dano quando é conjurada; o mestre chama os testes seguintes. Espíritos Guardiões, Raio Lunar, Névoa Mortal, Teia, Área Escorregadia, Constrição, Névoa Fétida, Crescer Espinhos e Muralha de Fogo são a exceção: o app mantém a área delas e chama os testes seguintes sozinho (RN-37).
 O Toque Vampírico ataca uma criatura ao alcance quando é conjurado, e cura quem conjura em metade do dano causado.

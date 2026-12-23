@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -27,16 +28,38 @@ func concentrationLines(t *testing.T, a *armed, e *playv1.Encounter) int {
 	return n
 }
 
+// newIncapTrap is incapByTrap in two steps: the trap is made before the combat's picture is taken, and fired after, so
+// that the undo comparison sees only what the firing did.
+func newIncapTrap(t *testing.T, r *trapRig) (fire func()) {
+	t.Helper()
+	p := r.trap(t, "Gás", 20, 12, manualTrap, func(s *mapsv1.TrapSpec) {
+		s.Effect = &rulesv1.TrapEffect{Conditions: []*rulesv1.TrapCondition{{ConditionKey: "condition:paralyzed"}}}
+	})
+	brisa := r.id(t, "Brisa")
+	return func() {
+		t.Helper()
+		if _, err := r.fireRaw(t, p, func(q *playv1.FireTrapRequest) { q.TargetIds = []string{brisa} }); err != nil {
+			t.Fatalf("FireTrap() error = %v", err)
+		}
+	}
+}
+
 // Each road with an undo leaves the combat as it was before.
 func TestUndoComparisonOfAnIncapacitatingCondition(t *testing.T) {
 	t.Parallel()
-	for _, route := range []incapRoute{incapByHand("condition:stunned"), {name: "a trap", condition: "condition:paralyzed", apply: incapByTrap}} {
-		t.Run(route.name, func(t *testing.T) {
-			t.Parallel()
-			r, e := newIncapRig(t)
-			newUndoWatch(t, r.armed).run(t, route.name, nil, func() { wantBlessEnded(t, r, e, route) })
-		})
-	}
+	t.Run("the master's condition:stunned", func(t *testing.T) {
+		t.Parallel()
+		r, e := newIncapRig(t)
+		route := incapByHand("condition:stunned")
+		newUndoWatch(t, r.armed).run(t, route.name, nil, func() { wantBlessEnded(t, r, e, route) })
+	})
+	t.Run("a trap", func(t *testing.T) {
+		t.Parallel()
+		r, e := newIncapRig(t)
+		fire := newIncapTrap(t, r)
+		route := incapRoute{name: "a trap", condition: "condition:paralyzed", apply: func(*testing.T, *trapRig, *playv1.Encounter) { fire() }}
+		newUndoWatch(t, r.armed).run(t, route.name, nil, func() { wantBlessEnded(t, r, e, route) })
+	})
 	t.Run("Sleep", func(t *testing.T) {
 		t.Parallel()
 		r, e := newIncapRig(t)
@@ -119,8 +142,9 @@ func TestAnIncapacitatedReadierLosesTheHeldSpell(t *testing.T) {
 	if held == "" || held == blessKey {
 		t.Fatalf("setup: Brisa concentrates on %q, want the readied spell", held)
 	}
+	fire := newIncapTrap(t, r)
 	newUndoWatch(t, r.armed).run(t, "a trap on a readier", nil, func() {
-		incapByTrap(t, r, e)
+		fire()
 		if got := r.concentrationAs(t, r.master, "Brisa"); got != "" {
 			t.Fatalf("paralyzed, Brisa holds %q, want none", got)
 		}
@@ -154,8 +178,9 @@ func TestUndoBringsBackTheDruidsCreatures(t *testing.T) {
 		t.Fatalf("CastSpell(Conjure Animals) error = %v", err)
 	}
 	with := len(r.get(t, r.master).GetCombatants())
+	fire := newIncapTrap(t, r)
 	newUndoWatch(t, r.armed).run(t, "a trap on a druid with creatures", nil, func() {
-		incapByTrap(t, r, e)
+		fire()
 		if got := len(r.get(t, r.master).GetCombatants()); got != with-2 {
 			t.Fatalf("combatants = %d after the druid was paralyzed, want %d without the wolves", got, with-2)
 		}
@@ -169,9 +194,11 @@ func TestUndoBringsBackTheDruidsCreatures(t *testing.T) {
 func TestUndoBringsBackTheHuntersMark(t *testing.T) {
 	t.Parallel()
 	r, e := newIncapRigWith(t, "class:ranger", []string{huntersMark})
+	r.put(t, "Capitão Goblin", 3, 7) // next to Brisa, in her sight
 	r.mustCast(t, r.bia, e, "Brisa", huntersMark, slotOfLevel(1), r.at(t, "Capitão Goblin"), noCastRoll)
+	fire := newIncapTrap(t, r)
 	newUndoWatch(t, r.armed).run(t, "a trap on a ranger with a mark", nil, func() {
-		incapByTrap(t, r, e)
+		fire()
 		if huntersMarkOn(t, r.get(t, r.master), "Capitão Goblin") != nil {
 			t.Fatal("the mark is still there after the ranger was paralyzed")
 		}

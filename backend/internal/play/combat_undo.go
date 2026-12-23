@@ -835,8 +835,12 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := u.undoWithTemp(ctx, kind, undo, ev); err != nil {
 		return nil, err
 	}
+	// The kind's undo wrote conditions as they were read during the action: what the effects put back give is added again.
+	if err := s.refreshRestored(ctx, c, ev.Restore); err != nil {
+		return nil, err
+	}
 	// Last, so that nothing the undo works out again finds them concentrating while still incapacitated.
-	if err := u.endedConcentrationsBack(ctx, ev.EndedConcentrations); err != nil {
+	if err := u.endedConcentrationsBack(ctx, ev); err != nil {
 		return nil, err
 	}
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {

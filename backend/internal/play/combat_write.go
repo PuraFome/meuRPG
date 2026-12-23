@@ -730,6 +730,17 @@ func withEndedEffects(c *combatTx, payload any) any {
 	return ev
 }
 
+// ownEnded gives a replayed action empty lists of what it ends, which go in its own event (and so its own undo), not
+// in that of the answer that released it. The returned call puts the answer's back.
+func (c *combatTx) ownEnded() (restore func()) {
+	was := *c
+	c.endedEffects, c.endedLines, c.followUps, c.followUpLines, c.tempCleared, c.endedConcentrations = nil, nil, nil, nil, nil, nil
+	return func() {
+		c.endedEffects, c.endedLines, c.followUps, c.followUpLines = was.endedEffects, was.endedLines, was.followUps, was.followUpLines
+		c.tempCleared, c.endedConcentrations = was.tempCleared, was.endedConcentrations
+	}
+}
+
 // combatEventNames are the names of the combat's log events, where the kind
 // of the session event does not already read well as `combat.<kind>`.
 var combatEventNames = map[string]string{

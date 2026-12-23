@@ -50,6 +50,9 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 	if hidden {
 		w.setHidden(npc, true)
 		readers = nil
+	} else { // from the room Caio sees the square it moved to, and Ana does not: the world's readers were the first squares'
+		w.secrets.allowNeedle(npc.GetLabel(), w.caio)
+		w.secrets.allowNeedle(npc.GetId(), w.caio)
 	}
 	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET concentration_spell = $2 WHERE id = $1`, npc.GetId(), sleepingSpell); err != nil {
 		t.Fatalf("make the creature concentrate: %v", err)

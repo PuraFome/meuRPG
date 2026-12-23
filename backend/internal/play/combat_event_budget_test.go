@@ -17,7 +17,8 @@ func budgetIDs(prefix, n int) []string {
 	return out
 }
 
-// withHelpers is a cast's event with each undo helper list n long (0: none).
+// withHelpers is a cast's event with each undo helper list n long (0: none); the ended concentrations are as many as the
+// marks.
 func withHelpers(reveal, followLines, ended, follow, marks, windows int) actionEvent {
 	ev := actionEvent{Round: 2, Actor: budgetIDs(9, 1)[0], Target: budgetIDs(9, 2)[1], Key: "spell:fireball", Revealed: budgetIDs(8, 2)}
 	if reveal > 0 {
@@ -35,6 +36,9 @@ func withHelpers(reveal, followLines, ended, follow, marks, windows int) actionE
 	}
 	for _, id := range budgetIDs(6, marks) {
 		ev.MarksBefore = append(ev.MarksBefore, markState{ID: id, Source: ev.Actor, Target: ev.Target, Round: 1, CreatedAt: time.Date(2026, 10, 16, 12, 0, 0, 0, time.UTC)})
+	}
+	for _, id := range budgetIDs(10, marks) {
+		ev.EndedConcentrations = append(ev.EndedConcentrations, endedConcentration{Combatant: id, Spell: "spell:fireball"})
 	}
 	if windows > 0 {
 		ev.ClosedWindows = budgetIDs(7, windows)
@@ -58,12 +62,12 @@ func encodedWithout(t *testing.T, ev actionEvent, names []string) []byte {
 }
 
 // TestTrimUndoHelpers: an event over the payload budget drops its undo helpers in the
-// fixed order (the line lists, then follow_ups, marks_before and closed_windows), only the
+// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations and closed_windows), only the
 // ones it has and only as many as it takes to fit, and keeps the rest of the event as it
 // was; an event under the budget is written whole.
 func TestTrimUndoHelpers(t *testing.T) {
 	t.Parallel()
-	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "closed_windows"}
+	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "closed_windows"}
 	var names []string
 	for _, h := range undoHelpers {
 		names = append(names, h.name)
@@ -84,7 +88,7 @@ func TestTrimUndoHelpers(t *testing.T) {
 		{"every list over the budget alone", withHelpers(ids, ids, ids, refs, marks, ids), order},
 		{"the line lists are enough", withHelpers(ids/3, ids/3, ids/3, 2, 1, 1), nil},
 		{"only the last helper", withHelpers(0, 0, 0, 0, 0, ids), []string{"closed_windows"}},
-		{"the lists that put rows back", withHelpers(0, 0, 0, refs, marks, ids), []string{"follow_ups", "marks_before", "closed_windows"}},
+		{"the lists that put rows back", withHelpers(0, 0, 0, refs, marks, ids), []string{"follow_ups", "marks_before", "ended_concentrations", "closed_windows"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

@@ -750,8 +750,9 @@ Concentration does not end with a combat: a character, NPCs included, still conc
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.
 The master's undo gives the concentration and the same creatures back.
-A caster that becomes incapacitated loses the concentration, whatever gave the condition: the master, a spell, a creature, a trap or an effect (SRD 5.1); a creature immune to the condition takes none of it and keeps concentrating.
-In a combat, the master's undo of the change that gave the condition brings the concentration back with its effects, creatures and Hunter's Mark (a creature's rider used on a hit has no undo).
+A caster that becomes incapacitated loses the concentration, whatever gave the condition: the master, a spell, a creature, a trap or an effect (SRD 5.1).
+A spell, a creature or a trap gives nothing to a creature immune to the condition, which keeps concentrating; the conditions the master marks, and an effect given outside a combat, do not read immunity.
+In a combat, where the change that gave the condition has an undo (the conditions the master marks, a spell, a trap), undoing it brings the concentration back with its effects, creatures and Hunter's Mark; a change with no undo (an effect the master adds, a creature's rider used on a hit) brings nothing back.
 Outside a combat, the master or a spell that incapacitates a character ends the cast it concentrates on, a casting that takes time fails, and taking the condition off brings nothing back.
 A spell that forces a saving throw later (Flaming Sphere, Sleet Storm, Earthquake) rolls its saves and damage when it is cast; the master calls for the later ones. Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Stinking Cloud, Spike Growth and Wall of Fire are the exception: the app keeps their area and calls for the later saves by itself (RN-37).
 Vampiric Touch attacks a creature in reach when it is cast, and heals the caster half the damage dealt.

@@ -508,6 +508,9 @@ func (s *Service) endSummons(ctx context.Context, c *combatTx, caster playdb.Com
 			return nil, err
 		}
 	}
+	if len(dismissed) > 0 {
+		c.tellCreaturesLeft(conv.OrZero(caster.UserID))
+	}
 	return dismissed, nil
 }
 

@@ -96,8 +96,10 @@ func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, character
 	if err != nil {
 		return fmt.Errorf("list the caster's casts: %w", err)
 	}
+	kept := false // the concentration stays: it is on the cast that gives the conditions, or a combat holds it
 	for _, r := range live {
-		if r.ID == keep || !r.Concentrating || r.CarriedEncounterID != nil {
+		if !r.Concentrating || r.ID == keep || r.CarriedEncounterID != nil {
+			kept = kept || r.Concentrating
 			continue
 		}
 		if err := s.closeConcentrating(ctx, c, r); err != nil {
@@ -105,7 +107,12 @@ func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, character
 		}
 		c.castToldOf(r)
 	}
-	return nil
+	if kept {
+		return nil
+	}
+	// CastSummon keeps no cast for the creatures it makes: they are sent away by their caster.
+	_, err = s.dismissConcentrationCreatures(ctx, c, characterID)
+	return err
 }
 
 // dismissConcentrationCreatures sends away the creatures that lasted only while the
@@ -122,6 +129,13 @@ func (s *Service) dismissConcentrationCreatures(ctx context.Context, c *combatTx
 	dismissed, err := s.roster.DismissCreatures(ctx, c.tx, c.session.CampaignID, ids, "concentration", c.now)
 	if err != nil {
 		return nil, err
+	}
+	owners, err := s.roster.SessionCharacters(ctx, c.tx, c.session.CampaignID, []string{characterID})
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range owners {
+		c.tellCreaturesLeft(o.PlayerUserID)
 	}
 	was := c.characterID
 	c.characterID = &characterID

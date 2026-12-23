@@ -224,6 +224,13 @@ func creaturesChangedEvent(ownerUserID string) live.Event {
 	}
 }
 
+// tellCreaturesLeft tells, after the commit, the player whose creatures a lost concentration sent away.
+func (c *combatTx) tellCreaturesLeft(ownerUserID string) {
+	if c.hints != nil && ownerUserID != "" {
+		c.hints.tell(c.session.CampaignID, creaturesChangedEvent(ownerUserID))
+	}
+}
+
 // publishCreaturesOfCombat tells the owners of the creatures in cs (and the
 // master) that their lists changed: a combat ended and wrote the hit points back.
 func (s *Service) publishCreaturesOfCombat(campaignID string, cs []playdb.Combatant) {

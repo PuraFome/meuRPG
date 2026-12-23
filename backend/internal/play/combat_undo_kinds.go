@@ -1307,18 +1307,19 @@ func (u *undoer) endedConcentrationBack(ctx context.Context, who playdb.Combatan
 }
 
 // endedConcentrationsBack puts back the concentrations the action ended by incapacitating their casters, never over
-// another spell one of them concentrates on since.
-func (u *undoer) endedConcentrationsBack(ctx context.Context, ended []endedConcentration) error {
-	if len(ended) == 0 {
+// another spell one of them concentrates on since. Nor over what a cast that started a concentration of its own put
+// back (castConcentrationBack).
+func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) error {
+	if len(ev.EndedConcentrations) == 0 {
 		return nil
 	}
 	cs, err := listCombatants(ctx, u.c)
 	if err != nil {
 		return err
 	}
-	for _, e := range ended {
+	for _, e := range ev.EndedConcentrations {
 		who, ok := combatantByID(cs, e.Combatant)
-		if !ok || who.ConcentrationSpell != nil {
+		if !ok || who.ConcentrationSpell != nil || ev.Concentrate && e.Combatant == ev.Actor {
 			continue
 		}
 		back := actionEvent{ConcEnded: e.Spell, Dismissed: e.Dismissed, Unseated: e.Unseated, MarksBefore: e.Marks}

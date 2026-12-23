@@ -115,11 +115,29 @@ func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Co
 	return s.loseToIncapacity(ctx, c, who, own)
 }
 
+// asNow reads the combatant again: a change to several can, with the concentration of an earlier one, take effects off
+// a later one, and a list read before that would write them back.
+func asNow(ctx context.Context, c *combatTx, who playdb.Combatant) (playdb.Combatant, error) {
+	cs, err := listCombatants(ctx, c)
+	if now, ok := combatantByID(cs, who.ID); ok {
+		return now, err
+	}
+	return who, err
+}
+
 // loseToIncapacity ends the concentration of a combatant whose conditions incapacitate it (SRD 5.1, Concentration).
+func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
+	if !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
+		return nil
+	}
+	return s.breakConcentration(ctx, c, who, own)
+}
+
+// breakConcentration ends the concentration of a combatant that can hold it no longer, if it has one.
 // own is the event of an action that says the end itself (the master's conditions). With none, the end has its own
 // line, and an action with an undo keeps in its event what ended, for the undo to put back.
-func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
-	if who.ConcentrationSpell == nil || !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
+func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
+	if who.ConcentrationSpell == nil {
 		return nil
 	}
 	was := *who
