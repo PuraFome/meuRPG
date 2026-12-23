@@ -598,6 +598,9 @@ func (s *Service) closeInvalidWindows(ctx context.Context, c *combatTx, st *sett
 		}
 		reason, closes := reaction.Closure(reaction.Kind(w.Kind), f)
 		if !closes {
+			if err := forgetFelled(ctx, c, w, st.byID); err != nil {
+				return false, err
+			}
 			continue
 		}
 		if err := s.closeInvalidWindow(ctx, c, st, w, f, reason); err != nil {

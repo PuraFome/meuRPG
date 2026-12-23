@@ -83,6 +83,17 @@ func (s *Service) dismountAgain(ctx context.Context, c *combatTx, w *playdb.Reac
 	return s.holdFrom(ctx, c, w, rider)
 }
 
+// forgetFelled ends what a standing window counted of its mount's defeat (dismountAgain) once the mount is not defeated
+// any more, so that a later defeat is a new cause.
+func forgetFelled(ctx context.Context, c *combatTx, w playdb.ReactionWindow, byID map[string]playdb.Combatant) error {
+	t := windowTriggerOf(w)
+	if !t.Felled || byID[t.Target].Defeated {
+		return nil
+	}
+	t.Felled = false
+	return setWindowTrigger(ctx, c.q, w.ID, t)
+}
+
 // riderLanded is a rider that was taken off its mount: the rider as it stands after, and the square it left.
 type riderLanded struct {
 	rider playdb.Combatant

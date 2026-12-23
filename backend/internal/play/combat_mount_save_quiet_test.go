@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/authz"
 )
 
 // A rider's one window that holds nothing, opened by the master's late answer to a kept save, takes a second cause. A cause that holds
@@ -176,4 +177,44 @@ func TestMountedCombat_TheDefeatOfAMountIsOneCauseOfItsDismount(t *testing.T) {
 	if w := c.windowOf(t, c.master, reactionDismount); w == nil || !w.GetHoldsNothing() {
 		t.Errorf("window = %v after another change, want one that holds nothing", w)
 	}
+}
+
+// defeatByLateAnswer defeats the mount in a change that runs as the master's late answer to a kept save of the caster does.
+func (a *armed) defeatByLateAnswer(t *testing.T, mount, caster string) {
+	t.Helper()
+	m := authz.Membership{CampaignID: a.campaignID, UserID: a.master.id, Role: authz.RoleMaster}
+	encounterID, mountID, casterID := a.get(t, a.master).GetId(), a.id(t, mount), a.id(t, caster)
+	_, err := a.h.svc.write(t.Context(), combatWrite{m: m, key: newKey(), kind: eventConditionsSet, encounterID: encounterID}, func(cx *combatTx) (any, error) {
+		cx.lateAnswer, cx.roller = true, casterID
+		_, err := cx.tx.Exec(t.Context(), `UPDATE combatants SET defeated = true, hp_current = 0 WHERE id = $1`, mountID)
+		return actionEvent{Round: cx.enc.Round}, err
+	})
+	if err != nil {
+		t.Fatalf("write() error = %v", err)
+	}
+}
+
+// A defeat by a late answer with the rider unseen holds nothing and is counted once; once the mount stands again, its next
+// defeat is a new cause.
+func TestMountedCombat_AQuietDefeatIsCountedUntilTheMountStandsAgain(t *testing.T) {
+	t.Parallel()
+	a, _ := quietRiderFight(t, condProne)
+	a.seatGoblinOnDraco(t)
+	a.mustResist(t, cloudAt(t, a, 10, 5, 1, 1))
+	wantQuiet := func(what string, quiet bool) {
+		t.Helper()
+		if w := a.windowOf(t, a.master, reactionDismount); w == nil || w.GetHoldsNothing() != quiet {
+			t.Fatalf("%s: window = %v, want a dismount that holds nothing = %v", what, w, quiet)
+		}
+	}
+	a.defeatByLateAnswer(t, "Draco", "Pensantus")
+	wantQuiet("after the defeat", true)
+	a.showGoblin(t)
+	wantQuiet("after another change", true)
+	for _, edit := range []func(*playv1.AdjustCombatantHitPointsRequest){healHP(10), damageHP(500)} {
+		if _, err := a.adjustHP(t, a.get(t, a.master), "Draco", edit); err != nil {
+			t.Fatalf("AdjustCombatantHitPoints(Draco) error = %v", err)
+		}
+	}
+	wantQuiet("after the mount stood and fell again", false)
 }
