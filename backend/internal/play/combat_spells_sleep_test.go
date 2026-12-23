@@ -424,8 +424,9 @@ func TestACharmImmuneCharactersPlayerReadsNoReason(t *testing.T) {
 
 func TestABlindedCharactersPlayerReadsNoReason(t *testing.T) {
 	t.Parallel()
-	a, e := spellTable(t, spellTableOptions{})
-	a.stand(t, squares{"Toren": {4, 3}})
+	a, e := sprayTable(t)
+	a.stand(t, squares{"Goblin": {14, 0}})
+	a.stand(t, squares{"Toren": {4, 3}}) // alone in the cone
 	a.setConditions(t, e, "Toren", blindedC)
 	a.spray(t, a.master, e, "Toren")
 	a.wantNoReasonForTheOwner(t, e, wordsCannotSee)
