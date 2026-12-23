@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -309,8 +310,8 @@ func (s *Service) aimHelp(ctx context.Context, c *combatTx, v combatViewer, cs [
 	return nil
 }
 
-// helpTarget finds the creature a Help with an attack aims at: a standing enemy of the helper's
-// side, within 5 feet of the helper unless the master gives it or the combat is a theatre.
+// helpTarget finds the creature a Help with an attack aims at: a standing enemy of the helper's side, within 5 feet of
+// the helper on a map (a player is refused, the master is warned: takeReach).
 func helpTarget(c *combatTx, v combatViewer, cs []playdb.Combatant, helper playdb.Combatant, targetID string) (playdb.Combatant, error) {
 	target, err := findCombatant(cs, targetID, v)
 	if err != nil {
@@ -319,22 +320,9 @@ func helpTarget(c *combatTx, v combatViewer, cs []playdb.Combatant, helper playd
 	if target.Defeated || target.Side == helper.Side || target.ID == helper.ID {
 		return target, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AN_ALLY, "the target is not a creature the ally can attack")
 	}
-	if !v.master && !isTheatre(c.enc) {
-		return target, mustBeWithinHelpReach(helper, target)
-	}
-	return target, nil
-}
-
-// mustBeWithinHelpReach checks that both are on the map and the helper is within 5 feet of the target.
-func mustBeWithinHelpReach(helper, target playdb.Combatant) error {
-	if !placed(helper) || !placed(target) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
-	}
-	if dist, _ := distanceFt(helper, target); dist > combat.MeleeReachFt {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond 5 feet of the helper",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - combat.MeleeReachFt })
-	}
-	return nil
+	return target, c.takeReach(v.mayGoPast(), helper, target, "the target is beyond 5 feet of the helper", func(dist int32) (int32, error) {
+		return reach.Past(combat.MeleeReachFt, dist), nil
+	})
 }
 
 // mustBeATask checks that a Help with a check names a check the app knows (a skill or an

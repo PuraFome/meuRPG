@@ -495,9 +495,12 @@ type CombatServiceClient interface {
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
 	// blocks it too, unless the two are two sizes apart; nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature with a fly speed moves as
-	// a flier: difficult terrain costs it nothing. Swimming and climbing are not
-	// modelled. The master moves anyone anywhere for free, except an NPC he drags on its own turn:
+	// creature's square (only Tiny with Tiny). A creature whose fly speed is at least
+	// its walking speed moves as a flier: difficult terrain, water and climbing cost it
+	// nothing. For any other, each foot over water or a climbable surface costs 1 extra
+	// foot unless it has the swim or the climb speed, which the move then spends
+	// (Combatant.speed_dft). The burrow speed is not spent.
+	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
@@ -614,8 +617,10 @@ type CombatServiceClient interface {
 	// left the reach of another, the reactor, which the master chooses. In THEATRE
 	// mode the server never finds out by itself that anyone left a reach; in GRID
 	// mode it finds the ones a move makes, and the master adds the ones it cannot
-	// see (a push, a forced move, a ruling). The offer looks at no square and no
-	// reach: the master decides. The fog still decides who reads it: the reactor's
+	// see (a push, a forced move, a ruling). The offer looks at no reach, light,
+	// wall or fog: the master says who left whose reach. The reactor must still sense
+	// the mover with its own senses, their ranges counting on a map.
+	// The fog still decides who reads it: the reactor's
 	// player must see the mover, or reads nothing and the master withdraws or
 	// skips the offer (RN-10). It makes the same offer a move makes in GRID
 	// mode (OpportunityOffer, with no square):
@@ -638,10 +643,12 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); the mover is not on turn (NOT_YOUR_TURN); the reactor used
 	//     its reaction (REACTION_USED); the reactor cannot make the attack now
-	//     (surprised, down, incapacitated), or is on the mover's side, or has no
-	//     melee attack, or the mover is defeated, hidden or took the Disengage
-	//     action, or the same offer already waits (NO_OPPORTUNITY), also when a
-	//     move made it.
+	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
+	//     no melee attack, or does not sense the mover (an invisible mover, or a
+	//     blinded reactor, say, with no sense that reaches it), or the mover is
+	//     defeated, hidden or took the Disengage action, or the same offer already
+	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+	//     that may not attack (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
 	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)
@@ -928,9 +935,11 @@ type CombatServiceClient interface {
 	//
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
-	// Disadvantage at long range or next to an enemy is not applied yet. The
-	// master's spell attack past its range on a map is warned (`SPELL_RANGE` in
-	// `MasterRuleWarning`); the master is not held to a weapon's reach.
+	// Disadvantage at long range or next to an enemy is not applied yet. On a map
+	// the master past the attack's range is warned and may go ahead (`REACH` in
+	// `MasterRuleWarning`, `SPELL_RANGE` for a spell's line); a creature with no
+	// square is refused to a player only. An answer to an opportunity attack
+	// offer asks no distance.
 	//
 	// Every stream gets `encounter_changed`; the master's, and a player's when
 	// no hidden combatant is involved, `combat_log_changed`.
@@ -2833,9 +2842,12 @@ type CombatServiceHandler interface {
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
 	// blocks it too, unless the two are two sizes apart; nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature with a fly speed moves as
-	// a flier: difficult terrain costs it nothing. Swimming and climbing are not
-	// modelled. The master moves anyone anywhere for free, except an NPC he drags on its own turn:
+	// creature's square (only Tiny with Tiny). A creature whose fly speed is at least
+	// its walking speed moves as a flier: difficult terrain, water and climbing cost it
+	// nothing. For any other, each foot over water or a climbable surface costs 1 extra
+	// foot unless it has the swim or the climb speed, which the move then spends
+	// (Combatant.speed_dft). The burrow speed is not spent.
+	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
@@ -2952,8 +2964,10 @@ type CombatServiceHandler interface {
 	// left the reach of another, the reactor, which the master chooses. In THEATRE
 	// mode the server never finds out by itself that anyone left a reach; in GRID
 	// mode it finds the ones a move makes, and the master adds the ones it cannot
-	// see (a push, a forced move, a ruling). The offer looks at no square and no
-	// reach: the master decides. The fog still decides who reads it: the reactor's
+	// see (a push, a forced move, a ruling). The offer looks at no reach, light,
+	// wall or fog: the master says who left whose reach. The reactor must still sense
+	// the mover with its own senses, their ranges counting on a map.
+	// The fog still decides who reads it: the reactor's
 	// player must see the mover, or reads nothing and the master withdraws or
 	// skips the offer (RN-10). It makes the same offer a move makes in GRID
 	// mode (OpportunityOffer, with no square):
@@ -2976,10 +2990,12 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); the mover is not on turn (NOT_YOUR_TURN); the reactor used
 	//     its reaction (REACTION_USED); the reactor cannot make the attack now
-	//     (surprised, down, incapacitated), or is on the mover's side, or has no
-	//     melee attack, or the mover is defeated, hidden or took the Disengage
-	//     action, or the same offer already waits (NO_OPPORTUNITY), also when a
-	//     move made it.
+	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
+	//     no melee attack, or does not sense the mover (an invisible mover, or a
+	//     blinded reactor, say, with no sense that reaches it), or the mover is
+	//     defeated, hidden or took the Disengage action, or the same offer already
+	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+	//     that may not attack (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
 	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)
@@ -3266,9 +3282,11 @@ type CombatServiceHandler interface {
 	//
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
-	// Disadvantage at long range or next to an enemy is not applied yet. The
-	// master's spell attack past its range on a map is warned (`SPELL_RANGE` in
-	// `MasterRuleWarning`); the master is not held to a weapon's reach.
+	// Disadvantage at long range or next to an enemy is not applied yet. On a map
+	// the master past the attack's range is warned and may go ahead (`REACH` in
+	// `MasterRuleWarning`, `SPELL_RANGE` for a spell's line); a creature with no
+	// square is refused to a player only. An answer to an opportunity attack
+	// offer asks no distance.
 	//
 	// Every stream gets `encounter_changed`; the master's, and a player's when
 	// no hidden combatant is involved, `combat_log_changed`.

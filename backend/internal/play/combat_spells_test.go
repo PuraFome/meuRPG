@@ -1204,7 +1204,7 @@ func TestRN03_DeathSavesAndTheMasterConfirms(t *testing.T) {
 	// A critical hit is two failures: three in all, and he is dying for the master;
 	// for the players the word is still "Caído" (never "morrendo").
 	a.h.roller.queue(2, 2)
-	crit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Toren", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{20, 5} })
+	crit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Toren", confirmingAttack(func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{20, 5} }, []playv1.MasterRule{ruleReach}))
 	a.mustDamage(t, a.master, e, crit.GetPendingDamage().GetId(), inAppDamage)
 	applied, err = a.settle(t, a.master, e, crit.GetPendingDamage().GetId(), true)
 	if err != nil || applied.GetDeathFailuresAdded() != 2 {
@@ -1683,7 +1683,7 @@ func TestMasterAppliesADifferentAmount(t *testing.T) {
 	a := newCasters(t)
 	e := a.castersFightNPCFirst(t) // the Capitão first
 	a.h.roller.queue(4)            // 1d6 (4) + 2 = 6
-	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Toren", d20(15))
+	hit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Toren", confirmingAttack(d20(15), []playv1.MasterRule{ruleReach}))
 	pid := hit.GetPendingDamage().GetId()
 	a.mustDamage(t, a.master, e, pid, inAppDamage)
 
@@ -1875,7 +1875,7 @@ func TestCombatUndoTakesBackEveryNewAction(t *testing.T) {
 		if _, err := a.attackAs(t, a.master, e, "Pensantus", fireBolt, "Goblin", d20(15), true); err == nil {
 			t.Fatal("a ranged opportunity attack worked")
 		}
-		if _, err := a.attackAs(t, a.master, e, "Brisa", maceKey, "Goblin", advantageRequest(15), true); err != nil {
+		if _, err := a.attackAs(t, a.master, e, "Brisa", maceKey, "Goblin", confirmingAttack(advantageRequest(15), []playv1.MasterRule{ruleReach}), true); err != nil {
 			t.Fatalf("RollAttack(as_reaction) error = %v", err)
 		}
 	})
@@ -1932,7 +1932,7 @@ func TestCombatUndoTakesBackEveryNewAction(t *testing.T) {
 	// And a damage at 0 hit points: a failure that the undo takes away.
 	b.correct(t, b.toren, hpIs(0))
 	b.h.roller.queue(3)
-	crit := b.mustAttack(t, b.master, eb, "Capitão Goblin", sword, "Toren", confirmingAttack(func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{20, 5} }, []playv1.MasterRule{ruleActionUsed})) // advantage: Toren is unconscious
+	crit := b.mustAttack(t, b.master, eb, "Capitão Goblin", sword, "Toren", confirmingAttack(func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{20, 5} }, []playv1.MasterRule{ruleActionUsed, ruleReach})) // advantage: Toren is unconscious
 	b.mustDamage(t, b.master, eb, crit.GetPendingDamage().GetId(), inAppDamage)
 	b.undoes(t, "a damage at 0 hit points", func() {
 		if _, err := b.settle(t, b.master, eb, crit.GetPendingDamage().GetId(), true); err != nil {

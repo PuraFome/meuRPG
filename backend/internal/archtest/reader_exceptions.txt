@@ -40,7 +40,6 @@ internal/play/combat_concentration.go (*Service).writeConcentrationSave role 1
 internal/play/combat_conditions.go (*Service).conditionsWrite flag 1
 internal/play/combat_contests.go (*Service).gateContestDefender flag 1
 internal/play/combat_contests.go (*Service).gateContestInitiator flag 1
-internal/play/combat_contests.go (*Service).mustBeInReach flag 1
 internal/play/combat_contests.go (*Service).readAnswerRun flag 1
 internal/play/combat_contests.go (*Service).rollContestInitiator flag 1
 internal/play/combat_contests.go (*Service).rollDefender flag 1
@@ -51,7 +50,6 @@ internal/play/combat_contests_options.go (*Service).contestRollOption flag 1
 internal/play/combat_contests_options.go (*Service).fillGrappled flag 4
 internal/play/combat_contests_options.go (*Service).hideOptionOf flag 1
 internal/play/combat_contests_options.go (*Service).specialAttacks flag 2
-internal/play/combat_contests_options.go contestTargets flag 3
 internal/play/combat_contests_options.go helpTargetOf flag 1
 internal/play/combat_contests_options.go holdingOf flag 1
 internal/play/combat_contests_view.go (*contestReader).answerOptions flag 3
@@ -105,7 +103,6 @@ internal/play/combat_groupcheck.go (*Service).buildGroupCheckView flag 2
 internal/play/combat_groupcheck.go (*Service).groupViewerOf flag 1
 internal/play/combat_groupcheck.go (*Service).groupViewerOf role 1
 internal/play/combat_help.go (*Service).mustHaveHelpAction flag 1
-internal/play/combat_help.go helpTarget flag 1
 internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
@@ -186,12 +183,12 @@ internal/play/combat_move.go (*moveAttempt).planNPCWalk mint 1
 internal/play/combat_move.go (moveRequest).validate flag 1
 internal/play/combat_opportunity.go (*Service).mustNotWaitForOffers flag 1
 internal/play/combat_opportunity_answer.go answerInTx mint 1
-internal/play/combat_opportunity_reactors.go (*Service).opportunityReactors flag 1
+internal/play/combat_opportunity_reactors.go (*combatViewer).exact flag 1 # permanent: a combatViewer question
 internal/play/combat_opportunity_view.go (*Service).offerForViewer flag 1
 internal/play/combat_partedit.go (*Service).RemoveDamagePart mint 1
 internal/play/combat_partedit.go (*Service).removePartWrite mint 2
 internal/play/combat_parts.go (*Service).pendingView flag 5
-internal/play/combat_pending_view.go (*Service).pendingFor flag 1
+internal/play/combat_pending_view.go (*Service).readPending flag 1
 internal/play/combat_protection.go (*Service).answerProtection flag 3
 internal/play/combat_protection.go (modeResult).protectionMode flag 1
 internal/play/combat_reaction_answers.go (*Service).answerCuttingWords flag 3
@@ -204,7 +201,6 @@ internal/play/combat_reaction_answers.go (*Service).resolveRebuke flag 1
 internal/play/combat_reaction_counterspell.go (*Service).answerCounterspell flag 4
 internal/play/combat_reaction_counterspell.go (*Service).counterspellD20 flag 1
 internal/play/combat_reaction_counterspell.go (*Service).counterspellD20 mint 2
-internal/play/combat_reaction_counterspell.go (*Service).fogSees mint 1
 internal/play/combat_reaction_counterspell.go (*Service).reactionRoll flag 1
 internal/play/combat_reaction_counterspell.go (*Service).reactionRoll mint 1
 internal/play/combat_reaction_counterspell.go (*windowView).counterspellPrompt flag 1

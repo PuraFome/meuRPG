@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
-import { AreaPlacement, AttackOutcome } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  AreaPlacement,
+  AttackOutcome,
+  type Combatant,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DisabledReasonCode } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -149,11 +153,12 @@ describe('NpcCard: the words of the card', () => {
         armorClass: 13,
         speedDft: 90,
         speedFt: 30,
+        speedsNow: { walkDft: 90 } as Combatant['speedsNow'],
         movementLeftDft: 45,
         movementLeftFt: 15,
       },
     });
-    expect(text(f)).toContain('Pontos de vida7 de 11CA13Deslocamento2,7 m · 6 quadrados');
+    expect(text(f)).toContain('Pontos de vida7 de 11CA13Deslocamento2,7 m · 1 quadrado');
     expect(text(f)).toContain('Movimento 1,4 m · 3 quadrados');
   });
 

@@ -32,7 +32,7 @@ func (c *cx) readOptions(t *testing.T, u *user, label string) *playv1.GetTurnOpt
 func TestContestViewNamesNoCreatureThePlayerDoesNotSee(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
-	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Brisa": {5, 3}, "Goblin": {3, 4}}})
+	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Brisa": {4, 4}, "Goblin": {3, 4}}})
 	c.hideFromPlayers(t, "Goblin")
 
 	// The hidden Goblin grapples Brisa: she reads her side only.
