@@ -7006,10 +7006,11 @@ type Combatant struct {
 	Size v1.CreatureSize `protobuf:"varint,39,opt,name=size,proto3,enum=meurpg.rules.v1.CreatureSize" json:"size,omitempty"`
 	// The movement in tenths of a foot, which is what the server keeps (RN-21): the
 	// speed for the turn (twice after the Dash action), what was walked and what is
-	// left. `speed_dft` is the speed of the surface the combatant stands on, the
-	// one that applies to its next step (SRD 5.1, "Using Different Speeds"): its walking
+	// left. `speed_dft` is the total `movement_left_dft` is taken from, at the speed
+	// of the surface the combatant stands on (SRD 5.1, "Using Different Speeds"): its walking
 	// speed on the floor (its fly speed in the air), its swim speed in water, its climb speed on
-	// a climbable surface, and the walking speed where it has no swim or climb speed.
+	// a climbable surface, and the walking speed where it has no swim or climb speed. A creature
+	// that may choose to walk or fly reads the most of the two, on the ground or in the air.
 	// `movement_left_dft` is the most left by any way the creature may choose (walking or flying), each speed on that
 	// surface less `movement_used_dft` and never below 0, so a swimmer that spent 20 ft on the floor reads what its swim
 	// speed leaves. A surface the viewer

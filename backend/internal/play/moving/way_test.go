@@ -37,6 +37,22 @@ func TestWhatIsLeftByAnyWay(t *testing.T) {
 	}
 }
 
+// The speed is the total the movement left is taken from.
+func TestTheSpeedByAnyWay(t *testing.T) {
+	t.Parallel()
+	b := Body{WalkFt: 30, FlyFt: 50, UsedDFt: 100}
+	for name, airborne := range map[string]bool{"on the ground": false, "in the air": true} {
+		b.Airborne = airborne
+		if got := b.MostSpeedAt(grid.SurfaceFloor); got != 500 {
+			t.Errorf("%s: MostSpeedAt = %d, want 500", name, got)
+		}
+	}
+	b.Airborne, b.Hovers = false, true
+	if got := b.MostSpeedAt(grid.SurfaceFloor); got != 300 {
+		t.Errorf("no choice: MostSpeedAt = %d, want 300, the way in force", got)
+	}
+}
+
 func TestAJumpEndsOnTheGroundAndTakingOffProneIsBlocked(t *testing.T) {
 	t.Parallel()
 	flier := Body{WalkFt: 30, FlyFt: 30, Airborne: true}

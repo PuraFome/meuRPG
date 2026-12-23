@@ -74,6 +74,15 @@ func (b Body) MostLeftAt(sf grid.Surface) int {
 	return max(b.In(playv1.MoveMode_MOVE_MODE_WALK).Speeds().LeftAt(sf), b.In(playv1.MoveMode_MOVE_MODE_FLY).Speeds().LeftAt(sf))
 }
 
+// MostSpeedAt is the speed on a surface that MostLeftAt is taken from, in tenths of a foot: the most of the speeds the
+// creature may choose, and the speed of the way in force where it may not choose.
+func (b Body) MostSpeedAt(sf grid.Surface) int {
+	if !b.MayChoose() {
+		return b.Speeds().Limit(sf)
+	}
+	return max(b.In(playv1.MoveMode_MOVE_MODE_WALK).Speeds().Limit(sf), b.In(playv1.MoveMode_MOVE_MODE_FLY).Speeds().Limit(sf))
+}
+
 // TakeOffBlocked says whoever is held until the creature stands up (MustStandUpFirst, which the jump reads too) may not
 // take it off: it may choose a way and is on the ground.
 func (b Body) TakeOffBlocked(held bool) bool {

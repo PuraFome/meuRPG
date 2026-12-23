@@ -686,3 +686,17 @@ func TestAnUnknownWayIsInvalid(t *testing.T) {
 	wantCode(t, "the options of an unknown way", err, connect.CodeInvalidArgument)
 	wantUsed(t, c, 0)
 }
+
+// Toren walks 30 and flies 50, on the ground with 10 ft spent: the speed he reads is the one what is left is taken from.
+func TestAGroundedFlierReadsTheSpeedItsMovementLeftIsTakenFrom(t *testing.T) {
+	t.Parallel()
+	c := modeCave(t, 30, 50)
+	c.setAirborne(t, "Toren", false)
+	c.execSQL(t, `UPDATE combatants SET movement_used_dft = 100, movement_used_ft = 10 WHERE id = $1`, c.id(t, "Toren"))
+	if got := c.who(t, c.caio, "Toren"); got.GetSpeedDft() != 500 || got.GetMovementLeftDft() != 400 {
+		t.Errorf("speed %d, left %d; want 500 and 400", got.GetSpeedDft(), got.GetMovementLeftDft())
+	}
+	if m := c.mustOptions(t, c.caio, c.get(t, c.caio), "Toren").GetOptions().GetEconomy().GetMovement(); m.GetSpeedDft() != 500 || m.GetLeftDft() != 400 {
+		t.Errorf("turn options speed %d, left %d; want 500 and 400", m.GetSpeedDft(), m.GetLeftDft())
+	}
+}

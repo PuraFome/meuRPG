@@ -109,7 +109,7 @@ func markReadyOption(opts *rulesv1.TurnOptions) {
 // turn, in tenths of a foot and in feet rounded down (RN-21), at the speed of the surface it stands on:
 // the number its view shows (shareEconomy) and the Mover page leads with.
 func movementLeftOf(c playdb.Combatant, standing grid.Surface) *rulesv1.MovementLeft {
-	speed, left := speedOnDFt(c, standing), mostLeftDFt(c, standing)
+	speed, left := mostSpeedDFt(c, standing), mostLeftDFt(c, standing)
 	return &rulesv1.MovementLeft{
 		SpeedFt: clamp32(speed/10, 0, math.MaxInt32), UsedFt: clamp32(int(c.MovementUsedDft)/10, 0, math.MaxInt32), LeftFt: clamp32(left/10, 0, math.MaxInt32),
 		SpeedDft: clamp32(speed, 0, math.MaxInt32), UsedDft: clamp32(int(c.MovementUsedDft), 0, math.MaxInt32), LeftDft: clamp32(left, 0, math.MaxInt32),

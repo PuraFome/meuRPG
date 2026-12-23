@@ -688,14 +688,15 @@ func stateWordFor(state playv1.CombatantState, c playdb.Combatant, v combatViewe
 // is in the same joint turn (the rest of the detail stays the owner's).
 //
 // The speed and what is left of it are those of the surface the combatant stands on (#819, SRD 5.1 "Using Different Speeds"), which is
-// the floor unless the view says otherwise: see standingSurfaces.
+// the floor unless the view says otherwise: see standingSurfaces. A creature that may walk or fly reads the most of the two, for
+// both numbers.
 func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surface) {
 	// The movement is kept in tenths of a foot; the `_ft` fields are those rounded
 	// down, for the web that is already shipped (RN-21).
 	out.SpeedFt = c.SpeedFt
 	out.SpeedFlyFt = c.SpeedFlyFt
 	out.SpeedSwimFt, out.SpeedClimbFt, out.SpeedBurrowFt = c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt
-	out.SpeedDft = clamp32(speedOnDFt(c, standing), 0, math.MaxInt32)
+	out.SpeedDft = clamp32(mostSpeedDFt(c, standing), 0, math.MaxInt32)
 	out.MovementUsedFt = c.MovementUsedDft / 10
 	out.MovementUsedDft = c.MovementUsedDft
 	left := mostLeftDFt(c, standing)
