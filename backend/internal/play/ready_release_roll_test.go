@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -390,4 +391,124 @@ func TestTheMarkOfAReadiedWindowKeepsWhatThePlayerIsBusyWith(t *testing.T) {
 	if got := a.windowOf(t, a.caio, kindReadied); got != nil {
 		t.Errorf("another player reads the window %v", got)
 	}
+}
+
+// A release whose roll a reaction window holds has rolled nothing: the answer carries no attack roll and no damage.
+func TestTheReleaseHeldByAReactionWindowCarriesNoRoll(t *testing.T) {
+	t.Parallel()
+	for name, build := range map[string]func(t *testing.T) (*armed, *playv1.Encounter){
+		"Cutting Words": func(t *testing.T) (*armed, *playv1.Encounter) {
+			t.Helper()
+			return reactorFight(t, loreBard)
+		},
+		"Protection": func(t *testing.T) (*armed, *playv1.Encounter) {
+			t.Helper()
+			return protectionFight(t, protector())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := build(t)
+			a.readyGoblinAttack(t, e)
+			e = a.mustEndTurn(t, a.master, e)
+			w := a.mustFire(t, e, "Goblin")
+			key := newKey()
+			release := func() *playv1.AnswerReactionResponse {
+				t.Helper()
+				return a.mustAnswer(t, a.master, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
+					useTyped(15)(r)
+					r.CreatureIds, r.IdempotencyKey = []string{a.id(t, "Toren")}, key
+				})
+			}
+			for what, res := range map[string]*playv1.AnswerReactionResponse{"the release": release(), "its retry": release()} {
+				if res.GetAttackRoll() != nil || res.GetPendingDamage() != nil || res.GetResult().GetUsed() {
+					t.Errorf("%s = roll %v, damage %v, used %v; want none while the roll waits", what, res.GetAttackRoll(), res.GetPendingDamage(), res.GetResult().GetUsed())
+				}
+			}
+		})
+	}
+}
+
+// A release sent again under its key answers with the same attack roll, damage and cast.
+func TestARetriedReleaseAnswersTheSame(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		ready func(t *testing.T) (*armed, *playv1.Encounter, *playv1.ReactionWindow, *user)
+		set   func(t *testing.T, a *armed) func(*playv1.AnswerReactionRequest)
+	}{
+		"an attack": {func(t *testing.T) (*armed, *playv1.Encounter, *playv1.ReactionWindow, *user) {
+			t.Helper()
+			a := newArmed(t)
+			e := a.readyThenPass(t, nil)
+			w := a.mustFire(t, e, "Toren")
+			return a, e, w, a.caio
+		}, func(*testing.T, *armed) func(*playv1.AnswerReactionRequest) { return useTyped(15) }},
+		"a cast": {func(t *testing.T) (*armed, *playv1.Encounter, *playv1.ReactionWindow, *user) {
+			t.Helper()
+			a := newCasters(t)
+			e := a.readyForRelease(t, magicMissileSpell, 1, "Capitão Goblin")
+			w := a.mustFire(t, e, "Pensantus")
+			return a, e, w, a.ana
+		}, func(t *testing.T, a *armed) func(*playv1.AnswerReactionRequest) {
+			t.Helper()
+			return withTargets(darts(a, t, "Capitão Goblin", 3))
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, w, by := c.ready(t)
+			set, key := c.set(t, a), newKey()
+			release := func() *playv1.AnswerReactionResponse {
+				t.Helper()
+				return a.mustAnswer(t, by, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
+					set(r)
+					r.IdempotencyKey = key
+				})
+			}
+			first, again := release(), release()
+			if first.GetAttackRoll() == nil && first.GetCast() == nil {
+				t.Fatalf("the release answered with neither a roll nor a cast: %v", first)
+			}
+			if !proto.Equal(first.GetAttackRoll(), again.GetAttackRoll()) || !proto.Equal(first.GetCast(), again.GetCast()) ||
+				!proto.Equal(first.GetPendingDamage(), again.GetPendingDamage()) {
+				t.Errorf("the retry = %v, %v, %v; want %v, %v, %v", again.GetAttackRoll(), again.GetCast(), again.GetPendingDamage(),
+					first.GetAttackRoll(), first.GetCast(), first.GetPendingDamage())
+			}
+		})
+	}
+}
+
+// On a window that is not a readied one the mark is a die: what the client says it is busy with is not kept.
+func TestTheMarkOfAnotherKindOfWindowNamesNoBusy(t *testing.T) {
+	t.Parallel()
+	r, re := reactorFight(t, rogueFive)
+	hit := r.mustAttack(t, r.master, re, "Goblin", sword, "Reator", d20(15))
+	r.mustDamage(t, r.master, re, hit.GetPendingDamage().GetId(), typedDamage(6))
+	w := r.windowOf(t, r.ana, playv1.ReactionKind_REACTION_KIND_UNCANNY_DODGE)
+	if w == nil {
+		t.Fatal("the rogue has no Uncanny Dodge window")
+	}
+	for _, busy := range []playv1.ReactionBusy{playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED, playv1.ReactionBusy_REACTION_BUSY_DICE} {
+		if err := r.markBusy(t, r.ana, re, w.GetId(), busy); err != nil {
+			t.Fatalf("the mark of %v: %v", busy, err)
+		}
+		for _, u := range []*user{r.master, r.ana} {
+			got := r.windowOf(t, u, playv1.ReactionKind_REACTION_KIND_UNCANNY_DODGE)
+			if !got.GetRolling() || got.GetBusy() != playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED {
+				t.Errorf("after the mark of %v: rolling %v, busy %v; want rolling and no busy", busy, got.GetRolling(), got.GetBusy())
+			}
+		}
+	}
+}
+
+// A busy the enum does not have is refused and changes nothing.
+func TestAMarkWithAnUnknownBusyIsRefused(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.readyForRelease(t, magicMissileSpell, 1, "Capitão Goblin")
+	w := a.mustFire(t, e, "Pensantus")
+	if err := a.markBusy(t, a.ana, e, w.GetId(), playv1.ReactionBusy(7)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("busy 7: error = %v, want invalid_argument", err)
+	}
+	a.wantBusy(t, "after the refused mark", playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED, 0)
 }

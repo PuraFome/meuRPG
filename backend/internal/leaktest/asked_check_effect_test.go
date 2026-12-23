@@ -32,9 +32,14 @@ func (w *world) askedOfToren(skill string, extra []int32) (reply, *playv1.GroupC
 	if !own.ok() {
 		w.t.Fatalf("Caio's roll of %s = %d %s", skill, own.status, own.body)
 	}
-	res, ok := own.msg.(*playv1.RollGroupCheckResponse)
-	if !ok {
-		w.t.Fatalf("Caio's roll of %s answered %T", skill, own.msg)
+	// reply.msg is a dynamic message: the answer is read again as the generated type.
+	res := &playv1.RollGroupCheckResponse{}
+	raw, err := proto.Marshal(own.msg)
+	if err == nil {
+		err = proto.Unmarshal(raw, res)
+	}
+	if err != nil {
+		w.t.Fatalf("read Caio's answer to %s: %v", skill, err)
 	}
 	for _, mb := range res.GetGroupCheck().GetMembers() {
 		if mb.GetCharacterId() == w.toren.GetId() {
