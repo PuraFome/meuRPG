@@ -94,8 +94,8 @@ func TestSqueezeABigRidersFallBesideAHiddenCreatureTellsNothingOnEachSide(t *tes
 	}
 }
 
-// A Large wizard teleports where the hidden creature holds a far square of the space: the player reads that the square is
-// not available, the master who is there.
+// A Large wizard teleports where the hidden creature holds a far square of the space: the player reads that the cast
+// failed and nothing else, and the master who is there.
 func TestSqueezeABigCastersTeleportBesideAHiddenCreatureTellsNothingOnEachSide(t *testing.T) {
 	for name, tc := range map[string]struct{ to, hidden [2]int32 }{
 		"east":  {[2]int32{6, 5}, [2]int32{7, 6}},
@@ -106,34 +106,37 @@ func TestSqueezeABigCastersTeleportBesideAHiddenCreatureTellsNothingOnEachSide(t
 			z.large(t, z.wizardC, wizardCol, wizardRow)
 			z.forceMove(z.casterC, tc.hidden[0], tc.hidden[1])
 			z.untilTurn(z.wizardC)
-			if err := z.mistyTo(t, z.master, tc.to); err == nil || !strings.Contains(err.Error(), "another combatant") {
+			if _, err := z.mistyTo(t, z.master, tc.to); err == nil || !strings.Contains(err.Error(), "another combatant") {
 				t.Fatalf("the positive control failed: the master's cast = %v, want the square occupied", err)
 			}
-			err := z.mistyTo(t, z.ana, tc.to)
-			if err == nil {
-				t.Fatal("Ana's cast went onto the hidden creature")
+			res, err := z.mistyTo(t, z.ana, tc.to)
+			if err != nil || !res.GetCast().GetFailed() || res.GetCast().GetFailedWhyPt() != "" {
+				t.Fatalf("Ana's cast onto the hidden creature = %v, %v; want one that failed and names no cause", res, err)
 			}
-			z.anaReadsNothingOfTheCaster(t, err.Error())
+			z.anaReadsNothingOfTheCaster(t, jsonOf(res))
 		})
 	}
 }
 
 // mistyTo casts the wizard's Misty Step onto to as p.
-func (z *zoneTable) mistyTo(t *testing.T, p *person, to [2]int32) error {
+func (z *zoneTable) mistyTo(t *testing.T, p *person, to [2]int32) (*playv1.CastSpellResponse, error) {
 	t.Helper()
-	_, err := p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+	res, err := p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: "spell:misty-step", Slot: &playv1.SpellSlot{Level: 2}, IdempotencyKey: newKey(),
 		Destination: &playv1.SpellOrigin{Col: to[0], Row: to[1]},
 	}))
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
 }
 
-// anaReadsNothingOfTheCaster fails when Ana reads the hidden caster in the refusal or in her combat, which the master reads.
-func (z *zoneTable) anaReadsNothingOfTheCaster(t *testing.T, refusal string) {
+// anaReadsNothingOfTheCaster fails when Ana reads the hidden caster in the answer or in her combat, which the master reads.
+func (z *zoneTable) anaReadsNothingOfTheCaster(t *testing.T, answer string) {
 	t.Helper()
 	read := z.read(z.ana)
 	for _, needle := range []string{z.casterC, z.casterName, "combatantIds"} {
-		if strings.Contains(refusal, needle) || strings.Contains(read, needle) {
+		if strings.Contains(answer, needle) || strings.Contains(read, needle) {
 			t.Errorf("Ana reads %q", needle)
 		}
 	}
