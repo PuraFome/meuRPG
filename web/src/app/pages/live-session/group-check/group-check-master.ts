@@ -15,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { GroupCheckMemberView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../shared/roll-overlay/roll-animator';
-import { combatErrorMessage } from '../../../core/combat/combat-errors';
+import { combatErrorMessage, isPendingQuestionText } from '../../../core/combat/combat-errors';
 import { type CheckDie, ContestClient } from '../../../core/combat/contest-client';
 import {
   autoFailReason,
@@ -110,6 +110,9 @@ export class GroupCheckMaster {
     this.rollingFor();
     return new ExtraDiceState();
   });
+  /** The roll refused because a question about it waits for the character's player ("Responda primeiro à pergunta..."):
+   * that alert goes once the character has the roll or the check is gone. */
+  private readonly waiting = signal<{ check: string; member: string } | null>(null);
   /** The closed check the master put away. */
   protected readonly dismissed = signal('');
 
@@ -166,6 +169,21 @@ export class GroupCheckMaster {
         this.rolling.set('');
       }
     });
+    effect(() => {
+      const waiting = this.waiting();
+      if (!waiting) {
+        return;
+      }
+      const g = this.open();
+      const member =
+        g?.id === waiting.check
+          ? g.members.find((m) => m.characterId === waiting.member)
+          : undefined;
+      if (!member || member.answered) {
+        this.waiting.set(null);
+        this.error.set('');
+      }
+    });
   }
 
   protected bonus(m: GroupCheckMemberView): string {
@@ -182,7 +200,7 @@ export class GroupCheckMaster {
   protected toggleRolling(characterId: string): void {
     this.rolling.set(this.rolling() === characterId ? '' : characterId);
     this.error.set('');
-    this.extra().alert.set('');
+    this.waiting.set(null);
   }
 
   protected pickEveryone(): void {
@@ -276,6 +294,9 @@ export class GroupCheckMaster {
       this.rolling.set('');
       this.said.set(`Rolado por ${m.name}.`);
     });
+    if (isPendingQuestionText(this.error())) {
+      this.waiting.set({ check: g.id, member: m.characterId });
+    }
   }
 
   protected async close(id: string): Promise<void> {
@@ -296,6 +317,7 @@ export class GroupCheckMaster {
     }
     this.busy.set(true);
     this.error.set('');
+    this.waiting.set(null);
     try {
       await call();
     } catch (err) {

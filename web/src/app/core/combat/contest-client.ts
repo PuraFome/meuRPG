@@ -428,7 +428,8 @@ export class ContestClient {
   }
 
   /** The master's roll for a character that has not answered. Answers the question instead of the check when the roll
-   * waits for the character's player (Lucky, then a Bardic Inspiration die): the panel "Perguntas pendentes" asks it. */
+   * waits for the character's player (any kept roll: Lucky, a Bardic Inspiration die, Stroke of Luck or a table's
+   * reroll rule): the panel "Perguntas pendentes" asks it. */
   async rollForPlayer(
     campaignId: string,
     groupCheckId: string,

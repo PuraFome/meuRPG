@@ -79,6 +79,17 @@ export const STROKE_OF_LUCK_PENDING_TEXT =
  * REROLL_PENDING). */
 export const REROLL_PENDING_TEXT = 'Responda primeiro à pergunta de rolar o d20 de novo.';
 
+/** Whether a sentence is one of the refusals above: a roll of the character waits for an answer. */
+export function isPendingQuestionText(text: string): boolean {
+  return [
+    INSPIRATION_PENDING_TEXT,
+    LUCKY_PENDING_TEXT,
+    INDOMITABLE_PENDING_TEXT,
+    STROKE_OF_LUCK_PENDING_TEXT,
+    REROLL_PENDING_TEXT,
+  ].includes(text);
+}
+
 /** The sentence of a refusal while a roll of the character waits for an answer (INSPIRATION_PENDING, LUCKY_PENDING,
  * INDOMITABLE_PENDING, STROKE_OF_LUCK_PENDING or REROLL_PENDING), `''` for any other reason. */
 export function pendingQuestionReasonText(reason: ResourceBlockedReason | undefined): string {

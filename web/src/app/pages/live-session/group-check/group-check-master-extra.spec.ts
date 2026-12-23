@@ -7,6 +7,10 @@ import {
   GroupCheckMemberViewSchema,
   RollNoteSchema,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import {
+  ResourceBlockedReason,
+  ResourceBlockedSchema,
+} from '../../../../gen/meurpg/play/v1/resources_pb';
 import { ContestClient } from '../../../core/combat/contest-client';
 import { checkRoll, groupCheck, textOf } from '../../../core/combat/contest-testing';
 import { CONNECT_TRANSPORT } from '../../../core/connect/transport';
@@ -30,7 +34,7 @@ interface Sent {
 describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player', () => {
   async function setup(diceMode = DiceMode.PHYSICAL, view = openCheck()) {
     const sent: Sent[] = [];
-    const server = { view, lost: 0, held: false };
+    const server = { view, lost: 0, held: false, pending: false };
     TestBed.configureTestingModule({
       providers: [ContestClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
     });
@@ -38,6 +42,18 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
       getGroupCheck: () => Promise.resolve({ groupCheck: server.view }),
       rollForPlayer: (req: Sent) => {
         sent.push(req);
+        if (server.pending) {
+          return Promise.reject(
+            new ConnectError('pending', Code.FailedPrecondition, undefined, [
+              {
+                desc: ResourceBlockedSchema,
+                value: create(ResourceBlockedSchema, {
+                  reason: ResourceBlockedReason.INSPIRATION_PENDING,
+                }),
+              },
+            ]),
+          );
+        }
         if (server.lost > 0) {
           server.lost--;
           return Promise.reject(new ConnectError('gone', Code.Unavailable));
@@ -251,5 +267,31 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
     server.view = groupCheck({ members: [answered(), member('t', 'Toren')] });
     await tick(1);
     expect(textOf(el.querySelector('.row')!)).toContain('Orientação +1d4: 3');
+  });
+
+  const waitingOnQuestion = async () => {
+    const s = await setup();
+    s.server.pending = true;
+    await s.press('Rolar por Ragna');
+    s.fill(s.d20(), '11');
+    await s.press('Confirmar');
+    expect(s.alert()).toContain('Responda primeiro à pergunta da Inspiração de Bardo.');
+    return s;
+  };
+
+  it('drops the pending-question alert once the character has the roll', async () => {
+    const { el, server, tick, alert } = await waitingOnQuestion();
+    await tick(1);
+    expect(alert()).toContain('Responda primeiro');
+    server.view = groupCheck({ members: [answered(), member('t', 'Toren')] });
+    await tick(2);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops the pending-question alert once its check is closed', async () => {
+    const { el, server, tick } = await waitingOnQuestion();
+    server.view = groupCheck({ id: 'gc1', open: false, members: [member('r', 'Ragna')] });
+    await tick(1);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 });
