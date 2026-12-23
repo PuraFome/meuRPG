@@ -130,7 +130,7 @@ describe('describeCharacterError', () => {
 });
 
 describe('the manual bonuses over what the rules allow (EXTRA_BONUSES)', () => {
-  it('names the item scores beside the manual bonuses', () => {
+  it('names the item scores beside the manual bonuses, and how an item gets on the sheet', () => {
     const err = new ConnectError('server text', Code.FailedPrecondition, undefined, [
       {
         desc: AbilityScoresRefusalSchema,
@@ -139,7 +139,7 @@ describe('the manual bonuses over what the rules allow (EXTRA_BONUSES)', () => {
     ]);
 
     expect(describeCharacterError(err)).toBe(
-      'Os bônus manuais e os valores com item passam do que a raça e os incrementos no valor de habilidade deixam pôr.',
+      'Os bônus manuais e os valores com item passam do que a raça e os incrementos no valor de habilidade deixam pôr. Item que muda habilidade: o mestre põe na ficha depois de criada.',
     );
   });
 });
