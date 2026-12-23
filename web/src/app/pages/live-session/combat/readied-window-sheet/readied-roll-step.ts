@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { isCreature } from '../../../../core/combat/creature-names';
+import type { RayDiceAsk } from '../../../../core/combat/ray-dice';
+import type { ReleasePlan } from '../../../../core/combat/readied-release';
 import { modeWord, orNormal } from '../../../../core/combat/roll-mode';
 import type { ReleaseChosen, ReleaseRoll } from '../../../../core/combat/release-roll';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 import { ChosenRow } from '../../../../shared/chosen-row/chosen-row';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
+import { RayRoll } from '../../../../shared/ray-roll/ray-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
+import { rayRowsOf } from '../cast-sheet/cast-sheet-view';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { D20_PAIR_FIELDS } from '../attack-sheet/attack-sheet-view';
 import { extrasSum, typedExtrasOf, typedFormulaOf } from '../attack-sheet/typed-extras';
@@ -18,13 +27,35 @@ import { SourceRows } from '../roll-mode/source-rows';
 @Component({
   selector: 'app-readied-roll-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChosenRow, ExtraDice, MultiRoll, RollPicker, SourceRows],
+  imports: [
+    ChosenRow,
+    ExtraDice,
+    MatButtonModule,
+    MatIconModule,
+    MultiRoll,
+    RayRoll,
+    RollPicker,
+    SourceRows,
+  ],
   templateUrl: './readied-roll-step.html',
   styles: `
     :host {
       display: flex;
       flex-direction: column;
       gap: var(--mr-space-3);
+    }
+
+    .link {
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--mr-accent-text);
+      font: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
     }
   `,
 })
@@ -43,6 +74,31 @@ export class ReadiedRollStep {
   /** The d20, its pair or the pool's sum, as typed. */
   readonly typed = output<readonly number[]>();
   readonly back = output<void>();
+  /** The d20 of each ray, typed. */
+  readonly rays = output<number[][]>();
+  /** What the server said the rays take, once it refused them. */
+  readonly refused = input<RayDiceAsk | null>(null);
+  readonly combatants = input<readonly Combatant[]>([]);
+  readonly plan = input<ReleasePlan | null>(null);
+
+  protected readonly rayRows = computed(() => {
+    const roll = this.roll();
+    if (roll.kind !== 'rays') {
+      return [];
+    }
+    const of = (filter: (c: Combatant) => boolean) =>
+      new Set(
+        this.combatants()
+          .filter(filter)
+          .map((c) => c.id),
+      );
+    return rayRowsOf(
+      roll.shares,
+      this.plan()?.rows ?? [],
+      of((c) => !isPlayer(c)),
+      of(isCreature),
+    );
+  });
 
   protected readonly typing = signal(false);
   protected readonly d20Fields = D20_PAIR_FIELDS;

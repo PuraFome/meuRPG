@@ -51,6 +51,7 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { extraDiceProblem } from '../attack-sheet/attack-sheet-view';
 import { ReadiedAimList } from '../readied-aim/readied-aim';
 import type { ReadiedWindowSheetData } from './readied-window-data';
+import { readiedRays } from './readied-rays';
 import { ReadiedReleaseView } from './readied-release-view';
 import { ReadiedRollStep } from './readied-roll-step';
 import { ReadiedWindowWait } from './readied-window-wait';
@@ -128,6 +129,7 @@ export class ReadiedWindowSheet {
       readied: this.data.readied,
       options: this.options(),
       plan: this.plan(),
+      pick: this.release(),
       target: this.target(),
       details: this.details(),
     }),
@@ -138,6 +140,9 @@ export class ReadiedWindowSheet {
   );
   /** The dice an effect adds to the attack roll, typed beside the d20. */
   protected readonly extra = new ExtraDiceState();
+  /** The d20 the rays take when the server says it is not the number asked. */
+  protected readonly rays = readiedRays(this.data.window.id, this.roll);
+
   /** The line of what is released. */
   protected readonly chosen = computed(() => {
     const roll = this.roll();
@@ -386,6 +391,15 @@ export class ReadiedWindowSheet {
     await this.send(releaseAnswerOf(base, roll, typed), true);
   }
 
+  /** The d20 of each ray, typed: the pairs or faces go in the order of the rays. */
+  protected async answerRays(rays: readonly (readonly number[])[]): Promise<void> {
+    const roll = this.roll();
+    const base = aimedUse(this.plan(), this.release(), this.target());
+    if (roll?.kind === 'rays' && base && !this.busy()) {
+      await this.send({ ...base, die: { rays } }, true);
+    }
+  }
+
   private async send(answer: ReactionAnswer, use: boolean): Promise<void> {
     this.busy.set(true);
     this.error.set('');
@@ -411,10 +425,12 @@ export class ReadiedWindowSheet {
       }
       this.sheet.close();
     } catch (err) {
-      this.error.set(
-        this.extra.fromRefusal(err) ||
-          readiedRefusalText(err, this.data.readied, 'responder à reação', this.plan()),
-      );
+      if (!this.rays.refused(err)) {
+        this.error.set(
+          this.extra.fromRefusal(err) ||
+            readiedRefusalText(err, this.data.readied, 'responder à reação', this.plan()),
+        );
+      }
       this.busy.set(false);
     }
   }

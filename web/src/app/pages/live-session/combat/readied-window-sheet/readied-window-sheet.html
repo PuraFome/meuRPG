@@ -93,6 +93,10 @@
           [busy]="busy()"
           (app)="answerRoll('app')"
           (typed)="answerRoll($event)"
+          (rays)="answerRays($event)"
+          [refused]="rays.ask()"
+          [combatants]="data.state.encounter()?.combatants ?? []"
+          [plan]="plan()"
           (back)="back()"
         />
       }

@@ -42,7 +42,7 @@ function attackRollOf(die: AttackDie | PairDie) {
 
 /** The die of a reaction answer: rolled in the app, one typed face, a pool's sum; the d20 pair travels in `d20_faces`, not in the oneof. */
 function reactionRollOf(die: ReactionAnswer['die']) {
-  if (!die || 'd20Faces' in die) return { case: undefined } as const;
+  if (!die || 'd20Faces' in die || 'rays' in die) return { case: undefined } as const;
   if ('inApp' in die) return { case: 'rollInApp', value: true } as const;
   if ('poolSum' in die) return { case: 'poolSum', value: die.poolSum } as const;
   return { case: 'typed', value: die.typed } as const;
@@ -303,6 +303,10 @@ export class CombatAttackCalls {
       maneuverKey: answer.maneuverKey ?? '',
       roll: reactionRollOf(answer.die),
       d20Faces: answer.die && 'd20Faces' in answer.die ? [...answer.die.d20Faces] : [],
+      rayRolls:
+        answer.die && 'rays' in answer.die
+          ? answer.die.rays.map((faces) => ({ d20Faces: [...faces] }))
+          : [],
       extraDieFaces: [...(answer.extraDieFaces ?? [])],
       idempotencyKey: key,
     });

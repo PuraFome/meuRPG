@@ -12,7 +12,7 @@ import { metersText } from '../units';
 import { spellKind } from './cast-flow';
 import type { ReactionAnswer } from './combat-client-types';
 import { poolDice } from './hp-effects';
-import type { ReleasePick, ReleasePlan } from './readied-release';
+import { type ReleasePick, type ReleasePlan, releaseTargets } from './readied-release';
 import { orNormal } from './roll-mode';
 
 /**
@@ -52,7 +52,20 @@ export interface PoolRelease {
   readonly totalNote: string;
 }
 
-export type ReleaseRoll = AttackRelease | PoolRelease;
+/** The rays of a held spell with several attack rolls (Raio Ardente): a d20, or a pair, for each, in the order of `shares`. */
+export interface RaysRelease {
+  readonly kind: 'rays';
+  readonly name: string;
+  readonly bonus: number;
+  /** The targets with their rays, as the answer names them. */
+  readonly shares: readonly { readonly combatantId: string; readonly darts?: number }[];
+  readonly total: number;
+  /** One d20 a ray, or two, when the server suggests the same for every target; else one, and a refusal says which take two. */
+  readonly dice: 'one' | 'higher' | 'lower';
+  readonly sources: readonly AdvantageSource[];
+}
+
+export type ReleaseRoll = AttackRelease | PoolRelease | RaysRelease;
 
 /** What the step is made from. */
 export interface ReleaseRollInput {
@@ -60,6 +73,8 @@ export interface ReleaseRollInput {
   /** The readier's own `GetTurnOptions`; `null` until it is read. */
   readonly options: GetTurnOptionsResponse | null;
   readonly plan: ReleasePlan | null;
+  /** The rays dealt of a held spell that has them. */
+  readonly pick?: ReleasePick;
   /** The creature a held attack is aimed at. */
   readonly target: string | null;
   /** The held spell's details, for the pool of its dice; `null` until they are read. */
@@ -75,11 +90,46 @@ function signed(bonus: number): string {
   return `${bonus < 0 ? '−' : '+'}${Math.abs(bonus)}`;
 }
 
-/** What the step asks for the held action; `null` for an action that rolls nothing here (or whose roll is another piece's: the rays, the map). */
+function raysOf(
+  i: ReleaseRollInput,
+  r: ReadiedAction,
+  options: GetTurnOptionsResponse,
+  plan: ReleasePlan,
+): RaysRelease | null {
+  const shares = i.pick ? releaseTargets(plan, i.pick) : null;
+  if (!shares || plan.total < 2) {
+    return null;
+  }
+  const listed = options.attackTargets.find((x) => x.attackKey === r.actionKey)?.targets ?? [];
+  const modes = new Set(
+    shares.map((share) =>
+      orNormal(
+        listed.find((t) => t.combatantId === share.combatantId)?.rollMode ?? RollMode.NORMAL,
+      ),
+    ),
+  );
+  const mode = modes.size === 1 ? [...modes][0] : RollMode.NORMAL;
+  return {
+    kind: 'rays',
+    ...attackOf(r, options),
+    shares,
+    total: plan.total,
+    dice: mode === RollMode.NORMAL ? 'one' : mode === RollMode.ADVANTAGE ? 'higher' : 'lower',
+    sources:
+      mode === RollMode.NORMAL
+        ? []
+        : (listed.find((t) => t.combatantId === shares[0].combatantId)?.sources ?? []),
+  };
+}
+
+/** What the step asks for the held action; `null` for an action that rolls nothing here (or whose roll is another piece's: the map). */
 export function releaseRollOf(i: ReleaseRollInput): ReleaseRoll | null {
   const r = i.readied;
   if (!r || !i.options) {
     return null;
+  }
+  if (i.plan?.rule.kind === 'darts' && i.plan.rule.rays) {
+    return raysOf(i, r, i.options, i.plan);
   }
   const aimed = i.options.attackTargets.some((x) => x.attackKey === r.actionKey);
   if (r.kind === ReadiedKind.ATTACK || (r.kind === ReadiedKind.SPELL && aimed)) {
@@ -93,9 +143,6 @@ function attackRollOf(
   r: ReadiedAction,
   options: GetTurnOptionsResponse,
 ): AttackRelease | null {
-  if (i.plan?.rule.kind === 'darts' && i.plan.rule.rays) {
-    return null;
-  }
   const row = options.attackTargets
     .find((x) => x.attackKey === r.actionKey)
     ?.targets.find((t) => t.combatantId === i.target);
@@ -178,6 +225,19 @@ function inTheList(labels: readonly string[]): string {
     : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
 }
 
+/** " · 2 raios no Ogro, 1 no Zumbi 1". */
+function raysLine(
+  roll: RaysRelease,
+  targets: readonly { readonly id: string; readonly label: string }[],
+): string {
+  const parts = roll.shares.map((share, i) => {
+    const n = share.darts ?? 1;
+    const count = i > 0 ? `${n}` : `${n} ${n === 1 ? 'raio' : 'raios'}`;
+    return `${count} ${inThe(targets.find((t) => t.id === share.combatantId)?.label ?? '')}`;
+  });
+  return ` · ${parts.join(', ')}`;
+}
+
 export function releaseChosenOf(
   roll: ReleaseRoll,
   readied: ReadiedAction | undefined,
@@ -191,6 +251,9 @@ export function releaseChosenOf(
       ? `Magia preparada · espaço de ${readied.slotLevel}º nível`
       : 'Magia preparada';
   const where = inTheList(targets.map((t) => t.label));
+  if (roll.kind === 'rays') {
+    return { icon: 'auto_fix_high', caption, lead: roll.name, rest: raysLine(roll, targets) };
+  }
   const far =
     roll.kind === 'attack' && distanceFt !== undefined
       ? tight(` · a ${metersText(distanceFt)}`)
@@ -242,6 +305,9 @@ export function releaseAnswerOf(
   const extra = how.extra.length > 0 ? { extraDieFaces: how.extra } : {};
   if (roll.kind === 'pool') {
     return { ...base, die: { poolSum: how.typed[0] } };
+  }
+  if (roll.kind === 'rays') {
+    return base;
   }
   return {
     ...base,

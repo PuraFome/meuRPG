@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { AttackDamageStep } from '../attack-sheet/attack-damage-step';
 import { AttackResult } from '../attack-sheet/attack-result';
 import { CastResult } from '../cast-sheet/cast-result';
@@ -13,7 +14,7 @@ import type { ReleaseResult } from './release-result';
 @Component({
   selector: 'app-readied-release-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AttackDamageStep, AttackResult, CastResult, MatIconModule],
+  imports: [AttackDamageStep, AttackResult, CastResult, MatIconModule, RollPicker],
   templateUrl: './readied-release-view.html',
   styleUrls: [
     '../resource-pick/resource-sheet.scss',
@@ -32,4 +33,11 @@ export class ReadiedReleaseView {
   readonly canApp = input(false);
   readonly canType = input(false);
   readonly preferApp = input(false);
+  protected readonly typing = signal(false);
+
+  protected async rollTyped(sum: number): Promise<void> {
+    if (await this.result().castDamage.rollTyped(sum)) {
+      this.typing.set(false);
+    }
+  }
 }

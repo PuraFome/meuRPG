@@ -18,6 +18,7 @@ import {
   ReadiedActionSchema,
   ReadiedKind,
   ReadiedStatus,
+  SpellCastSchema,
   SpellTargetsSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -501,6 +502,122 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(answerReaction.mock.calls[1]).toContainEqual(
         expect.objectContaining({ die: { typed: 14 }, extraDieFaces: [2] }),
       );
+    });
+  });
+
+  describe('a held Raio Ardente (board 938-06, card 6)', () => {
+    const raysRow = {
+      kind: ReadiedKind.SPELL,
+      actionKey: 'spell:scorching-ray',
+      actionNamePt: 'Raio Ardente',
+      targetCombatantId: 'z1',
+      slotLevel: 2,
+    };
+    const opts = {
+      row: raysRow,
+      spellTargets: {
+        spellKey: 'spell:scorching-ray',
+        maxTargets: 3,
+        darts: [{ slotLevel: 2, darts: 3 }],
+        targets: [{ combatantId: 'z1', label: 'Zumbi 1' }],
+      },
+    };
+
+    async function toRays(extra: Opts = {}) {
+      const s = setup({ ...opts, ...extra });
+      await s.settle();
+      // The three rays on the one creature of the list.
+      const plus = () =>
+        Array.from(s.el.querySelectorAll('button')).find((b) =>
+          b.getAttribute('aria-label')?.startsWith('Pôr um raio'),
+        )!;
+      for (let i = 0; i < 3; i++) {
+        plus().click();
+        await s.settle();
+      }
+      s.button('Soltar').click();
+      await s.settle();
+      return s;
+    }
+
+    async function typeRays(s: Awaited<ReturnType<typeof toRays>>, faces: string[]) {
+      for (const [i, face] of faces.entries()) {
+        await s.type(face, i);
+      }
+    }
+
+    it('asks one d20 for each ray, holds the button until every one is typed, and sends them in order', async () => {
+      answerReaction.mockResolvedValue({ encounter: encounter({ revision: 5 } as never) });
+      const s = await toRays();
+      const step = () => flat(s.el.querySelector('[data-roll]'));
+      expect(step()).toContain('3 raios no Zumbi 1');
+      expect(step()).toContain('Role 3d20 para Raio Ardente');
+      expect(step()).toContain('Faltam o d20 do raio 1, o do raio 2 e o do raio 3.');
+      await typeRays(s, ['15', '4']);
+      expect(step()).toContain('Falta o d20 do raio 3.');
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      expect(answerReaction).not.toHaveBeenCalled();
+      await s.type('18', 2);
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      expect(answerReaction.mock.calls[0]).toContainEqual(
+        expect.objectContaining({ die: { rays: [[15], [4], [18]] } }),
+      );
+    });
+
+    it('keeps the refusal and the pairs it asked after the combat is read again', async () => {
+      answerReaction.mockRejectedValue(
+        new ConnectError('ray_rolls[1]: the roll takes 2 d20', Code.InvalidArgument),
+      );
+      const s = await toRays();
+      await typeRays(s, ['15', '4', '18']);
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      const sentence = 'Os raios 2 e 3 levam dois d20: digite os dois.';
+      expect(flat(s.el.querySelector('[data-roll] [role=alert]'))).toContain(sentence);
+      s.state.apply({ ...s.state.encounter()!, revision: 40 });
+      await s.settle();
+      expect(flat(s.el.querySelector('[data-roll] [role=alert]'))).toContain(sentence);
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(5);
+    });
+
+    it('asks each hit ray its damage after the answer, then ends on "Voltar à sessão"', async () => {
+      const pending = (id: string, status: PendingDamageStatus) =>
+        create(PendingDamageSchema, {
+          id,
+          attackerId: 'tor',
+          targetId: 'z1',
+          status,
+          diceCount: 2,
+          diceSides: 6,
+        } as never);
+      answerReaction.mockResolvedValue({
+        encounter: encounter({ revision: 5 } as never),
+        cast: create(SpellCastSchema, {
+          spellKey: 'spell:scorching-ray',
+          targets: [{ combatantId: 'z1', outcome: AttackOutcome.HIT, pendingDamageId: 'p1' }],
+          pendingDamages: [pending('p1', PendingDamageStatus.AWAITING_ROLL)],
+        } as never),
+      });
+      rollDamage.mockResolvedValue({
+        encounter: encounter({ revision: 6 } as never),
+        pending: pending('p1', PendingDamageStatus.APPLIED),
+        cast: [],
+      });
+      const s = await toRays();
+      await typeRays(s, ['15', '4', '18']);
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).toContain('Role 2d6 para o dano');
+      const field = s.el.querySelector('app-roll-picker input') as HTMLInputElement;
+      field.value = '7';
+      field.dispatchEvent(new Event('input'));
+      await s.settle();
+      s.button('Confirmar 7').click();
+      await s.settle();
+      expect(rollDamage.mock.calls[0]).toContain('p1');
+      expect(s.button('Voltar à sessão')).toBeTruthy();
     });
   });
 

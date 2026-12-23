@@ -7,6 +7,33 @@
   }
   @if (r.cast) {
     <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
+    @if (r.nextRoll(); as n) {
+      <p class="mr-hint">
+        {{ n.what }}.{{ n.crit && (!canApp() || typing()) ? ' ' + n.crit : '' }}
+        @if (n.count > 1) {
+          Role um de cada vez ou todos no app.
+        }
+      </p>
+      <app-roll-picker
+        [compact]="true"
+        [canApp]="canApp()"
+        [canType]="canType()"
+        [preferApp]="preferApp()"
+        [label]="n.label"
+        [hint]="n.typedHint"
+        [totalNote]="n.pending.healing ? 'Cura total' : 'Dano total'"
+        [min]="n.range.min"
+        [max]="n.range.max"
+        [modifier]="n.modifier"
+        [fixedText]="n.fixedText"
+        [busy]="r.state.busy()"
+        [appLabel]="n.count > 1 ? 'Rolar o dano no app' : 'Rolar ' + n.name + ' no app'"
+        [sticky]="true"
+        [(typing)]="typing"
+        (app)="r.castDamage.rollAll()"
+        (typed)="rollTyped($event)"
+      />
+    }
   } @else {
     <app-attack-result
       [targetLabel]="r.targetLabel()"

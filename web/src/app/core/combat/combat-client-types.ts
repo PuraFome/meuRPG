@@ -255,7 +255,9 @@ export interface ReactionAnswer {
     /** A readied release's d20 pair (advantage or disadvantage), in the order they were rolled (`d20_faces`). */
     | { readonly d20Faces: readonly number[] }
     /** A readied pool spell's sum of physical dice (`pool_sum`). */
-    | { readonly poolSum: number };
+    | { readonly poolSum: number }
+    /** A readied spell with several attack rolls typed from physical dice: the d20 or the pair of each ray (`ray_rolls`). */
+    | RayDie;
   /** A readied attack released with physical dice: the faces of the dice an effect adds to the roll (Bênção, Perdição, a maneuver die). */
   readonly extraDieFaces?: readonly number[];
   /** A maneuver reduction: the option of the prompt the player uses. */

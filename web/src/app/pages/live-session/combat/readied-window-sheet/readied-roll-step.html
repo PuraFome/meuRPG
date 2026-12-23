@@ -52,6 +52,42 @@
         (back)="back.emit()"
       />
     }
+  } @else if (rl.kind === 'rays') {
+    <app-source-rows [sources]="rl.sources" />
+    @if (canApp() && !typing()) {
+      <app-roll-picker
+        [compact]="true"
+        [canType]="canType()"
+        [preferApp]="preferApp()"
+        [label]="'Role o d20 de cada raio para ' + rl.name"
+        [busy]="busy()"
+        backLabel="Voltar"
+        [(typing)]="typing"
+        (app)="app.emit()"
+        (back)="back.emit()"
+      />
+    } @else {
+      <app-ray-roll
+        [rays]="rayRows()"
+        [total]="rl.total"
+        [modifier]="rl.bonus"
+        [dice]="rl.dice"
+        [spellName]="rl.name"
+        [confirmLabel]="'Confirmar os ' + rl.total + ' raios'"
+        [busy]="busy()"
+        [asked]="refused()"
+        (confirmed)="rays.emit($event)"
+      >
+        <button rayBack matButton="outlined" type="button" [disabled]="busy()" (click)="back.emit()">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>Voltar
+        </button>
+        @if (canApp()) {
+          <button rayLink type="button" class="link" [disabled]="busy()" (click)="typing.set(false)">
+            Rolar no app
+          </button>
+        }
+      </app-ray-roll>
+    }
   } @else {
     <app-roll-picker
       [compact]="true"

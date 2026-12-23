@@ -18,6 +18,8 @@ import { initialPicks } from '../../../../core/combat/damage-parts';
 import { poolRollText } from '../../../../core/combat/hp-effects';
 import { d20Formula } from '../../../../core/combat/roll-mode';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
+import { CastDamage } from '../cast-sheet/cast-damage';
+import { nextRollOf } from '../cast-sheet/cast-result-view';
 import { AttackDamage } from '../attack-sheet/attack-damage';
 import { AttackState } from '../attack-sheet/attack-state';
 import { DamageRolls } from '../attack-sheet/damage-rolls';
@@ -62,6 +64,8 @@ export class ReleaseResult {
   readonly damage: AttackDamage;
   readonly rolls: DamageRolls;
   readonly cast: SpellCast | undefined;
+  /** The damage a cast left to roll, rolled one ray at a time with the cast sheet's own piece. */
+  readonly castDamage: CastDamage;
   readonly targetLabel: Signal<string>;
   readonly outcome = computed(() => outcomeOf(this.state.roll(), false));
   readonly d20Formula = computed(() => {
@@ -78,8 +82,9 @@ export class ReleaseResult {
     return out;
   });
   readonly castRows = computed(() =>
-    this.cast ? castRows(this.cast, new Map(), this.labels()) : [],
+    this.cast ? castRows(this.cast, this.castDamage.pendings(), this.labels()) : [],
   );
+  readonly nextRoll = computed(() => nextRollOf(this.castDamage.groups(), this.labels()));
   readonly castSentence = computed(() => {
     const e = this.input.state.encounter();
     return this.cast
@@ -106,6 +111,16 @@ export class ReleaseResult {
       preference: input.preference,
       state: input.state,
     });
+    this.castDamage = new CastDamage({
+      api: input.api,
+      campaignId: input.campaignId,
+      encounterId: input.encounterId,
+      resume: rolled.cast?.pendingDamages ?? [],
+      state: input.state,
+      animator: input.animator,
+      busy: this.state.busy,
+      error: this.state.error,
+    });
     this.state.roll.set(rolled.attackRoll ?? null);
     this.state.pending.set(rolled.pendingDamage ?? null);
     this.state.stage.set(
@@ -128,7 +143,9 @@ export class ReleaseResult {
   }
 
   /** The hit asks its damage right here. */
-  readonly asksDamage = computed(() => this.state.stage() === 'damage' && !!this.damage.dice());
+  readonly asksDamage = computed(
+    () => this.castDamage.owed() || (this.state.stage() === 'damage' && !!this.damage.dice()),
+  );
   /** Nothing more to roll: a miss, a damage rolled, a hit waiting for a reaction or a cast. */
   readonly finished = computed(() => !this.asksDamage());
 }
