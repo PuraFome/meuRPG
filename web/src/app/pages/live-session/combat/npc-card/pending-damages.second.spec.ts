@@ -1,0 +1,68 @@
+import { TestBed } from '@angular/core/testing';
+
+import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { CombatClient } from '../../../../core/combat/combat-client';
+import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
+import { CombatState } from '../../../../core/combat/combat-state';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { PendingDamages } from './pending-damages';
+
+const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
+
+describe("PendingDamages: the second creature of the master's own roll (#868)", () => {
+  const pending = {
+    id: 'p1',
+    attackerId: 'cap',
+    targetId: 'g1',
+    status: PendingDamageStatus.AWAITING_ROLL,
+    diceCount: 1,
+    diceSides: 8,
+    bonus: 3,
+    damageTypePt: 'cortante',
+    parts: [],
+    secondCreatures: [
+      { combatantId: 'br', label: 'Brasa', ally: false, player: true },
+      { combatantId: 'to', label: 'Toren', ally: false, player: true },
+    ],
+    secondDice: { diceCount: 1, diceSides: 8, bonus: 2, damageTypePt: 'fogo' },
+    secondWithinFt: 5,
+  } as never;
+
+  it('asks the same question and sends the choice', async () => {
+    const rollDamage = vi.fn().mockReturnValue(new Promise(() => undefined));
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage }) }],
+    });
+    const fixture = TestBed.createComponent(PendingDamages);
+    fixture.componentRef.setInput('pendings', [pending]);
+    fixture.componentRef.setInput('applied', []);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        combatants: [
+          combatant({ id: 'cap', label: 'Capitão Goblin' }),
+          combatant({ id: 'g1', label: 'Goblin 1' }),
+        ],
+      } as never),
+    );
+    fixture.componentRef.setInput('campaignId', 'camp');
+    fixture.componentRef.setInput('state', new CombatState());
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = () =>
+      Array.from(el.querySelectorAll('button')).find((b) =>
+        plain(b.textContent).includes('no app'),
+      )!;
+    expect(plain(el.textContent)).toContain('Quem mais é atingido?');
+    button().click();
+    expect(rollDamage).not.toHaveBeenCalled();
+    Array.from(el.querySelectorAll('app-choice-cards label'))
+      .find((l) => plain(l.textContent).startsWith('Toren'))!
+      .querySelector('input')!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    button().click();
+    expect(rollDamage.mock.calls[0]).toContain('to');
+  });
+});
