@@ -70,15 +70,11 @@ func TestAHeldWeaponCantripIsLostWithTheConcentration(t *testing.T) {
 	t.Parallel()
 	a, e := heldDagger(t)
 	window := a.mustFire(t, e, "Toren")
-	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", d20(19))
-	a.h.roller.queue(1)
-	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
-	if _, err := a.settle(t, a.master, e, hit.GetPendingDamage().GetId(), true); err != nil {
-		t.Fatalf("ApplyPendingDamage() error = %v", err)
-	}
-	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-	if _, err := a.resolveConcentration(t, a.caio, e, w.GetId(), concentrationFace(1)); err != nil {
-		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	// With the release's window open nothing may attack him: he gives the concentration up himself.
+	if _, err := a.caio.combat.EndConcentration(t.Context(), connect.NewRequest(&playv1.EndConcentrationRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndConcentration() error = %v", err)
 	}
 	if a.readiedStatus(t, "Toren") == readiedWaiting || a.readiedOpen(t, "Toren") {
 		t.Errorf("after the lost concentration: row %q, window open %v", a.readiedStatus(t, "Toren"), a.readiedOpen(t, "Toren"))
