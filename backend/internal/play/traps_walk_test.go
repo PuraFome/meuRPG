@@ -151,7 +151,7 @@ func TestMR035_AWalkStopsOnlyWhereALandingWouldFire(t *testing.T) {
 		},
 		"a combat without a map": func(t *testing.T, r *trapRig, _ *mapsv1.MapPoint) {
 			t.Helper()
-			r.start(t, plan{players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, theatre: true})
+			r.start(t, plan{theatre: true, npcs: []*playv1.Participant{{CharacterId: r.goblins.GetId()}}, npcRolls: []int{2}, players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}})
 		},
 		"a disarmed trap": func(t *testing.T, r *trapRig, hole *mapsv1.MapPoint) {
 			t.Helper()

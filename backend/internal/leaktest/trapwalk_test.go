@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
@@ -37,11 +38,13 @@ func (w *world) walk(characterID string, col, row int) reply {
 // movedAnswer is a move's answer without the time it was written.
 func movedAnswer(t *testing.T, r reply) *mapsv1.MoveMapTokensResponse {
 	t.Helper()
-	res, ok := r.msg.(*mapsv1.MoveMapTokensResponse)
-	if !r.ok() || !ok {
+	if !r.ok() {
 		t.Fatalf("the move: status %d %s", r.status, r.body)
 	}
-	out := proto.Clone(res).(*mapsv1.MoveMapTokensResponse)
+	out := &mapsv1.MoveMapTokensResponse{}
+	if err := protojson.Unmarshal(r.body, out); err != nil {
+		t.Fatalf("read the move's answer: %v", err)
+	}
 	for _, mv := range out.GetMoves() {
 		mv.GetToken().UpdatedAt = nil
 	}
