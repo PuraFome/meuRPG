@@ -201,10 +201,8 @@ func (q *quietSaveTable) goOn(t *testing.T) {
 
 var readRevision = regexp.MustCompile(`"revision":\s*"?-?\d+"?`)
 
-// anyRevision is a revision number, which the master's answer moves on.
-var anyRevision = regexp.MustCompile(`"revision":\s*"?-?\d+"?`)
-
-// reads is what the players and the screen read now, with the ids and revisions taken out.
+// reads is what the players and the screen read now, with the ids and the revision taken out: every
+// action of the combat moves the revision on.
 func (q *quietSaveTable) reads(t *testing.T) map[string]string {
 	t.Helper()
 	kept := q.text
@@ -212,7 +210,7 @@ func (q *quietSaveTable) reads(t *testing.T) map[string]string {
 	q.readAll(t)
 	out := map[string]string{}
 	for name, b := range q.text {
-		out[name] = normalizeRead(anyRevision.ReplaceAllString(b.String(), `"revision":0`))
+		out[name] = normalizeRead(readRevision.ReplaceAllString(b.String(), `"revision":0`))
 	}
 	q.text = kept
 	return out
@@ -242,8 +240,8 @@ func quietSaveRun(t *testing.T, spent bool) quietSaveRead {
 		q.readAll(t)
 		q.goOn(t)
 		q.readAll(t)
+		q.answer(t, &out)
 	})
-	q.answer(t, &out)
 	for name, b := range q.text {
 		if name != "screen" {
 			b.WriteString(strings.Join(got[name], "\n"))

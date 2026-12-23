@@ -10,14 +10,15 @@ import (
 // The area has one damage roll: a kept save answered after it takes that roll. These tests need the database
 // (MEURPG_TEST_DATABASE_URL).
 
-// areaAt casts the spell as an area on the square at the Goblin and the hidden creature, both failing the save, and returns the
-// master's window.
-func areaAt(t *testing.T, a *armed, spell string, slot int32, col, row int32) *playv1.ReactionWindow {
+// areaAt casts the spell as an area on the Goblin and the hidden creature, 65 feet away (the lich's Counterspell reaches 60),
+// both failing the save, and returns the master's window.
+func areaAt(t *testing.T, a *armed, spell string, slot int32) *playv1.ReactionWindow {
 	t.Helper()
-	a.put(t, "Goblin", 11, 5)
+	a.put(t, "Goblin", 18, 5)
+	a.put(t, "Draco", 19, 5)
 	a.h.roller.queue(1, 1)
 	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", spell, slotOfLevel(slot), nil, func(r *playv1.CastSpellRequest) {
-		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(col, row)}
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(18, 5)}
 	}); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
@@ -70,7 +71,7 @@ func TestQuietSave_AnAnswerAfterTheRollTakesIt(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
-			w := areaAt(t, a, fireball, 3, 10, 5)
+			w := areaAt(t, a, fireball, 3)
 			a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
 			a.rollGoblins(t, fire, tc.roll)
 			if tc.use {
@@ -106,7 +107,7 @@ func TestQuietSave_EachDamageTypeTakesItsOwnRoll(t *testing.T) {
 	t.Parallel()
 	const cold, bludgeoning = "damage-type:cold", "damage-type:bludgeoning"
 	a, _ := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
-	w := areaAt(t, a, "spell:ice-storm", 4, 11, 5)
+	w := areaAt(t, a, "spell:ice-storm", 4)
 	a.h.roller.queue(3, 3, 3, 3)
 	a.rollGoblins(t, cold, inAppDamage)
 	a.mustResist(t, w)
@@ -123,7 +124,7 @@ func TestQuietSave_EachDamageTypeTakesItsOwnRoll(t *testing.T) {
 func TestQuietSave_ARollTakenBackIsNotTaken(t *testing.T) {
 	t.Parallel()
 	a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
-	w := areaAt(t, a, fireball, 3, 10, 5)
+	w := areaAt(t, a, fireball, 3)
 	a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
 	a.rollGoblins(t, fire, inAppDamage)
 	a.undoLast(t, e)
