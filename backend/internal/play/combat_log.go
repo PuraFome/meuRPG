@@ -206,7 +206,7 @@ func (s *Service) ListCombatLog(
 	}
 	entries := s.logEntries(ctx, m, &snap)
 	res := &playv1.ListCombatLogResponse{}
-	stampSeqs(entries, snap.events, v, snap.cs)
+	stampSeqs(entries, snap.events, v)
 	since := sinceSeqOf(req.Msg.GetSinceSeq(), v, snap.events, entries, snap.cs)
 	res.Full = since == 0
 	if !v.master {
@@ -475,8 +475,8 @@ func lastSeqOf(events []playdb.ListEncounterEventsRow) int64 {
 // an event that joins a line the player holds without being told to them (the damage a master applies to a hidden target of a cast
 // they see, a hidden NPC added to a firing they saw) moves nothing they read, so it cannot move the number of that line, nor the
 // number of their answer.
-func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer, cs []playdb.Combatant) {
-	heard := heardJoined(entries, events, v, unreadSeconds(entries, v, cs))
+func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer) {
+	heard := heardJoined(entries, events, v)
 	seqOf := make(map[string]int64, len(events))
 	for _, e := range events {
 		seqOf[e.ID] = int64(e.Seq)
@@ -492,8 +492,7 @@ func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v co
 
 // heardJoined are the events that join an entry (not its first) which the player hears of. Only those payloads are read, and none
 // for the master, who hears of all.
-// The apply and the discard of a second damage the player's line does not have (unread) are not heard.
-func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer, unread map[string]bool) map[string]bool {
+func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer) map[string]bool {
 	heard := map[string]bool{}
 	if v.master {
 		return heard
@@ -507,7 +506,7 @@ func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v 
 	for _, e := range events {
 		if joined[e.ID] {
 			ev, err := readEvent(e.Payload)
-			heard[e.ID] = err == nil && ev.heardBy(v) && (e.Kind == eventDamageRolled || !unread[ev.Pending])
+			heard[e.ID] = err == nil && ev.heardBy(v)
 		}
 	}
 	return heard

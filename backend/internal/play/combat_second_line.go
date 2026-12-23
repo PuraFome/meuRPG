@@ -63,21 +63,6 @@ func (e *logEntry) readsSecond(v combatViewer, who playdb.Combatant, known bool)
 	return known && e.secondWasRead(v) && v.sees(playdb.Combatant{Hidden: who.Hidden})
 }
 
-// unreadSeconds are the second damages whose line has no second creature for the reader: a change to one of them moves
-// nothing they read.
-func unreadSeconds(entries []*logEntry, v combatViewer, cs []playdb.Combatant) map[string]bool {
-	unread := map[string]bool{}
-	for _, e := range entries {
-		if e.second == nil {
-			continue
-		}
-		if who, known := combatantByID(cs, e.second.Target); !e.readsSecond(v, who, known) {
-			unread[e.second.Pending] = true
-		}
-	}
-	return unread
-}
-
 // fillSecond adds the second creature to the attack's line of a reader who may have it.
 func (e *logEntry) fillSecond(c *logViewing, out *playv1.CombatLogEntry) {
 	if e.second == nil {

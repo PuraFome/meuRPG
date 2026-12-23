@@ -10,8 +10,6 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
-	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
@@ -227,23 +225,6 @@ func TestAPlayerWhoNeverSawTheSecondCreatureReadsNone(t *testing.T) {
 	for who, u := range map[string]*user{"the attacker's player": a.caio, "the master": a.master} {
 		if got := a.attackLineOf(t, u, e).GetSecondCreature().GetTargetLabel(); got != "Vulto" {
 			t.Errorf("%s reads the second creature %q, want Vulto", who, got)
-		}
-	}
-}
-
-// A change to the second damage alone does not move the attack's line for a reader who reads no second creature. It takes
-// no database: a damage that can be unread is an NPC's, which lands as it is rolled, so no call makes the later change.
-func TestTheSecondDamageDoesNotMoveTheLineOfAReaderWithoutIt(t *testing.T) {
-	t.Parallel()
-	events := []playdb.ListEncounterEventsRow{
-		{ID: "roll", Seq: 1, Kind: eventDamageRolled, Payload: []byte(`{}`)},
-		{ID: "apply", Seq: 2, Kind: eventDamageApplied, Payload: []byte(`{"pending_id":"two"}`)},
-	}
-	for hidden, want := range map[bool]int64{true: 1, false: 2} {
-		entry := &logEntry{hosts: []string{"roll", "apply"}, second: &seconddmg.Roll{Pending: "two", Target: "vulto", Hidden: hidden}}
-		stampSeqs([]*logEntry{entry}, events, combatViewer{userID: "bia"}, []playdb.Combatant{{ID: "vulto", Hidden: hidden}})
-		if entry.seq != want {
-			t.Errorf("second creature hidden %v: the line's number = %d, want %d", hidden, entry.seq, want)
 		}
 	}
 }

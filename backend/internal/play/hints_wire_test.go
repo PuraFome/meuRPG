@@ -464,7 +464,7 @@ func TestStampSeqsOfAPlayerCountsOnlyTheEventsTheyHearOf(t *testing.T) {
 	for _, c := range cases {
 		for who, v := range map[string]combatViewer{"player": {userID: "ana"}, "master": {userID: "m", master: true}} {
 			entries := []*logEntry{{hosts: c.hosts}}
-			stampSeqs(entries, events, v, nil)
+			stampSeqs(entries, events, v)
 			want := c.player
 			if who == "master" {
 				want = c.boss
