@@ -62,6 +62,8 @@ export interface AttackVm {
   /** The dice of the grip in use ("1d10 + 3"): a versatile weapon rolls the dice of how the server says it is held. */
   readonly damage: string;
   readonly damageTypePt: string;
+  /** " + 3 frio": the damage of another type the attack adds; `''` or absent without one. */
+  readonly bonusText?: string;
   /** The other grip of a versatile weapon, worded as on the combat rail ("Com duas mãos, sem o escudo: 1d8 + 3"); empty otherwise. */
   readonly versatileLine: string;
   /** "Arremesso: 6 m, até 18 m" for a thrown weapon; empty otherwise. */

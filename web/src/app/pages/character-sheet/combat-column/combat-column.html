@@ -78,7 +78,7 @@
               {{ atk.saveDc > 0 ? 'CD ' + atk.saveDc : formatModifier(atk.attackBonus) }}
             </td>
             <td class="attacks__damage">
-              {{ atk.damage }} {{ atk.damageTypePt }}
+              {{ atk.damage }} {{ atk.damageTypePt }}{{ atk.bonusText }}
               @if (atk.versatileLine) {
                 <span class="attacks__versatile" data-testid="versatile-line">{{ atk.versatileLine }}</span>
               }

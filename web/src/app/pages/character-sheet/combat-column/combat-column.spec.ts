@@ -60,6 +60,15 @@ function setup(over: Partial<FullSheetVm>) {
 }
 
 describe('CombatColumn item modifiers', () => {
+  it('writes the damage of another type after the dice and type of the line', () => {
+    const el = setup({
+      attacks: [
+        { ...attack('fire-bolt'), damage: '1d10', damageTypePt: 'fogo', bonusText: ' + 3 frio' },
+      ],
+    });
+    expect(el.querySelector('td.attacks__damage')?.textContent?.trim()).toBe('1d10 fogo + 3 frio');
+  });
+
   it('shows no block without entries', () => {
     expect(setup({}).querySelector('.modifiers')).toBeNull();
   });

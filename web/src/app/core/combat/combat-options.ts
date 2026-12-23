@@ -115,14 +115,25 @@ export function gripDamage(attack: Attack): string {
 /** "1d4 + 2 perfurante" for a weapon, "1d10 de fogo" for a cantrip: the dice
  * as the sheet writes them, spaced, and the damage type. */
 export function damageText(attack: Attack): string {
-  const dice = gripDice(attack);
-  const type = attack.damageTypePt;
+  const parts = (attack.bonusParts ?? []).map(
+    (p) => ` + ${typed(String(p.amount), p.damageTypePt)}`,
+  );
+  return typed(gripDice(attack), attack.damageTypePt) + parts.join('');
+}
+
+/** A damage amount or its dice with the type: "1d4 + 2 perfurante", "1d10 de fogo". */
+function typed(dice: string, type: string): string {
   const adjective = /^(cortante|perfurante|contundente)$/.test(type);
   if (!type) {
     return dice;
   }
   // A cantrip's dice grow with the level and have no modifier: "de fogo".
   return /[+−]/.test(dice) || adjective ? `${dice} ${type}` : `${dice} de ${type}`;
+}
+
+/** " + 3 frio": the damage of another type an attack adds, written after its dice and type; `''` without one. */
+export function bonusPartsText(attack: Attack): string {
+  return (attack.bonusParts ?? []).map((p) => ` + ${p.amount} ${p.damageTypePt}`).join('');
 }
 
 /** Whether an attack is made with the bonus action now (off hand, Artes Marciais, Rajada de Golpes, Frenesi). */
