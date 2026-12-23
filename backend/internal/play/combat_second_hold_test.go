@@ -82,6 +82,7 @@ func TestTheTemporaryHitPointsTheSecondDamageTookFromTheHitsTargetFollowATakeOut
 
 // bothConcentrate has the goblin and Vulto, each with one hit point, hold a Bless on a player's character.
 func bothConcentrate(t *testing.T) func(a *armed, e *playv1.Encounter) {
+	t.Helper()
 	return func(a *armed, e *playv1.Encounter) {
 		for caster, target := range map[string]string{"Goblin": "Brisa", "Vulto": "Pensantus"} {
 			a.dropToOne(t, e, caster)
