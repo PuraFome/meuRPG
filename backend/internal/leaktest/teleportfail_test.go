@@ -1,7 +1,6 @@
 package leaktest
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +25,8 @@ type teleportWorld struct {
 // teleportRead is what every reader got of one cast.
 type teleportRead struct {
 	answer, again *playv1.CastSpellResponse
-	second        string
+	later         *playv1.CastSpellResponse // a cast onto the same square again, with the bonus action back
+	laterErr      string
 	logs          [3]*playv1.ListCombatLogResponse  // master, Ana, Caio
 	fights        [2]*playv1.GetEncounterResponse   // Ana, Caio
 	options       [2]*playv1.GetTurnOptionsResponse // Ana, Caio
@@ -61,7 +61,38 @@ func newTeleportWorld(t *testing.T) *teleportWorld {
 	return tw
 }
 
-// cast casts the teleport to the square as Ana, reads everything and takes the cast back.
+// bonusBack gives the caster back the bonus action, so that a later cast is judged by the square.
+func (w *world) bonusBack(t *testing.T, casterID string) {
+	t.Helper()
+	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET bonus_action_used = false, bonus_spell_cast = false, spell_cast = false WHERE id = $1`, casterID); err != nil {
+		t.Fatalf("give the bonus action back: %v", err)
+	}
+}
+
+// later casts onto the same square again, with a new key.
+func (tw *teleportWorld) later(t *testing.T, req *playv1.CastSpellRequest) (*playv1.CastSpellResponse, string) {
+	t.Helper()
+	tw.bonusBack(t, req.GetCasterId())
+	next := proto.CloneOf(req)
+	next.IdempotencyKey = newKey()
+	res, err := tw.ana.combat.CastSpell(t.Context(), rq(next))
+	if err != nil {
+		return nil, err.Error()
+	}
+	return res.Msg, ""
+}
+
+// undoLast has the master take the last action back.
+func (tw *teleportWorld) undoLast(t *testing.T) {
+	t.Helper()
+	e := tw.encounter.GetId()
+	log := must(tw.master.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: tw.campaign, EncounterId: e})))
+	must(tw.master.combat.UndoLastAction(t.Context(), rq(&playv1.UndoLastActionRequest{
+		CampaignId: tw.campaign, EncounterId: e, IdempotencyKey: newKey(), ExpectedEventId: log.GetUndoableEventId(),
+	})))
+}
+
+// cast casts the teleport to the square as Ana, casts it again, reads everything and takes both casts back.
 func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 	t.Helper()
 	ctx := t.Context()
@@ -86,10 +117,7 @@ func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 		}
 	}
 	out.again = must(tw.ana.combat.CastSpell(ctx, rq(req)))
-	next := proto.CloneOf(req)
-	next.IdempotencyKey = newKey()
-	_, err := tw.ana.combat.CastSpell(ctx, rq(next))
-	out.second = fmt.Sprint(err)
+	out.later, out.laterErr = tw.later(t, req)
 	for i, p := range []*person{tw.master, tw.ana, tw.caio} {
 		out.logs[i] = must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: tw.campaign, EncounterId: e})))
 	}
@@ -99,9 +127,10 @@ func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 		out.options[i] = must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: tw.campaign, EncounterId: e, CombatantId: tw.combatant(own[i]).GetId()})))
 	}
 	out.screen = must(tw.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: tw.campaign})))
-	must(tw.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
-		CampaignId: tw.campaign, EncounterId: e, IdempotencyKey: newKey(), ExpectedEventId: out.logs[0].GetUndoableEventId(),
-	})))
+	if out.later != nil {
+		tw.undoLast(t)
+	}
+	tw.undoLast(t)
 	return out
 }
 
@@ -170,9 +199,10 @@ func sameTeleport(t *testing.T, what string, a, b teleportRead) {
 	sameMessage(t, what+": Ana's log", a.logs[1], b.logs[1])
 	sameMessage(t, what+": Caio's log", a.logs[2], b.logs[2])
 	sameMessage(t, what+": the table screen", a.screen, b.screen)
-	if a.second != b.second {
-		t.Errorf("%s: a second cast is refused differently: %q / %q", what, a.second, b.second)
+	if a.laterErr != b.laterErr {
+		t.Errorf("%s: a later cast is refused differently: %q / %q", what, a.laterErr, b.laterErr)
 	}
+	sameMessage(t, what+": a later cast", a.later, b.later)
 	for i, name := range []string{"Ana", "Caio"} {
 		sameMessage(t, what+": "+name+"'s combat", a.fights[i], b.fights[i])
 		sameMessage(t, what+": "+name+"'s turn options", a.options[i], b.options[i])
@@ -192,7 +222,7 @@ func (tw *teleportWorld) checkCause(t *testing.T, got teleportRead) {
 	if !strings.Contains(jsonOf(got.screen), "a magia falhou") {
 		t.Errorf("the table screen does not say that the spell failed: %s", jsonOf(got.screen))
 	}
-	others := jsonOf(got.answer) + jsonOf(got.again) + jsonOf(got.logs[1]) + jsonOf(got.logs[2]) + jsonOf(got.screen)
+	others := jsonOf(got.answer) + jsonOf(got.again) + jsonOf(got.later) + got.laterErr + jsonOf(got.logs[1]) + jsonOf(got.logs[2]) + jsonOf(got.screen)
 	if strings.Contains(others, why) || strings.Contains(others, "failedWhy") {
 		t.Errorf("a reader that is not the master reads the cause %q", why)
 	}
