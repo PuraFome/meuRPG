@@ -204,7 +204,10 @@ func TestTheUndoOfAnInstantDeathThroughALandedFormGivesBothBack(t *testing.T) {
 	t.Parallel()
 	s, e := owlDruid(t)
 	landDruid(t, s.armed, e)
-	hit := s.mustAttack(t, s.master, s.get(t, s.master), "Capitão Goblin", sword, "Sálvia", d20(15), func(r *playv1.RollAttackRequest) { r.AsReaction = true })
+	hit := s.mustAttack(t, s.master, s.get(t, s.master), "Capitão Goblin", sword, "Sálvia", func(r *playv1.RollAttackRequest) {
+		r.Roll = &playv1.RollAttackRequest_D20Face{D20Face: 15}
+		r.AsReaction = true
+	})
 	id := hit.GetPendingDamage().GetId()
 	actionsRestRolled(t, s.armed, e, id, 4)
 	zeroHPApply(t, s.armed, e, id, 500)
