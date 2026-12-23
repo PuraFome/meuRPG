@@ -1,5 +1,19 @@
 {
   "round": 1,
+  "duplicate": {
+    "face": 1,
+    "needed": 1,
+    "physical": true,
+    "struck": true,
+    "destroyed": true,
+    "left": 1,
+    "armor_class": 1,
+    "hidden": true,
+    "owner_only": true,
+    "bearer": "x",
+    "effect_id": "x",
+    "before": "AQ=="
+  },
   "secret": true,
   "attacker_hidden": true,
   "fogged": true,
@@ -263,6 +277,20 @@
         "index": 1,
         "from": 1,
         "to": 1
+      },
+      "duplicate": {
+        "face": 1,
+        "needed": 1,
+        "physical": true,
+        "struck": true,
+        "destroyed": true,
+        "left": 1,
+        "armor_class": 1,
+        "hidden": true,
+        "owner_only": true,
+        "bearer": "x",
+        "effect_id": "x",
+        "before": "AQ=="
       },
       "d20_b": 1,
       "counted": 1,
