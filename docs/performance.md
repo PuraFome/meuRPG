@@ -175,6 +175,7 @@ The stack is `deploy/local/native.sh` on ports 8280 and 9290 with the database `
 The script drops and creates that database and its images first, so a seed repeats the same table on the same data.
 It runs with `GOMEMLIMIT=400MiB`, `GOMAXPROCS=2`, `LOG_LEVEL=info`, `RATE_LIMIT_MULTIPLIER=1`, `MAX_CAMPAIGNS_PER_USER=10` and seven invented accounts.
 The driver (`backend/cmd/tableload`) signs them in, then makes over the public API a campaign, six SRD characters, six creatures, a map with a grid, walls and fog, the tokens and a session.
+The driver refuses a `-base-url` whose host is not `localhost` or a loopback IP.
 
 What is played:
 

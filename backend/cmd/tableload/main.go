@@ -3,7 +3,7 @@
 // a person at a machine (`make load-table`): it is not in the production
 // image, and CI never runs it.
 //
-//	-base-url  the API (default http://localhost:8280)
+//	-base-url  the API, on this machine only (default http://localhost:8280)
 //	-log       the API's log file, one JSON line per request
 //	-pid       the API's PID file, to sample its memory
 //	-duration  how long the fight lasts (default 30m)
@@ -19,6 +19,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -65,7 +67,7 @@ func main() {
 func parseSettings(args []string) (settings, error) {
 	var s settings
 	fs := flag.NewFlagSet("tableload", flag.ContinueOnError)
-	fs.StringVar(&s.baseURL, "base-url", "http://localhost:8280", "the API")
+	fs.StringVar(&s.baseURL, "base-url", "http://localhost:8280", "the API, on this machine: localhost or a loopback IP")
 	fs.StringVar(&s.logFile, "log", "", "the API's log file")
 	fs.StringVar(&s.pidFile, "pid", "", "the API's PID file")
 	fs.DurationVar(&s.duration, "duration", 30*time.Minute, "how long the fight lasts")
@@ -73,10 +75,27 @@ func parseSettings(args []string) (settings, error) {
 	if err := fs.Parse(args); err != nil {
 		return settings{}, err
 	}
+	if !onThisMachine(s.baseURL) {
+		return settings{}, fmt.Errorf("-base-url %q: it must be http or https to localhost or a loopback IP", s.baseURL)
+	}
 	if s.logFile == "" || s.pidFile == "" {
 		return settings{}, errors.New("-log and -pid are required")
 	}
 	return s, nil
+}
+
+// onThisMachine says whether the address is this machine's: the driver signs
+// invented people in and writes a whole table.
+func onThisMachine(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	if u.Hostname() == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(u.Hostname())
+	return err == nil && ip.IsLoopback()
 }
 
 // run prepares the table, plays, and writes the report. The report is written
