@@ -54,7 +54,8 @@ Without a grid (`isTheatre`) a spell is not placed, so there is no zone.
 | `followCaster` | Part of `zonesAfterSteps`: when the creature that moved owns a zone centred on it, the zone is placed on its squares and the creatures the new area covers and the old one did not are caught as if they had come in |
 | `relayZones` | A creature whose side of squares changes where it stands (Wild Shape starts or ends, or is undone) has its following zones, and its rider's, laid again in the same transaction; a form of the same size lays nothing. Who a start of a form newly covers is caught; an end and an undo catch nobody |
 
-The undo of a move, of a push or of a shove puts the creature back and re-evaluates nothing.
+The undo of a move or of a push puts the creature back and re-evaluates nothing.
+A shove has no undo.
 The undo of a mount or a dismount lays the zones that follow the rider again where it is back, and catches nobody.
 
 The creatures a zone lists to the screens (`occupantsFor`) are the ones inside as the zone asks it: Silence and Stinking Cloud list only who has every square inside, the other zones who has any.

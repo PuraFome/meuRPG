@@ -229,7 +229,7 @@ The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
 The master is never held to reach.
-A player's spell that is not an area is also refused for total cover between the two squares.
+A player's spell that is not an area is also refused for total cover between the two spaces.
 The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
 Cover is measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
 The sight is read before the transaction (`writeOutside`), as a combat does, and read again when the session's map changed meanwhile.
