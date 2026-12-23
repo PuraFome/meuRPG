@@ -99,7 +99,7 @@ Where a spell level could be confused with the character's level, the text says 
 | Raridade | Rarity | Common, uncommon, rare, very rare, legendary or artifact. "Varia" marks a family whose variants differ. |
 | Família de itens, variante | Item family, variant | A magic item the SRD lists in several versions (Armor +1, +2, +3). In a treasure draw a family counts as one unit per rarity. |
 | Nível de desafio (ND) | Challenge rating (CR) | A creature's strength, from 0 to 30. The SRD table gives its XP when defeated (CR 1/4 = 50 XP); the master can type another value. |
-| Tamanho | Size | A creature's size, Tiny to Gargantuan. It decides who can pass through an enemy (two sizes of difference) and who shares a square (only Tiny with Tiny). Every combatant occupies one square. |
+| Tamanho | Size | A creature's size, Tiny to Gargantuan. It decides who can pass through an enemy (two sizes of difference) and who shares a square (only Tiny with Tiny). On the map a creature takes 1 square up to Medium, then 2, 3 and 4 squares a side. |
 
 ## Resources, rests and class features
 

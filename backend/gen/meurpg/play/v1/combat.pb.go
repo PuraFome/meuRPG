@@ -565,9 +565,9 @@ const (
 	// Nothing blocks the line, but it costs more than the movement left (difficult
 	// terrain, creatures to pass).
 	MoveRefusal_MOVE_REFUSAL_TOO_COSTLY MoveRefusal = 4
-	// The mover drags the creature it holds and there is nowhere to leave it: the square
-	// behind a walk's path is taken or blocked; for a long jump, no square behind or
-	// touching the landing is free.
+	// The mover drags the creature it holds and there is nowhere to leave it: after a walk no place on the side it came
+	// from takes the creature (between creatures of one square, the square behind the path), and after a long jump no
+	// place beside the landing does.
 	MoveRefusal_MOVE_REFUSAL_NO_ROOM_TO_DRAG MoveRefusal = 20
 )
 
@@ -10770,8 +10770,10 @@ func (x *GetMoveOptionsResponse) GetTakeOffBlocked() bool {
 }
 
 // DraggedSquare is the square a dragged creature ends on, worked out by the server.
-// It is the one the grappler left just before the last square of its path.
-// After a long jump it may be another square touching the landing, when that one cannot take the creature.
+// Between creatures of one square it is the one the grappler left just before the last square of its path; after a long
+// jump it may be another square touching the landing, when that one cannot take the creature. When either is Large or
+// larger it is the creature's stored square beside the grappler's new space: for a walk on the side the grappler came
+// from, for a jump on any side.
 type DraggedSquare struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Col           int32                  `protobuf:"varint,1,opt,name=col,proto3" json:"col,omitempty"`

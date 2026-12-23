@@ -4118,8 +4118,10 @@ export const GetMoveOptionsResponseSchema: GenMessage<GetMoveOptionsResponse> = 
 
 /**
  * DraggedSquare is the square a dragged creature ends on, worked out by the server.
- * It is the one the grappler left just before the last square of its path.
- * After a long jump it may be another square touching the landing, when that one cannot take the creature.
+ * Between creatures of one square it is the one the grappler left just before the last square of its path; after a long
+ * jump it may be another square touching the landing, when that one cannot take the creature. When either is Large or
+ * larger it is the creature's stored square beside the grappler's new space: for a walk on the side the grappler came
+ * from, for a jump on any side.
  *
  * @generated from message meurpg.play.v1.DraggedSquare
  */
@@ -16192,9 +16194,9 @@ export enum MoveRefusal {
   TOO_COSTLY = 4,
 
   /**
-   * The mover drags the creature it holds and there is nowhere to leave it: the square
-   * behind a walk's path is taken or blocked; for a long jump, no square behind or
-   * touching the landing is free.
+   * The mover drags the creature it holds and there is nowhere to leave it: after a walk no place on the side it came
+   * from takes the creature (between creatures of one square, the square behind the path), and after a long jump no
+   * place beside the landing does.
    *
    * @generated from enum value: MOVE_REFUSAL_NO_ROOM_TO_DRAG = 20;
    */
