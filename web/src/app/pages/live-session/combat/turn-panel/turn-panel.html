@@ -113,6 +113,8 @@
   @if (banner().mine && own(); as me) {
     @if (down()) {
       <p class="turn__next">{{ downText() }}</p>
+      <!-- No action banner while down, so a damage that waits is said here. -->
+      <app-owed-damages [notices]="owed()" [busy]="busy()" (roll)="rollOwed.emit($event)" />
     } @else {
     <ng-container *ngTemplateOutlet="notes" />
     <app-rage-status class="turn__rage" [subject]="me" [busy]="busy()" (endRage)="endRage.emit(me.id)" />

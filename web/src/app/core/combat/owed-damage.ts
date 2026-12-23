@@ -25,6 +25,8 @@ export interface OwedDamage {
   readonly name: string;
   /** The creature's label, or `''` for the character's own. */
   readonly creature: string;
+  /** The targets' labels, one each, in the order of the lines. */
+  readonly targets: readonly string[];
   /** Of a `wait`: what was rolled and the master has yet to apply. */
   readonly amount: number;
 }
@@ -66,71 +68,113 @@ function diceText(p: PendingDamage): string {
   return `${max}${p.diceCount + p.extraDiceCount}d${p.diceSides}${bonus}`;
 }
 
-function lineOf(kind: OwedKind, p: PendingDamage, who: string, name: string, target: string) {
+/** One target's line; `damages` are the target's in the notice (a cast may have two damage types). */
+function lineOf(
+  kind: OwedKind,
+  damages: readonly PendingDamage[],
+  who: string,
+  name: string,
+  target: string,
+) {
   const what = name ? `${name} em ${target}` : `Em ${target}`;
   const line = who ? `${who}: ${what}` : what;
   if (kind === 'sum') {
     return `${line}. O mestre tirou uma parte.`;
   }
   // A spell says what has gathered (a zone grows with the movement); a weapon or an action does not.
-  return kind === 'roll' && p.attackKey.startsWith('spell:') ? `${line}: ${diceText(p)}` : line;
+  return kind === 'roll' && damages[0].attackKey.startsWith('spell:')
+    ? `${line}: ${damages.map(diceText).join(' + ')}`
+    : line;
 }
 
-/** The notices of one combatant of the player's: the damages of one cast are one notice. */
+/** A spell's damage: what joins it to the others of its cast. A zone's has no `castId`, so the spell's key does. */
+function castOf(p: PendingDamage): string {
+  return p.castId || (p.attackKey.startsWith('spell:') ? p.attackKey : '');
+}
+
+interface Gathered {
+  readonly kind: OwedKind;
+  readonly damage: PendingDamage;
+  readonly name: string;
+  readonly targets: Map<string, { label: string; damages: PendingDamage[] }>;
+}
+
+/** The damages of one combatant of the player's, gathered into notices: a cast's share one, and a healing never a damage's. */
+function gather(
+  e: Encounter,
+  attacker: Combatant,
+  opts: GetTurnOptionsResponse,
+  said: ReadonlySet<string>,
+): Gathered[] {
+  const out: Gathered[] = [];
+  const casts = new Map<string, Gathered>();
+  for (const p of opts.pendingDamages) {
+    const target = e.combatants.find((c) => c.id === p.targetId);
+    const kind = target && p.attackerId === attacker.id ? kindOf(p, target) : null;
+    if (!target || !kind || said.has(p.id)) {
+      continue;
+    }
+    // A rolled damage has its own amount, so it never shares a notice.
+    const cast = kind === 'wait' ? '' : castOf(p);
+    const key = cast ? `${kind}:${p.healing}:${cast}` : p.id;
+    let notice = casts.get(key);
+    if (!notice) {
+      notice = { kind, damage: p, name: nameOf(e, opts, p), targets: new Map() };
+      casts.set(key, notice);
+      out.push(notice);
+    }
+    const at = notice.targets.get(target.id);
+    if (at) {
+      at.damages.push(p);
+    } else {
+      notice.targets.set(target.id, { label: target.label, damages: [p] });
+    }
+  }
+  return out;
+}
+
+/** The notices of one combatant of the player's. */
 function ofAttacker(
   e: Encounter,
   attacker: Combatant,
   creature: string,
   opts: GetTurnOptionsResponse | null | undefined,
+  said: ReadonlySet<string>,
 ): OwedDamage[] {
-  const out: (OwedDamage & { lines: string[] })[] = [];
-  const casts = new Map<string, number>();
-  for (const p of opts?.pendingDamages ?? []) {
-    const target = e.combatants.find((c) => c.id === p.targetId);
-    const kind = target && p.attackerId === attacker.id ? kindOf(p, target) : null;
-    if (!opts || !target || !kind) {
-      continue;
-    }
-    const name = nameOf(e, opts, p);
-    const line = lineOf(kind, p, creature, name, target.label);
-    // A rolled damage has its own amount, so it never shares a notice.
-    const cast = kind !== 'wait' && p.castId ? `${kind}:${p.castId}` : '';
-    const at = cast ? casts.get(cast) : undefined;
-    if (at !== undefined) {
-      out[at].lines.push(line);
-      continue;
-    }
-    if (cast) {
-      casts.set(cast, out.length);
-    }
-    const amount = p.amountAfterSteps ?? p.amount;
-    out.push({ kind, damage: p, lines: [line], name, creature, amount });
+  if (!opts) {
+    return [];
   }
-  return out;
+  return gather(e, attacker, opts, said).map(({ kind, damage, name, targets }) => ({
+    kind,
+    damage,
+    name,
+    creature,
+    targets: [...targets.values()].map((t) => t.label),
+    lines: [...targets.values()].map((t) => lineOf(kind, t.damages, creature, name, t.label)),
+    amount: damage.amountAfterSteps ?? damage.amount,
+  }));
 }
 
 /**
  * The character's notices and then each creature's, each list in the server's order (oldest first). The options of a
- * combatant list its own damages only.
+ * combatant list its own damages only. `said` are the damages another place of the page already says.
  */
 export function owedDamages(
   e: Encounter,
   own: GetTurnOptionsResponse | null,
   creatures: ReadonlyMap<string, GetTurnOptionsResponse>,
+  said: ReadonlySet<string> = new Set(),
 ): OwedDamage[] {
   const me = ownCombatant(e);
-  if (!me) {
-    return [];
-  }
   return [
-    ...ofAttacker(e, me, '', own),
-    ...ownCreatures(e).flatMap((c) => ofAttacker(e, c, c.label, creatures.get(c.id))),
+    ...(me ? ofAttacker(e, me, '', own, said) : []),
+    ...ownCreatures(e).flatMap((c) => ofAttacker(e, c, c.label, creatures.get(c.id), said)),
   ];
 }
 
 /**
  * The damages the cast sheet rolls for a spell of the player's that wait: every one of the key, or, when `only` names
- * one damage of the turn card, those of its cast.
+ * one damage of the turn card, those of its notice (its cast, or the zone's, a healing apart from a damage).
  */
 export function sheetDamages(
   opts: GetTurnOptionsResponse | null,
@@ -138,9 +182,14 @@ export function sheetDamages(
   key: string,
   only?: PendingDamage,
 ): PendingDamage[] {
-  const sameCast = (p: PendingDamage) =>
-    !only || (only.castId ? p.castId === only.castId : p.id === only.id);
+  const sameNotice = (p: PendingDamage) => {
+    if (!only) {
+      return true;
+    }
+    const cast = castOf(only);
+    return cast ? p.healing === only.healing && castOf(p) === cast : p.id === only.id;
+  };
   return (opts?.pendingDamages ?? []).filter(
-    (p) => awaitsRoll(p) && p.attackerId === ownId && p.attackKey === key && sameCast(p),
+    (p) => awaitsRoll(p) && p.attackerId === ownId && p.attackKey === key && sameNotice(p),
   );
 }

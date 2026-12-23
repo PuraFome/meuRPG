@@ -3,11 +3,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { listNames } from '../../../../core/combat/joint-turn';
 import type { OwedDamage } from '../../../../core/combat/owed-damage';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
 
 /**
- * "Falta rolar o dano", off the player's turn (#948, #1624): a hit of theirs or of a creature of theirs that nobody's turn
+ * "Falta rolar o dano" (or "a cura"), off the player's turn (#948, #1624): a hit of theirs or of a creature of theirs that nobody's turn
  * waits for, said in the turn card with the button that opens the sheet at it. Rolled on a character, it waits for the
  * master. The status region is in the card before anything arrives, so what arrives is read.
  */
@@ -22,7 +23,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
           <app-master-wait
             data-testid="owed-wait"
             [live]="false"
-            [title]="'Esperando o mestre aplicar ' + n.amount + ' de dano'"
+            [title]="'Esperando o mestre aplicar ' + n.amount + (n.damage.healing ? ' de cura' : ' de dano')"
             [detail]="n.lines[0]"
           />
         } @else {
@@ -30,7 +31,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
             <div class="mr-notice__said">
               <mat-icon aria-hidden="true">warning</mat-icon>
               <p class="owed__text">
-                <strong>{{ n.kind === 'sum' ? 'Falta digitar de novo a soma do dano' : 'Falta rolar o dano' }}</strong>
+                <strong>{{ title(n) }}</strong>
                 @for (line of n.lines; track $index) {
                   <span>{{ line }}</span>
                 }
@@ -41,7 +42,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
               type="button"
               disabledInteractive
               [disabled]="busy()"
-              [attr.aria-label]="ariaLabel(n)"
+              [attr.aria-label]="labels().get(n)"
               (click)="open(n)"
             >
               {{ verb(n) }}
@@ -84,16 +85,49 @@ export class OwedDamages {
   /** The damage to roll. */
   readonly roll = output<PendingDamage>();
 
-  private readonly buttons = computed(() => this.notices().filter((n) => n.kind !== 'wait').length);
+  /** The creatures whose own banner, beside these notices, already has a "Rolar o dano" (their names). */
+  readonly bannered = input<readonly string[]>([]);
 
-  protected verb(n: OwedDamage): string {
-    return n.kind === 'sum' ? 'Digitar a soma' : 'Rolar o dano';
+  /** Each button's accessible name, unique among the buttons on screen; `null` when the words on it are enough. */
+  protected readonly labels = computed(() => {
+    const open = this.notices().filter((n) => n.kind !== 'wait');
+    const all = open.length + this.bannered().length;
+    const creatures = [...open.map((n) => n.creature), ...this.bannered()];
+    const seen = new Map<string, number>();
+    return new Map(
+      open.map((n) => {
+        const label = this.labelOf(n, all, creatures);
+        const times = (seen.get(label ?? '') ?? 0) + 1;
+        seen.set(label ?? '', times);
+        return [n, label && times > 1 ? `${label} (${times})` : label];
+      }),
+    );
+  });
+
+  /** A creature's button says whose it is, and what for when it has two; the character's says what for, when there are several. */
+  private labelOf(n: OwedDamage, all: number, creatures: readonly string[]): string | null {
+    const about = `${n.name ? `${n.name} ` : ''}em ${listNames(n.targets)}`;
+    if (n.creature) {
+      const alone = creatures.filter((c) => c === n.creature).length === 1;
+      return `${this.verb(n)}: ${alone ? n.creature : `${n.creature}, ${about}`}`;
+    }
+    return all > 1 ? `${this.verb(n)}: ${about}` : null;
   }
 
-  /** A creature's button says whose it is; the character's says what for, when there are several. */
-  protected ariaLabel(n: OwedDamage): string | null {
-    const about = n.creature || (this.buttons() > 1 ? n.name : '');
-    return about ? `${this.verb(n)}: ${about}` : null;
+  protected title(n: OwedDamage): string {
+    const healing = n.damage.healing;
+    if (n.kind === 'sum') {
+      // A healing has no parts for the master to take out, so it is never summed again.
+      return 'Falta digitar de novo a soma do dano';
+    }
+    return healing ? 'Falta rolar a cura' : 'Falta rolar o dano';
+  }
+
+  protected verb(n: OwedDamage): string {
+    if (n.kind === 'sum') {
+      return 'Digitar a soma';
+    }
+    return n.damage.healing ? 'Rolar a cura' : 'Rolar o dano';
   }
 
   protected open(n: OwedDamage): void {
