@@ -8,6 +8,7 @@ import { spellCastLine } from './combat-log-cast-line';
 import { trapLogText } from '../traps/trap-log';
 import { article } from '../format/article';
 import { rerollNote } from './combat-log-dice';
+import { rulesPast } from './rules-past';
 import { legendaryOptionName } from './legendary-card';
 import {
   actionText,
@@ -407,6 +408,13 @@ export function logLine(
 ): LogLine | null {
   const base = { id: e.id, actor: e.actorLabel, hidden: e.hidden, undoable: e.undoable };
   const line = LINE_BUILDERS.get(e.kind)?.({ e, base, encounterName, ctx, older }) ?? null;
+  if (!line) {
+    return null;
+  }
+  // Whose call it was: the actor, but for the master's offer of an opportunity attack, where it is the reactor (the target).
+  const breaker = e.kind === CombatLogKind.OPPORTUNITY_OFFERED ? e.targetId : e.actorId;
+  const past = rulesPast(e.rulesPassed, ctx.master, ctx.owners?.get(breaker));
   // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
-  return line && e.favorTextPt ? { ...line, notes: [...(line.notes ?? []), e.favorTextPt] } : line;
+  const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
+  return { ...line, ...(notes ? { notes } : {}), ...(past ? { past } : {}) };
 }
