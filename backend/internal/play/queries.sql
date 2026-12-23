@@ -1978,11 +1978,8 @@ SELECT COALESCE(
       WHERE cb.character_id = $1 AND cs.kind = 'effect' AND cs.source_key = 'effect:wild-shape' AND cs.ends_round IS NOT NULL
       ORDER BY cs.created_at DESC, cs.id LIMIT 1), -1)::INT4 AS seconds_left;
 
--- name: DeleteFormClockOfCharacterOutside :many
-WITH changed AS (
-    DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape' RETURNING *
-)
-SELECT * FROM changed ORDER BY created_at, id;
+-- name: DeleteFormClockOfCharacterOutside :exec
+DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape';
 
 -- name: DeleteCharacterEffectsOfCharacter :many
 -- A character that died keeps no old effect when it lives again.

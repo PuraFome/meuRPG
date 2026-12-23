@@ -549,7 +549,7 @@ func (s *Service) dieAdvance(ctx context.Context, c *combatTx, seconds int32) er
 	if err != nil {
 		return fmt.Errorf("end the dice whose time ran out: %w", err)
 	}
-	diceTold(c.news(), gone)
+	c.diceTold(len(gone))
 	if err := forgetOrphanHolds(ctx, combatGate(c), c.session.CampaignID); err != nil {
 		return err
 	}
@@ -557,6 +557,6 @@ func (s *Service) dieAdvance(ctx context.Context, c *combatTx, seconds int32) er
 	if err != nil {
 		return fmt.Errorf("move the dice's time on: %w", err)
 	}
-	diceTold(c.news(), left)
+	c.diceTold(len(left))
 	return nil
 }

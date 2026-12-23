@@ -25,21 +25,19 @@ const wildShapeEffect = "effect:wild-shape"
 
 // dropFormClock takes a character's form clock away, in a combat and out of one, for a change
 // that has no undo to keep it for (the form ended where only the vitals are at hand).
-func dropFormClock(ctx context.Context, q *playdb.Queries, h *hints, characterID string) error {
-	_, err := dropFormClockRows(ctx, q, h, characterID)
+func dropFormClock(ctx context.Context, q *playdb.Queries, characterID string) error {
+	_, err := dropFormClockRows(ctx, q, characterID)
 	return err
 }
 
-func dropFormClockRows(ctx context.Context, q *playdb.Queries, h *hints, characterID string) ([]playdb.CombatantState, error) {
+func dropFormClockRows(ctx context.Context, q *playdb.Queries, characterID string) ([]playdb.CombatantState, error) {
 	rows, err := q.DeleteFormClockOfCharacter(ctx, characterID)
 	if err != nil {
 		return nil, fmt.Errorf("stop the form's clock: %w", err)
 	}
-	gone, err := q.DeleteFormClockOfCharacterOutside(ctx, characterID)
-	if err != nil {
+	if err := q.DeleteFormClockOfCharacterOutside(ctx, characterID); err != nil {
 		return nil, fmt.Errorf("stop the form's clock: %w", err)
 	}
-	h.effectsTold(characterEffects(gone)...)
 	out := make([]playdb.CombatantState, len(rows))
 	for i, r := range rows {
 		out[i] = playdb.CombatantState(r) // the same columns, read through the delete's CTE
@@ -50,7 +48,7 @@ func dropFormClockRows(ctx context.Context, q *playdb.Queries, h *hints, charact
 // takeFormClock is dropFormClock inside a combat's change: the row of this combat is kept in the
 // change's event, so the undo puts the same row back (effectsBack, RN-22).
 func takeFormClock(ctx context.Context, c *combatTx, characterID string) error {
-	rows, err := dropFormClockRows(ctx, c.q, c.news(), characterID)
+	rows, err := dropFormClockRows(ctx, c.q, characterID)
 	if err != nil {
 		return err
 	}
@@ -99,7 +97,6 @@ func (s *Service) resetFormClock(ctx context.Context, c *combatTx, characterID s
 		}
 		for _, r := range rows {
 			if r.SourceKey == wildShapeEffect {
-				c.news().effectsTold(r)
 				return true, c.q.SetCharacterEffectSeconds(ctx, playdb.SetCharacterEffectSecondsParams{ID: r.ID, SecondsLeft: &seconds})
 			}
 		}
@@ -129,14 +126,14 @@ func (s *Service) startFormClock(ctx context.Context, c *combatTx, characterID s
 	if seconds <= 0 {
 		seconds = full
 	}
-	if err := dropFormClock(ctx, c.q, c.news(), characterID); err != nil {
+	if err := dropFormClock(ctx, c.q, characterID); err != nil {
 		return err
 	}
 	if seconds <= 0 {
 		return nil
 	}
 	if who == nil {
-		row, err := c.q.InsertCharacterEffect(ctx, playdb.InsertCharacterEffectParams{
+		_, err := c.q.InsertCharacterEffect(ctx, playdb.InsertCharacterEffectParams{
 			CampaignID: c.session.CampaignID, CharacterID: characterID, GroupID: uuid.New().String(), SourceKey: wildShapeEffect, SourceKind: "feature",
 			ConditionKeys: []string{}, Modifiers: []byte("[]"), DurationKind: rules.EffectDurationRounds, SecondsLeft: &seconds,
 			PlayerVisible: true, Audience: audienceOwner, CreatedAt: c.now,
@@ -144,7 +141,6 @@ func (s *Service) startFormClock(ctx context.Context, c *combatTx, characterID s
 		if err != nil {
 			return fmt.Errorf("start the form's clock: %w", err)
 		}
-		c.news().effectsTold(row)
 		return nil
 	}
 	cs, err := listCombatants(ctx, c)
@@ -229,7 +225,7 @@ func (s *Service) formClockRan(ctx context.Context, c *combatTx, characterID, re
 // a form gets the time it had left (left, 0 when the event did not keep it: the whole duration).
 func (s *Service) restoreFormClock(ctx context.Context, c *combatTx, characterID string, who *playdb.Combatant, inForm bool, left int32, body link.Character) error {
 	if !inForm {
-		return dropFormClock(ctx, c.q, c.news(), characterID)
+		return dropFormClock(ctx, c.q, characterID)
 	}
 	if _, found, err := formClockLeft(ctx, c, characterID, who); err != nil || found {
 		return err // the undo of the change that ended it already put its row back

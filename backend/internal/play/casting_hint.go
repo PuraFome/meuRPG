@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -22,7 +21,7 @@ type castNews struct {
 	campaignID string
 	casts      []playdb.SpellCast
 	effects    []playdb.CharacterEffect
-	dice       []string // the characters whose player holds, or gave, an Inspiration die that changed
+	dice       bool // an Inspiration die held outside a combat changed, which everyone hears, as when one is given or spent
 }
 
 // news is where the change notes what it altered, nil with nowhere to tell it.
@@ -45,13 +44,10 @@ func (h *hints) effectsTold(rows ...playdb.CharacterEffect) {
 }
 
 // diceTold notes Inspiration dice held outside a combat that game time counted down or ended.
-func diceTold[R playdb.DeleteExpiredCharacterInspirationRow | playdb.AdvanceCharacterInspirationRow](h *hints, rows []R) {
-	for _, row := range rows {
-		r := playdb.CharacterInspiration(row) // the same columns, read through the CTE
-		if h != nil {
-			h.news.campaignID, h.news.dice = r.CampaignID, append(h.news.dice, r.CharacterID, conv.OrZero(r.SourceCharacterID))
-			h.touch()
-		}
+func (c *combatTx) diceTold(changed int) {
+	if h := c.news(); h != nil && changed > 0 {
+		h.news.campaignID, h.news.dice = c.session.CampaignID, true
+		h.touch()
 	}
 }
 
@@ -69,8 +65,11 @@ func (s *Service) tellCastNews(ctx context.Context, say sayFn, n castNews) {
 	sayTo(say, n.campaignID, true, to.audiences(), castsChangedMessage)
 }
 
-// castHearers are the players who may read one of the casts or effects of n, or who hold or gave one of its dice.
+// castHearers are the players who may read one of the casts or effects of n; everyone, for a die.
 func (s *Service) castHearers(ctx context.Context, tx pgx.Tx, n castNews) (viewers, error) {
+	if n.dice {
+		return allViewers(), nil
+	}
 	hidden, inScene := map[string]bool{}, allViewers()
 	q := s.queriesIn(tx)
 	session, err := q.GetOpenGameSession(ctx, n.campaignID)
@@ -99,17 +98,12 @@ func (s *Service) castHearers(ctx context.Context, tx pgx.Tx, n castNews) (viewe
 	for _, e := range n.effects {
 		out = out.union(effectHearersOf(e, chars[e.CharacterID]))
 	}
-	for _, id := range n.dice {
-		if user := chars[id].PlayerUserID; user != "" {
-			out = out.union(usersViewers([]string{user}))
-		}
-	}
 	return out, nil
 }
 
-// charactersOfNews reads the characters the casts, effects and dice of n name, by ID.
+// charactersOfNews reads the characters the casts and effects of n name, by ID.
 func (s *Service) charactersOfNews(ctx context.Context, tx pgx.Tx, n castNews) (map[string]link.Character, error) {
-	ids := slices.DeleteFunc(slices.Clone(n.dice), func(id string) bool { return id == "" }) // a die with no giver
+	var ids []string
 	for _, r := range n.casts {
 		ids = append(ids, r.CasterID)
 		for _, t := range castTargetsOf(r) {

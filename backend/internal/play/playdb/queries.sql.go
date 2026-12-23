@@ -1967,85 +1967,13 @@ func (q *Queries) DeleteFormClockOfCharacter(ctx context.Context, characterID st
 	return items, nil
 }
 
-const deleteFormClockOfCharacterOutside = `-- name: DeleteFormClockOfCharacterOutside :many
-WITH changed AS (
-    DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape' RETURNING id, campaign_id, character_id, source_character_id, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, seconds_left, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, created_at
-)
-SELECT id, campaign_id, character_id, source_character_id, group_id, source_key, source_kind, concentration, condition_keys, modifiers, duration_kind, seconds_left, end_save_ability, start_save_ability, save_dc, on_fail_effect, follows_key, trigger_dice, trigger_damage_type, trigger_max_triggers, triggers_fired, player_visible, audience, player_label, created_at FROM changed ORDER BY created_at, id
+const deleteFormClockOfCharacterOutside = `-- name: DeleteFormClockOfCharacterOutside :exec
+DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape'
 `
 
-type DeleteFormClockOfCharacterOutsideRow struct {
-	ID                 string
-	CampaignID         string
-	CharacterID        string
-	SourceCharacterID  *string
-	GroupID            string
-	SourceKey          string
-	SourceKind         string
-	Concentration      bool
-	ConditionKeys      []string
-	Modifiers          []byte
-	DurationKind       string
-	SecondsLeft        *int32
-	EndSaveAbility     *string
-	StartSaveAbility   *string
-	SaveDc             *int32
-	OnFailEffect       *string
-	FollowsKey         *string
-	TriggerDice        *string
-	TriggerDamageType  *string
-	TriggerMaxTriggers *int32
-	TriggersFired      int32
-	PlayerVisible      bool
-	Audience           string
-	PlayerLabel        *string
-	CreatedAt          time.Time
-}
-
-func (q *Queries) DeleteFormClockOfCharacterOutside(ctx context.Context, characterID string) ([]DeleteFormClockOfCharacterOutsideRow, error) {
-	rows, err := q.db.Query(ctx, deleteFormClockOfCharacterOutside, characterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DeleteFormClockOfCharacterOutsideRow
-	for rows.Next() {
-		var i DeleteFormClockOfCharacterOutsideRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.CampaignID,
-			&i.CharacterID,
-			&i.SourceCharacterID,
-			&i.GroupID,
-			&i.SourceKey,
-			&i.SourceKind,
-			&i.Concentration,
-			&i.ConditionKeys,
-			&i.Modifiers,
-			&i.DurationKind,
-			&i.SecondsLeft,
-			&i.EndSaveAbility,
-			&i.StartSaveAbility,
-			&i.SaveDc,
-			&i.OnFailEffect,
-			&i.FollowsKey,
-			&i.TriggerDice,
-			&i.TriggerDamageType,
-			&i.TriggerMaxTriggers,
-			&i.TriggersFired,
-			&i.PlayerVisible,
-			&i.Audience,
-			&i.PlayerLabel,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) DeleteFormClockOfCharacterOutside(ctx context.Context, characterID string) error {
+	_, err := q.db.Exec(ctx, deleteFormClockOfCharacterOutside, characterID)
+	return err
 }
 
 const deleteHiddenReveal = `-- name: DeleteHiddenReveal :exec

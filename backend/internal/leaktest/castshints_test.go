@@ -120,6 +120,7 @@ func (h *hintTable) setHitPoints(characterID string, hp int32) {
 var byNature = []string{
 	"Heartbeat", "CurrentMapChanged", "EncounterChanged", "TurnChanged", "CombatLogChanged", "CombatantMoved", "TokenMoved",
 	"VisionChanged", "MapChanged", "SceneChanged", "SceneCheckRolled", "StageChanged", "HeldRollsChanged",
+	"CreaturesChanged",
 }
 
 // heard runs the road and returns, for each stream, what it got of it apart from byNature: the events by name, the vitals
@@ -280,6 +281,9 @@ func (h *hintTable) checkArmorRoads(t *testing.T) {
 			h.editSheet(characterID, func() *charactersv1.CharacterSheet {
 				sheet := h.fullSheet(class, "race:human", level)
 				sheet.GetFull().ArmorKey = "equipment:leather-armor"
+				if class == "class:cleric" {
+					sheet.GetFull().PreparedSpellKeys = []string{blessSpell}
+				}
 				return sheet
 			})
 		}
@@ -326,11 +330,11 @@ func (h *hintTable) checkSpentEffect(t *testing.T) {
 	})
 }
 
-// The cast of an NPC that is off the stage is read by the scene's players then; its effect on Toren by Caio, who is not one.
+// The cast of an NPC that is off the stage is the master's to read; its effect on Toren, by Caio too.
 func (h *hintTable) checkCasterNoPlayerSees(t *testing.T) {
 	t.Helper()
 	ctx := t.Context()
-	const hearers = readsMaster | readsCaio | readsDuda
+	const hearers = readsMaster | readsCaio
 	h.editSheet(h.casterNPC.GetId(), func() *charactersv1.CharacterSheet {
 		sheet := h.fullSheet("class:cleric", "race:human", 3)
 		sheet.GetFull().PreparedSpellKeys = []string{blessSpell}
@@ -354,7 +358,7 @@ func (h *hintTable) checkCasterNoPlayerSees(t *testing.T) {
 	h.onlyHint(t, "its end by a rest", hearers, func() { h.rest(playv1.RestKind_REST_KIND_SHORT) })
 }
 
-// Game time counts down the die Toren, a bard, gave to Ana's character: the two players and the master.
+// Game time counts down the die Toren, a bard, gave to Ana's character, which everyone hears.
 func (h *hintTable) checkDieAtGameTime(t *testing.T) {
 	t.Helper()
 	h.longRest()
@@ -367,5 +371,5 @@ func (h *hintTable) checkDieAtGameTime(t *testing.T) {
 	must(h.caio.resources.GiveBardicInspirationOutside(t.Context(), rq(&playv1.GiveBardicInspirationOutsideRequest{
 		CampaignId: h.campaign, TargetCharacterId: h.pens.GetId(), IdempotencyKey: newKey(),
 	})))
-	h.onlyHint(t, "game time over a die", readsMaster|readsAna|readsCaio, h.advance)
+	h.onlyHint(t, "game time over a die", readsMaster|readsAna|readsCaio|readsDuda, h.advance)
 }
