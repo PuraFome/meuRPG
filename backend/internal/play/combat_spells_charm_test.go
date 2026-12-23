@@ -127,22 +127,16 @@ func (a *armed) nextCasting(t *testing.T, e *playv1.Encounter) *playv1.Encounter
 	return a.passTo(t, e, "Pensantus")
 }
 
-func TestACharmSpellGivesAdvantageToATargetFightingTheCaster(t *testing.T) {
+// Charm Person's text gives the advantage; Animal Friendship's gives none (SRD 5.1).
+func TestCharmPersonAloneGivesAdvantageToATargetFightingTheCaster(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name, spell string
-		monster     tableMonster
-	}{
-		{"Charm Person on an enemy", charmPersonSpell, banditA},
-		{"Animal Friendship on an enemy", animalFriendshipSpell, wolfOne},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			a, e := charmTable(t, tc.monster)
-			res := a.castCharm(t, a.master, e, tc.spell, 1, []int{1, 1}, tc.monster.name)
-			wantFightingSave(t, "against the caster", res, true)
-		})
-	}
+	a, e := charmTable(t, banditA, wolfOne)
+	res := a.castCharm(t, a.master, e, charmPersonSpell, 1, []int{1, 1}, "Bandido")
+	wantFightingSave(t, "Charm Person", res, true)
+
+	e = a.nextCasting(t, e)
+	res = a.castCharm(t, a.master, e, animalFriendshipSpell, 1, []int{1}, "Lobo")
+	wantFightingSave(t, "Animal Friendship", res, false)
 }
 
 // The master's change of side decides the next cast; a character of the party is never fighting its own side's caster.
@@ -187,14 +181,15 @@ func TestAFailedCharmSaveLeavesCharmedThatNoRoundEnds(t *testing.T) {
 	for _, tc := range []struct {
 		name, spell     string
 		failed, resists tableMonster
+		faces           []int
 	}{
-		{"Charm Person", charmPersonSpell, banditA, banditB},
-		{"Animal Friendship", animalFriendshipSpell, wolfOne, tableMonster{"Loba", "monster:wolf"}},
+		{"Charm Person", charmPersonSpell, banditA, banditB, []int{1, 1, 20, 20}},
+		{"Animal Friendship", animalFriendshipSpell, wolfOne, tableMonster{"Loba", "monster:wolf"}, []int{1, 20}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a, e := charmTable(t, tc.failed, tc.resists)
-			a.castCharm(t, a.ana, e, tc.spell, 2, []int{1, 1, 20, 20}, tc.failed.name, tc.resists.name)
+			a.castCharm(t, a.master, e, tc.spell, 2, tc.faces, tc.failed.name, tc.resists.name)
 			a.wantCharmed(t, e, "a failed save", tc.spell, tc.failed.name)
 			a.wantNotCharmed(t, e, "a passed save", tc.spell, tc.resists.name)
 			for _, f := range a.effectsOf(t, e, tc.failed.name, tc.spell) {
@@ -216,16 +211,25 @@ func TestACharmTakesOneMoreCreatureForEachSlotLevel(t *testing.T) {
 	a.wantCharmed(t, e, "slot level 2", charmPersonSpell, "Bandido", "Bandida")
 }
 
+// blankBonus takes the creature's own bonus out of a save, which differs between creatures in any save.
+func blankBonus(save *playv1.SaveResult) {
+	if roll := save.GetRoll(); roll != nil {
+		roll.Modifier, roll.Total = 0, 0
+	}
+}
+
 // unmarked is a target's result with what names the creature taken out, so two results compare.
 func unmarked(r *playv1.SpellTargetResult) *playv1.SpellTargetResult {
 	out := proto.CloneOf(r)
 	out.CombatantId = ""
+	blankBonus(out.GetSave())
 	return out
 }
 
 func unnamed(r *playv1.CombatLogSpellTarget) *playv1.CombatLogSpellTarget {
 	out := proto.CloneOf(r)
 	out.TargetId, out.TargetLabel = "", ""
+	blankBonus(out.GetSave())
 	return out
 }
 
@@ -243,24 +247,27 @@ func (a *armed) playerSpellTargets(t *testing.T, e *playv1.Encounter, spell stri
 	return out
 }
 
-// wantNoEffectReadAlike checks the two targets passed over: the caster's player reads "no effect" with no reason, the same for
-// both, in the answer and in the log.
-func (a *armed) wantNoEffectReadAlike(t *testing.T, e *playv1.Encounter, spell string, res *playv1.CastSpellResponse, first, second int) {
+// wantReadAlike checks two targets passed over, in the player's answer and in the player's log: "no effect" with no reason, the
+// same for both.
+func wantReadAlike(t *testing.T, first, second *playv1.SpellTargetResult, firstLine, secondLine *playv1.CombatLogSpellTarget) {
 	t.Helper()
-	got := res.GetCast().GetTargets()
-	for _, i := range []int{first, second} {
-		if got[i].GetLastingEffect() != playv1.LastingEffectOutcome_LASTING_EFFECT_OUTCOME_NO_EFFECT || got[i].GetNoEffectReasonMaster() != "" {
-			t.Errorf("the player reads %v, want no effect and no reason", got[i])
+	for _, r := range []*playv1.SpellTargetResult{first, second} {
+		if r.GetLastingEffect() != playv1.LastingEffectOutcome_LASTING_EFFECT_OUTCOME_NO_EFFECT || r.GetNoEffectReasonMaster() != "" {
+			t.Errorf("the player reads %v, want no effect and no reason", r)
 		}
 	}
-	if !proto.Equal(unmarked(got[first]), unmarked(got[second])) {
-		t.Errorf("the two passed over read differently: %v and %v", got[first], got[second])
+	if !proto.Equal(unmarked(first), unmarked(second)) {
+		t.Errorf("the two passed over read differently: %v and %v", first, second)
 	}
-	lines := a.playerSpellTargets(t, e, spell)
-	if len(lines) != len(got) || !proto.Equal(unnamed(lines[first]), unnamed(lines[second])) {
-		t.Errorf("the player's log targets = %v, want the two passed over alike", lines)
+	if !proto.Equal(unnamed(firstLine), unnamed(secondLine)) {
+		t.Errorf("the player's log reads them differently: %v and %v", firstLine, secondLine)
 	}
-	text := asJSON(t, res.GetCast()) + asJSON(t, a.log(t, a.ana, e))
+}
+
+// wantNoReasonLeaks checks the caster's player's answer and log for the words of a reason.
+func (a *armed) wantNoReasonLeaks(t *testing.T, e *playv1.Encounter, answer string) {
+	t.Helper()
+	text := answer + asJSON(t, a.log(t, a.ana, e))
 	for _, leak := range []string{"Inteligência", "humanoide"} {
 		if strings.Contains(text, leak) {
 			t.Errorf("the player reads %q in %s", leak, text)
@@ -287,13 +294,20 @@ func TestAnimalFriendshipPassesOverTheWrongCreatureAndOnlyTheMasterReadsWhy(t *t
 	}
 }
 
+// Animal Friendship takes one target, so the caster's player casts it once on each.
 func TestAPlayerReadsNoReasonForACreatureAnimalFriendshipPassesOver(t *testing.T) {
 	t.Parallel()
-	a, e := charmTable(t, wolfOne, banditA, eagleOne)
-	a.h.roller.queue(1, 1, 1, 1, 1, 1)
-	res := a.mustCast(t, a.ana, e, "Pensantus", animalFriendshipSpell, slotOfLevel(3), a.at(t, "Lobo", "Bandido", "Águia"), noCastRoll)
-	a.wantCharmed(t, e, "a wolf", animalFriendshipSpell, "Lobo")
-	a.wantNoEffectReadAlike(t, e, animalFriendshipSpell, res, 1, 2)
+	a, e := charmTable(t, banditA, eagleOne)
+	var answers []*playv1.SpellTargetResult
+	var lines []*playv1.CombatLogSpellTarget
+	for _, label := range []string{"Bandido", "Águia"} {
+		res := a.castCharm(t, a.ana, e, animalFriendshipSpell, 1, []int{1}, label)
+		answers = append(answers, res.GetCast().GetTargets()[0])
+		lines = append(lines, a.playerSpellTargets(t, e, animalFriendshipSpell)[0])
+		e = a.nextCasting(t, e)
+	}
+	wantReadAlike(t, answers[0], answers[1], lines[0], lines[1])
+	a.wantNoReasonLeaks(t, e, asJSON(t, answers[0])+asJSON(t, answers[1]))
 }
 
 func TestCharmPersonPassesOverABeastAndOnlyTheMasterReadsWhy(t *testing.T) {
