@@ -4529,6 +4529,34 @@ message PendingDamage {
   // character at 0 with three death save failures and no successes, to be
   // confirmed by ConfirmDeath.
   InstantDeath instant_death = 32;
+  // A hit of a cantrip made with a weapon that also hurts another creature: who may be
+  // picked (RollDamageRequest.second_target_id), enemies first, then allies, each in the
+  // order of the fight; the dice each takes; and the distance from the target, in feet
+  // (with no map, `Encounter.mode` THEATRE, the table judges it). Empty when nobody may
+  // be picked. It goes with the pending damage waiting for its roll.
+  repeated SecondCreature second_creatures = 102;
+  SecondDice second_dice = 103;
+  int32 second_within_ft = 104;
+}
+
+// SecondCreature is a creature that may take the second damage of a cantrip.
+message SecondCreature {
+  // The combatant's ID and its name.
+  string combatant_id = 1;
+  string label = 2;
+  // On the attacker's side.
+  bool ally = 3;
+  // A player's character or creature.
+  bool player = 4;
+}
+
+// SecondDice is what the second creature takes. A critical hit does not double them.
+message SecondDice {
+  int32 dice_count = 1;
+  int32 dice_sides = 2;
+  int32 bonus = 3;
+  string damage_type_key = 4;
+  string damage_type_pt = 5;
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
@@ -5264,6 +5292,10 @@ message RollDamageRequest {
   // dice), instead of `typed_sum`, which stays for a damage of one group. The sum of
   // each is between its dice and its dice times their faces.
   repeated TypedPart typed_parts = 9;
+  // Who else takes the damage of a hit whose pending damage lists second creatures
+  // (PendingDamage.second_creatures): one of their ids, empty for nobody. An id not on
+  // the list is refused as a combatant that does not exist, and nothing is rolled.
+  string second_target_id = 10;
 }
 
 // RollDamageResponse returns the damage after the roll.
@@ -6879,6 +6911,8 @@ message CombatLogEntry {
   // Every other reader gets the line without it.
   // Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
   repeated MasterRule rules_passed = 134;
+  // ATTACK: the second creature of a cantrip made with a weapon, when the reader sees it.
+  CombatLogSecondCreature second_creature = 136;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7311,6 +7345,14 @@ message CombatLogDamage {
   // before the rest became a death save failure (SRD 5.1). 0 for a character above 0 hit points. Only the master and the
   // target's own player.
   int32 temp_hp_absorbed = 22;
+}
+
+// CombatLogSecondCreature is the second creature of an attack's line: its damage reads as
+// a damage line on that creature does (a player: as rolled, never what it resists).
+message CombatLogSecondCreature {
+  string target_id = 1;
+  string target_label = 2;
+  CombatLogDamage damage = 3;
 }
 
 // GetCombatHighlightsRequest names the combat.
