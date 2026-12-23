@@ -505,27 +505,37 @@ func (f *featureSummoners) lastPayload(t *testing.T, kind string) actionEvent {
 	return ev
 }
 
-// The stored event keeps the slot paid and no use of the grant.
+// The stored event keeps the slot paid and no use of the grant, outside a fight and in one.
 func TestMR874_TheEventKeepsTheSlotPaid(t *testing.T) {
 	t.Parallel()
-	f := newSlotSummoners(t, 1)
-	opts := f.featureOptions(t)
-	f.setPools(t, noUse)
-	check := func(kind string, want slotRef) {
-		t.Helper()
-		ev := f.lastPayload(t, kind)
-		if ev.Slot == nil || *ev.Slot != want || ev.GrantUse != "" || ev.GrantCost != 0 {
-			t.Errorf("%s event: slot %v, grant_use %q, grant_cost %d; want slot %+v and no use", kind, ev.Slot, ev.GrantUse, ev.GrantCost, want)
-		}
+	for _, tt := range []struct {
+		name, kind string
+		want       slotRef
+		cast       func(t *testing.T, f *featureSummoners, opts *charactersv1.SummonSpellOptions) error
+	}{
+		{"outside a fight", eventCreatureSummoned, slotRef{Level: 2, Pact: true}, func(t *testing.T, f *featureSummoners, opts *charactersv1.SummonSpellOptions) error {
+			t.Helper()
+			_, err := f.castFeature(t, f.ana, opts, 2, func(r *playv1.CastSummonRequest) { r.Slot = pactSlotOfLevel(2) })
+			return err
+		}},
+		{"in a fight", eventSpellCast, slotRef{Level: 2}, func(t *testing.T, f *featureSummoners, opts *charactersv1.SummonSpellOptions) error {
+			t.Helper()
+			_, err := f.castInFight(t, f.featureFight(t), opts, slotOfLevel(2))
+			return err
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSlotSummoners(t, 1)
+			opts := f.featureOptions(t)
+			f.setPools(t, noUse)
+			if err := tt.cast(t, f, opts); err != nil {
+				t.Fatalf("the cast: %v", err)
+			}
+			ev := f.lastPayload(t, tt.kind)
+			if ev.Slot == nil || *ev.Slot != tt.want || ev.GrantUse != "" || ev.GrantCost != 0 {
+				t.Errorf("%s event: slot %v, grant_use %q, grant_cost %d; want slot %+v and no use", tt.kind, ev.Slot, ev.GrantUse, ev.GrantCost, tt.want)
+			}
+		})
 	}
-	if _, err := f.castFeature(t, f.ana, opts, 2, func(r *playv1.CastSummonRequest) { r.Slot = pactSlotOfLevel(2) }); err != nil {
-		t.Fatalf("CastSummon() error = %v", err)
-	}
-	check(eventCreatureSummoned, slotRef{Level: 2, Pact: true})
-
-	e := f.featureFight(t)
-	if _, err := f.castInFight(t, e, opts, slotOfLevel(2)); err != nil {
-		t.Fatalf("CastSpell() error = %v", err)
-	}
-	check(eventSpellCast, slotRef{Level: 2})
 }
