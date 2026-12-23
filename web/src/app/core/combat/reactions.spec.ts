@@ -457,6 +457,16 @@ describe('the result of an answered reaction', () => {
     expect(say(14)).toBe('Sua CA é 19 até o começo do seu próximo turno.');
   });
 
+  it('Escudo adds the other bonus of the combatant before the floor (Escudo da Fé)', () => {
+    const asked = win('shield', { attackerLabel: '', spellNamePt: 'Escudo Arcano', slots: [] });
+    const v = resultView(
+      { used: true, result: { case: 'shield', value: { stopped: true } } } as never,
+      asked,
+      { ...ctx, armorClass: 13, armorClassBonus: 2, armorClassMin: 16 },
+    );
+    expect(v.text[1]).toBe('Sua CA é 20 até o começo do seu próximo turno.');
+  });
+
   it('Repreensão Infernal: a halfling’s save the app rolled again says "Sortudo: 1 → 15"', () => {
     const asked = win('hellishRebuke', { aggressorLabel: 'Pipo', saveDc: 13, options: [] });
     const save = (rerolled: object[]) => ({

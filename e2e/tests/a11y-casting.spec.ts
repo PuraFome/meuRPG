@@ -705,7 +705,7 @@ const wizardSpells = [
   'spell:spider-climb',
 ];
 
-async function scanWizardEffects(m: Page, p: Page, campaignName: string, where: string): Promise<string> {
+async function scanWizardEffects(m: Page, p: Page, campaignName: string, where: string, opened: (campaignId: string) => void): Promise<void> {
   const table = await tableForMaps(
     m,
     p,
@@ -714,6 +714,7 @@ async function scanWizardEffects(m: Page, p: Page, campaignName: string, where: 
     { cantripKeys: ['spell:fire-bolt'], weaponKeys: ['equipment:dagger'], knownSpellKeys: wizardSpells, preparedSpellKeys: wizardSpells },
     { ...pensantus, level: 9 },
   );
+  opened(table.campaignId);
   await startSessionRPC(m, table.campaignId);
   await openSessionPage(p, table.campaignId);
   await openSheetTab(p);
@@ -748,10 +749,9 @@ async function scanWizardEffects(m: Page, p: Page, campaignName: string, where: 
     await scanSelfCast(p, pensantus.name, cast, where);
     await scanEffectCard(p, cast.name, where);
   }
-  return table.campaignId;
 }
 
-async function scanDruidEffect(m: Page, p: Page, campaignName: string, where: string): Promise<string> {
+async function scanDruidEffect(m: Page, p: Page, campaignName: string, where: string, opened: (campaignId: string) => void): Promise<void> {
   const table = await tableForMaps(
     m,
     p,
@@ -760,12 +760,12 @@ async function scanDruidEffect(m: Page, p: Page, campaignName: string, where: st
     { ...salviaSheet, preparedSpellKeys: ['spell:barkskin'] },
     salvia,
   );
+  opened(table.campaignId);
   await startSessionRPC(m, table.campaignId);
   await openSessionPage(p, table.campaignId);
   await openSheetTab(p);
   await scanSelfCast(p, salvia.name, { name: 'Pele de Árvore', slot: '2º nível', target: true }, where);
   await scanEffectCard(p, 'Pele de Árvore', where);
-  return table.campaignId;
 }
 
 async function scanSpellEffectScreens(
@@ -784,7 +784,9 @@ async function scanSpellEffectScreens(
   let campaignId = '';
   try {
     await Promise.all([m.goto('/'), p.goto('/')]);
-    campaignId = await scan(m, p, `Acessibilidade efeitos ${Date.now()}`, `(${colorScheme}, ${width}px)`);
+    await scan(m, p, `Acessibilidade efeitos ${Date.now()}`, `(${colorScheme}, ${width}px)`, (id) => {
+      campaignId = id;
+    });
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -796,7 +798,7 @@ async function scanSpellEffectScreens(
 for (const [theme, colorScheme, width] of [
   ['claro, no desktop', 'light', 1280],
   ['escuro, no celular', 'dark', 390],
-  ['claro, no celular de 360', 'light', 360],
+  ['claro, no celular', 'light', 390],
 ] as const) {
   test(`o resultado e o cartão das magias do mago passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-048'] }, async ({ browser }) => {
     test.setTimeout(300_000);

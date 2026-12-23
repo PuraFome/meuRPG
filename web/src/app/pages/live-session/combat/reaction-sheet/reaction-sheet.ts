@@ -315,6 +315,7 @@ export class ReactionSheet {
           after: this.flow.afterSlot(),
           armorClass: this.data.armorClass,
           armorClassMin: this.data.armorClassMin,
+          armorClassBonus: this.data.armorClassBonus,
         });
   });
 

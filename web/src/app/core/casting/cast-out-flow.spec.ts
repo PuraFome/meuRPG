@@ -282,19 +282,31 @@ describe('what a cast did', () => {
     expect(resultSentences(hidden)).toEqual(['Toren foi curado.']);
   });
 
-  it("says the server's line of each target in place of the recorded sentence", () => {
+  it("says the server's line of each target in place of the recorded sentence, naming each once", () => {
+    // The lines as the server writes them (backend/internal/play/effecttext/castline_test.go).
+    const invisible =
+      'Pensantus está invisível por até 1 hora. Acaba para quem atacar ou conjurar.';
+    const blur =
+      'Ataques contra Pensantus têm desvantagem por até 1 minuto. Não vale para quem não depende da visão.';
+    const npc = 'O mestre aplica o efeito em Goblin: fora de combate o app não o guarda.';
+    const of = (name: string, effectTextPt: string) =>
+      create(OutsideCastTargetSchema, { name, effectTextPt });
     const cast = create(OutsideCastSchema, {
       targets: [
-        create(OutsideCastTargetSchema, {
-          name: 'Toren',
-          effectTextPt: 'CA mínima 16 por até 1 hora.',
-        }),
-        create(OutsideCastTargetSchema, { name: 'Brisa', effectTextPt: 'Invisível.' }),
+        of('Toren', 'CA mínima 16 por até 1 hora.'),
+        of('Pensantus', invisible),
+        of('Pensantus', blur),
+        of('Goblin', npc),
+        // A name that is only a piece of a word of the line is not in the line.
+        of('Ora', 'CA mínima 16 por até 1 hora.'),
       ],
     });
     expect(resultSentences(cast)).toEqual([
       'Toren: CA mínima 16 por até 1 hora.',
-      'Brisa: Invisível.',
+      invisible,
+      blur,
+      npc,
+      'Ora: CA mínima 16 por até 1 hora.',
     ]);
   });
 

@@ -333,10 +333,16 @@ export function resultSentences(cast: OutsideCast): string[] {
 /** What the screen says of a cast the server only records: it is not applied, the master narrates it. */
 export const RECORDED = 'Conjuração registrada. O efeito é narrado pelo mestre.';
 
+/** Whether the line holds the name as whole words ("Ora" is not in "por até 1 hora"). */
+function saysName(line: string, name: string): boolean {
+  const literal = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, 'u').test(line);
+}
+
 function targetSentence(t: OutsideCastTarget): string {
   // A spell that leaves an effect says what it did in the server's words.
   if (t.effectTextPt) {
-    return `${t.name}: ${t.effectTextPt}`;
+    return saysName(t.effectTextPt, t.name) ? t.effectTextPt : `${t.name}: ${t.effectTextPt}`;
   }
   switch (t.effect) {
     case CastEffect.HEAL:
