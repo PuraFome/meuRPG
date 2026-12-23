@@ -124,8 +124,8 @@ export class MasterRelease {
   private readonly key = new ActionKey();
   private readonly encounterId: string;
   private readonly first: Encounter;
-  /** The damages already owed when the use was sent. */
-  private owed: readonly string[] = [];
+  /** The damages owed before this release; `null` when they could not be read, and then none found is taken for its own. */
+  private owed: readonly string[] | null = [];
   /** The combat as the answer left it: only a later one says what became of a roll that waits. */
   private heldSince: Encounter | null = null;
   private reading = false;
@@ -302,7 +302,8 @@ export class MasterRelease {
     }
     this.reading = true;
     try {
-      const made = await damagesLeft(this.readsOf(), this.chosen().readied.actionKey, this.owed);
+      const { actionKey } = this.chosen().readied;
+      const made = this.owed ? await damagesLeft(this.readsOf(), actionKey, this.owed) : [];
       if (made.length === 0) {
         this.lost.set(true);
       } else {
@@ -320,6 +321,15 @@ export class MasterRelease {
       // The step keeps waiting; the next change of the combat reads again.
     } finally {
       this.reading = false;
+    }
+  }
+
+  private async owedNow(): Promise<readonly string[] | null> {
+    try {
+      const made = await damagesLeft(this.readsOf(), this.chosen().readied.actionKey, []);
+      return made.map((p) => p.id);
+    } catch {
+      return null;
     }
   }
 
@@ -433,7 +443,8 @@ export class MasterRelease {
     this.busy.set(true);
     this.error.set('');
     const { host, window } = this;
-    this.owed = (this.chosen().options?.pendingDamages ?? []).map((p) => p.id);
+    const known = this.chosen().options?.pendingDamages.map((p) => p.id);
+    this.owed = known ?? (await this.owedNow());
     try {
       const res = await answerWarned(
         host.warning,
@@ -459,6 +470,8 @@ export class MasterRelease {
         const waiting: ReleaseWaiting = res.held
           ? { kind: 'held', text: heldWaitText(res.held) }
           : { kind: 'reactions', text: this.othersText() };
+        // With the options never loaded and no read before the use: what is owed now is older than the roll that waits.
+        this.owed ??= await this.owedNow();
         this.waiting.set(waiting);
         host.waits(waiting.text);
       } else {
