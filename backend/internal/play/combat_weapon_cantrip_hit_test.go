@@ -10,6 +10,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The attack of a cantrip made with a weapon: the weapon's attack, with the spell's dice on a hit. The
@@ -29,6 +30,7 @@ type weaponHero struct {
 	classes []*charactersv1.ClassLevel
 	weapons []string
 	armor   string
+	highElf bool // a high elf, whose race grants Lâmina de Brasa; the sheet types no cantrip
 }
 
 // swordMage is a fighter 5 (Extra Attack) and wizard 1: character level 6, one die of each cantrip.
@@ -66,12 +68,17 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 		if h.classes[0].GetClassKey() == "class:fighter" {
 			styles = []string{"feature:fighter-fighting-style-defense"}
 		}
+		race, subrace, cantrips := "race:human", "", []string{emberKey, boneKey}
+		if h.highElf {
+			race, subrace, cantrips = "race:elf", "subrace:high-elf", nil
+			styles = append(styles, rules.ScopedChoice("trait:high-elf-cantrip", emberKey))
+		}
 		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 				BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 16, Constitution: 14, Intelligence: 16, Wisdom: 14, Charisma: 8},
-				RaceKey:    "race:human", Classes: h.classes, WeaponKeys: h.weapons, ArmorKey: h.armor,
-				CantripKeys: []string{emberKey, boneKey}, FeatureChoiceKeys: styles,
+				RaceKey:    race, SubraceKey: subrace, Classes: h.classes, WeaponKeys: h.weapons, ArmorKey: h.armor,
+				CantripKeys: cantrips, FeatureChoiceKeys: styles,
 			}}},
 		}))
 		if err != nil {
@@ -342,4 +349,20 @@ func TestAWeaponCantripIsNoAttackActionForFlurryOfBlows(t *testing.T) {
 	}
 	_, err := a.action(t, a.caio, e, "Toren", flurry)
 	wantBlockedBy(t, "Flurry of Blows", err, blockedAttackFirst)
+}
+
+// CastSpell of a cantrip the sheet has by a grant answers the same way, naming the grant or not, and spends
+// nothing.
+func TestCastSpellDoesNotCastAGrantedWeaponCantrip(t *testing.T) {
+	t.Parallel()
+	elf := plainWizard(5)
+	elf.classes, elf.highElf = []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}}, true
+	a, e := weaponDuel(t, elf, 1)
+	for _, grantedBy := range []string{"", "trait:high-elf-cantrip"} {
+		_, err := a.cast(t, a.caio, e, "Toren", emberKey, nil, nil, func(r *playv1.CastSpellRequest) { r.GrantedBy = grantedBy })
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "use RollAttack") {
+			t.Errorf("CastSpell() granted by %q: error = %v, want invalid_argument: use RollAttack", grantedBy, err)
+		}
+	}
+	a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
 }

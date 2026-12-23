@@ -86,8 +86,10 @@ func TestCastSpellOfAWeaponCantripSaysToRollTheAttack(t *testing.T) {
 		Enabled: true,
 		Attack:  &rulesv1.Attack{Key: emberKey + "@equipment:dagger", Kind: rulesv1.AttackKind_ATTACK_KIND_WEAPON, CastSpellKey: emberKey},
 	}}}
-	_, err := castableOf(opts, emberKey, "")
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "use RollAttack") {
-		t.Errorf("castableOf() error = %v, want invalid_argument: use RollAttack", err)
+	for _, grantedBy := range []string{"", "trait:high-elf-cantrip"} {
+		_, err := castableOf(opts, emberKey, grantedBy)
+		if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "use RollAttack") {
+			t.Errorf("castableOf() granted by %q: error = %v, want invalid_argument: use RollAttack", grantedBy, err)
+		}
 	}
 }
