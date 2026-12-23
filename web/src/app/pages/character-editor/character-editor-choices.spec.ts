@@ -15,6 +15,8 @@ import {
   ChoiceRefusalSchema,
   ChoiceSchema,
   ChoiceSpellSourceSchema,
+  CharacterBlockedReason,
+  CharacterBlockedSchema,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { fakeContentWatcher } from '../../core/content/content-testing';
 import { nextTurn } from '../../../test-settle';
@@ -228,12 +230,19 @@ function catalog(): RulesCatalogVm {
 /** The character the next edit opens. */
 let storedSheet: CharacterForEdit | null = null;
 
+/** What the server says the stored sheet of the next edit has open. */
+let storedOpen: readonly string[] | undefined = [];
+
 /** The viewer of the next render is the campaign's master. */
 let viewerIsMaster = false;
 
 @Injectable()
 class FakeSource {
   previews: PreviewCharacterInput[] = [];
+  /** Set to answer `PreviewChoices` only when the spec says so. */
+  hold = false;
+  held: { input: PreviewCharacterInput; resolve: (v: ChoicesPreviewVm) => void }[] = [];
+  storedAsked = 0;
   created: CreateCharacterInput[] = [];
   loadCatalog() {
     return Promise.resolve({ ...catalog(), viewerIsMaster });
@@ -255,7 +264,14 @@ class FakeSource {
   }
   previewChoices(input: PreviewCharacterInput) {
     this.previews.push(input);
+    if (this.hold) {
+      return new Promise<ChoicesPreviewVm>((resolve) => this.held.push({ input, resolve }));
+    }
     return Promise.resolve(answer(input));
+  }
+  storedOpenIncreases() {
+    this.storedAsked++;
+    return Promise.resolve(storedOpen);
   }
   createCharacter(input: CreateCharacterInput) {
     this.created.push(input);
@@ -644,9 +660,16 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
   });
 
   it('asks about the form it saves before it saves it, inside the pause', async () => {
-    const { cmp, save, fake } = await player();
+    const { cmp, save, fake, el } = await player();
     cmp.fullForm.patchValue({ level: 3 });
 
+    await save();
+
+    // The level took the pick with it: the person is told before anything is saved.
+    expect(fake.created).toEqual([]);
+    expect(el.querySelector('.editor__notice[role="alert"]')?.textContent).toContain(
+      'O incremento mudou e nada foi salvo',
+    );
     await save();
 
     expect(fake.previews.at(-1)?.full.level).toBe(3);
@@ -670,6 +693,191 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     await save();
     await settle(fixture);
     expect(fake.created[0].full?.extraAbilityBonuses.str).toBe(2);
+  });
+
+  /** A rogue of level 4 (no other choice) on a quiet page: the server answered all there is to ask. */
+  async function quietRogue() {
+    const ctx = await render();
+    await ctx.draft('race:human', 'class:rogue', 4);
+    await wait(PAUSE);
+    ctx.tab('Habilidades')!.click();
+    await settle(ctx.fixture);
+    const tick = async (name: string) => {
+      ctx.el
+        .querySelector<HTMLInputElement>(`app-ability-increases input[aria-label^="${name}"]`)!
+        .click();
+      await settle(ctx.fixture);
+    };
+    /** The server answers everything asked of it, one after another. */
+    const release = async () => {
+      for (let h = ctx.fake.held.shift(); h; h = ctx.fake.held.shift()) {
+        h.resolve(answer(h.input));
+        await wait(0);
+      }
+      await settle(ctx.fixture);
+    };
+    const tap = async () => {
+      ctx.create().click();
+      await wait(0);
+      await settle(ctx.fixture);
+    };
+    const rename = async (name: string) => {
+      ctx.cmp.fullForm.patchValue({ name });
+      await settle(ctx.fixture);
+    };
+    const bonuses = () => ctx.fake.created[0]?.full?.extraAbilityBonuses;
+    const notice = () => ctx.el.querySelector('.editor__notice[role="alert"]')?.textContent ?? '';
+    return { ...ctx, tick, release, tap, rename, bonuses, notice };
+  }
+
+  it('asks once for a pick made on a quiet page, and frees the button', async () => {
+    const { tick, fake, create, fixture } = await quietRogue();
+    const asked = fake.previews.length;
+
+    await tick('Força');
+    await wait(PAUSE);
+    await settle(fixture);
+
+    expect(fake.previews.length).toBe(asked + 1);
+    expect(fake.previews.at(-1)?.increasePicks).toEqual([
+      { choiceKey: 'feature:rogue-asi-4', options: ['ability:str'] },
+    ]);
+    expect(create().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('keeps a pick made while an answer travels', async () => {
+    const { tick, rename, release, fake, cmp, fixture } = await quietRogue();
+    fake.hold = true;
+    await rename('Outro');
+    await wait(PAUSE);
+    expect(fake.held).toHaveLength(1);
+
+    await tick('Força');
+    await release();
+    await wait(PAUSE);
+    await release();
+    await settle(fixture);
+
+    expect(cmp.picks.increasePicks().size).toBe(1);
+  });
+
+  it('gives the hit points and the sheet the points of a pick right after it', async () => {
+    const { tick, fake, cmp } = await quietRogue();
+    fake.hold = true;
+    const before = cmp.views.finalConstitution();
+
+    await tick('Constituição');
+
+    expect(cmp.views.finalConstitution()).toBe(before + 2);
+    expect(cmp.draft.build().extraAbilityBonuses.con).toBe(2);
+  });
+
+  it.each(['in the pause', 'while the question travels', 'as the answer arrives'])(
+    'saves what is shown when the pick changes %s',
+    async (moment) => {
+      const { tick, rename, tap, release, fake, el, bonuses, notice } = await quietRogue();
+      await tick('Força');
+      await wait(PAUSE);
+      fake.hold = true;
+      await rename('Outro');
+
+      if (moment === 'in the pause') {
+        await tick('Constituição');
+        await tap();
+      } else if (moment === 'while the question travels') {
+        await tap();
+        await tick('Constituição');
+      } else {
+        await tap();
+        const travelling = fake.held.shift()!;
+        travelling.resolve(answer(travelling.input));
+        el.querySelector<HTMLInputElement>(
+          'app-ability-increases input[aria-label^="Constituição"]',
+        )!.click();
+      }
+      await release();
+
+      if (fake.created.length === 0) {
+        expect(notice()).toContain('O incremento mudou e nada foi salvo');
+        await tap();
+        await release();
+      }
+      expect(el.querySelector('.row__n--moved')?.closest('.row')?.textContent).toContain(
+        'Constituição',
+      );
+      expect(fake.created).toHaveLength(1);
+      expect(bonuses()).toMatchObject({ str: 0, con: 2 });
+    },
+  );
+
+  it('sends one sheet for two taps', async () => {
+    const { tick, rename, release, fake, cmp } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.hold = true;
+    await rename('Outro');
+
+    void cmp.submitting.submit();
+    void cmp.submitting.submit();
+    await wait(0);
+    expect(fake.held).toHaveLength(1);
+    await release();
+
+    expect(fake.created).toHaveLength(1);
+  });
+
+  it('validates the form it sends: a name cleared while the question travels', async () => {
+    const { tick, rename, tap, release, fake } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.hold = true;
+    await rename('Outro');
+
+    await tap();
+    await rename('');
+    await release();
+    await tap();
+    await release();
+
+    expect(fake.created).toEqual([]);
+  });
+
+  it('marks an option the preview refuses as switched off', async () => {
+    const { tick, rename, tap, fake, cmp, notice } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.previewChoices = () =>
+      Promise.reject(
+        new ConnectError('off', Code.FailedPrecondition, undefined, [
+          {
+            desc: CharacterBlockedSchema,
+            value: {
+              reason: CharacterBlockedReason.SWITCHED_OFF_CONTENT,
+              contentKey: 'race:human',
+            },
+          },
+        ]),
+      );
+    await rename('Outro');
+
+    await tap();
+
+    expect(fake.created).toEqual([]);
+    expect(cmp.fullForm.controls.race.getError('switchedOff')).toBeTruthy();
+    expect(notice()).not.toContain('Não deu para conferir');
+  });
+
+  it('asks nothing more to save a sheet without increase picks', async () => {
+    const { draft, fake, create } = await render();
+    await draft('race:human', 'class:rogue', 1);
+    await wait(PAUSE);
+    const asked = fake.previews.length;
+
+    create().click();
+    await wait(0);
+
+    expect(fake.previews.length).toBe(asked);
+    expect(fake.created).toHaveLength(1);
   });
 
   it('tells the master and never blocks', async () => {
@@ -718,8 +926,8 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       sheetLocked: false,
       basic: null,
       full,
-      openIncreases,
     };
+    storedOpen = openIncreases;
     TestBed.resetTestingModule();
     vi.useRealTimers();
     const ctx = await render(false, { id: 'camp-1', characterId: 'ch-1' });
@@ -754,6 +962,25 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       const ctx = await edit([], 3);
       await ctx.change({ level: 4 });
       expect(blocked(ctx)).toBe(true);
+    });
+
+    it('asks what the stored sheet had open only when a player needs it', async () => {
+      const open = await edit(['feature:asi-4']);
+      expect(open.fake.storedAsked).toBe(1);
+
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+      const none = await edit([], 3);
+      expect(none.fake.storedAsked).toBe(0);
+
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+      viewerIsMaster = true;
+      try {
+        expect((await edit([])).fake.storedAsked).toBe(0);
+      } finally {
+        viewerIsMaster = false;
+      }
     });
 
     it('counts a class change as a change', async () => {

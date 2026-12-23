@@ -114,3 +114,32 @@ test(
     }
   },
 );
+
+test(
+  'o incremento escolhido com a página parada é o que o botão e a ficha mostram @RN-33',
+  { tag: '@RN-33' },
+  async ({ browser }) => {
+    const master = await newSignedInContext(browser, 'Mestre Teste');
+    const m = await master.newPage();
+    const { page: p, campaignId, close } = await phonePlayer(browser, m, `Incremento quieto ${Date.now()}`);
+    try {
+      await startFighter(p, campaignId, 4);
+      await fillChoicesStep(p);
+      // The last change of the draft: once its answer is in, the page has nothing left to ask.
+      const quiet = p.waitForResponse((r) => r.url().endsWith('/PreviewChoices') && (r.request().postData() ?? '').includes('"level":5'));
+      await p.getByRole('tab', { name: 'Básico' }).click();
+      await p.getByLabel('Nível', { exact: true }).fill('5');
+      await quiet;
+
+      await p.getByRole('tab', { name: /Habilidades/ }).click();
+      await block(p, 4).getByRole('radio', { name: 'Força (incremento)' }).check();
+
+      await expect(p.getByRole('button', { name: 'Criar personagem' })).toHaveAttribute('aria-disabled', 'false');
+      await create(p);
+      expect((await manualBonuses(p, campaignId)).strength).toBe(2);
+    } finally {
+      await close();
+      await master.close();
+    }
+  },
+);
