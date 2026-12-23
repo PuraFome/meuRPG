@@ -3,6 +3,7 @@ import {
   CharacterBlockedReason,
   CharacterKind,
 } from '../../core/characters/characters.types';
+import type { IncreasePick } from '../../shared/ability-increases/increase-picks';
 import { DamageTypeKey } from '../../core/characters/character-labels';
 import type {
   ChoiceGroup,
@@ -498,6 +499,8 @@ export interface PreviewCharacterInput {
   readonly full: CharacterFormValue;
   /** As `CreateCharacterInput.forPlayer`: the master previews a reserved character's sheet. */
   readonly forPlayer?: boolean;
+  /** The ability score increases picked and not saved, for `PreviewChoices` alone. */
+  readonly increasePicks?: readonly IncreasePick[];
 }
 
 /** What the server derives for a draft: the numbers the editor's "Pontos de vida" box shows. */

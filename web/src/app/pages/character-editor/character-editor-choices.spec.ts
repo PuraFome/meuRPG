@@ -75,6 +75,26 @@ function halfElfChoice(keys: readonly string[]) {
   });
 }
 
+function increaseChoice(picked: string[]) {
+  return create(ChoiceSchema, {
+    key: 'feature:asi-4',
+    kind: ChoiceKind.ABILITY_SCORE_IMPROVEMENT,
+    level: 4,
+    picks: 2,
+    picked,
+    missing: picked.length > 0 ? 0 : 2,
+    options: ['str', 'con'].map((k) =>
+      create(ChoiceOptionSchema, {
+        key: `ability:${k}`,
+        namePt: k === 'str' ? 'Força' : 'Constituição',
+        score: 10,
+        room: 2,
+        scoreModifiers: [0, 0, 1],
+      }),
+    ),
+  });
+}
+
 /** What the server answers for a draft: a fighter asks a fighting style, a half-elf two +1, a rogue nothing. */
 function answer(input: PreviewCharacterInput): ChoicesPreviewVm {
   const keys = input.full.featureChoiceKeys;
@@ -95,6 +115,18 @@ function answer(input: PreviewCharacterInput): ChoicesPreviewVm {
         sourceNamePt: 'Guerreiro',
         level: 1,
         choices: [styleChoice(keys)],
+      }),
+    );
+  }
+  if (input.full.className !== '' && input.full.level >= 4) {
+    const pick = input.increasePicks?.find((x) => x.choiceKey === 'feature:asi-4');
+    groups.push(
+      create(ChoiceGroupSchema, {
+        origin: ChoiceOrigin.CLASS,
+        sourceNamePt: 'Guerreiro',
+        classNamePt: 'Guerreiro',
+        level: 4,
+        choices: [increaseChoice([...(pick?.options ?? [])])],
       }),
     );
   }
@@ -449,5 +481,92 @@ describe('CharacterEditor, the Escolhas step (PM-05)', () => {
     cmp.spellPicks.toggleKnown('spell:burning-hands');
     await settle(fixture);
     expect(cmp.draft.build().spellsKnown).toEqual(['spell:burning-hands']);
+  });
+});
+
+describe('CharacterEditor, the ability score increase (#1704)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const sentence = (el: HTMLElement) =>
+    el.querySelector('#choices-missing')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  async function pickStrength(ctx: Awaited<ReturnType<typeof render>>) {
+    ctx.tab('Habilidades')!.click();
+    await settle(ctx.fixture);
+    ctx.el.querySelector<HTMLInputElement>('app-ability-increases .row input')!.click();
+    await wait(PAUSE);
+    await settle(ctx.fixture);
+  }
+
+  it('puts the block on "Habilidades", out of the "Escolhas" count, and waits for it', async () => {
+    const ctx = await render();
+    const { draft, el, create, tab, fixture, fake } = ctx;
+    await draft('race:human', 'class:fighter', 4);
+
+    expect(el.querySelector('app-ability-increases + details.bonuses')).not.toBeNull();
+    expect(tab('Habilidades')?.querySelector('.stepper__pending')).not.toBeNull();
+    expect(el.querySelector('app-choice-groups .choices__counter')?.textContent).toContain(
+      '0 de 1',
+    );
+    expect(create().getAttribute('aria-disabled')).toBe('true');
+    expect(sentence(el)).toBe(
+      'Habilidades: falta o incremento do nível 4. Falta uma escolha: Estilo de Luta.',
+    );
+
+    create().click();
+    await settle(fixture);
+    expect(fake.created).toEqual([]);
+    expect(document.activeElement?.classList.contains('block__title')).toBe(true);
+  });
+
+  it('asks the server with the pick apart, and saves it in the manual bonuses', async () => {
+    const ctx = await render();
+    const { draft, el, create, cmp, fixture, fake } = ctx;
+    await draft('race:human', 'class:fighter', 4);
+    cmp.picks.pickChoice({
+      choice: cmp.server.choiceGroups()[0].choices[0],
+      optionKeys: ['dueling'],
+    });
+    await pickStrength(ctx);
+
+    const asked = fake.previews.at(-1)!;
+    expect(asked.increasePicks).toEqual([
+      { choiceKey: 'feature:asi-4', options: ['ability:str'], each: 2 },
+    ]);
+    expect(asked.full.extraAbilityBonuses.str).toBe(0);
+    expect(create().getAttribute('aria-disabled')).toBe('false');
+    expect(el.querySelector('#choices-missing')).toBeNull();
+
+    create().click();
+    await settle(fixture);
+    expect(fake.created[0].full?.extraAbilityBonuses.str).toBe(2);
+  });
+
+  it('drops the pick when the level no longer gives it', async () => {
+    const ctx = await render();
+    const { draft, cmp } = ctx;
+    await draft('race:human', 'class:fighter', 4);
+    await pickStrength(ctx);
+    expect(cmp.picks.increasePicks().size).toBe(1);
+
+    await draft('race:human', 'class:fighter', 3);
+
+    expect(cmp.picks.increasePicks().size).toBe(0);
+    expect(ctx.el.querySelector('app-ability-increases .block')).toBeNull();
+  });
+
+  it('tells the master and never blocks', async () => {
+    viewerIsMaster = true;
+    try {
+      const { draft, create, el } = await render();
+      await draft('race:human', 'class:fighter', 4);
+
+      expect(create().getAttribute('aria-disabled')).toBe('false');
+      expect(el.querySelector('.editor__open-increase')?.textContent?.trim()).toBe(
+        'O incremento do nível 4 ficou sem escolha: dá para criar assim e completar depois.',
+      );
+    } finally {
+      viewerIsMaster = false;
+    }
   });
 });

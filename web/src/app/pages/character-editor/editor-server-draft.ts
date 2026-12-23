@@ -1,11 +1,19 @@
-import { type Signal, computed, effect, untracked } from '@angular/core';
+import { type Signal, computed, effect, signal, untracked } from '@angular/core';
 
 import { isFullSheetKind } from '../../core/characters/characters.types';
+import {
+  countsWithoutIncreases,
+  keepLaidPicks,
+  missingIncreaseSentence,
+  openIncreaseSentence,
+  splitIncreases,
+} from '../../shared/ability-increases/increase-picks';
 import { missingSentence, pendingLabels } from '../../shared/choice-groups/choice-picks';
 import type {
   AbilityTableVm,
   CharacterEditorSource,
   CharacterFormValue,
+  ChoicesPreviewVm,
 } from './character-editor.types';
 import type { EditorCatalog } from './editor-catalog';
 import { EDITOR_STEP_LABELS } from './editor-labels';
@@ -29,6 +37,8 @@ export interface ServerDraftHost {
   readonly abilityTable: Signal<AbilityTableVm | null>;
   /** The full sheet the draft stands for now. */
   readonly build: () => CharacterFormValue;
+  /** The same without the picked increases, which `PreviewChoices` takes apart. */
+  readonly buildForChoices: () => CharacterFormValue;
   /** What the person entered, as text: the form and the raw picks. */
   readonly personInput: () => string;
   /** A read took a pick back: the page says the table's content changed. */
@@ -55,7 +65,11 @@ export class EditorServerDraft {
     () => {
       const s = this.host.state();
       return s.status === 'ready'
-        ? this.host.source.previewChoices(previewInputOf(s, this.host.build(), false))
+        ? this.host.source.previewChoices(
+            previewInputOf(s, this.host.buildForChoices(), false, [
+              ...this.host.picks.increasePicks().values(),
+            ]),
+          )
         : pageNotReady();
     },
     () => this.host.personInput(),
@@ -67,33 +81,71 @@ export class EditorServerDraft {
     () => this.hitPoints.answer()?.hitPointsFromEffects ?? null,
   );
   readonly choicesAnswer = this.choices.answer.asReadonly();
-  readonly choiceGroups = computed(() => this.choicesAnswer()?.groups ?? []);
+  private readonly allGroups = computed(() => this.choicesAnswer()?.groups ?? []);
+  private readonly split = computed(() => splitIncreases(this.allGroups()));
+  /** The choices of the "Escolhas" step: the ability score increases have their own blocks on "Habilidades". */
+  readonly choiceGroups = computed(() => this.split().others);
+  /** The groups the blocks read; empty when the draft reached no increase. */
+  readonly increaseGroups = computed(() =>
+    this.split().increases.length > 0 ? this.allGroups() : [],
+  );
+  /** "Escolhas feitas: done de total", without the increases; `null` while there is no answer. */
+  readonly counts = computed(() => {
+    const answer = this.choicesAnswer();
+    return answer ? countsWithoutIncreases(answer.groups, answer.done, answer.total) : null;
+  });
   /** The step exists only when the race or a class asks a choice (a human rogue 1 has none). */
   readonly choicesStep = computed(() => this.choiceGroups().length > 0);
   private readonly pending = computed(() => pendingLabels(this.choiceGroups()));
   /** The open choices that stop a player's sheet: the languages and tools only warn. */
   private readonly blocking = computed(() => pendingLabels(this.choiceGroups(), false));
-  /** The tab carries the "!" while a choice is open. */
-  readonly pendingSteps = computed(() =>
-    this.choicesStep() && this.pending().length > 0 ? [EDITOR_STEP_LABELS.escolhas] : [],
-  );
-  /** The steps built from the start: the ones whose content the save depends on. */
-  readonly eagerSteps = computed(() => [
-    ...(this.host.abilityTable() ? [EDITOR_STEP_LABELS.atributos] : []),
-    ...(this.choicesStep() ? [EDITOR_STEP_LABELS.escolhas] : []),
-  ]);
-  /** A player's sheet cannot be saved with a choice open (the server refuses it); the master's NPCs and edits can. */
-  readonly choicesBlocked = computed(() => {
-    const s = this.host.state();
-    return (
-      s.status === 'ready' &&
-      s.kind === 'player' &&
-      !s.catalog.viewerIsMaster &&
-      this.blocking().length > 0
+  /** The increases the stored draft already had open when an edit opened it: the server lets it keep saving. */
+  private readonly storedOpen = signal<ReadonlySet<string> | null>(null);
+  /** "Habilidades: falta o incremento do nível 4.", `''` when this save opens none. */
+  private readonly increaseSentence = computed(() => {
+    const stored = this.storedOpen();
+    const groups = this.increaseGroups();
+    return missingIncreaseSentence(
+      stored
+        ? groups.map((g) => ({ ...g, choices: g.choices.filter((c) => !stored.has(c.key)) }))
+        : groups,
     );
   });
+  /** The tab carries the "!" while a choice or an increase is open. */
+  readonly pendingSteps = computed(() => [
+    ...(this.split().increases.some((b) => b.choice.missing > 0)
+      ? [EDITOR_STEP_LABELS.atributos]
+      : []),
+    ...(this.choicesStep() && this.pending().length > 0 ? [EDITOR_STEP_LABELS.escolhas] : []),
+  ]);
+  /** The steps built from the start: the ones whose content the save depends on. */
+  readonly eagerSteps = computed(() => [
+    ...(this.host.abilityTable() || this.increaseGroups().length > 0
+      ? [EDITOR_STEP_LABELS.atributos]
+      : []),
+    ...(this.choicesStep() ? [EDITOR_STEP_LABELS.escolhas] : []),
+  ]);
+  private readonly playerGated = computed(() => {
+    const s = this.host.state();
+    return s.status === 'ready' && s.kind === 'player' && !s.catalog.viewerIsMaster;
+  });
+  /** A player's sheet cannot be saved with an increase the save opens (the button leads to its block). */
+  readonly increasesBlocked = computed(() => this.playerGated() && this.increaseSentence() !== '');
+  /** A player's sheet cannot be saved with a choice open (the server refuses it); the master's NPCs and edits can. */
+  readonly choicesBlocked = computed(
+    () => this.increasesBlocked() || (this.playerGated() && this.blocking().length > 0),
+  );
   /** "Falta uma escolha: Estilo de Luta.", the description of the blocked button. */
-  readonly missingText = computed(() => missingSentence(this.choiceGroups()));
+  readonly missingText = computed(() =>
+    [this.increaseSentence(), missingSentence(this.choiceGroups())].filter((t) => t).join(' '),
+  );
+  /** What the master reads under the button: the sheet saves with the increase open. */
+  readonly openIncreaseNote = computed(() => {
+    const s = this.host.state();
+    return s.status === 'ready' && s.catalog.viewerIsMaster
+      ? openIncreaseSentence(this.increaseGroups(), s.mode === 'create' ? 'criar' : 'salvar')
+      : '';
+  });
 
   constructor(private readonly host: ServerDraftHost) {
     // While the "Pontos de vida" box or the "Magias" step is on screen, the server derives the draft (a race and a
@@ -135,6 +187,7 @@ export class EditorServerDraft {
       }
       const { featureChoiceKeys, featureChoiceText } = this.host.picks;
       untracked(() => {
+        this.keepIncreases(answer);
         const next = choicesAfterAnswer(answer, featureChoiceKeys(), featureChoiceText());
         if (next.keys) {
           featureChoiceKeys.set(next.keys);
@@ -150,8 +203,28 @@ export class EditorServerDraft {
     });
   }
 
+  /** Drops the increase the answer did not lay, and remembers what an edit found open. */
+  private keepIncreases(answer: ChoicesPreviewVm): void {
+    const { increasePicks } = this.host.picks;
+    const kept = keepLaidPicks(increasePicks(), answer.groups);
+    if (kept) {
+      increasePicks.set(kept);
+    }
+    const s = this.host.state();
+    if (s.status === 'ready' && s.mode === 'edit' && this.storedOpen() === null) {
+      this.storedOpen.set(
+        new Set(
+          splitIncreases(answer.groups)
+            .increases.filter((b) => b.choice.missing > 0)
+            .map((b) => b.choice.key),
+        ),
+      );
+    }
+  }
+
   /** The page is gone: nothing more is asked, and no late answer lands. */
   stop(): void {
+    this.storedOpen.set(null);
     this.choices.stop();
     this.hitPoints.stop();
   }

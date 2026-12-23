@@ -28,6 +28,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ContentWatcher } from '../../core/content/content-watcher';
 import { LiveSessionSourceLive } from '../../core/play/live-session-source.live';
 import { isFullSheetKind } from '../../core/characters/characters.types';
+import { AbilityIncreases } from '../../shared/ability-increases/ability-increases';
 import { ChoiceGroups } from '../../shared/choice-groups/choice-groups';
 import { FictionNotice } from '../../shared/fiction-notice/fiction-notice';
 import { OpenDown } from '../../shared/form-fields/open-down';
@@ -119,6 +120,7 @@ import { EditorSpellDetails } from './editor-spell-details';
 @Component({
   selector: 'app-character-editor',
   imports: [
+    AbilityIncreases,
     ChoiceGroups,
     ClassBlockFields,
     GrantedSpells,
@@ -166,6 +168,7 @@ export class CharacterEditor {
 
   @ViewChild(EditorStepper) private stepper?: EditorStepper;
   @ViewChild(ChoiceGroups) private choiceGroups?: ChoiceGroups;
+  @ViewChild(AbilityIncreases) private increaseBlocks?: AbilityIncreases;
 
   protected readonly state = signal<PageState>({ status: 'loading', title: 'Ficha' });
   protected readonly fullForm = createFullForm(this.fb);
@@ -214,6 +217,7 @@ export class CharacterEditor {
     views: this.views,
     abilityTable: this.abilityTable,
     build: () => this.draft.build(),
+    buildForChoices: () => this.draft.build(false),
     personInput: () => this.draft.personInput(),
     noteContentChanged: () => this.loader.noteContentChanged(),
   });
@@ -244,6 +248,8 @@ export class CharacterEditor {
     itemScoresOpen: this.itemScoresOpen,
     stepper: () => this.stepper,
     choiceGroups: () => this.choiceGroups,
+    increasesBlocked: this.server.increasesBlocked,
+    increaseBlocks: () => this.increaseBlocks,
     element: this.host.nativeElement,
     injector: this.injector,
   });

@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { isFullSheetKind } from '../../core/characters/characters.types';
+import { increasePoints } from '../../shared/ability-increases/increase-picks';
 import type { CharacterFormValue } from './character-editor.types';
 import type { EditorCatalog } from './editor-catalog';
 import {
@@ -128,6 +129,7 @@ export class EditorDraft {
       picks.hitPointsRolls(),
       picks.featureChoiceKeys(),
       picks.featureChoiceText(),
+      [...picks.increasePicks()],
       picks.featKeys(),
       picks.featSlots(),
       sorted(spellPicks.cantrips()),
@@ -136,10 +138,21 @@ export class EditorDraft {
     ]);
   }
 
-  build(): CharacterFormValue {
+  /** The sheet the draft stands for; `withIncreases: false` leaves the picked increases out of the manual bonuses
+   * (the server is asked about them apart). */
+  build(withIncreases = true): CharacterFormValue {
     const { catalog, picks, spellPicks } = this.host;
+    const form = this.host.fullForm.getRawValue();
+    if (withIncreases) {
+      const points = increasePoints(picks.increasePicks());
+      const bonuses = { ...form.extraAbilityBonuses };
+      for (const key of Object.keys(points) as (keyof typeof points)[]) {
+        bonuses[key] += points[key];
+      }
+      form.extraAbilityBonuses = bonuses;
+    }
     return buildFullValue({
-      form: this.host.fullForm.getRawValue(),
+      form,
       customBackgroundSkills: picks.customBackgroundSkills(),
       customBackgroundProficiencies: picks.customBackgroundProficiencies(),
       extraClasses: picks.extraClasses(),

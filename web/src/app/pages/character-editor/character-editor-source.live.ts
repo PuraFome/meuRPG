@@ -265,6 +265,10 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
           ),
         },
       },
+      picks: (input.increasePicks ?? []).map((p) => ({
+        choiceKey: p.choiceKey,
+        optionKeys: [...p.options],
+      })),
     });
     return {
       groups: res.groups,

@@ -414,3 +414,8 @@
     flex: 1 1 0;
   }
 }
+
+// Nothing for the master to read: no empty line.
+.editor__open-increase:empty {
+  display: none;
+}

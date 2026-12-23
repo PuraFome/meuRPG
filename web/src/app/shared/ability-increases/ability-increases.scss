@@ -2,13 +2,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--mr-space-3);
-
-  &:empty {
-    display: none;
-  }
 }
 
 .block {
+  margin-top: var(--mr-space-4);
   display: flex;
   flex-direction: column;
   gap: var(--mr-space-2);

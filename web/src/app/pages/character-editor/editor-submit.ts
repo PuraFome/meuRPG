@@ -2,6 +2,7 @@ import { type Injector, type Signal, type WritableSignal, afterNextRender } from
 
 import { characterBlockedMessage, contentRef } from '../../core/characters/character-errors';
 import { isFullSheetKind } from '../../core/characters/characters.types';
+import type { AbilityIncreases } from '../../shared/ability-increases/ability-increases';
 import type { ChoiceGroups } from '../../shared/choice-groups/choice-groups';
 import { offControlOf } from './catalog-changes';
 import type { EditorCatalog } from './editor-catalog';
@@ -22,6 +23,9 @@ export interface EditorSubmitHost extends EditorCore {
   readonly itemScoresOpen: WritableSignal<boolean>;
   readonly stepper: () => EditorStepper | undefined;
   readonly choiceGroups: () => ChoiceGroups | undefined;
+  /** The save waits for an ability score increase of the "Habilidades" step. */
+  readonly increasesBlocked: Signal<boolean>;
+  readonly increaseBlocks: () => AbilityIncreases | undefined;
   readonly element: HTMLElement;
   readonly injector: Injector;
 }
@@ -43,7 +47,11 @@ export class EditorSubmit {
     const isBasic = !isFullSheetKind(s.kind);
     // A choice still open: the button only leads to it (it is aria-disabled, not disabled, so it can be reached and activated).
     if (!isBasic && h.choicesBlocked()) {
-      this.focusFirstPendingChoice();
+      if (h.increasesBlocked()) {
+        this.focusFirstPending('atributos', () => h.increaseBlocks()?.focusFirstPending());
+      } else {
+        this.focusFirstPendingChoice();
+      }
       return;
     }
     if (h.draft.hasProblems(isBasic)) {
@@ -65,19 +73,21 @@ export class EditorSubmit {
 
   /** The blocked "Criar personagem": the "Escolhas" step opens and the focus goes to the first choice still open. */
   focusFirstPendingChoice(): void {
+    this.focusFirstPending('escolhas', () => this.host.choiceGroups()?.focusFirstPending());
+  }
+
+  private focusFirstPending(step: EditorStepKey, focus: () => void): void {
     const stepper = this.host.stepper();
-    const index = this.stepIndexOf(EDITOR_STEP_LABELS.escolhas);
+    const index = this.stepIndexOf(EDITOR_STEP_LABELS[step]);
     if (!stepper || index < 0) {
       return;
     }
     if (index === stepper.selectedIndex) {
-      this.host.choiceGroups()?.focusFirstPending();
+      focus();
       return;
     }
     stepper.goTo(index);
-    afterNextRender(() => this.host.choiceGroups()?.focusFirstPending(), {
-      injector: this.host.injector,
-    });
+    afterNextRender(focus, { injector: this.host.injector });
   }
 
   /** Opens a step by its key; nothing when the page has no stepper or the step. */
