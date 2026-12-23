@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { adjustVitalsRPC } from './combat-support';
-import { castSheet, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, tableForCasting, tableForHealing } from './casting-support';
+import { castSheet, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, tableForCasting, tableForHealing, shareRays, tableForRays } from './casting-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { newSignedInContext } from './support';
 
@@ -128,6 +128,46 @@ test(
       await sheet.getByLabel('Role 3d8 para Curar Ferimentos: some os dados').fill('20');
       await sheet.getByRole('button', { name: 'Confirmar' }).click();
       await expect(sheet.getByText('Brisa recuperou 28 PV.')).toBeVisible();
+    } finally {
+      await endOpenSessionRPC(master, campaignId);
+      await masterContext.close();
+      await playerContext.close();
+    }
+  },
+);
+
+// #947: a spell of several attack rolls takes a typed d20 for each ray.
+test(
+  'numa mesa de dados físicos, o Raio Ardente pede o d20 de cada raio, em dois alvos, e um deles erra',
+  { tag: ['@MR-048', '@RN-18'] },
+  async ({ browser }) => {
+    const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+    const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+    let campaignId = '';
+    const master = await masterContext.newPage();
+    try {
+      const player = await playerContext.newPage();
+      await master.goto('/');
+      await player.goto('/');
+      const table = await tableForRays(master, player, `Raios ${Date.now()}`);
+      campaignId = table.campaignId;
+      await openSessionPage(player, campaignId);
+
+      const sheet = await shareRays(player);
+      await expect(sheet.getByText('Um d20 para cada raio, na ordem dos raios (1 a 20 cada).')).toBeVisible();
+      await expect(sheet.getByText('Faltam o d20 do raio 1, o do raio 2 e o do raio 3.')).toBeVisible();
+      const confirm = sheet.getByRole('button', { name: 'Confirmar os 3 raios' });
+      await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+
+      // A 20 always hits and a 1 always misses, whatever the target's armour.
+      await sheet.getByLabel('d20 do raio 1, Goblin 1').fill('20');
+      await sheet.getByLabel('d20 do raio 2, Goblin 1').fill('20');
+      await sheet.getByLabel('d20 do raio 3, Goblin 2').fill('1');
+      await confirm.click();
+
+      const result = sheet.locator('app-cast-result');
+      await expect(result.getByText('Errou', { exact: true })).toHaveCount(1);
+      await expect(result.getByText('Crítico', { exact: true })).toHaveCount(2);
     } finally {
       await endOpenSessionRPC(master, campaignId);
       await masterContext.close();

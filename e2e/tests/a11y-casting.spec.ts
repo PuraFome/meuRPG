@@ -17,7 +17,7 @@ import {
   tableForCombat,
 } from './combat-support';
 import { aurora, auroraSheet, beginPlacedCombatRPC, nael, naelSheet, orla, orlaSheet } from './rests-support';
-import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, tableForCasting } from './casting-support';
+import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, shareRays, tableForCasting, tableForRays } from './casting-support';
 import { pickRadio } from './move-support';
 import { salvia } from './creatures-combat-support';
 import { authStatePath, callRPC, characterRpcBody, layoutSize, newSignedInContext, pensantus, openActionTab, openCombatLog, viaTargetList } from './support';
@@ -1457,3 +1457,53 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
     await scanHighElfCantrip(browser, scheme, width);
   });
 }
+
+/** The d20 of each ray (#947): the rows empty, with one bad number, and with a pair for each ray. */
+async function scanRayScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForRays(m, p, `Acessibilidade raios ${Date.now()}`);
+    campaignId = table.campaignId;
+    await openSessionPage(p, campaignId);
+    const sheet = await shareRays(p);
+    await expectScreenPasses(p, `Raio Ardente, um d20 por raio, campos vazios ${where}`);
+
+    await sheet.getByLabel('d20 do raio 1, Goblin 1').fill('15');
+    await sheet.getByLabel('d20 do raio 2, Goblin 1').fill('24');
+    await expect(sheet.getByText('Digite um número de 1 a 20')).toBeVisible();
+    await expectScreenPasses(p, `Raio Ardente, um número inválido ${where}`);
+
+    await pickRadio(sheet, 'Desvantagem');
+    await sheet.getByLabel(/Motivo/).fill('fumaça');
+    await sheet.getByLabel('Primeiro d20 do raio 1, Goblin 1').fill('15');
+    await sheet.getByLabel('Segundo d20 do raio 1, Goblin 1').fill('9');
+    await expect(sheet.getByText(/Conta o menor: 9 \+/)).toBeVisible();
+    await expectScreenPasses(p, `Raio Ardente, um par por raio ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, width, name] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['light', 390, 'no tema claro, no celular'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+  ['dark', 390, 'no tema escuro, no celular'],
+] as const) {
+  test(`o d20 de cada raio passa no axe e nas conferências de layout ${name}`, { tag: ['@a11y', '@MR-014', '@RN-18'] }, async ({ browser }) => {
+    await scanRayScreens(browser, colorScheme, width);
+  });
+}
+
