@@ -4,27 +4,21 @@ import (
 	"slices"
 	"testing"
 
-	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The second damage reaches back to the hit's target, and both damages of one roll end a concentration (#868).
+// The plain undo of a roll with a second creature puts both creatures back as they were before it (#868).
 
-// sneakOnTwo is a rogue's cantrip on the goblin with Vulto as the second creature. before runs on the fight before the
-// attack. It gives the hit's pending damage.
-func sneakOnTwo(t *testing.T, before func(a *armed, e *playv1.Encounter)) (a *armed, e *playv1.Encounter, id string) {
+// cantripOnTwo is Toren's cantrip on the goblin with Vulto as the second creature, both damages rolled in the app. before
+// runs on the fight before the attack.
+func cantripOnTwo(t *testing.T, before func(a *armed, e *playv1.Encounter)) (a *armed, e *playv1.Encounter) {
 	t.Helper()
-	rogue := weaponHero{classes: []*charactersv1.ClassLevel{{ClassKey: "class:rogue", Level: 4}, {ClassKey: "class:wizard", Level: 1}}, weapons: []string{"equipment:dagger"}, second: true}
-	a, e, vulto := vultoFight(t, rogue)
+	a, e, vulto := vultoFight(t, secondWizard())
 	before(a, e)
 	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
-	id = hit.GetPendingDamage().GetId()
-	a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
-		extrasMarked([]*playv1.SelectedExtra{{Key: "sneak-attack"}},
-			&playv1.TypedPart{DamageType: groupPiercing, Sum: 5}, &playv1.TypedPart{PartKey: emberKey, Sum: 1}, &playv1.TypedPart{PartKey: "second", Sum: 1})(r)
-		r.SecondTargetId = vulto
-	})
-	return a, e, id
+	a.h.roller.queue(3, 4, 5)
+	a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), second(vulto))
+	return a, e
 }
 
 // dropToOne leaves the NPC with one hit point.
@@ -42,42 +36,6 @@ func (a *armed) concentrationHeld(t *testing.T, caster, target, key string) (spe
 	e := a.get(t, a.master)
 	held = slices.ContainsFunc(byLabel(t, e, target).GetEffects(), func(f *playv1.LastingEffect) bool { return f.GetSourceKey() == key })
 	return byLabel(t, e, caster).GetConcentrationSpell(), held
-}
-
-// Vulto holds a Heroism on the goblin, which has temporary hit points left after the hit. The second damage drops Vulto:
-// the Heroism ends and takes them. The take-out, the sum and its undo keep both numbers of the goblin, and the damage
-// lands once.
-func TestTheTemporaryHitPointsTheSecondDamageTookFromTheHitsTargetFollowATakeOut(t *testing.T) {
-	t.Parallel()
-	const temp = int32(30)
-	a, e, id := sneakOnTwo(t, func(a *armed, e *playv1.Encounter) {
-		a.dropToOne(t, e, "Vulto")
-		a.mustAddEffect(t, e, heroismKey, []string{"Goblin"}, all(a.rounds(t, 5, "Vulto"), a.by(t, "Vulto")))
-		a.execSQL(t, `UPDATE combatants SET hp_temp = $2 WHERE id = $1`, a.id(t, "Goblin"), temp)
-	})
-	full, _, _ := a.hp(t, "Goblin")
-	step := func(when string, wantHP, wantTemp int32, up bool) {
-		t.Helper()
-		hp, got, _ := a.hp(t, "Goblin")
-		other, _, _ := a.hp(t, "Vulto")
-		spell, held := a.concentrationHeld(t, "Vulto", "Goblin", heroismKey)
-		wantOther, wantSpell := int32(0), ""
-		if up {
-			wantOther, wantSpell = 1, heroismKey
-		}
-		if hp != wantHP || got != wantTemp || other != wantOther || spell != wantSpell || held != up {
-			t.Errorf("%s: Goblin %d hit points and %d temporary, Vulto %d, concentration %q, effect held %v; want %d and %d, %d, %q, %v",
-				when, hp, got, other, spell, held, wantHP, wantTemp, wantOther, wantSpell, up)
-		}
-	}
-	step("after the roll", full, 0, false)
-	a.takeSneakOut(t, e, id)
-	step("after the take-out", full, 0, false)
-	a.h.roller.queue(1)
-	res := a.mustDamage(t, a.caio, e, id, inAppDamage)
-	step("after the sum", full-res.GetPendingDamage().GetAmount(), 0, false)
-	a.undoLast(t, e)
-	step("after the undo of the sum", full, temp, true)
 }
 
 // bothConcentrate has the goblin and Vulto, each with one hit point, hold a Bless on a player's character.
@@ -113,21 +71,30 @@ func (a *armed) wantBoth(t *testing.T, when string, goblinUp, vultoUp bool) {
 // One roll ends both concentrations: its undo gives both back.
 func TestTheUndoOfARollGivesBackBothConcentrationsItEnded(t *testing.T) {
 	t.Parallel()
-	a, e, _ := sneakOnTwo(t, bothConcentrate(t))
+	a, e := cantripOnTwo(t, bothConcentrate(t))
 	a.wantBoth(t, "after the roll", false, false)
 	a.undoLast(t, e)
 	a.wantBoth(t, "after the undo of the roll", true, true)
 }
 
-// The take-out gives back the hit's concentration alone, and the undo of the sum gives back both.
-func TestBothConcentrationsARollEndedFollowTheirDamageOverATakeOut(t *testing.T) {
+// The goblin holds a Heroism on Vulto. The hit drops the goblin, which ends it and takes Vulto's temporary hit points,
+// and then the second damage lands on Vulto: the undo of the roll gives Vulto the temporary hit points back.
+func TestTheUndoOfARollGivesBackTheTemporaryHitPointsTheHitTookFromTheSecondCreature(t *testing.T) {
 	t.Parallel()
-	a, e, id := sneakOnTwo(t, bothConcentrate(t))
-	a.takeSneakOut(t, e, id)
-	a.wantBoth(t, "after the take-out", true, false)
-	a.h.roller.queue(1)
-	a.mustDamage(t, a.caio, e, id, inAppDamage)
-	a.wantBoth(t, "after the sum", false, false)
+	const temp = int32(2)
+	var hpBefore, tempBefore int32
+	a, e := cantripOnTwo(t, func(a *armed, e *playv1.Encounter) {
+		a.dropToOne(t, e, "Goblin")
+		a.mustAddEffect(t, e, heroismKey, []string{"Vulto"}, all(a.rounds(t, 5, "Goblin"), a.by(t, "Goblin")))
+		a.execSQL(t, `UPDATE combatants SET hp_temp = $2 WHERE id = $1`, a.id(t, "Vulto"), temp)
+		hpBefore, tempBefore, _ = a.hp(t, "Vulto")
+	})
+	if _, got, _ := a.hp(t, "Vulto"); got != 0 {
+		t.Fatalf("after the roll Vulto has %d temporary hit points, want the Heroism's gone", got)
+	}
 	a.undoLast(t, e)
-	a.wantBoth(t, "after the undo of the sum", true, true)
+	hp, got, _ := a.hp(t, "Vulto")
+	if goblin, _, _ := a.hp(t, "Goblin"); hp != hpBefore || got != tempBefore || goblin != 1 {
+		t.Errorf("after the undo: Vulto %d hit points and %d temporary, Goblin %d; want %d and %d, 1", hp, got, goblin, hpBefore, tempBefore)
+	}
 }

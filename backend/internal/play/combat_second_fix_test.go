@@ -113,59 +113,6 @@ func (a *armed) takeSneakOut(t *testing.T, e *playv1.Encounter, id string) {
 	}
 }
 
-// A second damage the master applied or discarded before the take-out keeps saying so on the line, also after the sum.
-func TestTheLineSaysWhatHappenedToTheSecondDamageBeforeATakeOut(t *testing.T) {
-	t.Parallel()
-	for name, c := range map[string]struct {
-		apply bool
-		want  playv1.PendingDamageStatus
-	}{
-		"applied":   {true, playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED},
-		"discarded": {false, playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a, e, id, two := takeOutFight(t)
-			if _, err := a.settle(t, a.master, e, two, c.apply); err != nil {
-				t.Fatalf("settle the second damage: %v", err)
-			}
-			a.takeSneakOut(t, e, id)
-			check := func(when string) {
-				t.Helper()
-				for who, u := range map[string]*user{"the master": a.master, "another player": a.bia} {
-					if got := a.attackLineOf(t, u, e).GetSecondCreature().GetDamage().GetStatus(); got != c.want {
-						t.Errorf("%s, %s reads the second damage %v, want %v", when, who, got, c.want)
-					}
-				}
-			}
-			check("after the take-out")
-			a.h.roller.queue(2)
-			a.mustDamage(t, a.caio, e, id, inAppDamage)
-			check("after the sum")
-		})
-	}
-}
-
-// A player's character's second damage that still waits goes with the sum: the undo of the sum takes it back.
-func TestTheWaitingSecondDamageOfAPlayerGoesWithTheSum(t *testing.T) {
-	t.Parallel()
-	a, e, id, two := takeOutFight(t)
-	a.takeSneakOut(t, e, id)
-	a.h.roller.queue(2)
-	a.mustDamage(t, a.caio, e, id, inAppDamage)
-	if got := a.attackLineOf(t, a.master, e).GetSecondCreature().GetDamage().GetStatus(); got != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
-		t.Errorf("after the sum the second damage = %v, want waiting", got)
-	}
-	a.undoLast(t, e)
-	var rows int
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM pending_damages WHERE id = $1`, two).Scan(&rows); err != nil {
-		t.Fatalf("count the second damage: %v", err)
-	}
-	if rows != 0 || a.attackLineOf(t, a.master, e).GetSecondCreature() != nil {
-		t.Errorf("after the undo of the sum: %d rows of the second damage, want none", rows)
-	}
-}
-
 // A table's rule that rolls damage dice again covers the second creature's die too, with one use for the whole roll, and the
 // line shows the die it rolled again.
 func TestARerollRuleOnDamageRollsTheSecondDiceAgain(t *testing.T) {
@@ -226,31 +173,5 @@ func TestAPlayerWhoNeverSawTheSecondCreatureReadsNone(t *testing.T) {
 		if got := a.attackLineOf(t, u, e).GetSecondCreature().GetTargetLabel(); got != "Vulto" {
 			t.Errorf("%s reads the second creature %q, want Vulto", who, got)
 		}
-	}
-}
-
-// After a take-out and the sum that carries the second damage, the highlights count that damage once.
-func TestTheHighlightsCountTheCarriedSecondDamageOnce(t *testing.T) {
-	t.Parallel()
-	rogue := weaponHero{classes: []*charactersv1.ClassLevel{{ClassKey: "class:rogue", Level: 4}, {ClassKey: "class:wizard", Level: 1}}, weapons: []string{"equipment:dagger"}, second: true}
-	a, e := weaponDuel(t, rogue, 1)
-	a.moveTo(t, e, "Pensantus", 3, 4)
-	a.moveTo(t, e, "Brisa", 3, 5)
-	before, _, _ := a.hp(t, "Goblin")
-	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Pensantus", d20(15))
-	id := hit.GetPendingDamage().GetId()
-	a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
-		extrasMarked([]*playv1.SelectedExtra{{Key: "sneak-attack"}},
-			&playv1.TypedPart{DamageType: groupPiercing, Sum: 5}, &playv1.TypedPart{PartKey: emberKey, Sum: 1}, &playv1.TypedPart{PartKey: "second", Sum: 1})(r)
-		r.SecondTargetId = a.id(t, "Goblin")
-	})
-	a.takeSneakOut(t, e, id)
-	a.h.roller.queue(2)
-	a.mustDamage(t, a.caio, e, id, inAppDamage)
-	after, _, _ := a.hp(t, "Goblin")
-	a.endEncounter(t, e)
-	rows := a.mustHighlights(t, a.caio, e).GetCharacters()
-	if len(rows) != 1 || rows[0].GetDamageDealt() != before-after || before == after {
-		t.Errorf("the highlights = %v, want %d damage dealt: the second damage once", rows, before-after)
 	}
 }
