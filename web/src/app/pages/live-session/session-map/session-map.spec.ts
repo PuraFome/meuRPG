@@ -484,7 +484,7 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
       addListener: () => undefined,
       removeListener: () => undefined,
     }));
-    const tokens = options.tokens ?? [
+    let tokens = options.tokens ?? [
       mapToken('brisa', 'Brisa', { mine: true, xBp: 2000, yBp: 2000 }),
       mapToken('pens', 'Pensantus', { xBp: 3000, yBp: 2000 }),
     ];
@@ -540,7 +540,19 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
       fixture.detectChanges();
     };
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, mover, master, moveTokens, closed };
+    /** The master hides the token or takes it off the map. */
+    const takeToken = async (characterId: string) => {
+      tokens = tokens.filter((t) => t.characterId !== characterId);
+      await state.refresh();
+      fixture.detectChanges();
+    };
+    /** What the sheet does when it closes, and the render that follows. */
+    const closeSheet = async () => {
+      closed.next(undefined);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { fixture, el, mover, master, moveTokens, closed, takeToken, closeSheet };
   }
 
   const text = (e: Element | null | undefined) => {
@@ -687,5 +699,66 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
       ]);
       expect(text(pm.querySelector('.pm__line'))).toBe(line);
     }
+  });
+
+  const lookOfMover = (el: HTMLElement) =>
+    ['mr-button--ink', 'map__search--half'].map((c) =>
+      el.querySelector('.map__search')!.classList.contains(c),
+    );
+
+  it('the search takes the look of "Mover" only when the two stand side by side', async () => {
+    const { el, master } = await mount();
+    expect(lookOfMover(el)).toEqual([true, true]);
+    await master(false);
+    expect(lookOfMover(el)).toEqual([false, false]);
+  });
+
+  it('the search alone, with no token of theirs on the map, keeps its look', async () => {
+    const { el } = await mount({ tokens: [mapToken('pens', 'Pensantus', {})] });
+    expect(lookOfMover(el)).toEqual([false, false]);
+  });
+
+  /** "Mover Brisa" focused and touched: the sheet is up. */
+  const openMoveSheet = (el: HTMLElement, fixture: { detectChanges(): void }) => {
+    const go = el.querySelector<HTMLButtonElement>('.pm__go')!;
+    go.focus();
+    go.click();
+    fixture.detectChanges();
+    return sheetOpen.mock.calls[0][1].data as { canMove(): boolean };
+  };
+
+  it('when the sheet closes the focus is back on "Mover Brisa"', async () => {
+    const { el, fixture, closeSheet } = await mount();
+    openMoveSheet(el, fixture);
+    await closeSheet();
+    expect(document.activeElement).toBe(el.querySelector('.pm__go'));
+  });
+
+  it("when the master takes the moving back, the focus after the sheet is on the card's heading", async () => {
+    const { el, fixture, master, closeSheet } = await mount();
+    openMoveSheet(el, fixture);
+    await master(false);
+    await closeSheet();
+    expect(document.activeElement).toBe(el.querySelector('#session-map-heading'));
+  });
+
+  it('in the scene\'s "Mapa" tab, with no heading, the focus goes to the line that says who moves', async () => {
+    const { el, fixture, master, closeSheet } = await mount({ inTab: true });
+    openMoveSheet(el, fixture);
+    await master(false);
+    await closeSheet();
+    expect(document.activeElement).toBe(el.querySelector('.pm__line'));
+  });
+
+  it('when the token leaves the map with the sheet open, the sheet closes without moving', async () => {
+    const { el, fixture, takeToken, closeSheet, mover, moveTokens } = await mount();
+    const data = openMoveSheet(el, fixture);
+    expect(data.canMove()).toBe(true);
+    await takeToken('brisa');
+    expect(data.canMove()).toBe(false);
+    await closeSheet();
+    expect(mover.selected()).toEqual([]);
+    expect(moveTokens).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(el.querySelector('#session-map-heading'));
   });
 });
