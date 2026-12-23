@@ -200,6 +200,8 @@ func TestAPushThroughSpikeGrowthIsNotUndone(t *testing.T) {
 	w := newUndoWatch(t, a)
 	a.hitFoe(t, e, "Goblin")
 	a.answerFeature(t, e, featurePush, nil)
+	// The spikes' damage, written after the answer, closes the undo chain by itself: the refusal below does not pin that the
+	// answer's own event is marked as one that reached an area.
 	if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 1 {
 		t.Fatalf("damages of the spikes = %v, want one: the positive control", got)
 	}
@@ -341,41 +343,55 @@ func TestUndoOfAnAnswerHeldForLegendaryResistance(t *testing.T) {
 // players' screens, so they are told to read the combat again, as with a seen one, and nothing else of the attacker.
 func TestTheUndoOfAnAnswerIsToldAsTheAnswerWas(t *testing.T) {
 	t.Parallel()
-	for name, hidden := range map[string]bool{"a seen attacker": false, "an unseen attacker": true} {
+	for name, tc := range map[string]struct {
+		hidden         bool
+		changed, lines int // the hints of the combat and of its log the player hears
+	}{
+		"a seen attacker":    {changed: 1, lines: 1},
+		"an unseen attacker": {hidden: true, changed: 1}, // the answer's line was never the players'
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a, e := npcFeatureHitAfter(t, func(a *armed, e *playv1.Encounter) {
-				if !hidden {
-					return
-				}
-				if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
-					CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Orla"), IdempotencyKey: newKey(), Hidden: true,
-				})); err != nil {
-					t.Fatalf("SetCombatantHidden() error = %v", err)
-				}
-			})
+			var before func(a *armed, e *playv1.Encounter)
+			if tc.hidden {
+				before = hideOrla(t)
+			}
+			a, e := npcFeatureHitAfter(t, before)
 			a.answerAsMaster(t, e)
 			a.h.hints.Settle(t)
 			stream := a.caio.watch(t, a.campaignID)
 			stream.ready(t)
 			a.mustUndo(t, e)
-			var changed, lines int
-			heard := a.streamHeard(t, stream)
-			for _, ev := range heard {
-				switch {
-				case ev.GetEncounterChanged() != nil:
-					changed++
-				case ev.GetCombatLogChanged() != nil:
-					lines++
-				}
-			}
-			want := []int{1, 1}
-			if hidden {
-				want[1] = 0 // the answer's line was never the players'
-			}
-			if got := []int{changed, lines}; !slices.Equal(got, want) {
-				t.Errorf("the player heard %v of the combat and its log, want %v: %v", got, want, heard)
-			}
+			wantCombatHints(t, a.streamHeard(t, stream), tc.changed, tc.lines)
 		})
+	}
+}
+
+// hideOrla is the master hiding Orla.
+func hideOrla(t *testing.T) func(a *armed, e *playv1.Encounter) {
+	return func(a *armed, e *playv1.Encounter) {
+		t.Helper()
+		if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Orla"), IdempotencyKey: newKey(), Hidden: true,
+		})); err != nil {
+			t.Fatalf("SetCombatantHidden() error = %v", err)
+		}
+	}
+}
+
+// wantCombatHints checks how many hints of the combat and of its log a stream heard.
+func wantCombatHints(t *testing.T, heard []*playv1.WatchGameSessionResponse, changed, lines int) {
+	t.Helper()
+	var gotChanged, gotLines int
+	for _, ev := range heard {
+		switch {
+		case ev.GetEncounterChanged() != nil:
+			gotChanged++
+		case ev.GetCombatLogChanged() != nil:
+			gotLines++
+		}
+	}
+	if got, want := []int{gotChanged, gotLines}, []int{changed, lines}; !slices.Equal(got, want) {
+		t.Errorf("the player heard %v of the combat and its log, want %v: %v", got, want, heard)
 	}
 }

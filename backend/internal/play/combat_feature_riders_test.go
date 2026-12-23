@@ -442,19 +442,7 @@ func TestAFeatureMovesTheWholeLengthOrLess(t *testing.T) {
 			t.Parallel()
 			a := sturdyFight(t, moveEffect(tc.move, 10, rules.ExtraDamageEachHit))
 			e := a.start(t, sturdyPlan(a, tc.col))
-			weapon, choice := greataxe, featurePush
-			if tc.move == rules.ForcedMovePull {
-				weapon, choice = shortbowKey, featurePull
-			}
-			pd := a.hitFor(t, a.caio, e, "Ragna", weapon, "Goblin")
-			a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(1))
-			who := a.caio
-			if tc.master {
-				who = a.master
-			}
-			if _, err := a.useFeature(t, who, e, a.oneFeatureOffer(t, who).GetId(), choice, tc.ft); err != nil {
-				t.Fatalf("UseHitRider() error = %v", err)
-			}
+			a.hitAndMoveTheGoblin(t, e, tc.move, tc.master, tc.ft)
 			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{tc.want, 3} {
 				t.Errorf("the Goblin stands at %v, want (%d, 3)", got, tc.want)
 			}
@@ -463,6 +451,25 @@ func TestAFeatureMovesTheWholeLengthOrLess(t *testing.T) {
 				t.Errorf("line = %v, want %d ft", line, tc.pushed)
 			}
 		})
+	}
+}
+
+// hitAndMoveTheGoblin is Ragna's hit, with the weapon that reaches for the move, and the answer by her player or by the
+// master.
+func (a *armed) hitAndMoveTheGoblin(t *testing.T, e *playv1.Encounter, move string, byMaster bool, ft *int32) {
+	t.Helper()
+	weapon, choice := greataxe, featurePush
+	if move == rules.ForcedMovePull {
+		weapon, choice = shortbowKey, featurePull
+	}
+	pd := a.hitFor(t, a.caio, e, "Ragna", weapon, "Goblin")
+	a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(1))
+	who := a.caio
+	if byMaster {
+		who = a.master
+	}
+	if _, err := a.useFeature(t, who, e, a.oneFeatureOffer(t, who).GetId(), choice, ft); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
 	}
 }
 
@@ -560,45 +567,61 @@ func TestAFeaturesFrequencyAndRefusal(t *testing.T) {
 	for _, freq := range []string{rules.ExtraDamageEachHit, rules.ExtraDamageOncePerTurn} {
 		t.Run(freq, func(t *testing.T) {
 			t.Parallel()
-			a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, freq))
-			e := a.start(t, sturdyPlan(a, 4))
-			a.hitFoe(t, e, "Goblin")
-			a.hitFoe(t, e, "Goblin")
-			offers := a.featureOffers(t, a.caio)
-			if len(offers) != 2 || offers[0].GetHitNumber() != 1 || offers[1].GetHitNumber() != 2 {
-				t.Fatalf("offers = %v, want two, numbered", offers)
-			}
-			if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featureDecline, nil); err != nil {
-				t.Fatalf("decline: %v", err)
-			}
-			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
-				t.Errorf("after a refusal the Goblin stands at %v", got)
-			}
-			if got := a.featureOffers(t, a.caio); len(got) != 1 {
-				t.Fatalf("offers after a refusal = %v, want the other", got)
-			}
-			a.answerFeature(t, e, featurePush, nil)
-			if got := a.featureOffers(t, a.caio); len(got) != 0 {
-				t.Errorf("offers = %v, want none", got)
-			}
+			refusalLeavesTheOtherOffer(t, freq)
 		})
 	}
 	t.Run("an applied once a turn closes the other", func(t *testing.T) {
 		t.Parallel()
-		a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, rules.ExtraDamageOncePerTurn))
-		e := a.start(t, sturdyPlan(a, 4))
-		a.hitFoe(t, e, "Goblin")
-		a.hitFoe(t, e, "Goblin")
-		offers := a.featureOffers(t, a.caio)
-		if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featurePush, nil); err != nil {
-			t.Fatalf("UseHitRider() error = %v", err)
-		}
-		if got := a.featureOffers(t, a.caio); len(got) != 0 {
-			t.Errorf("offers = %v, want the other closed", got)
-		}
-		_, err := a.useFeature(t, a.caio, e, offers[1].GetId(), featurePush, nil)
-		wantRiderOver(t, "the closed offer", err)
+		appliedOnceATurnClosesTheOther(t)
 	})
+}
+
+// twoPushHits is two hits of Ragna's on the Goblin, each with a push of 5 ft of the frequency.
+func twoPushHits(t *testing.T, freq string) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, freq))
+	e := a.start(t, sturdyPlan(a, 4))
+	a.hitFoe(t, e, "Goblin")
+	a.hitFoe(t, e, "Goblin")
+	return a, e
+}
+
+// refusalLeavesTheOtherOffer dismisses the first of two offers, which moves nobody, and applies the other.
+func refusalLeavesTheOtherOffer(t *testing.T, freq string) {
+	t.Helper()
+	a, e := twoPushHits(t, freq)
+	offers := a.featureOffers(t, a.caio)
+	if len(offers) != 2 || offers[0].GetHitNumber() != 1 || offers[1].GetHitNumber() != 2 {
+		t.Fatalf("offers = %v, want two, numbered", offers)
+	}
+	if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featureDecline, nil); err != nil {
+		t.Fatalf("decline: %v", err)
+	}
+	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+		t.Errorf("after a refusal the Goblin stands at %v", got)
+	}
+	if got := a.featureOffers(t, a.caio); len(got) != 1 {
+		t.Fatalf("offers after a refusal = %v, want the other", got)
+	}
+	a.answerFeature(t, e, featurePush, nil)
+	if got := a.featureOffers(t, a.caio); len(got) != 0 {
+		t.Errorf("offers = %v, want none", got)
+	}
+}
+
+// appliedOnceATurnClosesTheOther applies one of two offers once a turn: the other is closed and refused.
+func appliedOnceATurnClosesTheOther(t *testing.T) {
+	t.Helper()
+	a, e := twoPushHits(t, rules.ExtraDamageOncePerTurn)
+	offers := a.featureOffers(t, a.caio)
+	if _, err := a.useFeature(t, a.caio, e, offers[0].GetId(), featurePush, nil); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+	if got := a.featureOffers(t, a.caio); len(got) != 0 {
+		t.Errorf("offers = %v, want the other closed", got)
+	}
+	_, err := a.useFeature(t, a.caio, e, offers[1].GetId(), featurePush, nil)
+	wantRiderOver(t, "the closed offer", err)
 }
 
 // A bad distance is refused and moves nobody; another player, an offer that does not exist and a late answer get the

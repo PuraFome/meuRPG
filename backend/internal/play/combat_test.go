@@ -1056,12 +1056,10 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			if err != nil {
 				t.Errorf("%s as a player: %v, want ok", name, err)
 			}
-		case name == "MoveSpellZone": // a zone a player cannot read is not found, as one that never was (RN-10)
-			if connect.CodeOf(err) != connect.CodeNotFound {
+		case name == "MoveSpellZone", name == "UseHitRider": // refused without telling of what a player cannot read (RN-10)
+			if !refusedTellingNothing(t, name, err) {
 				t.Errorf("%s as a player: %v, want not_found", name, err)
 			}
-		case name == "UseHitRider": // the refusal is the same whether the offer exists or not, so it tells nobody of one (RN-10)
-			wantBlockedBy(t, name+" as another player", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
 		default: // another player's combatant
 			if connect.CodeOf(err) != connect.CodePermissionDenied && connect.CodeOf(err) != connect.CodeAborted {
 				t.Errorf("%s as another player: %v, want permission_denied", name, err)
@@ -1082,6 +1080,18 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			t.Errorf("%s as the master: %v, want it past authorization", name, err)
 		}
 	}
+}
+
+// refusedTellingNothing says whether another player's call got the refusal that tells nothing: a zone they cannot read is
+// not found, as one that never was, and a hit rider's offer "no longer counts", as one that does not exist, which this
+// checks itself.
+func refusedTellingNothing(t *testing.T, name string, err error) bool {
+	t.Helper()
+	if name == "UseHitRider" {
+		wantBlockedBy(t, name+" as another player", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
+		return true
+	}
+	return connect.CodeOf(err) == connect.CodeNotFound
 }
 
 // TestMR013_CombatEventsPerAudience: the stream tells each audience only what

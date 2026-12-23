@@ -34,25 +34,35 @@ func TestUndoOfAFeaturesAnswer(t *testing.T) {
 			w := newUndoWatch(t, a)
 			a.hitFoe(t, e, "Goblin")
 			id := a.oneFeatureOffer(t, a.caio).GetId()
-			w.run(t, "the answer", nil, func() {
-				if tc.effect != nil {
-					a.h.roller.queue(tc.effect()...)
-				}
-				if _, err := a.useFeature(t, a.caio, e, id, tc.choice, nil); err != nil {
-					t.Fatalf("UseHitRider() error = %v", err)
-				}
-			})
-			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
-				t.Errorf("the Goblin stands at %v, want (4, 3)", got)
-			}
-			if got := a.oneFeatureOffer(t, a.caio).GetId(); got != id {
-				t.Errorf("offer = %s, want %s open again", got, id)
-			}
+			w.run(t, "the answer", nil, func() { a.answerWithFaces(t, e, id, tc.choice, tc.effect) })
+			a.wantAnswerUndone(t, id)
 			a.mustUndo(t, e) // the hit's damage
 			if got := a.featureOffers(t, a.master); len(got) != 0 {
 				t.Errorf("offers after the hit's undo = %v, want none", got)
 			}
 		})
+	}
+}
+
+// answerWithFaces is Caio's player's answer of the offer, with the faces the server rolls for it, if any.
+func (a *armed) answerWithFaces(t *testing.T, e *playv1.Encounter, id string, choice playv1.HitRiderChoice, faces func() []int) {
+	t.Helper()
+	if faces != nil {
+		a.h.roller.queue(faces()...)
+	}
+	if _, err := a.useFeature(t, a.caio, e, id, choice, nil); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+}
+
+// wantAnswerUndone checks what the undo of an answer leaves: the Goblin where it stood and the same offer open.
+func (a *armed) wantAnswerUndone(t *testing.T, id string) {
+	t.Helper()
+	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
+	}
+	if got := a.oneFeatureOffer(t, a.caio).GetId(); got != id {
+		t.Errorf("offer = %s, want %s open again", got, id)
 	}
 }
 
@@ -95,51 +105,69 @@ func TestUndoOfTheHitTakesItsOpenOffer(t *testing.T) {
 // 15 ft, and a miss offers none (#869). Expected to pass.
 func TestTwoBeamsOfARepellingBlastPushInTurn(t *testing.T) {
 	t.Parallel()
-	for name, second := range map[string]int32{"both hit": 15, "the second misses": 1} {
+	for name, tc := range map[string]struct {
+		second int32 // the face of the second beam
+		offers int
+		col    int32 // the Goblin's, after the offers are answered
+	}{
+		"both hit":          {second: 15, offers: 2, col: 8},
+		"the second misses": {second: 1, offers: 1, col: 7},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a := newArmedWith(t, func(a *armed) {
-				a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
-				a.pens = a.ana.heroWith(t, a.campaignID, "Pensantus", classLevel("class:warlock", 5, ""), abilities(10, 14, 12, 10, 16), nil, []string{blast},
-					[]string{"feature:eldritch-invocation-repelling-blast"})
-				a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
-			})
-			a.goblin = a.master.npc(t, a.campaignID, "Goblin", 60, 12)
-			e := a.start(t, plan{
-				npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1}, reveal: []string{"Goblin"},
-				players: map[string]int32{"Pensantus": 20, "Brisa": 15, "Toren": 10},
-				at:      map[string][2]int32{"Pensantus": {3, 3}, "Goblin": {5, 3}, "Brisa": {3, 7}, "Toren": {3, 8}},
-			})
-			beam := func(face int32) {
-				res := a.mustAttack(t, a.ana, e, "Pensantus", blast, "Goblin", d20(face))
-				if pd := res.GetPendingDamage(); pd != nil {
-					a.mustDamage(t, a.ana, e, pd.GetId(), typedDamage(3))
-				}
-			}
-			beam(15)
-			beam(second)
+			a, e := repellingFight(t)
+			a.repellingBeam(t, e, 15)
+			a.repellingBeam(t, e, tc.second)
 			offers := a.featureOffers(t, a.ana)
-			want := 2
-			if second == 1 {
-				want = 1
+			if len(offers) != tc.offers || offers[0].GetMaxFt() != 10 || offers[0].GetActionNamePt() == "" {
+				t.Fatalf("offers = %v, want %d of 10 ft", offers, tc.offers)
 			}
-			if len(offers) != want || offers[0].GetMaxFt() != 10 || offers[0].GetActionNamePt() == "" {
-				t.Fatalf("offers = %v, want %d of 10 ft", offers, want)
-			}
-			if _, err := a.useFeature(t, a.ana, e, offers[0].GetId(), featurePush, nil); err != nil {
-				t.Fatalf("UseHitRider() error = %v", err)
-			}
-			col := int32(7)
-			if want == 2 {
-				if _, err := a.useFeature(t, a.ana, e, offers[1].GetId(), featurePush, five(5)); err != nil {
-					t.Fatalf("UseHitRider(the second) error = %v", err)
-				}
-				col = 8
-			}
-			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{col, 3} {
-				t.Errorf("the Goblin stands at %v, want (%d, 3)", got, col)
+			a.pushByEachBeam(t, e, offers)
+			if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{tc.col, 3} {
+				t.Errorf("the Goblin stands at %v, want (%d, 3)", got, tc.col)
 			}
 		})
+	}
+}
+
+// repellingFight is Pensantus, a warlock with Repelling Blast, on turn two squares from the Goblin on a map.
+func repellingFight(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a := newArmedWith(t, func(a *armed) {
+		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
+		a.pens = a.ana.heroWith(t, a.campaignID, "Pensantus", classLevel("class:warlock", 5, ""), abilities(10, 14, 12, 10, 16), nil, []string{blast},
+			[]string{"feature:eldritch-invocation-repelling-blast"})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+	})
+	a.goblin = a.master.npc(t, a.campaignID, "Goblin", 60, 12)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1}, reveal: []string{"Goblin"},
+		players: map[string]int32{"Pensantus": 20, "Brisa": 15, "Toren": 10},
+		at:      map[string][2]int32{"Pensantus": {3, 3}, "Goblin": {5, 3}, "Brisa": {3, 7}, "Toren": {3, 8}},
+	})
+	return a, e
+}
+
+// repellingBeam is one beam on the Goblin, with its damage when it hits.
+func (a *armed) repellingBeam(t *testing.T, e *playv1.Encounter, face int32) {
+	t.Helper()
+	res := a.mustAttack(t, a.ana, e, "Pensantus", blast, "Goblin", d20(face))
+	if pd := res.GetPendingDamage(); pd != nil {
+		a.mustDamage(t, a.ana, e, pd.GetId(), typedDamage(3))
+	}
+}
+
+// pushByEachBeam applies the first offer whole and the second, if there is one, 5 ft.
+func (a *armed) pushByEachBeam(t *testing.T, e *playv1.Encounter, offers []*playv1.HitRiderOffer) {
+	t.Helper()
+	if _, err := a.useFeature(t, a.ana, e, offers[0].GetId(), featurePush, nil); err != nil {
+		t.Fatalf("UseHitRider() error = %v", err)
+	}
+	if len(offers) < 2 {
+		return
+	}
+	if _, err := a.useFeature(t, a.ana, e, offers[1].GetId(), featurePush, five(5)); err != nil {
+		t.Fatalf("UseHitRider(the second) error = %v", err)
 	}
 }
 
