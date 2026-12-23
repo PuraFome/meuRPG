@@ -51,7 +51,7 @@ What the casting does depends on what the spell is:
 | Zone spell (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire, or a table spell with a zone), cast at a point on the map | Spends and logs, lays the zone, and Web puts its effect on the creatures inside; Grease and Entangle make the creatures inside save at once (prone, restrained); the zone then makes the later saves and damage ([Spell zones](spell-zones.md)) | None at the cast, except the damage of Wall of Fire to the creatures inside it; the zone's later damage is pending damage of its own |
 | The rest (Misty Step without a square, which only the master may send) | Spends and logs; the effect is the table's, and the master marks conditions afterwards | None |
 
-**A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`teleportReachFt` has the spells and their reach: Misty Step, 30 ft).
+**A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`landing.ReachFt` has the spells and their reach: Misty Step, 30 ft).
 `checkTeleport` runs with the other checks, before anything is spent: a square outside the grid or sent for another spell or in a combat without a map is `invalid_argument`.
 `squareFree` then judges the square through the one rule of `play/landing` (`landing.Judge`), which answers free, refused or fails.
 A square farther than the reach by `grid.RangeFt` is refused with `TELEPORT_TOO_FAR`.

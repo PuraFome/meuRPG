@@ -386,6 +386,13 @@ func wantQuietQuestion(t *testing.T, p *playv1.EffectSavePrompt) {
 	}
 }
 
+func wantEnded(t *testing.T, res *playv1.EffectSaveResult, dc bool) {
+	t.Helper()
+	if !res.GetSaved() || !res.GetEffectEnded() || res.GetTextPt() != "Imobilizar Pessoa acabou." || (res.Dc != nil) != dc {
+		t.Errorf("the answer = %v, want the effect ended and named, and a DC: %v", res, dc)
+	}
+}
+
 func TestRN10_TheAnswerToASaveFollowsWhoRolledIt(t *testing.T) {
 	for name, tc := range map[string]struct {
 		visible, master bool
@@ -404,9 +411,7 @@ func TestRN10_TheAnswerToASaveFollowsWhoRolledIt(t *testing.T) {
 				}
 				w.showSaveDC(showDC)
 				res := typed(t, w.quietRoll(who, window, newKey(), 15, false).msg).(*playv1.RollEffectSaveResponse).GetResult()
-				if !res.GetSaved() || !res.GetEffectEnded() || res.GetTextPt() != "Imobilizar Pessoa acabou." || (res.Dc != nil) != (tc.master || showDC) {
-					t.Errorf("rule %v: the answer = %v, want the effect ended and named", showDC, res)
-				}
+				wantEnded(t, res, tc.master || showDC)
 			}
 		})
 	}

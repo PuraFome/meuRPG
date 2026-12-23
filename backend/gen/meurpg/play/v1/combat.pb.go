@@ -928,9 +928,9 @@ const (
 	// CastSpell (a teleport with `destination`): the square is farther than the spell
 	// reaches.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR EncounterBlockedReason = 106
-	// CastSpell (a teleport with `destination`), for a player: the square cannot be used.
-	// It may be out of the caster's sight, a wall or taken by a creature; the answer
-	// never says which, so it cannot name a creature the player does not see (RN-10).
+	// CastSpell (a teleport with `destination`), for a player: the square is out of the
+	// caster's sight, has a wall the player knows or a creature they see. The answer does
+	// not say which. Anything else on the square makes the cast fail (SpellCast.failed).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_UNAVAILABLE EncounterBlockedReason = 107
 	// CastSpell (a teleport on a map with a grid), for a player's character: the cast came
 	// without `destination`. The player picks the square; only the master may leave it out.

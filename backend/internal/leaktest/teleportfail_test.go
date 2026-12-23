@@ -27,7 +27,9 @@ type teleportWorld struct {
 type teleportRead struct {
 	answer, again *playv1.CastSpellResponse
 	second        string
-	logs          [3]*playv1.ListCombatLogResponse // master, Ana, Caio
+	logs          [3]*playv1.ListCombatLogResponse  // master, Ana, Caio
+	fights        [2]*playv1.GetEncounterResponse   // Ana, Caio
+	options       [2]*playv1.GetTurnOptionsResponse // Ana, Caio
 	screen        *playv1.GetTableScreenResponse
 	events        [3][]string
 }
@@ -51,6 +53,7 @@ func newTeleportWorld(t *testing.T) *teleportWorld {
 	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, mount.GetId(), rider.GetId()); err != nil {
 		t.Fatalf("put the rider on the mount: %v", err)
 	}
+	w.chooseScreen(t, must(w.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign}))).GetChoiceRevision(), false, playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT)
 	tw := &teleportWorld{world: w}
 	for _, p := range []*person{w.master, w.ana, w.caio} {
 		tw.streams = append(tw.streams, w.watchStream(p))
@@ -89,6 +92,10 @@ func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 	out.second = fmt.Sprint(err)
 	for i, p := range []*person{tw.master, tw.ana, tw.caio} {
 		out.logs[i] = must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: tw.campaign, EncounterId: e})))
+	}
+	for i, p := range []*person{tw.ana, tw.caio} {
+		out.fights[i] = must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: tw.campaign})))
+		out.options[i] = must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: tw.campaign, EncounterId: e, CombatantId: req.GetCasterId()})))
 	}
 	out.screen = must(tw.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: tw.campaign})))
 	must(tw.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
@@ -153,7 +160,12 @@ func TestRN10_AFailedTeleportReadsTheSameForEveryCause(t *testing.T) {
 	if mount.second != creature.second {
 		t.Errorf("a second cast is refused differently: %q / %q", mount.second, creature.second)
 	}
+	if !strings.Contains(jsonOf(mount.screen), "a magia falhou") {
+		t.Errorf("the table screen does not say that the spell failed: %s", jsonOf(mount.screen))
+	}
 	for i, name := range []string{"Ana", "Caio"} {
+		sameMessage(t, name+"'s combat", mount.fights[i], creature.fights[i])
+		sameMessage(t, name+"'s turn options", mount.options[i], creature.options[i])
 		if !slices.Equal(mount.events[i+1], creature.events[i+1]) {
 			t.Errorf("%s hears %v for one cause and %v for the other", name, mount.events[i+1], creature.events[i+1])
 		}

@@ -146,6 +146,25 @@ func (w *world) castHints(streams []*streamWatcher, road func()) []int {
 	return out
 }
 
+// castLists is the cast list each person reads.
+func (w *world) castLists(ps ...*person) []*playv1.ListSpellCastsResponse {
+	w.t.Helper()
+	var out []*playv1.ListSpellCastsResponse
+	for _, p := range ps {
+		out = append(out, must(p.casting.ListSpellCasts(w.t.Context(), rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign}))))
+	}
+	return out
+}
+
+func (w *world) wantCastLists(t *testing.T, when string, ps []*person, want []*playv1.ListSpellCastsResponse) {
+	t.Helper()
+	for i, got := range w.castLists(ps...) {
+		if !proto.Equal(got, want[i]) {
+			t.Errorf("%s: %s reads %v, want %v", when, ps[i].name, got, want[i])
+		}
+	}
+}
+
 // checkEveryReader casts with Caio and Duda in the scene and then opens it to all. The master, Caio and Duda read the whole
 // list as before the change, and Ana, out of the audience, as with no such cast; the call, sent again with its key, answers
 // with the same cast; and the hint of each call goes to the same streams. The casts are one by the NPC on Caio's character
@@ -160,9 +179,6 @@ func (w *world) checkEveryReader(t *testing.T, npcEntry string) {
 	for _, p := range append(slices.Clone(readers), w.ana) {
 		streams = append(streams, w.watchStream(p))
 	}
-	list := func(p *person) *playv1.ListSpellCastsResponse {
-		return must(p.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign})))
-	}
 	everyone := func() {
 		must(w.master.play.SetSceneAudience(ctx, rq(&playv1.SetSceneAudienceRequest{CampaignId: w.campaign, Audience: &playv1.SceneAudience{Everyone: true}})))
 	}
@@ -174,29 +190,19 @@ func (w *world) checkEveryReader(t *testing.T, npcEntry string) {
 		{w.caio, w.toren.GetId(), npcEntry},
 	} {
 		everyone()
-		open := list(w.ana)
+		open := w.castLists(w.ana)[0]
 		w.setSceneTo(w.caio, duda)
-		partial := list(w.ana)
+		partial := w.castLists(w.ana)[0]
 		req := &playv1.CastSpellOutsideCombatRequest{
 			CampaignId: w.campaign, CasterCharacterId: c.caster, SpellKey: "spell:cure-wounds", Slot: &playv1.SpellSlot{Level: 1},
 			TargetIds: []string{c.target}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
 		}
 		var first, again *playv1.CastSpellOutsideCombatResponse
 		made := w.castHints(streams, func() { first = must(c.by.casting.CastSpellOutsideCombat(ctx, rq(req))) })
-		var read []*playv1.ListSpellCastsResponse
-		for _, p := range readers {
-			read = append(read, list(p))
-		}
+		read := w.castLists(readers...)
 		check := func(when string, ana *playv1.ListSpellCastsResponse) {
 			t.Helper()
-			for i, p := range readers {
-				if got := list(p); !proto.Equal(got, read[i]) {
-					t.Errorf("%s: %s reads %v, want %v", when, p.name, got, read[i])
-				}
-			}
-			if got := list(w.ana); !proto.Equal(got, ana) {
-				t.Errorf("%s: Ana reads %v, want %v", when, got, ana)
-			}
+			w.wantCastLists(t, when, append(slices.Clone(readers), w.ana), append(slices.Clone(read), ana))
 		}
 		check("scene open to some", partial)
 		everyone()
