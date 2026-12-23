@@ -177,7 +177,11 @@ func (s *Service) withoutDerivedDeaf(ctx context.Context, c *combatTx, target pl
 	if err != nil {
 		return nil, err
 	}
-	if !silencedBy(zs, target) {
+	cs, err := mountsOf(ctx, c.q, c.enc.ID, target)
+	if err != nil {
+		return nil, err
+	}
+	if !silencedBy(zs, boardOf(c.enc), cs, target) {
 		return conditions, nil
 	}
 	return slices.DeleteFunc(slices.Clone(conditions), func(k string) bool { return k == conditionDeafened }), nil

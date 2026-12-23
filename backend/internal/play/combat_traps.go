@@ -510,11 +510,11 @@ func putBackConditions(ctx context.Context, c *combatTx, cc trapCaughtEvent, who
 
 // ---- who a trap catches ----
 
-// inArea lists the combatants standing in the area: placed, not defeated.
+// inArea lists the combatants with a square of their space in the area: placed, not defeated.
 func inArea(cs []playdb.Combatant, area maplink.Trap) []playdb.Combatant {
 	var out []playdb.Combatant
 	for _, c := range cs {
-		if placed(c) && !c.Defeated && !c.Dismissed && area.Covers(squareOfCombatant(c)) {
+		if placed(c) && !c.Defeated && !c.Dismissed && spaceOf(cs, c).Any(area.Covers) {
 			out = append(out, c)
 		}
 	}
@@ -668,7 +668,7 @@ func (s *Service) noticeAfterMove(ctx context.Context, campaignID string, enc pl
 	if s.traps == nil || enc.MapID == nil || enc.Status != statusActive || moved.Kind == kindNPC || !placed(moved) {
 		return
 	}
-	ob := maplink.Observer{CharacterID: moved.CharacterID, At: squareOfCombatant(moved)}
+	ob := maplink.Observer{CharacterID: moved.CharacterID, At: squareOfCombatant(moved), Squares: s.lookingOut(ctx, campaignID, enc, moved)}
 	if isCreature(moved) {
 		eyes, ok, err := s.roster.CreatureEyes(ctx, nil, campaignID, conv.OrZero(moved.MonsterKey))
 		if err != nil {
@@ -683,6 +683,20 @@ func (s *Service) noticeAfterMove(ctx context.Context, campaignID string, enc pl
 	if err := s.traps.Notice(context.WithoutCancel(ctx), campaignID, *enc.MapID, []maplink.Observer{ob}); err != nil {
 		s.logger.ErrorContext(ctx, "play: cannot notice a trap after a move", "error", err)
 	}
+}
+
+// lookingOut are the squares a big creature looks from; nil for one square, and when the walls cannot be read.
+func (s *Service) lookingOut(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant) []grid.Square {
+	space := s.seenSpace(ctx, enc, who)
+	if space.Side <= 1 {
+		return nil
+	}
+	terrain, err := s.terrainOf(ctx, nil, campaignID, enc)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "play: cannot read the walls around a creature", "error", err)
+		return nil
+	}
+	return terrain.SeeingSquares(space)
 }
 
 // ---- the warning before stepping into a trap ----

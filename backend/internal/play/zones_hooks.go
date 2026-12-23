@@ -27,58 +27,7 @@ type zoneStep struct {
 	// travels says the creature crossed the squares to get there: a walk or a push.
 	// A jump, a teleport and a placement do not cross them.
 	travels bool
-}
-
-// traveled are the squares the creature crossed, the last being where it stands now.
-// It crossed none when the step did not travel.
-func (st zoneStep) traveled() []grid.Square {
-	if !st.travels || st.from == nil || len(st.path) == 0 {
-		return nil
-	}
-	steps := grid.Line(*st.from, st.path[len(st.path)-1])
-	out := make([]grid.Square, len(steps))
-	for i, step := range steps {
-		out[i] = step.Square
-	}
-	return out
-}
-
-// spikesIn is the number of squares of the step inside the zone.
-func (z *zone) spikesIn(st zoneStep) int {
-	n := 0
-	for _, sq := range st.traveled() {
-		if z.has(sq) {
-			n++
-		}
-	}
-	return n
-}
-
-// pathOf are the squares a creature goes through: the straight line for a walk, only the end for
-// anything else (a jump, a push, a forced move put it there).
-func pathOf(from *grid.Square, to grid.Square, line bool) []grid.Square {
-	if !line || from == nil {
-		return []grid.Square{to}
-	}
-	steps := grid.Line(*from, to)
-	out := make([]grid.Square, len(steps))
-	for i, st := range steps {
-		out[i] = st.Square
-	}
-	return out
-}
-
-// enteredBy says whether the step brought the creature into the zone: one of its squares is in the
-// zone and the one before it was not.
-func (z *zone) enteredBy(st zoneStep) bool {
-	prev := st.from
-	for _, sq := range st.path {
-		if z.has(sq) && (prev == nil || !z.has(*prev)) {
-			return true
-		}
-		prev = &sq
-	}
-	return false
+	space   grid.Space // what the creature takes, moved along from and path; zero is one square
 }
 
 // currentMark is the turn that runs: the round and the first member of the group on turn.
@@ -102,6 +51,8 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 		return err
 	}
 	for _, st := range withRiders(cs, steps) {
+		who, _ := combatantByID(cs, st.who) // one that is gone reads as one square
+		st.space = spreadOf(cs, who, true)
 		if err := s.followCaster(ctx, c, zs, st.who, mark, c.enc.Round); err != nil {
 			return err
 		}
@@ -136,7 +87,7 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	if z.def.kind == zoneSpikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
-	if !z.enteredBy(st) {
+	if !st.space.Enters(st.from, st.path, z.has) {
 		return nil
 	}
 	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.who)
@@ -156,10 +107,9 @@ func (s *Service) catchByID(ctx context.Context, c *combatTx, k zoneCatch, id st
 	return s.catchZone(ctx, c, cs, k)
 }
 
-// zoneSquares are the squares a zone covers with its origin at the square, after the walls cut it.
-func zoneSquares(z *zone, terrain grid.Terrain, origin grid.Square) []grid.Square {
-	area := grid.Area{Shape: z.def.shape, SizeFt: z.sizeFt()}
-	return terrain.OpenArea(origin, area.FromPoint(origin), z.def.corners)
+// zoneSquares are the squares a zone covers when it spreads from every square of the space, after the walls cut it.
+func zoneSquares(z *zone, terrain grid.Terrain, from grid.Space) []grid.Square {
+	return terrain.OpenAround(grid.Area{Shape: z.def.shape, SizeFt: z.sizeFt()}, from, z.def.corners)
 }
 
 // followCaster moves the zones centered on a combatant that moved to where it stands, and catches the
@@ -187,20 +137,23 @@ func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, own
 		return fmt.Errorf("read the terrain: %w", err)
 	}
 	for _, z := range mine {
-		if z.origin() == squareOfCombatant(owner) {
+		from := spaceOf(cs, owner)
+		if z.origin() == from.At {
 			continue
 		}
-		if err := s.relocate(ctx, c, z, terrain, squareOfCombatant(owner), mark, round); err != nil {
+		if err := s.relocate(ctx, c, z, terrain, from, mark, round); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// relocate puts a zone with its origin on the square and catches who it now covers and did not before.
-func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain grid.Terrain, origin grid.Square, mark string, round int32) error {
+// relocate puts a zone with its origin on the stored square of from, spread from its squares, and catches who it now
+// covers and did not before.
+func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain grid.Terrain, from grid.Space, mark string, round int32) error {
 	before := z.in
-	if err := z.place(ctx, c, origin, zoneSquares(z, terrain, origin)); err != nil {
+	was := func(sq grid.Square) bool { return before[sq] }
+	if err := z.place(ctx, c, from.At, zoneSquares(z, terrain, from)); err != nil {
 		return err
 	}
 	cs, err := listCombatants(ctx, c)
@@ -208,7 +161,7 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 		return err
 	}
 	for _, who := range cs {
-		if !placed(who) || before[squareOfCombatant(who)] || !z.has(squareOfCombatant(who)) {
+		if !placed(who) || spaceOf(cs, who).Any(was) || !spaceOf(cs, who).Any(z.has) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: round}, who.ID); err != nil {
@@ -238,13 +191,13 @@ func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []strin
 	return s.catchWhoStarts(ctx, c, zs, ids, mark, round)
 }
 
-// endsOn says whether a creature that ends its turn on the square is caught by the zone.
-// It is inside the zone, or for a wall also within 10 feet of its damaging side.
-func (z *zone) endsOn(sq grid.Square) bool {
+// endsOn says whether a creature that ends its turn on the space is caught by the zone: a square of it is inside the
+// zone, or for a wall also within 10 feet of its damaging side.
+func (z *zone) endsOn(s grid.Space) bool {
 	if z.def.kind == zoneWall {
-		return z.hurtsAtEnd(sq)
+		return s.Any(z.hurtsAtEnd)
 	}
-	return z.has(sq)
+	return s.Any(z.has)
 }
 
 // zonesAtTurnEnd is what the end of a creature's part of the turn does to the zones.
@@ -257,9 +210,13 @@ func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Co
 	if err != nil {
 		return err
 	}
+	cs, err := mountsOf(ctx, c.q, c.enc.ID, who)
+	if err != nil {
+		return err
+	}
 	mark := currentMark(c) + ":end"
 	for _, z := range zs {
-		if !z.def.onTurnEnd || !z.endsOn(squareOfCombatant(who)) {
+		if !z.def.onTurnEnd || !z.endsOn(spaceOf(cs, who)) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnd, mark: mark, round: c.enc.Round}, who.ID); err != nil {
@@ -334,7 +291,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if to == z.origin() {
 		return nil
 	}
-	if err := s.relocate(ctx, c, z, terrain, to, mark, round); err != nil {
+	if err := s.relocate(ctx, c, z, terrain, grid.Space{At: to}, mark, round); err != nil {
 		return err
 	}
 	c.queueZone(eventZoneMoved, zoneEvent(z, round, owner.Hidden, "zone_moved", ""))
@@ -350,7 +307,7 @@ func (s *Service) catchWhoStarts(ctx context.Context, c *combatTx, zs []*zone, i
 				return err
 			}
 			who, ok := combatantByID(cs, id)
-			if !ok || !placed(who) || !z.has(squareOfCombatant(who)) {
+			if !ok || !placed(who) || !spaceOf(cs, who).Any(z.has) {
 				continue
 			}
 			if err := s.catchZone(ctx, c, cs, zoneCatch{z: z, who: who, why: zoneWhyStart, mark: mark, round: round}); err != nil {
@@ -383,7 +340,7 @@ func (s *Service) zonesAfterMove(ctx context.Context, a *moveAttempt) error {
 		return nil
 	}
 	from := squareOfState(a.made.From)
-	steps := []zoneStep{{who: a.target.ID, from: from, path: pathOf(from, a.to, a.req.walking()), travels: a.req.walking()}}
+	steps := []zoneStep{{who: a.target.ID, from: from, path: grid.PathSquares(from, a.to, a.req.walking()), travels: a.req.walking()}}
 	if a.draggedMoved != nil {
 		steps = append(steps, zoneStep{who: a.draggedMoved.ID, from: a.draggedFrom, path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, travels: a.req.walking()})
 	}

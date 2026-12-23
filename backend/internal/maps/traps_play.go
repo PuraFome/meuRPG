@@ -315,17 +315,31 @@ func (s *Service) noticeFinds(ts *trapScene, who []link.Observer) []noticeFind {
 		if !ok {
 			continue
 		}
-		viewer := vision.Viewer{At: ob.At, Senses: eyes.Senses}
+		viewers := viewersOf(ob, eyes.Senses)
 		for _, p := range ts.points {
 			if slices.ContainsFunc(finds, func(f noticeFind) bool { return f.point == p.ID && f.character == ob.CharacterID }) {
 				continue
 			}
-			if s.noticesTrap(ts, p, ob.CharacterID, eyes, viewer) {
+			if slices.ContainsFunc(viewers, func(v vision.Viewer) bool { return s.noticesTrap(ts, p, ob.CharacterID, eyes, v) }) {
 				finds = append(finds, noticeFind{point: p.ID, character: ob.CharacterID, user: user})
 			}
 		}
 	}
 	return finds
+}
+
+// viewersOf are the points the observer looks from: a creature of more than one square looks from each of its
+// squares, so the distance to a trap is that from the nearest one that sees it.
+func viewersOf(ob link.Observer, senses vision.Senses) []vision.Viewer {
+	squares := ob.Squares
+	if len(squares) == 0 {
+		squares = []grid.Square{ob.At}
+	}
+	out := make([]vision.Viewer, len(squares))
+	for i, sq := range squares {
+		out[i] = vision.Viewer{At: sq, Senses: senses}
+	}
+	return out
 }
 
 // noticesTrap says the character notices the trap by passing: the trap is armed, has a DC

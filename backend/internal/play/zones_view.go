@@ -87,8 +87,9 @@ func (z *zone) faces(sq grid.Square, seen func(grid.Square) bool) bool {
 // occupantsFor are the creatures standing in the area now that the viewer sees.
 func (z *zone) occupantsFor(cs []playdb.Combatant, v combatViewer) []string {
 	var out []string
-	for _, o := range cs {
-		if placed(o) && !o.Defeated && v.sees(o) && z.has(squareOfCombatant(o)) {
+	pool := coverPool(cs, v) // a rider whose mount the viewer does not see is its own square (RN-10)
+	for _, o := range pool {
+		if placed(o) && !o.Defeated && spaceOf(pool, o).Any(z.has) {
 			out = append(out, o.ID)
 		}
 	}

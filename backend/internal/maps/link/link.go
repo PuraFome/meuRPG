@@ -145,8 +145,10 @@ type Observer struct {
 	// CharacterID is the player's character that learns of what is found: the
 	// searcher, the one that moved, or the owner of the creature that moved.
 	CharacterID string
-	// At is where the observer stands.
+	// At is where the observer stands: its stored square.
 	At grid.Square
+	// Squares, when set, are the squares a creature of more than one square looks from; empty, it looks from At.
+	Squares []grid.Square
 	// Creature, when set, replaces the character's own passive Perception and
 	// senses with the creature's (a creature notices with its own eyes).
 	Creature *Eyes

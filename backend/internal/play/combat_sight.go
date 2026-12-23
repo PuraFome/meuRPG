@@ -20,6 +20,7 @@ type eyes struct {
 	states  map[string][]playdb.CombatantState
 	zones   []*zone
 	theatre bool
+	board   grid.Grid
 	fog     *fogSight
 	all     []playdb.Combatant // the combatants as read with the eyes, for the mount of a rider
 }
@@ -36,7 +37,7 @@ func (s *Service) eyesOf(ctx context.Context, c *combatTx) (e eyes, err error) {
 
 // readEyes reads the eyes of a combat with this fog.
 func readEyes(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, fog *fogSight) (e eyes, err error) {
-	e = eyes{theatre: isTheatre(enc), fog: fog}
+	e = eyes{theatre: isTheatre(enc), board: boardOf(enc), fog: fog}
 	if e.hiding, err = q.ListHiding(ctx, enc.ID); err != nil {
 		return e, fmt.Errorf("list the hides: %w", err)
 	}
@@ -77,7 +78,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	look := sight.Look{
 		Senses:    senses,
 		Blinded:   slices.Contains(obs.Conditions, "condition:blinded"),
-		Deafened:  slices.Contains(obs.Conditions, conditionDeafened) || silencedBy(e.zones, obs),
+		Deafened:  slices.Contains(obs.Conditions, conditionDeafened) || silencedBy(e.zones, e.board, e.all, obs),
 		Invisible: slices.Contains(subj.Conditions, "condition:invisible"),
 		Outlined:  hasEffect(e.states, subj.ID, "spell:faerie-fire"),
 		Unnoticed: slices.ContainsFunc(e.hiding, func(h playdb.CombatHiding) bool { return h.HiderID == subj.ID && h.ObserverID == obs.ID && !h.Noticed }),

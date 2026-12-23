@@ -429,7 +429,10 @@ func keepCastEffects(made *actionEvent, key string, rows []playdb.CombatantState
 // Nobody is spared, and the same creature is hurt again on every move.
 // A flier is not: it moves over the ground, as difficult terrain costs it nothing.
 func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneStep) error {
-	n := z.spikesIn(st)
+	n := 0 // the steps on which it had a square in the zone
+	if st.travels {
+		n = st.space.Crossed(st.from, st.path, z.has)
+	}
 	if n == 0 {
 		return nil
 	}
