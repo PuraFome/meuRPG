@@ -176,6 +176,55 @@ func TestAnNPCWalksFliesAndLands(t *testing.T) {
 	wantBlockedBy(t, "a walk past the walking speed", err, reasonTooFar)
 }
 
+// #1229: a creature whose stat block has no walking speed never walks (SRD 5.1, "Speed"). A swarm of bats (fly 30 ft, no
+// hover) has no choice, is refused the walk and the landing, and is in the air at the start, after a drag and after a jump.
+func TestACreatureWithNoWalkingSpeedNeverWalks(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	beastFight(t, c, "monster:swarm-of-bats")
+	inTheAir := func(when string) {
+		t.Helper()
+		if got := c.who(t, c.master, beastLabel); !got.GetAirborne() || got.GetSpeedFt() != 0 || got.GetSpeedDft() != 300 {
+			t.Errorf("%s: airborne %v, walks %d ft, speed %d; want in the air, 0 and 300", when, got.GetAirborne(), got.GetSpeedFt(), got.GetSpeedDft())
+		}
+	}
+	inTheAir("at the start")
+	c.passTo(t, c.get(t, c.master), beastLabel)
+	at := c.who(t, c.master, beastLabel)
+	col, row := at.GetCol(), at.GetRow()
+
+	opts, err := c.optionsInMode(t, beastLabel, playv1.MoveMode_MOVE_MODE_UNSPECIFIED)
+	if err != nil {
+		t.Fatalf("GetMoveOptions error = %v", err)
+	}
+	if opts.GetModeChoice() || opts.GetWalkLeftDft() != 0 || opts.GetFlyLeftDft() != 300 {
+		t.Errorf("choice %v, %d left on foot, %d flying; want none, 0 and 300", opts.GetModeChoice(), opts.GetWalkLeftDft(), opts.GetFlyLeftDft())
+	}
+	_, err = c.optionsInMode(t, beastLabel, modeWalk)
+	wantCode(t, "its walking options", err, connect.CodeInvalidArgument)
+	_, err = c.move(t, c.master, beastLabel, col+1, row, inMode(modeWalk))
+	wantCode(t, "its walk", err, connect.CodeInvalidArgument)
+	_, err = c.move(t, c.master, beastLabel, col, row, inMode(modeWalk))
+	wantCode(t, "its landing", err, connect.CodeInvalidArgument)
+
+	c.mustMove(t, c.master, beastLabel, col+1, row)
+	inTheAir("after a drag")
+	if _, err := c.move(t, c.master, beastLabel, col+2, row, jumpTo(playv1.JumpKind_JUMP_KIND_LONG)); err != nil {
+		t.Fatalf("the jump = %v", err)
+	}
+	inTheAir("after a jump")
+}
+
+// The other side of the rule: a fish walks nowhere and flies nowhere, so it keeps its best speed as its own.
+func TestAFishKeepsItsSwimmingSpeedAsItsOwn(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	beastFight(t, c, "monster:reef-shark")
+	if got := c.who(t, c.master, beastLabel); got.GetAirborne() || got.GetSpeedFt() != 40 || got.GetSpeedDft() != 400 {
+		t.Errorf("airborne %v, speed_ft %d, speed_dft %d; want on the ground, 40 and 400", got.GetAirborne(), got.GetSpeedFt(), got.GetSpeedDft())
+	}
+}
+
 // The jump of the master's flier starts and ends on the ground.
 func TestAnNPCThatFliesJumpsFromTheGround(t *testing.T) {
 	t.Parallel()
