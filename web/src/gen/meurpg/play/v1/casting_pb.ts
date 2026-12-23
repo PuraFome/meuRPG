@@ -1158,6 +1158,9 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
    * is dice_count 2, dice_sides 8, faces [3, 5]), with the sum and the modifier that
    * was added. The healing each target regained is in the targets, for the master and
    * that target's player only.
+   * Mending on a creature of the caster's: the roll is for the master and the caster's
+   * player only, and while the spell is being cast they read dice_count and dice_sides
+   * alone, the dice to roll (both 0 when the creature has all its hit points).
    *
    * @generated from field: int32 dice_count = 21;
    */

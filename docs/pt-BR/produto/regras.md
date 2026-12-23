@@ -837,7 +837,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Elas seguem as mesmas regras de uma magia de invocação: concentração, substituição, dispensa e desfazer.
   A habilidade diz quantas criaturas vêm, quantas ao mesmo tempo, o turno e o que uma nova conjuração faz com as antigas.
   Diz também em quanto tempo conjura e quanto dura.
-  A criatura de um personagem cuja invocação diz um tempo mostra até quando fica ("Fica por até 1 hora.") no cartão, na página e no combate, ao mestre e ao jogador do dono.
+  A criatura de um personagem cuja invocação da mesa diz um tempo mostra até quando fica ("Fica por até 1 hora.") no cartão, na página e no combate, ao mestre e ao jogador do dono.
   Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, ela fica na ordem e age como aquela.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
@@ -1466,9 +1466,9 @@ Num combate as magias são conjuradas lá.
   Uma criatura com todos os pontos de vida aparece com esse motivo e não pode ser escolhida.
   Quando o mestre conclui a conjuração, são rolados os dados da entrada como ela está então, sem modificador, no app ou digitados (RN-18), e a criatura recupera esses pontos de vida até o máximo.
   Nenhuma característica de classe soma nada e nenhum espaço de magia é gasto.
-  Uma criatura cheia ou que já se foi não recebe nada, nenhum dado é pedido e a conjuração termina assim mesmo; uma conjuração interrompida não dá nada.
+  Uma criatura cheia ou que já se foi não recebe nada, nenhum dado é pedido e a conjuração termina assim mesmo, lida por todos como um Consertar sem criatura; uma conjuração interrompida não dá nada.
   Só as criaturas de quem conjura: a de outro personagem o mestre cura à mão ("Corrigir PV").
-  O mestre e o jogador de quem conjura leem a criatura, os dados e o quanto ela recuperou; ninguém mais lê nada sobre a criatura.
+  O mestre e o jogador de quem conjura leem a criatura, os dados e o quanto ela recuperou; os demais leem exatamente o que um Consertar sem criatura mostra.
   Uma conjuração fora de combate não tem desfazer.
 - **NPCs** não têm pontos de vida nem espaços fora de um combate, então uma conjuração sobre um NPC não muda nada nele e um NPC que conjura não gasta espaço.
 - **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Onde o mapa não dá a distância (sem mapa, sem grade ou token fora do mapa), o jogador marca cada alvo de uma magia à distância ou de toque, sem jogada de ataque, como "ao alcance" (o padrão) ou "além do alcance", e uma conjuração com um alvo marcado além é recusada. Uma magia de área não é contida pela marca (o alcance de uma área é medido até a origem): fora de um combate a ficha ainda oferece a marca para uma área e o servidor a ignora. Uma magia cujos outros alvos são medidos a partir do primeiro, como Relâmpago em Cadeia, só é contida pela marca do primeiro alvo. A marca só vale onde a distância é desconhecida. Além do alcance que o mapa dá, o mestre é [avisado](#o-aviso-do-mestre).

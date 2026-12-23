@@ -240,7 +240,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
 
 A table summon whose turn mode is `owner_bonus_action` makes creatures with no turn of their own.
 The combatant keeps `acts_on_owner_bonus`, `command_range_ft` and `stays_pt` from the moment it joins; `play/seat` holds the rules.
-`stays_pt` is `rules.TableDuration.StaysPt` of the summon's duration; `CharacterCreature.stays_pt` carries the same line on any summoned creature with a time, to the master and the owner's player.
+`stays_pt` is `rules.TableDuration.StaysPt` of the summon's duration; `CharacterCreature.stays_pt` carries the same line on a creature of a table's summon with a time, to the master and the owner's player.
 
 - **Seat.** It has its owner's four initiative columns (`syncMounts` writes them) and sits right after its owner, before the owner's controlled mount.
   It is asked for no initiative (`SubmitInitiative` answers `invalid_argument`), ties nobody and shows no number to anyone.

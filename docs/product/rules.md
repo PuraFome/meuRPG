@@ -837,7 +837,7 @@ Members read the campaign's content, except creatures (below); only the master w
   They follow the same rules as a summoning spell: concentration, replacement, dismissal and undo.
   The feature says how many creatures come, how many at a time, the turn and what a new casting does to the old ones.
   It also says how fast it casts and how long it lasts.
-  A character's creature whose summon states a time says until when it stays ("Fica por até 1 hora.") on its card, on its page and in a combat, to the master and its owner's player.
+  A character's creature whose table summon states a time says until when it stays ("Fica por até 1 hora.") on its card, on its page and in a combat, to the master and its owner's player.
   As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat it sits and acts as that one does.
   Each casting spends one use of a resource of the feature (or of its class).
   The uses come back through the resource's own recharge.
@@ -1466,9 +1466,9 @@ In a combat the spells are cast there.
   A creature with all its hit points is listed with that reason and cannot be picked.
   When the master concludes the cast, the dice of the entry as it is then are rolled, with no modifier, in the app or typed (RN-18), and the creature gets those hit points back up to its maximum.
   No class feature adds to it and no slot is spent.
-  A creature full or gone by then takes nothing, no dice are asked and the cast still ends; an interrupted cast gives nothing.
+  A creature full or gone by then takes nothing, no dice are asked and the cast still ends, read by everyone as a Mending with no creature; an interrupted cast gives nothing.
   Only the caster's own creatures: the master heals anyone else's by hand ("Corrigir PV").
-  The master and the caster's player read the creature, the dice and what it recovered; nobody else reads anything about the creature.
+  The master and the caster's player read the creature, the dice and what it recovered; anyone else reads exactly what a Mending with no creature shows.
   A cast outside a combat has no undo.
 - **NPCs** have no hit points or slots outside a combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
 - **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell with no attack roll as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused. An area spell is not held by the mark (its range is measured to its origin): outside a combat the sheet still offers the mark for an area and the server ignores it. A spell whose other targets are measured from the first, such as Chain Lightning, is held only by the first target's mark. The mark is read only where the distance is unknown. The master past the reach the map gives is [warned](#the-masters-warning).

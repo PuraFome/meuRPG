@@ -2178,6 +2178,9 @@ type OutsideCast struct {
 	// is dice_count 2, dice_sides 8, faces [3, 5]), with the sum and the modifier that
 	// was added. The healing each target regained is in the targets, for the master and
 	// that target's player only.
+	// Mending on a creature of the caster's: the roll is for the master and the caster's
+	// player only, and while the spell is being cast they read dice_count and dice_sides
+	// alone, the dice to roll (both 0 when the creature has all its hit points).
 	DiceCount int32   `protobuf:"varint,21,opt,name=dice_count,json=diceCount,proto3" json:"dice_count,omitempty"`
 	DiceSides int32   `protobuf:"varint,22,opt,name=dice_sides,json=diceSides,proto3" json:"dice_sides,omitempty"`
 	Faces     []int32 `protobuf:"varint,23,rep,packed,name=faces,proto3" json:"faces,omitempty"`

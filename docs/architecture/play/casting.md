@@ -238,8 +238,9 @@ What the server applies when the spell takes effect:
 **Mending on the caster's creatures.** `GetCastOptions` adds one `CastingTarget` with `creature_id` per living creature of the caster whose entry has `mending_dice`, when the caster has Mending, with `disabled_reason_pt` on a full one.
 `CastSpellOutsideCombatRequest.target_creature_ids` takes at most one of them, with no character: more, a character too or another spell is `invalid_argument`; an unknown creature, one that is not the caster's, not living or with no dice is the same `not_found`; a full one is `failed_precondition`.
 The casting keeps the creature's id and name in `spell_casts.targets` (`castrow.Target`); the events keep the id alone.
-`ConfirmCastTimePassed` reads the creature again: gone or full, the cast ends with no target and no dice; else the dice are asked, and the hit points are written under the session's lock (`WriteBackCreatures`), as the master's correction is.
-The cast's creature, dice, roll and amount are read by the master and the caster's player alone (`castrow.ViewCreature`); while it is being cast they also read `dice_count` and `dice_sides`.
+`ConfirmCastTimePassed` reads the creature again: gone or full, the cast takes no dice and ends as one with no creature, with the caster narrated, for every reader; else the dice are asked, and the hit points are written under the session's lock (`WriteBackCreatures`), as the master's correction is.
+The cast's creature, dice, roll and amount are read by the master and the caster's player alone (`castrow.ViewCreature`); while it is being cast they also read `dice_count` and `dice_sides`, unless the creature is full by then.
+Anyone else reads what a Mending with no creature shows: no dice, and after it ends the caster narrated (`castrow.Read`).
 The creature's owner gets `creatures_changed`.
 
 An NPC has no hit points or slots outside combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
