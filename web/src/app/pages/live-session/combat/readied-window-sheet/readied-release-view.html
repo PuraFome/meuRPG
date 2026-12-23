@@ -20,6 +20,14 @@
   @if (r.fromDamages) {
     @for (d of r.found(); track d.id) {
       <p class="what">{{ d.line }}</p>
+    } @empty {
+      <!-- Somebody else rolled the damage: what it was of stays. -->
+      <p class="what">
+        @if (r.targetLabel()) {
+          <b>{{ r.targetLabel() }}</b> ·
+        }
+        {{ r.actionName }}
+      </p>
     }
   }
   @if (r.castWaits()) {
