@@ -10,7 +10,7 @@ import (
 //
 //   - no armor: 10 + DEX;
 //   - light armor: base + DEX; medium: base + DEX up to +2 (the armor's
-//     max_dex_bonus); heavy: base;
+//     max_dex_bonus), or +3 with FlagMediumArmorMastery; heavy: base;
 //   - "ac.base" effects offer other bases, such as Unarmored Defense
 //     (10 + DEX + CON while wearing no armor), and the best one wins;
 //   - a shield adds its +2 unless a two-handed weapon is on the sheet (see
