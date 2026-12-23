@@ -120,6 +120,7 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 			return false, err
 		}
 	}
+	c.areaTouched = true
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err
 	}

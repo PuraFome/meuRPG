@@ -93,8 +93,10 @@ type riderEvent struct {
 	// SourceName is the name of the feature of a feature's offer (combat_feature_riders.go).
 	SourceName string `json:"source_name,omitempty"`
 	// RiderID is the offer a feature's answer used, and Closed the others it closed: what its undo opens again.
-	RiderID string   `json:"rider_id,omitempty"`
-	Closed  []string `json:"closed_rider_ids,omitempty"`
+	RiderID string `json:"rider_id,omitempty"`
+	// Area says the move reached an area a spell keeps on the map, which the undo of the answer does not put back.
+	Area   bool     `json:"area,omitempty"`
+	Closed []string `json:"closed_rider_ids,omitempty"`
 	// save is the target's save as it was rolled, kept for the hold of a creature with Legendary Resistance; it is
 	// never stored with the event.
 	save *saveRoll
@@ -217,6 +219,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if feature != nil {
 		apply = func() error { return s.applyFeature(ctx, c, m, cs, row, attacker, target, feature, re) }
 	}
+	c.areaTouched = false
 	if err := apply(); err != nil {
 		guard.abort(ctx, c)
 		return actionEvent{}, err
@@ -227,6 +230,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		}
 		return held, err
 	}
+	re.Area = c.areaTouched
 	ev.Rider = re
 	ev.Secret = ev.Secret || dismissedByMaster(row.Kind, attacker, choice)
 	ev, err = s.closeRider(ctx, c, row, attacker, choice, ev)

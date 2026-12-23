@@ -136,6 +136,7 @@ func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, own
 		if z.origin() == squareOfCombatant(owner) {
 			continue
 		}
+		c.areaTouched = true
 		if err := s.relocate(ctx, c, z, terrain, squareOfCombatant(owner), mark, round); err != nil {
 			return err
 		}

@@ -372,11 +372,11 @@ func chainHideDecision(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// undoableRiderAnswer says a hit_rider event is the answer to a feature's offer: the monk's, a creature's and the line
-// of a spell's hit effect are not undone by themselves.
+// undoableRiderAnswer says a hit_rider event is the answer to a feature's offer that reached no area: the monk's, a
+// creature's and the line of a spell's hit effect are not undone by themselves.
 func undoableRiderAnswer(payload []byte) bool {
 	ev, err := readEvent(payload)
-	return err == nil && ev.Key == riders.Feature && ev.Rider != nil && ev.Rider.RiderID != ""
+	return err == nil && ev.Key == riders.Feature && ev.Rider != nil && ev.Rider.RiderID != "" && !ev.Rider.Area
 }
 
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
@@ -478,6 +478,7 @@ type undoRun struct {
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
+	rider      *actionEvent              // the answer to a feature's offer that was taken back, for who is told
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -553,6 +554,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	run.unpushed = pushesOf(ev.Hits)
+	if last.Kind == eventHitRider {
+		run.rider = &ev
+	}
 	if ev.Rider != nil && ev.Rider.Pushed != nil {
 		run.unpushed = append(run.unpushed, ev.Rider.Pushed)
 	}
@@ -790,9 +794,13 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		}
 		return
 	}
-	if run.answer != nil {
+	switch {
+	case run.answer != nil:
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
-	} else {
+	case run.rider != nil: // told as the answer was (publishRiderAnswered)
+		s.publishRiderAnswered(ctx, campaignID, d, run.rider)
+		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
+	default:
 		s.publishUndone(ctx, campaignID, d, ev)
 		// The undo rewrote the log: full.
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
@@ -834,7 +842,7 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // in it, whose own sheet it changes; the others would learn that something happened
 // out of their sight (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent) {
-	if ev.UndoneKind == eventLegendarySpent || (ev.UndoneKind == eventHitRider && ev.Secret) { // and a dismissed or unseen offer // the master's text spend: nothing a player sees
+	if ev.UndoneKind == eventLegendarySpent { // the master's text spend: nothing a player sees
 		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
 		return
 	}
