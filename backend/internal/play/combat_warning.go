@@ -33,8 +33,9 @@ func refuseConfirmed(ctx context.Context, req confirming) error {
 	return nil
 }
 
-// settleRules asks for the rules the change broke, after its checks and before anything is rolled, spent, written or held. A replay of a held action and the
-// answer to a held roll never ask: they keep what was confirmed before. breaker is the combatant that acts.
+// settleRules asks for the rules the change broke, after its checks and before anything is rolled, spent, written or held.
+// A replay of a held action and the answer to a held roll never ask: they keep what was confirmed before. breaker is the
+// combatant that acts.
 func (c *combatTx) settleRules(ctx context.Context, breaker string, confirmed []playv1.MasterRule) error {
 	if _, answering := heldReplyOf(ctx); answering || c.replay != nil {
 		c.warn.Inherit(breaker, confirmed...)

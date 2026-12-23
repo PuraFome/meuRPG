@@ -171,9 +171,10 @@ func rerunAttack(ctx context.Context, s *Service, h heldRoll, key string) (proto
 	return out.Msg, nil
 }
 
-// retryOfHeld says the request is the retry of one held for a die and answered: its event was written under the request's key from the request the hold
-// kept, which differs from the one sent only in what the gate pinned (the mode and its reason, both d20 of a pair) and in the confirmations it left out. The retry is
-// the same request when the kept one gives the stored hash.
+// retryOfHeld says the request is the retry of one that was held for a die and answered: its event was written under the
+// request's key from the request the hold kept, which differs from the one sent only in what the gate pinned (the mode and
+// its reason, both d20 of a pair) and in the confirmations it left out. The retry is the same request when the kept one gives
+// the stored hash.
 func retryOfHeld(msg interface {
 	proto.Message
 	GetCampaignId() string

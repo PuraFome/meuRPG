@@ -218,8 +218,9 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 	}
 }
 
-// settleOrigin works out the origin of an area placed at a point. A player's point must be within range; the master's past it is kept in missingFt, for the cast
-// to note (SPELL_RANGE). The master's point is taken as asked, and a player's one that a wall hides comes into being on the near side.
+// settleOrigin works out the origin of an area placed at a point. A player's point must be within range; the master's past
+// it is not refused: the feet missed are kept in missingFt, for the cast to note (SPELL_RANGE). The master's point is taken as
+// asked, and a player's one that a wall hides comes into being on the near side.
 func (p *areaPlan) settleOrigin(in areaInput, from grid.Square) error {
 	// The point must be within the spell's range, measured to the square they
 	// chose, even when a wall hides it (SRD, "Spell Range").
