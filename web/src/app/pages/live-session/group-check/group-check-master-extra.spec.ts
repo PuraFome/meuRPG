@@ -22,7 +22,7 @@ interface Sent {
   characterId: string;
   groupCheckId: string;
   idempotencyKey: string;
-  roll: { case: string };
+  roll: { roll: { case: string } };
   extraDieFaces?: number[];
 }
 
@@ -41,7 +41,7 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
           server.lost--;
           return Promise.reject(new ConnectError('gone', Code.Unavailable));
         }
-        if (req.roll.case !== 'rollInApp' && (req.extraDieFaces ?? []).length !== 1) {
+        if (req.roll.roll.case !== 'rollInApp' && (req.extraDieFaces ?? []).length !== 1) {
           return Promise.reject(
             new ConnectError(
               'the roll takes 1 more die(s): type their faces in extra_die_faces',
@@ -89,7 +89,7 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
       ref.setInput('tick', n);
       await settle();
     };
-    return { el, sent, server, tick, d4, d20, fill, press, alert };
+    return { el, sent, server, settle, tick, d4, d20, fill, press, alert };
   }
 
   it('asks for the die the refusal says, next to the d20, and sends it under a new key', async () => {
@@ -108,7 +108,7 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
     await press('Confirmar');
     expect(sent[1]).toMatchObject({
       characterId: 'r',
-      roll: { case: 'd20Faces', value: { faces: [11] } },
+      roll: { roll: { case: 'd20Faces', value: { faces: [11] } } },
       extraDieFaces: [3],
     });
     expect(sent[1].idempotencyKey).not.toBe(sent[0].idempotencyKey);
@@ -139,16 +139,17 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
   });
 
   it('sends nothing extra with the app’s dice, after a die was typed', async () => {
-    const { el, sent, d4, d20, fill, press } = await setup(DiceMode.PLAYERS_CHOOSE);
+    const { el, sent, settle, d4, d20, fill, press } = await setup(DiceMode.PLAYERS_CHOOSE);
     await press('Rolar por Ragna');
     await press('Digitar o resultado');
     fill(d20(), '11');
     await press('Confirmar');
     fill(d4()!, '3');
-    await press('Voltar');
+    el.querySelector<HTMLButtonElement>('.type__back')!.click();
+    await settle();
     expect(el.querySelector('app-extra-dice')).toBeNull();
     el.querySelector<HTMLButtonElement>('.row__form app-roll-picker button')!.click();
-    expect(sent[1].roll.case).toBe('rollInApp');
+    expect(sent[1].roll.roll.case).toBe('rollInApp');
     expect(sent[1].extraDieFaces).toBeUndefined();
   });
 

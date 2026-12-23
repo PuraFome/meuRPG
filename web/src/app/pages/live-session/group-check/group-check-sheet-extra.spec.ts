@@ -34,7 +34,7 @@ const bonus = (labelPt: string): RollNote =>
 interface Sent {
   groupCheckId: string;
   idempotencyKey: string;
-  roll: { case: string };
+  roll: { roll: { case: string } };
   extraDieFaces?: number[];
 }
 
@@ -70,7 +70,10 @@ describe('GroupCheckSheet: the d4 an effect adds to a physical roll', () => {
           server.lost--;
           return Promise.reject(new ConnectError('gone', Code.Unavailable));
         }
-        if (req.roll.case !== 'rollInApp' && (req.extraDieFaces ?? []).length !== server.taking) {
+        if (
+          req.roll.roll.case !== 'rollInApp' &&
+          (req.extraDieFaces ?? []).length !== server.taking
+        ) {
           return Promise.reject(
             new ConnectError(
               `the roll takes ${server.taking} more die(s): type their faces in extra_die_faces`,
@@ -126,7 +129,7 @@ describe('GroupCheckSheet: the d4 an effect adds to a physical roll', () => {
     await press('Confirmar');
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({
-      roll: { case: 'd20Faces', value: { faces: [11] } },
+      roll: { roll: { case: 'd20Faces', value: { faces: [11] } } },
       extraDieFaces: [3],
     });
     expect(sent[1].idempotencyKey).not.toBe(sent[0].idempotencyKey);
@@ -155,15 +158,16 @@ describe('GroupCheckSheet: the d4 an effect adds to a physical roll', () => {
   });
 
   it('sends nothing extra with the app’s dice, after a die was typed', async () => {
-    const { el, sent, d4, d20, fill, press } = setup(DiceMode.PLAYERS_CHOOSE);
+    const { el, sent, settle, d4, d20, fill, press } = setup(DiceMode.PLAYERS_CHOOSE);
     await press('Digitar o resultado');
     fill(d20(), '11');
     await press('Confirmar');
     fill(d4()!, '3');
-    await press('Voltar');
+    el.querySelector<HTMLButtonElement>('.type__back')!.click();
+    await settle();
     expect(el.querySelector('app-extra-dice')).toBeNull();
     await press('Rolar no app');
-    expect(sent[1].roll.case).toBe('rollInApp');
+    expect(sent[1].roll.roll.case).toBe('rollInApp');
     expect(sent[1].extraDieFaces).toBeUndefined();
   });
 
