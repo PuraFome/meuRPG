@@ -154,7 +154,7 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 		return err
 	}
 	for _, who := range cs {
-		if !placed(who) || before[squareOfCombatant(who)] || !z.has(squareOfCombatant(who)) {
+		if !z.inside(who) || before[squareOfCombatant(who)] { // on a map alone
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: round}, who.ID); err != nil {
@@ -167,7 +167,7 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 // zonesAtTurnStart is what the start of the turn of ids does to the zones: the ones whose time is out
 // end, the ones that drift move, and each creature that starts its turn in a zone is caught.
 func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []string, round int32) error {
-	if isTheatre(c.enc) || len(ids) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
 	zs, err := listZones(ctx, c)
@@ -184,19 +184,19 @@ func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []strin
 	return s.catchWhoStarts(ctx, c, zs, ids, mark, round)
 }
 
-// endsOn says whether a creature that ends its turn on the square is caught by the zone.
-// It is inside the zone, or for a wall also within 10 feet of its damaging side.
-func (z *zone) endsOn(sq grid.Square) bool {
-	if z.def.Kind == zonedef.Wall {
-		return z.hurtsAtEnd(sq)
+// endsOn says whether a creature that ends its turn now is caught by the zone.
+// It is inside the zone, or for a wall also within 10 feet of its damaging side (without a map, the near group).
+func (z *zone) endsOn(who playdb.Combatant) bool {
+	if z.def.Kind != zonedef.Wall || z.members != nil {
+		return z.inside(who) || z.near(who)
 	}
-	return z.has(sq)
+	return placed(who) && z.hurtsAtEnd(squareOfCombatant(who))
 }
 
 // zonesAtTurnEnd is what the end of a creature's part of the turn does to the zones.
 // Each zone that asks for the creatures that end their turn inside (Grease, Wall of Fire) opens its saving throw or its damage.
 func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Combatant) error {
-	if isTheatre(c.enc) || c.enc.Status != statusActive || !placed(who) {
+	if c.enc.Status != statusActive {
 		return nil
 	}
 	zs, err := listZones(ctx, c)
@@ -205,7 +205,7 @@ func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Co
 	}
 	mark := currentMark(c) + ":end"
 	for _, z := range zs {
-		if !z.def.OnTurnEnd || !z.endsOn(squareOfCombatant(who)) {
+		if !z.def.OnTurnEnd || !z.endsOn(who) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnd, mark: mark, round: c.enc.Round}, who.ID); err != nil {
@@ -246,7 +246,7 @@ func (s *Service) driftZones(ctx context.Context, c *combatTx, zs []*zone, ids [
 	var drifting []*zone
 	for _, id := range ids {
 		for _, z := range owned(zs, id) {
-			if z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS {
+			if z.members == nil && z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS { // no drift without a map
 				drifting = append(drifting, z)
 			}
 		}
@@ -296,7 +296,7 @@ func (s *Service) catchWhoStarts(ctx context.Context, c *combatTx, zs []*zone, i
 				return err
 			}
 			who, ok := combatantByID(cs, id)
-			if !ok || !placed(who) || !z.has(squareOfCombatant(who)) {
+			if !ok || !z.inside(who) {
 				continue
 			}
 			if err := s.catchZone(ctx, c, cs, zoneCatch{z: z, who: who, why: zoneWhyStart, mark: mark, round: round}); err != nil {

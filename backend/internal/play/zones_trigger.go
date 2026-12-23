@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // What a zone does to the creature it catches: the saving throw and the damage of the spell, through
@@ -77,10 +78,10 @@ func (z *zone) asks(why string) bool {
 	return z.def.OnEnter
 }
 
-// catches reports whether the creature is one the zone can catch: on the map, standing, not spared
-// and not yet hit on this turn.
+// catches reports whether the creature is one the zone can catch: in the fight's space (on the map, or a combat without
+// one), standing, not spared and not yet hit on this turn.
 func (z *zone) catches(owner, who playdb.Combatant, mark string) bool {
-	return placed(who) && !who.Defeated && !z.spares(owner, who) && !z.hitOn(who.ID, mark)
+	return (z.members != nil || placed(who)) && !who.Defeated && !z.spares(owner, who) && !z.hitOn(who.ID, mark)
 }
 
 // asksNoSave says the catch asks no saving throw.
@@ -129,7 +130,7 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 			return false, err // nothing is asked
 		}
 	}
-	if k.z.def.Slows {
+	if k.z.def.Slows && k.z.members == nil { // without a map the membership slows (withZoneSlow)
 		if err := s.slowInZone(ctx, c, cs, k.z, owner, k.who); err != nil {
 			return false, err
 		}
@@ -449,4 +450,71 @@ func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneS
 		return nil
 	}
 	return s.catchWithoutSave(ctx, c, zoneCatch{z: z, who: who, why: zoneWhyMove, round: c.enc.Round, times: n}, owner)
+}
+
+// spikesOnSpend is Spike Growth without a map: a member that spends movement, and the member that rides it, takes the
+// dice once for each whole 5 feet of the distance of the spend, in one damage. A creature in the air takes none.
+func (s *Service) spikesOnSpend(ctx context.Context, c *combatTx, cs []playdb.Combatant, mover playdb.Combatant, distanceDFt int) error {
+	times := distanceDFt / (grid.FeetPerSquare * dftPerFt)
+	if times == 0 {
+		return nil
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return err
+	}
+	movers := []playdb.Combatant{mover}
+	if rider := riderOf(cs, mover.ID); rider != nil {
+		movers = append(movers, *rider)
+	}
+	movers = slices.DeleteFunc(movers, func(o playdb.Combatant) bool { return o.Defeated || moverOf(carrierOf(cs, o)).Flier })
+	for _, z := range slices.DeleteFunc(zs, func(z *zone) bool { return z.members == nil || z.def.Kind != zonedef.Spikes }) {
+		owner, ok := combatantByID(cs, z.row.OwnerID)
+		if !ok {
+			continue
+		}
+		for _, who := range slices.DeleteFunc(slices.Clone(movers), func(o playdb.Combatant) bool { return !z.inside(o) }) {
+			k := zoneCatch{z: z, who: who, why: zoneWhyMove, round: c.enc.Round, times: times}
+			if err := s.catchWithoutSave(ctx, c, k, owner); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// withZoneSlow halves the speed of each creature an aura that slows (Spirit Guardians) holds in a combat without a map,
+// once, and never of one it spares. It is read from the membership and never stored: the slice is a copy where it changes.
+func withZoneSlow(cs []playdb.Combatant, zs []*zone) []playdb.Combatant {
+	out := cs
+	for i, c := range cs {
+		slows := func(z *zone) bool {
+			owner, ok := combatantByID(cs, z.row.OwnerID)
+			return ok && z.members != nil && z.def.Slows && z.inside(c) && !z.spares(owner, c)
+		}
+		if !slices.ContainsFunc(zs, slows) {
+			continue
+		}
+		if &out[0] == &cs[0] {
+			out = slices.Clone(cs)
+		}
+		if out[i].EffectSpeedPct <= 0 {
+			out[i].EffectSpeedPct = 100
+		}
+		out[i].EffectSpeedPct /= 2
+	}
+	return out
+}
+
+// slowedHere are the combatants with the speeds a combat without a map leaves them (withZoneSlow), for a change that
+// spends movement.
+func slowedHere(ctx context.Context, c *combatTx, cs []playdb.Combatant) ([]playdb.Combatant, error) {
+	if !isTheatre(c.enc) {
+		return cs, nil
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return withZoneSlow(cs, zs), nil
 }

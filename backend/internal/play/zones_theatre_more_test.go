@@ -64,6 +64,33 @@ func TestGuardSpikeGrowthWithoutAMapLeavesAJumpAlone(t *testing.T) {
 	}
 }
 
+// A member that rides the one that walks is hurt by the same spend.
+func TestSpikeGrowthWithoutAMapHurtsTheMemberThatRides(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.theatreZoneFight(t)
+	c.castListed(t, c.caio, "Toren", spikeGrowthKey, 2, "Ogro", "Goblin")
+	c.execSQL(t, `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, c.id(t, "Ogro"), c.id(t, "Goblin"))
+	c.passTo(t, c.get(t, c.master), "Ogro")
+	c.mustSpend(t, c.master, c.get(t, c.master), "Ogro", 10)
+	for _, who := range []string{"Ogro", "Goblin"} {
+		if got := c.spikeDamagesOf(t, who); !slices.Equal(got, []int{4}) {
+			t.Errorf("damages of %s = %v dice, want one of 4", who, got)
+		}
+	}
+}
+
+// A creature in the air takes nothing from the spikes.
+func TestGuardSpikeGrowthWithoutAMapLeavesACreatureInTheAirAlone(t *testing.T) {
+	t.Parallel()
+	c := spikesWithoutAMap(t, "Ogro")
+	c.execSQL(t, `UPDATE combatants SET airborne = true, speed_fly_ft = 40 WHERE id = $1`, c.id(t, "Ogro"))
+	c.mustSpend(t, c.master, c.get(t, c.master), "Ogro", 10)
+	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 0 {
+		t.Errorf("damages of a creature in the air = %v, want none", got)
+	}
+}
+
 // A zone without a map ends with the concentration.
 func TestAZoneWithoutAMapEndsWithTheConcentration(t *testing.T) {
 	t.Parallel()
@@ -103,12 +130,15 @@ func TestTheUndoOfACastWithoutAMapTakesTheZoneAway(t *testing.T) {
 			c := guardiansCave(t)
 			c.theatreZoneFight(t)
 			u, caster, slot := c.caio, "Toren", int32(3)
+			var left undoDelta
 			if spell == greaseKey {
 				c.passTo(t, c.get(t, c.master), "Pensantus")
 				u, caster, slot = c.ana, "Pensantus", 1
+				// The save the cast asked keeps its line, as a Wall of Fire's does.
+				left = deltaOf("+", "ana bia caio master", "", `log R1 EFFECT id=# Pensantus>Ogro key=spell:grease effect=COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED/zone_cast`)
 			}
 			w := newUndoWatch(t, c.armed)
-			w.run(t, name, nil, func() {
+			w.run(t, name, left, func() {
 				c.castListed(t, u, caster, spell, slot, "Ogro")
 				c.oneZone(t, c.master, spell)
 			})
@@ -120,6 +150,7 @@ func TestTheUndoOfACastWithoutAMapTakesTheZoneAway(t *testing.T) {
 func TestAMemberRemovedFromACombatWithoutAMapIsNoLongerInside(t *testing.T) {
 	t.Parallel()
 	c := conjurerFight(t, "class:druid", moonbeamKey, true)
+	c.toughen(t, "Goblin")
 	c.castListed(t, c.master, conjurer, moonbeamKey, 2, "Ogro", "Goblin")
 	c.wantMembers(t, c.oneZone(t, c.master, moonbeamKey), "Ogro", "Goblin")
 	c.removeFromCombat(t, "Ogro")
@@ -160,31 +191,45 @@ func TestTheTurnOptionsWithoutAMapSayWhatTheCastOfAZoneDoes(t *testing.T) {
 	}
 }
 
-// zoneRead is what a reader of the fight has after the master cast an area for Toren without a map.
+// zoneRead is a cast of the master's own caster without a map: only they may list a creature the players do not see.
 type zoneRead struct {
-	spell  string
-	cave   func(t *testing.T) *cave
-	caster string
-	slot   int32
+	class, spell string
+	slot         int32
+	// spends has the goblin spend 10 feet on its turn.
+	spends bool
 }
 
-// playersReads is what the caster's player, another player and the table screen read of the master's cast, field by
+// playersReads is what two players and the table screen read of the master's cast, field by
 // field, with the hidden goblin listed or not. It also checks who the master and the players read inside.
 func playersReads(t *testing.T, r zoneRead, listed bool) []string {
 	t.Helper()
-	c := r.cave(t)
-	c.passTo(t, c.theatreZoneFight(t), r.caster)
+	c := conjurerFight(t, r.class, r.spell, true)
 	c.hide(t, "Goblin")
+	c.toughen(t, "Goblin")
 	w := newUndoWatch(t, c.armed)
 	targets := []string{"Ogro"}
 	if listed {
 		targets = append(targets, "Goblin")
 	}
-	c.castListed(t, c.master, r.caster, r.spell, r.slot, targets...)
+	c.castListed(t, c.master, conjurer, r.spell, r.slot, targets...)
 	c.wantMembers(t, c.oneZone(t, c.master, r.spell), targets...)
+	lines := c.whatPlayersRead(t, w, r.spell)
+	c.h.roller.queue(slices.Repeat([]int{5}, 60)...)
+	c.passTo(t, c.get(t, c.master), "Goblin")
+	if r.spends {
+		c.mustSpend(t, c.master, c.get(t, c.master), "Goblin", 10)
+	}
+	c.nextTurnOf(t, "Ogro")
+	return append(lines, c.whatPlayersRead(t, w, r.spell)...)
+}
+
+// whatPlayersRead is the combat and its log as two players and the table screen read them now, where the ogre is the one
+// member they are told of.
+func (c *cave) whatPlayersRead(t *testing.T, w *undoWatch, spell string) []string {
+	t.Helper()
 	var lines []string
 	for who, u := range map[string]*user{"caio": c.caio, "ana": c.ana} {
-		c.wantMembers(t, c.oneZone(t, u, r.spell), "Ogro")
+		c.wantMembers(t, c.oneZone(t, u, spell), "Ogro")
 		read := proto.CloneOf(c.get(t, u))
 		read.Revision = 0
 		lines = append(lines, w.protoLines(t, who+"/combat", read)...)
@@ -195,12 +240,15 @@ func playersReads(t *testing.T, r zoneRead, listed bool) []string {
 	return lines
 }
 
-// A hidden member the master lists changes nothing a player or the table screen reads.
+// A hidden member the master lists changes nothing a player or the table screen reads, at the cast or after its turn.
 func TestAHiddenMemberWithoutAMapTellsThePlayersNothing(t *testing.T) {
 	t.Parallel()
 	for name, r := range map[string]zoneRead{
-		"an area that waits":            {spiritGuardiansKey, zoneCave, "Toren", 3},
-		"an area that asks at the cast": {greaseKey, greaseCave, "Pensantus", 1},
+		"an area that waits":            {"class:cleric", spiritGuardiansKey, 3, false},
+		"an area that asks each turn":   {"class:druid", moonbeamKey, 2, false},
+		"an area that hurts who walks":  {"class:druid", spikeGrowthKey, 2, true},
+		"an area that asks at the cast": {"class:wizard", greaseKey, 1, false},
+		"an area whose cast hits":       {"class:wizard", webKey, 2, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

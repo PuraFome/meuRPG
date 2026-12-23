@@ -31,17 +31,17 @@ func wantPlacements(t *testing.T, opts *playv1.GetTurnOptionsResponse, want map[
 	}
 }
 
-// wantZonePlacements is wantPlacements for spells that all keep their area, placed or not. On a map, the cast of the
+// wantZonePlacements is wantPlacements for spells that all keep their area, placed or not. The cast of the
 // ones that do not catch at the cast (all but Web, Grease and Entangle) hits nobody.
 func wantZonePlacements(t *testing.T, opts *playv1.GetTurnOptionsResponse, want map[string]wantPlacement) {
 	t.Helper()
 	wantPlacements(t, opts, want)
-	for key, w := range want {
+	for key := range want {
 		st := spellTargetsOf(opts, key)
 		if !st.GetKeepsArea() {
 			t.Errorf("%s: keeps_area false, want true", key)
 		}
-		none := w.placement != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && key != webKey && key != greaseKey && key != entangleKey
+		none := key != webKey && key != greaseKey && key != entangleKey
 		if st.GetCastHitsNobody() != none {
 			t.Errorf("%s: cast_hits_nobody %v, want %v", key, st.GetCastHitsNobody(), none)
 		}
@@ -133,7 +133,8 @@ func (c *cave) theatreZoneFight(t *testing.T) *playv1.Encounter {
 	})
 }
 
-// Without a map the same spells are not placed: the caster lists who they touch.
+// Without a map the same spells are not placed: the caster lists who they touch. The cast still lays the zone, so it says
+// whether it hits nobody, as on a map.
 func TestTheTurnOptionsPlaceNoZoneSpellWithoutAMap(t *testing.T) {
 	t.Parallel()
 	casters := append(zoneCasters(), zoneCaster{name: "table spells", cave: tableOptionsCave, label: "Pensantus", want: map[string]wantPlacement{tableWideZone: {}, tableCubeAura: {}}})

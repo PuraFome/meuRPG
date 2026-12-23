@@ -1220,14 +1220,14 @@ func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combata
 	return visible
 }
 
-// hitsVisible says that every target of a spell is a combatant the players may see. An
-// area the server placed leaves the hidden creatures it hit out of the line, not the line.
+// hitsVisible says that every target of a spell is a combatant the players may see. An area the server placed, or keeps
+// without a map, leaves the creatures hidden at the cast out of the line, not the line.
 func (e *logEntry) hitsVisible(byID map[string]playdb.Combatant) bool {
 	if e.ev.Placed {
 		return true
 	}
 	for _, h := range e.ev.Hits {
-		if hit, ok := byID[h.Target]; !ok || hit.Hidden {
+		if hit, ok := byID[h.Target]; !h.HiddenAtCast && (!ok || hit.Hidden) {
 			return false
 		}
 	}

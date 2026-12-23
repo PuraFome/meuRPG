@@ -24,11 +24,23 @@ func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 			return err
 		}
 	}
-	z, err := f.s.createZone(ctx, f.c, f.caster, f.sp, f.slotLevel, f.out.made.CastID, f.plan)
+	z, err := f.s.createZone(ctx, f.c, f.caster, f.sp, f.slotLevel, f.out.made.CastID, f.plan, f.targs)
 	if err != nil || z == nil {
 		return err
 	}
 	return f.s.catchWhoIsInside(ctx, f.c, z, &f.out.made)
+}
+
+// sealListed marks the event of a cast that laid its zone without a map. As for a placed area, the line is the players'
+// without the hidden creatures listed, and only a hidden caster makes it the master's alone. They stay hidden: the
+// master listed them.
+func (f *castFlow) sealListed() {
+	made := &f.out.made
+	made.Secret = f.caster.Hidden
+	for i := range made.Hits {
+		t, _ := combatantByID(f.cs, made.Hits[i].Target)
+		made.Hits[i].HiddenAtCast = t.Hidden
+	}
 }
 
 // catchWhoIsInside catches each creature standing in the area of a zone that has just been cast, when the zone
@@ -43,7 +55,7 @@ func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, ma
 	}
 	mark := currentMark(c) + ":cast"
 	for _, who := range cs {
-		if !placed(who) || !z.has(squareOfCombatant(who)) {
+		if !z.inside(who) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyCast, mark: mark, round: c.enc.Round, made: made}, who.ID); err != nil {
@@ -53,9 +65,9 @@ func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, ma
 	return nil
 }
 
-// createZone puts the area of the cast on the map. It runs after the concentration is set, so the zone
-// the caster held before has already gone with it.
-func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Combatant, sp link.Spell, slotLevel int, castID string, plan areaPlan) (*zone, error) {
+// createZone puts the area of the cast on the map, or, without one, keeps the listed creatures as who is in it. It runs
+// after the concentration is set, so the zone the caster held before has already gone with it.
+func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Combatant, sp link.Spell, slotLevel int, castID string, plan areaPlan, listed []playdb.Combatant) (*zone, error) {
 	def, ok := zonedef.OfSpell(sp)
 	if !ok {
 		return nil, nil
@@ -75,6 +87,10 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	case dice == "":
 		dice, dtype = def.Dice, def.DType
 	}
+	var members []byte // NULL on a map
+	if isTheatre(c.enc) {
+		members = zonedef.Listed(idsOf(listed)).JSON()
+	}
 	wall := storedWall(plan.wall)
 	dc := sp.CasterDC
 	if dc == 0 {
@@ -86,6 +102,7 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 		SaveAbility: def.Save, SaveDc: clamp32(dc, 0, 40), DamageDice: dice, DamageType: dtype,
 		Concentration: sp.Concentration, StartedRound: c.enc.Round, EndsRound: ends, CreatedAt: c.now, Def: zonedef.Stored(sp.Key, def),
 		WallSide: wall.side, WallDx: wall.dx, WallDy: wall.dy, WallLengthFt: wall.lengthFt,
+		Members: members,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("put the spell zone on the map: %w", err)

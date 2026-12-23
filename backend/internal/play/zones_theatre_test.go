@@ -120,6 +120,12 @@ func (c *cave) reasonsCount(t *testing.T, spell, reason string) int {
 	return n
 }
 
+// toughen gives the combatant hit points that outlast the damage of a cast.
+func (c *cave) toughen(t *testing.T, label string) {
+	t.Helper()
+	c.execSQL(t, `UPDATE combatants SET hp_current = 90, hp_max = 90 WHERE id = $1`, c.id(t, label))
+}
+
 // Every zone spell cast without a map leaves one zone with no square, whose members are the listed creatures.
 func TestACastWithoutAMapLeavesOneZoneOfTheListedCreatures(t *testing.T) {
 	t.Parallel()
@@ -127,6 +133,7 @@ func TestACastWithoutAMapLeavesOneZoneOfTheListedCreatures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c, u, caster := theatreSetup(t, tc)
+			c.toughen(t, "Goblin")
 			c.castListed(t, u, caster, tc.spell, tc.slot, "Ogro", "Goblin")
 			z := c.oneZone(t, c.master, tc.spell)
 			if len(z.GetSquares()) != 0 {
@@ -224,6 +231,11 @@ func TestTheStartOfAMembersTurnWithoutAMapAsksOncePerTurn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c, u, caster := theatreSetup(t, tc)
+			if tc.spell == spiritGuardiansKey { // it spares the caster's allies, so an enemy of the ogre casts it
+				c, caster = zoneCave(t), "Toren"
+				c.theatreZoneFight(t)
+				u = c.caio
+			}
 			c.castListed(t, u, caster, tc.spell, tc.slot, "Ogro")
 			c.oneZone(t, c.master, tc.spell)
 			c.h.roller.queue(5, 5, 5, 5)
@@ -265,12 +277,13 @@ func TestTheEndOfAMembersTurnWithoutAMapAsks(t *testing.T) {
 			if n := c.reasonsCount(t, tc.spell, zoneEndLine); n != 1 {
 				t.Errorf("%d zone_end lines after the ogre's turn, want 1", n)
 			}
-			c.nextTurnOf(t, "Goblin")
+			c.nextTurnOf(t, "Goblin") // the ogre may have had another turn on the way
+			before := c.reasonsCount(t, tc.spell, zoneEndLine)
 			if _, err := c.endTurn(t, c.master, c.get(t, c.master), true); err != nil {
 				t.Fatalf("EndTurn() error = %v", err)
 			}
-			if n := c.reasonsCount(t, tc.spell, zoneEndLine); n != 1 {
-				t.Errorf("%d zone_end lines after the goblin's turn, want 1: it is no member", n)
+			if n := c.reasonsCount(t, tc.spell, zoneEndLine); n != before {
+				t.Errorf("%d zone_end lines after the goblin's turn, want %d: it is no member", n, before)
 			}
 		})
 	}
@@ -330,6 +343,41 @@ func silenceWithoutAMap(t *testing.T) *cave {
 	c.castListed(t, c.caio, "Toren", silenceKey, 2, "Ogro", "Brisa")
 	c.oneZone(t, c.master, silenceKey)
 	return c
+}
+
+// Standing up costs half of the speed the member has in the area, not half of its whole one.
+func TestAMemberOfSpiritGuardiansWithoutAMapStandsUpAtItsHalvedSpeed(t *testing.T) {
+	t.Parallel()
+	c, ogreFt := guardiansWithoutAMap(t)
+	c.h.roller.queue(5, 5, 5, 5)
+	e := c.passTo(t, c.get(t, c.master), "Ogro")
+	c.execSQL(t, `UPDATE combatants SET conditions = array_append(conditions, 'condition:prone') WHERE id = $1`, c.id(t, "Ogro"))
+	if _, err := c.standUp(t, c.master, e, "Ogro"); err != nil {
+		t.Fatalf("StandUp() error = %v", err)
+	}
+	if got, want := byLabel(t, c.get(t, c.master), "Ogro").GetMovementLeftDft(), ogreFt*10/4; got != want {
+		t.Errorf("movement left = %d tenths of a foot, want %d: a speed of %d ft halved, less half of it", got, want, ogreFt)
+	}
+}
+
+// Who the area spares and who it has asked this turn are the master's alone.
+func TestOnlyTheMasterReadsWhoAnAreaWithoutAMapSparesAndAsked(t *testing.T) {
+	t.Parallel()
+	c, _ := guardiansWithoutAMap(t)
+	c.h.roller.queue(5, 5, 5, 5)
+	c.passTo(t, c.get(t, c.master), "Ogro")
+	z := c.oneZone(t, c.master, spiritGuardiansKey)
+	if !slices.Contains(z.GetSparedIds(), c.id(t, "Brisa")) || slices.Contains(z.GetSparedIds(), c.id(t, "Ogro")) {
+		t.Errorf("spared = %v, want Brisa and not the ogre", z.GetSparedIds())
+	}
+	if want := []string{c.id(t, "Ogro")}; !slices.Equal(z.GetCaughtIds(), want) {
+		t.Errorf("asked this turn = %v, want the ogre alone %v", z.GetCaughtIds(), want)
+	}
+	for who, u := range map[string]*user{"the caster's player": c.caio, "another player": c.ana} {
+		if p := c.oneZone(t, u, spiritGuardiansKey); len(p.GetSparedIds())+len(p.GetCaughtIds()) != 0 {
+			t.Errorf("%s reads spared %v and asked %v, want neither", who, p.GetSparedIds(), p.GetCaughtIds())
+		}
+	}
 }
 
 // A member of Silence is deafened and cannot cast a verbal spell; who is not one is neither.

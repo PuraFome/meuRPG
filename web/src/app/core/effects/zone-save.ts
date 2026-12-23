@@ -48,7 +48,7 @@ export function zoneConsequence(prompt: EffectSavePrompt, textAfterAbility: stri
     const pass = prompt.halfOnSave ? 'metade do dano.' : 'não sofre o dano.';
     return `Se falhar: sofre dano ${prompt.damageTypeNamePt}. Se passar: ${pass}`;
   }
-  return /contid[oa]/.test(textAfterAbility)
+  return /impedid[oa]/.test(textAfterAbility)
     ? `${textAfterAbility} Soltar-se gasta uma ação.`
     : textAfterAbility;
 }

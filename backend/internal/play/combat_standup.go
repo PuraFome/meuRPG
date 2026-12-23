@@ -101,6 +101,9 @@ func (s *Service) standUpWrite(ctx context.Context, c *combatTx, call standUpCal
 	if err != nil {
 		return nil, err
 	}
+	if cs, err = slowedHere(ctx, c, cs); err != nil {
+		return nil, err
+	}
 	v := c.viewer(call.m, cs)
 	target, err := findCombatant(cs, call.combatantID, v)
 	if err != nil {

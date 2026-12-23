@@ -180,8 +180,8 @@ const insertSpellZone = `-- name: InsertSpellZone :one
 INSERT INTO spell_zones (
     encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares,
     save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, created_at, def,
-    wall_side, wall_dx, wall_dy, wall_length_ft
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    wall_side, wall_dx, wall_dy, wall_length_ft, members
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members
 `
 
@@ -207,6 +207,7 @@ type InsertSpellZoneParams struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	Members       []byte
 }
 
 // The areas spells keep on the map (migration 00267).
@@ -233,6 +234,7 @@ func (q *Queries) InsertSpellZone(ctx context.Context, arg InsertSpellZoneParams
 		arg.WallDx,
 		arg.WallDy,
 		arg.WallLengthFt,
+		arg.Members,
 	)
 	var i SpellZone
 	err := row.Scan(

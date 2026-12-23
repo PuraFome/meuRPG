@@ -188,13 +188,12 @@ func (f *castFlow) pushFailedSaves(ctx context.Context) error {
 			order = append(order, i)
 		}
 	}
-	at := squareOfCombatant(f.caster)
-	farther := func(i int) int {
+	farther := func(i int) int { // without a map nobody has a square, and the order says nothing
 		t, _ := combatantByID(f.cs, hits[i].Target)
-		if !placed(t) {
+		if !placed(t) || !placed(f.caster) {
 			return 0
 		}
-		return grid.LengthDFt(at, squareOfCombatant(t))
+		return grid.LengthDFt(squareOfCombatant(f.caster), squareOfCombatant(t))
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return farther(b) - farther(a) })
 	for _, i := range order {

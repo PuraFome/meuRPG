@@ -13,7 +13,7 @@ The foreign keys delete it with the combat or the caster.
 
 `zonedef.Defs` (`play/zonedef`) is the table of the twelve spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.
-`zonedef.Laid` is the spell laid out as its zone at a slot level: it sets `Spell.ZoneLaid` and the zone's size.
+`zonedef.Laid` is the spell laid out as its zone at a slot level: it sets `Spell.ZoneLaid` and the zone's size; `zonedef.LaidFor` is that for a cast, and in a combat without a map also marks the spell an area.
 `placementOf` and `areaOf` read the row of a laid spell, so the preview, the cast and the turn options lay the area out as the zone does.
 A cube is centred on its point (`Area.FromPoint`, an even side puts the extra square on the larger side).
 
@@ -23,7 +23,7 @@ A table spell with `TableSpell.zone` (`rules/v1/table_content.proto`: a trigger 
 
 ## The cast
 
-A zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.Laid`, which makes `placementOf` and `areaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. Moonbeam and Cloudkill are placed at a point by their own data, so without one they are refused. `PreviewSpellArea` and the drawing of the cast read the same flag.
+On a map a zone is laid only when the request chooses a point (`origin`): `placeArea` then takes `zonedef.LaidFor`, which makes `placementOf` and `areaOf` read the zone's own layout (a cube at a distance, Spirit Guardians around the caster, whose point only says the cast lays the zone). Without a point the cast is the spell with its targets and effects, and no zone. Moonbeam and Cloudkill are placed at a point by their own data, so without one they are refused. `PreviewSpellArea` and the drawing of the cast read the same flag.
 On a map, `GetTurnOptions` offers each zone spell laid out at the level it lists, so the options say how the cast with a point places it.
 
 `castFlow.affect` hands a placed cast of a zone spell to `affectZone`.
@@ -44,7 +44,22 @@ The `spell_zone_triggered` lines of the cast and the `lasting_effect_saved` line
 The cast's event keeps its place (`placed`, `area_col`, `area_row`).
 The cast's `cast_id` is on the zone.
 The undo of the cast deletes the zone with that id (`castEffectsBack`).
-Without a grid (`isTheatre`) a spell is not placed, so there is no zone.
+
+### Without a grid
+
+A combat without a map (`isTheatre`) has no point to choose: every cast of a zone spell lays its zone, a readied or reaction cast included.
+The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is read and worked but no cast writes it.
+`LaidFor` marks the spell an area, so no number of targets and no self-only rule refuses the list, and `aimAtCaster` adds nobody.
+`affectZone` and `catchWhoIsInside` run as on a map.
+A hidden creature the master lists stays hidden (the table rule on areas that hit hidden creatures is not asked), and the players read the line of the cast without it (`sealListed`).
+
+`zone.inside` answers "is it in the area" for every hook, the view and Silence: the member list without a map, the square on one.
+A member that is no combatant of the fight is in no loop, so it does not count.
+The start and the end of a turn and the end of a zone work by that answer (`endsOn` takes `near` too).
+Nothing steps, follows or drifts, and a zone with sight (fog, darkness) sets no `zonesMoved`.
+Spirit Guardians' half speed is read, not stored: `withZoneSlow` halves `EffectSpeedPct` once, for a member the zone does not spare, on the combatants the view, `SpendMovement` and `StandUp` read; no `slowInZone` effect is added.
+Spike Growth is charged by the spend (`spikesOnSpend`): the dice times the whole 5 ft of its distance, for the mover and its rider, none for a jump or a creature in the air.
+The line of that damage is written after the move's, so, as on a map, it closes the undo chain.
 
 ## When a zone looks
 
@@ -109,7 +124,7 @@ The text a player reads when asked is in `apiwords.ZoneSave`.
 Silence (`zonedef.open`, `Silences`) asks nobody and the cast hits nobody; the zone is a sphere of 20 feet that does not spread around corners.
 Its three effects are read where they matter, from the zones of the combat; none is stored on a creature.
 Creatures occupy one square, so "entirely inside" is the creature's square in the sphere.
-`occupiedSquares` (`zones_silence.go`) is the one place that says which squares a creature covers, and `zone.holds` asks that all of them are in the zone.
+`zone.inside` says whether it is there, or without a map whether it is listed.
 `silencedBy` says a combatant is entirely inside any Silence of the combat.
 
 - **Verbal gate.** `castFlow.checkSilence` runs right after `pickSlot`, before anything is spent.
@@ -242,11 +257,14 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A zone's save counts the spell as magic: advantages against magic apply, as for any save against a spell.
 - **No save.** A zone whose row has no save ability inserts a pending damage awaiting its roll with the caster as attacker (`catchWithoutSave`), rolled and applied by the paths of any damage.
 - **Ending.** `endZonesOf` writes an `ended` line for each zone (reason `concentration` or `concentration_replaced`), the clock writes `duration`, `EndSpellZone` (master only) writes `ended_by_master`. They are written at once, not held, because a concentration also ends outside the changes that flush the zone lines.
-- **Speed and terrain.** A zone with `Slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature. A zone with `Difficult` is added to a layer of its own in `terrainOf` (`withZoneTerrain`), so the map's `Difficult` layer is untouched: `ZoneAir` for one that fills its volume (`FillsAir`, Web) and `ZoneDifficult` for one on the ground (Grease, Entangle, Spike Growth). `Terrain.DifficultFor` reads them all: a flier pays only `ZoneAir`, and a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
+- **Speed and terrain.** A zone with `Slows` adds `effect:spirit-guardians-slowed` (speed 50%, until the end of the creature's turn) when it catches a creature on a map; without one the membership slows (`withZoneSlow`, above). A zone with `Difficult` is added to a layer of its own in `terrainOf` (`withZoneTerrain`), so the map's `Difficult` layer is untouched: `ZoneAir` for one that fills its volume (`FillsAir`, Web) and `ZoneDifficult` for one on the ground (Grease, Entangle, Spike Growth). `Terrain.DifficultFor` reads them all: a flier pays only `ZoneAir`, and a mover with `Mover.IgnoresMapDifficult` (the `ignore_difficult_terrain` flag, set by `moverWith`) skips the map's layer and still pays for a zone's.
 
 ## The view and the privacy
 
 `Encounter.zones` is built by `encounterData.zonesView` from the zones read with the combat (`loadEncounter`).
+`occupant_ids` and `near_ids` come from one filter (`seenAmong`): standing creatures the viewer sees.
+`spared_ids` (who the zone spares) and `caught_ids` (who it asked on the turn that runs) are the master's alone.
+A zone without a map has no squares and no origin.
 A player gets the zones of casters they `sees` (not hidden, not in the dark of a fog map); the master gets all, with `SPELL_ZONE_VISIBILITY_MASTER_ONLY` on the zones of hidden casters.
 `rounds_left` is the round the zone ends at, minus the current round, 0 for a zone with no round count.
 The hint of a zone that moved goes to the master alone when the caster is hidden (`publishZoneMoved`).

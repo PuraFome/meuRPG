@@ -528,10 +528,11 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 	if f.call.answering && laysZoneOnMap(f.sp, f.c.enc) { // the answer carries no point to lay it at (ready_spell.go)
 		return badArea("this spell lays a zone on the map, which the answer cannot place")
 	}
-	// A spell that keeps its area on the map lays it only when the request chooses a point: a cast without one is the
+	// On a map, a spell that keeps its area lays it only when the request chooses a point: a cast without one is the
 	// spell as it was before the zones (its targets, its effects), and lays nothing.
-	if f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
-		f.sp = zonedef.Laid(f.sp, f.slotLevel)
+	// Without a map there is no point: the cast lays the zone with the listed creatures in it.
+	if theatre := isTheatre(f.c.enc); theatre || f.req.GetOrigin() != nil {
+		f.sp = zonedef.LaidFor(f.sp, f.slotLevel, theatre)
 	}
 	f.placedArea = placementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	switch {
@@ -544,7 +545,7 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 }
 
 // wallOfRequest reads the wall of the request.
-// A combat without a map lays nothing, so a wall has no place there.
+// A combat without a map has no squares, so a wall has no place there.
 func (f *castFlow) wallOfRequest() (*wall.Spec, error) {
 	if isTheatre(f.c.enc) {
 		if f.req.GetWall() != nil {
@@ -1096,10 +1097,13 @@ func (f *castFlow) seal(ctx context.Context) error {
 	made.Stroke = f.out.modes.strokeUsed() // the miss the caster turned into a hit: the undo gives the use back
 	made.Secret = f.hidden
 	made.SteedNote = f.steedNote
-	if f.placedArea {
+	switch {
+	case f.placedArea:
 		if err := f.sealPlaced(ctx); err != nil {
 			return err
 		}
+	case f.sp.ZoneLaid:
+		f.sealListed()
 	}
 	if err := f.giveAway(ctx); err != nil {
 		return err

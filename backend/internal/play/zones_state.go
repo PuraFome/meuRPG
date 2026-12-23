@@ -31,7 +31,21 @@ type zone struct {
 	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go).
 	wall  *wall.Spec
 	reach map[grid.Square]bool
+	// members is who is in the area of a combat without a map, which has no square; nil on a map.
+	members *zonedef.Members
 }
+
+// inside says whether the creature is inside the area: listed without a map, standing on one of its squares on a map.
+// Every hook asks this.
+func (z *zone) inside(who playdb.Combatant) bool {
+	if z.members != nil {
+		return z.members.Inside(who.ID)
+	}
+	return placed(who) && z.has(squareOfCombatant(who))
+}
+
+// near says whether a combat without a map lists the creature in the area's second group.
+func (z *zone) near(who playdb.Combatant) bool { return z.members != nil && z.members.Near(who.ID) }
 
 func (z *zone) origin() grid.Square {
 	return grid.Square{Col: int(z.row.OriginCol), Row: int(z.row.OriginRow)}
@@ -49,7 +63,8 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 	if !ok {
 		return nil, false
 	}
-	z := &zone{row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt)}
+	z := &zone{row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt),
+		members: zonedef.ReadMembers(row.Members)}
 	z.setSquares(squaresOfJSON(row.Squares))
 	_ = json.Unmarshal(row.HitMarks, &z.marks) // a value this package wrote
 	return z, true
@@ -58,7 +73,7 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 // zoneChanged notes that the change put, moved or took away the zone: when it changes what is seen, write tells the
 // fog after the commit.
 func (c *combatTx) zoneChanged(z *zone) {
-	if z != nil && z.def.Sight != zonedef.SightNone {
+	if z != nil && z.def.Sight != zonedef.SightNone && z.members == nil { // without a map nothing is seen: the master judges
 		c.zonesMoved = true
 	}
 }

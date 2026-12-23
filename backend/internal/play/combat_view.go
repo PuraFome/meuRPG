@@ -275,7 +275,7 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	if err != nil {
 		return nil, fmt.Errorf("list the readied actions: %w", err)
 	}
-	cs = withSilenceDeaf(cs, zones)
+	cs = withZoneSlow(withSilenceDeaf(cs, zones), zones)
 	return &encounterData{enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
