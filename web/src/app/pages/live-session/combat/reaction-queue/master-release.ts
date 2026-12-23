@@ -241,6 +241,8 @@ export class MasterRelease {
   /** The server took the roll and then dropped it (the target fell meanwhile): the window takes an answer again, and so does the step. */
   private giveBack(): void {
     this.waiting.set(null);
+    // Nothing of this step stands: a window that goes now was not answered from here.
+    this.sent = false;
     this.error.set(
       `A jogada de ${this.window.reactorLabel} não aconteceu. Dá para enviar de novo.`,
     );
