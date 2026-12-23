@@ -108,7 +108,10 @@ export class TrapDamages {
   /** What a screen reader hears when a damage appears. */
   protected readonly announcement = computed(() =>
     this.waiting()
-      .map((w) => `${w.title}: ${w.formula}, esperando você aplicar.`)
+      .map((w) => {
+        const after = w.d.steps.length ? `. Dano depois dos ajustes: ${w.base}` : '';
+        return `${w.title}: ${w.formula}${after}, esperando você aplicar.`;
+      })
       .join(' '),
   );
 
@@ -191,16 +194,21 @@ export class TrapDamages {
     afterNextRender(() => focusWithRing(this.safe()?.nativeElement), { injector: this.injector });
   }
 
-  /** "Aplicar N de dano": the number is sent when it is not the one the card starts from. */
+  /**
+   * "Aplicar N de dano". In a combat the number is sent when it is not the one the card starts from (the pending
+   * damage keeps its steps). Outside one it always is: the server would work the steps out again, and the card may
+   * be older than the character's effects; it marks the number as the master's only when it differs from its own.
+   */
   protected async apply(d: TrapDamage, amount: number | null): Promise<void> {
     if (amount === null || this.busy()) {
       return;
     }
-    const changed = amount !== landing(d) ? amount : undefined;
+    const changed = !d.encounterId || amount !== landing(d) ? amount : undefined;
     // One key for each request the server can tell apart: with no number it works the amount out itself.
     const scope = `apply-${changed ?? 'computed'}`;
     await this.run(async () => {
       let asked: { dc: number; castId: string } | undefined;
+      let landed = amount;
       if (d.encounterId) {
         const res = await this.combatApi.attacks.applyDamage(
           this.campaignId(),
@@ -218,8 +226,9 @@ export class TrapDamages {
           this.keyFor(scope, d.id),
         );
         asked = { dc: res.concentrationDc, castId: res.concentrationCastId };
+        landed = res.damage?.appliedAmount ?? amount;
       }
-      this.done.set(`Dano de ${amount} aplicado a ${d.characterName}.`);
+      this.done.set(`Dano de ${landed} aplicado a ${d.characterName}.`);
       this.settled.emit(d.id);
       // A cast id with no DC is a concentration that ended at 0 hit points.
       if (asked && asked.dc > 0 && asked.castId) {

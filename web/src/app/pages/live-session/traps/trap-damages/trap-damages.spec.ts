@@ -140,6 +140,36 @@ describe('TrapDamages', () => {
     expect(applied).toHaveLength(1);
   });
 
+  it('in a combat sends no amount for the number the steps leave', async () => {
+    const calls: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TrapsClient, useValue: {} },
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            applyDamage: async (_c: string, _e: string, _id: string, amount?: number) => (
+              calls.push(amount),
+              { encounter: { id: 'enc' } }
+            ),
+          }),
+        },
+        { provide: CastingClient, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(TrapDamages);
+    fixture.componentRef.setInput('damages', [
+      damage({ encounterId: 'enc', amount: 9, amountAfterSteps: 4 }),
+    ]);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.detectChanges();
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Aplicar 4 de dano'))!
+      .click();
+    await fixture.whenStable();
+    expect(calls).toEqual([undefined]);
+  });
+
   it('asks in place before discarding, with the focus on "Voltar"', async () => {
     const { fixture, el, button, calls } = setup();
     button('Não aplicar').click();
@@ -234,13 +264,34 @@ describe('TrapDamages', () => {
       expect(button('Aplicar 4 de dano')).toBeTruthy();
     });
 
-    it('sends no amount for the number it starts from', async () => {
+    it('outside a combat sends the number it shows, so that one lands', async () => {
       const { fixture, el, button, calls } = setup(resisted());
       button('Aplicar 4 de dano').click();
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(calls).toEqual(['apply d1 undefined']);
+      expect(calls).toEqual(['apply d1 4']);
       expect(el.textContent).toContain('Dano de 4 aplicado a Toren.');
+    });
+
+    it('says what the server says landed', async () => {
+      const { fixture, el, button } = setup(resisted(), { damage: { appliedAmount: 3 } });
+      button('Aplicar 4 de dano').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Dano de 3 aplicado a Toren.');
+    });
+
+    it('says to a screen reader what the card applies, and again when a read moves it', async () => {
+      const { fixture, el } = setup(resisted());
+      const live = () => el.querySelector('[aria-live=polite]')!.textContent!.trim();
+      expect(live()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de fogo. Dano depois dos ajustes: 4, esperando você aplicar.',
+      );
+      fixture.componentRef.setInput('damages', [damage({ amount: 9, damageTypePt: 'fogo' })]);
+      await fixture.whenStable();
+      expect(live()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de fogo, esperando você aplicar.',
+      );
     });
 
     it('sends the rolled number the master typed back', async () => {
@@ -264,18 +315,29 @@ describe('TrapDamages', () => {
       expect(el.textContent).toContain('Dano de 4 descartado.');
     });
 
-    it('marks instant death by what would land, and says when the typed number loses it', () => {
-      const s = setup(
+    const marked = (amount: number, amountAfterSteps: number) =>
+      setup(
         resisted({
-          amount: 85,
-          amountAfterSteps: 42,
+          amount,
+          amountAfterSteps,
           instantDeath: { fromAmount: 80, hitPointsMax: 40 },
         }),
       );
-      const mark = () => s.el.querySelector('app-instant-death-mark')!.textContent!.trim();
-      expect(mark()).toBe('');
+    const mark = (s: ReturnType<typeof setup>) =>
+      s.el.querySelector('app-instant-death-mark')!.textContent!.replace(/\s+/g, ' ').trim();
+
+    it('marks instant death by what would land, not by what was rolled', () => {
+      const s = marked(85, 42);
+      expect(mark(s)).toBe('');
       type(s, '85');
-      expect(mark()).toContain('Morte instantânea');
+      expect(mark(s)).toContain('Morte instantânea');
+    });
+
+    it('says when the typed number loses the instant death of what would land', () => {
+      const s = marked(170, 85);
+      expect(mark(s)).toContain('Morte instantânea');
+      type(s, '40');
+      expect(mark(s)).toBe('Com 40 de dano não há morte instantânea.');
     });
   });
 

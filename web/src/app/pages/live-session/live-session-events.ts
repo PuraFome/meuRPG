@@ -100,6 +100,8 @@ export class LiveSessionEvents {
       onSpellCastsChanged: () => {
         state.castsTick.update((n) => n + 1);
         loader.loadMageArmor(campaignId, generation);
+        // An effect that ended or started moves what a waiting trap damage lands.
+        void parts.trapBoard.refreshDamages();
         // Outside a combat this is the hint of a condition put on or taken off.
         readSavesAgain(state, parts);
       },

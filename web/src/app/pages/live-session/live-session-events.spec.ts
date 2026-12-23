@@ -127,6 +127,7 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
   /** The stream handlers over real vitals, with what the two reads move. */
   function page() {
     const scene = vi.fn();
+    const damages = vi.fn();
     let checks = 0;
     let casts = 0;
     let vitals: readonly { characterId: string; hitPointsCurrent: number; revision: number }[] = [
@@ -142,7 +143,7 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     const events = new LiveSessionEvents(
       { favor: { refresh: () => undefined } } as never,
       state as never,
-      { scene: { refresh: scene } } as never,
+      { scene: { refresh: scene }, trapBoard: { refreshDamages: damages } } as never,
       {} as never,
       { loadMageArmor: () => undefined, scheduleVision: () => undefined } as never,
     );
@@ -156,7 +157,7 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     ).sessionHandlers('c1', 1);
     const hp = (hitPointsCurrent: number, revision: number) =>
       handlers.onVitals({ characterId: 't', hitPointsCurrent, revision });
-    return { handlers, hp, scene, checks: () => checks, casts: () => casts };
+    return { handlers, hp, scene, damages, checks: () => checks, casts: () => casts };
   }
 
   it('reads the scene and the group check again when a character goes to 0 and when it comes up', () => {
@@ -184,5 +185,11 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     expect(casts()).toBe(1);
     expect(scene).toHaveBeenCalledTimes(1);
     expect(checks()).toBe(1);
+  });
+
+  it("reads the waiting trap damages again on that hint: an effect's resistance may have ended or started", () => {
+    const { handlers, damages } = page();
+    handlers.onSpellCastsChanged();
+    expect(damages).toHaveBeenCalledTimes(1);
   });
 });

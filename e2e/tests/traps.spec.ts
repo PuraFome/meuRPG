@@ -155,7 +155,9 @@ test(
       await fire('Fosso raso');
       const damage = trapPanel(m).getByRole('region', { name: /Fosso escondido pegou Pensantus/ });
       const other = trapPanel(m).getByRole('region', { name: /Fosso raso pegou Pensantus/ });
-      await expect(damage).toContainText('Mude o número se houver resistência: o app não calcula.');
+      // Nothing changes this damage for Pensantus: the card starts from the rolled number.
+      await expect(damage).toContainText('4 de concussão');
+      await expect(damage.getByRole('textbox')).toHaveValue('4');
       await damage.getByRole('textbox').fill('2');
       await damage.getByRole('button', { name: 'Aplicar 2 de dano' }).click();
       await expect(damage).toBeHidden();
