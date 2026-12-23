@@ -83,7 +83,7 @@
       @if (spellUnread()) {
         <p class="small" role="status">Não deu para ler a magia.</p>
       }
-      @if (loadFailed()) {
+      @if (loadFailed() || aimList()?.unread()) {
         <button matButton="outlined" type="button" (click)="retry()">Tentar de novo</button>
       }
       @if (move.off()) {

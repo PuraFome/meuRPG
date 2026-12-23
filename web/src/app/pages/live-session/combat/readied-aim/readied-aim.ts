@@ -46,11 +46,12 @@ import { ResourcePick } from '../resource-pick/resource-pick';
   imports: [ResourcePick, CastTargets],
   styleUrls: ['../resource-pick/resource-sheet.scss'],
   template: `
-    @if (need() === 'failed') {
+    @if (need() === 'failed' || unread()) {
       <p class="small" role="status">Não deu para ler quem está ao alcance. {{ failedText() }}</p>
-    } @else if (need() === 'loading') {
+    }
+    @if (need() === 'loading') {
       <p class="small" role="status">Lendo quem está ao alcance…</p>
-    } @else if (aim().plan; as plan) {
+    } @else if (need() !== 'failed' && aim().plan; as plan) {
       @if (plan.rule.kind !== 'none' && !plan.onMap) {
         <app-cast-targets
           [rows]="plan.rows"
@@ -67,7 +68,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
           <p class="small" role="status">{{ status() }}</p>
         }
       }
-    } @else if (aim().rows.length > 0 || need() === 'required') {
+    } @else if (need() !== 'failed' && (aim().rows.length > 0 || need() === 'required')) {
       <app-resource-pick
         [label]="aim().legend"
         [rows]="aim().rows"
@@ -106,6 +107,9 @@ export class ReadiedAimList implements OnChanges, OnInit {
 
   private readonly api = inject(CombatClient);
   private readonly result = signal<GetTurnOptionsResponse | null>(null);
+  private readonly stale = signal(false);
+  /** A read after the first one failed: the list read before stays on screen, unpicked, and `retry` asks again. */
+  readonly unread = this.stale.asReadonly();
   protected readonly aim = computed<ReadiedAim>(() => {
     const res = this.result();
     return res
@@ -155,6 +159,7 @@ export class ReadiedAimList implements OnChanges, OnInit {
 
   /** Reads the list again after a failed load. */
   retry(): void {
+    this.stale.set(false);
     this.need.set('loading');
     void this.read();
   }
@@ -185,7 +190,14 @@ export class ReadiedAimList implements OnChanges, OnInit {
       this.plan.set(aim.plan);
       this.need.set(aim.need);
     } catch {
-      this.need.set('failed');
+      if (!this.result()) {
+        this.need.set('failed');
+        return;
+      }
+      this.target.set(null);
+      this.release.set(NO_PICK);
+      this.stale.set(true);
+      this.need.set(this.aim().need);
     }
   }
 }

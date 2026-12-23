@@ -1349,7 +1349,17 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await s.settle();
       fallen = true;
       down = true;
-      await drop(s);
+      // The combat names the second zombie too, so the button can say which one is aimed at.
+      s.state.apply(
+        encounter({
+          revision: 7,
+          combatants: [...both(), combatant({ id: 'z2', label: 'Zumbi 2' })],
+          reactionWindows: [window],
+        } as never),
+      );
+      await s.settle();
+      await s.settle();
+      await s.settle();
       await s.settle();
       const list = () => flat(s.el.querySelector('app-readied-aim'));
       const use = () => s.el.querySelector('[data-use]') as HTMLButtonElement;
@@ -1369,7 +1379,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await s.settle();
       expect(list()).not.toContain('Não deu para ler');
       expect(list()).not.toContain('Zumbi 1');
-      expect(flat(use())).toBe('Atacar');
+      // The creature picked on the old list is in the new one, so it stays.
+      expect(flat(use())).toBe('Atacar o Zumbi 2');
       expect(s.button('Tentar de novo')).toBeUndefined();
     });
   });

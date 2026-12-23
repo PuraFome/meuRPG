@@ -118,7 +118,7 @@ export class ReadiedWindowSheet {
   protected readonly options = signal<GetTurnOptionsResponse | null>(null);
   /** The held spell's details, read when its release may roll (a pool, a spell attack). */
   private readonly spell = new ReadiedDetails(inject(SpellCatalog), this.data.campaignId);
-  private readonly aimList = viewChild(ReadiedAimList);
+  protected readonly aimList = viewChild(ReadiedAimList);
   /** At a table that may type its dice, nothing rolls in the app for want of a read: the use waits for "Tentar de novo". */
   protected readonly loadFailed = computed(
     () => this.canType && (this.need() === 'failed' || this.spell.failed()),
@@ -297,7 +297,7 @@ export class ReadiedWindowSheet {
 
   /** "Tentar de novo": the list of creatures or the spell's details, whichever did not load. */
   protected retry(): void {
-    if (this.need() === 'failed') {
+    if (this.need() === 'failed' || this.aimList()?.unread()) {
       this.aimList()?.retry();
     } else {
       void this.spell.retry(this.data.readied?.actionKey ?? '');
