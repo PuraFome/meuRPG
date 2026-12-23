@@ -614,22 +614,6 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
     await expectScreenPasses(p, `Encerrar a magia, a confirmação ${where}`);
     await p.locator('app-cast-confirm-sheet').getByRole('button', { name: 'Cancelar' }).click();
 
-    // A ritual: the way, the time computed, and the cast waiting for the master.
-    const ritual = await openCastOf(p, 'Alarme');
-    await pickChoice(ritual, 'Como ritual');
-    await expect(ritual.getByText('1 minuto + 10 = 11 minutos')).toBeVisible();
-    await expectScreenPasses(p, `Conjurar Alarme como ritual ${where}`);
-    await ritual.getByRole('button', { name: 'Começar o ritual' }).click();
-    await expect(ritual.getByText(/Um ritual não gasta espaço de magia/)).toBeVisible();
-    await expectScreenPasses(p, `Conjurando o ritual ${where}`);
-    await ritual.getByRole('button', { name: 'Fechar' }).last().click();
-    await expect(p.locator('app-casting-panel').getByText('Esperando o mestre concluir')).toBeVisible();
-    await expectScreenPasses(p, `A conjuração esperando o mestre ${where}`);
-
-    // The master's queue.
-    await expect(m.locator('app-casting-panel').getByRole('button', { name: 'Concluir conjuração' })).toBeVisible();
-    await expectScreenPasses(m, `A fila de conjurações do mestre ${where}`);
-
     // A cast that went past a rule (mw-06): the master casts for Pensantus on two targets, one more than the slot takes.
     const past = await callRPC(m, 'meurpg.play.v1.CastingService/CastSpellOutsideCombat', {
       campaignId,
@@ -646,6 +630,22 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
     await m.locator('app-casting-panel').getByRole('button', { name: /O que foi conjurado nesta sessão/ }).click();
     await expect(m.locator('app-casting-panel').getByText('Você e o dono de Pensantus veem')).toBeVisible();
     await expectScreenPasses(m, `O que foi conjurado, o mestre seguiu mesmo assim, visto pelo mestre ${where}`);
+
+    // A ritual: the way, the time computed, and the cast waiting for the master.
+    const ritual = await openCastOf(p, 'Alarme');
+    await pickChoice(ritual, 'Como ritual');
+    await expect(ritual.getByText('1 minuto + 10 = 11 minutos')).toBeVisible();
+    await expectScreenPasses(p, `Conjurar Alarme como ritual ${where}`);
+    await ritual.getByRole('button', { name: 'Começar o ritual' }).click();
+    await expect(ritual.getByText(/Um ritual não gasta espaço de magia/)).toBeVisible();
+    await expectScreenPasses(p, `Conjurando o ritual ${where}`);
+    await ritual.getByRole('button', { name: 'Fechar' }).last().click();
+    await expect(p.locator('app-casting-panel').getByText('Esperando o mestre concluir')).toBeVisible();
+    await expectScreenPasses(p, `A conjuração esperando o mestre ${where}`);
+
+    // The master's queue.
+    await expect(m.locator('app-casting-panel').getByRole('button', { name: 'Concluir conjuração' })).toBeVisible();
+    await expectScreenPasses(m, `A fila de conjurações do mestre ${where}`);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
