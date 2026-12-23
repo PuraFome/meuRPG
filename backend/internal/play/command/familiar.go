@@ -1,6 +1,6 @@
-// Package command decides, over plain values, when a creature may do what its owner gives it: the familiar of a
-// warlock with the Pact of the Chain attacks only as one attack of the Attack action that the warlock gives up
-// (SRD 5.1, "Pact of the Chain").
+// Package command decides, over plain values, when a creature may do what its owner gives it: a creature its
+// owner's bonus action commands (owner.go), and the familiar of a warlock with the Pact of the Chain, which attacks
+// only as one attack of the Attack action that the warlock gives up (SRD 5.1, "Pact of the Chain").
 package command
 
 import (

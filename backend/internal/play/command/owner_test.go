@@ -1,5 +1,3 @@
-//go:build commandred
-
 package command_test
 
 import (
@@ -9,9 +7,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 )
 
-// The order to a creature its owner's bonus action commands (#874). The build tag stands until command.Owned and
-// command.Order exist: the commit that adds them removes it.
-
+// The order to a creature its owner's bonus action commands (#874).
 func TestOrder(t *testing.T) {
 	t.Parallel()
 	const none = rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED
