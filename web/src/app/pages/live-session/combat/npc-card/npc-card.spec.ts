@@ -176,7 +176,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     } as unknown as CombatState);
     const open = {
       ...(opts(['t1']) as object),
-      pendingDamages: [{ id: 'p1', status: PendingDamageStatus.AWAITING_ROLL }],
+      pendingDamages: [{ id: 'p1', attackerId: 'npc', status: PendingDamageStatus.AWAITING_ROLL }],
     } as never;
     fixture.componentRef.setInput('options', open);
     fixture.detectChanges();

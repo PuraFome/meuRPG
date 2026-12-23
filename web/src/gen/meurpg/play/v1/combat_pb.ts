@@ -5668,8 +5668,11 @@ export type GetTurnOptionsResponse = Message<"meurpg.play.v1.GetTurnOptionsRespo
   attackTargets: AttackTargets[];
 
   /**
-   * The damage this combatant still has to roll, or that waits for the
-   * master to apply. Only the master and the combatant's player get it.
+   * The damage that still has to be rolled or that waits for the master to
+   * apply. The combatant's player gets their own combatant's. The master gets
+   * every open damage of the fight, whichever combatant is asked about, oldest
+   * first: each names its attacker (none for a trap's, and none for some
+   * damages of a lasting effect or a spell zone).
    * The master also gets, with the status APPLIED, the damage a
    * RemoveDamagePart could still undo: the combatant's last action applied it
    * to an NPC or a creature and nothing was done after it (the limit of the

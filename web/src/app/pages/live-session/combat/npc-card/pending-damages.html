@@ -1,5 +1,8 @@
 @for (it of items(); track it.p.id) {
-  <div class="dmg" [class.dmg--flat]="flat()" [attr.aria-label]="'Dano de ' + it.attacker + ' em ' + it.target" role="group">
+  <div class="dmg" [class.dmg--flat]="flat()" [attr.aria-label]="it.groupName" role="group">
+    @if (named()) {
+      <b class="dmg__title">{{ it.title }}</b>
+    }
     @if (it.trapLabel) {
       <p class="dmg__trap" data-testid="trap-part">{{ it.trapLabel }}</p>
     }

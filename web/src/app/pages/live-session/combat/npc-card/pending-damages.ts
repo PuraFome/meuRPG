@@ -53,7 +53,9 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
  * an NPC's hit whose damage is not rolled yet, and, once rolled on a
  * player's character, the damage with the target's hit points ("Toren: 26
  * de 31 PV, depois 21") and "Aplicar 5 de dano" / "Não aplicar". It lists
- * every pending damage of the turn, also those a player rolled. "Aplicar"
+ * the damages it is given, also those a player rolled: the card of the one on
+ * turn gets that combatant's, the `named` place every other open one of the
+ * fight (there the master may roll a player's too). "Aplicar"
  * is a 2px accent outline, because "Próximo turno" owns the fill. "Não
  * aplicar" asks in place ("Descartar o dano de 5?"), the focus on "Voltar".
  * The page's `CombatState` gets each answer's combat.
@@ -61,6 +63,7 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-pending-damages',
+  host: { '[style.display]': "silent() ? 'none' : null" },
   imports: [
     DamageBreakdown,
     InstantDeathNotice,
@@ -87,6 +90,8 @@ export class PendingDamages {
   readonly state = input.required<CombatState>();
   /** Inside the attack's own result box: no box of its own. */
   readonly flat = input(false);
+  /** Each card says who attacks whom: for damages drawn away from their attacker's card. With nothing to say it takes no room. */
+  readonly named = input(false);
   /** A damage was applied or discarded: the card stays on screen for its note. */
   readonly settledNote = output<void>();
 
@@ -105,6 +110,8 @@ export class PendingDamages {
   /** The sources of resistance the master told the app to leave out, by damage. */
   protected readonly ignored = signal<Readonly<Record<string, readonly string[] | undefined>>>({});
   private readonly keys = new Map<string, string>();
+  /** The damage of the last request, as it was then: a refusal is about that state of it. */
+  private readonly tried = signal<PendingDamage | null>(null);
 
   /** The note of a settled damage belongs to the turn it was settled on: once the turn passes, it goes. */
   private readonly turnKey = computed(
@@ -118,6 +125,13 @@ export class PendingDamages {
         this.settled.set('');
         this.reminder.set('');
       });
+    });
+    // The damage moved on (the player rolled it first, someone else settled it): the refusal is stale.
+    effect(() => {
+      const p = this.tried();
+      if (p && this.error() && this.pendings().find((x) => x.id === p.id)?.status !== p.status) {
+        untracked(() => this.error.set(''));
+      }
     });
   }
   private readonly sumHead = viewChild('sumHead', { read: ElementRef<HTMLElement> });
@@ -135,16 +149,23 @@ export class PendingDamages {
           p.status === PendingDamageStatus.AWAITING_GROUP_SUM,
       ),
       ...this.applied().filter((p) => p.status === PendingDamageStatus.APPLIED),
-    ].map((p) =>
-      pendingCard(
+    ].map((p) => {
+      const card = pendingCard(
         p,
         this.encounter(),
         this.pendings(),
         this.state().removals(),
         this.state().saves(),
         this.ignored()[p.id],
-      ),
-    ),
+      );
+      // Off their turn a player has no card to roll from: the master gets the roll, and the player may still be first.
+      return this.named() ? { ...card, waitsForPlayer: false } : card;
+    }),
+  );
+  /** A `named` place with no card and no note left to read. */
+  protected readonly silent = computed(
+    () =>
+      this.named() && !this.items().length && !this.settled() && !this.reminder() && !this.error(),
   );
   /** The take-out on its way (the damage's id), and what the server refused. */
   protected readonly taking = signal<string | null>(null);
@@ -168,10 +189,11 @@ export class PendingDamages {
     this.keys.delete(name);
   }
 
-  private async run(work: () => Promise<void>): Promise<void> {
+  private async run(p: PendingDamage, work: () => Promise<void>): Promise<void> {
     if (this.busy()) {
       return;
     }
+    this.tried.set(p);
     await runBusy(this.busy, this.error, work, (err) =>
       this.error.set(combatErrorMessage(err, 'resolver o dano')),
     );
@@ -186,7 +208,7 @@ export class PendingDamages {
   }
 
   private rolled(p: PendingDamage, die: { inApp: true } | { sum: number }): Promise<void> {
-    return this.run(async () => {
+    return this.run(p, async () => {
       const name = `roll:${p.id}:${JSON.stringify(die)}`;
       const res = await this.api.attacks.rollDamage(
         this.campaignId(),
@@ -254,7 +276,7 @@ export class PendingDamages {
 
   /** "Aplicar 5 de dano", or, with `amount`, the master's own number (RN-02). */
   protected apply(p: PendingDamage, amount?: number): Promise<void> {
-    return this.run(async () => {
+    return this.run(p, async () => {
       const ignore = this.ignored()[p.id] ?? [];
       const name = `apply:${p.id}:${amount ?? 'rolled'}:${ignore.join(',')}`;
       const res = await this.api.attacks.applyDamage(
@@ -317,7 +339,7 @@ export class PendingDamages {
   protected takeOut(p: PendingDamage, part: { partKey: string; reason: string }): Promise<void> {
     const name = p.parts.find((x) => x.key === part.partKey)?.labelPt ?? '';
     const labelOf = (id: string) => this.encounter().combatants.find((c) => c.id === id)?.label;
-    return this.run(async () => {
+    return this.run(p, async () => {
       this.takeError.set(null);
       this.taking.set(p.id);
       try {
@@ -354,7 +376,7 @@ export class PendingDamages {
   }
 
   protected discard(p: PendingDamage): Promise<void> {
-    return this.run(async () => {
+    return this.run(p, async () => {
       const res = await this.api.attacks.discardDamage(
         this.campaignId(),
         this.encounter().id,

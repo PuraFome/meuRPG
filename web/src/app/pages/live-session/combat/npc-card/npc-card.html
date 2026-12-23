@@ -248,7 +248,7 @@
   <app-pending-damages
     (settledNote)="settledNote.emit()"
     [pendings]="isNpc() ? others() : pendings()"
-    [applied]="options()?.pendingDamages ?? []"
+    [applied]="own().all"
     [encounter]="encounter()"
     [campaignId]="campaignId()"
     [state]="state()"

@@ -231,6 +231,14 @@ export function totalOf(p: PendingDamage, ignored: readonly string[] = []): numb
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }
 
+/** The card's accessible name and its title; a damage may have no attacker (a lasting effect's, a spell zone's). */
+function names(attacker: Combatant | undefined, target: Combatant | undefined) {
+  const on = target?.label ?? '';
+  return attacker
+    ? { groupName: `Dano de ${attacker.label} em ${on}`, title: `${attacker.label} em ${on}` }
+    : { groupName: `Dano em ${on}`, title: `Dano em ${on}` };
+}
+
 /** One pending damage as its card shows it. */
 export function pendingCard(
   p: PendingDamage,
@@ -269,6 +277,7 @@ export function pendingCard(
     zoneLabel: zoneLabel(p, e),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
+    ...names(attacker, target),
     targetDown: atZero(target),
     ...rollForm(p),
     effect: rolled && target ? effectLine(target, total) : '',

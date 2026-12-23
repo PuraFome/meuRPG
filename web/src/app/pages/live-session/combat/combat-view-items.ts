@@ -163,6 +163,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     coverTargets: this.coverTargets,
     everyone: this.everyone,
     owed: this.owed,
+    otherOwed: this.otherOwed,
+    offturnDamages: this.offturnDamages,
     waitNote: this.waitNote,
     waitWhy: this.waitWhy,
     legendaryLeft: this.legendaryLeft,
