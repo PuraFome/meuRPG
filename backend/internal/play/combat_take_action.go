@@ -369,14 +369,32 @@ func (f *takeActionFlow) mayTake(ctx context.Context) error {
 		if err := f.c.takeEconomy(f.v, f.who.ID, f.disabledError()); err != nil {
 			return err
 		}
-		if f.call.actionKey == slowFallAction { // with no fall, the master is refused before any question
-			if _, err := f.s.waitingFall(ctx, f.c, f.who); err != nil {
-				return err
-			}
-		}
-		return f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost())
+		return f.refusedAnyway(ctx)
 	}
 	return nil
+}
+
+// refusedAnyway is what refuses the master too, checked before the question: a Slow Fall with no fall, a healing aimed at
+// the dead and a spent resource.
+func (f *takeActionFlow) refusedAnyway(ctx context.Context) error {
+	if f.call.actionKey == slowFallAction {
+		if _, err := f.s.waitingFall(ctx, f.c, f.who); err != nil {
+			return err
+		}
+	}
+	healed := []string{f.call.healTarget}
+	for _, h := range f.call.preserveLife {
+		healed = append(healed, h.target)
+	}
+	cs, err := listCombatants(ctx, f.c)
+	if err != nil {
+		return err
+	}
+	cs = slices.DeleteFunc(cs, func(c playdb.Combatant) bool { return !slices.Contains(healed, c.ID) })
+	if err := f.s.refuseTheDead(ctx, f.c, cs); err != nil {
+		return err
+	}
+	return f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost())
 }
 
 // mayUseExtra checks the extra action: it takes a standard action, the combatant has it and may spend it on
