@@ -10,6 +10,10 @@ ALTER TABLE roll_mode_requests
     ADD CONSTRAINT roll_mode_requests_key_length CHECK (char_length(attack_key) BETWEEN 1 AND 200);
 
 -- +goose Down
+-- A row with a longer key would stop the narrower check: those rows go first. A reaction window of such a damage goes with
+-- it (ON DELETE CASCADE) and an opportunity offer lets go of it (ON DELETE SET NULL).
+DELETE FROM pending_damages WHERE char_length(attack_key) > 100;
+DELETE FROM roll_mode_requests WHERE char_length(attack_key) > 100;
 ALTER TABLE pending_damages
     DROP CONSTRAINT IF EXISTS pending_damages_key_length,
     ADD CONSTRAINT pending_damages_key_length CHECK (char_length(attack_key) BETWEEN 1 AND 100);
