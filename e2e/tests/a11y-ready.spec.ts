@@ -1114,7 +1114,15 @@ async function expectChipIconWhole(m: Page): Promise<void> {
 async function expectChipInTwoLines(m: Page): Promise<void> {
   const chip = m.locator('.phone__bar > .mr-tag');
   await expect(chip).toContainText('o relógio espera');
-  expect((await chip.boundingBox())!.height).toBeLessThan(50);
+  const box = (await chip.boundingBox())!;
+  expect(box.height).toBeLessThan(50);
+  // Each line of the words has 8px free at both sides of the chip, the icon's side included.
+  const icon = (await chip.locator('.mat-icon').boundingBox())!;
+  expect(icon.x - box.x).toBeGreaterThanOrEqual(8);
+  for (const line of await chip.locator('.phone__wait > span:not(.phone__sep)').all()) {
+    const words = (await line.boundingBox())!;
+    expect(box.x + box.width - (words.x + words.width)).toBeGreaterThanOrEqual(8);
+  }
 }
 
 /** The master's side of the same release (boards 938-05 and 938-06, cards 5 and 12): his queue row and the step inside it. */

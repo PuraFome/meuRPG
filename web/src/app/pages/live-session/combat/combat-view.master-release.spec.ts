@@ -76,11 +76,11 @@ const enc = (revision: number, windows: unknown[]) =>
 /** The creatures the sword reaches, by the options' read; `reach` is changed by the spec that takes one away. */
 let reach = ['z1'];
 
-function mount(windows: unknown[]) {
+function mount(windows: unknown[], matches = ['(min-width: 1024px)']) {
   return mountCombatView({
     enc: enc(1, windows),
     master: true,
-    matches: ['(min-width: 1024px)'],
+    matches,
     turnOptions: () => ({
       options: create(TurnOptionsSchema, {
         attacks: [
@@ -243,6 +243,22 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     await click(m, step(m)!, 'Voltar');
     await vi.advanceTimersByTimeAsync(32_000);
     expect(passed()).toContain('w-tor');
+  });
+
+  it('parts the phone bar’s wait at the "·", with the words a screen reader reads kept whole', async () => {
+    const m = mount([released('tor', 'Tor')], []);
+    await openStep(m);
+    const chip = m.el.querySelector('.phone__bar > .mr-tag')!;
+    const parts = Array.from(chip.querySelectorAll('.phone__wait > span'), (e) => e);
+    expect(parts.map((e) => plain(e.textContent))).toEqual([
+      'Você responde por Tor',
+      '·',
+      'o relógio espera',
+    ]);
+    expect(parts[1].classList.contains('phone__sep')).toBe(true);
+    expect(plain(chip.textContent?.replace('hourglass_top', ''))).toBe(
+      'Você responde por Tor · o relógio espera',
+    );
   });
 
   it('draws the die on the band while the player types', async () => {
