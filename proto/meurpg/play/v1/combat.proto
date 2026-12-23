@@ -7534,6 +7534,8 @@ message ReactionWindow {
     // The saving throw an effect asks at a turn (RN-22).
     EffectSavePrompt effect_save = 40;
   }
+  // Only the master: the window holds nothing, and the combat goes on while it is open.
+  bool holds_nothing = 46;
 }
 
 // ReactionTrigger is what happened, for the master (RN-20: the numbers of NPCs

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -87,6 +86,11 @@ type builderParty struct {
 	fighters int
 }
 
+// forEvaluation is what the measure of an encounter reads of the party.
+func (p builderParty) forEvaluation() battleplan.Party {
+	return battleplan.Party{Members: p.members, Levels: p.levels, Fighters: p.fighters, MaxCombatants: maxCombatants}
+}
+
 // encounterParty reads the party: the campaign's living player characters (their total level)
 // and the NPCs the master adds, with the level he gives them (question 86). It reads before any
 // transaction of the caller.
@@ -103,18 +107,8 @@ func (s *Service) encounterParty(ctx context.Context, campaignID string, extra [
 	if err != nil {
 		return builderParty{}, err
 	}
-	for i, e := range extra {
-		name := strings.TrimSpace(e.GetName())
-		if e.GetCharacterId() != "" {
-			id, _ := uuid.Parse(e.GetCharacterId())
-			npcName, ok := found[id.String()]
-			if !ok {
-				return builderParty{}, invalid("extra_party[%d].character_id is not an NPC of the campaign", i)
-			}
-			name = battleplan.CmpName(name, npcName)
-		}
-		p.members = append(p.members, &playv1.EncounterPartyMember{CharacterId: e.GetCharacterId(), Name: name, Level: e.GetLevel(), Npc: true})
-		p.levels = append(p.levels, int(e.GetLevel()))
+	if p.members, p.levels, err = battleplan.AddNpcs(p.members, p.levels, extra, found); err != nil {
+		return builderParty{}, err
 	}
 	return p, nil
 }
@@ -163,49 +157,6 @@ func (s *Service) playersOfParty(ctx context.Context, campaignID string) (builde
 	return p, nil
 }
 
-var bandOf = map[encounter.Band]playv1.EncounterBand{
-	encounter.BandLow:      playv1.EncounterBand_ENCOUNTER_BAND_LOW,
-	encounter.BandModerate: playv1.EncounterBand_ENCOUNTER_BAND_MODERATE,
-	encounter.BandHigh:     playv1.EncounterBand_ENCOUNTER_BAND_HIGH,
-	encounter.BandAbove:    playv1.EncounterBand_ENCOUNTER_BAND_ABOVE_HIGH,
-}
-
-// evaluationOf measures the entries against the party and writes the answer. base are the
-// base names saved with the entries, or nil.
-func evaluationOf(c *rules.Content, p builderParty, entries []encounter.Entry, base []string) (*playv1.EncounterEvaluation, error) {
-	ev, err := c.EvaluateEncounter(p.levels, entries)
-	if err != nil {
-		return nil, fmt.Errorf("measure an encounter: %w", err)
-	}
-	out := &playv1.EncounterEvaluation{
-		Party: p.members, Budget: &playv1.XpBudget{Low: n32(ev.Budget.Low), Moderate: n32(ev.Budget.Moderate), High: n32(ev.Budget.High)},
-		TotalXp: n32(ev.TotalXP), CreatureCount: n32(ev.Creatures), Band: bandOf[ev.Band], OverXp: n32(ev.OverXP),
-		MaxCr: ev.MaxCR, LowestLevel: n32(ev.LowestLevel),
-	}
-	aboveCap := false
-	for i, l := range ev.Lines {
-		line := &playv1.EncounterLine{Creature: battleplan.SummaryOf(l.Creature), Count: n32(l.Count), SubtotalXp: n32(l.Subtotal), AboveCap: l.AboveCap}
-		if i < len(base) {
-			line.Name = base[i]
-		}
-		out.Lines = append(out.Lines, line)
-		aboveCap = aboveCap || l.AboveCap
-	}
-	if ev.Band == encounter.BandAbove && len(p.levels) > 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_HIGH)
-	}
-	if aboveCap {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_CR_CAP)
-	}
-	if len(p.levels) == 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_NO_PARTY)
-	}
-	if ev.Creatures+p.fighters > maxCombatants {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_TOO_MANY)
-	}
-	return out, nil
-}
-
 // EvaluateEncounter implements playv1connect.EncounterServiceHandler.
 func (s *Service) EvaluateEncounter(
 	ctx context.Context,
@@ -227,7 +178,7 @@ func (s *Service) EvaluateEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, nil)
+	ev, err := battleplan.Evaluation(content, p.forEvaluation(), entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -274,7 +225,7 @@ func (s *Service) GenerateEncounter(
 	for i, l := range ev.Lines {
 		entries[i] = encounter.Entry{Key: l.Creature.Key, Count: l.Count}
 	}
-	out, err := evaluationOf(content, p, entries, nil)
+	out, err := battleplan.Evaluation(content, p.forEvaluation(), entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -375,7 +326,7 @@ func (s *Service) SaveBattleEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, base)
+	ev, err := battleplan.Evaluation(content, p.forEvaluation(), entries, base)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -461,7 +412,7 @@ func (s *Service) GetBattleEncounter(
 			unknown = append(unknown, e.Key)
 		}
 	}
-	ev, err := evaluationOf(content, p, known, knownBase)
+	ev, err := battleplan.Evaluation(content, p.forEvaluation(), known, knownBase)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}

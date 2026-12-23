@@ -439,6 +439,9 @@ type actionEvent struct {
 	Hits       []castHit   `json:"hits,omitempty"`
 	CoverUsers []string    `json:"cover_users,omitempty"` // the players the hits' CoverSeenMask counts, bit by bit
 	Settled    []damageHit `json:"settled,omitempty"`
+	// Rolls is what the answer to a kept save landed with a roll its cast had already made, one for each pending damage, each
+	// as a damage roll writes it (its dice, and Settled): the log reads them on the cast's line, and an undo takes them back.
+	Rolls []actionEvent `json:"rolls,omitempty"`
 	// Placed says the server worked out who an area spell hit, from the point or the
 	// direction the caster chose (AreaCol and AreaRow, Dx and Dy): the line of the
 	// cast is the players', with the hits on the hidden left out, instead of being

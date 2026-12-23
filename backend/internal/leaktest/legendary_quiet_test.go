@@ -24,6 +24,8 @@ import (
 type quietSaveRead struct {
 	read   map[string]string
 	window *playv1.ReactionWindow
+	// beforeAnswer and afterAnswer are what the players and the screen read around the master's answer to the window.
+	beforeAnswer, afterAnswer map[string]string
 }
 
 // quietSaveTable is a combat on the caster's turn: the wizard, Toren, a seen creature and a hidden dragon.
@@ -199,6 +201,37 @@ func (q *quietSaveTable) goOn(t *testing.T) {
 
 var readRevision = regexp.MustCompile(`"revision":\s*"?-?\d+"?`)
 
+// anyRevision is a revision number, which the master's answer moves on.
+var anyRevision = regexp.MustCompile(`"revision":\s*"?-?\d+"?`)
+
+// reads is what the players and the screen read now, with the ids and revisions taken out.
+func (q *quietSaveTable) reads(t *testing.T) map[string]string {
+	t.Helper()
+	kept := q.text
+	q.text = map[string]*strings.Builder{"Ana": {}, "Caio": {}, "screen": {}}
+	q.readAll(t)
+	out := map[string]string{}
+	for name, b := range q.text {
+		out[name] = normalizeRead(anyRevision.ReplaceAllString(b.String(), `"revision":0`))
+	}
+	q.text = kept
+	return out
+}
+
+// answer lets the window's failed save stand, after the damage of the area was rolled.
+func (q *quietSaveTable) answer(t *testing.T, out *quietSaveRead) {
+	t.Helper()
+	if out.window == nil {
+		return
+	}
+	w, ctx := q.w, t.Context()
+	out.beforeAnswer = q.reads(t)
+	must(w.master.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
+		CampaignId: w.campaign, EncounterId: q.encounter, WindowId: out.window.GetId(), IdempotencyKey: newKey(), Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS,
+	})))
+	out.afterAnswer = q.reads(t)
+}
+
 // quietSaveRun casts Fireball at a seen creature and a hidden dragon, which both fail the save.
 func quietSaveRun(t *testing.T, spent bool) quietSaveRead {
 	t.Helper()
@@ -210,6 +243,7 @@ func quietSaveRun(t *testing.T, spent bool) quietSaveRead {
 		q.goOn(t)
 		q.readAll(t)
 	})
+	q.answer(t, &out)
 	for name, b := range q.text {
 		if name != "screen" {
 			b.WriteString(strings.Join(got[name], "\n"))
@@ -235,6 +269,19 @@ func TestAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
 		if with.read[name] != without.read[name] {
 			t.Errorf("%s reads the two tables differently:\n--- with the trait\n%s\n--- without\n%s", name, with.read[name], without.read[name])
 		}
+	}
+	for name, before := range with.beforeAnswer {
+		if after := with.afterAnswer[name]; after != before {
+			t.Errorf("%s reads the answer:\n--- before\n%s\n--- after\n%s", name, before, after)
+		}
+	}
+	for name, read := range with.read {
+		if strings.Contains(read, `"holdsNothing"`) {
+			t.Errorf("%s reads a window that holds nothing", name)
+		}
+	}
+	if with.window != nil && !with.window.GetHoldsNothing() {
+		t.Error("the master's window does not say it holds nothing")
 	}
 	offers := with.window.GetLegendaryResistance().GetOffers()
 	if len(offers) != 1 || offers[0].GetD20() != 1 || offers[0].GetDc() == 0 || offers[0].GetUsesLeft() != 3 {

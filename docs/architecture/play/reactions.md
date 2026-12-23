@@ -35,6 +35,7 @@ The Legendary Resistance window has no reactor: the master alone turns the failu
 When every such save passed, the window offers nothing and he passes.
 The cast, or the answer to the rider, then settles with the same dice.
 The window of a creature that the caster's player does not see holds nothing and only the master reads it, with no wait line ([Creatures](creatures.md#legendary-resistance)).
+The damage its answer lands is the area's one roll, already made or still to come.
 `holding` is the one place that says which open windows hold.
 A zone's save against such a creature has no hold: the master answers the zone's `EFFECT_SAVE` window, which only the master reads, with the roll and the choice of the trait.
 [Creatures](creatures.md#legendary-resistance) lists the saves that are not offered the trait.

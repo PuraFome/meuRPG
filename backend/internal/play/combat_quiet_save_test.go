@@ -18,22 +18,28 @@ import (
 
 const charmCloud = "spell:nuvem-de-encanto@mesa"
 
-// quietFight is resistFight with Pensantus at wizard level 5, with Fireball and the table's charm cloud, and the dragons the test
-// names hidden.
+// quietFight is resistFight with Pensantus at wizard level 7, with Fireball, the table's charm cloud and Ice Storm, and the
+// dragons the test names hidden.
 func quietFight(t *testing.T, hidden []string, dragons ...string) (*armed, *playv1.Encounter) {
+	t.Helper()
+	return quietFightAgainst(t, adultRedDragon, hidden, dragons...)
+}
+
+// quietFightAgainst is quietFight with the creature of the key in place of the dragon.
+func quietFightAgainst(t *testing.T, creature string, hidden []string, dragons ...string) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		createCharmCloud(t, a)
-		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud}
-		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 5,
+		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud, "spell:ice-storm"}
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 7,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 16, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, []string{maceKey}, []string{sacredFlame}, nil,
 			[]string{cureWounds})
 	})
-	a, e := resistFightIn(t, a, adultRedDragon, dragons...)
+	a, e := resistFightIn(t, a, creature, dragons...)
 	for _, name := range hidden {
 		a.setHidden(t, e, name)
 	}

@@ -857,6 +857,9 @@ func (b *logBuilder) saveAnswered(e playdb.ListEncounterEventsRow, entry *logEnt
 	if host, ok := b.byCast[entry.ev.CastID]; ok {
 		host.ev.Hits = append(host.ev.Hits, entry.ev.Hits...)
 		b.registerHits(host, entry.ev.Hits)
+		for _, roll := range entry.ev.Rolls {
+			host.landRolled(roll)
+		}
 		host.hosts = append(host.hosts, e.ID)
 	}
 	return false

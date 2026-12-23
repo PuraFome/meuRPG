@@ -8,6 +8,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -113,13 +114,18 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	if err := f.landQuiet(ctx, land, chosen); err != nil {
 		return err
 	}
+	rolls, vitals, err := s.rollQuiet(ctx, c, m, t.Actor, land.CastID, f.targs)
+	if err != nil {
+		return err
+	}
+	f.out.made.Rolls = rolls
 	revealed, err := f.revealLanded(ctx, m, land.Reveal)
 	if err != nil {
 		return err
 	}
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)
-	got.publish = s.quietPublisher(m.CampaignID, got.ev, revealed)
+	got.publish = s.quietPublisher(m.CampaignID, got.ev, revealed, vitals)
 	return nil
 }
 
@@ -198,7 +204,7 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 }
 
 // quietPublisher tells the streams of a quiet answer: the master, who sees a creature it touched, and what a reveal changes.
-func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []string) func(context.Context, *encounterData) {
+func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
 	ids := make([]string, len(ev.Hits))
 	for i, h := range ev.Hits {
 		ids[i] = h.Target
@@ -207,10 +213,65 @@ func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []s
 		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0)
 		s.publishPushed(ctx, campaignID, d, pushesOf(ev.Hits))
+		for _, vit := range vitals {
+			s.publishVitals(ctx, campaignID, vit)
+		}
 		if anyInTurn(d, revealed) {
 			s.publishTurnChanged(ctx, campaignID, d)
 		}
 	}
+}
+
+// rollQuiet lands on the creatures of a kept save the damage roll its cast has already made: the area has one roll for all, so
+// nobody rolls again. A damage type with no roll yet (or whose roll was taken back) waits for it as the others do. It returns
+// each landing as a damage roll writes it, and the vitals it touched.
+func (s *Service) rollQuiet(ctx context.Context, c *combatTx, m authz.Membership, casterID, castID string, targets []playdb.Combatant) ([]actionEvent, []*playv1.CharacterVitals, error) {
+	all, err := c.q.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: c.enc.ID, CastID: &castID})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list the cast's pending damage: %w", err)
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	sortByCombatOrder(cs, all)
+	var rolls []actionEvent
+	var vitals []*playv1.CharacterVitals
+	for _, p := range all {
+		if p.Status != pendingAwaitingRoll || !slices.ContainsFunc(targets, func(t playdb.Combatant) bool { return t.ID == p.TargetID }) {
+			continue
+		}
+		made := slices.IndexFunc(all, func(o playdb.PendingDamage) bool {
+			return o.RollTotal != nil && o.DamageType == p.DamageType && o.Healing == p.Healing
+		})
+		if made < 0 {
+			continue
+		}
+		f := &damageFlow{s: s, c: c, m: m, out: &damageOut{}, p: p}
+		if err := f.landRoll(ctx, casterID, all[made]); err != nil {
+			return nil, nil, err
+		}
+		rolls, vitals = append(rolls, f.out.made), append(vitals, f.out.vitals...)
+	}
+	return rolls, vitals, nil
+}
+
+// landRoll lands on the flow's pending damage the roll another damage of its cast was settled with: the dice and the total as
+// rolled, before the save's half and the target's resistances, which are its own.
+func (f *damageFlow) landRoll(ctx context.Context, casterID string, made playdb.PendingDamage) error {
+	var err error
+	if f.cs, err = listCombatants(ctx, f.c); err != nil { // the damage before this one may have changed them
+		return err
+	}
+	f.attacker, _ = combatantByID(f.cs, casterID)
+	f.target, _ = combatantByID(f.cs, f.p.TargetID)
+	if f.states, err = f.s.readStatesAt(ctx, f.c.tx, f.c.enc.ID, nil); err != nil {
+		return err
+	}
+	f.total, f.faces, f.rolledTotal = int(*made.RollTotal), made.Faces, *made.RollTotal
+	f.roll, f.counted = dice.Result{Physical: made.Physical}, readCountedDice(made.CountedDice)
+	f.startEvent()
+	return f.land(ctx, f.p)
 }
 
 // concentratesOn says the caster concentrates now on this cast: the spell, no other casting's effect, the latest beginning.
