@@ -71,15 +71,16 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
     applyDamage: vi.fn(),
   };
 
-  function setup() {
+  function setup(more: { pendings?: never[]; state?: CombatState; applied?: never[] } = {}) {
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient(api) }],
     });
     const fixture = TestBed.createComponent(PendingDamages);
-    fixture.componentRef.setInput('pendings', [pending]);
+    fixture.componentRef.setInput('pendings', more.pendings ?? [pending]);
+    fixture.componentRef.setInput('applied', more.applied ?? []);
     fixture.componentRef.setInput('encounter', enc);
     fixture.componentRef.setInput('campaignId', 'camp');
-    fixture.componentRef.setInput('state', new CombatState());
+    fixture.componentRef.setInput('state', more.state ?? new CombatState());
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const plain = () => el.textContent!.replace(/\s+/g, ' ');
@@ -116,6 +117,31 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
       'a mesa não usa',
       expect.any(String),
     );
+  });
+
+  const line =
+    'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
+  const other = { id: 'p2', castId: 'p1', attackerId: 'cap', targetId: 'x', status: PendingDamageStatus.ROLLED, parts: [], partRolls: [], steps: [] } as never;
+
+  it('says why in place of "Tirar" when a second creature\'s damage waits for the same roll', () => {
+    const { el, plain } = setup({ pendings: [pending, other] });
+    expect(el.querySelectorAll('.take')).toHaveLength(0);
+    expect(plain()).toContain(line);
+  });
+
+  it('says why when the log names a second creature of the attack, also on an applied damage', () => {
+    const state = new CombatState();
+    state.seconded.set(new Set(['cap>tie']));
+    const applied = { ...(pending as object), status: PendingDamageStatus.APPLIED } as never;
+    const { el, plain } = setup({ pendings: [], applied: [applied], state });
+    expect(el.querySelectorAll('.take')).toHaveLength(0);
+    expect(plain()).toContain(line);
+  });
+
+  it('keeps "Tirar", and no line, where nobody was picked', () => {
+    const { el, plain } = setup();
+    expect(el.querySelectorAll('.take')).toHaveLength(1);
+    expect(plain()).not.toContain(line);
   });
 
   it('sends the sources of the resistances the master chose to ignore when it applies', async () => {
