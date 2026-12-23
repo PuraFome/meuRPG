@@ -56,7 +56,7 @@ export class CombatColumn {
 
   /** A tap on a spell (its name or its "?"): the key, so the sheet opens its description. */
   readonly spellOpened = output<string>();
-  /** One line per piece with a magic bonus. */
+  /** One line per number a piece or a magic item adds to. */
   protected readonly modifierLines = computed(() => itemModifierLines(this.sheet().itemModifiers));
   /** The shield's own line carries why it is idle, so the note below the numbers is left out. */
   protected readonly shieldNote = computed(() => shieldNoteShown(this.sheet()));

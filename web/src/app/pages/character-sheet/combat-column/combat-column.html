@@ -18,11 +18,13 @@
         <mat-icon aria-hidden="true">auto_awesome</mat-icon>Modificadores de itens
       </h3>
       <ul class="modifiers__list">
-        @for (line of modifierLines(); track line.sourceKey) {
+        @for (line of modifierLines(); track line.id) {
           <li class="modifiers__item" [class.modifiers__item--idle]="!line.counts">
             <span class="modifiers__line" data-one-line>
               <span class="modifiers__name" data-chip-ref><strong>+{{ line.value }}</strong> · {{ line.namePt }}</span>
-              <span class="modifiers__target" data-wrap-group>{{ line.targetPt }}</span>
+              @if (line.targetPt) {
+                <span class="modifiers__target" data-wrap-group>{{ line.targetPt }}</span>
+              }
             </span>
             @if (!line.counts && line.reasonPt) {
               <span class="modifiers__reason"><mat-icon aria-hidden="true">block</mat-icon>{{ line.reasonPt }}</span>

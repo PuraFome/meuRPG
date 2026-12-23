@@ -75,6 +75,7 @@ function panelRows(features: object[]): HTMLElement[] {
     kind: 'full',
     features,
     hints: [],
+    attunement: { entries: [], attuned: 0 },
     gear: [],
     itemModifiers: [],
     shieldIdle: false,

@@ -82,7 +82,7 @@ export interface AttackVm {
 
 /** One magic bonus of a piece on one number of the sheet (`DerivedSheet.item_modifiers`). */
 export interface ItemModifierVm {
-  /** "ac", "attack:<weapon key>" or "damage:<weapon key>". */
+  /** "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all", "initiative", "skill.all" or "spell_attack". */
   readonly target: string;
   readonly value: number;
   readonly sourceKey: string;
@@ -93,8 +93,10 @@ export interface ItemModifierVm {
   readonly reasonPt: string;
 }
 
-/** The "Modificadores de itens" line of one piece. */
+/** One "Modificadores de itens" line: one number of one piece or magic item. */
 export interface ItemModifierLineVm {
+  /** Unique among the lines: two copies of one item share the source. */
+  readonly id: string;
   readonly sourceKey: string;
   readonly value: number;
   readonly namePt: string;
