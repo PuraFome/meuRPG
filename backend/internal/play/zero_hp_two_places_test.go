@@ -87,7 +87,7 @@ func TestZeroHPTheUndoOfAFallAtExhaustionSixRestoresBothPlaces(t *testing.T) {
 }
 
 // The two places agree after each of the roads the table lists; a road it does not list is not tested here.
-func TestZeroHPTheTwoPlacesOfTheCountsAgreeAfterEveryWrite(t *testing.T) {
+func TestZeroHPTheTwoPlacesOfTheCountsAgreeOnEachRoad(t *testing.T) {
 	t.Parallel()
 	for name, road := range map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
 		"the master's correction, again and again": func(t *testing.T, a *armed, _ *playv1.Encounter) {
