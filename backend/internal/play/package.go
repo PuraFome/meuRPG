@@ -258,7 +258,13 @@ func (p *packagePart) stageOnSolve(in *campaignpackage.Import, name string, on *
 
 // packageFacts is the import as puzzlerules reads it.
 func packageFacts(in *campaignpackage.Import) puzzlerules.Package {
-	return puzzlerules.Package{DoorAt: in.Facts.DoorAt, PointMap: in.Facts.PointMap, PointKind: in.Facts.PointKind, Players: in.Facts.Players, Ref: in.IDs.Ref}
+	return puzzlerules.Package{
+		DoorAt:    in.Facts.DoorAt,
+		PointMap:  in.Facts.PointMap,
+		PointKind: in.Facts.PointKind,
+		Players:   in.Facts.Players,
+		Ref:       in.IDs.Ref,
+	}
 }
 
 // Apply implements campaignpackage.Part.

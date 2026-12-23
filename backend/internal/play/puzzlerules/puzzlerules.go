@@ -1,6 +1,6 @@
-// Package puzzlerules is the rules of a puzzle over plain values: the limits of what the master writes in one, the
-// checks of "Ao resolver"'s target, the split information and "Ao errar" of a puzzle that comes in a campaign package,
-// and the line the players read once a puzzle is solved.
+// Package puzzlerules is the rules of a puzzle over plain values: the limits of its split information and of "Ao
+// errar", the checks of "Ao resolver"'s target, the split information and "Ao errar" of a puzzle that comes in a
+// campaign package, and the line the players read once a puzzle is solved.
 package puzzlerules
 
 import (

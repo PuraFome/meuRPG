@@ -7,6 +7,7 @@ import (
 	pkgv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaignpackage/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlerules"
 )
 
 // Characterization of the staging of a puzzle's "Ao resolver", "Ao errar" and
@@ -114,5 +115,15 @@ func TestPackageStage_OnSolveAccepted(t *testing.T) {
 	action, out, reason = p.stageOnSolve(in, "Enigma", clue)
 	if action != solveRevealClue || reason != 0 || out.GetClue().GetClueId() != newID(t, in, "clue", idClueA) || out.GetMessage() != "x" {
 		t.Errorf("a clue = %q, %v, %v; want reveal_clue on the new id, with its message", action, out, reason)
+	}
+}
+
+// The players of the import reach the rule of the split information, and the owner of a part gets the id of the new campaign.
+func TestPackageStage_APartOfAPlayer(t *testing.T) {
+	t.Parallel()
+	in := newStageImport()
+	parts, reason := puzzlerules.Parts(packageFacts(in), "Enigma", []*playv1.PuzzlePart{{CharacterId: idPlayerA, Text: "Um"}})
+	if reason != 0 || len(parts) != 1 || parts[0].GetCharacterId() != newID(t, in, "character", idPlayerA) {
+		t.Errorf("a part of a player = %v, %v; want it with the new id of the character", parts, reason)
 	}
 }

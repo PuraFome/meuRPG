@@ -20,12 +20,8 @@ const (
 	idLightA   = "77777777-7777-4777-8777-777777777777"
 )
 
-// stageImport is a package with a door, three points and two players, whose new ids say what they stand for.
-type stageImport struct{}
-
-func newStageImport() stageImport { return stageImport{} }
-
-func (stageImport) pkg() Package {
+// stagePackage is a package with a door, three points and two players, whose new ids say what they stand for.
+func stagePackage() Package {
 	return Package{
 		DoorAt:    func(mapID string, col, row int) bool { return mapID == idMapA && col == 1 && row == 2 },
 		PointMap:  map[string]string{idPointA: idMapA, idTrapA: idMapA, idLightA: idMapA},
@@ -65,13 +61,13 @@ func TestSolveTarget(t *testing.T) {
 		"no action of target": {playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_NOTIFY, toClue, pkgInvalid},
 	} {
 		out := &playv1.PuzzleOnSolve{Action: tc.action}
-		got := SolveTarget(newStageImport().pkg(), "Enigma", tc.on, out)
+		got := SolveTarget(stagePackage(), "Enigma", tc.on, out)
 		if got != tc.want || (out.GetTarget() != nil) != (tc.want == 0) {
 			t.Errorf("%s: %v, %v; want the reason %v and a target only with none", name, out, got, tc.want)
 		}
 	}
 	out := &playv1.PuzzleOnSolve{Action: point}
-	SolveTarget(newStageImport().pkg(), "Enigma", toPoint(idPointA), out)
+	SolveTarget(stagePackage(), "Enigma", toPoint(idPointA), out)
 	if out.GetPoint().GetMapId() != "new-map-"+idMapA || out.GetPoint().GetPointId() != "new-point-"+idPointA {
 		t.Errorf("point = %v; want the new ids", out.GetPoint())
 	}
@@ -118,32 +114,31 @@ func TestParts(t *testing.T) {
 				tc.parts[i] = part("", "x")
 			}
 		}
-		in := newStageImport()
-		out, reason := Parts(in.pkg(), "Enigma", tc.parts)
+		in := stagePackage()
+		out, reason := Parts(in, "Enigma", tc.parts)
 		if reason != tc.want || out != nil {
 			t.Errorf("%s: %v, %v; want only the reason %v", name, out, reason, tc.want)
 		}
 	}
-
 }
 
 func TestPartsAccepted(t *testing.T) {
 	t.Parallel()
 	part := func(id, text string) *playv1.PuzzlePart { return &playv1.PuzzlePart{CharacterId: id, Text: text} }
-	in := newStageImport()
-	out, reason := Parts(in.pkg(), "Enigma", []*playv1.PuzzlePart{part(idPlayerA, " Um "), part("", "Dois"), part(idPlayerB, strings.Repeat("é", 300))})
+	in := stagePackage()
+	out, reason := Parts(in, "Enigma", []*playv1.PuzzlePart{part(idPlayerA, " Um "), part("", "Dois"), part(idPlayerB, strings.Repeat("é", 300))})
 	if reason != 0 || len(out) != 3 || out[0].GetText() != "Um" || out[0].GetCharacterId() != "new-character-"+idPlayerA ||
 		out[1].GetCharacterId() != "" || out[2].GetCharacterId() != "new-character-"+idPlayerB {
 		t.Errorf("parts = %v, %v; want the three in order with the owners' new ids and trimmed texts", out, reason)
 	}
-	if out, reason := Parts(newStageImport().pkg(), "Enigma", nil); out != nil || reason != 0 {
+	if out, reason := Parts(stagePackage(), "Enigma", nil); out != nil || reason != 0 {
 		t.Errorf("no parts = %v, %v; want none", out, reason)
 	}
 	eight := make([]*playv1.PuzzlePart, 8)
 	for i := range eight {
 		eight[i] = part("", "x")
 	}
-	if out, reason := Parts(newStageImport().pkg(), "Enigma", eight); len(out) != 8 || reason != 0 {
+	if out, reason := Parts(stagePackage(), "Enigma", eight); len(out) != 8 || reason != 0 {
 		t.Errorf("eight parts = %d, %v; want them all", len(out), reason)
 	}
 }
@@ -172,12 +167,11 @@ func TestOnWrong(t *testing.T) {
 		"a point that is not a trap":           {judging, &playv1.PuzzleOnWrong{Trap: trapOf(idMapA, idPointA)}, pkgMissing},
 	}
 	for name, tc := range refusals {
-		out, reason := OnWrong(newStageImport().pkg(), "Enigma", tc.kind, tc.on)
+		out, reason := OnWrong(stagePackage(), "Enigma", tc.kind, tc.on)
 		if reason != tc.want || out != nil {
 			t.Errorf("%s: %v, %v; want only the reason %v", name, out, reason, tc.want)
 		}
 	}
-
 }
 
 func TestOnWrongAccepted(t *testing.T) {
@@ -187,20 +181,20 @@ func TestOnWrongAccepted(t *testing.T) {
 		return &playv1.PuzzleTrapTarget{MapId: mapID, PointId: pointID}
 	}
 
-	if out, reason := OnWrong(newStageImport().pkg(), "Enigma", judging, nil); out != nil || reason != 0 {
+	if out, reason := OnWrong(stagePackage(), "Enigma", judging, nil); out != nil || reason != 0 {
 		t.Errorf("nothing = %v, %v; want nothing", out, reason)
 	}
-	if out, reason := OnWrong(newStageImport().pkg(), "Enigma", judging, &playv1.PuzzleOnWrong{}); out != nil || reason != 0 {
+	if out, reason := OnWrong(stagePackage(), "Enigma", judging, &playv1.PuzzleOnWrong{}); out != nil || reason != 0 {
 		t.Errorf("an empty rule = %v, %v; want nothing", out, reason)
 	}
-	in := newStageImport()
-	out, reason := OnWrong(in.pkg(), "Enigma", judging, &playv1.PuzzleOnWrong{AttemptsPerPlayer: 10, MaxMoves: 200, TimeLimitSeconds: 14400, Trap: trapOf(idMapA, idTrapA)})
+	in := stagePackage()
+	out, reason := OnWrong(in, "Enigma", judging, &playv1.PuzzleOnWrong{AttemptsPerPlayer: 10, MaxMoves: 200, TimeLimitSeconds: 14400, Trap: trapOf(idMapA, idTrapA)})
 	if reason != 0 || out.GetAttemptsPerPlayer() != 10 || out.GetMaxMoves() != 200 || out.GetTimeLimitSeconds() != 14400 ||
 		out.GetTrap().GetMapId() != "new-map-"+idMapA || out.GetTrap().GetPointId() != "new-point-"+idTrapA {
 		t.Errorf("every limit = %v, %v; want them kept with the trap on the new ids", out, reason)
 	}
 	// A kind that never judges may still limit the moves and the time.
-	if out, reason := OnWrong(newStageImport().pkg(), "Enigma", plain, &playv1.PuzzleOnWrong{MaxMoves: 1, TimeLimitSeconds: 10}); reason != 0 || out.GetMaxMoves() != 1 || out.GetTimeLimitSeconds() != 10 {
+	if out, reason := OnWrong(stagePackage(), "Enigma", plain, &playv1.PuzzleOnWrong{MaxMoves: 1, TimeLimitSeconds: 10}); reason != 0 || out.GetMaxMoves() != 1 || out.GetTimeLimitSeconds() != 10 {
 		t.Errorf("moves and time on a lights puzzle = %v, %v; want them kept", out, reason)
 	}
 }
