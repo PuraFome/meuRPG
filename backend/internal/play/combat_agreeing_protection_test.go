@@ -30,7 +30,7 @@ func TestProtectionOnAPerceivedInvisibleTargetReadsAsTheModeRolled(t *testing.T)
 			bearer := playdb.Combatant{ID: "bearer", Label: "Guarda", Kind: kindNPC, Side: "enemy", Hidden: tc.hidden}
 			facts := modeFacts{
 				cs: []playdb.Combatant{attacker, target, bearer}, theatre: true,
-				pair: attackPair{seen: sight.Pair{TargetPerceived: true}},
+				seen: sight.Pair{TargetPerceived: true},
 			}
 			v := combatViewer{userID: player}
 			names := func(k string) string {

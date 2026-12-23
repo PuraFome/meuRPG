@@ -42,7 +42,7 @@ func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer
 		return nil, false, nil
 	}
 	facts, err := s.perceiving(ctx, c, modeFacts{}, attacker, target, senses)
-	if err != nil || sparedDuplicates(attacker, facts.pair.seen) {
+	if err != nil || sparedDuplicates(attacker, facts.seen) {
 		return nil, false, err
 	}
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, target)

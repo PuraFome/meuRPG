@@ -291,7 +291,7 @@ type Creature struct {
 	// Perceived says the other creature of an attack perceives this one, so that being invisible gives and takes
 	// nothing against it (blindsight, truesight, tremorsense).
 	Perceived bool
-	// AttackedDisadvantage are the keys of the effects and features that give attack rolls against it disadvantage.
+	// AttackedDisadvantage are the keys of the effects that give attack rolls against it disadvantage.
 	AttackedDisadvantage []string
 	// Type is its SRD creature type ("undead"), "" for none, and Wards what keeps creatures of some types off it.
 	Type  string

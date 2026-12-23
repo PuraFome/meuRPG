@@ -72,7 +72,7 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 		// throws an effect gives and the disadvantage one gives the creature's attack rolls.
 		Exhaustion: int(c.ExhaustionLevel), Outlined: hasEffect(states, c.ID, "spell:faerie-fire"), SaveAdvantage: effectSaveAdvantage(states, c.ID), CheckAdvantage: effectCheckAdvantage(states, c.ID),
 		AttackDisadvantage: attackDisadvantage, AttackDisadvantageSpares: spares, AttackAdvantage: effectAttackAdvantage(states, c.ID),
-		AttackedDisadvantage: append(effectAttackedDisadvantage(states, c.ID), traits.AttackedDisadvantage...),
+		AttackedDisadvantage: effectAttackedDisadvantage(states, c.ID),
 		Type:                 traits.CreatureType,
 		Wards:                effectWards(states, c.ID),
 		SaveDisadvantage:     abilitiesOfKind(states, c.ID, rules.ModifierSaveDisadvantage),
@@ -179,8 +179,8 @@ type modeFacts struct {
 	surprised []string
 	// down are the player's characters at 0 hit points: unconscious for an attack against them.
 	down []string
-	// pair is what the attacker and the target of one attack perceive of each other (perceiving).
-	pair attackPair
+	// seen is what the attacker and the target of one attack perceive of each other (perceiving).
+	seen sight.Pair
 	// sun is the combat's sunlight, off by default (Sunlight Sensitivity and Weakness).
 	sun sunlight
 }
@@ -219,7 +219,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
-	f.pair.seen = sight.Pair{}
+	f.seen = sight.Pair{}
 	untyped := attackerTraits
 	untyped.CreatureType = ""
 	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
@@ -252,15 +252,15 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 		reach, long = shape.MeleeReachFt, 0
 	}
 	s := combat.AttackScene{
-		Attacker: f.sun.facts(creatureFacts(attacker, f.states, traits), attacker), Target: f.sun.facts(creatureFacts(target, f.states, f.pair.target), target),
-		AttackerNeedsNoSight: f.pair.seen.AttackerNeedsNoSight,
+		Attacker: f.sun.facts(creatureFacts(attacker, f.states, traits), attacker), Target: f.sun.facts(creatureFacts(target, f.states, link.Traits{}), target),
+		AttackerNeedsNoSight: f.seen.AttackerNeedsNoSight,
 		Ranged:               ranged, StrengthMelee: shape.Weapon && shape.Melee && !ranged && shape.UsesStrength, OwnTurn: ownTurn,
 		DistanceKnown: known, DistanceFt: int(dist), ReachFt: reach, LongRangeFt: long,
 		// A table feat's ranged_attack effect: the weapon keeps its aim at long range.
 		NoLongRangeDisadvantage:   shape.Weapon && traits.RangedWeaponNoLongRangeDisadvantage,
 		StrengthOrDexterityWeapon: shape.Weapon && shape.physical(),
 	}
-	s.Attacker.Perceived, s.Target.Perceived = f.pair.seen.AttackerPerceived, f.pair.seen.TargetPerceived
+	s.Attacker.Perceived, s.Target.Perceived = f.seen.AttackerPerceived, f.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
 	s.AttackerUnseen = f.unseen(target, attacker)
@@ -473,7 +473,7 @@ type turnModes struct {
 	names   func(string) string
 	ownTurn bool
 	// pairs are what the combatant and each listed target perceive of each other.
-	pairs *sight.Book[playdb.Combatant, attackPair]
+	pairs *sight.Book[playdb.Combatant, sight.Pair]
 }
 
 // turnModes reads the combat for the modes of a combatant's attacks.
@@ -502,8 +502,9 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
+	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), fog: sight, all: d.cs}
 	return turnModes{
-		pairs: s.pairsOf(ctx, campaignID, d, sight, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
+		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun},
 	}, nil
 }
@@ -551,7 +552,7 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		if j < 0 {
 			continue
 		}
-		t.facts.pair = t.pairs.Of(tg.GetCombatantId(), t.facts.cs[j])
+		t.facts.seen = t.pairs.Of(tg.GetCombatantId(), t.facts.cs[j])
 		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
 		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
 		t.annotateDuplicates(tg, t.facts.cs[j])
@@ -630,7 +631,7 @@ const pairDice = 2
 // goes to one, to a viewer who reads the effect and an attacker they can fool.
 func (t turnModes) annotateDuplicates(tg *playv1.TargetInReach, target playdb.Combatant) {
 	row, left := duplicatesRow(effectsOn(t.facts.states, target.ID))
-	if left > 0 && t.viewer.readsRow(row, target) && !sparedDuplicates(t.who, t.pairs.Of(target.ID, target).seen) {
+	if left > 0 && t.viewer.readsRow(row, target) && !sparedDuplicates(t.who, t.pairs.Of(target.ID, target)) {
 		tg.Duplicates, tg.DuplicateFrom = conv.Int32(left), conv.Int32(mirror.Needed(left))
 	}
 }
