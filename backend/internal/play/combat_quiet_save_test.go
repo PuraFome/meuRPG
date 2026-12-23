@@ -400,3 +400,44 @@ func TestQuietSave_TheWindowClosesWithNothingLanded(t *testing.T) {
 		})
 	}
 }
+
+// A map with the fog: Toren stands in the room with the dragon and sees it, and Pensantus casts from the corridor, which
+// does not. The save waits quietly by the caster's own sight, and no player reads a window or a wait.
+func TestQuietSave_AnotherPlayerSeesTheCreature(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, newCaveWith(t, 5, []string{fireball}))
+	e := f.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
+		at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
+	})
+	f.h.roller.queue(1)
+	f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Draco", new(false)
+	})
+	f.begin(t, f.get(t, f.master))
+	f.put(t, "Draco", 17, 3)
+	wantNPCs(t, "Toren's player", f.get(t, f.caio), "Draco")
+	wantNPCs(t, "the caster's player", f.get(t, f.ana), "Ogro")
+
+	f.h.roller.queue(1)
+	res := f.mustCastArea(t, f.ana, "Pensantus", fireball, slotOfLevel(3), at(17, 7), nil)
+	if res.GetCast() == nil {
+		t.Fatal("the cast waits, want it made at once")
+	}
+	for _, u := range []*user{f.ana, f.caio, f.bia} {
+		got := f.get(t, u)
+		if len(got.GetReactionWindows()) != 0 || got.GetReactionWait() != nil {
+			t.Errorf("a player reads the windows %v and the wait %v, want none", got.GetReactionWindows(), got.GetReactionWait())
+		}
+	}
+	w := f.windowOf(t, f.master, resistKind)
+	if w == nil {
+		t.Fatal("no window for the failed save")
+	}
+	before := f.log(t, f.ana, e)
+	f.mustResist(t, w, "Draco")
+	if after := f.log(t, f.ana, e); !proto.Equal(before, after) {
+		t.Errorf("the caster's player's log changed:\n%v\n%v", before, after)
+	}
+}
