@@ -151,6 +151,8 @@ const eventDoorOpened = "door_opened"
 const (
 	eventReactionAnswered        = "reaction_answered"
 	eventConcentrationSaveRolled = "concentration_save_rolled"
+	// eventLegendarySaveAnswered is the master's answer to a window that holds nothing, with what it landed.
+	eventLegendarySaveAnswered = "legendary_save_answered"
 )
 
 // The kinds of the attack rolls (migration 00198): a player's request for a better
@@ -613,7 +615,8 @@ func (s *Service) replayOfKey(ctx context.Context, q *playdb.Queries, session pl
 	if err != nil {
 		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
 	}
-	if done.Kind != w.kind && (w.altKind == "" || done.Kind != w.altKind) {
+	quietAnswer := w.kind == eventReactionAnswered && done.Kind == eventLegendarySaveAnswered
+	if done.Kind != w.kind && !quietAnswer && (w.altKind == "" || done.Kind != w.altKind) {
 		return false, errKeyReused()
 	}
 	// The key was used for another request of the same kind: a retry has the very same

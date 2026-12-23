@@ -63,12 +63,15 @@ func revealDecision(rule tablerules.HiddenAreaHitRule, choice *bool) (reveal, as
 // hit: it marks them in the cast's event (the players' view never lists them) and
 // reveals them, keeps them or opens the master's question. It runs inside the cast's
 // transaction, before the cast's own event is written.
-func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, plan areaPlan, spellKey string, choice *bool, made *actionEvent) error {
+func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, plan areaPlan, spellKey string, choice *bool, waiting []string, made *actionEvent) error {
 	hit := markHiddenHits(plan, made)
 	if !v.master {
 		choice = nil // a player never chooses (a request that tried was refused at its start)
 	}
 	reveal, ask := revealDecision(c.rules.HiddenAreaHits, choice)
+	if ask { // the question lists a hidden creature whose save waits quietly too
+		hit = append(hit, waiting...)
+	}
 	// Under "Perguntar a cada vez" a player's area spell holds the turn whether or
 	// not it hit a hidden creature: a wait only when one was there would tell the
 	// player that one was (RN-10). The master answers with one tap. His own cast

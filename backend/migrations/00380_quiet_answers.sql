@@ -34,7 +34,14 @@ CREATE TRIGGER users_scrub_spell_casts
     BEFORE DELETE ON users
     FOR EACH ROW EXECUTE FUNCTION users_scrub_spell_casts();
 
+-- The master's answer to a reaction window that holds nothing, with what it landed, is a session event of its own.
+INSERT INTO session_event_kinds (kind) VALUES
+    ('legendary_save_answered')
+ON CONFLICT (kind) DO NOTHING;
+
 -- +goose Down
+DELETE FROM session_events WHERE kind = 'legendary_save_answered';
+DELETE FROM session_event_kinds WHERE kind = 'legendary_save_answered';
 DROP TRIGGER IF EXISTS users_scrub_spell_casts ON users;
 DROP FUNCTION IF EXISTS users_scrub_spell_casts();
 ALTER TABLE spell_casts DROP COLUMN IF EXISTS audience;

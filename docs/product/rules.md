@@ -1282,7 +1282,7 @@ What a paid reaction bought stays when the reactor can no longer act: the Hellis
 | Reaction feature | A feature of the table whose action is a reaction and that names a trigger: an enemy starts its turn within a distance of the owner, or moves to within it. Its player may use the feature on that creature or let it pass; nothing is spent by letting it pass. |
 | Concentration save | Damage to a concentrating creature asks Constitution against DC 10 or half the damage; 0 HP ends the concentration with no save (RN-22). |
 | Parry (monster) | A melee weapon hit on a creature whose stat block has the reaction: +2 to +5 AC against that attack, decided by the server with no window (a window for the master only in "Perguntar"). |
-| Legendary Resistance | A player's spell with a saving throw, or a hit rider that rolls a save, reaches a creature with the trait and a use left, whether its save passed or failed: the cast or the rider's answer waits for the master alone (RN-29). A spell's area that catches such a creature asks its save of the master alone. |
+| Legendary Resistance | A player's spell with a saving throw, or a hit rider that rolls a save, reaches a creature with the trait and a use left, whether its save passed or failed: the cast or the rider's answer waits for the master alone (RN-29). For a creature in a player's cast that the caster's player does not see, the cast does not wait: a failed save is kept and lands with the master's answer. A spell's area that catches such a creature asks its save of the master alone. |
 
 A monster's Parry is one a round, and the roll is compared with the new armor class.
 A hit that no longer meets it is a miss.

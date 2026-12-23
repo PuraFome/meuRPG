@@ -3823,7 +3823,9 @@ const (
 	// Resistência Lendária: a cast whose saving throw a creature with the trait failed waits for
 	// the master, who may turn the failures into successes (SRD 5.1, Legendary Resistance). Only
 	// the master reads and answers it; AnswerReaction USE names the creatures in `creature_ids`,
-	// PASS leaves every save as it was rolled.
+	// PASS leaves every save as it was rolled. For a creature the caster's player does not see, the cast
+	// does not wait: the window opens for its failed save alone and holds nothing (no refusal and no
+	// Encounter.reaction_wait), and the answer lands that save.
 	ReactionKind_REACTION_KIND_LEGENDARY_RESISTANCE ReactionKind = 16
 	// Aparar: a creature whose stat block has Parry adds to its armor class against one melee weapon
 	// attack that would hit it (SRD 5.1, Parry). The hit waits (AWAITING_REACTION) for the master,
@@ -27235,8 +27237,8 @@ func (x *ParryPrompt) GetArmorClassWithParry() int32 {
 	return 0
 }
 
-// LegendaryResistancePrompt: the failed saving throws of a held action that a creature with
-// Legendary Resistance may turn into successes. Only the master reads it.
+// LegendaryResistancePrompt: the failed saving throws, of a held action or of a window that holds
+// nothing, that a creature with Legendary Resistance may turn into successes. Only the master reads it.
 type LegendaryResistancePrompt struct {
 	state         protoimpl.MessageState      `protogen:"open.v1"`
 	Offers        []*LegendaryResistanceOffer `protobuf:"bytes,1,rep,name=offers,proto3" json:"offers,omitempty"`

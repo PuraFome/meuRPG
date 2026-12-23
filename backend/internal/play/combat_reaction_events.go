@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -163,57 +162,11 @@ func tellNote(say func(string, live.Event), campaignID, encounterID string, n re
 		}
 		text := ""
 		if n.byItself {
-			text = closedText(n, reactor, hasReactor, i == 0)
+			down := reactor.Defeated || slices.Contains(reactor.Conditions, "condition:unconscious")
+			text = reaction.ClosedText(reaction.Closed{
+				Kind: reaction.Kind(w.Kind), Reason: n.reason, SpentOn: n.spentOn, Label: reactor.Label, HasReactor: hasReactor, Down: hasReactor && down,
+			}, i == 0)
 		}
 		say(campaignID, live.Event{Audience: a, Message: windowClosedMessage(encounterID, w.ID, n.byItself, text, windowOutcomeOf(w).Alone)})
 	}
-}
-
-// masterClosedText is the sentence a window that closed by itself leaves for the master. The window of
-// Legendary Resistance is his alone, with no reactor to name.
-func masterClosedText(n reactionNote, kind reaction.Kind, name, label string) string {
-	if kind == reaction.LegendaryResistance {
-		return "A Resistência Lendária fechou: o gatilho não vale mais."
-	}
-	switch n.reason {
-	case reaction.ReasonReactionSpent:
-		return fmt.Sprintf("%s de %s fechou: a reação já foi usada.", name, label)
-	case reaction.ReasonReactorIncapacitated:
-		return fmt.Sprintf("%s de %s fechou: não pode reagir.", name, label)
-	}
-	switch kind {
-	case reaction.CounterspellKind:
-		return fmt.Sprintf("A Contramágica de %s fechou: a magia já foi anulada.", label)
-	case reaction.Concentration:
-		return fmt.Sprintf("O teste de concentração de %s fechou: a concentração já acabou.", label)
-	}
-	return fmt.Sprintf("%s de %s fechou: o gatilho não vale mais.", name, label)
-}
-
-// closedText is the sentence a window that closed by itself leaves: the reactor reads
-// only the reason about itself (never that another reactor acted), the master the
-// reason in the fight's words (PM-04c, 11).
-func closedText(n reactionNote, reactor playdb.Combatant, hasReactor, forMaster bool) string {
-	kind := reaction.Kind(n.window.Kind)
-	name := reaction.Names[kind]
-	label := ""
-	if hasReactor {
-		label = reactor.Label
-	}
-	if forMaster {
-		return masterClosedText(n, kind, name, label)
-	}
-	switch n.reason {
-	case reaction.ReasonReactionSpent:
-		if used, ok := reaction.Names[n.spentOn]; ok && n.spentOn != "" {
-			return fmt.Sprintf("%s fechou. Você já usou a sua reação (%s). Ela volta no começo do seu próximo turno.", name, used)
-		}
-		return fmt.Sprintf("%s fechou. Você já usou a sua reação. Ela volta no começo do seu próximo turno.", name)
-	case reaction.ReasonReactorIncapacitated:
-		if hasReactor && (reactor.Defeated || slices.Contains(reactor.Conditions, "condition:unconscious")) {
-			return fmt.Sprintf("%s fechou. Você está inconsciente e não pode reagir.", name)
-		}
-		return fmt.Sprintf("%s fechou. Você não pode reagir agora.", name)
-	}
-	return name + " fechou."
 }

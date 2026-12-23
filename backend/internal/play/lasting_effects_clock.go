@@ -346,7 +346,7 @@ func (s *Service) releaseHeldTurn(ctx context.Context, c *combatTx) error {
 	if err != nil {
 		return err
 	}
-	if len(open) > 0 {
+	if len(holding(open)) > 0 {
 		return nil
 	}
 	next, newRound, ok := nextTurnGroup(cs, members[0].ID, "")

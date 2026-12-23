@@ -145,6 +145,12 @@ func (wv *windowView) openWindows(open []playdb.ReactionWindow, line *waitLine) 
 // part in the line the caller reads.
 func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, line *waitLine) (*playv1.ReactionWindow, error) {
 	reactor := wv.reactorOf(w)
+	if windowTriggerOf(w).Quiet { // the master's alone: it is in no wait and holds nothing
+		if !wv.v.answersQuietWindows() {
+			return nil, nil
+		}
+		return wv.window(w, reactor, true)
+	}
 	answers := wv.v.master || (wv.ownerAnswers(w, reactor) && !windowTriggerOf(w).Hidden)
 	now := reaction.AnswerNow(order, w.ID)
 	var pw *playv1.ReactionWindow

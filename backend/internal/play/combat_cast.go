@@ -255,6 +255,9 @@ type castFlow struct {
 	landed *playdb.Combatant
 	// resist is the savepoint of a cast that a creature's Legendary Resistance may hold; nil for any other.
 	resist *resistScope
+	// quiet are the targets whose failed save waits quietly, and quietHits the hits kept for it (combat_quiet_save.go).
+	quiet     map[string]bool
+	quietHits []castHit
 	// readied is the readied spell the cast releases (ready_spell.go): its READIED window is open; nil for any other cast.
 	readied *readiedUse
 }
@@ -997,7 +1000,10 @@ func (f *castFlow) affect(ctx context.Context) error {
 		return err
 	}
 	// What a spell that lasts leaves on the targets it took hold of (RN-22).
-	return f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
+	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.landedTargets(), f.abilityKey, &f.out.made); err != nil {
+		return err
+	}
+	return f.openQuiet(ctx)
 }
 
 // affectHitPoints is a hit point spell (a pool of dice that sleeps, or hit points that change).
@@ -1025,7 +1031,7 @@ func (f *castFlow) rayInput(k int) rollInput {
 
 // hitTarget is the spell on one target: its cover, and the attack or the save it asks. in is how its d20 comes.
 func (f *castFlow) hitTarget(ctx context.Context, i int, t playdb.Combatant, in rollInput) error {
-	hit := castHit{Target: t.ID, Darts: shownDarts(f.sp, f.targets[i])}
+	hit := castHit{Target: t.ID, Darts: shownDarts(f.sp, f.targets[i]), waits: f.quiet[t.ID]}
 	var cp coverPair
 	if f.placedArea {
 		cp = f.plan.targets[i].cp // measured from the point of origin
@@ -1037,6 +1043,11 @@ func (f *castFlow) hitTarget(ctx context.Context, i int, t playdb.Combatant, in 
 	}
 	if err := f.s.resolveOnTarget(ctx, f.c, f.m, f.sp, f.caster, t, f.slotLevel, in, cp, &hit, f.out.modes, &f.out.made); err != nil {
 		return err
+	}
+	if hit.waits && hit.Save != nil && !hit.Save.Saved { // nothing of it lands now, and the cast reads as one that did not reach it
+		hit.HiddenAtCast = f.placedArea && t.Hidden
+		f.quietHits = append(f.quietHits, hit)
+		return nil
 	}
 	f.out.made.Hits = append(f.out.made.Hits, hit)
 	f.hidden = f.hidden || t.Hidden
@@ -1081,7 +1092,7 @@ func (f *castFlow) sealPlaced(ctx context.Context) error {
 		made.Dx, made.Dy = dir.GetDx(), dir.GetDy()
 	}
 	made.Wall = f.wall
-	return f.s.settleHidden(ctx, f.c, f.m, f.v, f.plan, f.call.spellKey, f.req.RevealHidden, made)
+	return f.s.settleHidden(ctx, f.c, f.m, f.v, f.plan, f.call.spellKey, f.req.RevealHidden, f.quietHidden(), made)
 }
 
 // castResponse answers the cast from what the transaction left: the question a spell attack waits on, the

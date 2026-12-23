@@ -318,7 +318,7 @@ func chainSunlight(c chainEvent) chainVerdict {
 // chainResistance: the master's answer to a Legendary Resistance window is written beside the cast it released
 // and never closes the chain: the undo acts on the cast and gives the uses back (resistedBack).
 func chainResistance(c chainEvent) chainVerdict {
-	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == string(reaction.LegendaryResistance) {
+	if ev, ok := c.payload(); ok && c.row.Kind == eventReactionAnswered && ev.Reaction != nil && ev.Reaction.Kind == string(reaction.LegendaryResistance) {
 		return chainSkip
 	}
 	return chainGoOn

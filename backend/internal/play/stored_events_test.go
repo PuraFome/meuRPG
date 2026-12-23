@@ -54,7 +54,7 @@ func storedShapeOf[T any](file string) storedShape { return storedShape{file, re
 var actionEventKinds = []string{
 	"encounter_started", "initiative_submitted", "initiative_order_set", "combat_begun", "turn_ended", "combatant_moved",
 	"combatant_hidden_set", "combatants_added", "combatant_removed", "encounter_ended", "attack_rolled", "damage_rolled",
-	"damage_applied", "damage_discarded", "action_taken", "hit_points_adjusted", "action_undone", "spell_cast", "reaction_used",
+	"damage_applied", "damage_discarded", "action_taken", "hit_points_adjusted", "action_undone", "spell_cast", "legendary_save_answered", "reaction_used",
 	"reaction_declined", "death_save_rolled", "death_confirmed", "conditions_set", "turn_part_ended", "trap_searched",
 	"trap_triggered", "cover_set", "side_set", "mount_kind_set", "combatant_mounted", "combatant_dismounted", "opportunity_offered", "creature_summoned", "creature_dismissed",
 	"feature_used", "wild_shape_started", "wild_shape_ended", "familiar_sight", "door_opened", "hidden_reveal_answered", "combat_effect_ended",

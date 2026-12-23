@@ -28,6 +28,8 @@ type answered struct {
 	kind string
 	// held is the question a roll of the answer waits on (the Counterspell's check): the answer is not made yet.
 	held *playv1.HeldRollOffer
+	// publish tells the streams in the place of the usual hints, when the answer has its own.
+	publish func(ctx context.Context, d *encounterData)
 	// fill completes the result with what the replay of the held action made (what a
 	// roll became), after the commit.
 	fill func()
@@ -115,6 +117,10 @@ func (s *Service) AnswerReaction(
 		return nil, s.dbError(ctx, "read the answer", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
+		if got.publish != nil {
+			got.publish(ctx, d)
+			return
+		}
 		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret && !ev.otherSideHidden(nil))
 		for _, v := range got.vitals {
@@ -169,7 +175,7 @@ func (s *Service) answerWindow(ctx context.Context, c *combatTx, m authz.Members
 	case reaction.EffectSave:
 		err = errEffectSaveWindow()
 	case reaction.LegendaryResistance:
-		err = s.answerLegendaryResistance(ctx, c, w, use, msg.GetCreatureIds(), got)
+		err = s.answerLegendaryResistance(ctx, c, m, w, use, msg.GetCreatureIds(), got)
 	case reaction.ParryKind:
 		err = s.answerParry(ctx, c, w, reactor, use, got)
 	default:

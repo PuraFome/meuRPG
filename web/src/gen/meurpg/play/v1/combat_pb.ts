@@ -13822,8 +13822,8 @@ export const ParryPromptSchema: GenMessage<ParryPrompt> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 227);
 
 /**
- * LegendaryResistancePrompt: the failed saving throws of a held action that a creature with
- * Legendary Resistance may turn into successes. Only the master reads it.
+ * LegendaryResistancePrompt: the failed saving throws, of a held action or of a window that holds
+ * nothing, that a creature with Legendary Resistance may turn into successes. Only the master reads it.
  *
  * @generated from message meurpg.play.v1.LegendaryResistancePrompt
  */
@@ -19400,7 +19400,9 @@ export enum ReactionKind {
    * Resistência Lendária: a cast whose saving throw a creature with the trait failed waits for
    * the master, who may turn the failures into successes (SRD 5.1, Legendary Resistance). Only
    * the master reads and answers it; AnswerReaction USE names the creatures in `creature_ids`,
-   * PASS leaves every save as it was rolled.
+   * PASS leaves every save as it was rolled. For a creature the caster's player does not see, the cast
+   * does not wait: the window opens for its failed save alone and holds nothing (no refusal and no
+   * Encounter.reaction_wait), and the answer lands that save.
    *
    * @generated from enum value: REACTION_KIND_LEGENDARY_RESISTANCE = 16;
    */

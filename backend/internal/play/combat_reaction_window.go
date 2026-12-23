@@ -135,6 +135,9 @@ type windowTrigger struct {
 	// Turn is the turn key (round and whose turn) when a FEATURE window opened: the reactor is asked once about the feature for the
 	// creature in each turn (askedThisTurn).
 	Turn string `json:"turn,omitempty"`
+	// Quiet says the window holds nothing (holding), and Landing is what its answer lands.
+	Quiet   bool          `json:"quiet,omitempty"`
+	Landing *quietLanding `json:"landing,omitempty"`
 }
 
 // windowOutcome is what an answered window did: kept with the window, and, for the
@@ -266,6 +269,12 @@ func openWindowsOf(ctx context.Context, c *combatTx) ([]playdb.ReactionWindow, e
 	return open, nil
 }
 
+// holding is the open windows that hold the combat: a quiet one holds nothing (combat_quiet_save.go). It is the one place
+// that says so: every gate, wait, refusal and hint of a window that holds reads the windows through it.
+func holding(open []playdb.ReactionWindow) []playdb.ReactionWindow {
+	return slices.DeleteFunc(slices.Clone(open), func(w playdb.ReactionWindow) bool { return windowTriggerOf(w).Quiet })
+}
+
 // reactionGate refuses what the turn cannot do while a window is open: moving,
 // attacking, casting, acting and passing the turn wait for every window (PM-04).
 // It holds the master too, except when he moves a token himself (planMove): he
@@ -279,7 +288,7 @@ func (s *Service) reactionGate(ctx context.Context, c *combatTx, ignoring ...str
 	if err != nil {
 		return err
 	}
-	open = slices.DeleteFunc(open, func(w playdb.ReactionWindow) bool {
+	open = slices.DeleteFunc(holding(open), func(w playdb.ReactionWindow) bool {
 		return w.PendingDamageID != nil && slices.Contains(ignoring, *w.PendingDamageID)
 	})
 	if len(open) == 0 {

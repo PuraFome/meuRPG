@@ -286,6 +286,15 @@ Each turned failure spends one use, in the same change as the cast.
 An answer that names more than the creature has left is refused with `LEGENDARY_RESISTANCE_NONE_LEFT` and changes nothing.
 A request sent twice spends once.
 No window opens when no target has the trait with a use left, or when the spell has no saving throw.
+
+**A creature the caster's player does not see** (`combat_quiet_save.go`).
+In a player's cast, the save of such a creature is rolled and kept at the cast, and the cast does not wait for it.
+A passed save lands at once as an ordinary hit.
+A failed one lands nothing then, and opens one window on the master's screen alone, which holds nothing: no wait, no refusal and no hint to a player (`holding`).
+The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
+A lasting effect whose concentration ended before the answer does not land.
+The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
+With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
 The wait shows only that the creature has the trait and a use left.
 It lasts the same whatever the save rolled: it ends when none of those creatures is in the combat.
 A player sees only the neutral wait ("Esperando o mestre"): not the window, the offer, the roll that failed, the count or the trait.

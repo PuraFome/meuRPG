@@ -118,6 +118,8 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 
+`attacktext`, `battleplan` and `spellreason` hold, in the same way, the line of a stat block's attack, the encounter builder's request and stored form, and the sentences of a disabled spell.
+
 A new subpackage is listed in `playSubpackages` of `backend/internal/archtest/boundaries_test.go` with the subpackages of `play` it may import, and it:
 
 - never imports `play`, `play/playdb`, `pgx` or Connect, and imports the other `play` subpackages only as its row lists (`play/link` always);

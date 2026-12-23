@@ -156,6 +156,9 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
 
+// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+func (v combatViewer) answersQuietWindows() bool { return v.master }
+
 // readsFailureCause says the viewer reads why a cast failed: the master alone.
 func (v combatViewer) readsFailureCause() bool { return v.master }
 

@@ -803,6 +803,9 @@ func (s *Service) endConcentrationEffects(ctx context.Context, c *combatTx, cast
 	if err := s.endZonesOf(ctx, c, caster, zoneEndConcentration); err != nil { // the areas it keeps on the map go with it
 		return err
 	}
+	if err := loseQuietConcentration(ctx, c, caster.ID); err != nil {
+		return err
+	}
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
