@@ -1458,4 +1458,93 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     expect(names[0]).toContain('Rolar');
     expect(names.at(-1)).toContain('Voltar');
   });
+
+  describe('the titles and the foot of step 2 (#938, drawings card 9 and 938-02)', () => {
+    const textOfStep = (el: HTMLElement) => flat(el.querySelector('[data-roll]'));
+    const disadvantage: Opts = {
+      rollMode: RollMode.DISADVANTAGE,
+      sources: [{ effect: RollMode.DISADVANTAGE, textPt: 'Zumbi a mais de 1,5 m' }],
+    };
+    const choose: Opts = { mode: DiceMode.PLAYERS_CHOOSE, preference: DicePreference.APP };
+    const expectTitleBefore = (el: HTMLElement, title: string, next: string) => {
+      const text = textOfStep(el);
+      expect(text).toContain(title);
+      expect(text.indexOf(title)).toBeLessThan(text.indexOf(next));
+    };
+    const releaseStep = async (opts: Opts, plus = 0) => {
+      const s = setup(opts);
+      await s.settle();
+      for (let i = 0; i < plus; i++) {
+        Array.from(s.el.querySelectorAll('button'))
+          .find((b) => b.getAttribute('aria-label')?.startsWith('Pôr um raio'))!
+          .click();
+        await s.settle();
+      }
+      s.button('Soltar').click();
+      await s.settle();
+      return s;
+    };
+
+    it('writes the title of the pair above its sentence', async () => {
+      const { el } = await toStepTwo(disadvantage);
+      expectTitleBefore(el, 'Role 2d20 para Espada longa (+6)', 'Role os dois d20');
+    });
+
+    it('draws no foot when the step holds the buttons itself', async () => {
+      const s = setup();
+      await s.settle();
+      expect(s.el.querySelector('.frame__foot')!.childElementCount).toBe(1);
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      expect(s.el.querySelector('.frame__foot')!.childElementCount).toBe(0);
+    });
+
+    it('writes the title above the two ways of one d20', async () => {
+      const { el } = await toStepTwo(choose);
+      expectTitleBefore(el, 'Role 1d20 para Espada longa (+6)', 'Rolar no app');
+    });
+
+    it('writes the title above the two ways of a pair', async () => {
+      const { el } = await toStepTwo({ ...choose, ...disadvantage });
+      expectTitleBefore(el, 'Role 2d20 para Espada longa (+6)', 'Rolar 2d20 no app');
+    });
+
+    it('writes the title above the two ways of a pool', async () => {
+      const { el } = await releaseStep({
+        ...choose,
+        row: {
+          kind: ReadiedKind.SPELL,
+          actionKey: 'spell:sleep',
+          actionNamePt: 'Sono',
+          targetCombatantId: '',
+          slotLevel: 1,
+        },
+        spellTargets: { spellKey: 'spell:sleep', maxTargets: 0, targets: [] },
+      });
+      expectTitleBefore(el, 'Role 5d8 para Sono: some os dados', 'Rolar no app');
+    });
+
+    it('writes the title above the two ways of the rays', async () => {
+      const { el } = await releaseStep(
+        {
+          ...choose,
+          row: {
+            kind: ReadiedKind.SPELL,
+            actionKey: 'spell:scorching-ray',
+            actionNamePt: 'Raio Ardente',
+            targetCombatantId: 'z1',
+            slotLevel: 2,
+          },
+          spellTargets: {
+            spellKey: 'spell:scorching-ray',
+            maxTargets: 3,
+            darts: [{ slotLevel: 2, darts: 3 }],
+            targets: [{ combatantId: 'z1', label: 'Zumbi 1' }],
+          },
+        },
+        3,
+      );
+      expectTitleBefore(el, 'Role 3d20 para Raio Ardente (+7)', 'Rolar no app');
+    });
+  });
 });
