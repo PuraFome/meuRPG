@@ -71,6 +71,7 @@ The mode (`grid` or `theatre`) is chosen at the start and never changes (see [Th
 | `AddMonsters` | Master | "Pôr no combate" (see [Encounters](encounters.md)) |
 | `RemoveCombatant` | Master | Takes someone out; if it was their turn, the turn passes. Refused (`PENDING_DAMAGE`) while a damage the combatant attacked with or took is still to roll or apply. A character's effects go back to game time when it leaves (`effectRowsToCharacters`; its inspiration die is not given back), and its Cutting Words allies switch goes off, a player's or an NPC's (`resetCuttingWords`). A creature leaving because its owner or the master dismissed it cannot be refused: the damage waiting on it is written as dropped (`damage_discarded`, before the `combatant_removed`) |
 | `SetCombatantSide` | Master | "Aliado" or enemy for an NPC (`side_set`); passes over opportunity offers now between allies |
+| `SetConcentrationNameSeen` | Master | Chooses whether the players read the name of what a combatant of any kind concentrates on (`concentration_name_set`); see [Who sees what](#who-sees-what-rn-10-rn-20) |
 | `SetCombatantMount` | Master | Marks an NPC or a creature as a willing mount (`controlled` or `independent`) or takes the mark off (`mount_kind_set`); see [Mounted combat](movement.md#mounted-combat) |
 | `RollMountSave` | The rider's player; the master (for an NPC rider too) | The Dexterity saving throw a mounted rider owes after its mount was moved against its will or it was knocked prone, DC 10, with the held-roll gate; a failure throws the rider prone onto the nearest free square next to the mount, and a rider at 0 hit points falls with no roll (see [Mounted combat](movement.md#the-riders-save)) |
 | `MountCombatant`, `DismountCombatant` | The rider's player; the master | The rider gets on a willing mount within 5 ft or off onto a free square next to it, for half its speed, once per move (`combatant_mounted`, `combatant_dismounted`); see [Mounted combat](movement.md#mounted-combat) |
@@ -307,6 +308,9 @@ The filter runs on the server (`combat_view.go`).
 | A player's HP | The numbers | Their own from the live session; the others' only as "Caído" at 0 HP |
 | Speed, movement left, action, bonus action, reaction | All | Only of their own character |
 | Which character an NPC is a copy of | Yes | No |
+| That a combatant concentrates (`concentrating`) | Yes | Yes; a readied spell's only for their own combatant |
+| The name of what it concentrates on (`concentration_spell`, `concentration_spell_name_pt`) | Yes | Their own combatant's; another's when the master chose seen, or, with nothing chosen, when it is on the party's side |
+| The master's choice (`concentration_name_seen`) | Yes | No |
 
 ## Idempotency and concurrency
 

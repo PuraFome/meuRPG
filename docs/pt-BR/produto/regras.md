@@ -746,6 +746,11 @@ Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar
 O esconderijo de uma criatura contornada continua contando.
 As vantagens raciais em testes de resistência que valem contra um tipo de fonte (a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
+Quem vê um combatente lê que ele está concentrando.
+O mestre e o jogador do próprio combatente leem o nome da magia.
+Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
+A escolha do mestre vale até o fim do combate, inclusive nas concentrações seguintes.
+A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.

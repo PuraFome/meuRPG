@@ -591,6 +591,25 @@ service CombatService {
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
   rpc SetCombatantSide(SetCombatantSideRequest) returns (SetCombatantSideResponse);
 
+  // SetConcentrationNameSeen says whether the players read the name of what a
+  // combatant concentrates on (`Combatant.concentration_spell` and
+  // `concentration_spell_name_pt`). It is for a combatant of any kind, and holds
+  // until the combat ends, through later concentrations. Until it is called the
+  // side decides: the name of the party's is read, an enemy's is not, and a
+  // change of side moves it. The master and the combatant's own player read the
+  // name in any case. A readied spell is the master's and the readier's player's
+  // whatever was chosen (RN-10). Only the master may call it. It is a session
+  // event, `concentration_name_set`, that writes no line of anybody's log. The
+  // undo passes over it, as over `sunlight_set`: it goes on to the action before
+  // it, and calling this again is what changes the choice back.
+  //
+  // Errors:
+  //   - `not_found`: the combatant is not in this combat, or an id is malformed.
+  //   - `permission_denied`: the caller is a player.
+  //   - `invalid_argument`: the idempotency key is malformed.
+  //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+  rpc SetConcentrationNameSeen(SetConcentrationNameSeenRequest) returns (SetConcentrationNameSeenResponse);
+
   // SetCombatantMount marks an NPC or a creature as a willing mount (SRD 5.1, "Mounted Combat": a willing
   // creature that is at least one size larger than its rider), or takes the mark off. `kind` is "controlled" (it
   // obeys its rider), "independent" (it keeps its own turn) or "" (not a mount). A player's character is never a mount. The mark is the
@@ -3122,9 +3141,11 @@ message Combatant {
   int32 death_successes = 26;
   int32 death_failures = 27;
   // The conditions the master marked ("caído", "envenenado"; RN-22), and the
-  // spell it is concentrating on, if any. A readied spell holds the
-  // concentration: the master and the owner get its key, everybody else gets
-  // nothing (RN-10).
+  // key of the spell it is concentrating on, if any. The key goes to the master,
+  // to the combatant's own player, and to the others when they read the name of
+  // that combatant's concentration (`concentration_name_seen`, else the side:
+  // the party's is read, an enemy's is not). A readied spell holds the
+  // concentration: only the master and the owner get its key (RN-10).
   repeated string conditions = 28;
   string concentration_spell = 29;
   // The armor class from its sheet ("CA 15"). Only the master gets it: a
@@ -3152,9 +3173,9 @@ message Combatant {
   repeated AdvantageSource death_save_sources = 126;
   // The conditions' Portuguese names, in the same order as `conditions`.
   repeated string condition_names_pt = 33;
-  // The Portuguese name of `concentration_spell` ("Teia"); empty when the
-  // combatant is not concentrating. Filled for everyone who sees the combatant,
-  // like `condition_names_pt`.
+  // The Portuguese name of `concentration_spell` ("Teia"), with the same
+  // audience: empty when the combatant is not concentrating, and for a reader who
+  // does not get the key.
   string concentration_spell_name_pt = 34;
   // The XP the NPC gives when defeated (the sheet's xp_value, copied when it
   // joined the fight): the end-of-combat summary adds up the defeated ones.
@@ -3403,6 +3424,14 @@ message Combatant {
   // each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
   // them), for the master's NPC card. Same audience as `speed_dft`.
   CombatantSpeeds speeds_now = 129;
+  // It is concentrating on a spell. Everyone who sees the combatant gets it. A
+  // readied spell holds a concentration that only the master and the owner get
+  // (RN-10): false for everybody else.
+  bool concentrating = 152;
+  // What the master chose with SetConcentrationNameSeen: whether the players read
+  // the name. Unset when nothing was chosen, and the side decides. Only the
+  // master gets it.
+  optional bool concentration_name_seen = 153;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -4035,6 +4064,23 @@ message SetCombatantSideRequest {
 
 // SetCombatantSideResponse returns the combat after the change.
 message SetCombatantSideResponse {
+  Encounter encounter = 1;
+}
+
+// SetConcentrationNameSeenRequest chooses whether the players read the name of
+// what a combatant concentrates on.
+message SetConcentrationNameSeenRequest {
+  string campaign_id = 1;
+  string idempotency_key = 2;
+  string encounter_id = 3;
+  // A combatant of any kind (a UUID).
+  string combatant_id = 4;
+  // True: the players who see the combatant read the name.
+  bool seen = 5;
+}
+
+// SetConcentrationNameSeenResponse returns the combat after the change.
+message SetConcentrationNameSeenResponse {
   Encounter encounter = 1;
 }
 

@@ -241,6 +241,7 @@ type Combatant struct {
 	MountMoveUsed           bool
 	Airborne                bool
 	Hovers                  bool
+	ConcentrationNameSeen   *bool
 }
 
 type CombatantState struct {

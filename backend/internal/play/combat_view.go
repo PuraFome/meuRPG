@@ -640,21 +640,24 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 // publicCombatant is the Combatant with what every viewer who sees it reads.
 func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.Combatant {
 	out := &playv1.Combatant{
-		Id:                 c.ID,
-		Label:              c.Label,
-		Kind:               kindToProto[c.Kind],
-		Mine:               controls && c.Kind == kindPlayer, // only their own character is "mine"; the web finds its combatant with it
-		ControlledByMe:     controls,
-		Placed:             placed(c),
-		State:              stateOf(c),
-		Defeated:           c.Defeated,
-		DeathSuccesses:     c.DeathSuccesses,
-		DeathFailures:      c.DeathFailures,
-		Conditions:         c.Conditions,
-		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
-		Side:               sideProto(c.Side),
-		Size:               sizeProto(c.Size),
-		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
+		Id:             c.ID,
+		Label:          c.Label,
+		Kind:           kindToProto[c.Kind],
+		Mine:           controls && c.Kind == kindPlayer, // only their own character is "mine"; the web finds its combatant with it
+		ControlledByMe: controls,
+		Placed:         placed(c),
+		State:          stateOf(c),
+		Defeated:       c.Defeated,
+		DeathSuccesses: c.DeathSuccesses,
+		DeathFailures:  c.DeathFailures,
+		Conditions:     c.Conditions,
+		Concentrating:  v.readsConcentration(c),
+		Side:           sideProto(c.Side),
+		Size:           sizeProto(c.Size),
+		CoverMark:      apiwords.CoverDegree(markKeyOf(c)),
+	}
+	if v.readsConcentrationName(c) {
+		out.ConcentrationSpell = conv.OrZero(c.ConcentrationSpell)
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the
@@ -701,6 +704,7 @@ func characterFormsFor(out *playv1.Combatant, c playdb.Combatant, vitals *playv1
 func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
 	out.Hidden = c.Hidden
 	out.TieUnresolved = tieUnresolved
+	out.ConcentrationNameSeen = c.ConcentrationNameSeen
 	if armorClass > 0 {
 		out.ArmorClass = new(armorClass)
 	}

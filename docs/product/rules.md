@@ -746,6 +746,11 @@ An invisible creature outlined by Faerie Fire gets nothing from being invisible,
 A hide of an outlined creature still counts.
 The racial advantages on saving throws that hold against one kind of source (the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
+Everyone who sees a combatant reads that it is concentrating.
+The master and the combatant's own player read the name of the spell.
+The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
+The master's choice holds until the combat ends, through later concentrations.
+A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.
