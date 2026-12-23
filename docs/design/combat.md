@@ -79,6 +79,19 @@ On a player character's turn the master's "Turno" leads with that character's ca
 - **A reaction nobody answered (C8-04):** after 10 s the player's optional reaction comes to the master at the top of "Turno" (`app-reaction-queue` with `part="late"`, above the held questions and the NPC card), on the warning surface: "Pensantus pode usar Escudo Arcano", the tag "10 s sem resposta", the numbers (the attack against the armor class, with and without the spell), the cost (the reaction and the lowest free slot, "1º nível (3 de 4 livres)"), and "Usar" / "Não usar", outlined, the same size. The bar says "Falta responder por Pensantus" and the tab count includes it. Nothing passes it by itself: the master answers, the player may too, the first answer wins and the other reads "Já respondido".
 - **Rolling for someone (C8-05):** in the initiative list of the setup, "Rolar por Brisa" (the app's dice, with the character's bonus) sits beside "Digitar pelo jogador" for each player who has not rolled; in the group check and the scene's requests the same button, with the typed result when the table plays with physical dice. "Começar o combate" is dashed until everyone has rolled.
 
+### A call that went past a rule, in the log
+
+A log line whose entry carries `rules_passed` has a small line of its own under the sentence and its notes (`app-rules-past-line`, mw-06): `gavel`, bold and muted, 14/20, "O mestre seguiu mesmo assim: fora do alcance; o alvo está atrás de cobertura total" (the warning's sentences, each starting in lower case, joined by "; "), then who reads it.
+
+- **Master's screen, an NPC's call:** "Só você vê" (`visibility_off`).
+- **Master's screen, a character's call** (or a call of one of their creatures): "Você e o dono de Brisa veem" (`visibility`).
+- **Owner's screen:** "Só você e o mestre veem" (`visibility`).
+- **Everybody else** gets no such field, so no line and no gap.
+
+The combatant that broke the rule is the line's actor, except in the master's offer of an opportunity attack, where it is the reactor (the line's target). When that combatant is no longer in the combat, the master's line names no audience. The sentence above stays as it is, "(pelo mestre)" included, and the phone's one-line preview of the log shows the sentence only. A feature's line ends in "· o mestre usou mesmo assim" only when the entry carries no rules.
+
+The same line is under the record of a cast outside a combat ("O que foi conjurado"), for the master and the caster's player; there the call is the caster's.
+
 ### A versatile weapon on the attack row
 
 The server sends the grip of a versatile weapon (`Attack.grip`: one hand because of a shield, one hand because of another weapon, one hand because of the Dueling style, or both hands) from the equipped gear and the style, and the attack rolls the dice of that grip; the web only writes it. The stats line shows the dice of the grip (`damageText`), and a quieter second line (`versatileLine`, `data-testid="versatile-line"`, the row's detail style) says the other grip: "Com duas mãos, sem o escudo: 1d8 + 3" (or "sem a outra arma", or "sem o Duelismo" for the lone weapon of a Dueling character) while the weapon is in one hand, "Com duas mãos; com uma: 1d6 + 3" while it is in both, where the stats line then reads the two-handed dice. The line wraps inside the row and never widens it (board 580-14). The character sheet's attack list shows the same dice (`gripDice`) and the same line under them, from the same field (board 580-13).
