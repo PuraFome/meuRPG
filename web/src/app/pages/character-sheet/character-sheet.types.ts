@@ -80,7 +80,7 @@ export interface AttackVm {
   readonly marks?: MarksVm;
 }
 
-/** One magic bonus of a piece on one number of the sheet (`DerivedSheet.item_modifiers`). */
+/** One magic bonus of a piece of gear or of a magic item on one number of the sheet (`DerivedSheet.item_modifiers`). */
 export interface ItemModifierVm {
   /** "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all", "initiative", "skill.all" or "spell_attack". */
   readonly target: string;

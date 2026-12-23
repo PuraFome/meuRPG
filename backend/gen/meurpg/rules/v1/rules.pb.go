@@ -4429,8 +4429,9 @@ type DerivedSheet struct {
 	DailyChoices []*DailyChoice `protobuf:"bytes,56,rep,name=daily_choices,json=dailyChoices,proto3" json:"daily_choices,omitempty"`
 	// How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
 	// Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
-	// gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
-	// gives or one of a class that knows its spells.
+	// gives, unknown keys, and the summon spell of a feature typed by hand. Any other key in the list counts, also one that
+	// raises an issue (off the list, above the sheet's spell levels, a cantrip), one a granted_spell effect gives or one of
+	// a class that knows its spells.
 	PreparedSpellsCounted int32 `protobuf:"varint,57,opt,name=prepared_spells_counted,json=preparedSpellsCounted,proto3" json:"prepared_spells_counted,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
@@ -7780,8 +7781,8 @@ func (x *Proficiencies) GetTools() []string {
 // situation. The server never applies it on its own: the master decides.
 type Hint struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Content key of the feature or trait that gives it, such as
-	// "trait:gnome-cunning".
+	// Content key of the feature, trait or magic item that gives it, such as
+	// "trait:gnome-cunning" or "item:cloak-of-elvenkind".
 	SourceKey string `protobuf:"bytes,1,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
 	// The reminder in Portuguese, such as "Vantagem em testes de resistência
 	// de INT, SAB e CAR contra magia".

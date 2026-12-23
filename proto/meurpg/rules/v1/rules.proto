@@ -843,8 +843,9 @@ message DerivedSheet {
   repeated DailyChoice daily_choices = 56;
   // How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
   // Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
-  // gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
-  // gives or one of a class that knows its spells.
+  // gives, unknown keys, and the summon spell of a feature typed by hand. Any other key in the list counts, also one that
+  // raises an issue (off the list, above the sheet's spell levels, a cantrip), one a granted_spell effect gives or one of
+  // a class that knows its spells.
   int32 prepared_spells_counted = 57;
 }
 
@@ -1544,8 +1545,8 @@ message Proficiencies {
 // Hint is a reminder the numbers cannot express, because it depends on the
 // situation. The server never applies it on its own: the master decides.
 message Hint {
-  // Content key of the feature or trait that gives it, such as
-  // "trait:gnome-cunning".
+  // Content key of the feature, trait or magic item that gives it, such as
+  // "trait:gnome-cunning" or "item:cloak-of-elvenkind".
   string source_key = 1;
   // The reminder in Portuguese, such as "Vantagem em testes de resistência
   // de INT, SAB e CAR contra magia".

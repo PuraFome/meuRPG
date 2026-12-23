@@ -1554,8 +1554,9 @@ export type DerivedSheet = Message<"meurpg.rules.v1.DerivedSheet"> & {
   /**
    * How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
    * Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
-   * gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
-   * gives or one of a class that knows its spells.
+   * gives, unknown keys, and the summon spell of a feature typed by hand. Any other key in the list counts, also one that
+   * raises an issue (off the list, above the sheet's spell levels, a cantrip), one a granted_spell effect gives or one of
+   * a class that knows its spells.
    *
    * @generated from field: int32 prepared_spells_counted = 57;
    */
@@ -3429,8 +3430,8 @@ export const ProficienciesSchema: GenMessage<Proficiencies> = /*@__PURE__*/
  */
 export type Hint = Message<"meurpg.rules.v1.Hint"> & {
   /**
-   * Content key of the feature or trait that gives it, such as
-   * "trait:gnome-cunning".
+   * Content key of the feature, trait or magic item that gives it, such as
+   * "trait:gnome-cunning" or "item:cloak-of-elvenkind".
    *
    * @generated from field: string source_key = 1;
    */
