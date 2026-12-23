@@ -465,7 +465,7 @@ func (f *attackFlow) catchMissile(ctx context.Context) error {
 // checkAttack checks the attack is a roll to hit: not a saving throw (CastSpell), and a melee weapon for an
 // opportunity attack, thrown or not (a dagger counts), not a bow or a spell.
 func (f *attackFlow) checkAttack(context.Context) error {
-	if why := f.attack.NotRolled(f.readied != nil); why != "" {
+	if why := f.attack.NotRolled(); why != "" {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
 	if f.attack.WholeAction() && f.sheet.Traits.ArmorUntrained { // no spells in armor without proficiency

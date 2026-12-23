@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"slices"
 	"time"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -431,7 +430,7 @@ func (wv *windowView) trigger(w playdb.ReactionWindow) *playv1.ReactionTrigger {
 	if t.Key != "" {
 		out.ActionNamePt = wv.names(t.Key)
 		if out.ActionNamePt == "" {
-			out.ActionNamePt = wv.attackName(t)
+			out.ActionKey, out.ActionNamePt = wv.attackName(t)
 		}
 	}
 	if t.Distance > 0 {
@@ -458,20 +457,17 @@ func (wv *windowView) trigger(w playdb.ReactionWindow) *playv1.ReactionTrigger {
 	return out
 }
 
-// attackName is the Portuguese name of the attack of a trigger, from its actor's sheet.
-func (wv *windowView) attackName(t windowTrigger) string {
+// attackName is the key and the name of the trigger's attack as the caller is told them (link.ToldLine).
+func (wv *windowView) attackName(t windowTrigger) (string, string) {
 	a, ok := wv.byID[t.Actor]
 	if !ok {
-		return ""
+		return t.Key, ""
 	}
 	sheet, err := wv.s.sheetOf(wv.ctx, nil, wv.m.CampaignID, a)
 	if err != nil {
-		return ""
+		return t.Key, ""
 	}
-	if i := slices.IndexFunc(sheet.Attacks, func(x link.Attack) bool { return x.Key == t.Key }); i >= 0 {
-		return sheet.Attacks[i].Name
-	}
-	return ""
+	return link.ToldLine(sheet.Attacks, t.Key, wv.v.master || wv.v.sees(a))
 }
 
 // attackerOf names who attacked and with what, only when the caller sees them (RN-20).
@@ -480,7 +476,8 @@ func (wv *windowView) attackerOf(t windowTrigger) (label, attack string) {
 	if !ok || !wv.v.sees(a) {
 		return "", ""
 	}
-	return a.Label, wv.attackName(t)
+	_, attack = wv.attackName(t)
+	return a.Label, attack
 }
 
 // shieldPrompt is the Shield prompt of a window: the pending damage, the attacker when the viewer
@@ -554,7 +551,7 @@ func (wv *windowView) concentrationSource(t windowTrigger, p *playv1.Concentrati
 	}
 	if name := wv.names(t.Key); name != "" {
 		p.SourceLabel = name + " de " + a.Label
-	} else if n := wv.attackName(t); n != "" {
+	} else if _, n := wv.attackName(t); n != "" {
 		p.SourceLabel = n + " de " + a.Label
 	}
 }
