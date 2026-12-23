@@ -240,11 +240,12 @@ export class CastChoices {
     return dartsStatus(this.dartsTotal(), this.s.dealt(), this.rule().rays);
   });
 
-  /** The count of an attack's rays (Raio Ardente): under the steppers once all have a target, else above the app's button. */
-  readonly raysLine = computed(() =>
-    this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '',
-  );
-  readonly raysPlaced = computed(() => dartsPlaced(this.s.dealt()) === this.dartsTotal());
+  /** The count of an attack's rays (Raio Ardente): `placed` once all have a target, else `owed`. */
+  readonly raysLine = computed(() => {
+    const line = this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '';
+    const all = dartsPlaced(this.s.dealt()) === this.dartsTotal();
+    return { placed: all ? line : '', owed: all ? '' : line };
+  });
 
   constructor(
     private readonly s: CastState,

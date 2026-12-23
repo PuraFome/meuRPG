@@ -191,9 +191,7 @@
           (toggle)="ch.toggle($event)"
           (deal)="ch.deal($event)"
         />
-        @if (ch.raysLine() && ch.raysPlaced()) {
-          <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.raysLine() }}</p>
-        }
+        <app-ray-count-line [line]="ch.raysLine().placed" icon="check_circle" />
         @if (ch.sculptRows().length) {
           <app-sculpt-picker
             [rows]="ch.sculptRows()"
@@ -297,12 +295,8 @@
           />
         }
       }
-      @if (ch.raysLine() && !ch.raysPlaced() && canApp && !s.typing() && md.ready()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.raysLine() }}</p>
-      }
-      <!-- The rows stay while the mode waits for its reason: taking them away would drop the typed faces and, back again, take the focus
-           from the reason. -->
-      @if (ch.severalRays() && md.canType() && (md.ready() || !canApp || s.typing())) {
+      <app-ray-count-line [line]="raysOwed()" icon="block" />
+      @if (raysShown()) {
         <app-cast-rays
           [canApp]="canApp"
           [preferApp]="preferApp"

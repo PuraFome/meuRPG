@@ -80,6 +80,7 @@ import { CastDamage } from './cast-damage';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
 import { CastRays } from './cast-rays';
+import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
@@ -129,6 +130,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     MatIconModule,
     MultiRoll,
     CastRays,
+    RayCountLine,
     RollModePicker,
     ReleaseBandView,
     RollPicker,
@@ -234,6 +236,18 @@ export class CastSheet {
     changed: () => this.hooks.newCast(),
   });
   protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
+  /** The typed rays, or the app's button before them. The rows stay while the mode waits for its reason: taking them away
+   * would drop the typed faces and, back again, take the focus from the reason. */
+  protected readonly raysShown = computed(
+    () =>
+      this.ch.severalRays() &&
+      this.md.canType() &&
+      (this.md.ready() || !this.canApp || this.s.typing()),
+  );
+  /** The rays still with no target, said above the app's button, which waits for them. */
+  protected readonly raysOwed = computed(() =>
+    this.canApp && !this.s.typing() && this.md.ready() ? this.ch.raysLine().owed : '',
+  );
   /** The d20 the rays take when the server says it is not the number asked. */
   protected readonly rayDice = new RayDiceState(() =>
     JSON.stringify([
