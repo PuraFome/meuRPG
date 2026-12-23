@@ -73,6 +73,8 @@ Initiative, turn order and reinforcements are not log lines.
 | HP after the damage (`hit_points_after`) | Yes | Never (RN-20) |
 | Anyone's AC | Not part of the log | Never |
 | An NPC's HP adjustment, show/hide | Yes | None |
+| An NPC's Hide attempt | The line, and what was decided | "Tentou se esconder" of an NPC they see, with no total; never the decision (see [Contests](contests.md)) |
+| A Help with an attack | The line | None when they do not see the helper, the ally or the creature aimed at |
 | `undoable_event_id`, `undoable` | The last action | Never |
 
 On a fogged map, each event is also stamped with the users who saw its NPCs (see [Combat under fog](fog.md)).

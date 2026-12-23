@@ -673,6 +673,7 @@ func (ev actionEvent) combatantIDs() []string {
 	}
 	add(ev.Actor)
 	add(ev.Target)
+	add(ev.Aimed)
 	for _, h := range ev.Hits {
 		if !h.HiddenAtCast { // the players' line never lists it: who sees it is no question of the line
 			add(h.Target)

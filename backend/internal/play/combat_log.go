@@ -442,7 +442,7 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 // names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id {
+	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -1213,7 +1213,7 @@ func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combata
 	_, actorKnown := byID[e.ev.Actor]
 	_, targetKnown := byID[e.ev.Target]
 	known := (e.ev.Actor == "" || actorKnown) && (e.ev.Target == "" || targetKnown || e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION)
-	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && known
+	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && known
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
 		visible = false
 	}

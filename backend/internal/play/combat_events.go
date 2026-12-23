@@ -300,7 +300,8 @@ type actionEvent struct {
 	// Secret says a hidden combatant was in it when it happened: the players
 	// never get its line of the log, even after the master reveals the
 	// combatant (RN-10, RN-20).
-	Secret bool `json:"secret,omitempty"`
+	Secret bool   `json:"secret,omitempty"`
+	Aimed  string `json:"aimed_id,omitempty"` // the creature a Help with an attack is against
 	// AttackerHidden says the master had hidden the attacker of the blow a reaction
 	// answered: the line is the reactor's player's and the master's alone, even after a
 	// reveal, or it would tell the others a hidden NPC attacked (RN-10).

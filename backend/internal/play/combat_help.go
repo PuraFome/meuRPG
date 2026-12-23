@@ -115,8 +115,7 @@ type helpPlan struct {
 	confirmed []playv1.MasterRule
 }
 
-// parseHelpPlan reads the ids and the form of a Help, refusing a request whose form does not fit its
-// kind. A kind the app does not know passes.
+// parseHelpPlan reads the ids and the form of a Help, refusing a form that does not fit its kind. A kind the app does not know passes.
 func parseHelpPlan(msg *playv1.HelpRequest) (helpPlan, error) {
 	var p helpPlan
 	var err error
@@ -248,7 +247,7 @@ func (s *Service) giveHelp(ctx context.Context, c *combatTx, m authz.Membership,
 	}
 	c.characterID = &helper.CharacterID
 	return actionEvent{
-		Round: c.enc.Round, Secret: secretOf(helper, ally), Actor: helper.ID, Target: ally.ID,
+		Round: c.enc.Round, Secret: secretOf(helper, ally) || allHidden(cs, []string{conv.OrZero(row.TargetID)}), Actor: helper.ID, Target: ally.ID, Aimed: conv.OrZero(row.TargetID),
 		Contest: &contestEvent{HelpID: inserted.ID, Line: contestLineHelped},
 	}, nil
 }

@@ -562,6 +562,7 @@ const (
 	contestLineClosed          = "closed"
 	contestLineReleased        = "released"
 	contestLineHideTried       = "hide_tried"
+	contestLineHideTriedNPC    = "hide_tried_npc" // an NPC's: the players who see it read it too
 	contestLineHideApplied     = "hide_applied"
 	contestLineHideRefused     = "hide_refused"
 	contestLineHelped          = "helped"
@@ -578,10 +579,11 @@ var contestLineProto = map[string]playv1.ContestLogLine{
 	contestLineHideTried: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_TRIED, contestLineHideApplied: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_APPLIED,
 	contestLineHideRefused: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_REFUSED, contestLineHelped: playv1.ContestLogLine_CONTEST_LOG_LINE_HELPED,
 	contestLineSurprised: playv1.ContestLogLine_CONTEST_LOG_LINE_SURPRISED, contestLineSurpriseCleared: playv1.ContestLogLine_CONTEST_LOG_LINE_SURPRISE_CLEARED,
+	contestLineHideTriedNPC: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_TRIED,
 }
 
-// masterOnlyLines are the log lines only the master reads: what the master decided of a
-// hide, and the surprise (RN-10, RN-20).
+// masterOnlyLines are the log lines only the master reads: a character's Hide, what the master
+// decided of any hide, and the surprise (RN-10, RN-20).
 var masterOnlyLines = []string{contestLineHideTried, contestLineHideApplied, contestLineHideRefused, contestLineSurprised, contestLineSurpriseCleared, contestLineClosed}
 
 // withCondition is the conditions with one more, or the same list when it is there already.
