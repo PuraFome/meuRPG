@@ -174,7 +174,8 @@ func vampirePush(t *testing.T, effect func() []*rulesv1.TableEffect) (*armed, *p
 	a.put(t, "Ragna", 3, 3)
 	a.put(t, "Vampiro", 4, 3)
 	a.put(t, "Goblin", 3, 8)
-	return a, a.get(t, a.master)
+	e = a.get(t, a.master)
+	return a, e
 }
 
 // A creature with Legendary Resistance that a push takes into an area asks the master, and the push is not undone.

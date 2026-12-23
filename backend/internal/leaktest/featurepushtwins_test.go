@@ -157,6 +157,7 @@ func TestADismissedOfferOfAnEnemyReadsAsNoOffer(t *testing.T) {
 	var with, without map[string]string
 	t.Run("with the offer", func(t *testing.T) {
 		with, _ = pushTwin{npc: true, act: func(t *testing.T, rt *rollsTable, offer string) {
+			t.Helper()
 			if len(rt.featureOffersOf(rt.master)) != 1 {
 				t.Fatal("the master reads no offer: the positive control")
 			}
@@ -176,11 +177,12 @@ func (tw pushTwin) enemy() pushTwin {
 // A hidden creature that stops a push reads as a wall that stops it at the same square.
 func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 	push := func(t *testing.T, rt *rollsTable, offer string) {
+		t.Helper()
 		rt.answerPush(t, rt.caio, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
 	}
 	var creature, wall map[string]string
 	t.Run("a hidden creature", func(t *testing.T) {
-		creature, _ = pushTwin{toren: true, act: push, arrange: func(t *testing.T, rt *rollsTable) { rt.move(t, "EscondidoB", 6, 5) }}.run(t)
+		creature, _ = pushTwin{toren: true, act: push, arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); rt.move(t, "EscondidoB", 6, 5) }}.run(t)
 	})
 	t.Run("a wall", func(t *testing.T) {
 		wall, _ = pushTwin{toren: true, act: push, arrange: func(_ *testing.T, rt *rollsTable) {
@@ -193,6 +195,7 @@ func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 // A push by an unseen enemy names it to no player.
 func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
 	read, _ := pushTwin{npc: true, npcHidden: true, act: func(t *testing.T, rt *rollsTable, offer string) {
+		t.Helper()
 		rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
 		if !strings.Contains(rt.logOf(rt.master).String(), featurePushName) {
 			t.Error("the master reads no name: the positive control")
