@@ -89,7 +89,7 @@ export function startMonsters(saved: readonly SavedMonsters[], picked: readonly 
 }
 
 export interface JoinInput {
-  readonly adding: boolean;
+  readonly adding?: boolean;
   readonly players: readonly RosterEntry[];
   readonly included: ReadonlySet<string>;
   readonly npcs: readonly RosterEntry[];
