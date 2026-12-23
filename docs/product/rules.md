@@ -767,6 +767,8 @@ The master's card reads "Teste de Constituição, 22 de dano, CD 11", with the w
 Casting a second concentration spell ends the first, and the log says which one ended.
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.
+A hit one of them already made keeps its damage: the same people roll, apply or discard it after the creature left, on whoever's turn.
+Nobody is asked for a reaction to a damage whose creature left.
 The master's undo gives the concentration and the same creatures back.
 A spell that forces a saving throw later (Flaming Sphere, Sleet Storm, Earthquake) rolls its saves and damage when it is cast; the master calls for the later ones. Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Stinking Cloud, Spike Growth and Wall of Fire are the exception: the app keeps their area and calls for the later saves by itself (RN-37).
 Vampiric Touch attacks a creature in reach when it is cast, and heals the caster half the damage dealt.
