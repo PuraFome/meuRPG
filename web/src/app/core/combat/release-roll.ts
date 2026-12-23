@@ -42,7 +42,7 @@ export interface AttackRelease {
   readonly mode: RollMode;
   /** The circumstances behind the mode, as the server lists them for the readier. */
   readonly sources: readonly AdvantageSource[];
-  /** "Role 1d20 para Espada longa (+6)". */
+  /** "Role 1d20 para Espada longa (+6)", "2d20" for a pair. */
   readonly label: string;
   readonly hint: string;
   readonly totalNote: string;
@@ -190,7 +190,7 @@ function attackRelease(
     combine,
     mode,
     sources: row.sources,
-    label: `Role 1d20 para ${name} (${signed(bonus)})`,
+    label: `Role ${faces}d20 para ${name} (${signed(bonus)})`,
     hint: faces === 1 ? ONE_D20_HINT : hint,
     totalNote: 'Total do ataque',
     cast,

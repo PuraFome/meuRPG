@@ -74,6 +74,13 @@
   cursor: default;
 }
 
+.type__title {
+  margin: 0;
+  font-size: var(--mr-font-17);
+  font-weight: 700;
+  line-height: 22px;
+}
+
 .type__hint {
   margin: 0;
   font-size: var(--mr-font-14);

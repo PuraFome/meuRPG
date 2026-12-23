@@ -51,6 +51,8 @@ export class MultiRoll {
   readonly fields = input.required<readonly RollField[]>();
   readonly canApp = input(true);
   readonly canType = input(true);
+  /** A title over the typed fields and their hint. Empty: none drawn. */
+  readonly title = input('');
   readonly preferApp = input(true);
   /** Added to the typed numbers for the live total (the attack bonus, or the damage's fixed part). */
   readonly modifier = input(0);
