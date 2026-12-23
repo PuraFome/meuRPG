@@ -4420,15 +4420,17 @@ type DerivedSheet struct {
 	// for each size above Medium and halved, rounded down, for a Tiny creature (SRD 5.1, "Size and Strength"), then the
 	// `carry.capacity` modifiers of the table's features. Never below 0.
 	CarryCapacityLb int32 `protobuf:"varint,54,opt,name=carry_capacity_lb,json=carryCapacityLb,proto3" json:"carry_capacity_lb,omitempty"`
-	// The magic bonuses of the gear (FullSheet.item_bonuses) and where each comes from, in the order of the bonuses.
+	// What magic adds to the numbers of the sheet and where each comes from: the bonuses of the gear
+	// (FullSheet.item_bonuses) in their order, then the lines of the magic items, then the spell focus lines.
 	// It lists the ones that count and the ones that add nothing now.
-	// armor_class and the attacks already include the counting ones.
+	// The numbers of the sheet already include the counting ones.
 	ItemModifiers []*ItemModifier `protobuf:"bytes,55,rep,name=item_modifiers,json=itemModifiers,proto3" json:"item_modifiers,omitempty"`
 	// The daily choices of skills and tools the character has, picked or waiting (TableEffect.daily_choice).
 	DailyChoices []*DailyChoice `protobuf:"bytes,56,rep,name=daily_choices,json=dailyChoices,proto3" json:"daily_choices,omitempty"`
-	// How many of the sheet's picked prepared spells the server compares with the sum of Spellcasting.prepared_max. The
-	// always-prepared spells, the spells a feature or trait grants and the spells of a class that knows its spells are
-	// not counted.
+	// How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
+	// Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
+	// gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
+	// gives or one of a class that knows its spells.
 	PreparedSpellsCounted int32 `protobuf:"varint,57,opt,name=prepared_spells_counted,json=preparedSpellsCounted,proto3" json:"prepared_spells_counted,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
@@ -4941,8 +4943,8 @@ func (x *RollMinimum) GetFeatureName() string {
 // ItemModifier is one magic bonus, of the gear or of a magic item, on one number of the sheet.
 type ItemModifier struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative" or "skill.all"
-	// (the same number on every skill). No target is for a plain ability check.
+	// "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative", "skill.all"
+	// (the same number on every skill) or "spell_attack" (a spell focus). No target is for a plain ability check.
 	Target string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	// The number added.
 	Value int32 `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`

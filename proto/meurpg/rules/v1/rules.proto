@@ -834,15 +834,17 @@ message DerivedSheet {
   // for each size above Medium and halved, rounded down, for a Tiny creature (SRD 5.1, "Size and Strength"), then the
   // `carry.capacity` modifiers of the table's features. Never below 0.
   int32 carry_capacity_lb = 54;
-  // The magic bonuses of the gear (FullSheet.item_bonuses) and where each comes from, in the order of the bonuses.
+  // What magic adds to the numbers of the sheet and where each comes from: the bonuses of the gear
+  // (FullSheet.item_bonuses) in their order, then the lines of the magic items, then the spell focus lines.
   // It lists the ones that count and the ones that add nothing now.
-  // armor_class and the attacks already include the counting ones.
+  // The numbers of the sheet already include the counting ones.
   repeated ItemModifier item_modifiers = 55;
   // The daily choices of skills and tools the character has, picked or waiting (TableEffect.daily_choice).
   repeated DailyChoice daily_choices = 56;
-  // How many of the sheet's picked prepared spells the server compares with the sum of Spellcasting.prepared_max. The
-  // always-prepared spells, the spells a feature or trait grants and the spells of a class that knows its spells are
-  // not counted.
+  // How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
+  // Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
+  // gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
+  // gives or one of a class that knows its spells.
   int32 prepared_spells_counted = 57;
 }
 
@@ -862,8 +864,8 @@ message RollMinimum {
 
 // ItemModifier is one magic bonus, of the gear or of a magic item, on one number of the sheet.
 message ItemModifier {
-  // "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative" or "skill.all"
-  // (the same number on every skill). No target is for a plain ability check.
+  // "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative", "skill.all"
+  // (the same number on every skill) or "spell_attack" (a spell focus). No target is for a plain ability check.
   string target = 1;
   // The number added.
   int32 value = 2;

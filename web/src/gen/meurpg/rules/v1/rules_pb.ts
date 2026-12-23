@@ -1535,9 +1535,10 @@ export type DerivedSheet = Message<"meurpg.rules.v1.DerivedSheet"> & {
   carryCapacityLb: number;
 
   /**
-   * The magic bonuses of the gear (FullSheet.item_bonuses) and where each comes from, in the order of the bonuses.
+   * What magic adds to the numbers of the sheet and where each comes from: the bonuses of the gear
+   * (FullSheet.item_bonuses) in their order, then the lines of the magic items, then the spell focus lines.
    * It lists the ones that count and the ones that add nothing now.
-   * armor_class and the attacks already include the counting ones.
+   * The numbers of the sheet already include the counting ones.
    *
    * @generated from field: repeated meurpg.rules.v1.ItemModifier item_modifiers = 55;
    */
@@ -1551,9 +1552,10 @@ export type DerivedSheet = Message<"meurpg.rules.v1.DerivedSheet"> & {
   dailyChoices: DailyChoice[];
 
   /**
-   * How many of the sheet's picked prepared spells the server compares with the sum of Spellcasting.prepared_max. The
-   * always-prepared spells, the spells a feature or trait grants and the spells of a class that knows its spells are
-   * not counted.
+   * How many spells of the sheet's prepared list (FullSheet.prepared_spell_keys) the server compares with the sum of
+   * Spellcasting.prepared_max. Not counted: the always-prepared ones, those a note effect lists or a pick of the sheet
+   * gives, and the keys the server cannot accept. Any other spell in the list counts, also one a granted_spell effect
+   * gives or one of a class that knows its spells.
    *
    * @generated from field: int32 prepared_spells_counted = 57;
    */
@@ -1618,8 +1620,8 @@ export const RollMinimumSchema: GenMessage<RollMinimum> = /*@__PURE__*/
  */
 export type ItemModifier = Message<"meurpg.rules.v1.ItemModifier"> & {
   /**
-   * "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative" or "skill.all"
-   * (the same number on every skill). No target is for a plain ability check.
+   * "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative", "skill.all"
+   * (the same number on every skill) or "spell_attack" (a spell focus). No target is for a plain ability check.
    *
    * @generated from field: string target = 1;
    */
