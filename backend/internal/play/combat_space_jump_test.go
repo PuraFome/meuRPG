@@ -154,9 +154,11 @@ func TestSpaceABigPrisonerEndsBehindTheGrappler(t *testing.T) {
 func TestRN10_SpaceADragIntoAHiddenCreatureIsAWalksRefusal(t *testing.T) {
 	t.Parallel()
 	c := bigPrisoner(t)
-	c.mustMove(t, c.master, "Goblin 2", 11, 8) // only the prisoner would cover it
+	c.h.svc.terrain = openFloor()
+	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Goblin 2"))
+	c.mustMove(t, c.master, "Goblin 2", 10, 8) // only the prisoner, on (11..12, 7..8), would cover its far square (11, 8)
 	c.hide(t, "Goblin 2")
-	_, err := c.move(t, c.caio, "Toren", 12, 7)
+	_, err := c.move(t, c.caio, "Toren", 13, 7)
 	wantBlockedBy(t, "a drag over a hidden creature", err, reasonMoveBlocked)
 	goblin := c.id(t, "Goblin 2")
 	for _, secret := range []string{goblin, "Goblin 2"} {
