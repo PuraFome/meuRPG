@@ -21,4 +21,6 @@ export interface ReadiedWindowSheetData {
   /** The table's dice and the player's own preference, as the reaction sheet has them: at a table where the dice are typed the use of a held attack or pool spell has a second step (#938). */
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
+  /** The release's roll waits for a question this sheet asks: the page does not open the attack sheet at it. */
+  readonly onHeld?: (holdId: string) => void;
 }

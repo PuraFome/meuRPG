@@ -7,12 +7,14 @@ import {
   GetTurnOptionsResponseSchema,
   ReadiedActionSchema,
   ReadiedKind,
+  SpellTargetsSchema,
   TargetInReachSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { AdvantageSourceSchema, RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import {
   AttackKind,
   AttackOptionSchema,
+  SpellAttackType,
   SpellDetailsSchema,
   SpellHitPointEffectKind,
   TurnOptionsSchema,
@@ -217,6 +219,57 @@ describe('releaseRollOf (#938: what the roll step of a released readied action a
         details: create(SpellDetailsSchema, { spell: { key: 'spell:bless', level: 1 } } as never),
       }),
     ).toBeNull();
+  });
+});
+
+describe('releaseRollOf: a levelled held spell, listed in spell_targets alone', () => {
+  const listed = (key: string, mode: RollMode) =>
+    create(GetTurnOptionsResponseSchema, {
+      options: create(TurnOptionsSchema, {
+        attacks: [
+          create(AttackOptionSchema, {
+            enabled: true,
+            attack: { key: 'spell:fire-bolt', kind: AttackKind.SPELL, attackBonus: 7 },
+          } as never),
+        ],
+      }),
+      spellTargets: [
+        create(SpellTargetsSchema, { spellKey: key, targets: [reach('ogro', mode)] } as never),
+      ],
+    });
+  const row = held({
+    kind: ReadiedKind.SPELL,
+    actionKey: 'spell:guiding-bolt',
+    actionNamePt: 'Raio Guia',
+    slotLevel: 1,
+  });
+  const details = create(SpellDetailsSchema, {
+    spell: { key: 'spell:guiding-bolt', level: 1 },
+    attackType: SpellAttackType.RANGED,
+  } as never);
+
+  it('asks the d20 of its one attack roll, with the mode of the chosen creature', () => {
+    const roll = releaseRollOf({
+      readied: row,
+      options: listed('spell:guiding-bolt', RollMode.DISADVANTAGE),
+      plan: plan({ rule: { kind: 'single', min: 1, max: 1 } }),
+      pick: { chosen: ['ogro'], dealt: new Map() },
+      target: null,
+      details,
+    });
+    expect(roll).toMatchObject({ kind: 'attack', bonus: 7, faces: 2, combine: 'lower' });
+  });
+
+  it('takes the bonus and the mode of the rays from the same entry', () => {
+    const roll = releaseRollOf({
+      readied: held({ kind: ReadiedKind.SPELL, actionKey: 'spell:scorching-ray' }),
+      options: listed('spell:scorching-ray', RollMode.DISADVANTAGE),
+      plan: plan({ rule: { kind: 'darts', min: 1, max: 3, rays: true }, total: 3 }),
+      pick: { chosen: [], dealt: new Map([['ogro', 3]]) },
+      target: null,
+      details: null,
+    });
+    expect(roll).toMatchObject({ kind: 'rays', bonus: 7, dice: 'lower' });
   });
 });
 

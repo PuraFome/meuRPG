@@ -13,6 +13,7 @@ import {
   GetTurnOptionsResponseSchema,
   PendingDamageSchema,
   PendingDamageStatus,
+  EncounterStatus,
   ReactionBusy,
   ReactionKind,
   ReadiedActionSchema,
@@ -31,6 +32,7 @@ import { AdvantageSourceSchema, RollMode } from '../../../../../gen/meurpg/play/
 import {
   AttackKind,
   AttackOptionSchema,
+  SpellAttackType,
   SpellDetailsSchema,
   SpellHitPointEffectKind,
   TurnOptionsSchema,
@@ -40,6 +42,8 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState as State } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
+import { heldAttackAnswer, heldLucky } from '../../../../core/held-rolls/held-roll-testing';
+import { ResourcesClient } from '../../../../core/resources/resources-client';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { nextTurn } from '../../../../../test-settle';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
@@ -75,6 +79,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
   const markReactionRolling = vi.fn();
   const rollDamage = vi.fn();
   const close = vi.fn();
+  const answerHeldRoll = vi.fn();
 
   interface Opts {
     mode?: DiceMode;
@@ -85,6 +90,10 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     window?: Record<string, unknown>;
     spellTargets?: Record<string, unknown>;
     effects?: object[];
+    details?: unknown;
+    failOptions?: () => boolean;
+    pendings?: () => object[];
+    onHeld?: (holdId: string) => void;
   }
 
   function setup(opts: Opts = {}) {
@@ -125,23 +134,44 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       state,
       diceMode: opts.mode ?? DiceMode.PHYSICAL,
       preference: opts.preference ?? DicePreference.PHYSICAL,
+      onHeld: opts.onHeld,
     };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close, disableClose: false } },
-        { provide: SpellCatalog, useValue: { details: async () => sleep } },
+        {
+          provide: SpellCatalog,
+          useValue: { details: async () => (opts.details === undefined ? sleep : opts.details) },
+        },
+        { provide: ResourcesClient, useValue: { answerHeldRoll } },
         {
           provide: CombatClient,
           useValue: fakeCombatClient({
             answerReaction,
             markReactionRolling,
             rollDamage,
-            turnOptions: async () =>
-              create(GetTurnOptionsResponseSchema, {
+            turnOptions: async () => {
+              if (opts.failOptions?.()) {
+                throw new ConnectError('down', Code.Unavailable);
+              }
+              return create(GetTurnOptionsResponseSchema, {
+                pendingDamages: (opts.pendings?.() ?? []).map((p) =>
+                  create(PendingDamageSchema, p as never),
+                ),
                 options: create(TurnOptionsSchema, {
                   attacks: [
+                    // The caster's spell attack cantrip: the sheet takes the spell attack bonus from it.
+                    create(AttackOptionSchema, {
+                      enabled: true,
+                      attack: {
+                        key: 'spell:fire-bolt',
+                        namePt: 'Raio de Fogo',
+                        kind: AttackKind.SPELL,
+                        attackBonus: 7,
+                      },
+                    } as never),
                     create(AttackOptionSchema, {
                       enabled: true,
                       attack: {
@@ -159,6 +189,18 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
                   ? [create(SpellTargetsSchema, opts.spellTargets as never)]
                   : [],
                 attackTargets: [
+                  // An attack cantrip is listed with the weapons.
+                  create(AttackTargetsSchema, {
+                    attackKey: 'spell:fire-bolt',
+                    targets: [
+                      create(TargetInReachSchema, {
+                        combatantId: 'z1',
+                        label: 'Zumbi 1',
+                        state: CombatantState.UNHURT,
+                        distanceFt: 30,
+                      }),
+                    ],
+                  }),
                   create(AttackTargetsSchema, {
                     attackKey: 'equipment:longsword',
                     targets: [
@@ -175,7 +217,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
                     ],
                   }),
                 ],
-              }),
+              });
+            },
             moveOptions: async () => ({ movementLeftDft: 300 }),
           }),
         },
@@ -227,6 +270,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     markReactionRolling.mockReset();
     markReactionRolling.mockResolvedValue(marked(ReactionBusy.DICE));
     close.mockReset();
+    answerHeldRoll.mockReset();
   });
 
   async function toStepTwo(opts: Opts = {}) {
@@ -554,6 +598,18 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       },
     };
 
+    it('asks two d20 a ray under disadvantage, with the spell attack bonus', async () => {
+      const s = await toRays({
+        spellTargets: {
+          ...opts.spellTargets,
+          targets: [{ combatantId: 'z1', label: 'Zumbi 1', rollMode: RollMode.DISADVANTAGE }],
+        },
+      });
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(6);
+      await typeRays(s, ['15', '9', '4', '5', '6', '7']);
+      expect(flat(s.el.querySelector('[data-roll]'))).toContain('Conta o menor: 9 + 7 = 16');
+    });
+
     async function toRays(extra: Opts = {}) {
       const s = setup({ ...opts, ...extra });
       await s.settle();
@@ -673,6 +729,400 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         'Role 5d8 para Sono: some os dados',
       );
       expect(answerReaction).not.toHaveBeenCalled();
+    });
+  });
+
+  const pendingFor = (
+    id: string,
+    attackKey: string,
+    status = PendingDamageStatus.AWAITING_ROLL,
+  ) => ({
+    id,
+    attackerId: 'tor',
+    targetId: 'z1',
+    attackKey,
+    status,
+    diceCount: 1,
+    diceSides: 8,
+    bonus: 3,
+  });
+  const rollOf = (outcome: AttackOutcome, total = 9) =>
+    create(AttackRollSchema, { outcome, d20: { total } } as never);
+  const answered = (over: object) => ({ encounter: encounter({ revision: 5 } as never), ...over });
+
+  const bolt = create(SpellDetailsSchema, {
+    spell: { key: 'spell:guiding-bolt', level: 1 },
+    attackType: SpellAttackType.RANGED,
+  } as never);
+  const boltOpts = (mode = RollMode.NORMAL): Opts => ({
+    row: {
+      kind: ReadiedKind.SPELL,
+      actionKey: 'spell:guiding-bolt',
+      actionNamePt: 'Raio Guia',
+      slotLevel: 1,
+    },
+    details: bolt,
+    spellTargets: {
+      spellKey: 'spell:guiding-bolt',
+      maxTargets: 1,
+      targets: [{ combatantId: 'z1', label: 'Zumbi 1', distanceFt: 30, rollMode: mode }],
+    },
+  });
+
+  async function toSpellStep(opts: Opts) {
+    const s = setup(opts);
+    await s.settle();
+    (s.el.querySelector('[data-use]') as HTMLButtonElement).click();
+    await s.settle();
+    return s;
+  }
+
+  describe('a held spell attack of one roll (the server lists it in spell_targets)', () => {
+    it('asks the typed d20 of a Guiding Bolt with the spell attack bonus and sends it', async () => {
+      answerReaction.mockResolvedValue(answered({}));
+      const { el, settle, button, type } = await toSpellStep(boltOpts());
+      expect(answerReaction).not.toHaveBeenCalled();
+      expect(flat(el.querySelector('[data-roll]'))).toContain('Role 1d20 para Raio Guia (+7)');
+      expect(flat(el.querySelector('[data-roll]'))).toContain('Raio Guia no Zumbi 1');
+      await type('14');
+      button('Confirmar 14').click();
+      await settle();
+      expect(answerReaction.mock.calls[0]).toContainEqual(
+        expect.objectContaining({ die: { typed: 14 } }),
+      );
+    });
+
+    it('asks the pair of a Guiding Bolt under disadvantage', async () => {
+      answerReaction.mockResolvedValue(answered({}));
+      const s = await toSpellStep(boltOpts(RollMode.DISADVANTAGE));
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(2);
+      await s.type('4', 0);
+      await s.type('17', 1);
+      s.button('Confirmar').click();
+      await s.settle();
+      expect(answerReaction.mock.calls[0]).toContainEqual(
+        expect.objectContaining({ die: { d20Faces: [4, 17] } }),
+      );
+    });
+
+    it('shows the result of a hit and asks its damage in the same sheet', async () => {
+      answerReaction.mockResolvedValue(
+        answered({
+          cast: create(SpellCastSchema, {
+            spellKey: 'spell:guiding-bolt',
+            targets: [{ combatantId: 'z1', outcome: AttackOutcome.HIT, pendingDamageId: 'p1' }],
+            pendingDamages: [
+              create(PendingDamageSchema, pendingFor('p1', 'spell:guiding-bolt') as never),
+            ],
+          } as never),
+        }),
+      );
+      const s = await toSpellStep(boltOpts());
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+      expect(close).not.toHaveBeenCalled();
+      expect(flat(s.el.querySelector('.body'))).toContain('Role 1d8 para o dano');
+    });
+  });
+
+  it('asks the damage of a held Raio de Fogo in the same sheet and rolls it there', async () => {
+    answerReaction.mockResolvedValue(
+      answered({
+        attackRoll: rollOf(AttackOutcome.HIT),
+        pendingDamage: create(PendingDamageSchema, pendingFor('p1', 'spell:fire-bolt') as never),
+      }),
+    );
+    rollDamage.mockResolvedValue({
+      encounter: encounter({ revision: 6 } as never),
+      pending: create(PendingDamageSchema, {
+        id: 'p1',
+        status: PendingDamageStatus.APPLIED,
+      } as never),
+    });
+    const s = await toStepTwo({
+      row: { kind: ReadiedKind.SPELL, actionKey: 'spell:fire-bolt', actionNamePt: 'Raio de Fogo' },
+    });
+    await s.type('14');
+    s.button('Confirmar 14').click();
+    await s.settle();
+    await s.type('5');
+    s.button('Confirmar 8').click();
+    await s.settle();
+    expect(rollDamage.mock.calls[0]).toContain('p1');
+    expect(s.button('Voltar à sessão')).toBeTruthy();
+  });
+
+  describe('a roll that waits for a question (Lucky, the Inspiration die)', () => {
+    const offer = heldLucky([1], 6, { attackKey: 'equipment:longsword', targetId: 'z1' });
+
+    it('shows no outcome, asks in the sheet, and shows the result once answered', async () => {
+      answerReaction.mockResolvedValue(
+        answered({
+          result: { used: true },
+          attackRoll: rollOf(AttackOutcome.UNSPECIFIED, 7),
+          held: offer,
+        }),
+      );
+      answerHeldRoll.mockResolvedValue(
+        heldAttackAnswer({
+          encounter: encounter({ revision: 6 } as never),
+          roll: rollOf(AttackOutcome.HIT, 7),
+        }),
+      );
+      const onHeld = vi.fn();
+      const { el, settle, button, type } = await toStepTwo({ onHeld });
+      await type('1');
+      button('Confirmar 1').click();
+      await settle();
+      expect(onHeld).toHaveBeenCalledWith('h1');
+      expect(close).not.toHaveBeenCalled();
+      expect(el.querySelector('app-held-roll-prompt')).not.toBeNull();
+      expect(flat(el.querySelector('.body'))).not.toContain('Errou');
+      expect(flat(el.querySelector('.body'))).not.toContain('o ataque errou');
+      button('Ficar com o 1').click();
+      await settle();
+      expect(answerHeldRoll).toHaveBeenCalledTimes(1);
+      expect(flat(el.querySelector('.body'))).toContain('Acertou');
+    });
+  });
+
+  describe('a roll held for other reactions', () => {
+    const heldOut = () => answered({ result: { used: false } });
+    const emptied = () =>
+      encounter({
+        revision: 9,
+        combatants: [combatant({ id: 'tor', label: 'Tor', mine: true })],
+        reactionWindows: [],
+      } as never);
+
+    it('gives way to the held sentence with nothing to confirm, then asks the damage here', async () => {
+      answerReaction.mockResolvedValue(heldOut());
+      let pendings: object[] = [];
+      const { el, settle, button, type, state } = await toStepTwo({ pendings: () => pendings });
+      await type('14');
+      button('Confirmar 14').click();
+      await settle();
+      expect(el.querySelector('[data-roll]')).toBeNull();
+      expect(flat(el.querySelector('.body [role=status]'))).toContain(
+        'A sua jogada espera as reações de outros.',
+      );
+      expect(el.querySelectorAll('app-sheet-frame button').length).toBe(0);
+      pendings = [pendingFor('p1', 'equipment:longsword')];
+      state.apply(emptied());
+      await settle();
+      await settle();
+      expect(close).not.toHaveBeenCalled();
+      expect(flat(el.querySelector('.body'))).toContain('Role 1d8 para o dano');
+    });
+
+    it('closes when the hold ends and the result cannot be had', async () => {
+      answerReaction.mockResolvedValue(heldOut());
+      const { settle, button, type, state } = await toStepTwo();
+      await type('14');
+      button('Confirmar 14').click();
+      await settle();
+      state.apply(emptied());
+      await settle();
+      await settle();
+      expect(close).toHaveBeenCalled();
+    });
+  });
+
+  describe('the result', () => {
+    const hitWith = (status = PendingDamageStatus.AWAITING_ROLL) =>
+      answered({
+        attackRoll: rollOf(AttackOutcome.HIT, 17),
+        pendingDamage: create(
+          PendingDamageSchema,
+          pendingFor('p1', 'equipment:longsword', status) as never,
+        ),
+      });
+
+    async function toResult(res: object, opts: Opts = {}) {
+      answerReaction.mockResolvedValue(res);
+      const s = await toStepTwo(opts);
+      await s.type('11');
+      s.button('Confirmar 11').click();
+      await s.settle();
+      return s;
+    }
+
+    const closeButton = (el: HTMLElement) =>
+      el.querySelector('button[aria-label=Fechar]') as HTMLButtonElement | null;
+
+    it('can be closed while the damage is owed, and stops asking when the damage is gone', async () => {
+      let pendings: object[] = [pendingFor('p1', 'equipment:longsword')];
+      const s = await toResult(hitWith(), { pendings: () => pendings });
+      expect(closeButton(s.el)).not.toBeNull();
+      expect(TestBed.inject(MatDialogRef).disableClose).toBe(false);
+      pendings = [];
+      s.state.apply(
+        encounter({ revision: 8, combatants: [combatant({ id: 'tor', mine: true })] } as never),
+      );
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Role 1d8');
+      expect(flat(s.el.querySelector('.body'))).not.toContain('errou');
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it('stops asking the damage when the combat is over', async () => {
+      const s = await toResult(hitWith(), {
+        pendings: () => [pendingFor('p1', 'equipment:longsword')],
+      });
+      s.state.apply(encounter({ revision: 8, status: EncounterStatus.ENDED } as never));
+      await s.settle();
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it('turns a hit that waited for a reaction into the miss', async () => {
+      let pendings: object[] = [
+        pendingFor('p1', 'equipment:longsword', PendingDamageStatus.AWAITING_REACTION),
+      ];
+      const s = await toResult(hitWith(PendingDamageStatus.AWAITING_REACTION), {
+        pendings: () => pendings,
+      });
+      expect(flat(s.el.querySelector('.body'))).toContain('Esperando o mestre.');
+      pendings = [];
+      s.state.apply({ ...s.state.encounter()!, revision: 40 });
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).toContain('Errou');
+    });
+
+    it('names the target with the action, and says after a miss when the reaction comes back', async () => {
+      const s = await toResult(answered({ attackRoll: rollOf(AttackOutcome.MISS, 4) }));
+      expect(flat(s.el.querySelector('.body'))).toContain('Zumbi 1 · Espada longa');
+      expect(flat(s.el.querySelector('.body'))).toContain(
+        'A reação foi usada; ela volta no começo da sua vez.',
+      );
+    });
+
+    it('moves the focus to "Voltar à sessão" once the damage is rolled', async () => {
+      rollDamage.mockResolvedValue({
+        encounter: encounter({ revision: 6 } as never),
+        pending: create(PendingDamageSchema, {
+          id: 'p1',
+          status: PendingDamageStatus.APPLIED,
+        } as never),
+      });
+      const s = await toResult(hitWith(), {
+        pendings: () => [pendingFor('p1', 'equipment:longsword')],
+      });
+      await s.type('5');
+      s.button('Confirmar 8').click();
+      await s.settle();
+      await s.settle();
+      expect(document.activeElement).toBe(s.button('Voltar à sessão'));
+    });
+  });
+
+  it('closes on the answer of a release with no roll, as on main', async () => {
+    answerReaction.mockResolvedValue(
+      answered({ cast: create(SpellCastSchema, { spellKey: 'spell:bless' } as never) }),
+    );
+    const s = setup({
+      row: {
+        kind: ReadiedKind.SPELL,
+        actionKey: 'spell:bless',
+        actionNamePt: 'Bênção',
+        slotLevel: 1,
+      },
+      spellTargets: {
+        spellKey: 'spell:bless',
+        maxTargets: 3,
+        targets: [{ combatantId: 'z1', label: 'Zumbi 1' }],
+      },
+      details: create(SpellDetailsSchema, { spell: { key: 'spell:bless', level: 1 } } as never),
+    });
+    await s.settle();
+    (s.el.querySelector('[data-use]') as HTMLButtonElement).click();
+    await s.settle();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('puts the clock line above "Voltar" and "Confirmar"', async () => {
+    const { el } = await toStepTwo();
+    const clock = el.querySelector('[data-testid=readied-clock]')!;
+    const back = Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes('Voltar'))!;
+    expect(clock.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('reads the line of the state now after "Voltar", even when the list was touched', async () => {
+    const s = setup({
+      window: {},
+    });
+    await s.settle();
+    (s.el.querySelector('input[type=radio]') as HTMLInputElement).click();
+    markReactionRolling.mockResolvedValue(marked(ReactionBusy.DICE));
+    await s.settle();
+    s.button('Atacar o Zumbi 1').click();
+    await s.settle();
+    markReactionRolling.mockResolvedValue(marked(undefined));
+    s.button('Voltar').click();
+    await s.settle();
+    expect(flat(s.el.querySelector('[data-testid=readied-clock]'))).not.toContain('escolhendo');
+  });
+
+  describe('a refusal for the number of d20', () => {
+    it('changes to two fields, keeps what was typed and says the sentence', async () => {
+      answerReaction.mockRejectedValue(
+        new ConnectError('the roll takes 2 d20', Code.InvalidArgument),
+      );
+      const s = await toStepTwo();
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body [role=alert]'))).toContain(
+        'O ataque leva dois d20: digite os dois.',
+      );
+      const inputs = s.el.querySelectorAll<HTMLInputElement>('[data-roll] input');
+      expect(inputs.length).toBe(2);
+      expect(inputs[0].value).toBe('14');
+    });
+
+    it('changes to one field', async () => {
+      answerReaction.mockRejectedValue(
+        new ConnectError('the roll takes 1 d20', Code.InvalidArgument),
+      );
+      const s = await toStepTwo({ rollMode: RollMode.DISADVANTAGE });
+      await s.type('4', 0);
+      await s.type('9', 1);
+      s.button('Confirmar').click();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body [role=alert]'))).toContain(
+        'O ataque leva só um d20: digite de novo.',
+      );
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(1);
+    });
+  });
+
+  describe('a failed load at a table that may type its dice', () => {
+    it('keeps the use button off and offers "Tentar de novo", never rolling in the app', async () => {
+      let down = true;
+      const s = setup({ failOptions: () => down });
+      await s.settle();
+      expect(
+        (s.el.querySelector('[data-use]') as HTMLButtonElement).getAttribute('aria-disabled'),
+      ).toBe('true');
+      down = false;
+      s.button('Tentar de novo').click();
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      expect(s.el.querySelector('[data-roll]')).not.toBeNull();
+      expect(answerReaction).not.toHaveBeenCalled();
+    });
+
+    it('waits the same way for the details of a held spell', async () => {
+      const s = setup({ ...boltOpts(), details: null });
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).toContain('Não deu para ler a magia.');
+      expect(s.button('Tentar de novo')).toBeTruthy();
+      expect(
+        (s.el.querySelector('[data-use]') as HTMLButtonElement).getAttribute('aria-disabled'),
+      ).toBe('true');
     });
   });
 
