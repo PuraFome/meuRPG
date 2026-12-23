@@ -14,7 +14,6 @@ import {
   dartsAt,
   dartsPlaced,
   dartsStatus,
-  overLimitText,
   targetRule,
   toggled,
 } from './cast-flow';
@@ -149,17 +148,10 @@ export function releaseComplete(plan: ReleasePlan, pick: ReleasePick): boolean {
   }
 }
 
-/** The line under the list: the darts still to deal; nothing for the other rules. */
+/** The counter under the list of a held spell: the darts or rays handed out; `''` for a list of creatures, and past the slot's
+ * number, where the list itself says it (`app-cast-targets`). */
 export function releaseStatus(plan: ReleasePlan, pick: ReleasePick): string {
-  const over = overLimitText(
-    plan.rule,
-    plan.rule.kind === 'darts' ? dartsPlaced(pick.dealt) : pick.chosen.length,
-    plan.rule.kind === 'darts' ? plan.total : plan.rule.max,
-  );
-  if (over) {
-    return over;
-  }
-  return plan.rule.kind === 'darts'
+  return plan.rule.kind === 'darts' && dartsPlaced(pick.dealt) <= plan.total
     ? dartsStatus(plan.total, pick.dealt, plan.rule.rays === true)
     : '';
 }

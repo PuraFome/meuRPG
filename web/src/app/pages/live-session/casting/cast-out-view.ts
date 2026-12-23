@@ -32,7 +32,8 @@ export interface CastOutData {
   readonly campaignId: string;
   readonly casterId: string;
   readonly casterName: string;
-  /** The master casts (for an NPC or for a character): not held to the number of targets or to the reach. */
+  /** The master casts (for an NPC or for a character): he may pick past the number of targets and the reach, and the
+   * server warns before the cast. */
   readonly master: boolean;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;

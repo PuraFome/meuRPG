@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import { OutsideRuleNote } from '../../../shared/rule-warning/outside-rule-note';
+import { OutsideRuleNote, OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
 
@@ -34,7 +34,7 @@ export interface ChoiceRow {
 @Component({
   selector: 'app-choice-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, NgTemplateOutlet, OutsideRuleNote],
+  imports: [MatIconModule, NgTemplateOutlet, OutsideRuleNote, OverLimitLine],
   template: `
     @if (label()) {
       <span class="cap" [id]="id + '-l'">{{ label() }}</span>
@@ -43,7 +43,7 @@ export interface ChoiceRow {
       class="rows"
       [attr.role]="mode() === 'radio' ? 'radiogroup' : 'group'"
       [attr.aria-labelledby]="label() ? id + '-l' : null"
-      [attr.aria-describedby]="outside() ? id + '-out' : null"
+      [attr.aria-describedby]="describedBy()"
     >
       @for (r of rows(); track r.id) {
         <label class="row" [class.row--off]="!r.enabled">
@@ -82,6 +82,7 @@ export interface ChoiceRow {
     @if (outside()) {
       <app-outside-rule-note [id]="id + '-out'" />
     }
+    <app-over-limit [id]="id + '-over'" [text]="over()" />
   `,
   styleUrl: './choice-cards.scss',
 })
@@ -92,8 +93,16 @@ export class ChoiceCards {
   readonly label = input('');
   /** What goes under a chosen card, in its row (the reach mark of the target); gets the card's id. */
   readonly under = input<TemplateRef<{ $implicit: string }> | null>(null);
+  /** The line past the number the choice takes (the master's); empty: none. */
+  readonly over = input('');
   readonly choose = output<string>();
 
   protected readonly id = `choice-cards-${nextId++}`;
   protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
+  protected readonly describedBy = computed(
+    () =>
+      [this.outside() ? `${this.id}-out` : '', this.over() ? `${this.id}-over` : '']
+        .filter(Boolean)
+        .join(' ') || null,
+  );
 }
