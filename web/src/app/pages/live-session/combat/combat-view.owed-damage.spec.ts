@@ -1,0 +1,240 @@
+// A damage of the player's that waits, off their turn (#948, #1624): the turn card says it and opens the sheet at it.
+import { create } from '@bufbuild/protobuf';
+
+import {
+  CombatantKind,
+  type PendingDamage,
+  PendingDamageSchema,
+  PendingDamageStatus,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
+import { AttackKind, TurnOptionsSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { combatant, encounter } from '../../../core/combat/combat-testing';
+import { settle } from '../../../../test-settle';
+import { mountCombatView } from './combat-view-testing';
+
+const plain = (t: string | null | undefined) =>
+  (t ?? '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const pen = combatant({
+  id: 'p',
+  label: 'Pensantus',
+  kind: CombatantKind.PLAYER,
+  characterId: 'pen-c',
+  mine: true,
+  placed: false,
+  hitPointsCurrent: 23,
+  hitPointsMax: 23,
+});
+const toren = combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, placed: false });
+const goblin = combatant({ id: 'g', label: 'Goblin 1', placed: false });
+const second = combatant({ id: 'h', label: 'Goblin 2', placed: false });
+const wolf = combatant({
+  id: 'w',
+  label: 'Lobo 1',
+  kind: CombatantKind.CREATURE,
+  controlledByMe: true,
+  ownerCharacterId: 'pen-c',
+  placed: false,
+});
+
+function damage(id: string, over: Partial<PendingDamage> = {}): PendingDamage {
+  const base = create(PendingDamageSchema, {
+    id,
+    attackerId: 'p',
+    targetId: 'h',
+    attackKey: 'attack:longbow',
+    status: PendingDamageStatus.AWAITING_ROLL,
+    diceCount: 1,
+    diceSides: 8,
+  });
+  return Object.assign(base, over);
+}
+
+const spike = (id: string, targetId: string, diceCount: number) =>
+  damage(id, { targetId, attackKey: 'spell:spike-growth', castId: 'k', diceCount, diceSides: 4 });
+
+const bite = damage('c', { attackerId: 'w', attackKey: 'attack:bite', actionNamePt: 'Mordida' });
+
+const attacks = (key: string, namePt: string) =>
+  create(TurnOptionsSchema, {
+    attacks: [{ attack: { key, name: namePt, namePt, kind: AttackKind.WEAPON } }],
+  });
+
+interface Setup {
+  readonly mine?: PendingDamage[];
+  readonly creature?: PendingDamage[];
+  readonly current?: string;
+  readonly master?: boolean;
+  readonly players?: ReturnType<typeof combatant>[];
+}
+
+async function mount({ mine = [], creature = [], current = 'g', master, players }: Setup) {
+  const view = mountCombatView({
+    enc: encounter({
+      combatants: players ?? [pen, toren, goblin, second, ...(creature.length ? [wolf] : [])],
+      currentCombatantId: current,
+    }),
+    master: !!master,
+    turnOptions: (id) =>
+      id === 'w'
+        ? { options: attacks('attack:bite', 'Mordida'), pendingDamages: creature }
+        : {
+            options: create(TurnOptionsSchema, {
+              attacks: [
+                { attack: { key: 'attack:longbow', name: 'Longbow', namePt: 'Arco longo' } },
+              ],
+              spells: [{ spell: { key: 'spell:spike-growth', namePt: 'Crescer Espinhos' } }],
+            }),
+            pendingDamages: mine,
+          },
+  });
+  await settle(view.fixture);
+  return view;
+}
+
+const region = (el: HTMLElement) =>
+  el.querySelector<HTMLElement>('app-turn-panel [data-testid="owed-damages"]');
+const notices = (el: HTMLElement) => [
+  ...el.querySelectorAll<HTMLElement>('[data-testid="owed-damage"]'),
+];
+const texts = (notice: HTMLElement) =>
+  [...notice.querySelectorAll('p strong, p span')].map((x) => plain(x.textContent));
+const button = (notice: HTMLElement) => notice.querySelector('button')!;
+
+describe('CombatView, a damage that waits off the player’s turn', () => {
+  it('keeps an empty status region in the card when nothing waits', async () => {
+    const { el } = await mount({});
+    expect(region(el)?.getAttribute('role')).toBe('status');
+    expect(plain(region(el)?.textContent)).toBe('');
+  });
+
+  it('says a weapon’s hit, above the reaction line, with a button', async () => {
+    const { el } = await mount({ mine: [damage('a')] });
+    const [only] = notices(el);
+    expect(notices(el)).toHaveLength(1);
+    expect(texts(only)).toEqual(['Falta rolar o dano', 'Arco longo em Goblin 2']);
+    expect(plain(button(only).textContent)).toBe('Rolar o dano');
+    expect(button(only).hasAttribute('aria-label')).toBe(false);
+    const react = el.querySelector('app-turn-panel .turn__react')!;
+    expect(
+      region(el)!.compareDocumentPosition(react) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('opens the attack sheet at that damage', async () => {
+    const { el, opened } = await mount({ mine: [damage('a')] });
+    button(notices(el)[0]).click();
+    expect(opened).toHaveLength(1);
+    expect((opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe('a');
+  });
+
+  it('says one cast with two targets once, and opens the cast sheet at both', async () => {
+    const { el, opened } = await mount({ mine: [spike('a', 'h', 6), spike('b', 'g', 2)] });
+    expect(notices(el)).toHaveLength(1);
+    expect(texts(notices(el)[0])).toEqual([
+      'Falta rolar o dano',
+      'Crescer Espinhos em Goblin 2: 6d4',
+      'Crescer Espinhos em Goblin 1: 2d4',
+    ]);
+    button(notices(el)[0]).click();
+    expect((opened[0].config.data['resume'] as PendingDamage[]).map((p) => p.id)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  it("says a creature's hit with its name, and opens the sheet with it as the attacker", async () => {
+    const { el, opened } = await mount({ creature: [bite] });
+    const [only] = notices(el);
+    expect(texts(only)).toEqual(['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']);
+    expect(button(only).getAttribute('aria-label')).toBe('Rolar o dano: Lobo 1');
+    button(only).click();
+    expect(opened[0].config.data['attackerId']).toBe('w');
+    expect((opened[0].config.data['resume'] as { pending: PendingDamage }).pending.id).toBe('c');
+  });
+
+  it('gives each of two notices its own button, each opening its own sheet', async () => {
+    const second = damage('b', { targetId: 'g' });
+    const { el, opened } = await mount({ mine: [damage('a'), second], creature: [bite] });
+    expect(notices(el).map((n) => button(n).getAttribute('aria-label'))).toEqual([
+      'Rolar o dano: Arco longo',
+      'Rolar o dano: Arco longo',
+      'Rolar o dano: Lobo 1',
+    ]);
+    button(notices(el)[1]).click();
+    button(notices(el)[0]).click();
+    expect(
+      opened.map((o) => (o.config.data['resume'] as { pending: PendingDamage }).pending.id),
+    ).toEqual(['b', 'a']);
+  });
+
+  it('opens the cast sheet with only the damages of that cast', async () => {
+    const other = damage('z', { attackKey: 'spell:spike-growth', castId: 'other', targetId: 't' });
+    const { el, opened } = await mount({ mine: [spike('a', 'h', 6), other] });
+    button(notices(el)[1]).click();
+    expect((opened[0].config.data['resume'] as PendingDamage[]).map((p) => p.id)).toEqual(['z']);
+  });
+
+  it('asks for the sum again', async () => {
+    const { el } = await mount({
+      mine: [damage('a', { status: PendingDamageStatus.AWAITING_GROUP_SUM })],
+    });
+    expect(texts(notices(el)[0])).toEqual([
+      'Falta digitar de novo a soma do dano',
+      'Arco longo em Goblin 2. O mestre tirou uma parte.',
+    ]);
+    expect(plain(button(notices(el)[0]).textContent)).toBe('Digitar a soma');
+  });
+
+  it('waits for the master on a rolled damage of a character, with no button and no second region', async () => {
+    const { el } = await mount({
+      mine: [damage('a', { targetId: 't', status: PendingDamageStatus.ROLLED, amount: 12 })],
+    });
+    const wait = region(el)!.querySelector('app-master-wait')!;
+    expect(plain(wait.textContent)).toContain('Esperando o mestre aplicar 12 de dano');
+    expect(plain(wait.textContent)).toContain('Arco longo em Toren');
+    expect(region(el)!.querySelector('button')).toBeNull();
+    expect(region(el)!.querySelector('[role="status"], [aria-live]')).toBeNull();
+  });
+
+  it('holds the button while the page is busy', async () => {
+    const { el, view, fixture, opened } = await mount({ mine: [damage('a')] });
+    view.calls.busy.set(true);
+    fixture.detectChanges();
+    expect(button(notices(el)[0]).getAttribute('aria-disabled')).toBe('true');
+    button(notices(el)[0]).click();
+    expect(opened).toEqual([]);
+  });
+
+  it('keeps the notice for a fallen character', async () => {
+    const down = { ...pen, hitPointsCurrent: 0 };
+    const { el } = await mount({ mine: [damage('a')], players: [down, goblin, second] });
+    expect(notices(el)).toHaveLength(1);
+  });
+
+  it('draws nothing for a target the page does not have', async () => {
+    const { el } = await mount({ mine: [damage('a', { targetId: 'nobody' })] });
+    expect(notices(el)).toEqual([]);
+    expect(plain(region(el)?.textContent)).toBe('');
+  });
+
+  it('changes nothing on the player’s own turn', async () => {
+    const { el } = await mount({ mine: [damage('a')], current: 'p' });
+    expect(region(el)).toBeNull();
+    expect(notices(el)).toEqual([]);
+  });
+
+  it('shows the master nothing new', async () => {
+    const { el } = await mount({ mine: [damage('a')], master: true });
+    expect(notices(el)).toEqual([]);
+  });
+
+  it('shows another player nothing of it', async () => {
+    const { el } = await mount({ mine: [damage('a', { attackerId: 't' })] });
+    expect(notices(el)).toEqual([]);
+    expect(plain(region(el)?.textContent)).toBe('');
+  });
+});
