@@ -136,6 +136,50 @@ describe('CastOutSheet (MR-048)', () => {
     expect(plain(brisa?.textContent)).toContain('Fora do alcance do toque');
   });
 
+  describe('the target cards for the master', () => {
+    const card = (el: HTMLElement, name: string) =>
+      Array.from(el.querySelectorAll('label.row')).find((r) => r.textContent?.includes(name))!;
+    const described = (el: HTMLElement, n: Element) =>
+      el.querySelector(`[id="${n.getAttribute('aria-describedby')}"]`);
+    const gavels = (el: HTMLElement) =>
+      Array.from(el.querySelectorAll('mat-icon')).filter((i) => plain(i.textContent) === 'gavel');
+
+    it('keeps a target out of reach pickable, with the gavel, its reason and the sentence', async () => {
+      const { el, click } = await setup(withSpells(cure), { master: true });
+      await click('label.row', 'Curar Ferimentos');
+      const input = card(el, 'Brisa').querySelector('input')!;
+      expect(input.disabled).toBe(false);
+      expect(plain(described(el, input)?.textContent)).toBe(
+        'gavelFora do alcance do toque (1,5 m).',
+      );
+      const group = input.closest('[role="radiogroup"]')!;
+      expect(plain(described(el, group)?.textContent)).toContain('Fora da regra:');
+    });
+
+    it('draws no gavel and no sentence while every target is in reach', async () => {
+      const reachable = castingSpell('spell:cure-wounds', 'Curar Ferimentos', 1, {
+        effect: CastingEffectKind.HEAL,
+        maxTargets: 1,
+        rangeKind: 'touch',
+        reach: [create(CastingReachSchema, { characterId: 'brisa', inRange: true })],
+      });
+      const { el, click } = await setup(withSpells(reachable), { master: true });
+      await click('label.row', 'Curar Ferimentos');
+      expect(card(el, 'Brisa').querySelector('input')!.disabled).toBe(false);
+      expect(gavels(el)).toEqual([]);
+      expect(plain(el.textContent)).not.toContain('Fora da regra');
+    });
+
+    it("leaves a player's target off, with no gavel and no sentence", async () => {
+      const { el, click } = await setup(withSpells(cure));
+      await click('label.row', 'Curar Ferimentos');
+      expect(card(el, 'Brisa').querySelector('input')!.disabled).toBe(true);
+      expect(plain(card(el, 'Brisa').textContent)).toContain('blockFora do alcance do toque');
+      expect(gavels(el)).toEqual([]);
+      expect(plain(el.textContent)).not.toContain('Fora da regra');
+    });
+  });
+
   it('casts with the slot and the target under one key, and shows what it did', async () => {
     const { el, api, click } = await setup(withSpells(cure), {});
     api.cast_ = outsideCast({

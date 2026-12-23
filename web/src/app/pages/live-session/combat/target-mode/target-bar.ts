@@ -14,8 +14,17 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { clearBelowBar, keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
+import type { TargetRule } from '../../../../core/combat/cast-flow';
 import type { TargetMode } from './target-mode';
+
+let nextId = 0;
+
+/** A choice of one: the slot takes a single target (the master may still go past it). */
+function takesOne(rule: TargetRule | undefined): boolean {
+  return !!rule && rule.kind !== 'darts' && rule.max === 1;
+}
 
 /**
  * What waits for a tap on the map (C7-04 on a phone, C7-05 from 1024px): the ask ("Escolha o alvo · Raio de Fogo", "Mísseis
@@ -28,17 +37,23 @@ import type { TargetMode } from './target-mode';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-target-bar',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, OverLimitLine],
   template: `
     @if (mode().session(); as s) {
-      <section class="box" [class.box--card]="variant() === 'card'" aria-label="Escolha do alvo" tabindex="-1" (keydown.escape)="mode().cancel()">
+      <section class="box" [class.box--card]="variant() === 'card'" aria-label="Escolha do alvo" [attr.aria-describedby]="mode().over() ? overId : null" tabindex="-1" (keydown.escape)="mode().cancel()">
         <div class="head">
           <mat-icon class="head__icon" aria-hidden="true">{{ s.rule.kind === 'darts' ? 'auto_fix_high' : 'my_location' }}</mat-icon>
           <div class="head__text">
             <b #head class="head__title" tabindex="-1">{{ title() }}</b>
-            <span class="head__hint">{{ hint() }}</span>
+            <span class="head__hint">
+              @if (warned()) {
+                <mat-icon class="head__gavel" aria-hidden="true">gavel</mat-icon>
+              }
+              {{ hint() }}
+            </span>
           </div>
         </div>
+        <app-over-limit [id]="overId" [text]="mode().over()" />
         <div class="links">
           @if (mode().several() && mode().picks().length > 0) {
             <button type="button" class="link" (click)="mode().undo()">
@@ -132,6 +147,14 @@ import type { TargetMode } from './target-mode';
     }
 
     // Two lines at most: the bar leaves the map card its room above it.
+    .head__gavel {
+      width: 16px;
+      height: 16px;
+      font-size: var(--mr-font-16);
+      vertical-align: text-bottom;
+      color: var(--mr-warning-ink);
+    }
+
     .head__hint {
       display: -webkit-box;
       overflow: hidden;
@@ -206,6 +229,7 @@ export class TargetBar {
   /** The master acts for this character (C8-01): the ask says "por Pensantus". */
   readonly by = input('');
 
+  protected readonly overId = `target-over-${nextId++}`;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('head');
@@ -213,15 +237,19 @@ export class TargetBar {
   protected readonly title = computed(() => {
     const m = this.mode();
     const words = m.words();
-    const single = m.session()?.rule.kind === 'single';
+    const single = takesOne(m.session()?.rule);
     return this.variant() === 'card' && single && m.picks().length === 0
       ? 'Escolha o alvo no mapa'
       : (words?.title ?? '');
   });
+  /** The bar's line says a rule the master may go past. */
+  protected readonly warned = computed(
+    () => this.variant() === 'bar' && !!this.mode().note()?.warn,
+  );
   protected readonly hint = computed(() => {
     const m = this.mode();
     const words = m.words();
-    const single = m.session()?.rule.kind === 'single';
+    const single = takesOne(m.session()?.rule);
     // Why a tapped creature cannot be the target: in the bar's own line, since a chip over a narrow map would cover a token.
     const why = this.variant() === 'bar' ? m.note()?.text : undefined;
     if (why) {

@@ -99,6 +99,7 @@
         <app-choice-cards
           [label]="targetTitle()"
           [rows]="targetChoices()"
+          [over]="overTargets()"
           [chosen]="chosen()"
           [mode]="rule().kind === 'one' ? 'radio' : 'check'"
           [under]="reachRows().length ? reachUnder : null"

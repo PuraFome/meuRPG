@@ -86,6 +86,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
       reveal: () => revealMap(this.host.nativeElement, this.injector, this.laptop()),
       origin: () => pressedButton(this.host.nativeElement),
       by: () => this.acting()?.label ?? '',
+      master: () => this.isMaster(),
     },
   );
   protected readonly attackSheetOpen = this.sheets.attackOpen;

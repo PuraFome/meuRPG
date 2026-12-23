@@ -47,6 +47,7 @@
           [gearFlow]="r.gearFlow"
           [choosing]="r.targeting.mode.session()?.key ?? ''"
           [own]="me"
+          [master]="!!r.acting()"
           [campaignId]="r.campaignId()"
           [cuttingWindow]="r.cuttingWindow()"
           [combatants]="e.combatants"

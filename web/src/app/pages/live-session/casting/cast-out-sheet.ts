@@ -26,6 +26,7 @@ import {
   isLong,
   minutesOf,
   needsTarget,
+  overTargetsText,
   resultSentences,
   resultTitle,
   rollLine,
@@ -62,7 +63,7 @@ import {
   missingOf,
   spellRowsOf,
   summonedNotice,
-  targetChoicesOf,
+  choicesOf,
   wayCardsOf,
 } from './cast-out-view';
 import { withMark } from '../../../core/combat/reach-mark';
@@ -71,25 +72,9 @@ import { askCastConfirm } from './confirm-sheet';
 import { openCastSummon } from './cast-out-summon';
 import { RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
+import type { CastOutData } from './cast-out-view';
 
-/** What the page hands the sheet: whose cast it is and how the table rolls. */
-export interface CastOutData {
-  readonly campaignId: string;
-  readonly casterId: string;
-  readonly casterName: string;
-  /** The master casts (for an NPC or for a character): not held to the number of targets or to the reach. */
-  readonly master: boolean;
-  readonly diceMode: DiceMode;
-  readonly preference: DicePreference;
-  /** The spell to start on (a cast opened from a spell of the sheet); empty: the list. */
-  readonly spellKey?: string;
-  /** The master casting as an NPC: the NPCs with a full sheet to pick "Quem conjura" from; the sheet asks first. */
-  readonly npcCasters?: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly detail: string;
-  }[];
-}
+export type { CastOutData };
 
 /** Opens "Conjurar": a bottom sheet on a phone, a dialog from a tablet up. It answers the cast when one was made. */
 export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data: CastOutData) {
@@ -218,6 +203,9 @@ export class CastOutSheet {
     const s = this.spell();
     return s ? targetRuleOf(s, this.level(), this.data.master) : { kind: 'none' as const, max: 0 };
   });
+  protected readonly overTargets = computed(() =>
+    overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
+  );
   protected readonly showTargets = computed(() => {
     const s = this.spell();
     return !!s && this.rule().kind !== 'none' && (needsTarget(s) || s.maxTargets > 0);
@@ -227,7 +215,7 @@ export class CastOutSheet {
   );
   protected readonly targetChoices = computed(() => {
     const s = this.spell();
-    return s ? targetChoicesOf(targetRows(s, this.targets(), this.casterId())) : [];
+    return s ? choicesOf(s, this.targets(), this.casterId(), this.data.master) : [];
   });
   protected readonly reachRows = computed(() =>
     reachRowsOf(this.spell(), this.targets(), this.chosen(), this.casterId(), this.data.master),

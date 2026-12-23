@@ -714,3 +714,79 @@ describe('ContestSheet: the master’s warning', () => {
     expect(start.mock.lastCall?.[0].die).toEqual({ faces: [14] });
   });
 });
+
+describe("ContestSheet: the master's targets out of the rules", () => {
+  beforeEach(() => {
+    Element.prototype.scrollTo = vi.fn() as never;
+  });
+
+  function open(targets: ReturnType<typeof target>[], master: boolean) {
+    const enc = table();
+    const state = new CombatState();
+    state.encounter.set(enc);
+    const data: ContestSheetData = {
+      campaignId: 'c',
+      encounterId: 'enc',
+      initiatorId: 't',
+      purpose: ContestPurpose.GRAPPLE,
+      attack: create(ContestAttackOptionSchema, { ...grappleOption(), targets }),
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      preference: DicePreference.APP,
+      state,
+      contests: new ContestState(),
+      master,
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ContestClient, useValue: new FakeContestClient().as() },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: MatDialogRef, useValue: { close: vi.fn(), disableClose: false } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ContestSheet);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const radios = () =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[name="contest-target"]'));
+    const described = (n: Element) =>
+      el.querySelector(`[id="${n.getAttribute('aria-describedby')}"]`);
+    const gavels = () =>
+      Array.from(el.querySelectorAll('mat-icon')).filter((i) => plain(i.textContent) === 'gavel');
+    const sentence = () =>
+      plain(el.querySelector('app-outside-rule-note:not([style*="none"])')?.textContent);
+    return { el, radios, described, gavels, sentence };
+  }
+
+  const medium = target('h', CreatureSize.MEDIUM);
+  const huge = target('x', CreatureSize.HUGE, false);
+
+  it('keeps a creature that is too big pickable, with the gavel and the sentence', () => {
+    const { el, radios, described, sentence } = open([medium, huge], true);
+    const big = radios()[1];
+    expect(big.disabled).toBe(false);
+    expect(plain(described(big)?.textContent)).toBe(
+      'gavelGrande demais: no máximo um tamanho acima do seu.',
+    );
+    const group = el.querySelector('[role="radiogroup"][aria-label="Alvo"]')!;
+    expect(plain(described(group)?.textContent)).toContain('Fora da regra:');
+    expect(sentence()).toContain('Fora da regra:');
+  });
+
+  it('draws no gavel and no sentence for the master in legal play', () => {
+    const { radios, described, gavels, sentence } = open([medium], true);
+    expect(radios()[0].disabled).toBe(false);
+    expect(described(radios()[0])).not.toBeNull();
+    expect(gavels()).toEqual([]);
+    expect(sentence()).toBe('');
+  });
+
+  it("leaves a player's creature that is too big off, with today's words", () => {
+    const { el, radios, gavels, sentence } = open([medium, huge], false);
+    expect(radios()[1].disabled).toBe(true);
+    expect(plain(el.textContent)).toContain(
+      'lockGrande demais: no máximo um tamanho acima do seu.',
+    );
+    expect(gavels()).toEqual([]);
+    expect(sentence()).toBe('');
+  });
+});
