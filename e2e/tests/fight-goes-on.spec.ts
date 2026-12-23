@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { brisa, brisaSheet, getEncounterRPC } from './combat-support';
+import { brisa, brisaSheet, combatRPC, getEncounterRPC, passTurnsTo } from './combat-support';
 import { dalva, dalvaSheet, fightTable, joinRPC, latePlayer, nearTheSpikes, openAdding, readiedHealingRPC, readiedHitRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -129,6 +129,48 @@ test('quem já entrou por outra tela é recusado com o nome, e o diálogo lê o 
     await expect(dialog.getByText('Nenhum personagem do grupo para entrar.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Adicionar', exact: true })).toBeVisible();
     expect((await getEncounterRPC(m, campaignId)).combatants.filter((c) => c.label === 'Brisa')).toHaveLength(1);
+  } finally {
+    await late.close();
+    await t.done();
+  }
+});
+
+test('quem chega depois rola na sua página e age quando chega a sua vez, sem a luta parar', { tag: ['@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Quem chega rola');
+  const { m, campaignId } = t;
+  const late = await latePlayer(browser, t);
+  const b = late.page;
+  try {
+    await openSessionPage(b, campaignId);
+    await expect(b.getByRole('heading', { name: 'Vez do Toren' })).toBeVisible();
+    const title = b.getByRole('heading', { name: 'Role a iniciativa' });
+    await expect(title).toHaveCount(0);
+    await waitForEncounterRevision(b, await joinRPC(t, late.characterId));
+    // The card comes to the open page, before the fight, and takes the focus once.
+    await expect(title).toBeFocused();
+    await expect(b.getByText('Você entrou no combate')).toBeVisible();
+    await expect(b.getByText('A luta continua enquanto você rola.')).toBeVisible();
+    const turn = b.getByRole('heading', { name: 'Vez do Toren' });
+    expect((await title.boundingBox())!.y).toBeLessThan((await turn.boundingBox())!.y);
+    // The turn of another passes while she has not rolled.
+    const scope = { campaignId, encounterId: t.enc.id };
+    const passed = await combatRPC(m, 'EndTurn', { ...scope, expectedCombatantId: t.enc.currentCombatantId });
+    await waitForEncounterRevision(b, passed);
+    await expect(b.getByRole('heading', { name: 'Vez do Capitão Goblin' })).toBeVisible();
+    // The die on the table: a 10 puts her after the captain, so she still acts in this round.
+    await b.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await b.getByLabel(/Role 1d20 para a iniciativa/).fill('10');
+    await b.getByRole('button', { name: /^Confirmar/ }).click();
+    await expect(title).toHaveCount(0);
+    const brisaNow = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Brisa')!;
+    const when = b.getByTestId('first-turn');
+    await expect(when).toContainText(`Iniciativa ${brisaNow.initiative}. Você age nesta rodada.`);
+    const enc = await passTurnsTo(m, campaignId, 'Brisa');
+    expect(enc.round).toBe(1);
+    await waitForEncounterRevision(b, enc);
+    await expect(b.getByRole('heading', { name: 'Sua vez, Brisa' })).toBeVisible();
+    await expect(when).toHaveCount(0);
   } finally {
     await late.close();
     await t.done();

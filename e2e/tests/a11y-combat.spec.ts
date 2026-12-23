@@ -2733,3 +2733,34 @@ test('num celular baixo, "Adicionar combatentes" mostra o grupo e o primeiro NPC
     await t.done();
   }
 });
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], ['dark', 1280]] as const) {
+  test(`a iniciativa de quem entrou no combate em andamento passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-19'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await fightTable(browser, 'Acessibilidade da iniciativa de quem chega', { colorScheme: scheme, viewport: sizeOf(width) });
+    const { m, campaignId } = t;
+    let close = async (): Promise<void> => {};
+    const where = `(${scheme}, ${width}px)`;
+    try {
+      const late = await latePlayer(browser, t, { colorScheme: scheme, viewport: sizeOf(width) });
+      close = late.close;
+      const b = late.page;
+      const joined = await joinRPC(t, late.characterId);
+      await openSessionPage(b, campaignId);
+      const title = b.getByRole('heading', { name: 'Role a iniciativa' });
+      await expect(title).toBeInViewport();
+      const roll = b.getByRole('button', { name: 'Rolar no app' });
+      expect((await boxOf(roll)).height).toBeGreaterThanOrEqual(44);
+      await expectScreenPasses(b, `Jogadora, a iniciativa de quem entrou ${where}`);
+      const brisaId = joined.combatants.find((c) => c.label === 'Brisa')!.id;
+      const rolled = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: t.enc.id, combatantId: brisaId, d20Face: 10 });
+      await waitForEncounterRevision(b, rolled);
+      await expect(title).toHaveCount(0);
+      await expect(b.getByTestId('first-turn')).toContainText('Você age nesta rodada.');
+      await expectScreenPasses(b, `Jogadora, quando age quem entrou ${where}`);
+    } finally {
+      await close();
+      await t.done();
+    }
+  });
+}
