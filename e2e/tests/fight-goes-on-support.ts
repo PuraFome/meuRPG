@@ -1,0 +1,154 @@
+import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+
+import { type CombatTable, type Encounter, attackCombatSquares, beginAttackCombatRPC, brisa, brisaSheet, combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
+import { endOpenSessionRPC } from './live-session-support';
+import { idOf, playRPC, rollDamageRPC } from './offturn-damage-support';
+import { goblinTrigger, readiedOf, readyRPC, readySpellRPC } from './ready-support';
+import { secondPlayer } from './theatre-support';
+import { newSignedInContext, type CharacterBuild } from './support';
+import { castZoneRPC } from './zones-support';
+
+// Setup, through the API, for a fight that never stops and that people come into (#948, #1624, #1625): a damage that waits for its
+// player off the turn, and a character that arrives in round 1. What the specs prove is the screens.
+
+export interface FightTable {
+  m: Page;
+  p: Page;
+  table: CombatTable;
+  campaignId: string;
+  enc: Encounter;
+  done: () => Promise<void>;
+}
+
+/** A combat on the map with the player's character on turn (Toren unless `character` says another), the captain next. */
+export async function fightTable(
+  browser: Browser,
+  name: string,
+  options: BrowserContextOptions = {},
+  character: { build: CharacterBuild; sheet: Record<string, unknown> } = { build: toren, sheet: torenSheet },
+  goblin: [number, number] = [6, 7],
+): Promise<FightTable> {
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 }, ...options });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, ...options });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  await m.goto('/');
+  await p.goto('/');
+  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true, false, character);
+  const enc = await beginAttackCombatRPC(m, table, { [character.build.name]: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 3 }, { ...attackCombatSquares, 'Goblin 1': goblin });
+  return {
+    m,
+    p,
+    table,
+    campaignId: table.campaignId,
+    enc,
+    done: async () => {
+      await endOpenSessionRPC(m, table.campaignId);
+      await master.close();
+      await player.close();
+    },
+  };
+}
+
+/** Toren's readied attack hits `target` (Goblin 1) on the captain's turn: its damage waits for his player, and no sheet is open. */
+export async function readiedHitRPC(t: FightTable, target = idOf(t.enc, 'Goblin 1')): Promise<void> {
+  const { m, p, campaignId, enc } = t;
+  const who = idOf(enc, 'Toren');
+  const scope = { campaignId, encounterId: enc.id };
+  const { options } = await playRPC<{ options: { attacks: { attack: { key: string } }[] } }>(p, 'GetTurnOptions', { ...scope, combatantId: who });
+  await readyRPC(p, 'ReadyAction', {
+    ...scope,
+    combatantId: who,
+    triggerText: goblinTrigger,
+    kind: 'READIED_KIND_ATTACK',
+    actionKey: options.attacks[0].attack.key,
+    targetCombatantId: target,
+  });
+  await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: who });
+  const now = await getEncounterRPC(m, campaignId);
+  const readied = now.combatants.find((c) => c.id === who) as unknown as { readied: { id: string } };
+  const fired = await readyRPC(m, 'FireReadied', { ...scope, readiedId: readied.readied.id });
+  const window = fired.reactionWindows!.find((w) => w.kind === 'REACTION_KIND_READIED')!;
+  await combatRPC(p, 'AnswerReaction', { ...scope, windowId: window.id, answer: 'REACTION_CHOICE_USE', typed: 19 });
+}
+
+/** A third person with Brisa, a character of the group that is not in the fight (she was made after it began). */
+export async function latePlayer(browser: Browser, t: FightTable, options: BrowserContextOptions = {}): ReturnType<typeof secondPlayer> {
+  return secondPlayer(browser, t.m, t.campaignId, brisa, brisaSheet, { viewport: { width: 390, height: 844 }, ...options });
+}
+
+/** The master brings the character into the running fight. */
+export async function joinRPC(t: FightTable, characterId: string): Promise<Encounter> {
+  const enc = await combatRPC(t.m, 'AddCombatants', {
+    campaignId: t.campaignId,
+    encounterId: t.enc.id,
+    idempotencyKey: crypto.randomUUID(),
+    participants: [{ characterId }],
+  });
+  expect(enc.combatants.map((c) => c.label)).toContain('Brisa');
+  return enc;
+}
+
+/** Dalva, a druid of level 3 with Crescer Espinhos prepared. */
+export const dalva: CharacterBuild = {
+  name: 'Dalva',
+  raceKey: 'race:human',
+  race: 'Humano',
+  classKey: 'class:druid',
+  class: 'Druida',
+  subclassKey: 'subclass:land',
+  subclass: 'Círculo da Terra',
+  level: 3,
+  background: 'Eremita',
+  backgroundSkillKeys: [],
+  backgroundSkills: [],
+  extraSkillKeys: ['skill:nature', 'skill:perception'],
+  extraSkills: [],
+  scores: { for: 10, des: 12, con: 14, int: 10, sab: 16, car: 12 },
+};
+export const dalvaSheet = { preparedSpellKeys: ['spell:spike-growth'] };
+
+/** Where Goblin 1 stands to walk through Dalva's spikes. */
+export const nearTheSpikes: [number, number] = [10, 7];
+
+/** Dalva's Crescer Espinhos by the captain, who walks two squares through it on his turn: 4d4 wait for her player. */
+export async function spikesRPC(t: FightTable): Promise<void> {
+  const { m, p, campaignId, enc } = t;
+  const scope = { campaignId, encounterId: enc.id };
+  await castZoneRPC(p, scope, idOf(enc, 'Dalva'), 'spell:spike-growth', { col: 12, row: 5 });
+  await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: idOf(enc, 'Dalva') });
+  await combatRPC(m, 'MoveCombatant', { ...scope, combatantId: idOf(enc, 'Capitão Goblin'), col: 13, row: 5 });
+}
+
+/** After the captain, Goblin 1 walks one square through the spikes on its own turn (`nearTheSpikes`): 2d4 more wait. */
+export async function secondInTheSpikesRPC(t: FightTable): Promise<void> {
+  const { m, campaignId, enc } = t;
+  const scope = { campaignId, encounterId: enc.id };
+  await combatRPC(m, 'EndTurn', { ...scope, expectedCombatantId: idOf(enc, 'Capitão Goblin') });
+  await combatRPC(m, 'MoveCombatant', { ...scope, combatantId: idOf(enc, 'Goblin 1'), col: 10, row: 6 });
+}
+
+/** Brisa's readied Curar Ferimentos on herself, released on the captain's turn: its healing waits for her player. */
+export async function readiedHealingRPC(t: FightTable): Promise<void> {
+  const { m, p, campaignId, enc } = t;
+  const scope = { campaignId, encounterId: enc.id };
+  const who = idOf(enc, 'Brisa');
+  const held = await readySpellRPC(p, campaignId, enc, 'Brisa', 'spell:cure-wounds', 1, 'Brisa');
+  await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: who });
+  const fired = await readyRPC(m, 'FireReadied', { ...scope, readiedId: readiedOf(held.combatants.find((c) => c.id === who)!)!.id });
+  const window = fired.reactionWindows!.find((w) => w.kind === 'REACTION_KIND_READIED')!;
+  await combatRPC(p, 'AnswerReaction', { ...scope, windowId: window.id, answer: 'REACTION_CHOICE_USE' });
+}
+
+/** Toren's readied attack hits Brisa, whom the master brought in beside him, and his player rolls it: it waits for the master. */
+export async function rolledOnBrisaRPC(browser: Browser, t: FightTable): Promise<() => Promise<void>> {
+  const { m, p, campaignId, enc } = t;
+  const scope = { campaignId, encounterId: enc.id };
+  const late = await latePlayer(browser, t);
+  const brisaId = idOf(await joinRPC(t, late.characterId), 'Brisa');
+  await combatRPC(m, 'MoveCombatant', { ...scope, combatantId: brisaId, col: 5, row: 8, forced: true });
+  await readiedHitRPC(t, brisaId);
+  const { pendingDamages } = await playRPC<{ pendingDamages: { id: string }[] }>(p, 'GetTurnOptions', { ...scope, combatantId: idOf(enc, 'Toren') });
+  await rollDamageRPC(p, campaignId, enc.id, pendingDamages[0].id);
+  return late.close;
+}

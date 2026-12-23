@@ -1,3 +1,4 @@
+import { dalva, dalvaSheet, fightTable, nearTheSpikes, readiedHealingRPC, readiedHitRPC, rolledOnBrisaRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
@@ -41,7 +42,7 @@ import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
 import { closeSheet, typeD20 } from './contests-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
-import { brisa, brisaAidSheet, ragna, ragnaSheet } from './combat-support';
+import { brisa, brisaAidSheet, brisaSheet, ragna, ragnaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
 import { createEntryRPC, rerollFeatBody } from './content-support';
 import { rerollTable } from './reroll-support';
@@ -2527,5 +2528,58 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
   test(`o dano de uma criatura na vez de um jogador passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-013', '@RN-02'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanOffTurnDamage(browser, scheme, width);
+  });
+}
+
+/** The player's notice of what waits off the turn (#948, #1624), as the turn card shows it at `width`. */
+async function scanOwed(browser: Browser, scheme: 'light' | 'dark', width: number, what: 'damage' | 'spell' | 'healing'): Promise<void> {
+  const viewport = sizeOf(width);
+  const where = `(${scheme}, ${width}px)`;
+  const who = { damage: undefined, spell: { build: dalva, sheet: dalvaSheet }, healing: { build: brisa, sheet: brisaSheet } }[what];
+  const t = await fightTable(browser, `Acessibilidade do aviso ${what}`, { colorScheme: scheme, viewport }, who, what === 'spell' ? nearTheSpikes : undefined);
+  try {
+    if (what === 'spell') {
+      await spikesRPC(t);
+      await secondInTheSpikesRPC(t);
+    } else {
+      await (what === 'damage' ? readiedHitRPC(t) : readiedHealingRPC(t));
+    }
+    await openSessionPage(t.p, t.campaignId);
+    const notice = t.p.getByTestId('owed-damage');
+    await expect(notice).toContainText(what === 'healing' ? 'Falta rolar a cura' : 'Falta rolar o dano');
+    await expect(notice.getByText(/ em (Goblin 1|Capitão Goblin|Brisa)/)).toHaveCount(what === 'spell' ? 2 : 1);
+    expect((await boxOf(notice.getByRole('button'))).height).toBeGreaterThanOrEqual(44);
+    await expectScreenPasses(t.p, `Jogador, ${what} que espera fora da vez ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], ['dark', 768]] as const) {
+  for (const what of ['damage', 'spell', 'healing'] as const) {
+    const name = { damage: 'dano', spell: 'dano de uma magia em dois alvos', healing: 'cura' }[what];
+    test(`o aviso de ${name} que espera fora da vez passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-31', '@RN-02'] }, async ({ browser }) => {
+      test.setTimeout(240_000);
+      await scanOwed(browser, scheme, width, what);
+    });
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o dano rolado fora da vez que espera o mestre passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-31', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await fightTable(browser, 'Acessibilidade do dano que espera o mestre', { colorScheme: scheme, viewport: sizeOf(width) });
+    let close = async (): Promise<void> => {};
+    try {
+      close = await rolledOnBrisaRPC(browser, t);
+      await openSessionPage(t.p, t.campaignId);
+      const wait = t.p.getByTestId('owed-wait');
+      await expect(wait).toContainText(/Esperando o mestre aplicar \d+ de dano/);
+      await expect(wait).toContainText('Espada longa em Brisa');
+      await expectScreenPasses(t.p, `Jogador, dano rolado que espera o mestre (${scheme}, ${width}px)`);
+    } finally {
+      await close();
+      await t.done();
+    }
   });
 }
