@@ -105,7 +105,7 @@
           (choose)="toggle($event)"
         />
       }
-      <app-weapon-picker [bearer]="weapon.bearerId()" [choices]="weapon.choices()" [chosen]="weapon.key()" (choose)="weapon.pick($event)" />
+      <app-weapon-picker [bearer]="weapon.bearerId()" [choices]="weapon.choices()" [chosen]="weapon.key()" (choose)="weapon.pick($event); error.set('')" />
       <ng-template #reachUnder let-id>
         <app-reach-marks [rows]="reachRows()" [only]="id" [beyond]="beyond()" (mark)="markBeyond($event)" />
       </ng-template>
