@@ -295,8 +295,8 @@ type moveAttempt struct {
 	mover   grid.Mover // how the target moves (moverWith)
 	terrain grid.Terrain
 	onTurn  bool
-	// paid is an NPC's drag on its turn, which walks and spends like a player's move (paysItsWay).
-	paid bool
+	// paid is an NPC's drag on its turn, walked as a player's (paysItsWay); passesWalls, the master's free walk through walls.
+	paid, passesWalls bool
 	// dragged is the creature the target holds and drags, if it does; factor is
 	// what a foot of path costs after the drag and the crawl.
 	dragged    playdb.Combatant
@@ -819,7 +819,7 @@ func (a *moveAttempt) planMasterWalk() error {
 	origin := squareOfCombatant(a.target)
 	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, a.mover, nil, math.MaxInt)
 	a.made.StoppedEarly, a.made.LockedDoor = st.Reason != grid.StopNone, st.Reason == grid.StopLocked
-	a.to, a.opened = st.Reached, st.Opens
+	a.to, a.opened, a.passesWalls = st.Reached, st.Opens, true
 	if st.Reason != grid.StopNone {
 		a.to, a.opened = space.CutShort(a.terrain, grid.Space{At: origin, Side: a.mover.Side}, st, a.roomBodies(), moverOf(a.target))
 	}

@@ -93,7 +93,7 @@ func (s *Service) dragPlace(ctx context.Context, a *moveAttempt) (grid.Square, e
 		return grid.Square{}, err
 	}
 	d := moving.DragOf(planOn(a.v, a.terrain, known), spaceOf(a.cs, a.target), spaceOf(a.cs, a.dragged), moverOf(a.target))
-	d.Real, d.To, d.PassesWalls = a.terrain, a.to, a.v.master && !a.paid
+	d.Real, d.To, d.PassesWalls = a.terrain, a.to, a.passesWalls
 	sq, ok := d.Place(a.req.walking(), func(sq grid.Square) bool { return dragRoom(a.cs, a.target, a.dragged, sq, &a.v) })
 	switch {
 	case !ok:
