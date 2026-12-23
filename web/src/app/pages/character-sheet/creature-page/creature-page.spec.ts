@@ -81,6 +81,7 @@ describe('CreaturePage', () => {
       monsterKey: string,
       ownerName: string,
       over: object = {},
+      isMaster = false,
     ): Promise<HTMLElement> {
       const api = new FakeCreaturesClient();
       api.blocks.set(monsterKey, raven());
@@ -102,7 +103,7 @@ describe('CreaturePage', () => {
           },
           {
             provide: CharacterSheetSource,
-            useValue: { getCharacterSheet: async () => ({ name: ownerName, isMaster: false }) },
+            useValue: { getCharacterSheet: async () => ({ name: ownerName, isMaster }) },
           },
         ],
       });
@@ -114,13 +115,19 @@ describe('CreaturePage', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it("says the familiar of the chain attacks on the warlock's turn, for an attack given up", async () => {
-      const el = await open('monster:imp', 'Mirela', { attack: CreatureAttack.REACTION });
-      expect(el.textContent).toContain(
-        'Lobo do Vale só ataca na vez do bruxo, com a reação, quando o bruxo cede um ataque.',
-      );
-      expect(el.textContent).not.toContain('sai do alcance');
-    });
+    it.each([
+      [false, 'um ataque seu'],
+      [true, 'um ataque de Mirela'],
+    ])(
+      "says the familiar of the chain's rule in the approved words (master: %s)",
+      async (master, whose) => {
+        const el = await open('monster:imp', 'Mirela', { attack: CreatureAttack.REACTION }, master);
+        expect(flat(el)).toContain(
+          `Na vez de Mirela, o familiar só ataca, com a reação. Gasta ${whose} e a reação do familiar.`,
+        );
+        expect(el.textContent).not.toContain('só ataca na vez do bruxo');
+      },
+    );
 
     async function openTable(ownerName: string) {
       const api = new FakeCreaturesClient();

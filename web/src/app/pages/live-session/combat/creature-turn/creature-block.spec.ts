@@ -228,6 +228,7 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
       expect(flat(el.querySelector('.why'))).toContain(
         'Na vez de Mirela, o familiar só ataca, com a reação.',
       );
+      expect(flat(el.querySelector('.why mat-icon'))).toBe('info');
       expect(el.textContent).not.toContain('Ainda não é a vez');
       expect(flat(el.querySelector('.atk'))).toContain(
         'Gasta um ataque seu e a reação do familiar.',
@@ -235,21 +236,13 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
       const button = el.querySelector<HTMLButtonElement>('.atk button')!;
       expect(button.getAttribute('aria-label')).toBe('Atacar com Mordida como reação: Diabrete');
       expect(button.getAttribute('aria-disabled')).not.toBe('true');
+      expect(flat(button.querySelector('mat-icon'))).toBe('swords');
+      expect(button.classList).toContain('mat-mdc-unelevated-button');
       expect(el.querySelector('.go')?.getAttribute('aria-disabled')).toBe('true');
       const pressed: string[] = [];
       fixture.componentInstance.reactionAttack.subscribe((k) => pressed.push(k));
       button.click();
       expect(pressed).toEqual(['monster:imp#sting']);
-    });
-
-    it('names the warlock to whoever is not the warlock', () => {
-      const { el } = setup(imp, options(['monster:imp#sting']), {
-        acting: false,
-        warlock: { ...mirela, mine: false },
-      });
-      expect(flat(el.querySelector('.atk'))).toContain(
-        'Gasta um ataque de Mirela e a reação do familiar.',
-      );
     });
 
     it.each([
@@ -259,6 +252,34 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
       const { el } = setup(imp, off(code), { warlock: mirela });
       expect(el.querySelector('.atk button')?.getAttribute('aria-disabled')).toBe('true');
       expect(flat(el.querySelector('.atk .row__why'))).toContain(words);
+    });
+
+    it('in a joint turn of both it moves and attacks, with no line over the block', () => {
+      const { el } = setup(imp, options(['monster:imp#sting']), { joint: true, warlock: mirela });
+      expect(el.querySelector('.why')).toBeNull();
+      expect(el.querySelector('.go')?.getAttribute('aria-disabled')).not.toBe('true');
+      expect(el.querySelector('.atk button')?.getAttribute('aria-disabled')).not.toBe('true');
+    });
+
+    it("held on the warlock's turn, the line is the wait and every button is off", () => {
+      const { el } = setup(imp, options(['monster:imp#sting']), {
+        acting: false,
+        warlock: mirela,
+        locked: 'Esperando a reação do mestre',
+      });
+      expect(flat(el.querySelector('.why'))).toBe('Esperando a reação do mestre');
+      expect(flat(el.querySelector('.why mat-icon'))).toBe('block');
+      expect(el.querySelector('.atk button')?.getAttribute('aria-disabled')).toBe('true');
+      expect(el.querySelector('.go')?.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it("defeated on the warlock's turn, it does not say that it attacks", () => {
+      const { el } = setup(
+        { ...imp, defeated: true },
+        off(DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN),
+        { acting: false, warlock: mirela },
+      );
+      expect(el.textContent).not.toContain('o familiar só ataca');
     });
 
     it('on its own turn it moves, and the attack row is off with its reason', () => {
