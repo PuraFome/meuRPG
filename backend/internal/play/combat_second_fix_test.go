@@ -264,3 +264,29 @@ func TestTheSecondDamageDoesNotMoveTheLineOfAReaderWithoutIt(t *testing.T) {
 		t.Error("the delta re-sends the line to a reader with no second creature")
 	}
 }
+
+// After a take-out and the sum that carries the second damage, the highlights count that damage once.
+func TestTheHighlightsCountTheCarriedSecondDamageOnce(t *testing.T) {
+	t.Parallel()
+	rogue := weaponHero{classes: []*charactersv1.ClassLevel{{ClassKey: "class:rogue", Level: 4}, {ClassKey: "class:wizard", Level: 1}}, weapons: []string{"equipment:dagger"}, second: true}
+	a, e := weaponDuel(t, rogue, 1)
+	a.moveTo(t, e, "Pensantus", 3, 4)
+	a.moveTo(t, e, "Brisa", 3, 5)
+	before, _, _ := a.hp(t, "Goblin")
+	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Pensantus", d20(15))
+	id := hit.GetPendingDamage().GetId()
+	a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
+		extrasMarked([]*playv1.SelectedExtra{{Key: "sneak-attack"}},
+			&playv1.TypedPart{DamageType: groupPiercing, Sum: 5}, &playv1.TypedPart{PartKey: emberKey, Sum: 1}, &playv1.TypedPart{PartKey: "second", Sum: 1})(r)
+		r.SecondTargetId = a.id(t, "Goblin")
+	})
+	a.takeSneakOut(t, e, id)
+	a.h.roller.queue(2)
+	a.mustDamage(t, a.caio, e, id, inAppDamage)
+	after, _, _ := a.hp(t, "Goblin")
+	a.endEncounter(t, e)
+	rows := a.mustHighlights(t, a.caio, e).GetCharacters()
+	if len(rows) != 1 || rows[0].GetDamageDealt() != before-after || before == after {
+		t.Errorf("the highlights = %v, want %d damage dealt: the second damage once", rows, before-after)
+	}
+}

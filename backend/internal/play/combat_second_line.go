@@ -54,7 +54,7 @@ type earlyDamage struct {
 // was rolled, or that they did not see then.
 func (e *logEntry) secondWasRead(v combatViewer) bool {
 	two := e.second
-	return two != nil && (v.master || (!two.Hidden && (actionEvent{Fogged: two.Fogged, SeenBy: two.SeenBy}).seenByViewer(v)))
+	return two != nil && v.sees(playdb.Combatant{Hidden: two.Hidden}) && (actionEvent{Fogged: two.Fogged, SeenBy: two.SeenBy}).seenByViewer(v)
 }
 
 // readsSecond says the reader's line has the second creature now: who is the creature as it stands, when it is there.
