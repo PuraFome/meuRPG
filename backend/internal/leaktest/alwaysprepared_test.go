@@ -1,0 +1,63 @@
+package leaktest
+
+import (
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1/charactersv1connect"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
+)
+
+// The mark of an always-prepared spell, the subclass it names, the number of counted prepared spells (#1705) and the
+// lines of the sheet's magic items (#1017) are the derived sheet's: the owner's and the master's. Another player, a
+// pending member and the table screen read none of them. The owner and the master are the positive controls.
+func TestAPlayersAlwaysPreparedMarkAndItemLinesAreTheOwnersAndTheMastersAlone(t *testing.T) {
+	w := newWorld(t)
+	ctx := t.Context()
+	m := w.master
+	sheet := w.fullSheet("class:cleric", "race:human", 3)
+	sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:life"}
+	sheet.GetFull().PreparedSpellKeys = []string{"spell:aid", "spell:bless"}
+	sheet.GetFull().MagicItems = []*charactersv1.SheetMagicItem{{Key: "item:ring-of-protection"}}
+	toren := must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: sheet,
+	}))).GetCharacter()
+	must(m.characters.SetAttunement(ctx, rq(&charactersv1.SetAttunementRequest{
+		CampaignId: w.campaign, CharacterId: toren.GetId(), EntryId: "m1", Attuned: true,
+	})))
+	// Field names, not values: the subclass's and the item's names are public in the catalogs.
+	needles := []string{`"alwaysPrepared":true`, `"alwaysPreparedSourcePt"`, `"preparedSpellsCounted"`, `"itemModifiers"`}
+	for _, n := range needles {
+		w.secrets.add(&canary{needle: n, kind: "sheet-spells-and-items", readers: names([]*person{w.caio})})
+	}
+
+	for _, p := range []*person{w.caio, m} {
+		d := must(p.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: toren.GetId()}))).GetCharacter().GetDerived()
+		marked := 0
+		for _, s := range d.GetSpells() {
+			if s.GetAlwaysPrepared() && s.GetAlwaysPreparedSourcePt() == "Domínio da Vida" {
+				marked++
+			}
+		}
+		if marked != 4 || d.GetPreparedSpellsCounted() != 1 {
+			t.Errorf("%s reads %d marked spells and %d counted, want 4 and 1", p.name, marked, d.GetPreparedSpellsCounted())
+		}
+		lines := d.GetItemModifiers()
+		if len(lines) == 0 || lines[0].GetSourceNamePt() != "Anel de Proteção" {
+			t.Errorf("%s reads the item lines %v, want the ring's", p.name, lines)
+		}
+	}
+	for _, p := range []*person{w.ana, w.pending} {
+		replies := append(w.reads(p),
+			p.call(charactersv1connect.CharacterServiceGetCharacterProcedure, &charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: toren.GetId()}),
+			p.call(charactersv1connect.CharacterServiceListCharactersProcedure, &charactersv1.ListCharactersRequest{CampaignId: w.campaign}),
+			p.call(playv1connect.PlayServiceGetLiveSessionProcedure, &playv1.GetLiveSessionRequest{CampaignId: w.campaign}))
+		for _, r := range replies {
+			for _, f := range w.inspect(p, r, nil) {
+				t.Errorf("%s: %s\n\tanswer: %s", p.name, f, shorten(r.body))
+			}
+		}
+	}
+	checkTableScreen(t, w, newAnswers())
+}
