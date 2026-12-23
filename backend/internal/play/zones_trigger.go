@@ -86,7 +86,7 @@ func (z *zone) catches(owner, who playdb.Combatant, mark string) bool {
 // asksNoSave says the catch asks no saving throw.
 // A wall asks its saving throw only of who stands in it at the cast.
 func (z *zone) asksNoSave(why string) bool {
-	return z.row.SaveAbility == "" || (z.def.Kind == zonedef.ZoneWall && why != zoneWhyCast)
+	return z.row.SaveAbility == "" || (z.def.Kind == zonedef.Wall && why != zoneWhyCast)
 }
 
 // catchZone catches a creature in a zone: it writes that the zone hit it on this turn, makes its saving
@@ -116,7 +116,7 @@ func (s *Service) catchZone(ctx context.Context, c *combatTx, cs []playdb.Combat
 // slowing). It says whether the catch goes on: a creature the web holds or has a save for already is not asked twice,
 // and one immune to poison succeeds the retching save by itself.
 func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) (bool, error) {
-	if k.z.def.Kind == zonedef.ZoneRestrain {
+	if k.z.def.Kind == zonedef.Restrain {
 		if held, err := s.heldByZone(ctx, c, k.z, owner, k.who); err != nil || held {
 			return false, err
 		}
@@ -124,7 +124,7 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err
 	}
-	if k.z.def.Kind == zonedef.ZoneRetch {
+	if k.z.def.Kind == zonedef.Retch {
 		if immune, err := s.immuneToRetching(ctx, c, k.who); err != nil || immune {
 			return false, err // nothing is asked
 		}
@@ -175,9 +175,9 @@ func (s *Service) applyZone(ctx context.Context, c *combatTx, cs []playdb.Combat
 	case k.z.def.Burns():
 		return s.dealZoneDamage(ctx, c, k, saved)
 	case saved:
-	case k.z.def.Kind == zonedef.ZoneRetch:
+	case k.z.def.Kind == zonedef.Retch:
 		return zoneDamageDealt{}, s.retchOnTheTurn(ctx, c, k.who)
-	case k.z.def.Kind == zonedef.ZoneProne:
+	case k.z.def.Kind == zonedef.Prone:
 		return zoneDamageDealt{}, s.knockProne(ctx, c, k, h)
 	default:
 		return zoneDamageDealt{}, s.restrainInZone(ctx, c, cs, k, owner)

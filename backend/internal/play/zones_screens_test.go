@@ -23,7 +23,7 @@ const noSaveSpell = "spell:silent-image"
 
 func init() {
 	zonedef.Defs[noSaveSpell] = zonedef.Def{
-		Kind: zonedef.ZoneDamage, Shape: grid.ShapeCube, SizeFt: 5, Dice: "4d4", Dtype: "damage-type:slashing", OnEnter: true, OnStart: true,
+		Kind: zonedef.Damage, Shape: grid.ShapeCube, SizeFt: 5, Dice: "4d4", DType: "damage-type:slashing", OnEnter: true, OnStart: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	}
 }
@@ -381,5 +381,3 @@ func (c *cave) passRaw(t *testing.T, label string) {
 	}
 	t.Fatalf("%s never came on turn", label)
 }
-
-// The master's calls ride the zone's notes (the web shows them on the master's card alone, RN-37).

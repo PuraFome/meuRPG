@@ -6,8 +6,8 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/play/legendary"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -37,7 +37,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 		n.sunTrait = sunTraitOf(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
-			n.legendaryDetail = legendary.Details(n.legendary, plan)
+			n.legendaryDetail = statblock.LegendaryDetails(n.legendary, plan)
 		}
 		npcs[id] = n
 	}

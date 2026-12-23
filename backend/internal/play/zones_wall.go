@@ -17,7 +17,7 @@ import (
 // needsWall says the spell lays a wall: the cast must say its shape and its damaging side.
 func needsWall(sp link.Spell) bool {
 	d, ok := zonedef.OfSpell(sp)
-	return ok && d.Kind == zonedef.ZoneWall
+	return ok && d.Kind == zonedef.Wall
 }
 
 // wallFor reads the wall of a cast or a preview on a map.

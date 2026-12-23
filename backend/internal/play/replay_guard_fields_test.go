@@ -49,6 +49,8 @@ var replayRestoredBy = map[string]string{
 	"enc":                 "a struct value: a replay assigns a whole new Encounter and never writes through its pointers or into SunlightSquares",
 	"now":                 "a time.Time value: nothing writes through its location",
 	"rules":               "a struct value: a replay never writes into Reminders",
+	"by":                  "not changed by a replay: the viewer of who makes the change, which nothing assigns after write",
+	"warn":                "writeAmbient gives the replayed action a new empty collector, which every replay writes through, and puts the old one back",
 }
 
 // A field of combatTx that a shallow copy does not give back whole must say how a refused replay restores it.

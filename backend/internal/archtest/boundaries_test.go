@@ -388,21 +388,22 @@ var playSubpackages = map[string][]string{
 	"tvline":       {},                           // the sentence of a combat log entry on the table screen
 	"reach":        {},                           // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":        {},                           // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
-	"statblock":    {},                           // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 	"settling":     {},                           // what a change made outside a combat's write read before its transaction, against what the transaction found
-	"legendary":    {"reach"},                    // the line of the attack a legendary option makes, for the master's card
 	"sources":      {},                           // the messages of a response that carry the content key of a feature to name
 	"measure":      {},                           // the answer of the encounter builder for a set of creatures against a party, and a creature as a list row
 	"summon":       {},                           // what a summoning spell records of its creatures: their names, their source and the casting the roster keeps
 	"lingering":    {},                           // a concentration that outlives a combat: the cast that holds it, the time left and who may read it
 	"puzzlekind":   {},                           // what each kind of puzzle does: build, move, solved, minimum, and the typed refusal of what the master wrote
-	"zonedef":      {"wall"},                     // the zones the spells keep on the map and how a cast places its area
 	"featurestate": {},                           // the document of the features' state of a combatant: entries, their marks and limits
 	"vitalspool":   {},                           // one resource pool read from a character's vitals
-	"spellreason":  {},                           // the sentences of the disabled spell lines
 	"spelloption":  {"vitalspool"},               // the cast options of table features over plain values
 	"contestrule":  {"advantage", "damagesteps"}, // the plain part of the contests: values, API labels, roll notes and log lines
 	"effectcard":   {"effecttext"},               // the modifiers of an effect as its card shows them
+	"contestopts":  {},                           // the grapple, shove, Hide and Help of a combatant's turn options
+	"statblock":    {"reach"},                    // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
+	"zonedef":      {"wall"},                     // the catalog of the spell zones: what each does and the form a zone row stores
+	"spellreason":  {},                           // the sentence of a disabled spell of a turn's options, with the spell's name
+	"rulewarn":     {},                           // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

@@ -346,7 +346,7 @@ const shatterZoneKey = "spell:shatter"
 
 func init() {
 	zonedef.Defs[shatterZoneKey] = zonedef.Def{
-		Kind: zonedef.ZoneDamage, Shape: grid.ShapeSphere, SizeFt: 10, Save: "con", OnEnter: true,
+		Kind: zonedef.Damage, Shape: grid.ShapeSphere, SizeFt: 10, Save: "con", OnEnter: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	}
 }

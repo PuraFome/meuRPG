@@ -70,10 +70,10 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	}
 	dice, dtype := zoneDamageOf(sp)
 	switch {
-	case !def.Burns() && def.Kind != zonedef.ZoneSpikes: // no damage: the web's fire is the master's to light
+	case !def.Burns() && def.Kind != zonedef.Spikes: // no damage: the web's fire is the master's to light
 		dice, dtype = "", ""
 	case dice == "":
-		dice, dtype = def.Dice, def.Dtype
+		dice, dtype = def.Dice, def.DType
 	}
 	wall := storedWall(plan.wall)
 	dc := sp.CasterDC

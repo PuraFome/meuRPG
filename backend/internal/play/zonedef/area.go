@@ -39,12 +39,12 @@ func PlacementOf(sp link.Spell) playv1.AreaPlacement {
 
 // laidAsZone says whether the spell's area is the zone's: a cast that lays it on the map, and always a spell that lays a
 // wall, whose line is not the one the spell's own data give (the turn options must say it is placed on a point).
-func laidAsZone(sp link.Spell, z Def) bool { return sp.ZoneLaid || z.Kind == ZoneWall }
+func laidAsZone(sp link.Spell, z Def) bool { return sp.ZoneLaid || z.Kind == Wall }
 
 // AreaOf is the grid shape of a spell's area.
 func AreaOf(sp link.Spell) grid.Area {
 	if z, ok := OfSpell(sp); ok && laidAsZone(sp, z) {
-		a := z.area()
+		a := z.Area()
 		if sp.ZoneSizeFt > 0 {
 			a.SizeFt = sp.ZoneSizeFt
 		}

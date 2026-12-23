@@ -79,7 +79,7 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	if !z.def.OnGround() {
 		st.Lands = nil
 	}
-	if z.def.Kind == zonedef.ZoneSpikes {
+	if z.def.Kind == zonedef.Spikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
 	if !st.Enters(z.has) {
@@ -187,7 +187,7 @@ func (s *Service) zonesAtTurnStart(ctx context.Context, c *combatTx, ids []strin
 // endsOn says whether a creature that ends its turn on the square is caught by the zone.
 // It is inside the zone, or for a wall also within 10 feet of its damaging side.
 func (z *zone) endsOn(sq grid.Square) bool {
-	if z.def.Kind == zonedef.ZoneWall {
+	if z.def.Kind == zonedef.Wall {
 		return z.hurtsAtEnd(sq)
 	}
 	return z.has(sq)

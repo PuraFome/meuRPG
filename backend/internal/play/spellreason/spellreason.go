@@ -1,4 +1,5 @@
-// Package spellreason writes the sentence of a disabled spell line, with the spell's name in it.
+// Package spellreason reads the reason of a disabled spell of a turn's options: its sentence, with the spell's name in
+// it, and whether the turn's economy alone is why.
 package spellreason
 
 import (
@@ -57,4 +58,26 @@ func spellReasonSentence(code rulesv1.DisabledReasonCode, name string, economy r
 		return "Armadura ou escudo sem proficiência: " + name + " não pode ser conjurada."
 	}
 	return ""
+}
+
+// ByEconomy says the reason is one of the turn's economy, which the master may go past.
+func ByEconomy(code rulesv1.DisabledReasonCode) bool {
+	switch code {
+	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED, rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED,
+		rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_SPELL_LIMIT:
+		return true
+	}
+	return false
+}
+
+// OnlyEconomy says the turn's economy alone turns the spell off: its reason is one of it, and there is still a slot or a
+// grant to cast it with. The reason names the economy before the slots and the grant, so those are read here.
+func OnlyEconomy(sp *rulesv1.SpellOption) bool {
+	if !ByEconomy(sp.GetReason().GetCode()) {
+		return false
+	}
+	if g := sp.GetGrant(); g != nil {
+		return g.GetAtWill() || g.GetUsesLeft() >= max(g.GetUsesCost(), 1) || len(sp.GetSlots()) > 0
+	}
+	return sp.GetSpell().GetLevel() == 0 || len(sp.GetSlots()) > 0
 }

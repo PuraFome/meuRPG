@@ -1,5 +1,17 @@
-// Package zonedef says what the spells that keep an area on the map are, and how a cast places an area.
-//
+// Package zonedef is the catalog of the spells that keep an area on the map while they last, over plain values: what each
+// zone does, its size, how the cast places it and how it moves, the zone of a table spell and the form a zone row stores.
+package zonedef
+
+import (
+	"encoding/json"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
 // The spells that keep an area on the map while they last (SRD 5.1):
 // Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence,
 // Spike Growth and Wall of Fire.
@@ -30,10 +42,10 @@
 //     it at the start of its turn makes a Constitution save, and a failure spends its action.
 //   - Silence: a sphere of 20 feet of radius at a point, ruling sound. It asks nobody. A creature whose square is
 //     in it is immune to thunder damage and deafened, and a caster there cannot cast a spell with a verbal
-//     component (zones_silence.go).
+//     component (play/zones_silence.go).
 //   - Spike Growth: a cylinder of 20 feet of radius at a point, difficult terrain. It asks no save: a creature
 //     that moves through it takes piercing damage for every square it enters inside, on every move.
-//   - Wall of Fire: a wall of fire, a line or a ring that the caster lays from a point (zones_wall.go). A Dexterity save
+//   - Wall of Fire: a wall of fire, a line or a ring that the caster lays from a point (play/zones_wall.go). A Dexterity save
 //     at the cast for the creatures inside it, fire damage, half on a pass.
 //     Later hits ask no save: a creature that enters the wall, or ends its turn inside it or within 10 feet of its
 //     damaging side, takes the damage dice.
@@ -44,46 +56,35 @@
 // Spike Growth has no count: it hits on every move.
 // For Spirit Guardians, Moonbeam, Cloudkill and Stinking Cloud the cast itself hits nobody: a creature standing in the area when the spell is cast is hit
 // when it begins its turn there or comes back in.
-package zonedef
-
-import (
-	"encoding/json"
-
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/link"
-	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
-)
 
 // Kind says what a zone does to the creature it catches.
 type Kind int
 
 const (
-	// ZoneDamage is a saving throw, damage on a failure and half of it on a pass.
-	ZoneDamage Kind = iota
-	// ZoneRestrain is a saving throw; a failure restrains the creature (Web, Entangle).
-	ZoneRestrain
-	// ZoneProne is a saving throw; a failure knocks the creature prone (Grease).
-	ZoneProne
-	// ZoneOpen is no save and no trigger; the zone only changes what is seen (Fog Cloud, Darkness) or what is heard
+	// Damage is a saving throw, damage on a failure and half of it on a pass.
+	Damage Kind = iota
+	// Restrain is a saving throw whose failure restrains the creature (Web, Entangle).
+	Restrain
+	// Prone is a saving throw whose failure knocks the creature prone (Grease).
+	Prone
+	// open: no save and no trigger; the zone only changes what is seen (Fog Cloud, Darkness) or what is heard
 	// (Silence).
-	ZoneOpen
-	// ZoneRetch is a saving throw at the start of a turn of a creature whose square is inside; a failure spends its action
+	open
+	// Retch is a saving throw at the start of a turn of a creature whose square is inside; a failure spends its action
 	// (Stinking Cloud).
-	ZoneRetch
-	// ZoneSpikes is no save; a creature that travels through the zone takes damage for every square it enters (Spike Growth).
-	ZoneSpikes
-	// ZoneWall is a wall of squares the caster lays from the point of origin (zones_wall.go). The creatures inside it make a
+	Retch
+	// Spikes asks no save: a creature that travels through the zone takes damage for every square it enters (Spike Growth).
+	Spikes
+	// Wall is a wall of squares the caster lays from the point of origin (play/zones_wall.go). The creatures inside it make a
 	// saving throw for damage at the cast, half on a pass (Wall of Fire).
-	ZoneWall
+	Wall
 )
 
 // Sight says how a zone changes what is seen on the map.
 type Sight int
 
 const (
-	// SightNone is a zone that changes nothing seen.
+	// SightNone changes nothing that is seen.
 	SightNone Sight = iota
 	// sightCloud: heavily obscured; a line that crosses it is blocked (Fog Cloud, Stinking Cloud).
 	sightCloud
@@ -105,9 +106,9 @@ type Def struct {
 	Save string
 	// SparesAllies says the zone does not touch the caster or the caster's allies.
 	SparesAllies bool
-	// Dice and Dtype are the damage of a zone whose spell does not give it as a table the cast can read (the
+	// Dice and DType are the damage of a zone whose spell does not give it as a table the cast can read (the
 	// zone of a spell with no saving throw: the damage just lands); empty: the cast's own.
-	Dice, Dtype string
+	Dice, DType string
 	// OnEnter and OnStart say when the zone catches a creature: when it comes in the first time on a turn,
 	// when it starts its turn inside.
 	OnEnter, OnStart bool
@@ -166,55 +167,61 @@ const (
 	DriftFt     = 10
 )
 
-// Defs are the zones of the twelve SRD spells that keep one, by spell key.
+// The effects the restraining zones put on a creature (combat_effects.json).
+const (
+	webRestrainedKey      = "effect:web-restrained"
+	entangleRestrainedKey = "effect:entangle-restrained"
+)
+
+// Defs is the table of the SRD zones, by the spell's key.
 var Defs = map[string]Def{
 	"spell:fog-cloud": {
-		Kind: ZoneOpen, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, call: "master_wind",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, call: "master_wind",
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:darkness": {
-		Kind: ZoneOpen, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, call: "master_light",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, call: "master_light",
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:stinking-cloud": {
-		Kind: ZoneRetch, OnStart: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, call: "master_breath",
+		Kind: Retch, OnStart: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, call: "master_breath",
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spike-growth": {
-		Kind: ZoneSpikes, Shape: grid.ShapeCylinder, SizeFt: spikeGrowthFt, Difficult: true, Dice: spikeDice, Dtype: spikeDamage,
+		Kind: Spikes, Shape: grid.ShapeCylinder, SizeFt: spikeGrowthFt, Difficult: true, Dice: spikeDice, DType: spikeDamage,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:silence": {
-		Kind: ZoneOpen, Shape: grid.ShapeSphere, SizeFt: silenceFt, Silences: true,
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: silenceFt, Silences: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:wall-of-fire": {
-		Kind: ZoneWall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: wall.LineFt, Save: "dex", Sight: sightCloud,
+		Kind: Wall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: wall.LineFt, Save: "dex", Sight: sightCloud,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spirit-guardians": {
-		Kind: ZoneDamage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: spiritGuardiansFt, Save: "wis", SparesAllies: true, Slows: true,
+		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: spiritGuardiansFt, Save: "wis", SparesAllies: true, Slows: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_CASTER, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER,
 	},
 	"spell:moonbeam": {
-		Kind: ZoneDamage, OnEnter: true, OnStart: true, Shape: grid.ShapeCylinder, SizeFt: moonbeamFt, Save: "con",
+		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeCylinder, SizeFt: moonbeamFt, Save: "con",
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION,
 	},
 	"spell:cloudkill": {
-		Kind: ZoneDamage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: cloudkillFt, Save: "con", Corners: true,
+		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: cloudkillFt, Save: "con", Corners: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS,
 	},
 	"spell:web": {
-		Kind: ZoneRestrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
+		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
 		RestrainKey: webRestrainedKey,
 		Placement:   playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:grease": {
-		Kind: ZoneProne, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeCube, SizeFt: greaseFt, Save: "dex", Difficult: true,
+		Kind: Prone, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeCube, SizeFt: greaseFt, Save: "dex", Difficult: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:entangle": {
-		Kind: ZoneRestrain, OnCast: true, Shape: grid.ShapeCube, SizeFt: entangleFt, Save: "str", Difficult: true, RestrainKey: entangleRestrainedKey,
+		Kind: Restrain, OnCast: true, Shape: grid.ShapeCube, SizeFt: entangleFt, Save: "str", Difficult: true, RestrainKey: entangleRestrainedKey,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 }
@@ -242,7 +249,7 @@ func OfSpell(sp link.Spell) (Def, bool) {
 // trigger and the following the master chose.
 func ofRule(sp link.Spell) Def {
 	d := Def{
-		Kind: ZoneDamage, Shape: grid.Shape(sp.AreaShape), SizeFt: sp.AreaSizeFt, Save: sp.SaveAbility, Corners: sp.SpreadsAroundCorners,
+		Kind: Damage, Shape: grid.Shape(sp.AreaShape), SizeFt: sp.AreaSizeFt, Save: sp.SaveAbility, Corners: sp.SpreadsAroundCorners,
 		OnStart: sp.Zone.Trigger != rules.ZoneFirstEntry, OnEnter: sp.Zone.Trigger != rules.ZoneStartOfTurn,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	}
@@ -252,8 +259,8 @@ func ofRule(sp link.Spell) Def {
 	return d
 }
 
-// storedForm is what a zone row keeps of the definition of a table spell's zone.
-type storedForm struct {
+// storedJSON is what a zone row keeps of the definition of a table spell's zone.
+type storedJSON struct {
 	Shape     string `json:"shape"`
 	SizeFt    int    `json:"size_ft"`
 	Placement int32  `json:"placement"`
@@ -269,7 +276,7 @@ func Stored(spellKey string, d Def) []byte {
 	if _, srd := Of(spellKey); srd {
 		return nil
 	}
-	body, _ := json.Marshal(storedForm{ // plain values: they cannot fail to encode
+	body, _ := json.Marshal(storedJSON{ // plain values: they cannot fail to encode
 		Shape: string(d.Shape), SizeFt: d.SizeFt, Placement: int32(d.Placement), Movement: int32(d.Movement), Save: d.Save,
 		OnEnter: d.OnEnter, OnStart: d.OnStart, Corners: d.Corners,
 	})
@@ -278,33 +285,33 @@ func Stored(spellKey string, d Def) []byte {
 
 // FromStored reads the definition a zone row keeps.
 func FromStored(raw []byte) (Def, bool) {
-	var j storedForm
+	var j storedJSON
 	if json.Unmarshal(raw, &j) != nil || j.Shape == "" {
 		return Def{}, false
 	}
 	return Def{
-		Kind: ZoneDamage, Shape: grid.Shape(j.Shape), SizeFt: j.SizeFt, Placement: playv1.AreaPlacement(j.Placement),
+		Kind: Damage, Shape: grid.Shape(j.Shape), SizeFt: j.SizeFt, Placement: playv1.AreaPlacement(j.Placement),
 		Movement: playv1.SpellZoneMovement(j.Movement), Save: j.Save, OnEnter: j.OnEnter, OnStart: j.OnStart, Corners: j.Corners,
 	}, true
 }
 
 // Burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
-func (d Def) Burns() bool { return d.Kind == ZoneDamage || d.Kind == ZoneWall }
+func (d Def) Burns() bool { return d.Kind == Damage || d.Kind == Wall }
 
 // OnGround says the area's difficult terrain lies on the ground: a creature in the air is spared that terrain and Spike
 // Growth's damage; its saves are as for any creature.
 func (d Def) OnGround() bool { return d.Difficult && !d.FillsAir }
 
-// area is the zone's shape and size for the geometry of the map.
-func (d Def) area() grid.Area { return grid.Area{Shape: d.Shape, SizeFt: d.SizeFt} }
+// Area is the zone's shape and size for the geometry of the map.
+func (d Def) Area() grid.Area { return grid.Area{Shape: d.Shape, SizeFt: d.SizeFt} }
 
 // SizeAt is the size of the zone cast with a slot: the catalog's, plus growsFt for each level above the spell's own.
 func (d Def) SizeAt(spellLevel, slotLevel int) int {
 	return d.SizeFt + d.growsFt*max(slotLevel-spellLevel, 0)
 }
 
-// WithZoneSize gives the spell the size its zone has at the slot of the cast.
-func WithZoneSize(sp link.Spell, slotLevel int) link.Spell {
+// WithSize gives the spell the size its zone has at the slot of the cast.
+func WithSize(sp link.Spell, slotLevel int) link.Spell {
 	if d, ok := OfSpell(sp); ok && d.growsFt > 0 {
 		sp.ZoneSizeFt = d.SizeAt(sp.Level, slotLevel)
 	}
@@ -321,7 +328,7 @@ func (d Def) Notes(master bool) []string {
 	if d.Difficult {
 		out = append(out, "difficult_terrain")
 	}
-	if d.Kind == ZoneRestrain {
+	if d.Kind == Restrain {
 		out = append(out, "restrains")
 	}
 	if d.call != "" && master {
@@ -329,9 +336,3 @@ func (d Def) Notes(master bool) []string {
 	}
 	return out
 }
-
-// The effects of the web (combat_effects.json).
-const (
-	webRestrainedKey      = "effect:web-restrained"
-	entangleRestrainedKey = "effect:entangle-restrained"
-)

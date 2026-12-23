@@ -1,7 +1,4 @@
-// Package legendary writes the numbers of the attacks a legendary creature's options make (RN-20, RN-29), in
-// Portuguese, for the master's card. It reads a stat block's profile and plan and nothing of a session: package play asks
-// it when it reads the stat blocks of a combat.
-package legendary
+package statblock
 
 import (
 	"cmp"
@@ -14,11 +11,11 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// Details is, by option key, the numbers of the attack each "attack" option makes,
+// LegendaryDetails is, by option key, the numbers of the attack each "attack" option makes,
 // in Portuguese: "Cauda: +14 · 2d8 + 8 de concussão · alcance 4,5 m". It is the master's
 // (LegendaryOption.attack_detail_pt). An option of another kind, or whose action has no
 // attack roll in the plan, has none.
-func Details(p rules.LegendaryProfile, plan *rules.MonsterPlan) map[string]string {
+func LegendaryDetails(p rules.LegendaryProfile, plan *rules.MonsterPlan) map[string]string {
 	var out map[string]string
 	for _, o := range p.Options {
 		if o.Kind != "attack" || o.ActionKey == "" {

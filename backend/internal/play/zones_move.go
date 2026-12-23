@@ -120,7 +120,7 @@ func (s *Service) zoneToMove(ctx context.Context, c *combatTx, m authz.Membershi
 	if err := c.viewer(m, cs).mayAct(owner); err != nil {
 		return nil, playdb.Combatant{}, err
 	}
-	if z.def.Kind == zonedef.ZoneWall {
+	if z.def.Kind == zonedef.Wall {
 		return nil, playdb.Combatant{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("a wall is not moved: end it and cast the spell again"))
 	}
 	if z.def.Movement != playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION && !c.master {
