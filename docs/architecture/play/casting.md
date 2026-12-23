@@ -96,9 +96,10 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - a cantrip cast with `RollAttack` has it on the hit (always-on options alone); the beams of one casting share an id (`cast` in the attack's event), and a second casting of the turn has its own;
 - the roll of a damage drops the die when another damage of the cast rolled it, or a reaction window holds a roll with it (`CastDieTaken`), and the damage no longer offers it; the undo of that roll gives it back;
 - no typed damage-type sum covers it: it has its own `part_key`;
+- a damage already rolled lists the die when its roll had it, also for the other targets of the one roll;
 - a healing roll, the later rolls of a lasting area and Magic Missile's darts never take it.
 
-Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them.
+Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them, and a lasting area that damages at the cast (as Wall of Fire does) deals the area's own dice, with no bonus damage, fixed or of dice.
 A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`).
 This is a player's character's sheet only, as the cast options are: an NPC's lines, rolls and casts stay plain (`rules.Build.NotPlayerCharacter`).
 
