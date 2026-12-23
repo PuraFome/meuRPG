@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -52,7 +53,7 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 	}
 	perAction := max(sheet.AttacksPerAction, 1)
 	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
-	turn := combat.TurnState{ActionUsed: attacker.ActionUsed, AttacksMade: int(attacker.AttacksMade)}
+	turn := turnOfAttacks(attacker)
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
 	}
@@ -62,6 +63,11 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 		NoSecondLight: combat.SecondLightWeaponMissing(lightMelee(sheet)), FrenzyReady: frenzy,
 	}, traitsOf(attack))
 	return bonusAttackEconomy(attacker, kind, castCantrip, perAction)
+}
+
+// turnOfAttacks is what combat.AttacksLeft reads of the combatant's turn.
+func turnOfAttacks(who playdb.Combatant) combat.TurnState {
+	return combat.TurnState{ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade), LastAttackKey: conv.OrZero(who.ActionAttackKey)}
 }
 
 // errActionUsed is the refusal of an attack that finds the action of the turn spent.

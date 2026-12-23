@@ -11,11 +11,13 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -123,6 +125,8 @@ type creatureFlow struct {
 	placedArea bool
 	area       areaPlan
 	hidden     bool
+	// step says the action is a step of the Multiattack that the turn still has.
+	step bool
 }
 
 func newCreatureFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.UseCreatureActionRequest, call creatureCall, out *creatureOut) *creatureFlow {
@@ -132,7 +136,7 @@ func newCreatureFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.Us
 // run is the transaction: the checks, what the action spends and what it does. It answers the event.
 func (f *creatureFlow) run(ctx context.Context) (any, error) {
 	for _, phase := range []func(context.Context) error{
-		f.findActor, f.pickAction, f.readMap, f.placeArea, f.findTargets, f.readModes, f.spend, f.affect, f.seal,
+		f.findActor, f.pickAction, f.readMap, f.placeArea, f.findTargets, f.readModes, f.checkEconomy, f.spend, f.affect, f.seal,
 	} {
 		if err := phase(ctx); err != nil {
 			return nil, err
@@ -146,7 +150,7 @@ func unavailable(msg string) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE, msg)
 }
 
-// findActor reads the combatants and the NPC that acts: on its turn, able to act, with its action not spent.
+// findActor reads the combatants and the NPC that acts: on its turn and able to act.
 func (f *creatureFlow) findActor(ctx context.Context) error {
 	cs, err := listCombatants(ctx, f.c)
 	if err != nil {
@@ -160,13 +164,7 @@ func (f *creatureFlow) findActor(ctx context.Context) error {
 	if f.actor.Kind != kindNPC {
 		return unavailable("only an NPC uses the actions of a stat block")
 	}
-	if err := f.s.mustActNow(ctx, f.c, f.actor); err != nil {
-		return err
-	}
-	if f.actor.ActionUsed {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of the turn is spent")
-	}
-	return nil
+	return f.s.mustActNow(ctx, f.c, f.actor)
 }
 
 // pickAction finds the action in the stat block: one that asks a saving throw or rolls nothing.
@@ -266,6 +264,72 @@ func (f *creatureFlow) readModes(ctx context.Context) error {
 	return err
 }
 
+// checkEconomy asks for the action of the turn, which a step the Multiattack still has is part of; past it the master is
+// warned (#1260). It settles the warning: every check that refuses anyway comes before.
+func (f *creatureFlow) checkEconomy(ctx context.Context) error {
+	var err error
+	if f.step, err = f.stepLeft(ctx); err != nil {
+		return err
+	}
+	if f.actor.ActionUsed && !f.step {
+		refusal := errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of the turn is spent")
+		if err := f.c.takeEconomy(f.v, f.actor.ID, refusal); err != nil {
+			return err
+		}
+	}
+	return f.c.settleRules(ctx, f.actor.ID, f.req.GetConfirmedRules())
+}
+
+// stepLeft says the action is a step of the Multiattack the turn can still take: the routine is what has the action, or
+// nothing has, and this turn used the step fewer times than the routine says (an undone use does not count).
+func (f *creatureFlow) stepLeft(ctx context.Context) (bool, error) {
+	if !combat.RoutineOpen(turnOfAttacks(f.actor)) {
+		return false, nil
+	}
+	monster, err := f.s.monsterKeyOf(ctx, f.c, f.actor)
+	if err != nil {
+		return false, err
+	}
+	content, err := f.s.contentOf(ctx, f.c)
+	if err != nil {
+		return false, err
+	}
+	plan, ok := content.MonsterPlan(monster)
+	if !ok {
+		return false, nil
+	}
+	allowed := combat.StepsAllowed(plan, f.plan.Key)
+	if allowed == 0 {
+		return false, nil
+	}
+	used, err := timesUsed(ctx, f.c, f.actor.ID, f.plan.Key)
+	return used < allowed, err
+}
+
+// timesUsed counts the times the combatant used the stat block action this round, the undone ones left out.
+func timesUsed(ctx context.Context, c *combatTx, actorID, actionKey string) (int, error) {
+	rows, err := c.q.ListEncounterCombatEvents(ctx, &c.enc.ID)
+	if err != nil {
+		return 0, fmt.Errorf("read what the turn did: %w", err)
+	}
+	undone, used := map[string]bool{}, []string{}
+	for _, r := range rows {
+		switch r.Kind {
+		case eventActionUndone:
+			markUndone(undone, r.Payload)
+		case eventSpellCast:
+			ev, err := readEvent(r.Payload)
+			if err != nil {
+				return 0, err
+			}
+			if ev.CreatureAct != nil && ev.Actor == actorID && ev.Key == actionKey && ev.Round == c.enc.Round {
+				used = append(used, r.ID)
+			}
+		}
+	}
+	return len(slices.DeleteFunc(used, func(id string) bool { return undone[id] })), nil
+}
+
 // spend spends the action and starts the event.
 func (f *creatureFlow) spend(ctx context.Context) error {
 	run, err := breakRun(ctx, f.c, f.actor)
@@ -277,6 +341,7 @@ func (f *creatureFlow) spend(ctx context.Context) error {
 		RunBefore: run, Round: f.c.enc.Round, Actor: a.ID, Key: f.plan.Key, CastID: uuid.New().String(),
 		ActionBefore: a.ActionUsed, BonusBefore: a.BonusActionUsed, ReactionBefore: a.ReactionUsed, DashedBefore: a.Dashed,
 		SpellCastBefore: a.SpellCast, BonusSpellBefore: a.BonusSpellCast,
+		AttackKeyBefore: conv.OrZero(a.ActionAttackKey), FlurryBefore: a.BonusAttacksLeft,
 		CreatureAct: &creatureActionEvent{
 			Name: statblock.Name(f.plan), Reminder: f.reminder(), Text: f.plan.Text,
 		},
@@ -289,6 +354,12 @@ func (f *creatureFlow) spend(ctx context.Context) error {
 		ID: a.ID, ActionUsed: true, BonusActionUsed: a.BonusActionUsed, ReactionUsed: a.ReactionUsed, Dashed: a.Dashed,
 	}); err != nil {
 		return fmt.Errorf("spend the action: %w", err)
+	}
+	if f.step && !a.ActionUsed && a.ActionAttackKey == nil { // the step comes first: the routine's attacks are still to make
+		mark := combat.RoutineAttackKey
+		if err := f.c.q.SetCombatantAttackState(ctx, playdb.SetCombatantAttackStateParams{ID: a.ID, ActionAttackKey: &mark, BonusAttacksLeft: a.BonusAttacksLeft}); err != nil {
+			return fmt.Errorf("mark the Multiattack: %w", err)
+		}
 	}
 	f.out.made.LimitKey, err = spendActionLimit(ctx, f.c, f.plan, a)
 	return err

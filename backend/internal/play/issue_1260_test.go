@@ -318,6 +318,33 @@ func TestIssue1260_ADragonsFrightfulPresenceBetweenOrAfterTheAttacksIsTakenOnce(
 	}
 }
 
+func TestIssue1260_AnUndoneGlareIsAStepOfTheRoutineAgain(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:mummy", "Guardião")
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+	(&cave{armed: a}).undoLast(t)
+	if byLabel(t, a.get(t, a.master), "Guardião").GetActionUsed() {
+		t.Error("the undone glare left the action spent")
+	}
+	a.mustAttack(t, a.master, e, "Guardião", sword, "Toren", d20(1))
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+	(&cave{armed: a}).undoLast(t)
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+}
+
+func TestIssue1260_AStepOfAnEarlierTurnDoesNotCount(t *testing.T) {
+	t.Parallel()
+	a, e := mummyAfterItsRoutine(t)
+	a.passTo(t, e, "Toren")
+	e = a.passTo(t, e, "Guardião")
+	a.mustAttack(t, a.master, e, "Guardião", sword, "Toren", d20(1))
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+}
+
 // The glabrezu's Multiattack may be two pincers and a spell, a step the plan cannot read. The spell is its innate
 // Detect Magic: at will, so with no slot, and cast with an action.
 func TestIssue1260_ASpellStepOfAMultiattackIsWarned(t *testing.T) {

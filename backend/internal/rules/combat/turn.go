@@ -390,14 +390,15 @@ func diceText(f rules.DiceFormula) string {
 
 // AttacksLeft is how many attacks the Attack action can still make this turn:
 // all of them while the action is free, the rest of them after the first
-// attack spent it (Extra Attack), none when something else spent it. perAction
+// attack spent it (Extra Attack) or after another step of a Multiattack took
+// the action (RoutineAttackKey), none when something else spent it. perAction
 // is Derived.AttacksPerAction.
 func AttacksLeft(perAction int, turn TurnState) int {
 	perAction = max(perAction, 1)
 	switch {
 	case !turn.ActionUsed:
 		return perAction
-	case turn.AttacksMade > 0:
+	case turn.AttacksMade > 0 || turn.LastAttackKey == RoutineAttackKey:
 		return max(perAction-turn.AttacksMade, 0)
 	}
 	return 0

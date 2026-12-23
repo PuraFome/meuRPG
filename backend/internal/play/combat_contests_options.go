@@ -149,7 +149,7 @@ func attackBudget(sheet link.Sheet, who playdb.Combatant, master bool, gate rule
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
 	castCantrip := hasLast && last.Spell
-	left := combat.AttacksLeft(perAction, combat.TurnState{ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade)})
+	left := combat.AttacksLeft(perAction, turnOfAttacks(who))
 	if castCantrip {
 		left = 0
 	}

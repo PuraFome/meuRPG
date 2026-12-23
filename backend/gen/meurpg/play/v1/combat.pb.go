@@ -5373,7 +5373,7 @@ type UseCreatureActionRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
-	// The NPC that acts (a UUID): its turn, with its action not spent.
+	// The NPC that acts (a UUID), on its turn.
 	CombatantId string `protobuf:"bytes,3,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
 	// The action's key in the stat block, "monster:hell-hound#fire-breath" (the key of its
 	// CreatureAction/CreatureSave).

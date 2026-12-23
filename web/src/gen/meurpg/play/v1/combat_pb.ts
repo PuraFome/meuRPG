@@ -843,7 +843,7 @@ export type UseCreatureActionRequest = Message<"meurpg.play.v1.UseCreatureAction
   encounterId: string;
 
   /**
-   * The NPC that acts (a UUID): its turn, with its action not spent.
+   * The NPC that acts (a UUID), on its turn.
    *
    * @generated from field: string combatant_id = 3;
    */
@@ -20659,7 +20659,9 @@ export const CombatService: GenService<{
    * single-attack combatant gets ACTION_USED). The master's call past the action,
    * the attacks, the bonus action or the reaction is warned (MasterRuleWarning)
    * and goes with the rule in confirmed_rules. A line of a stat block is never a
-   * bonus action attack. With as_reaction the attack is an
+   * bonus action attack. A step of an NPC's Multiattack that is no attack
+   * (UseCreatureAction) may take the action first: the routine's attacks are all
+   * still to make. With as_reaction the attack is an
    * opportunity attack: a melee attack off turn that spends the reaction
    * instead of the action. Without an opportunity_offer_id the server does not
    * check the trigger: any target within reach, an ally included, is accepted,
@@ -21773,7 +21775,11 @@ export const CombatService: GenService<{
    * spell's save, opens the damage the save governs as pending damage (half for a target that saves
    * when the action says so; roll them with RollDamage) and gives the condition to a target that
    * fails. An action with no roll spends the action and writes the line, nothing else. The action
-   * is spent, as a spell's is. The master alone: the stat block's numbers never reach a player,
+   * is spent, as a spell's is. An action the NPC's Multiattack names as a step (a Frightful
+   * Presence) is part of that one action: it goes before, between or after the routine's attacks,
+   * as many times a turn as the step's count, once when the step has no number. With the action
+   * spent and no such step left, the call is refused with `MasterRuleWarning` (ACTION_USED) until
+   * `confirmed_rules` names it. The master alone: the stat block's numbers never reach a player,
    * who reads the save they made and the damage they take (RN-20).
    *
    * On a map, an action with an area (a cone, a line, a sphere) is placed with `origin` or
@@ -21784,7 +21790,9 @@ export const CombatService: GenService<{
    *   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
    *   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
    *     action that has none (or none for one that needs it).
-   *   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, ACTION_USED, INCAPACITATED,
+   *   - `failed_precondition` (MasterRuleWarning): ACTION_USED, as above.
+   *   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
+   *     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
    *     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block
    *     has no such action, or the action is an attack roll or a Multiattack: those are made with
    *     TakeAction).
