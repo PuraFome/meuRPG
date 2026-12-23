@@ -112,6 +112,11 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds |
 | `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, and the names of the actions that pending damages come from |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
+| `play/legendary` | The line of the attack a legendary creature's option makes, in Portuguese (bonus, damage, reach), for the master's card |
+| `play/sources` | The message types that carry the content key of a feature that changed a roll next to the field of its name, and the walk that finds them in a response |
+| `play/measure` | The answer of the encounter builder for a set of creatures against a party (budget, band, lines, warnings) and a creature as a list row shows it |
+| `play/summon` | What a summoning spell records of the creatures it brings: the names the caster gives them, their source and the casting the roster keeps |
+| `play/puzzlekind` | What each kind of puzzle does (lights, lock, pillars, riddle, sequence, cipher): check what the master wrote, start, move, solved, minimum and what a player reads of the configuration; its refusal is a typed error that `play` turns into the API's |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.

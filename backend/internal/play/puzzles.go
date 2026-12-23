@@ -32,8 +32,9 @@ import (
 //   - puzzles.go: this file, the pieces every kind and every call share: the
 //     stored forms, the errors, the checks on what the master writes, the stream
 //     hint.
-//   - puzzles_kinds.go: one puzzleKind per kind (lights, lock, pillars, riddle,
+//   - puzzlekind: one puzzlekind.Kind per kind (lights, lock, pillars, riddle,
 //     sequence, cipher), the only place that knows what a kind is.
+//   - puzzles_kinds.go: the seam to it, which turns its refusals into the API's errors.
 //   - puzzles_rules.go: what is the same for every kind and is the master's to set:
 //     "Ao errar" (a trap, the attempts, the limits), the hints won by a skill check
 //     and the split information; and the limits worked out from the run.

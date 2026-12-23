@@ -15,10 +15,10 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/summon"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -157,7 +157,7 @@ func concentrationSpellOf(source, summonKey string) string {
 	switch source {
 	case "conjure_animals":
 		return "spell:conjure-animals"
-	case summonSourceTable:
+	case summon.SourceTable:
 		return summonKey
 	}
 	return ""
@@ -256,7 +256,7 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 	if cr.OwnerUserID != "" {
 		row.UserID = &cr.OwnerUserID
 	}
-	if cr.Source == summonSourceSteed {
+	if cr.Source == summon.SourceSteed {
 		row.MountKind = mountKindControlled // the steed of Find Steed is a willing mount that obeys its rider
 	}
 	// Whoever rolls for the group, the bonus is the first creature's of the casting.
@@ -635,77 +635,6 @@ func summonErr(err error) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_CHOICE_INVALID, "that is not a choice the spell allows")
 	}
 	return err
-}
-
-// summonNames reads the names a casting gives its creatures: none, or one for
-// each, each 1 to 40 characters on one line (a blank one takes the creature's
-// name).
-func summonNames(raw []string, n int) ([]string, error) {
-	if len(raw) == 0 {
-		return make([]string, n), nil
-	}
-	if len(raw) != n {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("summon.names must be empty or have one name for each creature"))
-	}
-	out := make([]string, n)
-	for i, r := range raw {
-		if r == "" {
-			continue
-		}
-		name, err := names.Clean(r, 40)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("summon.names[%d] %w", i, err))
-		}
-		out[i] = name
-	}
-	return out, nil
-}
-
-// summonSourceTable is the source of the creatures of a table spell's summon.
-const summonSourceTable = "table"
-
-// summonSourceSteed is the source of the steed of Find Steed.
-const summonSourceSteed = "find_steed"
-
-// summonSourceOf is where a creature of the spell came from, as the table says: a table spell's summon (chk.Table)
-// or one of the SRD's spells.
-func summonSourceOf(spellKey string, chk link.SummonSpell) string {
-	if chk.Table {
-		return summonSourceTable
-	}
-	switch spellKey {
-	case "spell:find-familiar":
-		return "familiar"
-	case "spell:animate-dead":
-		return "animate_dead"
-	case "spell:conjure-animals":
-		return "conjure_animals"
-	case "spell:find-steed":
-		return summonSourceSteed
-	}
-	return ""
-}
-
-// summonOf is the casting to record in the roster: the creatures of the check, from the slot of the circle
-// (0 for a ritual), with the source and, for a table spell, its key and rule.
-func summonOf(campaignID, characterID, spellKey, groupID string, slot int, chk link.SummonSpell, specs []link.CreatureSpec) link.Summon {
-	sm := link.Summon{
-		CampaignID: campaignID, CharacterID: characterID, Source: summonSourceOf(spellKey, chk), GroupID: groupID, Slot: slot,
-		Concentration: chk.Concentration, Creatures: specs,
-	}
-	if chk.Table {
-		sm.SummonKey, sm.OwnInitiative, sm.MaxLive, sm.ReplacesSame = spellKey, chk.TurnMode == rules.SummonTurnOwnInitiative, chk.MaxLive, chk.ReplacesSame
-	}
-	return sm
-}
-
-// summonSpecs are the creatures of a choice, with their names.
-func summonSpecs(made []link.SummonedForm, given []string) []link.CreatureSpec {
-	out := make([]link.CreatureSpec, len(made))
-	for i, m := range made {
-		out[i] = link.CreatureSpec{MonsterKey: m.MonsterKey, Name: given[i], Attack: m.Attack, CreatureType: m.CreatureType, Mount: m.Mount, MinInt: m.MinInt}
-	}
-	return out
 }
 
 // checkSummonChoice asks the roster whether the character may cast the spell

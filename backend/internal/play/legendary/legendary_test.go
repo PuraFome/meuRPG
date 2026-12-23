@@ -1,4 +1,4 @@
-package play
+package legendary
 
 import (
 	"testing"
@@ -26,7 +26,7 @@ func TestLegendaryAttackDetails(t *testing.T) {
 		if !ok || !pok {
 			t.Fatalf("%s: no profile or plan", tc.creature)
 		}
-		if got := legendaryAttackDetails(p, plan)[tc.option]; got != tc.want {
+		if got := Details(p, plan)[tc.option]; got != tc.want {
 			t.Errorf("%s %s = %q, want %q", tc.creature, tc.option, got, tc.want)
 		}
 	}

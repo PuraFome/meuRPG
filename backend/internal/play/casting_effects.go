@@ -9,9 +9,12 @@ import (
 	"time"
 	"uuid"
 
+	"connectrpc.com/connect"
+
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/summon"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -453,11 +456,11 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	if plan.ritual && (!chk.CanRitual || !chk.Ritual) {
 		return badCast("the character cannot cast this spell as a ritual")
 	}
-	given, err := summonNames(plan.pick.GetNames(), len(chk.Creatures))
+	given, err := summon.Names(plan.pick.GetNames(), len(chk.Creatures))
 	if err != nil {
-		return err
+		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summonSpecs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summon.Casting(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summon.Specs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}

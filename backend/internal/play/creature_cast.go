@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/summon"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -55,9 +56,9 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE,
 			"each creature rolls its own initiative: set roll_in_app, a typed die is one face")
 	}
-	given, err := summonNames(pick.GetNames(), len(chk.Creatures))
+	given, err := summon.Names(pick.GetNames(), len(chk.Creatures))
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.summonHasRoom(ctx, c, m, caster, spellKey, chk, concentration); err != nil {
 		return nil, err
@@ -66,7 +67,7 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 	if chk.Feature {
 		slot = 0 // a feature's summon spends no slot: slot() is 0 in what it makes
 	}
-	return &summoning{creatures: summonSpecs(chk.Creatures, given), in: in, chk: chk, slot: slot}, nil
+	return &summoning{creatures: summon.Specs(chk.Creatures, given), in: in, chk: chk, slot: slot}, nil
 }
 
 // summonRollOK checks who casts and how the group's initiative comes: a player's
@@ -117,7 +118,7 @@ func (s *Service) replacedLeaving(ctx context.Context, c *combatTx, m authz.Memb
 	}
 	leaving := 0
 	for _, o := range mine {
-		goes := concentration && o.DependsOnConcentration || same && o.Source == summonSourceTable && o.SummonKey == spellKey
+		goes := concentration && o.DependsOnConcentration || same && o.Source == summon.SourceTable && o.SummonKey == spellKey
 		if goes && slices.ContainsFunc(cs, func(x playdb.Combatant) bool { return conv.OrZero(x.CreatureID) == o.ID }) {
 			leaving++
 		}
@@ -130,7 +131,7 @@ func (s *Service) replacedLeaving(ctx context.Context, c *combatTx, m authz.Memb
 // same total takes a joint turn; the creatures of a table spell that rolls its own
 // initiative each roll theirs. The cast's event keeps what an undo needs.
 func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Combatant, spellKey string, sm *summoning, made *actionEvent) error {
-	res, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(c.session.CampaignID, caster.CharacterID, spellKey, made.CastID, sm.slot, sm.chk, sm.creatures))
+	res, err := s.roster.SummonCreatures(ctx, c.tx, summon.Casting(c.session.CampaignID, caster.CharacterID, spellKey, made.CastID, sm.slot, sm.chk, sm.creatures))
 	if err != nil {
 		return err
 	}
@@ -142,7 +143,7 @@ func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Com
 		return err
 	}
 	made.Dismissed = append(made.Dismissed, gone...)
-	made.Source, made.OwnerCharacter = summonSourceOf(spellKey, sm.chk), caster.CharacterID
+	made.Source, made.OwnerCharacter = summon.SourceOf(spellKey, sm.chk), caster.CharacterID
 	rolls, roll, err := s.summonRolls(sm.in, res.Created)
 	if err != nil {
 		return err
@@ -347,9 +348,9 @@ func (s *Service) castSummonTx(ctx context.Context, c *combatTx, r *summonRun) (
 	if r.call.ritual && (!chk.CanRitual || !chk.Ritual) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the character cannot cast this spell as a ritual"))
 	}
-	given, err := summonNames(r.call.pick.GetNames(), len(chk.Creatures))
+	given, err := summon.Names(r.call.pick.GetNames(), len(chk.Creatures))
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.summonWrite(ctx, c, r, cost, chk, given); err != nil {
 		return nil, err
@@ -469,11 +470,11 @@ func (s *Service) summonWrite(ctx context.Context, c *combatTx, r *summonRun, co
 	if !chk.Feature {
 		made = int(castSlotLevel(slot))
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(r.m.CampaignID, characterID, spellKey, uuid.New().String(), made, chk, summonSpecs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summon.Casting(r.m.CampaignID, characterID, spellKey, uuid.New().String(), made, chk, summon.Specs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}
-	r.made = actionEvent{OwnerCharacter: characterID, Source: summonSourceOf(spellKey, chk), Ritual: r.call.ritual, Key: spellKey, Slot: slot, GrantUse: cost.resource, GrantCost: grantCostOf(cost.uses)}
+	r.made = actionEvent{OwnerCharacter: characterID, Source: summon.SourceOf(spellKey, chk), Ritual: r.call.ritual, Key: spellKey, Slot: slot, GrantUse: cost.resource, GrantCost: grantCostOf(cost.uses)}
 	for _, cr := range sum.Created {
 		r.made.Created, r.made.MonsterKeys = append(r.made.Created, cr.ID), append(r.made.MonsterKeys, cr.MonsterKey)
 	}

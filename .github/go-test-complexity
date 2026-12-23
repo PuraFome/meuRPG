@@ -739,7 +739,6 @@ internal/play	play	TestEndingAidTakesOffOnlyTheExcess	29	39
 internal/play	play	TestEscapeAgainstAFixedDCNeverShowsTheDC	19	19
 internal/play	play	TestEveryCombatTxIsBuiltWithTheRules	11	17
 internal/play	play	TestEveryMethodNeedsASession	15	19
-internal/play	play	TestEveryNamedSourcePairIsInTheTable	12	32
 internal/play	play	TestExhaustionLevelsHalveTheMaximumAndLevelSixAsksForConfirmation	21	17
 internal/play	play	TestExtraDamageIsAddedOncePerTurnAndSpendsAUse	19	12
 internal/play	play	TestExtraDamageIsOfferedAfterAHitOnALargerTarget	16	4

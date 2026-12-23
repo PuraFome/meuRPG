@@ -18,6 +18,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/measure"
 )
 
 // The encounter builder (MR-043, RN-29). These tests need the database
@@ -35,7 +36,7 @@ const (
 func groups(pairs ...any) []*playv1.MonsterGroup {
 	var out []*playv1.MonsterGroup
 	for len(pairs) >= 2 {
-		out = append(out, &playv1.MonsterGroup{CreatureKey: pairs[0].(string), Count: n32(pairs[1].(int))})
+		out = append(out, &playv1.MonsterGroup{CreatureKey: pairs[0].(string), Count: measure.Count(pairs[1].(int))})
 		pairs = pairs[2:]
 	}
 	return out

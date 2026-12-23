@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"uuid"
@@ -16,10 +15,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
+	"github.com/PuraFome/meuRPG/backend/internal/play/measure"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/encounter"
@@ -59,10 +58,6 @@ func requireBuilder(ctx context.Context, campaignID string) (authz.Membership, e
 	return m, nil
 }
 
-// n32 is a count or an XP as an int32: every number the builder sends is small (at most 20 kinds
-// of at most 40 creatures, a few thousand XP a level), so the clamp never changes one.
-func n32(n int) int32 { return clamp32(n, 0, math.MaxInt32) }
-
 // errUnknownCreature is the refusal of a creature key that is not an SRD creature: a
 // failed_precondition with the typed reason, so the app can tell the master to take it out
 // (a saved encounter outlives a content change).
@@ -78,31 +73,21 @@ func invalid(format string, a ...any) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, a...))
 }
 
-// builderParty is who an encounter is measured against: the members and their levels.
-type builderParty struct {
-	members []*playv1.EncounterPartyMember
-	levels  []int
-	// fighters is how many combatants the party brings to a combat: its player characters and
-	// their live creatures (a familiar, summoned animals), which join with their owners. The NPCs
-	// the master adds are not combatants.
-	fighters int
-}
-
 // encounterParty reads the party: the campaign's living player characters (their total level)
 // and the NPCs the master adds, with the level he gives them (question 86). It reads before any
 // transaction of the caller.
-func (s *Service) encounterParty(ctx context.Context, campaignID string, extra []*playv1.PartyNpc) (builderParty, error) {
+func (s *Service) encounterParty(ctx context.Context, campaignID string, extra []*playv1.PartyNpc) (measure.Party, error) {
 	ids, err := checkExtraParty(extra)
 	if err != nil {
-		return builderParty{}, err
+		return measure.Party{}, err
 	}
 	found, err := s.partyNpcNames(ctx, campaignID, ids)
 	if err != nil {
-		return builderParty{}, err
+		return measure.Party{}, err
 	}
 	p, err := s.playersOfParty(ctx, campaignID)
 	if err != nil {
-		return builderParty{}, err
+		return measure.Party{}, err
 	}
 	for i, e := range extra {
 		name := strings.TrimSpace(e.GetName())
@@ -110,12 +95,12 @@ func (s *Service) encounterParty(ctx context.Context, campaignID string, extra [
 			id, _ := uuid.Parse(e.GetCharacterId())
 			npcName, ok := found[id.String()]
 			if !ok {
-				return builderParty{}, invalid("extra_party[%d].character_id is not an NPC of the campaign", i)
+				return measure.Party{}, invalid("extra_party[%d].character_id is not an NPC of the campaign", i)
 			}
 			name = cmpName(name, npcName)
 		}
-		p.members = append(p.members, &playv1.EncounterPartyMember{CharacterId: e.GetCharacterId(), Name: name, Level: e.GetLevel(), Npc: true})
-		p.levels = append(p.levels, int(e.GetLevel()))
+		p.Members = append(p.Members, &playv1.EncounterPartyMember{CharacterId: e.GetCharacterId(), Name: name, Level: e.GetLevel(), Npc: true})
+		p.Levels = append(p.Levels, int(e.GetLevel()))
 	}
 	return p, nil
 }
@@ -184,12 +169,12 @@ func (s *Service) partyNpcNames(ctx context.Context, campaignID string, ids []st
 
 // playersOfParty is the party of the campaign's living player characters, with the
 // creatures that fight beside them.
-func (s *Service) playersOfParty(ctx context.Context, campaignID string) (builderParty, error) {
+func (s *Service) playersOfParty(ctx context.Context, campaignID string) (measure.Party, error) {
 	players, err := s.roster.PartyLevels(ctx, nil, campaignID)
 	if err != nil {
-		return builderParty{}, s.dbError(ctx, "read the party", err)
+		return measure.Party{}, s.dbError(ctx, "read the party", err)
 	}
-	p := builderParty{fighters: len(players)}
+	p := measure.Party{Fighters: len(players), Room: maxCombatants}
 	if len(players) > 0 {
 		owners := make([]string, len(players))
 		for i, m := range players {
@@ -197,13 +182,13 @@ func (s *Service) playersOfParty(ctx context.Context, campaignID string) (builde
 		}
 		creatures, err := s.roster.CharacterCreatures(ctx, nil, campaignID, owners)
 		if err != nil {
-			return builderParty{}, s.dbError(ctx, "read the party's creatures", err)
+			return measure.Party{}, s.dbError(ctx, "read the party's creatures", err)
 		}
-		p.fighters += len(creatures)
+		p.Fighters += len(creatures)
 	}
 	for _, m := range players {
-		p.members = append(p.members, &playv1.EncounterPartyMember{CharacterId: m.ID, Name: m.Name, Level: n32(m.Level)})
-		p.levels = append(p.levels, m.Level)
+		p.Members = append(p.Members, &playv1.EncounterPartyMember{CharacterId: m.ID, Name: m.Name, Level: measure.Count(m.Level)})
+		p.Levels = append(p.Levels, m.Level)
 	}
 	return p, nil
 }
@@ -248,58 +233,6 @@ func encounterEntries(c *rules.Content, in []*playv1.MonsterGroup) (entries []en
 	return entries, base, nil
 }
 
-// summaryOf is a creature as a list row shows it (the bestiary's CreatureSummary).
-func summaryOf(e rules.CreatureEntry) *rulesv1.CreatureSummary {
-	return &rulesv1.CreatureSummary{
-		Key: e.Key, Name: e.Name, NamePt: e.NamePT, Size: e.Size, SizePt: e.SizeNamePT,
-		Type: e.Type, TypePt: e.TypeNamePT, Subtype: e.Subtype, ChallengeRating: e.ChallengeRating, Xp: n32(e.XP),
-		CanFly: e.CanFly, CanSwim: e.CanSwim, ArmorClass: n32(e.ArmorClass), HitPoints: n32(e.HitPoints),
-	}
-}
-
-var bandOf = map[encounter.Band]playv1.EncounterBand{
-	encounter.BandLow:      playv1.EncounterBand_ENCOUNTER_BAND_LOW,
-	encounter.BandModerate: playv1.EncounterBand_ENCOUNTER_BAND_MODERATE,
-	encounter.BandHigh:     playv1.EncounterBand_ENCOUNTER_BAND_HIGH,
-	encounter.BandAbove:    playv1.EncounterBand_ENCOUNTER_BAND_ABOVE_HIGH,
-}
-
-// evaluationOf measures the entries against the party and writes the answer. base are the
-// base names saved with the entries, or nil.
-func evaluationOf(c *rules.Content, p builderParty, entries []encounter.Entry, base []string) (*playv1.EncounterEvaluation, error) {
-	ev, err := c.EvaluateEncounter(p.levels, entries)
-	if err != nil {
-		return nil, fmt.Errorf("measure an encounter: %w", err)
-	}
-	out := &playv1.EncounterEvaluation{
-		Party: p.members, Budget: &playv1.XpBudget{Low: n32(ev.Budget.Low), Moderate: n32(ev.Budget.Moderate), High: n32(ev.Budget.High)},
-		TotalXp: n32(ev.TotalXP), CreatureCount: n32(ev.Creatures), Band: bandOf[ev.Band], OverXp: n32(ev.OverXP),
-		MaxCr: ev.MaxCR, LowestLevel: n32(ev.LowestLevel),
-	}
-	aboveCap := false
-	for i, l := range ev.Lines {
-		line := &playv1.EncounterLine{Creature: summaryOf(l.Creature), Count: n32(l.Count), SubtotalXp: n32(l.Subtotal), AboveCap: l.AboveCap}
-		if i < len(base) {
-			line.Name = base[i]
-		}
-		out.Lines = append(out.Lines, line)
-		aboveCap = aboveCap || l.AboveCap
-	}
-	if ev.Band == encounter.BandAbove && len(p.levels) > 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_HIGH)
-	}
-	if aboveCap {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_CR_CAP)
-	}
-	if len(p.levels) == 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_NO_PARTY)
-	}
-	if ev.Creatures+p.fighters > maxCombatants {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_TOO_MANY)
-	}
-	return out, nil
-}
-
 // EvaluateEncounter implements playv1connect.EncounterServiceHandler.
 func (s *Service) EvaluateEncounter(
 	ctx context.Context,
@@ -321,7 +254,7 @@ func (s *Service) EvaluateEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, nil)
+	ev, err := measure.Evaluation(content, p, entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -365,11 +298,11 @@ func (s *Service) GenerateEncounter(
 		}
 	}
 	// The party's own combatants take room in the combat of 40: the encounter never fills it.
-	room := min(encounter.DefaultMaxTotal, maxCombatants-p.fighters)
+	room := min(encounter.DefaultMaxTotal, maxCombatants-p.Fighters)
 	if room < 1 {
 		return nil, errBuildBlocked(playv1.EncounterBuildBlockedReason_ENCOUNTER_BUILD_BLOCKED_REASON_NOTHING_FITS, "the party fills the combat: no room for a creature")
 	}
-	ev, err := content.GenerateEncounter(p.levels, band, req.Msg.GetCreatureType(), seed, room)
+	ev, err := content.GenerateEncounter(p.Levels, band, req.Msg.GetCreatureType(), seed, room)
 	if err != nil {
 		return nil, s.generateFailure(ctx, err)
 	}
@@ -377,7 +310,7 @@ func (s *Service) GenerateEncounter(
 	for i, l := range ev.Lines {
 		entries[i] = encounter.Entry{Key: l.Creature.Key, Count: l.Count}
 	}
-	out, err := evaluationOf(content, p, entries, nil)
+	out, err := measure.Evaluation(content, p, entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -405,7 +338,7 @@ func (s *Service) drawSeed(ctx context.Context) (uint32, error) {
 	if err := errors.Join(err1, err2); err != nil {
 		return 0, s.dbError(ctx, "draw a seed", err)
 	}
-	return uint32(n32(max(hi-1, 0)*100 + max(lo, 1))), nil //nolint:gosec // 1 to 10000, never negative
+	return uint32(measure.Count(max(hi-1, 0)*100 + max(lo, 1))), nil //nolint:gosec // 1 to 10000, never negative
 }
 
 // generateFailure is the refusal of a generator that failed.
@@ -446,7 +379,7 @@ func (s *Service) ListEncounterSwaps(
 	}
 	out := &playv1.ListEncounterSwapsResponse{}
 	for _, e := range swaps {
-		out.Creatures = append(out.Creatures, summaryOf(e))
+		out.Creatures = append(out.Creatures, measure.Summary(e))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -475,7 +408,7 @@ func normalBattleEncounter(c *rules.Content, in *playv1.BattleEncounter) (*playv
 	hidden := in.Hidden == nil || in.GetHidden() // as a new NPC: hidden
 	out := &playv1.BattleEncounter{HitPoints: hp, Hidden: &hidden}
 	for i, e := range entries {
-		out.Monsters = append(out.Monsters, &playv1.MonsterGroup{CreatureKey: e.Key, Count: n32(e.Count), Name: base[i]})
+		out.Monsters = append(out.Monsters, &playv1.MonsterGroup{CreatureKey: e.Key, Count: measure.Count(e.Count), Name: base[i]})
 	}
 	return out, entries, base, nil
 }
@@ -539,7 +472,7 @@ func (s *Service) SaveBattleEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, base)
+	ev, err := measure.Evaluation(content, p, entries, base)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -625,7 +558,7 @@ func (s *Service) GetBattleEncounter(
 			unknown = append(unknown, e.Key)
 		}
 	}
-	ev, err := evaluationOf(content, p, known, knownBase)
+	ev, err := measure.Evaluation(content, p, known, knownBase)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -697,7 +630,7 @@ func (s *Service) ListBattleEncounters(
 		for _, g := range be.GetMonsters() {
 			n += int(g.GetCount())
 		}
-		out.Encounters = append(out.Encounters, &playv1.BattleEncounterSummary{MapPointId: r.MapPointID, CreatureCount: n32(n), UpdatedAt: timestamppb.New(r.UpdatedAt)})
+		out.Encounters = append(out.Encounters, &playv1.BattleEncounterSummary{MapPointId: r.MapPointID, CreatureCount: measure.Count(n), UpdatedAt: timestamppb.New(r.UpdatedAt)})
 	}
 	return connect.NewResponse(out), nil
 }

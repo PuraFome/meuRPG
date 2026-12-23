@@ -13,6 +13,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekind"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -84,7 +85,7 @@ func toStart(p *playdb.SavePuzzleRunParams, clock *time.Time) {
 // except for a sequence, whose clock starts at its first play in the round (nil here), so
 // the time never runs out before anyone may play.
 func (c *runTx) clock() *time.Time {
-	if _, ok := c.def.kind.(sequenceKind); ok {
+	if c.def.kind.isSequence() {
 		return nil
 	}
 	return &c.now
@@ -469,7 +470,7 @@ func (s *Service) PlayPuzzleSequence(
 
 // sequencePlayable refuses a play of a puzzle that is not a sequence, not shown, solved or stopped.
 func (c *runTx) sequencePlayable() error {
-	if c.def.row.Kind != (sequenceKind{}).stored() {
+	if c.def.row.Kind != (puzzlekind.Sequence{}).Stored() {
 		return puzzleBlocked(playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_NOT_A_SEQUENCE, "the puzzle is not a sequence")
 	}
 	if err := needsVisibleRun(c); err != nil {
