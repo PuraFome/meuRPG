@@ -21,7 +21,7 @@ func TestSpaceTheMastersDragOfAnOgreChecksEverySquare(t *testing.T) {
 		want  playv1.EncounterBlockedReason
 	}{
 		{
-			"a far square is a wall", func(_ *testing.T, c *cave) { c.terrain.addWalls(grid.Square{Col: 19, Row: 6}) },
+			"every square of it is a wall", func(_ *testing.T, c *cave) { c.terrain.addWalls(block(18, 5)...) },
 			playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE,
 		},
 		{"a far square holds a creature", func(t *testing.T, c *cave) {

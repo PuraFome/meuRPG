@@ -68,6 +68,7 @@ func TestUndoKindSpellCastPushesABigCreature(t *testing.T) {
 	e := c.spaceFight(t)
 	c.passTo(t, e, "Pensantus")
 	c.aim(t, map[string][2]int32{"Ogro": {20, 5}, "Pensantus": {18, 5}})
+	c.terrain.addWalls(grid.Square{Col: 22, Row: 5}, grid.Square{Col: 22, Row: 6}) // with column 23, no room two squares east
 	w := newUndoWatch(t, c.armed)
 
 	w.run(t, "a Thunderwave that pushes a big creature", nil, func() {

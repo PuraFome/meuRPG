@@ -8,6 +8,7 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Teleports, pushes and traps with a creature of 2 x 2 squares (#973).
@@ -61,7 +62,9 @@ func TestSpaceAPushStopsBeforeAFarSquare(t *testing.T) {
 func TestSpaceAPushedOgreStopsWhenItsFarSideMeetsAWall(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
-	// The wall is column 23: the ogre stored on column 20 has room for one square east.
+	// Walls on columns 22 and 23: the ogre stored on column 20 goes one square east, squeezed there, and finds no room for
+	// the second.
+	c.terrain.addWalls(grid.Square{Col: 22, Row: 5}, grid.Square{Col: 22, Row: 6})
 	c.waveAt(t, map[string][2]int32{"Ogro": {20, 5}, "Pensantus": {18, 5}})
 	if got := c.square(t, "Ogro"); got[0] != 21 {
 		t.Errorf("the pushed ogre stands on %v, want column 21", got)

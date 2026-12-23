@@ -20,7 +20,7 @@ func TestSpaceMovesATeleportNeedsTheWholeSpace(t *testing.T) {
 		col, row int
 		master   playv1.EncounterBlockedReason
 	}{
-		{"walls at two corners of the far square", 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE},
+		{"a wall on a far square", 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE},
 		{"a creature on a far square", 5, 3, reasonOccupied},
 		{"past the edge", 9, 0, blockedUnavailable},
 	} {
@@ -147,13 +147,15 @@ func TestSpaceMovesTheWayBackNeedsTheWholeSpace(t *testing.T) {
 func TestSpaceMovesTheWayBackAsksABigCreatureAboutWalls(t *testing.T) {
 	t.Parallel()
 	mapID := "cave"
-	s := &Service{terrain: &caveTerrain{}}
+	walls := &caveTerrain{}
+	walls.addWalls(block(20, 10)...)
+	s := &Service{terrain: walls}
 	c := &combatTx{enc: playdb.Encounter{MapID: &mapID, GridColumns: 24, GridRows: 16}}
 	for _, tc := range []struct {
 		size     string
 		col, row int
 		want     bool
-	}{{"large", 22, 9, false}, {"medium", 23, 9, true}} { // (23, 9) is a wall of the cave
+	}{{"large", 22, 9, true}, {"large", 20, 10, false}, {"medium", 23, 9, true}} { // (23, 9) is a wall of the cave; (22, 9) is floor
 		who := spaceFighter("who", tc.size, 20, 7)
 		free, err := s.roomBack(t.Context(), c, []playdb.Combatant{who}, who, grid.Square{Col: tc.col, Row: tc.row})
 		if err != nil || free != tc.want {

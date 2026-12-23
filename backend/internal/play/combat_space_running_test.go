@@ -205,14 +205,16 @@ func TestSpaceRunningFightAWalkOutIsNotBlockedByWhatItStandsOn(t *testing.T) {
 		at, to   [2]int32
 		creature bool
 		walls    []grid.Square
+		used     int32 // tenths of a foot
 	}{
-		// Toren on (17..18, 5..6): a wall is on (18, 6). The first step, to (17..18, 6..7), still holds it and enters
-		// only floor; he ends on (17..18, 7..8), open floor.
-		{name: "along a wall", at: [2]int32{17, 5}, to: [2]int32{17, 7}, walls: []grid.Square{{Col: 18, Row: 6}}},
-		// Toren on (23..24, 7..8): (23, 7) and (23, 8) are wall, column 24 is past the edge.
-		{name: "out of the wall and the edge", at: [2]int32{23, 7}, to: [2]int32{21, 7}},
+		// Toren on (17..18, 5..6): a wall is on (18, 6). The first step, to (17..18, 6..7), still holds it and ends squeezed
+		// (5 ft and 5 ft more); the second, onto open floor at (17..18, 7..8), costs 5 ft.
+		{name: "along a wall", at: [2]int32{17, 5}, to: [2]int32{17, 7}, walls: []grid.Square{{Col: 18, Row: 6}}, used: 150},
+		// Toren on (23..24, 7..8): (23, 7) and (23, 8) are wall, column 24 is past the edge. The first step, to (22..23, 7..8),
+		// ends squeezed on the wall; the second, to (21..22, 7..8), is whole.
+		{name: "out of the wall and the edge", at: [2]int32{23, 7}, to: [2]int32{21, 7}, used: 150},
 		// Toren on (17..18, 5..6): an enemy of one square, Medium, is on (18, 6).
-		{name: "off a creature", at: [2]int32{17, 5}, to: [2]int32{19, 5}, creature: true},
+		{name: "off a creature", at: [2]int32{17, 5}, to: [2]int32{19, 5}, creature: true, used: 100},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -227,8 +229,8 @@ func TestSpaceRunningFightAWalkOutIsNotBlockedByWhatItStandsOn(t *testing.T) {
 				t.Fatalf("the walk out error = %v", err)
 			}
 			toren := c.who(t, c.caio, "Toren")
-			if toren.GetCol() != tc.to[0] || toren.GetRow() != tc.to[1] || toren.GetMovementUsedDft() != 100 || toren.GetMovementLeftDft() != 200 {
-				t.Errorf("Toren on (%d, %d), used %d, left %d; want %v, 100 and 200", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft(), toren.GetMovementLeftDft(), tc.to)
+			if toren.GetCol() != tc.to[0] || toren.GetRow() != tc.to[1] || toren.GetMovementUsedDft() != tc.used || toren.GetMovementLeftDft() != 300-tc.used {
+				t.Errorf("Toren on (%d, %d), used %d, left %d; want %v, %d and %d", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft(), toren.GetMovementLeftDft(), tc.to, tc.used, 300-tc.used)
 			}
 		})
 	}
@@ -256,8 +258,8 @@ func TestSpaceRunningFightAWalkOfAMisplacedCreatureCannotEndOnAWallOrPastTheEdge
 		walls  []grid.Square
 		open   bool
 	}{
-		// Toren on (17..18, 5..6): a wall is on (18, 6). (17..18, 6..7) still holds it; its new squares are floor.
-		{name: "on a wall", at: [2]int32{17, 5}, to: [2]int32{17, 6}, walls: []grid.Square{{Col: 18, Row: 6}}},
+		// Toren on (17..18, 5..6): walls on (17..18, 6..7), every square of (17..18, 6..7).
+		{name: "on a wall", at: [2]int32{17, 5}, to: [2]int32{17, 6}, walls: []grid.Square{{Col: 17, Row: 6}, {Col: 18, Row: 6}, {Col: 17, Row: 7}, {Col: 18, Row: 7}}},
 		// Toren on (23..24, 7..8), open floor: column 24 is past the edge, and (23..24, 6..7) passes it too.
 		{name: "past the edge", at: [2]int32{23, 7}, to: [2]int32{23, 6}, open: true},
 	} {
@@ -295,14 +297,14 @@ func TestSpaceRunningFightAWalkOfAMisplacedCreatureEndsSqueezedBesideAWall(t *te
 	}
 }
 
-// Toren on (22..23, 5..6): column 23 is wall. Walls on column 21, rows 4 to 7, and on (22, 4) and (22, 7): every
-// step from where he stands takes a wall or passes the edge.
+// Toren on (22..23, 5..6): column 23 is wall. Walls on columns 21 and 22, rows 4 to 7, his own two floor squares among
+// them: every step from where he stands lands on walls alone or passes the edge.
 func TestSpaceRunningFightAMisplacedCreatureWithNoFreeEndIsMovedByTheMaster(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	c.spaceFight(t)
 	c.terrain.addWalls(grid.Square{Col: 21, Row: 4}, grid.Square{Col: 21, Row: 5}, grid.Square{Col: 21, Row: 6}, grid.Square{Col: 21, Row: 7},
-		grid.Square{Col: 22, Row: 4}, grid.Square{Col: 22, Row: 7})
+		grid.Square{Col: 22, Row: 4}, grid.Square{Col: 22, Row: 5}, grid.Square{Col: 22, Row: 6}, grid.Square{Col: 22, Row: 7})
 	c.putLarge(t, "Toren", 22, 5)
 	opts, err := c.options(t, c.caio, "Toren")
 	if err != nil {
@@ -403,14 +405,17 @@ func TestSpaceRunningFightASquareOverACreatureGivesHalfCover(t *testing.T) {
 	}
 }
 
-// Toren on (17..18, 5..6) with walls all around: columns 16 and 19 and rows 4 and 7.
+// Toren on (17..18, 5..6) with a wall on every square from (16, 4) to (19, 7), his own four among them: no step finds a
+// square of his new space to squeeze into.
 func TestSpaceRunningFightWithNoFreeEndTheMasterMovesIt(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	c.spaceFight(t)
 	var ring []grid.Square
-	for i := range 4 {
-		ring = append(ring, grid.Square{Col: 16, Row: 4 + i}, grid.Square{Col: 19, Row: 4 + i}, grid.Square{Col: 16 + i, Row: 4}, grid.Square{Col: 16 + i, Row: 7})
+	for row := 4; row <= 7; row++ {
+		for col := 16; col <= 19; col++ {
+			ring = append(ring, grid.Square{Col: col, Row: row})
+		}
 	}
 	c.terrain.addWalls(ring...)
 	c.putLarge(t, "Toren", 17, 5)
