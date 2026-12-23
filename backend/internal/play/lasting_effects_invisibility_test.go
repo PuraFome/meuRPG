@@ -21,7 +21,10 @@ const (
 	veilCondition  = "condition:invisible"
 )
 
-func newVeilers(t *testing.T) *armed { return newVeilersOf(t, "") }
+func newVeilers(t *testing.T) *armed {
+	t.Helper()
+	return newVeilersOf(t, "")
+}
 
 // newVeilersOf is newVeilers with the three heroes of one race; "" keeps each one's own.
 func newVeilersOf(t *testing.T, race string) *armed {
