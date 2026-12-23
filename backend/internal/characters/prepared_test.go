@@ -289,9 +289,9 @@ func TestASheetWithNothingToPrepare(t *testing.T) {
 	tb := newPrepareTable(t)
 	tb.rest(t, playv1.RestKind_REST_KIND_LONG)
 	tb.h.svc.SetCreatureHost(nil)
-	npc := tb.master.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, "Bandido", enemySheet())
+	npc := tb.master.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, "Bandido", basicSheet())
 	fighter := tb.caio.create(t, tb.campaign, charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, "Toren",
-		prepareSheet("class:fighter", "", 1, nil, nil))
+		choiceSheet("race:human", "", "class:fighter", "", 1, "feature:fighter-fighting-style-defense"))
 	tb.rest(t, playv1.RestKind_REST_KIND_LONG)
 	for name, c := range map[string]*charactersv1.Character{"a basic sheet": npc, "a class that does not prepare": fighter} {
 		cur := tb.master.get(t, tb.campaign, c.GetId())
