@@ -180,6 +180,28 @@ describe('CastOutSheet (MR-048)', () => {
     });
   });
 
+  it('says the count past the slot at the foot, over the buttons, once', async () => {
+    const longer = castingSpell('spell:longstrider', 'Passos Longos', 1, {
+      maxTargets: 1,
+      targetsPerLevel: 1,
+      rangeKind: 'touch',
+      reach: ['brisa', 'toren'].map((characterId) =>
+        create(CastingReachSchema, { characterId, inRange: true }),
+      ),
+    });
+    const { el, click } = await setup(withSpells(longer), { master: true });
+    await click('label.row', 'Passos Longos');
+    await click('label.row', '1º nível');
+    await click('label.row', 'Brisa');
+    await click('label.row', 'Toren');
+    const lines = [...el.querySelectorAll('app-over-limit')];
+    expect(lines).toHaveLength(1);
+    expect(lines[0].closest('[foot]')).not.toBeNull();
+    expect(plain(lines[0].textContent)).toContain('Alvos demais para este espaço: no máximo 1');
+    const group = el.querySelector('app-choice-cards [role="group"]')!;
+    expect(group.getAttribute('aria-describedby')).toContain(lines[0].id);
+  });
+
   it('casts with the slot and the target under one key, and shows what it did', async () => {
     const { el, api, click } = await setup(withSpells(cure), {});
     api.cast_ = outsideCast({

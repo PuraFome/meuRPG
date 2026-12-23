@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import { OutsideRuleNote, OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
+import { OutsideRuleNote } from '../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
 
@@ -34,7 +34,7 @@ export interface ChoiceRow {
 @Component({
   selector: 'app-choice-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, NgTemplateOutlet, OutsideRuleNote, OverLimitLine],
+  imports: [MatIconModule, NgTemplateOutlet, OutsideRuleNote],
   template: `
     @if (label()) {
       <span class="cap" [id]="id + '-l'">{{ label() }}</span>
@@ -82,7 +82,6 @@ export interface ChoiceRow {
     @if (outside()) {
       <app-outside-rule-note [id]="id + '-out'" />
     }
-    <app-over-limit [id]="id + '-over'" [text]="over()" />
   `,
   styleUrl: './choice-cards.scss',
 })
@@ -93,16 +92,14 @@ export class ChoiceCards {
   readonly label = input('');
   /** What goes under a chosen card, in its row (the reach mark of the target); gets the card's id. */
   readonly under = input<TemplateRef<{ $implicit: string }> | null>(null);
-  /** The line past the number the choice takes (the master's); empty: none. */
-  readonly over = input('');
+  /** The id of the line, at the sheet's foot, that says the choice is past its number (the master's); empty: none. */
+  readonly overLine = input('');
   readonly choose = output<string>();
 
   protected readonly id = `choice-cards-${nextId++}`;
   protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
   protected readonly describedBy = computed(
     () =>
-      [this.outside() ? `${this.id}-out` : '', this.over() ? `${this.id}-over` : '']
-        .filter(Boolean)
-        .join(' ') || null,
+      [this.outside() ? `${this.id}-out` : '', this.overLine()].filter(Boolean).join(' ') || null,
   );
 }
