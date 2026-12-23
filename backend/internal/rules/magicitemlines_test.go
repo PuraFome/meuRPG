@@ -241,3 +241,31 @@ func TestMagicItemNewRowsAskAttunement(t *testing.T) {
 		}
 	}
 }
+
+// The Bracers of Archery have a line for the damage of each bow of the sheet, with the reasons of every other line.
+func TestMagicItemLinesOfTheBracersOfArchery(t *testing.T) {
+	t.Parallel()
+	const bracers = "item:bracers-of-archery"
+	bows := func(b *Build) { b.Weapons = []string{longbow, sword, shortbow, longbow} }
+	for name, tt := range map[string]struct {
+		keys []string
+		mut  func(*Build)
+		want []numberLine
+	}{
+		"both bows": {[]string{bracers}, bows, []numberLine{counted("damage:"+longbow, bracers, 2), counted("damage:"+shortbow, bracers, 2)}},
+		"no bow":    {[]string{bracers}, func(b *Build) { b.Weapons = []string{sword} }, nil},
+		"unattuned": {[]string{bracers}, func(b *Build) { bows(b); unattune(b) }, []numberLine{
+			idle("damage:"+longbow, bracers, 2, reasonAttune), idle("damage:"+shortbow, bracers, 2, reasonAttune),
+		}},
+		"two copies": {[]string{bracers, bracers}, func(b *Build) { b.Weapons = []string{longbow} }, []numberLine{
+			counted("damage:"+longbow, bracers, 2), idle("damage:"+longbow, bracers, 2, reasonCopy),
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := numberLines(worn(t, tt.mut, tt.keys...)); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("lines = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}

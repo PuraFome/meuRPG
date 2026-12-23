@@ -37,6 +37,9 @@ type deriver struct {
 	armor         *srd51.Armor
 	armorCategory string
 
+	// tuned are the attack lines the weapon rules were asked about (tuneWeapon), once per key.
+	tuned []weaponFacts
+
 	// active are the effects of everything the character has, in a stable
 	// order.
 	active []activeEffect

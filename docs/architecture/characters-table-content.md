@@ -211,6 +211,7 @@ A bonus on armor or on a shield adds to the armor class; on a weapon it adds to 
 A piece that is carried adds nothing, a shield behind a two-handed weapon adds nothing, and a piece that asks for attunement adds nothing until `attuned` is set.
 `Derived.ItemModifiers` lists every bonus with its source and says, for the ones that add nothing, why.
 It also lists what each magic item of the sheet adds with an untagged `add` modifier to `ac`, `save.all`, `initiative` or every skill (`skill.all`).
+It lists too the damage an item's `weapon_rule` adds (`damage_bonus`), one line per attack line the rule chooses (`damage:<weapon key>`), such as the Bracers of Archery on a bow.
 These lines come after the bonuses of the gear and before the spell focus lines.
 One counts when the derivation added its number: the item is active, its condition holds and no earlier copy of the item counts.
 The sentence of a condition that does not hold is the `text_pt` of the item's effect.

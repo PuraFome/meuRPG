@@ -2,11 +2,12 @@ package rules
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 )
 
-// The sheet's lines of its magic items: what each item adds to the armor class, the saving throws, the initiative and
-// the skills, and why one adds nothing.
+// The sheet's lines of its magic items: what each item adds to the armor class, the saving throws, the initiative, the
+// skills and the damage of an attack, and why one adds nothing.
 
 // skillAllTarget is the target of the line of an item that adds the same number to every skill.
 const skillAllTarget = "skill.all"
@@ -72,19 +73,48 @@ func (x *deriver) magicItemLines() []ItemModifier {
 		active := x.c.itemActive(it)
 		copied := active && counted[it.Key]
 		counted[it.Key] = counted[it.Key] || active
-		for _, target := range []string{"ac", "save.all", "initiative", skillAllTarget} {
-			var n itemNumber
-			if target == skillAllTarget {
-				n = x.skillsNumber(it.Key)
-			} else {
-				n = x.itemNumber(it.Key, target)
-			}
-			if n.found {
-				out = append(out, x.magicItemLine(it.Key, target, n, active, copied))
-			}
+		for _, l := range x.itemNumbers(it.Key) {
+			out = append(out, x.magicItemLine(it.Key, l.target, l.number, active, copied))
 		}
 	}
 	return out
+}
+
+// targetNumber is what one item adds to the number of a target.
+type targetNumber struct {
+	target string
+	number itemNumber
+}
+
+// itemNumbers are the numbers the item adds to: the fixed targets, then the damage of each attack line its weapon
+// rules choose.
+func (x *deriver) itemNumbers(key string) []targetNumber {
+	var out []targetNumber
+	for _, target := range []string{"ac", "save.all", "initiative"} {
+		out = append(out, targetNumber{target, x.itemNumber(key, target)})
+	}
+	out = append(out, targetNumber{skillAllTarget, x.skillsNumber(key)})
+	for _, f := range x.tuned {
+		out = append(out, targetNumber{"damage:" + f.key, x.itemDamage(key, f)})
+	}
+	return slices.DeleteFunc(out, func(t targetNumber) bool { return !t.number.found })
+}
+
+// itemDamage is the damage bonus the item's weapon rules give the attack line, chosen as tuneWeapon chooses them.
+func (x *deriver) itemDamage(key string, f weaponFacts) itemNumber {
+	var n itemNumber
+	for _, e := range x.c.effects[key] {
+		if e.Type != "weapon_rule" || e.DamageBonus == 0 || !e.matchesWeapon(f) {
+			continue
+		}
+		n.found = true
+		if x.applies(activeEffect{owner: key, effect: e}) {
+			n.value, n.holds = n.value+e.DamageBonus, true
+			continue
+		}
+		n.idle, n.why = n.idle+e.DamageBonus, e.TextPT
+	}
+	return n
 }
 
 // magicItemLine is one line, with the first reason that keeps it from counting.
