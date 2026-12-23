@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -501,7 +502,8 @@ func (s *Service) revivifyCaster(ctx context.Context, c *combatTx, m authz.Membe
 		return caster, nil, err
 	}
 	if !cast.enabled {
-		if err := c.takeEconomy(v, caster.ID, castError(cast.reason, false)); err != nil {
+		f := &castFlow{s: s, c: c, caster: caster, cast: cast, req: &playv1.CastSpellRequest{Slot: in}}
+		if err := cmp.Or(c.takeEconomy(v, caster.ID, castError(cast.reason, false)), f.behindEconomy(ctx)); err != nil {
 			return caster, nil, err
 		}
 	}

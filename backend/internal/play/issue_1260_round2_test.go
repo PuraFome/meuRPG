@@ -48,3 +48,19 @@ func TestIssue1260_TheMasterReadsWhyTheGrappleManeuverIsOff(t *testing.T) {
 	}
 	t.Fatalf("the grapple %v does not list the grapple maneuver", grapple)
 }
+
+// Revivify names every rule it breaks: the spent action and, behind it, the bonus action spell limit.
+func TestIssue1260_RevivifyPastTheActionAndTheBonusSpellLimitWarnsBoth(t *testing.T) {
+	t.Parallel()
+	a, e := newMortuaryWithout(t, "", healingWord)
+	a.dies(t, e, "Toren", a.toren)
+	e = a.passTo(t, a.get(t, a.master), "Ilaria")
+	a.mustCast(t, a.ana, e, "Ilaria", healingWord, slotOfLevel(1), a.at(t, "Brisa"), noCastRoll)
+	a.mustAttack(t, a.ana, e, "Ilaria", maceKey, "Goblin", d20(1))
+	w := a.economyWarned(e, "Ilaria", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
+		_, err := a.cast(t, a.master, e, "Ilaria", revivify, slotOfLevel(3), a.deadTarget(t, "Toren"), confirmingCast(withDiamonds, confirmed))
+		return err
+	})
+	w.breaks = append(w.breaks, brk(ruleBonusSpellLimit, 0, ""))
+	a.statesWarning(t, w)
+}
