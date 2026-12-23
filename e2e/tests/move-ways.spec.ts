@@ -63,7 +63,7 @@ test('quem anda e voa escolhe na página Mover, pousa no próprio quadrado, e o 
     // No jump in the air, and the own square is refused while flying.
     await expect(p.getByRole('radiogroup', { name: 'Como se mover' })).toHaveCount(0);
     await tapNanquim(p, campaignId);
-    await expect(p.getByRole('alert')).toContainText('Você já está aqui');
+    await expect(p.getByRole('alert').filter({ hasText: 'Você já está aqui' })).toBeVisible();
     // Choosing alone changes nothing on the server.
     await pickRadio(ways, 'A pé');
     await expect(p.getByRole('radiogroup', { name: 'Como se mover' })).toBeVisible();
