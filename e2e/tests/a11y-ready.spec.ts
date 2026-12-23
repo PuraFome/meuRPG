@@ -1003,6 +1003,8 @@ async function scanWeaponRollScreens(browser: Browser, colorScheme: 'light' | 'd
     other.setDefaultTimeout(20_000);
     await openSessionPage(other, campaignId);
     await expect(other.getByTestId('readied-clock')).toContainText('Você está rolando em outro aparelho.');
+    // The use button turns on when the targets arrive, which can be after the clock: the scan reads it at rest.
+    await expect(other.getByRole('button', { name: 'Atacar o Capitão Goblin' })).not.toHaveAttribute('aria-disabled', 'true');
     await scan(other, 'outro-aparelho', 'o outro aparelho');
     await other.close();
 
