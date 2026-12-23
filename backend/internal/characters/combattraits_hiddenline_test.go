@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -34,12 +33,6 @@ func TestAnExtraDamageOfAHiddenWeaponNotInTheSheetKeepsNoName(t *testing.T) {
 	x := only(rules.Derived{ExtraDamages: slices.Clone(extra)})
 	if x.LineNamePT != "" {
 		t.Errorf("without the weapon: line named %q, want no name", x.LineNamePT)
-	}
-	if why := damagesteps.ExtraRefusal(x, link.Attack{Key: "weapon:dagger", Weapon: true}, false, false); why != "Não vale para este ataque" {
-		t.Errorf("another line: reason %q", why)
-	}
-	if why := damagesteps.ExtraRefusal(x, link.Attack{Key: key, Weapon: true}, true, false); why != "" {
-		t.Errorf("the caught weapon thrown back: reason %q, want none", why)
 	}
 	held := rules.Derived{ExtraDamages: slices.Clone(extra), Attacks: []rules.Attack{{Key: key, Kind: "weapon"}}}
 	if got := only(held).LineNamePT; got != "Lâmina Secreta" {

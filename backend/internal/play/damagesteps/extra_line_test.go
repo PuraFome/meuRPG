@@ -20,3 +20,16 @@ func TestExtraRefusalTakesTheCantripMadeWithTheLinesWeapon(t *testing.T) {
 		t.Errorf("on the longsword's row = %q, want the refusal", got)
 	}
 }
+
+// A line its sheet's player may not read has no name: the refusal says only that it does not hold, and the weapon
+// itself, thrown back by who caught it, holds.
+func TestExtraRefusalOfAnUnreadLineNamesNothing(t *testing.T) {
+	t.Parallel()
+	x := link.ExtraDamage{Line: "weapon:lamina-secreta@mesa"}
+	if got := ExtraRefusal(x, link.Attack{Key: "equipment:dagger", Weapon: true}, false, false); got != "Não vale para este ataque" {
+		t.Errorf("on another line = %q", got)
+	}
+	if got := ExtraRefusal(x, link.Attack{Key: x.Line, Weapon: true}, true, false); got != "" {
+		t.Errorf("on the weapon thrown back = %q, want none", got)
+	}
+}

@@ -49,6 +49,7 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
     EncounterBlockedReason.STAND_UP_FIRST,
     'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.',
   ],
+  [EncounterBlockedReason.HIT_RIDER_OVER, 'Esse efeito do acerto não vale mais. Nada foi mudado.'],
   [
     EncounterBlockedReason.MOUNTED,
     'Quem está montado anda com a montaria. Desmonte antes de andar sozinho. Nada foi mudado.',
