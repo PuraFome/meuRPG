@@ -89,6 +89,9 @@ const (
 	// CharacterServiceSetAttunementProcedure is the fully-qualified name of the CharacterService's
 	// SetAttunement RPC.
 	CharacterServiceSetAttunementProcedure = "/meurpg.characters.v1.CharacterService/SetAttunement"
+	// CharacterServiceSetPreparedSpellsProcedure is the fully-qualified name of the CharacterService's
+	// SetPreparedSpells RPC.
+	CharacterServiceSetPreparedSpellsProcedure = "/meurpg.characters.v1.CharacterService/SetPreparedSpells"
 	// CharacterServiceMarkCharacterDeadProcedure is the fully-qualified name of the CharacterService's
 	// MarkCharacterDead RPC.
 	CharacterServiceMarkCharacterDeadProcedure = "/meurpg.characters.v1.CharacterService/MarkCharacterDead"
@@ -495,6 +498,21 @@ type CharacterServiceClient interface {
 	// `failed_precondition` with CharacterBlocked: ATTUNEMENT_LIMIT, ATTUNEMENT_RESTRICTED,
 	// ATTUNEMENT_NEEDS_REST or ATTUNEMENT_SAME_ITEM.
 	SetAttunement(context.Context, *connect.Request[v1.SetAttunementRequest]) (*connect.Response[v1.SetAttunementResponse], error)
+	// SetPreparedSpells replaces the list of spells a character has prepared (SRD 5.1: a class
+	// that prepares changes its list after a long rest). The owner needs the window a long rest
+	// opens (one change for each window; keeping the same list closes it too) and may not change
+	// it while the character is in a combat; the master may at any time, with no rest and in a
+	// combat too, without spending the owner's window. It is no edit of the sheet: a locked
+	// sheet takes it, the lock of the draft does not matter, and nothing else on the sheet
+	// changes. The list is judged as the sheet's own save judges it: over the limit, or a new
+	// problem with a spell, is refused; fewer spells than the limit are fine.
+	//
+	// Errors: `not_found` (no such character, or not the caller's), `invalid_argument` (a
+	// basic sheet, no class that prepares, a repeated or malformed key, too many keys, a
+	// spell the sheet cannot prepare), `aborted` (stale revision), `failed_precondition`
+	// (CharacterBlocked: CHARACTER_DEAD, PREPARE_IN_COMBAT, PREPARE_NEEDS_LONG_REST,
+	// ARCHIVED_CONTENT, SWITCHED_OFF_CONTENT).
+	SetPreparedSpells(context.Context, *connect.Request[v1.SetPreparedSpellsRequest]) (*connect.Response[v1.SetPreparedSpellsResponse], error)
 	// MarkCharacterDead records that a player character died (RN-03). Only
 	// the campaign's master may call it.
 	//
@@ -1158,6 +1176,12 @@ func NewCharacterServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(characterServiceMethods.ByName("SetAttunement")),
 			connect.WithClientOptions(opts...),
 		),
+		setPreparedSpells: connect.NewClient[v1.SetPreparedSpellsRequest, v1.SetPreparedSpellsResponse](
+			httpClient,
+			baseURL+CharacterServiceSetPreparedSpellsProcedure,
+			connect.WithSchema(characterServiceMethods.ByName("SetPreparedSpells")),
+			connect.WithClientOptions(opts...),
+		),
 		markCharacterDead: connect.NewClient[v1.MarkCharacterDeadRequest, v1.MarkCharacterDeadResponse](
 			httpClient,
 			baseURL+CharacterServiceMarkCharacterDeadProcedure,
@@ -1367,6 +1391,7 @@ type characterServiceClient struct {
 	setDailyChoice           *connect.Client[v1.SetDailyChoiceRequest, v1.SetDailyChoiceResponse]
 	setCuttingWords          *connect.Client[v1.SetCuttingWordsRequest, v1.SetCuttingWordsResponse]
 	setAttunement            *connect.Client[v1.SetAttunementRequest, v1.SetAttunementResponse]
+	setPreparedSpells        *connect.Client[v1.SetPreparedSpellsRequest, v1.SetPreparedSpellsResponse]
 	markCharacterDead        *connect.Client[v1.MarkCharacterDeadRequest, v1.MarkCharacterDeadResponse]
 	getMasterNotes           *connect.Client[v1.GetMasterNotesRequest, v1.GetMasterNotesResponse]
 	updateMasterNotes        *connect.Client[v1.UpdateMasterNotesRequest, v1.UpdateMasterNotesResponse]
@@ -1462,6 +1487,11 @@ func (c *characterServiceClient) SetCuttingWords(ctx context.Context, req *conne
 // SetAttunement calls meurpg.characters.v1.CharacterService.SetAttunement.
 func (c *characterServiceClient) SetAttunement(ctx context.Context, req *connect.Request[v1.SetAttunementRequest]) (*connect.Response[v1.SetAttunementResponse], error) {
 	return c.setAttunement.CallUnary(ctx, req)
+}
+
+// SetPreparedSpells calls meurpg.characters.v1.CharacterService.SetPreparedSpells.
+func (c *characterServiceClient) SetPreparedSpells(ctx context.Context, req *connect.Request[v1.SetPreparedSpellsRequest]) (*connect.Response[v1.SetPreparedSpellsResponse], error) {
+	return c.setPreparedSpells.CallUnary(ctx, req)
 }
 
 // MarkCharacterDead calls meurpg.characters.v1.CharacterService.MarkCharacterDead.
@@ -1929,6 +1959,21 @@ type CharacterServiceHandler interface {
 	// `failed_precondition` with CharacterBlocked: ATTUNEMENT_LIMIT, ATTUNEMENT_RESTRICTED,
 	// ATTUNEMENT_NEEDS_REST or ATTUNEMENT_SAME_ITEM.
 	SetAttunement(context.Context, *connect.Request[v1.SetAttunementRequest]) (*connect.Response[v1.SetAttunementResponse], error)
+	// SetPreparedSpells replaces the list of spells a character has prepared (SRD 5.1: a class
+	// that prepares changes its list after a long rest). The owner needs the window a long rest
+	// opens (one change for each window; keeping the same list closes it too) and may not change
+	// it while the character is in a combat; the master may at any time, with no rest and in a
+	// combat too, without spending the owner's window. It is no edit of the sheet: a locked
+	// sheet takes it, the lock of the draft does not matter, and nothing else on the sheet
+	// changes. The list is judged as the sheet's own save judges it: over the limit, or a new
+	// problem with a spell, is refused; fewer spells than the limit are fine.
+	//
+	// Errors: `not_found` (no such character, or not the caller's), `invalid_argument` (a
+	// basic sheet, no class that prepares, a repeated or malformed key, too many keys, a
+	// spell the sheet cannot prepare), `aborted` (stale revision), `failed_precondition`
+	// (CharacterBlocked: CHARACTER_DEAD, PREPARE_IN_COMBAT, PREPARE_NEEDS_LONG_REST,
+	// ARCHIVED_CONTENT, SWITCHED_OFF_CONTENT).
+	SetPreparedSpells(context.Context, *connect.Request[v1.SetPreparedSpellsRequest]) (*connect.Response[v1.SetPreparedSpellsResponse], error)
 	// MarkCharacterDead records that a player character died (RN-03). Only
 	// the campaign's master may call it.
 	//
@@ -2588,6 +2633,12 @@ func NewCharacterServiceHandler(svc CharacterServiceHandler, opts ...connect.Han
 		connect.WithSchema(characterServiceMethods.ByName("SetAttunement")),
 		connect.WithHandlerOptions(opts...),
 	)
+	characterServiceSetPreparedSpellsHandler := connect.NewUnaryHandler(
+		CharacterServiceSetPreparedSpellsProcedure,
+		svc.SetPreparedSpells,
+		connect.WithSchema(characterServiceMethods.ByName("SetPreparedSpells")),
+		connect.WithHandlerOptions(opts...),
+	)
 	characterServiceMarkCharacterDeadHandler := connect.NewUnaryHandler(
 		CharacterServiceMarkCharacterDeadProcedure,
 		svc.MarkCharacterDead,
@@ -2807,6 +2858,8 @@ func NewCharacterServiceHandler(svc CharacterServiceHandler, opts ...connect.Han
 			characterServiceSetCuttingWordsHandler.ServeHTTP(w, r)
 		case CharacterServiceSetAttunementProcedure:
 			characterServiceSetAttunementHandler.ServeHTTP(w, r)
+		case CharacterServiceSetPreparedSpellsProcedure:
+			characterServiceSetPreparedSpellsHandler.ServeHTTP(w, r)
 		case CharacterServiceMarkCharacterDeadProcedure:
 			characterServiceMarkCharacterDeadHandler.ServeHTTP(w, r)
 		case CharacterServiceGetMasterNotesProcedure:
@@ -2926,6 +2979,10 @@ func (UnimplementedCharacterServiceHandler) SetCuttingWords(context.Context, *co
 
 func (UnimplementedCharacterServiceHandler) SetAttunement(context.Context, *connect.Request[v1.SetAttunementRequest]) (*connect.Response[v1.SetAttunementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.characters.v1.CharacterService.SetAttunement is not implemented"))
+}
+
+func (UnimplementedCharacterServiceHandler) SetPreparedSpells(context.Context, *connect.Request[v1.SetPreparedSpellsRequest]) (*connect.Response[v1.SetPreparedSpellsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.characters.v1.CharacterService.SetPreparedSpells is not implemented"))
 }
 
 func (UnimplementedCharacterServiceHandler) MarkCharacterDead(context.Context, *connect.Request[v1.MarkCharacterDeadRequest]) (*connect.Response[v1.MarkCharacterDeadResponse], error) {

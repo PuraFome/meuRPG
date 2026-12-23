@@ -402,6 +402,22 @@ service CharacterService {
   // ATTUNEMENT_NEEDS_REST or ATTUNEMENT_SAME_ITEM.
   rpc SetAttunement(SetAttunementRequest) returns (SetAttunementResponse);
 
+  // SetPreparedSpells replaces the list of spells a character has prepared (SRD 5.1: a class
+  // that prepares changes its list after a long rest). The owner needs the window a long rest
+  // opens (one change for each window; keeping the same list closes it too) and may not change
+  // it while the character is in a combat; the master may at any time, with no rest and in a
+  // combat too, without spending the owner's window. It is no edit of the sheet: a locked
+  // sheet takes it, the lock of the draft does not matter, and nothing else on the sheet
+  // changes. The list is judged as the sheet's own save judges it: over the limit, or a new
+  // problem with a spell, is refused; fewer spells than the limit are fine.
+  //
+  // Errors: `not_found` (no such character, or not the caller's), `invalid_argument` (a
+  // basic sheet, no class that prepares, a repeated or malformed key, too many keys, a
+  // spell the sheet cannot prepare), `aborted` (stale revision), `failed_precondition`
+  // (CharacterBlocked: CHARACTER_DEAD, PREPARE_IN_COMBAT, PREPARE_NEEDS_LONG_REST,
+  // ARCHIVED_CONTENT, SWITCHED_OFF_CONTENT).
+  rpc SetPreparedSpells(SetPreparedSpellsRequest) returns (SetPreparedSpellsResponse);
+
   // MarkCharacterDead records that a player character died (RN-03). Only
   // the campaign's master may call it.
   //
@@ -1168,6 +1184,11 @@ message Character {
   // as a target of the spell. Only the master gets it: a player never reads why a
   // creature cannot be revived (RN-10).
   bool revivify_blocked = 33;
+  // Whether the caller may call SetPreparedSpells now. For the character's player: the window
+  // a long rest opens is open, the character is in no combat and is alive. For the master:
+  // whenever a class of the sheet prepares spells and the character is alive. False for
+  // anyone else.
+  bool can_prepare_spells = 34;
 }
 
 // Review is where the master's review of a character that waits for approval
@@ -1403,6 +1424,11 @@ enum CharacterBlockedReason {
   CHARACTER_BLOCKED_REASON_ITEM_DESTROYED = 29;
   // Spending charges of an item with none left, or whose charges the master has not set yet.
   CHARACTER_BLOCKED_REASON_ITEM_NO_CHARGES = 30;
+  // The owner's SetPreparedSpells without an open window: the master's long rest opens one for
+  // each character whose class prepares, and one save spends it.
+  CHARACTER_BLOCKED_REASON_PREPARE_NEEDS_LONG_REST = 31;
+  // The owner's SetPreparedSpells while the character is in a combat that has not ended.
+  CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT = 32;
 }
 
 // CharacterBlocked is the error detail of CharacterService's
@@ -2603,6 +2629,25 @@ message SetAttunementRequest {
 
 // SetAttunementResponse returns the character as it stands.
 message SetAttunementResponse {
+  Character character = 1;
+}
+
+// SetPreparedSpellsRequest is the whole new list of prepared spells.
+message SetPreparedSpellsRequest {
+  string campaign_id = 1;
+  string character_id = 2;
+  // The keys of the spells prepared, in the order the sheet keeps them; an always-prepared
+  // spell may be in it and never counts against the limit.
+  repeated string prepared_spell_keys = 3 [
+    (meurpg.options.v1.max_items) = 100,
+    (meurpg.options.v1.max_len) = 100
+  ];
+  // The revision of the character the caller read; another one is refused (`aborted`).
+  int32 revision = 4;
+}
+
+// SetPreparedSpellsResponse returns the character as it stands.
+message SetPreparedSpellsResponse {
   Character character = 1;
 }
 
