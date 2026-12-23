@@ -7,9 +7,10 @@ import {
   type Combatant,
   type CombatTable,
 } from './combat-support';
+import { salvia, salviaSheet } from './creatures-combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { paintRPC } from './move-support';
-import { boxOf, newSignedInContext } from './support';
+import { movingTable, paintRPC, type MoveTable } from './move-support';
+import { boxOf, callRPC, newSignedInContext } from './support';
 
 // Setup for the specs of big creatures on the grid (RN-21, MR-034, #973): a
 // combat on a 20 x 14 map with an ogre (a space of 2 x 2) on turn, and the
@@ -116,12 +117,14 @@ export const spaceAlert = (page: Page): Locator =>
 export const squeezedLegend = (page: Page): Locator =>
   page.locator('app-map-layers-legend li').filter({ hasText: 'Espremido' });
 
-/** The master's session page with his map in reach: on a phone, the tab "Mapa" and its "Ver mapa". */
+/**
+ * The master's session page with his map in reach: on a phone, the tab "Mapa". There the map is a cropped preview
+ * that takes no drag, and its "Ver mapa" is a read-only page.
+ */
 export async function openMasterMap(page: Page, campaignId: string, width = 1280): Promise<void> {
   await openSessionPage(page, campaignId);
   if (width < 700) {
     await page.getByRole('tab', { name: /^Mapa/ }).click();
-    await page.getByRole('button', { name: 'Ver mapa' }).click();
   }
   await expect(battleMap(page)).toBeVisible();
 }
@@ -157,4 +160,51 @@ export async function expectOutlineAt(page: Page, at: Cell, side: number): Promi
       ];
     })
     .toEqual([...at, side, side]);
+}
+
+/** A corridor one square wide on row 7, from column 8 to 12. */
+export const passage: Cell[] = [8, 9, 10, 11, 12].flatMap((col): Cell[] => [
+  [col, 6],
+  [col, 8],
+]);
+
+/** Sálvia as a war horse (a space of 2 x 2) on turn, on the open "Mover" page. */
+export async function moverAsHorse(
+  browser: Browser,
+  name: string,
+  options: {
+    hidden?: string[];
+    walls?: Cell[];
+    viewport?: { width: number; height: number };
+    colorScheme?: 'light' | 'dark';
+  } = {},
+): Promise<MoveTable> {
+  const t = await movingTable(
+    browser,
+    name,
+    { Sálvia: 20, 'Capitão Goblin': 10, 'Goblin 1': 8, 'Goblin 2': 4 },
+    {
+      at: { 'Capitão Goblin': [16, 2], 'Goblin 1': [6, 11], 'Goblin 2': [16, 11] },
+      hidden: options.hidden,
+      viewport: options.viewport,
+      colorScheme: options.colorScheme,
+      character: { build: salvia, sheet: salviaSheet },
+      paint: async (m, table) => {
+        if (options.walls) {
+          await paintRPC(m, table, 'MAP_LAYER_WALL', 1, options.walls);
+        }
+        const res = await callRPC(m, 'meurpg.play.v1.PlayService/AssumeWildShape', {
+          campaignId: table.campaignId,
+          characterId: table.characterId,
+          beastKey: 'monster:warhorse',
+          idempotencyKey: crypto.randomUUID(),
+        });
+        expect(res.ok(), await res.text()).toBeTruthy();
+      },
+    },
+  );
+  await openSessionPage(t.p, t.campaignId);
+  await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
+  await expect(t.p.getByRole('heading', { name: 'Mover Sálvia' })).toBeVisible();
+  return t;
 }

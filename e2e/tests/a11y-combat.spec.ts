@@ -53,6 +53,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
+import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -2560,3 +2561,64 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
   test.setTimeout(240_000);
   await scanRulesPassedLog(browser, 'dark', 390);
 });
+
+/** The master's three states of a big creature on the map, from a width where his map takes a drag: held where it fits,
+ * held over a creature, then dropped where it only fits squeezing. The ogre starts at `from`. */
+async function scanHeldSpace(m: Page, from: Cell, where: string): Promise<void> {
+  await holdOver(m, from, [10, 8]);
+  await expect(spaceStatus(m)).toContainText('Solte para colocar aqui.');
+  await expectScreenPasses(m, `Ogro segurado onde cabe ${where}`);
+  await m.keyboard.press('Escape');
+  await m.mouse.up();
+  await holdOver(m, from, [15, 7]);
+  await expect(spaceStatus(m)).toContainText('Não cabe aqui: Capitão Goblin está nesse espaço.');
+  await expectScreenPasses(m, `Ogro segurado sobre uma criatura ${where}`);
+  await m.keyboard.press('Escape');
+  await m.mouse.up();
+  await holdOver(m, from, [13, 4]);
+  await m.mouse.up();
+  await expect(spaceStatus(m)).toContainText('Ogro: Espremido.');
+}
+
+/** The space of a big creature (RN-21, #973): what the master sees as he moves the ogre, the squeezed board with its
+ * legend, and the player's "Mover" with the squeeze of a Large form. A phone's map of the master takes no drag (it is a
+ * preview), so there only the squeezed board is scanned, the move made over the API. */
+async function scanSpaceScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const where = `(${colorScheme}, ${width}px)`;
+  const mouth: Cell = [13, 6];
+  const t = await spaceTable(browser, 'Acessibilidade espaço', { walls: corridor, at: { Ogro: mouth }, viewport, colorScheme });
+  try {
+    const { m, campaignId } = t;
+    await openMasterMap(m, campaignId, width);
+    if (width >= 700) {
+      await scanHeldSpace(m, mouth, where);
+    } else {
+      const ogre = await combatant(m, campaignId, 'Ogro');
+      const { id } = await getEncounterRPC(m, campaignId);
+      await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: id, combatantId: ogre.id, col: 13, row: 4 });
+    }
+    await expect(plate(m)).toHaveCount(1);
+    await expect(squeezedLegend(m)).toBeVisible();
+    await expectScreenPasses(m, `Ogro espremido no mapa, com a legenda ${where}`);
+  } finally {
+    await t.done();
+  }
+
+  const mover = await moverAsHorse(browser, 'Acessibilidade espaço cavalo', { walls: passage, viewport, colorScheme });
+  try {
+    const { p } = mover;
+    await tapSquare(p, 9, 7);
+    await expect(p.getByText('Você só passa espremendo-se.', { exact: true })).toBeVisible();
+    await expectScreenPasses(p, `Mover, só espremendo-se ${where}`);
+  } finally {
+    await mover.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], ['light', 390]] as const) {
+  test(`o espaço de uma criatura grande passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-034'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanSpaceScreens(browser, scheme, width);
+  });
+}

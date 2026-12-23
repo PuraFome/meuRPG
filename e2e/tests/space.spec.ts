@@ -152,7 +152,10 @@ test(
       await expect(badge(m)).toHaveCount(0);
       await expect(squeezedLegend(m)).toHaveCount(0);
       await expect(spaceStatus(m)).toHaveCount(0);
-      expect((await combatant(m, campaignId, 'Ogro')).squeezed ?? false).toBe(false);
+      // The map clears as the token is let go: the server's own word comes after its answer.
+      await expect
+        .poll(async () => (await combatant(m, campaignId, 'Ogro')).squeezed ?? false)
+        .toBe(false);
     } finally {
       await t.done();
     }

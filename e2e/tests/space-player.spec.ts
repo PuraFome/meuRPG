@@ -1,54 +1,21 @@
-import { expect, type Browser } from '@playwright/test';
-import { salvia, salviaSheet } from './creatures-combat-support';
+import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 import { combatRPC, getEncounterRPC } from './combat-support';
 import { openSessionPage } from './live-session-support';
-import { movingTable, paintRPC, tapSquare, type MoveTable } from './move-support';
-import { badge, combatant, corridor, plate, spaceTable, token, type Cell } from './space-support';
-import { callRPC } from './support';
+import { tapSquare } from './move-support';
+import {
+  badge,
+  combatant,
+  corridor,
+  moverAsHorse,
+  passage,
+  plate,
+  spaceTable,
+  token,
+} from './space-support';
 
 // The player's side of the space of a big creature (RN-21, #973): the Large mover's chosen space on "Mover", the other
 // player's screen keeping up with the master's move, and nothing told about a creature the player does not see.
-
-/** A corridor one square wide on row 7, from column 8 to 12. */
-const passage: Cell[] = [8, 9, 10, 11, 12].flatMap((col): Cell[] => [
-  [col, 6],
-  [col, 8],
-]);
-
-/** Sálvia as a war horse (a space of 2 x 2) on turn, on the open "Mover" page. */
-async function moverAsHorse(
-  browser: Browser,
-  name: string,
-  options: { hidden?: string[]; walls?: Cell[] } = {},
-): Promise<MoveTable> {
-  const t = await movingTable(
-    browser,
-    name,
-    { Sálvia: 20, 'Capitão Goblin': 10, 'Goblin 1': 8, 'Goblin 2': 4 },
-    {
-      at: { 'Capitão Goblin': [16, 2], 'Goblin 1': [6, 11], 'Goblin 2': [16, 11] },
-      hidden: options.hidden,
-      character: { build: salvia, sheet: salviaSheet },
-      paint: async (m, table) => {
-        if (options.walls) {
-          await paintRPC(m, table, 'MAP_LAYER_WALL', 1, options.walls);
-        }
-        const res = await callRPC(m, 'meurpg.play.v1.PlayService/AssumeWildShape', {
-          campaignId: table.campaignId,
-          characterId: table.characterId,
-          beastKey: 'monster:warhorse',
-          idempotencyKey: crypto.randomUUID(),
-        });
-        expect(res.ok(), await res.text()).toBeTruthy();
-      },
-    },
-  );
-  await openSessionPage(t.p, t.campaignId);
-  await t.p.getByRole('button', { name: 'Mover', exact: true }).click();
-  await expect(t.p.getByRole('heading', { name: 'Mover Sálvia' })).toBeVisible();
-  return t;
-}
 
 test(
   'o jogador grande escolhe onde só passa espremendo-se: o custo, o aviso e o espaço escolhido, e o servidor guarda o aperto',
