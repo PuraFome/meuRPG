@@ -47,9 +47,8 @@ internal/play/combat_contests.go checkContestKind role 1
 internal/play/combat_contests.go parseContestAnswer role 1
 internal/play/combat_contests.go sidesOfContest flag 1
 internal/play/combat_contests_options.go (*Service).contestRollOption flag 1
-internal/play/combat_contests_options.go (*Service).fillGrappled flag 4
+internal/play/combat_contests_options.go (*Service).fillGrappled flag 3
 internal/play/combat_contests_options.go (*Service).hideOptionOf flag 1
-internal/play/combat_contests_options.go (*Service).specialAttacks flag 2
 internal/play/combat_contests_options.go helpTargetOf flag 1
 internal/play/combat_contests_options.go holdingOf flag 1
 internal/play/combat_contests_view.go (*contestReader).answerOptions flag 3
