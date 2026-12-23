@@ -129,7 +129,8 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	}
 	moved := forcedMove{
 		Target: target.ID, From: moveStateIn(p.cs, target), Col: col, Row: row,
-		DistanceFt: clamp32(grid.LengthDFt(from, plan.To)/10, 0, math.MaxInt32), Short: plan.Short,
+		// A 5 ft move on the diagonal is one square, whose length is more: it is the move asked.
+		DistanceFt: clamp32(min(grid.LengthDFt(from, plan.To)/10, p.rider.PushFeet), 0, math.MaxInt32), Short: plan.Short,
 	}
 	p.remember(target.ID, col, row)
 	if rider := riderOf(p.cs, target.ID); rider != nil {

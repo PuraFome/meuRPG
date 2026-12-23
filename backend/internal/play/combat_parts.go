@@ -65,7 +65,9 @@ type partRecord struct {
 	Selected  bool   `json:"selected,omitempty"`
 	Available bool   `json:"available,omitempty"`
 	Reason    string `json:"reason,omitempty"`
-	NeedsSlot bool   `json:"needs_slot,omitempty"`
+	// MasterReason is what the master reads in place of Reason, which leaves a hidden line unnamed.
+	MasterReason string `json:"master_reason,omitempty"`
+	NeedsSlot    bool   `json:"needs_slot,omitempty"`
 	// Conditional: the dice count only when a fact about the target holds, which the
 	// player is not told (the extra die of Divine Smite against an undead or a fiend).
 	Conditional bool `json:"conditional,omitempty"`
@@ -379,6 +381,7 @@ func (h hitFacts) extraDamageParts() []partRecord {
 		}
 		if sp.Available {
 			sp.Available, sp.Reason = h.extraDamageHolds(x, sp, used)
+			sp.MasterReason = damagesteps.MasterRefusal(x, sp.Reason)
 		}
 		out = append(out, sp)
 	}
@@ -471,6 +474,17 @@ func partsProtoFor(p playdb.PendingDamage, rule combat.CriticalRule, damageTypeP
 		out = append(out, partProto(sp, p, rule, damageTypePT, reads))
 	}
 	return out
+}
+
+// nameForMaster writes the reasons the master reads in full.
+func nameForMaster(out []*playv1.DamagePart, parts []partRecord) {
+	for _, sp := range parts {
+		for _, o := range out {
+			if sp.MasterReason != "" && o.GetKey() == sp.Key {
+				o.ReasonPt = sp.MasterReason
+			}
+		}
+	}
 }
 
 // shownPart is what a viewer reads of a part's dice and words: the part's own, or, for a spell's hit part a viewer
@@ -1403,6 +1417,9 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 		reads = reads || v.owns(cs[j])
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
+	if v.readsFailureCause() {
+		nameForMaster(out.Parts, readParts(p.Parts))
+	}
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
 	if i >= 0 && !v.master && holdsHP(cs[i]) && !v.owns(cs[i]) {
 		showAsRolled(out, p)

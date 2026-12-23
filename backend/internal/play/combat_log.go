@@ -445,8 +445,9 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, as a cantrip's second creature or a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
-// read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
+// names says the entry has the combatant as its actor, its target or one of its hits, or as a cantrip's second creature,
+// as a creature of a firing the viewer is given, or as one a Feather Fall saved. These are the only fields the visibility
+// rules read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
 	if e.ev.Actor == id || e.ev.Target == id || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
@@ -1496,6 +1497,9 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 			showDC = c.v.master
 		}
 		out.HitRider = riderLogProto(r, c.v.master || c.v.owns(target), showDC)
+		if a := c.byID[e.ev.Actor]; e.ev.Key == riders.Feature && a.UserID == nil && !c.v.mayAnswer(riders.Feature, a) {
+			out.HitRider.SourceNamePt = "" // the name of an NPC's feature is of its sheet, the master's (RN-10)
+		}
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
 			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
 		}

@@ -55,11 +55,13 @@ func TestOpens(t *testing.T) {
 	if !Opens(good) {
 		t.Fatal("a player's hit on a creature they see opens")
 	}
+	if !Opens(Hit{}) {
+		t.Error("an NPC's hit opens: the master sees the target")
+	}
 	for name, edit := range map[string]func(*Hit){
-		"not a player's character": func(h *Hit) { h.Player = false },
-		"own side":                 func(h *Hit) { h.SameSide = true },
-		"downed target":            func(h *Hit) { h.Down = true },
-		"unseen target":            func(h *Hit) { h.Seen = false },
+		"own side":      func(h *Hit) { h.SameSide = true },
+		"downed target": func(h *Hit) { h.Down = true },
+		"unseen target": func(h *Hit) { h.Seen = false },
 	} {
 		h := good
 		edit(&h)

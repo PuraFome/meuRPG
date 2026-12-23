@@ -1097,10 +1097,11 @@ func (q *Queries) CopyDeathSavesToCombatant(ctx context.Context, arg CopyDeathSa
 }
 
 const countHitRidersOfPending = `-- name: CountHitRidersOfPending :one
-SELECT count(*) FROM hit_riders WHERE pending_id = $1
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = 'creature'
 `
 
-// Whether the damage already opened an offer (one damage offers its rider once).
+// Whether the damage already opened a creature's rider (one damage offers it once; a feature's offer of the same hit is
+// another).
 func (q *Queries) CountHitRidersOfPending(ctx context.Context, pendingID *string) (int64, error) {
 	row := q.db.QueryRow(ctx, countHitRidersOfPending, pendingID)
 	var count int64

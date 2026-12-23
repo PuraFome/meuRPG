@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -123,8 +124,7 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 		t, okT := combatantByID(d.cs, r.TargetID)
 		// Only the master and the attacker's own player see the offer, and only on a target they see; a
 		// creature's rider is the master's alone.
-		mayRead := riders.May(r.Kind, v.master, v.owns(a))
-		if !okA || !okT || a.Defeated || !mayRead || !v.sees(t) {
+		if !okA || !okT || a.Defeated || !v.mayAnswer(r.Kind, a) || !v.sees(t) {
 			continue
 		}
 		offer := &playv1.HitRiderOffer{Id: r.ID, Kind: riders.KindProto(r.Kind), AttackerId: r.AttackerID, TargetId: r.TargetID, ActionKey: conv.OrZero(r.ActionKey)}
@@ -266,8 +266,11 @@ func (s *Service) applyAnswer(ctx context.Context, c *combatTx, m authz.Membersh
 func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, riderID string) (playdb.HitRider, playdb.Combatant, playdb.Combatant, error) {
 	v := c.viewer(m, cs)
 	row, err := c.q.GetHitRider(ctx, playdb.GetHitRiderParams{EncounterID: c.enc.ID, ID: riderID})
-	if err != nil { // the same for who has no such offer: an offer gone with its hit is not there either
+	if errors.Is(err, pgx.ErrNoRows) { // the same for who has no such offer: an offer gone with its hit is not there either
 		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
+	}
+	if err != nil {
+		return row, playdb.Combatant{}, playdb.Combatant{}, fmt.Errorf("find the offer: %w", err)
 	}
 	attacker, okA := combatantByID(cs, row.AttackerID)
 	target, okT := combatantByID(cs, row.TargetID)
@@ -281,11 +284,11 @@ func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membershi
 	if !okA || !okT {
 		return row, attacker, target, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
 	}
-	if _, err := findCombatant(cs, attacker.ID, v); err != nil {
-		return row, attacker, target, err
-	}
-	if err := v.mayAct(attacker); err != nil {
-		return row, attacker, target, err
+	if !may { // the monk's: a player who does not see the monk is told it is not there, another that it is not theirs
+		if _, err := findCombatant(cs, attacker.ID, v); err != nil {
+			return row, attacker, target, err
+		}
+		return row, attacker, target, v.mayAct(attacker)
 	}
 	if row.Used || row.Round != c.enc.Round {
 		return row, attacker, target, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNSPECIFIED, "the offer was answered or its round is over")

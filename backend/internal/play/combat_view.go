@@ -178,10 +178,12 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
 
-// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+// answersQuietWindows says the viewer reads and answers a window that holds nothing (a hit's offer of the master's too):
+// the master alone.
 func (v combatViewer) answersQuietWindows() bool { return v.master }
 
-// readsFailureCause says the viewer reads why a cast failed: the master alone.
+// readsFailureCause says the viewer reads why a cast failed, or why an extra damage of a line the players do not see does
+// not hold: the master alone.
 func (v combatViewer) readsFailureCause() bool { return v.master }
 
 // seesAtAction says the viewer reads a creature of an action as it was when the action was made: the master all of
@@ -199,7 +201,7 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 
 // mayAnswer says the viewer reads and answers the offer of a kind made to the attacker (riders.May).
 func (v combatViewer) mayAnswer(kind string, attacker playdb.Combatant) bool {
-	return riders.May(kind, v.readsHitPointsOf(attacker) && !v.owns(attacker), v.owns(attacker)) // the first is the master
+	return riders.May(kind, v.answersQuietWindows(), v.owns(attacker))
 }
 
 // mayJumpPastLimit says the caller is not held to the creature's jump limits.

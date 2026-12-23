@@ -250,9 +250,11 @@ type RollMinimum struct {
 type ExtraDamage struct {
 	Key, NamePT, Applies, Resource, TextPT string
 	Line, LineNamePT                       string
-	DamageType, Weapon, Frequency          string
-	Amount, DiceCount, DiceSides           int
-	NoCritDoubling                         bool
+	// HiddenLineNamePT is the name taken from LineNamePT, for the master alone.
+	HiddenLineNamePT              string
+	DamageType, Weapon, Frequency string
+	Amount, DiceCount, DiceSides  int
+	NoCritDoubling                bool
 }
 
 // PowerAttack is a trade a table feature offers on a weapon attack (the engine's power_attack effect):

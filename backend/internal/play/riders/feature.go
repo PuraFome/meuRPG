@@ -28,12 +28,13 @@ func May(kind string, master, ownsAttacker bool) bool {
 
 // Hit is what decides whether a hit whose damage landed offers a feature's push or pull.
 type Hit struct {
-	// Player says the attacker is a player's character, Seen that its player sees the target.
+	// Player says the attacker has a player, Seen that this player sees the target; an NPC's is the master's, who
+	// sees every creature.
 	Player, SameSide, Down, Seen bool
 }
 
 // Opens says the hit offers.
-func Opens(h Hit) bool { return h.Player && !h.SameSide && !h.Down && h.Seen }
+func Opens(h Hit) bool { return !h.SameSide && !h.Down && (!h.Player || h.Seen) }
 
 // AttackOf is the sheet's attack line of the key. A spell with no line (a ray of CastSpell) is one of a spell, and a
 // weapon the sheet does not hold (a caught one thrown back) is not.

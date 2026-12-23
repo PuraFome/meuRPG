@@ -33,3 +33,16 @@ func TestExtraRefusalOfAnUnreadLineNamesNothing(t *testing.T) {
 		t.Errorf("on the weapon thrown back = %q, want none", got)
 	}
 }
+
+// The master reads the name the refusal left out; a named line, or another refusal, gives nothing more.
+func TestMasterRefusalNamesTheHiddenLine(t *testing.T) {
+	t.Parallel()
+	x := link.ExtraDamage{Line: "weapon:lamina-secreta@mesa", HiddenLineNamePT: "Lâmina Zyxw"}
+	why := ExtraRefusal(x, link.Attack{Key: "equipment:dagger", Weapon: true}, false, false)
+	if got := MasterRefusal(x, why); got != "Só vale com Lâmina Zyxw" {
+		t.Errorf("master = %q", got)
+	}
+	if got := MasterRefusal(x, "Só vale com arma à distância"); got != "" {
+		t.Errorf("another refusal = %q, want none", got)
+	}
+}

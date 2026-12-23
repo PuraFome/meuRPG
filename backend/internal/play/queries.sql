@@ -2250,8 +2250,9 @@ RETURNING *;
 DELETE FROM hit_riders WHERE pending_id = $1;
 
 -- name: CountHitRidersOfPending :one
--- Whether the damage already opened an offer (one damage offers its rider once).
-SELECT count(*) FROM hit_riders WHERE pending_id = $1;
+-- Whether the damage already opened a creature's rider (one damage offers it once; a feature's offer of the same hit is
+-- another).
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind = 'creature';
 
 -- name: GetHitRider :one
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;

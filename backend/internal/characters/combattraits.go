@@ -237,7 +237,7 @@ func unnameHiddenLines(content *rules.Content, d rules.Derived, extras []link.Ex
 	for i, x := range extras {
 		held := slices.ContainsFunc(d.Attacks, func(a rules.Attack) bool { return cmp.Or(a.WeaponKey, a.Key) == x.Line })
 		if x.Line != "" && content.Hidden(x.Line) && !held {
-			extras[i].LineNamePT = ""
+			extras[i].LineNamePT, extras[i].HiddenLineNamePT = "", x.LineNamePT
 		}
 	}
 }

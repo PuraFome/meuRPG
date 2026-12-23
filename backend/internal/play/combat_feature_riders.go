@@ -47,11 +47,14 @@ func (s *Service) offerFeatureRiders(ctx context.Context, c *combatTx, target pl
 	if err != nil {
 		return err
 	}
-	attacker, _ := combatantByID(cs, d.attacker)                                                                     // none found is no player's character
+	attacker, ok := combatantByID(cs, d.attacker)
+	if !ok {
+		return nil
+	}
 	player := c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: conv.OrZero(attacker.UserID)}, cs) // no role: a player's view
 	after := d.hit.After
 	if !riders.Opens(riders.Hit{
-		Player: attacker.Kind == kindPlayer, SameSide: attacker.Side == target.Side, Seen: player.sees(target),
+		Player: attacker.UserID != nil, SameSide: attacker.Side == target.Side, Seen: player.sees(target),
 		Down: target.Defeated || (after != nil && (after.HP == 0 || after.Defeated)),
 	}) {
 		return nil
@@ -81,12 +84,12 @@ func featureLive(enc playdb.Encounter, v combatViewer, r playdb.HitRider, attack
 	return riderRow(r).Live(turnKey(enc)) && !attacker.Defeated && !target.Defeated && v.sees(target)
 }
 
-// featureRidersOf reads the riders of the attackers with an open feature's offer; an unread sheet lists none.
+// featureRidersOf reads the riders of the attackers with an open feature's offer of the turn; an unread sheet lists none.
 func (s *Service) featureRidersOf(ctx context.Context, m authz.Membership, d *encounterData) map[string][]link.HitRider {
 	out := map[string][]link.HitRider{}
 	for _, r := range d.riders {
 		a, ok := combatantByID(d.cs, r.AttackerID)
-		if _, done := out[r.AttackerID]; done || !ok || r.Used || r.Kind != riders.Feature {
+		if _, done := out[r.AttackerID]; done || !ok || r.Kind != riders.Feature || !riderRow(r).Live(turnKey(d.enc)) {
 			continue
 		}
 		if sheet, err := s.sheetOf(ctx, nil, m.CampaignID, a); err == nil {

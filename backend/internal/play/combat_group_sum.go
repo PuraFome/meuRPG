@@ -13,6 +13,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -133,11 +134,14 @@ func (s *Service) rollToTakeBack(ctx context.Context, c *combatTx, recent []play
 		}
 		return row, ev, nil
 	}
-	riders, err := c.q.ListHitRiders(ctx, c.enc.ID)
+	offers, err := c.q.ListHitRiders(ctx, c.enc.ID)
 	if err != nil {
 		return row, ev, fmt.Errorf("list the riders: %w", err)
 	}
-	if slices.ContainsFunc(riders, func(h playdb.HitRider) bool { return h.Choice != nil && conv.OrZero(h.PendingID) == p.ID }) {
+	answered := func(h playdb.HitRider) bool { // a feature's row used with no choice was closed by another offer of its rider
+		return h.Used && (h.Kind != riders.Feature || h.Choice != nil) && conv.OrZero(h.PendingID) == p.ID
+	}
+	if slices.ContainsFunc(offers, answered) {
 		return row, ev, nothing
 	}
 	return row, ev, nil
