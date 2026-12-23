@@ -18,7 +18,13 @@ import {
   type CastExtras,
   type SummonRequest,
 } from './combat-client-types';
-import { castExtrasBody, castRollOneof, areaOneof, need } from './combat-client-wire';
+import {
+  confirmedBody,
+  castExtrasBody,
+  castRollOneof,
+  areaOneof,
+  need,
+} from './combat-client-wire';
 import type { Square } from './combat-grid';
 import { wallBody, type WallChoice } from './spell-wall';
 import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
@@ -235,9 +241,8 @@ export class CombatCastCalls {
         actionKey,
         targetIds.join(','),
         ...places,
-        ...confirmedRules,
       ],
-      (sent) =>
+      (sent, rules) =>
         this.base.client.useCreatureAction({
           campaignId,
           encounterId,
@@ -246,8 +251,10 @@ export class CombatCastCalls {
           targetIds: [...targetIds],
           area: areaOneof(area),
           idempotencyKey: sent,
-          ...(confirmedRules.length ? { confirmedRules: [...confirmedRules] } : {}),
+          ...confirmedBody(rules),
         }),
+      undefined,
+      confirmedRules,
     );
     return {
       encounter: need(res.encounter, 'UseCreatureAction'),

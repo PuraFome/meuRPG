@@ -253,11 +253,10 @@ export class CombatTurnCalls {
         spend,
         healTarget,
         endState,
-        ...(confirmedRules ? [confirmedRules] : []),
       ],
-      (sent) =>
+      (sent, rules) =>
         this.base.client.takeAction({
-          ...confirmedBody(confirmedRules),
+          ...confirmedBody(rules),
           campaignId,
           encounterId,
           combatantId,
@@ -280,6 +279,7 @@ export class CombatTurnCalls {
               : { case: 'typedSum', value: die.sum },
         }),
       key,
+      confirmedRules,
     );
     return {
       encounter: need(res.encounter, 'TakeAction'),

@@ -1,7 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
-  CombatantKind,
   CoverSource,
   type Encounter,
   type TargetInReach,
@@ -12,10 +11,11 @@ import {
   type MasterRuleWarning,
   MasterRuleWarningSchema,
 } from '../../../gen/meurpg/play/v1/rule_warning_pb';
-import { ActionKey } from '../connect/idempotency';
+import { answerLost, newKey, type Pending } from '../connect/idempotency';
 import { metersText } from '../units';
 import { MASTER_RULE_TEXT } from './combat-errors';
 import { sourceWord } from './cover';
+import { ruleOwners } from './rules-past';
 
 /** The warning in a refused call of the master's, or `null` (another code, another detail). Never read from the message. */
 export function ruleWarningOf(err: unknown): MasterRuleWarning | null {
@@ -33,37 +33,56 @@ export type RuleCancelled = typeof RULE_CANCELLED;
 /** A call that can be sent past rules: the rules the master confirmed, and the idempotency key of this request. */
 export type WarnedSend<T> = (confirmedRules: MasterRule[] | undefined, key: string) => Promise<T>;
 
-const confirmedKeys = new ActionKey();
+/** A request the master confirmed: the rules it goes past and its own key. */
+export interface Confirmed {
+  readonly rules: MasterRule[];
+  readonly key: string;
+}
 
 /**
  * Sends the call; on the warning asks, and on a yes sends the same call again with the rules the warning listed. A request
- * with rules is another request, so it has its own key, which stays for a retry of the same rules (a lost answer). A new
- * warning for the second call asks again with its list; a yes is for one call. Any other error is thrown as it came.
+ * with rules is another request, so it has its own key. It is held in `unanswered`, under the caller's `key`, until the
+ * server answers it: after a lost answer the next send with that key repeats it, with no dialog, so the server answers with
+ * what it already made. A new warning asks again with its list; a yes is for one call. Any other error is thrown as it came.
+ * An empty `key` holds nothing: the client that makes those keys holds its own requests.
  */
 export function sendPastRules<T>(
   key: string,
   send: WarnedSend<T>,
   ask: (warning: MasterRuleWarning) => Promise<boolean>,
+  unanswered: Pending<Confirmed>,
 ): Promise<T | RuleCancelled> {
-  const attempt = (confirmed: MasterRule[] | undefined): Promise<T | RuleCancelled> => {
-    const sendKey = confirmed ? confirmedKeys.keyFor([key, confirmed]) : key;
+  const attempt = (confirmed: Confirmed | undefined): Promise<T | RuleCancelled> => {
+    if (confirmed && key) {
+      unanswered.set(key, confirmed);
+    }
+    const answered = () => {
+      if (confirmed) {
+        unanswered.forget(key);
+      }
+    };
     // One `then` on the call: a call that breaks no rule settles as fast as it did without the warning.
-    return send(confirmed, sendKey).then(
+    return send(confirmed?.rules, confirmed?.key ?? key).then(
       (result) => {
-        confirmedKeys.renew();
+        answered();
         return result;
       },
       // Not `async`: another refusal goes through with no extra turn.
       (err: unknown) => {
+        if (!answerLost(err)) {
+          answered();
+        }
         const warning = ruleWarningOf(err);
         if (!warning) {
           throw err;
         }
-        return ask(warning).then((yes) => (yes ? attempt([...warning.rules]) : RULE_CANCELLED));
+        return ask(warning).then((yes) =>
+          yes ? attempt({ rules: [...warning.rules], key: newKey() }) : RULE_CANCELLED,
+        );
       },
     );
   };
-  return attempt(undefined);
+  return attempt(unanswered.get(key));
 }
 
 /** What the caller knows about a target that the warning does not carry. */
@@ -78,7 +97,7 @@ export interface RuleTarget {
 export interface RuleSubject {
   /** "Brisa · Perdição". */
   readonly subtitle: string;
-  /** The character the master acts for; left out for a creature of the master's. */
+  /** The character the master acts for, or whose creature acts; left out for a creature of the master's. */
   readonly actingFor?: string;
   readonly target?: (targetId: string) => RuleTarget | undefined;
   /** How many targets or rays were picked (the count's line). */
@@ -161,9 +180,11 @@ export function combatSubject(
 ): RuleSubject {
   const find = (id: string) => encounter?.combatants.find((c) => c.id === id);
   const actor = find(actorId);
+  // The same owner the log names (`rules_passed` is read by the master and by who owns the one that acted).
+  const owner = ruleOwners(encounter?.combatants ?? []).get(actorId);
   return {
     subtitle: actor ? `${actor.label} · ${what}` : what,
-    actingFor: actor?.kind === CombatantKind.PLAYER ? actor.label : undefined,
+    actingFor: owner || undefined,
     picked: known.picked,
     target: (id) => ({
       name: find(id)?.label,

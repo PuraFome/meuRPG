@@ -2,11 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { of } from 'rxjs';
+import { create } from '@bufbuild/protobuf';
 
-import { CoverSource } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CombatantKind, CoverSource, EncounterSchema } from '../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import { combatErrorMessage, MASTER_RULE_TEXT } from '../../core/combat/combat-errors';
-import { ruleRows, ruleWarningOf, RULE_CANCELLED } from '../../core/combat/rule-warning';
+import {
+  combatSubject,
+  ruleRows,
+  ruleWarningOf,
+  RULE_CANCELLED,
+} from '../../core/combat/rule-warning';
 import { describeConnectError } from '../../core/connect/connect-errors';
 import { MasterWarning } from './master-warning';
 import { openRuleWarning, ruleWarningData } from './rule-warning-sheet';
@@ -158,6 +164,163 @@ describe('the master warning', () => {
         ),
       ).rejects.toBe(refusal);
       expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a confirmed send whose answer was lost', () => {
+    type Send = (rules: MasterRule[] | undefined, key: string) => Promise<string>;
+    const lost = () => new ConnectError('lost', Code.Unavailable);
+    const reach = () => warningError([MasterRule.REACH]);
+    const answer = () =>
+      vi
+        .spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(true) } as never);
+    const run = (key: string, send: Send) =>
+      TestBed.inject(MasterWarning).send(() => subject, key, send);
+
+    it.each([
+      ['unavailable', lost()],
+      ['past its deadline', new ConnectError('x', Code.DeadlineExceeded)],
+      ['unknown', new ConnectError('x', Code.Unknown)],
+      ['a network failure', new TypeError('Failed to fetch')],
+    ])('repeats the same rules and key with no dialog (%s)', async (_how, failure) => {
+      const open = answer();
+      const send = vi
+        .fn<Send>()
+        .mockRejectedValueOnce(reach())
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValue('ok');
+      await expect(run('k', send)).rejects.toBe(failure);
+      send.mockClear();
+      open.mockClear();
+      await expect(run('k', send)).resolves.toBe('ok');
+      expect(send).toHaveBeenCalledExactlyOnceWith([MasterRule.REACH], expect.any(String));
+      expect(send.mock.calls[0][1]).not.toBe('k');
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('sends a changed form, under its own key, unconfirmed', async () => {
+      answer();
+      const send = vi.fn<Send>().mockRejectedValueOnce(reach()).mockRejectedValueOnce(lost());
+      await expect(run('k', send)).rejects.toThrow();
+      send.mockReset().mockResolvedValue('ok');
+      await run('changed', send);
+      expect(send).toHaveBeenCalledExactlyOnceWith(undefined, 'changed');
+    });
+
+    it('asks again when the retry gets a warning with a new rule', async () => {
+      const open = answer();
+      const both = [MasterRule.REACH, MasterRule.ACTION_USED];
+      const send = vi.fn<Send>().mockRejectedValueOnce(reach()).mockRejectedValueOnce(lost());
+      await expect(run('k', send)).rejects.toThrow();
+      const first = send.mock.calls[1][1];
+      open.mockClear();
+      send.mockReset().mockRejectedValueOnce(warningError(both)).mockResolvedValue('ok');
+      await expect(run('k', send)).resolves.toBe('ok');
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls.map((c) => c[0])).toEqual([[MasterRule.REACH], both]);
+      expect(send.mock.calls[1][1]).not.toBe(first);
+    });
+
+    it('keeps each caller its own when two are lost at once', async () => {
+      answer();
+      const sender = (rule: MasterRule) =>
+        vi
+          .fn<Send>()
+          .mockRejectedValueOnce(warningError([rule]))
+          .mockRejectedValueOnce(lost())
+          .mockResolvedValue('ok');
+      const a = sender(MasterRule.REACH);
+      const b = sender(MasterRule.TOTAL_COVER);
+      await Promise.allSettled([run('a', a), run('b', b)]);
+      await run('a', a);
+      await run('b', b);
+      expect(a.mock.calls[2]).toEqual(a.mock.calls[1]);
+      expect(b.mock.calls[2]).toEqual(b.mock.calls[1]);
+      expect(a.mock.calls[2][1]).not.toBe(b.mock.calls[2][1]);
+    });
+
+    it.each([
+      ['a result', () => Promise.resolve('ok')],
+      ['a refusal', () => Promise.reject(new ConnectError('no', Code.PermissionDenied))],
+    ])('is forgotten after %s: the same action asks again with a new key', async (_w, then) => {
+      const open = answer();
+      const send = vi.fn<Send>().mockRejectedValueOnce(reach()).mockImplementationOnce(then);
+      await run('k', send).catch(() => undefined);
+      const first = send.mock.calls[1][1];
+      send.mockReset().mockRejectedValueOnce(reach()).mockResolvedValue('ok');
+      open.mockClear();
+      await run('k', send);
+      expect(send.mock.calls[0]).toEqual([undefined, 'k']);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[1][1]).not.toBe(first);
+    });
+  });
+
+  describe('who the warning says reads the log', () => {
+    const encounter = create(EncounterSchema, {
+      combatants: [
+        { id: 'p', kind: CombatantKind.PLAYER, characterId: 'c', label: 'Mira' },
+        { id: 'w', kind: CombatantKind.CREATURE, ownerCharacterId: 'c', label: 'Lobo' },
+        { id: 'n', kind: CombatantKind.NPC, label: 'Ogre' },
+      ],
+    });
+
+    it.each([
+      ['p', 'Só você e o dono de Mira veem.'],
+      ['w', 'Só você e o dono de Mira veem.'],
+      ['n', 'Só você vê.'],
+    ])('%s', (id, who) => {
+      const data = ruleWarningData(
+        ruleWarningOf(spell)!,
+        combatSubject(encounter, id, 'Mordida'),
+        false,
+      );
+      expect(data.quiet).toContain(who);
+    });
+  });
+
+  describe('the focus after the real dialog', () => {
+    let opener: HTMLButtonElement;
+    beforeEach(() => {
+      opener = document.body.appendChild(document.createElement('button'));
+      opener.focus();
+    });
+    afterEach(() => opener.remove());
+
+    async function rendered(): Promise<void> {
+      for (let i = 0; i < 3; i++) {
+        TestBed.tick();
+        await nextTurn();
+      }
+    }
+
+    it.each([
+      ['Cancelar', false],
+      ['Cancelar', true],
+      ['Fazer mesmo assim', false],
+      ['Fazer mesmo assim', true],
+    ])('goes back to the opener after "%s" (disabled meanwhile: %s)', async (name, disabled) => {
+      let answerCall: (value: string) => void = () => undefined;
+      const send = vi
+        .fn()
+        .mockRejectedValueOnce(warningError([MasterRule.REACH]))
+        .mockReturnValue(new Promise<string>((resolve) => (answerCall = resolve)));
+      const done = TestBed.inject(MasterWarning)
+        .send(() => subject, 'k', send)
+        // As a screen does: its button is busy until the whole call ends.
+        .finally(() => (opener.disabled = false));
+      opener.disabled = disabled;
+      if (disabled) {
+        opener.blur();
+      }
+      await rendered();
+      button(name).click();
+      await rendered();
+      answerCall('ok');
+      await done;
+      await rendered();
+      expect(document.activeElement).toBe(opener);
     });
   });
 
