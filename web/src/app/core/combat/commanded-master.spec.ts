@@ -1,5 +1,9 @@
 // The master acting for the owner of a creature that acts with the owner's bonus action (#874).
-import { CombatantKind, type CombatLogRound } from '../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  type CombatLogRound,
+  EncounterMode,
+} from '../../../gen/meurpg/play/v1/combat_pb';
 import { DisabledReasonCode as Code } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { commandable, commandView, mayMove, ownerRows, playsNow, undoText } from './commanded';
 import { brasa, canhao, fight, goblin } from './commanded-testing';
@@ -49,7 +53,9 @@ describe("the master's words of a commanded creature", () => {
     expect(free.tab).toBe('Com o bônus de Brasa');
     expect(free.title).toBe('O Canhão age com a ação bônus de Brasa');
     expect(free.tileName).toBe('Bônus de Brasa');
-    expect(free.line?.text).toBe('Andar ou atacar gasta a ação bônus de Brasa.');
+    expect(free.line?.text).toBe(
+      'Atacar, usar uma ação ou levantar-se gasta a ação bônus de Brasa.',
+    );
     expect(free.rowDetail).toBe('Anda e ataca com a ação bônus de Brasa.');
     const spent = commandView(e, canhao({ commandBlock: Code.BONUS_ACTION_USED }), '', true);
     expect(spent.off).toBe(false);
@@ -59,6 +65,17 @@ describe("the master's words of a commanded creature", () => {
     expect(undoText(canhao(), 'walk', 'Brasa')).toBe(
       'O mestre desfez o movimento do Canhão: a ação bônus de Brasa voltou.',
     );
+  });
+
+  it('say what spends the bonus action: without a map walking does, on a map the master only places', () => {
+    const e = fight([brasa(), canhao()], { mode: EncounterMode.THEATRE });
+    expect(commandView(e, canhao(), '', true).line?.text).toBe(
+      'Andar ou atacar gasta a ação bônus de Brasa.',
+    );
+    for (const mode of [EncounterMode.GRID, EncounterMode.THEATRE]) {
+      const own = commandView(fight([brasa(), canhao()], { mode }), canhao());
+      expect(own.line?.text).toBe('Andar ou atacar gasta a sua ação bônus.');
+    }
   });
 
   it("leaves the owner's page as it was", () => {
@@ -74,9 +91,31 @@ describe("the master's tabs while acting for a character", () => {
     const tabs = mineTabs(list(), 'b');
     expect(tabs.map((t) => t.label)).toEqual(['Brasa', 'Canhão']);
     expect(tabs[0].id).toBe('character');
+    expect(tabWord(tabs[0])).toBe('Vez de Brasa · 12');
+    expect(tabWord(tabs[0], true)).toBe('Vez de Brasa');
     expect(tabWord(tabs[1])).toBe('Com o bônus de Brasa');
     expect(ownerRows(tabs)[0].detail).toBe('Anda e ataca com a ação bônus de Brasa.');
     expect(ownCreatures(list(), 'b').map((c) => c.id)).toEqual(['c']);
+  });
+
+  it('never say "sua" or "seu", in any state of either tab', () => {
+    const codes = Object.values(Code).filter((c): c is Code => typeof c === 'number');
+    for (const commandBlock of codes) {
+      for (const commanded of [false, true]) {
+        const e = list({ commandBlock, commanded });
+        for (const tab of mineTabs(e, 'b')) {
+          const words = [tabWord(tab), tabWord(tab, true), tab.command?.line?.text ?? ''];
+          expect(words.join(' ')).not.toMatch(/\b(sua|seu)\b/i);
+        }
+      }
+    }
+    const after = fight([brasa(), canhao(), goblin()], { currentCombatantId: 'g' });
+    expect(tabWord(mineTabs(after, 'b')[0])).toBe('Já agiu · 12');
+  });
+
+  it('leaves the owner\'s own tab as "Sua vez"', () => {
+    const e = fight([brasa({ mine: true }), canhao({ controlledByMe: true })]);
+    expect(tabWord(mineTabs(e)[0])).toBe('Sua vez · 12');
   });
 
   it('are none when the master acts for nobody', () => {

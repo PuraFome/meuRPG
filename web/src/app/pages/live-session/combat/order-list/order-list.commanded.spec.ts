@@ -6,18 +6,21 @@ import { OrderList } from './order-list';
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-function mount(e: ReturnType<typeof fight>): HTMLElement {
+function render(e: ReturnType<typeof fight>) {
   const fixture = TestBed.createComponent(OrderList);
   fixture.componentRef.setInput('encounter', e);
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return fixture;
 }
+
+const mount = (e: ReturnType<typeof fight>): HTMLElement => render(e).nativeElement as HTMLElement;
 
 describe('OrderList: a commanded creature', () => {
   const list = () => [brasa(), canhao({ hitPointsCurrent: 25, hitPointsMax: 25 }), goblin()];
 
   it('stands under its owner in one item, with its line and its hit points, and opens', () => {
-    const el = mount(fight(list()));
+    const fixture = render(fight(list()));
+    const el = fixture.nativeElement as HTMLElement;
     const pair = el.querySelector('.pair')!;
     expect(pair.classList).toContain('pair--turn');
     expect(pair.querySelector('ol')!.getAttribute('aria-label')).toBe('Brasa e Canhão');
@@ -25,8 +28,10 @@ describe('OrderList: a commanded creature', () => {
     expect(text(row.querySelector('.row__lead'))).toBe('Age com a ação bônus de Brasa');
     expect(text(row.querySelector('.row__hp'))).toContain('25/25');
     const head = row.querySelector<HTMLButtonElement>('.row__head')!;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
     head.click();
-    expect(head).not.toBeNull();
+    fixture.detectChanges();
+    expect(head.getAttribute('aria-expanded')).toBe('true');
   });
 
   it("says 'quem comanda' to the master when the owner is gone", () => {

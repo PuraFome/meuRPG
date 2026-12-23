@@ -24,6 +24,7 @@ const brasa = (over = {}) =>
     kind: CombatantKind.PLAYER,
     side: CombatantSide.PARTY,
     characterId: 'char-b',
+    initiative: 12,
     ...over,
   });
 const canhao = (over = {}) =>
@@ -107,11 +108,15 @@ describe('CombatView: the master acting for the owner of a commanded creature (#
     const block = await actingOnCannon(m);
     const tabs = m.el.querySelector('app-mine-tabs [role="tablist"]')!;
     expect(tabs.getAttribute('aria-label')).toBe('O que Brasa joga');
+    expect(flat(tabs)).toContain('Vez de Brasa · 12');
     expect(flat(tabs)).toContain('Com o bônus de Brasa');
+    expect(flat(tabs)).not.toMatch(/\bsua\b|\bseu\b/i);
     expect(flat(m.el.querySelector('app-creature-hero')!)).toContain(
       'O Canhão age com a ação bônus de Brasa',
     );
-    expect(flat(block)).toContain('Andar ou atacar gasta a ação bônus de Brasa.');
+    expect(flat(block)).toContain(
+      'Atacar, usar uma ação ou levantar-se gasta a ação bônus de Brasa.',
+    );
     expect(flat(block)).not.toMatch(/\bsua\b|\bseu\b/);
     m.view.actFor.set(null);
     await settle(m.fixture);
