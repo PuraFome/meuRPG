@@ -113,3 +113,53 @@ func TestAnExtraIsLeftOutBeforeTheRollWithASecondCreature(t *testing.T) {
 		t.Errorf("the damage's parts = %v with %d second damages, want the weapon's and the cantrip's, and one", got, len(res.GetCastPendingDamages()))
 	}
 }
+
+// A damage already rolled says it took a second creature with the dice of that damage, also once applied: the page has no
+// other way to tell which attack's damage it was. It names nobody, and with nobody picked it says nothing.
+func TestARolledDamageSaysWithTheSecondDiceThatItTookASecondCreature(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		fight func(t *testing.T) (*armed, *playv1.Encounter, string)
+		took  bool
+	}{
+		"applied to an NPC": {took: true, fight: func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			return sneakOnTheGoblin(t, "Vulto")
+		}},
+		"waiting": {took: true, fight: func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			a, e, id, _ := takeOutFight(t)
+			return a, e, id
+		}},
+		"nobody picked": {fight: func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			return sneakOnTheGoblin(t, "")
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, id := tc.fight(t)
+			readers := map[string]*user{"the master": a.master}
+			if name == "waiting" {
+				readers["the attacker's player"] = a.caio // an applied damage is listed to the master alone
+			}
+			for who, u := range readers {
+				var got *playv1.PendingDamage
+				for _, p := range a.mustOptions(t, u, e, "Toren").GetPendingDamages() {
+					if p.GetId() == id {
+						got = p
+					}
+				}
+				if got == nil {
+					t.Fatalf("%s lists no damage %s", who, id)
+				}
+				if d := got.GetSecondDice(); (d != nil) != tc.took || (tc.took && (d.GetDiceCount() != 1 || d.GetDiceSides() != 8)) {
+					t.Errorf("%s reads the second dice %v, want them %v", who, d, tc.took)
+				}
+				if len(got.GetSecondCreatures()) != 0 || got.GetSecondWithinFt() != 0 {
+					t.Errorf("%s reads who could be picked on a rolled damage: %v within %d", who, got.GetSecondCreatures(), got.GetSecondWithinFt())
+				}
+			}
+		})
+	}
+}
