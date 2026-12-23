@@ -534,6 +534,17 @@ message TableEffect {
   // is out of reach, as for a weapon. Refused on a melee pseudo_weapon and on any other effect
   // type (a natural_attack is melee).
   int32 long_range_ft = 100;
+  // hit_rider: a push or a pull a hit offers. `line` says which hit: one attack line (as
+  // above), or the key of a spell with an attack roll; empty is every hit with a weapon or an
+  // unarmed strike of the character. `frequency` is the same two words as an extra_damage's.
+  // "push" moves the target away from the attacker, "pull" toward it.
+  string forced_move = 102;
+  // hit_rider: how far, 5 to 60 ft, in steps of 5.
+  int32 forced_move_ft = 103;
+  // hit_rider, optional: the ability of the target's saving throw against the move ("str",
+  // "dex", "con", "int", "wis" or "cha"). With it `ability` is required: the DC is
+  // 8 + proficiency bonus + that ability's modifier. Without it `ability` is refused.
+  string save_ability = 104;
 }
 
 // TableChoiceFilter says which entries a `choice` effect offers, by what they are rather

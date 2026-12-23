@@ -2229,7 +2229,18 @@ type TableEffect struct {
 	// most 600. A target between the two ranges is attacked with disadvantage and one beyond it
 	// is out of reach, as for a weapon. Refused on a melee pseudo_weapon and on any other effect
 	// type (a natural_attack is melee).
-	LongRangeFt   int32 `protobuf:"varint,100,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
+	LongRangeFt int32 `protobuf:"varint,100,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
+	// hit_rider: a push or a pull a hit offers. `line` says which hit: one attack line (as
+	// above), or the key of a spell with an attack roll; empty is every hit with a weapon or an
+	// unarmed strike of the character. `frequency` is the same two words as an extra_damage's.
+	// "push" moves the target away from the attacker, "pull" toward it.
+	ForcedMove string `protobuf:"bytes,102,opt,name=forced_move,json=forcedMove,proto3" json:"forced_move,omitempty"`
+	// hit_rider: how far, 5 to 60 ft, in steps of 5.
+	ForcedMoveFt int32 `protobuf:"varint,103,opt,name=forced_move_ft,json=forcedMoveFt,proto3" json:"forced_move_ft,omitempty"`
+	// hit_rider, optional: the ability of the target's saving throw against the move ("str",
+	// "dex", "con", "int", "wis" or "cha"). With it `ability` is required: the DC is
+	// 8 + proficiency bonus + that ability's modifier. Without it `ability` is refused.
+	SaveAbility   string `protobuf:"bytes,104,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2948,6 +2959,27 @@ func (x *TableEffect) GetLongRangeFt() int32 {
 		return x.LongRangeFt
 	}
 	return 0
+}
+
+func (x *TableEffect) GetForcedMove() string {
+	if x != nil {
+		return x.ForcedMove
+	}
+	return ""
+}
+
+func (x *TableEffect) GetForcedMoveFt() int32 {
+	if x != nil {
+		return x.ForcedMoveFt
+	}
+	return 0
+}
+
+func (x *TableEffect) GetSaveAbility() string {
+	if x != nil {
+		return x.SaveAbility
+	}
+	return ""
 }
 
 // TableChoiceFilter says which entries a `choice` effect offers, by what they are rather
@@ -10271,7 +10303,7 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	" \x01(\x05R\vlongRangeFt\x12\x1b\n" +
 	"\tweight_oz\x18\v \x01(\x05R\bweightOz\x12\x19\n" +
 	"\bprice_cp\x18\f \x01(\x05R\apriceCp\x129\n" +
-	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\xb9\x17\n" +
+	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\xa3\x18\n" +
 	"\vTableEffect\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12\x12\n" +
@@ -10387,7 +10419,11 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	"\x06filter\x18` \x01(\v2\".meurpg.rules.v1.TableChoiceFilterR\x06filter\x12!\n" +
 	"\ffrom_feature\x18a \x01(\tR\vfromFeature\x12\x12\n" +
 	"\x04line\x18c \x01(\tR\x04line\x12\"\n" +
-	"\rlong_range_ft\x18d \x01(\x05R\vlongRangeFtJ\x04\bZ\x10[\"F\n" +
+	"\rlong_range_ft\x18d \x01(\x05R\vlongRangeFt\x12\x1f\n" +
+	"\vforced_move\x18f \x01(\tR\n" +
+	"forcedMove\x12$\n" +
+	"\x0eforced_move_ft\x18g \x01(\x05R\fforcedMoveFt\x12!\n" +
+	"\fsave_ability\x18h \x01(\tR\vsaveAbilityJ\x04\bZ\x10[\"F\n" +
 	"\x11TableChoiceFilter\x121\n" +
 	"\x11proficiency_kinds\x18\x01 \x03(\tB\x04\x88\xb5\x18\x03R\x10proficiencyKinds\"\x94\x04\n" +
 	"\fTableFeature\x12\x10\n" +
