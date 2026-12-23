@@ -1,46 +1,15 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, getEncounterRPC, passTurnsTo } from './combat-support';
-import { beginCreatureCombat, sessionRoute, tableForCreatureCombat, tapCaveSquare } from './creatures-combat-support';
-import { endOpenSessionRPC } from './live-session-support';
-import { pickRadio } from './move-support';
-import { newSignedInContext } from './support';
+import { getEncounterRPC, passTurnsTo } from './combat-support';
+import { toren as torenBuild, torenSheet } from './combat-support';
+import { sessionRoute } from './creatures-combat-support';
+import { openSessionPage } from './live-session-support';
+import { movingTable, pickRadio, tapSquare } from './move-support';
+import { flyingTable, grappleRPC, nanquim, proneRPC, tapNanquim } from './move-ways-support';
 
-// "A pé" or "Voando" and prone on a map (#1229, #1164). The creature with both speeds is Pensantus's familiar, the raven
-// Nanquim (3,0 m on foot, 15,0 m flying), for the player's "Mover" page and for the master's map head: the SRD's bestiary
-// joins with no fly speed and no SRD race flies. Toren is the prone creature that only walks.
-
-async function flyingTable(browser: Browser, name: string) {
-  const mc = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 1000 } });
-  const pc = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
-  const tc = await newSignedInContext(browser, 'E-mail Não Verificado', { viewport: { width: 390, height: 844 } });
-  const [m, p, t] = [await mc.newPage(), await pc.newPage(), await tc.newPage()];
-  for (const page of [m, p, t]) {
-    await page.goto('/');
-  }
-  const table = await tableForCreatureCombat(m, p, t, `${name} ${Date.now()}`, { hero: 'pensantus', nanquim: true });
-  await beginCreatureCombat(m, table, { Pensantus: p, Toren: t, Nanquim: p }, { Nanquim: 20, Toren: 15, Pensantus: 9, 'Capitão Goblin': 2, 'Goblin 1': 2, 'Goblin 2': 2 });
-  return {
-    m,
-    p,
-    t,
-    campaignId: table.campaignId,
-    done: async () => {
-      await endOpenSessionRPC(m, table.campaignId);
-      await Promise.all([mc.close(), pc.close(), tc.close()]);
-    },
-  };
-}
-
-/** Taps the raven's own square, read from the encounter (col and row are zero-based, and a zero is left out of the JSON). */
-async function tapNanquim(p: Page, campaignId: string): Promise<void> {
-  const at = await nanquim(p, campaignId);
-  await tapCaveSquare(p, at.col ?? 0, at.row ?? 0);
-}
-
-const nanquim = async (page: Page, campaignId: string) =>
-  (await getEncounterRPC(page, campaignId)).combatants.find((c) => c.label === 'Nanquim') as unknown as { col?: number; row?: number; airborne?: boolean; movementUsedDft?: number };
+// "A pé" or "Voando", prone and a jump that drags on a map (#1229, #1164, #1161). The creature with both speeds is the raven of
+// move-ways-support.ts. Toren is the prone creature that only walks, and the one that grapples.
 
 test('quem anda e voa escolhe na página Mover, pousa no próprio quadrado, e o mestre escolhe no cabeçalho do mapa', { tag: ['@MR-034', '@MR-037'] }, async ({ browser }) => {
   test.setTimeout(300_000);
@@ -82,9 +51,7 @@ test('quem anda e voa escolhe na página Mover, pousa no próprio quadrado, e o 
     await expect(ways.getByRole('radio', { name: 'A pé · 3,0 m' })).toBeChecked();
 
     // Prone on the ground: "Voando" and "Saltar" are off with one reason.
-    const now = await getEncounterRPC(m, campaignId);
-    const id = now.combatants.find((c) => c.label === 'Nanquim')!.id;
-    await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: id, conditions: { keys: ['condition:prone'] } });
+    await proneRPC(m, campaignId, 'Nanquim');
     const flying = ways.getByRole('radio', { name: /^Voando/ });
     await expect(flying).toBeDisabled();
     await expect(flying).toHaveAccessibleDescription('Levante-se antes de saltar ou voar.');
@@ -104,9 +71,7 @@ test('derrubado que só anda: Saltar desligado com o motivo, sem escolha de voo'
   const toren = t.t;
   try {
     await passTurnsTo(m, campaignId, 'Toren');
-    const now = await getEncounterRPC(m, campaignId);
-    const id = now.combatants.find((c) => c.label === 'Toren')!.id;
-    await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: id, conditions: { keys: ['condition:prone'] } });
+    await proneRPC(m, campaignId, 'Toren');
     await toren.goto(sessionRoute(campaignId));
     await toren.getByRole('button', { name: 'Mover', exact: true }).first().click();
     await expect(toren.getByRole('heading', { name: 'Mover Toren' })).toBeVisible();
@@ -114,6 +79,32 @@ test('derrubado que só anda: Saltar desligado com o motivo, sem escolha de voo'
     const jump = toren.getByRole('radio', { name: 'Saltar' });
     await expect(jump).toBeDisabled();
     await expect(jump).toHaveAccessibleDescription('Levante-se antes de saltar.');
+  } finally {
+    await t.done();
+  }
+});
+
+test('o salto à distância arrasta a criatura agarrada: a marca, a frase e o registro do salto', { tag: ['@MR-034'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  const t = await movingTable(browser, 'Salto arrastando', { Toren: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
+    at: { 'Goblin 1': [6, 7] },
+    character: { build: torenBuild, sheet: torenSheet },
+  });
+  const { m, p, campaignId } = t;
+  try {
+    await grappleRPC(p, m, campaignId, 'Toren', 'Goblin 1');
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await pickRadio(p, 'Saltar');
+    await tapSquare(p, 4, 7);
+    await expect(p.getByTestId('drag-text')).toBeVisible();
+    await p.getByRole('button', { name: /^Saltar para cá/ }).click();
+    await expect(p.getByRole('heading', { name: 'Saltar Toren' })).toHaveCount(0);
+    const after = (await getEncounterRPC(m, campaignId)).combatants;
+    const at = (label: string) => after.find((c) => c.label === label) as unknown as { col?: number; row?: number };
+    expect([at('Toren').col, at('Toren').row]).toEqual([4, 7]);
+    // The Goblin came along: it is no longer where it was.
+    expect([at('Goblin 1').col, at('Goblin 1').row]).not.toEqual([6, 7]);
   } finally {
     await t.done();
   }

@@ -18,7 +18,9 @@ import {
   torenSheet,
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
-import { paintRPC, pickRadio, tapSquare } from './move-support';
+import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
+import { flyingTable, grappleRPC, proneRPC, tapNanquim } from './move-ways-support';
+import { sessionRoute } from './creatures-combat-support';
 import { beginManeuverCombatRPC, maneuverTable, spendPoolRPC } from './maneuver-support';
 import {
   authStatePath,
@@ -636,6 +638,113 @@ test('mover e a pergunta do ataque de oportunidade passam no axe no tema claro, 
   test.setTimeout(300_000);
   await scanMoveScreens(browser, 'light', 320);
 });
+
+/** Passes the screen's checks and does not scroll sideways. */
+async function scanWhole(page: Page, screen: string): Promise<void> {
+  await expectScreenPasses(page, screen);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(wide, `${screen}: a página rola de lado em ${wide}px`).toBeLessThanOrEqual(0);
+}
+
+/** "A pé" or "Voando" and prone on a map (#1229, #1164): the raven's "Mover" page and the choice on the master's map head. */
+async function scanWaysScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await flyingTable(browser, 'Acessibilidade voo', { width, colorScheme });
+  const { m, p, campaignId } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await m.goto(sessionRoute(campaignId));
+    await expect(m.getByRole('radiogroup', { name: 'Nanquim: a pé ou voando' })).toBeVisible();
+    await scanWhole(m, `O mapa do mestre com a escolha ${where}`);
+    await p.goto(sessionRoute(campaignId));
+    await p.getByRole('button', { name: 'Mover o Nanquim' }).click();
+    const ways = p.getByRole('radiogroup', { name: 'A pé ou voando' });
+    await expect(ways).toBeVisible();
+    await scanWhole(p, `Mover, voando ${where}`);
+    await pickRadio(ways, 'A pé');
+    await tapNanquim(p, campaignId);
+    await expect(p.getByRole('status').filter({ hasText: 'Mover 0,0 m' })).toBeVisible();
+    await scanWhole(p, `Mover, a pé no próprio quadrado ${where}`);
+    await proneRPC(m, campaignId, 'Nanquim');
+    await expect(p.getByText('Levante-se antes de saltar ou voar.')).toBeVisible();
+    await scanWhole(p, `Mover, derrubado com os dois deslocamentos ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** A prone creature that only walks (#1164), and a long jump that drags a grappled creature (#1161). */
+async function scanDragScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await movingTable(browser, 'Acessibilidade arrasto', { Toren: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
+    at: { 'Goblin 1': [6, 7] },
+    character: { build: toren, sheet: torenSheet },
+    viewport: { width, height: 900 },
+    colorScheme,
+  });
+  const { m, p, campaignId } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await grappleRPC(p, m, campaignId, 'Toren', 'Goblin 1');
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await pickRadio(p, 'Saltar');
+    await tapSquare(p, 4, 7);
+    await expect(p.getByTestId('drag-text')).toBeVisible();
+    await scanWhole(p, `Saltar arrastando, a marca e a frase ${where}`);
+    await proneRPC(m, campaignId, 'Toren');
+    await expect(p.getByRole('radio', { name: 'Saltar' })).toBeDisabled();
+    await scanWhole(p, `Mover, derrubado que só anda ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** #964: a halfling's path through a larger hostile creature (the Capitão, Médio) is previewed, and through one of its own size
+ * (a Goblin of the bestiary, Pequeno) is refused. The wall of column 6 leaves only the creature's square to pass. */
+async function scanHalflingScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const wall = Array.from({ length: 14 }, (_, row): [number, number] => [6, row]).filter(([, row]) => row !== 7);
+  const t = await movingTable(browser, 'Acessibilidade halfling', { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
+    at: { 'Capitão Goblin': [6, 7] },
+    character: { build: pipo },
+    paint: (master, table) => paintRPC(master, table, 'MAP_LAYER_WALL', 1, wall),
+    viewport: { width, height: 900 },
+    colorScheme,
+  });
+  const { m, p, campaignId } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await tapSquare(p, 7, 7);
+    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeEnabled();
+    await scanWhole(p, `Mover, halfling passa por uma criatura maior ${where}`);
+    const enc = await getEncounterRPC(m, campaignId);
+    const captain = enc.combatants.find((c) => c.label === 'Capitão Goblin')!.id;
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: captain, col: 9, row: 9 });
+    const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: enc.id, creatureKey: 'monster:goblin', count: 1, name: 'Batedor', hidden: false });
+    const small = added.combatants.find((c) => c.label === 'Batedor')!.id;
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: small, col: 6, row: 7, place: true });
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await tapSquare(p, 7, 7);
+    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
+    await scanWhole(p, `Mover, halfling não passa por uma criatura do seu tamanho ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390], ['light', 320]] as const) {
+  for (const [title, scan] of [
+    ['a escolha de andar ou voar', scanWaysScreens],
+    ['o salto que arrasta e o derrubado', scanDragScreens],
+    ['o halfling entre criaturas', scanHalflingScreens],
+  ] as const) {
+    test(`${title} passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-034'] }, async ({ browser }) => {
+      test.setTimeout(300_000);
+      await scan(browser, scheme, width);
+    });
+  }
+}
 
 /** The reaction window of an NPC (PM-04): the player's wait, the master's card of the Mago for Escudo and for
  * Contramágica, and the concentration save's prompt. */

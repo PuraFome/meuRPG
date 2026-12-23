@@ -1,0 +1,70 @@
+import { type Browser, type Page } from '@playwright/test';
+
+import { combatRPC, getEncounterRPC } from './combat-support';
+import { beginCreatureCombat, tableForCreatureCombat, tapCaveSquare } from './creatures-combat-support';
+import { contestRPC, idOf } from './contests-support';
+import { endOpenSessionRPC } from './live-session-support';
+import { newSignedInContext } from './support';
+
+// Setup shared by the specs of walking, flying and dragging on a map. The creature with both speeds is Pensantus's familiar, the
+// raven Nanquim (3,0 m on foot, 15,0 m flying): the SRD's bestiary joins with no fly speed and no SRD race flies.
+
+/** Three players' screens around a combat in the cave with the raven on turn first. `look` sets every screen's width and theme. */
+export async function flyingTable(browser: Browser, name: string, look: { width?: number; colorScheme?: 'light' | 'dark' } = {}) {
+  const sizes = [look.width ?? 1280, look.width ?? 390, look.width ?? 390];
+  const names = ['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const;
+  const contexts = await Promise.all(
+    names.map((who, i) => newSignedInContext(browser, who, { viewport: { width: sizes[i], height: i === 0 ? 1000 : 844 }, colorScheme: look.colorScheme })),
+  );
+  const [m, p, t] = [await contexts[0].newPage(), await contexts[1].newPage(), await contexts[2].newPage()];
+  for (const page of [m, p, t]) {
+    await page.goto('/');
+  }
+  const table = await tableForCreatureCombat(m, p, t, `${name} ${Date.now()}`, { hero: 'pensantus', nanquim: true });
+  await beginCreatureCombat(m, table, { Pensantus: p, Toren: t, Nanquim: p }, { Nanquim: 20, Toren: 15, Pensantus: 9, 'Capitão Goblin': 2, 'Goblin 1': 2, 'Goblin 2': 2 });
+  return {
+    m,
+    p,
+    t,
+    campaignId: table.campaignId,
+    done: async () => {
+      await endOpenSessionRPC(m, table.campaignId);
+      await Promise.all(contexts.map((c) => c.close()));
+    },
+  };
+}
+
+export const nanquim = async (page: Page, campaignId: string) =>
+  (await getEncounterRPC(page, campaignId)).combatants.find((c) => c.label === 'Nanquim') as unknown as { col?: number; row?: number; airborne?: boolean; movementUsedDft?: number };
+
+/** Taps the raven's own square, read from the encounter (col and row are zero-based, and a zero is left out of the JSON). */
+export async function tapNanquim(p: Page, campaignId: string): Promise<void> {
+  const at = await nanquim(p, campaignId);
+  await tapCaveSquare(p, at.col ?? 0, at.row ?? 0);
+}
+
+/** The master makes a combatant fall prone, as the "Condições" dialog does. */
+export async function proneRPC(m: Page, campaignId: string, label: string): Promise<void> {
+  const now = await getEncounterRPC(m, campaignId);
+  await combatRPC(m, 'SetCombatantConditions', { campaignId, encounterId: now.id, combatantId: idOf(now, label), conditions: { keys: ['condition:prone'] } });
+}
+
+/** `grappler` (the player on turn) grapples `target`, who loses the contest. */
+export async function grappleRPC(player: Page, master: Page, campaignId: string, grappler: string, target: string): Promise<void> {
+  const enc = await getEncounterRPC(master, campaignId);
+  const started = (await contestRPC(player, 'StartContest', {
+    campaignId,
+    encounterId: enc.id,
+    initiatorId: idOf(enc, grappler),
+    targetId: idOf(enc, target),
+    purpose: 'CONTEST_PURPOSE_GRAPPLE',
+    roll: { d20Faces: { faces: [20] } },
+  })) as { contest: { id: string } };
+  await contestRPC(master, 'RespondContest', {
+    campaignId,
+    encounterId: enc.id,
+    contestId: started.contest.id,
+    skill: 'CONTEST_SKILL_ATHLETICS',
+    roll: { d20Faces: { faces: [1] } },
+  });
+}
