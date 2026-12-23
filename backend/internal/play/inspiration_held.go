@@ -113,7 +113,7 @@ func (s *Service) spellMayWait(ctx context.Context, env gateEnv, spec rollSpec, 
 }
 
 // heldDuplicates rolls the duplicates' d20 of a spell attack that may wait, before the attack's: the request the hold keeps
-// carries the one the app rolled, and Stroke of Luck reads the duplicate's armor class when the attack goes to it.
+// carries it, and Stroke of Luck reads the duplicate's armor class when the attack goes to it.
 func (s *Service) heldDuplicates(ctx context.Context, c *combatTx, spec *rollSpec, req *playv1.CastSpellRequest, caster, target playdb.Combatant, in rollInput, modes *spellModes) (*mirror.Roll, error) {
 	met, reads, err := s.rollDuplicates(ctx, c, modes.v, caster, target, modes.senses, in)
 	if err != nil || met == nil {
@@ -122,11 +122,9 @@ func (s *Service) heldDuplicates(ctx context.Context, c *combatTx, spec *rollSpe
 	if reads && met.Face >= met.Needed { // Stroke of Luck reads the armor class the attack misses
 		spec.Stroke = attackStrokeRule(func() (int, error) { return met.ArmorClass, nil }, modes.traits.SpellCriticalRange, spec.Stroke.Blind)
 	}
-	if !met.Physical { // the answer keeps this d20
-		pinned, _ := proto.Clone(req).(*playv1.CastSpellRequest)
-		pinned.DuplicatePin = &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(met.Face)}}
-		spec.Request = pinned
-	}
+	pinned, _ := proto.Clone(req).(*playv1.CastSpellRequest) // the answer keeps this d20
+	pinned.DuplicatePin = &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(met.Face)}}
+	spec.Request = pinned
 	return met, nil
 }
 

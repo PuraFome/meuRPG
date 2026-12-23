@@ -76,7 +76,7 @@ func (s *Service) rollDuplicates(ctx context.Context, c *combatTx, v combatViewe
 	case err != nil || met == nil:
 		return nil, false, err
 	case in.dupPin != 0:
-		met.Face = in.dupPin
+		met.Face, met.Physical = in.dupPin, !in.inApp && in.dupPin == in.dup
 	case in.dup != 0 && !in.inApp && reads:
 		met.Face, met.Physical = in.dup, true
 	default:

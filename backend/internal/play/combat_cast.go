@@ -1013,8 +1013,7 @@ func (f *castFlow) rayInput(k int) rollInput {
 	return in
 }
 
-// checkDuplicates refuses a bad duplicates' d20, and a typed spell attack that brings none for a ray that would meet them. The
-// release of a readied spell has no field for the one of a single attack: the app rolls it.
+// checkDuplicates refuses a bad duplicates' d20, and a typed spell attack that brings none for a ray that would meet them.
 func (f *castFlow) checkDuplicates(ctx context.Context) error {
 	faces := []int32{f.req.GetDuplicateD20Face()}
 	for _, r := range f.req.GetRayRolls() {
@@ -1023,7 +1022,7 @@ func (f *castFlow) checkDuplicates(ctx context.Context) error {
 	if err := mirror.CheckTyped(f.call.in.inApp, faces...); err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if f.sp.AttackType == "" || f.readied != nil {
+	if f.sp.AttackType == "" {
 		return nil
 	}
 	for k, i := range raysAt(f.sp, f.targets) {

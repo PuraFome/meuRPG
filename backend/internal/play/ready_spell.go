@@ -294,7 +294,7 @@ func (s *Service) useReadiedSpell(ctx context.Context, m authz.Membership, in an
 	if len(msg.GetRayRolls()) > 0 { // the table's dice for each ray: the cast checks them as it checks its own
 		req.Roll, req.RayRolls = nil, msg.GetRayRolls()
 	}
-	req.RollMode, req.ModeReason = msg.GetRollMode(), msg.GetModeReason()
+	req.RollMode, req.ModeReason, req.DuplicateD20Face = msg.GetRollMode(), msg.GetModeReason(), msg.GetDuplicateD20Face()
 	res, err := s.castSpell(ctx, m, connect.NewRequest(req), true)
 	if err != nil {
 		return nil, err

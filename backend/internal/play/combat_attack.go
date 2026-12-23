@@ -284,9 +284,6 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	if err := f.checkAmmunition(ctx); err != nil {
 		return err
 	}
-	if f.readied != nil { // the release has no field for the duplicates' d20: the app rolls it
-		return nil
-	}
 	return f.s.needDuplicatesFace(ctx, f.c, f.v, f.attacker, f.coverTarget, f.sheet.Senses, f.call.in)
 }
 
