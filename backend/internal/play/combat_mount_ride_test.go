@@ -370,8 +370,8 @@ func TestMountedCombat_TheMountIsWithinFiveFeet(t *testing.T) {
 	if _, err := c.mountAs(t, c.caio, "Toren", "Ogro"); err != nil {
 		t.Fatalf("a mount on the diagonal = %v, want it allowed", err)
 	}
-	if got := c.rideRowOf(t, "Toren"); got.Col != 7 || got.Row != 8 {
-		t.Errorf("Toren on (%d,%d), want the mount's (7,8)", got.Col, got.Row)
+	if got := c.rideRowOf(t, "Toren"); got.Col != 7 || got.Row != 7 {
+		t.Errorf("Toren on (%d,%d), want the mount's (7,7)", got.Col, got.Row)
 	}
 }
 
@@ -597,8 +597,8 @@ func TestMountedCombat_AnyMoveOfTheMountCarriesTheRider(t *testing.T) {
 		c.steed(t)
 		c.mustMount(t, c.caio, "Toren", "Ogro")
 		c.mustMove(t, c.master, "Ogro", 11, 7)
-		if toren := c.rideRowOf(t, "Toren"); toren.Col != 11 || toren.Row != 8 {
-			t.Errorf("Toren at (%d,%d), want (11,8) with the mount", toren.Col, toren.Row)
+		if toren := c.rideRowOf(t, "Toren"); toren.Col != 11 || toren.Row != 7 {
+			t.Errorf("Toren at (%d,%d), want (11,7) with the mount", toren.Col, toren.Row)
 		}
 		c.undoLast(t)
 		if toren := c.rideRowOf(t, "Toren"); toren.Col != 7 || toren.Row != 7 {

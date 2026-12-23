@@ -167,7 +167,7 @@ func TestMistyStepOfAMountedNPCLeavesTheMountBehind(t *testing.T) {
 	t.Parallel()
 	c := mountedNPC(t)
 	mageSteps(t, c, 7, 8)
-	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 8})
+	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 7})
 }
 
 // Red: when the mount is hidden, no player reads the dismount nor the mount's
@@ -183,7 +183,7 @@ func TestMistyStepFromAHiddenMountTellsThePlayersNothingOfIt(t *testing.T) {
 		before[i] = names(u)
 	}
 	mageSteps(t, c, 7, 8)
-	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 8})
+	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 7})
 	for i, u := range players {
 		if lines := c.linesOfKind(t, u, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != 0 {
 			t.Errorf("a player reads the dismounted lines %v, want none", lines)
@@ -203,7 +203,7 @@ func TestMistyStepOfAHiddenRiderTellsThePlayersNothingOfIt(t *testing.T) {
 	c := mountedNPC(t)
 	c.hide(t, "Mago")
 	mageSteps(t, c, 7, 8)
-	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 8})
+	wantLeftTheMount(t, c, "Mago", [2]int32{7, 8}, [2]int32{12, 7})
 	for _, u := range []*user{c.caio, c.ana, c.bia} {
 		if lines := c.linesOfKind(t, u, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != 0 {
 			t.Errorf("a player reads the dismounted lines %v, want none", lines)
