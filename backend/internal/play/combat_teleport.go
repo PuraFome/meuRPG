@@ -88,9 +88,7 @@ func (f *castFlow) requireDestination(teleports bool) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_REQUIRED, "pick the square to teleport to")
 }
 
-// squareFree refuses a square where the caster's whole space would pass the edge, cover a square nobody can stand on (a
-// wall, a column, a shut door) or a creature or, for a player, a square out of the caster's sight: a teleport takes only
-// a whole free space. The master is told of a wall or a creature; a player is only told it is not available.
+// squareFree takes a whole free space in the caster's sight (RN-10); a player is only told it is not available.
 func (f *castFlow) squareFree(to grid.Square) error {
 	// The caster's own size, and no mount of its own: a rider lands without it, so the mount's squares are taken for it.
 	s := grid.SpaceOf(to, sizeToGrid[sizeKey(f.caster.Size)])

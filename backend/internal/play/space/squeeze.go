@@ -44,6 +44,11 @@ func Squeezed(v *int64, at grid.Square) bool {
 // Veiled says whether v is of a squeezed rider whose mount the master hides.
 func Veiled(v *int64) bool { return v != nil && *v>>veilShift&1 == 1 }
 
+// VeiledFor says whether v is Veiled, or the rider's mount is one of unseen, the combatants the reader does not see.
+func VeiledFor(v *int64, mount *string, unseen map[string]bool) bool {
+	return Veiled(v) || mount != nil && unseen[*mount]
+}
+
 // Stored is the value for a creature of the size standing on at (grid.Terrain.Stand).
 func Stored(t grid.Terrain, size grid.Size, at grid.Square, veiled bool) *int64 {
 	s, room := t.Stand(grid.SpaceOf(at, size))

@@ -5,6 +5,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -50,9 +51,8 @@ func hasUnreadEffect(states map[string][]playdb.CombatantState, c playdb.Combata
 }
 
 // hiddenToRoller says which sources of its own roll a combatant's player may not read the origin of: advantage.HideFor over the
-// effects it carries. A squeeze the roller takes from a mount the master hides, or one in unseen (the combatants the
-// reader does not see), is veiled too.
+// effects it carries, and a squeeze from a mount the master hides or unseen holds.
 func hiddenToRoller(states map[string][]playdb.CombatantState, who playdb.Combatant, unseen map[string]bool) func(combat.Source) bool {
-	veiled := combatViewer{unseen: unseen}.veilsSqueeze(who)
+	veiled := space.VeiledFor(who.SpaceOff, who.MountedOnID, unseen)
 	return advantage.Veiling(advantage.HideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID)), veiled, veiled)
 }

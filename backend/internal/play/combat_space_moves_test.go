@@ -69,6 +69,9 @@ func TestSpaceAPushedOgreStopsWhenItsFarSideMeetsAWall(t *testing.T) {
 	if got := c.square(t, "Ogro"); got[0] != 21 {
 		t.Errorf("the pushed ogre stands on %v, want column 21", got)
 	}
+	if !c.who(t, c.master, "Ogro").GetSqueezed() {
+		t.Error("the pushed ogre is not squeezed beside the wall")
+	}
 	if tg := c.castTargetsOf(t, c.get(t, c.master))["Ogro"]; !tg.GetPushStopped() {
 		t.Errorf("the log says the ogre was pushed %d ft, stopped %v, want stopped", tg.GetPushedFt(), tg.GetPushStopped())
 	}

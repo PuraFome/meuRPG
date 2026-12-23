@@ -75,6 +75,9 @@ func TestUndoKindSpellCastPushesABigCreature(t *testing.T) {
 		c.h.roller.queue(1)
 		c.wave(t)
 		wantSquare(t, c, "Ogro", [2]int32{21, 5})
+		if !c.who(t, c.master, "Ogro").GetSqueezed() {
+			t.Error("the pushed ogre is not squeezed")
+		}
 	})
 }
 
