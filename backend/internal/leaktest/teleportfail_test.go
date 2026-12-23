@@ -48,7 +48,7 @@ func newTeleportWorld(t *testing.T) *teleportWorld {
 	e := w.encounter.GetId()
 	rider, mount, other := w.combatant(w.pens), w.combatant(w.hiddenNPC), w.combatant(w.seenNPC)
 	must(w.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: other.GetId(), IdempotencyKey: newKey(), Hidden: true})))
-	w.placeForced(w.master, e, placement{rider.GetId(), 13, 8}, placement{mount.GetId(), 14, 8}, placement{other.GetId(), 13, 9})
+	w.placeForced(w.master, e, placement{rider.GetId(), 9, 8}, placement{mount.GetId(), 9, 8}, placement{other.GetId(), 9, 7})
 	must(w.master.combat.SetCombatantMount(ctx, rq(&playv1.SetCombatantMountRequest{CampaignId: w.campaign, EncounterId: e, CombatantId: mount.GetId(), IdempotencyKey: newKey(), Kind: "controlled"})))
 	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, mount.GetId(), rider.GetId()); err != nil {
 		t.Fatalf("put the rider on the mount: %v", err)
@@ -93,9 +93,10 @@ func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 	for i, p := range []*person{tw.master, tw.ana, tw.caio} {
 		out.logs[i] = must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: tw.campaign, EncounterId: e})))
 	}
+	own := []*charactersv1.Character{tw.pens, tw.toren}
 	for i, p := range []*person{tw.ana, tw.caio} {
 		out.fights[i] = must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: tw.campaign})))
-		out.options[i] = must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: tw.campaign, EncounterId: e, CombatantId: req.GetCasterId()})))
+		out.options[i] = must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: tw.campaign, EncounterId: e, CombatantId: tw.combatant(own[i]).GetId()})))
 	}
 	out.screen = must(tw.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: tw.campaign})))
 	must(tw.master.combat.UndoLastAction(ctx, rq(&playv1.UndoLastActionRequest{
@@ -104,8 +105,8 @@ func (tw *teleportWorld) cast(t *testing.T, col, row int32) teleportRead {
 	return out
 }
 
-// perWrite are the fields that number a write, not what it says: two casts in one world differ in them.
-var perWrite = []protoreflect.Name{"cast_id", "revision", "seq", "last_seq", "undoable_event_id", "updated_at"}
+// perWrite are the fields that number or date a write, not what it says: two casts in one world differ in them.
+var perWrite = []protoreflect.Name{"cast_id", "revision", "seq", "last_seq", "undoable_event_id", "updated_at", "at"}
 
 // unnumbered is m without the fields of perWrite and without the ids of the log's entries.
 func unnumbered[M proto.Message](m M) M {
@@ -146,7 +147,7 @@ func sameMessage[M proto.Message](t *testing.T, what string, a, b M) {
 func TestRN10_AFailedTeleportReadsTheSameForEveryCause(t *testing.T) {
 	t.Parallel()
 	tw := newTeleportWorld(t)
-	mount, creature := tw.cast(t, 13, 10), tw.cast(t, 13, 9)
+	mount, creature := tw.cast(t, 10, 8), tw.cast(t, 9, 7)
 
 	if !mount.answer.GetCast().GetFailed() || mount.answer.GetCast().GetFailedWhyPt() != "" {
 		t.Fatalf("Ana's answer = %v, want a failed cast with no cause", mount.answer.GetCast())

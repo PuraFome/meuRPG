@@ -107,9 +107,9 @@ func shapeOfRefusal(t *testing.T, err error) string {
 }
 
 // TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes: Ana's Pensantus rides an Ogro the players do not see and casts
-// Misty Step. The destination checks answer as they do for a caster on foot (a square off the grid, too far), and a square that would
-// be free is refused as a square a hidden creature holds is: the same code, words and reason, so the refusal names no mount. The caster
-// on foot, with a hidden goblin on the square, is the twin; a visible mount is MOUNTED as ever.
+// Misty Step. The destination checks answer as they do for a caster on foot (a square off the grid, too far), and to a free square
+// the cast fails as one to a square with a hidden creature fails. The caster on foot, with a hidden goblin on the square, is the
+// twin; a visible mount is MOUNTED as ever.
 func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *testing.T) {
 	t.Parallel()
 	ride := func(t *testing.T, hideTheMount bool) *cave {
@@ -144,7 +144,6 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 	}{
 		"off the grid": {at(400, 400), at(400, 400)},
 		"too far":      {at(from[0]+9, from[1]), at(home[0]+9, home[1])},
-		"a free square (the twin holds a hidden creature)": {at(from[0], from[1]-1), at(home[0]-1, home[1])},
 	} {
 		_, a := riding.misty(t, riding.ana, tc.rider)
 		_, b := onFoot.misty(t, onFoot.ana, tc.foot)
@@ -152,9 +151,20 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 			t.Errorf("%s: the rider of a hidden mount reads %v, the caster on foot %v; want the same refusal", name, a, b)
 		}
 	}
+	rode, err := riding.misty(t, riding.ana, at(from[0], from[1]-1))
+	if err != nil {
+		t.Fatalf("the rider's cast to a free square: %v", err)
+	}
+	walked, err := onFoot.misty(t, onFoot.ana, at(home[0]-1, home[1]))
+	if err != nil {
+		t.Fatalf("the cast on foot to the goblin's square: %v", err)
+	}
+	if !rode.GetCast().GetFailed() || !walked.GetCast().GetFailed() || rode.GetCast().GetFailedWhyPt()+walked.GetCast().GetFailedWhyPt() != "" {
+		t.Errorf("the casts = %v and %v, want both failed and no cause", rode.GetCast(), walked.GetCast())
+	}
 	// The mount a player sees is named, as before: MOUNTED, whatever the square.
 	seen := ride(t, false)
-	_, err := seen.misty(t, seen.ana, at(400, 400))
+	_, err = seen.misty(t, seen.ana, at(400, 400))
 	wantBlockedBy(t, "a rider of a visible mount to a square off the grid", err, reasonMounted)
 }
 
