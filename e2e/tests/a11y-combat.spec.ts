@@ -2623,6 +2623,13 @@ async function scanConcentrationLine(browser: Browser): Promise<void> {
     await expect(column.getByText('Concentração: Bênção', { exact: true })).toBeVisible();
     await expect(order.getByText('Os jogadores veem o nome da magia.')).toBeVisible();
     await expectScreenPasses(m, 'Linha de concentração, o olho aberto');
+
+    // The same line on a phone, where the order is a tab of its own and the row opens again.
+    await m.setViewportSize({ width: 390, height: 844 });
+    await expect(m.locator('app-combat-master-tabbed')).toBeVisible();
+    await openOrderRow(m, 'Acólita Mirra');
+    await expect(order.getByText('Os jogadores veem o nome da magia.')).toBeVisible();
+    await expectScreenPasses(m, 'Linha de concentração, o olho aberto, no celular');
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
