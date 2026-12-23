@@ -485,7 +485,9 @@
       }
     ],
     "owner_only": true,
-    "unused": true
+    "unused": true,
+    "zone": "x",
+    "mark": "x"
   },
   "extra": [
     {
