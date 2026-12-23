@@ -1,11 +1,18 @@
 import { signal } from '@angular/core';
 
 import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
-import type { Encounter, ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type {
+  Encounter,
+  GetTurnOptionsResponse,
+  ReactionWindow,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
 import type { QueueRow } from '../../../../core/combat/reaction-master';
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { masterRowWait } from '../../../../core/combat/readied-wait';
+import { masterRowWait, rollingDice } from '../../../../core/combat/readied-wait';
+import { releaseRollOf } from '../../../../core/combat/release-roll';
+import type { ReadiedDetails } from '../readied-window-sheet/readied-details';
+import type { MasterReleasePicked } from './master-release';
 import { readiedOfWindow } from '../../../../core/combat/reaction-readied';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {
@@ -31,12 +38,63 @@ export class ReadiedAimState {
   private readonly targets = signal<Readonly<Record<string, string | null>>>({});
   private readonly picks = signal<Readonly<Record<string, ReleasePick>>>({});
   private readonly plans = signal<Readonly<Record<string, ReleasePlan | null>>>({});
+  private readonly lists = signal<Readonly<Record<string, GetTurnOptionsResponse | null>>>({});
+  /** The details of the held spell of a window, read when its release may roll (a pool, a spell attack). */
+  private readonly spells = signal<ReadonlyMap<string, ReadiedDetails>>(new Map());
 
   constructor(
     private readonly encounter: () => Encounter,
     /** The prefix of the ids of the queue's rows, for what a row's buttons point to. */
     private readonly uid = '',
+    private readonly newDetails: () => ReadiedDetails | null = () => null,
   ) {}
+
+  setOptions(row: QueueRow, options: GetTurnOptionsResponse | null): void {
+    this.lists.update((m) => ({ ...m, [row.window.id]: options }));
+  }
+
+  /** Reads the details of each held spell that may roll: the darts and rays, and what goes on the map, say it without them. */
+  readSpells(): void {
+    for (const [windowId, plan] of Object.entries(this.plans())) {
+      const readied = this.readiedAt(windowId);
+      if (
+        !plan ||
+        plan.onMap ||
+        plan.rule.kind === 'darts' ||
+        readied?.kind !== ReadiedKind.SPELL ||
+        this.spells().has(windowId)
+      ) {
+        continue;
+      }
+      const details = this.newDetails();
+      if (details) {
+        this.spells.update((m) => new Map(m).set(windowId, details));
+        void details.read(readied.actionKey);
+      }
+    }
+  }
+
+  private readiedAt(windowId: string) {
+    const window = this.encounter().reactionWindows.find((w) => w.id === windowId);
+    return window ? this.held({ window }) : undefined;
+  }
+
+  /** What the use of the row would roll, with what is picked now; `null` when it rolls nothing here. */
+  rollPicked(row: QueueRow): MasterReleasePicked | null {
+    const readied = this.held(row);
+    if (!readied || !row.readied?.aims) {
+      return null;
+    }
+    const picked: MasterReleasePicked = {
+      readied,
+      options: this.lists()[row.window.id] ?? null,
+      plan: this.planOf(row),
+      pick: this.pickOf(row),
+      target: this.targetOf(row),
+      details: this.spells().get(row.window.id)?.details() ?? null,
+    };
+    return releaseRollOf(picked) ? picked : null;
+  }
 
   /** What a row's buttons point to: the reason "use" is off, the wait another window holds, or the line that says who the table waits for. */
   describedBy(row: QueueRow): string | null {
@@ -50,10 +108,12 @@ export class ReadiedAimState {
   /** The wait line of a readied row: where the player is and the time left (`undefined` for a window with no clock). */
   waitOf(row: QueueRow, seconds: number | undefined) {
     // The mark is also set by a player who only chooses targets in the window: "No mapa" is for a held action that is released on the map.
+    const dice = rollingDice(row.window);
     return masterRowWait(
       row.window.reactorLabel,
-      row.window.rolling && this.mapRelease(row) !== null,
+      !dice && row.window.rolling && this.mapRelease(row) !== null,
       seconds,
+      dice,
     );
   }
 
@@ -118,7 +178,9 @@ export class ReadiedAimState {
         return this.targetOf(row) === null;
       case 'optional': {
         const plan = this.planOf(row);
-        return !!plan && !releaseComplete(plan, this.pickOf(row));
+        // The use waits for the spell's details, so its roll step is there when it has one.
+        const reading = this.spells().get(row.window.id)?.pending() ?? false;
+        return (!!plan && !releaseComplete(plan, this.pickOf(row))) || reading;
       }
       case 'failed':
         return (this.held(row)?.targetCombatantId ?? '') === '';

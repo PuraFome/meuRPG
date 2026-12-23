@@ -140,6 +140,28 @@
   }
 }
 
+.row__hidden {
+  display: none;
+}
+
+// "Tor ainda pode responder no próprio aparelho: vale a primeira resposta."
+.foot-note {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--mr-font-13);
+  line-height: 18px;
+  color: var(--mr-ink-muted);
+
+  .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    margin-top: 1px; // with the 18px line: the middle of the icon on the middle of the capitals
+  }
+}
+
 .tag {
   display: inline-flex;
   align-items: center;

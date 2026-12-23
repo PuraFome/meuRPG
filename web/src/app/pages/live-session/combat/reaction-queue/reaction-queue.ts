@@ -6,6 +6,7 @@ import {
   Injector,
   afterNextRender,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -80,6 +81,13 @@ import { ResistanceOffer } from './resistance-offer';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { MasterAnswering } from '../../../../core/combat/master-answering';
+import { masterAnsweringText } from '../../../../core/combat/readied-wait';
+import { masterFoot } from '../../../../core/combat/release-text';
+import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { ReadiedDetails } from '../readied-window-sheet/readied-details';
+import { MasterRelease, type MasterReleasePicked } from './master-release';
+import { MasterReleaseStep } from './master-release-step';
 import { answerWarned, spentSlotAnswer } from '../answer-warned';
 
 let nextId = 0;
@@ -99,6 +107,7 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ExtraDice,
+    MasterReleaseStep,
     MatButtonModule,
     MatIconModule,
     MultiRoll,
@@ -119,6 +128,8 @@ export class ReactionQueue {
   private readonly animator = inject(RollAnimator);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly answering = inject(MasterAnswering);
+  private readonly spellCatalog = inject(SpellCatalog);
 
   readonly encounter = input.required<Encounter>();
   readonly campaignId = input.required<string>();
@@ -211,6 +222,20 @@ export class ReactionQueue {
   }
 
   constructor() {
+    effect(() => this.aim.readSpells());
+    // A step that was answered, or whose window went away, no longer holds the pass of its window.
+    effect(() => {
+      for (const release of this.releases().values()) {
+        this.answering.set(release.window.id, release.rolling());
+      }
+    });
+    // The steps go with the screen: nothing is held back once they are not on it.
+    inject(DestroyRef).onDestroy(() => {
+      for (const release of untracked(this.releases).values()) {
+        release.close();
+        this.answering.set(release.window.id, false);
+      }
+    });
     // The focus opens on the first button of the first window to answer, when it is a new one.
     let first = '';
     effect(() => {
@@ -263,7 +288,27 @@ export class ReactionQueue {
     this.picks.update((p) => ({ ...p, [windowId]: option }));
   }
 
-  protected readonly aim = new ReadiedAimState(() => this.encounter(), this.uid);
+  protected readonly aim = new ReadiedAimState(
+    () => this.encounter(),
+    this.uid,
+    () => new ReadiedDetails(this.spellCatalog, this.campaignId()),
+  );
+  /** The roll steps open in the queue, by window: each stays after its window closed, for what it rolled or to say why. */
+  protected readonly releases = signal<ReadonlyMap<string, MasterRelease>>(new Map());
+  /** The steps whose window left the queue: a card of its own, below the others. */
+  protected readonly leftOver = computed(() => {
+    const listed = new Set(
+      this.cards().flatMap((c) => (c.type === 'queue' ? c.rows.map((r) => r.window.id) : [])),
+    );
+    return [...this.releases().values()].filter((r) => !listed.has(r.window.id));
+  });
+  /** The line under the queue while a player's step is open: the player may still answer. */
+  protected readonly footNotes = computed(() =>
+    [...this.releases().values()]
+      .filter((r) => r.rolling() && r.window.reactorIsPlayer)
+      .map((r) => masterFoot(r.window.reactorLabel)),
+  );
+  protected readonly answeringText = masterAnsweringText;
   /** The master releases a held spell that needs the map, or a held move, on the map: the screen opens it. */
   readonly release = output<ReleaseRequest>();
 
@@ -279,9 +324,60 @@ export class ReactionQueue {
     if (row.readied) {
       // The button may be off while `disabledInteractive` still lets the click through: nothing is sent then.
       const answer = this.aim.answerOf(row);
-      return answer ? this.answer(w, answer) : Promise.resolve();
+      if (!answer) {
+        return Promise.resolve();
+      }
+      // What rolls gets the step in the row (board 938-05); the rest is answered at once.
+      const picked = this.aim.rollPicked(row);
+      if (picked) {
+        if (row.answerNow && !this.busy()) {
+          this.openRelease(w, picked);
+        }
+        return Promise.resolve();
+      }
+      return this.answer(w, answer);
     }
     return this.answer(w, spentSlotAnswer(w, this.slotOf(row)));
+  }
+
+  private openRelease(window: ReactionWindow, picked: MasterReleasePicked): void {
+    const release: MasterRelease = new MasterRelease(window, picked, {
+      campaignId: this.campaignId(),
+      encounter: () => this.encounter(),
+      state: () => this.state(),
+      api: this.api,
+      warning: this.warning,
+      animator: this.animator,
+      injector: this.injector,
+      answered: (answer, result) => this.said.set(sayAnswer(window, answer, result)),
+      settled: (held) => {
+        this.closeRelease(release);
+        if (held) {
+          this.heldAsked.set({ window: window.id, text: heldWaitText(held) });
+        }
+      },
+    });
+    this.releases.update((m) => new Map(m).set(window.id, release));
+    this.answering.set(window.id, true);
+    this.focusLater(`[data-release="${window.id}"] button`);
+  }
+
+  /** "Voltar", "Fechar" or an answer with nothing to show: the step goes, and the row's use has the focus back. */
+  protected closeRelease(release: MasterRelease): void {
+    release.close();
+    this.releases.update((m) => {
+      const next = new Map(m);
+      next.delete(release.window.id);
+      return next;
+    });
+    this.answering.set(release.window.id, false);
+    this.focusLater(`[data-use="${release.window.id}"]`);
+  }
+
+  private focusLater(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected pass(w: ReactionWindow): Promise<void> {

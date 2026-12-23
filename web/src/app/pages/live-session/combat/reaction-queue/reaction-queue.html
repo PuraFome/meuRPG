@@ -322,6 +322,28 @@
         }
       }
     }
+    @for (release of leftOver(); track release.window.id) {
+      <section class="card" [attr.aria-label]="'Ação preparada de ' + release.window.reactorLabel">
+        <h2 class="card__title">Ação preparada</h2>
+        <div class="row">
+          <span class="avatar" aria-hidden="true">{{ release.window.reactorLabel.charAt(0) }}</span>
+          <div class="row__main">
+            <p class="row__name"><b>{{ release.window.reactorLabel }}</b></p>
+            <p class="row__desc">{{ release.picked.readied.actionNamePt }}</p>
+            <app-master-release-step
+              data-testid="master-step"
+              [attr.data-release]="release.window.id"
+              [release]="release"
+              (back)="closeRelease(release)"
+              (closed)="closeRelease(release)"
+            />
+          </div>
+        </div>
+      </section>
+    }
+    @for (note of footNotes(); track $index) {
+      <p class="foot-note"><mat-icon aria-hidden="true">info</mat-icon><span>{{ note }}</span></p>
+    }
     <ng-content />
     <span class="mr-visually-hidden" role="status" aria-live="polite">{{ said() }}</span>
     <div class="mr-live" role="status">
@@ -350,10 +372,18 @@
         @if (row.status) {
           <p class="row__status" [id]="uid + row.window.id + '-why'">{{ row.status }}</p>
         }
-        @if (row.readied) {
+        @let release = releases().get(row.window.id);
+        @if (release) {
+          <p class="row__status row__status--wait" [id]="uid + row.window.id + '-wait'" data-testid="readied-wait">
+            <mat-icon class="row__pin" aria-hidden="true">hourglass_top</mat-icon>
+            {{ answeringText(row.window.reactorLabel) }}
+          </p>
+        } @else if (row.readied) {
           @let wait = aim.waitOf(row, autoLeft()[row.window.id]);
           <p class="row__status row__status--wait" [id]="uid + row.window.id + '-wait'" data-testid="readied-wait">
-            @if (wait.onMap) {
+            @if (wait.dice) {
+              <mat-icon class="row__pin" aria-hidden="true">casino</mat-icon>
+            } @else if (wait.onMap) {
               <mat-icon class="row__pin" aria-hidden="true">location_on</mat-icon>
             } @else {
               <mat-icon class="row__pin" aria-hidden="true">hourglass_top</mat-icon>
@@ -367,7 +397,10 @@
         }
         <ng-container *ngTemplateOutlet="slotsTpl; context: { row: row }" />
         @if (row.readied?.aims && row.answerNow && aim.held(row); as held) {
+          <!-- Hidden under an open step, not removed: what was picked is still there on "Voltar". -->
           <app-readied-aim
+            [class.row__hidden]="!!release"
+            (optionsChange)="aim.setOptions(row, $event)"
             [master]="true"
             [campaignId]="campaignId()"
             [encounterId]="encounter().id"
@@ -385,7 +418,16 @@
             (planChange)="aim.setPlan(row, $event)"
           />
         }
-        <div class="btns">
+        @if (release) {
+          <app-master-release-step
+            data-testid="master-step"
+            [attr.data-release]="row.window.id"
+            [release]="release"
+            (back)="closeRelease(release)"
+            (closed)="closeRelease(release)"
+          />
+        }
+        <div class="btns" [class.row__hidden]="!!release">
           @if (row.readied) {
             <!-- A readied action: the safe answer ("Deixar passar") comes first, as on the player's own prompt (582-05). -->
             <ng-container *ngTemplateOutlet="passTpl; context: { row: row }" />
@@ -405,6 +447,7 @@
         class="btn"
         [class.btn--off]="aim.useOff(row)"
         [attr.data-initial]="row.answerNow && !row.readied ? '' : null"
+        [attr.data-use]="row.window.id"
         [disabled]="busy() || aim.useOff(row)"
         disabledInteractive
         [attr.aria-describedby]="aim.describedBy(row)"

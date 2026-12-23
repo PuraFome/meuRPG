@@ -403,7 +403,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       expect(plain(step(el).textContent)).toContain('Role 1d20 para Espada longa (+6)');
       expect(
         Array.from(step(el).querySelectorAll('button')).map((b) => plain(b.textContent)),
-      ).toEqual(['casino Rolar no app', 'Digitar por Tor', 'arrow_back Voltar']);
+      ).toEqual(['casinoRolar no app', 'Digitar por Tor', 'arrow_backVoltar']);
       expect(
         el.querySelectorAll('[data-testid=master-step] .mat-mdc-unelevated-button'),
       ).toHaveLength(0);
@@ -566,8 +566,9 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       ).toHaveLength(0);
     });
 
-    it('says who rolls while the player types, in the place of "No mapa"', () => {
+    it('says who rolls while the player types, in the place of "No mapa"', async () => {
       const { fixture, el } = setup({}, { rolling: true, busy: ReactionBusy.DICE });
+      await settle(fixture);
       fixture.componentRef.setInput('autoLeft', { w1: 91 });
       fixture.detectChanges();
       expect(plain(el.querySelector('[data-testid=readied-wait]')?.textContent)).toBe(
