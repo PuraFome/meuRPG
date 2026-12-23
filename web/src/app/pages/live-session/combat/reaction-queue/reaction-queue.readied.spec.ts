@@ -678,6 +678,42 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       expect(api.answerReaction).not.toHaveBeenCalled();
     });
 
+    // A tapped button does not take the focus on iOS: the press itself says the master left the field.
+    it('forgets the typed field on a press on another control, and keeps it on any other press', async () => {
+      const s = await open();
+      await typeD20(s, '14');
+      const release = TestBed.inject(MasterReleases).of('w1')!;
+      const field = step(s.el).querySelector('input')!;
+      const enter = () => {
+        field.blur();
+        field.focus();
+        expect(release.beingTyped()).toBe(true);
+      };
+      const press = (target: Element) =>
+        target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      const outside = document.createElement('div');
+      outside.innerHTML =
+        '<p>texto</p><button type="button"><span>a</span></button><a href="#x">b</a>' +
+        '<input type="radio" id="other-radio" /><label for="other-radio">c</label>';
+      document.body.append(outside);
+      try {
+        enter();
+        press(outside.querySelector('p')!);
+        press(field);
+        expect(release.beingTyped()).toBe(true);
+        for (const selector of ['button span', 'a', 'input', 'label']) {
+          enter();
+          press(outside.querySelector(selector)!);
+          expect(release.beingTyped(), selector).toBe(false);
+        }
+        enter();
+        press(stepButton(s.el, 'Voltar'));
+        expect(release.beingTyped()).toBe(false);
+      } finally {
+        outside.remove();
+      }
+    });
+
     it('takes the d20 the master types, with no total box, and sends it', async () => {
       const s = await open();
       await typeD20(s, '14');

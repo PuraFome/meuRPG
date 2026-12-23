@@ -1,6 +1,7 @@
+import { ApplicationRef } from '@angular/core';
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 
@@ -113,6 +114,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     second?: boolean;
     /** The sword no longer reaches the zombie (it fell). */
     gone?: () => boolean;
+    /** Opened in a real dialog as the page opens it, an alert: Esc and the backdrop are the dialog's own. */
+    real?: boolean;
   }
 
   function setup(opts: Opts = {}) {
@@ -161,8 +164,12 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: data },
-        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+        ...(opts.real
+          ? []
+          : [
+              { provide: MAT_DIALOG_DATA, useValue: data },
+              { provide: MatDialogRef, useValue: { close, disableClose: false } },
+            ]),
         {
           provide: SpellCatalog,
           useValue: { details: async () => (opts.details === undefined ? sleep : opts.details) },
@@ -258,12 +265,18 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         },
       ],
     });
-    const fixture = TestBed.createComponent(ReadiedWindowSheet);
-    fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
+    const ref = opts.real
+      ? TestBed.inject(MatDialog).open(ReadiedWindowSheet, { data, disableClose: true })
+      : null;
+    const fixture = ref ? null : TestBed.createComponent(ReadiedWindowSheet);
+    fixture?.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    const el = (fixture?.nativeElement ??
+      document.querySelector('app-readied-window-sheet')) as HTMLElement;
     const settle = async () => {
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await TestBed.inject(ApplicationRef).whenStable();
+      fixture?.detectChanges();
+      TestBed.inject(ApplicationRef).tick();
     };
     const button = (text: string) =>
       Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes(text))!;
@@ -277,7 +290,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       f.dispatchEvent(new Event('input'));
       await settle();
     };
-    return { el, settle, button, state, field, type };
+    return { el, settle, button, state, field, type, ref };
   }
 
   const marked = (busy: ReactionBusy | undefined, wait: object = {}) =>
@@ -1244,6 +1257,77 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(s.el.querySelector('[data-roll]')).toBeNull();
       expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
       expect(s.button('Deixar passar')).toBeTruthy();
+    });
+
+    it('is an alert again once the step is back: Esc and the backdrop leave it open', async () => {
+      const s = await sendAndHold({ real: true });
+      expect(s.ref!.disableClose).toBe(false);
+      await drop(s);
+      expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      (document.querySelector('.cdk-overlay-backdrop') as HTMLElement).click();
+      await s.settle();
+      expect(s.ref!.getState()).toBe(MatDialogState.OPEN);
+      s.ref!.close();
+    });
+
+    it('does not bring back the old error of the held question on the next send', async () => {
+      const die = heldLucky([1], 6, {
+        holdId: 'h-weapon',
+        kind: HeldRollKind.WEAPON_ATTACK,
+        attackKey: 'equipment:longsword',
+        targetId: 'z1',
+      });
+      const asked = encounter({
+        revision: 5,
+        combatants: [
+          combatant({ id: 'tor', label: 'Tor', mine: true, heldRollOffer: die as never }),
+          combatant({ id: 'z1', label: 'Zumbi 1' }),
+        ],
+        reactionWindows: [window],
+      } as never);
+      answerReaction.mockResolvedValueOnce({ encounter: asked, result: { used: true }, held: die });
+      answerReaction.mockResolvedValue({ encounter: listed(9, true), result: { used: false } });
+      answerHeldRoll.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+      const s = await toStepTwo();
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+      s.button('Ficar com o 1').click();
+      await s.settle();
+      expect(s.el.querySelector('[role=alert]')).not.toBeNull();
+      await drop(s);
+      s.button('Confirmar 14').click();
+      await s.settle();
+      expect(answerReaction).toHaveBeenCalledTimes(2);
+      expect(flat(s.el.querySelector('.body'))).toContain('A sua jogada espera');
+      expect(s.el.querySelector('[role=alert]')).toBeNull();
+    });
+
+    it('reads the creatures again at an app-only table, and leaves a fallen one unpicked', async () => {
+      let fallen = false;
+      answerReaction.mockResolvedValue({ encounter: listed(5, true), result: { used: false } });
+      const s = setup({
+        mode: DiceMode.APP,
+        preference: DicePreference.APP,
+        second: true,
+        gone: () => fallen,
+      });
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      fallen = true;
+      await drop(s);
+      await s.settle();
+      expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
+      expect(flat(s.el.querySelector('app-readied-aim'))).not.toContain('Zumbi 1');
+      expect(flat(s.el.querySelector('app-readied-aim'))).toContain('Zumbi 2');
+      const use = s.el.querySelector('[data-use]') as HTMLButtonElement;
+      expect(flat(use)).toBe('Atacar');
+      use.click();
+      await s.settle();
+      expect(answerReaction).toHaveBeenCalledTimes(1);
+      expect(markReactionRolling).not.toHaveBeenCalled();
     });
   });
 
