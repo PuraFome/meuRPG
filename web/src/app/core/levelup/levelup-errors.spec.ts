@@ -465,9 +465,7 @@ describe('the level-up refusals, one by one', () => {
 
   it('says why an ability with a negative manual bonus takes no increase', () => {
     const refusal = { reason: LevelUpRefusalReason.ABILITY_SHAPE, issueCode: 'negative_bonus' };
-    expect(refusalMessage(refusal)).toBe(
-      'Tem bônus manual negativo. Tire-o antes de aumentar.',
-    );
+    expect(refusalMessage(refusal)).toBe('Tem bônus manual negativo. Tire-o antes de aumentar.');
   });
 
   it('has the words of every reason the server can name', () => {
