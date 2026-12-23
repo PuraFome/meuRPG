@@ -13989,8 +13989,9 @@ type TargetInReach struct {
 	// True when the rules let nobody target it: total cover against the attacker
 	// (an attack, or a single-target spell), as this caller reads the cover. The app
 	// does no cover math of its own: it offers it to a player as no target, with
-	// the reason; the master may still pick it and is asked to confirm
-	// (TOTAL_COVER). Never true for an area spell.
+	// the reason; for an attack or spell target, the master may still pick it and
+	// is asked to confirm (TOTAL_COVER), except a `not_seen` one. Never true for
+	// an area spell.
 	Untargetable bool `protobuf:"varint,8,opt,name=untargetable,proto3" json:"untargetable,omitempty"`
 	// The mode the attack rolls with against this target, worked out by the server
 	// (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
@@ -22190,6 +22191,7 @@ type CombatLogEntry struct {
 	// The rules the master went past in the call the line tells of (`confirmed_rules`); empty when none.
 	// Read by the master and by the player who owns the combatant that broke the rule, who is not always the actor of the line.
 	// Every other reader gets the line without it.
+	// Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
 	RulesPassed   []MasterRule `protobuf:"varint,134,rep,packed,name=rules_passed,json=rulesPassed,proto3,enum=meurpg.play.v1.MasterRule" json:"rules_passed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

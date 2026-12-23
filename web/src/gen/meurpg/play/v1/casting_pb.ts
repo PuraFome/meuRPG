@@ -1179,6 +1179,7 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
    * The rules the master went past in this cast (`confirmed_rules`); empty when none.
    * Read by the master and by the player who owns the character that broke the rule.
    * Every other reader gets the cast without it.
+   * The player gets TOTAL_COVER only when the cover is total on the terrain they know.
    *
    * @generated from field: repeated meurpg.play.v1.MasterRule rules_passed = 28;
    */

@@ -6031,8 +6031,9 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
    * True when the rules let nobody target it: total cover against the attacker
    * (an attack, or a single-target spell), as this caller reads the cover. The app
    * does no cover math of its own: it offers it to a player as no target, with
-   * the reason; the master may still pick it and is asked to confirm
-   * (TOTAL_COVER). Never true for an area spell.
+   * the reason; for an attack or spell target, the master may still pick it and
+   * is asked to confirm (TOTAL_COVER), except a `not_seen` one. Never true for
+   * an area spell.
    *
    * @generated from field: bool untargetable = 8;
    */
@@ -11141,6 +11142,7 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
    * The rules the master went past in the call the line tells of (`confirmed_rules`); empty when none.
    * Read by the master and by the player who owns the combatant that broke the rule, who is not always the actor of the line.
    * Every other reader gets the line without it.
+   * Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
    *
    * @generated from field: repeated meurpg.play.v1.MasterRule rules_passed = 134;
    */
