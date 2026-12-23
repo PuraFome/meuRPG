@@ -671,6 +671,29 @@ describe('spell_modifier: the change decides the fields', () => {
     });
   });
 
+  it('offers the bonus a fixed number or dice, and the other changes neither', () => {
+    expect(names({ ...base, spellChange: 'bonus_damage' })).toEqual(
+      expect.arrayContaining(['value', 'dice', 'dice_sides']),
+    );
+    for (const spellChange of ['damage_type_swap', 'extra_dice_per_slot_over']) {
+      expect(names({ ...base, spellChange })).not.toContain('dice');
+      expect(names({ ...base, spellChange })).not.toContain('dice_sides');
+    }
+  });
+
+  it('writes the dice alone when the number is empty, and keeps them through open and save', () => {
+    const d = { ...base, spellChange: 'bonus_damage', dice: '2', diceSides: 6 };
+    const sent = draftToEffect(d, m);
+    expect(sent).toEqual({
+      type: 'spell_modifier',
+      appliesTo: 'damage_spell',
+      spellChange: 'bonus_damage',
+      dice: '2',
+      diceSides: 6,
+    });
+    expect(draftToEffect(effectToDraft(create(TableEffectSchema, sent)), m)).toEqual(sent);
+  });
+
   it('asks for the spells and the change, and for nothing else', () => {
     expect(missingRequired(emptyEffect('spell_modifier'), m)).toEqual([
       'applies_to',
