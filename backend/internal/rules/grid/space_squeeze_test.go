@@ -82,15 +82,15 @@ func TestSqueezeDoesNotSlipBetweenCorners(t *testing.T) {
 	t.Parallel()
 	tr := open(4, "..##", "..##", "##..", "##..")
 	m := squeezer(grid.SizeLarge)
-	if mv := tr.Move(sq(0, 0), sq(1, 1), nil, m); mv.Blocked || !mv.Squeezed {
-		t.Errorf("up to the corner: %+v", mv)
-	}
-	if mv := tr.Move(sq(0, 0), sq(2, 2), nil, m); !mv.Blocked || mv.By != grid.StopWall {
-		t.Errorf("through the corner: %+v", mv)
-	}
-	got := tr.MoveUntil(sq(0, 0), sq(2, 2), nil, m, nil, 1000)
-	if got.Reached != sq(1, 1) || got.Reason != grid.StopWall {
-		t.Errorf("MoveUntil stops at the corner: %+v", got)
+	// The space across the corner has only two free squares, which touch at that corner: it is no room.
+	for _, to := range []grid.Square{sq(1, 1), sq(2, 2)} {
+		if mv := tr.Move(sq(0, 0), to, nil, m); !mv.Blocked || mv.By != grid.StopWall {
+			t.Errorf("to %v: %+v", to, mv)
+		}
+		got := tr.MoveUntil(sq(0, 0), to, nil, m, nil, 1000)
+		if got.Reached != sq(0, 0) || got.Reason != grid.StopWall {
+			t.Errorf("MoveUntil stops before the corner: %+v", got)
+		}
 	}
 }
 

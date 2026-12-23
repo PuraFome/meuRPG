@@ -9,7 +9,7 @@ import (
 
 var sizes = []Size{SizeTiny, SizeSmall, SizeMedium, SizeLarge, SizeHuge, SizeGargantuan}
 
-// squeezeCase is a random move over walls, columns and creatures.
+// squeezeCase is a random move over walls, columns, shut and locked doors, difficult terrain and creatures.
 type squeezeCase struct {
 	t        Terrain
 	occ      OccupantMap
@@ -19,9 +19,9 @@ type squeezeCase struct {
 
 func randomSqueezeCase(r *draws) squeezeCase {
 	g := Grid{Columns: 9, Rows: 9}
-	t := Terrain{Grid: g, Walls: NewLayer(g), Cover: NewCoverLayer(g)}
+	t := Terrain{Grid: g, Walls: NewLayer(g), Cover: NewCoverLayer(g), Doors: NewDoorLayer(g), Difficult: NewLayer(g)}
 	occ := OccupantMap{}
-	walls, bodies := 3+r.IntN(20), 3+r.IntN(40)
+	walls, bodies, doors := 3+r.IntN(20), 3+r.IntN(40), 3+r.IntN(30)
 	for row := range g.Rows {
 		for col := range g.Columns {
 			switch {
@@ -31,6 +31,13 @@ func randomSqueezeCase(r *draws) squeezeCase {
 				t.Cover.Set(col, row, CoverThreeQuarters)
 			case r.IntN(bodies) == 0:
 				occ[Square{col, row}] = Occupant{Size: sizes[r.IntN(len(sizes))], Hostile: r.IntN(2) == 0}
+			case r.IntN(doors) == 0:
+				t.Doors.Set(col, row, DoorClosed)
+			case r.IntN(doors) == 1:
+				t.Doors.Set(col, row, DoorLocked)
+			}
+			if r.IntN(8) == 0 {
+				t.Difficult.Set(col, row, true)
 			}
 		}
 	}
@@ -47,19 +54,49 @@ func (c squeezeCase) unsquashed() bool {
 	return free(c.from) && !slices.ContainsFunc(LineSquares(c.from, c.to), func(at Square) bool { return !free(at) })
 }
 
+// opened is the terrain with the doors on the squares open.
+func (c squeezeCase) opened(doors []Square) Terrain {
+	t := c.t
+	t.Doors = NewDoorLayer(t.Grid)
+	for row := range t.Grid.Rows {
+		for col := range t.Grid.Columns {
+			if d := c.t.Doors.Get(col, row); d != DoorNone {
+				t.Doors.Set(col, row, d)
+			}
+		}
+	}
+	for _, sq := range doors {
+		t.Doors.Set(sq.Col, sq.Row, DoorOpen)
+	}
+	return t
+}
+
+// everyDoor is every square of the grid with a closed door.
+func (c squeezeCase) everyDoor() (out []Square) {
+	for row := range c.t.Grid.Rows {
+		for col := range c.t.Grid.Columns {
+			if c.t.Doors.Get(col, row) == DoorClosed {
+				out = append(out, Square{col, row})
+			}
+		}
+	}
+	return out
+}
+
 // agrees checks Move, MoveUntil, SqueezedAt and Stand against each other on one case.
 func (c squeezeCase) agrees(t *testing.T) {
 	t.Helper()
 	mv := c.t.Move(c.from, c.to, c.occ, c.m)
 	st := c.t.MoveUntil(c.from, c.to, c.occ, c.m, nil, math.MaxInt)
 	for _, at := range []Square{c.from, c.to, st.Reached} {
-		_, room := c.t.Stand(c.m.space(at))
+		walkable := c.opened(c.everyDoor()) // a closed door does not squeeze: the move opens it
+		_, room := walkable.Stand(c.m.space(at))
 		if got := c.t.SqueezedAt(at, c.m); got != (c.m.Side > 1 && room == RoomSqueezed) {
 			t.Fatalf("%+v: SqueezedAt(%v) = %v, Stand says %d", c, at, got, room)
 		}
 	}
 	if st.Reached != c.from {
-		c.endsWell(t, st.Reached)
+		c.endsWell(t, st)
 	}
 	if mv.Blocked {
 		if c.from != c.to && st.Reached == c.to {
@@ -67,18 +104,27 @@ func (c squeezeCase) agrees(t *testing.T) {
 		}
 		return
 	}
-	if st.Reached != c.to || (c.from != c.to && st.CostDFt != mv.CostDFt) || mv.Squeezed != c.t.SqueezedAt(c.to, c.m) {
+	if st.Reached != c.to || (c.from != c.to && (st.CostDFt != mv.CostDFt || !slices.Equal(st.Opens, mv.Opens))) || mv.Squeezed != c.t.SqueezedAt(c.to, c.m) {
 		t.Fatalf("%+v: Move %+v, MoveUntil %+v", c, mv, st)
+	}
+	if c.from != c.to {
+		after := c.opened(mv.Opens)
+		if _, room := after.Stand(c.m.space(c.to)); (c.m.Side > 1 && room == RoomSqueezed) != mv.Squeezed {
+			t.Fatalf("%+v: Move %+v, after the doors opened Stand says %d", c, mv, room)
+		}
 	}
 	if mv.SqueezeDFt%DFtPerSquare != 0 || mv.SqueezeDFt > len(mv.Entered)*DFtPerSquare {
 		t.Fatalf("%+v: squeeze extra %d", c, mv.SqueezeDFt)
 	}
 }
 
-// endsWell checks that the mover that moved to at has room there and shares it with nobody it may not.
-func (c squeezeCase) endsWell(t *testing.T, at Square) {
+// endsWell checks that the mover that moved has room where it ended, once its doors are open, and shares it with
+// nobody it may not.
+func (c squeezeCase) endsWell(t *testing.T, got Stopped) {
 	t.Helper()
-	stood, room := c.t.Stand(c.m.space(at))
+	at := got.Reached
+	after := c.opened(got.Opens)
+	stood, room := after.Stand(c.m.space(at))
 	if room == RoomNone {
 		t.Fatalf("%+v: ends on %v with no room", c, at)
 	}
