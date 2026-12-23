@@ -183,7 +183,8 @@ export class EditorCatalog {
       this.baseScores().con,
       this.selectedRace(),
       this.selectedSubrace(),
-      (this.bonusesValue().con ?? 0) + increasePoints(this.host.picks.increasePicks()).con,
+      (this.bonusesValue().con ?? 0) +
+        increasePoints(this.host.picks.increasePicks(), this.host.choices()?.groups ?? []).con,
       this.itemScoresValue().con,
     ),
   );

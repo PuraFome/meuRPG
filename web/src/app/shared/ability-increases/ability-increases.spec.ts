@@ -71,9 +71,9 @@ function group(f: Fake = {}): ChoiceGroup {
   });
 }
 
-const pick = (key: string, options: string[], each: number): [string, IncreasePick] => [
+const pick = (key: string, options: string[]): [string, IncreasePick] => [
   key,
-  { choiceKey: key, options, each },
+  { choiceKey: key, options },
 ];
 
 describe('the increase helpers', () => {
@@ -87,17 +87,30 @@ describe('the increase helpers', () => {
     expect(out.others).toEqual([other]);
   });
 
-  it('adds the points of the picks up by ability', () => {
+  it('adds up the points of each pick by what the answer asks', () => {
+    const groups = [
+      group({ key: 'a', picked: ['ability:wis'] }),
+      group({ key: 'b', picked: ['ability:wis', 'ability:con'] }),
+      group({ key: 'c', picks: 1, picked: ['ability:cha'] }),
+    ];
     const picks = new Map([
-      pick('a', ['ability:wis'], 2),
-      pick('b', ['ability:wis', 'ability:con'], 1),
+      pick('a', ['ability:wis']),
+      pick('b', ['ability:wis', 'ability:con']),
+      pick('c', ['ability:cha']),
     ]);
 
-    expect(increasePoints(picks)).toEqual({ str: 0, dex: 0, con: 1, int: 0, wis: 3, cha: 0 });
+    expect(increasePoints(picks, groups)).toEqual({
+      str: 0,
+      dex: 0,
+      con: 1,
+      int: 0,
+      wis: 3,
+      cha: 1,
+    });
   });
 
   it('drops a pick the answer did not lay, and leaves the rest alone', () => {
-    const picks = new Map([pick('feature:asi-4', ['ability:wis'], 2)]);
+    const picks = new Map([pick('feature:asi-4', ['ability:wis'])]);
 
     expect(keepLaidPicks(picks, [group({ picked: ['ability:wis'] })])).toBeNull();
     expect(keepLaidPicks(picks, [group()])?.size).toBe(0);
@@ -186,7 +199,6 @@ describe('AbilityIncreases', () => {
     expect(sent.at(-1)).toEqual({
       choiceKey: 'feature:asi-4',
       options: ['ability:wis'],
-      each: 2,
     });
     expect(text()).toContain('16 → 18');
     expect(text()).toContain('+3 → +4');
@@ -207,7 +219,6 @@ describe('AbilityIncreases', () => {
     expect(sent.at(-1)).toEqual({
       choiceKey: 'feature:asi-4',
       options: ['ability:con', 'ability:wis'],
-      each: 1,
     });
 
     expect(rows()[0].getAttribute('aria-disabled')).toBe('true');
@@ -222,7 +233,7 @@ describe('AbilityIncreases', () => {
     expect(el.querySelector('.mode')).toBeNull();
     expect(text()).toContain('+1 em uma habilidade');
     click(rows()[1]);
-    expect(sent.at(-1)).toEqual({ choiceKey: 'feature:asi-4', options: ['ability:dex'], each: 1 });
+    expect(sent.at(-1)).toEqual({ choiceKey: 'feature:asi-4', options: ['ability:dex'] });
   });
 
   it('turns off what has no room, with the server reason or "Só cabe +1."', () => {

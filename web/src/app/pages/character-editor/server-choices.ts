@@ -20,9 +20,9 @@ export function sameAnswer<T>(a: T | null, b: T): boolean {
  * stays; a draft the server cannot read yet (no race or class) shows none; a call that fails keeps the last answer
  * (the save is still checked by the server, which refuses what is open).
  */
-export class ServerChoices {
+export class ServerChoices<T = ChoicesPreviewVm> {
   /** The newest answer, `null` while the draft has none to show. */
-  readonly answer = signal<ChoicesPreviewVm | null>(null);
+  readonly answer = signal<T | null>(null);
 
   /** Whether the newest answer was asked for the input of the answer before it (`true` for the first). */
   sameInput = true;
@@ -33,7 +33,7 @@ export class ServerChoices {
 
   /** `inputKey` says what the person entered, as text: it is read when each ask starts. */
   constructor(
-    private readonly ask: () => Promise<ChoicesPreviewVm>,
+    private readonly ask: () => Promise<T>,
     private readonly inputKey?: () => string,
   ) {}
 
@@ -55,11 +55,7 @@ export class ServerChoices {
             if (mine !== this.version) {
               return;
             }
-            this.sameInput = this.landedKey === null || this.landedKey === key;
-            this.landedKey = key;
-            if (!sameAnswer(this.answer(), res)) {
-              this.answer.set(res);
-            }
+            this.land(res, key);
           },
           () => {
             // Keeps the last answer: a blip must not take the step away from under the person.
@@ -68,12 +64,37 @@ export class ServerChoices {
     }, PAUSE_MS);
   }
 
+  /**
+   * The answer about the draft as it is now, asked at once (the pause is cut): what a save waits for. A draft that
+   * changes while it travels is asked again. Rejects when the server does not answer.
+   */
+  async fresh(): Promise<T> {
+    for (;;) {
+      const mine = ++this.version;
+      this.clearTimer();
+      const key = this.inputKey?.() ?? '';
+      const res = await this.ask();
+      if (mine === this.version) {
+        this.land(res, key);
+        return res;
+      }
+    }
+  }
+
   /** The page is gone: nothing more is asked, and no late answer lands. */
   stop(): void {
     this.version++;
     this.clearTimer();
     this.landedKey = null;
     this.answer.set(null);
+  }
+
+  private land(res: T, key: string): void {
+    this.sameInput = this.landedKey === null || this.landedKey === key;
+    this.landedKey = key;
+    if (!sameAnswer(this.answer(), res)) {
+      this.answer.set(res);
+    }
   }
 
   private clearTimer(): void {

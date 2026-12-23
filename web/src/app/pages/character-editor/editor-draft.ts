@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
 import { isFullSheetKind } from '../../core/characters/characters.types';
 import { increasePoints } from '../../shared/ability-increases/increase-picks';
+import type { ChoiceGroup } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type { CharacterFormValue } from './character-editor.types';
 import type { EditorCatalog } from './editor-catalog';
 import {
@@ -23,6 +24,8 @@ const inUseLine = (inUse: string): string => (inUse ? `Em uso: ${inUse}.` : 'Nen
 /** What `EditorDraft` reads from the page. */
 export interface EditorDraftHost extends EditorCore {
   readonly catalog: EditorCatalog;
+  /** The server's newest answer about the draft, which says the points each increase asks. */
+  readonly choiceGroupsNow: () => readonly ChoiceGroup[];
 }
 
 /**
@@ -144,7 +147,7 @@ export class EditorDraft {
     const { catalog, picks, spellPicks } = this.host;
     const form = this.host.fullForm.getRawValue();
     if (withIncreases) {
-      const points = increasePoints(picks.increasePicks());
+      const points = increasePoints(picks.increasePicks(), this.host.choiceGroupsNow());
       const bonuses = { ...form.extraAbilityBonuses };
       for (const key of Object.keys(points) as (keyof typeof points)[]) {
         bonuses[key] += points[key];

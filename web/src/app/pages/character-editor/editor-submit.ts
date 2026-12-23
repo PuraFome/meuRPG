@@ -26,6 +26,10 @@ export interface EditorSubmitHost extends EditorCore {
   /** The save waits for an ability score increase of the "Habilidades" step. */
   readonly increasesBlocked: Signal<boolean>;
   readonly increaseBlocks: () => AbilityIncreases | undefined;
+  /** Asks the server about the form as it is, before a save writes the increases' points. */
+  readonly freshIncreases: () => Promise<boolean>;
+  /** Taken before a wait: whether the person is still on the page it began on. */
+  readonly stillHere: () => () => boolean;
   readonly element: HTMLElement;
   readonly injector: Injector;
 }
@@ -58,7 +62,41 @@ export class EditorSubmit {
       this.showProblems(isBasic);
       return;
     }
+    if (!isBasic && h.picks.increasePicks().size > 0 && !(await this.askBeforeSave())) {
+      return;
+    }
     await h.saving.run(s, isBasic);
+  }
+
+  /**
+   * The save writes the points the server says each pick takes, so it waits for the answer about exactly this form.
+   * False when nothing is to be saved: no answer (the page says so), a pick that no longer fits, or a choice open.
+   */
+  private async askBeforeSave(): Promise<boolean> {
+    const h = this.host;
+    const stillHere = h.stillHere();
+    h.saving.state.set({ status: 'saving' });
+    let dropped: boolean;
+    try {
+      dropped = await h.freshIncreases();
+    } catch {
+      if (stillHere()) {
+        h.saving.state.set({
+          status: 'error',
+          message: 'Não deu para conferir o incremento. Nada foi salvo: tente salvar de novo.',
+        });
+      }
+      return false;
+    }
+    if (!stillHere()) {
+      return false;
+    }
+    if (dropped || h.choicesBlocked()) {
+      h.saving.state.set({ status: 'idle' });
+      this.focusFirstPending('atributos', () => h.increaseBlocks()?.focusFirstPending());
+      return false;
+    }
+    return true;
   }
 
   /** The index of the stepper's step with that label; -1 when the page has no stepper or the step. */

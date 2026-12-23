@@ -9,13 +9,13 @@ import {
  * owed, what each ability scores and takes, and what the manual bonuses already pay: nothing here knows a rule.
  */
 
-/** One whole answer to an increase: the abilities picked and the points each of them takes. */
+/** One whole answer to an increase: which increase and the abilities picked. How many points each takes is never kept: it
+ * comes from the server's answer about the form as it is (`pointsOf`). */
 export interface IncreasePick {
   /** `Choice.key`. */
   readonly choiceKey: string;
   /** `ChoiceOption.key` of the abilities ("ability:wis"); empty says the pick was undone. */
   readonly options: readonly string[];
-  readonly each: number;
 }
 
 /** One increase with the class and level that give it. */
@@ -71,16 +71,28 @@ export function countsWithoutIncreases(
   return { done: d, total: t };
 }
 
-/** The points the picks add to each ability (what the save writes in the manual bonuses). */
+/** The points a choice of the answer asks the person to place: all that is open, or all that the pick it laid took. */
+export function pointsOf(choice: Choice): number {
+  return choice.picked.length > 0 ? choice.picks - choice.missing : choice.picks;
+}
+
+/**
+ * The points the picks add to each ability (what the save writes in the manual bonuses), by the answer's numbers: one
+ * ability takes all of them, two take half each. A pick the answer did not lay adds nothing.
+ */
 export function increasePoints(
   picks: ReadonlyMap<string, IncreasePick>,
+  groups: readonly ChoiceGroup[],
 ): Record<IncreaseAbility, number> {
   const out = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
-  for (const pick of picks.values()) {
-    for (const option of pick.options) {
+  for (const { choice } of splitIncreases(groups).increases) {
+    if (!picks.has(choice.key)) {
+      continue;
+    }
+    for (const option of choice.picked) {
       const ability = option.replace('ability:', '') as IncreaseAbility;
       if (ability in out) {
-        out[ability] += pick.each;
+        out[ability] += pointsOf(choice) / choice.picked.length;
       }
     }
   }

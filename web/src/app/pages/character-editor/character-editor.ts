@@ -209,7 +209,11 @@ export class CharacterEditor {
     choices: () => this.server.choices.answer(),
   });
   /** The draft and what is wrong with it (`EditorDraft`). */
-  protected readonly draft = new EditorDraft({ ...this.core, catalog: this.views });
+  protected readonly draft: EditorDraft = new EditorDraft({
+    ...this.core,
+    catalog: this.views,
+    choiceGroupsNow: () => this.server.choices.answer()?.groups ?? [],
+  });
   /** What the server says about the draft: its hit points and spell numbers, and its choices (`EditorServerDraft`). */
   protected readonly server = new EditorServerDraft({
     ...this.core,
@@ -249,6 +253,8 @@ export class CharacterEditor {
     stepper: () => this.stepper,
     choiceGroups: () => this.choiceGroups,
     increasesBlocked: this.server.increasesBlocked,
+    freshIncreases: () => this.server.freshIncreases(),
+    stillHere: () => this.loader.stillHere(),
     increaseBlocks: () => this.increaseBlocks,
     element: this.host.nativeElement,
     injector: this.injector,

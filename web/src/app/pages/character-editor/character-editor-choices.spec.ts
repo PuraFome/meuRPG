@@ -538,14 +538,13 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     await pickStrength(ctx);
 
     const asked = fake.previews.at(-1)!;
-    expect(asked.increasePicks).toEqual([
-      { choiceKey: 'feature:asi-4', options: ['ability:str'] },
-    ]);
+    expect(asked.increasePicks).toEqual([{ choiceKey: 'feature:asi-4', options: ['ability:str'] }]);
     expect(asked.full.extraAbilityBonuses.str).toBe(0);
     expect(create().getAttribute('aria-disabled')).toBe('false');
     expect(el.querySelector('#choices-missing')).toBeNull();
 
     create().click();
+    await wait(0);
     await settle(fixture);
     expect(fake.created[0].full?.extraAbilityBonuses.str).toBe(2);
   });
@@ -584,6 +583,8 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     };
     const save = async () => {
       ctx.create().click();
+      // The save asks the server first: let that answer land before reading what was sent.
+      await wait(0);
       await settle(ctx.fixture);
     };
     return { ...ctx, bonus, save };
@@ -622,7 +623,9 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     await bonus(1);
 
     expect(cmp.picks.increasePicks().size).toBe(0);
-    expect(el.querySelector('app-ability-increases .block')?.textContent).toContain('Falta escolher');
+    expect(el.querySelector('app-ability-increases .block')?.textContent).toContain(
+      'Falta escolher',
+    );
   });
 
   it('asks about the form it saves before it saves it, inside the pause', async () => {

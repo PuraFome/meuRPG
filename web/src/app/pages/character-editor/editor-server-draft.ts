@@ -177,7 +177,7 @@ export class EditorServerDraft {
         untracked(() => this.choices.stop());
         return;
       }
-      const ready = this.draftReady();
+      const ready = this.draftReady(false);
       untracked(() => this.choices.draftChanged(ready));
     });
     // A pick the draft stores that no choice offers any more goes, with its texts; the page says so when the person
@@ -222,6 +222,20 @@ export class EditorServerDraft {
     }
   }
 
+  /**
+   * The increases by the server's answer about the form as it is, before a save writes their points: the picks that no
+   * longer fit go first. Says whether one of those left its increase open, so the person sees it before saving.
+   */
+  async freshIncreases(): Promise<boolean> {
+    const before = [...this.host.picks.increasePicks().keys()];
+    const answer = await this.choices.fresh();
+    this.keepIncreases(answer);
+    const after = this.host.picks.increasePicks();
+    return splitIncreases(answer.groups).increases.some(
+      (b) => b.choice.missing > 0 && before.includes(b.choice.key) && !after.has(b.choice.key),
+    );
+  }
+
   /** The page is gone: nothing more is asked, and no late answer lands. */
   stop(): void {
     this.storedOpen.set(null);
@@ -231,12 +245,13 @@ export class EditorServerDraft {
 
   /** The draft has what the server needs to read it (a race and a class at least). Reading the draft here makes
    * every signal it is built from a reason to ask again. */
-  private draftReady(): boolean {
+  private draftReady(withIncreases = true): boolean {
     const { views } = this.host;
     views.formChanges();
     const ready = views.selectedRaceKey() !== '' && views.selectedClassKey() !== '';
     if (ready) {
-      this.host.build();
+      // The hit points add the increases' points; the choices are asked without them, so their own answer asks nothing.
+      (withIncreases ? this.host.build : this.host.buildForChoices)();
     }
     return ready;
   }

@@ -14,7 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { ChoiceGroup, ChoiceOption } from '../../../gen/meurpg/characters/v1/characters_pb';
-import { type IncreaseBlock, type IncreasePick, splitIncreases } from './increase-picks';
+import { type IncreaseBlock, type IncreasePick, pointsOf, splitIncreases } from './increase-picks';
 
 type Mode = 'one' | 'two';
 
@@ -127,7 +127,7 @@ export class AbilityIncreases {
   private view(block: IncreaseBlock): BlockView {
     const { choice, className, level } = block;
     const key = choice.key;
-    const owed = Math.min(choice.picks, 2);
+    const owed = Math.min(pointsOf(choice), 2);
     const selected = this.selectedOf(block);
     const mode: Mode =
       owed < 2 ? 'one' : (this.modes().get(key) ?? (selected.length === 2 ? 'two' : 'one'));
@@ -186,7 +186,7 @@ export class AbilityIncreases {
       return;
     }
     this.modes.update((m) => new Map(m).set(v.key, mode));
-    this.commit(v.key, [], v.owed, mode);
+    this.commit(v.key, [], mode);
   }
 
   /** A click on a row that is off changes nothing: the browser gives its state back. */
@@ -205,10 +205,10 @@ export class AbilityIncreases {
       v.mode === 'one'
         ? [row.key]
         : v.rows.map((r) => r.key).filter((k) => (k === row.key ? !row.picked : now.includes(k)));
-    this.commit(v.key, next, v.owed, v.mode);
+    this.commit(v.key, next, v.mode);
   }
 
-  private commit(key: string, options: readonly string[], owed: number, mode: Mode): void {
+  private commit(key: string, options: readonly string[], mode: Mode): void {
     const needed = mode === 'two' ? 2 : 1;
     const whole = options.length === needed;
     this.partial.update((m) => {
@@ -220,7 +220,9 @@ export class AbilityIncreases {
       }
       return next;
     });
-    this.picked.emit({ choiceKey: key, options: whole ? options : [], each: owed / needed });
+    // A pick made now stays open, whatever an earlier one of this block was left as.
+    this.change(key);
+    this.picked.emit({ choiceKey: key, options: whole ? options : [] });
   }
 
   protected change(key: string): void {
