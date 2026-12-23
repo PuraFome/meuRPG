@@ -19,6 +19,7 @@ import {
   isPlayer,
   moveInGroup,
   pendingFormula,
+  rollsInitiative,
   signed,
   tieGroups,
   tieSentence,
@@ -132,6 +133,16 @@ export class InitiativeSetup {
 
   protected creature(c: Combatant): boolean {
     return isCreature(c);
+  }
+
+  /** Its row says who it is and asks nothing when the combatant rolls no initiative. */
+  protected rolls(c: Combatant): boolean {
+    return rollsInitiative(c);
+  }
+
+  /** A roll is still to come from this row. */
+  protected waits(c: Combatant): boolean {
+    return rollsInitiative(c) && c.initiative === undefined;
   }
 
   protected formula(c: Combatant): string {

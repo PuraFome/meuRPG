@@ -160,9 +160,14 @@ export function tieSentence(labels: readonly string[], total: number | undefined
   return `Empate em ${total}: ${names}. Escolha a ordem com as setas.`;
 }
 
-/** The combatants who still have no initiative. */
+/** Whether a combatant rolls initiative: a creature its owner's bonus action commands rolls none. */
+export function rollsInitiative(c: Combatant): boolean {
+  return !c.actsOnOwnerBonus;
+}
+
+/** The combatants who still have to roll initiative. */
 export function missingInitiative(combatants: readonly Combatant[]): Combatant[] {
-  return combatants.filter((c) => c.initiative === undefined);
+  return combatants.filter((c) => rollsInitiative(c) && c.initiative === undefined);
 }
 
 /** The one on turn, or `null` (SETUP, ENDED, or a hidden one for a player). */
