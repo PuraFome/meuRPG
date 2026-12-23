@@ -154,6 +154,7 @@ func (s *Service) summonSpellOptions(ctx context.Context, q *charactersdb.Querie
 	out := &charactersv1.SummonSpellOptions{
 		SpellKey: key, NamePt: content.NamePT(key), Level: int32(det.Spell.Level), CastingTimePt: castingTimePT(own.CastingTime), //nolint:gosec // a spell's circle is 1 to 9
 		Ritual: own.Ritual, Concentration: own.Concentration, CanRitual: st.canRitual, CanCastWithSlot: canSlot,
+		ActsOnOwnerBonus: actsOnOwnerBonus(content, key),
 	}
 	for _, c := range summonCircles(det.Spell.Level, st.canRitual, canSlot, slots) {
 		if sc, ok := summonCircleOptions(content, key, c, b); ok {
@@ -187,7 +188,8 @@ func (s *Service) featureSummonOptions(ctx context.Context, q *charactersdb.Quer
 	out := &charactersv1.SummonSpellOptions{
 		SpellKey: key, NamePt: content.NamePT(key), Level: i32(det.Spell.Level), CastingTimePt: castingTimePT(own.CastingTime),
 		Concentration: own.Concentration, GrantedBy: rule.Feature, ResourceKey: grant.Resource, UsesLeft: i32(grant.UsesLeft),
-		SlotMinLevel: i32(rule.SlotMinLevel),
+		SlotMinLevel:     i32(rule.SlotMinLevel),
+		ActsOnOwnerBonus: actsOnOwnerBonus(content, key),
 	}
 	if class, level, ok := content.ClassFeatureSource(rule.Feature); ok {
 		out.GrantedByLabelPt = fmt.Sprintf("%s %d", content.NamePT(class), level)
@@ -207,6 +209,12 @@ func (s *Service) featureSummonOptions(ctx context.Context, q *charactersdb.Quer
 		return nil, err
 	}
 	return out, nil
+}
+
+// actsOnOwnerBonus says the creatures of the summon take no initiative: their owner's bonus action commands them. An SRD spell has no rule.
+func actsOnOwnerBonus(content *rules.Content, key string) bool {
+	rule, _ := content.SummonRule(key)
+	return rule.TurnMode == rules.SummonTurnOwnerBonusAction
 }
 
 // summonCircles are the circles the spell can be cast at, lowest first: its own

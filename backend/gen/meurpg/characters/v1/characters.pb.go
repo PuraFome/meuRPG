@@ -13308,9 +13308,11 @@ type SummonSpellOptions struct {
 	// The lowest circle of a spell slot that may pay for this feature's summon in place of a use
 	// (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots
 	// that may pay (from this one up, normal and pact), each with the same choices: a higher circle adds nothing.
-	SlotMinLevel  int32 `protobuf:"varint,19,opt,name=slot_min_level,json=slotMinLevel,proto3" json:"slot_min_level,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SlotMinLevel int32 `protobuf:"varint,19,opt,name=slot_min_level,json=slotMinLevel,proto3" json:"slot_min_level,omitempty"`
+	// The creatures take no initiative: their owner's bonus action commands them (TableSummon.turn_mode OWNER_BONUS_ACTION).
+	ActsOnOwnerBonus bool `protobuf:"varint,20,opt,name=acts_on_owner_bonus,json=actsOnOwnerBonus,proto3" json:"acts_on_owner_bonus,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SummonSpellOptions) Reset() {
@@ -13474,6 +13476,13 @@ func (x *SummonSpellOptions) GetSlotMinLevel() int32 {
 		return x.SlotMinLevel
 	}
 	return 0
+}
+
+func (x *SummonSpellOptions) GetActsOnOwnerBonus() bool {
+	if x != nil {
+		return x.ActsOnOwnerBonus
+	}
+	return false
 }
 
 // SummonCircle is what a spell may bring at one circle.
@@ -16188,7 +16197,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\"\x94\x01\n" +
 	"\x18GetSummonOptionsResponse\x12@\n" +
 	"\x06spells\x18\x01 \x03(\v2(.meurpg.characters.v1.SummonSpellOptionsR\x06spells\x126\n" +
-	"\x05slots\x18\x02 \x03(\v2 .meurpg.characters.v1.SummonSlotR\x05slots\"\xe6\x05\n" +
+	"\x05slots\x18\x02 \x03(\v2 .meurpg.characters.v1.SummonSlotR\x05slots\"\x95\x06\n" +
 	"\x12SummonSpellOptions\x12\x1b\n" +
 	"\tspell_key\x18\x01 \x01(\tR\bspellKey\x12\x17\n" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x14\n" +
@@ -16211,7 +16220,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\amin_int\x18\x10 \x01(\x05R\x06minInt\x12J\n" +
 	"\fbonded_steed\x18\x11 \x01(\v2'.meurpg.characters.v1.CharacterCreatureR\vbondedSteed\x12\x14\n" +
 	"\x05notes\x18\x12 \x03(\tR\x05notes\x12$\n" +
-	"\x0eslot_min_level\x18\x13 \x01(\x05R\fslotMinLevel\"d\n" +
+	"\x0eslot_min_level\x18\x13 \x01(\x05R\fslotMinLevel\x12-\n" +
+	"\x13acts_on_owner_bonus\x18\x14 \x01(\bR\x10actsOnOwnerBonus\"d\n" +
 	"\fSummonCircle\x12\x16\n" +
 	"\x06circle\x18\x01 \x01(\x05R\x06circle\x12<\n" +
 	"\aoptions\x18\x02 \x03(\v2\".meurpg.characters.v1.SummonOptionR\aoptions\"\xe0\x01\n" +
