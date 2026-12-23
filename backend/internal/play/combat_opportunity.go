@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -353,8 +354,9 @@ func (s *Service) returnToReach(ctx context.Context, c *combatTx, pendingID stri
 	if err != nil {
 		return nil, false, err
 	}
-	if squareTaken(cs, mover, *o.LeftCol, *o.LeftRow) {
-		return nil, true, nil
+	free, err := s.roomBack(ctx, c, cs, mover, grid.Square{Col: int(*o.LeftCol), Row: int(*o.LeftRow)})
+	if err != nil || !free {
+		return nil, err == nil, err
 	}
 	before := moveStateIn(cs, mover)
 	if err := c.q.SetCombatantMove(ctx, playdb.SetCombatantMoveParams{
@@ -369,11 +371,20 @@ func (s *Service) returnToReach(ctx context.Context, c *combatTx, pendingID stri
 	return before, false, nil
 }
 
-// squareTaken says whether a combatant other than the mover, its rider or its mount stands on the square.
-func squareTaken(cs []playdb.Combatant, mover playdb.Combatant, col, row int32) bool {
-	return slices.ContainsFunc(cs, func(m playdb.Combatant) bool {
-		return m.ID != mover.ID && !samePair(m, mover) && !m.Defeated && placed(m) && *m.GridCol == col && *m.GridRow == row
-	})
+// roomBack says whether the mover's whole space is free with its stored square on at.
+func (s *Service) roomBack(ctx context.Context, c *combatTx, cs []playdb.Combatant, mover playdb.Combatant, at grid.Square) (bool, error) {
+	to := spaceOf(cs, mover).MoveTo(at)
+	taken := squareTaken(cs, mover, to)
+	if taken || to.Side == 1 {
+		return !taken, nil
+	}
+	terrain, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
+	return err == nil && roomAt(terrain, cs, mover, at), err
+}
+
+// squareTaken says whether a standing combatant other than the mover, its rider or its mount is on a square of to.
+func squareTaken(cs []playdb.Combatant, mover playdb.Combatant, to grid.Space) bool {
+	return slices.ContainsFunc(bodiesAround(cs, mover), func(b space.Body) bool { return b.Space.Overlaps(to) })
 }
 
 // publishReturned tells the streams the mover went back, as a move.

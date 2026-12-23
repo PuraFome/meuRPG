@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -79,30 +80,25 @@ func (f *castFlow) requireDestination(teleports bool) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_REQUIRED, "pick the square to teleport to")
 }
 
-// squareFree refuses a square with a wall, a creature or, for a player, out of the caster's sight. The master is
-// told which; a player is only told it is not available.
+// squareFree refuses a square where the caster's whole space would pass the edge, cover a wall or a creature or, for
+// a player, a square out of the caster's sight. The master is told of a wall or a creature; a player is only told it is
+// not available.
 func (f *castFlow) squareFree(to grid.Square) error {
-	wall := f.terrain.Walls.Has(to)
-	taken := occupiedBy(f.cs, f.caster, to)
+	// The caster's own size: a rider that gets here sits on a mount the caller does not see.
+	s := grid.SpaceOf(to, sizeToGrid[sizeKey(f.caster.Size)])
+	wall := slices.ContainsFunc(s.Squares(), f.terrain.Walls.Has)
+	taken := squareTaken(f.cs, f.caster, s)
+	off := len(s.On(f.terrain.Grid)) < len(s.Squares())
+	unseen := func(sq grid.Square) bool { return !f.v.sight.sight.Sees(f.v.userID, sq) }
 	switch {
 	case f.v.master && wall:
 		return errWall()
 	case f.v.master && taken:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square")
-	case wall || taken || (!f.v.master && f.v.sight != nil && !f.v.sight.sight.Sees(f.v.userID, to)):
+	case wall || taken || off || (!f.v.master && f.v.sight != nil && slices.ContainsFunc(s.Squares(), unseen)):
 		return errUnavailable()
 	}
 	return nil
-}
-
-// occupiedBy says whether a combatant other than who, standing, is on the square: a hidden one too.
-func occupiedBy(cs []playdb.Combatant, who playdb.Combatant, sq grid.Square) bool {
-	for _, o := range cs {
-		if o.ID != who.ID && !samePair(o, who) && !o.Defeated && placed(o) && squareOfCombatant(o) == sq {
-			return true
-		}
-	}
-	return false
 }
 
 // teleport puts the caster on the square the cast chose.

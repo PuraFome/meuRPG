@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -413,7 +414,7 @@ func (s *Service) landAt(ctx context.Context, c *combatTx, cs []playdb.Combatant
 	return out, nil
 }
 
-// landingOf is the square a thrown rider lands on: the nearest free neighbor of the mount (SRD: a space within 5 feet), in the order
+// landingOf is the square a thrown rider lands on: the nearest free neighbor of the mount's space (SRD: a space within 5 feet), in the order
 // of distance, then row, then column. A creature holds a square whether the players see it or not (a fall never stops at one, and
 // nobody is told why). With no free neighbor it is the nearest free square, and noRoom says so.
 func (s *Service) landingOf(ctx context.Context, c *combatTx, cs []playdb.Combatant, rider, mount playdb.Combatant) (to grid.Square, noRoom bool, err error) {
@@ -429,12 +430,13 @@ func (s *Service) landingOf(ctx context.Context, c *combatTx, cs []playdb.Combat
 	if err != nil {
 		return at, true, err
 	}
-	occ := occupantsFor(cs, rider, combatViewer{master: true})
-	if near := landingSquares(terrain, at, occ, mover); len(near) > 0 {
-		return slices.MinFunc(near, grid.NearerTo(at)), false, nil
+	around := spaceOf(cs, mount)
+	nearer := space.NearerLanding(around, mover.Size)
+	if near := landingSquares(terrain, cs, combatViewer{master: true}, rider, mount, mover); len(near) > 0 {
+		return slices.MinFunc(near, nearer), false, nil
 	}
-	if far := terrain.FreeSquaresAround(occ, at, mountSearchReach); len(far) > 0 {
-		return slices.MinFunc(far, grid.NearerTo(at)), true, nil
+	if far := space.LandingFar(terrain, around, space.Occupants(bodiesAround(cs, rider)), mover, mountSearchReach); len(far) > 0 {
+		return slices.MinFunc(far, nearer), true, nil
 	}
 	return at, true, nil
 }

@@ -12,14 +12,14 @@ type Pushed struct {
 	Short bool
 }
 
-// Push works out the push of a creature standing on from, away from source, by feet: the
-// squares of the straight line (Euclidean, 5 ft a square) whose distance from the start is
-// within the feet, up to the first one the creature cannot enter. occ holds the other
-// creatures; any of them is in the way, whatever its size or side.
-func Push(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source, from grid.Square, feet int) Pushed {
+// Push works out the push of a creature whose stored square is from, straight away from the source along the gap
+// between the two spaces (Mover.Side is the side of the pushed one), by feet: the squares of the straight line
+// (Euclidean, 5 ft a square) whose distance from the start is within the feet, up to the first one where its whole
+// space cannot go. occ holds the other creatures; any of them is in the way, whatever its size or side.
+func Push(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source grid.Space, from grid.Square, feet int) Pushed {
 	plan := Pushed{To: from}
-	line := pushLine(source, from, feet)
-	for i, step := range line {
+	dc, dr := grid.Gap(source, grid.Space{At: from, Side: mover.Side})
+	for _, step := range pushLine(dc, dr, from, feet) {
 		if grid.LengthDFt(from, step.Square) > feet*10 {
 			break
 		}
@@ -29,17 +29,13 @@ func Push(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source, from g
 			return plan
 		}
 		plan.To = step.Square
-		if i == len(line)-1 {
-			return plan
-		}
 	}
 	return plan
 }
 
-// pushLine is the straight line from the target's square outwards, away from the source,
-// as far as the whole squares of the push reach.
-func pushLine(source, from grid.Square, feet int) []grid.Step {
-	dc, dr := from.Col-source.Col, from.Row-source.Row
+// pushLine is the straight line from the pushed creature's square outwards, in the direction (dc, dr), as far as the
+// whole squares of the push reach.
+func pushLine(dc, dr int, from grid.Square, feet int) []grid.Step {
 	norm := math.Hypot(float64(dc), float64(dr))
 	if norm == 0 {
 		return nil

@@ -1019,16 +1019,17 @@ type pushPlan struct {
 	reallyBlocked bool
 }
 
-// pushPlanOf works out the push of a shove from the shover to the target: the square 5
-// feet straight away from the shover, free when it is on the grid, not a wall or a column
-// and not held by another creature. A player is told only what they know of the map and
+// pushPlanOf works out the push of a shove from the shover to the target: 5 feet straight
+// away from the shover, along the gap between their spaces, free when the target's whole space
+// there is on the grid, not on a wall or a column and not held by another creature. A player is told only what they know of the map and
 // see of the creatures (RN-10): a push that really is blocked by something they do not
 // see is offered and does not move the target. A rider is never pushed: its mount holds its square.
 func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, cs []playdb.Combatant, shover, target playdb.Combatant, v combatViewer) pushPlan {
 	if isTheatre(enc) || !placed(shover) || !placed(target) {
 		return pushPlan{}
 	}
-	col, row := combat.PushStep(int(*shover.GridCol), int(*shover.GridRow), int(*target.GridCol), int(*target.GridRow))
+	dc, dr := grid.Gap(spaceOf(cs, shover), spaceOf(cs, target))
+	col, row := combat.PushStep(int(*target.GridCol)-dc, int(*target.GridRow)-dr, int(*target.GridCol), int(*target.GridRow))
 	to := grid.Square{Col: col, Row: row}
 	out := pushPlan{has: true, to: to}
 	if mount := ridingOn(cs, target); mount != nil {
@@ -1037,30 +1038,20 @@ func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, c
 	return pushBlocks(terrain, plan, cs, target, v, out)
 }
 
-// pushBlocks says what holds the square a push would send the target to, as the viewer knows the map and the creatures.
+// pushBlocks says what holds the space a push would send the target to, as the viewer knows the map and the creatures.
 func pushBlocks(terrain, plan grid.Terrain, cs []playdb.Combatant, target playdb.Combatant, v combatViewer, out pushPlan) pushPlan {
-	to := out.to
 	from := squareOfCombatant(target)
+	dest := spaceOf(cs, target).MoveTo(out.to)
 	mover := moverOf(target)
-	wallIn := func(t grid.Terrain) bool { return t.Move(from, to, grid.OccupantMap{}, mover).Blocked }
-	creatureAt := func(visible bool) bool {
-		for _, o := range cs {
-			if o.ID == target.ID || o.Defeated || !placed(o) || squareOfCombatant(o) != to {
-				continue
-			}
-			if !visible || v.sees(o) {
-				return true
-			}
-		}
-		return false
-	}
+	mover.Side = dest.Side
+	wallIn := func(t grid.Terrain) bool { return t.Move(from, out.to, grid.OccupantMap{}, mover).Blocked }
 	switch {
 	case wallIn(plan):
 		out.blocked, out.why = true, playv1.ShoveBlockedReason_SHOVE_BLOCKED_REASON_WALL
-	case creatureAt(true):
+	case squareTaken(coverPool(cs, v), target, dest):
 		out.blocked, out.why = true, playv1.ShoveBlockedReason_SHOVE_BLOCKED_REASON_CREATURE
 	}
-	out.reallyBlocked = out.blocked || wallIn(terrain) || creatureAt(false)
+	out.reallyBlocked = out.blocked || wallIn(terrain) || squareTaken(cs, target, dest)
 	return out
 }
 
