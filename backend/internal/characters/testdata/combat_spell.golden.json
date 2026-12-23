@@ -1,5 +1,7 @@
 {
   "basic sheet casting spell:sacred-flame": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:sacred-flame",
     "Name": "Chama Sagrada",
@@ -46,6 +48,8 @@
     "ZoneLaid": false
   },
   "cleric spell:cure-wounds@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -97,6 +101,8 @@
     "ZoneLaid": false
   },
   "cleric spell:cure-wounds@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -148,6 +154,8 @@
     "ZoneLaid": false
   },
   "cleric spell:flame-strike@5": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:flame-strike",
     "Name": "Coluna de Chamas",
@@ -210,6 +218,8 @@
     "ZoneLaid": false
   },
   "cleric spell:flame-strike@6 radiant": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:flame-strike",
     "Name": "Coluna de Chamas",
@@ -272,6 +282,8 @@
     "ZoneLaid": false
   },
   "cleric spell:guiding-bolt@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:guiding-bolt",
     "Name": "Raio Guiador",
@@ -325,6 +337,8 @@
     "ZoneLaid": false
   },
   "cleric spell:healing-word@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:healing-word",
     "Name": "Palavra Curativa",
@@ -376,6 +390,8 @@
     "ZoneLaid": false
   },
   "cleric spell:hold-person@2": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:hold-person",
     "Name": "Imobilizar Pessoa",
@@ -422,6 +438,8 @@
     "ZoneLaid": false
   },
   "cleric spell:mass-cure-wounds@5": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:mass-cure-wounds",
     "Name": "Curar Ferimentos em Massa",
@@ -473,6 +491,8 @@
     "ZoneLaid": false
   },
   "cleric spell:sacred-flame@0": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:sacred-flame",
     "Name": "Chama Sagrada",
@@ -526,6 +546,8 @@
     "ZoneLaid": false
   },
   "cleric spell:spirit-guardians@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:spirit-guardians",
     "Name": "Espíritos Guardiões",
@@ -582,6 +604,8 @@
     "ZoneLaid": false
   },
   "cleric spell:spiritual-weapon@2": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:spiritual-weapon",
     "Name": "Arma Espiritual",
@@ -635,6 +659,8 @@
     "ZoneLaid": false
   },
   "fighter casting spell:cure-wounds (no spellcasting)": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -686,6 +712,8 @@
     "ZoneLaid": false
   },
   "fighter casting spell:fire-bolt (no spellcasting)": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:fire-bolt",
     "Name": "Raio de Fogo",
@@ -755,6 +783,8 @@
     "message": "spell not found"
   },
   "wizard spell:animate-dead@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:animate-dead",
     "Name": "Animar Mortos",
@@ -801,6 +831,8 @@
     "ZoneLaid": false
   },
   "wizard spell:cone-of-cold@5": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:cone-of-cold",
     "Name": "Cone de Frio",
@@ -854,6 +886,8 @@
     "ZoneLaid": false
   },
   "wizard spell:contact-other-plane@5": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:contact-other-plane",
     "Name": "Contato Extraplanar",
@@ -900,6 +934,8 @@
     "ZoneLaid": false
   },
   "wizard spell:false-life@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:false-life",
     "Name": "Vitalidade Falsa",
@@ -960,6 +996,8 @@
     "ZoneLaid": false
   },
   "wizard spell:find-familiar@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:find-familiar",
     "Name": "Convocar Familiar",
@@ -1006,6 +1044,8 @@
     "ZoneLaid": false
   },
   "wizard spell:fire-bolt@0": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:fire-bolt",
     "Name": "Raio de Fogo",
@@ -1059,6 +1099,8 @@
     "ZoneLaid": false
   },
   "wizard spell:fireball@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:fireball",
     "Name": "Bola de Fogo",
@@ -1112,6 +1154,8 @@
     "ZoneLaid": false
   },
   "wizard spell:fireball@5": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:fireball",
     "Name": "Bola de Fogo",
@@ -1165,6 +1209,8 @@
     "ZoneLaid": false
   },
   "wizard spell:hold-person@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:hold-person",
     "Name": "Imobilizar Pessoa",
@@ -1211,6 +1257,8 @@
     "ZoneLaid": false
   },
   "wizard spell:magic-missile@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:magic-missile",
     "Name": "Mísseis Mágicos",
@@ -1264,6 +1312,8 @@
     "ZoneLaid": false
   },
   "wizard spell:magic-missile@3": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:magic-missile",
     "Name": "Mísseis Mágicos",
@@ -1317,6 +1367,8 @@
     "ZoneLaid": false
   },
   "wizard spell:ray-of-frost@0": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:ray-of-frost",
     "Name": "Raio de Gelo",
@@ -1370,6 +1422,8 @@
     "ZoneLaid": false
   },
   "wizard spell:shield@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:shield",
     "Name": "Escudo Arcano",
@@ -1416,6 +1470,8 @@
     "ZoneLaid": false
   },
   "wizard spell:sleep@1": {
+    "WeaponKey": "",
+    "WeaponName": "",
     "Nonmagical": false,
     "Key": "spell:sleep",
     "Name": "Sono",

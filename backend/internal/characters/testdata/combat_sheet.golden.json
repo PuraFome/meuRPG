@@ -31,7 +31,9 @@
           "weapon-property:monk"
         ],
         "Proficient": true,
-        "Magical": false
+        "Magical": false,
+        "Carried": true,
+        "Enchantable": true
       },
       {
         "Key": "spell:fire-bolt",
@@ -941,7 +943,9 @@
           "weapon-property:versatile"
         ],
         "Proficient": true,
-        "Magical": false
+        "Magical": false,
+        "Carried": true,
+        "Enchantable": true
       },
       {
         "Key": "attack:unarmed-strike",
