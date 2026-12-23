@@ -77,7 +77,7 @@ type keptSaveUndo struct {
 
 func (tc keptSaveUndo) run(t *testing.T) {
 	t.Helper()
-	a, _ := quietFight(t, []string{"Draco"}, "Draco")
+	a, _ := quietFightAgainst(t, "monster:adult-blue-dragon", []string{"Draco"}, "Draco") // it takes the damage of fire
 	a.put(t, "Goblin", 11, 5)
 	a.setRules(t, func(r *campaignsv1.TableRules) { r.HiddenAreaHits = tc.rule })
 	watch := newUndoWatch(t, a)
