@@ -95,13 +95,15 @@ func TestSpiderClimbGivesAClimbingSpeedEqualToTheWalkingSpeed(t *testing.T) {
 	t.Parallel()
 	c, e := newClimbCave(t)
 	c.wantClimbNow(t, "Toren", 300, 0, 0)
-	c.spider(t, e, "Toren")
+	e = c.passTo(t, e, "Pensantus")
+	c.mustCast(t, c.ana, e, "Pensantus", spiderClimbKey, slotOfLevel(2), c.at(t, "Toren"), noCastRoll)
 	card := cardOf(t, c.who(t, c.master, "Toren"), spiderClimbKey)
 	wantSpiderCard(t, card)
 	if !card.GetConcentration() || card.GetRoundsLeft() != 600 {
 		t.Errorf("the card = concentration %v, %d rounds left; want a concentration of 600 rounds", card.GetConcentration(), card.GetRoundsLeft())
 	}
 	c.wantConcentrating(t, spiderClimbKey)
+	c.passTo(t, e, "Toren")
 	c.wantClimbNow(t, "Toren", 300, 300, 0)
 	c.wantClimbCost(t, 150, 0)
 }
