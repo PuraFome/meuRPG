@@ -31,9 +31,10 @@ test('sair de um ponto do mapa com texto não salvo pergunta, no link, no voltar
     await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'BATTLE', name: 'Fosso escondido', xBp: 4000, yBp: 6000 });
     const onMap = new RegExp(`/maps/${s.mapId}$`);
     const onCampaign = new RegExp(`${s.campaign}$`);
+    const onPrep = new RegExp(`${s.campaign}/prep$`);
 
-    // From the campaign to the map inside the app, so the browser's "back" has somewhere to go.
-    await master.goto(s.campaign);
+    // From the campaign's list of maps to the map inside the app, so the browser's "back" has somewhere to go.
+    await master.goto(`${s.campaign}/prep`);
     await master.getByRole('link', { name: /^Vale Seco/ }).click();
     await master.getByRole('button', { name: /^Fosso escondido, Batalha/ }).click();
     const name = master.getByRole('textbox', { name: 'Nome', exact: true });
@@ -66,7 +67,7 @@ test('sair de um ponto do mapa com texto não salvo pergunta, no link, no voltar
     // The history is as it was: "back" still leads to the campaign, and "forward" back to the map.
     await master.goBack();
     await ask.getByRole('button', { name: 'Sair e descartar' }).click();
-    await expect(master).toHaveURL(onCampaign);
+    await expect(master).toHaveURL(onPrep);
     await master.goForward();
     await expect(master).toHaveURL(onMap);
 
@@ -76,6 +77,94 @@ test('sair de um ponto do mapa com texto não salvo pergunta, no link, no voltar
     await name.fill('Fosso escondido');
     await master.getByRole('link', { name: 'Voltar para a campanha' }).click();
     await expect(master).toHaveURL(onCampaign);
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});
+
+test('de um mapa para outro, o ponto com texto não salvo também pergunta, no "Abrir" e no voltar e avançar do navegador', { tag: '@MR-008' }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Sair de um mapa para outro');
+    const { campaignId } = s.table;
+    const image = await uploadImageRPC(master, campaignId, 'Torre', await canvasPng(master, 800, 800, 'Torre', '#5b4834'));
+    const towerId = await createMapRPC(master, campaignId, 'Torre do mago', image);
+    await createPointRPC(master, campaignId, s.mapId, { kind: 'SUBMAP', name: 'Escada', xBp: 4000, yBp: 6000, targetMapId: towerId });
+    await createPointRPC(master, campaignId, towerId, { kind: 'BATTLE', name: 'Alçapão', xBp: 5000, yBp: 5000 });
+    const onMap = new RegExp(`/maps/${s.mapId}$`);
+    const onTower = new RegExp(`/maps/${towerId}$`);
+    const ask = question(master);
+    const name = master.getByRole('textbox', { name: 'Nome', exact: true });
+    const heading = (map: string) => master.getByRole('heading', { name: map, level: 1 });
+
+    await master.goto(s.map);
+    await master.getByRole('button', { name: /^Escada, Submapa/ }).click();
+    await name.fill('Escada em caracol');
+    const open = master.getByRole('link', { name: 'Abrir Torre do mago' });
+    await open.click();
+    await expect(ask).toContainText('O que você escreveu em Escada ainda não foi salvo.');
+    // Nothing opens while the question waits, so the shell says nothing about a page on its way.
+    await expect(master.getByText('Abrindo a página...')).toBeHidden();
+    await ask.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(open).toBeFocused();
+    await expect(master).toHaveURL(onMap);
+    await expect(name).toHaveValue('Escada em caracol');
+
+    // Nothing typed: the map changes with no question, and there is a history between the two maps.
+    await name.fill('Escada');
+    await open.click();
+    await expect(master).toHaveURL(onTower);
+    await expect(heading('Torre do mago')).toBeVisible();
+
+    await master.getByRole('button', { name: /^Alçapão, Batalha/ }).click();
+    await name.fill('Alçapão de ferro');
+    await master.goBack();
+    await expect(ask).toContainText('O que você escreveu em Alçapão ainda não foi salvo.');
+    await ask.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(master).toHaveURL(onTower);
+    await expect(name).toHaveValue('Alçapão de ferro');
+    await master.goBack();
+    await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+    await expect(master).toHaveURL(onMap);
+    await expect(heading('Vale Seco')).toBeVisible();
+
+    // And forward, from a point with text on the first map.
+    await master.getByRole('button', { name: /^Escada, Submapa/ }).click();
+    await name.fill('Escada quebrada');
+    await master.goForward();
+    await ask.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(master).toHaveURL(onMap);
+    await expect(name).toHaveValue('Escada quebrada');
+    await master.goForward();
+    await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+    await expect(master).toHaveURL(onTower);
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});
+
+test('um ponto salvo não pergunta nada, mesmo quando o servidor apara o que foi escrito', { tag: '@MR-008' }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Ponto salvo');
+    await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'BATTLE', name: 'Fosso escondido', xBp: 4000, yBp: 6000 });
+
+    await master.goto(s.map);
+    await master.getByRole('button', { name: /^Fosso escondido, Batalha/ }).click();
+    const name = master.getByRole('textbox', { name: 'Nome', exact: true });
+    await name.fill('Fosso coberto ');
+    await master.getByRole('textbox', { name: 'Descrição para os jogadores' }).fill('Folhas soltas no chão.\n');
+    await master.getByRole('button', { name: 'Salvar ponto' }).click();
+    await expect(master.getByText('Fosso coberto salvo.')).toBeVisible();
+    await expect(name).toHaveValue('Fosso coberto');
+    await master.getByRole('link', { name: 'Voltar para a campanha' }).click();
+    await expect(master).toHaveURL(new RegExp(`${s.campaign}$`));
   } finally {
     await masterContext.close();
     await playerContext.close();
@@ -147,8 +236,8 @@ test('"Mudar a grade", pelo link de "Iniciar combate", pergunta antes de apagar 
       squares: [{ col: 2, row: 2 }, { col: 3, row: 2 }],
     });
     expect(painted.ok(), await painted.text()).toBeTruthy();
-    await setCurrentMapRPC(master, campaignId, s.mapId);
     await startSessionRPC(master, campaignId);
+    await setCurrentMapRPC(master, campaignId, s.mapId);
     await openSessionPage(master, campaignId);
     await clickStartCombat(master);
     await master.getByRole('dialog', { name: 'Iniciar combate' }).getByRole('link', { name: 'Mudar a grade' }).click();
