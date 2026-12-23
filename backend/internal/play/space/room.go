@@ -57,14 +57,14 @@ func ForMaster(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) Refusa
 	if s.Side <= 1 {
 		bodies = slices.DeleteFunc(slices.Clone(bodies), func(b Body) bool { return b.Space.Side <= 1 })
 	}
-	walls := grid.Terrain{Grid: t.Grid, Walls: t.Walls}
-	switch _, why := walls.RoomFor(s, Occupants(bodies), m); why {
-	case grid.StopNone:
-		return Fits
-	case grid.StopOccupied:
+	if slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return t.Walls.Has(sq) }) {
+		return Wall
+	}
+	open := grid.Terrain{Grid: t.Grid}
+	if _, why := open.RoomFor(s, Occupants(bodies), m); why != grid.StopNone {
 		return Taken
 	}
-	return Wall
+	return Fits
 }
 
 // Near is the first square that is free, ring by ring from 1 to rings squares around from, row by row in each.

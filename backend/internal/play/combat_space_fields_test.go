@@ -31,8 +31,12 @@ func TestRN10_SpaceSquaresByViewer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GetTableScreen() error = %v", err)
 		}
-		if got := protojson.Format(res.Msg); strings.Contains(got, "spaceSquares") {
-			t.Errorf("%s: the table screen says a side: %s", state, got)
+		// The screen names the creature the table sees, and a hidden one nowhere.
+		if tv := res.Msg.GetStage().GetCombat(); tv != nil {
+			tv.Log = nil // the lines of what the table saw before stay
+		}
+		if got := protojson.Format(res.Msg); strings.Contains(got, `"Ogro"`) != (rider != 0) {
+			t.Errorf("%s: the table screen names the ogre = %v: %s", state, strings.Contains(got, `"Ogro"`), got)
 		}
 	}
 	check("a mount in sight", 2, 2)

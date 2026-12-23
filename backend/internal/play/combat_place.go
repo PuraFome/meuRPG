@@ -32,9 +32,6 @@ func newPlacement(terrain grid.Terrain, cs []playdb.Combatant, center *grid.Squa
 	return &placement{space.NewPlacement(terrain, bodies, center)}
 }
 
-// next is the square for one more creature of one square.
-func (p *placement) next() (grid.Square, bool) { return p.Next(1) }
-
 // roomAt says whether the whole space of who is free with its stored square on at: on the map, no square of it
 // that cannot be stood on and no other standing creature of cs it may not share a square with.
 func roomAt(t grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, at grid.Square) bool {
@@ -43,10 +40,12 @@ func roomAt(t grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, at grid
 }
 
 // bodiesAround are the other standing creatures of cs on the map, as who finds them: a mount and its rider are one.
-func bodiesAround(cs []playdb.Combatant, who playdb.Combatant) []space.Body {
+// gone are the ones that leave with it (what it drags).
+func bodiesAround(cs []playdb.Combatant, who playdb.Combatant, gone ...playdb.Combatant) []space.Body {
 	var out []space.Body
 	for _, o := range cs {
-		if o.ID != who.ID && !samePair(o, who) && !o.Defeated && placed(o) {
+		leaves := slices.ContainsFunc(gone, func(g playdb.Combatant) bool { return o.ID == g.ID || samePair(o, g) })
+		if o.ID != who.ID && !samePair(o, who) && !leaves && !o.Defeated && placed(o) {
 			out = append(out, space.Body{Space: spaceOf(cs, o), Size: sizeToGrid[sizeKey(o.Size)], Hostile: o.Side != who.Side})
 		}
 	}
@@ -58,7 +57,11 @@ func bodiesAround(cs []playdb.Combatant, who playdb.Combatant) []space.Body {
 func (a *moveAttempt) mustHaveRoom() error {
 	s := spreadOf(a.cs, a.target, true).MoveTo(grid.Square{Col: int(a.col), Row: int(a.row)})
 	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = conv.Int32(s.Side) }
-	switch space.ForMaster(a.terrain, s, bodiesAround(a.cs, a.target), moverOf(a.target)) {
+	var dragged []playdb.Combatant
+	if a.dragging && a.req.walking() && placed(a.target) { // as completeDrag moves it
+		dragged = []playdb.Combatant{a.dragged}
+	}
+	switch space.ForMaster(a.terrain, s, bodiesAround(a.cs, a.target, dragged...), moverOf(a.target)) {
 	case space.OffMap:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, "the creature would pass the edge of the map", side)
 	case space.Wall:

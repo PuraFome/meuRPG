@@ -1,7 +1,10 @@
 package play
 
 import (
+	"context"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -143,5 +146,77 @@ func TestSpaceRoomACombatantSaysTheSideOfItsSpace(t *testing.T) {
 	}
 	if got := read(player, spaceFighter("foe", "medium", 1, 1)); got != 0 {
 		t.Errorf("one square reads %d, want 0", got)
+	}
+}
+
+// The master's walk leaves out what the mover drags, which moves out of its way; a forced move drags nobody.
+func TestSpaceRoomWhatTheWalkDragsIsNotInTheWay(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name           string
+		mover, dragged playdb.Combatant
+		col, row       int32
+	}{
+		{"an ogre walks east over the medium it drags", spaceFighter("ogre", "large", 3, 1), spaceFighter("hero", "medium", 5, 1), 4, 1},
+		{"a medium walks west over the large it drags", spaceFighter("hero", "medium", 5, 1), spaceFighter("ogre", "large", 3, 1), 4, 1},
+	} {
+		a := &moveAttempt{
+			cs: []playdb.Combatant{tc.mover, tc.dragged}, terrain: floorOf(10, 8),
+			target: tc.mover, dragged: tc.dragged, dragging: true, col: tc.col, row: tc.row,
+		}
+		if err := a.mustHaveRoom(); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		a.req.forced = true
+		wantBlockedBy(t, tc.name+", forced", a.mustHaveRoom(), reasonOccupied)
+	}
+}
+
+// A big creature appears on the first square around its owner where all of it fits; one of one square reads no terrain.
+func TestSpaceRoomABigSummonAppearsWhereItFits(t *testing.T) {
+	t.Parallel()
+	enc := playdb.Encounter{GridColumns: 10, GridRows: 8}
+	owner := spaceFighter("owner", "medium", 3, 3)
+	reads := 0
+	ground := func() (grid.Terrain, error) { reads++; return floorOf(10, 8, grid.Square{Col: 5, Row: 2}), nil }
+	for _, tc := range []struct {
+		size  string
+		want  grid.Square
+		reads int
+	}{
+		{"medium", grid.Square{Col: 2, Row: 2}, 0},
+		{"large", grid.Square{Col: 4, Row: 3}, 1},
+	} {
+		row := playdb.InsertCreatureCombatantParams{Size: tc.size}
+		if err := appearBeside(enc, []playdb.Combatant{owner}, &row, owner, ground); err != nil {
+			t.Fatalf("appearBeside(%s) error = %v", tc.size, err)
+		}
+		if row.GridCol == nil || (grid.Square{Col: int(*row.GridCol), Row: int(*row.GridRow)}) != tc.want || reads != tc.reads {
+			t.Errorf("%s: placed on (%v, %v) after %d reads, want %v after %d", tc.size, row.GridCol, row.GridRow, reads, tc.want, tc.reads)
+		}
+	}
+}
+
+// writesNothing takes every write of the store.
+type writesNothing struct{ playdb.DBTX }
+
+func (writesNothing) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
+
+// A creature the map has no room for stays off it, and the ones after it are still placed.
+func TestSpaceRoomAnNPCWithNoRoomDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
+	hero := spaceFighter("hero", "medium", 0, 0)
+	big, small := spaceFighter("big", "gargantuan", 0, 0), spaceFighter("small", "small", 0, 0)
+	big.Kind, small.Kind = kindNPC, kindNPC
+	big.GridCol, big.GridRow, small.GridCol, small.GridRow = nil, nil, nil, nil
+	c := &combatTx{q: playdb.New(writesNothing{}), enc: playdb.Encounter{GridColumns: 3, GridRows: 3}}
+	out, err := (&Service{}).placeUnplaced(t.Context(), c, []playdb.Combatant{hero, big, small})
+	if err != nil {
+		t.Fatalf("placeUnplaced() error = %v", err)
+	}
+	if placed(out[1]) || !placed(out[2]) {
+		t.Errorf("placed: the gargantuan %v, the small one %v, want false and true", placed(out[1]), placed(out[2]))
 	}
 }

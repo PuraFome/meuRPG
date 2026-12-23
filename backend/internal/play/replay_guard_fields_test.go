@@ -36,6 +36,7 @@ var replayRestoredBy = map[string]string{
 	"hash":          "not changed by a replay: only read",
 	"reactionNotes": "append only during a replay: the restored header hides what it added",
 	"landed":        "append only during a replay: the restored header hides what it added",
+	"held":          "windowToAnswer assigns a new list and nothing writes into it (an append goes past its length): the copy puts the old one back",
 	"replay":        "the replayState of this release, dropped with it: a replay writes its after (cutRoll), and nothing reads it once refused",
 	"pushed":        "append only during a replay (settleReplay adds to it after the guard is kept): the restored header hides what it added",
 	"tellIDs":       "append only during a replay (tellActorVitals sorts it in place, but only after the guard is kept)",

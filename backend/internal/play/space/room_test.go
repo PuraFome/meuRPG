@@ -23,10 +23,10 @@ func body(col, row, side int, size grid.Size) Body {
 // shut door, and a creature of one square not by another of one square.
 func TestSpaceRoomTheMastersRefusals(t *testing.T) {
 	t.Parallel()
-	terrain := terrainWith(grid.Square{Col: 1, Row: 1})
+	terrain := terrainWith(grid.Square{Col: 1, Row: 1}, grid.Square{Col: 9, Row: 1})
 	terrain.Cover.Set(4, 1, grid.CoverThreeQuarters)
 	terrain.Doors.Set(5, 1, grid.DoorLocked)
-	others := []Body{body(7, 4, 1, grid.SizeMedium), body(1, 4, 2, grid.SizeLarge), body(4, 6, 1, grid.SizeTiny), body(5, 6, 2, grid.SizeLarge)}
+	others := []Body{body(0, 0, 1, grid.SizeMedium), body(7, 4, 1, grid.SizeMedium), body(1, 4, 2, grid.SizeLarge), body(4, 6, 1, grid.SizeTiny), body(5, 6, 2, grid.SizeLarge)}
 	large, medium, tiny := grid.Mover{Size: grid.SizeLarge}, grid.Mover{Size: grid.SizeMedium}, grid.Mover{Size: grid.SizeTiny}
 	for _, tc := range []struct {
 		name           string
@@ -34,9 +34,9 @@ func TestSpaceRoomTheMastersRefusals(t *testing.T) {
 		mover          grid.Mover
 		want           Refusal
 	}{
-		{"the last column", 9, 0, 2, large, OffMap},
+		{"the last column, over a wall too", 9, 0, 2, large, OffMap},
 		{"the last row", 0, 7, 2, large, OffMap},
-		{"a wall on a far square", 0, 0, 2, large, Wall},
+		{"a wall on a far square, a creature on an earlier one", 0, 0, 2, large, Wall},
 		{"a column and a shut door", 4, 0, 2, large, Fits},
 		{"a creature on a far square", 6, 3, 2, large, Taken},
 		{"one square onto one square", 7, 4, 1, medium, Fits},

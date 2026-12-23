@@ -113,8 +113,9 @@ export type EncounterBlocked = Message<"meurpg.play.v1.EncounterBlocked"> & {
   familiarSightReason: FamiliarSightBlockedReason;
 
   /**
-   * WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the master's move or placement (MoveCombatant): the side, in
-   * squares, of the space of the creature moved, 1 included. 0 on every other refusal.
+   * WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the room check of the master's move or placement
+   * (MoveCombatant): the side, in squares, of the space of the creature moved, 1 included. 0 on every other refusal,
+   * the SQUARE_OCCUPIED a walk meets on its way included.
    *
    * @generated from field: int32 space_squares = 10;
    */

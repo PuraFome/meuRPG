@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -362,7 +363,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if !ok || !placed(owner) {
 		return nil
 	}
-	to := planPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), driftFt).to
+	to := space.Push(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), driftFt).To
 	if to == z.origin() {
 		return nil
 	}
@@ -382,7 +383,7 @@ func (s *Service) catchWhoStarts(ctx context.Context, c *combatTx, zs []*zone, i
 				return err
 			}
 			who, ok := combatantByID(cs, id)
-			if !ok || !placed(who) || !spaceOf(cs, who).Any(z.has) {
+			if !ok || !z.holds(boardOf(c.enc), cs, who) {
 				continue
 			}
 			if err := s.catchZone(ctx, c, cs, zoneCatch{z: z, who: who, why: zoneWhyStart, mark: mark, round: round}); err != nil {

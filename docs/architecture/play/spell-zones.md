@@ -87,8 +87,7 @@ A hidden caster's cloud or wall still blocks sight.
 
 ## Stinking Cloud
 
-A creature that starts its turn with a square in the cloud makes a Constitution save, and on a failure its action for the turn is spent (`retchOnTheTurn`).
-The app asks it of a creature with any square in the cloud.
+A creature completely within the cloud at the start of its turn makes a Constitution save, and on a failure its action for the turn is spent (`retchOnTheTurn`).
 A creature immune to poison damage or to the poisoned condition is not asked (`immuneToRetching`).
 Nothing else counts: no rule reads the creature's type, because the SRD data has none for this.
 The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
@@ -98,6 +97,7 @@ The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
 Silence (`zoneOpen`, `silences`) asks nobody and the cast hits nobody; the zone is a sphere of 20 feet that does not spread around corners.
 Its three effects are read where they matter, from the zones of the combat; none is stored on a creature.
 "Entirely inside" is every square of the creature that is on the map being in the sphere.
+Silence and Stinking Cloud ask it this way (`zoneDef.wholly`, read by `zone.holds`); every other zone takes a creature with any square inside.
 `occupiedSquares` (`zones_silence.go`) says which squares those are; a rider's are its mount's.
 `silencedBy` says a combatant is entirely inside any Silence of the combat.
 

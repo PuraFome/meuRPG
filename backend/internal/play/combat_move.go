@@ -560,7 +560,7 @@ func (s *Service) readTerrain(ctx context.Context, a *moveAttempt) error {
 		return err
 	}
 	a.terrain = terrain
-	if a.v.master && a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH && a.target.MountedOnID == nil { // a rider is refused as mounted
+	if a.v.master && a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH {
 		return a.mustHaveRoom()
 	}
 	return nil

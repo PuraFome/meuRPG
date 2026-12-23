@@ -36,10 +36,10 @@ import (
 //     the 1st. It asks nobody; it blocks the sight of the players on a fog map.
 //   - Darkness: a sphere of 15 feet of radius at a point, magical darkness. It asks nobody; no light and no
 //     darkvision see into it.
-//   - Stinking Cloud: a sphere of 20 feet of radius at a point, heavily obscured. A creature whose square is in
+//   - Stinking Cloud: a sphere of 20 feet of radius at a point, heavily obscured. A creature completely within
 //     it at the start of its turn makes a Constitution save, and a failure spends its action.
-//   - Silence: a sphere of 20 feet of radius at a point, ruling sound. It asks nobody. A creature whose square is
-//     in it is immune to thunder damage and deafened, and a caster there cannot cast a spell with a verbal
+//   - Silence: a sphere of 20 feet of radius at a point, ruling sound. It asks nobody. A creature entirely
+//     inside it is immune to thunder damage and deafened, and a caster there cannot cast a spell with a verbal
 //     component (zones_silence.go).
 //   - Spike Growth: a cylinder of 20 feet of radius at a point, difficult terrain. It asks no save: a creature
 //     that moves through it takes piercing damage for every square it enters inside, on every move.
@@ -68,7 +68,7 @@ const (
 	// zoneOpen: no save and no trigger; the zone only changes what is seen (Fog Cloud, Darkness) or what is heard
 	// (Silence).
 	zoneOpen
-	// zoneRetch: a saving throw at the start of a turn of a creature whose square is inside; a failure spends its action
+	// zoneRetch: a saving throw at the start of a turn of a creature completely inside; a failure spends its action
 	// (Stinking Cloud).
 	zoneRetch
 	// zoneSpikes: no save; a creature that travels through the zone takes damage for every square it enters (Spike Growth).
@@ -131,6 +131,9 @@ type zoneDef struct {
 	// silences says the creatures inside the zone are deafened and immune to thunder damage, and that no spell with a
 	// verbal component is cast from inside it (Silence).
 	silences bool
+	// wholly says a creature is inside only with every square of its space that is on the grid (the SRD's "completely"
+	// and "entirely": Stinking Cloud, Silence); else with any square.
+	wholly bool
 	// call is the key of the master's call the spell leaves to the table (a line on the master's zone card).
 	call string
 }
@@ -173,7 +176,7 @@ var zoneDefs = map[string]zoneDef{
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:stinking-cloud": {
-		kind: zoneRetch, onStart: true, shape: grid.ShapeSphere, sizeFt: stinkingCloudFt, save: "con", corners: true, sight: sightCloud, call: "master_breath",
+		kind: zoneRetch, onStart: true, wholly: true, shape: grid.ShapeSphere, sizeFt: stinkingCloudFt, save: "con", corners: true, sight: sightCloud, call: "master_breath",
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spike-growth": {
@@ -181,7 +184,7 @@ var zoneDefs = map[string]zoneDef{
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:silence": {
-		kind: zoneOpen, shape: grid.ShapeSphere, sizeFt: silenceFt, silences: true,
+		kind: zoneOpen, shape: grid.ShapeSphere, sizeFt: silenceFt, silences: true, wholly: true,
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:wall-of-fire": {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -179,15 +180,16 @@ func squareNear(e playdb.Encounter, all []playdb.Combatant, col, row int32) (int
 
 // appearBeside gives the row the nearest square around its owner where it has room, within four squares; it leaves the
 // row off the map when there is none.
-func (s *Service) appearBeside(ctx context.Context, c *combatTx, all []playdb.Combatant, row *playdb.InsertCreatureCombatantParams, owner playdb.Combatant) error {
+// The terrain is asked for by a big creature alone.
+func appearBeside(enc playdb.Encounter, all []playdb.Combatant, row *playdb.InsertCreatureCombatantParams, owner playdb.Combatant, ground func() (grid.Terrain, error)) error {
 	who := playdb.Combatant{Size: row.Size}
 	if spreadOf(all, who, true).Side == 1 {
-		if col, r, ok := squareNear(c.enc, all, *owner.GridCol, *owner.GridRow); ok {
+		if col, r, ok := squareNear(enc, all, *owner.GridCol, *owner.GridRow); ok {
 			row.GridCol, row.GridRow = &col, &r
 		}
 		return nil
 	}
-	terrain, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
+	terrain, err := ground()
 	if err != nil {
 		return err
 	}
@@ -212,6 +214,7 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 		taken[e.Label] = true
 	}
 	groupBonus := map[string]int32{} // one bonus for the group: the first creature of the casting's
+	ground := sync.OnceValues(func() (grid.Terrain, error) { return s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc) })
 	for _, cr := range creatures {
 		if len(all) >= maxCombatants {
 			break // a combat holds 40: the master leaves one out by dismissing
@@ -219,7 +222,7 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 		row := creatureRow(c, cr, len(all), taken, groupBonus, rolls)
 		owner := ownerOf(all, cr)
 		if owner != nil && placed(*owner) {
-			if err := s.appearBeside(ctx, c, all, &row, *owner); err != nil {
+			if err := appearBeside(c.enc, all, &row, *owner, ground); err != nil {
 				return nil, nil, err
 			}
 		}

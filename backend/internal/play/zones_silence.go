@@ -53,10 +53,16 @@ func mountsOf(ctx context.Context, q *playdb.Queries, encounterID string, who pl
 
 // silencedBy says the combatant is entirely inside a Silence among the zones.
 func silencedBy(zs []*zone, board grid.Grid, cs []playdb.Combatant, c playdb.Combatant) bool {
+	return slices.ContainsFunc(zs, func(z *zone) bool { return z.def.silences && z.holds(board, cs, c) })
+}
+
+// holds says the creature is inside the zone as the zone asks it (zoneDef.wholly).
+func (z *zone) holds(board grid.Grid, cs []playdb.Combatant, c playdb.Combatant) bool {
 	sq := occupiedSquares(board, cs, c)
-	return len(sq) > 0 && slices.ContainsFunc(zs, func(z *zone) bool {
-		return z.def.silences && !slices.ContainsFunc(sq, func(s grid.Square) bool { return !z.has(s) })
-	})
+	if !z.def.wholly {
+		return slices.ContainsFunc(sq, z.has)
+	}
+	return len(sq) > 0 && !slices.ContainsFunc(sq, func(s grid.Square) bool { return !z.has(s) })
 }
 
 // silenceImmunity is the immunity to thunder damage that a Silence gives, as a step of the damage.
