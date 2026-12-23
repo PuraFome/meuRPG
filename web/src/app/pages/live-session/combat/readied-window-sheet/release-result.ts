@@ -8,6 +8,7 @@ import {
   type CombatantState,
   EncounterStatus,
   type PendingDamage,
+  PendingDamageStatus,
   type SpellCast,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { AttackSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -15,6 +16,7 @@ import {
   awaitsReaction,
   openPendingDamages,
   stageAfterRoll,
+  waitsForSomething,
 } from '../../../../core/combat/attack-flow';
 import { castRows, effectSentence } from '../../../../core/combat/cast-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
@@ -61,6 +63,11 @@ export interface ReleaseResultInput {
   readonly animator: Pick<RollAnimator, 'play'>;
 }
 
+const missedAll = (cast: SpellCast | undefined) =>
+  !!cast?.targets.length && cast.targets.every((t) => t.outcome === AttackOutcome.MISS);
+
+const onlyDamages = (r: ReleaseRolled) => !r.cast && !r.attackRoll && !!r.castResume?.length;
+
 /**
  * What the window of a readied action shows once its answer rolled something (#938, boards 938-04 and 938-06): the done steps of the
  * attack sheet ("Alvo", "Rolar" with its pill) and, for a hit, the damage it asks right there with the attack sheet's own damage step,
@@ -78,7 +85,11 @@ export class ReleaseResult {
   /** The damage a cast left to roll, rolled one ray at a time with the cast sheet's own piece. */
   readonly castDamage: CastDamage;
   readonly targetLabel: Signal<string>;
-  readonly outcome = computed(() => outcomeOf(this.state.roll(), false));
+  /** A roll with no outcome yet is neither a hit nor a miss. */
+  readonly unsettled = computed(() => this.state.roll()?.outcome === AttackOutcome.UNSPECIFIED);
+  readonly outcome = computed(() =>
+    this.unsettled() ? null : outcomeOf(this.state.roll(), false),
+  );
   readonly d20Formula = computed(() => {
     const d20 = this.state.roll()?.d20;
     return d20 ? d20Formula(d20, true) : '';
@@ -105,11 +116,32 @@ export class ReleaseResult {
         })
       : '';
   });
+  /** The cast missed every creature it was aimed at. */
+  readonly castMissed: boolean;
+  /** Only the damages a held release left are in hand (no roll, no cast): they are listed and asked, one at a time. */
+  readonly fromDamages: boolean;
+  /** A damage of the cast waits for its target's reaction. */
+  readonly castWaits = computed(() =>
+    [...this.castDamage.pendings().values()].some(awaitsReaction),
+  );
+  readonly found = computed(() =>
+    [...this.castDamage.pendings().values()].map((p) => {
+      const label = this.labels().get(p.targetId)?.label ?? '';
+      const rolled =
+        p.status === PendingDamageStatus.APPLIED || p.status === PendingDamageStatus.ROLLED;
+      return {
+        id: p.id,
+        line: `${label} · ${this.actionName}${rolled ? `: dano ${p.amount}` : ''}`,
+      };
+    }),
+  );
   readonly castPool = computed(() => (this.cast?.poolRoll ? poolRollText(this.cast.poolRoll) : ''));
 
   constructor(private readonly input: ReleaseResultInput) {
     const { rolled } = input;
     this.cast = rolled.cast;
+    this.castMissed = missedAll(rolled.cast);
+    this.fromDamages = onlyDamages(rolled);
     this.actionName = input.name;
     this.revision = input.state.encounter()?.revision ?? 0;
     this.targetLabel = computed(() => input.targetLabel);
@@ -168,11 +200,12 @@ export class ReleaseResult {
       return followReaction(this.state, this.input.api);
     }
     const e = this.input.state.encounter();
-    if (!this.asksDamage() || this.state.busy() || e?.revision === this.revision) {
+    const tracks = this.asksDamage() || this.castWaits();
+    if (!tracks || this.state.busy() || e?.revision === this.revision) {
       return;
     }
     if (!e || e.status !== EncounterStatus.ACTIVE) {
-      return this.drop([]);
+      return this.settle([]);
     }
     try {
       const res = await this.input.api.moves.turnOptions(
@@ -180,23 +213,44 @@ export class ReleaseResult {
         this.input.encounterId,
         this.input.attackerId,
       );
-      this.drop(openPendingDamages(res.pendingDamages).map((p) => p.id));
+      this.settle(res.pendingDamages);
     } catch {
       // The sheet keeps asking; the next change of the combat reads again.
     }
   }
 
-  private drop(open: readonly string[]): void {
-    const owed = this.castDamage.groups().flat();
-    const lost = owed.filter((p) => !open.includes(p.id));
-    if (lost.length > 0) {
-      const next = new Map(this.castDamage.pendings());
-      lost.forEach((p) => next.delete(p.id));
+  /** The damages still to roll, as the server has them now: one rolled (it waits for the master) or gone is no longer owed, one
+   * that waited for a reaction is asked once it is open. */
+  private settle(pendings: readonly PendingDamage[]): void {
+    const open = new Map(
+      openPendingDamages(pendings)
+        .filter((p) => p.status !== PendingDamageStatus.ROLLED)
+        .map((p) => [p.id, p]),
+    );
+    const next = new Map(this.castDamage.pendings());
+    let lost = false;
+    let changed = false;
+    for (const p of next.values()) {
+      if (!waitsForSomething(p) || p.status === PendingDamageStatus.ROLLED) {
+        continue;
+      }
+      const now = open.get(p.id);
+      if (!now) {
+        next.delete(p.id);
+        lost = true;
+      } else if (now.status !== p.status) {
+        next.set(p.id, now);
+        changed = true;
+      }
+    }
+    if (lost || changed) {
       this.castDamage.pendings.set(next);
-      this.gone.set(!this.castDamage.owed());
+    }
+    if (lost) {
+      this.gone.set(!this.castDamage.owed() && !this.castWaits());
     }
     const p = this.state.pending();
-    if (this.state.stage() === 'damage' && p && !open.includes(p.id)) {
+    if (this.state.stage() === 'damage' && p && !open.has(p.id)) {
       this.state.pending.set(null);
       this.state.stage.set('done');
       this.gone.set(true);

@@ -6,9 +6,23 @@
     </div>
   }
   @if (r.cast) {
+    @if (r.targetLabel()) {
+      <p class="what"><b>{{ r.targetLabel() }}</b> · {{ r.actionName }}</p>
+    }
     <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
+    @if (r.castMissed) {
+      <p class="mr-hint">A reação foi usada; ela volta no começo da sua vez.</p>
+    }
   }
-  @if (r.cast || r.nextRoll()) {
+  @if (r.fromDamages) {
+    @for (d of r.found(); track d.id) {
+      <p class="what">{{ d.line }}</p>
+    }
+  }
+  @if (r.castWaits()) {
+    <p class="mr-hint" role="status">Esperando o mestre.</p>
+  }
+  @if (r.cast || r.fromDamages || r.nextRoll()) {
     @if (r.nextRoll(); as n) {
       <p class="mr-hint">
         {{ n.what }}.{{ n.crit && (!canApp() || typing()) ? ' ' + n.crit : '' }}
@@ -43,7 +57,7 @@
       [roll]="r.state.roll()"
       [d20Formula]="r.d20Formula()"
       [outcome]="r.outcome()"
-      [showDamage]="r.state.stage() === 'done' && !r.gone()"
+      [showDamage]="r.state.stage() === 'done' && !r.gone() && !r.unsettled()"
       [damage]="r.state.damage()"
       [waiting]="r.waiting()"
       [damageLine]="r.damage.line()"

@@ -742,7 +742,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         result: { used: false },
       });
       rollDamage.mockResolvedValue({
-        encounter: encounter({ revision: 10 } as never),
+        encounter: encounter({ revision: 10, combatants: both() } as never),
         pending: create(PendingDamageSchema, {
           ...found,
           status: PendingDamageStatus.APPLIED,
