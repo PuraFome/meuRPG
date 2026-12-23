@@ -1882,35 +1882,39 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
 }
 
 // In a combat the player keeps a "Ficha" only on a phone: the notice there is dashed, with its reason.
+async function scanPrepareInCombat(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const viewport = { width: 390, height: 844 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport: { width: 1280, height: 900 } });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade preparar em combate ${Date.now()}`, true, false, { build: folhaverde, sheet: folhaverdeSheet });
+    campaignId = table.campaignId;
+    await takeLongRestRPC(m, campaignId);
+    await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1 }]);
+    await openSessionPage(p, campaignId);
+    const ficha = await openSheetTab(p);
+    const offer = ficha.getByRole('button', { name: 'Preparar magias' });
+    await expect(offer).toHaveAttribute('aria-disabled', 'true');
+    await expect(ficha.getByText('Só fora do combate')).toBeVisible();
+    await expectTargetAndNoOverflow(p, offer);
+    await expectScreenPasses(p, `Ficha da sessão, o aviso num combate (${colorScheme}, 390px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
 for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
   test(`o aviso das magias preparadas num combate passa no axe e nas conferências de layout no tema ${theme}, no celular`, { tag: ['@a11y', '@1125'] }, async ({ browser }) => {
     test.setTimeout(240_000);
-    const viewport = { width: 390, height: 844 };
-    const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport: { width: 1280, height: 900 } });
-    const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
-    const m = await master.newPage();
-    const p = await player.newPage();
-    let campaignId = '';
-    try {
-      await m.goto('/');
-      await p.goto('/');
-      const table = await tableForCombat(m, p, `Acessibilidade preparar em combate ${Date.now()}`, true, false, { build: folhaverde, sheet: folhaverdeSheet });
-      campaignId = table.campaignId;
-      await takeLongRestRPC(m, campaignId);
-      await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1 }]);
-      await openSessionPage(p, campaignId);
-      const ficha = await openSheetTab(p);
-      const offer = ficha.getByRole('button', { name: 'Preparar magias' });
-      await expect(offer).toHaveAttribute('aria-disabled', 'true');
-      await expect(ficha.getByText('Só fora do combate')).toBeVisible();
-      await expectTargetAndNoOverflow(p, offer);
-      await expectScreenPasses(p, `Ficha da sessão, o aviso num combate (${colorScheme}, 390px)`);
-    } finally {
-      if (campaignId) {
-        await endOpenSessionRPC(m, campaignId);
-      }
-      await master.close();
-      await player.close();
-    }
+    await scanPrepareInCombat(browser, colorScheme);
   });
 }
