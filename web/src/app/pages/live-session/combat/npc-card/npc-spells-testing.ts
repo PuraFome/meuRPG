@@ -1,4 +1,8 @@
-import { ActionEconomy, AttackKind, DisabledReasonCode } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  ActionEconomy,
+  AttackKind,
+  DisabledReasonCode,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 /** Turn options of an NPC caster for specs; SRD names only. */
 export const spell = (

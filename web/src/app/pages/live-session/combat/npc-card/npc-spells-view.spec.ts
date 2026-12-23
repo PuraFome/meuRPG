@@ -1,18 +1,33 @@
-import { ActionEconomy, DisabledReasonCode } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  ActionEconomy,
+  DisabledReasonCode,
+  Recharge,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { cantripAttack, off, slot, spell, turnOptions } from './npc-spells-testing';
 import { hasSpells, npcSpellView } from './npc-spells-view';
 
 const bonus = { economy: ActionEconomy.BONUS_ACTION };
 const innate = (atWill: boolean, usesLeft = 0) => ({
   slots: [],
-  grant: { sourceKey: 'creature:drow#innate-spellcasting', sourceNamePt: 'Conjuração inata', atWill, usesLeft, usesCost: 1, alsoWithSlot: false },
+  grant: {
+    sourceKey: 'creature:drow#innate-spellcasting',
+    sourceNamePt: 'Conjuração inata',
+    atWill,
+    usesLeft,
+    usesCost: 1,
+    alsoWithSlot: false,
+  },
 });
 
 describe('npc spells view', () => {
   it('has spells when the options hold one, a save cantrip included, and none with attacks alone', () => {
     expect(hasSpells(null)).toBe(false);
-    expect(hasSpells(turnOptions([], [cantripAttack('spell:fire-bolt', 'Raio de Fogo')]))).toBe(false);
-    expect(hasSpells(turnOptions([], [cantripAttack('spell:sacred-flame', 'Chama Sagrada', 11)]))).toBe(true);
+    expect(hasSpells(turnOptions([], [cantripAttack('spell:fire-bolt', 'Raio de Fogo')]))).toBe(
+      false,
+    );
+    expect(
+      hasSpells(turnOptions([], [cantripAttack('spell:sacred-flame', 'Chama Sagrada', 11)])),
+    ).toBe(true);
     expect(hasSpells(turnOptions([spell('spell:light', 'Luz', 0)]))).toBe(true);
   });
 
@@ -36,7 +51,9 @@ describe('npc spells view', () => {
     expect(v.groups[1].label).toBe('1º nível, 2 livres de 4, 2 magias');
     expect(v.groups[1].dots).toEqual({ total: 4, used: 2 });
     expect(v.groups[1].openText).toBe('2 livres de 4');
-    expect(v.groups[1].rows[1].label).toBe('Conjurar Escudo da Fé, 1º nível, ação bônus, concentração');
+    expect(v.groups[1].rows[1].label).toBe(
+      'Conjurar Escudo da Fé, 1º nível, ação bônus, concentração',
+    );
     expect(v.groups[0].rows[0].label).toBe('Conjurar Chama Sagrada, truque, 1 ação');
     expect(v.groups[0].rows[0].ref).toBe('spell:sacred-flame');
   });
@@ -45,8 +62,16 @@ describe('npc spells view', () => {
     const v = npcSpellView(
       turnOptions(
         [
-          spell('spell:a', 'Arma Espiritual', 2, { ...bonus, ...off(DisabledReasonCode.BONUS_ACTION_USED) }),
-          spell('spell:b', 'Imobilizar Pessoa', 2, off(DisabledReasonCode.BONUS_ACTION_SPELL_LIMIT)),
+          spell('spell:a', 'Arma Espiritual', 2, {
+            ...bonus,
+            ...off(DisabledReasonCode.BONUS_ACTION_USED),
+          }),
+          spell(
+            'spell:b',
+            'Imobilizar Pessoa',
+            2,
+            off(DisabledReasonCode.BONUS_ACTION_SPELL_LIMIT),
+          ),
         ],
         [],
         [slot(2, 3, 3)],
@@ -64,7 +89,11 @@ describe('npc spells view', () => {
   it('says where the slot comes from when a level has none free but a higher one has', () => {
     const v = npcSpellView(
       turnOptions(
-        [spell('spell:command', 'Comando', 1, { slots: [{ level: 2, pact: false, free: 3, total: 3 }] })],
+        [
+          spell('spell:command', 'Comando', 1, {
+            slots: [{ level: 2, pact: false, free: 3, total: 3 }],
+          }),
+        ],
         [],
         [slot(1, 0, 4), slot(2, 3, 3)],
       ),
@@ -101,7 +130,7 @@ describe('npc spells view', () => {
         spell('spell:faerie-fire', 'Fogo das Fadas', 1, {
           ...innate(false, 0),
           enabled: false,
-          reason: { code: DisabledReasonCode.NO_USES, recharge: 'long_rest' },
+          reason: { code: DisabledReasonCode.NO_USES, recharge: Recharge.LONG_REST },
         }),
       ]),
     );
@@ -109,7 +138,10 @@ describe('npc spells view', () => {
     expect(v.groups[0].rows[0].note).toBe('');
     expect(v.groups[1].openText).toBe('usos de cada magia');
     expect(v.groups[1].rows[0].note).toBe('1 uso');
-    expect(v.groups[1].rows[1]).toMatchObject({ off: true, note: 'Sem usos: volta num descanso longo' });
+    expect(v.groups[1].rows[1]).toMatchObject({
+      off: true,
+      note: 'Sem usos: volta num descanso longo',
+    });
   });
 
   it('keeps reactions, long casting times and attack cantrips out of the rows, under "Fora desta lista"', () => {
@@ -129,7 +161,10 @@ describe('npc spells view', () => {
             ...off(DisabledReasonCode.CASTING_TIME_TOO_LONG),
           }),
         ],
-        [cantripAttack('spell:fire-bolt', 'Raio de Fogo'), cantripAttack('spell:shocking-grasp', 'Toque Chocante')],
+        [
+          cantripAttack('spell:fire-bolt', 'Raio de Fogo'),
+          cantripAttack('spell:shocking-grasp', 'Toque Chocante'),
+        ],
       ),
     );
     expect(v.groups).toEqual([]);

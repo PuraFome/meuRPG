@@ -15,7 +15,9 @@ const cast = () =>
     [
       spell('spell:light', 'Luz', 0),
       spell('spell:command', 'Comando', 1),
-      spell('spell:spiritual-weapon', 'Arma Espiritual', 2, { economy: ActionEconomy.BONUS_ACTION }),
+      spell('spell:spiritual-weapon', 'Arma Espiritual', 2, {
+        economy: ActionEconomy.BONUS_ACTION,
+      }),
       spell('spell:hold-person', 'Imobilizar Pessoa', 2, { concentration: true }),
     ],
     [cantripAttack('spell:fire-bolt', 'Raio de Fogo')],
@@ -40,7 +42,9 @@ function render(options: unknown, subject = caster(), encounterId = 'e1') {
 const el = (f: ComponentFixture<NpcCard>) => f.nativeElement as HTMLElement;
 const text = (e: Element | null) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const tab = (f: ComponentFixture<NpcCard>, name: string) =>
-  [...el(f).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => text(b).includes(name))!;
+  [...el(f).querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+    text(b).includes(name),
+  )!;
 const level = (f: ComponentFixture<NpcCard>, label: string) =>
   [...el(f).querySelectorAll<HTMLButtonElement>('app-npc-spells button[aria-expanded]')].find((b) =>
     b.getAttribute('aria-label')?.startsWith(label),
@@ -72,8 +76,8 @@ describe('NpcCard: the two tabs', () => {
     expect(tab(f, 'Ataques').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('shows none on a player\'s turn, spells or not', () => {
-    const f = render(cast(), caster({ kind: CombatantKind.CHARACTER }));
+  it("shows none on a player's turn, spells or not", () => {
+    const f = render(cast(), caster({ kind: CombatantKind.PLAYER }));
     expect(el(f).querySelector('[role="tablist"]')).toBeNull();
     expect(el(f).querySelector('app-npc-spells')).toBeNull();
     expect(el(f).querySelector('.conc')).toBeNull();
@@ -132,7 +136,9 @@ describe('NpcCard: a row of a spell', () => {
   });
 
   it('sends nothing from a row that is off, which keeps its focus stop', () => {
-    const f = render(turnOptions([spell('spell:light', 'Luz', 0, off(DisabledReasonCode.SURPRISED))]));
+    const f = render(
+      turnOptions([spell('spell:light', 'Luz', 0, off(DisabledReasonCode.SURPRISED))]),
+    );
     const sent: string[] = [];
     f.componentInstance.castSpell.subscribe((r) => sent.push(r));
     const b = row(f, 'Luz');
@@ -140,7 +146,9 @@ describe('NpcCard: a row of a spell', () => {
     expect(sent).toEqual([]);
     expect(b.getAttribute('aria-disabled')).toBe('true');
     expect(b.disabled).toBe(false);
-    expect(el(f).querySelector(`#${b.getAttribute('aria-describedby')}`)?.textContent).toContain('Surpresa');
+    expect(
+      el(f).querySelector(`[id="${b.getAttribute('aria-describedby')}"]`)?.textContent,
+    ).toContain('Surpresa');
   });
 
   it('gives the focus back to the row, else its level, else the "Magias" tab', () => {
