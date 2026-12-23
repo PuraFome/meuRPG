@@ -166,3 +166,18 @@ func TestAPlayerWhoNeverSawTheSecondCreatureReadsNone(t *testing.T) {
 		}
 	}
 }
+
+// A weapon cantrip's pending damage is named by its spell, for who rolls it and for the master: the master's card has
+// no line of the attack to read it from when the hit adds no part of its own.
+func TestAWeaponCantripsPendingDamageNamesItsSpell(t *testing.T) {
+	t.Parallel()
+	a, e, _ := vultoFight(t, secondWizard())
+	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
+	if got := hit.GetPendingDamage().GetActionNamePt(); got != "Lâmina de Brasa" {
+		t.Errorf("the roller's pending damage is named %q, want the spell", got)
+	}
+	open := a.mustOptions(t, a.master, e, "Toren").GetPendingDamages()
+	if len(open) != 1 || open[0].GetActionNamePt() != "Lâmina de Brasa" {
+		t.Errorf("the master's pending damages = %v, want one named by the spell", open)
+	}
+}
