@@ -28584,9 +28584,15 @@ type AnswerReactionRequest struct {
 	// d20s of each, as CastSpellRequest.ray_rolls (one entry per attack roll, in the order of the targets and of the rays each
 	// target takes). Copied one to one into the request the release builds, which checks it as it does. `invalid_argument` on a
 	// pass, on another kind of window, or on a row that is not a spell.
-	RayRolls      []*RayRoll `protobuf:"bytes,21,rep,name=ray_rolls,json=rayRolls,proto3" json:"ray_rolls,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RayRolls []*RayRoll `protobuf:"bytes,21,rep,name=ray_rolls,json=rayRolls,proto3" json:"ray_rolls,omitempty"`
+	// READIED, a readied attack or a spell with a single attack roll, physical dice: the face, 1 to 20, of the d20 rolled
+	// before the attack's when the target has illusory duplicates (Reflexos), as in RollAttackRequest.duplicate_d20_face;
+	// several attack rolls take it in each entry of `ray_rolls`. A release that would meet duplicates the caller reads and
+	// brings none is refused (DUPLICATE_ROLL_NEEDED) with nothing spent. Copied into the request the release builds.
+	// `invalid_argument` on a pass, on another kind of window, or on another readied action.
+	DuplicateD20Face int32 `protobuf:"varint,24,opt,name=duplicate_d20_face,json=duplicateD20Face,proto3" json:"duplicate_d20_face,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AnswerReactionRequest) Reset() {
@@ -28749,6 +28755,13 @@ func (x *AnswerReactionRequest) GetRayRolls() []*RayRoll {
 		return x.RayRolls
 	}
 	return nil
+}
+
+func (x *AnswerReactionRequest) GetDuplicateD20Face() int32 {
+	if x != nil {
+		return x.DuplicateD20Face
+	}
+	return 0
 }
 
 type isAnswerReactionRequest_Roll interface {
@@ -33482,7 +33495,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x11MasterCheckPrompt\x12\x1d\n" +
 	"\n" +
 	"summary_pt\x18\x01 \x01(\tR\tsummaryPt\x12&\n" +
-	"\x0fenemy_can_react\x18\x02 \x01(\bR\renemyCanReact\"\xae\x05\n" +
+	"\x0fenemy_can_react\x18\x02 \x01(\bR\renemyCanReact\"\xdc\x05\n" +
 	"\x15AnswerReactionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -33504,7 +33517,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\troll_mode\x18\x13 \x01(\x0e2\x18.meurpg.play.v1.RollModeR\brollMode\x12\x1f\n" +
 	"\vmode_reason\x18\x14 \x01(\tR\n" +
 	"modeReason\x124\n" +
-	"\tray_rolls\x18\x15 \x03(\v2\x17.meurpg.play.v1.RayRollR\brayRollsB\x06\n" +
+	"\tray_rolls\x18\x15 \x03(\v2\x17.meurpg.play.v1.RayRollR\brayRolls\x12,\n" +
+	"\x12duplicate_d20_face\x18\x18 \x01(\x05R\x10duplicateD20FaceB\x06\n" +
 	"\x04roll\"\x93\x01\n" +
 	"\x1aMarkReactionRollingRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +

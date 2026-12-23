@@ -8034,6 +8034,12 @@ message AnswerReactionRequest {
   // target takes). Copied one to one into the request the release builds, which checks it as it does. `invalid_argument` on a
   // pass, on another kind of window, or on a row that is not a spell.
   repeated RayRoll ray_rolls = 21;
+  // READIED, a readied attack or a spell with a single attack roll, physical dice: the face, 1 to 20, of the d20 rolled
+  // before the attack's when the target has illusory duplicates (Reflexos), as in RollAttackRequest.duplicate_d20_face;
+  // several attack rolls take it in each entry of `ray_rolls`. A release that would meet duplicates the caller reads and
+  // brings none is refused (DUPLICATE_ROLL_NEEDED) with nothing spent. Copied into the request the release builds.
+  // `invalid_argument` on a pass, on another kind of window, or on another readied action.
+  int32 duplicate_d20_face = 24;
 }
 
 // MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
