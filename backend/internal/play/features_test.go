@@ -48,7 +48,8 @@ func newFeatureTable(t *testing.T) *featureTable {
 }
 
 // newFeatureTableOf is newFeatureTable with only the given features on Pensantus's subclass (nil: the usual ones).
-func newFeatureTableOf(t *testing.T, only []*rulesv1.TableFeature) *featureTable {
+// A bri argument makes Brisa's character in place of the usual fighter.
+func newFeatureTableOf(t *testing.T, only []*rulesv1.TableFeature, bri ...func(*armed)) *featureTable {
 	t.Helper()
 	m := &featureTable{keys: map[string]string{}}
 	tempHP := func(v int32) *rulesv1.TableSpellEffect {
@@ -108,6 +109,10 @@ func newFeatureTableOf(t *testing.T, only []*rulesv1.TableFeature) *featureTable
 		}
 		scores := &rulesv1.AbilityScores{Strength: 14, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 2, scores, []string{battleaxe}, nil)
+		if len(bri) > 0 {
+			bri[0](a)
+			return
+		}
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores, []string{rapier}, nil)
 	})
 	return m

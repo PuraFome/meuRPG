@@ -98,27 +98,99 @@ func TestHeroismEndingOnABeastTakesItsTemporaryHitPoints(t *testing.T) {
 	}
 }
 
-// Guard: Power Word Kill is no damage, so the pool stays and nothing carries over.
-func TestGuardPowerWordKillOnABeastLeavesTheTemporaryHitPoints(t *testing.T) {
-	t.Parallel()
+// wizardAndDruid starts a combat with Pensantus, a wizard with the spell, and Brisa, a druid in the wolf's form with temp
+// temporary hit points; Pensantus is on turn.
+func wizardAndDruid(t *testing.T, spell string, temp int32) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
-		spells := []string{wordKill}
+		spells := []string{spell}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 17,
 			abilities(10, 14, 12, 18, 8), nil, []string{fireBolt}, spells, spells)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:druid", "race:half-elf", 5, abilities(10, 12, 14, 10, 8), nil, nil, nil, []string{conjureAnimals})
 	})
 	e := a.castersFight(t, 1)
-	a.setTemp(t, a.bri, 5)
+	a.setTemp(t, a.bri, temp)
 	e = a.passTo(t, e, "Brisa")
 	a.mustAssume(t, a.bia, a.bri, wolfKey)
-	hp := a.vitals(t, a.bri).GetHitPointsCurrent()
 	e = a.passTo(t, e, "Pensantus")
-	a.mustCast(t, a.ana, e, "Pensantus", wordKill, slotOfLevel(9), a.at(t, "Brisa"), noCastRoll)
-	v := a.vitals(t, a.bri)
-	if v.GetWildShape() != nil || v.GetHitPointsCurrent() != hp || v.GetHitPointsTemporary() != 5 {
-		t.Errorf("after Power Word Kill: form %v, %d hit points, %d temporary; want no form, %d and 5", v.GetWildShape(), v.GetHitPointsCurrent(), v.GetHitPointsTemporary(), hp)
+	return a, e
+}
+
+// Power Word Kill is no damage, so the pool stays and nothing carries over; Sleep counts the beast's hit points (11), and the
+// temporary ones (50, more than the pool of 40) do not count.
+func TestSpellsThatReadHitPointsLeaveTheTemporaryOnesOfABeast(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, spell string
+		slot        *playv1.SpellSlot
+		roll        func(*playv1.CastSpellRequest)
+		temp        int32
+	}{
+		{"Power Word Kill", wordKill, slotOfLevel(9), noCastRoll, 5},
+		{"Sleep", sleepSpell, slotOfLevel(1), poolInApp, 50},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a, e := wizardAndDruid(t, tc.spell, tc.temp)
+			hp := a.vitals(t, a.bri).GetHitPointsCurrent()
+			if tc.spell == sleepSpell {
+				a.h.roller.queue(8, 8, 8, 8, 8)
+			}
+			a.mustCast(t, a.ana, e, "Pensantus", tc.spell, tc.slot, a.at(t, "Brisa"), tc.roll)
+			v := a.vitals(t, a.bri)
+			if v.GetWildShape() != nil || v.GetHitPointsCurrent() != hp || v.GetHitPointsTemporary() != tc.temp {
+				t.Errorf("after %s: form %v, %d hit points, %d temporary; want no form, %d and %d", tc.name, v.GetWildShape(), v.GetHitPointsCurrent(), v.GetHitPointsTemporary(), hp, tc.temp)
+			}
+		})
 	}
+}
+
+// The temporary hit points are spent once: a blow of them, the wolf's, her own and her maximum kills outright.
+func TestABlowThroughTemporaryHitPointsAndABeastKillsAtTheMaximum(t *testing.T) {
+	t.Parallel()
+	s, e := formWolfFight(t, 5)
+	v := s.vitals(t, s.bri)
+	s.strikeSalvia(t, e, 5+v.GetWildShape().GetHitPointsCurrent()+v.GetHitPointsCurrent()+v.GetHitPointsMax())
+	if got := byLabel(t, s.get(t, s.master), "Sálvia").GetDeathFailures(); got != 3 {
+		t.Errorf("death failures after a blow that leaves the maximum over = %d, want 3", got)
+	}
+}
+
+// The master's undo of a damage on a beast with temporary hit points, one that ends the form too, leaves no difference.
+func TestUndoOfADamageOnABeastWithTemporaryHitPoints(t *testing.T) {
+	t.Parallel()
+	for name, amount := range map[string]int32{"the beast stands": 7, "the form ends": 20} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, e := formWolfFight(t, 5)
+			e = s.passTo(t, e, "Capitão Goblin")
+			hit := s.mustAttack(t, s.master, e, "Capitão Goblin", sword, "Sálvia", d20(19))
+			id := hit.GetPendingDamage().GetId()
+			s.mustDamage(t, s.master, e, id, typedDamage(4))
+			newUndoWatch(t, s.armed).run(t, "a damage of "+name, nil, func() { zeroHPApply(t, s.armed, e, id, amount) })
+		})
+	}
+}
+
+// The same for a grant of temporary hit points to a beast, by a feature of the table.
+func TestUndoOfAGrantToABeast(t *testing.T) {
+	t.Parallel()
+	m := newFeatureTableOf(t, nil, func(a *armed) {
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:druid", "race:half-elf", 5, abilities(10, 12, 14, 10, 8), nil, nil, nil, []string{conjureAnimals})
+	})
+	e := m.passTo(t, m.castersFight(t, 1), "Brisa")
+	m.mustAssume(t, m.bia, m.bri, wolfKey)
+	e = m.passTo(t, e, "Pensantus")
+	newUndoWatch(t, m.armed).run(t, "temporary hit points given to a beast", nil, func() {
+		m.h.roller.queue(4)
+		if _, err := m.use(t, m.ana, e, "Pensantus", "Brado", m.aim(t, "Brisa")); err != nil {
+			t.Fatalf("UseFeature() error = %v", err)
+		}
+		if got := m.vitals(t, m.bri).GetHitPointsTemporary(); got != 2 {
+			t.Fatalf("temporary hit points of the beast = %d, want 2", got)
+		}
+	})
 }
 
 func TestATrapOutsideACombatTakesTheTemporaryHitPointsBeforeTheBeast(t *testing.T) {

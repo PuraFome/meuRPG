@@ -621,7 +621,7 @@ The text of a planned milestone that was reached and then undone stays in the XP
 
 **The character's creatures** (MR-037).
 A creature's hit points are a number only for the owner and the master. Other players receive the state word in the order, the log and the live events, and never the AC, actions or movement. A creature's initiative, owner, type and name are public. Another player's creature panel does not exist.
-A druid in Wild Shape has a separate pool of beast hit points, a number only for the master and the druid's player. Everyone who sees the combatant learns which beast it is. The familiar's eyes are the master's and the owner's only, although the conditions they give are public labels.
+A druid in Wild Shape has a separate pool of beast hit points, a number only for the master and the druid's player. The druid keeps their temporary hit points in the form and they go first: the beast loses only what gets past them, and a new grant keeps the larger number. Everyone who sees the combatant learns which beast it is. The familiar's eyes are the master's and the owner's only, although the conditions they give are public labels.
 
 **Sunlight in combat** (RN-29). Whether the master turned the sun on, where it reaches (the whole map, or the squares he painted), which creature stands in it and which sunlight trait that creature has are the master's alone, on a map the player sees in part or not at all. The player reads, at most, "Outra fonte" as the source of a roll the sun changed.
 

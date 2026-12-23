@@ -32,7 +32,7 @@ import (
 //     combat, the action; the combatant takes the beast's speed, size and jumps
 //     (the characters module reads the rest of the beast's numbers from the form:
 //     armor class, attacks, senses, no spells).
-//   - Damage goes to the beast's pool (damageBeast); when the beast falls to 0 the
+//   - Damage goes to the temporary hit points and then the beast's pool (damageBeast); when the beast falls to 0 the
 //     form ends and the damage left over goes to the druid (the SRD).
 //   - Healing in the form heals the beast (healCombatant).
 //   - LeaveWildShape: a bonus action in a combat.
@@ -264,9 +264,9 @@ func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link
 	return nil
 }
 
-// damageBeast lands a damage on a druid in a beast form (RN-02, SRD): the beast's
-// pool takes it, with no temporary hit points; at 0 the form ends and what is left
-// goes to the character through its own pool and temporary hit points. It records
+// damageBeast lands a damage on a druid in a beast form (RN-02, SRD): the
+// druid's temporary hit points take it first, then the beast's pool; at 0 the form
+// ends and what is left goes to the druid's own hit points. It records
 // the carried damage in ev, ends the combatant's form numbers and writes the
 // wild_shape_ended event before the damage's own, so the damage stays the last
 // thing an undo takes back. It returns the vitals before and after.

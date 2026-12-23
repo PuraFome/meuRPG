@@ -46,8 +46,8 @@ type fxTarget struct {
 
 // readFxTarget reads a target's hit points: an NPC's or a creature's from its
 // combatant row, a player's character's from its vitals. A druid in a beast form
-// has the beast's: its separate pool, without temporary hit points, which is what
-// damage and healing use (RN-02).
+// has the beast's hit points, which is what damage and healing use, and her own
+// temporary ones, which stay with her in any shape (RN-02).
 func (s *Service) readFxTarget(ctx context.Context, c *combatTx, t playdb.Combatant) (fxTarget, error) {
 	if holdsHP(t) {
 		return fxTarget{c: t, hp: int(conv.OrZero(t.HpCurrent)), max: int(conv.OrZero(t.HpMax)), temp: int(conv.OrZero(t.HpTemp))}, nil
@@ -57,7 +57,7 @@ func (s *Service) readFxTarget(ctx context.Context, c *combatTx, t playdb.Combat
 		return fxTarget{}, err
 	}
 	if w := v.GetWildShape(); w != nil {
-		return fxTarget{c: t, hp: int(w.GetHitPointsCurrent()), max: int(w.GetHitPointsMax()), bonus: int(v.GetHitPointsMaxBonus())}, nil
+		return fxTarget{c: t, hp: int(w.GetHitPointsCurrent()), max: int(w.GetHitPointsMax()), temp: int(v.GetHitPointsTemporary()), bonus: int(v.GetHitPointsMaxBonus())}, nil
 	}
 	return fxTarget{c: t, hp: int(v.GetHitPointsCurrent()), max: int(v.GetHitPointsMax()), temp: int(v.GetHitPointsTemporary()), bonus: int(v.GetHitPointsMaxBonus())}, nil
 }
@@ -420,7 +420,8 @@ func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combat
 // points; a player's character drops to 0 with three death save failures, and
 // the master confirms the death with ConfirmDeath (RN-03: the engine never kills
 // a character by itself). A druid in a beast form loses the beast's hit points
-// instead: the form ends with nothing carried over and the druid keeps its own.
+// instead: the form ends with nothing carried over and the druid keeps its own,
+// the temporary ones too (it is no damage).
 // It returns the character's vitals after.
 func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *castHit) (*playv1.CharacterVitals, error) {
 	zero := int32(0)
@@ -437,7 +438,7 @@ func (s *Service) dropToZero(ctx context.Context, c *combatTx, t fxTarget, h *ca
 		return nil, err
 	}
 	if w := now.GetWildShape(); w != nil {
-		before, after, err := s.damageBeast(ctx, c, t.c, now, w.GetHitPointsCurrent(), &actionEvent{})
+		before, after, err := s.damageBeast(ctx, c, t.c, &playv1.CharacterVitals{WildShape: w}, w.GetHitPointsCurrent(), &actionEvent{}) // the beast's pool alone
 		if err != nil {
 			return nil, err
 		}

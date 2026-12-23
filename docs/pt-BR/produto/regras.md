@@ -621,7 +621,7 @@ O texto de um marco planejado que foi alcançado e depois desfeito fica no hist�
 
 **As criaturas do personagem** (MR-037).
 Os PV de uma criatura são um número só para o dono e o mestre. Os outros jogadores recebem a palavra de estado na ordem, no registro e nos eventos ao vivo, e nunca a CA, as ações ou o movimento. A iniciativa, o dono, o tipo e o nome de uma criatura são públicos. O painel de criaturas de outro jogador não existe.
-Um druida em Forma Selvagem tem uma reserva separada de PV da fera, um número só para o mestre e o jogador do druida. Todos que veem o combatente sabem qual fera é. Os olhos do familiar são só do mestre e do dono, embora as condições que eles dão sejam rótulos públicos.
+Um druida em Forma Selvagem tem uma reserva separada de PV da fera, um número só para o mestre e o jogador do druida. O druida mantém os PV temporários na forma, e eles vão primeiro: a fera só perde o que passar deles, e uma nova concessão fica com o número maior. Todos que veem o combatente sabem qual fera é. Os olhos do familiar são só do mestre e do dono, embora as condições que eles dão sejam rótulos públicos.
 
 **Luz do sol no combate** (RN-29). Se o mestre ligou o sol, onde ele alcança (o mapa todo ou os quadrados que ele pintou), qual criatura está nele e qual traço de luz do sol ela tem são só do mestre, num mapa que o jogador vê em parte ou não vê. O jogador lê, no máximo, "Outra fonte" como a fonte de uma rolagem que o sol mudou.
 

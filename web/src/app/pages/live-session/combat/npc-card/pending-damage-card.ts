@@ -44,8 +44,12 @@ export function trapLabel(p: PendingDamage, all: readonly PendingDamage[]): stri
   return same.length > 1 ? `${word} (${same.indexOf(p) + 1} de ${same.length})` : word;
 }
 
-/** The target's hit points before and after `total` damage: the points of the form a druid in Wild Shape wears. */
-function plainLine(target: Combatant, total: number): string {
+/** The target's own hit points before and after `total` damage, `temporary` ones first. */
+function plainLine(
+  target: Combatant,
+  total: number,
+  temporary = target.hitPointsTemporary ?? 0,
+): string {
   if (target.hitPointsMax === undefined) {
     return '';
   }
@@ -54,12 +58,12 @@ function plainLine(target: Combatant, total: number): string {
     target.label,
     own,
     target.hitPointsMax,
-    hitPointsAfter(own, target.hitPointsTemporary ?? 0, total),
+    hitPointsAfter(own, temporary, total),
   );
 }
 
-/** The target's hit points before and after the damage. A druid in Wild Shape loses the beast's points first
- * ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
+/** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
+ * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
 export function effectLine(target: Combatant, total: number): string {
   const beastCurrent = target.wildShapeHitPointsCurrent;
   const beastMax = target.wildShapeHitPointsMax;
@@ -70,11 +74,11 @@ export function effectLine(target: Combatant, total: number): string {
     target.wildShapeBeastNamePt || 'Forma animal',
     beastCurrent,
     beastMax,
-    hitPointsAfter(beastCurrent, 0, total),
+    hitPointsAfter(beastCurrent, target.hitPointsTemporary ?? 0, total),
   );
-  const over = total - beastCurrent;
+  const over = total - (target.hitPointsTemporary ?? 0) - beastCurrent;
   if (over > 0 && target.hitPointsMax !== undefined) {
-    return `${line}; o resto (${over}) passa para ${plainLine(target, over)}`;
+    return `${line}; o resto (${over}) passa para ${plainLine(target, over, 0)}`;
   }
   return line;
 }

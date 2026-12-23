@@ -97,21 +97,18 @@ func EndedBetween(before, after *playv1.CharacterVitals) []*playv1.ActiveState {
 	return out
 }
 
-// BeastDamageRequest is the vitals change a damage makes on a druid in a beast
-// form (RN-02, SRD): the beast's pool takes it, with no temporary hit points; when
-// the beast falls (left 0), what is left (carried) goes to the druid's own pool
-// and temporary hit points. It does not end the form.
+// BeastDamageRequest shares a damage on a druid in a beast form (SRD 5.1, "Temporary Hit Points" and Wild Shape): the
+// druid's temporary hit points take it first, then the beast's pool, and when the beast falls (left 0) what is left
+// (carried) goes to the druid's own hit points. It does not end the form.
 func BeastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.AdjustCharacterVitalsRequest, left, carried int32) {
-	w := now.GetWildShape()
-	left = clamp(combat.ApplyDamage(int(w.GetHitPointsCurrent()), 0, int(amount)).HP)
+	dmg := combat.ApplyDamage(int(now.GetWildShape().GetHitPointsCurrent()), int(now.GetHitPointsTemporary()), int(amount))
+	left = clamp(dmg.HP)
 	req = &playv1.AdjustCharacterVitalsRequest{WildShapeHitPointsCurrent: &left}
-	if left == 0 {
-		carried = max(amount-w.GetHitPointsCurrent(), 0)
-		if carried > 0 {
-			dmg := combat.ApplyDamage(int(now.GetHitPointsCurrent()), int(now.GetHitPointsTemporary()), int(carried))
-			hp, temp := clamp(dmg.HP), clamp(dmg.TempHP)
-			req.HitPointsCurrent, req.HitPointsTemporary = &hp, &temp
-		}
+	if dmg.Absorbed > 0 {
+		req.HitPointsTemporary = new(clamp(dmg.TempHP))
+	}
+	if carried = clamp(dmg.Excess); carried > 0 { // only a beast at 0 leaves something over
+		req.HitPointsCurrent = new(clamp(combat.ApplyDamage(int(now.GetHitPointsCurrent()), 0, dmg.Excess).HP))
 	}
 	return req, left, carried
 }

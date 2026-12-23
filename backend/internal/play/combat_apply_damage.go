@@ -329,7 +329,7 @@ func (f *applyDamageFlow) landBeast(ctx context.Context) error {
 	f.made.Before, f.made.After = new(hpStateOf(before)), new(hpStateOf(after))
 	f.made.ConcentrationDC = concentrationDC(f.target, f.amount)
 	f.made.DeathBefore = deathOf(f.target)
-	carried := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), int(f.now.GetHitPointsTemporary()), int(f.made.Carried))
+	carried := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), 0, int(f.made.Carried)) // the temporary ones are spent
 	if err := f.countFailures(ctx, carried); err != nil {
 		return err
 	}

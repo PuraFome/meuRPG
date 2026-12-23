@@ -73,7 +73,7 @@ rule:combat-shove	wrong	issue=1209,1252,1260
 rule:combat-stabilize-medicine	silent	issue=980
 rule:combat-stable-regain	silent	issue=985
 rule:combat-surprise	claimed
-rule:combat-temp-hp-no-stack	wrong	issue=1167,1233
+rule:combat-temp-hp-no-stack	wrong	issue=1167
 rule:combat-temp-hp-not-healing	wrong	issue=974
 rule:combat-two-weapon-fighting	part	issue=877,932,990,999
 rule:combat-two-weapon-offhand-damage	claimed
@@ -118,7 +118,7 @@ rule:druid-wild-shape-concentration	runs	proof=TestDamageToTheBeastOutsideAComba
 rule:druid-wild-shape-duration	wrong	issue=1255
 rule:druid-wild-shape-equipment	silent	issue=968
 rule:druid-wild-shape-forms	part	issue=1479
-rule:druid-wild-shape-hit-points	wrong	issue=1168,1233
+rule:druid-wild-shape-hit-points	wrong	issue=1168
 rule:druid-wild-shape-no-casting	claimed
 rule:druid-wild-shape-statistics	wrong	issue=1168
 rule:druid-wild-shape-uses	wrong	issue=1231
