@@ -18,7 +18,7 @@ const (
 	Wall Why = "wall"
 	// Creature is a creature on the square.
 	Creature Why = "creature"
-	// Unavailable is a refusal that names no cause.
+	// Unavailable is a cause no reader is told: a refusal that names none, or a space past the edge.
 	Unavailable Why = "unavailable"
 )
 

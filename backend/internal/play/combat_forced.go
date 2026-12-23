@@ -177,7 +177,11 @@ func (p *pusher) remember(id string, col, row int32) {
 // caster first so the near ones find the squares behind them free, and records each push in
 // its hit.
 func (f *castFlow) pushFailedSaves(ctx context.Context) error {
-	p := f.s.pusherFor(f.c, f.cs, f.terrain, f.sp.Key, f.caster)
+	source := f.caster
+	if f.stood != nil {
+		source = *f.stood
+	}
+	p := f.s.pusherFor(f.c, f.cs, f.terrain, f.sp.Key, source)
 	if p == nil {
 		return nil
 	}
@@ -188,7 +192,7 @@ func (f *castFlow) pushFailedSaves(ctx context.Context) error {
 			order = append(order, i)
 		}
 	}
-	at := squareOfCombatant(f.caster)
+	at := squareOfCombatant(source)
 	farther := func(i int) int {
 		t, _ := combatantByID(f.cs, hits[i].Target)
 		if !placed(t) {

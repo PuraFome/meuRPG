@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -25,6 +26,9 @@ type quietLanding struct {
 	// Col and Row are the caster's square at the cast, which a forced move pushes away from.
 	Col *int32 `json:"col,omitempty"`
 	Row *int32 `json:"row,omitempty"`
+	// Size and SpaceOff are of the space the caster stood in at the cast: its mount's for a rider.
+	Size     string `json:"size,omitempty"`
+	SpaceOff *int64 `json:"space_off,omitempty"`
 	// Spell is the spell as it was cast, without its name.
 	Spell   link.Spell `json:"spell"`
 	Level   int        `json:"level"`
@@ -37,6 +41,23 @@ type quietLanding struct {
 	// Round and Turn are the cast's round and whose turn it was: the clock of what lands runs from them.
 	Round int32  `json:"round"`
 	Turn  string `json:"turn,omitempty"`
+}
+
+// standsIn keeps the space the caster stands in now.
+func (l *quietLanding) standsIn(cs []playdb.Combatant, caster playdb.Combatant) {
+	l.Col, l.Row, l.Size, l.SpaceOff = caster.GridCol, caster.GridRow, caster.Size, caster.SpaceOff
+	if m := ridingOn(cs, caster); m != nil {
+		l.Size, l.SpaceOff = m.Size, m.SpaceOff
+	}
+}
+
+// stood is a stand-in for the caster in the space it had at the cast, wherever it is and whatever it rides now; nil for a
+// cast with no square.
+func (l *quietLanding) stood(now playdb.Combatant) *playdb.Combatant {
+	if l.Col == nil {
+		return nil
+	}
+	return &playdb.Combatant{ID: now.ID, Size: cmp.Or(l.Size, now.Size), GridCol: l.Col, GridRow: l.Row, SpaceOff: l.SpaceOff}
 }
 
 // landedTargets are the targets the cast has a hit for.
@@ -74,11 +95,12 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 	}
 	f.out.made.CoverUsers = kept.CoverUsers
 	land := &quietLanding{
-		CastID: f.out.made.CastID, Col: f.caster.GridCol, Row: f.caster.GridRow,
-		Spell: f.sp, Level: f.slotLevel, Ability: f.abilityKey, Hits: kept.Hits, CoverUsers: kept.CoverUsers, Reveal: reveal,
+		CastID: f.out.made.CastID,
+		Spell:  f.sp, Level: f.slotLevel, Ability: f.abilityKey, Hits: kept.Hits, CoverUsers: kept.CoverUsers, Reveal: reveal,
 		Round: f.c.enc.Round, Turn: conv.OrZero(f.c.enc.CurrentCombatantID),
 	}
 	land.Spell.Name = ""
+	land.standsIn(f.cs, f.caster)
 	trigger := windowTrigger{Actor: f.caster.ID, Key: f.call.spellKey, Spell: f.call.spellKey, Level: clamp32(f.slotLevel, 0, 9), Roll: "cast", Quiet: true, Landing: land}
 	for _, h := range f.quietHits {
 		trigger.Held = append(trigger.Held, h.Target)
@@ -291,7 +313,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	}
 	f := &castFlow{
 		s: s, c: c, m: m, req: &playv1.CastSpellRequest{}, call: castCall{spellKey: t.Key}, out: &castOut{},
-		v: c.viewer(m, cs), cs: cs, caster: caster, sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
+		v: c.viewer(m, cs), cs: cs, caster: caster, stood: land.stood(caster), sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
 	}
 	c.castID, c.roller, c.lateAnswer = land.CastID, t.Actor, true
 	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}

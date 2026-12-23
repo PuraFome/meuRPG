@@ -226,6 +226,8 @@ type castFlow struct {
 	sees   combatViewer // who picks the targets: the caster's player when the master acts for it
 	cs     []playdb.Combatant
 	caster playdb.Combatant
+	// stood is where a kept save's caster stood at the cast, which its push goes away from; nil for a cast made now.
+	stood *playdb.Combatant
 	// targets and targs are who the cast touches: an area replaces the list, and a retry starts from the
 	// request's.
 	targets []castAim
