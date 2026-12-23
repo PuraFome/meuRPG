@@ -206,7 +206,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   The marked creature is named from `LastingEffect.marked_combatant_id` through the viewer's combatant list; with the id empty or the creature not in the list, the card and the line say "no alvo marcado".
   After a miss, the attack sheet adds "<efeito> continua esperando o próximo golpe com arma que acertar." (or "... corpo a corpo ...") for each of the caster's pending `next_hit` and `next_melee_hit` rows (`waitingHitLines`); an `each_hit` or `marked_target` row has no such line.
 - **When the concentration ends it.**
-  The caster's own line is the conditions line with `concentration_ended_key` set to the spell.
+  The caster's own line is the conditions line with `concentration_ended`; its `concentration_ended_key` holds the spell for the master and the caster's player.
   The effect's line is an `EFFECT` entry with change `ENDED`, reason `concentration`, the effect's key and name and the caster as actor; it follows the effect's visibility (hidden or `owner`: no other player reads it).
   The effect's line carries `unused` (`CombatLogEffect.unused`): true when the ended casting held an on-hit effect (a `weapon_hit_damage` modifier of any trigger) that no hit used, so the line reads "acabou sem golpe". A `next_hit` and a `next_melee_hit` are used when they have a `spent_at`; an `each_hit` and a `marked_target` are never spent, so they count as used when a rolled or applied damage holds a roll of the row (`endedUnused`).
   False when a hit spent the row, or the effect is not an on-hit one.

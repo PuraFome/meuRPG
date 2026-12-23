@@ -753,9 +753,10 @@ A escolha do mestre vale até o fim do combate, inclusive nas concentrações se
 A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
+A linha do teste de concentração no registro diz o nome da magia ao mestre e ao jogador de quem fez o teste; os demais leem que a concentração foi mantida, sem o nome, e não têm linha de um teste que falhou.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
 O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.
-Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz qual terminou.
+Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz que ela terminou; qual era a magia é lido pelo mestre e pelo jogador de quem conjurou.
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.
 O "desfazer" do mestre devolve a concentração e as mesmas criaturas.

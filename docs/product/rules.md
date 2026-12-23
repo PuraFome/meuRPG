@@ -753,9 +753,10 @@ The master's choice holds until the combat ends, through later concentrations.
 A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
+The log line of a concentration save names the spell to the master and the saver's own player; anyone else reads that the concentration was kept, with no name, and has no line for a failed save.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.
 The master's card reads "Teste de Constituição, 22 de dano, CD 11", with the whole damage of the blow; nobody else reads the DC.
-Casting a second concentration spell ends the first, and the log says which one ended.
+Casting a second concentration spell ends the first, and the log says that it ended; which spell it was is read by the master and the caster's own player.
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.
 The master's undo gives the concentration and the same creatures back.
