@@ -47,14 +47,20 @@ func TestTheHitOfAWeaponCantripHasItsSpellsPart(t *testing.T) {
 			p.Count != dice || p.Sides != 8 || p.DamageType != "damage-type:thunder" {
 			t.Errorf("part = %+v, want %dd8 of thunder added by itself", p, dice)
 		}
-		for rule, want := range map[combat.CriticalRule][2]int{combat.CriticalDoubledDice: {2 * int(dice), 0}, combat.CriticalMaxPlusRoll: {int(dice), 8 * int(dice)}} {
-			if count, fixed := partCriticalDice(p, true, rule); count != want[0] || fixed != want[1] {
-				t.Errorf("critical dice under %v = %d and %d fixed, want %v", rule, count, fixed, want)
-			}
-		}
+		wantCriticalDice(t, p, int(dice))
 	}
 	if parts := cantripHit(0).buildParts(); parts != nil {
 		t.Errorf("no dice at this level: parts = %+v, want none", parts)
+	}
+}
+
+// wantCriticalDice checks the d8 part under each of the table's critical rules.
+func wantCriticalDice(t *testing.T, p partRecord, dice int) {
+	t.Helper()
+	for rule, want := range map[combat.CriticalRule][2]int{combat.CriticalDoubledDice: {2 * dice, 0}, combat.CriticalMaxPlusRoll: {dice, 8 * dice}} {
+		if count, fixed := partCriticalDice(p, true, rule); count != want[0] || fixed != want[1] {
+			t.Errorf("critical dice under %v = %d and %d fixed, want %v", rule, count, fixed, want)
+		}
 	}
 }
 
