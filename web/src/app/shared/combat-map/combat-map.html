@@ -14,7 +14,7 @@
     [attr.aria-label]="'Mapa de batalha ' + mapName() + ', com a grade de quadrados de 1,5 m'"
     [style.aspect-ratio]="aspect()"
     [class.cm--moves]="canMove()"
-    (pointerdown)="onPointerDown($event)"
+    (pointerdown)="onPress($event)"
     (pointermove)="onPointerMove($event)"
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerUp($event)"
@@ -152,6 +152,7 @@
         [class.cm__tk--movable]="movable(c)"
         [class.cm__tk--current]="c.id === currentId()"
         [class.cm__tk--dim]="layer.dim(c.id)"
+        [class.cm__tk--held]="inHand(c)"
         [style.left.%]="centerX(c)"
         [style.top.%]="centerY(c)"
         [style.--span]="span(c)"
@@ -173,6 +174,7 @@
         />
       </span>
     }
+    <app-space-layer [space]="space" [columns]="columns()" [rows]="rows()" />
     @if (pick()) {
       @for (c of shown(); track c.id) {
         @if (layer.of(c.id); as m) {

@@ -518,3 +518,8 @@
     font-size: var(--mr-font-16);
   }
 }
+
+// The ghost of the space layer stands for the token while the pointer holds it.
+.cm__tk--held {
+  visibility: hidden;
+}

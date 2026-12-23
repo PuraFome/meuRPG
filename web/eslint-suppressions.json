@@ -2086,9 +2086,6 @@
   "src/app/shared/combat-map/combat-map.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
     }
   },
   "src/app/shared/combatant-token/combatant-token.ts": {
