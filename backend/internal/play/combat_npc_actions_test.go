@@ -1,6 +1,7 @@
 package play
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"testing"
@@ -193,6 +194,47 @@ func TestPlayersReadNoHideOfAHiddenNPCOrOfACharacter(t *testing.T) {
 	}
 }
 
+// "NPC" is the combatant's kind, not a missing player: a character whose player deleted the account, and a player's
+// creature with no owner, keep their Hide the master's alone.
+func TestPlayersReadNoHideOfACombatantWithNoPlayer(t *testing.T) {
+	t.Parallel()
+	for name, set := range map[string]func(t *testing.T) (*cx, string){
+		"a character whose account was deleted": func(t *testing.T) (*cx, string) {
+			t.Helper()
+			a := newSneaks(t)
+			c := a.arena(t, arenaPlan{})
+			a.execSQL(t, `UPDATE characters SET player_user_id = NULL WHERE id = $1`, a.toren.GetId())
+			a.execSQL(t, `UPDATE combatants SET user_id = NULL WHERE id = $1`, a.id(t, "Toren"))
+			return c, "Toren"
+		},
+		"a creature with no owner": func(t *testing.T) (*cx, string) {
+			t.Helper()
+			a := newArmed(t)
+			a.give(t, a.toren, longSnake, longSnakeLabel)
+			c := a.arenaWithOwn(t, longSnakeLabel, arenaPlan{at: map[string][2]int32{longSnakeLabel: {10, 3}}})
+			c.e = a.toTurnOf(t, c.e, longSnakeLabel)
+			a.execSQL(t, `UPDATE combatants SET user_id = NULL WHERE id = $1`, a.id(t, longSnakeLabel))
+			return c, longSnakeLabel
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, hider := set(t)
+			w := c.ana.watch(t, c.campaignID)
+			w.ready(t)
+			c.mustHide(t, c.master, hider, "", 15)
+			if hearsLog(t, c.armed, w) {
+				t.Error("a player's stream was told of the Hide")
+			}
+			for who, u := range c.players() {
+				if got := c.contestLines(t, u, playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_TRIED, hider); len(got) != 0 {
+					t.Errorf("%s reads the Hide: %v", who, got)
+				}
+			}
+		})
+	}
+}
+
 // On a map with the fog of war, the line of an NPC's Hide is the players' who saw the NPC.
 func TestRN10_FogAnNPCsHideIsReadByThoseWhoSeeIt(t *testing.T) {
 	t.Parallel()
@@ -238,14 +280,21 @@ func hideReads(t *testing.T, refuse bool) (pending, decided map[string]string) {
 		names[m.GetId()] = m.GetLabel()
 	}
 	text := func(m proto.Message) string { return wireTime.ReplaceAllString(jsonOfMessage(m, names), `"at"`) }
-	w := a.ana.watch(t, a.campaignID)
-	w.ready(t)
+	clock := newScreenClock()
+	a.h.svc.live.ScreenAfter = clock.after
+	tv := a.watchScreen(t, a.master)
+	tv.ready(t)
+	streams := map[string]*watcher{}
+	for who, u := range c.players() {
+		streams[who] = u.watch(t, a.campaignID)
+		streams[who].ready(t)
+	}
 	read := func() map[string]string {
-		a.master.markCurrentMap(t, a.campaignID, a.mapID, w)
 		out := map[string]string{}
-		for i, ev := range w.beforeMarker(t) {
-			out["stream "+string(rune('a'+i))] = text(ev)
-		}
+		clock.fire(t)
+		out["table screen stream"] = text(tv.next(t))
+		a.master.markCurrentMap(t, a.campaignID, a.mapID, slices.Collect(maps.Values(streams))...)
+		readStreams(t, out, streams, text)
 		for who, p := range map[string]struct {
 			u   *user
 			own string
@@ -253,14 +302,10 @@ func hideReads(t *testing.T, refuse bool) (pending, decided map[string]string) {
 			out[who+" log"] = text(a.log(t, p.u, c.e))
 			out[who+" state"] = text(c.state(t, p.u))
 			out[who+" combat"] = text(a.get(t, p.u))
-			// Left out by name, `roll_mode` and `sources` of a target: a hidden creature is attacked with
-			// disadvantage, and the player reads it and why, as on any hiding (the rule of the roll stands).
+			// Left out by name, `roll_mode` and `sources` of the hider as a target: a hidden creature is attacked
+			// with disadvantage, and the player reads it and why, as on any hiding (the rule of the roll stands).
 			opts := a.mustOptions(t, p.u, c.refresh(t), p.own)
-			for _, at := range opts.GetAttackTargets() {
-				for _, tg := range at.GetTargets() {
-					tg.RollMode, tg.Sources = playv1.RollMode_ROLL_MODE_UNSPECIFIED, nil
-				}
-			}
+			blankRollOf(opts, c.id(t, c.hob))
 			out[who+" options"] = text(opts)
 		}
 		out["table screen"] = text(a.mustGetScreen(t))
@@ -274,6 +319,27 @@ func hideReads(t *testing.T, refuse bool) (pending, decided map[string]string) {
 		}
 	})
 	return pending, read()
+}
+
+// blankRollOf takes the roll mode and its sources off the target of the id in every attack of opts.
+func blankRollOf(opts *playv1.GetTurnOptionsResponse, id string) {
+	for _, at := range opts.GetAttackTargets() {
+		for _, tg := range at.GetTargets() {
+			if tg.GetCombatantId() == id {
+				tg.RollMode, tg.Sources = playv1.RollMode_ROLL_MODE_UNSPECIFIED, nil
+			}
+		}
+	}
+}
+
+// readStreams puts in out what each stream heard up to the marker.
+func readStreams(t *testing.T, out map[string]string, streams map[string]*watcher, text func(proto.Message) string) {
+	t.Helper()
+	for who, w := range streams {
+		for i, ev := range w.beforeMarker(t) {
+			out[who+" stream "+string(rune('a'+i))] = text(ev)
+		}
+	}
 }
 
 func sameReads(t *testing.T, what string, applied, refused map[string]string) {
@@ -356,7 +422,99 @@ func TestAHelpAgainstATargetThePlayersDoNotSeeGivesThemNoLine(t *testing.T) {
 				c.setHidden(t, c.hob, true)
 			}
 			c.wantHelpedLines(t, "with the target hidden", 0)
+			// A line given when the target was hidden never comes back; one hidden later does, as an actor's or a target's.
+			c.setHidden(t, c.hob, false)
+			c.wantHelpedLines(t, "with the target revealed", map[bool]int{false: 1, true: 0}[hiddenFirst])
 		})
+	}
+}
+
+// helpAgainstTheHobgoblin is Brisa's Help for Toren against the Hobgoblin the players see.
+func helpAgainstTheHobgoblin(t *testing.T) (*armed, *cx) {
+	t.Helper()
+	a := newSneaks(t)
+	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Brisa": {5, 3}}})
+	c.advance(t, "Brisa")
+	helped(t)(c.helpAttack(t, a.master, "Brisa", "Toren", c.hob))
+	c.wantHelpedLines(t, "while the target is seen", 1)
+	return a, c
+}
+
+// An aimed creature that left the combat is unknown, as an actor or a target that left is: no line for a player.
+func TestAHelpAgainstATargetThatLeftTheCombatGivesThePlayersNoLine(t *testing.T) {
+	t.Parallel()
+	for name, hiddenFirst := range map[string]bool{"removed while seen": false, "hidden then removed": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, c := helpAgainstTheHobgoblin(t)
+			if hiddenFirst {
+				c.setHidden(t, c.hob, true)
+			}
+			if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+				CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, c.hob), IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("RemoveCombatant(%s) error = %v", c.hob, err)
+			}
+			c.wantHelpedLines(t, "with the target gone", 0)
+		})
+	}
+}
+
+// Hiding the aimed creature takes a line a player holds, so their next read since that line is the whole log again.
+func TestAHelpsLineLeavesTheDeltaLogWhenItsAimedCreatureIsHidden(t *testing.T) {
+	t.Parallel()
+	a, c := helpAgainstTheHobgoblin(t)
+	since := func(n int64) *playv1.ListCombatLogResponse {
+		t.Helper()
+		res, err := a.ana.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: a.campaignID, EncounterId: c.e.GetId(), SinceSeq: n}))
+		if err != nil {
+			t.Fatalf("ListCombatLog(since %d) error = %v", n, err)
+		}
+		return res.Msg
+	}
+	held := a.log(t, a.ana, c.e).GetLastSeq()
+	if held == 0 || since(held).GetFull() {
+		t.Fatalf("before the hiding: last_seq = %d, want a number with nothing new after it", held)
+	}
+	c.setHidden(t, c.hob, true)
+	got := since(held)
+	if !got.GetFull() {
+		t.Errorf("after the hiding the answer is a delta, and the player keeps the Help line: %v", got)
+	}
+	for _, e := range contestLogEntries(got) {
+		if e.GetContest().GetLine() == playv1.ContestLogLine_CONTEST_LOG_LINE_HELPED {
+			t.Errorf("the answer has the Help line: %v", e)
+		}
+	}
+}
+
+// On a map with the fog of war, a Help with an attack is read by those who saw the creature it is aimed at.
+func TestRN10_FogAHelpIsReadByThoseWhoSeeTheAimedCreature(t *testing.T) {
+	t.Parallel()
+	const captain = "Capitão Goblin"
+	f := newFogCave(t)
+	f.fight(t)
+	f.stage(t) // the captain is seen by Pensantus's darkvision and not by Toren's torch
+	e := f.get(t, f.master)
+	if _, err := f.master.contests.Help(t.Context(), connect.NewRequest(&playv1.HelpRequest{
+		CampaignId: f.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), CombatantId: f.id(t, "Toren"),
+		Kind: playv1.HelpKind_HELP_KIND_ATTACK, AllyId: f.id(t, "Brisa"), TargetId: f.id(t, captain), ConfirmedRules: []playv1.MasterRule{ruleReach},
+	})); err != nil {
+		t.Fatalf("Help against %s error = %v", captain, err)
+	}
+	for who, tc := range map[string]struct {
+		u    *user
+		want int
+	}{"the master": {f.master, 1}, "Pensantus's player": {f.ana, 1}, "Toren's player": {f.caio, 0}, "Brisa's player": {f.bia, 0}} {
+		var got int
+		for _, l := range contestLogEntries(f.log(t, tc.u, e)) {
+			if l.GetContest().GetLine() == playv1.ContestLogLine_CONTEST_LOG_LINE_HELPED {
+				got++
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%s reads %d Help lines, want %d", who, got, tc.want)
+		}
 	}
 }
 

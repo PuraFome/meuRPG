@@ -2618,7 +2618,7 @@ async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', wi
     const faith = card.getByRole('button', { name: /^Conjurar Escudo da Fé/ });
     await faith.click();
     const faithSheet = m.getByRole('dialog', { name: 'Conjurar Escudo da Fé' });
-    await expect(faithSheet.getByText('Escondido', { exact: true })).toBeVisible();
+    await expect(faithSheet.locator('.mr-tag', { hasText: 'Escondido' })).toBeVisible();
     await expect(faithSheet.getByText('Escudo da Fé encerra a concentração em Imobilizar Pessoa.')).toBeVisible();
     await expectScreenPasses(m, `Conjurar com o NPC, escondido e concentração que termina ${where}`);
     await faithSheet.getByRole('button', { name: 'Cancelar' }).click();
@@ -2700,7 +2700,7 @@ async function scanNpcSpellsTheatre(browser: Browser, colorScheme: 'light' | 'da
     await expect(inflict.getByRole('button', { name: 'Conjurar e rolar no app' })).toBeVisible();
     await expect(inflict.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
     await expectScreenPasses(m, `Conjurar com o NPC, um ataque de magia ${where}`);
-    await inflict.getByRole('button', { name: 'Cancelar' }).click();
+    await inflict.getByRole('button', { name: 'Fechar', exact: true }).click(); // the foot has the two ways to roll, and no "Cancelar"
     await expect(inflict).toHaveCount(0);
   } finally {
     await t.done();
