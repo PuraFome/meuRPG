@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"google.golang.org/protobuf/proto"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
@@ -205,4 +207,18 @@ func LockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
 		return puzzle.Runes
 	}
 	return 0
+}
+
+// WithAudience is a copy of the image carrying the audience (nil for none), nil for no image: the shown image
+// goes to the players without it, and to the master with it.
+func WithAudience(img *playv1.ShownImage, audience *playv1.ImageAudience) *playv1.ShownImage {
+	if img == nil {
+		return nil
+	}
+	out, ok := proto.Clone(img).(*playv1.ShownImage)
+	if !ok {
+		return nil
+	}
+	out.Audience = audience
+	return out
 }

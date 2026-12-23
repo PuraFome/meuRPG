@@ -28,10 +28,16 @@ func quietFight(t *testing.T, hidden []string, dragons ...string) (*armed, *play
 // quietFightAgainst is quietFight with the creature of the key in place of the dragon.
 func quietFightAgainst(t *testing.T, creature string, hidden []string, dragons ...string) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return quietFightWith(t, creature, "condition:charmed", hidden, dragons...)
+}
+
+// quietFightWith is quietFightAgainst whose table cloud puts the condition on who fails its save.
+func quietFightWith(t *testing.T, creature, cloudPuts string, hidden []string, dragons ...string) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
-		createCharmCloud(t, a)
+		createCharmCloud(t, a, cloudPuts)
 		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud, "spell:ice-storm", thunderwave}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 7,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
@@ -47,8 +53,9 @@ func quietFightAgainst(t *testing.T, creature string, hidden []string, dragons .
 	return a, combat
 }
 
-// createCharmCloud makes a spell of the table: a sphere at a point, Wisdom or charmed, held by concentration for a minute.
-func createCharmCloud(t *testing.T, a *armed) {
+// createCharmCloud makes a spell of the table: a sphere at a point, Wisdom or the condition (charmed, but for the tests that need
+// another), held by concentration for a minute.
+func createCharmCloud(t *testing.T, a *armed, condition string) {
 	t.Helper()
 	sp := tableSpell("Nuvem de Encanto", 3, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_RANGED,
 		&rulesv1.TableSpellTarget{Kind: rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_AREA, Shape: rulesv1.TableAreaShape_TABLE_AREA_SHAPE_SPHERE, SizeFt: 10})
@@ -56,7 +63,7 @@ func createCharmCloud(t *testing.T, a *armed) {
 	sp.Duration = &rulesv1.TableSpellDuration{Kind: rulesv1.SpellDurationKind_SPELL_DURATION_KIND_TIMED, Amount: 1, Unit: rulesv1.SpellDurationUnit_SPELL_DURATION_UNIT_MINUTE, UpTo: true}
 	sp.Save = &rulesv1.SpellSave{Ability: rulesv1.Ability_ABILITY_WISDOM, OnSuccess: rulesv1.SpellSaveSuccess_SPELL_SAVE_SUCCESS_NONE}
 	sp.Effect = &rulesv1.TableSpellEffect{
-		Applies: rulesv1.TableEffectApplies_TABLE_EFFECT_APPLIES_FAILED_SAVE, Conditions: []string{"condition:charmed"},
+		Applies: rulesv1.TableEffectApplies_TABLE_EFFECT_APPLIES_FAILED_SAVE, Conditions: []string{condition},
 		Visibility: rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC,
 	}
 	if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{

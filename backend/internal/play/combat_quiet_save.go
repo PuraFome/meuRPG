@@ -109,6 +109,25 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 	return err
 }
 
+// holdFrom makes an open window that holds nothing hold from now on when the present cause would open one that holds, as markUnseen
+// says of a new window of this change; it is told as a window that opened. A window that holds stays so.
+func (s *Service) holdFrom(ctx context.Context, c *combatTx, w *playdb.ReactionWindow, reactor playdb.Combatant) error {
+	if holds(*w) {
+		return nil
+	}
+	sp := windowSpec{reactor: &reactor}
+	if err := s.markUnseen(ctx, c, &sp); err != nil || sp.trigger.Quiet {
+		return err
+	}
+	t := windowTriggerOf(*w)
+	t.Quiet = false
+	if err := putTrigger(ctx, c.q, w, t); err != nil {
+		return err
+	}
+	c.reactionNotes = append(c.reactionNotes, reactionNote{opened: true, window: *w})
+	return nil
+}
+
 // unseenBy says the player does not see the creature: it is what makes a window on it quiet. On a map with fog the sight
 // is read again inside the transaction, from the squares as the change leaves them.
 func (c *combatTx) unseenBy(ctx context.Context, userID string, who playdb.Combatant, cs []playdb.Combatant) (bool, error) {

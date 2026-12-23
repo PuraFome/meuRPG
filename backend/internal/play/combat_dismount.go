@@ -49,10 +49,10 @@ func (s *Service) openDismount(ctx context.Context, c *combatTx, _ []playdb.Comb
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
+	if i := slices.IndexFunc(open, func(w playdb.ReactionWindow) bool {
 		return w.Kind == string(reaction.Dismount) && conv.OrZero(w.ReactorID) == rider.ID
-	}) {
-		return nil
+	}); i >= 0 {
+		return s.dismountAgain(ctx, c, &open[i], rider, cause)
 	}
 	can, err := s.riderCanReact(ctx, c, rider)
 	if err != nil {
@@ -63,6 +63,24 @@ func (s *Service) openDismount(ctx context.Context, c *combatTx, _ []playdb.Comb
 	}
 	_, err = s.openWindows(ctx, c, newGroup(), nil, []windowSpec{{kind: reaction.Dismount, reactor: &rider, trigger: windowTrigger{Target: mount.ID, Cause: cause}}})
 	return err
+}
+
+// dismountAgain takes another cause into the rider's open dismount window: the mount knocked prone, or its defeat, which the sweep of
+// every change finds again (openDefeatedMounts), so the window keeps that it counted it.
+func (s *Service) dismountAgain(ctx context.Context, c *combatTx, w *playdb.ReactionWindow, rider playdb.Combatant, cause string) error {
+	if holds(*w) {
+		return nil
+	}
+	if t := windowTriggerOf(*w); cause == mountCauseMountDefeated {
+		if t.Cause == cause || t.Felled {
+			return nil
+		}
+		t.Felled = true
+		if err := putTrigger(ctx, c.q, w, t); err != nil {
+			return err
+		}
+	}
+	return s.holdFrom(ctx, c, w, rider)
 }
 
 // riderLanded is a rider that was taken off its mount: the rider as it stands after, and the square it left.

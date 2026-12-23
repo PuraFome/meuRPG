@@ -328,11 +328,16 @@ func setMark(t *windowTrigger, off bool, now time.Time) bool {
 
 // setWindowTrigger writes the trigger of an open window and nothing else.
 func setWindowTrigger(ctx context.Context, q *playdb.Queries, id string, t windowTrigger) error {
+	return putTrigger(ctx, q, &playdb.ReactionWindow{ID: id}, t)
+}
+
+// putTrigger is setWindowTrigger that leaves in w the window as written.
+func putTrigger(ctx context.Context, q *playdb.Queries, w *playdb.ReactionWindow, t windowTrigger) error {
 	body, err := json.Marshal(t)
 	if err != nil {
 		return fmt.Errorf("encode the window's trigger: %w", err)
 	}
-	if _, err := q.SetReactionWindowTrigger(ctx, playdb.SetReactionWindowTriggerParams{ID: id, Trigger: body}); err != nil {
+	if *w, err = q.SetReactionWindowTrigger(ctx, playdb.SetReactionWindowTriggerParams{ID: w.ID, Trigger: body}); err != nil {
 		return fmt.Errorf("write the window's trigger: %w", err)
 	}
 	return nil

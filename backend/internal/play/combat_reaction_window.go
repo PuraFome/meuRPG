@@ -125,6 +125,8 @@ type windowTrigger struct {
 	// Before are the squares the mount stood on after the earlier pushes the same save covers: the undo of the last one puts it back
 	// on the one before, and the window stays.
 	Before [][2]int32 `json:"before,omitempty"`
+	// Felled says a dismount window counted the defeat of its mount (dismountAgain).
+	Felled bool `json:"felled,omitempty"`
 	// Readied is the readied action (readied_actions.id) a READIED window was fired for.
 	Readied string `json:"readied,omitempty"`
 	// Moment is what triggered a FEATURE window: a rules.FeatureTrigger* kind. Key is then the feature, Actor the creature

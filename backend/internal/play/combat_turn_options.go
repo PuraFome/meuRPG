@@ -334,7 +334,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 		return nil, s.dbError(ctx, "read the character's maneuver dice", err)
 	}
 	dice := slices.DeleteFunc(slices.Clone(sheet.Traits.Maneuvers), func(m link.Maneuver) bool {
-		return !maneuverFits(m, rules.ManeuverAttack, "", "")
+		return !m.Fits(rules.ManeuverAttack, "", "")
 	})
 	if len(dice) == 0 {
 		return nil, nil
