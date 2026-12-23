@@ -1395,14 +1395,14 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
   try {
     await Promise.all([m.goto('/'), p.goto('/')]);
     const campaignId = await campaignWithEmptyPlayer(m, p, `Acessibilidade incremento ${Date.now()}`);
-    const fill = async (page: Page) => {
+    const fill = async (page: Page, route: 'characters/new' | 'reserved/new') => {
       const pick = async (label: string, option: string) => {
         const control = page.getByRole('combobox', { name: label, exact: true });
         await control.focus();
         await control.press('Enter');
         await page.getByRole('option', { name: option, exact: true }).click();
       };
-      await open(page, `/campaigns/${campaignId}/characters/new`);
+      await open(page, `/campaigns/${campaignId}/${route}`);
       await page.getByLabel('Nome do personagem', { exact: true }).fill('Bruna');
       await pick('Raça', 'Humano');
       await pick('Classe', 'Guerreiro');
@@ -1413,7 +1413,7 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     };
     const block = (page: Page, level: number) => page.getByRole('region', { name: `Incremento no Valor de Habilidade, Guerreiro · nível ${level}` });
 
-    await fill(p);
+    await fill(p, 'characters/new');
     await p.locator('.seg__item').filter({ hasText: 'Digitar' }).click();
     await expect(block(p, 4)).toContainText('Falta escolher');
     await expect(p.locator('#choices-missing')).toContainText('faltam os incrementos dos níveis 4 e 6.');
@@ -1429,7 +1429,8 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     await expect(block(p, 4).getByRole('button', { name: 'Mudar o incremento de Guerreiro · nível 4' })).toBeVisible();
     await expectScreenPasses(p, `Habilidades, um incremento feito e dobrado ${where}`);
 
-    await fill(m);
+    // The master does not make a player's sheet at characters/new: theirs is the reserved one.
+    await fill(m, 'reserved/new');
     await expect(m.locator('.editor__open-increase')).toContainText('ficaram sem escolha');
     await expectScreenPasses(m, `O mestre, o incremento que fica em aberto ${where}`);
   } finally {

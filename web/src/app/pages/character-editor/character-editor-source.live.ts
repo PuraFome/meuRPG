@@ -256,6 +256,7 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
       campaignId: input.campaignId,
       characterId: input.characterId ?? '',
       kind: KIND_TO_GEN[input.kind],
+      ...(input.forPlayer ? { forPlayer: true } : {}),
       sheet: {
         content: {
           case: 'full',

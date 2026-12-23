@@ -68,7 +68,7 @@ export class EditorServerDraft {
       const s = this.host.state();
       return s.status === 'ready'
         ? this.host.source.previewChoices(
-            previewInputOf(s, this.host.buildForChoices(), false, [
+            previewInputOf(s, this.host.buildForChoices(), true, [
               ...this.host.picks.increasePicks().values(),
             ]),
           )
