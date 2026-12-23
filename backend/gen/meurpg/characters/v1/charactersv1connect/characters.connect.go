@@ -855,7 +855,8 @@ type CharacterServiceClient interface {
 	PreviewChoices(context.Context, *connect.Request[v1.PreviewChoicesRequest]) (*connect.Response[v1.PreviewChoicesResponse], error)
 	// CompleteCharacterChoices makes the choices a sheet left open, on a sheet that is
 	// locked for the player (RN-01) as well as on a draft: it writes only the picks of
-	// the choices that are open, and nothing else changes. What is chosen never becomes
+	// the choices that are open, and nothing else changes (an Ability Score Improvement
+	// writes its points in `extra_ability_bonuses`). What is chosen never becomes
 	// a field again: a choice already made is `CHOICE_ALREADY_MADE`, and the Pact Boon
 	// is never swapped. A pick that changes numbers (a half-elf's +1 in Constitution
 	// raises the hit points) is recomputed by the sheet, and the master gets the line
@@ -878,7 +879,9 @@ type CharacterServiceClient interface {
 	//     with nothing left to pick, CHOICE_NOT_OFFERED for an option the choice does not
 	//     list or more picks than it has left, PREREQUISITE_UNMET for an option that
 	//     asks for what the sheet lacks, CHOICES_MISSING for a text a pick needs and
-	//     lacks (the humanoid favored enemy's two races); or with a CharacterBlocked
+	//     lacks (the humanoid favored enemy's two races) and for an Ability Score
+	//     Improvement while the race's bonuses are still to place and are not in the
+	//     same call; or with a CharacterBlocked
 	//     detail: CHARACTER_DEAD.
 	CompleteCharacterChoices(context.Context, *connect.Request[v1.CompleteCharacterChoicesRequest]) (*connect.Response[v1.CompleteCharacterChoicesResponse], error)
 	// GetCampaignOpenChoices lists the player characters of the campaign that have
@@ -2318,7 +2321,8 @@ type CharacterServiceHandler interface {
 	PreviewChoices(context.Context, *connect.Request[v1.PreviewChoicesRequest]) (*connect.Response[v1.PreviewChoicesResponse], error)
 	// CompleteCharacterChoices makes the choices a sheet left open, on a sheet that is
 	// locked for the player (RN-01) as well as on a draft: it writes only the picks of
-	// the choices that are open, and nothing else changes. What is chosen never becomes
+	// the choices that are open, and nothing else changes (an Ability Score Improvement
+	// writes its points in `extra_ability_bonuses`). What is chosen never becomes
 	// a field again: a choice already made is `CHOICE_ALREADY_MADE`, and the Pact Boon
 	// is never swapped. A pick that changes numbers (a half-elf's +1 in Constitution
 	// raises the hit points) is recomputed by the sheet, and the master gets the line
@@ -2341,7 +2345,9 @@ type CharacterServiceHandler interface {
 	//     with nothing left to pick, CHOICE_NOT_OFFERED for an option the choice does not
 	//     list or more picks than it has left, PREREQUISITE_UNMET for an option that
 	//     asks for what the sheet lacks, CHOICES_MISSING for a text a pick needs and
-	//     lacks (the humanoid favored enemy's two races); or with a CharacterBlocked
+	//     lacks (the humanoid favored enemy's two races) and for an Ability Score
+	//     Improvement while the race's bonuses are still to place and are not in the
+	//     same call; or with a CharacterBlocked
 	//     detail: CHARACTER_DEAD.
 	CompleteCharacterChoices(context.Context, *connect.Request[v1.CompleteCharacterChoicesRequest]) (*connect.Response[v1.CompleteCharacterChoicesResponse], error)
 	// GetCampaignOpenChoices lists the player characters of the campaign that have

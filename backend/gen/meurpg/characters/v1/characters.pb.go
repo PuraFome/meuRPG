@@ -1352,7 +1352,9 @@ const (
 	// half-elf's +1 to two abilities, a table race's choice) plus 2 for each Ability
 	// Score Improvement the classes reached: they would get around the way the scores
 	// were made. A penalty, or an item under the own score, gives nothing back; the
-	// master's edits are free.
+	// master's edits are free. A player's edit of a draft is refused only when it goes
+	// further over that limit than the stored sheet; the points of an owed improvement
+	// placed by hand in the same edit do not count.
 	AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES AbilityScoresRefusalReason = 10
 )
 
@@ -2334,6 +2336,8 @@ const (
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_UNSPECIFIED ChoiceRefusalReason = 0
 	// CreateCharacter or UpdateCharacter of a player's character with a choice still
 	// open. The master's NPCs and the master's edits of a locked sheet are not refused.
+	// Also CompleteCharacterChoices, for a text a pick needs and lacks, or an Ability
+	// Score Improvement picked before the race's bonuses.
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING ChoiceRefusalReason = 1
 	// An option whose prerequisite is not met (a level, a cantrip, a Pact Boon).
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_PREREQUISITE_UNMET ChoiceRefusalReason = 2
@@ -11497,9 +11501,6 @@ func (x *LevelUpChoices) GetSwapKnownSpellKey() string {
 	return ""
 }
 
-// LevelUpRefusal is the first rule the choices break: the sheet field and a
-// reason code. It is the detail of LevelUpCharacter's `failed_precondition`,
-// and PreviewLevelUp returns it as data.
 // An ability a level-up's increase cannot raise.
 type LevelUpBlockedAbility struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -11554,6 +11555,9 @@ func (x *LevelUpBlockedAbility) GetReasonPt() string {
 	return ""
 }
 
+// LevelUpRefusal is the first rule the choices break: the sheet field and a
+// reason code. It is the detail of LevelUpCharacter's `failed_precondition`,
+// and PreviewLevelUp returns it as data.
 type LevelUpRefusal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The sheet field, with the CharacterSheet field names, such as
@@ -14229,8 +14233,7 @@ type ChoiceOption struct {
 	SchoolPt   string   `protobuf:"bytes,9,opt,name=school_pt,json=schoolPt,proto3" json:"school_pt,omitempty"`
 	ClassesPt  []string `protobuf:"bytes,10,rep,name=classes_pt,json=classesPt,proto3" json:"classes_pt,omitempty"`
 	// True for the option that takes free text (the two humanoid races).
-	NeedsText bool `protobuf:"varint,11,opt,name=needs_text,json=needsText,proto3" json:"needs_text,omitempty"`
-	// Field 12 is not to be used (another branch holds it).
+	NeedsText bool `protobuf:"varint,11,opt,name=needs_text,json=needsText,proto3" json:"needs_text,omitempty"` // Field 12 is not to be used (another branch holds it).
 	// The next three are for an ability of an ability score increase only.
 	// The character's own score before this choice, the race and the earlier increases counted,
 	// without what a worn item sets.
@@ -15234,7 +15237,9 @@ func (x *CompleteCharacterChoicesResponse) GetCharacter() *Character {
 // ChoiceIssue is one pick the rules refuse.
 type ChoiceIssue struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The sheet field ("sheet.full.feature_choice_keys").
+	// The sheet field ("sheet.full.feature_choice_keys", or
+	// "sheet.full.extra_ability_bonuses" for an Ability Score Improvement);
+	// CompleteCharacterChoices names its own field ("picks", "picks.choice_key").
 	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
 	// Choice.key, when the issue is about a choice.
 	ChoiceKey string `protobuf:"bytes,2,opt,name=choice_key,json=choiceKey,proto3" json:"choice_key,omitempty"`

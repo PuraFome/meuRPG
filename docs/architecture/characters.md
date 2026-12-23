@@ -165,6 +165,7 @@ The first three come from SRD 5.2.1 (CC BY 4.0, in `NOTICE`).
 The refusal is `failed_precondition` with the `AbilityScoresRefusal` detail (reasons `METHOD_NOT_ALLOWED`, `NOT_STANDARD_ARRAY`, `BAD_POINT_BUY`, `NO_ROLLS_STORED`, `NOT_THE_ROLLS`, `TYPED_OUT_OF_RANGE`); a malformed sheet stays `invalid_argument`, before.
 The server records the method on the sheet (`FullSheet.ability_origin`: the method and, for 4d6, the six sets) and ignores the value the client sends on creation and edit.
 While the sheet is the player's draft, the player's edit that changes the base scores is checked against the recorded method (`keepAbilityOrigin`).
+The limit on placed points (below) refuses that edit only when it goes further over it than the stored sheet (`rules.GoesFurtherOverAbilityLimit`), so an item the master wrote stops no other edit.
 Without `ability_method` the request comes from an app that predates the rules: while the table allows every method only the sheet's ordinary check holds; once the master switches a method off the field is mandatory.
 
 **The server's 4d6.**
@@ -448,7 +449,7 @@ The questions and their rules are `rules`' (see [Class and race choices](rules.m
 
 `CharacterSummary.pending_choice_count` feeds the tag on the campaign.
 A sheet created before choices existed is never rewritten, only counted.
-`ListCharacters` also gives the master, for each living player character whose sheet is not locked yet, the choices still open (`open_choices`: skills, cantrips, spells known and prepared, Expertise, tools and languages, from `Derived.OpenChoices`; the last three are counted by `checkExpertiseCount` and `checkProficiencyPicks` against the picks the class, the race's traits and the background give, with the picks of the "Escolhas" step and the sheet's free-text tool and language lists as what was picked, and each also raises an issue `missing` on its field: the expertise field, or `full.feature_choice_keys` for the tools and languages), which the "Sessão" card shows before a session starts.
+`ListCharacters` also gives the master, for each living player character whose sheet is not locked yet, the choices still open (`open_choices`: skills, cantrips, spells known and prepared, Expertise, tools, languages and Ability Score Improvements, from `Derived.OpenChoices`; the last three are counted by `checkExpertiseCount` and `checkProficiencyPicks` against the picks the class, the race's traits and the background give, with the picks of the "Escolhas" step and the sheet's free-text tool and language lists as what was picked, and each also raises an issue `missing` on its field: the expertise field, or `full.feature_choice_keys` for the tools and languages), which the "Sessão" card shows before a session starts.
 
 ## Approving or refusing the character
 

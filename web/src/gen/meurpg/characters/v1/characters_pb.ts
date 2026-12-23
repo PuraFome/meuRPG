@@ -5448,9 +5448,6 @@ export const LevelUpChoicesSchema: GenMessage<LevelUpChoices> = /*@__PURE__*/
   messageDesc(file_meurpg_characters_v1_characters, 105);
 
 /**
- * LevelUpRefusal is the first rule the choices break: the sheet field and a
- * reason code. It is the detail of LevelUpCharacter's `failed_precondition`,
- * and PreviewLevelUp returns it as data.
  * An ability a level-up's increase cannot raise.
  *
  * @generated from message meurpg.characters.v1.LevelUpBlockedAbility
@@ -5477,6 +5474,10 @@ export const LevelUpBlockedAbilitySchema: GenMessage<LevelUpBlockedAbility> = /*
   messageDesc(file_meurpg_characters_v1_characters, 106);
 
 /**
+ * LevelUpRefusal is the first rule the choices break: the sheet field and a
+ * reason code. It is the detail of LevelUpCharacter's `failed_precondition`,
+ * and PreviewLevelUp returns it as data.
+ *
  * @generated from message meurpg.characters.v1.LevelUpRefusal
  */
 export type LevelUpRefusal = Message<"meurpg.characters.v1.LevelUpRefusal"> & {
@@ -7061,12 +7062,13 @@ export type ChoiceOption = Message<"meurpg.characters.v1.ChoiceOption"> & {
   /**
    * True for the option that takes free text (the two humanoid races).
    *
+   * Field 12 is not to be used (another branch holds it).
+   *
    * @generated from field: bool needs_text = 11;
    */
   needsText: boolean;
 
   /**
-   * Field 12 is not to be used (another branch holds it).
    * The next three are for an ability of an ability score increase only.
    * The character's own score before this choice, the race and the earlier increases counted,
    * without what a worn item sets.
@@ -7613,7 +7615,9 @@ export const CompleteCharacterChoicesResponseSchema: GenMessage<CompleteCharacte
  */
 export type ChoiceIssue = Message<"meurpg.characters.v1.ChoiceIssue"> & {
   /**
-   * The sheet field ("sheet.full.feature_choice_keys").
+   * The sheet field ("sheet.full.feature_choice_keys", or
+   * "sheet.full.extra_ability_bonuses" for an Ability Score Improvement);
+   * CompleteCharacterChoices names its own field ("picks", "picks.choice_key").
    *
    * @generated from field: string field = 1;
    */
@@ -8968,7 +8972,9 @@ export enum AbilityScoresRefusalReason {
    * half-elf's +1 to two abilities, a table race's choice) plus 2 for each Ability
    * Score Improvement the classes reached: they would get around the way the scores
    * were made. A penalty, or an item under the own score, gives nothing back; the
-   * master's edits are free.
+   * master's edits are free. A player's edit of a draft is refused only when it goes
+   * further over that limit than the stored sheet; the points of an owed improvement
+   * placed by hand in the same edit do not count.
    *
    * @generated from enum value: ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES = 10;
    */
@@ -9785,6 +9791,8 @@ export enum ChoiceRefusalReason {
   /**
    * CreateCharacter or UpdateCharacter of a player's character with a choice still
    * open. The master's NPCs and the master's edits of a locked sheet are not refused.
+   * Also CompleteCharacterChoices, for a text a pick needs and lacks, or an Ability
+   * Score Improvement picked before the race's bonuses.
    *
    * @generated from enum value: CHOICE_REFUSAL_REASON_CHOICES_MISSING = 1;
    */
@@ -10803,7 +10811,8 @@ export const CharacterService: GenService<{
   /**
    * CompleteCharacterChoices makes the choices a sheet left open, on a sheet that is
    * locked for the player (RN-01) as well as on a draft: it writes only the picks of
-   * the choices that are open, and nothing else changes. What is chosen never becomes
+   * the choices that are open, and nothing else changes (an Ability Score Improvement
+   * writes its points in `extra_ability_bonuses`). What is chosen never becomes
    * a field again: a choice already made is `CHOICE_ALREADY_MADE`, and the Pact Boon
    * is never swapped. A pick that changes numbers (a half-elf's +1 in Constitution
    * raises the hit points) is recomputed by the sheet, and the master gets the line
@@ -10826,7 +10835,9 @@ export const CharacterService: GenService<{
    *     with nothing left to pick, CHOICE_NOT_OFFERED for an option the choice does not
    *     list or more picks than it has left, PREREQUISITE_UNMET for an option that
    *     asks for what the sheet lacks, CHOICES_MISSING for a text a pick needs and
-   *     lacks (the humanoid favored enemy's two races); or with a CharacterBlocked
+   *     lacks (the humanoid favored enemy's two races) and for an Ability Score
+   *     Improvement while the race's bonuses are still to place and are not in the
+   *     same call; or with a CharacterBlocked
    *     detail: CHARACTER_DEAD.
    *
    * @generated from rpc meurpg.characters.v1.CharacterService.CompleteCharacterChoices
