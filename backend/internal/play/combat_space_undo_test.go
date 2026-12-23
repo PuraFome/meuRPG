@@ -1,14 +1,16 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // The master's Desfazer over the actions of a creature of 2 x 2 squares (#973): everything the action changed comes
-// back, its place included. Each scenario compares every row before the action and after its undo. These tests need
-// the database. The walk is TestUndoKindCombatantMovedWalksWithABigCreature.
+// back, its place included; a zone's mark of who it hit stays, as the undo of a move looks at no zone. Each scenario
+// compares every row before the action and after its undo. These tests need the database. The walk is TestUndoKindCombatantMovedWalksWithABigCreature.
 
 func TestUndoKindCombatantMovedPlacesABigCreature(t *testing.T) {
 	t.Parallel()
@@ -35,6 +37,29 @@ func TestUndoKindCombatantMovedForcesABigCreature(t *testing.T) {
 		c.mustMove(t, c.master, "Ogro", 17, 5)
 		wantSquare(t, c, "Ogro", [2]int32{17, 5})
 	})
+}
+
+// The ogre goes from (16..17, 2..3) to (17..18, 5..6), with half cover marked on it. A grease zone that asks no save
+// lies on (18, 6) alone, so entering it writes the zone's mark and nothing else.
+func TestUndoKindCombatantMovedForcesABigCreatureIntoAZone(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.mark(t, "Ogro", playv1.CoverDegree_COVER_DEGREE_HALF)
+	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 18, Row: 6})
+	c.execSQL(t, `UPDATE spell_zones SET save_ability = ''`)
+	ogre := c.id(t, "Ogro")
+	w := newUndoWatch(t, c.armed)
+
+	left := slices.Concat(
+		deltaOf("-", "db", "spell_zones[#].", "hit_marks={}"),
+		deltaOf("+", "db", "spell_zones[#].", "hit_marks."+ogre+"=1:#"),
+	)
+	w.run(t, "a move of a big creature into a zone by its far square", left, func() {
+		c.mustMove(t, c.master, "Ogro", 17, 5)
+		wantSquare(t, c, "Ogro", [2]int32{17, 5})
+	})
+	wantSquare(t, c, "Ogro", [2]int32{16, 2})
 }
 
 func TestUndoKindSpellCastPushesABigCreature(t *testing.T) {

@@ -226,7 +226,7 @@ func TestAMoveWithNoModeStaysOnFootAfterAWalk(t *testing.T) {
 }
 
 // Red on foot, control in the air: Spike Growth hurts a creature that walks
-// through it and not one that flies over it. Pensantus stands on the line, and the
+// through it and not one that flies over it. Pensantus, an ally of the Ogro, stands on the line, and the
 // space of a creature costs 5 ft more in the air too. The Ogro is of one square here:
 // a 2 x 2 creature ends on every square it newly enters in a walk of two.
 func TestSpikeGrowthHurtsTheWayOnFootOnly(t *testing.T) {
@@ -241,6 +241,7 @@ func TestSpikeGrowthHurtsTheWayOnFootOnly(t *testing.T) {
 			c := spikeCave(t)
 			c.castSpikes(t, 14, 7)
 			c.execSQL(t, `UPDATE combatants SET size = 'medium' WHERE id = $1`, c.id(t, "Ogro"))
+			c.side(t, "Ogro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
 			c.mustMove(t, c.master, "Ogro", 11, 7)
 			c.mustMove(t, c.master, "Pensantus", 12, 7)
 			c.givenSpeeds(t, "Ogro", 40, 60)

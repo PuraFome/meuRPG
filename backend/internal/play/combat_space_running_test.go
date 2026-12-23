@@ -8,7 +8,6 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -109,19 +108,23 @@ func TestSpaceRunningFightEveryActionStillGoes(t *testing.T) {
 func TestSpaceRunningFightOverlappingSpacesReachBothWays(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, size string
+		name, ogre, toren string
+		at                [2]int32
 	}{
 		// The ogre on (17..18, 5..6); Toren on (18, 6).
-		{"one square inside the ogre", "medium"},
+		{"one square inside the ogre", "large", "medium", [2]int32{18, 6}},
 		// The ogre on (17..18, 5..6); Toren on (18..19, 6..7): they share (18, 6).
-		{"two big spaces", "large"},
+		{"two big spaces", "large", "large", [2]int32{18, 6}},
+		// A Huge ogre on (17..19, 5..7); Toren on (19, 7), its third column and row.
+		{"a huge ogre", "huge", "medium", [2]int32{19, 7}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := newCave(t)
 			e := c.spaceFight(t)
 			c.mustMove(t, c.master, "Ogro", 17, 5)
-			c.execSQL(t, `UPDATE combatants SET size = $2, grid_col = 18, grid_row = 6 WHERE id = $1`, c.id(t, "Toren"), tc.size)
+			c.execSQL(t, `UPDATE combatants SET size = $2 WHERE id = $1`, c.id(t, "Ogro"), tc.ogre)
+			c.execSQL(t, `UPDATE combatants SET size = $2, grid_col = $3, grid_row = $4 WHERE id = $1`, c.id(t, "Toren"), tc.toren, tc.at[0], tc.at[1])
 			for _, side := range []struct {
 				attacker, key, target string
 				u                     *user
@@ -165,38 +168,29 @@ func TestRN10_SpaceRunningFightAWallSquareIsNotSeenAndTheOthersSeeIt(t *testing.
 	}
 }
 
-// The ogre on (22..23, 5..6): column 23 is wall. A darkness on its two floor squares, (22, 5) and (22, 6).
-func TestSpaceRunningFightAWallSquareIsNeverLit(t *testing.T) {
+// The ogre on (22..23, 5..6): column 23 is wall. The sun is painted first on (21, 5), under no square of it, then on
+// (23, 5), a wall square of it, and last a darkness lies on (23, 5).
+func TestSpaceRunningFightABigCreatureIsInTheSunByAnySquare(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	e := c.spaceFight(t)
 	c.putLarge(t, "Ogro", 22, 5)
-	c.execSQL(t, `UPDATE encounters SET sunlight_on = true WHERE id = $1`, e.GetId())
-	lit := func() bool {
+	inSun := func(what string, want bool) {
 		t.Helper()
-		q := playdb.New(c.h.pool)
-		enc, err := q.GetEncounterByID(t.Context(), e.GetId())
-		if err != nil {
-			t.Fatalf("read the combat: %v", err)
+		if got := c.who(t, c.master, "Ogro").GetInSunlight(); got != want {
+			t.Errorf("%s: the ogre in sunlight = %v, want %v", what, got, want)
 		}
-		cs, err := q.ListCombatants(t.Context(), e.GetId())
-		if err != nil {
-			t.Fatalf("list the combatants: %v", err)
-		}
-		sun, err := c.h.svc.sunlightOf(t.Context(), q, enc, cs)
-		if err != nil {
-			t.Fatalf("sunlightOf() error = %v", err)
-		}
-		ogre, _ := combatantByID(cs, c.id(t, "Ogro"))
-		return sun.lit(ogre)
 	}
-	if !lit() {
-		t.Fatal("the fixture: the ogre is not in the sun")
-	}
-	c.zoneAt(t, darknessKey, "Toren", grid.Square{Col: 22, Row: 5}, grid.Square{Col: 22, Row: 6})
-	if lit() {
-		t.Error("the ogre is lit: its floor squares are dark, and a wall square is never lit")
-	}
+	c.mustSunlight(t, e, func(r *playv1.SetSunlightRequest) {
+		r.On, r.Scope, r.AddSquares = true, playv1.SunlightScope_SUNLIGHT_SCOPE_SQUARES, []*playv1.SunlightSquare{sunSq(21, 5)}
+	})
+	inSun("no painted square under it", false)
+	c.mustSunlight(t, e, func(r *playv1.SetSunlightRequest) {
+		r.On, r.AddSquares = true, []*playv1.SunlightSquare{sunSq(23, 5)}
+	})
+	inSun("a painted square in a wall", true)
+	c.zoneAt(t, darknessKey, "Toren", grid.Square{Col: 23, Row: 5})
+	inSun("the painted square in darkness", false)
 }
 
 func TestSpaceRunningFightAWalkOutIsNotBlockedByWhatItStandsOn(t *testing.T) {
@@ -205,9 +199,11 @@ func TestSpaceRunningFightAWalkOutIsNotBlockedByWhatItStandsOn(t *testing.T) {
 		name     string
 		at, to   [2]int32
 		creature bool
+		walls    []grid.Square
 	}{
-		// Toren on (22..23, 5..6): column 23 is wall.
-		{name: "out of a wall", at: [2]int32{22, 5}, to: [2]int32{20, 5}},
+		// Toren on (17..18, 5..6): a wall is on (18, 6). The first step, to (17..18, 6..7), still holds it and enters
+		// only floor; he ends on (17..18, 7..8), open floor.
+		{name: "along a wall", at: [2]int32{17, 5}, to: [2]int32{17, 7}, walls: []grid.Square{{Col: 18, Row: 6}}},
 		// Toren on (23..24, 7..8): (23, 7) and (23, 8) are wall, column 24 is past the edge.
 		{name: "out of the wall and the edge", at: [2]int32{23, 7}, to: [2]int32{21, 7}},
 		// Toren on (17..18, 5..6): an enemy of one square, Medium, is on (18, 6).
@@ -217,6 +213,7 @@ func TestSpaceRunningFightAWalkOutIsNotBlockedByWhatItStandsOn(t *testing.T) {
 			t.Parallel()
 			c := newCave(t)
 			c.spaceFight(t)
+			c.terrain.addWalls(tc.walls...)
 			if tc.creature {
 				c.execSQL(t, `UPDATE combatants SET size = 'medium', grid_col = 18, grid_row = 6 WHERE id = $1`, c.id(t, "Goblin 2"))
 			}
@@ -243,6 +240,146 @@ func TestSpaceRunningFightAWalkMustEndWhollyFree(t *testing.T) {
 	wantBlockedBy(t, "a walk that ends over the creature", err, reasonOccupied)
 	if toren := c.who(t, c.caio, "Toren"); toren.GetCol() != 17 || toren.GetRow() != 5 || toren.GetMovementUsedDft() != 0 {
 		t.Errorf("Toren on (%d, %d) with %d used, want (17, 5) and nothing", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft())
+	}
+}
+
+func TestSpaceRunningFightAWalkOfAMisplacedCreatureCannotEndOnAWallOrPastTheEdge(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		at, to [2]int32
+		walls  []grid.Square
+		open   bool
+	}{
+		// Toren on (17..18, 5..6): a wall is on (18, 6). (17..18, 6..7) still holds it; its new squares are floor.
+		{name: "on a wall", at: [2]int32{17, 5}, to: [2]int32{17, 6}, walls: []grid.Square{{Col: 18, Row: 6}}},
+		// Toren on (23..24, 7..8), open floor: column 24 is past the edge, and (23..24, 6..7) passes it too.
+		{name: "past the edge", at: [2]int32{23, 7}, to: [2]int32{23, 6}, open: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := newCave(t)
+			c.spaceFight(t)
+			if tc.open {
+				c.h.svc.terrain = openFloor()
+			}
+			c.terrain.addWalls(tc.walls...)
+			c.putLarge(t, "Toren", tc.at[0], tc.at[1])
+			_, err := c.move(t, c.caio, "Toren", tc.to[0], tc.to[1])
+			wantBlockedBy(t, "the walk", err, reasonMoveBlocked)
+			toren := c.who(t, c.caio, "Toren")
+			if toren.GetCol() != tc.at[0] || toren.GetRow() != tc.at[1] || toren.GetMovementUsedDft() != 0 {
+				t.Errorf("Toren on (%d, %d) with %d used, want %v and nothing", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft(), tc.at)
+			}
+		})
+	}
+}
+
+// Toren on (22..23, 5..6): column 23 is wall. Walls on column 21, rows 4 to 7, and on (22, 4) and (22, 7): every
+// step from where he stands takes a wall or passes the edge.
+func TestSpaceRunningFightAMisplacedCreatureWithNoFreeEndIsMovedByTheMaster(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.terrain.addWalls(grid.Square{Col: 21, Row: 4}, grid.Square{Col: 21, Row: 5}, grid.Square{Col: 21, Row: 6}, grid.Square{Col: 21, Row: 7},
+		grid.Square{Col: 22, Row: 4}, grid.Square{Col: 22, Row: 7})
+	c.putLarge(t, "Toren", 22, 5)
+	opts, err := c.options(t, c.caio, "Toren")
+	if err != nil {
+		t.Fatalf("GetMoveOptions() error = %v", err)
+	}
+	if i := slices.IndexFunc(opts.GetReachable(), func(r *playv1.ReachableSquare) bool { return r.GetCol() != 22 || r.GetRow() != 5 }); i >= 0 {
+		t.Errorf("the options list %v as reachable, want no free end", opts.GetReachable()[i])
+	}
+	_, err = c.move(t, c.caio, "Toren", 20, 5)
+	wantBlockedBy(t, "a walk with no free end", err, reasonMoveBlocked)
+	if toren := c.who(t, c.caio, "Toren"); toren.GetCol() != 22 || toren.GetRow() != 5 || toren.GetMovementUsedDft() != 0 {
+		t.Errorf("Toren on (%d, %d) with %d used, want (22, 5) and nothing", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft())
+	}
+	c.mustMove(t, c.master, "Toren", 17, 5) // (17..18, 5..6): open floor
+	if toren := c.who(t, c.caio, "Toren"); toren.GetCol() != 17 || toren.GetRow() != 5 || toren.GetMovementUsedDft() != 0 {
+		t.Errorf("after the master's move Toren on (%d, %d) with %d used, want (17, 5) and nothing", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft())
+	}
+}
+
+// ogreOverGoblin puts the ogre on (17..18, 5..6) and Goblin 2 on (18, 6), a square of it.
+func (c *cave) ogreOverGoblin(t *testing.T) {
+	t.Helper()
+	c.mustMove(t, c.master, "Ogro", 17, 5)
+	c.execSQL(t, `UPDATE combatants SET grid_col = 18, grid_row = 6 WHERE id = $1`, c.id(t, "Goblin 2"))
+}
+
+// The ogre on (17..18, 5..6) with Goblin 2 on (18, 6). Of the ogre's squares the cube holds (18, 6) alone.
+func TestSpaceRunningFightAnAreaCatchesByASquareOverACreature(t *testing.T) {
+	t.Parallel()
+	c := newAreaCave(t)
+	e := c.spaceFight(t)
+	c.passTo(t, e, "Pensantus")
+	c.aim(t, map[string][2]int32{"Pensantus": {17, 7}})
+	c.ogreOverGoblin(t)
+	// The cube toward the east holds columns 18 to 20, rows 6 to 8.
+	res, err := c.preview(t, c.ana, "Pensantus", thunderwave, slotOfLevel(1), nil, toward(1, 0))
+	if err != nil {
+		t.Fatalf("PreviewSpellArea() error = %v", err)
+	}
+	if got := labelsOfTargets(res); !slices.Equal(got, []string{"Goblin 2", "Ogro"}) {
+		t.Errorf("the area holds %v, want Goblin 2 and the ogre", got)
+	}
+}
+
+// The ogre on (17..18, 5..6) with Toren on (18, 6). A moonbeam zone lies on (18, 6) alone.
+func TestSpaceRunningFightAZoneCatchesAtTheTurnStartByASquareOverACreature(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	e := c.spaceFight(t)
+	c.mustMove(t, c.master, "Ogro", 17, 5)
+	c.execSQL(t, `UPDATE combatants SET grid_col = 18, grid_row = 6 WHERE id = $1`, c.id(t, "Toren"))
+	c.zoneAt(t, moonbeamKey, "Pensantus", grid.Square{Col: 18, Row: 6})
+	c.h.roller.queue(20)
+	c.passTo(t, e, "Ogro")
+	if got := c.zoneReasons(t, moonbeamKey); !slices.Equal(got, []string{zoneWhyStart}) {
+		t.Errorf("caught for %v, want one start", got)
+	}
+	var ogre bool
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT hit_marks ? $1 FROM spell_zones`, c.id(t, "Ogro")).Scan(&ogre); err != nil || !ogre {
+		t.Errorf("the zone's mark of the ogre = %v, %v; want one", ogre, err)
+	}
+}
+
+// The ogre on (17..18, 5..6) with Goblin 2 on (18, 6). A trap is on (18, 6) alone, and the master fires it.
+func TestSpaceRunningFightATrapCatchesByASquareOverACreature(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 18, 6, pit("1d6"))
+	r.spaceFight(t)
+	r.ogreOverGoblin(t)
+	r.h.roller.queue(4, 4)
+	res, err := r.fireByHand(t, hole)
+	if err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	var got []string
+	for _, caught := range res.GetFiring().GetCaught() {
+		got = append(got, caught.GetTargetLabel())
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"Goblin 2", "Ogro"}) {
+		t.Errorf("the trap caught %v, want Goblin 2 and the ogre", got)
+	}
+}
+
+// The ogre on (17..18, 5..6) with Goblin 2, hidden, on (18, 6). The line from Pensantus on (17, 7) to Goblin 1 on
+// (19, 5) crosses (18, 6) alone: her player does not see Goblin 2, so the cover she reads is the ogre's.
+func TestSpaceRunningFightASquareOverACreatureGivesHalfCover(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	e := c.spaceFight(t)
+	c.passTo(t, e, "Pensantus")
+	c.aim(t, map[string][2]int32{"Pensantus": {17, 7}, "Goblin 1": {19, 5}})
+	c.ogreOverGoblin(t)
+	c.hide(t, "Goblin 2")
+	if tg := c.coverOfFireBolt(t, "Goblin 1"); tg.GetCover() != playv1.CoverDegree_COVER_DEGREE_HALF || tg.GetCoverSource() != playv1.CoverSource_COVER_SOURCE_MAP {
+		t.Errorf("Goblin 1 = %v, want half cover from the map", tg)
 	}
 }
 
