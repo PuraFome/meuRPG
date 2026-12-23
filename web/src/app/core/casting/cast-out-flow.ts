@@ -268,8 +268,8 @@ export function targetRows(
 }
 
 /** The server's reason for a row it refuses, the master's too: Mage Armor on somebody in armor. Every other reason is of a
- * rule it only warns him about (the reach, total cover). The row carries one reason: an armored target that is also too
- * far or behind cover reads that one, and the server refuses it after the warning. */
+ * rule it only warns him about (the reach, total cover). An armored target reads this one to the master before the distance
+ * or the cover: backend/internal/play/issue_1258_reach_test.go pins it. */
 const WEARS_ARMOR = 'Está de armadura: a Armadura Arcana não funciona.';
 
 /** Whether the cast needs a target before it can go: a spell the server applies to someone does. */

@@ -157,8 +157,13 @@ export function pickWords(i: {
   }
   // A spell of one target that the master may go past reads as a choice of one until a second creature is tapped.
   if (rule.kind === 'multi' && (rule.max > 1 || picks.length > 1)) {
+    // Past the number the slot takes (the master's) there is no "até".
+    const of =
+      picks.length > rule.max
+        ? `de ${rule.max} ${rule.max === 1 ? 'alvo' : 'alvos'}`
+        : `de até ${rule.max} alvos`;
     return {
-      title: `${name} · ${picks.length} de até ${rule.max} alvos`,
+      title: `${name} · ${picks.length} ${of}`,
       hint: 'Toque em quem a magia atinge; toque de novo para tirar.',
     };
   }

@@ -95,7 +95,21 @@ describe('the map past the number', () => {
     expect(words([]).title).toBe('Escolha o alvo · Imobilizar Pessoa');
     expect(words(['a']).title).toBe('Imobilizar Pessoa em Goblin 1');
     expect(words(['a']).hint).toBe('toque de novo para tirar');
-    expect(words(['a', 'b']).title).toBe('Imobilizar Pessoa · 2 de até 1 alvos');
+    expect(words(['a', 'b']).title).toBe('Imobilizar Pessoa · 2 de 1 alvo');
+  });
+
+  it('says how many the slot takes, without "até", once the taps pass it', () => {
+    const words = (picks: readonly string[]) =>
+      pickWords({
+        name: 'Perdição',
+        rule: { ...rule, max: 3 },
+        picks,
+        labels: new Map(),
+        detail: '',
+        foe: true,
+      });
+    expect(words(['a', 'b', 'c']).title).toBe('Perdição · 3 de até 3 alvos');
+    expect(words(['a', 'b', 'c', 'd']).title).toBe('Perdição · 4 de 3 alvos');
   });
 });
 

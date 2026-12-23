@@ -9,7 +9,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 
 import type {
   Encounter,
@@ -41,16 +40,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 @Component({
   selector: 'app-readied-aim',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResourcePick, CastTargets, MatIconModule],
-  styles: `
-    .over {
-      width: 16px;
-      height: 16px;
-      font-size: var(--mr-font-16);
-      vertical-align: text-bottom;
-      color: var(--mr-warning-ink);
-    }
-  `,
+  imports: [ResourcePick, CastTargets],
   styleUrls: ['../resource-pick/resource-sheet.scss'],
   template: `
     @if (need() === 'failed') {
@@ -71,12 +61,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
           (deal)="touch(); release.set(dealt(release(), $event.id, $event.delta))"
         />
         @if (status()) {
-          <p class="small" role="status">
-            @if (over()) {
-              <mat-icon class="over" aria-hidden="true">gavel</mat-icon>
-            }
-            {{ status() }}
-          </p>
+          <p class="small" role="status">{{ status() }}</p>
         }
       }
     } @else if (aim().rows.length > 0 || need() === 'required') {
@@ -122,7 +107,6 @@ export class ReadiedAimList implements OnInit {
     const plan = this.aim().plan;
     return plan ? releaseStatus(plan, this.release()) : '';
   });
-  protected readonly over = computed(() => this.status().startsWith('Alvos demais'));
   protected readonly npcs = computed(
     () =>
       new Set((this.encounter()?.combatants ?? []).filter((c) => !isPlayer(c)).map((c) => c.id)),

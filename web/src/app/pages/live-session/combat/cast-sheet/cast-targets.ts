@@ -93,7 +93,8 @@ let nextId = 0;
         [attr.aria-labelledby]="id + '-l'"
         [attr.aria-describedby]="describedBy()"
       >
-        @for (t of rows(); track t.id) {
+        <!-- Drawn again when the list turns into a choice of one: a box that becomes a radio in place loses its tick. -->
+        @for (t of rows(); track rule().kind + t.id) {
           <label class="target" [class.target--off]="t.blocked || (!chosen().includes(t.id) && full())">
             <input
               [type]="rule().kind === 'single' ? 'radio' : 'checkbox'"

@@ -25,6 +25,7 @@ import {
   DISTANT_KEY,
   type MetamagicPicks,
   NO_PICKS,
+  TWINNED_KEY,
   chosenLine,
   metamagicCost,
   metamagicRows,
@@ -94,7 +95,8 @@ export class CastChoices {
       this.s.data.casterId,
       this.s.entryLevel(),
       this.s.slotLevel(),
-      !!this.s.data.master,
+      // With Twinned Spell the spell keeps its own number: the server refuses a second target, the master's too.
+      !!this.s.data.master && !this.s.chosenMeta().includes(TWINNED_KEY),
     ),
   );
   readonly dartsTotal = computed(() =>
