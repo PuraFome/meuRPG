@@ -52,6 +52,14 @@ A spent one is on no card (`groupsOf`), and the undo of the roll brings it back.
 A spell of 1 round may state the turn it lasts to, with `anchor: caster` (Guiding Bolt: the end of the caster's next turn; Chill Touch: its start).
 A Guidance or Resistance die instead ends its effect with the roll (`spendOnceEffects`).
 
+## A condition picked with the cast
+
+A row with `condition_choice` (Blindness/Deafness) takes `condition_key` on `CastSpell`, `CastSpellOutsideCombat` and `ReadyAction` (`conditionPickOf`): one of the choices, refused otherwise and on a spell without a choice, before anything is spent.
+`Content.PickedEffect` makes the cast's copy of the definition, with that condition and its audience.
+A readied spell keeps the pick in the event of its Ready (`heldPickOf`), and a held cast keeps it in its stored request.
+`AddLastingEffect` refuses such a spell: the master adds the condition.
+A `roll_bonus` with `save_abilities` counts only on a saving throw of those abilities (`combat.RollBonus`), and `hit` rows of an attack that deals no damage (Ray of Enfeeblement) land at the cast.
+
 ## Regaining no hit points
 
 The modifier `no_healing` (Chill Touch, until the start of the caster's next turn) makes a heal give 0: the use, slot or potion is spent all the same.
