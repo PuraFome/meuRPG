@@ -74,6 +74,15 @@ describe('resource errors', () => {
     );
   });
 
+  it('words a die with no short rest just ended, and one at full hit points', () => {
+    expect(hitDiceErrorMessage(blocked(ResourceBlockedReason.NO_SHORT_REST))).toBe(
+      'Os dados de vida se gastam ao fim de um descanso curto que o mestre fizer.',
+    );
+    expect(hitDiceErrorMessage(blocked(ResourceBlockedReason.HIT_POINTS_FULL))).toBe(
+      'Os pontos de vida já estão no máximo.',
+    );
+  });
+
   it("reuses the combat's wording for the wrong way of rolling the die", () => {
     const wrong = new ConnectError('wrong', Code.FailedPrecondition, undefined, [
       {

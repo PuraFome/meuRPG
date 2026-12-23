@@ -62,9 +62,10 @@ The result goes where the rest already goes: the vitals after (sent to the strea
 
 `character_vitals.hit_dice_used_by_die` is a JSON object `{die size: count}` (SRD 5.1, "Multiclassing": hit dice of different sizes are kept apart); `hit_dice_used` keeps the sum, so the two never disagree.
 A row with `NULL` there reads its count as the largest dice spent first (`rules.SplitHitDiceUsed`), so nobody gets more healing than the old number allowed; the next write stores the object.
-`SpendHitDice(character, faces)` spends one die of the size on a short rest: it is rolled in the app or typed from a real die (RN-18), the character regains the roll plus the Constitution modifier (never below 0), cut to the maximum, and the answer says the face, the modifier and what was healed.
+`SpendHitDice(character, faces)` spends one die of the size at the end of a short rest: it is rolled in the app or typed from a real die (RN-18), the character regains the roll plus the Constitution modifier (never below 0), cut to the maximum, and the answer says the face, the modifier and what was healed.
 The character's player or the master may call it, with no combat running.
-The app does not require a short rest to have been taken first; the table is trusted, as for the clock.
+A short rest has just ended when the latest rest of the open session is a short one and no combat has begun in the session since it (`atEndOfShortRest`: a `combat_begun` event with a later `seq` than the rest's, whether that combat has ended since or not). A combat in setup and the passing of game time do not end it. Otherwise the call is refused with `NO_SHORT_REST`, the master's too: `AdjustCharacterVitals` is the way past it.
+A character at its hit point maximum is refused with `HIT_POINTS_FULL` (in a beast form it is the character's own hit points, which the die heals). The refusals come in this order: the retry of a known key is answered first; then who may, a running combat, no short rest, the way of rolling, full hit points and no die left. A refused call spends nothing.
 A character with three failed death saves is refused with `TARGET_DEAD` (the `EncounterBlocked` detail a fight gives) and nothing is spent.
 A character that gets up from 0 while a fight is being prepared has the counts on its combatant reset too.
 

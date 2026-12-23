@@ -240,7 +240,7 @@ The master takes a short or a long rest for the table, after a confirmation that
 
 | Rest | What comes back |
 | --- | --- |
-| Short | Resources that recharge on a short or a long rest, and the warlock's pact slots. Each player spends hit dice one at a time, rolled in the app or typed from a real die (RN-18), and heals the roll plus the Constitution modifier. |
+| Short | Resources that recharge on a short or a long rest, and the warlock's pact slots. Each player spends hit dice one at a time, rolled in the app or typed from a real die (RN-18), and heals the roll plus the Constitution modifier. Hit dice are spent only at the end of a short rest, until a combat begins (a combat in setup does not end it), and not at full hit points; the master's own call is held to the same limit, and corrects hit points and hit dice by hand. |
 | Long | Every resource that does not recharge at dawn or never, all spell slots, all hit points, and half of the total hit dice (at least one). Temporary hit points end. A character at 0 hit points when the rest is taken gains nothing: it keeps its level of exhaustion too. |
 
 - The long rest can also be the dawn of the magic items: when the request asks for it, the items that recharge at dawn recharge in the same step, and a rest sent twice recharges once.

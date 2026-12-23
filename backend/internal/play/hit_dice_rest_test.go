@@ -10,7 +10,6 @@ import (
 
 // Hit dice are spent only at the end of a short rest the master took, until a combat begins
 // (SRD 5.1, "Short Rest"). These tests need the database.
-// Not covered here: the reason of the refusal of a die at full hit points.
 
 func (a *armed) takeRest(t *testing.T, kind playv1.RestKind) {
 	t.Helper()
@@ -21,11 +20,26 @@ func (a *armed) takeRest(t *testing.T, kind playv1.RestKind) {
 
 func (a *armed) spendDie(t *testing.T, u *user) error {
 	t.Helper()
-	_, err := u.resource.SpendHitDice(t.Context(), connect.NewRequest(&playv1.SpendHitDiceRequest{
-		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), Faces: 10, IdempotencyKey: newKey(),
+	_, err := a.spendDieWithKey(t, u, newKey())
+	return err
+}
+
+func (a *armed) spendDieWithKey(t *testing.T, u *user, key string) (*playv1.SpendHitDiceResponse, error) {
+	t.Helper()
+	res, err := u.resource.SpendHitDice(t.Context(), connect.NewRequest(&playv1.SpendHitDiceRequest{
+		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), Faces: 10, IdempotencyKey: key,
 		Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},
 	}))
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// setUpCombat prepares a combat and does not begin it: the players see nothing of it.
+func (a *armed) setUpCombat(t *testing.T) {
+	t.Helper()
+	a.start(t, plan{npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3}, setup: true, theatre: true})
 }
 
 // dieState is Toren's hit points and spent hit dice.
@@ -111,7 +125,7 @@ func TestGuardACombatInSetupDoesNotEndTheShortRest(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	a.takeRest(t, playv1.RestKind_REST_KIND_SHORT)
-	a.start(t, plan{npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3}, setup: true, theatre: true})
+	a.setUpCombat(t)
 	a.wantHeals(t)
 }
 
@@ -123,8 +137,48 @@ func TestAHitDieAtFullHitPointsIsRefused(t *testing.T) {
 	if full := a.vitals(t, a.toren).GetHitPointsMax(); before.hp != full {
 		t.Fatalf("Toren has %d hit points, want the maximum %d", before.hp, full)
 	}
-	wantCode(t, "SpendHitDice at full hit points", a.spendDie(t, a.caio), connect.CodeFailedPrecondition)
+	wantResourceBlocked(t, a.spendDie(t, a.caio), playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL)
 	if got := a.dieState(t); got != before {
 		t.Errorf("(hit points, dice spent) = %v, want %v unchanged", got, before)
+	}
+}
+
+// Without a rest the answer is the same whether or not the master is preparing a combat.
+func TestACombatInSetupDoesNotChangeTheNoShortRestRefusal(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	a.setUpCombat(t)
+	a.wantNoShortRest(t, a.caio)
+}
+
+// The rest belongs to its session: the next one has had none.
+func TestAShortRestDoesNotCarryToTheNextSession(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	a.takeRest(t, playv1.RestKind_REST_KIND_SHORT)
+	a.master.end(t, a.master.liveSession(t, a.campaignID).GetGameSession())
+	a.master.start(t, a.campaignID)
+	a.wantNoShortRest(t, a.caio)
+}
+
+// A retry of a die spent answers what the first call did, also after a combat began and ended.
+func TestARetryOfAHitDieAnswersAfterACombat(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	a.takeRest(t, playv1.RestKind_REST_KIND_SHORT)
+	a.hurtToren(t)
+	key := newKey()
+	first, err := a.spendDieWithKey(t, a.caio, key)
+	if err != nil {
+		t.Fatalf("SpendHitDice() error = %v", err)
+	}
+	a.fightAndEnd(t)
+	spent := a.dieState(t).spent
+	again, err := a.spendDieWithKey(t, a.caio, key)
+	if err != nil {
+		t.Fatalf("SpendHitDice() retry error = %v", err)
+	}
+	if again.GetFace() != first.GetFace() || again.GetHealed() != first.GetHealed() || a.dieState(t).spent != spent {
+		t.Errorf("retry = face %d healed %d, %d spent; want face %d healed %d and %d", again.GetFace(), again.GetHealed(), a.dieState(t).spent, first.GetFace(), first.GetHealed(), spent)
 	}
 }

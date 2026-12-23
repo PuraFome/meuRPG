@@ -6534,6 +6534,28 @@ func (q *Queries) InsertTrapPendingDamage(ctx context.Context, arg InsertTrapPen
 	return i, err
 }
 
+const isAtEndOfShortRest = `-- name: IsAtEndOfShortRest :one
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end
+`
+
+// Whether a short rest has just ended in the session: its latest rest is a short one and no
+// combat has begun since it (a combat still in setup has no combat_begun event).
+func (q *Queries) IsAtEndOfShortRest(ctx context.Context, gameSessionID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isAtEndOfShortRest, gameSessionID)
+	var at_end bool
+	err := row.Scan(&at_end)
+	return at_end, err
+}
+
 const isCharacterRaging = `-- name: IsCharacterRaging :one
 SELECT EXISTS (
     SELECT 1 FROM combatant_states cs

@@ -131,6 +131,16 @@ export async function beginPlacedCombatRPC(
   return combatRPC(master, 'BeginCombat', { campaignId: table.campaignId, encounterId: enc.id });
 }
 
+/** The master takes a short rest, at whose end hit dice can be spent. */
+export async function takeShortRestRPC(master: Page, campaignId: string): Promise<void> {
+  const res = await callRPC(master, 'meurpg.play.v1.ResourceService/TakeRest', {
+    campaignId,
+    kind: 'REST_KIND_SHORT',
+    idempotencyKey: crypto.randomUUID(),
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
 /** The master's correction of a rest-ready character: hit points, dice and uses spent (Toren: Second Wind and Action Surge). */
 export async function spendForRestRPC(master: Page, campaignId: string, characterId: string): Promise<void> {
   await adjustVitalsRPC(master, campaignId, characterId, {

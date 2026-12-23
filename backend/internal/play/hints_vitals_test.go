@@ -307,7 +307,7 @@ func setupTakeRest(t *testing.T) (g *hintRig, call, other func() error) {
 func setupSpendHitDice(t *testing.T) (g *hintRig, call, other func() error) {
 	t.Helper()
 	r := newRestTable(t)
-	r.use(t, r.fighter, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(2) })
+	r.hurtAfterShortRest(t, r.fighter, 2)
 	req := &playv1.SpendHitDiceRequest{
 		CampaignId: r.campaign, CharacterId: r.fighter.GetId(), Faces: 10, IdempotencyKey: newKey(),
 		Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},

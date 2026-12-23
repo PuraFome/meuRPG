@@ -22,6 +22,14 @@ export function resourceBlocked(err: unknown): ResourceBlocked | null {
   return connectErr.findDetails(ResourceBlockedSchema)[0] ?? null;
 }
 
+/** The refusals of a hit die whose sentence is the sheet's own. */
+const HIT_DICE_TEXT: Partial<Record<ResourceBlockedReason, string>> = {
+  [ResourceBlockedReason.COMBAT_OPEN]: 'Há um combate em andamento.',
+  [ResourceBlockedReason.NO_SHORT_REST]:
+    'Os dados de vida se gastam ao fim de um descanso curto que o mestre fizer.',
+  [ResourceBlockedReason.HIT_POINTS_FULL]: 'Os pontos de vida já estão no máximo.',
+};
+
 /** The refusals of a rule whose sentence takes no numbers. */
 const FIXED_TEXT: Partial<Record<ResourceBlockedReason, string>> = {
   [ResourceBlockedReason.COMBAT_OPEN]:
@@ -101,9 +109,7 @@ export function restErrorMessage(err: unknown): string {
 export function hitDiceErrorMessage(err: unknown): string {
   const blocked = resourceBlocked(err);
   if (blocked) {
-    return blocked.reason === ResourceBlockedReason.COMBAT_OPEN
-      ? 'Há um combate em andamento.'
-      : resourceBlockedMessage(blocked.reason);
+    return HIT_DICE_TEXT[blocked.reason] ?? resourceBlockedMessage(blocked.reason);
   }
   if (sessionClosed(err)) {
     return 'A sessão acabou: os dados de vida só se gastam durante a sessão.';

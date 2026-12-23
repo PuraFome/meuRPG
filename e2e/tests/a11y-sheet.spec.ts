@@ -17,7 +17,7 @@ import {
 } from './levelup-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-support';
-import { spendForRestRPC } from './rests-support';
+import { spendForRestRPC, takeShortRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
 import { beginPowerCombatRPC, powerAttackTable, spendBreathRPC } from './power-attack-support';
 import { authStatePath, boxOf, newSignedInContext, showAllPicks, openActionTab, viaTargetList } from './support';
@@ -1086,7 +1086,9 @@ async function scanRestScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await card.getByRole('button', { name: 'Cancelar' }).click();
     await expect(card.getByRole('alertdialog')).toHaveCount(0);
 
-    // The player's sheet of hit dice: the two ways to roll, the typed number, a die spent, no dice left.
+    // The player's sheet of hit dice: the two ways to roll, the typed number, a die spent, no dice left. The dice are
+    // spent at the end of a short rest.
+    await takeShortRestRPC(m, campaignId);
     await openSessionPage(p, campaignId);
     await openSheetTab(p);
     await p.getByRole('button', { name: 'Gastar dados de vida' }).click();

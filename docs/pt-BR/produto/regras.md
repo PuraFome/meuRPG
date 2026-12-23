@@ -240,7 +240,7 @@ O mestre faz um descanso curto ou longo pela mesa, depois de uma confirmação q
 
 | Descanso | O que volta |
 | --- | --- |
-| Curto | Os recursos que recarregam em um descanso curto ou longo, e os espaços de pacto do bruxo. Cada jogador gasta dados de vida um de cada vez, rolados no app ou digitados de um dado real (RN-18), e cura a rolagem mais o modificador de Constituição. |
+| Curto | Os recursos que recarregam em um descanso curto ou longo, e os espaços de pacto do bruxo. Cada jogador gasta dados de vida um de cada vez, rolados no app ou digitados de um dado real (RN-18), e cura a rolagem mais o modificador de Constituição. Os dados de vida só se gastam ao fim de um descanso curto, até um combate começar (um combate em preparação não o encerra), e não com os PV no máximo; a chamada do próprio mestre segue o mesmo limite, e ele corrige PV e dados de vida à mão. |
 | Longo | Todo recurso que não recarrega ao amanhecer ou nunca recarrega, todos os espaços de magia, todos os PV e metade do total de dados de vida (pelo menos um). Os PV temporários acabam. Um personagem em 0 PV quando o descanso é feito não ganha nada: o nível de exaustão dele também fica. |
 
 - O descanso longo também pode ser o amanhecer dos itens mágicos: quando o pedido pede, os itens que recarregam ao amanhecer recarregam no mesmo passo, e um descanso enviado duas vezes recarrega uma vez.

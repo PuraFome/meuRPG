@@ -47,13 +47,6 @@ func (s *songTable) hurt(t *testing.T, c *charactersv1.Character, hp int32) {
 	s.use(t, c, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(hp) })
 }
 
-func (s *songTable) shortRest(t *testing.T) {
-	t.Helper()
-	if _, err := s.rest(t, playv1.RestKind_REST_KIND_SHORT); err != nil {
-		t.Fatalf("TakeRest(short) error = %v", err)
-	}
-}
-
 // The first die a creature spends in a short rest, with a bard of the party, brings the
 // song's die; the next ones do not, and a new short rest brings it again.
 func TestSongOfRestAddsADieToTheFirstHitDieOfTheShortRest(t *testing.T) {
@@ -110,26 +103,22 @@ func TestTheBardHearsItselfAndTheDieGrowsWithItsLevel(t *testing.T) {
 	}
 }
 
-// There is no song without a short rest in the session, after a long rest, with no bard in
-// the party, or when the bard is unconscious (0 hit points).
+// Without a short rest in the session, or after a long rest, no die is spent; after a short
+// rest there is no song when the bard is unconscious (0 hit points).
 func TestThereIsNoSongOutsideAShortRestOrWithoutASinger(t *testing.T) {
 	t.Parallel()
 	s := newSongTable(t, 2)
 	s.hurt(t, s.fighter, 3)
 	// No rest taken yet.
-	s.h.roller.queue(5)
-	if res, err := s.spend(t, s.ana, s.fighter, 10); err != nil || res.GetSongOfRestSides() != 0 || res.GetHealed() != 7 {
-		t.Errorf("before any rest: %v, %v; want no song", res, err)
-	}
+	_, err := s.spend(t, s.ana, s.fighter, 10)
+	wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_SHORT_REST)
 	// The latest rest is a long one.
 	if _, err := s.rest(t, playv1.RestKind_REST_KIND_LONG); err != nil {
 		t.Fatalf("TakeRest(long) error = %v", err)
 	}
 	s.hurt(t, s.fighter, 3)
-	s.h.roller.queue(5)
-	if res, err := s.spend(t, s.ana, s.fighter, 10); err != nil || res.GetSongOfRestSides() != 0 {
-		t.Errorf("after a long rest: %v, %v; want no song", res, err)
-	}
+	_, err = s.spend(t, s.ana, s.fighter, 10)
+	wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_SHORT_REST)
 	// A short rest, but the bard is at 0 hit points.
 	s.shortRest(t)
 	s.hurt(t, s.bard, 0)
@@ -149,9 +138,7 @@ func TestThereIsNoSongOutsideAShortRestOrWithoutASinger(t *testing.T) {
 func TestAPartyWithoutABardHasNoSong(t *testing.T) {
 	t.Parallel()
 	r := newRestTable(t)
-	if _, err := r.rest(t, playv1.RestKind_REST_KIND_SHORT); err != nil {
-		t.Fatalf("TakeRest(short) error = %v", err)
-	}
+	r.hurtAfterShortRest(t, r.fighter, 1)
 	r.h.roller.queue(5)
 	if res, err := r.spend(t, r.ana, r.fighter, 10); err != nil || res.GetSongOfRestSides() != 0 {
 		t.Errorf("no bard: %v, %v; want no song", res, err)

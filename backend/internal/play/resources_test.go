@@ -459,13 +459,20 @@ func (r *restTable) spend(t *testing.T, u *user, c *charactersv1.Character, face
 	return res.Msg, nil
 }
 
+// hurtAfterShortRest takes a short rest and leaves c at hp hit points, so that it can spend a die.
+func (r *restTable) hurtAfterShortRest(t *testing.T, c *charactersv1.Character, hp int32) {
+	t.Helper()
+	r.shortRest(t)
+	r.use(t, c, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(hp) })
+}
+
 // SRD 5.1, "Short Rest": for each hit die spent, the player rolls the die and adds the
 // Constitution modifier, and the character regains hit points equal to the total.
 func TestSpendingAHitDieRollsItAddsConstitutionAndHeals(t *testing.T) {
 	t.Parallel()
 	r := newRestTable(t)
 	hpMax := r.vitals(t, r.master, r.fighter).GetHitPointsMax()
-	r.use(t, r.fighter, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(3) })
+	r.hurtAfterShortRest(t, r.fighter, 3)
 	r.h.roller.queue(7)
 	res, err := r.spend(t, r.ana, r.fighter, 10)
 	if err != nil {
@@ -502,6 +509,7 @@ func TestHitDiceAreSpentBySize(t *testing.T) {
 	if v := r.vitals(t, r.caio, r.multiclassed); v.GetHitDiceTotal() != 5 || len(v.GetHitDice()) != 2 {
 		t.Fatalf("Doran's hit dice = %v (total %d), want 3d10 and 2d6", v.GetHitDice(), v.GetHitDiceTotal())
 	}
+	r.hurtAfterShortRest(t, r.multiclassed, 1)
 	for range 2 {
 		if _, err := r.spend(t, r.caio, r.multiclassed, 6); err != nil {
 			t.Fatalf("SpendHitDice(d6) error = %v", err)
@@ -530,6 +538,7 @@ func TestAHitDieRolledWithARealDieIsTyped(t *testing.T) {
 	typedFace := func(face int32) func(*playv1.SpendHitDiceRequest) {
 		return func(q *playv1.SpendHitDiceRequest) { q.Roll = &playv1.SpendHitDiceRequest_TypedFace{TypedFace: face} }
 	}
+	r.hurtAfterShortRest(t, r.fighter, 1)
 	res, err := r.spend(t, r.ana, r.fighter, 10, typedFace(4))
 	if err != nil || res.GetFace() != 4 {
 		t.Fatalf("SpendHitDice(typed 4) = %v, %v", res, err)
@@ -556,6 +565,7 @@ func TestAHitDieRolledWithARealDieIsTyped(t *testing.T) {
 func TestOnlyTheCharactersPlayerOrTheMasterSpendsItsHitDice(t *testing.T) {
 	t.Parallel()
 	r := newRestTable(t)
+	r.hurtAfterShortRest(t, r.fighter, 1)
 	_, err := r.spend(t, r.bia, r.fighter, 10)
 	wantCode(t, "another player's SpendHitDice", err, connect.CodePermissionDenied)
 	if _, err := r.spend(t, r.master, r.fighter, 10); err != nil {
@@ -570,7 +580,7 @@ func TestOnlyTheCharactersPlayerOrTheMasterSpendsItsHitDice(t *testing.T) {
 func TestSpendHitDiceIsIdempotent(t *testing.T) {
 	t.Parallel()
 	r := newRestTable(t)
-	r.use(t, r.fighter, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(2) })
+	r.hurtAfterShortRest(t, r.fighter, 2)
 	r.h.roller.queue(5)
 	key := newKey()
 	withKey := func(q *playv1.SpendHitDiceRequest) { q.IdempotencyKey = key }
@@ -602,6 +612,12 @@ func TestAHitDieNeverHurts(t *testing.T) {
 	campaign := h.newCampaign(master, "Mirathel", ana)
 	weak := ana.hero(t, campaign, "Frágil", "class:wizard", "race:human", 2, abilities(8, 10, 6, 16, 10), nil, nil)
 	master.start(t, campaign)
+	if _, err := master.resource.TakeRest(t.Context(), connect.NewRequest(&playv1.TakeRestRequest{CampaignId: campaign, Kind: playv1.RestKind_REST_KIND_SHORT, IdempotencyKey: newKey()})); err != nil {
+		t.Fatalf("TakeRest(short) error = %v", err)
+	}
+	if _, err := master.adjust(t, campaign, weak.GetId(), func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(1) }); err != nil {
+		t.Fatalf("AdjustCharacterVitals() error = %v", err)
+	}
 	h.roller.queue(1)
 	res, err := ana.resource.SpendHitDice(t.Context(), connect.NewRequest(&playv1.SpendHitDiceRequest{
 		CampaignId: campaign, CharacterId: weak.GetId(), Faces: 6, IdempotencyKey: newKey(), Roll: &playv1.SpendHitDiceRequest_RollInApp{RollInApp: true},
@@ -613,8 +629,8 @@ func TestAHitDieNeverHurts(t *testing.T) {
 	if res.Msg.GetHealed() != 0 || res.Msg.GetConstitutionModifier() >= 0 {
 		t.Errorf("healed %d with a modifier of %d, want 0 and a penalty", res.Msg.GetHealed(), res.Msg.GetConstitutionModifier())
 	}
-	if res.Msg.GetVitals().GetHitPointsCurrent() != res.Msg.GetVitals().GetHitPointsMax() {
-		t.Errorf("hit points = %d of %d, want them untouched", res.Msg.GetVitals().GetHitPointsCurrent(), res.Msg.GetVitals().GetHitPointsMax())
+	if res.Msg.GetVitals().GetHitPointsCurrent() != 1 {
+		t.Errorf("hit points = %d, want the 1 untouched", res.Msg.GetVitals().GetHitPointsCurrent())
 	}
 }
 
@@ -738,7 +754,7 @@ func (h *harness) eventsOfKind(t *testing.T, campaignID, kind string) int {
 func TestSpendHitDiceAnswersAStoredCallToItsAuthorOnly(t *testing.T) {
 	t.Parallel()
 	r := newRestTable(t)
-	r.use(t, r.fighter, func(q *playv1.AdjustCharacterVitalsRequest) { q.HitPointsCurrent = proto.Int32(2) })
+	r.hurtAfterShortRest(t, r.fighter, 2)
 	r.h.roller.queue(5)
 	key := newKey()
 	withKey := func(q *playv1.SpendHitDiceRequest) { q.IdempotencyKey = key }
