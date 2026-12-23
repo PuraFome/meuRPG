@@ -173,7 +173,10 @@ func TestAnNPCsCharmOnACharacterEndsWithTheZoneDamageOfAnNPCAlly(t *testing.T) {
 	a.mustCast(t, a.master, e, "Sacerdote", spiritGuardiansKey, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
 		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(8, 3)}
 	})
-	a.passTo(t, e, "Toren")
+	a.passTo(t, e, "Pensantus")
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil { // to Toren's turn, with the aura's question left open
+		t.Fatalf("EndTurn() error = %v", err)
+	}
 	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if w == nil {
 		t.Fatal("Toren's player has no question for the aura's save")
@@ -207,7 +210,7 @@ func TestAnAllysDamageOverTimeEndsTheCharm(t *testing.T) {
 	a.wantCharmed(t, e, "before the acid burns", charmPersonSpell, "Capitão Goblin")
 	hp, _, _ := a.hp(t, "Capitão Goblin")
 	a.h.roller.queue(2, 2)
-	a.passTo(t, e, "Goblin")
+	a.passTo(t, e, "Pensantus") // the captain and the goblin share a turn: it ends for both
 	if after, _, _ := a.hp(t, "Capitão Goblin"); after >= hp {
 		t.Fatalf("the captain has %d hit points, want the acid's damage from %d", after, hp)
 	}
