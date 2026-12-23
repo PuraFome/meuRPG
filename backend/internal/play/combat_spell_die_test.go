@@ -403,11 +403,13 @@ func TestTheTargetThatSavedAndIsRolledTakesHalfOfTheRollWithTheDie(t *testing.T)
 	t.Parallel()
 	for name, tc := range map[string]halvedRoll{
 		"no resistance, an odd total": {"Capitão Goblin", func(t *testing.T, g *optionTable) *playv1.Encounter {
+			t.Helper()
 			e := g.optionFight(t)
 			g.stand(t, map[string][2]int32{"Goblin": {12, 8}, "Capitão Goblin": {5, 3}})
 			return e
 		}, 5, 27 - 5},
 		"an NPC that resists the type": {"Veterano", func(t *testing.T, g *optionTable) *playv1.Encounter {
+			t.Helper()
 			_, e := monsterFightOn(t, g.armed, "monster:half-red-dragon-veteran", "Veterano")
 			return g.passTo(t, e, "Pensantus")
 		}, 5, 65 - 2},
