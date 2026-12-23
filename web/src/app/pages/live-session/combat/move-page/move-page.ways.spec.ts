@@ -268,14 +268,19 @@ describe('MovePage: "A pé" or "Voando"', () => {
     expect(textOf(el.querySelector('.status__extra')!)).toContain('rastejando');
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('scrolls the page to a chosen square the cost card covers, and leaves one that shows', async () => {
     const scrolled = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
     // A phone: no media query holds (the unit tests' default is the wide layout).
-    const media = vi.spyOn(window, 'matchMedia').mockReturnValue({
+    vi.stubGlobal('matchMedia', () => ({
       matches: false,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
-    } as unknown as MediaQueryList);
+    }));
     const { fixture, el, choose } = setup();
     const at = (top: number) => () => ({ top }) as DOMRect;
     // The map starts 100px down, the dock at 300px; row 7 of 30px squares is 310 to 340.
@@ -293,8 +298,6 @@ describe('MovePage: "A pé" or "Voando"', () => {
     choose(9, 2);
     await fixture.whenStable();
     expect(scrolled).not.toHaveBeenCalled();
-    scrolled.mockRestore();
-    media.mockRestore();
   });
 
   it("says the server's refusal of a creature that fell prone (board state 6)", () => {
