@@ -56,6 +56,19 @@ describe('PairFoot, the focus when it stacks', () => {
     },
   );
 
+  it('keeps the focus a dialog gives right after the pair measured itself, before the next render', async () => {
+    const { fixture, el, width, named, resize } = phonePair();
+    await fixture.whenStable();
+
+    width.label = 200;
+    resize();
+    named('Cancelar').focus();
+    await fixture.whenStable();
+
+    expect(el.querySelector('.pf--stacked')).not.toBeNull();
+    expect(document.activeElement).toBe(named('Cancelar'));
+  });
+
   it('takes no focus when neither button had it', async () => {
     const { fixture, el, width, resize } = phonePair();
     await fixture.whenStable();

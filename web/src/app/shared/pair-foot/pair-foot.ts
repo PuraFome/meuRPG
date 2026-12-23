@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -89,6 +90,7 @@ export class PairFoot {
   protected readonly wrap = signal(false);
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
   private readonly injector = inject(Injector);
+  private readonly changes = inject(ChangeDetectorRef);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -113,9 +115,8 @@ export class PairFoot {
           this.wrap.set(overflows);
         }
         if (stacked !== this.stacked()) {
-          this.keepFocus(foot);
+          this.changePlaces(foot, stacked);
         }
-        this.stacked.set(stacked);
       };
       check();
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null;
@@ -138,16 +139,19 @@ export class PairFoot {
     });
   }
 
-  /** The two buttons are drawn again when they change places: the one that had the focus takes it back. */
-  private keepFocus(foot: HTMLElement): void {
+  /**
+   * Puts the two buttons in their new places. They are drawn again for it, so the one that had the focus takes it back.
+   * Drawn at once, not with the next render: a dialog that gives its first focus in between would give it to a button that goes.
+   */
+  private changePlaces(foot: HTMLElement, stacked: boolean): void {
     const held = foot.ownerDocument.activeElement;
-    if (!held || !foot.contains(held)) {
-      return;
+    const button = held?.classList.contains('pf__cancel') ? '.pf__cancel' : '.pf__go, .pf__off';
+    const inside = foot.contains(held);
+    this.stacked.set(stacked);
+    this.changes.detectChanges();
+    if (inside) {
+      foot.querySelector<HTMLElement>(button)?.focus();
     }
-    const button = held.classList.contains('pf__cancel') ? '.pf__cancel' : '.pf__go, .pf__off';
-    afterNextRender(() => foot.querySelector<HTMLElement>(button)?.focus(), {
-      injector: this.injector,
-    });
   }
 }
 
