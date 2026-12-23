@@ -812,7 +812,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Elas seguem as mesmas regras de uma magia de invocação: concentração, substituição, dispensa e desfazer.
   A habilidade diz quantas criaturas vêm, quantas ao mesmo tempo, o turno e o que uma nova conjuração faz com as antigas.
   Diz também em quanto tempo conjura e quanto dura.
-  Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, essa criatura rola a própria iniciativa e tem o próprio turno.
+  Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, ela fica na ordem e age como aquela.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
   A entrada pode dizer o menor círculo de espaço de magia que pode pagar; o app gasta o uso.

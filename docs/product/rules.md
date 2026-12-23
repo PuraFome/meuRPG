@@ -812,7 +812,7 @@ Members read the campaign's content, except creatures (below); only the master w
   They follow the same rules as a summoning spell: concentration, replacement, dismissal and undo.
   The feature says how many creatures come, how many at a time, the turn and what a new casting does to the old ones.
   It also says how fast it casts and how long it lasts.
-  As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat such a creature rolls its own initiative and takes its own turn.
+  As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat it sits and acts as that one does.
   Each casting spends one use of a resource of the feature (or of its class).
   The uses come back through the resource's own recharge.
   The entry can name the lowest circle of a spell slot that may pay; the app spends the use.
