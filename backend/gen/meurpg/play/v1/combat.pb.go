@@ -14183,7 +14183,8 @@ type TargetInReach struct {
 	// has no square on the grid, and always unset in THEATRE mode.
 	DistanceFt *int32 `protobuf:"varint,4,opt,name=distance_ft,json=distanceFt,proto3,oneof" json:"distance_ft,omitempty"`
 	// True when the attack cannot reach it: the distance is beyond its range,
-	// or unknown for a player (RollAttack refuses it). Never true for the
+	// or unknown for a player. RollAttack refuses a player and warns the master
+	// past the range. Never true for the
 	// master when the distance is unknown: the master is not held to a square.
 	// Always false in THEATRE mode, where the server never measures the reach: the
 	// master judges, and the list holds every target the rules allow.
