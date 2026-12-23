@@ -15,7 +15,7 @@ func (a *armed) lastLine(t *testing.T, kind playv1.CombatLogKind) *playv1.Combat
 	var found *playv1.CombatLogEntry
 	for _, r := range a.log(t, a.master, a.get(t, a.master)).GetRounds() {
 		for _, en := range r.GetEntries() {
-			if en.GetKind() == kind {
+			if en.GetKind() == kind && en.GetSeq() > found.GetSeq() {
 				found = en
 			}
 		}
