@@ -52,7 +52,7 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 	}
 	unread := !wv.v.readsEffect(st, on)
 	caster, casterKnown := wv.byID[conv.OrZero(st.SourceID)]
-	if wv.readsSaveDC(caster, casterKnown, reactor) {
+	if wv.v.readsEffectDC(caster, casterKnown, reactor) {
 		dc := conv.OrZero(st.SaveDc)
 		if dc == 0 {
 			dc = defaultEffectDC
@@ -79,12 +79,6 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 	}
 	out.Prompt = &playv1.ReactionWindow_EffectSave{EffectSave: p}
 	return nil
-}
-
-// readsSaveDC says whether the reader may read the DC of an effect's save: the master, the caster's own player, and who the
-// save's own rule tells it to.
-func (wv *windowView) readsSaveDC(caster playdb.Combatant, casterKnown bool, reactor *playdb.Combatant) bool {
-	return wv.v.master || (casterKnown && wv.v.owns(caster)) || (reactor != nil && wv.v.saveDCFor(*reactor))
 }
 
 // reactorSave fills the part of an effect's save prompt that is the reactor's: the bonus, the mode with the

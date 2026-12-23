@@ -79,6 +79,12 @@ func (v combatViewer) saveDCFor(roller playdb.Combatant) bool {
 	return v.master || (v.showSaveDC && v.owns(roller))
 }
 
+// readsEffectDC says whether the reader may read the DC of an effect's save: the master, the caster's own player, and whom
+// saveDCFor tells it to.
+func (v combatViewer) readsEffectDC(caster playdb.Combatant, casterKnown bool, reactor *playdb.Combatant) bool {
+	return v.master || (casterKnown && v.owns(caster)) || (reactor != nil && v.saveDCFor(*reactor))
+}
+
 // deathHiddenFrom says whether the table hides this character's death saves
 // from the viewer: the successes, the failures, each roll and every
 // intermediate step. Its owner and the master always see them.
