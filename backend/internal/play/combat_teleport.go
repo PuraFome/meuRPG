@@ -88,15 +88,15 @@ func (f *castFlow) requireDestination(teleports bool) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_REQUIRED, "pick the square to teleport to")
 }
 
-// squareFree refuses a square where the caster's whole space would pass the edge, cover a wall or a creature or, for
-// a player, a square out of the caster's sight. The master is told of a wall or a creature; a player is only told it is
-// not available.
+// squareFree refuses a square where the caster's whole space would pass the edge, cover a square nobody can stand on (a
+// wall, a column, a shut door) or a creature or, for a player, a square out of the caster's sight: a teleport takes only
+// a whole free space. The master is told of a wall or a creature; a player is only told it is not available.
 func (f *castFlow) squareFree(to grid.Square) error {
 	// The caster's own size, and no mount of its own: a rider lands without it, so the mount's squares are taken for it.
 	s := grid.SpaceOf(to, sizeToGrid[sizeKey(f.caster.Size)])
 	alone := f.caster
 	alone.MountedOnID = nil
-	wall := slices.ContainsFunc(s.Squares(), f.terrain.Walls.Has)
+	wall := slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return f.terrain.Grid.Contains(sq) && !f.terrain.Standable(sq) })
 	taken := squareTaken(f.cs, alone, s)
 	off := len(s.On(f.terrain.Grid)) < len(s.Squares())
 	unseen := func(sq grid.Square) bool { return !f.v.sight.sight.Sees(f.v.userID, sq) }
