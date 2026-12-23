@@ -35,11 +35,15 @@ func (m Mover) stride(at Square, s Step, buf []Square) stride {
 }
 
 // footing is how the mover stands: with its whole space (the zero value), or
-// squeezed into one of the blocks of the set, a bit for each (Space.block).
+// squeezed into one of its blocks (Space.block), a bit for each.
 type footing struct {
 	squeezed bool
-	blocks   uint8
+	blocks   uint8 // every block it can be in: where the next step starts from
+	used     uint8 // the cheapest of them: the squares it has stood on and paid for
 }
+
+// anyBlock is squeezed into whichever block of the space.
+var anyBlock = footing{squeezed: true, blocks: 1<<blocksPerSpace - 1, used: 1<<blocksPerSpace - 1}
 
 // has says whether the mover can be in block i of its space: any of them when
 // it is not squeezed.
@@ -60,10 +64,13 @@ type tread struct {
 
 // pace is a mover on its way along a line.
 type pace struct {
-	t      Terrain
-	occ    Occupants
-	m      Mover
-	start  Space
+	t     Terrain
+	occ   Occupants
+	m     Mover
+	start Space
+	// stuck says a mover that squeezes started with no block of its space free:
+	// whoever stands where it started never keeps it in.
+	stuck  bool
 	at, to Square
 	footing
 	buf []Square // the squares the current step newly enters
@@ -75,28 +82,30 @@ func (t Terrain) pace(from, to Square, occ Occupants, m Mover) pace {
 	n := m.space(from).side()
 	p := pace{t: t, occ: occ, m: m, start: m.space(from), at: from, to: to, buf: make([]Square, 0, n*n)}
 	if m.maySqueeze() {
-		p.footing = t.startFooting(p.start)
+		p.footing, p.stuck = t.startFooting(p.start, occ, m)
 	}
 	return p
 }
 
 // startFooting is how a mover that squeezes stands where it starts: squeezed
-// when part of its space is solid, in any of the blocks that are not (in any
-// block at all when none is, so that it can walk out).
-func (t Terrain) startFooting(s Space) footing {
-	if t.clear(s) {
-		return footing{}
+// when its whole space is not free. The stored square does not say which block
+// a squeezed creature is in, so a move starts from any free block; with none
+// free (stuck), from any block at all, so that it can walk out.
+func (t Terrain) startFooting(s Space, occ Occupants, m Mover) (f footing, stuck bool) {
+	if t.blockIn(s, occ, m, true) == StopNone {
+		return footing{}, false
 	}
-	f := footing{squeezed: true}
+	f = footing{squeezed: true}
 	for i := range blocksPerSpace {
-		if t.clear(s.block(i)) {
+		if t.blockIn(s.block(i), occ, m, true) == StopNone {
 			f.blocks |= 1 << i
 		}
 	}
 	if f.blocks == 0 {
-		f.blocks = 1<<blocksPerSpace - 1
+		return anyBlock, true
 	}
-	return f
+	f.used = f.blocks
+	return f, false
 }
 
 // clear says whether no square of the space blocks movement.
@@ -124,9 +133,33 @@ func (p *pace) tread(s Step) *tread {
 	}
 	if squeezed, ok := p.squeeze(tr.stride, last); ok {
 		*tr = squeezed
+	} else if tr.by != StopNone {
+		p.refuse(tr, last)
 	}
 	return tr
 }
+
+// refuse says why a step no block takes is refused: a locked door in a block it
+// reaches, else a creature there. Otherwise the whole space's reason stands.
+func (p *pace) refuse(tr *tread, last bool) {
+	for i := range blocksPerSpace {
+		b := tr.after.block(i)
+		squares := b.Squares()
+		if p.from(tr.before, b) == 0 || slices.ContainsFunc(squares, p.t.solidGround) {
+			continue
+		}
+		if j := slices.IndexFunc(squares, func(sq Square) bool { return p.t.door(sq) == DoorLocked }); j >= 0 {
+			tr.by, tr.hit = StopLocked, squares[j]
+			return
+		}
+		if p.t.clear(b) && !p.usable(b, last) {
+			tr.by = StopOccupied
+		}
+	}
+}
+
+// excused says whether whoever stands on the square cannot keep the mover in.
+func (p *pace) excused(sq Square) bool { return p.stuck && p.start.Has(sq) }
 
 // whole judges a step taken with the whole space. A mover that stood squeezed
 // did not use all of it: all of the space is judged, and it has to be reached
@@ -148,7 +181,7 @@ func (p *pace) whole(st stride) {
 		return
 	}
 	for _, sq := range judged {
-		if o, ok := occupantAt(p.occ, sq); ok && !p.m.passes(o) && (!p.squeezed || !p.start.Has(sq)) {
+		if o, ok := occupantAt(p.occ, sq); ok && !p.m.passes(o) && !p.excused(sq) {
 			tr.by = StopOccupied
 		}
 	}
@@ -190,7 +223,7 @@ func (p *pace) slipsThrough(st stride) bool {
 		return false
 	}
 	for i := range blocksPerSpace {
-		if p.reaches(st.before, st.after.block(i)) {
+		if p.from(st.before, st.after.block(i)) != 0 {
 			return false
 		}
 	}
@@ -206,83 +239,113 @@ func (p *pace) holds(squares []Square) bool {
 }
 
 // stood says whether the mover used the square where it stands, with its space
-// at before: any square of it, or of the blocks it is squeezed into.
+// at before: any square of it, or of the blocks it stood in squeezed.
 func (p *pace) stood(before Space, sq Square) bool {
 	if !p.squeezed {
 		return before.Has(sq)
 	}
 	for i := range blocksPerSpace {
-		if p.has(i) && before.block(i).Has(sq) {
+		if p.used&(1<<i) != 0 && before.block(i).Has(sq) {
 			return true
 		}
 	}
 	return false
 }
 
+// late ranks a block reached only from blocks the mover has not paid for after
+// any other (burden stays below it).
+const late = 4
+
 // squeeze judges a step taken squeezed, and says whether there is a block for
-// it: one that is free, reached from a block of the step before. Of those, the
-// mover keeps to the ones that open no door and cost nothing more, when there
-// are any.
+// it: one that is free, reached from a block of the step before. The mover can
+// be in any of those; the step opens and costs what the cheapest of them do. A
+// block reached only from a dearer block of the step before is paid with that
+// block's squares.
 func (p *pace) squeeze(st stride, last bool) (tread, bool) {
 	tr := tread{stride: st, footing: footing{squeezed: true}}
+	var from [blocksPerSpace]uint8
 	best := 0
 	for i := range blocksPerSpace {
 		b := st.after.block(i)
-		if !p.usable(b, last) || !p.reaches(st.before, b) {
+		if from[i] = p.from(st.before, b); from[i] == 0 || !p.usable(b, last) {
 			continue
 		}
-		switch cost := p.burden(st.before, b); {
-		case tr.footing.blocks == 0 || cost < best:
-			best, tr.footing.blocks = cost, 1<<i
+		tr.footing.blocks |= 1 << i
+		cost := p.burden(st.before, b)
+		if p.squeezed && from[i]&p.used == 0 {
+			cost += late
+		}
+		switch {
+		case tr.footing.used == 0 || cost < best:
+			best, tr.footing.used = cost, 1<<i
 		case cost == best:
-			tr.footing.blocks |= 1 << i
+			tr.footing.used |= 1 << i
 		}
 	}
-	for i := range blocksPerSpace {
-		if tr.footing.blocks&(1<<i) == 0 {
-			continue
-		}
-		for _, sq := range st.after.block(i).Squares() {
-			tr.under = appendNew(tr.under, sq)
-		}
-	}
-	for _, sq := range tr.under {
-		if !p.stood(st.before, sq) {
-			tr.gains = append(tr.gains, sq)
-		}
-	}
+	p.claim(&tr, from, best >= late)
 	tr.occupied = p.holds(tr.gains)
 	return tr, tr.footing.blocks != 0
 }
 
+// claim fills in the squares of the blocks a squeezed step is paid with: those
+// the mover stands on, and those it newly takes, with the squares of the blocks
+// it came from when it owes for them.
+func (p *pace) claim(tr *tread, from [blocksPerSpace]uint8, owes bool) {
+	for i := range blocksPerSpace {
+		if tr.footing.used&(1<<i) == 0 {
+			continue
+		}
+		b := tr.after.block(i)
+		for _, sq := range b.Squares() {
+			tr.under = appendNew(tr.under, sq)
+		}
+		p.gain(tr, b)
+		for j := range blocksPerSpace {
+			if owes && from[i]&(1<<j) != 0 {
+				p.gain(tr, tr.before.block(j))
+			}
+		}
+	}
+}
+
+// gain adds to what the step newly takes the squares of the block the mover had
+// not stood on.
+func (p *pace) gain(tr *tread, b Space) {
+	for _, sq := range b.Squares() {
+		if !p.stood(tr.before, sq) {
+			tr.gains = appendNew(tr.gains, sq)
+		}
+	}
+}
+
 // usable says whether a squeezed step may use the block: none of its squares
 // is solid, and the mover can pass whoever is there, or end with them on the
-// last step. Who stands where the move started never keeps it in.
+// last step.
 func (p *pace) usable(b Space, last bool) bool {
 	if last {
 		return p.t.blockIn(b, p.occ, p.m, true) == StopNone
 	}
 	return p.t.clear(b) && !slices.ContainsFunc(b.Squares(), func(sq Square) bool {
 		o, ok := occupantAt(p.occ, sq)
-		return ok && !p.start.Has(sq) && !p.m.passes(o)
+		return ok && !p.excused(sq) && !p.m.passes(o)
 	})
 }
 
-// reaches says whether the block is one square away at most, on each axis,
-// from a block the mover can be in, without slipping between two squares that
-// both close a corner.
-func (p *pace) reaches(before, b Space) bool {
+// from is the blocks the mover can be in from which the block is one square
+// away at most, on each axis, without slipping between two squares that both
+// close a corner; a bit for each.
+func (p *pace) from(before, b Space) (set uint8) {
 	for i := range blocksPerSpace {
 		if !p.has(i) {
 			continue
 		}
-		from := before.block(i)
-		dc, dr := b.At.Col-from.At.Col, b.At.Row-from.At.Row
-		if max(dc, -dc, dr, -dr) <= 1 && !p.t.slips(from, dc, dr) {
-			return true
+		a := before.block(i)
+		dc, dr := b.At.Col-a.At.Col, b.At.Row-a.At.Row
+		if max(dc, -dc, dr, -dr) <= 1 && !p.t.slips(a, dc, dr) {
+			set |= 1 << i
 		}
 	}
-	return false
+	return set
 }
 
 // slips says whether shifting the block by one square on each axis goes
@@ -329,6 +392,17 @@ func (t Terrain) treadExtraDFt(tr *tread, m Mover) int {
 	return extra
 }
 
+// opened appends to the list the closed doors among the squares a step newly
+// takes.
+func (t Terrain) opened(list []Square, gains []Square) []Square {
+	for _, sq := range gains {
+		if t.door(sq) == DoorClosed {
+			list = appendNew(list, sq)
+		}
+	}
+	return list
+}
+
 // appendNew appends the square when the list does not hold it yet.
 func appendNew(list []Square, sq Square) []Square {
 	if slices.Contains(list, sq) {
@@ -361,7 +435,7 @@ func (t Terrain) SqueezedAt(at Square, occ Occupants, m Mover) bool {
 	if !m.maySqueeze() {
 		return false
 	}
-	squeezed, _ := t.endBlock(m.space(at), footing{squeezed: true, blocks: 1<<blocksPerSpace - 1}, occ, m)
+	squeezed, _ := t.endBlock(m.space(at), anyBlock, occ, m)
 	return squeezed
 }
 

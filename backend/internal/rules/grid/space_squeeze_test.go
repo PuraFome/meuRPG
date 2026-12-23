@@ -218,3 +218,87 @@ func TestBigMoverUntilCostsAndSpeeds(t *testing.T) {
 		t.Errorf("%+v, want stopped at the water speed", got)
 	}
 }
+
+// Every block reached stays open to the next step, the dearer ones too; a step
+// that goes on from a dearer block pays for it then.
+func TestSqueezeKeepsTheDearerBlocks(t *testing.T) {
+	t.Parallel()
+	tr := open(3, "...", "..#", "...")
+	tr.Difficult = grid.NewLayer(tr.Grid)
+	tr.Difficult.Set(1, 1, true)
+	// 141 of line, 50 for each of the two squeezed steps and 50 for the difficult square.
+	if mv := tr.Move(sq(0, 2), sq(2, 0), nil, squeezer(grid.SizeLarge)); mv.Blocked || mv.CostDFt != 291 {
+		t.Errorf("%+v", mv)
+	}
+}
+
+func TestSqueezedStartStandsOnFreeBlocksOnly(t *testing.T) {
+	t.Parallel()
+	tr := corridor1()
+	m := squeezer(grid.SizeLarge)
+	foe := grid.OccupantMap{sq(3, 1): {Size: grid.SizeMedium, Hostile: true}}
+	if mv := tr.Move(sq(0, 1), sq(2, 1), foe, m); mv.Blocked {
+		t.Fatalf("up to the creature: %+v", mv)
+	}
+	if mv := tr.Move(sq(2, 1), sq(5, 1), foe, m); !mv.Blocked || mv.By != grid.StopOccupied {
+		t.Errorf("on past it: %+v", mv)
+	}
+}
+
+// A mover with no free block at its start is not kept in by who stands there.
+func TestSqueezerWithNoFreeBlockWalksOut(t *testing.T) {
+	t.Parallel()
+	m := squeezer(grid.SizeLarge)
+	walled := open(5, "##...", "##...")
+	if mv := walled.Move(sq(0, 0), sq(2, 0), nil, m); mv.Blocked {
+		t.Errorf("out of a wall: %+v", mv)
+	}
+	all := grid.OccupantMap{}
+	for _, s := range (grid.Space{Side: 2}).Squares() {
+		all[s] = grid.Occupant{Size: grid.SizeMedium, Hostile: true}
+	}
+	if mv := blank(5, 2).Move(sq(0, 0), sq(2, 0), all, m); mv.Blocked || mv.Squeezed || mv.CostDFt != 100 {
+		t.Errorf("from under creatures: %+v", mv)
+	}
+}
+
+func TestRefusedSqueezerReadsWhatStoppedItsBlock(t *testing.T) {
+	t.Parallel()
+	m := squeezer(grid.SizeLarge)
+	foe := grid.OccupantMap{sq(3, 1): {Size: grid.SizeMedium, Hostile: true}}
+	door := corridor1()
+	door.Doors = grid.NewDoorLayer(door.Grid)
+	door.Doors.Set(3, 1, grid.DoorLocked)
+	for _, row := range []int{0, 1} {
+		got := door.MoveUntil(sq(0, row), sq(5, row), foe, m, nil, 1000)
+		if got.Reason != grid.StopLocked || got.LockedAt != sq(3, 1) || got.Reached != sq(2, row) {
+			t.Errorf("row %d, locked door: %+v", row, got)
+		}
+		got = corridor1().MoveUntil(sq(0, row), sq(5, row), foe, m, nil, 1000)
+		if got.Reason != grid.StopOccupied || got.Reached != sq(2, row) {
+			t.Errorf("row %d, creature: %+v", row, got)
+		}
+	}
+}
+
+func TestMoveUntilStopsAtASqueezedEnd(t *testing.T) {
+	t.Parallel()
+	tr := blank(8, 2)
+	m := squeezer(grid.SizeLarge)
+	ally := grid.OccupantMap{sq(3, 1): {Size: grid.SizeMedium}}
+	got := tr.MoveUntil(sq(0, 0), sq(5, 0), ally, m, nil, 150)
+	if got.Reached != sq(2, 0) || got.CostDFt != 150 || !tr.SqueezedAt(got.Reached, ally, m) {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestStayingSqueezedAgreesWithSqueezedAt(t *testing.T) {
+	t.Parallel()
+	tr := blank(4, 2)
+	m := squeezer(grid.SizeLarge)
+	ally := grid.OccupantMap{sq(1, 1): {Size: grid.SizeMedium}}
+	mv := tr.Move(sq(0, 0), sq(0, 0), ally, m)
+	if !mv.Squeezed || !tr.SqueezedAt(sq(0, 0), ally, m) {
+		t.Errorf("%+v", mv)
+	}
+}

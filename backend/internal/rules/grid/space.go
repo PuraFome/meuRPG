@@ -220,7 +220,7 @@ func (s Space) Edge(d Direction) Square {
 		case dir < 0:
 			return 0
 		}
-		return (n - 1) / 2
+		return (n - 1) >> 1
 	}
 	return Square{s.At.Col + on(d.Dx), s.At.Row + on(d.Dy)}
 }
