@@ -1,9 +1,9 @@
 import { inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { CanActivateFn, Router } from '@angular/router';
-import { NEVER, filter, mergeMap, of, take } from 'rxjs';
+import { filter, map } from 'rxjs';
 
-import { AuthState, AuthService } from './auth.service';
+import { AuthService } from './auth.service';
 
 /**
  * Guards a route that needs a signed-in session (e.g. "Minhas campanhas").
@@ -12,9 +12,9 @@ import { AuthState, AuthService } from './auth.service';
  * - **signed-out**: there is no session, so this sends the browser through
  *   the server's sign-in flow with `return_to` set to the page the user
  *   asked for (a full navigation, not an Angular route — see
- *   `AuthService.signIn`), then cancels this navigation. A "back" or "forward"
- *   is left unanswered instead: the router would put the history back with
- *   `history.go`, which cancels the redirect in the browser.
+ *   `AuthService.signIn`), and never answers. A refusal would cancel the
+ *   navigation, and after a "back" or a "forward" the router would then put
+ *   the history back with `history.go`, which cancels the redirect.
  * - **unavailable**: the server didn't answer, which is not the same as
  *   being signed out — routing through sign-in here could bounce someone
  *   who is in fact signed in. Redirects to the shared "server unavailable"
@@ -25,26 +25,23 @@ import { AuthState, AuthService } from './auth.service';
 export const authGuard: CanActivateFn = (_route, routerState) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  const byHistory = router.currentNavigation()?.trigger === 'popstate';
 
   return toObservable(auth.state).pipe(
-    filter(
-      (state): state is Exclude<AuthState, { status: 'unknown' }> => state.status !== 'unknown',
-    ),
-    take(1),
-    mergeMap((state) => {
+    map((state) => {
       if (state.status === 'signed-in') {
-        return of(true);
+        return true;
       }
       if (state.status === 'unavailable') {
-        return of(
-          router.createUrlTree(['/unavailable'], {
-            queryParams: { return_to: routerState.url },
-          }),
-        );
+        return router.createUrlTree(['/unavailable'], {
+          queryParams: { return_to: routerState.url },
+        });
       }
-      auth.signIn(routerState.url);
-      return byHistory ? NEVER : of(false);
+      if (state.status === 'signed-out') {
+        auth.signIn(routerState.url);
+      }
+      return null;
     }),
+    // Signed out, or not known yet: no answer. The navigation stays open until the state answers or the browser leaves.
+    filter(Boolean),
   );
 };
