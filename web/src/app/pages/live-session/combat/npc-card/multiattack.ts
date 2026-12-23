@@ -59,12 +59,21 @@ export function routinesOf(creature: Creature | null, attacks: readonly Attack[]
   });
 }
 
-/** How many attacks of the Attack action were made this turn, from the economy the server counts (0 before the first). */
-export function attacksMade(per: number | undefined, left: number | undefined): number {
-  if (per === undefined || left === undefined) {
-    return 0;
+/**
+ * How many attacks of the Attack action were made this turn and how many the routine makes, from the economy the server
+ * counts (0 made before the first). A step that is no attack may have taken the place of some (`replaced`): they were
+ * not made, and the routine has what was made and what is left, never more than its own attacks.
+ */
+export function routineCount(
+  total: number,
+  economy: { attacksPerAction: number; attacksLeft: number; attacksReplaced?: number } | undefined,
+): { made: number; of: number } {
+  if (!economy) {
+    return { made: 0, of: total };
   }
-  return Math.max(per - left, 0);
+  const { attacksPerAction: per, attacksLeft: left, attacksReplaced: replaced = 0 } = economy;
+  const made = Math.max(per - left - replaced, 0);
+  return { made, of: Math.min(total, made + left) };
 }
 
 /**
@@ -83,10 +92,10 @@ export function routineUnderWay(
 /** The "Ação" chip: its word and whether it reads as spent. Under way it counts the routine's attacks. */
 export function actionChipOf(
   routine: Routine | null,
-  turn: { underWay: boolean; done: boolean; made: number; actionUsed: boolean },
+  turn: { underWay: boolean; done: boolean; made: number; of: number; actionUsed: boolean },
 ): { used: boolean; word: string } {
   if (routine && turn.underWay) {
-    return { used: false, word: `${turn.made} de ${routine.total}` };
+    return { used: false, word: `${turn.made} de ${turn.of}` };
   }
   const used = routine && turn.done ? true : turn.actionUsed;
   return { used, word: used ? 'Usada' : 'Disponível' };

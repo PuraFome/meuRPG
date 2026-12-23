@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -181,6 +182,8 @@ export class CreatureActions {
   });
 
   constructor() {
+    // Read as they come, so that none is missed before its action is spent.
+    effect(() => this.lists());
     // The targets start on the hostile creatures (the party against the enemies) until the master picks his own.
     effect(() => {
       const side = this.subject().side;
@@ -232,11 +235,29 @@ export class CreatureActions {
     return this.theatre() || areaPlacementOf(a) === null;
   }
 
-  /** The list of an action that picks its targets within a distance, or `null`. */
+  /** The last list each creature's action was sent: the server sends none for one that is spent or recharging. */
+  private readonly lists = linkedSignal<
+    { id: string; lists: readonly CreatureActionTargets[] },
+    ReadonlyMap<string, CreatureActionTargets>
+  >({
+    source: () => ({ id: this.subject().id, lists: this.targetLists() ?? [] }),
+    computation: ({ id, lists }, previous) =>
+      new Map([
+        ...(previous?.value ?? []),
+        ...lists.map((l) => [`${id}:${l.actionKey}`, l] as const),
+      ]),
+  });
+
+  /** The list of an action that picks its targets within a distance, or `null`. A spent one keeps the last it had. */
   private listOf(a: CreatureAction) {
-    return this.takesTargets(a)
-      ? (this.targetLists()?.find((l) => l.actionKey === a.key)?.targets ?? null)
-      : null;
+    if (!this.takesTargets(a)) {
+      return null;
+    }
+    const sent = this.targetLists()?.find((l) => l.actionKey === a.key);
+    const kept = this.limitOf(a).why
+      ? this.lists().get(`${this.subject().id}:${a.key}`)
+      : undefined;
+    return (sent ?? kept)?.targets ?? null;
   }
 
   /** Who the action goes to: with a list, the hostile ones within the distance until the master picks his own. */
@@ -347,6 +368,8 @@ export class CreatureActions {
       return;
     }
     this.error.set('');
+    // The turn may move before the answer: it is the creature's that was asked about.
+    const actorId = this.subject().id;
     const placement = areaPlacementOf(a);
     if (
       !this.theatre() &&
@@ -360,7 +383,7 @@ export class CreatureActions {
         placement,
         done: (outcome) => {
           this.busy.set(false);
-          if (outcome) {
+          if (outcome && this.subject().id === actorId) {
             this.record(outcome);
           }
         },
@@ -370,7 +393,6 @@ export class CreatureActions {
     this.busy.set(true);
     // The turn may move while the warning is open: the yes is for the request that was asked about.
     const encounter = this.encounter();
-    const actorId = this.subject().id;
     const targetIds = this.takesTargets(a) ? [...this.chosenFor(a)] : [];
     const base = [this.campaignId(), encounter.id, actorId, a.key, targetIds] as const;
     try {

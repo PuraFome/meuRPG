@@ -620,3 +620,43 @@ describe('CreatureActions: a step of the Multiattack', () => {
     expect(warned(root)).toEqual([true, true]);
   });
 });
+
+describe('CreatureActions: what comes after', () => {
+  it('a spent action keeps its own rows: no other list appears', async () => {
+    const { fixture, root } = await open({ theatre: true });
+    fixture.componentRef.setInput('creature', create(CreatureSchema, { actions: [gaze()] }));
+    fixture.componentRef.setInput('targetLists', [
+      create(CreatureActionTargetsSchema, {
+        actionKey: gaze().key,
+        targets: [{ combatantId: 'toren', label: 'Toren', distanceFt: 30 }],
+      }),
+    ]);
+    await settle(fixture);
+    fixture.componentRef.setInput('targetLists', []);
+    fixture.componentRef.setInput('subject', {
+      ...hound,
+      limitedActions: [
+        create(LimitedActionSchema, {
+          actionKey: gaze().key,
+          kind: 'recharge',
+          usage: 'Recharge 5-6',
+          available: false,
+        }),
+      ],
+    });
+    await settle(fixture);
+    expect(text(root)).toContain('a 9,0 m');
+    expect(root.querySelector('#acts-targets')).toBeNull();
+    expect(root.querySelector('.act__why')?.textContent).toContain('Volta com');
+  });
+
+  it('an area used after the turn moved leaves no result under the other creature', async () => {
+    const { fixture, root, use, area } = await open();
+    use('Sopro de fogo').click();
+    fixture.componentRef.setInput('subject', orc);
+    await settle(fixture);
+    area[0].done({ action: area[0].action, result: sentResult() });
+    await settle(fixture);
+    expect(root.querySelector('[data-testid="creature-action-result"]')).toBeNull();
+  });
+});

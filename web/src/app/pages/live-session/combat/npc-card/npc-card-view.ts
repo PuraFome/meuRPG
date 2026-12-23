@@ -207,6 +207,8 @@ function turnPartOf(options: GetTurnOptionsResponse | null, attackKey: string): 
   switch (off?.reason?.code) {
     case DisabledReasonCode.ACTION_USED:
       return 'Ação já usada';
+    case DisabledReasonCode.BONUS_ACTION_USED:
+      return 'Ação bônus já usada';
     case DisabledReasonCode.ATTACKS_USED:
       return 'Ataques já feitos';
     default:

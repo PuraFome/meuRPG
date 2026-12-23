@@ -348,7 +348,10 @@ export class NpcGrappleSheet {
         this.data.encounterId,
         id,
       );
-      this.read.set({ id, options: res.contestAttackOptions });
+      // Only the last one chosen writes: an answer that comes late says nothing.
+      if (id === this.initiatorId()) {
+        this.read.set({ id, options: res.contestAttackOptions });
+      }
     } catch {
       // Nothing is marked: the server still warns, and the dialog says why.
     }

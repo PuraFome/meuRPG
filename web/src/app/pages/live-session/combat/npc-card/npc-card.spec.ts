@@ -1,4 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Subject } from 'rxjs';
 
 import {
   AreaPlacement,
@@ -785,6 +787,42 @@ describe('NpcCard: a roll out of the rules', () => {
   it('says the action is spent', async () => {
     const { root } = await mount(options(false, false, true));
     expect(line(root)).toContain('Ação já usada. O app avisa antes de rolar.');
+  });
+
+  it('says the bonus action is spent', async () => {
+    const opts = options(false, false, true) as unknown as {
+      options: { attacks: { reason: { code: DisabledReasonCode } }[] };
+    };
+    opts.options.attacks[0].reason.code = DisabledReasonCode.BONUS_ACTION_USED;
+    const { root } = await mount(opts as never);
+    expect(line(root)).toContain('Ação bônus já usada. O app avisa antes de rolar.');
+  });
+
+  it('a result answered after the turn moved is not shown under the other creature', async () => {
+    const rollAttack = vi
+      .fn()
+      .mockRejectedValueOnce(warningError([MasterRule.ACTION_USED]))
+      .mockResolvedValue({ encounter: encounter(), roll: { targetId: 'toren' } });
+    const { fixture, root } = await mount(options(false, false, true), rollAttack);
+    const answer = new Subject<boolean>();
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => answer,
+    } as never);
+    rollButton(root).click();
+    await nextTurn();
+    fixture.componentRef.setInput(
+      'subject',
+      combatant({ id: 'other', label: 'Orc', side: CombatantSide.ENEMY }),
+    );
+    await settle(fixture);
+    answer.next(true);
+    answer.complete();
+    await nextTurn();
+    await settle(fixture);
+
+    expect(rollAttack).toHaveBeenCalledTimes(2);
+    expect(rollAttack.mock.lastCall?.[2]).toBe('npc');
+    expect(root.querySelector('.res')).toBeNull();
   });
 
   it('the warning: "Cancelar" rolls nothing, a yes sends the listed rules', async () => {

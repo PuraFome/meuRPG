@@ -70,7 +70,7 @@ const attackOf = (key: string, namePt: string) => ({
 });
 
 /** The options of the turn: the attacks, one target for each, and the economy the server counts. */
-function optionsOf(names: [string, string][], per: number, left: number, off?: Off) {
+function optionsOf(names: [string, string][], per: number, left: number, off?: Off, replaced = 0) {
   return {
     options: {
       attacks: names.map(([key, namePt]) => ({
@@ -79,7 +79,7 @@ function optionsOf(names: [string, string][], per: number, left: number, off?: O
         reason: off ? { code: DisabledReasonCode[off] } : undefined,
       })),
       spells: [],
-      economy: { attacksPerAction: per, attacksLeft: left },
+      economy: { attacksPerAction: per, attacksLeft: left, attacksReplaced: replaced },
     },
     attackTargets: names.map(([key]) => ({
       attackKey: key,
@@ -171,6 +171,52 @@ describe("NpcCard: the creature's Multiattack", () => {
     expect(text(root)).toContain('0 de 2 ataques feitos');
     expect(button(root, 'Encerrar os ataques')).toBeDefined();
     expect(root.querySelector('#rule-warn')).toBeNull();
+  });
+
+  it('a step that took the place of an attack is not counted as made (the chimera after its breath)', async () => {
+    const chimera = create(CreatureSchema, {
+      actions: [
+        act('Multiattack', 'Ataques múltiplos', false, [
+          [part('Bite'), part('Horns'), part('Claws')],
+        ]),
+        act('Bite', 'Mordida', true),
+        act('Horns', 'Chifres', true),
+        act('Claws', 'Garras', true),
+      ],
+    });
+    const names: [string, string][] = [['basic:0', 'Mordida']];
+    const { fixture, root } = await open(chimera, names, 3, 2, { actionUsed: true });
+    fixture.componentRef.setInput('options', optionsOf(names, 3, 2, undefined, 1));
+    await settle(fixture);
+    expect(text(root)).toContain('Ação 0 de 2');
+    expect(text(root)).toContain('0 de 2 ataques feitos');
+
+    fixture.componentRef.setInput('options', optionsOf(names, 3, 1, undefined, 1));
+    await settle(fixture);
+    expect(text(root)).toContain('1 de 2 ataques feitos');
+
+    fixture.componentRef.setInput('options', optionsOf(names, 3, 0, undefined, 1));
+    await settle(fixture);
+    expect(text(root)).toContain('Ataques múltiplos concluídos');
+  });
+
+  it('"Encerrar os ataques" is said for one creature: another on the joint turn keeps its routine', async () => {
+    const { fixture, root } = await open(armor(), [['basic:0', 'Pancada']], 2, 1);
+    button(root, 'Encerrar os ataques')?.click();
+    await settle(fixture);
+    fixture.componentRef.setInput(
+      'subject',
+      combatant({
+        id: 'other',
+        label: 'Armadura 2',
+        bestiaryCreatureKey: 'monster:animated-armor',
+        actionUsed: true,
+      }),
+    );
+    fixture.componentRef.setInput('options', optionsOf([['basic:0', 'Pancada']], 2, 2));
+    await settle(fixture);
+    expect(text(root)).not.toContain('Ataques encerrados');
+    expect(button(root, 'Encerrar os ataques')).toBeDefined();
   });
 
   it('"Encerrar os ataques" counts the action as used before the routine is done, and an undo brings the rolls back', async () => {

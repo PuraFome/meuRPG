@@ -109,7 +109,7 @@
           }
           @if (made() > 0 || underWay()) {
             <p class="offer__why" role="status">
-              {{ routineDone() ? (ended() ? 'Ataques encerrados.' : 'Ataques múltiplos concluídos.') : made() + ' de ' + r.total + ' ataques feitos' }}
+              {{ routineDone() ? (ended() ? 'Ataques encerrados.' : 'Ataques múltiplos concluídos.') : made() + ' de ' + of() + ' ataques feitos' }}
             </p>
           }
           @if (underWay()) {

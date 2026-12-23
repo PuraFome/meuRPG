@@ -266,4 +266,30 @@ describe('NpcGrappleSheet: the targets out of the rules', () => {
     expect(targetTexts(el)[0]).toBe('Brisa · fora do alcance');
     expect(warn(el)).toContain('Fora do alcance. O app avisa antes de rolar.');
   });
+
+  it('a late answer for an attacker no longer chosen writes nothing', async () => {
+    type Answer = { contestAttackOptions: ContestAttackOption[] };
+    const answers: ((a: Answer) => void)[] = [];
+    const turnOptions = vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve)));
+    const e = [
+      combatant({ id: 'b', label: 'Brisa', kind: CombatantKind.PLAYER }),
+      combatant({ id: 'hob', label: 'Hobgoblin' }),
+      combatant({ id: 'cobra', label: 'Cobra' }),
+      combatant({ id: 'orc', label: 'Orc' }),
+    ];
+    const { el, settle, state, fixture } = setup({}, turnOptions);
+    state.encounter.set(encounter({ combatants: e }));
+    fixture.detectChanges();
+    const who = el.querySelector<HTMLSelectElement>('#npc-grapple-who')!;
+    for (const id of ['cobra', 'orc']) {
+      who.value = id;
+      who.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+    answers[1]({ contestAttackOptions: [grapple('b', ContestTargetReason.OUT_OF_REACH)] });
+    await settle();
+    answers[0]({ contestAttackOptions: [] });
+    await settle();
+    expect(targetTexts(el)[0]).toBe('Brisa · fora do alcance');
+  });
 });

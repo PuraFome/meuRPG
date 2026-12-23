@@ -75,7 +75,7 @@ import {
   rollableAttacks,
   statsOf,
 } from './npc-card-view';
-import { actionChipOf, attacksMade, routinesOf, routineUnderWay } from './multiattack';
+import { actionChipOf, routineCount, routinesOf, routineUnderWay } from './multiattack';
 import { NpcCardMenu } from './npc-card-menu';
 import { PendingDamages } from './pending-damages';
 
@@ -173,8 +173,9 @@ export class NpcCard {
   protected readonly creatureDamageIds = signal<readonly string[]>([]);
   /** The routine the master picked, when the creature has a choice between several. */
   protected readonly routineIdx = signal(0);
-  /** "Encerrar os ataques": the master ended the routine before its last attack; the action counts as used. */
-  protected readonly ended = signal(false);
+  /** "Encerrar os ataques": the creature whose routine the master ended before its last attack; its action counts as used. */
+  private readonly endedFor = signal('');
+  protected readonly ended = computed(() => this.endedFor() === this.subject().id);
   /** The reaction spell's name, remembered from the prompt that waited (it is gone once answered). */
   protected readonly shieldName = signal('Escudo Arcano');
 
@@ -237,16 +238,16 @@ export class NpcCard {
   protected readonly routine = computed(
     () => this.routines()[Math.min(this.routineIdx(), this.routines().length - 1)] ?? null,
   );
-  /** The attacks of the Attack action made this turn, from the count the server keeps. */
-  protected readonly made = computed(() => {
-    const eco = this.options()?.options?.economy;
-    return attacksMade(eco?.attacksPerAction, eco?.attacksLeft);
-  });
+  /** The attacks of the Attack action made this turn and of how many, from the count the server keeps. */
+  private readonly count = computed(() =>
+    routineCount(this.routine()?.total ?? 0, this.options()?.options?.economy),
+  );
+  protected readonly made = computed(() => this.count().made);
+  protected readonly of = computed(() => this.count().of);
   /** The routine is done: its last attack was made, or the master ended it. */
-  protected readonly routineDone = computed(() => {
-    const r = this.routine();
-    return !!r && (this.ended() || this.made() >= r.total);
-  });
+  protected readonly routineDone = computed(
+    () => !!this.routine() && (this.ended() || this.made() >= this.of()),
+  );
   /** Some of the routine was made and more may be: the action is under way, not used. */
   protected readonly underWay = computed(() =>
     routineUnderWay(
@@ -262,6 +263,7 @@ export class NpcCard {
       underWay: this.underWay(),
       done: this.routineDone(),
       made: this.made(),
+      of: this.of(),
       actionUsed: this.subject().actionUsed,
     }),
   );
@@ -318,7 +320,7 @@ export class NpcCard {
         undoneSeen = n;
         untracked(() => {
           this.last.set(null);
-          this.ended.set(false);
+          this.endedFor.set('');
         });
       }
     });
@@ -338,8 +340,8 @@ export class NpcCard {
     });
     // A new turn (no attack counted, the action free) starts the routine again.
     effect(() => {
-      if (this.made() === 0 && !this.subject().actionUsed) {
-        untracked(() => this.ended.set(false));
+      if (this.made() === 0 && !this.subject().actionUsed && untracked(() => this.ended())) {
+        this.endedFor.set('');
       }
     });
     effect(() => {
@@ -369,7 +371,7 @@ export class NpcCard {
 
   /** "Encerrar os ataques": the rest of the routine is not made; the action counts as used. */
   protected endRoutine(): void {
-    this.ended.set(true);
+    this.endedFor.set(this.subject().id);
   }
 
   protected pickTarget(id: string): void {
@@ -435,11 +437,13 @@ export class NpcCard {
     }
     this.busy.set(true);
     this.error.set('');
+    // The turn may move while the warning is open: the result is the creature's that rolled.
+    const attackerId = this.subject().id;
     try {
       const res = await sendNpcAttack(this.warning, this.api, {
         campaignId: this.campaignId(),
         encounter: this.encounter(),
-        attackerId: this.subject().id,
+        attackerId,
         attack: a,
         targets: this.targets(),
         target,
@@ -452,7 +456,9 @@ export class NpcCard {
       }
       this.key = newKey();
       this.state().apply(res.encounter);
-      this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: this.subject().id });
+      if (this.subject().id === attackerId) {
+        this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
+      }
       const show = attackShow(a, res.roll);
       if (show) {
         this.animator.play(show);
