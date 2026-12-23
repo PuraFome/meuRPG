@@ -145,6 +145,13 @@ func TestAHiddenTargetsWaitingZoneDamageReachesNoPlayer(t *testing.T) {
 		t.Fatalf("the master reads the damages %v, want one, so the scan proves nothing", open)
 	}
 	z.wantDamageLine(t, "the master, waiting", true, z.master)
+	// The caster's own turn comes: the damage holds it for nobody who does not see the creature.
+	z.untilTurn(z.wizardC)
+	cur := must(z.ana.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: z.campaign}))).GetEncounter()
+	must(z.ana.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: z.wizardC, ExpectedRound: cur.GetRound(),
+	})))
+	unseen("the caster's turn ended")
 	z.rollAs(z.master, open[0].GetId())
 	unseen("rolled")
 	z.wantDamageLine(t, "the master, rolled", false, z.master)
