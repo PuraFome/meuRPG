@@ -1272,7 +1272,7 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 
 	// Off its warlock's turn the attack is refused; on it, the reaction attack works, and only once.
 	_, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
-	wantCode(t, "a reaction attack on another's turn", err, connect.CodeFailedPrecondition)
+	wantBlockedBy(t, "a reaction attack on another's turn", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN)
 	e = a.passTo(t, e, "Brisa")
 	hit, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
 	if err != nil {
@@ -1293,8 +1293,8 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	if standardOption(opts, "standard:attack") != nil || len(opts.GetOptions().GetAttacks()) == 0 {
 		t.Fatalf("options = %v, want its attacks and no Attack action", opts.GetOptions())
 	}
-	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_ONLY {
-		t.Errorf("the imp's attack = %v, want disabled as an action (REACTION_ONLY)", sting)
+	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED {
+		t.Errorf("the imp's attack = %v, want disabled, its reaction used", sting)
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), false)
 	wantBlockedBy(t, "RollAttack on its own turn", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK)

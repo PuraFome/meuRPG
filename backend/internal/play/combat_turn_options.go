@@ -10,6 +10,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
@@ -221,10 +222,17 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 	}
 	reads.features = featureRowsOf(opts)
 	if code != none {
-		disableAll(opts, code)
+		command.DisableAll(opts, code)
 		s.explainEffectReason(d, who, v, opts, code, s.namesFor(ctx, m.CampaignID))
 	} else {
 		spellreason.Explain(opts)
+	}
+	if isChainFamiliar(who) { // its attacks are its warlock's to give, whoever's turn it is
+		attack, _, err := s.familiarAttack(ctx, nil, m.CampaignID, d.enc, d.cs, who)
+		if err != nil {
+			return nil, none, s.dbError(ctx, "check the familiar's attack", err)
+		}
+		command.Offer(opts, attack)
 	}
 	return opts, code, nil
 }
@@ -385,21 +393,6 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 		})
 	}
 	return out, nil
-}
-
-// disableAll disables every option with the reason: nothing can be done off
-// turn, outside a running combat or by a combatant that is out.
-func disableAll(o *rulesv1.TurnOptions, code rulesv1.DisabledReasonCode) {
-	reason := func() *rulesv1.DisabledReason { return &rulesv1.DisabledReason{Code: code} }
-	for _, a := range o.GetAttacks() {
-		a.Enabled, a.Reason = false, reason()
-	}
-	for _, sp := range o.GetSpells() {
-		sp.Enabled, sp.Reason = false, reason()
-	}
-	for _, a := range slices.Concat(o.GetStandardActions(), o.GetFeatureActions()) {
-		a.Enabled, a.Reason = false, reason()
-	}
 }
 
 // targetScope says where an attack's targets are listed: in a theatre (no grid), and whether the attack is a spell attack,

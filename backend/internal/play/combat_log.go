@@ -9,6 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/tvline"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -286,7 +290,7 @@ func (c logCut) rounds(ctx context.Context, entries []*logEntry, v combatViewer,
 		if v.master { // a player's entries carry no number: the gaps where a hidden event sits would show it
 			out.Seq = e.seq
 		}
-		rounds = appendToRound(rounds, out)
+		rounds = tvline.AppendToRound(rounds, out)
 	}
 	return rounds, lastSeq
 }
@@ -518,17 +522,6 @@ func (s *Service) logViewer(ctx context.Context, m authz.Membership) (combatView
 		v.hideDeath, v.showSaveDC = rules.DeathSavesHidden, rules.ShowSaveDC
 	}
 	return v, nil
-}
-
-// appendToRound puts a line in the group of its round: the last group when it is the
-// round's, else a new one.
-func appendToRound(rounds []*playv1.CombatLogRound, out *playv1.CombatLogEntry) []*playv1.CombatLogRound {
-	if n := len(rounds); n == 0 || rounds[n-1].Round != out.Round {
-		rounds = append(rounds, &playv1.CombatLogRound{Round: out.Round})
-	}
-	last := rounds[len(rounds)-1]
-	last.Entries = append(last.Entries, out)
-	return rounds
 }
 
 // buildLog turns a combat's events, in order, into entries. An event an undo
@@ -1526,7 +1519,11 @@ func (e *logEntry) fillHitPoints(_ *logViewing, out *playv1.CombatLogEntry) bool
 func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	v := c.v
 	out.Outcome = outcomeToProto[e.ev.Outcome]
-	out.AsReaction = e.ev.AsReaction
+	out.AsReaction = e.ev.AsReaction && e.ev.Gave == nil // a familiar's attack is no opportunity attack
+	warlock, hidden := e.ev.Gave.Of()
+	if w := c.byID[warlock]; v.owns(w) || v.seesAtAction(w, hidden) { // the zero combatant, of no familiar, has no label
+		out.AttackGivenUpBy = w.Label
+	}
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
 	out.Cover, out.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
@@ -2051,7 +2048,7 @@ func (n *keyNames) of(ctx context.Context, c playdb.Combatant, key string) strin
 		}
 		n.byCharacter[sheetKey(c)] = sheet
 	}
-	if name, found := sheetActionName(sheet, key); found {
+	if name, found := statblock.ActionName(sheet, key); found {
 		return name
 	}
 	if strings.HasPrefix(key, "spell:") && !isCreature(c) {
@@ -2076,27 +2073,6 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 		}
 	}
 	return ""
-}
-
-// sheetActionName is the name of the key among the attacks, the actions and the feature
-// actions of a sheet, in that order; found says the sheet has the key.
-func sheetActionName(sheet link.Sheet, key string) (name string, found bool) {
-	for _, a := range sheet.Attacks {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.Actions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.FeatureActions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	return "", false
 }
 
 // contentName is the name of a content key in the campaign's content, "" when it

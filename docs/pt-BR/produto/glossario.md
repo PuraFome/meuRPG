@@ -233,7 +233,7 @@ Onde um nível da magia puder ser confundido com o nível do personagem, o texto
 | Criatura da mesa | Table creature | Uma criatura do SRD com os pontos de vida, a classe de armadura, o bônus de dano e os traços acrescentados que o mestre definiu, cadastrada como conteúdo da mesa (RN-23). A lista e a ficha de criaturas (mestre e quem a tem), dá-la a um personagem, o combate e "Criar NPC" a leem pela chave. Magias de invocação, Forma Selvagem e as ferramentas de encontro oferecem só criaturas do SRD. Um jogador a lê só enquanto um personagem dele a tem. |
 | Criatura do personagem | Character creature | Uma criatura que um jogador controla: Forma Selvagem, um familiar, os mortos-vivos de Animar Mortos, os animais de Conjurar Animais. Tem ficha própria e age no combate (MR-037). |
 | Grupo de criaturas | Creature group | As criaturas de uma mesma conjuração. Rolam uma iniciativa só e jogam um turno conjunto (MR-037). |
-| Familiar | Familiar | O espírito que Convocar Familiar chama: um por vez, move-se e age, mas não ataca (Pacto da Corrente permite um ataque com a reação). Um ritual de 1 hora que não custa espaço. |
+| Familiar | Familiar | O espírito que Convocar Familiar chama: um por vez, move-se e age, mas não ataca (com o Pacto da Corrente ele ataca com a reação, no lugar de um ataque do bruxo). Um ritual de 1 hora que não custa espaço. |
 | Convocação | Summoning | Uma magia que cria criaturas para o personagem. |
 | Dano pendente | Pending damage | O dano de um acerto entre o d20 e o fim. O mestre aplica ("Aplicar 5 de dano") ou descarta ("Não aplicar") (RN-02). |
 | Desfazer | Undo | Só do mestre. Volta um passo da última ação; o histórico guarda os dois (RN-02). |

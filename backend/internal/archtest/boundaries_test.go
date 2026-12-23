@@ -386,7 +386,7 @@ var playSubpackages = map[string][]string{
 	"wall":        {},        // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
 	"heldmsg":     {},        // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":  {},        // what a change of a character's vitals asks and ends, and the payload of a correction's event
-	"tvline":      {},        // the sentence of a combat log entry on the table screen
+	"tvline":      {},        // the sentence of a combat log entry on the table screen, and the rounds the entries are grouped in
 	"reach":       {},        // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {},        // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 	"statblock":   {"reach"}, // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
@@ -394,6 +394,8 @@ var playSubpackages = map[string][]string{
 	"zonedef":     {"wall"},  // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason": {},        // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":    {},        // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
+	"summoned":    {},        // what a casting that brings creatures records: the source, the casting and the spell of its concentration
+	"command":     {},        // when a creature does what its owner gives it: the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

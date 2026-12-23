@@ -117,3 +117,8 @@ func BeastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.
 
 // clamp keeps a number of hit points between 0 and the largest int32.
 func clamp(n int) int32 { return conv.Int32(min(max(n, 0), math.MaxInt32)) }
+
+// IsDown says whether the vitals are of a character at 0 hit points.
+func IsDown(v *playv1.CharacterVitals) bool {
+	return v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0
+}

@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -510,6 +511,8 @@ type actionEvent struct {
 	// Extra Attack and the opportunity attack.
 	AttacksBefore int32 `json:"attacks_before,omitempty"`
 	AsReaction    bool  `json:"as_reaction,omitempty"`
+	// Gave is what a familiar's attack took from its warlock (Pact of the Chain).
+	Gave *command.Given `json:"gave,omitempty"`
 	// AsBonus says the attack was a bonus action attack (Two-Weapon Fighting,
 	// Martial Arts, Flurry of Blows). AttackKeyBefore and FlurryBefore are the
 	// attack of the action and the Flurry strikes left before the event.

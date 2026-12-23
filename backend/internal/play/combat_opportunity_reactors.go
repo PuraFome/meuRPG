@@ -68,7 +68,7 @@ func (s *Service) reactorCandidate(ctx context.Context, tx pgx.Tx, campaignID st
 	if !exact {
 		return candidate{who: r, reachFt: meleeReachFt}, true, nil
 	}
-	if r.ReactionUsed || r.EffectNoReaction || mayAttack(r, true) != nil { // no reactions: the Open Hand technique
+	if r.ReactionUsed || r.EffectNoReaction || mayAttack(r) != nil { // no reactions: the Open Hand technique
 		return candidate{}, false, nil //nolint:nilerr // a refusal to attack means this foe is left out, not an error.
 	}
 	awake, err := s.awakeToReact(ctx, tx, campaignID, r)

@@ -2598,6 +2598,11 @@ enum DisabledReasonCode {
   DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT = 115;
   // Such a creature already took its action in this turn of its owner.
   DISABLED_REASON_CODE_COMMAND_DONE = 116;
+  // The attack of the familiar of the Pact of the Chain: it is not the
+  // warlock's turn.
+  DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN = 117;
+  // The same: the warlock has no attack of the Attack action to give up.
+  DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT = 118;
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right

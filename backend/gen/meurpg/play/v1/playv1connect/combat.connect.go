@@ -896,7 +896,10 @@ type CombatServiceClient interface {
 	// how many attacks of the Attack action are left (Extra Attack:
 	// options.economy.attacks_left). attack_targets is filled also when the
 	// combatant is off turn, so the app can offer an opportunity attack
-	// (RollAttack, as_reaction) while the reaction is unused.
+	// (RollAttack, as_reaction) while the reaction is unused. The attacks of the
+	// familiar of the Pact of the Chain are enabled exactly when RollAttack
+	// accepts them with as_reaction (its warlock can give up an attack), on its
+	// turn or off it, else their reason says why not.
 	//
 	// A player never gets a hidden combatant among the targets, nor anyone's
 	// armor class.
@@ -929,7 +932,13 @@ type CombatServiceClient interface {
 	// and goes with the rule in confirmed_rules. A line of a stat block is never a
 	// bonus action attack. A step of an NPC's Multiattack that is no attack
 	// (UseCreatureAction) may take the action first: the routine's attacks are all
-	// still to make. With as_reaction the attack is an
+	// still to make. With as_reaction the attack of the
+	// familiar of the Pact of the Chain is one its warlock gives up (SRD 5.1):
+	// accepted only while the warlock is on turn, able to act, with the action
+	// free or an attack of the Attack action left, and the familiar's reaction
+	// unused, for the master too. It spends that reaction and one attack of the
+	// warlock's Attack action, within the attack's own reach or range. It is no
+	// opportunity attack; that familiar has none. Any other as_reaction attack is an
 	// opportunity attack: a melee attack off turn that spends the reaction
 	// instead of the action. Without an opportunity_offer_id the server does not
 	// check the trigger: any target within reach, an ally included, is accepted,
@@ -974,7 +983,8 @@ type CombatServiceClient interface {
 	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
 	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
-	//     attacker's own turn.
+	//     attacker's own turn (the familiar of the Pact of the Chain may, in a
+	//     turn it shares with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
 	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
@@ -3268,7 +3278,10 @@ type CombatServiceHandler interface {
 	// how many attacks of the Attack action are left (Extra Attack:
 	// options.economy.attacks_left). attack_targets is filled also when the
 	// combatant is off turn, so the app can offer an opportunity attack
-	// (RollAttack, as_reaction) while the reaction is unused.
+	// (RollAttack, as_reaction) while the reaction is unused. The attacks of the
+	// familiar of the Pact of the Chain are enabled exactly when RollAttack
+	// accepts them with as_reaction (its warlock can give up an attack), on its
+	// turn or off it, else their reason says why not.
 	//
 	// A player never gets a hidden combatant among the targets, nor anyone's
 	// armor class.
@@ -3301,7 +3314,13 @@ type CombatServiceHandler interface {
 	// and goes with the rule in confirmed_rules. A line of a stat block is never a
 	// bonus action attack. A step of an NPC's Multiattack that is no attack
 	// (UseCreatureAction) may take the action first: the routine's attacks are all
-	// still to make. With as_reaction the attack is an
+	// still to make. With as_reaction the attack of the
+	// familiar of the Pact of the Chain is one its warlock gives up (SRD 5.1):
+	// accepted only while the warlock is on turn, able to act, with the action
+	// free or an attack of the Attack action left, and the familiar's reaction
+	// unused, for the master too. It spends that reaction and one attack of the
+	// warlock's Attack action, within the attack's own reach or range. It is no
+	// opportunity attack; that familiar has none. Any other as_reaction attack is an
 	// opportunity attack: a melee attack off turn that spends the reaction
 	// instead of the action. Without an opportunity_offer_id the server does not
 	// check the trigger: any target within reach, an ally included, is accepted,
@@ -3346,7 +3365,8 @@ type CombatServiceHandler interface {
 	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
 	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
-	//     attacker's own turn.
+	//     attacker's own turn (the familiar of the Pact of the Chain may, in a
+	//     turn it shares with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
 	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four

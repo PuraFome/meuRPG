@@ -805,7 +805,10 @@ service CombatService {
   // how many attacks of the Attack action are left (Extra Attack:
   // options.economy.attacks_left). attack_targets is filled also when the
   // combatant is off turn, so the app can offer an opportunity attack
-  // (RollAttack, as_reaction) while the reaction is unused.
+  // (RollAttack, as_reaction) while the reaction is unused. The attacks of the
+  // familiar of the Pact of the Chain are enabled exactly when RollAttack
+  // accepts them with as_reaction (its warlock can give up an attack), on its
+  // turn or off it, else their reason says why not.
   //
   // A player never gets a hidden combatant among the targets, nor anyone's
   // armor class.
@@ -841,7 +844,13 @@ service CombatService {
   // and goes with the rule in confirmed_rules. A line of a stat block is never a
   // bonus action attack. A step of an NPC's Multiattack that is no attack
   // (UseCreatureAction) may take the action first: the routine's attacks are all
-  // still to make. With as_reaction the attack is an
+  // still to make. With as_reaction the attack of the
+  // familiar of the Pact of the Chain is one its warlock gives up (SRD 5.1):
+  // accepted only while the warlock is on turn, able to act, with the action
+  // free or an attack of the Attack action left, and the familiar's reaction
+  // unused, for the master too. It spends that reaction and one attack of the
+  // warlock's Attack action, within the attack's own reach or range. It is no
+  // opportunity attack; that familiar has none. Any other as_reaction attack is an
   // opportunity attack: a melee attack off turn that spends the reaction
   // instead of the action. Without an opportunity_offer_id the server does not
   // check the trigger: any target within reach, an ally included, is accepted,
@@ -886,7 +895,8 @@ service CombatService {
   //     cantrip such as Chama Sagrada), the attacker is the target of a weapon
   //     attack (a spell attack may take its caster), or
   //     as_reaction is set for an attack that is not melee or on the
-  //     attacker's own turn.
+  //     attacker's own turn (the familiar of the Pact of the Chain may, in a
+  //     turn it shares with its warlock).
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
   //     (the attacker is not on turn; not for as_reaction), ACTION_USED,
   //     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
@@ -1834,8 +1844,8 @@ enum CreatureAttack {
   // It can't take the Attack action (a familiar); it moves and takes the
   // other standard actions.
   CREATURE_ATTACK_NONE = 1;
-  // It attacks only with its reaction (the familiar of a warlock with the Pact
-  // of the Chain).
+  // The familiar of a warlock with the Pact of the Chain: it attacks only with
+  // its reaction, one attack its warlock gives up.
   CREATURE_ATTACK_REACTION = 2;
   // It acts as any creature.
   CREATURE_ATTACK_FULL = 3;
@@ -2061,8 +2071,9 @@ enum EncounterBlockedReason {
   // CastSpell: a summoning spell cast in a combat needs the group's initiative
   // roll (roll_in_app or d20_face).
   ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE = 42;
-  // RollAttack: the creature may not take the Attack action (a familiar), or
-  // may attack only with its reaction.
+  // RollAttack: the creature may not take the Attack action (a familiar), or,
+  // for the familiar of the Pact of the Chain, attacks only as one its warlock
+  // gives up.
   ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK = 43;
   // CastSummon: the caster is a combatant of a combat that is not ended: the
   // spell is cast there, with CastSpell.
@@ -2332,6 +2343,13 @@ enum EncounterBlockedReason {
   // MountCombatant, DismountCombatant: the rider already mounted or dismounted in this move (once per move). `combatant_ids`
   // names the rider.
   ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED = 139;
+  // RollAttack: the familiar of the Pact of the Chain attacks only on its
+  // warlock's turn.
+  ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN = 163;
+  // RollAttack: the warlock has no attack of the Attack action to give up to the
+  // familiar (the action went elsewhere, its attacks are made, or the warlock
+  // cannot act).
+  ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT = 164;
   // MoveCombatant: the combatant rides, so the mount moves and carries it; the rider gets off first to move on its own.
   // `combatant_ids` names the rider.
   ENCOUNTER_BLOCKED_REASON_MOUNTED = 140;
@@ -4825,7 +4843,9 @@ message RollAttackRequest {
     // The face of a physical d20, 1 to 20.
     int32 d20_face = 8;
   }
-  // True: an opportunity attack. A melee attack off the attacker's turn that
+  // True: a reaction attack. For the familiar of the Pact of the Chain it is the
+  // attack its warlock gives up (see RollAttack). For any other attacker it is an
+  // opportunity attack: a melee attack off the attacker's turn that
   // spends its reaction instead of its action. The reaction must be unused: the
   // master goes past a spent one by naming the rule in `confirmed_rules`. Other
   // reaction spells stay the table's.
@@ -6779,6 +6799,10 @@ message CombatLogEntry {
   bool stopped_by_reaction = 24;
   // ATTACK: an opportunity attack, with the reaction.
   bool as_reaction = 25;
+  // ATTACK: the warlock who gave up this attack to the familiar of the Pact of
+  // the Chain, by name. Empty for any other attack, and for a reader who does
+  // not see the warlock.
+  string attack_given_up_by = 138;
   // ATTACK: the cover the target had against the attacker, and where it came
   // from. Everyone who gets the entry gets them.
   CoverDegree cover = 26;

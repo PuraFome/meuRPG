@@ -201,7 +201,17 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   A hand-made NPC keeps its count in `npc_spell_use`: each copy starts a combat with it, each change writes it back as the highest count any copy holds (never the sum), and the table's long rest clears it.
   The master reads the slots and uses left in the options; a player never does.
 - **Turn and economy.** The creature has its own turn and economy, computed from `MonsterDerived`: attacks (each action with an attack bonus, the first damage part), Dash and the standard actions, without "Cast a spell".
-  The familiar does not attack (no attacks nor the Attack action, even for the master: `CREATURE_CANNOT_ATTACK`); the Pact of the Chain's has its attacks disabled as an action (`REACTION_ONLY`) and only attacks with `as_reaction`; those of Animate Dead and Conjure Animals attack like any creature.
+  The familiar does not attack (no attacks nor the Attack action, even for the master: `CREATURE_CANNOT_ATTACK`); the Pact of the Chain's attacks only as one its warlock gives up (below); those of Animate Dead and Conjure Animals attack like any creature.
+- **The Pact of the Chain's familiar (SRD 5.1).** `RollAttack` with `as_reaction` is accepted only when `familiarAttack` says so, and the master is held to it.
+  The decision is `command.Familiar` (`play/command`): the familiar's reaction is free (`REACTION_USED`), its warlock is on turn (`FAMILIAR_NOT_OWNER_TURN`), and the warlock can act and has the action free or an attack of the Attack action left (`FAMILIAR_NO_ATTACK_LEFT`).
+  A familiar that cannot act itself is refused like any creature, and the warlock's waiting question or offer holds the attack as it holds the warlock's own.
+  It spends the familiar's reaction and, on the warlock, what a grapple spends (`spendAttack`): the action, one attack and the mark of the Attack action, which opens no second-weapon attack and lets Flurry of Blows follow.
+  The extra action of Haste gives nothing to it; Action Surge does, with the action free again.
+  The attack is no opportunity attack: it has the attack's own reach and range, with or without a map, and records no reaction of a kind.
+  The event keeps the warlock's combatant and its action, attacks and attack key before (`gave`), which the undo puts back with the familiar's reaction.
+  The log line names the warlock (`attack_given_up_by`) to who sees them, then and now; anyone else reads a line with nothing of it.
+  The turn options enable its attacks, or give the reason, by the same decision.
+  The familiar has no opportunity offer, no readied attack and no other reaction attack (`CREATURE_CANNOT_ATTACK`).
   On entering combat the creature copies, like the character, the side (`party`), the size, the flying, swimming, climbing and burrowing speeds (`size`, `speed_fly_ft`, `speed_swim_ft`, `speed_climb_ft`, `speed_burrow_ft`) and the jump (`combat.JumpLimits` from its Strength).
   A creature that flies at least as fast as it walks joins in the air (`airborne`), where it moves on its fly speed and ignores the difficult terrain of the ground; `hovers` is copied from the stat block; swimming and climbing are never the speed on the map.
   The owning player moves it on its turn and the master always; another player gets `permission_denied`.

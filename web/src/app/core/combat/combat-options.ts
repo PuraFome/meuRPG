@@ -48,6 +48,9 @@ const REASON_TEXT: Partial<Record<DisabledReasonCode, string>> = {
   [DisabledReasonCode.REACTION_ONLY]: 'Só quando o gatilho acontecer',
   [DisabledReasonCode.CASTING_TIME_TOO_LONG]: 'Demora demais para um combate',
   [DisabledReasonCode.NOT_YOUR_TURN]: 'Não é a sua vez',
+  // The familiar of the Pact of the Chain attacks in place of one of its warlock's attacks.
+  [DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN]: 'Só na vez do bruxo',
+  [DisabledReasonCode.FAMILIAR_NO_ATTACK_LEFT]: 'O bruxo não tem ataque para ceder',
   // A feature that picks creatures has none it can pick now; the server's `text_pt` is the same sentence.
   [DisabledReasonCode.NO_VALID_TARGET]: 'Sem alvo válido',
   [DisabledReasonCode.COMBAT_NOT_ACTIVE]: 'O combate não está em andamento',

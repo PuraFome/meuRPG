@@ -10,12 +10,14 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -42,6 +44,8 @@ type attackCall struct {
 	offerID, catchID string
 	// asReaction says the attack is a reaction: an opportunity attack or a throw back (MR-034).
 	asReaction bool
+	// forfeit says it is the familiar's attack that its warlock gives up one for, set by checkTiming.
+	forfeit bool
 	// useExtra says it uses the extra action Haste gives (SRD 5.1, Haste).
 	useExtra bool
 	// legendary is the key of the legendary option the attack is made as (the master's, off the creature's
@@ -49,8 +53,10 @@ type attackCall struct {
 	legendary string
 }
 
-// opportunity says the attack is an opportunity attack: a reaction that is not a throw back.
-func (call attackCall) opportunity() bool { return call.asReaction && call.catchID == "" }
+// opportunity says the attack is an opportunity attack: a reaction that is neither a throw back nor a familiar's.
+func (call attackCall) opportunity() bool {
+	return call.asReaction && call.catchID == "" && !call.forfeit
+}
 
 // readAttackCall reads the request, in the order the answers are given: the ids, the roll, the offer.
 func readAttackCall(req *playv1.RollAttackRequest) (attackCall, error) {
@@ -185,6 +191,7 @@ type attackFlow struct {
 	sees             combatViewer // who picks the target: the attacker's player when the master acts for it
 	cs               []playdb.Combatant
 	attacker, target playdb.Combatant
+	warlock          *playdb.Combatant // who gives up an attack to the familiar that attacks, nil otherwise
 	offer            playdb.OpportunityOffer
 	sheet            link.Sheet
 	caught           playdb.ReactionWindow
@@ -401,6 +408,8 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 	var err error
 	switch {
 	case f.call.legendary != "": // its moment is the legendary rule's, checked with the attack once it is picked (checkLegendary)
+	case isChainFamiliar(f.attacker) && f.call.asReaction && f.call.offerID == "" && f.call.catchID == "":
+		err = f.takeFromWarlock(ctx)
 	case f.call.asReaction:
 		err = f.s.mustReactNow(ctx, f.c, f.attacker, f.call.offerID != "" || f.call.catchID != "")
 	default:
@@ -417,7 +426,33 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 			return err
 		}
 	}
-	return mayAttack(f.attacker, f.call.asReaction)
+	if f.call.forfeit {
+		return nil
+	}
+	return mayAttack(f.attacker)
+}
+
+// takeFromWarlock checks the familiar's attack against familiarAttack and against what holds its warlock's own
+// attack: a question for the master or an offer that waits. No one goes past it, the master included.
+func (f *attackFlow) takeFromWarlock(ctx context.Context) error {
+	if err := notEnded(f.c.enc); err != nil {
+		return err
+	}
+	code, warlock, err := f.s.familiarAttack(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.cs, f.attacker)
+	if err != nil {
+		return err
+	}
+	if reason, message, refused := command.Refusal(code); refused {
+		return errEncounter(reason, message)
+	}
+	if code != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED {
+		return gateError(code)
+	}
+	if err := f.s.mustNotHold(ctx, f.c); err != nil {
+		return err
+	}
+	f.warlock, f.call.forfeit = warlock, true
+	return f.s.mustNotWait(ctx, f.c, *warlock)
 }
 
 // pickAttack reads the attacker's sheet and the attack it makes: one of its own, or the missile a Deflect
@@ -881,6 +916,9 @@ func (f *attackFlow) attackEvent(run int32) actionEvent {
 	made.Stroke = f.rolled.Stroke // the use of Stroke of Luck: the log says the miss became a hit, the undo gives it back
 	made.ProtectedBy = f.protectedBy()
 	made.Parried = f.parried
+	if w := f.warlock; w != nil {
+		made.Gave = &command.Given{Warlock: w.ID, Hidden: w.Hidden, Action: w.ActionUsed, Attacks: w.AttacksMade, Key: conv.OrZero(w.ActionAttackKey)}
+	}
 	made.Ammo, made.AmmoLine = f.ammoSpent, f.ammoLine
 	return made
 }
@@ -912,6 +950,9 @@ func (f *attackFlow) spendTurn(ctx context.Context, after *playdb.Combatant) err
 		return f.spendLegendary(ctx) // the option's cost, and nothing of the creature's turn
 	case f.call.asReaction:
 		after.ReactionUsed = true
+		if f.warlock != nil {
+			return spendAttack(ctx, f.c, *f.warlock)
+		}
 	case f.call.useExtra:
 		if err := f.c.q.SetCombatantExtraActionUsed(ctx, playdb.SetCombatantExtraActionUsedParams{ID: a.ID, ExtraActionUsed: true}); err != nil {
 			return fmt.Errorf("spend the extra action: %w", err)

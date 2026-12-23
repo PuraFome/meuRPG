@@ -9,6 +9,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -666,7 +669,7 @@ func identityFor(out *playv1.Combatant, c playdb.Combatant, v combatViewer, deta
 		out.OwnerCharacterId = c.CharacterID
 		out.MonsterKey, out.MonsterNamePt = conv.OrZero(c.MonsterKey), names(conv.OrZero(c.MonsterKey))
 		if detail {
-			out.CreatureId, out.CreatureAttack, out.SummonGroupId = conv.OrZero(c.CreatureID), creatureAttackToProto[conv.OrZero(c.SummonAttack)], conv.OrZero(c.SummonGroupID)
+			out.CreatureId, out.CreatureAttack, out.SummonGroupId = conv.OrZero(c.CreatureID), summoned.AttackProto[conv.OrZero(c.SummonAttack)], conv.OrZero(c.SummonGroupID)
 		}
 	case c.Kind == kindPlayer || v.master:
 		out.CharacterId = c.CharacterID // an NPC's character is the master's secret
@@ -720,7 +723,7 @@ func stateWordFor(state playv1.CombatantState, c playdb.Combatant, v combatViewe
 	switch {
 	case c.Kind == kindPlayer && c.Defeated:
 		return playv1.CombatantState_COMBATANT_STATE_DEAD
-	case c.Kind == kindPlayer && isDownIn(vitals):
+	case c.Kind == kindPlayer && vitalsdiff.IsDown(vitals):
 		switch {
 		case c.DeathSuccesses >= combat.DeathSaveGoal:
 			return playv1.CombatantState_COMBATANT_STATE_STABLE
@@ -761,16 +764,11 @@ func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surfa
 // markKeyOf is the cover the master marked, as an event keeps it ("" for none).
 func markKeyOf(c playdb.Combatant) string { return coverKeys[coverToGrid[c.CoverMark]] }
 
-// isDownIn says whether the vitals are of a character at 0 hit points.
-func isDownIn(v *playv1.CharacterVitals) bool {
-	return v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0
-}
-
 // deathSaveDue says whether a player's character, on turn, owes a death save:
 // it is down, still making them (not stable, not dying) and has not rolled this
 // turn.
 func deathSaveDue(c playdb.Combatant, vitals *playv1.CharacterVitals) bool {
-	return c.Kind == kindPlayer && !c.Defeated && isDownIn(vitals) &&
+	return c.Kind == kindPlayer && !c.Defeated && vitalsdiff.IsDown(vitals) &&
 		c.DeathSuccesses < combat.DeathSaveGoal && c.DeathFailures < combat.DeathSaveGoal && !c.DeathSaveRolled
 }
 
@@ -785,12 +783,6 @@ var (
 		kindPlayer:   playv1.CombatantKind_COMBATANT_KIND_PLAYER,
 		kindNPC:      playv1.CombatantKind_COMBATANT_KIND_NPC,
 		kindCreature: playv1.CombatantKind_COMBATANT_KIND_CREATURE,
-	}
-	// creatureAttackToProto is what the spell lets a creature do (rules.SummonAttack*).
-	creatureAttackToProto = map[string]playv1.CreatureAttack{
-		"none":     playv1.CreatureAttack_CREATURE_ATTACK_NONE,
-		"reaction": playv1.CreatureAttack_CREATURE_ATTACK_REACTION,
-		"full":     playv1.CreatureAttack_CREATURE_ATTACK_FULL,
 	}
 )
 

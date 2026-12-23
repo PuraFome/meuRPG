@@ -397,6 +397,7 @@
             "ALREADY_USED_THIS_TURN",
             "BONUS_ACTION_SPELL_LIMIT",
             "ATTACK_ACTION_FIRST",
+            "FAMILIAR_NOT_OWNER_TURN", "FAMILIAR_NO_ATTACK_LEFT",
             "WALL_ON_SQUARE",
             "TARGET_DEAD",
             "NO_FREE_SQUARE",

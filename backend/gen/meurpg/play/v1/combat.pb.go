@@ -222,8 +222,8 @@ const (
 	// It can't take the Attack action (a familiar); it moves and takes the
 	// other standard actions.
 	CreatureAttack_CREATURE_ATTACK_NONE CreatureAttack = 1
-	// It attacks only with its reaction (the familiar of a warlock with the Pact
-	// of the Chain).
+	// The familiar of a warlock with the Pact of the Chain: it attacks only with
+	// its reaction, one attack its warlock gives up.
 	CreatureAttack_CREATURE_ATTACK_REACTION CreatureAttack = 2
 	// It acts as any creature.
 	CreatureAttack_CREATURE_ATTACK_FULL CreatureAttack = 3
@@ -817,8 +817,9 @@ const (
 	// CastSpell: a summoning spell cast in a combat needs the group's initiative
 	// roll (roll_in_app or d20_face).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE EncounterBlockedReason = 42
-	// RollAttack: the creature may not take the Attack action (a familiar), or
-	// may attack only with its reaction.
+	// RollAttack: the creature may not take the Attack action (a familiar), or,
+	// for the familiar of the Pact of the Chain, attacks only as one its warlock
+	// gives up.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK EncounterBlockedReason = 43
 	// CastSummon: the caster is a combatant of a combat that is not ended: the
 	// spell is cast there, with CastSpell.
@@ -1088,6 +1089,13 @@ const (
 	// MountCombatant, DismountCombatant: the rider already mounted or dismounted in this move (once per move). `combatant_ids`
 	// names the rider.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED EncounterBlockedReason = 139
+	// RollAttack: the familiar of the Pact of the Chain attacks only on its
+	// warlock's turn.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN EncounterBlockedReason = 163
+	// RollAttack: the warlock has no attack of the Attack action to give up to the
+	// familiar (the action went elsewhere, its attacks are made, or the warlock
+	// cannot act).
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT EncounterBlockedReason = 164
 	// MoveCombatant: the combatant rides, so the mount moves and carries it; the rider gets off first to move on its own.
 	// `combatant_ids` names the rider.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNTED EncounterBlockedReason = 140
@@ -1249,6 +1257,8 @@ var (
 		135: "ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL",
 		136: "ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR",
 		139: "ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED",
+		163: "ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN",
+		164: "ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT",
 		140: "ENCOUNTER_BLOCKED_REASON_MOUNTED",
 		141: "ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT",
 		142: "ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED",
@@ -1383,6 +1393,8 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL":                  135,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR":                    136,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED":                  139,
+		"ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN":          163,
+		"ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT":          164,
 		"ENCOUNTER_BLOCKED_REASON_MOUNTED":                          140,
 		"ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT":              141,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED":             142,
@@ -14622,7 +14634,9 @@ type RollAttackRequest struct {
 	//	*RollAttackRequest_RollInApp
 	//	*RollAttackRequest_D20Face
 	Roll isRollAttackRequest_Roll `protobuf_oneof:"roll"`
-	// True: an opportunity attack. A melee attack off the attacker's turn that
+	// True: a reaction attack. For the familiar of the Pact of the Chain it is the
+	// attack its warlock gives up (see RollAttack). For any other attacker it is an
+	// opportunity attack: a melee attack off the attacker's turn that
 	// spends its reaction instead of its action. The reaction must be unused: the
 	// master goes past a spent one by naming the rule in `confirmed_rules`. Other
 	// reaction spells stay the table's.
@@ -22589,6 +22603,10 @@ type CombatLogEntry struct {
 	StoppedByReaction bool `protobuf:"varint,24,opt,name=stopped_by_reaction,json=stoppedByReaction,proto3" json:"stopped_by_reaction,omitempty"`
 	// ATTACK: an opportunity attack, with the reaction.
 	AsReaction bool `protobuf:"varint,25,opt,name=as_reaction,json=asReaction,proto3" json:"as_reaction,omitempty"`
+	// ATTACK: the warlock who gave up this attack to the familiar of the Pact of
+	// the Chain, by name. Empty for any other attack, and for a reader who does
+	// not see the warlock.
+	AttackGivenUpBy string `protobuf:"bytes,138,opt,name=attack_given_up_by,json=attackGivenUpBy,proto3" json:"attack_given_up_by,omitempty"`
 	// ATTACK: the cover the target had against the attacker, and where it came
 	// from. Everyone who gets the entry gets them.
 	Cover       CoverDegree `protobuf:"varint,26,opt,name=cover,proto3,enum=meurpg.play.v1.CoverDegree" json:"cover,omitempty"`
@@ -22912,6 +22930,13 @@ func (x *CombatLogEntry) GetAsReaction() bool {
 		return x.AsReaction
 	}
 	return false
+}
+
+func (x *CombatLogEntry) GetAttackGivenUpBy() string {
+	if x != nil {
+		return x.AttackGivenUpBy
+	}
+	return ""
 }
 
 func (x *CombatLogEntry) GetCover() CoverDegree {
@@ -32823,7 +32848,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\x81\x1c\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xaf\x1c\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -32858,7 +32883,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x17concentration_ended_key\x18\x17 \x01(\tR\x15concentrationEndedKey\x12.\n" +
 	"\x13stopped_by_reaction\x18\x18 \x01(\bR\x11stoppedByReaction\x12\x1f\n" +
 	"\vas_reaction\x18\x19 \x01(\bR\n" +
-	"asReaction\x121\n" +
+	"asReaction\x12,\n" +
+	"\x12attack_given_up_by\x18\x8a\x01 \x01(\tR\x0fattackGivenUpBy\x121\n" +
 	"\x05cover\x18\x1a \x01(\x0e2\x1b.meurpg.play.v1.CoverDegreeR\x05cover\x12>\n" +
 	"\fcover_source\x18\x1b \x01(\x0e2\x1b.meurpg.play.v1.CoverSourceR\vcoverSource\x121\n" +
 	"\x12target_armor_class\x18\x1c \x01(\x05H\x01R\x10targetArmorClass\x88\x01\x01\x12\x1f\n" +
@@ -33693,7 +33719,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\x932\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\x813\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -33816,7 +33842,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"$ENCOUNTER_BLOCKED_REASON_NOT_A_MOUNT\x10\x86\x01\x12-\n" +
 	"(ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL\x10\x87\x01\x12+\n" +
 	"&ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR\x10\x88\x01\x12-\n" +
-	"(ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED\x10\x8b\x01\x12%\n" +
+	"(ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED\x10\x8b\x01\x125\n" +
+	"0ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN\x10\xa3\x01\x125\n" +
+	"0ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT\x10\xa4\x01\x12%\n" +
 	" ENCOUNTER_BLOCKED_REASON_MOUNTED\x10\x8c\x01\x121\n" +
 	",ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT\x10\x8d\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED\x10\x8e\x01\x120\n" +

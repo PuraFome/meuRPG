@@ -1412,6 +1412,10 @@ In a combat the spells are cast there.
   A class with Ritual Casting does it: the bard from the spells known, the cleric and the druid from the prepared ones, the wizard from the spellbook.
   Two warlock features are the exceptions.
   The Pact of the Chain casts Find Familiar as a ritual without knowing it.
+  Its familiar attacks only as one attack its warlock gives up (SRD 5.1, "Pact of the Chain").
+  The warlock is on turn, able to act, and has the action free or an attack of the Attack action left; a cantrip or another action leaves none.
+  The attack spends the familiar's reaction and that attack of the warlock, for the master too.
+  That familiar has no opportunity attack, no other reaction attack and no readied attack.
   The Book of Ancient Secrets invocation (Livro de Segredos Antigos) keeps two 1st-level rituals of any class in the warlock's Book of Shadows.
   They are known and not prepared, do not count against the spells known, and are cast only as rituals, never with a slot.
   The invocation also lets the warlock cast as a ritual a spell it knows that has the ritual tag and is on the character's warlock list, the patron's expanded list included.

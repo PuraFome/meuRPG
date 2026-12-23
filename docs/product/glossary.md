@@ -233,7 +233,7 @@ Where a spell level could be confused with the character's level, the text says 
 | Criatura da mesa | Table creature | An SRD creature with the master's own hit points, armor class, damage bonus and added traits, registered as table content (RN-23). The creature list and sheet (master and holder), giving it to a character, combat and "Criar NPC" read it by key. Summoning spells, Wild Shape and the encounter tools offer SRD creatures only. A player reads it only while one of their characters holds it. |
 | Criatura do personagem | Character creature | A creature a player controls: Forma Selvagem, a familiar, the undead of Animar Mortos, the animals of Conjurar Animais. It has its own sheet and acts in combat (MR-037). |
 | Grupo de criaturas | Creature group | The creatures of one casting. They roll one initiative and play a joint turn (MR-037). |
-| Familiar | Familiar | The spirit Convocar Familiar calls: one at a time, moves and acts but does not attack (Pacto da Corrente allows an attack with the reaction). A 1-hour ritual that costs no slot. |
+| Familiar | Familiar | The spirit Convocar Familiar calls: one at a time, moves and acts but does not attack (with the Pacto da Corrente it attacks with its reaction, in place of one of its warlock's attacks). A 1-hour ritual that costs no slot. |
 | Convocação | Summoning | A spell that creates creatures for the character. |
 | Dano pendente | Pending damage | The damage of a hit between the d20 and the end. The master applies ("Aplicar 5 de dano") or discards ("Não aplicar") (RN-02). |
 | Desfazer | Undo | Master only. Steps back the last action; the history keeps both (RN-02). |

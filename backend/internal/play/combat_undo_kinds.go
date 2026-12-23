@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -331,6 +332,9 @@ func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev acti
 		return u.legendaryBack(ctx, ev)
 	}
 	if ev.AsReaction {
+		if err := u.givenAttackBack(ctx, ev.Gave); err != nil {
+			return err
+		}
 		return u.setEconomy(ctx, who, who.ActionUsed, who.BonusActionUsed, ev.ReactionBefore, who.Dashed)
 	}
 	bonus := who.BonusActionUsed
@@ -341,6 +345,25 @@ func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev acti
 		return err
 	}
 	return u.attackCounters(ctx, who, ev)
+}
+
+// givenAttackBack gives the warlock the action and the attack the familiar's attack took; a warlock who left the
+// combat has nothing to get back.
+func (u *undoer) givenAttackBack(ctx context.Context, g *command.Given) error {
+	if g == nil {
+		return nil
+	}
+	who, ok := u.find(g.Warlock)
+	if !ok {
+		return nil
+	}
+	if err := u.setEconomy(ctx, who, g.Action, who.BonusActionUsed, who.ReactionUsed, who.Dashed); err != nil {
+		return err
+	}
+	if err := u.setAttacks(ctx, who, g.Attacks); err != nil {
+		return err
+	}
+	return u.setAttackState(ctx, who, g.Key, who.BonusAttacksLeft)
 }
 
 // meleeHitBack puts back the melee hit mark the attack's hit replaced (none when the

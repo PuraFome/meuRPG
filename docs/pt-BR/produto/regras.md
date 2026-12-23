@@ -1412,6 +1412,10 @@ Num combate as magias são conjuradas lá.
   Uma classe com Conjuração Ritual faz isso: o bardo a partir das magias conhecidas, o clérigo e o druida das preparadas, o mago do grimório.
   Duas características do bruxo são as exceções.
   O Pacto da Corrente conjura Convocar Familiar como ritual sem conhecê-la.
+  O familiar dele só ataca no lugar de um ataque que o bruxo cede (SRD 5.1, "Pacto da Corrente").
+  O bruxo está na vez dele, pode agir e tem a ação livre ou ainda um ataque da ação Atacar; um truque ou outra ação não deixa nenhum.
+  O ataque gasta a reação do familiar e aquele ataque do bruxo, também para o mestre.
+  Esse familiar não tem ataque de oportunidade, outro ataque com a reação nem ataque preparado.
   A invocação Livro de Segredos Antigos guarda duas magias rituais de 1º nível de qualquer classe no Livro das Sombras do bruxo.
   Elas são conhecidas e não preparadas, não contam nas magias conhecidas e só se conjuram como ritual, nunca com espaço de magia.
   A invocação também deixa o bruxo conjurar como ritual uma magia que ele conheça, tenha a etiqueta de ritual e esteja na lista de bruxo do personagem, a lista expandida do patrono incluída.

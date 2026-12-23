@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
+
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -457,7 +459,7 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return err
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summonSpecs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summoned.Of(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summoned.Specs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}

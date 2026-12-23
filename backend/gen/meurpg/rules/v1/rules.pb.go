@@ -1973,6 +1973,11 @@ const (
 	DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT DisabledReasonCode = 115
 	// Such a creature already took its action in this turn of its owner.
 	DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_DONE DisabledReasonCode = 116
+	// The attack of the familiar of the Pact of the Chain: it is not the
+	// warlock's turn.
+	DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN DisabledReasonCode = 117
+	// The same: the warlock has no attack of the Attack action to give up.
+	DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT DisabledReasonCode = 118
 )
 
 // Enum value maps for DisabledReasonCode.
@@ -2006,6 +2011,8 @@ var (
 		114: "DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE",
 		115: "DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT",
 		116: "DISABLED_REASON_CODE_COMMAND_DONE",
+		117: "DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN",
+		118: "DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT",
 	}
 	DisabledReasonCode_value = map[string]int32{
 		"DISABLED_REASON_CODE_UNSPECIFIED":              0,
@@ -2036,6 +2043,8 @@ var (
 		"DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE":     114,
 		"DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT": 115,
 		"DISABLED_REASON_CODE_COMMAND_DONE":             116,
+		"DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN":  117,
+		"DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT":  118,
 	}
 )
 
@@ -16241,7 +16250,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x14CREATURE_SIZE_MEDIUM\x10\x03\x12\x17\n" +
 	"\x13CREATURE_SIZE_LARGE\x10\x04\x12\x16\n" +
 	"\x12CREATURE_SIZE_HUGE\x10\x05\x12\x1c\n" +
-	"\x18CREATURE_SIZE_GARGANTUAN\x10\x06*\xb6\t\n" +
+	"\x18CREATURE_SIZE_GARGANTUAN\x10\x06*\x9a\n" +
+	"\n" +
 	"\x12DisabledReasonCode\x12$\n" +
 	" DISABLED_REASON_CODE_UNSPECIFIED\x10\x00\x12$\n" +
 	" DISABLED_REASON_CODE_ACTION_USED\x10\x01\x12*\n" +
@@ -16271,7 +16281,9 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	",DISABLED_REASON_CODE_WALL_PLACEMENT_REQUIRED\x10q\x12-\n" +
 	")DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE\x10r\x121\n" +
 	"-DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT\x10s\x12%\n" +
-	"!DISABLED_REASON_CODE_COMMAND_DONE\x10t*\xbd\x01\n" +
+	"!DISABLED_REASON_CODE_COMMAND_DONE\x10t\x120\n" +
+	",DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN\x10u\x120\n" +
+	",DISABLED_REASON_CODE_FAMILIAR_NO_ATTACK_LEFT\x10v*\xbd\x01\n" +
 	"\x0fBonusAttackRule\x12!\n" +
 	"\x1dBONUS_ATTACK_RULE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aBONUS_ATTACK_RULE_OFF_HAND\x10\x01\x12\"\n" +
