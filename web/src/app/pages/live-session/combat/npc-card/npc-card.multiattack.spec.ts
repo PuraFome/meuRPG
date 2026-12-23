@@ -13,6 +13,7 @@ import {
   CreatureActionSchema,
   CreatureMultiattackRoutineSchema,
   CreatureSchema,
+  DisabledReasonCode,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { settle } from '../../../../../test-settle';
 import { NpcCard } from './npc-card';
@@ -69,10 +70,14 @@ const attackOf = (key: string, namePt: string) => ({
 });
 
 /** The options of the turn: the attacks, one target for each, and the economy the server counts. */
-function optionsOf(names: [string, string][], per: number, left: number) {
+function optionsOf(names: [string, string][], per: number, left: number, off?: Off) {
   return {
     options: {
-      attacks: names.map(([key, namePt]) => attackOf(key, namePt)),
+      attacks: names.map(([key, namePt]) => ({
+        ...attackOf(key, namePt),
+        enabled: !off,
+        reason: off ? { code: DisabledReasonCode[off] } : undefined,
+      })),
       spells: [],
       economy: { attacksPerAction: per, attacksLeft: left },
     },
@@ -85,12 +90,15 @@ function optionsOf(names: [string, string][], per: number, left: number) {
   } as never;
 }
 
+type Off = 'ACTION_USED' | 'ATTACKS_USED';
+
 async function open(
   block: Creature | null,
   names: [string, string][],
   per: number,
   left: number,
   over = {},
+  off?: Off,
 ) {
   TestBed.resetTestingModule();
   const statBlock = vi.fn(async () => {
@@ -118,7 +126,7 @@ async function open(
   fixture.componentRef.setInput('encounter', encounter({ combatants: [npc] }));
   fixture.componentRef.setInput('subject', npc);
   fixture.componentRef.setInput('state', { apply: vi.fn() } as unknown as CombatState);
-  fixture.componentRef.setInput('options', optionsOf(names, per, left));
+  fixture.componentRef.setInput('options', optionsOf(names, per, left, off));
   await settle(fixture);
   return { fixture, root: fixture.nativeElement as HTMLElement, statBlock };
 }
@@ -145,12 +153,24 @@ describe("NpcCard: the creature's Multiattack", () => {
     expect(button(root, 'Encerrar os ataques')).toBeDefined();
   });
 
-  it('when the routine is done the action reads "Usada" and no roll is offered', async () => {
-    const { root } = await open(armor(), [['basic:0', 'Pancada']], 2, 0);
+  it('when the routine is done the action reads "Usada" and the form stays for one more attack, which the card warns about', async () => {
+    const { root } = await open(armor(), [['basic:0', 'Pancada']], 2, 0, {}, 'ATTACKS_USED');
     expect(text(root)).toContain('Ação Usada');
     expect(text(root)).toContain('Ataques múltiplos concluídos');
-    expect(root.querySelector('app-roll-picker')).toBeNull();
+    expect(root.querySelector('app-roll-picker')).not.toBeNull();
+    expect(root.querySelector('#rule-warn')?.textContent).toContain(
+      'Ataques já feitos. O app avisa antes de rolar.',
+    );
+    expect(button(root, 'Rolar ataque')?.getAttribute('aria-describedby')).toBe('rule-warn');
     expect(button(root, 'Encerrar os ataques')).toBeUndefined();
+  });
+
+  it('a step that is no attack took the action first: the routine is under way with every attack still to make', async () => {
+    const { root } = await open(armor(), [['basic:0', 'Pancada']], 2, 2, { actionUsed: true });
+    expect(text(root)).toContain('Ação 0 de 2');
+    expect(text(root)).toContain('0 de 2 ataques feitos');
+    expect(button(root, 'Encerrar os ataques')).toBeDefined();
+    expect(root.querySelector('#rule-warn')).toBeNull();
   });
 
   it('"Encerrar os ataques" counts the action as used before the routine is done, and an undo brings the rolls back', async () => {
@@ -158,7 +178,7 @@ describe("NpcCard: the creature's Multiattack", () => {
     button(root, 'Encerrar os ataques')?.click();
     await settle(fixture);
     expect(text(root)).toContain('Ação Usada');
-    expect(root.querySelector('app-roll-picker')).toBeNull();
+    expect(root.querySelector('#rule-warn')).toBeNull(); // the server still allows the attack
 
     TestBed.inject(CombatUndone).mark();
     await settle(fixture);

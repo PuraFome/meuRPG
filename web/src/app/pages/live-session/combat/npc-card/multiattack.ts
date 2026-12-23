@@ -1,4 +1,9 @@
-import type { Attack, Creature } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  type Attack,
+  type Creature,
+  DisabledReasonCode,
+  type TurnOptions,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 /** One part of a routine: "2 × Pancada", with the attack of the NPC that makes it (`''` when the card has none by that name). */
 export interface RoutinePart {
@@ -60,4 +65,58 @@ export function attacksMade(per: number | undefined, left: number | undefined): 
     return 0;
   }
   return Math.max(per - left, 0);
+}
+
+/**
+ * A routine not done is under way once an attack was made, or a step that is no attack took the action first and the
+ * routine's attacks are still to make (the server keeps them in `attacksLeft`).
+ */
+export function routineUnderWay(
+  open: boolean,
+  made: number,
+  actionUsed: boolean,
+  left: number | undefined,
+): boolean {
+  return open && (made > 0 || (actionUsed && (left ?? 0) > 0));
+}
+
+/** The "Ação" chip: its word and whether it reads as spent. Under way it counts the routine's attacks. */
+export function actionChipOf(
+  routine: Routine | null,
+  turn: { underWay: boolean; done: boolean; made: number; actionUsed: boolean },
+): { used: boolean; word: string } {
+  if (routine && turn.underWay) {
+    return { used: false, word: `${turn.made} de ${routine.total}` };
+  }
+  const used = routine && turn.done ? true : turn.actionUsed;
+  return { used, word: used ? 'Usada' : 'Disponível' };
+}
+
+/**
+ * A "Usar" that is a step of the creature's Multiattack, which the server takes without a warning while the routine holds
+ * the turn's action. The screen knows that the routine does not hold it only when something else took the action of a
+ * creature with more than one attack (no attack left, and none counted as made); otherwise it says nothing, and the
+ * server still warns. `used` is how many times this turn the step was used here.
+ */
+export function freeStep(
+  creature: Creature | null,
+  key: string,
+  turn: TurnOptions | undefined,
+  used: number,
+): boolean {
+  const name = creature?.actions.find((a) => a.key === key && !a.hasAttack)?.name;
+  const times = Math.max(
+    0,
+    ...(creature?.actions ?? [])
+      .flatMap((a) => a.multiattack)
+      .flatMap((r) => r.attacks)
+      .filter((x) => x.name === name)
+      .map((x) => x.count || 1),
+  );
+  const economy = turn?.economy;
+  const otherTookIt =
+    (economy?.attacksPerAction ?? 0) > 1 &&
+    economy?.attacksLeft === 0 &&
+    !turn?.attacks.some((a) => a.reason?.code === DisabledReasonCode.ATTACKS_USED);
+  return used < times && !otherTookIt;
 }
