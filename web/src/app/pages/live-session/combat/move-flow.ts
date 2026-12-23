@@ -14,15 +14,14 @@ import type { Square } from '../../../core/combat/combat-grid';
 import { masterReach } from '../../../core/combat/combat-derived';
 import type { CombatState } from '../../../core/combat/combat-state';
 import { currentCombatant } from '../../../core/combat/combat-view';
-import { article } from '../../../core/combat/combat-log';
-import { mayMove, noDisengage } from '../../../core/combat/commanded';
+import { noDisengage } from '../../../core/combat/commanded';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { MoveSaves } from '../../../core/maps/move-saves';
 import type { Reach, TokenDrop } from '../../../shared/combat-map/combat-map';
 import type { JumpRequest } from './move-page/move-page';
 import { FlowLanding } from './move-flow-landing';
-import { moveSubject, headFlyer, reachSwitchOf } from './move-flow-subject';
+import { moveSubject, headFlyer, reachSwitchOf, leftText, moverMayGo } from './move-flow-subject';
 import { FlowWays } from './move-flow-ways';
 import {
   OverAsk,
@@ -117,7 +116,7 @@ export class MoveFlow {
     const e = this.ctx.encounter();
     const who = this.mover();
     // A readied move is made off the turn: the page stays for the release, whatever the turn says.
-    return !!e && !!who && (mayMove(e, who) || this.release.current()?.reactorId === who.id);
+    return moverMayGo(this.ctx, e, who, this.release.current()?.reactorId);
   });
   /** "Desengajar" can still be taken here: the action is free and it was not (a readied move is a walk: no Disengage). */
   readonly canDisengage = computed(() => {
@@ -202,9 +201,7 @@ export class MoveFlow {
   /** The page closes with the turn; a creature that left the combat is told. */
   private closeWithTurn(): void {
     if (this.moverId() && this.ctx.active() && !this.mover() && this.moverName) {
-      this.moveNote.set(
-        `${article(this.moverName) === 'a' ? 'A' : 'O'} ${this.moverName} saiu do combate.`,
-      );
+      this.moveNote.set(leftText(this.moverName));
     }
     this.release.end();
     this.ctx.state().moving.set(false);

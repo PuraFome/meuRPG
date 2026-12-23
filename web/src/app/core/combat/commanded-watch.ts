@@ -7,7 +7,7 @@ import {
   type CombatLogRound,
   type Encounter,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type CommandKind, downText, undoText } from './commanded';
+import { type CommandKind, downText, playsNow, undoText } from './commanded';
 import { ownerOf } from './creature-names';
 
 /** What the watch remembers of one commanded creature of the player's. */
@@ -44,7 +44,8 @@ export class CommandWatch {
   private encounterId = '';
   private seen = new Map<string, Seen>();
 
-  read(e: Encounter, rounds: readonly CombatLogRound[]): void {
+  /** `actingId` is the character the master acts for; empty for a player. */
+  read(e: Encounter, rounds: readonly CombatLogRound[], actingId = ''): void {
     if (e.id !== this.encounterId) {
       this.encounterId = e.id;
       this.seen = new Map();
@@ -53,14 +54,14 @@ export class CommandWatch {
     }
     const turn = `${e.round}:${e.currentCombatantId}`;
     const entries = rounds.find((r) => r.round === e.round)?.entries ?? [];
-    const creatures = e.combatants.filter((c) => c.actsOnOwnerBonus && c.controlledByMe);
+    const creatures = e.combatants.filter((c) => c.actsOnOwnerBonus && playsNow(e, c, actingId));
     const undone = new Map(this.undone());
     const next = new Map<string, Seen>();
     for (const c of creatures) {
       const before = this.seen.get(c.id);
       this.readDown(c, before);
       const same = before?.turn === turn;
-      const sentence = this.undoneSentence(e, c, same ? before : undefined);
+      const sentence = this.undoneSentence(e, c, same ? before : undefined, !!actingId);
       if (sentence) {
         undone.set(c.id, sentence);
       } else if (c.commanded || !same || ownerOf(e, c)?.bonusActionUsed) {
@@ -81,7 +82,12 @@ export class CommandWatch {
     }
   }
 
-  private undoneSentence(e: Encounter, c: Combatant, before: Seen | undefined): string {
+  private undoneSentence(
+    e: Encounter,
+    c: Combatant,
+    before: Seen | undefined,
+    master: boolean,
+  ): string {
     if (!before?.creature.commanded || c.commanded) {
       return '';
     }
@@ -89,7 +95,8 @@ export class CommandWatch {
     if (!owner || owner.bonusActionUsed) {
       return '';
     }
-    return undoText(c, before.kind ?? (before.creature.actionUsed ? 'attack' : 'walk'));
+    const kind = before.kind ?? (before.creature.actionUsed ? 'attack' : 'walk');
+    return undoText(c, kind, master ? owner.label : '');
   }
 
   private readDown(c: Combatant, before: Seen | undefined): void {

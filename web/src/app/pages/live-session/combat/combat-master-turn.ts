@@ -1,11 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { EconomyShapes } from '../../../shared/economy-shapes/economy-shapes';
 import { HeldQuestion } from '../held-questions/held-question';
 import { CombatActions, type CombatActionsReads } from './combat-actions';
 import { CombatMasterNpc, type CombatMasterNpcReads } from './combat-master-npc';
 import { CombatOrderBlock, type CombatOrderBlockReads } from './combat-order-block';
+import { CreatureHero } from './creature-turn/creature-hero';
+import { MineTabs } from './mine-tabs/mine-tabs';
 import type { CombatViewReads } from './combat-view-reads';
 import { ContestMaster } from './contest-master/contest-master';
 import { DeathQuestion } from './death-question/death-question';
@@ -72,6 +76,17 @@ export type CombatMasterTurnReads = Pick<
   | 'vitals'
   | 'wideLayout'
   | 'zoneFlow'
+  | 'creatureLocked'
+  | 'creatureTab'
+  | 'endTab'
+  | 'nextTurn'
+  | 'notices'
+  | 'partAsking'
+  | 'showTabs'
+  | 'tab'
+  | 'tabId'
+  | 'tabs'
+  | 'turn'
 > &
   CombatActionsReads &
   CombatOrderBlockReads &
@@ -87,6 +102,7 @@ export type CombatMasterTurnReads = Pick<
     CombatMasterNpc,
     CombatOrderBlock,
     ContestMaster,
+    CreatureHero,
     DeathQuestion,
     DeathSaveDue,
     DeathsBlock,
@@ -97,6 +113,9 @@ export type CombatMasterTurnReads = Pick<
     JointCard,
     LegendaryOffers,
     MasterSpend,
+    MatButtonModule,
+    MatIconModule,
+    MineTabs,
     NgTemplateOutlet,
     OpportunityCard,
     OwnNumbers,

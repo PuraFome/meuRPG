@@ -3,7 +3,7 @@ import {
   CombatantState,
   type Encounter,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type CommandView, commandView } from './commanded';
+import { type CommandView, commandView, playsNow } from './commanded';
 import { groupName, isCreature, ownerOf } from './creature-names';
 import { acts, actingIds, turnMembers } from './joint-turn';
 
@@ -38,14 +38,19 @@ export interface MineTab {
   readonly command?: CommandView;
 }
 
-/** The combatants the caller plays: the character and its creatures. Always empty for the master. */
-export function controlled(e: Encounter): Combatant[] {
-  return e.combatants.filter((c) => c.controlledByMe || c.mine);
+/**
+ * The combatants the caller plays: the character and its creatures. Empty for the master, except while he acts for a
+ * character (`actingId`): that character and its commanded creatures.
+ */
+export function controlled(e: Encounter, actingId = ''): Combatant[] {
+  return e.combatants.filter((c) =>
+    actingId ? c.id === actingId || playsNow(e, c, actingId) : c.controlledByMe || c.mine,
+  );
 }
 
 /** The creatures the caller plays. */
-export function ownCreatures(e: Encounter): Combatant[] {
-  return e.combatants.filter((c) => isCreature(c) && c.controlledByMe);
+export function ownCreatures(e: Encounter, actingId = ''): Combatant[] {
+  return e.combatants.filter((c) => isCreature(c) && playsNow(e, c, actingId));
 }
 
 /** "Lobos atrozes (2)" for a group of several, the creature's own name for one. */
@@ -54,9 +59,9 @@ function tabLabel(members: readonly Combatant[]): string {
 }
 
 /** The tabs of what the player plays: the character first, then each group in the order. The turn bar shows them only when there is more than one. */
-export function mineTabs(e: Encounter): MineTab[] {
+export function mineTabs(e: Encounter, actingId = ''): MineTab[] {
   // A commanded creature at 0 hit points leaves the tabs (#874).
-  const all = controlled(e).filter((c) => !(c.actsOnOwnerBonus && c.defeated));
+  const all = controlled(e, actingId).filter((c) => !(c.actsOnOwnerBonus && c.defeated));
   if (all.length === 0) {
     return [];
   }
@@ -69,13 +74,18 @@ export function mineTabs(e: Encounter): MineTab[] {
   const groups = new Map<string, Combatant[]>();
   for (const c of all) {
     // A commanded creature has its own tab: each is ordered on its own.
-    const key = c.mine ? CHARACTER_TAB : (!c.actsOnOwnerBonus && c.summonGroupId) || c.id;
+    const key =
+      c.mine || c.id === actingId
+        ? CHARACTER_TAB
+        : (!c.actsOnOwnerBonus && c.summonGroupId) || c.id;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   const tabs = [...groups].map(([id, members]) => {
     const live = members.filter((m) => acting.has(m.id));
     const at = Math.min(...members.map((m) => e.combatants.indexOf(m)));
-    const command = members[0].actsOnOwnerBonus ? commandView(e, members[0]) : undefined;
+    const command = members[0].actsOnOwnerBonus
+      ? commandView(e, members[0], '', !!actingId)
+      : undefined;
     const state: TabState = command
       ? 'wait'
       : live.length > 0

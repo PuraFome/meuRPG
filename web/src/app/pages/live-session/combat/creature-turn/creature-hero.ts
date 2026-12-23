@@ -10,7 +10,6 @@ import {
   partLeftSentence,
 } from '../../../../core/combat/creature-names';
 import { roundLabel, turnBanner } from '../../../../core/combat/combat-view';
-import { heroTitle } from '../../../../core/combat/commanded';
 import { leftSentence } from '../../../../core/combat/joint-turn';
 import { type MineTab } from '../../../../core/combat/mine';
 import { tieNumbers } from '../../../../core/format/text';
@@ -34,7 +33,7 @@ import { EndTurn } from '../turn-panel/end-turn';
       class="hero"
       [class.hero--turn]="framed()"
       [class.hero--command]="command()"
-      aria-label="Vez das suas criaturas"
+      [attr.aria-label]="region()"
     >
       @if (!command() || !desktop()) {
         <span class="mr-label hero__kicker">{{ round() }} · {{ encounter().name }}</span>
@@ -106,6 +105,8 @@ export class CreatureHero {
 
   /** A commanded creature's header has the owner's own "Encerrar turno" (#874): the owner while its turn may be ended. */
   readonly ownerTurn = input<Combatant | null>(null);
+  /** The master's page: it is the owner's turn and its end button is elsewhere; the region names the owner. */
+  readonly actingFor = input('');
   readonly attacksLeft = input(0);
   readonly surprised = input(false);
   readonly settling = input(false);
@@ -123,12 +124,18 @@ export class CreatureHero {
 
   protected readonly command = computed(() => !!this.tab().command);
   protected readonly acting = computed(() => this.tab().state === 'turn');
-  protected readonly framed = computed(() => (this.command() ? !!this.ownerTurn() : this.acting()));
+  protected readonly framed = computed(() =>
+    this.command() ? !!this.ownerTurn() || !!this.actingFor() : this.acting(),
+  );
+  protected readonly region = computed(() =>
+    this.actingFor() ? `Vez das criaturas de ${this.actingFor()}` : 'Vez das suas criaturas',
+  );
   /** "Rodada 2 · Cripta de Mirathel · depois de você: Goblin 1". */
   protected readonly commandLine = computed(() => {
-    const after = this.ownerTurn() ? turnBanner(this.encounter()).after : null;
+    const mine = this.ownerTurn() || this.actingFor();
+    const after = mine ? turnBanner(this.encounter()).after : null;
     const where = `${this.round()} · ${this.encounter().name}`;
-    return after ? `${where} · depois de você: ${after.name}` : where;
+    return after ? `${where} · ${this.tab().command?.after}: ${after.name}` : where;
   });
   protected readonly ownerLabel = computed(() =>
     this.surprised() ? 'Passar o turno' : 'Encerrar turno',
@@ -143,7 +150,7 @@ export class CreatureHero {
   protected readonly title = computed(() => {
     const t = this.tab();
     if (t.command) {
-      return heroTitle(t.members[0]);
+      return t.command.title;
     }
     if (t.state === 'turn') {
       return creatureTurnTitle(this.encounter(), t.members, true);

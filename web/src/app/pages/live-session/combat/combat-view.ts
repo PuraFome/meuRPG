@@ -276,7 +276,8 @@ export class CombatView extends CombatViewItemsDirective {
     });
     // The turn alert: the turn passing to a group the player plays (vibration, chime, shake, title); the first look is only the baseline.
     effect(() => {
-      const tab = this.tabs().find((t) => t.state === 'turn');
+      // The alert is the player's: the master who acts for a character hears none.
+      const tab = this.isMaster() ? undefined : this.tabs().find((t) => t.state === 'turn');
       const turn = tab ? { key: tab.id, label: tab.label } : null;
       untracked(() => this.turnAlert.observe(turn));
     });
@@ -304,9 +305,11 @@ export class CombatView extends CombatViewItemsDirective {
     effect(() => {
       const e = this.encounter();
       const campaignId = this.campaignId();
+      const actingId = this.actingId();
+      const plays = !this.isMaster() || !!actingId;
       const ids =
-        e && !this.isMaster() && e.status === EncounterStatus.ACTIVE
-          ? ownCreatures(e).map((c) => c.id)
+        e && plays && e.status === EncounterStatus.ACTIVE
+          ? ownCreatures(e, actingId).map((c) => c.id)
           : [];
       if (!e || ids.length === 0) {
         untracked(() => this.creatureOptions.clear());
@@ -466,14 +469,6 @@ export class CombatView extends CombatViewItemsDirective {
   }
 
   // ---- moving ----
-
-  /** "Levantar-se": the combatant (the player's own, a creature of theirs, or the one on the master's card) stands up from Prone. */
-  protected standUp(id?: string): Promise<boolean> {
-    const who = id ?? this.own()?.id;
-    return who
-      ? this.calls.run((e) => this.api.moves.standUp(this.campaignId(), e.id, who))
-      : Promise.resolve(false);
-  }
 
   /** "Colocar no mapa": the server picks the square, by the rule that places the
    * NPCs when the combat begins (free floor, away from the players). */

@@ -19,6 +19,8 @@ import {
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
+import { actionName } from './combat-take';
+import { textActionWarned } from './commanded-warned';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import type { RiderPick } from './hit-rider/hit-rider-card';
@@ -68,16 +70,17 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected readonly commandWatching = effect(() => {
     const e = this.encounter();
     const rounds = this.log.rounds();
-    if (e && !this.isMaster()) {
-      untracked(() => this.notices.command.read(e, rounds));
+    const actingId = this.actingId();
+    if (e && (!this.isMaster() || actingId)) {
+      untracked(() => this.notices.command.read(e, rounds, actingId));
     }
   });
 
   /** "Usar" of a commanded creature's action that the app does not roll (#874): it only spends and logs. */
   protected useTextAction(id: string, key: string): Promise<boolean> {
-    return this.calls.run(
-      async (e) =>
-        (await this.api.casts.useCreatureAction(this.campaignId(), e.id, id, key, [])).encounter,
+    const name = actionName(this.creatureOptions.data().get(id)?.options, key);
+    return this.calls.run((e) =>
+      textActionWarned(this.warning, this.api.casts, this.campaignId(), e, id, key, name),
     );
   }
 
@@ -105,7 +108,6 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   protected abstract undoMove(): Promise<boolean>;
   protected abstract setSide(change: { id: string; side: CombatantSide }): Promise<boolean>;
   protected abstract setCover(change: { id: string; cover: CoverDegree }): Promise<boolean>;
-  protected abstract standUp(id?: string): Promise<boolean>;
   protected abstract place(id: string): Promise<void>;
   protected abstract askFamiliarEyes(): void;
   protected abstract leave(): void;

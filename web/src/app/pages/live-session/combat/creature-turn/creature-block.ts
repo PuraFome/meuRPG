@@ -32,6 +32,7 @@ import {
   TEXT_ACTION_SENTENCE,
   actedReason,
   moveLabel,
+  passable,
   textActions,
 } from '../../../../core/combat/commanded';
 import type { Warlock } from '../../../../core/combat/mine';
@@ -174,6 +175,11 @@ export class CreatureBlock {
     this.warlock() ? 'Gasta um ataque seu e a reação do familiar.' : '',
   );
   protected readonly off = computed(() => this.command()?.off ?? !!this.why());
+  /** A row is off with the block, or when the server says so; the master's page keeps on the ones he is only warned of. */
+  protected rowOff(a: { enabled: boolean; reason?: DisabledReason }): boolean {
+    const warnedOnly = !!this.command()?.passes && passable(a.reason?.code);
+    return this.off() || (!a.enabled && !warnedOnly);
+  }
   /** Why an attack or text row is off: the block's reason, else the server's; a commanded creature that acted is named. */
   protected rowReason(reason: DisabledReason | undefined): string {
     if (this.off()) {

@@ -6,7 +6,8 @@ import { CommandedRows } from './commanded-rows';
 describe("the row of a commanded creature on its owner's tab (#874)", () => {
   function setup(row: { off: boolean; reason: string }) {
     const fixture = TestBed.createComponent(CommandedRows);
-    fixture.componentRef.setInput('rows', [{ tabId: 'c', name: 'Canhão', ...row }]);
+    const detail = 'Anda e ataca com a sua ação bônus.';
+    fixture.componentRef.setInput('rows', [{ tabId: 'c', name: 'Canhão', detail, ...row }]);
     const opened: string[] = [];
     fixture.componentInstance.openTab.subscribe((id) => opened.push(id));
     fixture.detectChanges();

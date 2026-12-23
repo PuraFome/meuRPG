@@ -105,6 +105,6 @@ export class CombatActions {
 
   /** The words of a creature that acts with its owner's bonus action (#874), `null` for any other. */
   protected commandOf(e: Encounter, c: Combatant, locked: string) {
-    return c.actsOnOwnerBonus ? commandView(e, c, locked) : null;
+    return c.actsOnOwnerBonus ? commandView(e, c, locked, !!this.reads().acting()) : null;
   }
 }

@@ -56,9 +56,19 @@ import { FormTag } from '../combatant-tags/form-tag';
     }
   </ol>
   <ng-template #itemTpl let-c>
-    <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
-    @for (m of commanded(c); track m.id) {
-      <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: m, owner: c.label }" />
+    @if (commanded(c); as under) {
+      @if (under.length > 0) {
+        <li class="pair-item">
+          <ol class="pair" [attr.aria-label]="pairLabel(c, under)">
+            <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
+            @for (m of under; track m.id) {
+              <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: m, owner: c.label }" />
+            }
+          </ol>
+        </li>
+      } @else {
+        <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
+      }
     }
   </ng-template>
   <ng-template #chipTpl let-c let-owner="owner">
@@ -145,6 +155,21 @@ import { FormTag } from '../combatant-tags/form-tag';
   padding: 4px 6px 6px;
 }
 
+// An owner and the creatures its bonus action commands (#874): one item of the order, their chips side by side.
+.pair-item {
+  display: flex;
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.pair {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .group-item .chip--turn {
   padding: 8px 10px;
   border: 1px solid var(--mr-line);
@@ -206,6 +231,10 @@ export class OrderStrip {
 
   protected commanded(c: Combatant): Combatant[] {
     return commandedOf(this.encounter(), c);
+  }
+
+  protected pairLabel(c: Combatant, under: readonly Combatant[]): string {
+    return listNames([c, ...under].map((m) => m.label));
   }
 
   protected word(c: Combatant): string {

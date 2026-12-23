@@ -5,8 +5,12 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 
 import { EncounterBlockedReason } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { article } from '../../../../core/format/article';
 import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
+import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { spendWarned } from '../commanded-warned';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { spendPlan, turnHas } from '../../../../core/combat/theatre';
@@ -27,6 +31,8 @@ export interface SpendSheetData {
   readonly encounterId: string;
   /** Who spends: the player's character or one of their creatures. */
   readonly combatantId: string;
+  /** The master spends for a character or its creature: the words name them. */
+  readonly master?: boolean;
   /** The page's copy of the combat: the sheet reads what is left from it, and hands each answer back. */
   readonly state: CombatState;
   /** The combatant's jumps as the page last read them (`GetTurnOptions`): a live read, so a creature that falls prone loses "Saltar". */
@@ -93,6 +99,7 @@ export interface SpendSheetData {
 })
 export class SpendSheet {
   private readonly api = inject(CombatClient);
+  private readonly warning = inject(MasterWarning);
   private readonly sheet = injectSheet<SpendSheetData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
@@ -128,10 +135,18 @@ export class SpendSheet {
   });
   protected readonly subtitle = computed(() => turnHas(this.plan().total));
   protected readonly label = computed(() => spendGoLabel(this.view()));
+  /** "O Canhão" for the master who spends for a commanded creature (#874); empty for the player, who reads "você". */
+  private readonly theCreature = computed(() => {
+    const c = this.who();
+    return this.data.master && c?.actsOnOwnerBonus
+      ? `${article(c.label) === 'a' ? 'A' : 'O'} ${c.label}`
+      : '';
+  });
   protected readonly stepperLabel = computed(() => {
     const v = this.view();
     if (!v.jumping) {
-      return 'Quanto você gastou';
+      const who = this.theCreature();
+      return `Quanto ${who ? `${who.charAt(0).toLowerCase()}${who.slice(1)}` : 'você'} gastou`;
     }
     return v.kind === 'high' ? 'Altura do salto' : 'Distância do salto';
   });
@@ -159,14 +174,14 @@ export class SpendSheet {
     this.error.set('');
     try {
       const { distanceFt, jump } = this.choice.request();
-      const res = await this.api.moves.spendMovement(
-        this.data.campaignId,
-        this.data.encounterId,
-        this.data.combatantId,
+      const res = await spendWarned(this.warning, this.api.moves, this.data, {
         distanceFt,
-        this.choice.key,
+        key: this.choice.key,
         jump,
-      );
+      });
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.data.state.apply(res.encounter);
       this.sheet.close(true);
     } catch (err) {
@@ -176,7 +191,7 @@ export class SpendSheet {
       this.error.set(
         // A jump past its limit has its own sentence, the map's; anything else that is too far is the movement.
         blocked?.reason === EncounterBlockedReason.TOO_FAR && !blocked.jumpLimitDft
-          ? `Você só tem ${this.plan().left} neste turno. Escolha menos.`
+          ? `${this.theCreature() || 'Você'} só tem ${this.plan().left} neste turno. Escolha menos.`
           : combatErrorMessage(err, 'gastar o movimento'),
       );
     } finally {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { OWNER_ROW_DETAIL, type OwnerRow } from '../../../../core/combat/commanded';
+import { type OwnerRow } from '../../../../core/combat/commanded';
 import { ActionRow } from './action-row';
 
 /**
@@ -15,7 +15,7 @@ import { ActionRow } from './action-row';
       <app-action-row
         [name]="row.name"
         economy="bonus"
-        [detail]="detail"
+        [detail]="row.detail"
         button="Abrir"
         icon="arrow_forward"
         [buttonLabel]="'Abrir a aba do ' + row.name"
@@ -36,5 +36,4 @@ export class CommandedRows {
   readonly rows = input.required<readonly OwnerRow[]>();
   readonly locked = input('');
   readonly openTab = output<string>();
-  protected readonly detail = OWNER_ROW_DETAIL;
 }
