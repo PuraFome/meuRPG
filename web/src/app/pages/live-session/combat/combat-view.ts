@@ -24,7 +24,6 @@ import {
   validTab,
 } from '../../../core/combat/mine';
 import { offersToAnswer, reactorIsMasters } from '../../../core/combat/opportunity';
-import { sheetWindow } from '../../../core/combat/reactions';
 import { questions } from '../../../core/combat/hidden-reveal';
 import { heldOfferOf } from '../../../core/held-rolls/held-roll-offer';
 import { COMBAT_VIEW_IMPORTS } from './combat-view-imports';
@@ -204,11 +203,7 @@ export class CombatView extends CombatViewItemsDirective {
       ) {
         return;
       }
-      const window = sheetWindow(e);
-      if (window && !this.reactionHandled.has(window.id)) {
-        this.reactionHandled.add(window.id);
-        untracked(() => this.sheets.reactions.reaction(window));
-      }
+      this.sheets.reactions.openOwn(e, own);
     });
     // A roll held for a question, Lucky or Bardic Inspiration (the player read the screen again, or left the sheet): the
     // question opens by itself, once.
@@ -217,13 +212,15 @@ export class CombatView extends CombatViewItemsDirective {
       const offer = this.ownHeld();
       // The turn options arrive after the combat: the question opens when its attack is in them.
       const ready = this.options() !== null;
-      // While an attack sheet is open it is the one that gets the answer of its own roll.
+      // While an attack sheet is open it is the one that gets the answer of its own roll, and while a readied window's sheet
+      // is open it asks the question of its own release.
       if (
         this.isMaster() ||
         !e ||
         !offer ||
         !ready ||
         this.attackSheetOpen() ||
+        this.sheets.reactions.asksHeld(this.own()?.id ?? '', offer.attackKey) ||
         e.status !== EncounterStatus.ACTIVE
       ) {
         return;

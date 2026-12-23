@@ -1,14 +1,16 @@
 import { signal, untracked } from '@angular/core';
-import type {
-  Encounter,
-  GetTurnOptionsResponse,
-  OpportunityOffer,
-  ReactionWindow,
+import {
+  type Combatant,
+  type Encounter,
+  type GetTurnOptionsResponse,
+  HeldRollKind,
+  type OpportunityOffer,
+  type ReactionWindow,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { reactorAttacks } from '../../../core/combat/opportunity';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
 import { playerLabels } from '../../../core/combat/combat-view';
-import { openWindows, promptView } from '../../../core/combat/reactions';
+import { openWindows, promptView, sheetWindow } from '../../../core/combat/reactions';
 import { featureWindowView, isFeatureWindow } from '../../../core/combat/reaction-feature';
 import {
   isReadiedWindow,
@@ -54,6 +56,9 @@ export class ReactionSheets {
   /** The reaction windows whose sheet already opened by itself: it opens once for each, never again after it closed. */
   readonly reactionHandled = new Set<string>();
 
+  /** The readier and the held action of the readied window's sheet, while it is the one on screen. */
+  private releasing: { readonly reactorId: string; readonly actionKey: string } | null = null;
+
   constructor(
     private readonly ctx: CombatSheetsContext,
     /** The attack sheet of the screen (the throw-back attack opens it). */
@@ -61,6 +66,25 @@ export class ReactionSheets {
     /** "Soltar no mapa" and "Mover agora": the map opens for the readied action the window holds (#857, #856). */
     private readonly openRelease: (windowId: string) => void = () => undefined,
   ) {}
+
+  /** The first window the player answers opens its sheet by itself, once. A held spell's question that comes after its
+   * window's sheet was closed brings the sheet back, once: no other place asks it. Call it from an effect. */
+  openOwn(e: Encounter, own: Combatant): void {
+    const window = sheetWindow(e);
+    if (!window) {
+      return;
+    }
+    const held = own.heldRollOffer;
+    const spell =
+      isReadiedWindow(window) && held?.kind === HeldRollKind.SPELL_ATTACK ? held.holdId : null;
+    if (!this.reactionHandled.has(window.id) || (spell && !this.reactionHandled.has(spell))) {
+      this.reactionHandled.add(window.id);
+      if (spell) {
+        this.reactionHandled.add(spell);
+      }
+      untracked(() => this.reaction(window));
+    }
+  }
 
   /** "Você foi atingido: usar Escudo?" and the other reactions: opens by itself, and has to be answered. */
   reaction(window: ReactionWindow): void {
@@ -70,6 +94,7 @@ export class ReactionSheets {
     if (!e) {
       return;
     }
+    this.releasing = null;
     if (window.prompt.case === 'effectSave') {
       this.effectSave(window);
       return;
@@ -159,6 +184,7 @@ export class ReactionSheets {
       preference: this.ctx.preference(),
       onHeld: (holdId) => this.onHeld(holdId),
     };
+    this.releasing = { reactorId: window.reactorId, actionKey: data.readied?.actionKey ?? '' };
     trackOpen(
       this.reactionOpen,
       openSheet<ReadiedWindowSheet, ReadiedWindowSheetData, void>(
@@ -171,6 +197,16 @@ export class ReactionSheets {
           alert: true,
         },
       ),
+    );
+  }
+
+  /** The readied window's sheet is on screen and asks this question itself: no attack sheet opens over it. It reads
+   * `reactionOpen`, so an effect that asks runs again when the sheet closes. */
+  asksHeld(reactorId: string, attackKey: string): boolean {
+    return (
+      this.reactionOpen() &&
+      this.releasing?.reactorId === reactorId &&
+      this.releasing.actionKey === attackKey
     );
   }
 
