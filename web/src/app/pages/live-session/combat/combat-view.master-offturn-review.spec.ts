@@ -117,6 +117,13 @@ describe("CombatView, the master and a player's damage still to roll off turn", 
     expect(callsOf('rollDamage')).toHaveLength(1);
   });
 
+  it("heads a healing on the character's own turn as a healing", async () => {
+    const cure = create(PendingDamageSchema, { ...hit, targetId: 'b', healing: true });
+    const { el } = await mount(fight('t'), [cure]);
+    expect(el.querySelector('#npc-title')?.textContent?.trim()).toBe('Cura de Toren');
+    expect(button(el, 'Rolar cura')).toBeDefined();
+  });
+
   it("moves on to Aplicar when the player rolls first, without the master's refused roll", async () => {
     let pendings = [damage('p1', 't', 'b', PendingDamageStatus.AWAITING_ROLL)];
     const enc = fight('h');
