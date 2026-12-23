@@ -16,8 +16,8 @@ import (
 // own fields (SpellTarget, written by the master). An SRD spell says it in the
 // 5e-database's structured area_of_effect (a shape and a size in feet) when it has
 // one, and otherwise in prose, which this file reads with two patterns so a wrong
-// guess has one place to fix (the master is never held to the number of targets,
-// so a wrong guess never blocks a table).
+// guess has one place to fix: the counts are frozen by tests (TestSRDSpellTargets),
+// which guard the guess, and a table's own spell keeps the count its master wrote.
 
 var (
 	// An area is a shape ("20-foot radius", "15-foot cone", "100-foot-long

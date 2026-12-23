@@ -173,22 +173,25 @@ func TestAHoldOnAHiddenCreatureChangesNothingAPlayerReads(t *testing.T) {
 	}
 }
 
-// A hidden Slow still takes 2 off the Dexterity save: who reads the roll reads another source.
-func TestTheSourceOfAHiddenSlowReadsAsAnotherOnTheSave(t *testing.T) {
+// A hidden Slow still takes 2 off the Dexterity save. A cast's save shows no source of a fixed bonus, so nothing names the
+// effect to the player whose character saved; the master reads it on the creature.
+func TestAHiddenSlowIsNamedNowhereToTheOneWhoSaved(t *testing.T) {
 	rt, _ := holdRowsTable(t)
-	rt.standAndTurn(t, labelWizard, 4, 5)
+	rt.standAndTurn(t, labelPens, 4, 6)
 	id := rt.putRow(t, holdRows[0], labelWizard, labelToren)
 	must(rt.master.lasting.SetLastingEffectVisibility(t.Context(), rq(&playv1.SetLastingEffectVisibilityRequest{
 		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), EffectId: id, Audience: playv1.EffectAudience_EFFECT_AUDIENCE_ALL,
 	})))
 	rt.dice.ScriptFor(t, 20, 10)
-	rt.dice.ScriptFor(t, 6, 1, 1)
 	must(rt.master.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
-		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelWizard], SpellKey: "spell:acid-splash",
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelPens], SpellKey: "spell:acid-splash",
 		IdempotencyKey: newKey(), Targets: []*playv1.SpellTarget{{CombatantId: rt.ids[labelToren]}},
 	})))
 	text := rt.asText(t, rt.logOf(rt.caio)) + rt.asText(t, rt.encounterOf(rt.caio))
-	if !strings.Contains(text, "Outra fonte") || strings.Contains(text, "Lento") || strings.Contains(text, "spell:slow") {
+	if !strings.Contains(text, "SAVE_OUTCOME_") || strings.Contains(text, "Lento") || strings.Contains(text, "spell:slow") {
 		t.Errorf("Toren's player reads of the save: %s", text)
+	}
+	if !strings.Contains(rt.asText(t, rt.encounterOf(rt.master)), "spell:slow") {
+		t.Error("the master reads no Slow: the needle is unreachable")
 	}
 }

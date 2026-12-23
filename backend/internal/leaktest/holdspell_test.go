@@ -1,7 +1,6 @@
 package leaktest
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -20,47 +19,19 @@ const (
 	labelWizard    = "Bruxo"
 )
 
-// holderSheet makes Pensantus a wizard with Blindness/Deafness and Hypnotic Pattern.
+// holderSheet makes Pensantus a wizard with Acid Splash, Blindness/Deafness and Hypnotic Pattern.
 func holderSheet(rt *rollsTable) {
 	w, pens := rt.world, rt.pens
 	spells := []string{"spell:blindness-deafness", "spell:hypnotic-pattern"}
 	wizard := &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 		BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 14, Intelligence: 16, Wisdom: 10, Charisma: 10}, RaceKey: "race:human",
 		Classes:        []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 7}},
+		CantripKeys:    []string{"spell:acid-splash"},
 		KnownSpellKeys: spells, PreparedSpellKeys: spells, WeaponKeys: []string{dagger},
 	}}}
 	must(w.ana.characters.UpdateCharacter(rt.t.Context(), rq(&charactersv1.UpdateCharacterRequest{
 		CampaignId: w.campaign, CharacterId: pens.GetId(), Revision: pens.GetRevision(), Name: pens.GetName(), Sheet: wizard,
 	})))
-}
-
-// cubeAt is a point whose 30 ft cube holds exactly the creatures of the labels, as the server's preview answers.
-func (rt *rollsTable) cubeAt(t *testing.T, labels ...string) *playv1.SpellOrigin {
-	t.Helper()
-	for row := range rt.encounter.GetGridRows() {
-		for col := range rt.encounter.GetGridColumns() {
-			origin := &playv1.SpellOrigin{Col: col, Row: row}
-			res, err := rt.master.combat.PreviewSpellArea(t.Context(), rq(&playv1.PreviewSpellAreaRequest{
-				CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelPens], SpellKey: "spell:hypnotic-pattern",
-				Slot: &playv1.SpellSlot{Level: 3}, Area: &playv1.PreviewSpellAreaRequest_Origin{Origin: origin},
-			}))
-			if err != nil || len(res.Msg.GetTargets()) != len(labels) {
-				continue
-			}
-			if rt.allNamed(res.Msg.GetTargets(), labels) {
-				return origin
-			}
-		}
-	}
-	t.Fatalf("no point reaches exactly %v", labels)
-	return nil
-}
-
-// allNamed says every target of the preview is one of the labels.
-func (rt *rollsTable) allNamed(targets []*playv1.AreaTarget, labels []string) bool {
-	return !slices.ContainsFunc(targets, func(tg *playv1.AreaTarget) bool {
-		return !slices.ContainsFunc(labels, func(l string) bool { return rt.ids[l] == tg.GetCombatantId() })
-	})
 }
 
 // addWizard brings a wizard of the master's into the fight, hidden: it names a creature no player sees, which a
@@ -74,7 +45,7 @@ func (rt *rollsTable) addWizard(t *testing.T) {
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 8, Dexterity: 14, Constitution: 12, Intelligence: 17, Wisdom: 10, Charisma: 10},
 			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 7}},
-			CantripKeys: []string{"spell:acid-splash"}, KnownSpellKeys: spells, PreparedSpellKeys: spells,
+			KnownSpellKeys: spells, PreparedSpellKeys: spells,
 		}}},
 	}))).GetCharacter()
 	added := must(m.combat.AddCombatants(t.Context(), rq(&playv1.AddCombatantsRequest{
@@ -113,7 +84,7 @@ func (rt *rollsTable) blind(t *testing.T, caster, pick string, targets ...string
 }
 
 // castHolds has the master cast a deafness on Toren (Pensantus) and on a hidden goblin (the hidden wizard), and,
-// for Pensantus, Hypnotic Pattern on the bandit, the hidden goblin and an animated armor, which it passes over. Every save is a 1.
+// for Pensantus, Hypnotic Pattern on the bandit and an animated armor, which it passes over with no roll. Every save is a 1.
 func (rt *rollsTable) castHolds(t *testing.T) {
 	t.Helper()
 	w, m := rt.world, rt.master
@@ -131,16 +102,14 @@ func (rt *rollsTable) castHolds(t *testing.T) {
 	rt.blind(t, labelWizard, deafenedKey, "EscondidoB")
 	rt.standAndTurn(t, labelPens, 6, 9)
 	rt.blind(t, labelPens, deafenedKey, labelToren)
-	rt.dice.ScriptFor(t, 20, 1, 1, 1)
 	// The Pattern is another turn of Pensantus's: one spell of a slot each turn.
-	rt.toTurn(labelWizard)
+	rt.standAndTurn(t, labelWizard, 2, 9)
 	rt.toTurn(labelPens)
-	held := []string{"Bandido", "EscondidoB", "Armadura"}
+	rt.dice.ScriptFor(t, 20, 1)
 	must(m.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelPens], SpellKey: "spell:hypnotic-pattern",
 		Slot: &playv1.SpellSlot{Level: 3}, IdempotencyKey: newKey(),
-		Targets: []*playv1.SpellTarget{{CombatantId: rt.ids["Bandido"]}, {CombatantId: rt.ids["EscondidoB"]}, {CombatantId: rt.ids["Armadura"]}},
-		Area:    &playv1.CastSpellRequest_Origin{Origin: rt.cubeAt(t, held...)},
+		Targets: []*playv1.SpellTarget{{CombatantId: rt.ids["Bandido"]}, {CombatantId: rt.ids["Armadura"]}},
 	})))
 }
 
