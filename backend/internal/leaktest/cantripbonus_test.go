@@ -26,13 +26,18 @@ const (
 
 // cantripBonusCaster makes Ana's character a wizard whose table subclass adds cold damage to her cantrips.
 func (rt *rollsTable) cantripBonusCaster(name string) {
+	rt.cantripCasterWith(name, &rulesv1.TableEffect{Type: "spell_modifier", AppliesTo: "cantrip", SpellChange: "bonus_damage", Value: itoa(cantripBonusAmount), DamageType: "damage-type:cold"})
+}
+
+// cantripCasterWith is cantripBonusCaster with the subclass's effect.
+func (rt *rollsTable) cantripCasterWith(name string, effect *rulesv1.TableEffect) {
 	ctx := rt.t.Context()
 	entry := must(rt.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: rt.campaign, Body: &rulesv1.CreateTableEntryRequest_TableSubclass{TableSubclass: &rulesv1.TableSubclass{
 			NamePt: "Guardiã do Gelo", ClassKey: "class:wizard", DescPt: []string{"Uma subclasse da mesa."},
 			Levels: []*rulesv1.TableSubclassLevel{{Level: 2, Features: []*rulesv1.TableFeature{{
 				NamePt: name, DescPt: []string{"Uma opção de magia."},
-				Effects: []*rulesv1.TableEffect{{Type: "spell_modifier", AppliesTo: "cantrip", SpellChange: "bonus_damage", Value: itoa(cantripBonusAmount), DamageType: "damage-type:cold"}},
+				Effects: []*rulesv1.TableEffect{effect},
 			}}}},
 		}},
 	}))).GetEntry()
@@ -94,6 +99,50 @@ func TestACantripsBonusOfAnotherTypeIsTheCastersAndTheMastersAlone(t *testing.T)
 	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
 		if line := rt.attackLine(p, labelPens, "Lobo"); line == nil || len(line.GetDamage().GetParts()) != 2 || line.GetDamage().GetParts()[1].GetFlat() != cantripBonusAmount {
 			t.Errorf("%s reads the line %v, want the fire dice and the cold part", who, line)
+		}
+	}
+	if line := rt.attackLine(caio, labelPens, "Lobo"); line == nil || len(line.GetDamage().GetParts()) != 0 {
+		t.Errorf("Caio reads the line %v, want the damage with no part", line)
+	}
+	t.Run("canaries are reachable", func(t *testing.T) { checkCanariesAreReachable(t, w, rt.got) })
+}
+
+// The same for a die of bonus damage: its part, with the feature's name, is the caster's and the master's.
+func TestACantripsBonusDieIsTheCastersAndTheMastersAlone(t *testing.T) {
+	var name string
+	rt := newRollsTableWith(t, func(rt *rollsTable) {
+		name = rt.secrets.marker(kindCantripBonusName, rt.ana)
+		rt.cantripCasterWith(name, &rulesv1.TableEffect{Type: "spell_modifier", AppliesTo: "cantrip", SpellChange: "bonus_damage", Dice: "1", DiceSides: 8, DamageType: "damage-type:cold"})
+	})
+	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
+	rt.buildRows()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the table: %v", r)
+		}
+	}()
+	for _, label := range []string{labelToren, labelPens, "Lobo"} {
+		w.secrets.id("cantrip-bonus-combatant", rt.ids[label], ana, caio)
+	}
+	rt.toTurn(labelPens)
+	hit := rt.mustAttack(ana, labelPens, "spell:fire-bolt", "Lobo", []int32{19, 19}, nil)
+	rt.keepReply(t, ana, "the hit", hit)
+	if hit.GetPendingDamage() == nil {
+		t.Fatalf("the attack = %v, want a hit", hit.GetRoll())
+	}
+	rt.ask(t, "the hit waits for its damage")
+
+	w.dice.ScriptFor(t, 10, 5)
+	w.dice.ScriptFor(t, 8, 3)
+	rolled := rt.damage(ana, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
+		r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true}
+	})
+	rt.keepReply(t, ana, "the damage", rolled)
+	rt.ask(t, "the damage is rolled")
+
+	for who, p := range map[string]*person{"the master": m, "Ana": ana} {
+		if line := rt.attackLine(p, labelPens, "Lobo"); line == nil || len(line.GetDamage().GetParts()) != 2 || line.GetDamage().GetParts()[1].GetDiceSides() != 8 {
+			t.Errorf("%s reads the line %v, want the fire dice and the cold die", who, line)
 		}
 	}
 	if line := rt.attackLine(caio, labelPens, "Lobo"); line == nil || len(line.GetDamage().GetParts()) != 0 {
