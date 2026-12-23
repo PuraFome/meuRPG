@@ -24,7 +24,7 @@ import (
 // a stream lasts up to 10 minutes and a campaign package download up to 30,
 // so the service needs 35, see docs/operations/README.md), and unary RPCs can
 // be bounded per handler. What a slow client could stall is bounded where it happens, with a deadline per operation
-// (platform/slowclient): each Send on a stream, the body of an upload.
+// (platform/slowclient): each Send on a stream, the body of every request.
 const (
 	// Time a client has to send the request headers. Protects against
 	// Slowloris-style clients that open connections and trickle bytes.
