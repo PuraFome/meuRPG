@@ -96,7 +96,9 @@ The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT
 `REACTION_ONLY_WHEN_HIT` and `REACTION_ONLY` have none either: the row already says that the app asks, and the screen shows "Só fora da sua vez" or "Só quando o gatilho acontecer".
 An effect or a condition writes its own sentence instead (`explainEffectReason`), and it wins when the combatant cannot act.
 
-**A cantrip made with a weapon** has attack lines however the character has it: typed on the sheet or picked through a feature (the casting ability of a class), or granted at will by a race, a feat or a feature (the grant's ability); from two sources it has one set of lines, the class's.
+**A cantrip made with a weapon** has attack lines however the character has it: typed on the sheet or picked through a feature (the casting ability of a class), or granted at will by a race, a feat or a feature (the grant's ability); from two sources it has one set of lines: a cantrip picked through a class's feature (Pact of the Tome) is made with that class's ability, whatever the order of the classes, and any other source comes after the class's.
+A pick whose source names no ability, of a character with no casting class, gets no lines, as an attack cantrip gets none.
+In a beast form the grant's entry says the form is the reason.
 With lines, the spell is in neither the turn's spell list nor its grants, and `CastSpell`, naming a grant or not, answers as for an attack cantrip ("use RollAttack").
 A grant with a limit of uses gives no line, since a line would spend no use.
 An entry with no line stays in the turn's list, disabled and with no reason code, and the cast is refused.

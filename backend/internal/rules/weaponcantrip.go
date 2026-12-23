@@ -221,7 +221,8 @@ type cantripSource struct {
 	ability Ability
 }
 
-// weaponCantripSources are the weapon attack cantrips the character makes, each once: first the ones a class casts
+// weaponCantripSources are the weapon attack cantrips the character makes, each once: first the ones picked through a
+// class's feature, then the ones a class casts
 // (typed on the sheet or picked through a feature), then the ones only a grant gives at will, with its ability.
 // A grant with a limit of uses is none: a line would spend no use.
 func (x *deriver) weaponCantripSources() []cantripSource {
@@ -231,6 +232,9 @@ func (x *deriver) weaponCantripSources() []cantripSource {
 			return
 		}
 		out = append(out, cantripSource{key: key, ability: ability})
+	}
+	for _, p := range x.classFeaturePicks() {
+		add(p.key, p.ability)
 	}
 	for _, key := range x.classCantrips() {
 		if s := x.c.spells[key]; s != nil {
@@ -245,6 +249,43 @@ func (x *deriver) weaponCantripSources() []cantripSource {
 		}
 	}
 	return out
+}
+
+// classFeaturePicks are the cantrips picked through a class's or a subclass's feature (Pact of the Tome), not typed on
+// the sheet: each is made with that class's casting ability, whatever the order of the classes.
+func (x *deriver) classFeaturePicks() []cantripSource {
+	var out []cantripSource
+	for _, k := range x.b.FeatureChoices {
+		choiceKey, spell, ok := SplitScopedChoice(k)
+		if !ok || slices.Contains(x.b.Cantrips, spell) || !x.grantsSpells(choiceKey) {
+			continue
+		}
+		feature, _, _ := strings.Cut(choiceKey, textSeparator)
+		class := x.classOfFeature(feature)
+		for _, sc := range x.d.Spellcasting {
+			if sc.Class == class {
+				out = append(out, cantripSource{key: spell, ability: sc.Ability})
+			}
+		}
+	}
+	return out
+}
+
+// classOfFeature is the class of a class or subclass feature, "" for any other.
+func (x *deriver) classOfFeature(feature string) string {
+	for _, f := range x.d.Features {
+		if f.Key != feature {
+			continue
+		}
+		if sub, ok := x.c.subclasses[f.Source]; ok {
+			return sub.Class
+		}
+		if strings.HasPrefix(f.Source, "feature:") && f.Source != feature { // a chosen option (Pact of the Tome)
+			return x.classOfFeature(f.Source)
+		}
+		return f.Source
+	}
+	return ""
 }
 
 // classCantrips are the keys a class may cast as a cantrip: the typed ones, then the prepared spells of the list.

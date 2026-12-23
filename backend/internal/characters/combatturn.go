@@ -578,6 +578,8 @@ func weaponCantripReasonPT(sp combat.SpellOption) string {
 	}
 	name := cmp.Or(sp.Spell.NamePT, sp.Spell.Name)
 	switch {
+	case sp.Reason.Code == combat.ReasonBeastForm:
+		return "Sem magias na forma de fera. Volte à forma normal para conjurar."
 	case sp.Reason.Code == combat.ReasonNoMeleeWeapon:
 		return name + " precisa de uma arma corpo a corpo na mão."
 	case sp.Reason.Code != combat.ReasonNoWeaponAttack:

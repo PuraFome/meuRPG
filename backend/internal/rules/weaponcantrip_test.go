@@ -91,6 +91,26 @@ func checkRows(t *testing.T, d Derived, reaches map[string]int) {
 	}
 }
 
+// A cantrip picked through a class's feature is made with that class's ability, whatever the order of the classes;
+// one a grant gives with no ability, to a character no class casts for, has no rows.
+func TestAPactOfTheTomeWeaponCantripUsesTheWarlocksAbility(t *testing.T) {
+	t.Parallel()
+	c := cantripOverlay(t)
+	warlock := ClassLevel{Class: "class:warlock", Level: 3}
+	wizard := ClassLevel{Class: "class:wizard", Level: 5}
+	for _, classes := range [][]ClassLevel{{wizard, warlock}, {warlock, wizard}} {
+		b := cantripBuild("class:wizard", 5)
+		b.Classes, b.Cantrips = classes, nil
+		b.BaseScores[CHA] = 18
+		b.FeatureChoices = []string{"feature:pact-of-the-tome", ScopedChoice("feature:pact-of-the-tome", emberSpell)}
+		d := Derive(b, c)
+		row, ok := attackOf(d, emberSpell+"@equipment:dagger")
+		if !ok || row.CantripAdds.Second.Bonus != 4 {
+			t.Errorf("%v: row = %+v (%v), want the warlock's Charisma +4", classes, row.CantripAdds, ok)
+		}
+	}
+}
+
 func TestWeaponCantripAdditionsByTier(t *testing.T) {
 	t.Parallel()
 	c := cantripOverlay(t)

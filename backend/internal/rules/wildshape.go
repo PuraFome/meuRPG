@@ -100,6 +100,7 @@ func (c *Content) WildShapeDerived(character Derived, beast string) (Derived, er
 	}
 	b := c.c.monsterDerived(m)
 	d := character
+	d.BeastForm = true
 	d.ArmorClass, d.ArmorClassDescription = b.ArmorClass, b.ArmorClassDescription
 	d.HitPointsMax, d.HitPointsFromEffects, d.HitDice = b.HitPointsMax, 0, b.HitDice
 	d.SpeedWalkFt, d.SpeedFlyFt, d.SpeedSwimFt, d.SpeedClimbFt, d.SpeedBurrowFt, d.Hover = b.SpeedWalkFt, b.SpeedFlyFt, b.SpeedSwimFt, b.SpeedClimbFt, b.SpeedBurrowFt, b.Hover

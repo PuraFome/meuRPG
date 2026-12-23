@@ -789,6 +789,8 @@ type Derived struct {
 	Spells []CharacterSpell
 	// HasMeleeWeapon says the sheet has a melee weapon line a cantrip can be made with.
 	HasMeleeWeapon bool `json:"-"`
+	// BeastForm says these are a Wild Shape's numbers: the attacks are the beast's.
+	BeastForm bool `json:"-"`
 	// GrantedSpells are the spells the character's traits, feats and features grant
 	// (granted_spell effects), by level and name; see GrantedSpell.
 	GrantedSpells []GrantedSpell

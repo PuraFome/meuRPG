@@ -71,6 +71,10 @@ const (
 	// ReasonNoWeaponAttack: a cantrip made with a weapon that has no line for another cause (no class casts it,
 	// or a grant with a limit of uses). It carries its sentence, as ReasonNoMeleeWeapon does.
 	ReasonNoWeaponAttack = "NO_WEAPON_ATTACK"
+	// ReasonBeastForm: a cantrip made with a weapon, by a character in a beast form that casts no spells;
+	// ReasonBeastSpells: by one that does (Beast Spells), whose beast still has no weapon.
+	ReasonBeastForm   = "BEAST_FORM"
+	ReasonBeastSpells = "BEAST_SPELLS"
 	// ReasonReactionOnlyWhenHit: Shield, which is only cast when an attack
 	// hits the caster, never on their own turn.
 	ReasonReactionOnlyWhenHit = "REACTION_ONLY_WHEN_HIT"
@@ -238,7 +242,12 @@ func Options(d rules.Derived, turn TurnState, u Usage) TurnOptions {
 // withoutWeaponLine is the option of a cantrip made with a weapon that has no line on the sheet: off.
 func withoutWeaponLine(d rules.Derived, o SpellOption) SpellOption {
 	code := ReasonNoWeaponAttack
-	if !d.HasMeleeWeapon {
+	switch {
+	case d.BeastForm && len(d.Spellcasting) == 0:
+		code = ReasonBeastForm
+	case d.BeastForm:
+		code = ReasonBeastSpells
+	case !d.HasMeleeWeapon:
 		code = ReasonNoMeleeWeapon
 	}
 	o.Option, o.Slots = Option{Reason: &Reason{Code: code}}, nil
@@ -254,7 +263,7 @@ func grantedWithoutRows(d rules.Derived, turn TurnState, u Usage, cantripAttacks
 		case !o.Spell.WeaponAttack:
 		case cantripAttacks[o.Spell.Key]:
 			continue
-		case o.Grant.AtWill:
+		case o.Grant.AtWill || d.BeastForm:
 			o = withoutWeaponLine(d, o)
 		default: // a limit of uses, which a line would not spend
 			o.Option, o.Slots = Option{Reason: &Reason{Code: ReasonNoWeaponAttack}}, nil
