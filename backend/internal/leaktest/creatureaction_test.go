@@ -31,14 +31,18 @@ const (
 	fightCreatureAC = 39   // and its armor class
 )
 
-// monsterOnTurn adds the creature next to Toren (it at 13,14, he at 12,14) and passes the turns until it is
-// the one on turn.
+// monsterOnTurn adds the creature next to Toren (he at 12,14; it at 13,14, or on 12,12 to 13,13 when it takes more
+// than one square) and passes the turns until it is the one on turn.
 func (w *world) monsterOnTurn(key, name string, hidden bool) *playv1.Combatant {
 	w.t.Helper()
 	ctx := w.t.Context()
 	m := w.master
 	e, mon := w.addMonsterWithATotalOfItsOwn(key, name, hidden)
-	w.placeForced(m, e.GetId(), placement{w.combatant(w.toren).GetId(), 12, 14}, placement{mon.GetId(), 13, 14})
+	col, row := int32(13), int32(14)
+	if mon.GetSpaceSquares() > 1 { // the south room's east wall leaves no room for it there
+		col, row = 12, 12
+	}
+	w.placeForced(m, e.GetId(), placement{w.combatant(w.toren).GetId(), 12, 14}, placement{mon.GetId(), col, row})
 	for range 40 {
 		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
 		if cur.GetCurrentCombatantId() == mon.GetId() {
@@ -71,11 +75,15 @@ func (w *world) addMonsterWithATotalOfItsOwn(key, name string, hidden bool) (*pl
 	return nil, nil
 }
 
-// seenByAna puts Pensantus next to the fight, so that the other player sees what happens on it.
-func (w *world) seenByAna() {
+// seenByAna puts Pensantus next to beside, so that the other player sees what happens on it.
+func (w *world) seenByAna(beside *playv1.Combatant) {
 	w.t.Helper()
+	col, row := int32(12), int32(13)
+	if beside.GetSpaceSquares() > 1 { // 12,13 is one of its squares
+		col, row = 11, 14
+	}
 	must(w.master.combat.MoveCombatant(w.t.Context(), rq(&playv1.MoveCombatantRequest{
-		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatant(w.pens).GetId(), IdempotencyKey: newKey(), Col: 12, Row: 13, Forced: true,
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatant(w.pens).GetId(), IdempotencyKey: newKey(), Col: col, Row: row, Forced: true,
 	})))
 }
 
@@ -417,7 +425,7 @@ func TestACreatureRiderDamageShowsThePlayersNoStatBlock(t *testing.T) {
 			dc := w.canaryOf(creature)
 			w.statBlockNeedles("monster:giant-spider", "bite")
 			spider := w.monsterOnTurn("monster:giant-spider", name, hidden)
-			w.seenByAna()
+			w.seenByAna(spider)
 			rider := w.hitToren(spider, w.firstAttack(spider))
 			ans := w.applyRider(rider)
 			w.settleAll(spider)
@@ -466,7 +474,7 @@ func TestACreatureRiderResistedDamageNeverReachesAnotherPlayer(t *testing.T) {
 	})))
 	w.secrets.public("spider-name")
 	spider := w.monsterOnTurn("monster:giant-spider", w.secrets.public("spider-name"), false)
-	w.seenByAna()
+	w.seenByAna(spider)
 	rider := w.hitToren(spider, w.firstAttack(spider))
 	w.applyRider(rider)
 	opts := must(w.master.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: spider.GetId()})))

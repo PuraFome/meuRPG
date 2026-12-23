@@ -44,7 +44,8 @@ func (w *world) monkStrikeFight(openHand bool) (toren, dragon *playv1.Combatant,
 		}
 	}
 	toren = w.combatant(w.toren)
-	w.placeForced(m, w.encounter.GetId(), placement{toren.GetId(), 12, 13}, placement{dragon.GetId(), 13, 13})
+	// Ana's Pensantus steps to 7,8: from 5,8 she would see the dragon on 6,11, and she does not see it in these scenes.
+	w.placeForced(m, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), 7, 8}, placement{toren.GetId(), 9, 13}, placement{dragon.GetId(), 6, 11})
 	for range 40 {
 		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
 		if cur.GetCurrentCombatantId() == toren.GetId() {

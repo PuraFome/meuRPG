@@ -550,7 +550,7 @@ func checkAHiddenMoveShowsNothing(t *testing.T, w *world, tw *tvWatcher, got *an
 	waitChanged(t, tw, heard, "the choice of the combat") // the choice itself is heard first
 	changed := tw.count("changed")
 	must(w.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
-		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: bandit.GetId(), IdempotencyKey: newKey(), Col: 22, Row: 3, Forced: true,
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: bandit.GetId(), IdempotencyKey: newKey(), Col: 21, Row: 2, Forced: true,
 	})))
 	waitChanged(t, tw, changed, "the hidden NPC's move")
 	// The hidden NPC takes 2 x 2 squares: the TV reads no more of it for that.
