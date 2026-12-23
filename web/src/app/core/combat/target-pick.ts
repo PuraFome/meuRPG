@@ -3,7 +3,7 @@ import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { tight } from '../format/text';
 import { listing } from './cover';
 import { damageText } from './combat-options';
-import type { TargetRule } from './cast-flow';
+import { type TargetRule, pickLimit } from './cast-flow';
 
 /**
  * Choosing the target on the map (C7-04, C7-05): the pure part. The rows are the ones the server already offers for the
@@ -97,18 +97,19 @@ export function castPickRows(
     }));
 }
 
-/** The picks after a tap on a valid creature: one target replaces; several toggle up to the limit; darts add one each. */
+/** The picks after a tap on a valid creature: one target replaces; several toggle up to the limit; darts add one each.
+ * The limit is the slot's number, or the master's cap. */
 export function tapped(rule: TargetRule, picks: readonly string[], id: string): string[] {
   switch (rule.kind) {
     case 'single':
       return [id];
     case 'darts':
-      return picks.length < rule.max ? [...picks, id] : [...picks];
+      return picks.length < pickLimit(rule) ? [...picks, id] : [...picks];
     default:
       if (picks.includes(id)) {
         return picks.filter((p) => p !== id);
       }
-      return picks.length < rule.max ? [...picks, id] : [...picks];
+      return picks.length < pickLimit(rule) ? [...picks, id] : [...picks];
   }
 }
 
@@ -123,7 +124,11 @@ export function counts(picks: readonly string[]): Map<string, number> {
 
 /** Whether the picks are enough to confirm: every dart placed, or at least the rule's minimum of targets. */
 export function enough(rule: TargetRule, picks: readonly string[]): boolean {
-  return rule.kind === 'darts' ? picks.length === rule.max : picks.length >= Math.max(rule.min, 1);
+  if (rule.kind !== 'darts') {
+    return picks.length >= Math.max(rule.min, 1);
+  }
+  // The master may hand out rays past the slot's number.
+  return rule.cap ? picks.length >= rule.max : picks.length === rule.max;
 }
 
 /** The words of the bar: its title and the line under it. */
@@ -150,7 +155,8 @@ export function pickWords(i: {
       hint: `Cada toque põe um ${unit[0]}; um alvo pode levar vários.`,
     };
   }
-  if (rule.kind === 'multi') {
+  // A spell of one target that the master may go past reads as a choice of one until a second creature is tapped.
+  if (rule.kind === 'multi' && (rule.max > 1 || picks.length > 1)) {
     return {
       title: `${name} · ${picks.length} de até ${rule.max} alvos`,
       hint: 'Toque em quem a magia atinge; toque de novo para tirar.',
@@ -165,7 +171,14 @@ export function pickWords(i: {
   }
   return {
     title: `${name} em ${i.labels.get(first) ?? ''}`,
-    hint: tight([i.detail, 'toque em outro anel para trocar'].filter(Boolean).join(' · ')),
+    hint: tight(
+      [
+        i.detail,
+        rule.kind === 'multi' ? 'toque de novo para tirar' : 'toque em outro anel para trocar',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ),
   };
 }
 

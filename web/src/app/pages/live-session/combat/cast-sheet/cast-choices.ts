@@ -5,9 +5,7 @@ import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
   dartsAt,
-  dartsPlaced,
   dartsStatus,
-  overLimitText,
   pickLimit,
   dealOne,
   defaultSlot,
@@ -102,15 +100,6 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
-  /** The master picked past the slot's number: the status line says it, with the gavel. */
-  readonly overLimit = computed(() => {
-    const rays = this.rule().kind === 'darts';
-    return overLimitText(
-      this.rule(),
-      rays ? dartsPlaced(this.s.dealt()) : this.s.chosen().length,
-      rays ? this.dartsTotal() : this.rule().max,
-    );
-  });
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
@@ -256,9 +245,12 @@ export class CastChoices {
       untracked(() => this.hooks.changed());
     }
     if (r.kind === 'darts') {
+      // Darts place themselves only on a creature within the rules: a warned one is the master's to pick.
       const dealt = dartsAfterChange(
         this.s.dealt(),
-        [...ok],
+        this.targetRows()
+          .filter((t) => !t.blocked && !t.warn)
+          .map((t) => t.id),
         this.dartsTotal(),
         !!this.s.cast(),
         pickLimit(this.rule(), this.dartsTotal()),

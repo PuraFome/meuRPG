@@ -252,9 +252,17 @@ export function targetRule(
   master = false,
 ): TargetRule {
   const rule = slotRule(st, casterId, entryLevel, slotLevel);
-  // Only the number of targets or rays warns: one target stays a choice of one, and Magic Missile's darts add up.
-  const past = rule.kind === 'multi' || (rule.kind === 'darts' && !!rule.rays);
-  return master && past && rule.max < MAX_CAST_TARGETS ? { ...rule, cap: MAX_CAST_TARGETS } : rule;
+  // Only the number of targets or rays warns: a spell of one target at every level stays a choice of one, and Magic
+  // Missile's darts add up. A spell whose number grows with the slot is a choice of several even where the slot takes one.
+  const grows = !!st && (st.targetsPerLevel > 0 || st.extraTargetPerLevel);
+  const past =
+    rule.kind === 'multi' ||
+    (rule.kind === 'darts' && !!rule.rays) ||
+    (rule.kind === 'single' && grows);
+  if (!master || !past || rule.max >= MAX_CAST_TARGETS) {
+    return rule;
+  }
+  return { ...rule, kind: rule.kind === 'single' ? 'multi' : rule.kind, cap: MAX_CAST_TARGETS };
 }
 
 /** The most targets (or darts, rays) the picker holds: the slot's number, or the master's cap. */

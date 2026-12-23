@@ -43,6 +43,8 @@ export interface ContestSheetData {
   readonly purpose: ContestPurpose;
   /** A grapple or a shove: the targets and what the Strength (Athletics) check rolls (`contest_attack_options`). */
   readonly attack?: ContestAttackOption;
+  /** The creature the player tapped on the map: the sheet opens with it chosen, warned or not. */
+  readonly target?: string;
   /** An escape: what each of the two skills rolls (`contest_state.escape_options`). */
   readonly escape?: readonly ContestSkillOption[];
   /** An escape: who holds the player (`contest_state.grappler_id`), when they see that creature. */

@@ -72,7 +72,6 @@ import { askCastConfirm } from './confirm-sheet';
 import { openCastSummon } from './cast-out-summon';
 import { RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
-import { OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
 import type { CastOutData } from './cast-out-view';
 
 export type { CastOutData };
@@ -102,7 +101,6 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
     ChoiceCards,
     MatButtonModule,
     MatIconModule,
-    OverLimitLine,
     ReachMarks,
     RollPicker,
     SheetFrame,

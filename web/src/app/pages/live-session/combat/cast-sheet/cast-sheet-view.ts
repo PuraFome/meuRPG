@@ -144,6 +144,12 @@ export function concentrationEnd(
   };
 }
 
+/** Nothing is ticked yet: a choice of one (the master may go past it) asks for the target, a list for at least one. */
+function askTargets(rule: TargetRule): string {
+  const one = rule.kind === 'single' || (!!rule.cap && rule.max === 1);
+  return one ? 'Escolha o alvo.' : 'Escolha pelo menos um alvo.';
+}
+
 /** What the target step still needs, in words; `''` when it is complete. */
 export function targetsMissingText(
   rule: TargetRule,
@@ -167,7 +173,7 @@ export function targetsMissingText(
       : '';
   }
   if ((rule.kind === 'single' || rule.kind === 'multi') && have.chosen < rule.min) {
-    return rule.kind === 'single' ? 'Escolha o alvo.' : 'Escolha pelo menos um alvo.';
+    return askTargets(rule);
   }
   if (kind === 'attack' && have.chosen > 1 && !canApp) {
     return 'Com dados físicos, escolha um alvo por vez.';

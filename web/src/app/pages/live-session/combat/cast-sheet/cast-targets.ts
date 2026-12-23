@@ -6,13 +6,14 @@ import {
   type Dealt,
   type TargetRule,
   dartsPlaced,
+  overLimitText,
   pickLimit,
 } from '../../../../core/combat/cast-flow';
 import { combatantInitial } from '../../../../core/combat/combat-view';
 import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
-import { OutsideRuleNote } from '../../../../shared/rule-warning/outside-rule-note';
+import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
 
@@ -26,11 +27,11 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-cast-targets',
-  imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote],
+  imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote, OverLimitLine],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
     @if (rule().kind === 'darts') {
-      <ul class="darts" [attr.aria-labelledby]="id + '-l'" [attr.aria-describedby]="outside() ? id + '-out' : null">
+      <ul class="darts" [attr.aria-labelledby]="id + '-l'" [attr.aria-describedby]="describedBy()">
         @for (t of rows(); track t.id) {
           <li class="dart" [class.dart--off]="t.blocked">
             <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
@@ -90,7 +91,7 @@ let nextId = 0;
         class="targets"
         [attr.role]="rule().kind === 'single' ? 'radiogroup' : 'group'"
         [attr.aria-labelledby]="id + '-l'"
-        [attr.aria-describedby]="outside() ? id + '-out' : null"
+        [attr.aria-describedby]="describedBy()"
       >
         @for (t of rows(); track t.id) {
           <label class="target" [class.target--off]="t.blocked || (!chosen().includes(t.id) && full())">
@@ -147,6 +148,7 @@ let nextId = 0;
     @if (outside()) {
       <app-outside-rule-note [id]="id + '-out'" />
     }
+    <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
   `,
   styleUrl: './cast-targets.scss',
 })
@@ -180,6 +182,20 @@ export class CastTargets {
 
   protected readonly id = `cast-targets-${nextId++}`;
   protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
+  /** The master picked past the slot's number: the line under the list says it. */
+  protected readonly overLimit = computed(() => {
+    const r = this.rule();
+    return r.kind === 'darts'
+      ? overLimitText(r, this.placed(), this.total())
+      : overLimitText(r, this.chosen().length);
+  });
+  /** What says more about the picker: the note on the marked rows and the line past the number. */
+  protected readonly describedBy = computed(
+    () =>
+      [this.outside() ? `${this.id}-out` : '', this.overLimit() ? `${this.id}-over` : '']
+        .filter(Boolean)
+        .join(' ') || null,
+  );
   protected readonly reachLabel = reachLabel;
   protected readonly reachChoices = computed(() =>
     reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
@@ -201,6 +217,9 @@ export class CastTargets {
       default:
         if (this.area()) {
           return 'Quem está na área da magia';
+        }
+        if (r.max === 1) {
+          return 'Escolha o alvo (só quem você vê)';
         }
         return r.min === 0
           ? 'Quem a magia atinge (pode ser ninguém)'

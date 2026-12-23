@@ -378,7 +378,6 @@
         } @else if (!f.ready()) {
           <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ar.notReady() }}</p>
         }
-        <app-over-limit [text]="ch.overLimit()" />
         <!-- The wall's board has "Cancelar" and "Próximo" side by side; the other areas' buttons stack. -->
         <div class="actions" [class.actions--stack]="!f.wall()" [class.actions--pair]="!!f.wall()">
           <button

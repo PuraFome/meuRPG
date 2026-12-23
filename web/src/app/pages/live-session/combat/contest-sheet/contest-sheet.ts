@@ -308,10 +308,11 @@ export class ContestSheet {
   constructor() {
     // A request in the air: Esc and the backdrop do not close the sheet under it.
     effect(() => this.sheet.lock(this.busy()));
-    // The first eligible target starts chosen, as the board draws it.
+    // The target tapped on the map starts chosen; with no tap the first one within the rules, as the board draws it.
     effect(() => {
+      const tapped = this.rows().find((r) => r.id === this.data.target && !r.blocked);
       // Never a warned one by itself: the master picks it.
-      const first = this.rows().find((r) => !r.blocked && !r.warn);
+      const first = tapped ?? this.rows().find((r) => !r.blocked && !r.warn);
       if (this.targetId() === null && first && !this.started()) {
         this.targetId.set(first.id);
       }
