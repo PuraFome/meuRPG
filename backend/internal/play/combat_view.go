@@ -1106,10 +1106,7 @@ func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool,
 	out.Hidden = c.Hidden
 	out.TieUnresolved = tieUnresolved
 	if armorClass > 0 {
-		// The screens add armor_class_bonus to this number, so the floor is taken on the sum and the bonus
-		// given back: the two still add up to the armor class attacks meet.
-		bonus := int(out.ArmorClassBonus)
-		out.ArmorClass = new(clamp32(combat.FinalArmorClass(int(c.EffectAcMin), int(armorClass), bonus)-bonus, 0, math.MaxInt32))
+		out.ArmorClass = new(armorClass)
 	}
 	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
 	out.HitPointsMaxBonus = c.HpMaxBonus

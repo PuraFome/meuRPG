@@ -2034,7 +2034,7 @@ ORDER BY cs.created_at, cs.id;
 -- name: ListCombatEffectsOfGroup :many
 -- The effects of one casting that a combat holds now (the cast ended while a fight ran), with
 -- the character each is on.
-SELECT cs.id, c.character_id FROM combatant_states cs
+SELECT cs.id, cs.combatant_id, cs.encounter_id, c.character_id FROM combatant_states cs
 JOIN combatants c ON c.id = cs.combatant_id
 JOIN encounters e ON e.id = cs.encounter_id
 WHERE cs.group_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'

@@ -14,6 +14,15 @@ func FinalArmorClass(floor int, parts ...int) int {
 	return max(sum, floor)
 }
 
+// ShownCover is the cover bonus told beside the armor class ac, whose parts add up to sum: none
+// when the floor decides the number, since the cover is inside it then.
+func ShownCover(sum, ac, bonus int) int {
+	if ac > sum {
+		return 0
+	}
+	return bonus
+}
+
 // MinArmorClass is the floor the modifiers put under the armor class, 0 for none: the highest
 // one, since two castings of the same spell do not combine (SRD 5.1, "Combining Magical
 // Effects").

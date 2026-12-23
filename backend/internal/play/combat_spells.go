@@ -572,7 +572,7 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 	if result.Hit && rolled.truth.CriticalOnHit { // a paralyzed or unconscious target within 5 ft (SRD 5.1)
 		result.Critical = true
 	}
-	hit.TargetAC = clamp32(targetAC, 0, math.MaxInt32)
+	hit.TargetAC, hit.CoverBonus = clamp32(targetAC, 0, math.MaxInt32), clamp32(combat.ShownCover(acSum, targetAC, int(hit.CoverBonus)), 0, 5)
 	hit.D20, hit.Modifier, hit.Total, hit.Physical = clamp32(d20.Face(), 1, 20), conv.Int32(rolled.toHit+bonusFace), conv.Int32(result.Total), d20.Physical
 	hit.countedRoll = countedOf(d20)
 	return result, acSum, nil

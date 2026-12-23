@@ -859,7 +859,7 @@ func (f *attackFlow) attackEvent(run int32) actionEvent {
 		// The armor class the roll was compared with (an active Escudo's +5 included): the master's answer
 		// shows it, a player's never does.
 		TargetAC: clamp32(f.targetAC, 0, math.MaxInt32),
-		Cover:    cover.key(), CoverSource: cover.sourceKey(), CoverBonus: clamp32(cover.bonus(), 0, 5),
+		Cover:    cover.key(), CoverSource: cover.sourceKey(), CoverBonus: clamp32(combat.ShownCover(f.acSum, f.targetAC, cover.bonus()), 0, 5),
 		CoverRestricted: f.cp.restricted, CoverSeenBy: f.cp.seenBy, Favor: f.favor.Used, FavorPrompt: f.favor.Prompt, FavorLost: f.favor.Lost,
 	}
 	if b := f.rolled.Bonus; b != nil {

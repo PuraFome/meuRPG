@@ -428,7 +428,7 @@ SELECT COALESCE((SELECT v.attunement_open FROM character_vitals AS v WHERE v.cha
 
 -- name: SetAttunementOpen :exec
 -- Opens or closes the window to attune a magic item: the first call creates the vitals row, as
--- SetVitalsArmorBase does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
+-- SetVitalsEffectArmor does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
 INSERT INTO character_vitals
     (character_id, attunement_open, revision, updated_at)
 VALUES (sqlc.arg(character_id), sqlc.arg(open), 1, sqlc.arg(now))

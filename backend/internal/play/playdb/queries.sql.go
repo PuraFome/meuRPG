@@ -7093,7 +7093,7 @@ func (q *Queries) ListCombatEffectsOfCharacter(ctx context.Context, characterID 
 }
 
 const listCombatEffectsOfGroup = `-- name: ListCombatEffectsOfGroup :many
-SELECT cs.id, c.character_id FROM combatant_states cs
+SELECT cs.id, cs.combatant_id, cs.encounter_id, c.character_id FROM combatant_states cs
 JOIN combatants c ON c.id = cs.combatant_id
 JOIN encounters e ON e.id = cs.encounter_id
 WHERE cs.group_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
@@ -7102,6 +7102,8 @@ ORDER BY cs.created_at, cs.id
 
 type ListCombatEffectsOfGroupRow struct {
 	ID          string
+	CombatantID string
+	EncounterID string
 	CharacterID string
 }
 
@@ -7116,7 +7118,12 @@ func (q *Queries) ListCombatEffectsOfGroup(ctx context.Context, groupID *string)
 	var items []ListCombatEffectsOfGroupRow
 	for rows.Next() {
 		var i ListCombatEffectsOfGroupRow
-		if err := rows.Scan(&i.ID, &i.CharacterID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.CombatantID,
+			&i.EncounterID,
+			&i.CharacterID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

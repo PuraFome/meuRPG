@@ -4116,7 +4116,7 @@ type SetAttunementOpenParams struct {
 }
 
 // Opens or closes the window to attune a magic item: the first call creates the vitals row, as
-// SetVitalsArmorBase does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
+// SetVitalsEffectArmor does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
 func (q *Queries) SetAttunementOpen(ctx context.Context, arg SetAttunementOpenParams) error {
 	_, err := q.db.Exec(ctx, setAttunementOpen, arg.CharacterID, arg.Open, arg.Now)
 	return err

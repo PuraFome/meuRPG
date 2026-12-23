@@ -385,3 +385,19 @@ func EffectResistances(source string, modifiers []rules.EffectModifier) []Modifi
 	}
 	return out
 }
+
+// AddAbilityEffects puts on the creature the abilities the modifiers give advantage or disadvantage on.
+func AddAbilityEffects(c *Creature, mods []rules.EffectModifier) {
+	for _, m := range mods {
+		switch m.Kind {
+		case rules.ModifierSaveAdvantage:
+			c.SaveAdvantage = append(c.SaveAdvantage, m.Abilities...)
+		case rules.ModifierCheckAdvantage:
+			c.CheckAdvantage = append(c.CheckAdvantage, m.Abilities...)
+		case rules.ModifierSaveDisadvantage:
+			c.SaveDisadvantage = append(c.SaveDisadvantage, m.Abilities...)
+		case rules.ModifierCheckDisadvantage:
+			c.CheckDisadvantage = append(c.CheckDisadvantage, m.Abilities...)
+		}
+	}
+}

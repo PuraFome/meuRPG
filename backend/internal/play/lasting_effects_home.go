@@ -12,6 +12,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -136,14 +137,14 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 	if err != nil {
 		return fmt.Errorf("end the effects of a cast: %w", err)
 	}
-	var touched []string
+	var touched, left []string
 	for _, r := range gone {
 		touched = append(touched, r.CharacterID)
 	}
 	if err := s.afterCharacterEffectsGone(ctx, c, characterEffects(gone), ""); err != nil {
 		return err
 	}
-	// The cast ended while a fight ran: what it left in the combat goes too.
+	// The cast ended while a fight ran: what it left in the combat goes too, and its combatants are worked out again.
 	inFight, err := c.q.ListCombatEffectsOfGroup(ctx, &castID)
 	if err != nil {
 		return fmt.Errorf("list the effects of a cast in the combats: %w", err)
@@ -152,14 +153,37 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 		if err := c.q.DeleteLastingEffect(ctx, st.ID); err != nil {
 			return fmt.Errorf("end an effect of a cast in a combat: %w", err)
 		}
-		if st.CharacterID != "" {
-			touched = append(touched, st.CharacterID)
-			if err := c.q.ClearMageArmorACOfCharacter(ctx, st.CharacterID); err != nil {
-				return fmt.Errorf("take the base armor class off the combatants: %w", err)
-			}
+		touched, left = append(touched, st.CharacterID), append(left, st.CombatantID)
+	}
+	if len(left) > 0 { // one open combat to a session: they are all in it
+		if err := s.refreshIn(ctx, c, inFight[0].EncounterID, left); err != nil {
+			return err
 		}
 	}
 	return s.syncArmorBase(ctx, c, touched...)
+}
+
+// refreshIn works out again the combatants that lost effects, telling the combat's streams when the change is not that combat's.
+func (s *Service) refreshIn(ctx context.Context, c *combatTx, encounterID string, ids []string) error {
+	enc, err := c.q.GetEncounterByID(ctx, encounterID)
+	if err != nil {
+		return fmt.Errorf("find the combat of the effects: %w", err)
+	}
+	was := c.enc
+	c.enc = enc
+	if err := s.refreshCombatants(ctx, c, ids...); err != nil || was.ID == enc.ID {
+		return err // the change's own combat is touched and told by the change
+	}
+	if err := touch(ctx, c); err != nil {
+		return err
+	}
+	if now, campaignID := c.enc, c.session.CampaignID; c.hints != nil {
+		c.hints.after(func(ctx context.Context, say func(string, live.Event)) {
+			s.tellEncounterChanged(ctx, say, campaignID, now)
+		})
+	}
+	c.enc = was
+	return nil
 }
 
 // advanceGameTime moves game time on by seconds (the master's: a cast that took time): what

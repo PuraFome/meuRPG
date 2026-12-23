@@ -288,7 +288,7 @@ func (c logCut) rounds(ctx context.Context, entries []*logEntry, v combatViewer,
 		if v.master { // a player's entries carry no number: the gaps where a hidden event sits would show it
 			out.Seq = e.seq
 		}
-		rounds = appendToRound(rounds, out)
+		rounds = shaping.AppendToRound(rounds, out)
 	}
 	return rounds, lastSeq
 }
@@ -520,17 +520,6 @@ func (s *Service) logViewer(ctx context.Context, m authz.Membership) (combatView
 		v.hideDeath, v.showSaveDC = rules.DeathSavesHidden, rules.ShowSaveDC
 	}
 	return v, nil
-}
-
-// appendToRound puts a line in the group of its round: the last group when it is the
-// round's, else a new one.
-func appendToRound(rounds []*playv1.CombatLogRound, out *playv1.CombatLogEntry) []*playv1.CombatLogRound {
-	if n := len(rounds); n == 0 || rounds[n-1].Round != out.Round {
-		rounds = append(rounds, &playv1.CombatLogRound{Round: out.Round})
-	}
-	last := rounds[len(rounds)-1]
-	last.Entries = append(last.Entries, out)
-	return rounds
 }
 
 // buildLog turns a combat's events, in order, into entries. An event an undo

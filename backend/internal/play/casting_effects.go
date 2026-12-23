@@ -435,7 +435,11 @@ func (s *Service) armorTargets(ctx context.Context, c *combatTx, m authz.Members
 			targets = append(targets, castTarget{ID: t.ID, Effect: castNarrated})
 			continue
 		}
-		ac := clamp32(mage.AC, 1, 60)
+		_, floor, err := s.effectArmorOf(ctx, c.q, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		ac := clamp32(combat.FinalArmorClass(int(floor), mage.AC), 1, 60)
 		targets = append(targets, castTarget{ID: t.ID, Effect: castArmor, AC: ac})
 	}
 	return targets, nil
