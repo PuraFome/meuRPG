@@ -1172,6 +1172,11 @@ type CombatServiceClient interface {
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
 	//
+	// A summoning spell of an NPC (Conjurar Animais) is only recorded: the slot or
+	// the use, the action and the concentration are spent, no creature is made and
+	// the master adds them (AddMonsters). It takes no `summon`, and may name no
+	// target.
+	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
 	// not UNSPECIFIED, see PreviewSpellArea) is cast with `area`, the point or the
@@ -3543,6 +3548,11 @@ type CombatServiceHandler interface {
 	// transaction (MR-014): a retry with the same idempotency_key spends nothing,
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
+	//
+	// A summoning spell of an NPC (Conjurar Animais) is only recorded: the slot or
+	// the use, the action and the concentration are spent, no creature is made and
+	// the master adds them (AddMonsters). It takes no `summon`, and may name no
+	// target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is

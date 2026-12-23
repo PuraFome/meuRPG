@@ -8478,7 +8478,8 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
 
   /**
    * What a summoning spell (Conjurar Animais) brings, the creatures that join
-   * the combat. Required for such a spell and refused for any other. The d20 of
+   * the combat. Required for such a spell of a player's character and refused for
+   * any other spell and for an NPC, whose summon is only recorded. The d20 of
    * `roll_in_app` or `d20_face` is then the initiative roll of the whole group
    * (RN-18, one roll for the creatures of a casting); the spell rolls nothing
    * else. The campaign's dice setting binds a player here as on every roll.
@@ -21272,6 +21273,11 @@ export const CombatService: GenService<{
    * transaction (MR-014): a retry with the same idempotency_key spends nothing,
    * and a spell that does nothing the table cannot see is still spent. A
    * reaction spell (Escudo) is not cast here: UseReaction.
+   *
+   * A summoning spell of an NPC (Conjurar Animais) is only recorded: the slot or
+   * the use, the action and the concentration are spent, no creature is made and
+   * the master adds them (AddMonsters). It takes no `summon`, and may name no
+   * target.
    *
    * An area spell placed on the map (a spell whose area comes out of the caster
    * or is centered on a point, in a combat with a grid: SpellTargets.placement is

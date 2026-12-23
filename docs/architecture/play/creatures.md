@@ -22,7 +22,10 @@ A new familiar dismisses the old one (reason `replaced`), and a summon that need
 It is refused while the character is in a combat that has not ended (`SUMMON_IN_COMBAT`: there it is `CastSpell`).
 In the "Conjurar" sheet a spell with `CastingSpell.summons` asks for no target: the sheet opens the creature sheet (`SummonSheet`), which picks the form, the slot or the ritual and calls `CastSummon`.
 
-**In combat.** `CastSpell` carries `summon` (the option, the creature keys and names) and the group's initiative roll in the same `roll_in_app` / `d20_face` (the spell rolls nothing else), which the player makes like any die (RN-18).
+**An NPC's summoning spell in combat** is only recorded: `CastSpell` spends the slot or the use and the action and starts the concentration, makes no creature (the master adds them with `AddMonsters`), takes no `summon` and may name no target.
+A readied one is refused, as for any summon (`READY_SPELL_NOT_RELEASABLE`).
+
+**In combat.** A player's character's `CastSpell` carries `summon` (the option, the creature keys and names) and the group's initiative roll in the same `roll_in_app` / `d20_face` (the spell rolls nothing else), which the player makes like any die (RN-18).
 The creatures are born on free squares next to the caster and enter the order with a single initiative; they play together if the total ties with another combatant (the usual joint turn).
 Refusals: `CASTING_TIME_TOO_LONG` ("Leva 1 hora: conjure fora do combate"), `SUMMON_CHOICE_INVALID`, `SUMMON_NEEDS_INITIATIVE`, and `TOO_MANY_COMBATANTS` before spending the slot (a combat has 40 combatants, counting the creatures of the concentration that ends).
 The group's bonus is the first creature's of the summon, whichever member the player rolls for.

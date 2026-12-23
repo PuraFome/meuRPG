@@ -18095,7 +18095,8 @@ type CastSpellRequest struct {
 	//	*CastSpellRequest_PoolSum
 	Roll isCastSpellRequest_Roll `protobuf_oneof:"roll"`
 	// What a summoning spell (Conjurar Animais) brings, the creatures that join
-	// the combat. Required for such a spell and refused for any other. The d20 of
+	// the combat. Required for such a spell of a player's character and refused for
+	// any other spell and for an NPC, whose summon is only recorded. The d20 of
 	// `roll_in_app` or `d20_face` is then the initiative roll of the whole group
 	// (RN-18, one roll for the creatures of a casting); the spell rolls nothing
 	// else. The campaign's dice setting binds a player here as on every roll.
