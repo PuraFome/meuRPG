@@ -431,3 +431,29 @@ func TestNobodyIsAskedForAReactionToACreatureThatLeft(t *testing.T) {
 		}
 	}
 }
+
+// The question a hit opened before its creature left still says who attacked and with what, to its player and to the master.
+func TestTheWindowOfACreatureThatLeftStillNamesIt(t *testing.T) {
+	t.Parallel()
+	a, e, _ := reactors(t, "Pensantus")
+	named := func(u *user) []string {
+		w := a.windowOf(t, u, playv1.ReactionKind_REACTION_KIND_SHIELD)
+		old := a.get(t, u).GetReactionPrompts()
+		if len(old) != 1 {
+			t.Fatalf("%d reaction prompts, want the one of Escudo Arcano", len(old))
+		}
+		p := w.GetShield()
+		return []string{p.GetAttackerLabel(), p.GetAttackNamePt(), old[0].GetAttackerLabel(), old[0].GetAttackNamePt(), w.GetTrigger().GetActorLabel()}
+	}
+	player, master := named(a.ana), named(a.master)
+	if player[0] != conjuredWolf || master[4] != conjuredWolf {
+		t.Fatalf("before the wolves leave: player reads %q, master %q", player, master)
+	}
+	a.letGo(t, e)
+	if got := named(a.ana); !slices.Equal(got, player) {
+		t.Errorf("after the wolves left the player reads %q, want %q", got, player)
+	}
+	if got := named(a.master); !slices.Equal(got, master) {
+		t.Errorf("after the wolves left the master reads %q, want %q", got, master)
+	}
+}
