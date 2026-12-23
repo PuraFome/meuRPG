@@ -35,6 +35,30 @@ describe('InitiativeSetup', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement, orders, submits };
   }
 
+  it('asks nothing of a creature its owner commands', () => {
+    const { fixture, el } = setup();
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        status: EncounterStatus.SETUP,
+        round: 0,
+        combatants: [
+          combatant({
+            id: 'canhao',
+            label: 'Canhão',
+            kind: CombatantKind.CREATURE,
+            actsOnOwnerBonus: true,
+          }),
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const row = el.querySelector('.row')!;
+    expect(row.textContent?.replace(/\s+/g, ' ')).not.toMatch(/Esperando|1d20|rolou/);
+    expect(row.classList).not.toContain('row--wait');
+    expect(row.querySelector('button')).toBeNull();
+  });
+
   it('shows the formulas and the tie once, over its two rows', () => {
     const { el } = setup();
     expect(el.textContent).toContain('1d20 (17) + 2 = 19');
