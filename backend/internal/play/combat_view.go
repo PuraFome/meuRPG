@@ -141,6 +141,12 @@ func viewerOf(m authz.Membership) combatViewer {
 // readsInstantDeath says the viewer reads from which amount a pending damage kills: the master alone.
 func (v combatViewer) readsInstantDeath() bool { return v.master }
 
+// listsDamageOf says the viewer's open damages of the combatant's turn hold one rolled by attackerID: the master every one,
+// a player the combatant's own.
+func (v combatViewer) listsDamageOf(attackerID string, who playdb.Combatant) bool {
+	return v.master || attackerID == who.ID
+}
+
 // readsKnownWalls says the viewer reads the walls the player knows of; the master judges, and reads none.
 func (v combatViewer) readsKnownWalls() bool { return !v.master }
 

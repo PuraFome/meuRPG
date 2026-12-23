@@ -296,7 +296,7 @@ func (s *Service) listPendingDamage(ctx context.Context, m authz.Membership, res
 		return s.dbError(ctx, "list the pending damage", err)
 	}
 	for _, p := range open {
-		if (v.master || conv.OrZero(p.AttackerID) == who.ID) && pendingVisible(p, d.cs, v) {
+		if v.listsDamageOf(conv.OrZero(p.AttackerID), who) && pendingVisible(p, d.cs, v) {
 			res.PendingDamages = append(res.PendingDamages, s.pendingView(ctx, m.CampaignID, p, d.cs, v))
 		}
 	}
