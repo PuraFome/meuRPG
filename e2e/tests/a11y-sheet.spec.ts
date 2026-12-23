@@ -20,7 +20,7 @@ import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-supp
 import { spendForRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
 import { beginPowerCombatRPC, powerAttackTable, spendBreathRPC } from './power-attack-support';
-import { authStatePath, boxOf, newSignedInContext, showAllPicks, openActionTab, viaTargetList } from './support';
+import { authStatePath, boxOf, callRPC, newSignedInContext, showAllPicks, openActionTab, viaTargetList } from './support';
 import { ATT_WIDTHS, attViewport, attunementScale } from './attunement-support';
 import { armorClassOf, bonusCombatSheet, bonusSheet, cropBonus, masterSetsBonuses, masterSetsShieldBonus, readDaggerTwice, shootBonus } from './bonus-support';
 import { createPrerequisiteFeatsRPC } from './feat-prerequisites-support';
@@ -1044,6 +1044,70 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     test.setTimeout(900_000);
     for (const width of ATT_WIDTHS) {
       await scanBonusCombatScreens(browser, colorScheme, width);
+    }
+  });
+}
+
+/**
+ * The sheet of a druid of the Circle of the Land with an attuned Ring of Protection, at one width: the spells the circle always
+ * prepares with their tag, the counter that leaves them out of the limit and the ring's two "Modificadores de itens" lines. It
+ * passes axe and the layout checks and is saved (`E2E_SHOTS_DIR`).
+ */
+async function scanCircleSpellsSheet(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = attViewport(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...attunementScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...attunementScale });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const { campaignId } = await emptyTable(m, p, `Círculo da Terra ${Date.now()}`);
+    const characterId = await createSheetRPC(p, campaignId, {
+      kind: 'CHARACTER_KIND_PLAYER',
+      name: 'Folhaverde',
+      sheet: {
+        full: {
+          baseScores: { strength: 10, dexterity: 14, constitution: 13, intelligence: 12, wisdom: 15, charisma: 8 },
+          raceKey: 'race:human',
+          classes: [{ classKey: 'class:druid', level: 3, subclassKey: 'subclass:land' }],
+          backgroundKey: 'background:acolyte',
+          skillProficiencyKeys: ['skill:nature', 'skill:perception'],
+          featureChoiceKeys: ['feature:circle-of-the-land-forest', 'feature:bonus-cantrip=spell:mending'],
+          preparedSpellKeys: ['spell:entangle', 'spell:goodberry'],
+          hitPoints: { method: 'HIT_POINTS_METHOD_AVERAGE' },
+          magicItems: [{ key: 'item:ring-of-protection' }],
+        },
+      },
+    });
+    const read = await callRPC(m, 'meurpg.characters.v1.CharacterService/GetCharacter', { campaignId, characterId });
+    expect(read.ok(), await read.text()).toBeTruthy();
+    const entryId = (await read.json()).character.sheet.full.magicItems[0].id as string;
+    const attuned = await callRPC(m, 'meurpg.characters.v1.CharacterService/SetAttunement', { campaignId, characterId, entryId, attuned: true });
+    expect(attuned.ok(), await attuned.text()).toBeTruthy();
+
+    await openLive(p, `/campaigns/${campaignId}/characters/${characterId}`);
+    const block = p.getByRole('region', { name: 'Modificadores de itens' });
+    const saveLine = block.locator('.modifiers__item').filter({ hasText: 'nos testes de resistência' });
+    await expect(saveLine.locator('.modifiers__name')).toHaveText('+1 · Anel de proteção');
+    await expect(block.locator('.modifiers__item')).toHaveCount(2);
+    const counter = p.getByText('2 de 6 preparadas. Mais 2 sempre preparadas, do Círculo da Terra, fora do limite.');
+    await expect(counter).toBeVisible();
+    await expect(p.locator('.spell__tag').filter({ hasText: 'Sempre preparada' })).toHaveCount(2);
+    await expectScreenPasses(p, `A ficha do druida com magias do círculo e o anel ${where}`);
+    await shootBonus(p, 'ficha-druida-circulo', width, colorScheme, counter);
+  } finally {
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`a ficha de um druida com magias do círculo e o anel de proteção passa no axe e nas conferências de layout no tema ${theme}, em 390, 768 e 1280`, { tag: ['@a11y', '@1705', '@1017'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const width of ATT_WIDTHS) {
+      await scanCircleSpellsSheet(browser, colorScheme, width);
     }
   });
 }
