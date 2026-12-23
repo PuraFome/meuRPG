@@ -82,8 +82,8 @@
   height: auto;
   min-height: 26px;
   gap: 4px;
-  // Tight, so "Você responde por X" takes one line beside the button, with 8px free at each side.
-  padding: 4px var(--mr-space-2);
+  // Tight, so "Você responde por X" takes one line beside the button, with 6px free at each side.
+  padding: 4px 6px;
   line-height: 18px;
   white-space: normal;
 }
