@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import type { RayDiceAsk } from '../../core/combat/ray-dice';
+
 import { RayRoll, type RayDice, type RayRow } from './ray-roll';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -23,6 +25,7 @@ const ray = (id: string, number: number, targetName: string): RayRow => ({
       spellName="Raio Ardente"
       confirmLabel="Confirmar os 2 raios"
       [blocked]="blocked()"
+      [asked]="asked()"
       (confirmed)="sent.push($event)"
     >
       <button rayBack type="button">Voltar</button>
@@ -34,6 +37,7 @@ class Host {
   readonly modifier = signal(-1);
   readonly dice = signal<RayDice>('one');
   readonly blocked = signal('');
+  readonly asked = signal<RayDiceAsk | null>(null);
   readonly sent: number[][][] = [];
 }
 
@@ -112,9 +116,33 @@ describe('RayRoll', () => {
     await s.type(1, '4');
     s.host.dice.set('higher');
     await s.settle();
+    expect(s.fields().map((f) => f.value)).toEqual(['', '', '', '']);
     s.host.dice.set('one');
     await s.settle();
     expect(s.fields().map((f) => f.value)).toEqual(['', '']);
+  });
+
+  it('asks the d20s a refusal named, says the sentence and focuses the first emptied field', async () => {
+    const s = await setup();
+    await s.type(0, '15');
+    await s.type(1, '4');
+    s.host.asked.set({
+      counts: [1, 2],
+      from: 1,
+      alert: 'Este raio leva dois d20: digite os dois.',
+    });
+    await s.settle();
+    expect(s.fields().map((f) => f.value)).toEqual(['15', '', '']);
+    expect(plain(s.el.querySelector('[role="alert"]')!.textContent)).toContain(
+      'Este raio leva dois d20',
+    );
+    expect(s.el.textContent).toContain('Role 3d20 para Raio Ardente');
+    expect(document.activeElement).toBe(s.fields()[1]);
+    await s.type(1, '6');
+    await s.type(2, '11');
+    expect(s.rows()[1]).toContain('6 e 11');
+    s.button().click();
+    expect(s.host.sent).toEqual([[[15], [6, 11]]]);
   });
 
   it('says the outside reason in place of the missing one, and sends nothing', async () => {

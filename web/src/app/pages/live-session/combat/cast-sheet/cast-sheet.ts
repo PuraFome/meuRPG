@@ -27,6 +27,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { grantLine } from '../../../../core/combat/combat-options';
 import { ON_MAP_TEXT } from '../../../../core/combat/readied-wait';
+import { RayDiceState } from '../../../../core/combat/ray-dice';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import {
   RELEASE_BACK,
@@ -233,6 +234,15 @@ export class CastSheet {
     changed: () => this.hooks.newCast(),
   });
   protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
+  /** The d20 the rays take when the server says it is not the number asked. */
+  protected readonly rayDice = new RayDiceState(() =>
+    JSON.stringify([
+      this.md.chosen(),
+      this.s.picked(),
+      this.s.slot(),
+      this.ch.rayRows().map((r) => r.id),
+    ]),
+  );
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({
@@ -268,6 +278,7 @@ export class CastSheet {
       api: this.api,
       animator: this.animator,
       fav: this.fav,
+      raysRefused: (err) => this.rayDice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,
       reactor: this.data.master ? this.release?.reactorLabel : undefined,

@@ -2,7 +2,13 @@ import { computed } from '@angular/core';
 
 import { DiceMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { d20Count, isBetter, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
+import {
+  d20Count,
+  isBetter,
+  modeStatus,
+  modeWord,
+  orNormal,
+} from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import type { CastChoices, CastHooks } from './cast-choices';

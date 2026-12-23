@@ -40,6 +40,8 @@ export class CastCaller {
       readonly animator: Pick<RollAnimator, 'play'>;
       /** The box of the master's Inspiração: ticked, the cast spends it and sends no mode of its own. */
       readonly fav?: FavorSpend;
+      /** Typed rays refused for the number of d20 of one: true when the rows now ask it (nothing was spent). */
+      readonly raysRefused?: (err: unknown) => boolean;
       /** A release the server refused as a closed window: the sheet shows the gone state instead of the refusal. */
       readonly windowClosed?: () => void;
       /** The reactor's name when the master releases the spell: the refusals he reads name the reactor. */
@@ -141,7 +143,7 @@ export class CastCaller {
           this.host.fav?.spent();
         } else if (this.host.windowClosed && windowClosedRefusal(err)) {
           this.host.windowClosed();
-        } else {
+        } else if (!(die && 'rays' in die && this.host.raysRefused?.(err))) {
           this.s.error.set(
             this.host.fav?.refused(err) ??
               releaseRefusal(err, 'conjurar a magia', this.host.reactor),

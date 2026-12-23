@@ -2,17 +2,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
+  effect,
+  inject,
   input,
   linkedSignal,
   output,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { parseSum, typedTotal } from '../../core/combat/combat-dice';
+import type { RayCount, RayDiceAsk } from '../../core/combat/ray-dice';
 import { CombatantToken } from '../combatant-token/combatant-token';
 
 let nextId = 0;
@@ -65,6 +70,8 @@ export class RayRoll {
   readonly busy = input(false);
   /** The first field takes the focus as the rows open. */
   readonly focusFirst = input(false);
+  /** The server refused the cast for the number of d20 of a ray: the numbers to ask now, and what to say. */
+  readonly asked = input<RayDiceAsk | null>(null);
 
   /** The faces of each ray, in the order of the rows. */
   readonly confirmed = output<number[][]>();
@@ -72,41 +79,64 @@ export class RayRoll {
   protected readonly id = `ray-roll-${nextId++}`;
   private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('field');
 
-  /** What was typed, by field: a new mode empties it all, and a ray that leaves takes its own fields. */
+  private readonly base = computed<RayCount>(() => (this.dice() === 'one' ? 1 : 2));
+  /** The d20 of each ray's row, in the order of the rows. */
+  private readonly counts = computed(() =>
+    this.rays().map((_, i) => this.asked()?.counts[i] ?? this.base()),
+  );
+
+  /** What was typed, by field: a new mode empties it all and a ray that leaves takes its own fields. A ray that takes
+   * another number of d20 keeps what still fits: nothing of a pair cut to one (which one counts is not known), and nothing
+   * of the ray a refusal names. */
   private readonly texts = linkedSignal<
-    { dice: RayDice; ids: ReadonlySet<string> },
+    { dice: RayDice; ids: readonly string[]; counts: readonly RayCount[]; from: number | null },
     Readonly<Record<string, string>>
   >({
-    source: () => ({ dice: this.dice(), ids: new Set(this.rays().map((r) => r.id)) }),
+    source: () => ({
+      dice: this.dice(),
+      ids: this.rays().map((r) => r.id),
+      counts: this.counts(),
+      from: this.asked()?.from ?? null,
+    }),
     computation: (now, before) => {
       if (!before || before.source.dice !== now.dice) {
         return {};
       }
+      const was = before.source;
+      const emptied = (id: string, i: number) => {
+        const count = was.counts[was.ids.indexOf(id)];
+        return count !== now.counts[i] && (count > now.counts[i] || i === now.from);
+      };
+      const kept = new Set(now.ids.filter((id, i) => was.ids.includes(id) && !emptied(id, i)));
       return Object.fromEntries(
         Object.entries(before.value).filter(([key]) =>
-          now.ids.has(key.slice(0, key.lastIndexOf(':'))),
+          kept.has(key.slice(0, key.lastIndexOf(':'))),
         ),
       );
     },
   });
 
-  private readonly perRay = computed(() => (this.dice() === 'one' ? 1 : 2));
   protected readonly heading = computed(() => {
-    const n = (this.total() ?? this.rays().length) * this.perRay();
+    const dealt = this.counts().reduce<number>((sum, c) => sum + c, 0);
+    const n = dealt + ((this.total() ?? this.rays().length) - this.rays().length) * this.base();
     const mod = this.modifier();
     return `Role ${n}d20 para ${this.spellName()} (${mod < 0 ? '−' : '+'}${Math.abs(mod)})`;
   });
-  protected readonly hint = computed(() =>
-    this.dice() === 'one'
+  protected readonly hint = computed(() => {
+    if (this.counts().some((c) => c !== this.base())) {
+      return 'Digite os d20 de cada raio na ordem em que saíram (1 a 20 cada).';
+    }
+    return this.dice() === 'one'
       ? 'Um d20 para cada raio, na ordem dos raios (1 a 20 cada).'
-      : 'Dois d20 para cada raio, na ordem em que saíram (1 a 20 cada).',
-  );
+      : 'Dois d20 para cada raio, na ordem em que saíram (1 a 20 cada).';
+  });
 
   protected readonly rows = computed(() => {
     const texts = this.texts();
-    const two = this.perRay() === 2;
-    return this.rays().map((ray) => {
-      const fields: Field[] = Array.from({ length: this.perRay() }, (_, i) => {
+    const counts = this.counts();
+    return this.rays().map((ray, at) => {
+      const two = counts[at] === 2;
+      const fields: Field[] = Array.from({ length: counts[at] }, (_, i) => {
         const key = `${ray.id}:${i}`;
         const text = texts[key] ?? '';
         const face = parseSum(text, 1, D20);
@@ -132,10 +162,13 @@ export class RayRoll {
 
   private line(faces: readonly number[]): string {
     const dice = this.dice();
+    if (dice === 'one' && faces.length === 2) {
+      return faces.join(' e '); // the server says which of the two counts
+    }
     const face = dice === 'lower' ? Math.min(...faces) : Math.max(...faces);
     const mod = this.modifier();
     const sum = mod === 0 ? `${face}` : typedTotal(face, mod);
-    return dice === 'one' ? sum : `Conta o ${dice === 'lower' ? 'menor' : 'maior'}: ${sum}`;
+    return faces.length === 1 ? sum : `Conta o ${dice === 'lower' ? 'menor' : 'maior'}: ${sum}`;
   }
 
   /** "Falta o d20 do raio 3." or "Faltam o d20 do raio 2 e o do raio 3.". */
@@ -155,7 +188,22 @@ export class RayRoll {
   });
   protected readonly reason = computed(() => this.blocked() || this.missingText());
 
+  private readonly injector = inject(Injector);
+
   constructor() {
+    // After a refusal the focus goes to the first field that was emptied: the named ray's.
+    effect(() => {
+      const asked = this.asked();
+      if (!asked) {
+        return;
+      }
+      untracked(() => {
+        const at = asked.counts.slice(0, asked.from).reduce<number>((sum, c) => sum + c, 0);
+        afterNextRender(() => this.inputs()[at]?.nativeElement.focus(), {
+          injector: this.injector,
+        });
+      });
+    });
     afterNextRender(() => {
       if (this.focusFirst()) {
         this.inputs()[0]?.nativeElement.focus();

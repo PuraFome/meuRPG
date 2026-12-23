@@ -315,6 +315,7 @@
           [blocked]="rayBlocked()"
           [notReady]="!ch.ready()"
           [busy]="s.busy()"
+          [refused]="rayDice.ask()"
           [(typing)]="s.typing"
           (app)="caller.cast({ inApp: true })"
           (confirmed)="caller.cast({ rays: $event })"

@@ -1,6 +1,9 @@
 <form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); send()">
   <p class="type__label">{{ heading() }}</p>
   <p class="type__hint">{{ hint() }}</p>
+  @if (asked(); as a) {
+    <p class="refused" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ a.alert }}</p>
+  }
   <ul class="rays" aria-label="O d20 de cada raio">
     @for (r of rows(); track r.ray.id) {
       <li class="ray">

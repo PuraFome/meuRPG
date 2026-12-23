@@ -495,6 +495,14 @@ describe('CastSheet: a typed d20 for each ray', () => {
     expect(s.values()).toEqual(['', '', '', '', '', '']);
   });
 
+  it('keeps no face when a suggested single d20 becomes a pair', async () => {
+    const s = await open();
+    await s.give('Goblin', 3);
+    await s.fillAll(['15', '4', '18']);
+    await s.mode('Desvantagem');
+    expect(s.values()).toEqual(['', '', '', '', '', '']);
+  });
+
   it('sends the targets in the order they are listed, however the rays were dealt', async () => {
     const s = await open();
     await s.give('Esqueleto', 1);

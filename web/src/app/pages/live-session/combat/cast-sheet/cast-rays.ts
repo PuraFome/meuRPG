@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 
+import type { RayDiceAsk } from '../../../../core/combat/ray-dice';
 import { RayRoll, type RayDice, type RayRow } from '../../../../shared/ray-roll/ray-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 
@@ -35,6 +36,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
         [blocked]="blocked()"
         [busy]="busy()"
         [focusFirst]="asked"
+        [asked]="refused()"
         (confirmed)="confirmed.emit($event)"
       >
         @if (canApp()) {
@@ -80,6 +82,8 @@ export class CastRays {
   /** The cast still misses a choice: the app's button waits. */
   readonly notReady = input.required<boolean>();
   readonly busy = input.required<boolean>();
+  /** The server's answer to the last typed rays, when it was about the number of d20 of one. */
+  readonly refused = input.required<RayDiceAsk | null>();
   readonly typing = model.required<boolean>();
 
   readonly app = output<void>();
