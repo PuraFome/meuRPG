@@ -361,3 +361,47 @@ func TestAQuietAnswerThatEndsAConcentrationTellsWhoWasHeld(t *testing.T) {
 		t.Errorf("effects held after the undo = %d, want 1", n)
 	}
 }
+
+// A creature that left the combat before the answer is not among those told as held: with everything the answer changes on
+// hidden creatures, no player hears of it.
+func TestAQuietAnswerAfterAHiddenCreatureLeftTellsNoPlayer(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFightAgainst(t, blueDragon, []string{"Draco", "Dragão", "Goblin"}, "Draco", "Dragão")
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.put(t, "Dragão", 10, 7)
+	a.put(t, "Toren", 11, 5)
+	a.execSQL(t, `UPDATE combatants SET hp_current = 1, concentration_spell = 'spell:hold-person' WHERE id = $1`, a.id(t, "Dragão"))
+	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-person', 'spell', 'concentration', true, $2 FROM combatants WHERE id = $1`,
+		a.id(t, "Goblin"), a.id(t, "Dragão"))
+	a.h.roller.queue(1, 1, 1)
+	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", fireball, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(10, 5)}
+	}); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	pending := a.mustOptions(t, a.master, a.get(t, a.master), "Pensantus").GetPendingDamages()
+	if len(pending) != 1 {
+		t.Fatalf("pending damages = %v, want Toren's", pending)
+	}
+	a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+	a.mustDamage(t, a.master, a.get(t, a.master), pending[0].GetId(), inAppDamage)
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: a.get(t, a.master).GetId(), CombatantId: a.id(t, "Draco"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Draco) error = %v", err)
+	}
+	player := a.bia.watch(t, a.campaignID)
+	player.ready(t)
+	a.mustResist(t, a.windowOf(t, a.master, resistKind))
+	if n := a.count(t, `SELECT count(*) FROM combatant_states WHERE source_id = $1 AND concentration`, a.id(t, "Dragão")); n != 0 {
+		t.Fatalf("effects held after the answer = %d, want 0: the concentration did not end", n)
+	}
+	for _, ev := range a.streamHeard(t, player) {
+		if ev.GetEncounterChanged() != nil || ev.GetCombatLogChanged() != nil {
+			t.Errorf("a player heard %v of an answer that changed hidden creatures alone", ev)
+		}
+	}
+}

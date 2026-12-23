@@ -205,7 +205,8 @@ func heldBy(ctx context.Context, c *combatTx, caster string) ([]string, error) {
 }
 
 // whoWasHeld runs the change and, when it changed whom a concentration of one of the creatures has an effect on (ended it, or
-// an undo brought it back), returns those creatures and the ones they hold, before and after.
+// an undo brought it back), returns those creatures and the ones they hold, before and after. One that had left the combat is left
+// out: it says nothing of who is hidden (allHidden).
 func whoWasHeld(ctx context.Context, c *combatTx, creatures []string, change func() error) ([]string, error) {
 	each := func() ([]string, error) {
 		var out []string
@@ -223,6 +224,10 @@ func whoWasHeld(ctx context.Context, c *combatTx, creatures []string, change fun
 	if err != nil {
 		return nil, err
 	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	if err := change(); err != nil {
 		return nil, err
 	}
@@ -230,7 +235,7 @@ func whoWasHeld(ctx context.Context, c *combatTx, creatures []string, change fun
 	if err != nil || slices.Equal(before, after) {
 		return nil, err
 	}
-	return append(before, after...), nil
+	return slices.DeleteFunc(append(before, after...), func(id string) bool { _, ok := combatantByID(cs, id); return !ok }), nil
 }
 
 // hitIDs are the creatures the hits are on.

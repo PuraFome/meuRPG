@@ -171,7 +171,7 @@ func (q *quietSaveTable) readAll(t *testing.T) {
 	q.say("screen", jsonOf(must(w.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))))
 }
 
-// cast casts Fireball on the two creatures, which both roll a 1, and keeps the master's window.
+// cast casts Fireball on the two creatures, which both roll the face of q.d20, and keeps the master's window.
 func (q *quietSaveTable) cast(t *testing.T, out *quietSaveRead) {
 	t.Helper()
 	w, ctx := q.w, t.Context()
