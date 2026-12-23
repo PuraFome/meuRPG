@@ -58,15 +58,14 @@ func bodiesAround(cs []playdb.Combatant, who playdb.Combatant, gone ...playdb.Co
 }
 
 // mustHaveRoom refuses the master a square where the space of the one moved passes the edge of the map, covers a wall
-// or covers a creature it may not share with.
+// or covers a creature it may not share with. One that stays where it stands (lifted, landed) is never refused.
 func (a *moveAttempt) mustHaveRoom() error {
+	if placed(a.target) && (grid.Square{Col: int(a.col), Row: int(a.row)}) == squareOfCombatant(a.target) {
+		return nil
+	}
 	s := spreadOf(a.cs, a.target, true).MoveTo(grid.Square{Col: int(a.col), Row: int(a.row)})
 	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = spaceSquares(a.target.Size) }
-	var dragged []playdb.Combatant
-	if a.dragging && a.req.walking() && placed(a.target) { // as completeDrag moves it
-		dragged = []playdb.Combatant{a.dragged}
-	}
-	switch space.ForMaster(a.terrain, s, bodiesAround(a.cs, a.target, dragged...), moverOf(a.target)) {
+	switch space.ForMaster(a.terrain, s, a.roomBodies(), moverOf(a.target)) {
 	case space.OffMap:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, "the creature would pass the edge of the map", side)
 	case space.Wall:
@@ -75,6 +74,15 @@ func (a *moveAttempt) mustHaveRoom() error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square", side)
 	}
 	return nil
+}
+
+// roomBodies are the creatures that may keep the one moved out of a square: not the one the move drags away with it.
+func (a *moveAttempt) roomBodies() []space.Body {
+	var dragged []playdb.Combatant
+	if a.dragging && a.req.carries() && placed(a.target) { // as dragAlong moves it
+		dragged = []playdb.Combatant{a.dragged}
+	}
+	return bodiesAround(a.cs, a.target, dragged...)
 }
 
 // placementFor reads what the placement needs in the transaction: the terrain, the

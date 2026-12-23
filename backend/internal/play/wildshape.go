@@ -78,11 +78,10 @@ func characterCombatant(ctx context.Context, q *playdb.Queries, sessionID, chara
 }
 
 // shapeLine says where a form's end belongs in the combat log: the session's combat that is
-// running (not in SETUP) and the druid's combatant in it. Empty when there is none, and the
-// event then stays out of the log (it has no combat).
-func (s *Service) shapeLine(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (encounterID string, round int32, actor string, hidden, air bool) {
-	enc, who, err := characterCombatant(ctx, q, sessionID, characterID)
-	if err != nil || who.ID == "" || enc.Status != statusActive {
+// running (not in SETUP) and the druid's combatant in it (characterCombatant, whose failed read gives none). Empty when
+// there is none, and the event then stays out of the log (it has no combat).
+func shapeLine(enc playdb.Encounter, who playdb.Combatant) (encounterID string, round int32, actor string, hidden, air bool) {
+	if who.ID == "" || enc.Status != statusActive {
 		return "", 0, "", false, false
 	}
 	return enc.ID, enc.Round, who.ID, who.Hidden, who.Airborne
@@ -100,11 +99,11 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	if err := dropFormClock(ctx, q, characterID); err != nil {
 		return nil, err
 	}
-	encID, round, actor, hidden, air := s.shapeLine(ctx, q, sessionID, characterID) // before the combatant takes its own speeds back
-	enc, was, err := characterCombatant(ctx, q, sessionID, characterID)
+	enc, was, err := characterCombatant(ctx, q, sessionID, characterID) // before the combatant takes its own speeds back
 	if err != nil {
 		return nil, err
 	}
+	encID, round, actor, hidden, air := shapeLine(enc, was)
 	if err := q.SetCombatantBodyOfCharacter(ctx, playdb.SetCombatantBodyOfCharacterParams{
 		CharacterID: characterID, GameSessionID: sessionID, SpeedFt: clamp32(body.SpeedFt, 0, 600), SpeedFlyFt: clamp32(body.SpeedFlyFt, 0, 600),
 		Size: sizeKey(body.Size), JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
