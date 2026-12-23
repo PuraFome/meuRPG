@@ -1,5 +1,5 @@
 {
-  "source": "SRD 5.1 (CC BY 4.0): \"Conditions\" (the 15 conditions and exhaustion), \"Duration\", \"Concentration\", \"Combat\" (the Dodge action), and the spells Bless, Bane, Haste, Hold Person, Web, Entangle, Mage Armor, Pass without Trace, Longstrider, Guidance, Resistance, Enhance Ability, Heroism, Shield of Faith, Sleep, Color Spray, Vicious Mockery, Chill Touch Guiding Bolt, Blindness/Deafness, Fear, Hypnotic Pattern, Slow and Ray of Enfeeblement. The texts shown to the table are ours.",
+  "source": "SRD 5.1 (CC BY 4.0): \"Conditions\" (the 15 conditions and exhaustion), \"Duration\", \"Concentration\", \"Combat\" (the Dodge action), and the spells Bless, Bane, Haste, Hold Person, Web, Entangle, Mage Armor, Pass without Trace, Longstrider, Guidance, Resistance, Enhance Ability, Heroism, Shield of Faith, Sleep, Color Spray, Vicious Mockery, Chill Touch, Guiding Bolt, Blindness/Deafness, Fear, Hypnotic Pattern, Slow and Ray of Enfeeblement. The texts shown to the table are ours.",
   "conditions": {
     "condition:blinded": {
       "visibility": "public",
@@ -184,7 +184,8 @@
     "spell:fear": {
       "applies": "failed_save",
       "per_target": true,
-      "visibility": "owner",
+      "visibility": "public",
+      "player_label_pt": "Amedrontado",
       "conditions": ["condition:frightened"],
       "end_save": {"ability": "wis", "on_pass": "end"},
       "tags_pt": ["Larga o que segura e corre para longe de quem conjurou", "Só repete o teste quem não vê quem conjurou"]
@@ -193,7 +194,7 @@
       "applies": "failed_save",
       "per_target": true,
       "ends_on_damage": "any",
-      "visibility": "owner",
+      "visibility": "public",
       "conditions": ["condition:charmed", "condition:incapacitated"],
       "modifiers": [{"kind": "no_move"}],
       "tags_pt": ["Deslocamento 0", "Acaba se sofrer dano ou se alguém gastar a ação para sacudir"]
@@ -201,7 +202,8 @@
     "spell:slow": {
       "applies": "failed_save",
       "per_target": true,
-      "visibility": "owner",
+      "visibility": "public",
+      "player_label_pt": "Lento",
       "modifiers": [
         {"kind": "speed_multiplier", "value": 50},
         {"kind": "ac_bonus", "value": -2},
