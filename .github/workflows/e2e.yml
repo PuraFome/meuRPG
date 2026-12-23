@@ -53,7 +53,7 @@ env:
   # How many runners the plain tests and the @a11y tests are split across: the `plan` job's matrix and the lint job's
   # check of the lists both read them.
   PLAIN_SHARDS: 3
-  A11Y_SHARDS: 6
+  A11Y_SHARDS: 8
   # The plain shard that migrates from an empty database (the others restore the backup).
   FRESH_SHARD: 1
 
@@ -242,7 +242,7 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    # The suite is split across nine runners, each with its own stack: six for the @a11y tests, the axe scans
+    # The suite is split across eleven runners, each with its own stack: eight for the @a11y tests, the axe scans
     # being the long ones, and three for the rest. Each runner gets a list of tests balanced by measured time
     # (docs/ci.md, "End to end").
     name: playwright ${{ matrix.part }} (local stack with devidp)

@@ -107,12 +107,13 @@ The architecture test (`internal/archtest`) runs in `rest`.
 ### Two waves of groups
 
 GitHub runs a limited number of the repository's jobs at once, and picks among the waiting ones in no order.
-The long groups and the browser tests decide when a run ends, so the shortest groups ask for their places later: the job `go-db-shard-late` starts them when `go (lint)` ends, whatever its result.
+The long groups and the browser tests decide when a run ends, so some short groups ask for their places later: the job `go-db-shard-late` starts them when `go (lint)` ends, whatever its result.
 `go-db-shard` holds every other group and starts them as soon as the database image is ready.
 Both jobs run the same steps, written once (a YAML anchor), and `go-db`, `go (coverage)` and `report` wait for both.
 `go-db-shard.sh --check` fails when a group is in neither matrix or in two (also `nightly-hunt.yml`'s), and `workflows-lint` runs that check.
 To move a group between the waves, move its name between the two `group:` lines of `backend.yml`; keep each list on one line.
-The late wave holds the groups with the shortest jobs; compare the jobs of a few green runs of `main`:
+The late wave holds short groups only: a group there starts after `go (lint)` and then waits for a free place, so a long one would end the run.
+Compare the jobs of a few green runs of `main`:
 
 ```sh
 gh api 'repos/PuraFome/meuRPG/actions/runs/<run-id>/jobs?per_page=100' \
@@ -299,7 +300,7 @@ What the phone downloads is smaller: `npm run build` runs `web/scripts/compress.
 
 The `e2e` workflow runs the Playwright suite against the local stack.
 
-- `plan` chooses the shards: three plain shards (`--grep-invert @a11y`) always, and six accessibility shards (`--grep @a11y`) on `main`, nightly, manual runs, and pull requests that touch `web/`, `e2e/`, `deploy/local/`, the workflow, the split script or its reporter.
+- `plan` chooses the shards: three plain shards (`--grep-invert @a11y`) always, and eight accessibility shards (`--grep @a11y`) on `main`, nightly, manual runs, and pull requests that touch `web/`, `e2e/`, `deploy/local/`, the workflow, the split script or its reporter.
 - `lint and typecheck` needs no Docker, so a mistake fails in about a minute.
 - `images` builds the production image and the devidp image once (with the GitHub Actions layer cache) and hands both over as an artifact; each shard runs `docker load`, so a broken Dockerfile fails before any shard.
 - `database` hands the shards the migrated database as a backup, the artifact `e2e-database`, beside `images` ([The browser tests' database](#the-browser-tests-database)).
@@ -317,13 +318,13 @@ The `e2e` workflow runs the Playwright suite against the local stack.
   A test the file does not know runs too, in the shard with the least time, and the step prints a notice with how many are missing.
   The `setup` project runs ahead of every shard, so it is in one list and weighs nothing.
   `lint and typecheck` runs `e2e-shards.mjs check`, which fails unless every test is in exactly one list, read back through Playwright's `--test-list`.
-  A change to the split script or the reporter runs all nine shards.
+  A change to the split script or the reporter runs all eleven shards.
   `nightly-hunt` keeps Playwright's own `--shard`.
 - Refresh `e2e/timings.json` when the notice counts missing tests, or when the shards stop finishing together.
   Every shard of a green run uploads its timing as the artifact `e2e-timing-<n>`: the Playwright report and `e2e-setup.json`, how long the shard's setup took and how many workers the run uses.
   The upload never turns a shard red when its tests passed.
   `timings` refuses a run without the setup file of the fresh shard or of the others, and a run in which the fresh shard stalled during setup: use another run.
-  Download the artifacts of a run of all nine shards and run:
+  Download the artifacts of a run of all eleven shards and run:
 
   ```bash
   gh run download <run id> --pattern 'e2e-timing-*' --dir /tmp/e2e-timing
@@ -567,6 +568,6 @@ The summary of `targets` lists the tests it found and why (`changed`, `calls <he
 
 `nightly-hunt` runs in `PuraFome/meuRPG` only, at 04:30 in São Paulo, and looks for the test that fails only in another order, more than once, or under the race detector:
 
-- **Playwright:** the whole suite (the nine shards of `e2e`) with `--shuffle <seed>`. The seed is printed in the `plan` job and in the summary, and goes in the issue. To replay an order, dispatch the workflow with that seed (`seed` input) or run `cd e2e && npx playwright test <the shard's flags> --shuffle <seed>` against a local stack.
+- **Playwright:** the whole suite (the eleven shards of `e2e`) with `--shuffle <seed>`. The seed is printed in the `plan` job and in the summary, and goes in the issue. To replay an order, dispatch the workflow with that seed (`seed` input) or run `cd e2e && npx playwright test <the shard's flags> --shuffle <seed>` against a local stack.
 - **Go:** the `go-db` groups with `-shuffle=on -count=3 -race`, through `gotestsum --jsonfile` (pinned: `GOTESTSUM_VERSION` in the workflow, updated by hand), never with `--rerun-fails`. Go prints the seed it chose for each package; the issue names the command that runs the package again in that order. The JSON of each group is kept as the artifact `nightly-go-json-<group>` for 30 days: it also holds the time of every test.
 - **A failure** opens, or comments on, a `ci-red` issue (the same way the `report` jobs of `backend` and `e2e` do) with the test, its signature and the seed or command to replay it. The rule above applies: a failure found here is a bug, and its fix is the next train's.
