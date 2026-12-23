@@ -1,18 +1,26 @@
+import { Code, ConnectError } from '@connectrpc/connect';
+
 import { DiceMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   type GetTurnOptionsResponse,
   type ReadiedAction,
   ReadiedKind,
+  type TargetInReach,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type AdvantageSource, RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { SpellDetails } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { article } from '../format/article';
 import { tight } from '../format/text';
 import { metersText } from '../units';
-import { spellKind } from './cast-flow';
+import { spellAttackBonus, spellKind } from './cast-flow';
 import type { ReactionAnswer } from './combat-client-types';
 import { poolDice } from './hp-effects';
-import { type ReleasePick, type ReleasePlan, releaseTargets } from './readied-release';
+import {
+  type ReleasePick,
+  type ReleasePlan,
+  heldTargetsOf,
+  releaseTargets,
+} from './readied-release';
 import { orNormal } from './roll-mode';
 
 /**
@@ -22,7 +30,7 @@ import { orNormal } from './roll-mode';
  * a DOM: what the step asks of the readier's own turn options, the one line of what is released and the answer typed dice make.
  */
 
-/** The d20 of a held attack: one die, or the pair of advantage or disadvantage the server suggests for the chosen creature. */
+/** The d20 of a held attack (a weapon, an attack cantrip or a levelled spell of one attack roll): one die, or the pair of advantage or disadvantage the server suggests for the chosen creature. */
 export interface AttackRelease {
   readonly kind: 'attack';
   readonly name: string;
@@ -38,6 +46,8 @@ export interface AttackRelease {
   readonly label: string;
   readonly hint: string;
   readonly totalNote: string;
+  /** The release is a cast (a levelled spell): it takes no effect's die. */
+  readonly cast: boolean;
 }
 
 /** The pool of dice of a held spell that rolls one (Sono, Leque Cromático): the sum of its dice at the slot it was held with. */
@@ -79,6 +89,8 @@ export interface ReleaseRollInput {
   readonly target: string | null;
   /** The held spell's details, for the pool of its dice; `null` until they are read. */
   readonly details: SpellDetails | null;
+  /** The number of d20 the server asked for when it refused the one sent. */
+  readonly faces?: 1 | 2 | null;
 }
 
 /** The step exists at a table where the dice may be typed; at a table of the app's dice step 1's button answers at once. */
@@ -100,7 +112,7 @@ function raysOf(
   if (!shares || plan.total < 2) {
     return null;
   }
-  const listed = options.attackTargets.find((x) => x.attackKey === r.actionKey)?.targets ?? [];
+  const listed = heldTargetsOf(options, r)?.targets ?? [];
   const modes = new Set(
     shares.map((share) =>
       orNormal(
@@ -111,7 +123,7 @@ function raysOf(
   const mode = modes.size === 1 ? [...modes][0] : RollMode.NORMAL;
   return {
     kind: 'rays',
-    ...attackOf(r, options),
+    ...spellOf(r, options),
     shares,
     total: plan.total,
     dice: mode === RollMode.NORMAL ? 'one' : mode === RollMode.ADVANTAGE ? 'higher' : 'lower',
@@ -132,27 +144,44 @@ export function releaseRollOf(i: ReleaseRollInput): ReleaseRoll | null {
     return raysOf(i, r, i.options, i.plan);
   }
   const aimed = i.options.attackTargets.some((x) => x.attackKey === r.actionKey);
+  // A weapon and an attack cantrip are listed in `attack_targets`; a levelled held spell is in `spell_targets` alone.
   if (r.kind === ReadiedKind.ATTACK || (r.kind === ReadiedKind.SPELL && aimed)) {
-    return attackRollOf(i, r, i.options);
+    const row = i.options.attackTargets
+      .find((x) => x.attackKey === r.actionKey)
+      ?.targets.find((t) => t.combatantId === i.target);
+    return row ? attackRelease(i, row, attackOf(r, i.options), false) : null;
   }
-  return r.kind === ReadiedKind.SPELL ? poolRollOf(i, r) : null;
+  if (r.kind !== ReadiedKind.SPELL) {
+    return null;
+  }
+  if (i.plan && !i.plan.onMap && spellKind(r.actionKey, i.details) === 'attack') {
+    return spellRollOf(i, r, i.options);
+  }
+  return poolRollOf(i, r);
 }
 
-function attackRollOf(
+/** A levelled held spell of one attack roll: the creature ticked in the list of its entry in `spell_targets`. */
+function spellRollOf(
   i: ReleaseRollInput,
   r: ReadiedAction,
   options: GetTurnOptionsResponse,
 ): AttackRelease | null {
-  const row = options.attackTargets
-    .find((x) => x.attackKey === r.actionKey)
-    ?.targets.find((t) => t.combatantId === i.target);
-  if (!row) {
-    return null;
-  }
-  const { name, bonus } = attackOf(r, options);
+  const id = i.pick?.chosen[0];
+  const row = heldTargetsOf(options, r)?.targets.find((t) => t.combatantId === id);
+  return row ? attackRelease(i, row, spellOf(r, options), true) : null;
+}
+
+function attackRelease(
+  i: ReleaseRollInput,
+  row: TargetInReach,
+  { name, bonus }: { name: string; bonus: number },
+  cast: boolean,
+): AttackRelease {
   const mode = orNormal(row.rollMode);
-  const faces = mode === RollMode.NORMAL ? 1 : 2;
+  const faces = i.faces ?? (mode === RollMode.NORMAL ? 1 : 2);
   const combine = mode === RollMode.ADVANTAGE ? 'higher' : 'lower';
+  // A pair the server asked for with no mode told says which one counts nowhere.
+  const hint = mode === RollMode.NORMAL ? PAIR_HINT : pairHint(combine);
   return {
     kind: 'attack',
     name,
@@ -162,9 +191,16 @@ function attackRollOf(
     mode,
     sources: row.sources,
     label: `Role 1d20 para ${name} (${signed(bonus)})`,
-    hint: faces === 1 ? ONE_D20_HINT : pairHint(combine),
+    hint: faces === 1 ? ONE_D20_HINT : hint,
     totalNote: 'Total do ataque',
+    cast,
   };
+}
+
+/** A levelled held spell: its name, and the caster's spell attack bonus as the cast sheet reads it. */
+function spellOf(r: ReadiedAction, options: GetTurnOptionsResponse) {
+  const attacks = (options.options?.attacks ?? []).flatMap((a) => (a.attack ? [a.attack] : []));
+  return { name: r.actionNamePt || r.actionKey, bonus: spellAttackBonus(attacks) };
 }
 
 function attackOf(r: ReadiedAction, options: GetTurnOptionsResponse) {
@@ -176,6 +212,18 @@ function attackOf(r: ReadiedAction, options: GetTurnOptionsResponse) {
 }
 
 const ONE_D20_HINT = 'Role o seu dado e digite o número que saiu (1 a 20).';
+const PAIR_HINT =
+  'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada).';
+
+/** How many d20 the server said one attack takes, from "the roll takes N d20"; `null` for any other refusal, a ray's too. */
+export function singleDiceRefusal(err: unknown): 1 | 2 | null {
+  const e = ConnectError.from(err, Code.Unavailable);
+  const found =
+    e.code === Code.InvalidArgument && !e.rawMessage.includes('ray_rolls[')
+      ? /the roll takes ([12]) d20/.exec(e.rawMessage)
+      : null;
+  return found ? (Number(found[1]) as 1 | 2) : null;
+}
 
 function pairHint(combine: 'higher' | 'lower'): string {
   const which = combine === 'lower' ? 'menor' : 'maior';
@@ -277,10 +325,12 @@ export function releaseChosenIn(i: {
 }): ReleaseChosen {
   const aimed = i.target ? [i.target] : [];
   const ticked = i.pick.chosen.length > 0 ? i.pick.chosen : [...i.pick.dealt.keys()];
-  const ids = i.roll.kind === 'attack' ? aimed : ticked;
-  const distance = i.options?.attackTargets
-    .find((x) => x.attackKey === i.readied?.actionKey)
-    ?.targets.find((t) => t.combatantId === i.target)?.distanceFt;
+  const ids = i.roll.kind === 'attack' && !i.roll.cast ? aimed : ticked;
+  const listed =
+    i.roll.kind === 'attack' && i.roll.cast && i.options && i.readied
+      ? heldTargetsOf(i.options, i.readied)?.targets
+      : i.options?.attackTargets.find((x) => x.attackKey === i.readied?.actionKey)?.targets;
+  const distance = listed?.find((t) => t.combatantId === ids[0])?.distanceFt;
   return releaseChosenOf(
     i.roll,
     i.readied,

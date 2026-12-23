@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +13,7 @@ import {
   output,
   untracked,
   viewChildren,
+  TemplateRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -53,11 +55,13 @@ interface Field {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-ray-roll',
-  imports: [CombatantToken, MatButtonModule, MatIconModule],
+  imports: [NgTemplateOutlet, CombatantToken, MatButtonModule, MatIconModule],
   templateUrl: './ray-roll.html',
   styleUrl: './ray-roll.scss',
 })
 export class RayRoll {
+  /** A line drawn over the buttons (the clock of the window of a readied action). */
+  readonly actionsNote = input<TemplateRef<unknown> | null>(null);
   readonly rays = input.required<readonly RayRow[]>();
   /** How many rays the spell makes, when not all of them have a row yet. */
   readonly total = input<number | null>(null);

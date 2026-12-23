@@ -50,6 +50,9 @@
         <p class="missing"><mat-icon aria-hidden="true">block</mat-icon>{{ reason() }}</p>
       }
     </div>
+    @if (actionsNote()) {
+      <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>
+    }
     <div class="foot__row">
       <ng-content select="[rayBack]" />
       <button

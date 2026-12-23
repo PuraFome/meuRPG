@@ -1,5 +1,8 @@
 @if (!showTyping()) {
   <div class="pick">
+    @if (actionsNote()) {
+      <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>
+    }
     @if (canApp()) {
       <button
         matButton="filled"
@@ -84,6 +87,9 @@
       </div>
     }
     <div class="actions" [class.actions--row]="wide()" [class.actions--pair]="!!backLabel()">
+      @if (actionsNote()) {
+        <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>
+      }
       @if (backLabel()) {
         <button matButton="outlined" type="button" class="pick__main pick__back" (click)="back.emit()">
           <mat-icon aria-hidden="true">arrow_back</mat-icon>{{ backLabel() }}

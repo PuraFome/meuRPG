@@ -52,6 +52,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
 
+  .actions__note {
+    grid-column: 1 / -1;
+  }
+
   .type__back {
     grid-column: 1 / -1;
   }

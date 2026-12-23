@@ -43,7 +43,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState as State } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { heldAttackAnswer, heldLucky } from '../../../../core/held-rolls/held-roll-testing';
-import { ResourcesClient } from '../../../../core/resources/resources-client';
+import { ResourceClient } from '../../../../core/resources/resources-client';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { nextTurn } from '../../../../../test-settle';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
@@ -145,7 +145,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
           provide: SpellCatalog,
           useValue: { details: async () => (opts.details === undefined ? sleep : opts.details) },
         },
-        { provide: ResourcesClient, useValue: { answerHeldRoll } },
+        { provide: ResourceClient, useValue: { answerHeldRoll } },
         {
           provide: CombatClient,
           useValue: fakeCombatClient({
@@ -748,7 +748,14 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
   });
   const rollOf = (outcome: AttackOutcome, total = 9) =>
     create(AttackRollSchema, { outcome, d20: { total } } as never);
-  const answered = (over: object) => ({ encounter: encounter({ revision: 5 } as never), ...over });
+  const both = () => [
+    combatant({ id: 'tor', label: 'Tor', mine: true }),
+    combatant({ id: 'z1', label: 'Zumbi 1' }),
+  ];
+  const answered = (over: object) => ({
+    encounter: encounter({ revision: 5, combatants: both() } as never),
+    ...over,
+  });
 
   const bolt = create(SpellDetailsSchema, {
     spell: { key: 'spell:guiding-bolt', level: 1 },
@@ -840,7 +847,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         status: PendingDamageStatus.APPLIED,
       } as never),
     });
-    const s = await toStepTwo({
+    const s = await toSpellStep({
       row: { kind: ReadiedKind.SPELL, actionKey: 'spell:fire-bolt', actionNamePt: 'Raio de Fogo' },
     });
     await s.type('14');
@@ -860,6 +867,19 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       answerReaction.mockResolvedValue(
         answered({
           result: { used: true },
+          // The combat that comes back carries the question on the roller's row.
+          encounter: encounter({
+            revision: 5,
+            combatants: [
+              combatant({
+                id: 'tor',
+                label: 'Tor',
+                mine: true,
+                luckyOffer: { holdId: 'h1', d20: offer.d20, luckyIndex: 0 } as never,
+              }),
+              combatant({ id: 'z1', label: 'Zumbi 1' }),
+            ],
+          } as never),
           attackRoll: rollOf(AttackOutcome.UNSPECIFIED, 7),
           held: offer,
         }),
@@ -868,6 +888,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         heldAttackAnswer({
           encounter: encounter({ revision: 6 } as never),
           roll: rollOf(AttackOutcome.HIT, 7),
+          pending: undefined,
         }),
       );
       const onHeld = vi.fn();
@@ -888,7 +909,11 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
   });
 
   describe('a roll held for other reactions', () => {
-    const heldOut = () => answered({ result: { used: false } });
+    // A held roll leaves the window open.
+    const heldOut = () => ({
+      encounter: encounter({ revision: 5, combatants: both(), reactionWindows: [window] } as never),
+      result: { used: false },
+    });
     const emptied = () =>
       encounter({
         revision: 9,
@@ -958,7 +983,10 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(TestBed.inject(MatDialogRef).disableClose).toBe(false);
       pendings = [];
       s.state.apply(
-        encounter({ revision: 8, combatants: [combatant({ id: 'tor', mine: true })] } as never),
+        encounter({
+          revision: 8,
+          combatants: [combatant({ id: 'tor', label: 'Tor', mine: true })],
+        } as never),
       );
       await s.settle();
       await s.settle();
@@ -1117,6 +1145,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
 
     it('waits the same way for the details of a held spell', async () => {
       const s = setup({ ...boltOpts(), details: null });
+      await s.settle();
       await s.settle();
       expect(flat(s.el.querySelector('.body'))).toContain('Não deu para ler a magia.');
       expect(s.button('Tentar de novo')).toBeTruthy();

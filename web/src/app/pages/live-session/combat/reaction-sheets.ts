@@ -141,6 +141,9 @@ export class ReactionSheets {
     );
   }
 
+  /** A held roll a sheet of this class asks itself; the page does not open the attack sheet at it. */
+  onHeld: (holdId: string) => void = () => undefined;
+
   /** The prompt of a readied action the master fired (#582): "O mestre disse que o gatilho aconteceu: ... Atacar com a Espada longa agora?". Opens by itself, and has to be answered. */
   private readiedWindow(window: ReactionWindow, e: Encounter): void {
     const data: ReadiedWindowSheetData = {
@@ -154,6 +157,7 @@ export class ReactionSheets {
       toMap: () => this.openRelease(window.id),
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
+      onHeld: (holdId) => this.onHeld(holdId),
     };
     trackOpen(
       this.reactionOpen,

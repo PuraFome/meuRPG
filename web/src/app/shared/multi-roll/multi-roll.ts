@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +12,7 @@ import {
   output,
   signal,
   viewChildren,
+  TemplateRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -39,11 +41,13 @@ export interface RollField {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-multi-roll',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule],
   templateUrl: './multi-roll.html',
   styleUrl: './multi-roll.scss',
 })
 export class MultiRoll {
+  /** A line drawn over the buttons (the clock of the window of a readied action). */
+  readonly actionsNote = input<TemplateRef<unknown> | null>(null);
   readonly fields = input.required<readonly RollField[]>();
   readonly canApp = input(true);
   readonly canType = input(true);

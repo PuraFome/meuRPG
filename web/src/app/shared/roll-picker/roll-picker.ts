@@ -11,6 +11,7 @@ import {
   output,
   signal,
   viewChild,
+  TemplateRef,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -39,6 +40,8 @@ let nextId = 0;
 })
 export class RollPicker {
   /** "Rolar no app" is allowed (the campaign did not force physical dice). */
+  /** A line drawn over the buttons (the clock of the window of a readied action). */
+  readonly actionsNote = input<TemplateRef<unknown> | null>(null);
   readonly canApp = input(true);
   /** "Digitar o resultado" is allowed (the campaign did not force the app). */
   readonly canType = input(true);

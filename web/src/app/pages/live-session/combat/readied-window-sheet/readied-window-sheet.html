@@ -3,14 +3,15 @@
   [title]="view.title"
   [subtitle]="view.subtitle"
   [phone]="inSheet"
-  [closable]="false"
+  [closable]="after.dismissable()"
   [focusableBody]="true"
+  (closed)="sheet.close()"
 >
   <div class="body">
-    @if (error()) {
+    @if (error() || after.question.error()) {
       <div class="mr-notice mr-notice--danger" role="alert">
         <mat-icon aria-hidden="true">error</mat-icon>
-        <p>{{ error() }}</p>
+        <p>{{ error() || after.question.error() }}</p>
       </div>
     }
     @if (gone()) {
@@ -21,13 +22,15 @@
           {{ wait.goneText() }}
         }
       </p>
+    } @else if (stage() === 'held' || stage() === 'question') {
+      <app-readied-held-view [after]="after" [waiting]="stage() === 'held'" [canApp]="canApp" [canType]="canType" [preferApp]="preferApp" />
     } @else if (stage() === 'result') {
-      @if (result(); as r) {
+      @if (after.result(); as r) {
         <app-readied-release-view [result]="r" [canApp]="canApp" [canType]="canType" [preferApp]="preferApp" />
       }
     } @else {
       <div class="step-one" [class.step-one--off]="stage() !== 'ask'">
-      @if (useHeld()) {
+      @if (after.useHeld()) {
         <p class="what" role="status">
           A sua jogada espera as reações de outros. Assim que responderem, ela acontece.
         </p>
@@ -75,6 +78,12 @@
       } @else {
         <p class="small">{{ view.note }}</p>
       }
+      @if (spellUnread()) {
+        <p class="small" role="status">Não deu para ler a magia.</p>
+      }
+      @if (loadFailed()) {
+        <button matButton="outlined" type="button" (click)="retry()">Tentar de novo</button>
+      }
       @if (move.off()) {
         <p class="missing" id="readied-limit" role="status">
           <mat-icon aria-hidden="true">block</mat-icon>{{ move.line() }}
@@ -91,6 +100,7 @@
           [canType]="canType"
           [preferApp]="preferApp"
           [busy]="busy()"
+          [clock]="wait.line()"
           (app)="answerRoll('app')"
           (typed)="answerRoll($event)"
           (rays)="answerRays($event)"
@@ -108,23 +118,28 @@
         Fechar
       </button>
     } @else if (stage() === 'result') {
-      @if (result(); as r) {
-        @if (r.asksDamage()) {
-          <p class="small foot__clock">O ataque já saiu e a reação foi usada. O dano não tem relógio.</p>
-        } @else {
+      @if (after.result(); as r) {
+        @if (!r.asksDamage()) {
           <button matButton="filled" type="button" class="foot__one" data-testid="release-done" (click)="done()">
             Voltar à sessão
           </button>
+        } @else if (!r.nextRoll()?.pending?.healing) {
+          <p class="small foot__clock">O ataque já saiu e a reação foi usada. O dano não tem relógio.</p>
         }
       }
-    } @else {
+    } @else if (stage() === 'question') {
+      @if (!after.question.offer()) {
+        <button matButton="filled" type="button" class="foot__one" data-testid="release-done" (click)="done()">
+          Voltar à sessão
+        </button>
+      }
+    } @else if (stage() === 'ask') {
       <p class="small foot__clock" role="status" data-testid="readied-clock">
         @if (wait.otherDevice()) {
           <mat-icon aria-hidden="true">location_on</mat-icon>
         }
         {{ wait.line() }}
       </p>
-      @if (stage() === 'ask') {
         <div class="pair">
           <button
             matButton="outlined"
@@ -165,7 +180,6 @@
             </button>
           }
         </div>
-      }
     }
   </div>
 </app-sheet-frame>

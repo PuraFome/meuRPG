@@ -7,6 +7,8 @@
   }
   @if (r.cast) {
     <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
+  }
+  @if (r.cast || r.nextRoll()) {
     @if (r.nextRoll(); as n) {
       <p class="mr-hint">
         {{ n.what }}.{{ n.crit && (!canApp() || typing()) ? ' ' + n.crit : '' }}
@@ -37,14 +39,18 @@
   } @else {
     <app-attack-result
       [targetLabel]="r.targetLabel()"
+      [targetAction]="r.actionName"
       [roll]="r.state.roll()"
       [d20Formula]="r.d20Formula()"
       [outcome]="r.outcome()"
-      [showDamage]="r.state.stage() === 'done'"
+      [showDamage]="r.state.stage() === 'done' && !r.gone()"
       [damage]="r.state.damage()"
       [waiting]="r.waiting()"
       [damageLine]="r.damage.line()"
     />
+    @if (r.outcome() && !r.outcome()!.hit) {
+      <p class="mr-hint">A reação foi usada; ela volta no começo da sua vez.</p>
+    }
     @if (r.asksDamage()) {
       <app-attack-damage-step
         [state]="r.state"

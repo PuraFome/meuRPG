@@ -1,7 +1,7 @@
+import { followReaction } from './follow-reaction';
 import { computed, signal } from '@angular/core';
 
 import {
-  AttackOutcome,
   type AttackRoll,
   type HeldRollOffer,
   type ManeuverDieOption,
@@ -14,12 +14,7 @@ import type {
   PowerAttackOption,
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import {
-  awaitsReaction,
-  openPendingDamages,
-  stageAfterRoll,
-  stageOfAnswer,
-} from '../../../../core/combat/attack-flow';
+import { stageOfAnswer } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import type {
@@ -267,39 +262,9 @@ export class AttackRolls {
     this.s.stage.set(asksLucky(held) ? 'lucky' : 'inspire');
   }
 
-  /** Reads the attacker's pending damages again: the hit that waited for a reaction is now a damage to roll, or gone
-   * (the reaction stopped it: a miss). The player learns only that: never the armor class or the NPC's numbers (RN-10). */
-  async followReaction(): Promise<void> {
-    const s = this.s;
-    const waiting = s.pending();
-    if (!waiting) {
-      return;
-    }
-    try {
-      const res = await this.host.api.moves.turnOptions(
-        s.data.campaignId,
-        s.data.encounterId,
-        s.data.attackerId,
-      );
-      const now = openPendingDamages(res.pendingDamages).find((p) => p.id === waiting.id);
-      if (s.pending()?.id !== waiting.id || awaitsReaction(now)) {
-        return;
-      }
-      if (now) {
-        s.pending.set(now);
-        s.stage.set(stageAfterRoll(s.roll()?.outcome ?? AttackOutcome.HIT, now));
-        return;
-      }
-      const r = s.roll();
-      if (r) {
-        // A protobuf-es message is a plain object: the same roll, now a miss.
-        s.roll.set({ ...r, outcome: AttackOutcome.MISS });
-      }
-      s.pending.set(null);
-      s.stage.set('done');
-    } catch {
-      // The sheet keeps what it shows; the next change of the combat asks again.
-    }
+  /** Reads the attacker's pending damages again (`followReaction`). */
+  followReaction(): Promise<void> {
+    return followReaction(this.s, this.host.api);
   }
 
   private play(show: RollShow | null): void {

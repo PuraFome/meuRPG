@@ -143,6 +143,9 @@ export class ReadiedWindowWait {
 
   leaveRoll(): void {
     this.leaving.set(true);
+    // The mark comes off: a choice made before it no longer holds, and the next touch tells the server again.
+    this.choosingMarked.set(false);
+    this.choosingTold = false;
     void this.mark.leave().finally(() => this.leaving.set(false));
   }
 

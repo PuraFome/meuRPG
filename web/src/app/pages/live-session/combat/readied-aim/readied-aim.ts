@@ -139,6 +139,12 @@ export class ReadiedAimList implements OnInit {
     void this.read();
   }
 
+  /** Reads the list again after a failed load. */
+  retry(): void {
+    this.need.set('loading');
+    void this.read();
+  }
+
   private async read(): Promise<void> {
     try {
       const res = await this.api.moves.turnOptions(

@@ -45,6 +45,15 @@ import { SourceRows } from '../roll-mode/source-rows';
       gap: var(--mr-space-3);
     }
 
+    .clock {
+      margin: 0;
+    }
+
+    /* "Voltar" the same height as the confirm button beside it. */
+    button[rayBack] {
+      --mat-button-outlined-container-height: 48px;
+    }
+
     .link {
       min-height: 44px;
       padding: 0;
@@ -68,6 +77,8 @@ export class ReadiedRollStep {
   readonly canType = input(false);
   readonly preferApp = input(false);
   readonly busy = input(false);
+  /** The wait line, drawn over "Voltar" and the confirm button. */
+  readonly clock = input('');
 
   /** "Rolar no app". */
   readonly app = output<void>();

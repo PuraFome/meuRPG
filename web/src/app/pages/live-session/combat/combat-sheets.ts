@@ -71,6 +71,7 @@ export class CombatSheets {
       (req) => this.attack(req),
       (id) => this.release.open(id),
     );
+    this.reactions.onHeld = (holdId) => this.inspirationHandled.add(holdId);
     this.actions = new ActionSheets(ctx);
   }
 

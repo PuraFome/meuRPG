@@ -18,7 +18,7 @@ export interface ReadiedWindowSheetData {
    * the release, with the plan the options gave for the spell (`null` for a move). Absent where the map cannot open.
    */
   readonly toMap?: (plan: ReleasePlan | null) => void;
-  /** The table's dice and the player's own preference, as the reaction sheet has them: at a table where the dice are typed the use of a held attack or pool spell has a second step (#938). */
+  /** The table's dice and the player's own preference, as the reaction sheet has them: at a table where the dice are typed the use of a held attack (its rays too) or pool spell has a second step (#938). */
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   /** The release's roll waits for a question this sheet asks: the page does not open the attack sheet at it. */

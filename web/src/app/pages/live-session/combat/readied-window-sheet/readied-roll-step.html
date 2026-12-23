@@ -12,6 +12,7 @@
     }
     @if (rl.faces === 1) {
       <app-roll-picker
+      [actionsNote]="clockLine"
         [compact]="true"
         [canApp]="canApp()"
         [canType]="canType()"
@@ -34,6 +35,7 @@
       />
     } @else {
       <app-multi-roll
+      [actionsNote]="clockLine"
         [fields]="d20Fields"
         [canApp]="canApp()"
         [canType]="canType()"
@@ -56,6 +58,7 @@
     <app-source-rows [sources]="rl.sources" />
     @if (canApp() && !typing()) {
       <app-roll-picker
+      [actionsNote]="clockLine"
         [compact]="true"
         [canType]="canType()"
         [preferApp]="preferApp()"
@@ -68,6 +71,7 @@
       />
     } @else {
       <app-ray-roll
+      [actionsNote]="clockLine"
         [rays]="rayRows()"
         [total]="rl.total"
         [modifier]="rl.bonus"
@@ -90,6 +94,7 @@
     }
   } @else {
     <app-roll-picker
+      [actionsNote]="clockLine"
       [compact]="true"
       [canApp]="canApp()"
       [canType]="canType()"
@@ -111,3 +116,6 @@
     />
   }
 }
+<ng-template #clockLine>
+  <p class="mr-hint clock" role="status" data-testid="readied-clock">{{ clock() }}</p>
+</ng-template>

@@ -1,15 +1,21 @@
 import { create } from '@bufbuild/protobuf';
-import { type Signal, computed } from '@angular/core';
+import { type Signal, computed, signal } from '@angular/core';
 
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  AttackRoll,
-  CombatantState,
-  PendingDamage,
-  SpellCast,
+import {
+  AttackOutcome,
+  type AttackRoll,
+  type CombatantState,
+  EncounterStatus,
+  type PendingDamage,
+  type SpellCast,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { AttackSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { awaitsReaction, stageAfterRoll } from '../../../../core/combat/attack-flow';
+import {
+  awaitsReaction,
+  openPendingDamages,
+  stageAfterRoll,
+} from '../../../../core/combat/attack-flow';
 import { castRows, effectSentence } from '../../../../core/combat/cast-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -24,12 +30,15 @@ import { AttackDamage } from '../attack-sheet/attack-damage';
 import { AttackState } from '../attack-sheet/attack-state';
 import { DamageRolls } from '../attack-sheet/damage-rolls';
 import { outcomeOf, rollRefusal } from '../attack-sheet/attack-sheet-view';
+import { followReaction } from '../attack-sheet/follow-reaction';
 
 /** What the release of a readied action rolled, as `AnswerReaction` answers it (#938). */
 export interface ReleaseRolled {
   readonly attackRoll: AttackRoll | undefined;
   readonly pendingDamage: PendingDamage | undefined;
   readonly cast: SpellCast | undefined;
+  /** The damages still to roll of a cast whose result came after the answer (held for reactions): only they can be had. */
+  readonly castResume?: readonly PendingDamage[];
 }
 
 /** What the result of a release is made from. */
@@ -48,7 +57,7 @@ export interface ReleaseResultInput {
   readonly preference: DicePreference;
   readonly state: CombatState;
   readonly canApp: boolean;
-  readonly api: Pick<CombatClient, 'attacks'>;
+  readonly api: Pick<CombatClient, 'attacks' | 'moves'>;
   readonly animator: Pick<RollAnimator, 'play'>;
 }
 
@@ -63,6 +72,8 @@ export class ReleaseResult {
   readonly state: AttackState;
   readonly damage: AttackDamage;
   readonly rolls: DamageRolls;
+  /** The held attack or spell, beside the target. */
+  readonly actionName: string;
   readonly cast: SpellCast | undefined;
   /** The damage a cast left to roll, rolled one ray at a time with the cast sheet's own piece. */
   readonly castDamage: CastDamage;
@@ -99,6 +110,8 @@ export class ReleaseResult {
   constructor(private readonly input: ReleaseResultInput) {
     const { rolled } = input;
     this.cast = rolled.cast;
+    this.actionName = input.name;
+    this.revision = input.state.encounter()?.revision ?? 0;
     this.targetLabel = computed(() => input.targetLabel);
     this.state = new AttackState({
       campaignId: input.campaignId,
@@ -115,7 +128,7 @@ export class ReleaseResult {
       api: input.api,
       campaignId: input.campaignId,
       encounterId: input.encounterId,
-      resume: rolled.cast?.pendingDamages ?? [],
+      resume: rolled.cast?.pendingDamages ?? rolled.castResume ?? [],
       state: input.state,
       animator: input.animator,
       busy: this.state.busy,
@@ -124,7 +137,9 @@ export class ReleaseResult {
     this.state.roll.set(rolled.attackRoll ?? null);
     this.state.pending.set(rolled.pendingDamage ?? null);
     this.state.stage.set(
-      rolled.attackRoll ? stageAfterRoll(rolled.attackRoll.outcome, rolled.pendingDamage) : 'done',
+      rolled.attackRoll || rolled.pendingDamage
+        ? stageAfterRoll(rolled.attackRoll?.outcome ?? AttackOutcome.HIT, rolled.pendingDamage)
+        : 'done',
     );
     // The extras that come marked are the starting choice of the damage.
     this.state.picks.set(initialPicks(rolled.pendingDamage?.parts ?? []));
@@ -140,6 +155,52 @@ export class ReleaseResult {
       animator: input.animator,
       fail: (err) => this.state.error.set(rollRefusal(err).message),
     });
+  }
+
+  /** The damage owed went away (rolled by the master, the combat over, the attack undone): nothing to ask, and no miss. */
+  readonly gone = signal(false);
+  /** The combat's revision when the result came: only a later one can take the damage away. */
+  private readonly revision: number;
+
+  /** What the combat changed since the result: a hit that waited for a reaction, or a damage owed that is no more. */
+  async follow(): Promise<void> {
+    if (this.waiting()) {
+      return followReaction(this.state, this.input.api);
+    }
+    const e = this.input.state.encounter();
+    if (!this.asksDamage() || this.state.busy() || e?.revision === this.revision) {
+      return;
+    }
+    if (!e || e.status !== EncounterStatus.ACTIVE) {
+      return this.drop([]);
+    }
+    try {
+      const res = await this.input.api.moves.turnOptions(
+        this.input.campaignId,
+        this.input.encounterId,
+        this.input.attackerId,
+      );
+      this.drop(openPendingDamages(res.pendingDamages).map((p) => p.id));
+    } catch {
+      // The sheet keeps asking; the next change of the combat reads again.
+    }
+  }
+
+  private drop(open: readonly string[]): void {
+    const owed = this.castDamage.groups().flat();
+    const lost = owed.filter((p) => !open.includes(p.id));
+    if (lost.length > 0) {
+      const next = new Map(this.castDamage.pendings());
+      lost.forEach((p) => next.delete(p.id));
+      this.castDamage.pendings.set(next);
+      this.gone.set(!this.castDamage.owed());
+    }
+    const p = this.state.pending();
+    if (this.state.stage() === 'damage' && p && !open.includes(p.id)) {
+      this.state.pending.set(null);
+      this.state.stage.set('done');
+      this.gone.set(true);
+    }
   }
 
   /** The hit asks its damage right here. */

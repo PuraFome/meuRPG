@@ -39,6 +39,10 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
 
+  .actions__note {
+    grid-column: 1 / -1;
+  }
+
   .type__back,
   .type__err {
     grid-column: 1 / -1;
