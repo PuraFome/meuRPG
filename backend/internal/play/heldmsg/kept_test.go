@@ -13,7 +13,7 @@ func TestARowOfAKeptRollIsTheRequestAndItsDice(t *testing.T) {
 	for _, kind := range []string{"scene_check", "group_check", "trap_search", "hint_try"} {
 		for _, kept := range [][]heldmsg.KeptDie{dice, nil} {
 			body, got := heldmsg.Split(kind, heldmsg.Join(kind, []byte("request"), kept))
-			if string(body) != "request" || !slices.Equal(got, kept) {
+			if string(body) != "request" || got == nil || !slices.Equal(got, kept) {
 				t.Errorf("%s: Split(Join(%v)) = %q, %v", kind, kept, body, got)
 			}
 		}

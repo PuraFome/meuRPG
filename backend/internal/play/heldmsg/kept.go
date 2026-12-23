@@ -43,13 +43,14 @@ func Join(kind string, body []byte, dice []KeptDie) []byte {
 	if !keepsDice(kind) {
 		return body
 	}
-	record, _ := json.Marshal(dice) // strings and integers only
+	record, _ := json.Marshal(append([]KeptDie{}, dice...)) // "[]" with no die; strings and integers only
 	out := append(bytes.Clone(body), record...)
 	out = binary.BigEndian.AppendUint32(out, uint32(len(record))) //nolint:gosec // a few dice
 	return append(out, keptMark...)
 }
 
-// Split is the request and the kept dice of the row of a held roll. A row with no record is the request alone, unchanged.
+// Split is the request and the kept dice of the row of a held roll. A row with no record is the request alone, unchanged,
+// and its dice are nil; a record of no die gives an empty list.
 func Split(kind string, row []byte) ([]byte, []KeptDie) {
 	rest, found := bytes.CutSuffix(row, []byte(keptMark))
 	if !keepsDice(kind) || !found || len(rest) < 4 {

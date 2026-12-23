@@ -185,6 +185,43 @@ describe('GroupCheckSheet: the d4 an effect adds to a physical roll', () => {
     expect(sent[1].extraDieFaces).toBeUndefined();
   });
 
+  const refused = async () => {
+    const s = setup();
+    s.fill(s.d20(), '11');
+    await s.press('Confirmar');
+    expect(s.alert()).toContain('Esta rolagem leva mais um d4');
+    return s;
+  };
+
+  it('drops the alert and the field on the result, when somebody else rolled for the character', async () => {
+    const { el, state, settle } = await refused();
+    state.apply(
+      groupCheck({
+        youRoll: true,
+        members: [member({ answered: true, roll: checkRoll({ faces: [9], total: 16 }) })],
+      }),
+    );
+    await settle();
+    expect(el.querySelector('app-extra-dice')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops the alert when another check takes its place', async () => {
+    const { el, state, settle } = await refused();
+    state.apply(asking('gc2'));
+    await settle();
+    expect(el.querySelector('app-extra-dice')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops the alert and the field when the check is closed', async () => {
+    const { el, state, settle } = await refused();
+    state.apply(groupCheck({ ...asking(), open: false }));
+    await settle();
+    expect(el.querySelector('app-extra-dice')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it.each(['Orientação +1d4: 3', 'Outra fonte +1d4: 3'])(
     'lists "%s" in the result',
     async (line) => {

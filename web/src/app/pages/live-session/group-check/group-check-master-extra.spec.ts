@@ -10,6 +10,7 @@ import {
 import { ContestClient } from '../../../core/combat/contest-client';
 import { checkRoll, groupCheck, textOf } from '../../../core/combat/contest-testing';
 import { CONNECT_TRANSPORT } from '../../../core/connect/transport';
+import { heldDie } from '../../../core/held-rolls/held-roll-testing';
 import { GroupCheckMaster } from './group-check-master';
 
 const member = (characterId: string, name: string, over: object = {}) =>
@@ -29,7 +30,7 @@ interface Sent {
 describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player', () => {
   async function setup(diceMode = DiceMode.PHYSICAL, view = openCheck()) {
     const sent: Sent[] = [];
-    const server = { view, lost: 0 };
+    const server = { view, lost: 0, held: false };
     TestBed.configureTestingModule({
       providers: [ContestClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
     });
@@ -49,7 +50,9 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
             ),
           );
         }
-        return Promise.resolve({ groupCheck: server.view });
+        return Promise.resolve(
+          server.held ? { heldRollOffer: heldDie(11) } : { groupCheck: server.view },
+        );
       },
     };
     const fixture = TestBed.createComponent(GroupCheckMaster);
@@ -183,20 +186,70 @@ describe('GroupCheckMaster: the d4 an effect adds to a roll typed for a player',
     expect(sent[1].extraDieFaces).toBeUndefined();
   });
 
-  it.each(['Orientação +1d4: 3', 'Outra fonte +1d4: 3'])(
-    'lists "%s" in the member’s row',
-    async (line) => {
-      const rolled = member('r', 'Ragna', {
-        answered: true,
-        roll: checkRoll({
-          faces: [11],
-          modifier: 1,
-          total: 15,
-          notes: [create(RollNoteSchema, { kind: 'effect_bonus', labelPt: line })],
-        }),
-      });
-      const { el } = await setup(DiceMode.PHYSICAL, groupCheck({ members: [rolled] }));
-      expect(textOf(el.querySelector('.row')!)).toContain(line);
-    },
-  );
+  const answered = () =>
+    member('r', 'Ragna', {
+      answered: true,
+      roll: checkRoll({
+        faces: [11],
+        modifier: 1,
+        total: 15,
+        notes: [create(RollNoteSchema, { kind: 'effect_bonus', labelPt: 'Orientação +1d4: 3' })],
+      }),
+    });
+
+  // The master always reads the effect's name, hidden from the players or not.
+  it('lists the effect by its name in the member’s row', async () => {
+    const view = groupCheck({ members: [answered()] });
+    const { el } = await setup(DiceMode.PHYSICAL, view);
+    expect(textOf(el.querySelector('.row')!)).toContain('Orientação +1d4: 3');
+  });
+
+  const refused = async () => {
+    const s = await setup();
+    await s.press('Rolar por Ragna');
+    s.fill(s.d20(), '11');
+    await s.press('Confirmar');
+    expect(s.alert()).toContain('Esta rolagem leva mais um d4');
+    return s;
+  };
+
+  it('closes the form and drops the alert when the player rolls first', async () => {
+    const { el, server, tick } = await refused();
+    server.view = groupCheck({ members: [answered(), member('t', 'Toren')] });
+    await tick(1);
+    expect(el.querySelector('.row__form')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops the alert when another check takes its place', async () => {
+    const { el, server, tick } = await refused();
+    server.view = openCheck('gc2');
+    await tick(1);
+    expect(el.querySelector('app-extra-dice')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('drops the alert when the check is closed, and keeps no form for the next one', async () => {
+    const { el, server, tick } = await refused();
+    server.view = groupCheck({ id: 'gc1', open: false, members: [member('r', 'Ragna')] });
+    await tick(1);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    server.view = openCheck('gc2');
+    await tick(2);
+    expect(el.querySelector('.row__form')).toBeNull();
+  });
+
+  it('closes the form with no error when the roll waits for an answer, and lists the effect once it is written', async () => {
+    const { el, sent, server, tick, d4, fill, press } = await refused();
+    fill(d4()!, '3');
+    server.held = true;
+    await press('Confirmar');
+    expect(sent).toHaveLength(2);
+    expect(el.querySelector('.row__form')).toBeNull();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+
+    server.view = groupCheck({ members: [answered(), member('t', 'Toren')] });
+    await tick(1);
+    expect(textOf(el.querySelector('.row')!)).toContain('Orientação +1d4: 3');
+  });
 });
