@@ -112,6 +112,15 @@ describe('MovePage: "A pé" or "Voando"', () => {
     expect(moved).toEqual([]);
   });
 
+  it('states the total of the way shown, not the most of the two, for a creature that landed', () => {
+    const { el } = setup(
+      { ways: choice({ selected: MoveMode.WALK, walkDft: 30, flyDft: 150 }), options: answer(30) },
+      owl({ airborne: false, speedDft: 150, movementLeftDft: 150 }),
+    );
+    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 3,0 m de 3,0 m');
+    expect(textOf(el.querySelector('.move__lead')!)).not.toContain('15,0 m');
+  });
+
   it('says the way on the cost card', () => {
     const { choose, el } = setup();
     choose(9, 7);

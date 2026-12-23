@@ -81,8 +81,8 @@ export class PageWays {
   }
 
   /**
-   * The turn's movement of the chosen way. The server tells the speed of the way in force alone: the other's total is what is
-   * left and what was moved, when something is left and nobody halves it; else `0`, not said.
+   * The turn's movement of the way shown: what is left and what was moved, both the server's, when something is left and nobody
+   * halves it; else `0`, not said. The combatant's speed is the most of the two ways, so it is the total only without a choice.
    */
   total(): number {
     const left = this.left();
@@ -90,9 +90,7 @@ export class PageWays {
       return left;
     }
     const own = this.i.own();
-    const choice = this.choice();
-    const inForce = own?.airborne ? MoveMode.FLY : MoveMode.WALK;
-    if (!choice || choice.selected === inForce) {
+    if (!this.choice()) {
       return own?.speedDft ?? 0;
     }
     return left > 0 && !this.i.options()?.draggingHalved ? left + (own?.movementUsedDft ?? 0) : 0;
