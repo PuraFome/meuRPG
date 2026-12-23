@@ -44,6 +44,38 @@ async function manualBonuses(page: Page, campaignId: string): Promise<Record<str
   return (await res.json()).character.sheet.full.extraAbilityBonuses;
 }
 
+interface Asks {
+  sent: number;
+  answered: number;
+}
+
+/** The page's PreviewChoices calls, counted as they leave and as they are answered. */
+function countAsks(page: Page): Asks {
+  const asks = { sent: 0, answered: 0 };
+  const isAsk = (url: string) => url.endsWith('/PreviewChoices');
+  page.on('request', (r) => {
+    if (isAsk(r.url())) {
+      asks.sent++;
+    }
+  });
+  page.on('requestfinished', (r) => {
+    if (isAsk(r.url())) {
+      asks.answered++;
+    }
+  });
+  return asks;
+}
+
+/** Runs the page's own pauses until one round of them asks the server nothing more: a person who stopped to read. */
+async function quietPage(page: Page, asks: Asks): Promise<void> {
+  let before = -1;
+  while (before !== asks.sent) {
+    before = asks.sent;
+    await page.clock.runFor(2_000);
+    await expect.poll(() => asks.answered).toBe(asks.sent);
+  }
+}
+
 async function create(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Criar personagem' }).click();
   await expect(page).toHaveURL(/\/campaigns\/[^/]+\/characters\/(?!new$)[^/]+$/);
@@ -123,13 +155,13 @@ test(
     const m = await master.newPage();
     const { page: p, campaignId, close } = await phonePlayer(browser, m, `Incremento quieto ${Date.now()}`);
     try {
+      const asks = countAsks(p);
+      await p.clock.install();
       await startFighter(p, campaignId, 4);
       await fillChoicesStep(p);
-      // The last change of the draft: once its answer is in, the page has nothing left to ask.
-      const quiet = p.waitForResponse((r) => r.url().endsWith('/PreviewChoices') && (r.request().postData() ?? '').includes('"level":5'));
       await p.getByRole('tab', { name: 'Básico' }).click();
       await p.getByLabel('Nível', { exact: true }).fill('5');
-      await quiet;
+      await quietPage(p, asks);
 
       await p.getByRole('tab', { name: /Habilidades/ }).click();
       await block(p, 4).getByRole('radio', { name: 'Força (incremento)' }).check();
