@@ -1,4 +1,4 @@
-import { dalva, dalvaSheet, fightTable, nearTheSpikes, readiedHealingRPC, readiedHitRPC, rolledOnBrisaRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
+import { dalva, dalvaSheet, fightTable, nearTheSpikes, readiedHealingRPC, readiedHitRPC, readiedSneakRPC, rolledOnBrisaRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
@@ -2579,6 +2579,25 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
       await expectScreenPasses(t.p, `Jogador, dano rolado que espera o mestre (${scheme}, ${width}px)`);
     } finally {
       await close();
+      await t.done();
+    }
+  });
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o aviso que pede de novo a soma fora da vez passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await takeOutTable(browser, { colorScheme: scheme, playerWidth: width });
+    try {
+      await readiedSneakRPC(t);
+      await takeOutRPC(t, 'Sem aliado perto do alvo');
+      await openSessionPage(t.p, t.campaignId);
+      const notice = t.p.getByTestId('owed-damage');
+      await expect(notice).toContainText('Falta digitar de novo a soma do dano');
+      await expect(notice).toContainText('Rapieira em Goblin 1. O mestre tirou uma parte.');
+      await expect(notice.getByRole('button', { name: 'Digitar a soma' })).toBeVisible();
+      await expectScreenPasses(t.p, `Jogador, a soma pedida de novo fora da vez (${scheme}, ${width}px)`);
+    } finally {
       await t.done();
     }
   });

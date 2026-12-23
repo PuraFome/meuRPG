@@ -4,6 +4,7 @@ import { type CombatTable, type Encounter, attackCombatSquares, beginAttackComba
 import { endOpenSessionRPC } from './live-session-support';
 import { idOf, playRPC, rollDamageRPC } from './offturn-damage-support';
 import { goblinTrigger, readiedOf, readyRPC, readySpellRPC } from './ready-support';
+import { pendingIdOf, type TakeOutTable } from './take-out-support';
 import { secondPlayer } from './theatre-support';
 import { newSignedInContext, type CharacterBuild } from './support';
 import { castZoneRPC } from './zones-support';
@@ -151,4 +152,29 @@ export async function rolledOnBrisaRPC(browser: Browser, t: FightTable): Promise
   const { pendingDamages } = await playRPC<{ pendingDamages: { id: string }[] }>(p, 'GetTurnOptions', { ...scope, combatantId: idOf(enc, 'Toren') });
   await rollDamageRPC(p, campaignId, enc.id, pendingDamages[0].id);
   return late.close;
+}
+
+/** Vex's readied attack with Sneak Attack hits the held goblin on another's turn, and the player types one sum of the dice. */
+export async function readiedSneakRPC(t: TakeOutTable): Promise<void> {
+  const { m, p, campaignId, encounterId } = t;
+  const scope = { campaignId, encounterId };
+  const who = t.id('Vex');
+  const held = await readyRPC(p, 'ReadyAction', {
+    ...scope,
+    combatantId: who,
+    triggerText: goblinTrigger,
+    kind: 'READIED_KIND_ATTACK',
+    actionKey: 'equipment:rapier',
+    targetCombatantId: t.id('Goblin 1'),
+  });
+  await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: who });
+  const fired = await readyRPC(m, 'FireReadied', { ...scope, readiedId: readiedOf(held.combatants.find((c) => c.id === who)!)!.id });
+  const window = fired.reactionWindows!.find((w) => w.kind === 'REACTION_KIND_READIED')!;
+  await combatRPC(p, 'AnswerReaction', { ...scope, windowId: window.id, answer: 'REACTION_CHOICE_USE', d20Faces: [4, 17] });
+  await playRPC(p, 'RollDamage', {
+    ...scope,
+    pendingDamageId: await pendingIdOf(t),
+    idempotencyKey: crypto.randomUUID(),
+    typedParts: [{ damageType: 'damage-type:piercing', sum: 12 }],
+  });
 }
