@@ -214,6 +214,7 @@
     "spell:ray-of-enfeeblement": {
       "applies": "hit",
       "visibility": "public",
+      "player_label_pt": "Enfraquecido",
       "end_save": {"ability": "con", "on_pass": "end"},
       "tags_pt": ["Causa só metade do dano com armas que usam Força"]
     },
