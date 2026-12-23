@@ -35,6 +35,7 @@ func spellRollInApp(r *playv1.CastSpellRequest) {
 func contestAct(purpose playv1.ContestPurpose) func(*testing.T, *armed, *playv1.Encounter) {
 	return func(t *testing.T, a *armed, e *playv1.Encounter) {
 		t.Helper()
+		t.Helper()
 		c := &cx{armed: a, e: e}
 		a.h.roller.queue(10)
 		c.mustStart(t, a.caio, func(r *playv1.StartContestRequest) {
@@ -49,15 +50,19 @@ func TestASpellAGrappleOrAShoveEndsInvisibility(t *testing.T) {
 	t.Parallel()
 	enders := []veiledEnder{
 		{"a spell attack cantrip of the caster itself", "Pensantus", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustAttack(t, a.ana, e, "Pensantus", fireBolt, "Goblin", inAppRoll)
 		}},
 		{"a spell attack with a slot", "Brisa", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustCast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"), spellRollInApp)
 		}},
 		{"a cantrip with a saving throw", "Brisa", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustCast(t, a.bia, e, "Brisa", sacredFlame, nil, a.at(t, "Goblin"), noCastRoll)
 		}},
 		{"a bonus action spell with no attack", "Brisa", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustCast(t, a.bia, e, "Brisa", healingWord, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
 		}},
 		{"a grapple", "Toren", contestAct(playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE)},
@@ -113,9 +118,11 @@ func TestUndoKindThingThatEndedInvisibility(t *testing.T) {
 	t.Parallel()
 	enders := []veiledEnder{
 		{"the attack", "Toren", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{2, 3} })
 		}},
 		{"the cast", "Brisa", func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.mustCast(t, a.bia, e, "Brisa", sacredFlame, nil, a.at(t, "Goblin"), noCastRoll)
 		}},
 	}

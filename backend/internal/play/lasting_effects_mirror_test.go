@@ -84,7 +84,7 @@ func TestMirrorImageCastBeforeTheFightEntersItWithItsClock(t *testing.T) {
 func TestMirrorImageNeedsSixEightOrElevenByTheDuplicatesLeft(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		destroyed    int
+		destroyed    int32
 		face, needed int32
 		struck       bool
 	}{
@@ -99,7 +99,7 @@ func TestMirrorImageNeedsSixEightOrElevenByTheDuplicatesLeft(t *testing.T) {
 			t.Parallel()
 			a := newMirrorers(t)
 			e := a.destroyDuplicates(t, a.mirrorFight(t), tc.destroyed)
-			left := int32(3 - tc.destroyed)
+			left := 3 - tc.destroyed
 			res := a.axePensantus(t, e, tc.face, 15) // 21: a hit on either
 			if tc.struck {
 				left--

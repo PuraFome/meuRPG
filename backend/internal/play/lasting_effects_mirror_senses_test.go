@@ -92,7 +92,7 @@ func TestUndoKindAttackOnADuplicate(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name      string
-		destroyed int
+		destroyed int32
 	}{{"a duplicate", 0}, {"the last duplicate", 2}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -100,10 +100,10 @@ func TestUndoKindAttackOnADuplicate(t *testing.T) {
 			e := a.destroyDuplicates(t, a.mirrorFight(t), tc.destroyed)
 			before := a.mustMirror(t).GetRoundsLeft()
 			newUndoWatch(t, a).run(t, tc.name, nil, func() {
-				wantStruck(t, tc.name, a.axePensantus(t, e, 20, 15).GetRoll().GetDuplicateRoll(), true, true, int32(2-tc.destroyed))
-				a.wantDuplicates(t, "after the attack", int32(2-tc.destroyed))
+				wantStruck(t, tc.name, a.axePensantus(t, e, 20, 15).GetRoll().GetDuplicateRoll(), true, true, 2-tc.destroyed)
+				a.wantDuplicates(t, "after the attack", 2-tc.destroyed)
 			})
-			a.wantDuplicates(t, "after the undo", int32(3-tc.destroyed))
+			a.wantDuplicates(t, "after the undo", 3-tc.destroyed)
 			if got := a.mustMirror(t).GetRoundsLeft(); got != before {
 				t.Errorf("rounds left after the undo = %d, want %d", got, before)
 			}

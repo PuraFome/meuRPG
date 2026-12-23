@@ -119,7 +119,7 @@ func (a *armed) torenAgain(t *testing.T, e *playv1.Encounter) *playv1.Encounter 
 
 // destroyDuplicates has Toren destroy n duplicates, two attacks a turn, and returns the combat on a
 // turn of his that still has an attack.
-func (a *armed) destroyDuplicates(t *testing.T, e *playv1.Encounter, n int) *playv1.Encounter {
+func (a *armed) destroyDuplicates(t *testing.T, e *playv1.Encounter, n int32) *playv1.Encounter {
 	t.Helper()
 	for i := range n {
 		if i > 0 && i%2 == 0 {
@@ -130,7 +130,7 @@ func (a *armed) destroyDuplicates(t *testing.T, e *playv1.Encounter, n int) *pla
 	if n > 0 && n%2 == 0 {
 		e = a.torenAgain(t, e)
 	}
-	a.wantDuplicates(t, "after the setup", int32(3-n))
+	a.wantDuplicates(t, "after the setup", 3-n)
 	return e
 }
 

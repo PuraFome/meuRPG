@@ -163,7 +163,7 @@ func TestAHeldAttackKeepsInvisibilityUntilItIsSettled(t *testing.T) {
 	a.mustVeil(t, "Toren", veilKey)
 	e = a.passTo(t, e, "Toren")
 	held := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{1, 1} })
-	offer := held.GetLuckyOffer()
+	offer := held.GetHeldRollOffer()
 	if offer == nil {
 		t.Fatalf("the attack = %v, want the Lucky question", held)
 	}
