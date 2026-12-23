@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -408,9 +409,9 @@ func TestTheTargetThatSavedAndIsRolledTakesHalfOfTheRollWithTheDie(t *testing.T)
 			g.stand(t, map[string][2]int32{"Goblin": {12, 8}, "Capitão Goblin": {5, 3}})
 			return e
 		}, 5, 27 - 5},
-		"an NPC that resists the type": {"Veterano", func(t *testing.T, g *optionTable) *playv1.Encounter {
+		"an NPC that resists the type": {"Veterano meio-dragão vermelho", func(t *testing.T, g *optionTable) *playv1.Encounter {
 			t.Helper()
-			_, e := monsterFightOn(t, g.armed, "monster:half-red-dragon-veteran", "Veterano")
+			_, e := monsterFightOn(t, g.armed, "monster:half-red-dragon-veteran", "Veterano meio-dragão vermelho")
 			return g.passTo(t, e, "Pensantus")
 		}, 5, 65 - 2},
 	} {
@@ -430,6 +431,9 @@ func wantHalvedRoll(t *testing.T, g *optionTable, e *playv1.Encounter, tc halved
 	res := g.mustDamage(t, g.ana, e, cast.GetCast().GetPendingDamages()[0].GetId(), inAppDamage)
 	if got := res.GetPendingDamage().GetAmount(); got != tc.amount {
 		t.Errorf("the caster reads %d, want %d", got, tc.amount)
+	}
+	if got := res.GetPendingDamage().GetRoll().GetTotal(); got != 11 {
+		t.Errorf("the roll the caster reads totals %d, want the whole 11", got)
 	}
 	if cur, _, _ := g.hp(t, tc.label); cur != tc.hp {
 		t.Errorf("%s has %d PV, want %d", tc.label, cur, tc.hp)
@@ -475,7 +479,8 @@ func TestALateSaveLandsTheRollWithTheDie(t *testing.T) {
 	}
 }
 
-// A readied cantrip is cast by its release, as the reaction: the die goes on its hit.
+// A readied cantrip is cast by its release, as the reaction: the die goes on its hit. The Capitão stands next to
+// Pensantus, so the ray is at a disadvantage and takes two d20.
 func TestAReadiedCantripTakesTheDie(t *testing.T) {
 	t.Parallel()
 	g := newOptionTableOf(t, rayWizard, dieEffect(""))
@@ -483,12 +488,45 @@ func TestAReadiedCantripTakesTheDie(t *testing.T) {
 	g.mustReady(t, g.ana, g.readySpell(t, e, "Pensantus", fireBolt, 0, "Capitão Goblin"))
 	e = g.mustEndTurn(t, g.master, e)
 	w := g.mustFire(t, e, "Pensantus")
-	g.h.roller.queue(19)
+	g.h.roller.queue(19, 19)
 	g.mustAnswer(t, g.ana, e, w.GetId(), useSpellAnswer)
 	listed := g.mustOptions(t, g.ana, e, "Pensantus").GetPendingDamages()
 	if len(listed) != 1 || diePartOf(listed[0].GetParts(), g.featureKey(t)) == nil {
-		t.Errorf("pending damages = %v, want the Fire Bolt's with the die", listed)
+		t.Fatalf("pending damages = %v, want the Fire Bolt's with the die", listed)
 	}
+	g.rollRay(t, e, listed[0].GetId(), []int{4, 5}, 9, true) // 1d10 and the die
+	if cur, _, _ := g.hp(t, "Capitão Goblin"); cur != 27-9 {
+		t.Errorf("the Capitão has %d PV, want %d", cur, 27-9)
+	}
+}
+
+// The roll of the first ray that the master's check holds has the die already: the next ray is not offered it, waits for
+// the answer as anything does, and is rolled without it. The answer lands the first ray with the die.
+func TestAHeldDamageRollKeepsTheDie(t *testing.T) {
+	t.Parallel()
+	g := newOptionTableOf(t, rayWizard, dieEffect(""))
+	e := g.optionFight(t)
+	pending := g.capitaoRays(t, e, 15, 15, 2)
+	g.setRules(t, enemyReactionsAlways)
+	g.h.roller.queue(3, 4, 5)
+	if held := g.mustDamage(t, g.ana, e, pending[0].GetId(), inAppDamage).GetPendingDamage(); held != nil {
+		t.Fatalf("the first ray = %v, want its roll held for the master's check", held)
+	}
+	g.wantDieOffered(t, e, false, pending[1].GetId())
+	_, err := g.damage(t, g.ana, e, pending[1].GetId(), inAppDamage)
+	wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+	check := g.windowOf(t, g.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK)
+	if check == nil {
+		t.Fatal("the master has no check of the held damage")
+	}
+	g.mustAnswer(t, g.master, e, check.GetId(), passAnswer)
+	if cur, _, _ := g.hp(t, "Capitão Goblin"); cur != 27-12 {
+		t.Errorf("the Capitão has %d PV, want %d: 2d6 and the die", cur, 27-12)
+	}
+	g.setRules(t, func(r *campaignsv1.TableRules) {
+		r.EnemyReactions = campaignsv1.EnemyReactionsRule_ENEMY_REACTIONS_RULE_ONLY_WHEN_POSSIBLE
+	})
+	g.rollRay(t, e, pending[1].GetId(), []int{3, 4}, 7, false)
 }
 
 // A creature its player conjured attacks with its own attack: the player's options add nothing to it.
