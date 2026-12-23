@@ -37,6 +37,8 @@ type castLens struct {
 	hidden map[string]bool
 	// rules are the rules the master went past in each cast, by cast id.
 	rules map[string][]playv1.MasterRule
+	// named are the casters of the casts a combat carries whose concentration's name the reader reads.
+	named map[string]bool
 	// outside says the reader is out of a scene open to only some players now: it rules the casts that keep no audience (outsideOf).
 	outside bool
 }
@@ -68,6 +70,9 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return l, err
 	}
+	if err := l.readCarried(ctx, s.queries, m, rows); err != nil {
+		return l, err
+	}
 	names, err := s.roster.ContentNames(ctx, nil, m.CampaignID)
 	if err != nil {
 		return l, err
@@ -76,6 +81,32 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	// Only the casts whose rules the viewer reads are asked for.
 	l.rules, err = s.rulesOfCasts(ctx, viewerOf(m), slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
+}
+
+// readCarried reads, once for the answer, the combatants of the combat that carries the casts.
+func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.Membership, rows []playdb.SpellCast) error {
+	i := slices.IndexFunc(rows, func(r playdb.SpellCast) bool { return r.Concentrating && r.CarriedEncounterID != nil })
+	if l.master || i < 0 {
+		return nil
+	}
+	cs, err := q.ListCombatants(ctx, *rows[i].CarriedEncounterID)
+	if err != nil {
+		return fmt.Errorf("list the combatants: %w", err)
+	}
+	v := viewerOf(m)
+	l.named = map[string]bool{}
+	for _, c := range cs {
+		if !isCreature(c) && (v.sees(c) || v.owns(c)) && v.readsConcentrationName(c) {
+			l.named[c.CharacterID] = true
+		}
+	}
+	return nil
+}
+
+// concentrating says the viewer reads that the caster concentrates on the cast: while a combat carries it, only with the
+// name of the combatant's concentration (RN-10, RN-22).
+func (l castLens) concentrating(r playdb.SpellCast) bool {
+	return r.Concentrating && (l.master || r.CarriedEncounterID == nil || l.named[r.CasterID])
 }
 
 // rulesOfCasts reads the rules each cast went past from the event that recorded it.
@@ -164,7 +195,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 	out := &playv1.OutsideCast{
 		Id: r.ID, SpellKey: r.SpellKey, SpellNamePt: l.name(r.SpellKey), CasterId: l.idOf(r.CasterID), CasterName: caster.Name,
 		CasterIsNpc: !caster.Player, Status: castrow.StatusProto[r.Status], Ritual: r.Ritual, SlotLevel: r.SlotLevel, SlotPact: r.SlotPact,
-		CastingMinutes: r.CastingMinutes, Concentrating: r.Concentrating, Lasts: r.Lasts,
+		CastingMinutes: r.CastingMinutes, Concentrating: l.concentrating(r), Lasts: r.Lasts,
 		StartedAt: timestamppb.New(r.StartedAt), DiceCount: r.DiceCount, DiceSides: r.DiceSides, Faces: r.RollFaces,
 		RollTotal: r.RollTotal, Physical: r.Physical,
 	}

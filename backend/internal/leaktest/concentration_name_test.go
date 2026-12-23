@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -272,4 +273,37 @@ func TestRN10_TheLogOfAnEnemysReplacedConcentrationNamesNoSpellToAPlayer(t *test
 	n.compareEnded(t, "replaced by a cast")
 	n.choose(true)
 	n.compareEnded(t, "replaced by a cast, the name seen")
+}
+
+// A player's character brings a cast of its own into a new combat. Another player reads that its caster concentrates on it
+// only with the name of the combatant's concentration; the cast stays listed.
+func TestRN10_ACastCarriedIntoACombatIsConcentratedOnForWhoReadsTheName(t *testing.T) {
+	w := newWorld(t)
+	ctx, m := t.Context(), w.master
+	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
+	toren := must(m.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId()}))).GetCharacter()
+	sheet := w.fullSheet("class:wizard", "race:human", 3)
+	sheet.GetFull().PreparedSpellKeys = []string{"spell:detect-magic"}
+	sheet.GetFull().KnownSpellKeys = []string{"spell:detect-magic"}
+	must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: toren.GetId(), Revision: toren.GetRevision(), Name: toren.GetName(), Sheet: sheet,
+	})))
+	cast := must(w.caio.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
+		CampaignId: w.campaign, CasterCharacterId: toren.GetId(), SpellKey: "spell:detect-magic", Slot: &playv1.SpellSlot{Level: 1}, IdempotencyKey: newKey(),
+	}))).GetCast()
+	revealed := false
+	w.encounter = must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("second-encounter-name"), MapPointId: w.pts["battle"].GetId(),
+		Participants: []*playv1.Participant{{CharacterId: w.bandit.GetId(), Hidden: &revealed}},
+	}))).GetEncounter()
+	n := &nameTable{w: w, bandit: w.combatant(w.toren).GetId()}
+	for _, seen := range []bool{false, true} {
+		n.choose(seen)
+		for p, want := range map[*person]bool{m: true, w.caio: true, w.ana: seen} {
+			got := w.castsOf(p)[cast.GetId()]
+			if got == nil || got.GetConcentrating() != want {
+				t.Errorf("the name seen %v: %s reads the cast %v, want it listed with concentrating %v", seen, p.name, got, want)
+			}
+		}
+	}
 }

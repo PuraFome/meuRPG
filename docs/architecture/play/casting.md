@@ -213,6 +213,7 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   That is the character's warlock list, the patron's expanded list included.
   `Derived.SpellStanding` is the one place that answers it: the cast menu, the cast plan and `GetSummonOptions` read it, so a slot cast of a book spell is refused as not the caster's.
 - **A combat that starts does not cancel a long cast.** The combatant carries the concentration (`spell_casts.carried_encounter_id`, given back when the combat ends), the caster spends the action each turn, and the cast can be confirmed only outside combat (`IN_COMBAT`).
+  While carried, the cast's `concentrating` is set only for a reader who reads the name of the combatant's concentration.
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
 
 What the server applies when the spell takes effect:
