@@ -124,3 +124,20 @@ func TestAPreparedRequestIsBounded(t *testing.T) {
 		t.Errorf("a key of %d characters was taken", len(longest)+1)
 	}
 }
+
+// One spell can hold two warnings of one code (off the class list, not in the grimoire): each has its own identity,
+// which does not change with the spell's place in the list.
+func TestTwoWarningsOfOneCodeOnOneSpellHaveTheirOwnKeys(t *testing.T) {
+	t.Parallel()
+	issue := func(place, message string) rules.Issue {
+		return rules.Issue{Code: "spell_not_on_list", Field: "full." + preparedField + place, Message: message}
+	}
+	first := heldSheet(spMissile, spBless)
+	offList := preparedIssueKey(first, issue("[0]", "off the list"))
+	if inBook := preparedIssueKey(first, issue("[0]", "not in the grimoire")); inBook == offList {
+		t.Errorf("both warnings have the key %q", offList)
+	}
+	if moved := preparedIssueKey(heldSheet(spBless, spMissile), issue("[1]", "off the list")); moved != offList {
+		t.Errorf("the key of a warning whose spell moved = %q, want %q", moved, offList)
+	}
+}
