@@ -104,29 +104,37 @@ func TestSqueezeABigCastersTeleportBesideAHiddenCreatureTellsNothingOnEachSide(t
 			z.large(t, z.wizardC, wizardCol, wizardRow)
 			z.forceMove(z.casterC, tc.hidden[0], tc.hidden[1])
 			z.untilTurn(z.wizardC)
-			cast := func(p *person) error {
-				_, err := p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
-					CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: "spell:misty-step", Slot: &playv1.SpellSlot{Level: 2}, IdempotencyKey: newKey(),
-					Destination: &playv1.SpellOrigin{Col: tc.to[0], Row: tc.to[1]},
-				}))
-				return err
-			}
-			if err := cast(z.master); err == nil || !strings.Contains(err.Error(), "another combatant") {
+			if err := z.mistyTo(t, z.master, tc.to); err == nil || !strings.Contains(err.Error(), "another combatant") {
 				t.Fatalf("the positive control failed: the master's cast = %v, want the square occupied", err)
 			}
-			err := cast(z.ana)
+			err := z.mistyTo(t, z.ana, tc.to)
 			if err == nil {
 				t.Fatal("Ana's cast went onto the hidden creature")
 			}
-			read := z.read(z.ana)
-			for _, needle := range []string{z.casterC, z.casterName, "combatantIds"} {
-				if strings.Contains(err.Error(), needle) || strings.Contains(read, needle) {
-					t.Errorf("Ana reads %q", needle)
-				}
-			}
-			if !strings.Contains(z.read(z.master), z.casterName) {
-				t.Errorf("the positive control failed: the master reads no %q", z.casterName)
-			}
+			z.anaReadsNothingOfTheCaster(t, err.Error())
 		})
+	}
+}
+
+// mistyTo casts the wizard's Misty Step onto to as p.
+func (z *zoneTable) mistyTo(t *testing.T, p *person, to [2]int32) error {
+	_, err := p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: "spell:misty-step", Slot: &playv1.SpellSlot{Level: 2}, IdempotencyKey: newKey(),
+		Destination: &playv1.SpellOrigin{Col: to[0], Row: to[1]},
+	}))
+	return err
+}
+
+// anaReadsNothingOfTheCaster fails when Ana reads the hidden caster in the refusal or in her combat, which the master reads.
+func (z *zoneTable) anaReadsNothingOfTheCaster(t *testing.T, refusal string) {
+	t.Helper()
+	read := z.read(z.ana)
+	for _, needle := range []string{z.casterC, z.casterName, "combatantIds"} {
+		if strings.Contains(refusal, needle) || strings.Contains(read, needle) {
+			t.Errorf("Ana reads %q", needle)
+		}
+	}
+	if !strings.Contains(z.read(z.master), z.casterName) {
+		t.Errorf("the positive control failed: the master reads no %q", z.casterName)
 	}
 }
