@@ -476,7 +476,7 @@ A player reads only its `creature_keys`.
 
 `TableCreature` (`rules/overlay_creature.go`) is an SRD creature with a few adjustments.
 Its key is `creature:<slug>@mesa`.
-It names a `BaseKey` (an SRD creature such as `monster:wolf`) and changes `HitPoints`, `ArmorClass`, `DamageBonus` and `Traits`, and adds `Attacks`; the rest of the stat block is the base's.
+It names a `BaseKey` (an SRD creature such as `monster:wolf`) and changes `HitPoints`, `ArmorClass`, `DamageBonus`, the ability scores, the speeds and the size, and adds `Traits`, `Attacks` and text actions; the rest of the stat block is the base's.
 Its numbers can be formulas of its owner (below).
 `With` copies the base's stat block, applies the adjustments and registers the copy under the entry's key, so the creature resolves where an SRD creature does: `MonsterDerived`, `CreatureByKey`, `MonsterPlan`, `ListCreatures` and the combat.
 The base is never written: the SRD's maps are copied before the first table creature goes in.
@@ -492,6 +492,16 @@ The base is never written: the SRD's maps are copied before the first table crea
 | `AttackBonusFormula` | The to-hit of the base's attacks, and of an own attack with no `ToHit` | Clamped to -10 to 30; a result beyond the engine's limit is a failed formula and the base's value stands |
 | `Attacks` | Attack actions added after the base's, keyed `<creature key>#<slug of the name>`, with an attack roll. Not part of the base's Multiattack. A melee attack has a reach (0 is 5 ft., to 30) and no range; a ranged one has a range (1 to 600) and a long range (0 or up to 1,200). The dice are 1 to 20 of a d4, d6, d8, d10, d12 or d20. `DamageType` is a `damage-type:` key of the SRD | At most 8 (`MaxCreatureAttacks`, `limit` at `.attacks`); a name as a trait's, not repeating a trait, a base action or another attack |
 | `DamageMods` | Resistances, immunities and vulnerabilities, added to the base's lists (rules under the table). | At most 12 (`MaxCreatureDamageMods`, `limit` at `.damage_mods`) |
+| `AbilityScores` | Scores that replace the base's; an absent or zero one keeps it (see below) | 1 to 30 (`MaxCreatureScore`); `bad_value` at `.ability_scores.<ability>` |
+| `Speeds` | Walk, fly, swim, climb and burrow speeds that replace the base's; an unset one keeps it, and 0 is a speed | 0 to 600 (`MaxCreatureSpeedFt`); `bad_value` at `.speeds.<speed>_ft` |
+| `Size` | The size, on the stat block and on the combatant; empty keeps the base's | A size of the SRD; `bad_value` at `.size` |
+| `TextActions` | Actions that are a name and a text, added after the attacks; no roll, damage or saving throw | At most 8 (`MaxCreatureTextActions`, `limit` at `.text_actions`); a name as a trait's, not repeating a trait, action or attack; a text of 1 to 4,000 characters |
+| `MendingDice` | The hit points the Mending spell gives back, kept on the entry | Dice alone such as `2d6`: 1 to 20 dice of the sides of an attack; `bad_value` at `.mending_dice` |
+
+The scores count for what the base's stat block does not list: checks, saving throws, the initiative bonus and passive Perception, and for the jumps.
+They change no to-hit, damage, listed saving throw or listed skill, and the hit points stay.
+Like the `DamageMods`, the scores, speeds, size, text actions and Mending dice are read from the entry, so an edit changes the creatures already given; one in a combat keeps the numbers it joined with.
+The creature editor has no field for them: it keeps what the entry holds, which comes from a content pack or the API.
 
 The rules of `DamageMods`:
 
@@ -855,7 +865,9 @@ The spell is registered with the SRD's summoning spells, so `SummonSpells`, `Sum
 | `creature_keys` | Table creatures or SRD creatures the caster picks from | 1 to 8 (`MaxTableSummonCreatures`), none twice, each one that exists |
 | `count` | A formula of the caster and of `slot()`; one that fails when it runs counts as 1 | The sum with the per-circle part is clamped to 1 to 20 (`MaxTableSummonCount`); a formula that fails to compile is `formula` at `.summon.count`; a plain number above `max_live` (the number clamped to 20) is `value` at `.summon.max_live` |
 | `count_per_slot_level` | Creatures added for each circle above the spell's own | 0 to 10 |
-| `turn_mode` | `own_initiative` (the default) or `owner_roll_group` | `after_owner` is refused |
+| `turn_mode` | `own_initiative` (the default), `owner_roll_group` or `owner_bonus_action`. In a combat, a creature of `owner_bonus_action` rolls its own initiative and takes its own turn | `after_owner` is refused |
+| `command_range_ft` | The most feet between the owner and the creature for a command | 0 (none) or 5 to 600, only with `owner_bonus_action`; `bad_value` at `.summon.command_range_ft` |
+| `slot_min_level` | The lowest circle of a slot that may pay a feature's summon; the app does not spend a slot for one | Refused on a spell (`value` at `.summon.slot_min_level`); on a feature 0 (never) to 9 |
 | `role` | `companion` | `mount` is refused |
 | `max_live` | The most creatures of the spell the caster keeps; a casting that would pass it is refused; 0 is no limit of its own | 0 to 40 |
 | `replaces` | `none` (the default) or `same_summon` | |
@@ -895,6 +907,8 @@ If another entry already has that key, the feature is refused at `.key`, and the
 | `casting_time` | Time to cast | An action by default |
 | `duration`, `concentration` | How long the creatures last, and whether the holder concentrates | Instantaneous by default |
 | `count_per_slot_level` | No slot is spent, so nothing is added for a higher circle | Must be 0 |
+| `turn_mode`, `command_range_ft` | As in a spell's summon | |
+| `slot_min_level` | The lowest circle of a slot that may pay in place of a use; a casting spends the use | 0 (never) to 9 |
 
 `slot()` is 0 in the count of a feature's summon and in the formulas of its creatures.
 How the uses come back is the resource's `recharge` (short rest, long rest, dawn and the others the `resource` effect accepts).

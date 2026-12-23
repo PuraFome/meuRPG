@@ -279,6 +279,10 @@ func creatureOf(content *rules.Content, v creatureView) link.Creature {
 	if c, ok := content.CreatureByKey(v.MonsterKey); ok {
 		out.Size = strings.ToLower(c.Size)
 	}
+	if rule, ok := content.SummonRule(out.SummonKey); ok {
+		out.ActsOnOwnerBonus, out.CommandRangeFt, out.Duration = rule.TurnMode == rules.SummonTurnOwnerBonusAction, rule.CommandRangeFt, rule.Duration
+	}
+	out.TextActions, out.MendingDice = content.CreatureTextActions(v.MonsterKey)
 	return out
 }
 

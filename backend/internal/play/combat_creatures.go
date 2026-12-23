@@ -704,7 +704,7 @@ func summonOf(campaignID, characterID, spellKey, groupID string, slot int, chk l
 		Concentration: chk.Concentration, Creatures: specs,
 	}
 	if chk.Table {
-		sm.SummonKey, sm.OwnInitiative, sm.MaxLive, sm.ReplacesSame = spellKey, chk.TurnMode == rules.SummonTurnOwnInitiative, chk.MaxLive, chk.ReplacesSame
+		sm.SummonKey, sm.OwnInitiative, sm.MaxLive, sm.ReplacesSame = spellKey, rules.OwnInitiativeInCombat(chk.TurnMode), chk.MaxLive, chk.ReplacesSame
 	}
 	return sm
 }

@@ -135,6 +135,7 @@ func (b *overlayBuilder) addCreature(o *TableCreature, path string) error {
 	checkCreatureTraits(&c, o, used, path)
 	b.checkCreatureDamageMods(&c, o, path)
 	spec := b.checkCreatureFormulas(&c, o, used, path)
+	spec.own = checkCreatureOwnNumbers(&c, o, used, path)
 	if err := c.err(); err != nil {
 		return err
 	}

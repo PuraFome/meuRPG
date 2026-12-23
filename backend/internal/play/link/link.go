@@ -1024,6 +1024,14 @@ type Creature struct {
 	Size                                     string
 	JumpLongDFt                              int
 	JumpHighDFt                              int
+	// ActsOnOwnerBonus says its summon commands it with its owner's bonus action, within CommandRangeFt feet (0: no
+	// distance), and Duration is how long a feature's summon lasts (rules.SummonRule).
+	ActsOnOwnerBonus bool
+	CommandRangeFt   int
+	Duration         rules.TableDuration
+	// TextActions and MendingDice are a table creature's own (rules.TableCreature).
+	TextActions []rules.TableCreatureTextAction
+	MendingDice string
 }
 
 // CreatureSpec is one creature a casting makes: the SRD creature, the name the

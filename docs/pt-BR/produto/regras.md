@@ -802,6 +802,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Uma magia da mesa pode invocar criaturas.** Elas são da mesa ou do SRD.
   Seguem as regras das magias de invocação do SRD: o espaço de magia, a concentração, a substituição, a dispensa e o desfazer.
   O número de criaturas pode depender de quem conjura e do espaço usado.
+  Uma invocação pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, essa criatura rola a própria iniciativa e tem o próprio turno.
   Os jogadores leem as criaturas como em qualquer invocação.
   Quem conjura recebe os nomes das criaturas (sem números) ao escolher quais trazer.
 - **Uma habilidade da mesa pode invocar criaturas.** Uma habilidade de classe, subclasse, traço de raça ou antecedente, ou uma habilidade que o mestre adiciona a uma classe como entrada própria, pode trazer criaturas da mesa ou do SRD.
@@ -810,6 +811,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Diz também em quanto tempo conjura e quanto dura.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
+  A entrada pode dizer o menor círculo de espaço de magia que pode pagar; o app gasta o uso.
   A habilidade não gasta espaço de magia, então um espaço maior não muda nada e `slot()` vale 0 na contagem.
   O desfazer devolve o uso.
   O jogador lê as criaturas como em qualquer invocação.
@@ -932,6 +934,9 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Só uma resistência ou uma imunidade a dano contundente, perfurante ou cortante pode ter qualificador.
   O qualificador é não mágico, ou não mágico exceto prateado, ou não mágico exceto adamantino.
   Uma entrada é somada às da base e nunca as substitui nem as reduz.
+  A entrada também pode definir os valores de habilidade (1 a 30), os deslocamentos (0 a 600 pés), o tamanho, até 8 ações que são um nome e um texto, e os dados que Remendar devolve. Cada um deixado vazio mantém o da base.
+  Os valores de habilidade contam para os testes, as salvaguardas e a iniciativa que a base não lista, e para os saltos; não mudam acerto, dano, salvaguarda listada nem perícia listada.
+  Uma edição disso vale para as criaturas já dadas; uma que já está num combate mantém o que trouxe. O editor de criatura não tem campo para eles: vêm com um pacote de conteúdo, e editar a criatura os mantém.
   Se a base já resiste a um tipo, uma entrada com qualificador para esse tipo não tira a resistência da base.
   Editar essas entradas vale para as criaturas já dadas: a entrada as guarda, e a criatura as lê dela.
   Os números dela podem ser fórmulas do dono: pontos de vida, classe de armadura, o bônus de dano, o bônus de ataque, e o acerto e o bônus de dano de cada ataque próprio.

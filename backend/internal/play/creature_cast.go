@@ -51,7 +51,7 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 	if err != nil {
 		return nil, err
 	}
-	if chk.Table && chk.TurnMode == rules.SummonTurnOwnInitiative && len(chk.Creatures) > 1 && !in.inApp {
+	if chk.Table && rules.OwnInitiativeInCombat(chk.TurnMode) && len(chk.Creatures) > 1 && !in.inApp {
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE,
 			"each creature rolls its own initiative: set roll_in_app, a typed die is one face")
 	}
