@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 
@@ -63,7 +70,6 @@ export class RowConcentration {
   readonly send = input.required<SendNameSeen>();
 
   protected readonly pending = signal(false);
-  protected readonly refused = signal('');
 
   protected readonly eye = computed(
     () => !this.c().hidden && this.c().readied?.kind !== ReadiedKind.SPELL,
@@ -72,6 +78,9 @@ export class RowConcentration {
   protected readonly seen = computed(
     () => this.c().concentrationNameSeen ?? this.c().side === CombatantSide.PARTY,
   );
+  private readonly subject = computed(() => `${this.seen()} ${this.c().concentrationSpell}`);
+  /** The warning of a refused change, gone once what is read or the spell changes. */
+  protected readonly refused = linkedSignal({ source: this.subject, computation: () => '' });
   protected readonly label = computed(() => {
     const spell = this.c().concentrationSpellNamePt;
     return this.seen() ? `Esconder ${spell} dos jogadores` : `Mostrar ${spell} aos jogadores`;
@@ -92,10 +101,14 @@ export class RowConcentration {
     }
     this.pending.set(true);
     this.refused.set('');
+    const asked = !this.seen();
     try {
-      await this.send()(this.c().id, !this.seen());
+      await this.send()(this.c().id, asked);
     } catch (err) {
-      this.refused.set(answerLost(err) ? NO_ANSWER : combatErrorMessage(err));
+      // An answer can be lost after the change was made: the combat read again then already says it.
+      if (this.seen() !== asked) {
+        this.refused.set(answerLost(err) ? NO_ANSWER : combatErrorMessage(err));
+      }
     } finally {
       this.pending.set(false);
     }

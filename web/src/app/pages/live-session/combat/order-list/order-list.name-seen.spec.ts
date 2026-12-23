@@ -126,6 +126,39 @@ describe("the master's line of a concentration", () => {
     expect(hint()).toBe('Só você vê o nome da magia.');
   });
 
+  it('does not warn when the combat read again already says what was asked', async () => {
+    let show!: (next: Combatant) => void;
+    const view = setup(acolyte(), () => {
+      show(acolyte({ concentrationNameSeen: true }));
+      return Promise.reject(new ConnectError('', Code.Unavailable));
+    });
+    show = view.show;
+    view.eye()!.click();
+    await view.fixture.whenStable();
+    view.fixture.detectChanges();
+    expect(view.hint()).toBe('Os jogadores veem o nome da magia.');
+    expect(view.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each([
+    ['what the players read changes', { concentrationNameSeen: true }],
+    [
+      'the concentration is another spell',
+      { concentrationSpell: 'spell:bane', concentrationSpellNamePt: 'Perdição' },
+    ],
+  ])('drops the warning when %s', async (_name, over) => {
+    const { fixture, el, eye, show } = setup(acolyte(), () =>
+      Promise.reject(new ConnectError('', Code.Unavailable)),
+    );
+    eye()!.click();
+    await fixture.whenStable();
+    show(acolyte());
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+
+    show(acolyte(over));
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it.each([
     ['a hidden combatant', { hidden: true }],
     ['a readied spell', { readied: { kind: ReadiedKind.SPELL } }],
