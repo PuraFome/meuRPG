@@ -1,6 +1,8 @@
 package leaktest
 
 import (
+	"slices"
+
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -47,6 +49,17 @@ func actorIsOwnCreature(w *world, p *person, m protoreflect.Message) bool {
 		}
 	}
 	return false
+}
+
+// ownTarget is true for a cast's result on the caller's own character's combatant.
+func ownTarget(w *world, p *person, m protoreflect.Message) bool {
+	fd := m.Descriptor().Fields().ByName("combatant_id")
+	if fd == nil || w.encounter == nil {
+		return false
+	}
+	return slices.ContainsFunc(w.encounter.GetCombatants(), func(c *playv1.Combatant) bool {
+		return c.GetId() == m.Get(fd).String() && c.GetCharacterId() == w.ownCharacter(p).GetId() && (p == w.ana || p == w.caio || p == w.pending)
+	})
 }
 
 // notAPlayerCharacter is true for a combatant that is an NPC or a creature.
@@ -160,6 +173,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.CombatLogEffect", "resisted", "a save the master made a success reads as a save that passed to a player (RN-20, RN-29)", nil},
 	{"meurpg.play.v1.CombatLogEffect", "resisted_left", "the uses of a creature's trait left are the master's (RN-20, RN-29)", nil},
 	{"meurpg.play.v1.SpellTargetResult", "no_effect_reason_master", "why a spell did nothing to a target (a creature's type, an immunity) is the master's: a player reads only that nothing happened (RN-10, RN-20)", nil},
+	{"meurpg.play.v1.SpellTargetResult", "effect_text_pt", "the line of what a spell did, with the target's own numbers, is the master's, the caster's player's and the target's player's (RN-20); a caster's player reads it in the answer of their own cast, which no sweep calls", ownTarget},
+	{"meurpg.play.v1.OutsideCastTarget", "effect_text_pt", "the line of what a spell did to a target, with its own numbers, is the master's, the caster's player's and the target's player's (RN-20)", ownVitals},
 	{"meurpg.play.v1.SpellEffectResult", "reason", "why a spell that reads hit points did not reach a target is the master's (RN-10, RN-20)", nil},
 	{"meurpg.play.v1.SaveResult", "resisted", "only the master makes a save a success, and reads that he did", nil},
 	{"meurpg.play.v1.SaveResult", "resisted_left", "the uses of a creature's trait left are the master's", nil},

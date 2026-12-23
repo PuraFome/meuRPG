@@ -12,10 +12,12 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // What the casts outside a combat show each person (RN-10, RN-20): the master reads
@@ -35,6 +37,7 @@ type castLens struct {
 	hidden map[string]bool
 	// outside says the reader is out of a scene open to only some players: they read no cast by or on an NPC, but their own.
 	outside bool
+	content *rules.Content
 }
 
 // lensFor reads the characters and the spell names the rows name.
@@ -64,11 +67,11 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return l, err
 	}
-	names, err := s.roster.ContentNames(ctx, nil, m.CampaignID)
+	content, err := s.roster.RulesContent(ctx, nil, m.CampaignID)
 	if err != nil {
 		return l, err
 	}
-	l.name = names
+	l.name, l.content = content.NamePT, content
 	return l, nil
 }
 
@@ -174,10 +177,12 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		}
 		ch := l.chars[t.ID]
 		ot := &playv1.OutsideCastTarget{CharacterId: l.idOf(t.ID), Name: ch.Name, Npc: !ch.Player}
-		if l.master || l.mine(t.ID) { // RN-20: what the cast did to a target (its effect, hit points, armor class, the Life Domain's extra) is the target's own
+		own := l.master || l.mine(t.ID)
+		if own { // RN-20: what the cast did to a target (its effect, hit points, armor class, the Life Domain's extra) is the target's own
 			ot.Effect, ot.ExtraHitPoints = castEffectToProto[t.Effect], t.Extra
 			ot.Amount, ot.HitPointsBefore, ot.HitPointsAfter, ot.ArmorClass = t.Amount, t.Before, t.After, t.AC
 		}
+		ot.EffectTextPt = effecttext.CastLineOf(l.content, effecttext.Cast{Key: r.SpellKey, Target: ch.Name, Held: t.Effect != "", Reads: own, Casts: l.mine(r.CasterID), NPCOutside: !ch.Player, Weapon: t.Weapon.Value()})
 		out.Targets = append(out.Targets, ot)
 	}
 	return out
