@@ -35,4 +35,13 @@ describe('injectSheet().lock', () => {
     probe.sheet.lock(false);
     expect(ref.disableClose).toBe(true);
   });
+
+  it('keeps a lock holding when an answered alert is let be dismissed', () => {
+    const { ref, probe } = open(true);
+    probe.sheet.lock(true);
+    probe.sheet.allowDismiss();
+    expect(ref.disableClose).toBe(true);
+    probe.sheet.lock(false);
+    expect(ref.disableClose).toBe(false);
+  });
 });

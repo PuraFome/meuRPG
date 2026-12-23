@@ -11,6 +11,7 @@ import {
   AttackTargetsSchema,
   CombatantState,
   GetTurnOptionsResponseSchema,
+  HeldRollKind,
   PendingDamageSchema,
   PendingDamageStatus,
   EncounterStatus,
@@ -42,6 +43,10 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState as State } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
+import {
+  forgetAnsweredHere,
+  markAnsweredHere,
+} from '../../../../core/held-rolls/held-roll-controller';
 import { heldAttackAnswer, heldLucky } from '../../../../core/held-rolls/held-roll-testing';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
@@ -94,6 +99,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     failOptions?: () => boolean;
     pendings?: () => object[];
     onHeld?: (holdId: string) => void;
+    /** A second creature the sword reaches. */
+    second?: boolean;
   }
 
   function setup(opts: Opts = {}) {
@@ -120,6 +127,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
             effects: (opts.effects ?? []).map((e) => create(LastingEffectSchema, e as never)),
           }),
           combatant({ id: 'z1', label: 'Zumbi 1' }),
+          ...(opts.second ? [combatant({ id: 'z2', label: 'Zumbi 2' })] : []),
         ],
         reactionWindows: [win],
       } as never),
@@ -214,6 +222,16 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
                           create(AdvantageSourceSchema, s as never),
                         ),
                       }),
+                      ...(opts.second
+                        ? [
+                            create(TargetInReachSchema, {
+                              combatantId: 'z2',
+                              label: 'Zumbi 2',
+                              state: CombatantState.UNHURT,
+                              distanceFt: 5,
+                            }),
+                          ]
+                        : []),
                     ],
                   }),
                 ],
@@ -271,6 +289,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     markReactionRolling.mockResolvedValue(marked(ReactionBusy.DICE));
     close.mockReset();
     answerHeldRoll.mockReset();
+    forgetAnsweredHere();
   });
 
   async function toStepTwo(opts: Opts = {}) {
@@ -706,6 +725,50 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(rollDamage.mock.calls[0]).toContain('p1');
       expect(s.button('Voltar à sessão')).toBeTruthy();
     });
+
+    it('never calls a damage it just rolled a miss when the rays come back from a hold', async () => {
+      const found = {
+        id: 'p1',
+        attackerId: 'tor',
+        targetId: 'z1',
+        attackKey: 'spell:scorching-ray',
+        status: PendingDamageStatus.AWAITING_ROLL,
+        diceCount: 2,
+        diceSides: 6,
+      };
+      let pendings: object[] = [];
+      answerReaction.mockResolvedValue({
+        encounter: encounter({ revision: 5, reactionWindows: [window] } as never),
+        result: { used: false },
+      });
+      rollDamage.mockResolvedValue({
+        encounter: encounter({ revision: 10 } as never),
+        pending: create(PendingDamageSchema, {
+          ...found,
+          status: PendingDamageStatus.APPLIED,
+          amount: 7,
+        } as never),
+        cast: [],
+      });
+      const s = await toRays({ pendings: () => pendings });
+      await typeRays(s, ['15', '4', '18']);
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      pendings = [found];
+      s.state.apply(encounter({ revision: 9, combatants: both(), reactionWindows: [] } as never));
+      await s.settle();
+      await s.settle();
+      const field = s.el.querySelector('app-roll-picker input') as HTMLInputElement;
+      field.value = '7';
+      field.dispatchEvent(new Event('input'));
+      await s.settle();
+      s.button('Confirmar 7').click();
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).not.toContain('errou');
+      expect(flat(s.el.querySelector('.body'))).toContain('Zumbi 1 · Raio Ardente: dano 7');
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
   });
 
   describe('a held pool spell in a combat without a map', () => {
@@ -932,7 +995,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(flat(el.querySelector('.body [role=status]'))).toContain(
         'A sua jogada espera as reações de outros.',
       );
-      expect(el.querySelectorAll('app-sheet-frame button').length).toBe(0);
+      const ways = Array.from(el.querySelectorAll('app-sheet-frame button'));
+      expect(ways.map((b) => b.getAttribute('aria-label'))).toEqual(['Fechar']);
       pendings = [pendingFor('p1', 'equipment:longsword')];
       state.apply(emptied());
       await settle();
@@ -1043,6 +1107,226 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await s.settle();
       await s.settle();
       expect(document.activeElement).toBe(s.button('Voltar à sessão'));
+    });
+  });
+
+  describe('what became of the release, read from the combat (#938)', () => {
+    const windowsOpen = (offer: object | null, revision: number) =>
+      encounter({
+        revision,
+        combatants: [
+          combatant({
+            id: 'tor',
+            label: 'Tor',
+            mine: true,
+            heldRollOffer: (offer ?? undefined) as never,
+          }),
+          combatant({ id: 'z1', label: 'Zumbi 1' }),
+        ],
+        reactionWindows: [window],
+      } as never);
+    const weaponDie = heldLucky([1], 6, {
+      holdId: 'h-weapon',
+      kind: HeldRollKind.WEAPON_ATTACK,
+      attackKey: 'equipment:longsword',
+      targetId: 'z1',
+    });
+    const spellDie = heldLucky([1], 7, {
+      holdId: 'h-spell',
+      kind: HeldRollKind.SPELL_ATTACK,
+      attackKey: '',
+      targetId: '',
+    });
+    const prompt = (el: HTMLElement) => el.querySelector('app-held-roll-prompt');
+    const heldForReaction = () => ({ encounter: windowsOpen(null, 5), result: { used: false } });
+
+    async function toHeld(s: Awaited<ReturnType<typeof toStepTwo>>) {
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+    }
+
+    it('asks the die question of a held weapon that comes after a reaction hold', async () => {
+      answerReaction.mockResolvedValue(heldForReaction());
+      const s = await toStepTwo();
+      await toHeld(s);
+      s.state.apply(windowsOpen(weaponDie, 6));
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).not.toBeNull();
+      expect(flat(s.el.querySelector('.body'))).not.toContain('espera as reações');
+    });
+
+    it('asks the die question of a held spell that comes after a reaction hold', async () => {
+      answerReaction.mockResolvedValue(heldForReaction());
+      const s = await toSpellStep(boltOpts());
+      await toHeld(s);
+      s.state.apply(windowsOpen(spellDie, 6));
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).not.toBeNull();
+    });
+
+    it('asks once when the stream brings the question before the answer does', async () => {
+      let answer!: (r: object) => void;
+      answerReaction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      const s = await toStepTwo();
+      await toHeld(s);
+      s.state.apply(windowsOpen(weaponDie, 5));
+      await s.settle();
+      answer({ encounter: windowsOpen(weaponDie, 5), result: { used: true }, held: weaponDie });
+      await s.settle();
+      await s.settle();
+      expect(s.el.querySelectorAll('app-held-roll-prompt').length).toBe(1);
+    });
+
+    it('clears a question answered on another device and keeps a way on', async () => {
+      answerReaction.mockResolvedValue({
+        encounter: windowsOpen(weaponDie, 5),
+        result: { used: true },
+        held: weaponDie,
+      });
+      const s = await toStepTwo();
+      await toHeld(s);
+      s.state.apply(windowsOpen(null, 6));
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).toBeNull();
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it('clears a question this browser answered somewhere else and keeps a way on', async () => {
+      answerReaction.mockResolvedValue({
+        encounter: windowsOpen(weaponDie, 5),
+        result: { used: true },
+        held: weaponDie,
+      });
+      const s = await toStepTwo();
+      await toHeld(s);
+      markAnsweredHere(weaponDie);
+      s.state.apply(windowsOpen(null, 6));
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).toBeNull();
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    const boltCast = (status: PendingDamageStatus) =>
+      answered({
+        cast: create(SpellCastSchema, {
+          spellKey: 'spell:guiding-bolt',
+          targets: [{ combatantId: 'z1', outcome: AttackOutcome.HIT, pendingDamageId: 'p1' }],
+          pendingDamages: [
+            create(PendingDamageSchema, pendingFor('p1', 'spell:guiding-bolt', status) as never),
+          ],
+        } as never),
+      });
+
+    async function boltWaiting(pendings: () => object[]) {
+      answerReaction.mockResolvedValue(boltCast(PendingDamageStatus.AWAITING_REACTION));
+      const s = await toSpellStep({ ...boltOpts(), pendings });
+      await toHeld(s);
+      return s;
+    }
+
+    it("asks a cast's damage here once the target's reaction is answered", async () => {
+      let status = PendingDamageStatus.AWAITING_REACTION;
+      const s = await boltWaiting(() => [pendingFor('p1', 'spell:guiding-bolt', status)]);
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Role 1d8');
+      status = PendingDamageStatus.AWAITING_ROLL;
+      s.state.apply({ ...s.state.encounter()!, revision: 40 });
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).toContain('Role 1d8 para o dano');
+    });
+
+    it("ends a cast's damage that the target's reaction stopped", async () => {
+      let pendings: object[] = [
+        pendingFor('p1', 'spell:guiding-bolt', PendingDamageStatus.AWAITING_REACTION),
+      ];
+      const s = await boltWaiting(() => pendings);
+      expect(flat(s.el.querySelector('.body'))).toContain('Esperando o mestre.');
+      pendings = [];
+      s.state.apply({ ...s.state.encounter()!, revision: 40 });
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Esperando o mestre.');
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Role 1d8');
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it("names target and action on a spell's miss, and says when the reaction comes back", async () => {
+      answerReaction.mockResolvedValue(
+        answered({
+          cast: create(SpellCastSchema, {
+            spellKey: 'spell:guiding-bolt',
+            targets: [{ combatantId: 'z1', outcome: AttackOutcome.MISS }],
+          } as never),
+        }),
+      );
+      const s = await toSpellStep(boltOpts());
+      await toHeld(s);
+      expect(flat(s.el.querySelector('.body'))).toContain('Zumbi 1 · Raio Guia');
+      expect(flat(s.el.querySelector('.body'))).toContain(
+        'A reação foi usada; ela volta no começo da sua vez.',
+      );
+    });
+
+    it('stops asking a damage that is rolled and waits for the master', async () => {
+      let status = PendingDamageStatus.AWAITING_ROLL;
+      answerReaction.mockResolvedValue(
+        answered({
+          attackRoll: rollOf(AttackOutcome.HIT, 17),
+          pendingDamage: create(
+            PendingDamageSchema,
+            pendingFor('p1', 'equipment:longsword') as never,
+          ),
+        }),
+      );
+      const s = await toStepTwo({
+        pendings: () => [pendingFor('p1', 'equipment:longsword', status)],
+      });
+      await toHeld(s);
+      status = PendingDamageStatus.ROLLED;
+      s.state.apply({ ...s.state.encounter()!, revision: 40 });
+      await s.settle();
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Role 1d8');
+      expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it("forgets the server's count of d20 when the target changes", async () => {
+      answerReaction.mockRejectedValue(
+        new ConnectError('the roll takes 2 d20', Code.InvalidArgument),
+      );
+      const s = setup({ second: true });
+      // The mark's answer is the combat as it is: both creatures stay in it.
+      markReactionRolling.mockImplementation(async () => s.state.encounter()!);
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      await toHeld(s);
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(2);
+      s.button('Voltar').click();
+      await s.settle();
+      const other = Array.from(s.el.querySelectorAll('input[type=radio]')).find((r) =>
+        flat(r.closest('label') ?? r.parentElement).includes('Zumbi 2'),
+      ) as HTMLInputElement;
+      other.click();
+      await s.settle();
+      s.button('Atacar o Zumbi 2').click();
+      await s.settle();
+      expect(s.el.querySelectorAll('[data-roll] input').length).toBe(1);
+    });
+
+    it('never reads a result with no outcome yet as a miss', async () => {
+      answerReaction.mockResolvedValue(
+        answered({ attackRoll: rollOf(AttackOutcome.UNSPECIFIED, 7) }),
+      );
+      const s = await toStepTwo();
+      await toHeld(s);
+      expect(flat(s.el.querySelector('.body'))).not.toContain('Errou');
+      expect(flat(s.el.querySelector('.body'))).not.toContain('errou');
     });
   });
 

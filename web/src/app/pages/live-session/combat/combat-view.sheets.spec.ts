@@ -20,6 +20,8 @@ import {
   PendingDamageStatus,
   ReactionKind,
   ReactionWindowStatus,
+  ReadiedKind,
+  ReadiedStatus,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import {
   ActionEconomy,
@@ -47,6 +49,7 @@ import { DoorSheet } from '../door-sheet/door-sheet';
 import { TrapSearchSheet } from '../traps/trap-search-sheet/trap-search-sheet';
 import { MasterAreaCast } from './area-cast/master-area-cast';
 import { AdjustNpc } from './adjust-npc/adjust-npc';
+import { ReadiedWindowSheet } from './readied-window-sheet/readied-window-sheet';
 import { AttackSheet } from './attack-sheet/attack-sheet';
 import { BardicInspirationSheet } from './bardic-inspiration-sheet/bardic-inspiration-sheet';
 import { CastSheet } from './cast-sheet/cast-sheet';
@@ -931,6 +934,44 @@ describe('CombatView sheets: the held roll', () => {
     expect(m.view.openHeldRoll()).toBe(true);
     expect(m.opened).toHaveLength(2);
     expect(data(m, 1)['held']).toMatchObject({ offer: { holdId: 'hold-2' } });
+  });
+});
+
+describe('CombatView sheets: the held roll of a readied release', () => {
+  const window = reactionWindow({
+    id: 'w9',
+    kind: ReactionKind.READIED,
+    reactorId: 't',
+    reactorLabel: 'Toren',
+    reactorIsPlayer: true,
+  });
+  const row = {
+    id: 'r1',
+    kind: ReadiedKind.ATTACK,
+    actionKey: 'attack:longsword',
+    actionNamePt: 'Espada longa',
+    status: ReadiedStatus.WAITING,
+  };
+  const offer = {
+    holdId: 'hold-9',
+    kind: HeldRollKind.WEAPON_ATTACK,
+    attackKey: 'attack:longsword',
+    targetId: 'g',
+    question: { case: 'die', value: { sides: 8, fromName: 'Orla' } },
+  };
+  const enc = (own: object) =>
+    theatre({ reactionWindows: [window] }, [toren({ readied: row, ...own }), goblin()]);
+  const options = forToren({ attacks: [{ enabled: true, attack: sword }] });
+
+  it('opens no attack sheet over the window, and opens it at the question once the window sheet closes', async () => {
+    const m = await setup({ enc: enc({}), turnOptions: options });
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
+    m.state.apply({ ...enc({ heldRollOffer: offer }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
   });
 });
 
