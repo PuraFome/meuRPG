@@ -1,6 +1,8 @@
 package leaktest
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -304,6 +306,32 @@ func TestRN10_ACastCarriedIntoACombatIsConcentratedOnForWhoReadsTheName(t *testi
 			if got == nil || got.GetConcentrating() != want {
 				t.Errorf("the name seen %v: %s reads the cast %v, want it listed with concentrating %v", seen, p.name, got, want)
 			}
+		}
+	}
+}
+
+// The choice for a combatant whose concentration holds a readied spell is heard by the master alone.
+func TestRN10_ChoosingOverAReadiedSpellSendsPlayersNoHint(t *testing.T) {
+	w := newWorld(t)
+	w.onTorenTurnAsWizard()
+	toren := w.combatant(w.toren).GetId()
+	must(w.caio.ready.ReadyAction(t.Context(), rq(&playv1.ReadyActionRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: toren, IdempotencyKey: newKey(),
+		TriggerText: "quando o goblin se mexer", Kind: playv1.ReadiedKind_READIED_KIND_SPELL, SpellKey: "spell:hold-person", SlotLevel: 2,
+	})))
+	n := &nameTable{w: w, bandit: toren}
+	got := w.hiddenOnlyEvents(func() { n.choose(false) })
+	requireOnlyMaster(t, w, got, "the name of a readied spell's concentration being chosen")
+}
+
+// The choice for a visible combatant that concentrates on a spell is heard by the players who see it.
+func TestRN10_ChoosingOverASpellTellsThePlayersWhoSeeTheCombatant(t *testing.T) {
+	n := newNameTable(t)
+	n.concentrate(t, teiaKey)
+	got := n.w.hiddenOnlyEvents(func() { n.choose(true) })
+	for _, p := range []*person{n.w.master, n.w.ana, n.w.caio} {
+		if !slices.ContainsFunc(got[p.name], func(line string) bool { return strings.HasPrefix(line, "encounter_changed ") }) {
+			t.Errorf("%s did not hear that the combat changed: %v", p.name, got[p.name])
 		}
 	}
 }
