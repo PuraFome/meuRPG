@@ -63,6 +63,8 @@ export type EncounterBlocked = Message<"meurpg.play.v1.EncounterBlocked"> & {
   /**
    * INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
    * UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+   * SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
+   * the order of the combat, a mount and its rider both. A player's refusal never carries it.
    *
    * @generated from field: repeated string combatant_ids = 4;
    */
@@ -4266,8 +4268,9 @@ export type ReachableSquare = Message<"meurpg.play.v1.ReachableSquare"> & {
   climbExtraDft: number;
 
   /**
-   * The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb
-   * or the crawl. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` = `cost_dft`. The screen
+   * The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb,
+   * the crawl or the squeeze. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` +
+   * `squeeze_extra_dft` = `cost_dft`. The screen
    * writes "1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando" from these, and never subtracts.
    *
    * @generated from field: int32 path_dft = 26;

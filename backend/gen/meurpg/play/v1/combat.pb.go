@@ -4291,6 +4291,8 @@ type EncounterBlocked struct {
 	MapId string `protobuf:"bytes,3,opt,name=map_id,json=mapId,proto3" json:"map_id,omitempty"`
 	// INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
 	// UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+	// SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
+	// the order of the combat, a mount and its rider both. A player's refusal never carries it.
 	CombatantIds []string `protobuf:"bytes,4,rep,name=combatant_ids,json=combatantIds,proto3" json:"combatant_ids,omitempty"`
 	// NO_SLOT: the lowest slot level that would do.
 	MinLevel int32 `protobuf:"varint,5,opt,name=min_level,json=minLevel,proto3" json:"min_level,omitempty"`
@@ -10891,8 +10893,9 @@ type ReachableSquare struct {
 	// ("+1,5 m nadando · +1,5 m escalando") and never subtracts.
 	SwimExtraDft  int32 `protobuf:"varint,24,opt,name=swim_extra_dft,json=swimExtraDft,proto3" json:"swim_extra_dft,omitempty"`
 	ClimbExtraDft int32 `protobuf:"varint,25,opt,name=climb_extra_dft,json=climbExtraDft,proto3" json:"climb_extra_dft,omitempty"`
-	// The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb
-	// or the crawl. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` = `cost_dft`. The screen
+	// The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb,
+	// the crawl or the squeeze. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` +
+	// `squeeze_extra_dft` = `cost_dft`. The screen
 	// writes "1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando" from these, and never subtracts.
 	PathDft int32 `protobuf:"varint,26,opt,name=path_dft,json=pathDft,proto3" json:"path_dft,omitempty"`
 	// What the mover has left once it is on this square, at the speed of the surface the
