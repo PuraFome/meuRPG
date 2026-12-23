@@ -98,11 +98,22 @@ func (ct *causeTable) judged(t *testing.T) {
 		t.Fatal("the cast does not wait for a Counterspell")
 	}
 	ct.setWall(1)
-	ct.settle(ct.streams...)
-	from := [3]int{ct.streams[0].count(), ct.streams[1].count(), ct.streams[2].count()}
+	from := ct.mark()
 	must(ct.master.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
 		CampaignId: ct.campaign, EncounterId: ct.encounter.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
 	})))
+	ct.keep(from)
+	ct.setWall(0)
+}
+
+// mark settles the streams and says how much each has heard.
+func (ct *causeTable) mark() [3]int {
+	ct.settle(ct.streams...)
+	return [3]int{ct.streams[0].count(), ct.streams[1].count(), ct.streams[2].count()}
+}
+
+// keep writes down the events each player's stream was told since mark.
+func (ct *causeTable) keep(from [3]int) {
 	ct.settle(ct.streams...)
 	for i, name := range []string{"Ana", "Caio"} {
 		for _, ev := range ct.streams[i+1].since(from[i+1]) {
@@ -111,7 +122,6 @@ func (ct *causeTable) judged(t *testing.T) {
 			}
 		}
 	}
-	ct.setWall(0)
 }
 
 // readAll keeps what each player and the table screen read now.
@@ -145,15 +155,22 @@ func (ct *causeTable) run(t *testing.T) map[string]string {
 		CampaignId: ct.campaign, EncounterId: ct.encounter.GetId(), CasterId: ct.caster, SpellKey: teleportSpell,
 		Slot: &playv1.SpellSlot{Level: 2}, Destination: &playv1.SpellOrigin{Col: causeCol, Row: causeRow}, IdempotencyKey: newKey(),
 	}
+	// The events of each call are kept too: a hint sent at the cast may depend on the cause as much as one of the answer.
+	from := ct.mark()
 	fmt.Fprintln(ct.read["Ana"], answered(ct.ana.combat.CastSpell(ctx, rq(req))))
+	ct.keep(from)
 	ct.judged(t)
+	from = ct.mark()
 	fmt.Fprintln(ct.read["Ana"], answered(ct.ana.combat.CastSpell(ctx, rq(req)))) // the retry
+	ct.keep(from)
 	ct.readAll(t)
+	from = ct.mark()
 	later, laterErr := ct.later(t, req)
 	if later == nil {
 		t.Fatalf("the later cast is refused: %s", laterErr)
 	}
 	fmt.Fprintln(ct.read["Ana"], jsonOf(later))
+	ct.keep(from)
 	ct.judged(t)
 	ct.readAll(t)
 	out := map[string]string{}
