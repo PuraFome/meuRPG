@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect';
-import { linkedSignal } from '@angular/core';
+import { computed, linkedSignal } from '@angular/core';
 
 /** How many d20 one ray takes. */
 export type RayCount = 1 | 2;
@@ -39,13 +39,16 @@ function sentence(rays: readonly number[], count: RayCount): string {
  * `RayRoll` draws it.
  */
 export class RayDiceState {
-  /** @param key what the refusal was about (the mode, the slot, the targets, the rays): it is forgotten when this changes. */
-  constructor(private readonly key: () => string) {}
+  readonly ask;
 
-  readonly ask = linkedSignal<string, RayDiceAsk | null>({
-    source: () => this.key(),
-    computation: () => null,
-  });
+  /** @param key what the refusal was about (the mode, the slot, the targets, the rays): it is forgotten when this text changes,
+   * not when what it is read from is made again with the same content. */
+  constructor(key: () => string) {
+    this.ask = linkedSignal<string, RayDiceAsk | null>({
+      source: computed(key),
+      computation: () => null,
+    });
+  }
 
   /** Reads a refused cast of `rays` rays that asked `count` d20 each; false when it is not about a ray's dice. */
   fromRefusal(err: unknown, rays: number, count: RayCount): boolean {
