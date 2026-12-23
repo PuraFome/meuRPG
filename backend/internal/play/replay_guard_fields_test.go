@@ -42,6 +42,7 @@ var replayRestoredBy = map[string]string{
 	"pushed":        "append only during a replay (settleReplay adds to it after the guard is kept): the restored header hides what it added",
 	"tellIDs":       "append only during a replay (tellActorVitals sorts it in place, but only after the guard is kept)",
 	"answered":      "append only during a replay: the restored header hides what it added",
+	"landClock":     "only landQuiet assigns it, for the landing of a kept save, which no replay runs, and clears it on every way out: a refused replay gets back the pointer the guard copied, nil outside a landing, and nothing writes through it",
 	"session":       "a struct value: a replay never writes through its pointers or into its slices",
 	"enc":           "a struct value: a replay assigns a whole new Encounter and never writes through its pointers or into SunlightSquares",
 	"now":           "a time.Time value: nothing writes through its location",
