@@ -7,6 +7,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -216,4 +217,41 @@ func TestIssue1259_AnAnswerToAnOfferThroughTotalCoverGoesOnceConfirmed(t *testin
 		return err
 	}
 	a.statesWarning(t, coverWarned("Batedor", call, a.masterLines(e), a.id(t, "Toren")))
+}
+
+// One warning names every rule a cast breaks, each target behind total cover once.
+func TestIssue1259_OneWarningNamesTheCountTheCoverAndTheRange(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	o := a.useFlatMap(t, gridColumns)
+	e := a.wizardFight(t, false, map[string][2]int32{npcMage: {1, 5}, "Toren": {9, 5}, "Brisa": {15, 5}, "Pensantus": {1, 7}})
+	o.wall(grid.Square{Col: 5, Row: 5}) // between the wizard and both targets
+	toren, brisa := a.id(t, "Toren"), a.id(t, "Brisa")
+	a.statesWarning(t, warned{
+		actor: npcMage, call: a.listedCall(t, e, npcMage, holdPerson, 2, a.at(t, "Toren", "Brisa"), noCastRoll), kept: a.masterLines(e),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleSpellRange, 10, brisa), brk(ruleTotalCover, 0, toren), brk(ruleTotalCover, 0, brisa), overCount(1)},
+	})
+}
+
+// Twinned Spell checks each target on its own: two covered ones are two breaks, and no count.
+func TestIssue1259_ATwinnedCastAtTwoCoveredTargetsNamesBoth(t *testing.T) {
+	t.Parallel()
+	a := newResourceTable(t)
+	e := a.sorcererFight(t, nil)
+	for _, label := range []string{"Goblin", "Capitão Goblin"} {
+		(&cave{armed: a}).mark(t, label, playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	}
+	goblin, captain := a.id(t, "Goblin"), a.id(t, "Capitão Goblin")
+	call := func(confirmed ...playv1.MasterRule) error {
+		_, err := a.master.combat.CastSpell(t.Context(), connect.NewRequest(&playv1.CastSpellRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CasterId: a.id(t, "Nael"), SpellKey: holdPerson, Slot: slotOfLevel(2), Targets: a.at(t, "Goblin"),
+			Metamagic:      []*playv1.MetamagicChoice{{Key: rules.MetamagicTwinned, TargetIds: []string{captain}}},
+			IdempotencyKey: newKey(), Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true}, ConfirmedRules: confirmed,
+		}))
+		return err
+	}
+	a.statesWarning(t, warned{
+		actor: "Nael", call: call, kept: a.masterLines(e),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleTotalCover, 0, goblin), brk(ruleTotalCover, 0, captain)},
+	})
 }
