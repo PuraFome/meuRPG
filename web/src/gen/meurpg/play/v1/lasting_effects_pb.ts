@@ -790,7 +790,8 @@ export type EffectSavePrompt = Message<"meurpg.play.v1.EffectSavePrompt"> & {
   /**
    * Whether the reader may leave the save unrolled. True for the master, always ("Pular o teste",
    * a table option), and for the player of who saves where `skip_by_rule` is true. False for that
-   * player otherwise, and for any other reader: they may not skip it.
+   * player otherwise, and for any other reader: they may not skip it. A save handed to the master
+   * (`handed_to_master`) is false for its player and stays true for the master.
    *
    * @generated from field: bool skippable = 15;
    */
@@ -828,7 +829,8 @@ export type EffectSavePrompt = Message<"meurpg.play.v1.EffectSavePrompt"> & {
    * Whether the effect's row says the save has a condition (who sees the caster does not repeat
    * it), so whoever rolls it may leave it unrolled. Read by the master and by the player of who
    * saves. False means the row gives the save no condition, or the reader may not read the effect
-   * and is not told: that prompt offers the roll and the hand-over to the master, and no more.
+   * and is not told: that prompt offers the roll and the hand-over to the master, and no more. It is
+   * false too for the player of a save already handed to the master, and stays true for the master.
    *
    * @generated from field: bool skip_by_rule = 20;
    */

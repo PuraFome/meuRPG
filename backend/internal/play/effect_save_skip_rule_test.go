@@ -116,6 +116,12 @@ func TestAPlayerMayNotSkipASaveOfFearLeftToTheMaster(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RollEffectSave(delegate) error = %v", err)
 	}
+	for who, want := range map[*user]bool{a.master: true, a.caio: false} {
+		p := a.windowOf(t, who, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE).GetEffectSave()
+		if p.GetSkippable() != want || p.GetSkipByRule() != want {
+			t.Errorf("a handed save: skippable, skip_by_rule = %v, %v; want both %v (master %v)", p.GetSkippable(), p.GetSkipByRule(), want, who == a.master)
+		}
+	}
 	_, err := a.rollEffectSave(t, a.caio, e, w.GetId(), skipSave)
 	wantEffectSaveRefusal(t, "a skip of a handed save", err, connect.CodePermissionDenied, "you cannot answer this reaction")
 }
