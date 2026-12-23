@@ -169,7 +169,7 @@ func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *play
 	if own != nil {
 		return s.stopConcentrating(ctx, c, was, own)
 	}
-	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden, Actor: was.ID}
+	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden || c.unheard, Actor: was.ID}
 	undoable := slices.Contains(undoableKinds, c.kind)
 	if undoable { // the undo walks past the line, as past the one of 0 hit points
 		ev.Reaction = &reactionEvent{Kind: concentrationEnd}
