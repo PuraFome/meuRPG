@@ -10,6 +10,7 @@ import (
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sunlit"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -83,7 +84,7 @@ func sunlightFrom(enc playdb.Encounter, zones []*zone) sunlight {
 		out.squaresOnly, out.squares = true, squareSet(squaresOfJSON(enc.SunlightSquares))
 	}
 	for _, z := range zones {
-		if z.def.sight != sightDark {
+		if z.def.Sight != zonedef.SightDark {
 			continue
 		}
 		if out.dark == nil {

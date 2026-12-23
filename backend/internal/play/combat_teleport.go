@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -48,8 +49,15 @@ func (f *castFlow) checkTeleport(context.Context) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster is not on the map yet")
 	}
 	to := grid.Square{Col: int(dest.GetCol()), Row: int(dest.GetRow())}
-	if err := f.squareFree(to); err != nil || f.Failed {
+	over := grid.RangeFt(squareOfCombatant(f.caster), to) - landing.ReachFt[f.call.spellKey]
+	if err := f.squareFree(to, over > 0 && !f.v.mayGoPast()); err != nil {
 		return err
+	}
+	if over > 0 && f.v.mayGoPast() { // after what refuses the master too
+		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: clamp32(over, 0, math.MaxInt32)})
+	}
+	if f.Failed {
+		return nil
 	}
 	f.landing = &to
 	return nil
@@ -65,13 +73,13 @@ func (f *castFlow) requireDestination(teleports bool) error {
 }
 
 // squareFree judges the square by the one rule of play/landing: an error refuses the cast before anything is
-// spent; a cast that fails is noted in f.Miss.
-func (f *castFlow) squareFree(to grid.Square) error {
+// spent; a cast that fails is noted in f.Miss. far says the reach holds the caster: the master is warned of it instead.
+func (f *castFlow) squareFree(to grid.Square, far bool) error {
 	alone := f.caster
 	alone.MountedOnID = nil // a rider lands without its mount, so the mount's square is taken for it
 	facts := landing.Facts{
 		Master: f.v.master, Accepted: f.c.replay != nil,
-		Far:    grid.RangeFt(squareOfCombatant(f.caster), to) > landing.ReachFt[f.call.spellKey],
+		Far:    far,
 		Unseen: f.v.sight != nil && !f.v.sight.sight.Sees(f.v.userID, to),
 		Wall:   f.terrain.Walls.Has(to), KnownWall: planOn(f.v, f.terrain, f.known).Walls.Has(to),
 	}
@@ -208,9 +216,10 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	if err != nil || ev == nil {
 		return made, err
 	}
-	if err := insertEvent(ctx, f.c, eventSpellCast, &f.c.actorUserID, nil, made); err != nil {
+	if err := insertEvent(ctx, f.c, eventSpellCast, &f.c.actorUserID, nil, f.c.keepRules(made)); err != nil {
 		return nil, err
 	}
+	f.c.warn = rulewarn.Collector{} // the rules are on the cast's own event: the trap's line has none
 	th.fired = ev
 	f.out.hook = th
 	f.c.kind = eventTrapTriggered

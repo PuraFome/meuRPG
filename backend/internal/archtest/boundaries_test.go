@@ -366,10 +366,9 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // with the other play subpackages it may import. A subpackage that is not here, and is not one of
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
-	"attacktext":  {"reach"}, // the line of a stat block's action with an attack roll
 	"battleplan":  {},        // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
-	"spellreason": {},        // the sentences of the reasons a spell is disabled on a turn
 	"castrow":     {},        // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
+	"contestopts": {},        // the grapple, shove, Hide and Help of a combatant's turn options
 	"against":     {},        // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
 	"advantage":   {},        // the modes, the source kinds of the API and the sentence of each source
 	"consumable":  {},        // the dice, the healing, the resistance and the payload of the use of a consumable
@@ -394,12 +393,15 @@ var playSubpackages = map[string][]string{
 	"tvline":      {},        // the sentence of a combat log entry on the table screen
 	"reach":       {},        // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {},        // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
-	"statblock":   {},        // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 	"sourcenames": {},        // the messages of an answer that name a feature next to its content key
 	"apiwords":    {},        // the API's names and the sentences of plain values
 	"waitline":    {},        // what the open windows a member does not answer say of the wait
 	"sunlit":      {},        // the squares of a combat the sunlight reaches, as the master's request changes them
+	"statblock":   {"reach"}, // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
 	"settling":    {},        // what a change made outside a combat's write read before its transaction, against what the transaction found
+	"zonedef":     {"wall"},  // the catalog of the spell zones: what each does and the form a zone row stores
+	"spellreason": {},        // the sentence of a disabled spell of a turn's options, with the spell's name
+	"rulewarn":    {},        // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

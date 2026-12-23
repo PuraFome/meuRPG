@@ -11,7 +11,7 @@ Who casts: the player on their own character on their turn (a prepared spell or 
 The spell, the level (`slot`: level or pact, none for a cantrip) and the targets are checked against the character's `TurnOptions`; the targets against what they see, the range and how many targets the spell accepts:
 
 - **Range.** Self only the caster (except Vampiric Touch, Produce Flame and Eyebite, which pick a creature within their `reach_ft`: 5, 30 and 60 ft), Touch 5 ft, otherwise the spell's range plus its `range_extra_ft` (Mass Cure Wounds, 30 ft); multiplied for a spell attack when the caster's table feat has a `ranged_attack` with `range_multiplier`.
-  The master is never limited.
+  In a combat on a map, the master's target, point of origin or spell attack line beyond the range is warned (`SPELL_RANGE`, [the master's warning](combat.md#the-masters-warning)) and goes once confirmed.
   Without a grid a player marks a target beyond reach (`SpellTarget.beyond_reach`; `MetamagicChoice.beyond_reach` for Twinned Spell's second target) and the cast is refused with `TARGET_OUT_OF_REACH`; for a spell whose other targets are measured from the first (Chain Lightning) only the first target's mark is read; where the grid gives the distance the mark is ignored (`play/reach/mark.go`).
   The mark holds a spell with a range (Touch, ranged, or Self with a reach such as Eyebite), no attack roll and no area target: `MarkHolds` returns false when the spell's target kind is an area (`link.Spell.AreaTarget`; not for "creatures of your choice", `Area` alone), whose range is measured to its origin. The combat sheet hides the mark for an area spell (`details().target.kind`); the sheet outside a fight cannot tell the area, so it still offers the mark and the server ignores it.
   With Distant Spell the range doubles (`rules.DistantRangeFt`: 30 ft for touch).
@@ -54,14 +54,14 @@ What the casting does depends on what the spell is:
 **A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`landing.ReachFt` has the spells and their reach: Misty Step, 30 ft).
 `checkTeleport` runs with the other checks, before anything is spent: a square outside the grid or sent for another spell or in a combat without a map is `invalid_argument`.
 `squareFree` then judges the square through the one rule of `play/landing` (`landing.Judge`), which answers free, refused or fails.
-A square farther than the reach by `grid.RangeFt` is refused with `TELEPORT_TOO_FAR`.
+A square farther than the reach by `grid.RangeFt` is `TELEPORT_TOO_FAR` for a player and warned for the master (`SPELL_RANGE`), after what refuses the master too.
 For a player, a square the caster does not see, a wall on the terrain the player knows (`planOn`) and a creature they see are refused with `DESTINATION_UNAVAILABLE`, nothing spent.
 A wall or a creature otherwise makes the cast fail: `settleSpent`, which a countered cast also takes, spends the slot and the action and does nothing else, and a spell with a verbal component ends hiding.
 The event keeps `failed` and `failed_why`; `SpellCast` and `CombatLogSpell` give `failed` to who reads the cast and `failed_why_pt` to the master.
-The master is held to the reach and the free square, not to sight, and is refused with `WALL_ON_SQUARE` or `SQUARE_OCCUPIED`.
+The master is held to the free square, not to sight, and is refused with `WALL_ON_SQUARE` or `SQUARE_OCCUPIED`.
 A rider lands unmounted and the mount stays (`leaveMount`; see [Mounted combat](movement.md#mounted-combat)).
 A cast that succeeds writes the square with no movement spent, no opportunity offer and the master's cover mark cleared, keeps where the caster stood in the event (`teleport`), and publishes the move and the fog as a move does.
-A cast held by a reaction window is judged again when it replays, and then nothing refuses it: whatever keeps the caster off the square makes it fail. A countered one stays countered.
+A cast held by a reaction window is judged again when it replays, and then nothing refuses it: whatever keeps the caster off the square makes it fail, except the reach for a cast of the master's, which goes through as any rule of the warning does. A countered one stays countered.
 The turn options tell the screen which spell teleports (`SpellTargets.teleport_range_ft`, 0 without a map).
 
 **A wall on a map.** A spell that lays a wall (Wall of Fire) takes `CastSpellRequest.wall` and `PreviewSpellAreaRequest.wall` (`SpellWall`: a straight line with a direction and the side `LEFT` or `RIGHT`, or a ring with `INNER` or `OUTER`, and `length_ft`) beside the point in `origin`; [Spell zones](spell-zones.md#wall-of-fire) has the rules.
@@ -95,7 +95,7 @@ A spell is refused with `BONUS_ACTION_SPELL_LIMIT` when a bonus action spell was
 Reactions (Shield) do not count.
 The disabled spell row carries a `DisabledReason` that says which side blocks it (`castError` turns it into the refusal).
 
-**The sentence of a disabled spell.** `GetTurnOptions` writes `DisabledReason.text_pt` on every disabled spell line and on a spell attack (`explainSpellReasons`, `spell_reasons.go`).
+**The sentence of a disabled spell.** `GetTurnOptions` writes `DisabledReason.text_pt` on every disabled spell line and on a spell attack (`spellreason.Explain`, in `play/spellreason`).
 The sentence names the spell and is the same for the master and for a player.
 The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT` and `ARMOR_NOT_PROFICIENT`.
 `NO_SLOT` has no sentence: it repeats on every spell row, and the screen shows the short word "Sem espaço".
@@ -234,13 +234,13 @@ Where the map does not give the distance, the player marks a target beyond reach
 The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
-The master is never held to reach.
-A player's spell that is not an area is also refused for total cover between the two squares.
+Outside a combat the master's target beyond the reach on the map is warned (`SPELL_RANGE`) when the cast starts; with no distance known the master is not warned.
+A player's spell that is not an area is also refused for total cover between the two squares; the master's is warned (`TOTAL_COVER`), measured on the map's walls.
 The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
 Cover is measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
 The sight is read before the transaction (`writeOutside`), as a combat does, and read again when the session's map changed meanwhile.
-The cast sheet marks such a target not in range with the reason `play/reach.Behind`.
-The master is not checked for cover.
+The cast sheet marks such a target not in range with the reason `play/reach.Behind`, the master's measured on the map's walls.
+The caster's player reads `TOTAL_COVER` among the rules the cast lists only when the cover is total on the terrain that player knows.
 The options' reach hint reads the spell's data (`link.Spell`) for a Self or ranged spell, one roster read each, and never shuts out a legal pick.
 
 **How a lasting spell ends.** The master or the caster ends it (`EndActiveSpell`, `dismissed`), the caster's concentration moves on or stops (`concentration`), the caster is gone (`caster_gone`), or a rest covers the whole duration: a short rest is 1 hour, a long rest 8 hours.

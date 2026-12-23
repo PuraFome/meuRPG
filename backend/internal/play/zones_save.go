@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -52,7 +53,7 @@ func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Comb
 		if trigger.Quiet {
 			trigger.Reveal, _ = revealDecision(c.rules.HiddenAreaHits, k.made.revealChoice)
 		}
-		if k.z.def.kind == zoneProne {
+		if k.z.def.Kind == zonedef.Prone {
 			h.CondSet, h.CondBefore = true, slices.Clone(k.who.Conditions)
 		}
 		k.made.Hits = append(k.made.Hits, h)
@@ -162,11 +163,11 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 // stillLands says whether a save answered after its catch still does something: the lost action is that of the turn of
 // the catch, and a creature the area holds already is not restrained again.
 func (s *Service) stillLands(ctx context.Context, c *combatTx, k zoneCatch, owner playdb.Combatant, t windowTrigger) (bool, error) {
-	switch k.z.def.kind {
-	case zoneRetch:
+	switch k.z.def.Kind {
+	case zonedef.Retch:
 		sameRound := strings.HasPrefix(t.Turn, turnMark(c.enc.Round, ""))
 		return sameRound && slices.Contains(t.TurnGroup, conv.OrZero(c.enc.CurrentCombatantID)), nil
-	case zoneRestrain:
+	case zonedef.Restrain:
 		held, err := s.heldByZone(ctx, c, k.z, owner, k.who)
 		return !held, err
 	}
@@ -198,7 +199,7 @@ func (t windowTrigger) keptZone() (*zone, bool) {
 func (s *Service) closeZoneWindows(ctx context.Context, c *combatTx, zoneID, reason string) error {
 	return s.closeZoneSaves(ctx, c, reason, func(t windowTrigger) bool {
 		z, kept := t.keptZone()
-		return t.Zone == zoneID && (!kept || z.def.kind == zoneRestrain)
+		return t.Zone == zoneID && (!kept || z.def.Kind == zonedef.Restrain)
 	})
 }
 
@@ -301,7 +302,7 @@ func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Co
 	if owner, ok := wv.byID[z.row.OwnerID]; (ok && (wv.v.master || wv.v.owns(owner))) || (reactor != nil && wv.v.saveDCFor(*reactor)) {
 		p.Dc = new(z.row.SaveDc)
 	}
-	p.TextPt = apiwords.ZoneSave(p.AbilityNamePt, wv.names(z.row.DamageType), z.def.kind == zoneProne, z.def.kind == zoneRetch, z.def.kind == zoneRestrain)
+	p.TextPt = apiwords.ZoneSave(p.AbilityNamePt, wv.names(z.row.DamageType), z.def.Kind == zonedef.Prone, z.def.Kind == zonedef.Retch, z.def.Kind == zonedef.Restrain)
 	if z.row.DamageDice != "" {
 		p.DamageTypeNamePt, p.HalfOnSave = wv.names(z.row.DamageType), true
 	}
