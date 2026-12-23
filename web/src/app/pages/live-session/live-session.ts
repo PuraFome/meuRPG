@@ -181,12 +181,12 @@ export class LiveSession {
     }
     return this.railed() && this.board.tab() === 'grupo' ? 'group' : 'scene';
   });
-  /** The master's phone in a combat: "Grupo" is open (the party's panel shows, the combat waits behind it). */
   /** Whether the character is among the combatants of the combat on screen. */
   protected fights(characterId: string): boolean {
     return !!this.combat.encounter()?.combatants.some((c) => c.characterId === characterId);
   }
 
+  /** The master's phone in a combat: "Grupo" is open (the party's panel shows, the combat waits behind it). */
   protected readonly combatGroup = signal(false);
   protected readonly combatGroupEnds = effect(() => {
     if (!this.view.combatOnScreen()) {

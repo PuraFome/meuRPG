@@ -135,6 +135,7 @@
 
 .rows__item {
   border-top: 1px solid var(--mr-rule);
+  container-type: inline-size;
 }
 
 .row {
@@ -178,14 +179,6 @@
   border: 2px solid var(--mr-control-line);
   border-radius: 6px;
   background: var(--mr-surface);
-  color: transparent;
-
-  .mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: var(--mr-font-18);
-  }
-
   &--radio {
     border-radius: 50%;
   }
@@ -193,7 +186,17 @@
   :checked ~ & {
     border-color: var(--mr-accent);
     background: var(--mr-accent);
-    color: var(--mr-on-accent);
+  }
+
+  // The tick is drawn, as `mr-check-input` draws its own: it needs no icon font.
+  :checked ~ &:not(&--radio)::after {
+    content: '';
+    width: 6px;
+    height: 12px;
+    margin-top: -3px;
+    border: solid var(--mr-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
   }
 
   :checked ~ &--radio {
@@ -239,4 +242,31 @@
   font-size: var(--mr-font-14);
   line-height: 18px;
   color: var(--mr-ink-muted);
+}
+
+// Narrow (a phone, or one of the three columns): the reason goes under the ability's name, full width.
+@container (max-width: 380px) {
+  .row--why {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    row-gap: 2px;
+
+    .row__score {
+      display: contents;
+    }
+
+    .row__name {
+      grid-area: 1 / 2;
+    }
+
+    .row__n {
+      grid-area: 1 / 3;
+      text-align: right;
+    }
+
+    .row__note {
+      grid-area: 2 / 2 / auto / -1;
+      text-align: left;
+    }
+  }
 }

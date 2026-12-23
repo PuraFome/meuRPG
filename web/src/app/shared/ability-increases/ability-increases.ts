@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -25,6 +27,8 @@ interface Row {
   readonly id: string;
   readonly name: string;
   readonly picked: boolean;
+  /** The note is why the row is off. */
+  readonly why: boolean;
   /** Turned off (it can be reached and read, never picked). */
   readonly off: boolean;
   readonly score: string;
@@ -78,6 +82,7 @@ export class AbilityIncreases {
   readonly picked = output<IncreasePick>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly modes = signal<ReadonlyMap<string, Mode>>(new Map());
   /** Ticks that are not yet a whole pick (one of two), or an undone one; a whole pick lives in `selection`. */
   private readonly partial = signal<ReadonlyMap<string, readonly string[]>>(new Map());
@@ -175,6 +180,7 @@ export class AbilityIncreases {
       id: `${blockId}-${slug(o.key)}`,
       name: o.namePt,
       picked,
+      why: !picked && noRoom,
       off: !picked && (noRoom || full),
       score: picked ? `${o.score} → ${o.score + each}` : String(o.score),
       note,
@@ -225,7 +231,15 @@ export class AbilityIncreases {
     this.picked.emit({ choiceKey: key, options: whole ? options : [] });
   }
 
-  protected change(key: string): void {
+  /** "Mudar": its button goes with the fold, so the focus goes to the block's title. */
+  protected unfold(v: BlockView): void {
+    this.change(v.key);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${v.id}`)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  private change(key: string): void {
     this.folded.update((set) => new Set([...set].filter((k) => k !== key)));
   }
 }

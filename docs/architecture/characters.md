@@ -165,7 +165,7 @@ The first three come from SRD 5.2.1 (CC BY 4.0, in `NOTICE`).
 The refusal is `failed_precondition` with the `AbilityScoresRefusal` detail (reasons `METHOD_NOT_ALLOWED`, `NOT_STANDARD_ARRAY`, `BAD_POINT_BUY`, `NO_ROLLS_STORED`, `NOT_THE_ROLLS`, `TYPED_OUT_OF_RANGE`); a malformed sheet stays `invalid_argument`, before.
 The server records the method on the sheet (`FullSheet.ability_origin`: the method and, for 4d6, the six sets) and ignores the value the client sends on creation and edit.
 While the sheet is the player's draft, the player's edit that changes the base scores is checked against the recorded method (`keepAbilityOrigin`).
-The limit on placed points (below) holds for every edit of a player's draft, and refuses one only when it goes further over it than the stored sheet, in all the placed points or in the positive manual bonuses alone (`rules.GoesFurtherOverAbilityLimit`), so an item the master wrote stops no other edit and what it lifts is no room for points placed by hand.
+The limit on placed points (below) holds for every edit of a player's draft that recorded how its scores were made, and refuses one only when it goes further over it than the stored sheet, in all the placed points or in the positive manual bonuses alone (`rules.GoesFurtherOverAbilityLimit`), so an item the master wrote stops no other edit and what it lifts is no room for points placed by hand.
 Without `ability_method` the request comes from an app that predates the rules: while the table allows every method only the sheet's ordinary check holds; once the master switches a method off the field is mandatory.
 
 **The server's 4d6.**

@@ -1429,6 +1429,14 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     await expect(block(p, 4).getByRole('button', { name: 'Mudar o incremento de Guerreiro · nível 4' })).toBeVisible();
     await expectScreenPasses(p, `Habilidades, um incremento feito e dobrado ${where}`);
 
+    // The longest reason and the shortest, under their names: a negative manual bonus and a score at 20.
+    await p.getByLabel('Sabedoria', { exact: true }).fill('19');
+    await p.locator('details.bonuses > summary').click();
+    await p.getByLabel('Constituição (bônus manual)').fill('-1');
+    await expect(block(p, 6).getByText('Tem bônus manual negativo. Tire-o antes de aumentar.')).toBeVisible();
+    await expect(block(p, 6).getByText('Já está em 20.')).toBeVisible();
+    await expectScreenPasses(p, `Habilidades, as linhas apagadas com o motivo ${where}`);
+
     // The master does not make a player's sheet at characters/new: theirs is the reserved one.
     await fill(m, 'reserved/new');
     await expect(m.locator('.editor__open-increase')).toContainText('ficaram sem escolha');
