@@ -91,9 +91,9 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	return ev, nil
 }
 
-// readsEffect says the viewer reads an effect row on its target: the master always; the target's
-// own player when the master leaves it visible; the others when the master leaves it visible to everyone and they see the
-// target.
+// readsEffect says the viewer reads an effect row on its target: the master always; the target's own player when the
+// master leaves it visible; the others when it is visible to everyone and they see the target; the caster's player also a
+// visible spell on another player character's weapon (casterReads).
 func (ev *effectViewer) readsEffect(st playdb.CombatantState) bool {
 	if ev.v.master {
 		return true
@@ -164,8 +164,7 @@ func (ev *effectViewer) decorateConditions(p *playv1.Combatant, c playdb.Combata
 	}
 }
 
-// decorateCard puts the card of an effect on its combatant, for the master and the combatant's
-// own player.
+// decorateCard puts the card of an effect on its combatant: for the master, its own player and casterReads.
 func (ev *effectViewer) decorateCard(p *playv1.Combatant, c playdb.Combatant, own playdb.CombatantState) {
 	if !ev.v.master && !ev.v.owns(c) && !ev.casterReads(own) {
 		return
@@ -275,7 +274,7 @@ func (ev *effectViewer) cardModifiers(out *playv1.LastingEffect, f playdb.Combat
 			}
 			continue
 		}
-		out.Modifiers = append(out.Modifiers, ev.modifierCard(m))
+		out.Modifiers = append(out.Modifiers, apiwords.Card(m, ev.names))
 	}
 }
 
