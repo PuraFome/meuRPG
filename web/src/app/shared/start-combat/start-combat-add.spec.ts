@@ -15,6 +15,7 @@ import { GOBLIN } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
+import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
 
 interface AddMonstersCall {
@@ -114,6 +115,7 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     const settle = async () => {
       for (let i = 0; i < 6; i++) {
         fixture.detectChanges();
+        await nextTurn();
         await fixture.whenStable();
       }
     };

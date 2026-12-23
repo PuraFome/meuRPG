@@ -1,3 +1,5 @@
+import type { MonsterHp } from '../../core/combat/combat-client-types';
+import type { Segment } from '../segmented/segmented';
 import { EncounterMode } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { DiceOption } from '../../core/campaigns/dice-labels';
 
@@ -14,4 +16,10 @@ export const COMBAT_MODE_OPTIONS: readonly DiceOption<EncounterMode>[] = [
     description:
       'Só a ordem, o movimento por número e a sua palavra: você decide quem está ao alcance. Não precisa de mapa.',
   },
+];
+
+/** The monsters' hit points: the average of each creature, or rolled. */
+export const HP_SEGMENTS: readonly Segment<MonsterHp>[] = [
+  { value: 'average', label: 'Média' },
+  { value: 'rolled', label: 'Rolar' },
 ];
