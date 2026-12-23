@@ -576,6 +576,12 @@ function tradeForIncrease(full: Record<string, unknown>, missing: number): Recor
   return { ...full, baseScores: base, extraAbilityBonuses: bonus };
 }
 
+/** Pays the increases a preview still asks, only while the last payment shortened what was owed (`before`). */
+function payIncrease(full: Record<string, unknown>, choices: PreviewedChoice[], before: number): { full: Record<string, unknown>; owed: number } {
+  const owed = choices.filter((c) => c.kind === INCREASE).reduce((n, c) => n + (c.missing ?? 0), 0);
+  return { full: owed > 0 && owed < before ? tradeForIncrease(full, owed) : full, owed };
+}
+
 /**
  * A `CreateCharacter` body whose player sheet has made every choice its class, subclass and race ask (a Fighting
  * Style, a Draconic Ancestry, a Pact Boon and invocations, a favored enemy, a terrain, the half-elf's +1s, the high
@@ -606,16 +612,10 @@ export async function withDefaultChoices(page: Page, campaignId: string, body: R
       break;
     }
     const groups = ((await res.json()) as { groups?: { choices?: PreviewedChoice[] }[] }).groups ?? [];
-    let added = false;
     const choices = groups.flatMap((g) => g.choices ?? []);
-    // An increase is paid again only while the last payment shortened what is owed.
-    const missing = choices.filter((c) => c.kind === INCREASE).reduce((n, c) => n + (c.missing ?? 0), 0);
-    if (missing > 0 && missing < owed) {
-      const paid = tradeForIncrease(full, missing);
-      added = paid !== full;
-      full = paid;
-    }
-    owed = missing;
+    const increase = payIncrease(full, choices, owed);
+    let added = increase.full !== full;
+    ({ full, owed } = increase);
     // A language or a tool taken by one choice of this round is taken for the others, which the answer does not say yet.
     const takenNow = new Set<string>();
     for (const choice of choices.filter((c) => c.kind !== INCREASE)) {
