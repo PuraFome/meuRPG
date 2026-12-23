@@ -34,6 +34,10 @@ func (w *world) beastBlow(t *testing.T, hidden bool) *playv1.Combatant {
 	must(w.master.characters.UpdateCharacter(t.Context(), rq(&charactersv1.UpdateCharacterRequest{
 		CampaignId: w.campaign, CharacterId: ch.GetId(), Revision: ch.GetRevision(), Name: ch.GetName(), Sheet: w.fullSheet("class:druid", "race:human", 8),
 	})))
+	// Pensantus is at 0 in this world: up again, or the turns stop at her death save.
+	must(w.master.play.AdjustCharacterVitals(t.Context(), rq(&playv1.AdjustCharacterVitalsRequest{
+		CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: w.master.revisionOf(w, w.pens.GetId()), HitPointsCurrent: proto.Int32(5),
+	})))
 	w.passTurnsTo(toren.GetId())
 	must(w.caio.play.AssumeWildShape(t.Context(), rq(&playv1.AssumeWildShapeRequest{CampaignId: w.campaign, CharacterId: ch.GetId(), IdempotencyKey: newKey(), BeastKey: "monster:wolf"})))
 	w.passTurnsTo(bandit.GetId())
@@ -53,8 +57,8 @@ func (w *world) wantNothingOfTemporaryHitPoints(t *testing.T, toren *playv1.Comb
 	t.Helper()
 	for _, p := range []*person{w.master, w.caio, w.ana} {
 		line := w.appliedTo(p, toren)
-		if line == nil && (!hidden || p != w.ana) {
-			t.Errorf("%s reads no line of the blow", p.name)
+		if want := !hidden || p == w.master; (line != nil) != want { // a hidden creature's blow is the master's line alone
+			t.Errorf("%s reads the line of the blow = %v, want %v", p.name, line != nil, want)
 		}
 		if line.GetTempHpAbsorbed() != 0 {
 			t.Errorf("%s reads that the temporary hit points took %d, want nothing", p.name, line.GetTempHpAbsorbed())

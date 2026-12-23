@@ -157,10 +157,15 @@ func TestABlowThroughTemporaryHitPointsAndABeastKillsAtTheMaximum(t *testing.T) 
 	}
 }
 
-// The master's undo of a damage on a beast with temporary hit points, one that ends the form too, leaves no difference.
+// The master's undo of a damage on a beast with temporary hit points, one that ends the form too, leaves no difference
+// but the log's line of the form that ended.
 func TestUndoOfADamageOnABeastWithTemporaryHitPoints(t *testing.T) {
 	t.Parallel()
-	for name, amount := range map[string]int32{"the beast stands": 7, "the form ends": 20} {
+	ended := deltaOf("+", "ana bia caio master", "", `log R1 WILD_SHAPE id=# Sálvia>`)
+	for name, tc := range map[string]struct {
+		amount int32
+		left   undoDelta
+	}{"the beast stands": {7, nil}, "the form ends": {20, ended}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s, e := formWolfFight(t, 5)
@@ -168,7 +173,7 @@ func TestUndoOfADamageOnABeastWithTemporaryHitPoints(t *testing.T) {
 			hit := s.mustAttack(t, s.master, e, "Capitão Goblin", sword, "Sálvia", d20(19))
 			id := hit.GetPendingDamage().GetId()
 			s.mustDamage(t, s.master, e, id, typedDamage(4))
-			newUndoWatch(t, s.armed).run(t, "a damage of "+name, nil, func() { zeroHPApply(t, s.armed, e, id, amount) })
+			newUndoWatch(t, s.armed).run(t, "a damage of "+name, tc.left, func() { zeroHPApply(t, s.armed, e, id, tc.amount) })
 		})
 	}
 }
