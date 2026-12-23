@@ -21,6 +21,11 @@ import {
   SpellTargetsSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  EffectModifierKind,
+  EffectRollKind,
+  LastingEffectSchema,
+} from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { AdvantageSourceSchema, RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import {
   AttackKind,
@@ -75,6 +80,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     row?: Record<string, unknown>;
     window?: Record<string, unknown>;
     spellTargets?: Record<string, unknown>;
+    effects?: object[];
   }
 
   function setup(opts: Opts = {}) {
@@ -93,7 +99,13 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     state.apply(
       encounter({
         combatants: [
-          combatant({ id: 'tor', label: 'Tor', mine: true, readied: row }),
+          combatant({
+            id: 'tor',
+            label: 'Tor',
+            mine: true,
+            readied: row,
+            effects: (opts.effects ?? []).map((e) => create(LastingEffectSchema, e as never)),
+          }),
           combatant({ id: 'z1', label: 'Zumbi 1' }),
         ],
         reactionWindows: [win],
@@ -439,6 +451,56 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await settle();
       button('Voltar à sessão').click();
       expect(close).toHaveBeenCalled();
+    });
+  });
+
+  describe("an effect's die (board 938-06, card 7)", () => {
+    const blessing = {
+      id: 'e1',
+      sourceNamePt: 'Bênção',
+      modifiers: [
+        {
+          kind: EffectModifierKind.ROLL_DIE,
+          die: 4,
+          sign: 1,
+          appliesTo: [EffectRollKind.ATTACK],
+        },
+      ],
+    };
+
+    it('asks the d4 above the d20, puts the total on the button and sends both faces', async () => {
+      answerReaction.mockResolvedValue({ encounter: encounter({ revision: 5 } as never) });
+      const { el, settle, button, type } = await toStepTwo({ effects: [blessing] });
+      expect(flat(el.querySelector('[data-roll]'))).toContain('Resultado do d4 (Bênção)');
+      await type('3', 0);
+      await type('14', 1);
+      button('Confirmar 23').click();
+      await settle();
+      expect(answerReaction.mock.calls[0]).toContainEqual(
+        expect.objectContaining({ die: { typed: 14 }, extraDieFaces: [3] }),
+      );
+    });
+
+    it('asks the die only after the server refuses the roll for it, with no name, and sends it then', async () => {
+      answerReaction.mockRejectedValueOnce(
+        new ConnectError('the roll takes 1 more die(s): type their faces', Code.InvalidArgument),
+      );
+      answerReaction.mockResolvedValue({ encounter: encounter({ revision: 5 } as never) });
+      const { el, settle, button, type } = await toStepTwo();
+      expect(el.querySelector('app-extra-dice')).toBeNull();
+      await type('14');
+      button('Confirmar 14').click();
+      await settle();
+      expect(flat(el.querySelector('.body [role=alert]'))).toContain(
+        'Esta rolagem leva mais um d4: role-o e digite o resultado.',
+      );
+      expect(flat(el.querySelector('app-extra-dice'))).not.toContain('Bênção');
+      await type('2', 0);
+      button('Confirmar 22').click();
+      await settle();
+      expect(answerReaction.mock.calls[1]).toContainEqual(
+        expect.objectContaining({ die: { typed: 14 }, extraDieFaces: [2] }),
+      );
     });
   });
 
