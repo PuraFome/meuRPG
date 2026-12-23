@@ -70,19 +70,25 @@ func TestRN24_AnEditGoesFurtherOverTheLimit(t *testing.T) {
 	}
 }
 
+// limitDice is a repeatable source: the same sheets on every run.
+type limitDice struct{ src *rand.PCG }
+
+// below is a number from 0 to n-1.
+func (d limitDice) below(n int) int { return int(d.src.Uint64()>>33) % n }
+
 // randomLimitSheet is a level 4 or 8 wizard with random manual bonuses and, for two abilities, random item scores.
-func randomLimitSheet(r *rand.Rand, level int) Build {
+func randomLimitSheet(r limitDice, level int) Build {
 	manual := map[Ability]int{}
 	for _, a := range AllAbilities() {
-		if r.IntN(3) == 0 {
-			manual[a] = r.IntN(6) - 1
+		if r.below(3) == 0 {
+			manual[a] = r.below(6) - 1
 		}
 	}
 	b := limitWizard(level, manual, 0)
 	b.ItemAbilityScores = map[Ability]int{}
 	for _, a := range []Ability{STR, DEX} {
-		if r.IntN(2) == 0 {
-			b.ItemAbilityScores[a] = 14 + r.IntN(10)
+		if r.below(2) == 0 {
+			b.ItemAbilityScores[a] = 14 + r.below(10)
 		}
 	}
 	return b
@@ -94,16 +100,16 @@ func randomLimitSheet(r *rand.Rand, level int) Build {
 func TestRN24_AChainOfEditsNeverPlacesMorePointsByHand(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	r := rand.New(rand.NewPCG(24, 1704))
+	r := limitDice{rand.NewPCG(24, 1704)}
 	for chain := range 300 {
-		level := 4 + 4*r.IntN(2)
+		level := 4 + 4*r.below(2)
 		sheet := randomLimitSheet(r, level)
 		first := PositiveManualBonus(sheet) - c.FreeAbilityPoints(sheet)
 		owedFirst, _ := c.c.increasePoints(sheet)
 		for step := range 60 {
 			next := randomLimitSheet(r, level)
 			// Most edits change one thing only: the manual bonuses or the items.
-			switch r.IntN(3) {
+			switch r.below(3) {
 			case 0:
 				next.ExtraAbilityBonuses = sheet.ExtraAbilityBonuses
 			case 1:

@@ -209,7 +209,8 @@ func setsOf(o *charactersv1.AbilityOrigin) [][]int {
 // saved: the origin of the stored sheet (nil for a new one) replaces whatever the
 // client sent. For a player editing the draft, base scores that changed must still
 // follow the recorded method, and the edit may not go further over the limit of
-// placed points than the stored sheet (rules.Content.GoesFurtherOverAbilityLimit);
+// placed points than the stored sheet, in all of them or in the manual bonuses
+// alone (rules.Content.GoesFurtherOverAbilityLimit);
 // the master's edits are free, and a sheet with no recorded origin is not checked.
 func keepAbilityOrigin(m authz.Membership, content *rules.Content, stored, next *charactersv1.CharacterSheet) error {
 	if next.GetFull() == nil {

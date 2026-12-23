@@ -457,7 +457,7 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 // openRestWindows opens what the rest lets the player change: a short or a long rest the window to attune a magic item, a
 // long one the window to prepare spells for a class that prepares. A window is not a number of the vitals: opening it
 // moves no revision and does not make the rest "change" the character. prepares says the window to prepare was closed and
-// is open now: the one to attune opens for everybody, and nobody is told of it.
+// is open now: the one to attune opens for everybody, and its opening alone tells nobody.
 func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) (prepares bool, err error) {
 	if !r.view.GetAttunementOpen() {
 		if err := q.SetAttunementOpen(ctx, charactersdb.SetAttunementOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
