@@ -68,15 +68,34 @@ func TestTwoSquaresThatTouchAtACornerAreNoRoom(t *testing.T) {
 		if tr.SqueezedAt(sq(1, 1), m) {
 			t.Errorf("%s: squeezed there", name)
 		}
-		// A creature that stands so already walks out to either side.
-		for _, to := range []grid.Square{sq(0, 0), sq(2, 2), sq(2, 0), sq(0, 2)} {
-			if _, room := tr.Stand(grid.Space{At: to, Side: 2}); room != grid.RoomFree {
-				continue
-			}
-			if mv := tr.Move(sq(1, 1), to, nil, m); mv.Blocked {
-				t.Errorf("%s: out to %v: %+v", name, to, mv)
-			}
+		walksOut(t, name, tr, m)
+	}
+}
+
+// walksOut checks that a creature standing across the corner walks to every free space beside it.
+func walksOut(t *testing.T, name string, tr grid.Terrain, m grid.Mover) {
+	t.Helper()
+	for _, to := range []grid.Square{sq(0, 0), sq(2, 2), sq(2, 0), sq(0, 2)} {
+		if _, room := tr.Stand(grid.Space{At: to, Side: 2}); room != grid.RoomFree {
+			continue
 		}
+		if mv := tr.Move(sq(1, 1), to, nil, m); mv.Blocked {
+			t.Errorf("%s: out to %v: %+v", name, to, mv)
+		}
+	}
+}
+
+// A line that only goes by the corner, on one side of both walls, is refused at the step into that space too.
+func TestAStepIntoTheCornerSpaceIsRefused(t *testing.T) {
+	t.Parallel()
+	tr := open(4, "....", "..#.", ".#..", "....")
+	m := squeezer(grid.SizeLarge)
+	if mv := tr.Move(sq(2, 0), sq(0, 2), nil, m); !mv.Blocked || mv.By != grid.StopWall {
+		t.Errorf("Move: %+v", mv)
+	}
+	got := tr.MoveUntil(sq(2, 0), sq(0, 2), nil, m, nil, 1000)
+	if got.Reached != sq(2, 0) || got.Reason != grid.StopWall {
+		t.Errorf("MoveUntil: %+v", got)
 	}
 }
 
@@ -86,18 +105,25 @@ func TestNoRunOfMovesPassesTheCorner(t *testing.T) {
 	tr := open(4, "..##", "..##", "##..", "##..")
 	m := squeezer(grid.SizeLarge)
 	reached := []grid.Square{sq(0, 0)}
-	for i := 0; i < len(reached); i++ {
-		for row := range tr.Grid.Rows {
-			for col := range tr.Grid.Columns {
-				to := sq(col, row)
-				got := tr.MoveUntil(reached[i], to, nil, m, nil, 1000)
-				for _, at := range []grid.Square{got.Reached, to} {
-					if (at == got.Reached || !tr.Move(reached[i], to, nil, m).Blocked) && !slices.Contains(reached, at) {
-						reached = append(reached, at)
-					}
-				}
+	add := func(at grid.Square) {
+		if !slices.Contains(reached, at) {
+			reached = append(reached, at)
+		}
+	}
+	every := make([]grid.Square, 0, tr.Grid.Columns*tr.Grid.Rows)
+	for row := range tr.Grid.Rows {
+		for col := range tr.Grid.Columns {
+			every = append(every, sq(col, row))
+		}
+	}
+	for i := 0; i < len(reached); {
+		for _, to := range every {
+			add(tr.MoveUntil(reached[i], to, nil, m, nil, 1000).Reached)
+			if !tr.Move(reached[i], to, nil, m).Blocked {
+				add(to)
 			}
 		}
+		i++
 	}
 	if slices.Contains(reached, sq(2, 2)) || slices.Contains(reached, sq(1, 1)) {
 		t.Errorf("reached %v", reached)

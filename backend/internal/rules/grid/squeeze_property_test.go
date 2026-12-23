@@ -88,13 +88,7 @@ func (c squeezeCase) agrees(t *testing.T) {
 	t.Helper()
 	mv := c.t.Move(c.from, c.to, c.occ, c.m)
 	st := c.t.MoveUntil(c.from, c.to, c.occ, c.m, nil, math.MaxInt)
-	for _, at := range []Square{c.from, c.to, st.Reached} {
-		walkable := c.opened(c.everyDoor()) // a closed door does not squeeze: the move opens it
-		_, room := walkable.Stand(c.m.space(at))
-		if got := c.t.SqueezedAt(at, c.m); got != (c.m.Side > 1 && room == RoomSqueezed) {
-			t.Fatalf("%+v: SqueezedAt(%v) = %v, Stand says %d", c, at, got, room)
-		}
-	}
+	c.squeezedAsStandSays(t, st.Reached)
 	if st.Reached != c.from {
 		c.endsWell(t, st)
 	}
@@ -107,14 +101,33 @@ func (c squeezeCase) agrees(t *testing.T) {
 	if st.Reached != c.to || (c.from != c.to && (st.CostDFt != mv.CostDFt || !slices.Equal(st.Opens, mv.Opens))) || mv.Squeezed != c.t.SqueezedAt(c.to, c.m) {
 		t.Fatalf("%+v: Move %+v, MoveUntil %+v", c, mv, st)
 	}
-	if c.from != c.to {
-		after := c.opened(mv.Opens)
-		if _, room := after.Stand(c.m.space(c.to)); (c.m.Side > 1 && room == RoomSqueezed) != mv.Squeezed {
-			t.Fatalf("%+v: Move %+v, after the doors opened Stand says %d", c, mv, room)
-		}
-	}
+	c.standsSoOnceOpened(t, mv)
 	if mv.SqueezeDFt%DFtPerSquare != 0 || mv.SqueezeDFt > len(mv.Entered)*DFtPerSquare {
 		t.Fatalf("%+v: squeeze extra %d", c, mv.SqueezeDFt)
+	}
+}
+
+// squeezedAsStandSays checks SqueezedAt against Stand at the start, the destination and where the move ended.
+func (c squeezeCase) squeezedAsStandSays(t *testing.T, reached Square) {
+	t.Helper()
+	for _, at := range []Square{c.from, c.to, reached} {
+		walkable := c.opened(c.everyDoor()) // a closed door does not squeeze: the move opens it
+		_, room := walkable.Stand(c.m.space(at))
+		if got := c.t.SqueezedAt(at, c.m); got != (c.m.Side > 1 && room == RoomSqueezed) {
+			t.Fatalf("%+v: SqueezedAt(%v) = %v, Stand says %d", c, at, got, room)
+		}
+	}
+}
+
+// standsSoOnceOpened checks Move.Squeezed against Stand on the terrain with the move's doors open.
+func (c squeezeCase) standsSoOnceOpened(t *testing.T, mv Move) {
+	t.Helper()
+	if c.from == c.to {
+		return // no step, no door
+	}
+	after := c.opened(mv.Opens)
+	if _, room := after.Stand(c.m.space(c.to)); (c.m.Side > 1 && room == RoomSqueezed) != mv.Squeezed {
+		t.Fatalf("%+v: Move %+v, after the doors opened Stand says %d", c, mv, room)
 	}
 }
 

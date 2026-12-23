@@ -136,10 +136,11 @@ func (p *pace) tread(s Step) *tread {
 
 // squeeze judges a step whose space has a solid square, first: it is taken
 // squeezed when a block free of solid ground is reached from a block of the
-// step before, in a space all on the grid.
+// step before, in a space all on the grid that is not pinched.
 func (p *pace) squeeze(tr *tread, first Square) {
 	var blocks uint8
-	if p.m.maySqueeze() && p.t.onGrid(tr.after) {
+	off := tr.after.offWhere(p.t.solid)
+	if p.m.maySqueeze() && p.t.onGrid(tr.after) && !tr.after.pinched(off) {
 		for i := range blocksPerSpace {
 			if b := tr.after.block(i); p.reaches(tr.before, b) && p.t.clear(b) {
 				blocks |= 1 << i
@@ -151,7 +152,7 @@ func (p *pace) squeeze(tr *tread, first Square) {
 		return
 	}
 	tr.footing = footing{squeezed: true, blocks: blocks}
-	tr.after.off = tr.after.offWhere(p.t.solid)
+	tr.after.off = off
 	tr.entered = slices.DeleteFunc(tr.entered, p.t.solid)
 }
 
@@ -160,7 +161,7 @@ func (p *pace) squeeze(tr *tread, first Square) {
 // that only doors close; else what the first square is.
 func (p *pace) refuse(tr *tread, first Square) {
 	tr.hit, tr.by = first, p.t.blockedBy(first)
-	if !p.m.maySqueeze() {
+	if !p.m.maySqueeze() || !p.t.onGrid(tr.after) { // no door gives room over the edge
 		return
 	}
 	for i := range blocksPerSpace {
@@ -286,6 +287,17 @@ func (t Terrain) treadExtraDFt(tr *tread, m Mover) int {
 func (t Terrain) opened(list []Square, entered []Square) []Square {
 	for _, sq := range entered {
 		if t.door(sq) == DoorClosed {
+			list = appendNew(list, sq)
+		}
+	}
+	return list
+}
+
+// openedUnder is opened for every square the space holds: a bigger mover also
+// opens the shut doors it already stood over.
+func (t Terrain) openedUnder(list []Square, s Space) []Square {
+	for i := range s.side() * s.side() {
+		if sq := s.square(i); s.holds(i) && t.door(sq) == DoorClosed {
 			list = appendNew(list, sq)
 		}
 	}

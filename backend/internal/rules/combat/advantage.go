@@ -536,7 +536,8 @@ func proneTargetSources(s AttackScene, within, known bool) []Source {
 // sceneRules are the sources of the features and the scene, in the order
 // they are listed: Reckless Attack, Dodge (the target must see the
 // attacker), Pack Tactics, Unseen Attackers and Targets (an invisible
-// creature is listed by its condition, unless Faerie Fire outlines it) and Help (SRD 5.1, "Help").
+// creature is listed by its condition, unless Faerie Fire outlines it), Help (SRD 5.1,
+// "Help"), sunlight, untrained armor and squeezing, the attacker's and the target's.
 func sceneRules(s AttackScene) []sourceRule {
 	attackerShows, targetShows := s.Attacker.Outlined || !s.Attacker.Has(conditionInvisible), s.Target.Outlined || !s.Target.Has(conditionInvisible)
 	targetSees := !s.AttackerUnseen && attackerShows && !s.Target.Has(conditionBlinded)

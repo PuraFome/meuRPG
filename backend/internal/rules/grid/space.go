@@ -167,12 +167,21 @@ const (
 	RoomFree
 )
 
+// pinched says whether off leaves a two by two space only two squares that
+// touch at a corner: what keeps the other two out touches at that corner too,
+// and nobody stands between.
+func (s Space) pinched(off uint16) bool {
+	const rising, falling = 0b1001, 0b0110 // the squares left out, in reading order
+	return s.side() == 2 && (off == rising || off == falling)
+}
+
 // Stand is the space as a creature stands in it, by the terrain alone: whole
 // (RoomFree) when every square of it is Standable. A bigger space that is all
 // on the grid and has a block one square smaller inside it that is all
 // Standable is squeezed into (SRD 5.1, "Squeezing into a Smaller Space"): it
-// then holds every square of it that is Standable (RoomSqueezed). Else there
-// is no room (RoomNone), and the space is given whole.
+// then holds every square of it that is Standable (RoomSqueezed). A two by two
+// space with only two such squares, touching at a corner, is not squeezed into.
+// Else there is no room (RoomNone), and the space is given whole.
 func (t Terrain) Stand(s Space) (Space, Room) {
 	return t.stand(s, func(sq Square) bool { return !t.Standable(sq) })
 }
@@ -184,7 +193,7 @@ func (t Terrain) stand(s Space, out func(Square) bool) (Space, Room) {
 	if off == 0 {
 		return s, RoomFree
 	}
-	if s.side() > 1 && t.onGrid(s) {
+	if s.side() > 1 && t.onGrid(s) && !s.pinched(off) {
 		for i := range blocksPerSpace {
 			if s.block(i).offWhere(out) == 0 {
 				s.off = off
@@ -205,8 +214,10 @@ func (t Terrain) onGrid(s Space) bool {
 // terrain, and RoomNone when a square it would hold has a creature the mover
 // may not end with. A creature never makes it squeeze. Whether the mover may
 // squeeze is Mover.Squeezes, which RoomFor does not read. The reason says what
-// keeps the space from being free, and is StopNone for RoomFree; with no room,
-// it is the first such square in reading order.
+// keeps the space from being free, and is StopNone for RoomFree. With no room
+// because of a creature on a square it would hold, it is StopOccupied, even
+// when a wall comes first; else it is what the first square keeping the mover
+// out, in reading order, is or has.
 //
 // This is the answer to whether a creature can be put somewhere. A move ends
 // by the same test except that it opens a closed door instead of being kept

@@ -296,7 +296,8 @@ type Move struct {
 	// Entered are the squares the line enters, in order, the destination last: for a bigger mover, its stored square at
 	// each step.
 	Entered []Square
-	// Opens are the closed doors the move enters, in order: the move opens
+	// Opens are the closed doors the move enters, in order, and for a bigger
+	// mover those it already stood over when it takes a step: the move opens
 	// them (RN-26). Planning with this move opens nothing; the caller that really
 	// moves does.
 	Opens []Square
@@ -334,8 +335,9 @@ type Move struct {
 // A mover of Side above 1 takes its stored square along the line, and these
 // rules judge the squares its space newly enters at each step: any of them
 // solid blocks, and the step costs 5 ft more once when any of them is
-// difficult or occupied. A corner step needs no squeeze rule of its own, since
-// the space enters both squares beside its leading corner. Its whole final
+// difficult or occupied. A step also opens the closed doors under the squares
+// it holds after it, taken newly or not. A corner step needs no squeeze rule of
+// its own, since the space enters both squares beside its leading corner. Its whole final
 // space must end clear of solid squares and of creatures it may not share
 // with.
 //
@@ -343,7 +345,11 @@ type Move struct {
 // solid square and a block one square smaller inside it has none, reached
 // from such a block of the step before. It then holds every other square of its
 // space, a step that ends so costs 5 ft more, and only terrain makes it
-// squeeze: a creature on a square it takes is judged as for a whole space.
+// squeeze: a creature on a square it takes is judged as for a whole space. A
+// space with a square off the grid is never squeezed into, nor is a two by two
+// space with only two squares free of solid ground that touch at a corner, so
+// no run of moves takes such a mover between the two walls of a corner; one
+// that already stands so walks out from either square.
 // When no block will do, By is a locked door that closes one it could reach,
 // else what the first solid square is.
 func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
@@ -437,9 +443,10 @@ func (t Terrain) walkSpace(res *Move, line []Step, p pace, clears bool) (surface
 		if tr.by != StopNone {
 			return paid, false, tr.by
 		}
-		res.Opens = t.opened(res.Opens, tr.entered)
-		if clears && len(res.Opens) > 0 {
-			return paid, false, StopWall
+		if !clears {
+			res.Opens = t.openedUnder(res.Opens, tr.after)
+		} else if len(t.opened(nil, tr.entered)) > 0 {
+			return paid, false, StopWall // a jumper opens no door
 		}
 		p.take(tr)
 		res.Entered = append(res.Entered, tr.Square)
@@ -622,7 +629,8 @@ type Stopped struct {
 	Marked   bool
 	MarkedAt Square
 	// Opens are the closed doors the mover really entered (up to Reached), in
-	// order: the move opens them (RN-26).
+	// order, and for a bigger mover those it already stood over when it took a
+	// step: the move opens them (RN-26).
 	Opens []Square
 	// LockedAt is the locked door that stopped the move, when Reason is
 	// StopLocked: the square the step right after Reached would enter.
@@ -724,7 +732,7 @@ func (u *untilWalk) step(s Step) bool {
 	}
 	u.cost = next
 	u.pace.take(tr)
-	u.opens = u.t.opened(u.opens, tr.entered)
+	u.opens = u.t.openedUnder(u.opens, tr.after)
 	u.entered = append(u.entered, s.Square)
 	u.trail = append(u.trail, footprint{cost: cost, opens: u.opens, squeezed: tr.footing.squeezed})
 	return u.mark(tr.stride)
