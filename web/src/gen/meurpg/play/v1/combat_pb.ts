@@ -11680,7 +11680,8 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
    * A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
    * that passed over it, by a creature that left the fight or by its end). `amount` is what the
    * damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
-   * then it says nothing. Never true together with awaits_roll.
+   * then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as
+   * never rolled. Never true together with awaits_roll.
    *
    * @generated from field: bool discarded = 23;
    */

@@ -98,7 +98,7 @@ The line of a zone's damage with no save is written before the roll, with `await
 The app then says the damage is still to be rolled, never an amount of 0.
 A damage discarded before it landed sets `discarded` on the line instead ([Discarding](spell-zones.md#discarding-a-damage-that-waits)).
 An attack's or a cast's line that was never rolled reads "o dano foi descartado": it carries no amount, damage type or dice.
-The end of a fight discards every damage that is still open.
+The end of a fight discards every damage that is still open, except a trap's rolled damage, which is kept for the master ([Traps](traps.md)).
 
 ### A reaction line that waits for a roll
 

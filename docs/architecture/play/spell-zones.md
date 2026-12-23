@@ -99,7 +99,8 @@ No zone asks a damage with no save at the start of a turn.
 - The end of the fight: `closeEncounter` calls the same function for every open damage, attacks included.
 - A conjured creature that the end of a concentration takes out keeps its row, so nothing is written.
   Nobody can roll a damage on it, and the line reads discarded while it is dismissed (`awaitedDamage`).
-- `RemoveCombatant` cannot: it refuses a combatant that a damage still names (`mayLeave`).
+  It holds nobody's turn, the master's `EndTurn` included, and does not keep its attacker in the fight.
+- `RemoveCombatant` cannot: it refuses a combatant that a damage still names (`mayLeave`), unless the damage is on a dismissed target.
 
 ## Moving a zone
 
@@ -164,7 +165,7 @@ The dragged creature is hurt for the squares it travels, and its grappler for it
 A creature in the air takes no Spike Growth damage; one that comes down takes it for the square it lands on (`moving.Step.Lands`), and for a rider the areas read whether its mount is in the air (`carrierOf`).
 A rider takes what its mount enters, a hidden mount's landing included, as with a walk of the mount.
 A jump, a teleport and the master's placement cross no square, so they hurt nobody.
-A jump from the air, and a placement or forced move that says `WALK` to a creature in the air, bring it down, and it takes the square it comes down on.
+A jump from the air, a placement or forced move that says `WALK` to a creature in the air, and a Misty Step off a mount in the air bring it down, and it takes the square it comes down on.
 It spares nobody, the caster included.
 It is not once for each turn: the creature is hurt again on every move, so it has no hit mark.
 A creature that starts inside, or is put inside, is hurt only when it moves.

@@ -617,7 +617,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return nil, err
 	}
-	if err := mayLeave(ctx, c, target); err != nil {
+	if err := mayLeave(ctx, c, cs, target); err != nil {
 		return nil, err
 	}
 	if cs, err = s.releaseCreatures(ctx, c, cs, target); err != nil {
@@ -659,7 +659,7 @@ func (s *Service) removeWrite(ctx context.Context, c *combatTx, m authz.Membersh
 
 // mayLeave checks that the combatant may leave: not a player in a combat that is running,
 // and not while a damage still names it.
-func mayLeave(ctx context.Context, c *combatTx, target playdb.Combatant) error {
+func mayLeave(ctx context.Context, c *combatTx, cs []playdb.Combatant, target playdb.Combatant) error {
 	if target.Kind == kindPlayer && c.enc.Status == statusActive {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT, "a player's combatant cannot leave a combat that is running")
 	}
@@ -671,7 +671,7 @@ func mayLeave(ctx context.Context, c *combatTx, target playdb.Combatant) error {
 		return fmt.Errorf("list the pending damage: %w", err)
 	}
 	if slices.ContainsFunc(open, func(p playdb.PendingDamage) bool {
-		return p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID
+		return (p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID) && slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == p.TargetID }) // a dismissed target's holds nothing
 	}) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
 	}

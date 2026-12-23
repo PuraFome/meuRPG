@@ -97,8 +97,11 @@ export class LiveSessionView {
   /** The traps and the treasures of the current map: the counts of their tabs under the combat's map. */
   readonly trapCount = computed(() => trapPoints(this.parts.mapState.points()).length);
   readonly treasureCount = computed(() => treasurePoints(this.parts.mapState.points()).length);
-  /** The fight that ending the session would take with it. */
-  readonly openFight = computed(() => openFightOf(this.parts.combat.encounter()?.status));
+  /** The fight that ending the session would take with it; `unknown` while the combat was not read. */
+  readonly openFight = computed(() => {
+    const fight = openFightOf(this.parts.combat.encounter()?.status);
+    return fight === 'none' && !this.parts.combat.known() ? 'unknown' : fight;
+  });
   readonly combatOnScreen = computed(() => {
     const e = this.parts.combat.shown();
     return e !== null && (this.state.isMaster() || e.status !== EncounterStatus.ENDED);

@@ -63,7 +63,7 @@ export class SessionHeader implements OnDestroy {
   /** A combat is on: the master's "Iniciar combate" is not offered. */
   readonly inCombat = input(false);
   /** The fight the end of the session would take with it, followed live: the confirm says so. */
-  readonly fight = input<OpenFightVm>('none');
+  readonly fight = input<OpenFightVm | 'unknown'>('none');
   /** The current map is still being read (or could not be): "Iniciar combate" waits for it. */
   readonly startOff = input(false);
 
