@@ -127,12 +127,10 @@ describe("the master's line of a concentration", () => {
   });
 
   it('does not warn when the combat read again already says what was asked', async () => {
-    let show!: (next: Combatant) => void;
-    const view = setup(acolyte(), () => {
-      show(acolyte({ concentrationNameSeen: true }));
+    const view: ReturnType<typeof setup> = setup(acolyte(), () => {
+      view.show(acolyte({ concentrationNameSeen: true }));
       return Promise.reject(new ConnectError('', Code.Unavailable));
     });
-    show = view.show;
     view.eye()!.click();
     await view.fixture.whenStable();
     view.fixture.detectChanges();
