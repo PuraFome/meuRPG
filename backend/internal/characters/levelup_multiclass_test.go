@@ -439,7 +439,7 @@ func TestAMulticlassLevelBringsTheNewClassesChoices(t *testing.T) {
 	}
 	for _, c := range asked {
 		for _, opt := range c.GetOptions() {
-			if opt.GetReasonPt() == "" && !opt.GetNeedsText() && len(ch.FeatureChoiceKeys) < 12 && !slices.Contains(ch.FeatureChoiceKeys, opt.GetStoredKey()) {
+			if opt.GetStoredKey() != "" && opt.GetReasonPt() == "" && !opt.GetNeedsText() && len(ch.FeatureChoiceKeys) < 12 && !slices.Contains(ch.FeatureChoiceKeys, opt.GetStoredKey()) {
 				ch.FeatureChoiceKeys = append(ch.FeatureChoiceKeys, opt.GetStoredKey())
 				break
 			}
