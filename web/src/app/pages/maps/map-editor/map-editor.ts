@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
   ElementRef,
   afterNextRender,
   computed,
@@ -37,6 +36,8 @@ import { RosterClient, RosterEntry } from '../../../core/maps/roster-client';
 import { ViewAsList, type ViewAsPerson } from '../../../shared/fog-map/view-as-list';
 import { DarkMarks } from '../../../shared/fog-map/dark-marks';
 import { ViewAsMapView } from '../../../shared/fog-map/view-as-map';
+import { LeaveDialog } from '../../../shared/leave-question/leave-dialog';
+import { LeaveQuestion, typedIn } from '../../../shared/leave-question/leave-question';
 import { MapAsk } from '../../../shared/map-ask/map-ask';
 import { MapLayersLegend } from '../../../shared/map-layers/map-layers-legend';
 import { MapPinsLegend } from '../../../shared/map-pins/map-pins-legend';
@@ -110,6 +111,7 @@ interface PointPanelApi {
     FogPanel,
     GridPanel,
     LayersPanel,
+    LeaveDialog,
     LightPointPanel,
     MapAsk,
     MapLayersLegend,
@@ -268,6 +270,19 @@ export class MapEditor {
   /** Who stands on which square (the tokens), for the question before a door goes over them. */
   private readonly occupants = computed(() => occupantsOf(this.map(), this.state().tokens()));
 
+  /** "Sair sem salvar?" for the open point; the browser's own question for it and for the strokes not yet taken. */
+  protected readonly leave = new LeaveQuestion(
+    () => {
+      const point = this.sel.dirtyBlocks() ? this.selectedPoint() : null;
+      return point ? typedIn(point.name ? `em ${point.name}` : 'neste ponto') : null;
+    },
+    {
+      browser: true,
+      // `busy` is not a signal: the queue's status changes with it.
+      alsoUnsaved: () => this.paint.queue.status() !== 'saved' && this.paint.queue.busy,
+    },
+  );
+
   // ---- "Ver como" ----
   protected readonly viewAsCtl = new EditorViewAs({
     ...this.ctx,
@@ -372,17 +387,14 @@ export class MapEditor {
       ?.focus();
   }
 
-  /** For the route guard: true when it is fine to leave (see `EditorPainting.confirmLeave`). */
-  confirmLeave(): Promise<boolean> {
-    return this.paint.confirmLeave();
-  }
-
-  /** The tab closes with strokes unsaved: the browser's own question. */
-  @HostListener('window:beforeunload', ['$event'])
-  protected onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.paint.queue.busy) {
-      event.preventDefault();
+  /** For the route guard: the strokes' question first (`EditorPainting.confirmLeave`), then the open point's. */
+  async confirmLeave(): Promise<boolean> {
+    // Strokes that wait after the session ended cannot be saved: nothing asks.
+    const strokes = this.paint.queue.busy || this.paint.queue.status() === 'error';
+    if (strokes && this.leave.signedOut()) {
+      return true;
     }
+    return (await this.paint.confirmLeave()) && (await this.leave.confirm());
   }
 
   // ---- toolbar ----
