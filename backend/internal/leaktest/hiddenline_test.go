@@ -36,30 +36,25 @@ func TestTheEntriesAPlayerListsNameNoLineTheTableKeepsOut(t *testing.T) {
 			keepOut(w, spell)
 			must(w.master.table.ArchiveTableEntry(t.Context(), rq(&rulesv1.ArchiveTableEntryRequest{CampaignId: w.campaign, Key: weapon})))
 
-			list := &rulesv1.ListTableEntriesRequest{CampaignId: w.campaign}
-			read := func(p *person) string {
-				r := p.call(rulesv1connect.TableContentServiceListTableEntriesProcedure, list)
-				if !r.ok() || !strings.Contains(string(r.body), class) {
-					t.Fatalf("%s: HTTP %d, want the entries with the class %s", p.name, r.status, class)
-				}
-				return string(r.body)
-			}
-			needles := []string{spell, weapon, "hit_rider", "extra_damage", "weapon_rule"}
-			master := read(w.master)
-			for _, n := range needles {
-				if !strings.Contains(master, n) {
-					t.Errorf("the master's entries do not have %q: the check proves nothing", n)
-				}
-			}
-			for _, p := range []*person{w.ana, w.caio} {
-				body := read(p)
-				for _, n := range needles {
-					if strings.Contains(body, n) {
-						t.Errorf("%s: the entries have %q", p.name, n)
-					}
-				}
-			}
+			checkNoHiddenLine(t, w, class, []string{spell, weapon, "hit_rider", "extra_damage", "weapon_rule"})
 		})
+	}
+}
+
+// checkNoHiddenLine reads the entries as the master, who reads every needle, and as each player, who reads none.
+func checkNoHiddenLine(t *testing.T, w *world, class string, needles []string) {
+	t.Helper()
+	list := &rulesv1.ListTableEntriesRequest{CampaignId: w.campaign}
+	for _, p := range []*person{w.master, w.ana, w.caio} {
+		r := p.call(rulesv1connect.TableContentServiceListTableEntriesProcedure, list)
+		if !r.ok() || !strings.Contains(string(r.body), class) {
+			t.Fatalf("%s: HTTP %d, want the entries with the class %s", p.name, r.status, class)
+		}
+		for _, n := range needles {
+			if strings.Contains(string(r.body), n) != (p == w.master) {
+				t.Errorf("%s: the entries and %q: only the master reads it", p.name, n)
+			}
+		}
 	}
 }
 
