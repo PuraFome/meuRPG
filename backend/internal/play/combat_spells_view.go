@@ -166,7 +166,7 @@ func effectView(h castHit, v combatViewer, target playdb.Combatant) *playv1.Spel
 // the caster's player, the limit for the master. It returns them as the fields
 // SpellCast and CombatLogSpell share.
 func effectHeader(ev actionEvent, v combatViewer, caster playdb.Combatant) (kind playv1.SpellEffectKind, pool *playv1.DiceRoll, condition string, limit *int32) {
-	kind = apiwords.EffectKindToProto[ev.FxKind]
+	kind = apiwords.EffectKinds[ev.FxKind]
 	if kind == playv1.SpellEffectKind_SPELL_EFFECT_KIND_UNSPECIFIED {
 		return kind, nil, "", nil
 	}

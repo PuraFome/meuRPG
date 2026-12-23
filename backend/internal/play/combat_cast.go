@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -137,7 +138,7 @@ func readCastRoll(req *playv1.CastSpellRequest) (in rollInput, rolled bool, err 
 		in.typed, in.pool, rolled = int(roll.PoolSum), true, true
 	default:
 		if len(req.GetD20Faces()) > 0 {
-			if in.typedFaces, err = shaping.TypedD20Faces(req.GetD20Faces()); err != nil {
+			if in.typedFaces, err = invalidArgument(apiwords.TypedD20Faces(req.GetD20Faces())); err != nil {
 				return in, rolled, err
 			}
 			rolled = true
@@ -154,7 +155,7 @@ func readRayRolls(req *playv1.CastSpellRequest) (in rollInput, rolled bool, err 
 		return in, false, refused
 	}
 	for i, r := range req.GetRayRolls() {
-		faces, err := shaping.TypedD20Faces(r.GetD20Faces())
+		faces, err := invalidArgument(apiwords.TypedD20Faces(r.GetD20Faces()))
 		if err != nil {
 			return in, false, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("ray_rolls[%d] takes one d20 face, or two for advantage or disadvantage, 1 to 20 each", i))
 		}

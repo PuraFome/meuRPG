@@ -409,6 +409,14 @@ func (r d20Roll) otherFace() int {
 	return r.Faces[1-r.Index]
 }
 
+// invalidArgument makes the refusal of a check on a request's plain values the API's.
+func invalidArgument[T any](v T, err error) (T, error) {
+	if err != nil {
+		err = connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return v, err
+}
+
 // d20With rolls the d20 of a roll with the mode: one die, or two with advantage or
 // disadvantage (SRD 5.1). In the app the server rolls them; with physical dice the
 // player typed as many faces as the mode needs, and a different number is refused.

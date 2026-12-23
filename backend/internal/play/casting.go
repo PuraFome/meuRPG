@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -512,7 +513,7 @@ func (s *Service) insertCast(ctx context.Context, c *combatTx, m authz.Membershi
 		CampaignID: m.CampaignID, GameSessionID: c.session.ID, CasterID: plan.g.caster.ID, SpellKey: plan.spell, Ritual: plan.ritual,
 		SlotLevel: castSlotLevel(plan.slot), SlotPact: plan.slot != nil && plan.slot.Pact, Status: castCasting, Concentrating: long,
 		CastingMinutes: clamp32(plan.minutes, 0, 1_000_000), Lasts: plan.osp.Lasts,
-		DurationSeconds: shaping.DurationOf(plan.osp), RestEnds: shaping.RestOf(plan.osp), Secret: plan.g.secret, StartedAt: c.now, GrantSource: plan.grant.SourceOf(),
+		DurationSeconds: castrow.Duration(plan.osp), RestEnds: castrow.Rest(plan.osp), Secret: plan.g.secret, StartedAt: c.now, GrantSource: plan.grant.SourceOf(),
 	})
 	if err != nil {
 		return playdb.SpellCast{}, fmt.Errorf("insert the cast: %w", err)

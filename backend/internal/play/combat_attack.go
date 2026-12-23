@@ -22,7 +22,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -118,7 +117,7 @@ func readAttackRoll(req *playv1.RollAttackRequest) (rollInput, error) {
 		}
 	default:
 		var err error
-		if in.typedFaces, err = shaping.TypedD20Faces(req.GetD20Faces()); err != nil {
+		if in.typedFaces, err = invalidArgument(apiwords.TypedD20Faces(req.GetD20Faces())); err != nil {
 			return in, err
 		}
 	}

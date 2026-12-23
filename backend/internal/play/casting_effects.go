@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -462,7 +463,7 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	if plan.ritual && (!chk.CanRitual || !chk.Ritual) {
 		return badCast("the character cannot cast this spell as a ritual")
 	}
-	given, err := shaping.SummonNames(plan.pick.GetNames(), len(chk.Creatures))
+	given, err := invalidArgument(apiwords.SummonNames(plan.pick.GetNames(), len(chk.Creatures)))
 	if err != nil {
 		return err
 	}

@@ -78,7 +78,7 @@ func (s *Service) passWindow(ctx context.Context, c *combatTx, w playdb.Reaction
 		Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor,
 		Reaction: &reactionEvent{Kind: w.Kind, Window: w.ID, ByMaster: c.master},
 	}
-	got.result = &playv1.ReactionResult{Kind: apiwords.ReactionKindProto[reaction.Kind(w.Kind)], ByMaster: c.master}
+	got.result = &playv1.ReactionResult{Kind: apiwords.ReactionKinds[reaction.Kind(w.Kind)], ByMaster: c.master}
 	_, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master}, "")
 	return err
 }

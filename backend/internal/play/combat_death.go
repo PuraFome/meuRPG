@@ -14,10 +14,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -119,7 +119,7 @@ func readDeathRoll(req *playv1.RollDeathSaveRequest) (rollInput, error) {
 		if req.GetRoll() != nil {
 			return invalid("set roll_in_app, d20_face or d20_faces, not two of them")
 		}
-		typed, err := shaping.TypedD20Faces(faces)
+		typed, err := invalidArgument(apiwords.TypedD20Faces(faces))
 		return rollInput{typedFaces: typed}, err
 	}
 	switch roll := req.GetRoll().(type) {

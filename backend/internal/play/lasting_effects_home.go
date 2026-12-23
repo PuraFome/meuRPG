@@ -12,10 +12,10 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -47,7 +47,7 @@ func (s *Service) castCharacterEffects(ctx context.Context, c *combatTx, plan ca
 	if !ok || def.Applies != "all" || len(s.effectTargetsAll(plan)) == 0 { // a spell on the caster alone has no targets listed
 		return nil
 	}
-	def = shaping.DefAtCast(def, plan.osp.Spell, levelOf(plan))
+	def = effectmods.DefAtCast(def, plan.osp.Spell, levelOf(plan))
 	seconds, kind := castClockOf(plan, def)
 	caster := plan.g.caster.ID
 	opts, err := s.castOptsOf(ctx, c, def, plan.ability, caster)

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -67,7 +67,7 @@ func CastLineOf(content *rules.Content, c Cast) string {
 	seconds, _ := content.SpellEffectSeconds(c.Key)
 	line := CastLinePT(CastLine{
 		Key: c.Key, Target: c.Target, Weapon: c.Weapon.Name, Seconds: seconds,
-		Def: shaping.DefAtSlot(def, int(c.Weapon.Level)-details.Spell.Level),
+		Def: effectmods.DefAtSlot(def, int(c.Weapon.Level)-details.Spell.Level),
 	})
 	if line != "" && c.NPCOutside {
 		return "O mestre aplica o efeito em " + c.Target + ": fora de combate o app não o guarda."

@@ -26,6 +26,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -1798,7 +1799,7 @@ func (d *damageLog) viewAmount(out *playv1.CombatLogDamage, v combatViewer, targ
 		out.Amount = d.hit.Shown
 	}
 	out.Half, out.Healing = d.hit.Half, r.Heal
-	out.CriticalRule, out.CriticalMax = apiwords.PendingCriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
+	out.CriticalRule, out.CriticalMax = apiwords.CriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
 	if r.Heal && !v.master && !v.owns(target) {
 		// A heal capped at the maximum would tell how many hit points the target
 		// lacked: everyone but the master and the target's player gets the roll (RN-20).
@@ -1855,7 +1856,7 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 		return d // the attack hit and its damage is not rolled yet
 	}
 	d.Amount, d.DamageTypeKey, d.DamageTypePt = e.dmg.Amount, e.dmg.DamageType, damageTypePT[e.dmg.DamageType]
-	d.CriticalRule, d.CriticalMax = apiwords.PendingCriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
+	d.CriticalRule, d.CriticalMax = apiwords.CriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
 	if dice {
 		d.ExtraDiceCount, d.ExtraDiceNamePt = e.dmg.ExtraDice, damagesteps.ExtraDiceName(e.dmg.ExtraDice, e.dmg.SavageDice)
 		d.Roll = diceRoll(e.dmg.DiceCount, e.dmg.DiceSides, e.dmg.Faces, e.dmg.Modifier, e.dmg.Amount, e.dmg.Physical)
@@ -2005,7 +2006,7 @@ func (n *keyNames) of(ctx context.Context, c playdb.Combatant, key string) strin
 		}
 		n.byCharacter[sheetKey(c)] = sheet
 	}
-	if name, found := shaping.SheetActionName(sheet, key); found {
+	if name, found := statblock.ActionName(sheet, key); found {
 		return name
 	}
 	if strings.HasPrefix(key, "spell:") && !isCreature(c) {

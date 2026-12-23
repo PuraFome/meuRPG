@@ -34,7 +34,7 @@ func reactionKindOf(recorded *string) playv1.ReactionKind {
 	if *recorded == reactionOpportunity {
 		return playv1.ReactionKind_REACTION_KIND_OPPORTUNITY
 	}
-	return apiwords.ReactionKindProto[reaction.Kind(*recorded)]
+	return apiwords.ReactionKinds[reaction.Kind(*recorded)]
 }
 
 // windowView is what the builders of a caller's windows share.
@@ -342,7 +342,7 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	kind := reaction.Kind(w.Kind)
 	mark := windowTriggerOf(w) // the master's and the reactor's player's alone: only they are given this window
 	out := &playv1.ReactionWindow{
-		Id: w.ID, Kind: apiwords.ReactionKindProto[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
+		Id: w.ID, Kind: apiwords.ReactionKinds[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
 		ForYou: true, SecondStep: w.Step == stepSecond, Rolling: mark.Rolling, WaitBeganAt: timestampOrNil(mark.WaitBegan), WaitedMs: waitedMs(mark.WaitBegan, wv.s.now()),
 	}
 	if reactor != nil {

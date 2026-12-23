@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
-
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/steed"
@@ -74,7 +73,7 @@ func (s *Service) putLastingOnTargets(
 	if err != nil || len(taken) == 0 {
 		return nil, err
 	}
-	def = shaping.DefAtCast(def, sp, slotLevel)
+	def = effectmods.DefAtCast(def, sp, slotLevel)
 	dur := spellEffectDuration(content, def, sp.Key, caster)
 	var dc *int32
 	if sp.CasterDC > 0 {
@@ -208,7 +207,7 @@ func (s *Service) takeOverTempHP(ctx context.Context, c *combatTx, t fxTarget, r
 }
 
 // claimedTempHP sets the claim on the temporary hit points of the modifiers (play/shaping).
-var claimedTempHP = shaping.ClaimedTempHP
+var claimedTempHP = effectmods.ClaimedTempHP
 
 // creatureKindsOf is the kind of creature an NPC was made from, by character, for the spells
 // that pick a type.

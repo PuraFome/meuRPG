@@ -16,7 +16,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
-	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -76,27 +75,6 @@ func RevealDecision(rule tablerules.HiddenAreaHitRule, choice *bool) (reveal, as
 	return true, false
 }
 
-// SheetActionName is the name of the key among the attacks, the actions and the feature
-// actions of a sheet, in that order; found says the sheet has the key.
-func SheetActionName(sheet link.Sheet, key string) (name string, found bool) {
-	for _, a := range sheet.Attacks {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.Actions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.FeatureActions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	return "", false
-}
-
 // WithoutDuplicatePin is the request as the caller sent it: what its idempotency key is bound to, so that the retry of a cast
 // whose held d20 kept the duplicates' is the same request.
 func WithoutDuplicatePin(req *playv1.CastSpellRequest) *playv1.CastSpellRequest {
@@ -106,49 +84,6 @@ func WithoutDuplicatePin(req *playv1.CastSpellRequest) *playv1.CastSpellRequest 
 	sent, _ := proto.Clone(req).(*playv1.CastSpellRequest)
 	sent.DuplicatePin = nil
 	return sent
-}
-
-// DefAtSlot is the effect as a cast levelsAbove slot levels above the spell's own makes it: the
-// damage of its trigger grows (Acid Arrow's later damage). The catalogue's entry is not changed.
-func DefAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
-	if slices.ContainsFunc(def.Modifiers, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponBonus }) {
-		return weaponAtSlot(def, levelsAbove)
-	}
-	if def.Trigger == nil || def.Trigger.PerSlotLevel == "" || levelsAbove < 1 {
-		return def
-	}
-	cast, trigger := *def, *def.Trigger
-	trigger.Dice = trigger.DiceAt(levelsAbove)
-	cast.Trigger = &trigger
-	return &cast
-}
-
-// weaponAtSlot is a weapon bonus at the slot.
-func weaponAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
-	cast := *def
-	cast.Modifiers = slices.Clone(def.Modifiers)
-	for i, m := range cast.Modifiers {
-		if m.Kind == rules.ModifierWeaponBonus {
-			cast.Modifiers[i].Value = enchant.BonusAt(levelsAbove)
-		}
-	}
-	return &cast
-}
-
-// DefAtCast is the effect as this cast puts it: at its slot, and on the weapon it was cast on.
-func DefAtCast(def *rules.EffectDef, sp link.Spell, slotLevel int) *rules.EffectDef {
-	def = DefAtSlot(def, slotLevel-sp.Level)
-	if sp.WeaponKey == "" {
-		return def
-	}
-	cast := *def
-	cast.Modifiers = slices.Clone(def.Modifiers)
-	for i, m := range cast.Modifiers {
-		if m.Kind == rules.ModifierWeaponBonus {
-			cast.Modifiers[i].WeaponKey, cast.Modifiers[i].WeaponNamePT = sp.WeaponKey, sp.WeaponName
-		}
-	}
-	return &cast
 }
 
 // SameStart says whether the stored event of a start was made by a request with this digest. An
@@ -198,73 +133,6 @@ func FitPrefix(n int, fits func(count int) bool) int {
 		}
 	}
 	return min(n, 1)
-}
-
-// HitModifierOf is the weapon_hit_damage modifier of an effect's modifiers.
-func HitModifierOf(mods []rules.EffectModifier) (rules.EffectModifier, bool) {
-	i := slices.IndexFunc(mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
-	if i < 0 {
-		return rules.EffectModifier{}, false
-	}
-	return mods[i], true
-}
-
-// HitDiceAt is the dice a weapon_hit_damage rolls when cast levelsAbove slot levels above the spell's own: Dice
-// and PerSlotDice for each level, up to MaxDice when it has one.
-func HitDiceAt(m rules.EffectModifier, levelsAbove int) int {
-	n := m.Dice + m.PerSlotDice*max(levelsAbove, 0)
-	if m.MaxDice > 0 {
-		n = min(n, m.MaxDice)
-	}
-	return n
-}
-
-// HitModifiersAtSlot is the modifiers with each weapon_hit_damage worked out for the slot: its Dice set to what the
-// slot gives and its PerSlotDice zeroed, so the row says what to roll. The given modifiers are not changed.
-func HitModifiersAtSlot(mods []rules.EffectModifier, levelsAbove int) []rules.EffectModifier {
-	out := slices.Clone(mods)
-	for i, m := range out {
-		if m.Kind == rules.ModifierWeaponHitDamage {
-			out[i].Dice, out[i].PerSlotDice = HitDiceAt(m, levelsAbove), 0
-		}
-	}
-	return out
-}
-
-// WithoutHitModifiers is the modifiers that are not a weapon_hit_damage: what a spell with both kinds of block puts
-// on its targets (the hit modifier is the caster's alone).
-func WithoutHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
-	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
-}
-
-// OnlyHitModifiers is the weapon_hit_damage modifiers: what the caster's own row carries.
-func OnlyHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
-	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind != rules.ModifierWeaponHitDamage })
-}
-
-// TargetSideOf is the effect a spell with a weapon_hit_damage leaves on its targets: the effect without the hit
-// modifier, nil when nothing else is left (a spell that only adds damage to the caster's hits).
-func TargetSideOf(def *rules.EffectDef) *rules.EffectDef {
-	rest := WithoutHitModifiers(def.Modifiers)
-	if len(rest) == 0 && len(def.Conditions) == 0 {
-		return nil
-	}
-	cast := *def
-	cast.Modifiers, cast.TagsPT = rest, rules.EffectTagsPT(rest)
-	return &cast
-}
-
-// ClaimedTempHP is the modifiers with the claim on their temp_hp set to the pool the effect set (none when pool is 0).
-// The modifier's value stays the spell's own number, which the card shows.
-func ClaimedTempHP(mods []rules.EffectModifier, pool int) []byte {
-	out := slices.Clone(mods)
-	for i := range out {
-		if out[i].Kind == rules.ModifierTempHP {
-			out[i].Claim, out[i].Unclaimed = pool, pool == 0
-		}
-	}
-	body, _ := json.Marshal(out)
-	return body
 }
 
 // ManeuverFits says the maneuver goes on a roll of the kind: a check of the skill and the ability (its targets,

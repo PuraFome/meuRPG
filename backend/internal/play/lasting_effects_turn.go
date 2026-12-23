@@ -9,7 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -52,7 +52,7 @@ func (s *Service) explainEffectReason(d *encounterData, who playdb.Combatant, v 
 	default:
 		return
 	}
-	for _, r := range apiwords.Reasons(o) {
+	for _, r := range effecttext.Reasons(o) {
 		r.TextPt = player
 		if v.master {
 			r.TextMasterPt = master

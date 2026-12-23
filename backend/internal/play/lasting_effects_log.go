@@ -4,9 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -88,7 +87,7 @@ func (s *Service) effectLogView(ctx context.Context, e *logEntry, out *playv1.Co
 		return
 	}
 	le := &playv1.CombatLogEffect{
-		SourceKey: l.Key, SourceNamePt: names(l.Key), Change: apiwords.EffectChangeToProto[l.Change],
+		SourceKey: l.Key, SourceNamePt: names(l.Key), Change: effecttext.LogChange[l.Change],
 		Ability: l.Ability, Amount: l.Amount, Reason: l.Reason,
 	}
 	le.Unused = l.Change == "ended" && l.Unused

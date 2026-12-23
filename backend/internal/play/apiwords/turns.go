@@ -4,9 +4,7 @@ import (
 	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -27,17 +25,6 @@ func SunTrait(content *rules.Content, monsterKey string) playv1.SunlightTrait {
 	return playv1.SunlightTrait_SUNLIGHT_TRAIT_UNSPECIFIED
 }
 
-// EffectPhase is the moment of a turn an effect acts at, as the API says it.
-func EffectPhase(p string) playv1.EffectPhase {
-	switch p {
-	case combat.PhaseStart:
-		return playv1.EffectPhase_EFFECT_PHASE_START
-	case combat.PhaseEnd:
-		return playv1.EffectPhase_EFFECT_PHASE_END
-	}
-	return playv1.EffectPhase_EFFECT_PHASE_UNSPECIFIED
-}
-
 // MoveRefusal is why a move to the square cannot be made: too costly unless something
 // stops it, and then an enemy, an occupant or a wall.
 func MoveRefusal(mv grid.Move, occ grid.OccupantMap, sq grid.Square) playv1.MoveRefusal {
@@ -51,19 +38,4 @@ func MoveRefusal(mv grid.Move, occ grid.OccupantMap, sq grid.Square) playv1.Move
 		return playv1.MoveRefusal_MOVE_REFUSAL_WALL
 	}
 	return playv1.MoveRefusal_MOVE_REFUSAL_TOO_COSTLY
-}
-
-// Reasons are the reasons of the disabled lines of a turn.
-func Reasons(o *rulesv1.TurnOptions) []*rulesv1.DisabledReason {
-	var out []*rulesv1.DisabledReason
-	for _, a := range o.GetAttacks() {
-		out = append(out, a.GetReason())
-	}
-	for _, sp := range o.GetSpells() {
-		out = append(out, sp.GetReason())
-	}
-	for _, a := range append(append([]*rulesv1.ActionOption{}, o.GetStandardActions()...), o.GetFeatureActions()...) {
-		out = append(out, a.GetReason())
-	}
-	return out
 }

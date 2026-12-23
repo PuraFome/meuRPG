@@ -105,7 +105,7 @@ func (z *zone) view(owner playdb.Combatant, round int32, names func(string) stri
 	}
 	out := &playv1.SpellZone{
 		Id: z.row.ID, SpellKey: z.row.SpellKey, OwnerCombatantId: owner.ID, OwnerLabel: owner.Label,
-		Shape: apiwords.AreaShape(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
+		Shape: apiwords.Shape(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
 		Origin: originProto(z.origin()), Squares: squaresProto(z.squares),
 		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.Movement,
 		Visibility: playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,

@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -27,11 +27,11 @@ import (
 
 // The pure parts of a weapon_hit_damage (play/shaping).
 var (
-	hitModifierOf      = shaping.HitModifierOf
-	hitDiceAt          = shaping.HitDiceAt
-	hitModifiersAtSlot = shaping.HitModifiersAtSlot
-	onlyHitModifiers   = shaping.OnlyHitModifiers
-	targetSideOf       = shaping.TargetSideOf
+	hitModifierOf      = effectmods.HitModifier
+	hitDiceAt          = effectmods.HitDiceAt
+	hitModifiersAtSlot = effectmods.HitAtSlot
+	onlyHitModifiers   = effectmods.OnlyHit
+	targetSideOf       = effectmods.TargetSide
 )
 
 // applyHitSpell puts the effect of a spell with a weapon_hit_damage in its two places: what the effect does to
@@ -133,7 +133,7 @@ func tagsOfRow(def *rules.EffectDef, mods []rules.EffectModifier) []string {
 	if _, ownsHit := hitModifierOf(mods); ownsHit {
 		return rules.EffectTagsPT(onlyHitModifiers(def.Modifiers))
 	}
-	return rules.EffectTagsPT(shaping.WithoutHitModifiers(def.Modifiers))
+	return rules.EffectTagsPT(effectmods.WithoutHit(def.Modifiers))
 }
 
 // markedIDOf is the id of the creature the caster's row of a marked_target spell marked, for the caster's player and
