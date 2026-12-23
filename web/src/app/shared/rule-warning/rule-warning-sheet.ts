@@ -57,7 +57,7 @@ export function openRuleWarning(
             maxWidth: '100vw',
             maxHeight: 'calc(100dvh - 24px)',
             position: { bottom: '0' },
-            panelClass: 'mr-sheet-over',
+            panelClass: ['mr-sheet-over', 'mr-sheet-over--framed'],
           }
         : { width: '440px', maxWidth: 'calc(100vw - 32px)', maxHeight: '92dvh' }),
       role: 'alertdialog',

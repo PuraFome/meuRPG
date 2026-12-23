@@ -37,12 +37,21 @@ import { waitForEncounterRevision } from './revision-support';
  */
 async function refused(t: WarningTable, ask: Locator, sender: Locator, before: number, screen: string): Promise<void> {
   await expect(ask.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await expectMargin(ask);
   await expectScreenPasses(t.m, screen);
   await t.m.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
   await expect(sender).toBeFocused();
   await expect(sender).toBeEnabled();
   expect(await revisionOf(t)).toBe(before);
+}
+
+/** The rules of the open warning keep the sheet's margin of 16 px at both sides, on a phone too. */
+async function expectMargin(ask: Locator): Promise<void> {
+  const outside = await ask.boundingBox();
+  const list = await ask.getByRole('list').boundingBox();
+  expect(list!.x - outside!.x).toBeGreaterThanOrEqual(16);
+  expect(outside!.x + outside!.width - list!.x - list!.width).toBeGreaterThanOrEqual(16);
 }
 
 /** The line of one rule in the open warning. */
