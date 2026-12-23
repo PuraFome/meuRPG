@@ -1546,10 +1546,12 @@ func (c *content) checkNewPicksPlaced(before, after Build) *LevelUpError {
 }
 
 // checkNewIssues refuses the first problem the sheet after has and the sheet
-// before did not: it must not end up with one. A pool of options past its number, and the spells known where one is swapped (knownSwapped), are new only further past
-// it. A problem of an entry of a list is known by the key of the entry, not by
-// its place (issueIdentity). Magical Secrets spells (offOwnList, by the fields of the sheet after) are off the class
-// list on purpose. The fit issue is the master's advisory and is never one.
+// before did not: it must not end up with one. A pool of options past its
+// number, and the spells known where one is swapped (knownSwapped), are new
+// only further past it. A problem of an entry of a list is known by the key of
+// the entry, not by its place (issueIdentity). Magical Secrets spells
+// (offOwnList, by the fields of the sheet after) are off the class list on
+// purpose. The fit issue is the master's advisory and is never one.
 func checkNewIssues(before, after Build, dBefore, dAfter Derived, offOwnList map[string]bool, knownSwapped bool) *LevelUpError {
 	had, past := map[string]bool{}, map[string]int{}
 	for _, is := range dBefore.Issues {
