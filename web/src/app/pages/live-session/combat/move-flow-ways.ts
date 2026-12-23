@@ -2,6 +2,7 @@ import { computed, effect, signal, untracked } from '@angular/core';
 
 import { type Combatant, type Encounter, MoveMode } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from '../../../core/combat/combat-client';
+import type { Square } from '../../../core/combat/combat-grid';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import type { WayChoice } from '../../../core/combat/move-ways';
 import { headFlyer } from './move-flow-subject';
@@ -91,10 +92,17 @@ export class FlowWays {
     return this.chosen(id) || (this.read(id)?.ways()?.mode ?? MoveMode.UNSPECIFIED);
   }
 
-  /** The way chosen in the head is not the one the creature is in: a drop on its own square lands or lifts it. */
-  turnsOver(e: Encounter, c: Combatant): boolean {
+  /**
+   * A drop on the creature's own square, which moves nothing. Not the master's `plain` one (neither forced nor legendary, so it
+   * carries a way) with the other way chosen in the head: that one lands or lifts the creature where it stands.
+   */
+  dropsInVain(e: Encounter, c: Combatant, on: Square, plain: boolean): boolean {
+    if (!c.placed || c.col !== on.col || c.row !== on.row) {
+      return false;
+    }
     const way = this.chosen(c.id);
-    return headFlyer(e, c) && way !== MoveMode.UNSPECIFIED && (way === MoveMode.FLY) !== c.airborne;
+    const turnsOver = way !== MoveMode.UNSPECIFIED && (way === MoveMode.FLY) !== c.airborne;
+    return !(turnsOver && plain && this.ctx.isMaster() && headFlyer(e, c));
   }
 
   /** The way a jump is sent with: a jump is on foot, it never carries "Voando". */

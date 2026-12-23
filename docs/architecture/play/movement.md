@@ -272,7 +272,7 @@ A player's prone creature on the ground does not take off (`STAND_UP_FIRST`, `mo
 The master's free, forced and placing moves change where the creature is only when they say the way; a dragged, carried or pushed creature keeps its own.
 `Combatant.movement_left_dft` is the most left by any way it may choose; `GetMoveOptionsResponse` carries `mode`, `mode_choice`, `walk_left_dft`, `fly_left_dft` and `take_off_blocked`.
 A landing is `WALK` to the creature's own square by one in the air that may choose (`moveAttempt.lands`), asked by whoever moves it; a move of no distance is otherwise refused, except the master's: with `FLY` it lifts the creature where it stands, and spends nothing.
-On the master's map a drop of the token on its own square sends it when the way chosen in the head is not the one the creature is in (`FlowWays.turnsOver`); any other drop there sends nothing.
+On the master's map a drop of the token on its own square sends it when the way chosen in the head is not the one the creature is in (`FlowWays.dropsInVain`); any other drop there sends nothing.
 It spends nothing, offers no opportunity attack, fires no trap and leaves no running start; the log says so (`CombatLogEntry.landed`) to whoever reads that creature's moves, and the undo puts it back in the air.
 A move that ends a flight (a landing, a walk or jump from the air, a forced move that says `WALK`) enters the areas that lie on the ground (Grease, Entangle, Spike Growth) on the square it comes down on (`moving.Step.Lands`); a mount's rider comes down with it.
 A move that a creature the player does not see stops before its first square takes off or brings down nobody.

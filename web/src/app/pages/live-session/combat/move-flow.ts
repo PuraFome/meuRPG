@@ -219,9 +219,8 @@ export class MoveFlow {
     if (!e || !c) {
       return;
     }
-    const from: Square = { col: c.col, row: c.row };
-    // On its own square a drop moves nothing: only the master's may land or lift the creature, and only one that carries a way.
-    if (c.placed && from.col === drop.col && from.row === drop.row && !this.landsOrLifts(e, c)) {
+    const plain = !this.forcedMove() && this.legendaryMove()?.combatantId !== c.id;
+    if (this.ways.dropsInVain(e, c, drop, plain)) {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
@@ -232,23 +231,18 @@ export class MoveFlow {
       this.ctx.state().moving.set(true);
       return;
     }
-    await this.dragToken(e, c, from, drop);
-  }
-
-  private landsOrLifts(e: Encounter, c: Combatant): boolean {
-    const carriesWay = !this.forcedMove() && this.legendaryMove()?.combatantId !== c.id;
-    return this.ctx.isMaster() && carriesWay && this.ways.turnsOver(e, c);
+    await this.dragToken(e, c, drop);
   }
 
   /** The master's drag: the token moves on the screen at once and the server decides (reach, walls, creatures). */
   private async dragToken(
     e: Encounter,
     c: Combatant,
-    from: Square,
     drop: TokenDrop,
     forceNow = false,
   ): Promise<void> {
     const { calls } = this.ctx;
+    const from: Square = { col: c.col, row: c.row };
     calls.error.set('');
     this.over.take();
     // The box is for this drag only; a refusal gives it back. "Mover mesmo assim" forces this one drag too.
@@ -327,7 +321,7 @@ export class MoveFlow {
     if (!pending || !e || !c) {
       return;
     }
-    await this.dragToken(e, c, { col: c.col, row: c.row }, { id: c.id, ...pending.drop }, true);
+    await this.dragToken(e, c, { id: c.id, ...pending.drop }, true);
   }
 
   /** "Cancelar" on the question: the token stays where it was. */
