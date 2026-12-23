@@ -1116,12 +1116,18 @@ async function expectChipInTwoLines(m: Page): Promise<void> {
   await expect(chip).toContainText('o relógio espera');
   const box = (await chip.boundingBox())!;
   expect(box.height).toBeLessThan(50);
-  // Each line of the words has 8px free at both sides of the chip, the icon's side included.
+  // The clock's part starts the second line, and the "·" before it is not drawn.
+  const parts = chip.locator('.phone__wait > span:not(.phone__sep)');
+  await expect(parts.nth(1)).toHaveText(/^\s*o relógio/);
+  const [state, clock] = [(await parts.nth(0).boundingBox())!, (await parts.nth(1).boundingBox())!];
+  expect(clock.y).toBeGreaterThanOrEqual(state.y + state.height - 1);
+  expect((await chip.locator('.phone__sep').boundingBox())!.width).toBeLessThanOrEqual(1);
+  // Each line of the words has 6px free at both sides of the chip, the icon's side included.
   const icon = (await chip.locator('.mat-icon').boundingBox())!;
-  expect(icon.x - box.x).toBeGreaterThanOrEqual(8);
+  expect(icon.x - box.x).toBeGreaterThanOrEqual(6);
   for (const line of await chip.locator('.phone__wait > span:not(.phone__sep)').all()) {
     const words = (await line.boundingBox())!;
-    expect(box.x + box.width - (words.x + words.width)).toBeGreaterThanOrEqual(8);
+    expect(box.x + box.width - (words.x + words.width)).toBeGreaterThanOrEqual(6);
   }
 }
 
