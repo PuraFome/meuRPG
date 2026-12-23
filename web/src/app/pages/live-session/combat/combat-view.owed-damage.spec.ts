@@ -3,6 +3,7 @@ import { create } from '@bufbuild/protobuf';
 
 import {
   CombatantKind,
+  CombatantState,
   type PendingDamage,
   PendingDamageSchema,
   PendingDamageStatus,
@@ -37,6 +38,7 @@ const wolf = combatant({
   kind: CombatantKind.CREATURE,
   controlledByMe: true,
   ownerCharacterId: 'pen-c',
+  monsterKey: 'monster:wolf',
   placed: false,
 });
 
@@ -79,6 +81,7 @@ async function mount({ mine = [], creature = [], current = 'g', master, players 
       currentCombatantId: current,
     }),
     master: !!master,
+    creatures: { statBlock: async () => ({ armorClass: 13 }) },
     turnOptions: (id) =>
       id === 'w'
         ? { options: attacks('attack:bite', 'Mordida'), pendingDamages: creature }
@@ -248,7 +251,7 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
   });
 
   it('keeps the notice of a character down on their own turn', async () => {
-    const down = { ...pen, hitPointsCurrent: 0 };
+    const down = { ...pen, hitPointsCurrent: 0, state: CombatantState.DYING };
     const { el } = await mount({
       mine: [damage('a')],
       players: [down, goblin, second],
@@ -257,9 +260,12 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
     expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Arco longo em Goblin 2']]);
   });
 
-  it("shows a creature's notice to a player whose character is not in the fight", async () => {
-    const { el } = await mount({ creature: [bite], players: [goblin, second, wolf] });
-    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 2']]);
+  // Such a player always gets the creature's page: its banner says the first hit, the notice the others.
+  it("shows a creature's hits to a player whose character is not in the fight", async () => {
+    const more = damage('d', { ...bite, id: 'd', targetId: 'g' });
+    const { el } = await mount({ creature: [bite, more], players: [goblin, second, wolf] });
+    expect(el.querySelector('app-creature-block .owed')).not.toBeNull();
+    expect(notices(el).map(texts)).toEqual([['Falta rolar o dano', 'Lobo 1: Mordida em Goblin 1']]);
   });
 
   it('asks for the sum again', async () => {
@@ -294,7 +300,7 @@ describe('CombatView, a damage that waits off the player’s turn', () => {
   });
 
   it('keeps the notice for a fallen character', async () => {
-    const down = { ...pen, hitPointsCurrent: 0 };
+    const down = { ...pen, hitPointsCurrent: 0, state: CombatantState.DYING };
     const { el } = await mount({ mine: [damage('a')], players: [down, goblin, second] });
     expect(notices(el)).toHaveLength(1);
   });
