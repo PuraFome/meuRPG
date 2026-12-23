@@ -165,7 +165,7 @@ func TestRN21_MovementLeftIsKeptInTenthsOfAFoot(t *testing.T) {
 		t.Errorf("movementLeftAtDFt() overspent = %d, want 0", got)
 	}
 	// A creature with a fly speed moves with the better of its speeds.
-	c = playdb.Combatant{SpeedFt: 10, SpeedFlyFt: 50}
+	c = playdb.Combatant{SpeedFt: 10, SpeedFlyFt: 50, Airborne: true}
 	if got := speedOnDFt(c, grid.SurfaceFloor); got != 500 {
 		t.Errorf("speedOnDFt() of a flier = %d, want 500", got)
 	}
@@ -185,7 +185,7 @@ func TestRN21_AFlierIsWhoMovesOnItsFlySpeed(t *testing.T) {
 		{"walks faster than it flies", 60, 10, false},
 		{"cannot fly", 30, 0, false},
 	} {
-		if got := moverOf(playdb.Combatant{SpeedFt: tc.walk, SpeedFlyFt: tc.fly}).Flier; got != tc.want {
+		if got := moverOf(playdb.Combatant{SpeedFt: tc.walk, SpeedFlyFt: tc.fly, Airborne: tc.want}).Flier; got != tc.want {
 			t.Errorf("%s: moverOf(walk %d, fly %d).Flier = %v, want %v", tc.name, tc.walk, tc.fly, got, tc.want)
 		}
 	}

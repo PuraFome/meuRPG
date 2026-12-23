@@ -181,6 +181,7 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 		d := derive(content, sheet.GetFull(), beast, active, "", nil) // the initiative, the speeds, the size and the hit points read no infusion
 		c.InitiativeBonus, c.SpeedFt, c.HitPointsMax = d.Initiative, d.SpeedWalkFt, max(d.HitPointsMax, 0)
 		c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt = d.SpeedSwimFt, d.SpeedClimbFt, d.SpeedBurrowFt
+		c.Hovers = d.Hover
 		c.SpeedFlyFt, c.Size = d.SpeedFlyFt, raceSizeOf(content, d, sheet.GetFull().GetRaceKey())
 		if beast != nil && *beast != "" {
 			c.Size = beastSize(content, *beast)
@@ -205,6 +206,11 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 		c.PortraitImageID = b.GetPortraitImageId()
 		c.Size = sizeKey(b.GetSize())
 		c.CombatOnly, c.MonsterKey, c.ChallengeRating = b.GetCombatOnly(), b.GetMonsterKey(), b.GetChallengeRating()
+		if d, ok := content.MonsterDerived(c.MonsterKey); ok {
+			c.Hovers = d.Hover
+			jumps := combat.JumpLimits(d)
+			c.JumpLongDFt, c.JumpHighDFt = jumps.LongRunning, jumps.HighRunning
+		}
 		statBlockSpeeds(content, &c)
 	default:
 		return link.Character{}, fmt.Errorf("%w: the sheet of character %s has no content", errCorruptDocument, id)
@@ -213,13 +219,17 @@ func combatCharacter(content *rules.Content, id, kind, name string, playerUserID
 }
 
 // statBlockSpeeds sets the speeds a basic sheet has no field for, from the stat block the NPC comes
-// from (SRD 5.1, "Speed"). The walking speed stays the sheet's. No known creature: nothing changes.
+// from (SRD 5.1, "Speed"). The walking speed stays the sheet's, but a creature that flies and whose stat block has no walking
+// speed never walks: the sheet then holds its best speed (npcSheetFromCreature). No known creature: nothing changes.
 func statBlockSpeeds(content *rules.Content, c *link.Character) {
 	m, ok := content.CreatureByKey(c.MonsterKey)
 	if !ok {
 		return
 	}
 	c.SpeedFlyFt, c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt = m.SpeedFlyFt, m.SpeedSwimFt, m.SpeedClimbFt, m.SpeedBurrowFt
+	if m.SpeedWalkFt == 0 && m.SpeedFlyFt > 0 {
+		c.SpeedFt = 0
+	}
 }
 
 // raceSizeOf is the size of a character, as a link.Character.Size: the one the sheet picked among

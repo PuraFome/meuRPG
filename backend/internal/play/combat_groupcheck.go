@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -433,7 +434,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 	}
 	// The same circumstances as any ability check: Poisoned, Frightened, exhaustion, the
 	// Rage on Strength, armor on Stealth and a Help (SRD 5.1, "Group Checks" are ability checks).
-	ability, isCheck := checkKey(check.SkillKey)
+	ability, isCheck := shaping.CheckKey(check.SkillKey)
 	kind := rules.RollAppliesSave
 	if isCheck {
 		kind = rules.RollAppliesCheck
@@ -995,7 +996,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	}
 	// The mode the roll will have, so a player with physical dice types the right
 	// number of faces.
-	ability, isCheck := checkKey(check.SkillKey)
+	ability, isCheck := shaping.CheckKey(check.SkillKey)
 	cm, err := s.checkModeOf(ctx, nil, campaignID, check.GameSessionID, characterID, check.SkillKey, ability, isCheck)
 	if err != nil {
 		return nil, fmt.Errorf("work out the mode of the player's roll: %w", err)

@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -24,29 +25,6 @@ import (
 // "Advantage and Disadvantage", Conditions). The conditions and the states live on the
 // combatants, so a character in a running combat has them, and one outside a combat
 // rolls a normal d20.
-
-// skillAbilities are the abilities of the SRD's skills.
-var skillAbilities = map[string]string{
-	"skill:acrobatics": "dex", "skill:animal-handling": "wis", "skill:arcana": "int", "skill:athletics": "str",
-	"skill:deception": "cha", "skill:history": "int", "skill:insight": "wis", "skill:intimidation": "cha",
-	"skill:investigation": "int", "skill:medicine": "wis", "skill:nature": "int", "skill:perception": "wis",
-	"skill:performance": "cha", "skill:persuasion": "cha", "skill:religion": "int", "skill:sleight-of-hand": "dex",
-	"skill:stealth": "dex", "skill:survival": "wis",
-}
-
-// checkKey reads the key of a scene action ("skill:investigation", "ability:str",
-// "save:wis") as an ability and whether it is an ability check (a save is not).
-func checkKey(key string) (ability string, check bool) {
-	switch {
-	case strings.HasPrefix(key, "skill:"):
-		return skillAbilities[key], true
-	case strings.HasPrefix(key, "ability:"):
-		return strings.TrimPrefix(key, "ability:"), true
-	case strings.HasPrefix(key, "save:"):
-		return strings.TrimPrefix(key, "save:"), false
-	}
-	return "", true
-}
 
 // checkMode is the mode of a check and the circumstances behind it.
 type checkMode struct {
@@ -67,7 +45,7 @@ type checkMode struct {
 // saveFailureOf is why the character's save of a scene's or a group check's key fails with no die now. An ability or skill
 // check never does, and is not worked out. waiting and id name the save (unlessWaiting).
 func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string, waiting func() ([]string, error), id string) (advantage.Failure, error) {
-	ability, isCheck := checkKey(key)
+	ability, isCheck := shaping.CheckKey(key)
 	if isCheck {
 		return advantage.Failure{}, nil
 	}

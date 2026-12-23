@@ -21,12 +21,6 @@ import (
 // Critical at level 17 and Savage Attacks).
 const maxExtraDice = 4
 
-// savageAttacksNamePT is the trait's name as the damage line writes it.
-const savageAttacksNamePT = "Ataques Selvagens"
-
-// brutalCriticalNamePT is the feature's name as the damage line writes it.
-const brutalCriticalNamePT = "Crítico Brutal"
-
 // brutalCriticalDice says how many extra weapon dice the hit rolls: the attacker
 // must be a player's character with the feature, the hit a critical one and the attack
 // a melee weapon (thrown or not: a thrown javelin or handaxe stays a melee weapon) with dice
@@ -48,19 +42,4 @@ func savageAttacksDice(attacker playdb.Combatant, attack link.Attack, sheet link
 		return 0
 	}
 	return 1
-}
-
-// extraDiceName is the Portuguese name of the feature that adds the extra dice,
-// empty when there are none. savage is how many of the extra dice are the
-// Savage Attacks'; the rest are Brutal Critical's.
-func extraDiceName(extra, savage int32) string {
-	switch {
-	case extra < 1:
-		return ""
-	case savage < 1:
-		return brutalCriticalNamePT
-	case savage >= extra:
-		return savageAttacksNamePT
-	}
-	return brutalCriticalNamePT + " e " + savageAttacksNamePT
 }

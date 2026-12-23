@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -312,7 +313,7 @@ func (s *Service) searchGuards(ctx context.Context, tx pgx.Tx, q *playdb.Queries
 // what the roll uses up. It says whether the d20 was kept for a question: then nothing else is
 // written.
 func (s *Service) prepareSearchRoll(ctx context.Context, ts *trapSearch, r *searchTurn) (bool, error) {
-	ability, isCheck := checkKey(searchCheckKey[ts.skill])
+	ability, isCheck := shaping.CheckKey(searchCheckKey[ts.skill])
 	cm, err := s.checkModeOf(ctx, r.c.tx, ts.m.CampaignID, r.c.session.ID, ts.who.ID, searchCheckKey[ts.skill], ability, isCheck)
 	// Reliable Talent: a d20 of 9 or lower counts as 10 for a skill the character is
 	// proficient in, each die of a search with disadvantage before the lower is

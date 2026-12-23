@@ -259,7 +259,7 @@ func characterCreatureToProto(content *rules.Content, c charactersdb.CharacterCr
 }
 
 // creatureOf is the link.Creature of a row: the numbers a combat copies come
-// from the stat block (its Dexterity modifier, its best speed).
+// from the stat block (its Dexterity modifier, its speeds).
 func creatureOf(content *rules.Content, v creatureView) link.Creature {
 	out := link.Creature{
 		ID: v.ID, CharacterID: v.CharacterID, OwnerUserID: conv.OrZero(v.ownerUserID), MonsterKey: v.MonsterKey, Name: v.Name,
@@ -268,9 +268,10 @@ func creatureOf(content *rules.Content, v creatureView) link.Creature {
 	}
 	if d, ok := content.MonsterDerived(v.MonsterKey); ok {
 		out.InitiativeBonus = d.Initiative
-		// It walks, or flies when it can (the movement uses the better of the two);
-		// swimming and climbing speeds are never the speed on the map.
+		// Every speed of the stat block, each the limit of its own way of moving (SRD 5.1, "Using Different
+		// Speeds"): one that walks and flies chooses, and the swim and climb speeds count on their surfaces.
 		out.SpeedFt, out.SpeedFlyFt = d.SpeedWalkFt, d.SpeedFlyFt
+		out.Hovers = d.Hover
 		out.SpeedSwimFt, out.SpeedClimbFt, out.SpeedBurrowFt = d.SpeedSwimFt, d.SpeedClimbFt, d.SpeedBurrowFt
 		jumps := combat.JumpLimits(d)
 		out.JumpLongDFt, out.JumpHighDFt = jumps.LongRunning, jumps.HighRunning

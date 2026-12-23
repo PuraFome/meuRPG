@@ -673,6 +673,7 @@ func (s *Service) CreatureTurnOptions(ctx context.Context, tx pgx.Tx, campaignID
 			a.Reason = &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_ONLY}
 		}
 	}
+	out.Jumps = turnJumps(d, turn)
 	return out, true, nil
 }
 

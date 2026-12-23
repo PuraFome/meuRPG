@@ -152,18 +152,6 @@ func RollsDice(osp link.OutsideSpell) bool {
 	return false
 }
 
-// RunAfterWalk is the running start after a walk of length: consecutive moves on
-// foot add up to it (10 ft just before); a flier's move is no run.
-func RunAfterWalk(last, length int, flier bool) int {
-	switch {
-	case length == 0:
-		return last
-	case flier:
-		return 0
-	}
-	return last + length
-}
-
 // FitPrefix is how many of the first n items fit: the largest count from 1 to n
 // for which fits is true (1 when none does: an item cannot be split further).
 func FitPrefix(n int, fits func(count int) bool) int {

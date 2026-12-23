@@ -106,7 +106,8 @@ test(
       // The master marks cover: four rows, and the word reaches the attacker's list.
       await m.getByRole('button', { name: 'Mudar a cobertura de Capitão Goblin' }).click();
       await expect(m.getByRole('heading', { name: 'Cobertura do Capitão Goblin' })).toBeVisible();
-      await expect(m.getByRole('radio')).toHaveCount(4);
+      // The four of the cover; the master's "Movimento" for Toren keeps its own two ("Andar", "Saltar") on the page.
+      await expect(m.getByRole('radiogroup', { name: 'Cobertura de Capitão Goblin', exact: true }).getByRole('radio')).toHaveCount(4);
       await m.locator('label', { hasText: 'Meia cobertura' }).click();
       await m.getByRole('button', { name: 'Salvar cobertura' }).click();
       await expect(m.getByText('Meia cobertura: +2 na CA')).toBeVisible();

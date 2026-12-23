@@ -11,6 +11,8 @@
     [layers]="r.layers()"
     [reach]="r.moves.masterReach()"
     [reachSwitch]="r.moves.reachSwitch()"
+    [wayChoices]="r.moves.ways.ofMaster()"
+    (wayChange)="r.moves.ways.setMaster($event.id, $event.mode)"
     [offers]="r.offerMarks()"
     [doorTaps]="true"
     [forcedSwitch]="true"

@@ -50,10 +50,6 @@
   line-height: 22px;
 }
 
-.move__seg {
-  margin-bottom: var(--mr-space-3);
-}
-
 // One column on a phone: title, map, legend, the move in words, the arrows, and the
 // footer, which stays at the foot of the screen from the first moment (it is the
 // page's own last child, so it sticks for the whole page). From 1024px the map is
