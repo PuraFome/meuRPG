@@ -354,8 +354,10 @@ func TestMending_WithNoCreatureNothingChanges(t *testing.T) {
 	m.damage(t, m.clock, 20)
 	start := m.mustCastOut(t, m.ana, m.pens, mendingSpell, nil, false, nil).GetCast()
 	done := m.mustFinish(t, start.GetId(), noRoll)
-	if done.GetStatus() != playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_ENDED || len(done.GetTargets()) != 0 || done.GetDiceCount() != 0 {
-		t.Errorf("cast = %v, want ended with no target and no dice", done)
+	got := done.GetTargets()
+	if done.GetStatus() != playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_ENDED || done.GetDiceCount() != 0 || len(got) != 1 ||
+		got[0].GetCharacterId() != m.pens.GetId() || got[0].GetEffect() != playv1.CastEffect_CAST_EFFECT_NARRATED {
+		t.Errorf("cast = %v, want ended with no dice and the caster alone, narrated", done)
 	}
 	if got := m.hitPoints(t, m.pens, m.clock); got != 11 {
 		t.Errorf("the Relógio has %d hit points, want 11", got)
