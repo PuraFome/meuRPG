@@ -71,7 +71,7 @@ import {
 } from './cast-out-view';
 import { withMark } from '../../../core/combat/reach-mark';
 import { ReachMarks } from './reach-marks';
-import { openCastConfirm } from './confirm-sheet';
+import { openCastConfirmOver } from './confirm-sheet';
 
 /** What the page hands the sheet: whose cast it is and how the table rolls. */
 export interface CastOutData {
@@ -420,11 +420,9 @@ export class CastOutSheet {
     const ends = this.ends();
     if (ends) {
       const sure = await new Promise<boolean>((resolve) => {
-        openCastConfirm(
-          this.dialog,
-          this.bottomSheet,
-          endsConfirmText(s.spell?.namePt ?? '', ends),
-        ).subscribe((r) => resolve(r === true));
+        openCastConfirmOver(this.dialog, endsConfirmText(s.spell?.namePt ?? '', ends)).subscribe(
+          (r) => resolve(r === true),
+        );
       });
       if (!sure) {
         return;

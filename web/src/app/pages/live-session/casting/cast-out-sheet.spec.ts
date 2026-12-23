@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -20,7 +21,7 @@ import {
   castingTarget,
   outsideCast,
 } from '../../../core/casting/casting-testing';
-import { CastOutSheet, type CastOutData } from './cast-out-sheet';
+import { CastOutSheet, openCastOut, type CastOutData } from './cast-out-sheet';
 import { nextTurn } from '../../../../test-settle';
 
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -665,5 +666,61 @@ describe('CastOutSheet (MR-048)', () => {
     expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Conjurar: como NPC');
     await click('label.row', 'Lich');
     expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Conjurar: Lich');
+  });
+
+  it('on a phone keeps the sheet under the confirmation and says there what the cast did', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+    }));
+    const api = new FakeCastingClient();
+    const blur = castingSpell('spell:blur', 'Nublar', 2, { lasts: true, durationSeconds: 60 });
+    blur.spell!.concentration = true;
+    withSpells(blur)(api);
+    api.options_.concentrating = outsideCast({
+      spellNamePt: 'Invisibilidade',
+      concentrating: true,
+    });
+    TestBed.configureTestingModule({ providers: [{ provide: CastingClient, useValue: api }] });
+    const sheets = TestBed.inject(MatBottomSheet);
+    try {
+      openCastOut(TestBed.inject(MatDialog), sheets, {
+        campaignId: 'c',
+        casterId: 'ilaria',
+        casterName: 'Ilaria',
+        master: false,
+        diceMode: DiceMode.APP,
+        preference: DicePreference.APP,
+      });
+      const settle = async () => {
+        for (let i = 0; i < 4; i++) {
+          TestBed.tick();
+          await nextTurn();
+        }
+      };
+      const click = async (selector: string, text: string) => {
+        const found = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((e) =>
+          plain(e.textContent).includes(text),
+        );
+        expect(found, `${selector} ${text}`).toBeTruthy();
+        found!.click();
+        await settle();
+      };
+      await settle();
+      await click('label.row', 'Nublar');
+      await click('label.row', '2º nível');
+      await click('button.cast', '');
+      await click('app-cast-confirm-sheet button', 'Encerrar Invisibilidade e conjurar');
+      expect(api.casts).toHaveLength(1);
+      expect(document.querySelector('app-cast-confirm-sheet')).toBeNull();
+      expect(document.querySelector('app-cast-out-sheet .result')).not.toBeNull();
+    } finally {
+      sheets.dismiss();
+      TestBed.inject(MatDialog).closeAll();
+      vi.unstubAllGlobals();
+    }
   });
 });
