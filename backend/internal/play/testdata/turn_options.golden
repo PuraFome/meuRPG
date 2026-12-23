@@ -5212,6 +5212,8 @@ options as options of Toren on his turn to his player
 state unchanged
 == options of Toren with a damage waiting to the master ==
 options as options of Toren on his turn to the master
++ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
++ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestState.helpAction.reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestState.hideActions[standard:hide].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .options.attacks[attack:unarmed-strike].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
@@ -5238,7 +5240,9 @@ options as options of Toren on his turn to the master
 + .pendingDamages[equipment:battleaxe].status = "PENDING_DAMAGE_STATUS_AWAITING_ROLL"
 + .pendingDamages[equipment:battleaxe].targetId = "Goblin"
 - .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].attacksLeft
+- .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].enabled
 - .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].attacksLeft
+- .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].enabled
 - .contestState.helpAction.enabled
 - .contestState.hideActions[standard:hide].enabled
 - .options.attacks[attack:unarmed-strike].enabled
@@ -5486,6 +5490,8 @@ options as options of Toren on his turn to the master
 + .attackTargets[attack:unarmed-strike].targets[Goblin].untargetable = true
 + .attackTargets[equipment:battleaxe].targets[Goblin].notSeen = true
 + .attackTargets[equipment:battleaxe].targets[Goblin].untargetable = true
++ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
++ .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestState.helpAction.reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .contestState.hideActions[standard:hide].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
 + .options.attacks[attack:unarmed-strike].reason.code = "DISABLED_REASON_CODE_ACTION_USED"
@@ -5514,7 +5520,9 @@ options as options of Toren on his turn to the master
 - .attackTargets[attack:unarmed-strike].targets[Pensantus].coverSource
 - .attackTargets[equipment:battleaxe].targets[Pensantus].coverSource
 - .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].attacksLeft
+- .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].enabled
 - .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].attacksLeft
+- .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].enabled
 - .contestState.helpAction.enabled
 - .contestState.hideActions[standard:hide].enabled
 - .options.attacks[attack:unarmed-strike].enabled
