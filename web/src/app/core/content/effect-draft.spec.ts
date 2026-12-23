@@ -654,6 +654,23 @@ describe('spell_modifier: the change decides the fields', () => {
     });
   });
 
+  it('keeps a bonus damage die, which the editor has no input for, through open and save', () => {
+    const stored = create(TableEffectSchema, {
+      type: 'spell_modifier',
+      appliesTo: 'damage_spell',
+      spellChange: 'bonus_damage',
+      dice: '1',
+      diceSides: 8,
+    });
+    expect(draftToEffect(effectToDraft(stored), m)).toEqual({
+      type: 'spell_modifier',
+      appliesTo: 'damage_spell',
+      spellChange: 'bonus_damage',
+      dice: '1',
+      diceSides: 8,
+    });
+  });
+
   it('asks for the spells and the change, and for nothing else', () => {
     expect(missingRequired(emptyEffect('spell_modifier'), m)).toEqual([
       'applies_to',

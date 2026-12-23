@@ -84,7 +84,13 @@ type ResolvedCreature struct {
 	Traits               []TableCreatureTrait
 	DamageMods           []TableCreatureDamageMod
 	Attacks              []ResolvedAttack
-	Failed               []string
+	// The entry's own scores, speeds, size, text actions and Mending dice (see TableCreature).
+	AbilityScores map[Ability]int
+	Speeds        TableCreatureSpeeds
+	Size          string
+	TextActions   []TableCreatureTextAction
+	MendingDice   string
+	Failed        []string
 	// MinInt is the Intelligence the creature has at least (a steed): the snapshot of an SRD creature that has no formula.
 	MinInt int
 	// CreatureType is the type the player picked for a steed ("celestial", "fey" or "fiend"): the combat reads it in place of the stat block's own

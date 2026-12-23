@@ -81,6 +81,16 @@ describe('the summon draft (#578)', () => {
     expect(back.replaces).toBe(7);
   });
 
+  it('keeps the command distance, the paying circle and the command mode, which the block has no input for', () => {
+    const s = create(TableSummonSchema, {
+      ...stored(),
+      turnMode: TableSummonTurnMode.OWNER_BONUS_ACTION,
+      commandRangeFt: 60,
+      slotMinLevel: 2,
+    });
+    expect(draftToSummon(summonToDraft(s))).toEqual(s);
+  });
+
   it('keeps an empty time as empty and an empty duration as empty when nothing touches them', () => {
     const s = create(TableSummonSchema, {
       creatureKeys: ['monster:wolf'],

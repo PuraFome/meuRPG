@@ -80,6 +80,12 @@ type TableSummon struct {
 	CastingTime       TableCastingTime
 	Duration          TableDuration
 	Concentration     bool
+	// CommandRangeFt is the most feet from the owner for a command, 0 for no distance or 5 to 600; only with
+	// SummonTurnOwnerBonusAction.
+	CommandRangeFt int
+	// SlotMinLevel is the lowest circle of a slot that may pay in place of the resource's use, 0 (never) or 1 to 9;
+	// only for a feature's summon.
+	SlotMinLevel int
 }
 
 // tableSummonRule is a table summon as the content keeps it: the compiled count and the checked fields. feature
@@ -104,6 +110,8 @@ type SummonRule struct {
 	// Feature is the key of the feature that gives the summon, and Resource the resource a casting spends one
 	// use of; both are empty for a table spell's summon (its cost is the slot).
 	Feature, Resource string
+	// CommandRangeFt and SlotMinLevel are the summon's (see TableSummon).
+	CommandRangeFt, SlotMinLevel int
 }
 
 // SummonRule is the rule of the table spell's summon; false for an SRD summoning spell and for a spell that does
