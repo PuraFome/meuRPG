@@ -238,6 +238,28 @@ func TestHeldZoneSaveGoesWithItsWindow(t *testing.T) {
 	}
 }
 
+// The undo of the caster's move of an area takes the question of the save it asked with it, and the die stays.
+func TestHeldZoneSaveGoesWithTheUndoOfTheMoveThatAskedIt(t *testing.T) {
+	t.Parallel()
+	c, z := nextBeam(t)
+	e := c.get(t, c.master)
+	c.giveCombatantDie(t, "Pensantus", e)
+	who := byLabel(t, e, "Pensantus")
+	c.mustMoveBeam(t, c.caio, z.GetId(), who.GetCol(), who.GetRow())
+	w := c.windowOf(t, c.ana, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil {
+		t.Fatal("the wizard's player is not asked the save of the beam moved over the wizard")
+	}
+	if _, err := c.rollEffectSave(t, c.ana, c.get(t, c.master), w.GetId(), effectSaveFace(3)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	f := favorFightOf(t, c.armed, c.get(t, c.master))
+	h := &savedHold{f: f, kind: string(heldEffectSave), who: "Pensantus", hasDie: true}
+	h.keep(t, "Pensantus", "")
+	c.undoLast(t)
+	h.want(t, "the undo of the move", true)
+}
+
 // The question of a window that closed is gone: answering it is refused, it does not settle a save nobody asks any more.
 func TestAnsweringTheHeldQuestionOfAClosedWindowIsRefused(t *testing.T) {
 	t.Parallel()
