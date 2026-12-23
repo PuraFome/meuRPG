@@ -646,7 +646,7 @@ describe("the master's cards for a feature window (#743)", () => {
 });
 
 describe('the late Escudo Arcano under a floor (Pele de Árvore)', () => {
-  it("says the armor class the attack met, not the one with the shield less 5", () => {
+  it('says the armor class the attack met, not the one with the shield less 5', () => {
     const e = encounter({
       combatants: [
         combatant({ id: 'm1', label: 'Mago 1' }),

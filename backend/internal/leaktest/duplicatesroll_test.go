@@ -41,15 +41,14 @@ func TestTheFaceOfTheDuplicatesRollStaysWithTheAttackersSide(t *testing.T) {
 	rt.ask(t, "an attack on a duplicate")
 }
 
-// duplicatesOf is the duplicates' roll of the newest attack on Toren in the log p reads.
+// duplicatesOf is the duplicates' roll of the one attack on Toren that met them, in the log p reads.
 func (rt *rollsTable) duplicatesOf(p *person) *playv1.DuplicateRoll {
-	var found *playv1.CombatLogEntry
 	for _, r := range rt.logOf(p).GetRounds() {
 		for _, en := range r.GetEntries() {
-			if en.GetDuplicateRoll() != nil && en.GetTargetId() == rt.ids[labelToren] && en.GetSeq() > found.GetSeq() {
-				found = en
+			if en.GetDuplicateRoll() != nil && en.GetTargetId() == rt.ids[labelToren] {
+				return en.GetDuplicateRoll()
 			}
 		}
 	}
-	return found.GetDuplicateRoll()
+	return nil
 }
