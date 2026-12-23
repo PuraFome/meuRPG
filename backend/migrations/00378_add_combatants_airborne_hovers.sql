@@ -4,8 +4,8 @@
 -- that exists gets airborne from its speeds, as a new one does: a fly speed at least as good as the walking one. hovers
 -- stays false. Booleans only; no personal data.
 --
--- The columns only add, IF NOT EXISTS, and the UPDATE only raises a flag that is false, so running the migration twice
--- is safe.
+-- The columns only add, IF NOT EXISTS, so running the migration twice does not fail. The UPDATE reads only the speeds: a
+-- second run would lift again a creature that landed since the first.
 ALTER TABLE combatants
     ADD COLUMN IF NOT EXISTS airborne BOOL NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS hovers BOOL NOT NULL DEFAULT false;

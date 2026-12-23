@@ -9,7 +9,8 @@ import { pipo } from './combat-rolls-support';
 import { newSignedInContext } from './support';
 
 // Setup shared by the specs of walking, flying and dragging on a map. The creature with both speeds is Pensantus's familiar, the
-// raven Nanquim (3,0 m on foot, 15,0 m flying): the SRD's bestiary joins with no fly speed and no SRD race flies.
+// raven Nanquim (3,0 m on foot, 15,0 m flying): no SRD race flies, and an NPC of the bestiary that does is the
+// master's to move.
 
 /** Three players' screens around a combat in the cave with the raven on turn first. `look` sets every screen's width and theme. */
 export async function flyingTable(browser: Browser, name: string, look: { width?: number; colorScheme?: 'light' | 'dark' } = {}) {
