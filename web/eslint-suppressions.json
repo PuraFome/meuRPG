@@ -1270,9 +1270,6 @@
     },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
     }
   },
   "src/app/pages/live-session/combat/initiative-side/initiative-side.ts": {

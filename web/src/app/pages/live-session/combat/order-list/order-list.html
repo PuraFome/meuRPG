@@ -123,7 +123,7 @@
             }
           </span>
           <span class="row__meta">
-            <span class="row__sub"><span class="row__lead">{{ compactSub(c, inGroup) }}@if (shield(c) > 0) {{{ compactSub(c, inGroup) ? ' · ' : '' }}<b>CA {{ c.armorClass }} + {{ shield(c) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ compactSub(c, inGroup) || shield(c) > 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}</span>
+            <span class="row__sub"><span class="row__lead">{{ compactSub(c, inGroup) }}<app-row-waiting [c]="c" [encounter]="encounter()" [lead]="compactSub(c, inGroup)" />@if (shield(c) > 0) {{{ compactSub(c, inGroup) ? ' · ' : '' }}<b>CA {{ c.armorClass }} + {{ shield(c) }}</b>}</span>@if (c.inSunlight && c.sunlightTrait !== NoSunTrait) {<span class="row__sun" data-testid="order-sun">{{ hasLead(c, inGroup) || shield(c) > 0 ? ' · ' : '' }}Na luz do sol</span>}@if (holdsReadied(c)) {<span class="row__ready" data-testid="order-readied"><mat-icon aria-hidden="true">alarm</mat-icon>Preparada</span>}</span>
           </span>
         </span>
         <span class="row__hp">
@@ -148,8 +148,11 @@
       <!-- The head's name is what it shows (WCAG 2.5.3); the state and the hit points in words are its description. -->
       <span class="mr-visually-hidden" [id]="'rowsay-' + c.id">{{ headName(c) }}</span>
 
+      <app-row-held [c]="c" [encounter]="encounter()" [questions]="heldQuestions()" [canType]="heldCanType()" />
+
       @if (isOpen(c)) {
         <div class="row__open" [id]="'row-' + c.id">
+          <app-row-initiative [c]="c" [encounter]="encounter()" [canRoll]="canRoll()" [busy]="busy()" (roll)="rollFor.emit(c.id)" (face)="typeFace.emit({ id: c.id, face: $event })" />
           <app-row-state-line [c]="c" />
           <!-- The board's first line of an opened row: "CA 13 · 14 de 24 PV". -->
           @if (facts(c); as line) {

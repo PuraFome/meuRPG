@@ -12,9 +12,15 @@ describe('OrderColumn', () => {
       encounter({
         currentCombatantId: 'pen',
         combatants: [
-          combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
+          combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER, initiative: 10 }),
           combatant({ id: 'cap', label: 'Capitão Goblin', state: CombatantState.HURT }),
-          combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({
+            id: 'pen',
+            label: 'Pensantus',
+            kind: CombatantKind.PLAYER,
+            initiative: 10,
+            mine: true,
+          }),
           combatant({
             id: 'g1',
             label: 'Goblin 1',
@@ -49,6 +55,7 @@ describe('OrderColumn', () => {
             id: 'pen',
             label: 'Pensantus',
             kind: CombatantKind.PLAYER,
+            initiative: 10,
             mine: true,
             hitPointsCurrent: 23,
             hitPointsMax: 23,
@@ -73,7 +80,13 @@ describe('OrderColumn', () => {
       encounter({
         currentCombatantId: 'pen',
         combatants: [
-          combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({
+            id: 'pen',
+            label: 'Pensantus',
+            kind: CombatantKind.PLAYER,
+            initiative: 10,
+            mine: true,
+          }),
         ],
       }),
     );
@@ -95,6 +108,7 @@ describe('OrderColumn', () => {
             id: 'sal',
             label: 'Sálvia',
             kind: CombatantKind.PLAYER,
+            initiative: 10,
             characterId: 'sc',
             concentrationSpell: 'spell:conjure-animals',
             concentrationSpellNamePt: 'Conjurar Animais',
@@ -103,11 +117,18 @@ describe('OrderColumn', () => {
             id: 'w1',
             label: 'Lobo atroz 1',
             kind: CombatantKind.CREATURE,
+            initiative: 10,
             characterId: '',
             ownerCharacterId: 'sc',
             state: CombatantState.HURT,
           }),
-          combatant({ id: 'tor', label: 'Toren', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({
+            id: 'tor',
+            label: 'Toren',
+            kind: CombatantKind.PLAYER,
+            initiative: 10,
+            mine: true,
+          }),
         ],
       }),
     );
@@ -132,10 +153,17 @@ describe('OrderColumn', () => {
             id: 'sal',
             label: 'Sálvia',
             kind: CombatantKind.PLAYER,
+            initiative: 10,
             wildShapeBeastKey: 'monster:wolf',
             wildShapeBeastNamePt: 'Lobo',
           }),
-          combatant({ id: 'tor', label: 'Toren', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({
+            id: 'tor',
+            label: 'Toren',
+            kind: CombatantKind.PLAYER,
+            initiative: 10,
+            mine: true,
+          }),
         ],
       }),
     );
@@ -159,6 +187,7 @@ describe('OrderColumn', () => {
             id: 'sal',
             label: 'Sálvia',
             kind: CombatantKind.PLAYER,
+            initiative: 10,
             mine: true,
             wildShapeBeastKey: 'monster:wolf',
             wildShapeBeastNamePt: 'Lobo',
@@ -169,6 +198,7 @@ describe('OrderColumn', () => {
             id: 'ana',
             label: 'Ana',
             kind: CombatantKind.PLAYER,
+            initiative: 10,
             wildShapeBeastKey: 'monster:wolf',
             wildShapeBeastNamePt: 'Lobo',
           }),
