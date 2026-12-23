@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -128,7 +129,7 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 		}
 		return e
 	}
-	e.TagsPt = effectTagsPT(r, content)
+	e.TagsPt = append(effectTagsPT(r, content), enchant.NotesPT(modifiersOf(r.Modifiers), name)...)
 	if master {
 		e.PlayerVisible, e.Audience = r.PlayerVisible, audienceProto(r.Audience)
 	}
@@ -253,5 +254,5 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 		tags = tagsOfRow(d, mods)
 	}
 	tags = append(append([]string{}, tags...), effecttext.ModifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
+	return append(append(append(tags, enchant.TagsPT(mods)...), content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
 }

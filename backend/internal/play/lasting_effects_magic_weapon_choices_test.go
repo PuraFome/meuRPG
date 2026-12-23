@@ -18,7 +18,9 @@ const sentry = "Sentinela"
 func newSentryParty(t *testing.T) (*armed, *charactersv1.Character) {
 	t.Helper()
 	a := newWeaponParty(t, []string{battleaxe, shortbowKey}, plusOneAxe)
-	return a, a.master.armedSheet(t, a.campaignID, sentry, charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, []string{rapier}, nil)
+	guard := a.master.armedSheet(t, a.campaignID, sentry, charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, []string{rapier}, nil)
+	a.onStage(t, guard) // the targets of a cast outside a combat are the party and the NPCs on the stage
+	return a, guard
 }
 
 // wantEligible checks the weapons offered as eligible, and that the others are offered as not.

@@ -338,6 +338,7 @@ internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a co
 internal/play/combat_view.go (combatViewer).mayJumpPastLimit flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).mustStandUpFirst flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).picksAnyWeapon flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsInstantDeath flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question

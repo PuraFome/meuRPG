@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -74,7 +73,7 @@ func (s *Service) putLastingOnTargets(
 	if err != nil || len(taken) == 0 {
 		return nil, err
 	}
-	def = shaping.DefAtSlot(def, slotLevel-sp.Level)
+	def = shaping.DefAtCast(def, sp, slotLevel)
 	dur := spellEffectDuration(content, def, sp.Key, caster)
 	var dc *int32
 	if sp.CasterDC > 0 {
@@ -207,18 +206,8 @@ func (s *Service) takeOverTempHP(ctx context.Context, c *combatTx, t fxTarget, r
 	return nil
 }
 
-// claimedTempHP is the modifiers with the claim on their temp_hp set to the pool the effect set (none when pool is 0).
-// The modifier's value stays the spell's own number, which the card shows.
-func claimedTempHP(mods []rules.EffectModifier, pool int) []byte {
-	out := slices.Clone(mods)
-	for i := range out {
-		if out[i].Kind == rules.ModifierTempHP {
-			out[i].Claim, out[i].Unclaimed = pool, pool == 0
-		}
-	}
-	body, _ := json.Marshal(out)
-	return body
-}
+// claimedTempHP sets the claim on the temporary hit points of the modifiers (play/shaping).
+var claimedTempHP = shaping.ClaimedTempHP
 
 // creatureKindsOf is the kind of creature an NPC was made from, by character, for the spells
 // that pick a type.

@@ -2,11 +2,12 @@ package play
 
 import (
 	"context"
-	"sync"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/sourcenames"
 )
 
 // A roll that a feature changed names the feature in Portuguese next to its content key (Reroll.source_name,
@@ -34,41 +35,8 @@ var namedSourceFields = map[protoreflect.FullName][]sourceNamePair{
 	"meurpg.play.v1.Combatant":                {{"initiative_treated_as_source", "initiative_treated_as_source_name"}},
 }
 
-// canName says whether a response of this type can hold a message that names a source: the type itself or any message
-// reachable through its fields. It is worked out once per type, so the walk skips the answers that cannot.
-var canName sync.Map // protoreflect.FullName -> bool
-
-func canNameSources(md protoreflect.MessageDescriptor) bool {
-	if v, ok := canName.Load(md.FullName()); ok {
-		if can, isBool := v.(bool); isBool {
-			return can
-		}
-	}
-	ok := reaches(md, map[protoreflect.FullName]bool{})
-	canName.Store(md.FullName(), ok)
-	return ok
-}
-
-func reaches(md protoreflect.MessageDescriptor, seen map[protoreflect.FullName]bool) bool {
-	if _, ok := namedSourceFields[md.FullName()]; ok {
-		return true
-	}
-	if seen[md.FullName()] {
-		return false
-	}
-	seen[md.FullName()] = true
-	fields := md.Fields()
-	for i := range fields.Len() {
-		fd := fields.Get(i)
-		if fd.IsMap() {
-			fd = fd.MapValue()
-		}
-		if m := fd.Message(); m != nil && reaches(m, seen) {
-			return true
-		}
-	}
-	return false
-}
+// sourceFinder walks a response for the messages that namedSourceFields lists.
+var sourceFinder = sourcenames.New(func(n protoreflect.FullName) bool { _, ok := namedSourceFields[n]; return ok })
 
 // namedSource is a message of a response that carries a key to name.
 type namedSource struct {
@@ -76,41 +44,15 @@ type namedSource struct {
 	pairs []sourceNamePair
 }
 
-func collectSources(m protoreflect.Message, out *[]namedSource) {
-	if !canNameSources(m.Descriptor()) {
-		return
-	}
-	if ps := namedSourceFields[m.Descriptor().FullName()]; len(ps) > 0 {
-		*out = append(*out, namedSource{msg: m, pairs: ps})
-	}
-	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
-		switch {
-		case fd.IsMap():
-			if fd.MapValue().Message() != nil {
-				v.Map().Range(func(_ protoreflect.MapKey, mv protoreflect.Value) bool {
-					collectSources(mv.Message(), out)
-					return true
-				})
-			}
-		case fd.Message() == nil:
-		case fd.IsList():
-			for i := range v.List().Len() {
-				collectSources(v.List().Get(i).Message(), out)
-			}
-		default:
-			collectSources(v.Message(), out)
-		}
-		return true
-	})
-}
-
 // nameSources fills the names of the keys a response carries, with the names the campaign's content gives.
 func (s *Service) nameSources(ctx context.Context, campaignID string, res proto.Message) {
-	if campaignID == "" || !canNameSources(res.ProtoReflect().Descriptor()) {
+	if campaignID == "" || !sourceFinder.CanName(res.ProtoReflect().Descriptor()) {
 		return
 	}
 	var found []namedSource
-	collectSources(res.ProtoReflect(), &found)
+	sourceFinder.Each(res.ProtoReflect(), func(m protoreflect.Message) {
+		found = append(found, namedSource{msg: m, pairs: namedSourceFields[m.Descriptor().FullName()]})
+	})
 	fieldOf := func(m protoreflect.Message, n protoreflect.Name) protoreflect.FieldDescriptor {
 		return m.Descriptor().Fields().ByName(n)
 	}

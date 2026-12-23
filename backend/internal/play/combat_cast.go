@@ -309,7 +309,7 @@ func (f *castFlow) resolve(ctx context.Context) (any, error) {
 func (f *castFlow) prepare(ctx context.Context) error {
 	for _, phase := range []func(context.Context) error{
 		f.findCaster, f.findTargets, f.pickSpell, f.checkEnabled, f.pickSlot, f.checkSilence, f.applyTableOptions, f.checkTargetsAlive,
-		f.applyMetamagic, f.readMap, f.checkTeleport, f.placeArea, f.checkMembers, f.checkTargetList, f.planSummon, f.checkAlsoSteed,
+		f.applyMetamagic, f.readMap, f.checkTeleport, f.placeArea, f.checkMembers, f.checkTargetList, f.checkWeapon, f.planSummon, f.checkAlsoSteed,
 	} {
 		if err := phase(ctx); err != nil {
 			return err

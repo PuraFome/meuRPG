@@ -472,7 +472,7 @@ func (s *Service) fillCastOptions(ctx context.Context, m authz.Membership, sessi
 			return err
 		}
 	}
-	return nil
+	return s.fillOutsideWeapons(ctx, m, id, out)
 }
 
 // fillLiveCasts adds the casting the character is making and the concentration it holds.

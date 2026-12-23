@@ -109,6 +109,9 @@ const (
 	// ModifierDuplicates is how many illusory duplicates the creature has (Mirror Image), in Value: an attack roll may
 	// meet one instead of the creature.
 	ModifierDuplicates = "duplicates"
+	// ModifierWeaponBonus adds Value to the attack and damage of one weapon (WeaponKey), whose damage counts as
+	// magical (Magic Weapon). Value and the weapon are worked out when the spell is cast.
+	ModifierWeaponBonus = "weapon_bonus"
 )
 
 // The hits a ModifierWeaponHitDamage rides on.
@@ -200,6 +203,9 @@ type EffectModifier struct {
 	Choose bool `json:"choose,omitempty"`
 	// Conditions are the condition keys of ModifierConditionImmunity.
 	Conditions []string `json:"conditions,omitempty"`
+	// WeaponKey and WeaponNamePT are the weapon of ModifierWeaponBonus, set when the spell is cast.
+	WeaponKey    string `json:"weapon_key,omitempty"`
+	WeaponNamePT string `json:"weapon_name_pt,omitempty"`
 	// FromCaster says Value is the caster's spellcasting modifier, set when the spell is cast.
 	FromCaster bool `json:"from_caster,omitempty"`
 	// Allowed are the standard actions an extra action may be ("attack",
@@ -362,7 +368,7 @@ var (
 		EffectDurationRounds, EffectDurationUntilStartOfTurnOf, EffectDurationUntilEndOfTurnOf,
 		EffectDurationConcentration, EffectDurationUntilDismissed, EffectDurationLongRest,
 	}
-	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates}
+	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates, ModifierWeaponBonus}
 	saveAbilities = []string{"str", "dex", "con", "int", "wis", "cha"}
 	// extraActions are the standard actions an extra action may be: the keys of
 	// effects/standard_actions.json.

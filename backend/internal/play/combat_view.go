@@ -149,6 +149,9 @@ func (v combatViewer) readsKnownWalls() bool { return !v.master }
 // readsSenses says the viewer reads who perceives whom by which sense: the master alone (RN-10, RN-20).
 func (v combatViewer) readsSenses() bool { return v.master }
 
+// picksAnyWeapon says the viewer may cast on the weapon of any creature, an NPC's too (RN-20).
+func (v combatViewer) picksAnyWeapon() bool { return v.master }
+
 // sees says whether the viewer sees the combatant.
 func (v combatViewer) sees(c playdb.Combatant) bool {
 	return v.master || (!c.Hidden && !v.unseen[c.ID])

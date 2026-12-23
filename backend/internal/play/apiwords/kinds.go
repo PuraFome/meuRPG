@@ -2,6 +2,7 @@ package apiwords
 
 import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -26,6 +27,27 @@ var ModifierKindProto = map[string]playv1.EffectModifierKind{
 
 	rules.ModifierAttackedDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACKED_DISADVANTAGE,
 	rules.ModifierDuplicates:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_DUPLICATES,
+	rules.ModifierWeaponBonus:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_BONUS,
+}
+
+// Modifier is one modifier of an effect as a card shows it.
+func Modifier(m rules.EffectModifier) *playv1.EffectModifier {
+	out := &playv1.EffectModifier{
+		Kind: ModifierKindProto[m.Kind], Die: within(m.Die, 0, 100), Sign: within(m.Sign, -1, 1), Value: within(m.Value, -1000, 1000),
+		Abilities: m.Abilities, AllowedActions: m.Allowed, MaxWeaponAttacks: within(m.MaxWeaponAttacks, 0, 10),
+		ResistanceKind: m.ResistanceKind, DamageTypes: m.DamageTypes, WeaponKey: m.WeaponKey, WeaponNamePt: m.WeaponNamePT,
+	}
+	for _, a := range m.AppliesTo {
+		if k, ok := RollKindProto[a]; ok {
+			out.AppliesTo = append(out.AppliesTo, k)
+		}
+	}
+	return out
+}
+
+// within is v held between low and high.
+func within(v, low, high int) int32 {
+	return conv.Int32(min(max(v, low), high))
 }
 
 // RollKindProto maps the rolls a modifier touches.

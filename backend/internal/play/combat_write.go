@@ -2,14 +2,11 @@ package play
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 
@@ -535,16 +532,7 @@ func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {
 	})
 }
 
-// storedEncounterID is the combat a stored event names in its payload, empty when it names none.
-func storedEncounterID(payload []byte) string {
-	var ev struct {
-		EncounterID string `json:"encounter_id"`
-	}
-	if json.Unmarshal(payload, &ev) != nil {
-		return ""
-	}
-	return ev.EncounterID
-}
+var storedEncounterID = shaping.StoredEncounterID
 
 // tellCombatAgain is the after-commit step of a replay: it reads the combat as it stands and tells the vitals of its players,
 // its open reaction windows and the fog of its map. A replay of a change only the master reads (secret: the stored event is
@@ -852,20 +840,8 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 	return insertRaw(ctx, c, kind, actor, key, body)
 }
 
-// requestHash is the request hash of a change whose handler builds its inputs apart from the
-// request message: the hash of the values that tell it from another change, in order.
-func requestHash(parts ...string) *string {
-	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	h := hex.EncodeToString(sum[:])
-	return &h
-}
-
-// hashDiffers says whether the hash kept with an event is not the request's: a change that
-// reuses a key for another request. An event from before the hash was kept has none, and is
-// replayed as it was.
-func hashDiffers(stored, hash *string) bool {
-	return stored != nil && (hash == nil || *stored != *hash)
-}
+// The request hash of a change and whether a kept one differs (play/shaping).
+var requestHash, hashDiffers = shaping.RequestHash, shaping.HashDiffers
 
 // hashOf is the request hash to keep with an event: the change's own, on the event that
 // carries its key.

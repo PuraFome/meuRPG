@@ -2,13 +2,12 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -134,17 +133,7 @@ func trapSaveAbility(e *rulesv1.TrapEffect) string {
 // trapNeedsAC says the effect makes attack rolls.
 func trapNeedsAC(e *rulesv1.TrapEffect) bool { return e.GetAttack() != nil }
 
-// parseTrapDice reads a trap's damage, "2d6" or a flat "1": the dice, and the
-// flat number as a bonus on no dice.
-func parseTrapDice(s string) (dice.Expr, error) {
-	if n, err := strconv.Atoi(s); err == nil {
-		if n < 0 || n > 1000 {
-			return dice.Expr{}, errors.New("a flat trap damage is 0 to 1000")
-		}
-		return dice.Expr{Modifier: n}, nil
-	}
-	return dice.Parse(s)
-}
+var parseTrapDice = shaping.ParseTrapDice
 
 // resolveTrap rolls the trap's effect against the creatures it caught, in the
 // order given. rule is the table's critical rule (RN-24), which a trap's critical

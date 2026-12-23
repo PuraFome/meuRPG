@@ -6,10 +6,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -105,12 +110,44 @@ func WithoutDuplicatePin(req *playv1.CastSpellRequest) *playv1.CastSpellRequest 
 // DefAtSlot is the effect as a cast levelsAbove slot levels above the spell's own makes it: the
 // damage of its trigger grows (Acid Arrow's later damage). The catalogue's entry is not changed.
 func DefAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
+	if slices.ContainsFunc(def.Modifiers, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponBonus }) {
+		return weaponAtSlot(def, levelsAbove)
+	}
 	if def.Trigger == nil || def.Trigger.PerSlotLevel == "" || levelsAbove < 1 {
 		return def
 	}
 	cast, trigger := *def, *def.Trigger
 	trigger.Dice = trigger.DiceAt(levelsAbove)
 	cast.Trigger = &trigger
+	return &cast
+}
+
+// weaponAtSlot is a weapon bonus at the slot: +1, one more for each two levels above the spell's own, up to +3
+// (Magic Weapon: +2 from a 4th level slot, +3 from a 6th).
+func weaponAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
+	cast := *def
+	cast.Modifiers = slices.Clone(def.Modifiers)
+	for i, m := range cast.Modifiers {
+		if m.Kind == rules.ModifierWeaponBonus {
+			cast.Modifiers[i].Value = min(3, 1+max(levelsAbove, 0)/2)
+		}
+	}
+	return &cast
+}
+
+// DefAtCast is the effect as this cast puts it: at its slot, and on the weapon it was cast on.
+func DefAtCast(def *rules.EffectDef, sp link.Spell, slotLevel int) *rules.EffectDef {
+	def = DefAtSlot(def, slotLevel-sp.Level)
+	if sp.WeaponKey == "" {
+		return def
+	}
+	cast := *def
+	cast.Modifiers = slices.Clone(def.Modifiers)
+	for i, m := range cast.Modifiers {
+		if m.Kind == rules.ModifierWeaponBonus {
+			cast.Modifiers[i].WeaponKey, cast.Modifiers[i].WeaponNamePT = sp.WeaponKey, sp.WeaponName
+		}
+	}
 	return &cast
 }
 
@@ -161,4 +198,128 @@ func FitPrefix(n int, fits func(count int) bool) int {
 		}
 	}
 	return min(n, 1)
+}
+
+// HitModifierOf is the weapon_hit_damage modifier of an effect's modifiers.
+func HitModifierOf(mods []rules.EffectModifier) (rules.EffectModifier, bool) {
+	i := slices.IndexFunc(mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
+	if i < 0 {
+		return rules.EffectModifier{}, false
+	}
+	return mods[i], true
+}
+
+// HitDiceAt is the dice a weapon_hit_damage rolls when cast levelsAbove slot levels above the spell's own: Dice
+// and PerSlotDice for each level, up to MaxDice when it has one.
+func HitDiceAt(m rules.EffectModifier, levelsAbove int) int {
+	n := m.Dice + m.PerSlotDice*max(levelsAbove, 0)
+	if m.MaxDice > 0 {
+		n = min(n, m.MaxDice)
+	}
+	return n
+}
+
+// HitModifiersAtSlot is the modifiers with each weapon_hit_damage worked out for the slot: its Dice set to what the
+// slot gives and its PerSlotDice zeroed, so the row says what to roll. The given modifiers are not changed.
+func HitModifiersAtSlot(mods []rules.EffectModifier, levelsAbove int) []rules.EffectModifier {
+	out := slices.Clone(mods)
+	for i, m := range out {
+		if m.Kind == rules.ModifierWeaponHitDamage {
+			out[i].Dice, out[i].PerSlotDice = HitDiceAt(m, levelsAbove), 0
+		}
+	}
+	return out
+}
+
+// WithoutHitModifiers is the modifiers that are not a weapon_hit_damage: what a spell with both kinds of block puts
+// on its targets (the hit modifier is the caster's alone).
+func WithoutHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
+	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
+}
+
+// OnlyHitModifiers is the weapon_hit_damage modifiers: what the caster's own row carries.
+func OnlyHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
+	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind != rules.ModifierWeaponHitDamage })
+}
+
+// TargetSideOf is the effect a spell with a weapon_hit_damage leaves on its targets: the effect without the hit
+// modifier, nil when nothing else is left (a spell that only adds damage to the caster's hits).
+func TargetSideOf(def *rules.EffectDef) *rules.EffectDef {
+	rest := WithoutHitModifiers(def.Modifiers)
+	if len(rest) == 0 && len(def.Conditions) == 0 {
+		return nil
+	}
+	cast := *def
+	cast.Modifiers, cast.TagsPT = rest, rules.EffectTagsPT(rest)
+	return &cast
+}
+
+// ClaimedTempHP is the modifiers with the claim on their temp_hp set to the pool the effect set (none when pool is 0).
+// The modifier's value stays the spell's own number, which the card shows.
+func ClaimedTempHP(mods []rules.EffectModifier, pool int) []byte {
+	out := slices.Clone(mods)
+	for i := range out {
+		if out[i].Kind == rules.ModifierTempHP {
+			out[i].Claim, out[i].Unclaimed = pool, pool == 0
+		}
+	}
+	body, _ := json.Marshal(out)
+	return body
+}
+
+// ManeuverFits says the maneuver goes on a roll of the kind: a check of the skill and the ability (its targets,
+// when it lists any), a save of the ability (its ability, when it names one), the initiative or a weapon attack.
+func ManeuverFits(m link.Maneuver, applies, skillKey, ability string) bool {
+	if m.Applies != applies {
+		return false
+	}
+	switch applies {
+	case rules.ManeuverCheck:
+		return len(m.Targets) == 0 || slices.ContainsFunc(m.Targets, func(t string) bool {
+			return t == "check."+ability || (strings.HasPrefix(skillKey, "skill:") && t == "skill."+strings.TrimPrefix(skillKey, "skill:"))
+		})
+	case rules.ManeuverSave:
+		return m.Ability == "" || m.Ability == ability
+	case rules.ManeuverAttack:
+		return true // any weapon attack; the attack roll refuses a spell attack and an NPC attacker (checkManeuver)
+	}
+	return true
+}
+
+// RequestHash is the request hash of a change whose handler builds its inputs apart from the
+// request message: the hash of the values that tell it from another change, in order.
+func RequestHash(parts ...string) *string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	h := hex.EncodeToString(sum[:])
+	return &h
+}
+
+// HashDiffers says whether the hash kept with an event is not the request's: a change that
+// reuses a key for another request. An event from before the hash was kept has none, and is
+// replayed as it was.
+func HashDiffers(stored, hash *string) bool {
+	return stored != nil && (hash == nil || *stored != *hash)
+}
+
+// StoredEncounterID is the combat a stored event names in its payload, empty when it names none.
+func StoredEncounterID(payload []byte) string {
+	var ev struct {
+		EncounterID string `json:"encounter_id"`
+	}
+	if json.Unmarshal(payload, &ev) != nil {
+		return ""
+	}
+	return ev.EncounterID
+}
+
+// ParseTrapDice reads a trap's damage, "2d6" or a flat "1": the dice, and the
+// flat number as a bonus on no dice.
+func ParseTrapDice(s string) (dice.Expr, error) {
+	if n, err := strconv.Atoi(s); err == nil {
+		if n < 0 || n > 1000 {
+			return dice.Expr{}, errors.New("a flat trap damage is 0 to 1000")
+		}
+		return dice.Expr{Modifier: n}, nil
+	}
+	return dice.Parse(s)
 }

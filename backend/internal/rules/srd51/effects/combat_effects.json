@@ -118,6 +118,11 @@
       "tags_pt": ["Invisível"],
       "changes_pt": ["Continua mesmo se você atacar ou conjurar."]
     },
+    "spell:magic-weapon": {
+      "applies": "all",
+      "visibility": "owner",
+      "modifiers": [{"kind": "weapon_bonus", "value": 1}]
+    },
     "spell:mage-armor": {
       "applies": "all",
       "visibility": "public",
