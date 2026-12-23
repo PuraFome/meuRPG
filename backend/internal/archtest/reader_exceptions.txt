@@ -199,7 +199,7 @@ internal/play/combat_opportunity_view.go (*Service).offerForViewer flag 1
 internal/play/combat_partedit.go (*Service).RemoveDamagePart mint 1
 internal/play/combat_partedit.go (*Service).removePartWrite mint 2
 internal/play/combat_parts.go (*Service).pendingView flag 5
-internal/play/combat_pending_view.go (*Service).pendingFor flag 1
+internal/play/combat_pending_view.go (*Service).readPending flag 1
 internal/play/combat_protection.go (*Service).answerProtection flag 3
 internal/play/combat_protection.go (modeResult).protectionMode flag 1
 internal/play/combat_reaction_answers.go (*Service).answerCuttingWords flag 3
