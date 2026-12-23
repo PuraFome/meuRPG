@@ -7,12 +7,17 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import { CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   CheckOptionSchema,
+  type ContestAttackOption,
   ContestAttackOptionKind,
   ContestAttackOptionSchema,
   ContestKind,
   ContestPurpose,
   ContestSkill,
+  ContestTargetReason,
+  ContestTargetSchema,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
+import { CombatClient } from '../../../../core/combat/combat-client';
+import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { ContestClient } from '../../../../core/combat/contest-client';
@@ -22,7 +27,10 @@ import { type NpcGrappleData, NpcGrappleSheet } from './npc-grapple-sheet';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 
-function setup(over: Partial<NpcGrappleData> = {}) {
+function setup(
+  over: Partial<NpcGrappleData> = {},
+  turnOptions = vi.fn(async () => ({ contestAttackOptions: [] as ContestAttackOption[] })),
+) {
   const api = new FakeContestClient();
   const e = encounter({
     combatants: [
@@ -58,6 +66,7 @@ function setup(over: Partial<NpcGrappleData> = {}) {
   TestBed.configureTestingModule({
     providers: [
       { provide: ContestClient, useValue: api.as() },
+      { provide: CombatClient, useValue: fakeCombatClient({ turnOptions }) },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close, disableClose: false } },
     ],
@@ -200,5 +209,61 @@ describe('NpcGrappleSheet: the master’s warning', () => {
     await cmp.start({ inApp: true });
     expect(start.mock.lastCall?.[0].confirmedRules).toEqual([MasterRule.GRAPPLE_SIZE]);
     expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('NpcGrappleSheet: the targets out of the rules', () => {
+  const grapple = (targetId: string, reason: ContestTargetReason) =>
+    create(ContestAttackOptionSchema, {
+      kind: ContestAttackOptionKind.GRAPPLE,
+      targets: [create(ContestTargetSchema, { combatantId: targetId, eligible: false, reason })],
+    });
+  const targetTexts = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('#npc-grapple-target option')).map((o) =>
+      o.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+  const warn = (el: HTMLElement) => el.querySelector('#npc-grapple-warn')?.textContent?.trim();
+
+  it('a target too big for the one who attacks says so in its option and under the field', () => {
+    const { el } = setup({ attacks: [grapple('b', ContestTargetReason.TOO_BIG)] });
+    expect(targetTexts(el)[0]).toBe('Brisa · grande demais');
+    expect(warn(el)).toContain(
+      'Grande demais: no máximo um tamanho acima do Hobgoblin. O app avisa antes de rolar.',
+    );
+    expect(el.querySelector('#npc-grapple-target')!.getAttribute('aria-describedby')).toBe(
+      'npc-grapple-warn',
+    );
+  });
+
+  it('a legal target has no mark and no line', () => {
+    const { el } = setup({ attacks: [grapple('t', ContestTargetReason.TOO_BIG)] });
+    expect(targetTexts(el)).toEqual([
+      'Brisa',
+      'Toren · grande demais',
+      'Cobra constritora gigante',
+    ]);
+    expect(warn(el)).toBeUndefined();
+  });
+
+  it('a fixed escape DC measures nothing', async () => {
+    const { el, radio, settle } = setup({ attacks: [grapple('b', ContestTargetReason.TOO_BIG)] });
+    radio('CD de escape').click();
+    await settle();
+    expect(targetTexts(el)[0]).toBe('Brisa');
+    expect(warn(el)).toBeUndefined();
+  });
+
+  it('reads the targets of another attacker when "Quem ataca" changes', async () => {
+    const turnOptions = vi.fn(async () => ({
+      contestAttackOptions: [grapple('b', ContestTargetReason.OUT_OF_REACH)],
+    }));
+    const { el, settle } = setup({}, turnOptions);
+    const who = el.querySelector<HTMLSelectElement>('#npc-grapple-who')!;
+    who.value = 'cobra';
+    who.dispatchEvent(new Event('change'));
+    await settle();
+    expect(turnOptions).toHaveBeenCalledWith('camp', 'enc', 'cobra');
+    expect(targetTexts(el)[0]).toBe('Brisa · fora do alcance');
+    expect(warn(el)).toContain('Fora do alcance. O app avisa antes de rolar.');
   });
 });

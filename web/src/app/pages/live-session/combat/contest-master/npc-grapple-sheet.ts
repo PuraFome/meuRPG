@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -20,8 +21,10 @@ import {
   ContestKind,
   ContestPurpose,
   ContestSkill,
+  ContestTargetReason,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../../shared/roll-overlay/roll-animator';
+import { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { type CheckDie, ContestClient } from '../../../../core/combat/contest-client';
@@ -34,6 +37,8 @@ import {
 import type { ContestState } from '../../../../core/combat/contest-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { sizeWord, skillLine, whoIs } from '../../../../core/combat/contest-view';
+import { ofThe } from '../../../../core/combat/move-plan';
+import { joinDots } from '../../../../core/format/text';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -133,11 +138,21 @@ export function openNpcGrappleSheet(
       </fieldset>
       <div class="field">
         <label for="npc-grapple-target">Alvo</label>
-        <select id="npc-grapple-target" [value]="targetId()" (change)="pickTarget($event)">
+        <select
+          id="npc-grapple-target"
+          [value]="targetId()"
+          [attr.aria-describedby]="warnLine() ? 'npc-grapple-warn' : null"
+          (change)="pickTarget($event)"
+        >
           @for (c of targets(); track c.id) {
-            <option [value]="c.id" [selected]="c.id === targetId()">{{ c.label }}</option>
+            <option [value]="c.id" [selected]="c.id === targetId()">{{ optionText(c) }}</option>
           }
         </select>
+        @if (warnLine()) {
+          <p class="field__warn" id="npc-grapple-warn">
+            <mat-icon aria-hidden="true">gavel</mat-icon>{{ warnLine() }}
+          </p>
+        }
       </div>
 
       @if (purpose() === Grapple) {
@@ -213,6 +228,7 @@ export function openNpcGrappleSheet(
 })
 export class NpcGrappleSheet {
   private readonly api = inject(ContestClient);
+  private readonly combat = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
   private readonly sheet = injectSheet<NpcGrappleData, NpcGrappleResult>();
   protected readonly data = this.sheet.data;
@@ -251,6 +267,39 @@ export class NpcGrappleSheet {
     const picked = this.pickedTarget();
     return this.targets().some((c) => c.id === picked) ? picked : (this.targets()[0]?.id ?? '');
   });
+  /** The contest options of a creature other than the one on turn, read when it is picked. */
+  private readonly read = signal<{
+    readonly id: string;
+    readonly options: readonly ContestAttackOption[];
+  } | null>(null);
+  /**
+   * The targets that break a rule for the one who attacks, as the server says them; none for a fixed escape DC (the
+   * creature's hit, which warns nothing) and none while the options of a newly picked creature are not read.
+   */
+  private readonly reasons = computed(() => {
+    const id = this.initiatorId();
+    const read = this.read();
+    const options =
+      id === this.data.initiatorId ? this.data.attacks : read?.id === id ? read.options : [];
+    const fixed = this.fixedDc() && this.purpose() === ContestPurpose.GRAPPLE;
+    return new Map(
+      (fixed ? [] : (options[0]?.targets ?? []))
+        .filter((t) => !t.eligible)
+        .map((t) => [t.combatantId, t.reason]),
+    );
+  });
+  protected readonly warnLine = computed(() => {
+    const reason = this.reasons().get(this.targetId());
+    const who = this.combatants().find((c) => c.id === this.initiatorId());
+    switch (reason) {
+      case ContestTargetReason.TOO_BIG:
+        return `Grande demais: no máximo um tamanho acima ${ofThe([who?.label ?? ''])}. O app avisa antes de rolar.`;
+      case ContestTargetReason.OUT_OF_REACH:
+        return 'Fora do alcance. O app avisa antes de rolar.';
+      default:
+        return '';
+    }
+  });
   protected readonly dc = computed(() => escapeDcOf(this.dcText()));
   /** The modifier of the creature's Athletics, when the turn options of this very creature say it. */
   protected readonly modifier = computed(() => {
@@ -266,12 +315,43 @@ export class NpcGrappleSheet {
   });
 
   constructor() {
+    effect(() => {
+      const id = this.initiatorId();
+      if (id && id !== this.data.initiatorId) {
+        untracked(() => void this.readOptions(id));
+      }
+    });
     effect(() => this.sheet.lock(this.busy()));
     effect(() => {
       if (this.error()) {
         this.frame()?.scrollToTop();
       }
     });
+  }
+
+  /** "Ogro · grande demais": a native option holds text only. */
+  protected optionText(c: { readonly id: string; readonly label: string }): string {
+    const reason = this.reasons().get(c.id);
+    const word =
+      reason === ContestTargetReason.TOO_BIG
+        ? 'grande demais'
+        : reason === ContestTargetReason.OUT_OF_REACH
+          ? 'fora do alcance'
+          : '';
+    return joinDots([c.label, word].filter(Boolean));
+  }
+
+  private async readOptions(id: string): Promise<void> {
+    try {
+      const res = await this.combat.moves.turnOptions(
+        this.data.campaignId,
+        this.data.encounterId,
+        id,
+      );
+      this.read.set({ id, options: res.contestAttackOptions });
+    } catch {
+      // Nothing is marked: the server still warns, and the dialog says why.
+    }
   }
 
   protected pickInitiator(event: Event): void {
