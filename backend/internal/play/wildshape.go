@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // A druid's Wild Shape (MR-037). The form is part of the character's
@@ -170,11 +171,21 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	return insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, ended)
 }
 
-// refuseIfDown refuses a Wild Shape for a druid at 0 hit points or unconscious: it
-// cannot take an action, and the form would end at once (SRD).
-func refuseIfDown(v *playv1.CharacterVitals, who *playdb.Combatant) error {
-	if (v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0) || (who != nil && slices.Contains(who.Conditions, unconscious)) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN, "the character is down or unconscious")
+// refuseIfDown refuses a Wild Shape for a druid at 0 hit points or with a condition that incapacitates: it cannot take an
+// action (SRD 5.1). The conditions are the combatant's, or, outside a combat, those of the character's effects.
+func (s *Service) refuseIfDown(ctx context.Context, c *combatTx, v *playv1.CharacterVitals, characterID string, who *playdb.Combatant) error {
+	var conditions []string
+	if who != nil {
+		conditions = who.Conditions
+	} else {
+		rows, err := c.q.ListCharacterEffects(ctx, []string{characterID})
+		if err != nil {
+			return fmt.Errorf("list the character's effects: %w", err)
+		}
+		conditions = outsideEffectsOf(rows, "", false).creature.Conditions
+	}
+	if (v.GetHitPointsMax() > 0 && v.GetHitPointsCurrent() == 0) || (combat.Creature{Conditions: conditions}).Incapacitated() {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN, "the character is down or incapacitated")
 	}
 	return nil
 }
@@ -475,7 +486,7 @@ func (s *Service) shapeCheck(ctx context.Context, c *combatTx, r *shapeRun) erro
 			}
 			r.stay = true
 		}
-		return refuseIfDown(now, r.who)
+		return s.refuseIfDown(ctx, c, now, r.characterID, r.who)
 	}
 	if now.GetWildShape() == nil {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_IN_WILD_SHAPE, "the character is in its own shape")

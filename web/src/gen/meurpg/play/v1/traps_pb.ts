@@ -542,7 +542,8 @@ export type ApplyTrapDamageResponse = Message<"meurpg.play.v1.ApplyTrapDamageRes
 
   /**
    * Set when the damage took hit points, temporary ones and a beast form's among them,
-   * from a character that concentrates on a spell it cast outside a combat: the
+   * from a character that concentrates on a spell no combat holds (cast outside a
+   * combat, or cast in one that ended with the spell still going): the
    * Constitution saving throw DC to keep concentrating, 10 or half the damage that landed,
    * whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
    * hit points, which ends the concentration with no save. The app only reminds; the table

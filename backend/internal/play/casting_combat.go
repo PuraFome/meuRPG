@@ -220,7 +220,7 @@ type concentrationCheck struct {
 // incapacitated, SRD 5.1, "Duration"). The app only reminds: the table rolls, and the master
 // ends the spell when the save fails (EndActiveSpell). A character in a combat has the
 // combat's own concentration, which the combat asks for.
-func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, m authz.Membership, before, after *playv1.CharacterVitals) (concentrationCheck, bool, error) {
+func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, m authz.Membership, before, after *playv1.CharacterVitals) (concentrationCheck, bool, error) {
 	var out concentrationCheck
 	taken := vitalsdiff.DamageTaken(before, after)
 	if taken <= 0 {
@@ -239,7 +239,7 @@ func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Q
 			out.dc = clamp32(combat.ConcentrationDC(int(taken)), 0, math.MaxInt32)
 			return out, false, nil
 		}
-		c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true})
+		c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true, hints: h})
 		if err != nil {
 			return out, false, err
 		}

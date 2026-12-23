@@ -329,7 +329,7 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 		return fmt.Errorf("settle the trap damage: %w", err)
 	}
 	if !hasSession {
-		return s.askAfterTrap(ctx, tx, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
+		return s.askAfterTrap(ctx, tx, nil, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
 	}
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
 		return err
@@ -343,7 +343,7 @@ func (s *Service) followSettled(ctx context.Context, tx pgx.Tx, h *hints, q *pla
 	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, characterID); err != nil {
 		return err
 	}
-	if err := s.askAfterTrap(ctx, tx, q, session, st); err != nil {
+	if err := s.askAfterTrap(ctx, tx, h, q, session, st); err != nil {
 		return err
 	}
 	s.tellSettled(h, st)
@@ -352,11 +352,11 @@ func (s *Service) followSettled(ctx context.Context, tx pgx.Tx, h *hints, q *pla
 
 // askAfterTrap asks of an applied damage what a correction of the vitals asks (concentrationAfter). session is the open
 // one, or the damage's own with none open: what ends at 0 hit points is written there.
-func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, st *trapSettle) (err error) {
+func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, st *trapSettle) (err error) {
 	if !st.apply {
 		return nil
 	}
-	st.check, st.castsEnded, err = s.concentrationAfter(ctx, tx, q, session, st.m, st.before, st.after)
+	st.check, st.castsEnded, err = s.concentrationAfter(ctx, tx, h, q, session, st.m, st.before, st.after)
 	return err
 }
 

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -116,14 +117,6 @@ var unconsciousRoads = map[string]unconsciousRoad{
 		return func() { r.setConditions(t, r.get(t, r.master), "Toren", unconsciousC) }
 	},
 	"a trap": trapOfSleepingGas,
-	"an effect": func(t *testing.T, r *trapRig) func() {
-		t.Helper()
-		return func() {
-			if _, err := r.addEffect(t, r.get(t, r.master), unconsciousC, []string{"Toren"}, nil); err != nil {
-				t.Fatalf("AddLastingEffect() error = %v", err)
-			}
-		}
-	},
 	"Sleep": func(t *testing.T, r *trapRig) func() {
 		t.Helper()
 		return func() {
@@ -147,8 +140,46 @@ func trapOfSleepingGas(t *testing.T, r *trapRig) func() {
 	}
 }
 
-// The undo of the action that made a shaped druid unconscious gives back the conditions and no form, on every road: what
-// the master's list gives back.
+// druidRig is the trap rig with Toren as a level 3 druid.
+func druidRig(t *testing.T) *trapRig {
+	t.Helper()
+	return newTrapRigOn(t, newCaveOf(t, 5, []string{sleepSpell}, func(a *armed) *charactersv1.Character {
+		return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 3, abilities(12, 12, 14, 16, 10), nil, nil, nil, []string{moonbeamKey})
+	}))
+}
+
+// formClockRows counts the rows of a form's clock, in a combat and outside one.
+func formClockRows(t *testing.T, a *armed) int {
+	t.Helper()
+	var n int
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM combatant_states WHERE source_key = 'effect:wild-shape')
+		+ (SELECT count(*) FROM character_effects WHERE source_key = 'effect:wild-shape')`).Scan(&n); err != nil {
+		t.Fatalf("count the form's clocks: %v", err)
+	}
+	return n
+}
+
+func TestAnUnconsciousEffectInACombatEndsTheForm(t *testing.T) {
+	t.Parallel()
+	r := druidRig(t)
+	r.fight(t)
+	r.mustAssume(t, r.caio, r.toren, wolfKey)
+	if _, err := r.addEffect(t, r.get(t, r.master), unconsciousC, []string{"Toren"}, nil); err != nil {
+		t.Fatalf("AddLastingEffect() error = %v", err)
+	}
+	if w := r.vitals(t, r.toren).GetWildShape(); w != nil {
+		t.Errorf("the unconscious druid is still in the form %v, want his own shape", w)
+	}
+	if n := r.armed.eventCount(t, eventWildShapeEnded); n != 1 {
+		t.Errorf("wild_shape_ended events = %d, want 1", n)
+	}
+	if n := formClockRows(t, r.armed); n != 0 {
+		t.Errorf("form clock rows = %d, want none", n)
+	}
+}
+
+// The undo of the action that made a shaped druid unconscious takes the condition away and gives back neither the form
+// nor its clock, on every road that has an undo.
 func TestUndoOfAnUnconsciousnessThatEndedTheFormGivesNoFormBack(t *testing.T) {
 	t.Parallel()
 	for name, road := range unconsciousRoads {
@@ -161,13 +192,14 @@ func TestUndoOfAnUnconsciousnessThatEndedTheFormGivesNoFormBack(t *testing.T) {
 
 func checkUnconsciousUndo(t *testing.T, name string, road unconsciousRoad) {
 	t.Helper()
-	r := newTrapRigOn(t, newCaveOf(t, 5, []string{sleepSpell}, func(a *armed) *charactersv1.Character {
-		return a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 3, abilities(12, 12, 14, 16, 10), nil, nil, nil, []string{moonbeamKey})
-	}))
+	r := druidRig(t)
 	apply := road(t, r)
 	r.fight(t)
 	r.mustAssume(t, r.caio, r.toren, wolfKey)
 	own := r.vitals(t, r.toren).GetHitPointsCurrent()
+	if n := formClockRows(t, r.armed); n != 1 {
+		t.Fatalf("form clock rows in the form = %d, want 1", n)
+	}
 	apply()
 	if w := r.vitals(t, r.toren).GetWildShape(); w != nil || !hasCondition(r.get(t, r.master), t, "Toren", unconsciousC) {
 		t.Fatalf("after %s: form %v, want Toren unconscious in his own shape", name, w)
@@ -181,5 +213,117 @@ func checkUnconsciousUndo(t *testing.T, name string, road unconsciousRoad) {
 	if asleep || v.GetWildShape() != nil || v.GetHitPointsCurrent() != own || speed != 30 {
 		t.Errorf("after the undo of %s: unconscious %v, form %v, %d PV, %d ft; want awake, in his own shape, %d PV and 30 ft",
 			name, asleep, v.GetWildShape(), v.GetHitPointsCurrent(), speed, own)
+	}
+	if n := formClockRows(t, r.armed); n != 0 {
+		t.Errorf("form clock rows after the undo of %s = %d, want none", name, n)
+	}
+	r.endCombat(t, view)
+	if n := formClockRows(t, r.armed); n != 0 {
+		t.Errorf("form clock rows after the combat of %s = %d, want none", name, n)
+	}
+}
+
+// A druid that cannot act takes no form, outside a combat as in one (SRD 5.1, Wild Shape takes an action).
+func TestAnIncapacitatedDruidTakesNoFormOutsideACombat(t *testing.T) {
+	t.Parallel()
+	for _, condition := range []string{unconsciousC, "condition:paralyzed", "condition:stunned", "condition:incapacitated"} {
+		t.Run(condition, func(t *testing.T) {
+			t.Parallel()
+			s := newShapers(t)
+			s.rpcGive(t, condition, s.bri)
+			_, err := s.assume(t, s.bia, s.bri, wolfKey)
+			wantEncounterBlocked(t, err, blockedDown)
+			if w := s.vitals(t, s.bri).GetWildShape(); w != nil {
+				t.Errorf("the refused druid is in the form %v, want her own shape", w)
+			}
+		})
+	}
+}
+
+func TestADruidAtZeroHitPointsTakesNoFormOutsideACombat(t *testing.T) {
+	t.Parallel()
+	s := newShapers(t)
+	s.correct(t, s.bri, func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = new(int32(0)) })
+	_, err := s.assume(t, s.bia, s.bri, wolfKey)
+	wantEncounterBlocked(t, err, blockedDown)
+}
+
+func TestAProneDruidTakesAFormOutsideACombat(t *testing.T) {
+	t.Parallel()
+	s := newShapers(t)
+	s.rpcGive(t, "condition:prone", s.bri)
+	s.mustAssume(t, s.bia, s.bri, wolfKey)
+}
+
+func TestAStunnedDruidTakesNoFormInACombat(t *testing.T) {
+	t.Parallel()
+	r := druidRig(t)
+	r.fight(t)
+	r.setConditions(t, r.get(t, r.master), "Toren", "condition:stunned")
+	_, err := r.assume(t, r.caio, r.toren, wolfKey)
+	wantEncounterBlocked(t, err, blockedDown)
+}
+
+// A trap's damage is applied after the session ended: it asks the save and ends the concentration as in one.
+func TestATrapsDamageWithNoOpenSessionAsksAndEndsTheConcentration(t *testing.T) {
+	t.Parallel()
+	a, cast := barkedDruid(t)
+	small, big := waitingTrapDamage(t, a, a.bri, 6), waitingTrapDamage(t, a, a.bri, 1000)
+	a.master.end(t, a.master.liveSession(t, a.campaignID).GetGameSession())
+	if res := applyTrap(t, a, small, newKey()); res.GetConcentrationDc() != 10 || res.GetConcentrationCastId() != cast {
+		t.Errorf("6 damage: DC %d on cast %q, want DC 10 on %q", res.GetConcentrationDc(), res.GetConcentrationCastId(), cast)
+	}
+	if res := applyTrap(t, a, big, newKey()); res.GetConcentrationDc() != 0 || res.GetConcentrationCastId() != cast {
+		t.Errorf("0 hit points: DC %d on cast %q, want no DC on %q", res.GetConcentrationDc(), res.GetConcentrationCastId(), cast)
+	}
+	var status string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT status FROM spell_casts WHERE id = $1`, cast).Scan(&status); err != nil || status != castEnded {
+		t.Errorf("Barkskin after 0 hit points = %q, %v; want %q", status, err, castEnded)
+	}
+}
+
+// The owner of creatures a concentration lost at 0 hit points sends away outside a combat hears creatures_changed.
+func TestCreaturesDismissedAtZeroOutsideACombatTellTheirOwner(t *testing.T) {
+	t.Parallel()
+	roads := map[string]func(t *testing.T, a *armed) func() error{
+		"a trap": func(t *testing.T, a *armed) func() error {
+			t.Helper()
+			id := waitingTrapDamage(t, a, a.bri, 1000)
+			return func() error {
+				_, err := a.master.play.ApplyTrapDamage(t.Context(), connect.NewRequest(&playv1.ApplyTrapDamageRequest{CampaignId: a.campaignID, TrapDamageId: id, IdempotencyKey: newKey()}))
+				return err
+			}
+		},
+		"a correction": func(t *testing.T, a *armed) func() error {
+			t.Helper()
+			revision := a.master.revisionOf(t, a.campaignID, a.bri.GetId())
+			return func() error {
+				_, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
+					CampaignId: a.campaignID, CharacterId: a.bri.GetId(), IdempotencyKey: newKey(), ExpectedRevision: revision, HitPointsCurrent: new(int32(0)),
+				}))
+				return err
+			}
+		},
+	}
+	for name, road := range roads {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, _ := barkedDruid(t)
+			a.mustCastSummon(t, a.bia, a.bri, conjureAnimals, slotOfLevel(3), 1, []string{direWolf, direWolf})
+			if n := len(a.mustCreatures(t, a.bia, a.bri)); n != 2 {
+				t.Fatalf("setup: creatures = %d, want 2", n)
+			}
+			call := road(t, a)
+			g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Ana": a.ana, "Bia": a.bia})
+			heard := g.first(call, true)
+			if n := len(a.mustCreatures(t, a.bia, a.bri)); n != 0 {
+				t.Errorf("creatures = %d after 0 hit points, want none", n)
+			}
+			for who, want := range map[string]bool{"master": true, "Bia": true, "Ana": false} {
+				if got := slices.Contains(heard[who], kCreaturesChanged); got != want {
+					t.Errorf("%s heard %v: creatures_changed %v, want %v", who, heard[who], got, want)
+				}
+			}
+		})
 	}
 }

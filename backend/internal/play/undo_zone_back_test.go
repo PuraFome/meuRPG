@@ -176,6 +176,7 @@ func (z *zoneBack) wantCastUndone(t *testing.T) {
 }
 
 func (z *zoneBack) endByHand(t *testing.T, label string) func() {
+	t.Helper()
 	return func() {
 		if _, err := z.conditions(t, z.master, z.e, label, nil, false, true); err != nil {
 			t.Fatalf("SetCombatantConditions(end_concentration) error = %v", err)

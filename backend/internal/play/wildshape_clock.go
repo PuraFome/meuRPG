@@ -61,6 +61,29 @@ func takeFormClock(ctx context.Context, c *combatTx, characterID string) error {
 	return nil
 }
 
+// dropFormlessClocks takes away the form clocks an undo put back (rows) for a druid it gave no form back: the end of a
+// form by unconsciousness, or by its time, is not taken back, and neither is its clock. An undo that gives the form back
+// keeps the row, with the time it had left.
+func (s *Service) dropFormlessClocks(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState) error {
+	for _, st := range rows {
+		who, ok := combatantByID(cs, st.CombatantID)
+		if !ok || who.Kind != kindPlayer || conv.OrZero(st.SourceKey) != wildShapeEffect {
+			continue
+		}
+		v, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, who.CharacterID)
+		if err != nil {
+			return err
+		}
+		if v.GetWildShape() != nil {
+			continue
+		}
+		if err := dropFormClock(ctx, c.q, who.CharacterID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // formClockLeft is the game time the form's clock has left, in seconds, and whether it has one.
 // who is the character's combatant when it is in a combat (the clock is then a row of it).
 func formClockLeft(ctx context.Context, c *combatTx, characterID string, who *playdb.Combatant) (left int32, found bool, err error) {
