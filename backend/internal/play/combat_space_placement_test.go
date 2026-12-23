@@ -53,6 +53,18 @@ func TestSpaceTheMastersDragOfAnOgreChecksEverySquare(t *testing.T) {
 	})
 }
 
+// Half over a wall the master's drag is taken: the ogre squeezes there.
+func TestSpaceTheMastersDragOfAnOgreSqueezesBesideAWall(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.terrain.addWalls(grid.Square{Col: 19, Row: 6})
+	c.mustMove(t, c.master, "Ogro", 18, 5) // covers (18..19, 5..6)
+	if ogre := c.who(t, c.master, "Ogro"); !squeezedOn(ogre, [2]int32{18, 5}, [2]int32{19, 5}, [2]int32{18, 6}) {
+		t.Errorf("the ogre reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
+	}
+}
+
 // onlyFloor is a terrain of 24 x 16 squares that is all wall but the floor squares.
 type onlyFloor []grid.Square
 

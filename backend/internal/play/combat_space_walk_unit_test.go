@@ -19,7 +19,7 @@ func walkAttempt(cs []playdb.Combatant, who playdb.Combatant, v combatViewer, to
 	a := &moveAttempt{cs: cs, target: who, v: v, to: to, terrain: terrain, th: &trapHook{}, factor: 1, req: moveRequest{legendary: "x"}}
 	p := playerPlan{
 		terrain: terrain, seen: occupantsFor(cs, who, v), all: occupantsFor(cs, who, combatViewer{master: true}),
-		mover: grid.Mover{Size: sizeToGrid[who.Size], Side: sizeToGrid[who.Size].Side()}, origin: squareOfCombatant(who), leftDFt: 300,
+		mover: bigMoverOf(who), origin: squareOfCombatant(who), leftDFt: 300,
 	}
 	return a, p
 }
@@ -136,12 +136,31 @@ func TestSpaceUnitTheMastersCutShortWalkKeepsItsSpaceFree(t *testing.T) {
 	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Doors: grid.NewDoorLayer(g)}
 	terrain.Doors.Set(5, 1, grid.DoorLocked)
 	terrain.Walls.Set(4, 0, true)
-	a := &moveAttempt{cs: []playdb.Combatant{ogre}, target: ogre, terrain: terrain, to: walkSq(5, 0), mover: grid.Mover{Size: grid.SizeLarge, Side: 2}}
+	a := &moveAttempt{cs: []playdb.Combatant{ogre}, target: ogre, terrain: terrain, to: walkSq(5, 0), mover: bigMoverOf(ogre)}
 	if err := a.planMasterWalk(); err != nil {
 		t.Fatalf("planMasterWalk: %v", err)
 	}
 	if a.to != walkSq(3, 0) || !a.made.StoppedEarly || !a.made.LockedDoor {
 		t.Errorf("the walk ends on %v, stopped %v, locked %v; want (3, 0), squeezed, stopped before the lock", a.to, a.made.StoppedEarly, a.made.LockedDoor)
+	}
+}
+
+// bigMoverOf is the mover of a walk, as walkerWith makes it.
+func bigMoverOf(c playdb.Combatant) grid.Mover {
+	m := moverOf(c)
+	m.Side = sizeToGrid[c.Size].Side()
+	return m
+}
+
+// A locked door in a passage one square wide stops the master's walk of a big creature: it does not squeeze past it.
+func TestSpaceUnitTheMastersWalkDoesNotSqueezePastALockedDoor(t *testing.T) {
+	t.Parallel()
+	a, err := masterWalk(walker("ogre", "enemy", "large", 0, 0), nil, walkSq(3, 0), walkSq(3, 1), walkSq(6, 0))
+	if err != nil {
+		t.Fatalf("planMasterWalk: %v", err)
+	}
+	if a.to != walkSq(1, 0) || !a.made.StoppedEarly || !a.made.LockedDoor {
+		t.Errorf("the walk ends on %v, stopped %v, locked %v; want (1, 0), stopped before the lock", a.to, a.made.StoppedEarly, a.made.LockedDoor)
 	}
 }
 
@@ -166,7 +185,7 @@ func masterWalk(who playdb.Combatant, others []playdb.Combatant, door, wall, to 
 	terrain.Walls.Set(wall.Col, wall.Row, true)
 	a := &moveAttempt{
 		cs: append([]playdb.Combatant{who}, others...), target: who, terrain: terrain, to: to,
-		mover: grid.Mover{Size: sizeToGrid[who.Size], Side: sizeToGrid[who.Size].Side()},
+		mover: bigMoverOf(who),
 	}
 	err := a.planMasterWalk()
 	return a, err

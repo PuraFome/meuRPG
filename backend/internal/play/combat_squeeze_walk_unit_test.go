@@ -1,8 +1,11 @@
 package play
 
 import (
+	"context"
 	"slices"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -140,4 +143,58 @@ func TestSpaceSqueezeOpportunityReadsTheHeldSquares(t *testing.T) {
 	if got := provokedBy(terrain, foe, ogre, walkSq(8, 5)); len(got) != 0 {
 		t.Errorf("squeezed, it never was in reach: %v", got)
 	}
+}
+
+// A big creature that stood squeezed goes back squeezed: only no room at all, or a creature on a square it would hold, keeps
+// it away.
+func TestSpaceSqueezeTheWayBackIsIntoASmallerSpace(t *testing.T) {
+	t.Parallel()
+	ogre := spaceFighter("ogre", "large", 0, 0)
+	c := &combatTx{enc: playdb.Encounter{GridColumns: 10, GridRows: 8}}
+	mapID := "m"
+	c.enc.MapID = &mapID
+	for _, tc := range []struct {
+		name  string
+		walls []grid.Square
+		other playdb.Combatant
+		want  bool
+	}{
+		{"half over a wall", []grid.Square{walkSq(4, 1)}, spaceFighter("goblin", "small", 8, 6), true},
+		{"no block free", []grid.Square{walkSq(3, 0), walkSq(4, 0), walkSq(3, 1), walkSq(4, 1)}, spaceFighter("goblin", "small", 8, 6), false},
+		{"a creature on a square it holds", []grid.Square{walkSq(4, 1)}, spaceFighter("goblin", "small", 3, 1), false},
+	} {
+		s := &Service{terrain: fixedTerrain{floorOf(10, 8, tc.walls...)}}
+		free, err := s.roomBack(t.Context(), c, []playdb.Combatant{ogre, tc.other}, ogre, walkSq(3, 0))
+		if err != nil || free != tc.want {
+			t.Errorf("%s: roomBack = %v %v, want %v", tc.name, free, err, tc.want)
+		}
+	}
+}
+
+// What a player saw of an offer's square is read on the squares held there: the wall side of the space tells nothing.
+func TestRN10_SpaceSqueezeAnOffersSquareIsSeenByTheSquaresHeld(t *testing.T) {
+	t.Parallel()
+	ogre := sightOgre()
+	ground := floorOf(12, 12, walkSq(6, 5), walkSq(6, 6))
+	for _, tc := range []struct {
+		name string
+		sees grid.Square
+		want bool
+	}{{"a square held", walkSq(5, 6), true}, {"a wall square of its space", walkSq(6, 5), false}} {
+		v := combatViewer{userID: "u", unseen: map[string]bool{"ogre": true}, sight: &fogSight{sight: &stampSight{sees: map[string][]grid.Square{"u": {tc.sees}}}}}
+		if got := v.seesAt(ground, ogre, walkSq(5, 5)); got != tc.want {
+			t.Errorf("%s: seesAt = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// fixedTerrain is a map that is always the terrain given.
+type fixedTerrain struct{ t grid.Terrain }
+
+func (f fixedTerrain) Terrain(context.Context, pgx.Tx, string, string) (grid.Terrain, error) {
+	return f.t, nil
+}
+
+func (f fixedTerrain) Surface(context.Context, pgx.Tx, string, grid.Grid) (*grid.SurfaceLayer, error) {
+	return f.t.Surface, nil
 }

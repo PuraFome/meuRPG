@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -29,6 +31,9 @@ func walkerWorld(t *testing.T, from, at [2]int32, large bool) (*world, *playv1.C
 	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET speed_ft = 120 WHERE id = $1`, w.combatant(w.pens).GetId()); err != nil {
 		t.Fatalf("make Pensantus fast: %v", err)
 	}
+	must(w.master.play.AdjustCharacterVitals(t.Context(), rq(&playv1.AdjustCharacterVitalsRequest{
+		CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: w.master.revisionOf(w, w.pens.GetId()), HitPointsCurrent: proto.Int32(5),
+	}))) // the fixture left her down
 	w.toTurnOf(w.pens.GetId())
 	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), from[0], from[1]})
 	return w, hidden
@@ -68,19 +73,31 @@ func walkOnto(t *testing.T, w *world, hidden *playv1.Combatant, to [2]int32) [2]
 	return [2]int32{}
 }
 
-// The hidden creature holds (8..9, 7..8): a walk from each side stops before it.
+// The hidden creature holds (8..9, 7..8): a Large Pensantus walks at it from each side, squeezed by a wall beside her way,
+// and stops before it, holding the squares off the wall. Her combat reads that she squeezes and nothing of the creature.
 func TestSqueezeAWalkOntoAHiddenCreatureTellsNothingOnEachSide(t *testing.T) {
-	for name, tc := range map[string]struct{ from, to [2]int32 }{
-		"the top left, from the west": {[2]int32{5, 7}, [2]int32{8, 7}},
-		"the right, from the east":    {[2]int32{12, 7}, [2]int32{9, 7}},
-		"the bottom":                  {[2]int32{8, 10}, [2]int32{8, 8}},
-		"the far corner":              {[2]int32{9, 10}, [2]int32{9, 8}},
+	for name, tc := range map[string]struct {
+		from, to, end [2]int32
+		walls         [][2]int32
+	}{
+		"from the west":   {[2]int32{4, 7}, [2]int32{8, 7}, [2]int32{6, 7}, [][2]int32{{5, 8}, {6, 8}, {7, 8}}},
+		"from the east":   {[2]int32{12, 7}, [2]int32{9, 7}, [2]int32{10, 7}, [][2]int32{{10, 8}, {11, 8}, {12, 8}, {13, 8}}},
+		"from the bottom": {[2]int32{8, 11}, [2]int32{8, 8}, [2]int32{8, 9}, [][2]int32{{9, 9}, {9, 10}, {9, 11}, {9, 12}}},
+		"the far corner":  {[2]int32{9, 11}, [2]int32{9, 8}, [2]int32{9, 9}, [][2]int32{{10, 9}, {10, 10}, {10, 11}, {10, 12}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, hidden := walkerWorld(t, tc.from, [2]int32{8, 7}, true)
-			end := walkOnto(t, w, hidden, tc.to)
-			if end[0] >= 8 && end[0] <= 9 && end[1] >= 7 && end[1] <= 8 {
-				t.Errorf("Pensantus ends on %v, inside the hidden creature's space", end)
+			pens := w.combatant(w.pens).GetId()
+			if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET size = 'large' WHERE id = $1`, pens); err != nil {
+				t.Fatalf("make Pensantus Large: %v", err)
+			}
+			w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, tc.walls)
+			if end := walkOnto(t, w, hidden, tc.to); end != tc.end {
+				t.Errorf("Pensantus ends on %v, want %v, before the hidden creature", end, tc.end)
+			}
+			// The control: she is big and squeezed where she stopped, and reads it.
+			if got := w.squeezeRead(t, w.ana, pens); !strings.Contains(got, "Espremido") {
+				t.Errorf("Ana reads no Espremido of her own squeezed character: %s", got)
 			}
 		})
 	}

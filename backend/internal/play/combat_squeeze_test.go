@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -123,5 +124,58 @@ func TestSqueezeTheMastersDropNamesWhoIsThere(t *testing.T) {
 	blocked := wantBlockedBy(t, "the drop", err, reasonOccupied)
 	if !slices.Contains(blocked.GetCombatantIds(), c.id(t, "Toren")) {
 		t.Errorf("combatant_ids = %v, want Toren", blocked.GetCombatantIds())
+	}
+}
+
+// A goblin of two squares that an opportunity attack drops goes back to where it left the reach, squeezed as it stood there
+// (the cave's wall holds a square of it); the undo of the damage takes it on, whole again.
+func TestSqueezeZeroHitPointsSendsABigMoverBackSqueezed(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.oppFight(t)
+	c.passTo(t, c.get(t, c.master), "Goblin 1")
+	c.moveOffering(t, "Goblin 1", 5, 9)
+	offers := c.offersOf(t, c.caio)
+	if len(offers) != 1 {
+		t.Fatalf("Toren's player's offers = %v, want one", offers)
+	}
+	left := [2]int32{offers[0].GetLeftCol(), offers[0].GetLeftRow()}
+	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Goblin 1"))
+	res, err := c.offerAttack(t, c.caio, "Toren", offers[0].GetAttacks()[0].GetKey(), "Goblin 1", offers[0].GetId(), d20(15))
+	if err != nil || res.GetPendingDamage() == nil {
+		t.Fatalf("Toren's opportunity attack = (%v, %v), want a hit", res, err)
+	}
+	if _, err := c.damage(t, c.caio, c.get(t, c.master), res.GetPendingDamage().GetId(), typedDamage(8)); err != nil {
+		t.Fatalf("RollDamage() error = %v", err)
+	}
+	if goblin := c.who(t, c.master, "Goblin 1"); goblin.GetCol() != left[0] || goblin.GetRow() != left[1] || !goblin.GetSqueezed() {
+		t.Errorf("the goblin at 0 hit points stands on (%d, %d), squeezed %v; want %v, squeezed", goblin.GetCol(), goblin.GetRow(), goblin.GetSqueezed(), left)
+	}
+	c.undoLast(t) // the damage
+	if goblin := c.who(t, c.master, "Goblin 1"); goblin.GetCol() != 5 || goblin.GetRow() != 9 || goblin.GetSqueezed() {
+		t.Errorf("after the undo the goblin stands on (%d, %d), squeezed %v; want (5, 9), whole", goblin.GetCol(), goblin.GetRow(), goblin.GetSqueezed())
+	}
+}
+
+// An ogre over a shut door is squeezed. Its move onto a space that still holds the door opens it, and the row says whole.
+func TestSqueezeAMoveThatOpensTheDoorUnderItLeavesItWhole(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	if _, err := f.h.pool.Exec(t.Context(), `UPDATE maps SET fog_enabled = false WHERE id = $1`, f.mapID); err != nil {
+		t.Fatalf("turn the fog off: %v", err)
+	}
+	e := f.spaceFight(t) // the ogre on (16, 2)
+	f.passTo(t, e, "Pensantus")
+	f.paint(t, doorLayer, int32(mapsv1.DoorState_DOOR_STATE_CLOSED), &mapsv1.MapSquare{Col: 17, Row: 3})
+	f.aim(t, map[string][2]int32{"Pensantus": {19, 2}})
+	if ogre := f.who(t, f.master, "Ogro"); !squeezedOn(ogre, [2]int32{16, 2}, [2]int32{17, 2}, [2]int32{16, 3}) {
+		t.Fatalf("the ogre over the shut door reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
+	}
+	f.mustMove(t, f.master, "Ogro", 16, 3) // (16..17, 3..4) holds the door
+	if got := f.doorAt(t, 17, 3); got != grid.DoorOpen {
+		t.Errorf("the door is %v after the move, want open", got)
+	}
+	if ogre := f.who(t, f.master, "Ogro"); ogre.GetSqueezed() || len(ogre.GetSqueezedSquares()) != 0 {
+		t.Errorf("after the door opened the ogre reads squeezed %v", ogre.GetSqueezedSquares())
 	}
 }

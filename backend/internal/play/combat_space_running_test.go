@@ -280,6 +280,21 @@ func TestSpaceRunningFightAWalkOfAMisplacedCreatureCannotEndOnAWallOrPastTheEdge
 	}
 }
 
+// Toren on (17..18, 5..6) with a wall on (18, 6): the step down, to (17..18, 6..7), ends squeezed on the wall, so it
+// costs 5 ft and 5 ft more.
+func TestSpaceRunningFightAWalkOfAMisplacedCreatureEndsSqueezedBesideAWall(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.terrain.addWalls(grid.Square{Col: 18, Row: 6})
+	c.putLarge(t, "Toren", 17, 5)
+	c.mustMove(t, c.caio, "Toren", 17, 6)
+	toren := c.who(t, c.caio, "Toren")
+	if toren.GetCol() != 17 || toren.GetRow() != 6 || toren.GetMovementUsedDft() != 100 || !toren.GetSqueezed() {
+		t.Errorf("Toren on (%d, %d), used %d, squeezed %v; want (17, 6), 100 and squeezed", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft(), toren.GetSqueezed())
+	}
+}
+
 // Toren on (22..23, 5..6): column 23 is wall. Walls on column 21, rows 4 to 7, and on (22, 4) and (22, 7): every
 // step from where he stands takes a wall or passes the edge.
 func TestSpaceRunningFightAMisplacedCreatureWithNoFreeEndIsMovedByTheMaster(t *testing.T) {
