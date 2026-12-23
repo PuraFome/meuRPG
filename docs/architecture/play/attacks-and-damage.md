@@ -221,7 +221,7 @@ A hit with more than the weapon opens `PendingDamage.parts[]`:
 
 - the weapon;
 - the **offered** extras (Sneak Attack, Divine Smite with the slot to spend, Hunter's Mark, Colossus Slayer); a line that cannot be chosen is disabled and says why;
-- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect));
+- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect); the spell's part of a [cantrip made with a weapon](#a-cantrip-made-with-a-weapon));
 - the power attack's flat damage, when the attack made the trade ([below](#a-power-attacks-damage)).
 
 A critical doubles the dice of every part (or follows the table's "maximum plus a roll"), never the fixed numbers (SRD 5.1 "Critical Hits").
