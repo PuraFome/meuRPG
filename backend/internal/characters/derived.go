@@ -559,6 +559,8 @@ var openChoiceKinds = map[string]charactersv1.OpenChoiceKind{
 	rules.OpenChoiceExpertise:      charactersv1.OpenChoiceKind_OPEN_CHOICE_KIND_EXPERTISE,
 	rules.OpenChoiceTools:          charactersv1.OpenChoiceKind_OPEN_CHOICE_KIND_TOOLS,
 	rules.OpenChoiceLanguages:      charactersv1.OpenChoiceKind_OPEN_CHOICE_KIND_LANGUAGES,
+
+	rules.OpenChoiceAbilityIncrease: charactersv1.OpenChoiceKind_OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT,
 }
 
 // openChoices are the choices a derived sheet still lacks, for the master's

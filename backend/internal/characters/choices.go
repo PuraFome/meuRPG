@@ -181,6 +181,8 @@ var (
 		rules.ChoiceKindEnemy:     charactersv1.ChoiceKind_CHOICE_KIND_ENEMY,
 		rules.ChoiceKindLanguage:  charactersv1.ChoiceKind_CHOICE_KIND_LANGUAGE,
 		rules.ChoiceKindSpells:    charactersv1.ChoiceKind_CHOICE_KIND_SPELLS,
+
+		rules.ChoiceKindAbilityIncrease: charactersv1.ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT,
 	}
 	prerequisiteKindToProto = map[string]charactersv1.ChoicePrerequisiteKind{
 		rules.PrerequisiteLevel:   charactersv1.ChoicePrerequisiteKind_CHOICE_PREREQUISITE_KIND_LEVEL,
@@ -202,6 +204,7 @@ func choiceGroupToProto(g rules.ChoiceGroup) *charactersv1.ChoiceGroup {
 
 func choiceToProto(ch rules.Choice) *charactersv1.Choice {
 	out := &charactersv1.Choice{
+		PaidPt: ch.PaidPT,
 		Key: ch.Key, FeatureKey: ch.FeatureKey, Kind: choiceKindToProto[ch.Kind],
 		TitlePt: ch.TitlePT, PartPt: ch.PartPT, LabelPt: ch.LabelPT, HintPt: ch.HintPT,
 		Level: i32(ch.Level), Picks: i32(ch.Picks), Picked: ch.Picked, Texts: ch.Texts, ResultPt: ch.ResultPT, Advisory: ch.Advisory,
@@ -211,6 +214,10 @@ func choiceToProto(ch rules.Choice) *charactersv1.Choice {
 		po := &charactersv1.ChoiceOption{
 			Key: o.Key, StoredKey: o.Stored, NamePt: o.NamePT, SummaryPt: o.SummaryPT, ReasonPt: o.ReasonPT,
 			SpellLevel: i32(o.SpellLevel), SchoolPt: o.SchoolPT, ClassesPt: o.ClassesPT, NeedsText: o.NeedsText,
+			Score: i32(o.Score), Room: i32(o.Room),
+		}
+		for _, mod := range o.ScoreModifiers {
+			po.ScoreModifiers = append(po.ScoreModifiers, i32(mod))
 		}
 		for _, p := range o.Prerequisites {
 			po.Prerequisites = append(po.Prerequisites, &charactersv1.ChoicePrerequisite{
@@ -262,6 +269,7 @@ var choiceProblemReasons = map[string]charactersv1.ChoiceRefusalReason{
 	rules.ChoiceProblemPrerequisite: charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_PREREQUISITE_UNMET,
 	rules.ChoiceProblemNotOffered:   charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED,
 	rules.ChoiceProblemMissing:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
+	rules.ChoiceProblemNotOpen:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN,
 }
 
 // refuseChoices is what CreateCharacter and UpdateCharacter ask of the choices of a
