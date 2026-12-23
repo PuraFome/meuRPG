@@ -11,6 +11,7 @@ import {
   beginAttackCombatRPC,
   combatRPC,
   getEncounterRPC,
+  startEncounterRPC,
   waitTurnLeaves,
   passTurnsTo,
   passTurnsToAndWait,
@@ -2559,4 +2560,79 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
 test('o registro de uma chamada que passou de uma regra passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanRulesPassedLog(browser, 'dark', 390);
+});
+
+/** The master's line of a concentration (the name and its eye) and the players' order, on an NPC cleric's Bênção. No scheme
+ * of its own: E2E_COLOR_SCHEME picks the theme. */
+async function scanConcentrationLine(browser: Browser): Promise<void> {
+  const viewport = { width: 1280, height: 900 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade concentração ${Date.now()}`);
+    campaignId = table.campaignId;
+    const body = characterRpcBody('BOSS', { ...brisa, name: 'Acólita Mirra' }) as { sheet: { full: object } };
+    body.sheet.full = { ...body.sheet.full, preparedSpellKeys: ['spell:bless'] };
+    const acolyte = await createCharacterRPC(m, campaignId, body);
+    expect(acolyte.ok(), await acolyte.text()).toBeTruthy();
+    let enc = await startEncounterRPC(m, table, [{ characterId: (await acolyte.json()).character.id as string, count: 1, hidden: false }]);
+    const caster = enc.combatants.find((c) => c.label === 'Acólita Mirra')!.id;
+    for (const c of enc.combatants) {
+      enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: 2 });
+    }
+    // The master may type an initiative again during the setup: the cleric goes first.
+    enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: caster, d20Face: 20 });
+    enc = await combatRPC(m, 'BeginCombat', { campaignId, encounterId: enc.id });
+    const cast = await callRPC(m, 'meurpg.play.v1.CombatService/CastSpell', {
+      campaignId,
+      encounterId: enc.id,
+      casterId: caster,
+      spellKey: 'spell:bless',
+      slot: { level: 1 },
+      targets: [{ combatantId: caster }],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(cast.ok(), await cast.text()).toBeTruthy();
+
+    await openSessionPage(p, campaignId);
+    const column = p.locator('app-order-column');
+    await expect(column.getByText('Concentração', { exact: true })).toBeVisible();
+    await expectScreenPasses(p, 'Ordem do jogador, concentração sem o nome');
+
+    await openSessionPage(m, campaignId);
+    await openOrderRow(m, 'Acólita Mirra');
+    const order = m.locator('app-order-list');
+    await expect(order.getByText('Só você vê o nome da magia.')).toBeVisible();
+    await expectScreenPasses(m, 'Linha de concentração, o olho riscado');
+
+    // A lost answer is said in the row, and nothing changes.
+    const call = '**/*CombatService/SetConcentrationNameSeen';
+    await m.route(call, (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"x"}' }));
+    await order.getByRole('button', { name: 'Mostrar Bênção aos jogadores' }).click();
+    await expect(order.getByRole('alert')).toContainText('O que os jogadores veem não mudou.');
+    await expectScreenPasses(m, 'Linha de concentração, a mudança recusada');
+    await m.unroute(call);
+
+    await order.getByRole('button', { name: 'Mostrar Bênção aos jogadores' }).click();
+    await expect(order.getByRole('button', { name: 'Esconder Bênção dos jogadores' })).toBeFocused();
+    await expect(column.getByText('Concentração: Bênção', { exact: true })).toBeVisible();
+    await expect(order.getByText('Os jogadores veem o nome da magia.')).toBeVisible();
+    await expectScreenPasses(m, 'Linha de concentração, o olho aberto');
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a linha de concentração do mestre e a ordem do jogador passam no axe, e o olho mostra o nome da magia', { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanConcentrationLine(browser);
 });
