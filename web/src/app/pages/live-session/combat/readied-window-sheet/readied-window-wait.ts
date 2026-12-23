@@ -20,7 +20,7 @@ import {
 } from '../../../../core/combat/readied-wait';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import { ReleaseWatch } from '../../../../core/combat/release-watch';
-import type { ReadiedWindowSheetData } from './readied-window-sheet';
+import type { ReadiedWindowSheetData } from './readied-window-data';
 
 /** What the wait reads of the sheet around it. */
 export interface ReadiedWaitScreen {

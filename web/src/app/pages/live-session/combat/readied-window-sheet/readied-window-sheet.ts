@@ -14,11 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  GetTurnOptionsResponse,
-  ReactionWindow,
-  ReadiedAction,
-} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { GetTurnOptionsResponse } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -55,30 +51,13 @@ import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { extraDiceProblem } from '../attack-sheet/attack-sheet-view';
 import { ReadiedAimList } from '../readied-aim/readied-aim';
+import type { ReadiedWindowSheetData } from './readied-window-data';
 import { ReadiedReleaseView } from './readied-release-view';
 import { ReadiedRollStep } from './readied-roll-step';
 import { ReadiedWindowWait } from './readied-window-wait';
 import { ReleaseResult, type ReleaseRolled } from './release-result';
 
-/** What the page hands the prompt of a readied action's window. */
-export interface ReadiedWindowSheetData {
-  readonly campaignId: string;
-  readonly encounterId: string;
-  readonly window: ReactionWindow;
-  readonly round: number;
-  /** The row the window answers (`Combatant.readied` of its reactor); `undefined` when the caller cannot read it. */
-  readonly readied: ReadiedAction | undefined;
-  readonly reactorLabel: string;
-  readonly state: CombatState;
-  /**
-   * "Soltar no mapa" (a held spell that needs the map) and "Mover agora" (a held move): the sheet closes and this opens the map for
-   * the release, with the plan the options gave for the spell (`null` for a move). Absent where the map cannot open.
-   */
-  readonly toMap?: (plan: ReleasePlan | null) => void;
-  /** The table's dice and the player's own preference, as the reaction sheet has them: at a table where the dice are typed the use of a held attack or pool spell has a second step (#938). */
-  readonly diceMode: DiceMode;
-  readonly preference: DicePreference;
-}
+export type { ReadiedWindowSheetData };
 
 /**
  * "O mestre disse que o gatilho aconteceu: ‘Quando o zumbi passar pela porta’. Atacar com a Espada longa agora?" (#582, boards
