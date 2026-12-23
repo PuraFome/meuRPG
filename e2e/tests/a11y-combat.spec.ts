@@ -2734,6 +2734,16 @@ test('num celular baixo, "Adicionar combatentes" mostra o grupo e o primeiro NPC
   }
 });
 
+/** From 1024 px the conversation is a tab beside the actions, and the card stays over it. */
+async function scanLateCardOverChat(page: Page, title: Locator, where: string): Promise<void> {
+  if (page.viewportSize()!.width < 1024) {
+    return;
+  }
+  await page.getByRole('tab', { name: /^Conversa/ }).click();
+  await expect(title).toBeInViewport();
+  await expectScreenPasses(page, `Jogadora, a iniciativa de quem entrou sobre a conversa ${where}`);
+}
+
 for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], ['dark', 1280]] as const) {
   test(`a iniciativa de quem entrou no combate em andamento passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-19'] }, async ({ browser }) => {
     test.setTimeout(300_000);
@@ -2752,6 +2762,7 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], [
       const roll = b.getByRole('button', { name: 'Rolar no app' });
       expect((await boxOf(roll)).height).toBeGreaterThanOrEqual(44);
       await expectScreenPasses(b, `Jogadora, a iniciativa de quem entrou ${where}`);
+      await scanLateCardOverChat(b, title, where);
       const brisaId = joined.combatants.find((c) => c.label === 'Brisa')!.id;
       const rolled = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: t.enc.id, combatantId: brisaId, d20Face: 10 });
       await waitForEncounterRevision(b, rolled);

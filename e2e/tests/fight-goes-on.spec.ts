@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { brisa, brisaSheet, combatRPC, getEncounterRPC, passTurnsTo } from './combat-support';
+import { lineOf, messageBoxOf, say } from './conversa-support';
 import { dalva, dalvaSheet, fightTable, joinRPC, latePlayer, nearTheSpikes, openAdding, readiedHealingRPC, readiedHitRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -199,6 +200,38 @@ test('quando a resposta se perde, "Adicionar" de novo não põe ninguém duas ve
     const labels = (await getEncounterRPC(m, campaignId)).combatants.map((c) => c.label);
     expect(labels.filter((l) => l === 'Brisa')).toHaveLength(1);
     expect(labels).toHaveLength(t.enc.combatants.length + 2);
+  } finally {
+    await late.close();
+    await t.done();
+  }
+});
+
+test('quem está na conversa vê que precisa rolar, e o que escreve não perde o foco', { tag: ['@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Quem chega na conversa');
+  const { m, campaignId } = t;
+  const late = await latePlayer(browser, t, { viewport: { width: 1280, height: 800 } });
+  const b = late.page;
+  try {
+    await openSessionPage(b, campaignId);
+    await b.getByRole('tab', { name: /^Conversa/ }).click();
+    for (let i = 1; i <= 12; i++) {
+      await say(b, `Brisa chega pela trilha, passo ${i}`);
+      await expect(lineOf(b, `passo ${i}`).last()).toBeVisible();
+    }
+    await messageBoxOf(b).fill('Cheguei a');
+    await waitForEncounterRevision(b, await joinRPC(t, late.characterId));
+    const title = b.getByRole('heading', { name: 'Role a iniciativa' });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(b.getByRole('button', { name: 'Rolar no app' })).toBeInViewport({ ratio: 1 });
+    await expect(messageBoxOf(b)).toBeFocused();
+    await expect(messageBoxOf(b)).toHaveValue('Cheguei a');
+    await b.keyboard.type(' tempo');
+    await b.keyboard.press('Enter');
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await b.getByRole('button', { name: 'Rolar no app' }).click();
+    await expect(title).toHaveCount(0);
+    expect((await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Brisa')!.initiative).toBeDefined();
   } finally {
     await late.close();
     await t.done();
