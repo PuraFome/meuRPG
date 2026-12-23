@@ -114,6 +114,10 @@
   display: none;
 }
 
+.row__open > [role]:empty {
+  position: absolute;
+}
+
 .row__facts {
   color: var(--mr-ink);
 }
