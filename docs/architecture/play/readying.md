@@ -143,7 +143,10 @@ When the turn options or the held spell's details do not load, the step gives th
 A roll the server holds (a question of the roller, other reactions) keeps the step open: it says what it waits for, then shows the damage left to roll.
 When nothing is left to read, it says the play is resolved if the action was used (the combat log has a line for a miss, a pool, a countered spell and an answer), and the window's gone sentence if it was not.
 A dropped roll (the window still listed, taking an answer again, with no question of this release open) gives the step back with what was typed, and holds the automatic pass again.
-The player's window does the same; the server says `answer_now` to the master only, so there the window takes an answer when the combat has no `reaction_wait`.
+The player's window gives its step back too; the server says `answer_now` to the master only, so there the window takes an answer when the combat has no `reaction_wait`.
+`reaction_wait` carries only its two sentences, not the actor or the action it holds, so any wait the player reads keeps the step away, also one that is not about this release.
+The player's window is an alert again (a tap outside or Esc does not close it), the refusal of a held question goes, and the list of creatures is read again, so one that can no longer be picked is not left picked.
+At a table with typed dice, a step given back marks the dice again and so holds the automatic pass; at an app-only table no mark is set.
 The step has no "Fechar" while a damage is owed to it.
 A step whose window went away before anything was sent reads the log once: a pass is told as one, without saying by whom.
 A step given back counts as nothing sent.
