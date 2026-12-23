@@ -145,6 +145,23 @@ func TestUndoKindCombatantMovedThroughADoor(t *testing.T) {
 	w.run(t, "a move through a closed door", deltaDoorOpened, func() { f.mustMove(t, f.caio, "Toren", 10, 7) })
 }
 
+// TestUndoKindCombatantMovedThroughSpikes: a walk that leaves a zone's damage to roll (#1624), and the roll of that
+// damage: the undo takes the damage and its line with the walk, and after a roll the line waits again.
+func TestUndoKindCombatantMovedThroughSpikes(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.goblinInTheSpikes(t)
+	w := newUndoWatch(t, c.armed)
+
+	w.run(t, "a walk through the spikes", nil, func() { c.walkGoblin(t) })
+	c.walkGoblin(t)
+	p := c.openSpikes(t, c.caio, "Toren")
+	w.run(t, "the roll of the spikes' damage", nil, func() {
+		c.h.roller.queue(1, 1, 1, 1, 1, 1)
+		c.mustDamage(t, c.caio, e, p.GetId(), inAppDamage)
+	})
+}
+
 // TestUndoKindTrapTriggeredFromAMove: a player's move that runs into an armed pit. The
 // move and the firing are two events, and one undo takes back the firing alone (the
 // pending damage waits for the master, nothing landed), so the scenario takes the move

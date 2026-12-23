@@ -145,3 +145,52 @@ test(
     }
   },
 );
+
+test(
+  'o mestre rola na vez de outro o dano do ataque preparado de um jogador, com a folha dele fechada',
+  { tag: ['@RN-31', '@RN-02'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await theatreTable(browser, 'Dano preparado do jogador');
+    const { m, p, table, campaignId } = t;
+    try {
+      let enc = await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 3 }, {
+        'Capitão Goblin': [11, 5],
+        'Goblin 1': [6, 7],
+        'Goblin 2': [14, 10],
+      });
+      const toren = idOf(enc, 'Toren');
+      const scope = { campaignId, encounterId: enc.id };
+      // Toren readies his attack on his turn; the master fires it on the captain's, and his player uses it. The player's page is
+      // only opened afterwards: no sheet is up to roll the damage.
+      const { options } = await playRPC<{ options: { attacks: { attack: { key: string } }[] } }>(p, 'GetTurnOptions', { ...scope, combatantId: toren });
+      await readyRPC(p, 'ReadyAction', {
+        ...scope,
+        combatantId: toren,
+        triggerText: goblinTrigger,
+        kind: 'READIED_KIND_ATTACK',
+        actionKey: options.attacks[0].attack.key,
+        targetCombatantId: idOf(enc, 'Goblin 1'),
+      });
+      await combatRPC(p, 'EndTurn', { ...scope, expectedCombatantId: toren });
+      enc = await getEncounterRPC(m, campaignId);
+      const readied = enc.combatants.find((c) => c.id === toren) as unknown as { readied: { id: string } };
+      const fired = await readyRPC(m, 'FireReadied', { ...scope, readiedId: readied.readied.id });
+      const window = fired.reactionWindows!.find((w) => w.kind === 'REACTION_KIND_READIED')!;
+      await combatRPC(p, 'AnswerReaction', { ...scope, windowId: window.id, answer: 'REACTION_CHOICE_USE', typed: 19 });
+
+      await openSessionPage(m, campaignId);
+      await openSessionPage(p, campaignId);
+      await expect(p.getByRole('dialog')).toHaveCount(0);
+      const goblinHitPoints = async () => (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Goblin 1')!.hitPointsCurrent!;
+      const before = await goblinHitPoints();
+      // A goblin takes its damage with the roll: the card has no "Aplicar" for it, and goes away.
+      const card = m.getByTestId('offturn-damages').getByRole('group', { name: 'Dano de Toren em Goblin 1' });
+      await card.getByRole('button', { name: 'Rolar dano' }).click();
+      await expect.poll(goblinHitPoints).toBeLessThan(before);
+      await expect(card).toHaveCount(0);
+    } finally {
+      await t.done();
+    }
+  },
+);

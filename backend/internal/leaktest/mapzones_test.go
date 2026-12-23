@@ -62,6 +62,22 @@ func newZoneTable(t *testing.T, withCaster bool) *zoneTable {
 // newZoneTableOf is newZoneTable with the hidden caster given (nil for none).
 func newZoneTableOf(t *testing.T, caster *hiddenCaster) *zoneTable {
 	t.Helper()
+	return newZoneTableAs(t, caster, anaWizard)
+}
+
+// anaHero is the class and spells of Ana's character in the fixture.
+type anaHero struct {
+	class  string
+	level  int32
+	known  []string
+	spells []string
+}
+
+var anaWizard = anaHero{class: "class:wizard", level: 5, known: []string{"spell:fog-cloud", "spell:darkness"}, spells: []string{"spell:fog-cloud", "spell:darkness"}}
+
+// newZoneTableAs is newZoneTableOf with Ana's character of the class given.
+func newZoneTableAs(t *testing.T, caster *hiddenCaster, ana anaHero) *zoneTable {
+	t.Helper()
 	withCaster := caster != nil
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	z := &zoneTable{world: w}
@@ -81,13 +97,12 @@ func newZoneTableOf(t *testing.T, caster *hiddenCaster) *zoneTable {
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
 	must(m.play.SetCurrentMap(ctx, rq(&playv1.SetCurrentMapRequest{CampaignId: w.campaign, MapId: w.fogMap})))
 
-	spells := []string{"spell:fog-cloud", "spell:darkness"}
 	z.wizard = must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8},
-			RaceKey:    "race:gnome", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:wizard", Level: 5}},
-			KnownSpellKeys: spells, PreparedSpellKeys: spells,
+			RaceKey:    "race:gnome", Classes: []*charactersv1.ClassLevel{{ClassKey: ana.class, Level: ana.level}},
+			KnownSpellKeys: ana.known, PreparedSpellKeys: ana.spells,
 		}}},
 	}))).GetCharacter()
 	// A warlock with the Devil's Sight invocation: it sees in Darkness to 120 feet.

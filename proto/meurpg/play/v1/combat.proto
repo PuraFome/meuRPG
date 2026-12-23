@@ -6824,6 +6824,9 @@ message CombatLogEffect {
   // ENDED: true when the effect ended with its use still waiting (no hit spent it).
   // False when a hit spent it or it is not an on-hit effect; read by the same readers as the line.
   bool unused = 21;
+  // A DAMAGE line whose damage is not rolled yet: amount is 0 and says nothing. The roll puts the
+  // amount in this same line.
+  bool awaits_roll = 22;
 }
 
 // CombatLogEffectChange is what an effect did.

@@ -126,6 +126,21 @@ describe('the log lines of spell zones', () => {
   });
 
   it.each([
+    ['zone_move', 'Crescer Espinhos', 'Tor andou no Crescer Espinhos: o dano ainda vai ser rolado'],
+    ['zone_enter', 'Nuvem de Adagas', 'Tor entrou na Nuvem de Adagas: o dano ainda vai ser rolado'],
+  ])('says a damage not rolled yet, never 0: %s', (reason, sourceNamePt, line) => {
+    const e = effect({
+      change: CombatLogEffectChange.DAMAGE,
+      reason,
+      sourceNamePt,
+      targetLabels: ['Tor'],
+      awaitsRoll: true,
+      damageTypePt: 'perfurante',
+    });
+    expect(text(e)).toBe(line);
+  });
+
+  it.each([
     ['concentration', 'Raio Lunar acabou em Bartolo: a concentração acabou'],
     ['duration', 'Raio Lunar acabou em Bartolo: o tempo da magia passou'],
     ['ended_by_master', 'Raio Lunar acabou em Bartolo: o mestre a encerrou'],
