@@ -82,6 +82,29 @@ func TestMistyStepOntoTheMountsOwnSquareIsRefused(t *testing.T) {
 	wantBlockedBy(t, "the master on the mount's square", err, blockedOccupied)
 }
 
+// The square of a mount the player does not see, picked by its own rider, is a taken one: the cast fails, is spent and moves nobody.
+func TestMistyStepOntoAHiddenMountsOwnSquareFails(t *testing.T) {
+	t.Parallel()
+	c := mountedMisty(t)
+	c.hide(t, "Ogro")
+	res, err := c.misty(t, c.ana, at(12, 7))
+	if err != nil {
+		t.Fatalf("CastSpell(Misty Step) error = %v", err)
+	}
+	wantFailedCast(t, "the answer", res.GetCast().GetFailed(), res.GetCast().GetFailedWhyPt(), "")
+	c.wantCasterSpent(t, [2]int32{12, 7})
+	if got := c.rideRowOf(t, "Pensantus"); got.MountedOn != c.id(t, "Ogro") {
+		t.Errorf("Pensantus = %+v, want still on the Ogro", got)
+	}
+	e := c.get(t, c.master)
+	for who, u := range map[string]*user{"the caster's player": c.ana, "another player": c.caio} {
+		line := c.spellLineOf(t, u, e)
+		wantFailedCast(t, who, line.GetFailed(), line.GetFailedWhyPt(), "")
+	}
+	line := c.spellLineOf(t, c.master, e)
+	wantFailedCast(t, "the master", line.GetFailed(), line.GetFailedWhyPt(), "Havia uma criatura no espaço escolhido.")
+}
+
 // Red: a rider that mounted this turn still casts.
 func TestMistyStepAfterTheTurnsMountIsStillCast(t *testing.T) {
 	t.Parallel()
