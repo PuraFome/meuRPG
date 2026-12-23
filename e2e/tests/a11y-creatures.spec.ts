@@ -357,6 +357,56 @@ test('as criaturas no combate e a Forma Selvagem passam no axe e nas conferênci
   await scanCreatureCombatScreens(browser, 'light', 320);
 });
 
+// The attack of the familiar of the Pact of the Chain (#963): its "Reação" row on its warlock's turn, and off with its
+// reason on its own turn, at a phone, a tablet and a computer.
+async function scanChainFamiliarScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), colorScheme, viewport: { width: 390, height: 844 } }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
+    const table = await tableForCreatureCombat(m, p, t, `Acessibilidade familiar ${Date.now()}`, { hero: 'selene', diabrete: true });
+    campaignId = table.campaignId;
+    await beginCreatureCombat(m, table, { Selene: p, Toren: t }, { Selene: 20, Toren: 12, Diabrete: 8, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    await passTurnsTo(m, campaignId, 'Selene');
+    await p.goto(sessionRoute(campaignId));
+    await expect(p.getByRole('heading', { name: 'Sua vez, Selene' })).toBeVisible();
+    await p.getByRole('tablist', { name: 'O que você joga' }).getByRole('tab', { name: /Diabrete/ }).click();
+    const attack = p.getByRole('button', { name: /^Atacar com .+ como reação: Diabrete$/ }).first();
+    await expect(p.getByText('Na vez de Selene, o familiar só ataca, com a reação.')).toBeVisible();
+    await expect(attack).not.toHaveAttribute('aria-disabled', 'true');
+    const scanWidths = async (screen: string) => {
+      for (const width of [390, 768, 1280]) {
+        await p.setViewportSize({ width, height: width < 768 ? 844 : 800 });
+        await expect(attack).toBeVisible();
+        await expectScreenPasses(p, `${screen} (${colorScheme}, ${width}px)`);
+      }
+      await p.setViewportSize({ width: 390, height: 844 });
+    };
+    await scanWidths('O familiar na vez da bruxa, a linha Reação acesa');
+    await passTurnsToAndWait(m, campaignId, 'Diabrete', p);
+    await expect(p.getByText('Só na vez de Selene').first()).toBeVisible();
+    await expect(attack).toHaveAttribute('aria-disabled', 'true');
+    await scanWidths('O familiar na própria vez, a linha Reação apagada');
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o ataque do familiar do Pacto da Corrente passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
+    test.setTimeout(360_000);
+    await scanChainFamiliarScreens(browser, colorScheme);
+  });
+}
+
 // The sheet of a druid in a Wild Shape form with no session open (584-06 card 9): the form with its pool and no time, both buttons off
 // and the line that says why. The form is taken in a combat; the session ends, and the sheet reads it from its own small read.
 async function scanWildShapeSheetWithoutSession(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
