@@ -233,6 +233,12 @@ func (t SpellTarget) AnyNumber() bool {
 	return t.Kind == TargetArea || (t.Kind == TargetCreatures && t.Count == 0)
 }
 
+// Picked says the caster names the creatures one by one with no limit of count (Pass without Trace): the override that
+// declares a reach and no count. It takes any number, yet it is no area: it needs a target, and cover counts.
+func (t SpellTarget) Picked() bool {
+	return t.Kind == TargetCreatures && t.Count == 0 && t.ReachFt > 0
+}
+
 // LabelPT is the target as the "Magias" page and the spell editor's preview read
 // it: "Uma criatura", "Várias criaturas", "Só quem conjura" or an area, in meters
 // ("Cone de 4,5 m"). Empty for a spell without a target.

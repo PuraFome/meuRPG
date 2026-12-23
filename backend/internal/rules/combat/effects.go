@@ -123,20 +123,17 @@ func ArmorClassBonus(modifiers []rules.EffectModifier) int {
 }
 
 // SpeedPercent is the speed, in percent of the normal one, the modifiers leave:
-// 100 with none; two doublings are not stacked (the same spell does not combine),
-// so the highest multiplier wins.
+// 100 with none. An increase and a reduction both apply (Haste and Slow give 100);
+// two of one side do not stack (the same spell does not combine), so only the
+// highest increase and the lowest reduction count.
 func SpeedPercent(modifiers []rules.EffectModifier) int {
-	pct := 100
-	found := false
+	up, down := 100, 100
 	for _, m := range modifiers {
-		if m.Kind != rules.ModifierSpeedMultiplier {
-			continue
-		}
-		if !found || m.Value > pct {
-			pct, found = m.Value, true
+		if m.Kind == rules.ModifierSpeedMultiplier {
+			up, down = max(up, m.Value), min(down, m.Value)
 		}
 	}
-	return pct
+	return up * down / 100
 }
 
 // SaveAdvantage says the modifiers give advantage on a saving throw of the ability.
