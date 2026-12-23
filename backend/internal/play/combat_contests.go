@@ -12,9 +12,11 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -416,7 +418,7 @@ func (s *Service) resolveAttackContest(ctx context.Context, r *contestRun) error
 			return err
 		}
 	}
-	if err := s.mustBeInReach(r.c, r.v, r.initiator, defender); err != nil {
+	if err := s.mustBeInReach(ctx, r.c, r.v, r.initiator, defender); err != nil {
 		return err
 	}
 	return mayAttack(r.initiator, false)
@@ -677,27 +679,20 @@ func (s *Service) startContest(ctx context.Context, m authz.Membership, msg *pla
 // initiatorIsNPC says the combatant is not a player's.
 func initiatorIsNPC(c playdb.Combatant) bool { return c.UserID == nil }
 
-// mustBeInReach checks, for a player, that the target is a size the combatant may grapple
-// or shove and within its melee reach (SRD 5.1, "Grappling"). The master has the last
-// word. Without a map nobody has a square and the master judges the reach.
-func (s *Service) mustBeInReach(c *combatTx, v combatViewer, who, target playdb.Combatant) error {
-	if v.master {
-		return nil
-	}
+// mustBeInReach checks that the target is a size the combatant may grapple or shove and then within its reach (SRD 5.1,
+// "Grappling"), for every initiator: a player is refused and the master is warned (#1209, #1252).
+func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer, who, target playdb.Combatant) error {
 	if !combat.CanGrappleOrShove(who.Size, target.Size) {
-		return errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_TARGET_TOO_BIG, "the target is more than one size larger")
+		big := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_GRAPPLE_SIZE, Breaker: who.ID, Target: target.ID}
+		if err := c.warn.Take(v.mayGoPast(), big, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_TARGET_TOO_BIG, "the target is more than one size larger")); err != nil {
+			return err
+		}
 	}
-	if isTheatre(c.enc) {
-		return nil
+	ft, err := s.holdReachFt(ctx, c.tx, c.session.CampaignID, who)
+	if err != nil {
+		return err
 	}
-	if !placed(who) || !placed(target) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
-	}
-	if dist, _ := distanceFt(who, target); dist > combat.MeleeReachFt {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond your reach",
-			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - combat.MeleeReachFt })
-	}
-	return nil
+	return c.takeReach(v.mayGoPast(), who, target, conv.Int32(ft), "the target is beyond your reach")
 }
 
 // contestAnswer is a RespondContest request read and checked: everything the transaction
@@ -1471,7 +1466,8 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 		return false, nil
 	}
 	dist, _ := distanceFt(grappler, grappled)
-	return dist > combat.MeleeReachFt, nil
+	ft, err := s.holdReachFt(ctx, c.tx, c.session.CampaignID, grappler)
+	return int(dist) > ft, err
 }
 
 // pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1,

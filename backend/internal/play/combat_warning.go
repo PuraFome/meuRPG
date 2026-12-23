@@ -83,6 +83,25 @@ func (c *combatTx) takeSpent(master bool, reactor playdb.Combatant, message stri
 	return c.warn.TakeReaction(master, reactor.ID, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, message))
 }
 
+// takeReach is the reach of a grapple, a shove or a Help on a map, from who to target within limitFt: a player is refused
+// and the master is warned (REACH, #1252). Without a map the master judges every reach, and a creature with no square is
+// refused to a player and is no break of the master's.
+func (c *combatTx) takeReach(master bool, who, target playdb.Combatant, limitFt int32, message string) error {
+	if isTheatre(c.enc) {
+		return nil
+	}
+	dist, ok := distanceFt(who, target)
+	switch {
+	case !ok && !master:
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatants must be on the map")
+	case !ok || dist <= limitFt:
+		return nil
+	}
+	far := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_REACH, Breaker: who.ID, Target: target.ID, MissingFt: dist - limitFt}
+	return c.warn.Take(master, far, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, message,
+		func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limitFt }))
+}
+
 // offerRules are the rules the offer was confirmed for when the master made it by hand, read from its event: the attack
 // that answers it keeps them and is not asked for them again (#1260).
 func offerRules(ctx context.Context, c *combatTx, offerID string) ([]playv1.MasterRule, error) {

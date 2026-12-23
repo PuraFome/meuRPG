@@ -40,7 +40,6 @@ internal/play/combat_concentration.go (*Service).writeConcentrationSave role 1
 internal/play/combat_conditions.go (*Service).conditionsWrite flag 1
 internal/play/combat_contests.go (*Service).gateContestDefender flag 1
 internal/play/combat_contests.go (*Service).gateContestInitiator flag 1
-internal/play/combat_contests.go (*Service).mustBeInReach flag 1
 internal/play/combat_contests.go (*Service).readAnswerRun flag 1
 internal/play/combat_contests.go (*Service).rollContestInitiator flag 1
 internal/play/combat_contests.go (*Service).rollDefender flag 1
@@ -51,7 +50,6 @@ internal/play/combat_contests_options.go (*Service).contestRollOption flag 1
 internal/play/combat_contests_options.go (*Service).fillGrappled flag 4
 internal/play/combat_contests_options.go (*Service).hideOptionOf flag 1
 internal/play/combat_contests_options.go (*Service).specialAttacks flag 2
-internal/play/combat_contests_options.go contestTargets flag 3
 internal/play/combat_contests_options.go helpTargetOf flag 1
 internal/play/combat_contests_options.go holdingOf flag 1
 internal/play/combat_contests_view.go (*contestReader).answerOptions flag 3
@@ -105,7 +103,6 @@ internal/play/combat_groupcheck.go (*Service).buildGroupCheckView flag 2
 internal/play/combat_groupcheck.go (*Service).groupViewerOf flag 1
 internal/play/combat_groupcheck.go (*Service).groupViewerOf role 1
 internal/play/combat_help.go (*Service).mustHaveHelpAction flag 1
-internal/play/combat_help.go helpTarget flag 1
 internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
