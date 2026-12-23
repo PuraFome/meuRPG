@@ -661,7 +661,7 @@ func (f *castFlow) readModes(ctx context.Context) error {
 	var err error
 	f.out.modes, err = f.s.spellModes(ctx, f.c, f.m, f.v, f.cs, f.caster, f.req, f.call.key)
 	if err == nil {
-		f.sp.ToHit += rollbonus.Total(rollBonusesOf(f.out.modes.in.states, f.caster.ID, rules.RollAppliesAttack))
+		f.sp.ToHit += rollbonus.Total(rollBonusesOf(f.out.modes.in.states, f.caster.ID, rules.RollAppliesAttack, ""))
 	}
 	return err
 }
