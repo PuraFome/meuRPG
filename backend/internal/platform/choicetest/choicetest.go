@@ -71,26 +71,32 @@ func fill(ctx context.Context, raw charactersv1connect.CharacterServiceClient, c
 		if err != nil {
 			return
 		}
-		added := false
-		taken := map[string]bool{}
 		// An increase is paid again only while the last payment shortened what is owed: a
 		// preview that reads the stored sheet (a locked one) never sees it.
 		missing := missingIncrease(res.Msg.GetGroups())
-		pay := missing < owed
+		added := takeRound(res.Msg.GetGroups(), full, missing < owed)
 		owed = missing
-		for _, g := range res.Msg.GetGroups() {
-			for _, ch := range g.GetChoices() {
-				if ch.GetKind() == charactersv1.ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT {
-					added = (pay && TradeForIncrease(ch, full)) || added
-					continue
-				}
-				added = take(ch, full, taken) || added
-			}
-		}
 		if !added {
 			return
 		}
 	}
+}
+
+// takeRound answers the choices of one preview, the increases only where pay says so, and reports
+// whether it added any.
+func takeRound(groups []*charactersv1.ChoiceGroup, full *charactersv1.FullSheet, pay bool) bool {
+	added := false
+	taken := map[string]bool{}
+	for _, g := range groups {
+		for _, ch := range g.GetChoices() {
+			if ch.GetKind() == charactersv1.ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT {
+				added = (pay && TradeForIncrease(ch, full)) || added
+				continue
+			}
+			added = take(ch, full, taken) || added
+		}
+	}
+	return added
 }
 
 // missingIncrease are the points the preview's increases still ask.
@@ -121,8 +127,12 @@ func TradeForIncrease(ch *charactersv1.Choice, full *charactersv1.FullSheet) boo
 	}
 	x := full.ExtraAbilityBonuses
 	from := []struct{ base, bonus *int32 }{
-		{&base.Strength, &x.Strength}, {&base.Dexterity, &x.Dexterity}, {&base.Constitution, &x.Constitution},
-		{&base.Intelligence, &x.Intelligence}, {&base.Wisdom, &x.Wisdom}, {&base.Charisma, &x.Charisma},
+		{&base.Strength, &x.Strength},
+		{&base.Dexterity, &x.Dexterity},
+		{&base.Constitution, &x.Constitution},
+		{&base.Intelligence, &x.Intelligence},
+		{&base.Wisdom, &x.Wisdom},
+		{&base.Charisma, &x.Charisma},
 	}
 	for _, floor := range []int32{8, 3} {
 		for _, a := range from {

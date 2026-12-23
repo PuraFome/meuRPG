@@ -172,8 +172,12 @@ func payIncrease(sheet *charactersv1.FullSheet, choice *charactersv1.Choice) {
 	}
 	x := sheet.ExtraAbilityBonuses
 	from := []struct{ base, bonus *int32 }{
-		{&base.Strength, &x.Strength}, {&base.Dexterity, &x.Dexterity}, {&base.Constitution, &x.Constitution},
-		{&base.Intelligence, &x.Intelligence}, {&base.Wisdom, &x.Wisdom}, {&base.Charisma, &x.Charisma},
+		{&base.Strength, &x.Strength},
+		{&base.Dexterity, &x.Dexterity},
+		{&base.Constitution, &x.Constitution},
+		{&base.Intelligence, &x.Intelligence},
+		{&base.Wisdom, &x.Wisdom},
+		{&base.Charisma, &x.Charisma},
 	}
 	need := choice.GetMissing()
 	for _, floor := range baseFloors {

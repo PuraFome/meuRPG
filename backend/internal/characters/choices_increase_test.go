@@ -53,15 +53,21 @@ func TestThePreviewAndTheSaveGiveTheSameSixNumbers(t *testing.T) {
 		if !maps.Equal(bonus, tc.want) || len(labels) != 1 || len(saved.GetFull().GetFeatureChoiceKeys()) != 0 {
 			t.Errorf("%s: saved bonuses %v, labels %v, keys %v", name, bonus, labels, saved.GetFull().GetFeatureChoiceKeys())
 		}
-		scores := map[string]int32{}
-		for _, a := range rules.Derive(buildOf(saved.GetFull()), content).Abilities {
-			scores["ability:"+string(a.Ability)] = i32(a.Score)
-		}
-		for _, o := range ch.GetOptions() {
-			want := o.GetScore() + i32(tc.want[rules.Ability(strings.TrimPrefix(o.GetKey(), "ability:"))])
-			if len(o.GetScoreModifiers()) != 3 || scores[o.GetKey()] != want {
-				t.Errorf("%s: %s is %d saved, the preview said %d before and modifiers %v", name, o.GetKey(), scores[o.GetKey()], o.GetScore(), o.GetScoreModifiers())
-			}
+		checkPreviewedScores(t, name, content, saved.GetFull(), ch, tc.want)
+	}
+}
+
+// checkPreviewedScores compares what the preview's choice said of each ability with the saved sheet's scores.
+func checkPreviewedScores(t *testing.T, name string, content *rules.Content, saved *charactersv1.FullSheet, ch *charactersv1.Choice, raised map[rules.Ability]int) {
+	t.Helper()
+	scores := map[string]int32{}
+	for _, a := range rules.Derive(buildOf(saved), content).Abilities {
+		scores["ability:"+string(a.Ability)] = i32(a.Score)
+	}
+	for _, o := range ch.GetOptions() {
+		want := o.GetScore() + i32(raised[rules.Ability(strings.TrimPrefix(o.GetKey(), "ability:"))])
+		if len(o.GetScoreModifiers()) != 3 || scores[o.GetKey()] != want {
+			t.Errorf("%s: %s is %d saved, the preview said %d before and modifiers %v", name, o.GetKey(), scores[o.GetKey()], o.GetScore(), o.GetScoreModifiers())
 		}
 	}
 }

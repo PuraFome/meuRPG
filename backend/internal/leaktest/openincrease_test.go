@@ -34,6 +34,14 @@ func TestAnOpenIncreaseIsTheOwnersAndTheMastersAlone(t *testing.T) {
 		t.Errorf("the master's pre-session list lacks the increase: HTTP %d %s", r.status, shorten(r.body))
 	}
 
+	checkNoOutsiderReadsTheIncrease(t, w, toren, stored, draft, list)
+	w.readScreen(t, "with an increase open", w.tvReader(), nil)
+}
+
+// checkNoOutsiderReadsTheIncrease asks, as another player and as the pending member, for every read that could
+// carry Toren's open increase.
+func checkNoOutsiderReadsTheIncrease(t *testing.T, w *world, toren string, stored, draft *charactersv1.PreviewChoicesRequest, list *charactersv1.GetCampaignOpenChoicesRequest) {
+	t.Helper()
 	for _, p := range []*person{w.ana, w.pending} {
 		for _, req := range []*charactersv1.PreviewChoicesRequest{stored, draft} {
 			if _, err := p.characters.PreviewChoices(t.Context(), rq(req)); connect.CodeOf(err) != connect.CodeNotFound {
@@ -51,7 +59,6 @@ func TestAnOpenIncreaseIsTheOwnersAndTheMastersAlone(t *testing.T) {
 			}
 		}
 	}
-	w.readScreen(t, "with an increase open", w.tvReader(), nil)
 }
 
 // leaveTorensIncreaseOpen has the master save Caio's Toren as a fighter of level 4 with no increase made. The call is
