@@ -46,9 +46,14 @@ export function listOverLimit(
       <ul class="darts" [attr.aria-labelledby]="id + '-l'" [attr.aria-describedby]="describedBy()">
         @for (t of rows(); track t.id) {
           <li class="dart" [class.dart--off]="t.blocked">
-            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
+            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [hidden]="hidden().has(t.id)" [size]="30" />
             <span class="dart__text">
-              <b class="dart__name">{{ t.label }}</b>
+              <span class="target__top">
+                <b class="dart__name">{{ t.label }}</b>
+                @if (hidden().has(t.id)) {
+                  <span class="mr-tag"><mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
+                }
+              </span>
               <span class="dart__sub">{{ t.sub }}</span>
               @if (t.blocked) {
                 <span class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ t.blocked }}</span>
@@ -118,9 +123,14 @@ export function listOverLimit(
               [attr.aria-describedby]="t.warn ? id + '-w-' + t.id : null"
               (change)="toggle.emit(t.id)"
             />
-            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
+            <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [hidden]="hidden().has(t.id)" [size]="30" />
             <span class="target__text">
-              <b class="target__name">{{ t.label }}</b>
+              <span class="target__top">
+                <b class="target__name">{{ t.label }}</b>
+                @if (hidden().has(t.id)) {
+                  <span class="mr-tag"><mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
+                }
+              </span>
               <span class="target__sub">{{ t.sub }}</span>
               @if (t.cover) {
                 <span class="cover">
@@ -162,6 +172,12 @@ export function listOverLimit(
     @if (outside()) {
       <app-outside-rule-note [id]="id + '-out'" />
     }
+    @if (noMap()) {
+      <p class="nomap">
+        <mat-icon aria-hidden="true">location_off</mat-icon>
+        <span><b>Você decide quem está ao alcance.</b> Sem mapa, o app não mostra distância.</span>
+      </p>
+    }
     @if (!footLine()) {
       <app-over-limit [id]="id + '-over'" [text]="overLimit()" />
     }
@@ -193,6 +209,14 @@ export class CastTargets {
   readonly reachRows = input<ReadonlySet<string>>(new Set());
   /** The targets marked beyond reach. */
   readonly beyond = input<readonly string[]>([]);
+
+  /** The NPC's list: the master sees all, so the caption does not say "quem você vê". */
+  readonly seesAll = input(false);
+  /** The hidden creatures of the list, tagged for the master. */
+  readonly hidden = input<ReadonlySet<string>>(new Set());
+
+  /** The NPC's cast with no map. */
+  readonly noMap = input(false);
 
   readonly toggle = output<string>();
   readonly mark = output<{ id: string; beyond: boolean }>();
@@ -233,21 +257,22 @@ export class CastTargets {
   protected readonly limit = computed(() => pickLimit(this.rule(), this.total()));
   protected readonly caption = computed(() => {
     const r = this.rule();
+    const who = this.seesAll() ? 'você vê todos' : 'só quem você vê';
     switch (r.kind) {
       case 'darts':
         return `Divida os ${this.total()} ${r.rays ? 'raios' : 'dardos'} entre os alvos`;
       case 'single':
-        return 'Escolha o alvo (só quem você vê)';
+        return `Escolha o alvo (${who})`;
       default:
         if (this.area()) {
           return 'Quem está na área da magia';
         }
         if (r.max === 1) {
-          return 'Escolha o alvo (só quem você vê)';
+          return `Escolha o alvo (${who})`;
         }
         return r.min === 0
           ? 'Quem a magia atinge (pode ser ninguém)'
-          : `Escolha até ${r.max} alvos (só quem você vê)`;
+          : `Escolha até ${r.max} alvos (${who})`;
     }
   });
 

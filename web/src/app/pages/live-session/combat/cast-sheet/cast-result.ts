@@ -64,7 +64,7 @@ export interface SlotAfter {
         </section>
       }
       @if (plain()) {
-        <p class="plain"><mat-icon aria-hidden="true">auto_awesome</mat-icon>A magia foi conjurada: o mestre resolve o efeito.</p>
+        <p class="plain"><mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ plainText() }}</p>
       }
     </div>
   `,
@@ -74,6 +74,8 @@ export class CastResult {
   readonly rows = input.required<readonly CastRow[]>();
   /** A spell with no effect the app works out. */
   readonly plain = input(false);
+  /** The words of a plain spell: the player reads of the master, the master reads of himself. */
+  readonly plainText = input('A magia foi conjurada: o mestre resolve o efeito.');
   /** A spell that reads hit points, in one sentence: "O Goblin 1 adormeceu. Sem efeito no Capitão Goblin." */
   readonly sentence = input('');
   /** The caster's own roll of the pool, `5d8 (2, 4, 1, 5, 3) = 15`: never an enemy's hit points. */

@@ -105,16 +105,20 @@ export class CastChoices {
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
-  readonly targetRows = computed(() =>
-    castRowsOf(
+  readonly targetRows = computed(() => {
+    const rows = castRowsOf(
       this.s.data.targets,
       this.kind(),
       this.s.data.casterId,
       this.reachFt(),
       this.distant(),
       !!this.s.data.master,
-    ),
-  );
+    );
+    // An NPC's own row: the master is not the caster, so it reads "quem conjura" and not "você".
+    return this.s.data.npcName
+      ? rows.map((r) => (r.id === this.s.data.casterId ? { ...r, sub: 'quem conjura' } : r))
+      : rows;
+  });
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
     this.hpArea()
@@ -154,8 +158,11 @@ export class CastChoices {
   /** The damage types a spell lets the caster pick among; empty when it offers no choice. */
   readonly damageChoices = computed(() => damageChoicesOf(this.s.details()));
   readonly damageType = computed(() => damageTypeOf(this.damageChoices(), this.s.pickedType()));
+  /** The last slot of a character; its words are "seu", so an NPC's sheet says nothing. */
   readonly warning = computed(() =>
-    lastSlotWarning(this.s.slot(), this.s.data.shieldFree, this.s.data.shieldName),
+    this.s.data.npcName
+      ? ''
+      : lastSlotWarning(this.s.slot(), this.s.data.shieldFree, this.s.data.shieldName),
   );
   /** The cast options of the table features, with their state. */
   readonly tableRows = computed(() =>

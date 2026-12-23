@@ -179,6 +179,7 @@ describe("CombatView sheets: casting from the NPC's card", () => {
       turnOptions: () =>
         create(GetTurnOptionsResponseSchema, { options: { spells: [holdPerson] } } as never),
     });
+    m.view.actFor.set('t');
     await settle(m.fixture, 3);
     m.view.sheets.castSheet('spell:hold-person');
     expect(m.opened[0].config.data).toMatchObject({ casterId: 't', master: true });
