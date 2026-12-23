@@ -118,6 +118,7 @@ func TestSqueezeABigCastersTeleportBesideAHiddenCreatureTellsNothingOnEachSide(t
 
 // mistyTo casts the wizard's Misty Step onto to as p.
 func (z *zoneTable) mistyTo(t *testing.T, p *person, to [2]int32) error {
+	t.Helper()
 	_, err := p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: "spell:misty-step", Slot: &playv1.SpellSlot{Level: 2}, IdempotencyKey: newKey(),
 		Destination: &playv1.SpellOrigin{Col: to[0], Row: to[1]},

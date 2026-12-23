@@ -126,7 +126,7 @@ func (s unseeingSight) Sees(userID string, sq grid.Square) bool {
 func TestSqueezeATrapSaveOfARiderWhoseMountIsNotSeen(t *testing.T) {
 	t.Parallel()
 	r, e, _ := darkTraps(t)
-	statue := r.trap(t, "Estátua", 12, 9, func(s *mapsv1.TrapSpec) { s.Effect = luckyStatue(s.GetEffect().GetTargets()) })
+	statue := r.trap(t, "Estátua", 13, 8, func(s *mapsv1.TrapSpec) { s.Effect = luckyStatue(s.GetEffect().GetTargets()) })
 	mount := r.id(t, "Goblin 1")
 	r.execSQL(t, `UPDATE combatants SET size = 'large', grid_col = 9, grid_row = 7 WHERE id = $1`, mount)
 	r.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 9, grid_row = 7 WHERE id = $2`, mount, r.id(t, "Toren"))
