@@ -956,7 +956,8 @@ const (
 	// free). The attack's sheet reads the reason from PendingDamage.parts.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_NOT_AVAILABLE EncounterBlockedReason = 81
 	// RemoveDamagePart: the part is the weapon's or an automatic line, which cannot be
-	// taken out, it was taken out already, or a damage-type sum typed for the roll covers it.
+	// taken out, it was taken out already, a damage-type sum typed for the roll covers it, or
+	// the damage's roll also hurt a second creature.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE EncounterBlockedReason = 82
 	// TakeAction (Reckless Attack): it is declared with the first attack of the turn,
 	// and an attack was made.
@@ -13369,10 +13370,14 @@ type PendingDamage struct {
 	// (with no map, `Encounter.mode` THEATRE, the table judges it). Empty when nobody may
 	// be picked. It goes with the pending damage waiting for its roll.
 	SecondCreatures []*SecondCreature `protobuf:"bytes,102,rep,name=second_creatures,json=secondCreatures,proto3" json:"second_creatures,omitempty"`
-	SecondDice      *SecondDice       `protobuf:"bytes,103,opt,name=second_dice,json=secondDice,proto3" json:"second_dice,omitempty"`
-	SecondWithinFt  int32             `protobuf:"varint,104,opt,name=second_within_ft,json=secondWithinFt,proto3" json:"second_within_ft,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Waiting for the roll, with `second_creatures`: the dice a second creature would take.
+	// On a rolled damage (status ROLLED or APPLIED): set only when that roll also hurt a
+	// second creature, with the dice it took, and absent when nobody was picked. Such a
+	// damage gives up no part (RemoveDamagePart). It does not say who the creature was.
+	SecondDice     *SecondDice `protobuf:"bytes,103,opt,name=second_dice,json=secondDice,proto3" json:"second_dice,omitempty"`
+	SecondWithinFt int32       `protobuf:"varint,104,opt,name=second_within_ft,json=secondWithinFt,proto3" json:"second_within_ft,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *PendingDamage) Reset() {

@@ -68,9 +68,15 @@ func secondSight(campaignID string, attacker playdb.Combatant, viewer func(authz
 }
 
 // addSecondCreatures puts on a hit's damage waiting for its roll who may take the cantrip's second damage, its dice and
-// its distance. It goes to whoever reads the pending damage: the master and the attacker's player. A read that fails
-// leaves the three out.
-func (s *Service) addSecondCreatures(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, cs []playdb.Combatant) {
+// its distance, and on a rolled one the dice it took (addTakenSecond). reads says the viewer is the master or the
+// attacker's player. A read that fails leaves them out.
+func (s *Service) addSecondCreatures(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, cs []playdb.Combatant, reads bool) {
+	if p.Status == pendingRolled || p.Status == pendingApplied {
+		if reads {
+			s.addTakenSecond(ctx, out, p)
+		}
+		return
+	}
 	j := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(p.AttackerID) })
 	if p.Status != pendingAwaitingRoll || j < 0 {
 		return
@@ -78,6 +84,26 @@ func (s *Service) addSecondCreatures(ctx context.Context, campaignID string, out
 	if err := s.readSecondCreatures(ctx, campaignID, out, p, cs, cs[j]); err != nil {
 		s.logger.WarnContext(ctx, "play: could not list the second creatures of a hit", "error", err)
 	}
+}
+
+// addTakenSecond says with the second dice that a rolled damage's roll also hurt a second creature, which the page cannot
+// tell from anything else. Not who it was: the creature may have been hidden since.
+func (s *Service) addTakenSecond(ctx context.Context, out *playv1.PendingDamage, p playdb.PendingDamage) {
+	if p.CastID != nil || !strings.Contains(p.AttackKey, "@") {
+		return
+	}
+	rows, err := s.queries.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: p.EncounterID, CastID: &p.ID})
+	if err != nil {
+		s.logger.WarnContext(ctx, "play: could not read the second damage of a hit", "error", err)
+		return
+	}
+	if len(rows) > 0 {
+		out.SecondDice = secondDice(rows[0].DiceCount, rows[0].DiceSides, rows[0].DiceBonus, rows[0].DamageType)
+	}
+}
+
+func secondDice(count, sides, bonus int32, damageType string) *playv1.SecondDice {
+	return &playv1.SecondDice{DiceCount: count, DiceSides: sides, Bonus: bonus, DamageTypeKey: damageType, DamageTypePt: damageTypePT[damageType]}
 }
 
 func (s *Service) readSecondCreatures(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, cs []playdb.Combatant, attacker playdb.Combatant) error {
@@ -98,10 +124,7 @@ func (s *Service) readSecondCreatures(ctx context.Context, campaignID string, ou
 		return err
 	}
 	out.SecondCreatures = secondListOf(enc, terrain, cs, sees, attacker, p.TargetID, adds.WithinFt)
-	out.SecondDice = &playv1.SecondDice{
-		DiceCount: conv.Int32(adds.Count), DiceSides: conv.Int32(adds.Sides), Bonus: conv.Int32(adds.Bonus),
-		DamageTypeKey: adds.DamageType, DamageTypePt: damageTypePT[adds.DamageType],
-	}
+	out.SecondDice = secondDice(conv.Int32(adds.Count), conv.Int32(adds.Sides), conv.Int32(adds.Bonus), adds.DamageType)
 	out.SecondWithinFt = conv.Int32(adds.WithinFt)
 	return nil
 }

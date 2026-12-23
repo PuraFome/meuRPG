@@ -1743,7 +1743,10 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -4115,7 +4118,10 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,

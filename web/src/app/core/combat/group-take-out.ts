@@ -51,26 +51,6 @@ export function removalsOf(rounds: readonly CombatLogRound[]): Removal[] {
   return out;
 }
 
-/**
- * The "attacker>target" pairs whose latest attack in the log also hurt a second creature. No extra comes out of such a
- * damage once it is rolled.
- */
-export function secondCreatureOf(rounds: readonly CombatLogRound[]): ReadonlySet<string> {
-  const read = new Set<string>();
-  const out = new Set<string>();
-  for (const e of rounds.flatMap((r) => r.entries)) {
-    if (e.kind !== CombatLogKind.ATTACK) {
-      continue;
-    }
-    const pair = `${e.actorId}>${e.targetId}`;
-    if (!read.has(pair) && e.secondCreature) {
-      out.add(pair);
-    }
-    read.add(pair);
-  }
-  return out;
-}
-
 /** The save a spell's hit effect made the target roll on an attack, as the log says it (the master's reading names the condition). */
 export interface SpellSave {
   readonly attackerId: string;

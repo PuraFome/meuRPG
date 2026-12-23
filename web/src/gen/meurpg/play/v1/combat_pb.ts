@@ -5762,6 +5762,11 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
   secondCreatures: SecondCreature[];
 
   /**
+   * Waiting for the roll, with `second_creatures`: the dice a second creature would take.
+   * On a rolled damage (status ROLLED or APPLIED): set only when that roll also hurt a
+   * second creature, with the dice it took, and absent when nobody was picked. Such a
+   * damage gives up no part (RemoveDamagePart). It does not say who the creature was.
+   *
    * @generated from field: meurpg.play.v1.SecondDice second_dice = 103;
    */
   secondDice?: SecondDice | undefined;
@@ -17272,7 +17277,8 @@ export enum EncounterBlockedReason {
 
   /**
    * RemoveDamagePart: the part is the weapon's or an automatic line, which cannot be
-   * taken out, it was taken out already, or a damage-type sum typed for the roll covers it.
+   * taken out, it was taken out already, a damage-type sum typed for the roll covers it, or
+   * the damage's roll also hurt a second creature.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE = 82;
    */
@@ -22231,7 +22237,10 @@ export const CombatService: GenService<{
    *   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
    *   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
    *     (the weapon, an automatic line, a smite, a part of a spell's
-   *     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+   *     damage, and any part of a damage whose roll also hurt a second creature:
+   *     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+   *     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+   *     group part).
    *
    * @generated from rpc meurpg.play.v1.CombatService.RemoveDamagePart
    */

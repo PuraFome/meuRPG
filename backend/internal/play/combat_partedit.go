@@ -305,7 +305,6 @@ func giveBackOnce(ctx context.Context, c *combatTx, attacker playdb.Combatant, k
 	return nil
 }
 
-// rolledPending finds a pending damage of the combat that was rolled.
 // noSecondCreature refuses the take-out from a damage whose roll also hurt a second creature: its rows carry the damage's
 // id as their cast_id (combat_second_creature.go). The master undoes the roll and it is rolled again without the extra.
 func noSecondCreature(ctx context.Context, c *combatTx, p playdb.PendingDamage) error {
@@ -319,6 +318,7 @@ func noSecondCreature(ctx context.Context, c *combatTx, p playdb.PendingDamage) 
 	return nil
 }
 
+// rolledPending finds a pending damage of the combat that was rolled.
 func rolledPending(ctx context.Context, c *combatTx, id string) (playdb.PendingDamage, error) {
 	p, err := c.q.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: c.enc.ID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -278,7 +278,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
       roll: {
         attackerId: 'npc',
         targetId: 't1',
-        d20: { total: 18, rolls: [14], modifier: 4, count: 1, sides: 20 },
+        d20: { total: 18, faces: [14], modifier: 4 },
         outcome: 1,
         heldForReaction: false,
       },

@@ -1688,7 +1688,10 @@ service CombatService {
   //   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
   //   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
   //     (the weapon, an automatic line, a smite, a part of a spell's
-  //     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+  //     damage, and any part of a damage whose roll also hurt a second creature:
+  //     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+  //     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+  //     group part).
   rpc RemoveDamagePart(RemoveDamagePartRequest) returns (RemoveDamagePartResponse);
 
   // AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
@@ -2200,7 +2203,8 @@ enum EncounterBlockedReason {
   // free). The attack's sheet reads the reason from PendingDamage.parts.
   ENCOUNTER_BLOCKED_REASON_EXTRA_NOT_AVAILABLE = 81;
   // RemoveDamagePart: the part is the weapon's or an automatic line, which cannot be
-  // taken out, it was taken out already, or a damage-type sum typed for the roll covers it.
+  // taken out, it was taken out already, a damage-type sum typed for the roll covers it, or
+  // the damage's roll also hurt a second creature.
   ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE = 82;
   // TakeAction (Reckless Attack): it is declared with the first attack of the turn,
   // and an attack was made.
@@ -4564,6 +4568,10 @@ message PendingDamage {
   // (with no map, `Encounter.mode` THEATRE, the table judges it). Empty when nobody may
   // be picked. It goes with the pending damage waiting for its roll.
   repeated SecondCreature second_creatures = 102;
+  // Waiting for the roll, with `second_creatures`: the dice a second creature would take.
+  // On a rolled damage (status ROLLED or APPLIED): set only when that roll also hurt a
+  // second creature, with the dice it took, and absent when nobody was picked. Such a
+  // damage gives up no part (RemoveDamagePart). It does not say who the creature was.
   SecondDice second_dice = 103;
   int32 second_within_ft = 104;
 }
