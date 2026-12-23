@@ -13,10 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  GroupCheckMemberView,
-  GroupCheckView,
-} from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import type { GroupCheckMemberView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import { type CheckDie, ContestClient } from '../../../core/combat/contest-client';
@@ -243,7 +240,7 @@ export class GroupCheckMaster {
     }
     dice.alert.set('');
     await this.run(`rolar por ${m.name}`, async () => {
-      let view: GroupCheckView;
+      let view: Awaited<ReturnType<ContestClient['rollForPlayer']>>;
       try {
         view = await this.api.rollForPlayer(
           this.campaignId(),
@@ -259,6 +256,11 @@ export class GroupCheckMaster {
           throw err;
         }
         dice.alert.set(more);
+        return;
+      }
+      if (view.$typeName === 'meurpg.play.v1.HeldRollOffer') {
+        // The roll waits for an answer about it: nothing is written yet, and the held rolls' panel asks the master.
+        this.rolling.set('');
         return;
       }
       this.checks.apply(view);
