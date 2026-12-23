@@ -759,7 +759,8 @@ Gate and Demiplane leave to the master the portal, the plane and the named creat
 Conditions are public or owner-class.
 Public conditions are readable by everyone.
 Owner-class ones (charmed, deafened, exhaustion, frightened, invisible, poisoned) are readable only by the character's player and the master.
-Another player never reads their key or name, in the combat, in a label or in the log; an effect that gives Envenenado and Derrubado reads "Derrubado" to the others.
+One exception: whoever attacks an invisible creature reads that it is invisible as the reason of the roll, with a weapon or a spell attack, in the options before the roll and in its result; nobody else does, and an effect the master hid still reads "Outra fonte".
+Apart from that, another player never reads their key or name, in the combat, in a label or in the log; an effect that gives Envenenado and Derrubado reads "Derrubado" to the others.
 A hidden combatant's conditions reach no player (RN-10, RN-20).
 
 ### Effects that last

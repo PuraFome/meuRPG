@@ -759,7 +759,8 @@ Portal e Semiplano deixam ao mestre o portal, o plano e a criatura chamada pelo 
 As condições são públicas ou da classe do dono.
 As públicas são legíveis por todos.
 As da classe do dono (enfeitiçado, surdo, exaustão, amedrontado, invisível, envenenado) são legíveis só pelo jogador do personagem e pelo mestre.
-Outro jogador nunca lê a chave nem o nome delas, no combate, num rótulo ou no registro; um efeito que dá Envenenado e Derrubado aparece como "Derrubado" para os demais.
+Uma exceção: quem ataca uma criatura invisível lê que ela está invisível como o motivo da rolagem, com arma ou com ataque de magia, nas opções antes da rolagem e no resultado dela; ninguém mais lê, e um efeito que o mestre escondeu continua como "Outra fonte".
+Fora isso, outro jogador nunca lê a chave nem o nome delas, no combate, num rótulo ou no registro; um efeito que dá Envenenado e Derrubado aparece como "Derrubado" para os demais.
 As condições de um combatente escondido não chegam a nenhum jogador (RN-10, RN-20).
 
 ### Efeitos que duram
