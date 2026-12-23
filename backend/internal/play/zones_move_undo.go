@@ -1,6 +1,6 @@
 package play
 
-// The undo of a move of an area by hand. The move's event keeps what stood before it (the area's place and marks, and
+// The undo of a move of an area by hand, and of the master's edit of who is in one. The move's event keeps what stood before it (the area's place and marks, and
 // what each creature its catches reached had) and what the catches opened; the undo puts all of it back in one step.
 
 import (
@@ -31,8 +31,10 @@ type zoneMoveShot struct {
 // shootZoneMove reads what a move of the zone may change, before it changes anything.
 func shootZoneMove(ctx context.Context, c *combatTx, z *zone) (zoneMoveShot, error) {
 	creatures, effects, err := zoneMoveReach(ctx, c)
+	place := zonemove.At(z.row.ID, z.origin(), z.squares, maps.Clone(z.marks))
+	place.Members = z.members
 	return zoneMoveShot{
-		place:     zonemove.At(z.row.ID, z.origin(), z.squares, maps.Clone(z.marks)),
+		place:     place,
 		creatures: creatures, effects: effects, lines: len(c.zoneOut), windows: len(c.reactionNotes),
 	}, err
 }
@@ -154,7 +156,7 @@ func (u *undoer) zoneCreatureBack(ctx context.Context, who playdb.Combatant, m *
 	return nil
 }
 
-// zonePlaceBack puts the area back on its squares, with the turns it had caught each creature on.
+// zonePlaceBack puts the area back on its squares, or its list without a map, with the turns it had caught each creature on.
 func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	row, err := u.c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: m.Zone, EncounterID: u.c.enc.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -167,7 +169,12 @@ func (u *undoer) zonePlaceBack(ctx context.Context, m *zoneMoveUndo) error {
 	if !ok {
 		return nil
 	}
-	if err := z.place(ctx, u.c, m.Origin(), m.Squares()); err != nil {
+	if m.Members != nil {
+		err = z.setMembers(ctx, u.c, *m.Members)
+	} else {
+		err = z.place(ctx, u.c, m.Origin(), m.Squares())
+	}
+	if err != nil {
 		return err
 	}
 	z.marks = map[string]string{}

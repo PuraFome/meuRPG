@@ -1361,6 +1361,12 @@
     "marks": {
       "x": "x"
     },
+    "members": [
+      {
+        "id": "x",
+        "near": true
+      }
+    ],
     "hp": {
       "x": {
         "hp": 1,
@@ -1394,6 +1400,23 @@
     ]
   },
   "by_zone_move": true,
+  "zone_members": {
+    "added": [
+      "x"
+    ],
+    "removed": [
+      "x"
+    ],
+    "near": [
+      "x"
+    ],
+    "brought": [
+      {
+        "id": "x",
+        "outcome": 1
+      }
+    ]
+  },
   "rules_passed": [
     1
   ],

@@ -14,6 +14,7 @@ The lines of those catches go with it (`by_zone_move`).
 An answer to one of those questions is a later event that cannot be undone, so once it is given the move is not undone either.
 When the move dropped the area's own caster, the area stays ended.
 The drift of an area keeps no `zone_move` and cannot be undone by itself.
+Without a map, the caster's move and the master's edit of who is in an area (`spell_zone_members_set`) keep the same `zone_move`, and their undo gives back the list and the marks in place of the squares.
 A legendary action is given back by the undo of the event that spent it (`spend_cost` on the event).
 That is the master-only text spend (`legendary_action_spent`), a legendary attack and a legendary move.
 An undo cannot cross the reset of the creature's own turn: the turn passing is the last event and closes the chain.

@@ -40,6 +40,7 @@ var undoableKinds = []string{
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
+	eventZoneMembersSet,
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
@@ -406,7 +407,7 @@ func chainAction(c chainEvent) chainVerdict {
 			return chainClose
 		}
 	}
-	if e.Kind == eventZoneMoved {
+	if e.Kind == eventZoneMoved || e.Kind == eventZoneMembersSet {
 		if ev, ok := c.payload(); !ok || ev.ZoneMove == nil {
 			return chainClose
 		}
@@ -631,7 +632,7 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 		return err
 	}
 	switch last.Kind {
-	case eventZoneMoved:
+	case eventZoneMoved, eventZoneMembersSet:
 		return s.takeBackZoneMoveCompanions(ctx, c, run, recent, last, ev)
 	case eventLegendarySaveAnswered:
 		return s.takeBackAnswerCompanions(ctx, c, run, recent, last, ev)

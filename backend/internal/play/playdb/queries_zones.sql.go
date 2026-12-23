@@ -334,6 +334,23 @@ func (q *Queries) SetSpellZoneHitMarks(ctx context.Context, arg SetSpellZoneHitM
 	return err
 }
 
+const setSpellZoneMembers = `-- name: SetSpellZoneMembers :exec
+UPDATE spell_zones
+SET members = $2
+WHERE id = $1
+`
+
+type SetSpellZoneMembersParams struct {
+	ID      string
+	Members []byte
+}
+
+// Who is in an area of a combat without a map.
+func (q *Queries) SetSpellZoneMembers(ctx context.Context, arg SetSpellZoneMembersParams) error {
+	_, err := q.db.Exec(ctx, setSpellZoneMembers, arg.ID, arg.Members)
+	return err
+}
+
 const setSpellZonePlace = `-- name: SetSpellZonePlace :exec
 UPDATE spell_zones
 SET origin_col = $2, origin_row = $3, squares = $4

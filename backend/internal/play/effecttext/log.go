@@ -7,15 +7,16 @@ import (
 
 // LogChange is what a line of the log of an effect says happened, by the word its event keeps.
 var LogChange = map[string]playv1.CombatLogEffectChange{
-	"added":      playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ADDED,
-	"ended":      playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ENDED,
-	"duration":   playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DURATION_CHANGED,
-	"saved":      playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVED,
-	"failed":     playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED,
-	"damage":     playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DAMAGE,
-	"skipped":    playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED,
-	"temp_hp":    playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_TEMP_HP,
-	"zone_moved": playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED,
+	"added":            playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ADDED,
+	"ended":            playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ENDED,
+	"duration":         playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DURATION_CHANGED,
+	"saved":            playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVED,
+	"failed":           playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED,
+	"damage":           playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DAMAGE,
+	"skipped":          playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED,
+	"temp_hp":          playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_TEMP_HP,
+	"zone_moved":       playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED,
+	"zone_members_set": playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET,
 }
 
 // ModifierKind maps the kinds of modifier a card shows.

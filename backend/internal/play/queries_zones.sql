@@ -50,3 +50,9 @@ ORDER BY created_at, id;
 -- The undo of a move of an area by hand: a window its catches opened goes, unless it was answered.
 DELETE FROM reaction_windows
 WHERE id = sqlc.arg(id) AND encounter_id = sqlc.arg(encounter_id) AND status <> 'answered';
+
+-- name: SetSpellZoneMembers :exec
+-- Who is in an area of a combat without a map.
+UPDATE spell_zones
+SET members = $2
+WHERE id = $1;

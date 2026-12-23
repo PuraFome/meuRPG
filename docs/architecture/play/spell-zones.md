@@ -48,7 +48,7 @@ The undo of the cast deletes the zone with that id (`castEffectsBack`).
 ### Without a grid
 
 A combat without a map (`isTheatre`) has no point to choose: every cast of a zone spell lays its zone, a readied or reaction cast included.
-The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is read and worked but no cast writes it.
+The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is a wall's burning side (`Def.HasNear`), and the master's edit alone writes it.
 `LaidFor` marks the spell an area, so no number of targets and no self-only rule refuses the list, and `aimAtCaster` adds nobody.
 `affectZone` and `catchWhoIsInside` run as on a map.
 A hidden creature the master lists stays hidden (the table rule on areas that hit hidden creatures is not asked), and the players read the line of the cast without it (`sealListed`).
@@ -85,13 +85,26 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
 None of the three is undoable by itself: the drift and the end close the undo chain.
+**The master's edit** (`SetSpellZoneMembers`, `zones_members.go`) is a keyed `write` of kind `spell_zone_members_set`, the master's alone, for a running combat without a map (else `NOT_ACTIVE`).
+The request carries the whole new list and `seen`, the list the master read: a `seen` that is not the zone's list of standing combatants now, or a listed creature that is not in the fight, is `ZONE_MEMBERS_CHANGED` (the second with `combatant_ids`) and writes nothing.
+`zonedef.Resolve` drops a listed creature the zone spares now and refuses to add one.
+`relist` writes the list and catches who entered it (`catchByID` with `zone_enter` and the mark of the turn that runs), so the quiet question of a creature the players do not see is the one of a map; a creature that goes `near` is asked nothing, and one taken out keeps what holds it.
+The answer says what each was brought (`zonedef.Outcome`), kept in the event (`zone_members`) for a retry.
+Its log line (`ZONE_MEMBERS_SET` with `zone_members`) is the master's alone.
+The players get the hint only when the caster and a standing creature that came, went or changed group are seen by them (`playersReadTheChange`); else the master alone, and the event is `Secret`.
+
+**The caster's move** without a map is `MoveSpellZone` with `combatant_ids` in place of `origin` (either one in the other kind of combat is `invalid_argument`), for the caster or the master with `by_caster`; the master's move without it is refused, since the edit is the master's way.
+The turn, the action and its warning are as on a map, and no range is measured.
+The caller lists among the creatures they see, the master acting for a player's character among the ones that player sees; another ID is `not_found`, as an unknown one.
+The list replaces the zone's (a member the caller does not see is out of it, and nothing says so) and only who was not inside is caught.
+
 A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [the undo](undo.md#what-can-be-undone) takes it back with its catches.
 
 ## Moving a zone
 
 - Spirit Guardians follows its caster (`followCaster`).
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
-- Moonbeam is moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved`.
+- Moonbeam is moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)).
   The square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
   A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
   A zone the caller does not read is `not_found`, as one that does not exist.

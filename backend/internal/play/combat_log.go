@@ -651,6 +651,7 @@ var logHandlers = map[string]logHandler{
 	eventLastingTriggered:        effectLine,
 	eventZoneTriggered:           effectLine,
 	eventZoneMoved:               effectLine,
+	eventZoneMembersSet:          zoneMembersLine,
 	eventLastingVisibility:       effectLine,
 	eventExhaustion:              effectLine,
 	eventHitRider:                (*logBuilder).hitRider,
@@ -783,6 +784,12 @@ var ownerLineKinds = map[playv1.CombatLogKind]bool{
 func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
 	return true
+}
+
+// zoneMembersLine is the line of the master's edit of who is in an area: his alone.
+func zoneMembersLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	entry.masterOnly = true
+	return effectLine(b, e, entry)
 }
 
 // contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests.go):
@@ -1373,6 +1380,9 @@ func (e *logEntry) fill(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	c.names.s.effectLogView(c.ctx, e, out, c.v, c.byID, c.names.campaignID)
+	if m := e.ev.ZoneMembers; m != nil { // the master's line alone (zoneMembersLine)
+		out.ZoneMembers = m.Line()
+	}
 	return true
 }
 

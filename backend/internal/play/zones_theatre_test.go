@@ -230,30 +230,35 @@ func TestTheStartOfAMembersTurnWithoutAMapAsksOncePerTurn(t *testing.T) {
 		}
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c, u, caster := theatreSetup(t, tc)
-			if tc.spell == spiritGuardiansKey { // it spares the caster's allies, so an enemy of the ogre casts it
-				c, caster = zoneCave(t), "Toren"
-				c.theatreZoneFight(t)
-				u = c.caio
-			}
-			c.castListed(t, u, caster, tc.spell, tc.slot, "Ogro")
-			c.oneZone(t, c.master, tc.spell)
-			c.h.roller.queue(5, 5, 5, 5)
-			c.passTo(t, c.get(t, c.master), "Ogro")
-			cur, _, _ := c.hp(t, "Ogro")
-			if n := c.reasonsCount(t, tc.spell, zoneStartLine); n != 1 || cur >= 59 {
-				t.Errorf("after the ogre's turn began: %d zone_start lines and %d hit points, want 1 and damage", n, cur)
-			}
-			c.nextTurnOf(t, "Goblin")
-			if got, _, _ := c.hp(t, "Goblin"); got != 7 || c.reasonsCount(t, tc.spell, zoneStartLine) != 1 {
-				t.Errorf("the goblin, not listed, has %d hit points, want 7 and no line", got)
-			}
-			c.h.roller.queue(5, 5, 5, 5)
-			c.nextTurnOf(t, "Ogro")
-			if n := c.reasonsCount(t, tc.spell, zoneStartLine); n != 2 {
-				t.Errorf("%d zone_start lines after two turns of the ogre, want 2", n)
-			}
+			wantAskedAtEachStart(t, tc)
 		})
+	}
+}
+
+func wantAskedAtEachStart(t *testing.T, tc theatreCast) {
+	t.Helper()
+	c, u, caster := theatreSetup(t, tc)
+	if tc.spell == spiritGuardiansKey { // it spares the caster's allies, so an enemy of the ogre casts it
+		c, caster = zoneCave(t), "Toren"
+		c.theatreZoneFight(t)
+		u = c.caio
+	}
+	c.castListed(t, u, caster, tc.spell, tc.slot, "Ogro")
+	c.oneZone(t, c.master, tc.spell)
+	c.h.roller.queue(5, 5, 5, 5)
+	c.passTo(t, c.get(t, c.master), "Ogro")
+	cur, _, _ := c.hp(t, "Ogro")
+	if n := c.reasonsCount(t, tc.spell, zoneStartLine); n != 1 || cur >= 59 {
+		t.Errorf("after the ogre's turn began: %d zone_start lines and %d hit points, want 1 and damage", n, cur)
+	}
+	c.nextTurnOf(t, "Goblin")
+	if got, _, _ := c.hp(t, "Goblin"); got != 7 || c.reasonsCount(t, tc.spell, zoneStartLine) != 1 {
+		t.Errorf("the goblin, not listed, has %d hit points, want 7 and no line", got)
+	}
+	c.h.roller.queue(5, 5, 5, 5)
+	c.nextTurnOf(t, "Ogro")
+	if n := c.reasonsCount(t, tc.spell, zoneStartLine); n != 2 {
+		t.Errorf("%d zone_start lines after two turns of the ogre, want 2", n)
 	}
 }
 

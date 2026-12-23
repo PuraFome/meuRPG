@@ -114,13 +114,35 @@ func TestTheLineOfAnEditIsTheMastersAlone(t *testing.T) {
 			if !proto.Equal(lines[0], want) {
 				t.Errorf("zone_members = %v, want %v", lines[0], want)
 			}
-			for who, u := range map[string]*user{"caio": c.caio, "ana": c.ana} {
-				if got := c.membersLines(t, u, moonbeamKey); len(got) != 0 {
-					t.Errorf("%s reads the lines of the edit %v", who, got)
-				}
-			}
+			c.playersReadNoEdit(t)
 		})
 	}
+}
+
+func (c *cave) playersReadNoEdit(t *testing.T) {
+	t.Helper()
+	for who, u := range map[string]*user{"caio": c.caio, "ana": c.ana} {
+		if got := c.membersLines(t, u, moonbeamKey); len(got) != 0 {
+			t.Errorf("%s reads the lines of the edit %v", who, got)
+		}
+	}
+}
+
+// A defeated member is not in the list the master reads, so an edit neither takes it out nor says that it left.
+func TestAnEditKeepsADefeatedMember(t *testing.T) {
+	t.Parallel()
+	c := moonbeamOfToren(t, "Goblin")
+	goblin := c.id(t, "Goblin")
+	c.execSQL(t, `UPDATE combatants SET defeated = true, hp_current = 0 WHERE id = $1`, goblin)
+	c.wantMembers(t, c.oneZone(t, c.master, moonbeamKey))
+	c.mustSetMembers(t, moonbeamKey, c.members(t, "Ogro"))
+	lines := c.membersLines(t, c.master, moonbeamKey)
+	want := &playv1.CombatLogZoneMembers{AddedIds: []string{c.id(t, "Ogro")}}
+	if len(lines) != 1 || !proto.Equal(lines[0], want) {
+		t.Errorf("the lines of the edit = %v, want %v", lines, want)
+	}
+	c.execSQL(t, `UPDATE combatants SET defeated = false, hp_current = 7 WHERE id = $1`, goblin)
+	c.wantMembers(t, c.oneZone(t, c.master, moonbeamKey), "Ogro", "Goblin")
 }
 
 // editReads is what two players (the caster's and another) and the table screen read after the master edited Toren's

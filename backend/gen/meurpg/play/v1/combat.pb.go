@@ -19120,7 +19120,7 @@ type MoveSpellZoneRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The new point of origin.
+	// The new point of origin. Not set without a map.
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Makes a retry harmless.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`

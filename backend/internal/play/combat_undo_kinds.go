@@ -59,6 +59,7 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 
 	eventLegendarySaveAnswered: (*undoer).savesAnswered,
 	eventZoneMoved:             (*undoer).zoneMoveBack,
+	eventZoneMembersSet:        (*undoer).zoneMoveBack,
 
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,

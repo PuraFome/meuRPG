@@ -9017,7 +9017,7 @@ export type MoveSpellZoneRequest = Message<"meurpg.play.v1.MoveSpellZoneRequest"
   zoneId: string;
 
   /**
-   * The new point of origin.
+   * The new point of origin. Not set without a map.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 4;
    */
@@ -21909,11 +21909,16 @@ export const CombatService: GenService<{
    * action or the distance, or with `by_caster` acts for the caster: the caster's turn,
    * action and distance then count, and the master goes past the last two by sending the
    * rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
+   * Without a map the call lists who is in the new area (`combatant_ids`) and no distance is measured: the list
+   * replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
+   * cost, is SetSpellZoneMembers.
    *
    * Errors:
    *   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-   *     with `by_caster`), or the square is off the map or a wall.
-   *   - `not_found`: the zone is not in the combat (also for one a player does not see).
+   *     with `by_caster`), or the square is off the map or a wall. On a map, `combatant_ids`; without one, an
+   *     `origin`, more than 200 listed or one twice, a creature the zone spares, or the master without `by_caster`.
+   *   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed combatant is not
+   *     one that who moves it sees.
    *   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
    *     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
    *     missing_ft) beyond the range.

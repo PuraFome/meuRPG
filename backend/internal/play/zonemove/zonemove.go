@@ -2,7 +2,10 @@
 // the place an area stood on in the form an event keeps it.
 package zonemove
 
-import "github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+import (
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
 
 // PastRange is how many feet the square to is past the range of one move from from: 0 within it.
 func PastRange(rangeFt int, from, to grid.Square) int { return max(grid.RangeFt(from, to)-rangeFt, 0) }
@@ -15,6 +18,8 @@ type Place struct {
 	// Runs are the squares as [row, first column, last column], so that a large area fits in an event.
 	Runs  [][3]int          `json:"runs,omitempty"`
 	Marks map[string]string `json:"marks,omitempty"`
+	// Members is who was in an area of a combat without a map, which has no square; nil on a map.
+	Members *zonedef.Members `json:"members,omitempty"`
 }
 
 // At is the place of an area that covers the squares, in their order.

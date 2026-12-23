@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -911,6 +912,8 @@ type actionEvent struct {
 	// undone by itself. ByZoneMove marks the lines the catches of a move by hand left: they go with it.
 	ZoneMove   *zoneMoveUndo `json:"zone_move,omitempty"`
 	ByZoneMove bool          `json:"by_zone_move,omitempty"`
+	// ZoneMembers is what the master's edit of who is in an area did: its line and its answer.
+	ZoneMembers *zonedef.Edit `json:"zone_members,omitempty"`
 	// RulesPassed are the rules the master went past in this action, and RuleBreaker the combatant that broke them (#1257).
 	RulesPassed []playv1.MasterRule `json:"rules_passed,omitempty"`
 	// RulesCoverRestricted says the total cover of RulesPassed is read only by who knows it: RulesCoverSeenBy (user IDs).
