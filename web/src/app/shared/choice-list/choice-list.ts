@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { PickItem } from '../../core/levelup/levelup-flow';
@@ -24,6 +24,7 @@ const FIRST_ROWS = 4;
  */
 @Component({
   selector: 'app-choice-list',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule],
   templateUrl: './choice-list.html',
   styleUrl: './choice-list.scss',
@@ -63,6 +64,8 @@ export class ChoiceList {
   readonly leadStrong = input('');
   /** Why the unpicked rows are off once the list is full ("Limite de 9 preparadas"). */
   readonly fullNote = input('');
+  /** Check boxes even for a count of 1, which then fills the list like any other count. */
+  readonly multiple = input(false);
   /** A line at the end of the card, inside it. */
   readonly footnote = input('');
 
@@ -70,10 +73,10 @@ export class ChoiceList {
   readonly describe = output<PickItem>();
 
   protected readonly labelId = computed(() => this.headingId() || `pick-title-${this.pickId()}`);
-  protected readonly single = computed(() => this.count() === 1);
+  protected readonly single = computed(() => this.count() === 1 && !this.multiple());
   protected readonly done = computed(() => this.picked().size >= this.count());
   protected readonly missing = computed(() => this.picked().size < this.count());
-  protected readonly full = computed(() => this.picked().size >= this.count() && this.count() > 1);
+  protected readonly full = computed(() => this.picked().size >= this.count() && !this.single());
 
   protected readonly query = signal('');
   protected readonly expanded = signal(false);

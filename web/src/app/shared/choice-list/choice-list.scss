@@ -181,6 +181,17 @@
   }
 }
 
+.row__main--locked {
+  cursor: default;
+}
+
+// Always prepared: a lock in place of the tick, on no fill, after the checked and disabled looks above.
+.row__input:checked:disabled ~ .row__mark--locked {
+  border-color: var(--mr-control-line);
+  background: var(--mr-surface);
+  color: var(--mr-ink-muted);
+}
+
 .row__text {
   min-width: 0;
   display: flex;

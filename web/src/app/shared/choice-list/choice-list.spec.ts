@@ -18,6 +18,7 @@ const items: PickItem[] = [
 }));
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ChoiceList],
   template: `<app-choice-list pickId="spells" title="Livro de magias" noun="magia" nounMany="magias" searchLabel="Buscar magia" [items]="items" [picked]="picked" [count]="count" [base]="base" [describable]="true" (pick)="events.push($event)" (describe)="described.push($event.name)" />`,
 })

@@ -143,6 +143,10 @@ export interface PickItem {
   readonly patron?: boolean;
   /** Why the row cannot be picked now ("Limite de 2 de outra classe"); empty or unset when it can. */
   readonly disabled?: string;
+  /** A tag beside the name, such as "Concentrando" on the spell being concentrated on. */
+  readonly tag?: string;
+  /** Always prepared: the row is on, cannot be unmarked and draws a lock for its mark. */
+  readonly locked?: boolean;
 }
 
 const COLLATOR = new Intl.Collator('pt-BR');
