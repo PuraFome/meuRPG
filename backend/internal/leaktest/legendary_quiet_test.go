@@ -34,6 +34,8 @@ type quietSaveTable struct {
 	encounter, caster, dragon string
 	toren                     string
 	text                      map[string]*strings.Builder
+	// d20 is the face both saves of the cast roll.
+	d20 int
 }
 
 func quietSaveWorld(t *testing.T) *world {
@@ -70,7 +72,7 @@ func newQuietSaveTable(t *testing.T, spent bool) *quietSaveTable {
 // newQuietTable is newQuietSaveTable with, when druid is set, Toren a druid who prepared Moonbeam.
 func newQuietTable(t *testing.T, spent, druid bool) *quietSaveTable {
 	t.Helper()
-	q := &quietSaveTable{w: quietSaveWorld(t), text: map[string]*strings.Builder{"Ana": {}, "Caio": {}, "screen": {}}}
+	q := &quietSaveTable{w: quietSaveWorld(t), d20: 1, text: map[string]*strings.Builder{"Ana": {}, "Caio": {}, "screen": {}}}
 	w, ctx := q.w, t.Context()
 	m := w.master
 	spells := []string{"spell:fireball", "spell:grease"}
@@ -173,8 +175,8 @@ func (q *quietSaveTable) readAll(t *testing.T) {
 func (q *quietSaveTable) cast(t *testing.T, out *quietSaveRead) {
 	t.Helper()
 	w, ctx := q.w, t.Context()
-	w.scriptD20(1)
-	w.scriptD20(1)
+	w.scriptD20(q.d20)
+	w.scriptD20(q.d20)
 	req := &playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: q.encounter, CasterId: q.caster, SpellKey: "spell:fireball", Slot: &playv1.SpellSlot{Level: 3}, IdempotencyKey: newKey(),
 		Area: &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: 10, Row: 5}},
@@ -244,7 +246,12 @@ func (q *quietSaveTable) answer(t *testing.T, out *quietSaveRead) {
 // quietSaveRun casts Fireball at a seen creature and a hidden dragon, which both fail the save.
 func quietSaveRun(t *testing.T, spent bool) quietSaveRead {
 	t.Helper()
-	q := newQuietSaveTable(t, spent)
+	return newQuietSaveTable(t, spent).run(t)
+}
+
+// run is the cast and what follows it, as each player and the screen read it.
+func (q *quietSaveTable) run(t *testing.T) quietSaveRead {
+	t.Helper()
 	out := quietSaveRead{read: map[string]string{}}
 	got := q.w.hiddenOnlyEvents(func() {
 		q.cast(t, &out)
@@ -298,6 +305,35 @@ func TestAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
 	}
 	if without.window != nil {
 		t.Errorf("the table without the trait has a window: %v", without.window)
+	}
+}
+
+// revealedPassRun is quietSaveRun with both saves passing, under the table's rule that reveals what an area hits.
+func revealedPassRun(t *testing.T, spent bool) quietSaveRead {
+	t.Helper()
+	q := newQuietSaveTable(t, spent)
+	m, ctx := q.w.master, t.Context()
+	rules := must(m.campaigns.GetTableRules(ctx, rq(&campaignsv1.GetTableRulesRequest{CampaignId: q.w.campaign}))).GetRules()
+	rules.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_REVEAL
+	must(m.campaigns.SetTableRules(ctx, rq(&campaignsv1.SetTableRulesRequest{CampaignId: q.w.campaign, Rules: rules})))
+	q.d20 = 20
+	return q.run(t)
+}
+
+func TestAPassedSaveUnderTheRevealRuleReadsAlikeWithOrWithoutTheTrait(t *testing.T) {
+	var with, without quietSaveRead
+	t.Run("with the trait", func(t *testing.T) { with = revealedPassRun(t, false) })
+	t.Run("without it", func(t *testing.T) { without = revealedPassRun(t, true) })
+	for name := range with.read {
+		if with.read[name] != without.read[name] {
+			t.Errorf("%s reads the two tables differently:\n--- with the trait\n%s\n--- without\n%s", name, with.read[name], without.read[name])
+		}
+	}
+	if !strings.Contains(with.read["Ana"], "Vulto") {
+		t.Error("the caster's player never reads the creature the rule reveals")
+	}
+	if with.window != nil || without.window != nil {
+		t.Errorf("a passed save opened a window: %v, %v", with.window, without.window)
 	}
 }
 

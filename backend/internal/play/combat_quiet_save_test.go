@@ -373,6 +373,36 @@ func TestQuietSave_TheHiddenAreaRuleIsApplied(t *testing.T) {
 	}
 }
 
+// A save that passed waits for nothing: the table's rule decides about its creature at the cast, as for any other.
+func TestQuietSave_APassedSaveFollowsTheHiddenAreaRuleAtTheCast(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		rule       campaignsv1.HiddenAreaHitRule
+		wantHidden bool
+	}{
+		{"reveal", campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_REVEAL, false},
+		{"keep hidden", campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN, true},
+		{"ask", campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_ASK, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a, _ := quietFight(t, []string{"Draco"}, "Draco")
+			a.setRules(t, func(r *campaignsv1.TableRules) { r.HiddenAreaHits = tc.rule })
+			if w := quietWindow(t, a, 15); w != nil {
+				t.Errorf("a passed save opened %v, want no window", w)
+			}
+			if got := byLabel(t, a.get(t, a.master), "Draco").GetHidden(); got != tc.wantHidden {
+				t.Errorf("Draco hidden after the cast = %v, want %v", got, tc.wantHidden)
+			}
+			questions := a.get(t, a.master).GetPendingHiddenReveals()
+			if asks := tc.rule == campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_ASK; asks != (len(questions) == 1 && slices.Contains(questions[0].GetCombatantIds(), a.id(t, "Draco"))) {
+				t.Errorf("the questions = %v, want one listing Draco: %v", questions, asks)
+			}
+		})
+	}
+}
+
 func TestQuietSave_TheWindowClosesWithNothingLanded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

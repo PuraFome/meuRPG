@@ -1051,6 +1051,7 @@ func (f *castFlow) hitTarget(ctx context.Context, i int, t playdb.Combatant, in 
 		f.quietHits = append(f.quietHits, hit)
 		return nil
 	}
+	hit.waits = false // from here it means a failed save that waits: what passed lands whole at the cast, the reveal too
 	f.out.made.Hits = append(f.out.made.Hits, hit)
 	f.hidden = f.hidden || t.Hidden
 	return nil
