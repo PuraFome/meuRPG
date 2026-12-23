@@ -168,20 +168,50 @@ func cutAt[T any](l *[]T, n int) []T {
 }
 
 // splitHolds moves to the second damage's wake the hit points it left: its creature's, and those of whoever lost temporary
-// hit points to it.
-func (ev *actionEvent) splitHolds() {
+// hit points to it. A creature the hit itself changed keeps its hold with the hit (cleared are those the hit took temporary
+// hit points off); the second creature's goes with the second damage too.
+func (ev *actionEvent) splitHolds(cleared []tempCleared) {
 	w := ev.SecondWake
-	theirs := []string{ev.Second.Target}
-	for _, t := range w.TempCleared {
-		theirs = append(theirs, t.Combatant)
-	}
-	for _, id := range theirs {
-		if held, ok := ev.Holds[id]; ok {
-			if w.Holds == nil {
-				w.Holds = map[string]hpState{}
-			}
-			w.Holds[id] = held
+	move := func(id string) {
+		held, ok := ev.Holds[id]
+		second := id == ev.Second.Target
+		if !ok || (!second && ev.hitChanged(id, cleared)) {
+			return
+		}
+		if w.Holds == nil {
+			w.Holds = map[string]hpState{}
+		}
+		w.Holds[id] = held
+		if !ev.hitChanged(id, cleared) {
 			delete(ev.Holds, id)
+		}
+	}
+	move(ev.Second.Target)
+	for _, t := range w.TempCleared {
+		move(t.Combatant)
+	}
+}
+
+// hitChanged says the hit's own damage, or an effect it ended, changed the combatant's hit points.
+func (ev *actionEvent) hitChanged(id string, cleared []tempCleared) bool {
+	return slices.ContainsFunc(cleared, func(t tempCleared) bool { return t.Combatant == id }) ||
+		slices.ContainsFunc(ev.Settled, func(h damageHit) bool {
+			return h.Target == id && h.Pending != ev.Second.Pending && h.Applied && h.Amount > 0
+		})
+}
+
+// keepCleared readies a roll for the take-out of its hit: the temporary hit points the standing second damage took from the
+// hit's target stay off it, and the second's wake keeps what it had before the hit, which the undo of the sum gives back.
+// A roll that carries the second damage was readied by the first take-out.
+func keepCleared(rolled actionEvent) {
+	if rolled.Carries != "" || rolled.SecondWake == nil {
+		return
+	}
+	for i, t := range rolled.SecondWake.TempCleared {
+		for _, h := range rolled.Settled {
+			if h.Target == t.Combatant && h.Pending != rolled.Second.Pending && h.Before != nil {
+				rolled.SecondWake.TempCleared[i].Temp, h.Before.Temp = h.Before.Temp, 0
+			}
 		}
 	}
 }
@@ -198,7 +228,12 @@ func (ev actionEvent) whole() actionEvent {
 	ev.Holds, ev.SecondWake = holds, nil
 	ev.Restore, ev.EndedLines = slices.Concat(ev.Restore, w.Restore), slices.Concat(ev.EndedLines, w.EndedLines)
 	ev.FollowUps, ev.FollowUpLines = slices.Concat(ev.FollowUps, w.FollowUps), slices.Concat(ev.FollowUpLines, w.FollowUpLines)
-	ev.TempCleared = slices.Concat(ev.TempCleared, w.TempCleared)
+	// A carried damage came before the roll that carries it: its temporary hit points go back after that roll's own.
+	if ev.Carries != "" {
+		ev.carriedTemp = w.TempCleared
+	} else {
+		ev.TempCleared = slices.Concat(ev.TempCleared, w.TempCleared)
+	}
 	return ev
 }
 

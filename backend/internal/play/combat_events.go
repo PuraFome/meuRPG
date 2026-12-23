@@ -455,6 +455,8 @@ type actionEvent struct {
 	Carries    string `json:"carries_id,omitempty"`
 	// standing is the second damage a take-out leaves where it is (onlyWhatComesOut).
 	standing string
+	// carriedTemp are the temporary hit points the carried second damage cleared (actionEvent.whole).
+	carriedTemp []tempCleared
 	// Placed says the server worked out who an area spell hit, from the point or the
 	// direction the caster chose (AreaCol and AreaRow, Dx and Dy): the line of the
 	// cast is the players', with the hits on the hidden left out, instead of being

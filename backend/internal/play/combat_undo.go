@@ -884,7 +884,7 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 		return err
 	}
 	if damage {
-		return nil
+		return u.tempBack(ctx, actionEvent{TempCleared: ev.carriedTemp})
 	}
 	return u.tempBack(ctx, ev)
 }

@@ -49,6 +49,7 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 	if err != nil {
 		return actionEvent{}, err
 	}
+	keepCleared(rolled)
 	*run = undoRun{}
 	if err := s.takeBackAction(ctx, c, run, recent, row, onlyWhatComesOut(rolled, parts[pi])); err != nil {
 		return actionEvent{}, err

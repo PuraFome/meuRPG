@@ -77,7 +77,7 @@ func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any,
 		}
 	}
 	if ev.SecondWake != nil && ev.Second != nil {
-		ev.splitHolds()
+		ev.splitHolds(c.tempCleared)
 	}
 	return ev, nil
 }
