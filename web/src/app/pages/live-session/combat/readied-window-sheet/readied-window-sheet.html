@@ -112,6 +112,7 @@
       }
     }
   </div>
+  @if (footed()) {
   <div foot>
     @if (gone()) {
       <button matButton="outlined" type="button" class="foot__one" data-initial-focus (click)="sheet.close()">
@@ -182,4 +183,5 @@
         </div>
     }
   </div>
+  }
 </app-sheet-frame>
