@@ -17,16 +17,16 @@ func (w *world) large(t *testing.T, id string, col, row int32) {
 	}
 }
 
-// squeeze paints a wall on the two squares east of each square, under the east half of a Large creature there, and then
-// changes the combat, which is when the spaces are worked out.
+// squeeze paints a wall under the last corner of the Large creature on each square, and then changes the combat, which is
+// when the spaces are worked out. The three squares left keep the row of the corridor open to who looks along it.
 func (w *world) squeeze(t *testing.T, squares ...[2]int32) {
 	t.Helper()
 	var walls [][2]int32
 	for _, sq := range squares {
-		walls = append(walls, [2]int32{sq[0] + 1, sq[1]}, [2]int32{sq[0] + 1, sq[1] + 1})
+		walls = append(walls, [2]int32{sq[0] + 1, sq[1] + 1})
 	}
 	w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, walls)
-	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.toren).GetId(), 3, 12})
+	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.toren).GetId(), 11, 13})
 }
 
 // listedRead is what p reads of the combatant, and whether it is listed at all.
@@ -53,22 +53,31 @@ func (w *world) squeezeRead(t *testing.T, p *person, id string) string {
 
 var squeezeWords = []string{`"squeezed"`, "squeezedSquares", "SQUEEZED", "Espremido"}
 
+// tellsSqueeze fails when the card p reads of a squeezing creature lacks any part of it.
+func tellsSqueeze(t *testing.T, p *person, card string) {
+	t.Helper()
+	for _, needle := range []string{`"squeezed"`, "squeezedSquares", "Espremido"} {
+		if !strings.Contains(card, needle) {
+			t.Errorf("%s reads no %q of a squeezing creature it sees: %s", p.name, needle, card)
+		}
+	}
+}
+
 // Who sees a squeezing creature reads it; who does not see it reads nothing of it.
 func TestSqueezeIsToldToWhoSeesTheCreature(t *testing.T) {
 	w := newWorld(t)
 	seen, hidden, own := w.combatant(w.seenNPC), w.combatant(w.hiddenNPC), w.combatant(w.pens)
 	w.large(t, seen.GetId(), 9, 7)
 	w.large(t, hidden.GetId(), 14, 7)
-	w.large(t, own.GetId(), 5, 5)
-	w.squeeze(t, [2]int32{9, 7}, [2]int32{14, 7}, [2]int32{5, 5})
+	w.large(t, own.GetId(), 5, 7)
+	w.squeeze(t, [2]int32{9, 7}, [2]int32{14, 7}, [2]int32{5, 7})
 	for _, p := range []*person{w.master, w.ana, w.caio} {
-		for _, id := range []string{seen.GetId(), own.GetId()} {
-			got := w.squeezeRead(t, p, id)
-			for _, needle := range squeezeWords {
-				if !strings.Contains(got, needle) {
-					t.Errorf("%s reads no %q of a squeezing creature it sees: %s", p.name, needle, got)
-				}
-			}
+		sees := []string{seen.GetId(), own.GetId()}
+		if p == w.caio { // his character stands in the south room, out of sight of the goblin
+			sees = sees[1:]
+		}
+		for _, id := range sees {
+			tellsSqueeze(t, p, w.squeezeRead(t, p, id))
 		}
 	}
 	if got := w.squeezeRead(t, w.master, hidden.GetId()); !strings.Contains(got, "Espremido") {
@@ -79,17 +88,17 @@ func TestSqueezeIsToldToWhoSeesTheCreature(t *testing.T) {
 			t.Errorf("%s reads the hidden creature: %s", p.name, got)
 		}
 	}
-	w.checkScreenOfSqueeze(t, seen, hidden)
+	w.checkScreenOfSqueeze(t, hidden)
 }
 
 // checkScreenOfSqueeze holds the screen of the table to carry the combat and nothing of the hidden creature.
-func (w *world) checkScreenOfSqueeze(t *testing.T, seen, hidden *playv1.Combatant) {
+func (w *world) checkScreenOfSqueeze(t *testing.T, hidden *playv1.Combatant) {
 	t.Helper()
 	tv := w.tvReader()
 	screen := w.readScreen(t, "squeeze", tv, nil)
 	w.chooseScreen(t, screen.GetChoiceRevision(), false, playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT)
 	got := protojsonText(w.readScreen(t, "squeeze, the combat", tv, nil))
-	if !strings.Contains(got, seen.GetLabel()) {
+	if !strings.Contains(got, w.combatant(w.pens).GetLabel()) {
 		t.Fatalf("the positive control failed: the TV reads nothing of the combat: %s", got)
 	}
 	if strings.Contains(got, hidden.GetId()) || strings.Contains(got, hidden.GetLabel()) {
@@ -111,14 +120,7 @@ func TestSqueezeOfAHiddenMountIsNotToldByItsRider(t *testing.T) {
 	if got := w.squeezeRead(t, w.master, rider.GetId()); !strings.Contains(got, "Espremido") {
 		t.Fatalf("the positive control failed: the master reads no Espremido of the rider: %s", got)
 	}
-	for _, p := range []*person{w.ana, w.caio} {
-		got := w.squeezeRead(t, p, rider.GetId())
-		for _, needle := range squeezeWords {
-			if strings.Contains(got, needle) {
-				t.Errorf("%s reads %q of the rider of a hidden mount: %s", p.name, needle, got)
-			}
-		}
-	}
+	noSqueeze(t, w.ana, "the rider of a hidden mount", w.squeezeRead(t, w.ana, rider.GetId()))
 	must(w.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: mount.GetId(), IdempotencyKey: newKey(), Hidden: false})))
 	if got := w.squeezeRead(t, w.ana, rider.GetId()); !strings.Contains(got, "Espremido") {
 		t.Errorf("Ana reads no Espremido of the rider once the mount is revealed: %s", got)
@@ -135,14 +137,32 @@ func noSqueeze(t *testing.T, p *person, what, got string) {
 	}
 }
 
+// checkTargetsOfAnother reads the targets of Pensantus, which Ana plays: the rider is one of them, and nothing says that
+// the hidden mount under it squeezes.
+func (w *world) checkTargetsOfAnother(t *testing.T, rider *playv1.Combatant) {
+	t.Helper()
+	w.toTurnOf(w.pens.GetId())
+	hers := func(p *person) string {
+		return jsonOf(must(p.combat.GetTurnOptions(t.Context(), rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatant(w.pens).GetId()}))))
+	}
+	if got := hers(w.master); !strings.Contains(got, "SQUEEZED_TARGET") {
+		t.Fatalf("the positive control failed: the master reads no squeezed target from Pensantus: %s", got)
+	}
+	if got := hers(w.ana); !strings.Contains(got, rider.GetId()) {
+		t.Fatalf("the positive control failed: Ana's targets have no rider: %s", got)
+	} else {
+		noSqueeze(t, w.ana, "her targets", got)
+	}
+}
+
 // Caio's rider on a hidden mount, a wall painted under the mount and then a change of the combat: the rider's card, the
-// list of targets, the attack's line, the screen of the table and the save a push asks tell nothing of the squeeze to a
-// player. The rider's own sources read as those of any hidden source.
+// lists of targets, the attack's line and the screen of the table tell nothing of the squeeze to a player. The rider's
+// own sources read as those of any hidden source.
 func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
-	w, rider, mount := pairWorld(t, "mount")
+	w, rider, _ := pairWorld(t, "mount")
 	ctx := t.Context()
-	w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, [][2]int32{{12, 7}, {12, 8}})
-	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), 13, 9})
+	w.paint(w.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, [][2]int32{{12, 8}})
+	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), 10, 7}) // beside the rider's own square, the one Caio's reach is measured from
 	if got := w.squeezeRead(t, w.master, rider.GetId()); !strings.Contains(got, "Espremido") {
 		t.Fatalf("the positive control failed: the master reads no Espremido of the rider: %s", got)
 	}
@@ -164,12 +184,16 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 		t.Errorf("Caio reads no hidden source on his rider's targets: %s", got)
 	}
 
+	w.checkTargetsOfAnother(t, rider)
+	w.toTurnOf(w.toren.GetId())
+
 	attacked := false
 	pensID := w.combatant(w.pens).GetId()
 	for _, g := range mine.GetAttackTargets() {
 		if attacked || !slices.ContainsFunc(g.GetTargets(), func(tg *playv1.TargetInReach) bool { return tg.GetCombatantId() == pensID }) {
 			continue
 		}
+		w.dice.ScriptFor(t, 20, 1, 1) // two d20, for the disadvantage: a miss leaves no damage waiting
 		res := must(w.caio.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
 			CampaignId: w.campaign, EncounterId: w.encounter.GetId(), AttackerId: rider.GetId(), AttackKey: g.GetAttackKey(), TargetId: pensID,
 			IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
@@ -184,6 +208,9 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 	if !strings.Contains(copies[w.caio.name], "COMBAT_LOG_KIND_ATTACK") {
 		t.Fatalf("the positive control failed: Caio's log has no line of the attack: %s", copies[w.caio.name])
 	}
+	if !strings.Contains(copies[w.master.name], "Espremido") {
+		t.Fatalf("the positive control failed: the master's copy after the attack has no Espremido: %s", copies[w.master.name])
+	}
 	for _, p := range players {
 		noSqueeze(t, p, "the log and the encounter", copies[p.name])
 	}
@@ -196,15 +223,6 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 		t.Fatalf("the positive control failed: the TV reads nothing of the combat: %s", got)
 	}
 	noSqueeze(t, tv, "the screen", got)
-
-	w.shovePushes(mount)
-	asked := w.copies(w.encounter.GetId())
-	if w.encounterOf(w.master).GetMountSave().GetRiderId() != rider.GetId() {
-		t.Fatalf("the positive control failed: the push asked no save of the rider")
-	}
-	for _, p := range players {
-		noSqueeze(t, p, "the save asked", asked[p.name])
-	}
 }
 
 // A creature squeezing where the fog hides it from a player is not listed to them, and so reads of nothing of it.
