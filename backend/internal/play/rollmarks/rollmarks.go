@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
@@ -106,6 +107,6 @@ func AutoLucky(faces []int, lucky bool, d20 func() (int, error)) ([]int, *Reroll
 }
 
 // clamp is v within lo and hi.
-func clamp(v int, lo, hi int32) int32 {
-	return int32(max(int(lo), min(v, int(hi)))) //nolint:gosec // bounded by lo and hi
+func clamp(v, lo, hi int) int32 {
+	return conv.Int32(min(max(v, lo), hi))
 }

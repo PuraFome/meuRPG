@@ -537,8 +537,10 @@ type actionEvent struct {
 	DeathHidden bool `json:"death_hidden,omitempty"`
 	// The master applied another amount than the rolled one (Rolled), and the
 	// damage threatened a concentration (ConcentrationDC).
-	Overridden      bool  `json:"overridden,omitempty"`
-	Rolled          int32 `json:"rolled,omitempty"`
+	Overridden bool  `json:"overridden,omitempty"`
+	Rolled     int32 `json:"rolled,omitempty"`
+	// Sent says the master sent a number where a player who is not the target's would work out another: he reads it.
+	Sent            bool  `json:"sent,omitempty"`
 	ConcentrationDC int32 `json:"concentration_dc,omitempty"`
 	// The conditions the master set (Conditions, with CondSet true even when
 	// empty) and the ones there were.
@@ -1124,9 +1126,9 @@ func grantCostOf(uses int32) int32 {
 }
 
 // forOthers is the amount of a master's apply as a player who is not the target's reads it: the number the master
-// set in place of the computed one, else the roll through the modifiers that player reads (RN-10).
+// sent, else the roll through the modifiers that player reads (RN-10).
 func (ev *actionEvent) forOthers() int32 {
-	if ev.Overridden || len(ev.Steps) == 0 {
+	if ev.Overridden || ev.Sent || len(ev.Steps) == 0 {
 		return ev.Amount
 	}
 	return damagesteps.ForOthers(ev.Rolled, ev.Steps, ev.Ignored)

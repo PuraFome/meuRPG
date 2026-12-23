@@ -25042,7 +25042,9 @@ type CombatLogDamage struct {
 	// The dice. Only the master and the actor's player get them.
 	Roll *DiceRoll `protobuf:"bytes,2,opt,name=roll,proto3" json:"roll,omitempty"`
 	// The damage (for the target's player, the damage they take). Zero until
-	// rolled.
+	// rolled. Once the master applied it, a player who does not own a character target
+	// reads, on an attack's line, what TrapDamageDone.amount says, and on the line of a
+	// spell or of a creature's action the amount as rolled.
 	Amount        int32  `protobuf:"varint,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	DamageTypeKey string `protobuf:"bytes,4,opt,name=damage_type_key,json=damageTypeKey,proto3" json:"damage_type_key,omitempty"`
 	DamageTypePt  string `protobuf:"bytes,5,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
@@ -26003,9 +26005,11 @@ type TrapDamageDone struct {
 	Roll   *DiceRoll           `protobuf:"bytes,3,opt,name=roll,proto3" json:"roll,omitempty"`
 	// The damage: half the roll for a creature that passed a save that halves. Once
 	// applied, what the master applied (the steps of the target's resistance,
-	// vulnerability or immunity, or the master's own number). For a viewer the target's
-	// modifiers are kept from (an NPC's or a creature's that changed the damage, or a
-	// character's hidden effect that did), it is the damage before them, applied or not.
+	// vulnerability or immunity, or the master's own number). A player who does not own
+	// the target reads an NPC's or a creature's damage that its modifiers changed as
+	// rolled, applied or not; and a character's applied one as the number the master
+	// sent, if he sent one, else the roll through the modifiers that player reads, none
+	// of an effect hidden from them or for its owner alone (RN-10, RN-20).
 	Amount        int32  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	DamageTypeKey string `protobuf:"bytes,5,opt,name=damage_type_key,json=damageTypeKey,proto3" json:"damage_type_key,omitempty"`
 	DamageTypePt  string `protobuf:"bytes,6,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`

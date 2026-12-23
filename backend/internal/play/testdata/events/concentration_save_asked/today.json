@@ -450,6 +450,7 @@
   "death_hidden": true,
   "overridden": true,
   "rolled": 1,
+  "sent": true,
   "concentration_dc": 1,
   "cond_set": true,
   "conditions": [
@@ -1058,6 +1059,7 @@
           ],
           "Qualifier": "x",
           "hidden": true,
+          "owner_only": true,
           "Amount": 1
         }
       ],

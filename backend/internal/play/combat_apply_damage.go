@@ -243,7 +243,7 @@ func (f *applyDamageFlow) settleAmount() {
 	f.made = actionEvent{
 		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
 		Amount: amount, DamageType: f.p.DamageType, Overridden: f.call.override != nil && *f.call.override != expected, Rolled: rolled,
-		Steps: groups, Ignored: f.call.ignored,
+		Steps: groups, Ignored: f.call.ignored, Sent: f.call.override != nil && damagesteps.ForOthers(rolled, groups, f.call.ignored) != expected,
 	}
 }
 

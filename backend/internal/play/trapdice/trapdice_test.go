@@ -99,12 +99,17 @@ func criticalKeepsTheMaximum(t *testing.T) {
 	}
 }
 
-// wantFailedAndPassed checks the two outcomes of everyoneCaughtSaves.
-func wantFailedAndPassed(t *testing.T, a, b Outcome) {
+// wantFailed checks the outcome of the creature that fails in everyoneCaughtSaves.
+func wantFailed(t *testing.T, a Outcome) {
 	t.Helper()
 	if len(a.Saves) != 1 || a.Saves[0].Saved || a.Saves[0].Total != 12 || len(a.Damages) != 1 || a.Damages[0].Amount != 7 || a.Damages[0].Half || !slices.Equal(a.Conditions, []string{"condition:poisoned"}) {
 		t.Errorf("a = %+v, want a failed save (12), 7 poison, poisoned", a)
 	}
+}
+
+// wantPassed checks the outcome of the creature that passes in everyoneCaughtSaves.
+func wantPassed(t *testing.T, b Outcome) {
+	t.Helper()
 	if len(b.Saves) != 1 || !b.Saves[0].Saved || b.Saves[0].Known || len(b.Damages) != 1 || b.Damages[0].Amount != 2 || b.Damages[0].RollTotal != 5 || !b.Damages[0].Half || len(b.Conditions) != 0 {
 		t.Errorf("b = %+v, want a passed save with no bonus, half of 5 = 2, no condition", b)
 	}
@@ -120,7 +125,8 @@ func everyoneCaughtSaves(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}
-	wantFailedAndPassed(t, out[0], out[1])
+	wantFailed(t, out[0])
+	wantPassed(t, out[1])
 }
 
 func onlyTheHitSave(t *testing.T) {

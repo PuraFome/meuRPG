@@ -50,11 +50,12 @@ type hiddenReading struct {
 func TestAReaderOfAnAppliedTrapDamageReadsNothingKeptFromThem(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]hiddenReading{
-		"only public modifiers":           {target: "Toren", applied: 4, other: 4},
-		"a hidden immunity":               {target: "Toren", kind: "immune", audience: "all", applied: 0, other: 4},
-		"a hidden immunity, the master's": {target: "Toren", kind: "immune", audience: "all", set: new(int32(3)), applied: 3, other: 3},
-		"a hidden resistance alone":       {target: "Brisa", audience: "all", applied: 4, other: 9},
-		"an effect its owner reads alone": {target: "Brisa", audience: "owner", visible: true, applied: 4, other: 9},
+		"only public modifiers":                             {target: "Toren", applied: 4, other: 4},
+		"a hidden immunity":                                 {target: "Toren", kind: "immune", audience: "all", applied: 0, other: 4},
+		"a hidden immunity, the master's":                   {target: "Toren", kind: "immune", audience: "all", set: new(int32(3)), applied: 3, other: 3},
+		"a hidden immunity, the master sends what it gives": {target: "Toren", kind: "immune", audience: "all", set: new(int32(0)), applied: 0, other: 0},
+		"a hidden resistance alone":                         {target: "Brisa", audience: "all", applied: 4, other: 9},
+		"an effect its owner reads alone":                   {target: "Brisa", audience: "owner", visible: true, applied: 4, other: 9},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -157,7 +158,7 @@ func TestAnEffectsLineOnACharacterWithAHiddenImmunityIsItsRoll(t *testing.T) {
 	e = r.passTo(t, e, "Toren")
 	read := func() (amounts []int32) {
 		for _, l := range logEntries(r.log(t, r.ana, r.get(t, r.ana))) {
-			if f := l.GetEffect(); f != nil && f.GetDamageTypePt() != "" {
+			if f := l.GetEffect(); f.GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DAMAGE {
 				amounts = append(amounts, f.GetAmount())
 			}
 		}
@@ -223,7 +224,7 @@ func TestAZonesAnsweredSaveKeepsTheModifiersOfACreatureFromThePlayers(t *testing
 	}
 	read := func(u *user) (amounts []int32) {
 		for _, l := range logEntries(c.log(t, u, c.get(t, u))) {
-			if f := l.GetEffect(); f != nil && f.GetSourceKey() == cloudkillKey && f.GetDamageTypePt() != "" {
+			if f := l.GetEffect(); f.GetSourceKey() == cloudkillKey && f.GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED {
 				amounts = append(amounts, f.GetAmount())
 			}
 		}

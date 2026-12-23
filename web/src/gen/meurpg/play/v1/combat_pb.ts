@@ -12596,7 +12596,9 @@ export type CombatLogDamage = Message<"meurpg.play.v1.CombatLogDamage"> & {
 
   /**
    * The damage (for the target's player, the damage they take). Zero until
-   * rolled.
+   * rolled. Once the master applied it, a player who does not own a character target
+   * reads, on an attack's line, what TrapDamageDone.amount says, and on the line of a
+   * spell or of a creature's action the amount as rolled.
    *
    * @generated from field: int32 amount = 3;
    */
@@ -13190,9 +13192,11 @@ export type TrapDamageDone = Message<"meurpg.play.v1.TrapDamageDone"> & {
   /**
    * The damage: half the roll for a creature that passed a save that halves. Once
    * applied, what the master applied (the steps of the target's resistance,
-   * vulnerability or immunity, or the master's own number). For a viewer the target's
-   * modifiers are kept from (an NPC's or a creature's that changed the damage, or a
-   * character's hidden effect that did), it is the damage before them, applied or not.
+   * vulnerability or immunity, or the master's own number). A player who does not own
+   * the target reads an NPC's or a creature's damage that its modifiers changed as
+   * rolled, applied or not; and a character's applied one as the number the master
+   * sent, if he sent one, else the roll through the modifiers that player reads, none
+   * of an effect hidden from them or for its owner alone (RN-10, RN-20).
    *
    * @generated from field: int32 amount = 4;
    */
