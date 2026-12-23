@@ -281,53 +281,17 @@ func (f *creatureFlow) checkEconomy(ctx context.Context) error {
 }
 
 // stepLeft says the action is a step of the Multiattack the turn can still take: the routine is what has the action, or
-// nothing has, and this turn used the step fewer times than the routine says (an undone use does not count).
+// nothing has, and some routine has room for it beside what the turn did (combat.StepAllowed).
 func (f *creatureFlow) stepLeft(ctx context.Context) (bool, error) {
-	if !combat.RoutineOpen(turnOfAttacks(f.actor)) {
+	if !combat.RoutineOpen(turnOfAttacks(f.actor, 0)) {
 		return false, nil
 	}
-	monster, err := f.s.monsterKeyOf(ctx, f.c, f.actor)
-	if err != nil {
+	plan, ok, err := f.s.monsterPlanOf(ctx, f.c, f.actor)
+	if err != nil || !ok {
 		return false, err
 	}
-	content, err := f.s.contentOf(ctx, f.c)
-	if err != nil {
-		return false, err
-	}
-	plan, ok := content.MonsterPlan(monster)
-	if !ok {
-		return false, nil
-	}
-	allowed := combat.StepsAllowed(plan, f.plan.Key)
-	if allowed == 0 {
-		return false, nil
-	}
-	used, err := timesUsed(ctx, f.c, f.actor.ID, f.plan.Key)
-	return used < allowed, err
-}
-
-// timesUsed counts the times the combatant used the stat block action this round, the undone ones left out.
-func timesUsed(ctx context.Context, c *combatTx, actorID, actionKey string) (int, error) {
-	rows, err := c.q.ListEncounterCombatEvents(ctx, &c.enc.ID)
-	if err != nil {
-		return 0, fmt.Errorf("read what the turn did: %w", err)
-	}
-	undone, used := map[string]bool{}, []string{}
-	for _, r := range rows {
-		switch r.Kind {
-		case eventActionUndone:
-			markUndone(undone, r.Payload)
-		case eventSpellCast:
-			ev, err := readEvent(r.Payload)
-			if err != nil {
-				return 0, err
-			}
-			if ev.CreatureAct != nil && ev.Actor == actorID && ev.Key == actionKey && ev.Round == c.enc.Round {
-				used = append(used, r.ID)
-			}
-		}
-	}
-	return len(slices.DeleteFunc(used, func(id string) bool { return undone[id] })), nil
+	taken, err := takenInTurn(ctx, f.c.q, f.c.enc.ID, f.actor.ID)
+	return err == nil && combat.StepAllowed(plan, taken, f.plan.Key, int(f.actor.AttacksMade)), err
 }
 
 // spend spends the action and starts the event.

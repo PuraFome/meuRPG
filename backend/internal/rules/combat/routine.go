@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -16,16 +17,113 @@ func RoutineOpen(turn TurnState) bool {
 	return !turn.ActionUsed || turn.AttacksMade > 0 || turn.LastAttackKey == RoutineAttackKey
 }
 
-// StepsAllowed is how many times a turn's Multiattack of the creature takes the stat block action as a step: the step's
-// Count, once for one with no number, the most of any of the routines; 0 when no routine names it.
-func StepsAllowed(plan *rules.MonsterPlan, actionKey string) int {
-	allowed := 0
+// A turn's Multiattack fits one routine of the stat block. An entry of a routine whose action has an attack roll is an
+// attack (whatever its kind says), one whose action has none is a step, and one that is no action of the block (a spell)
+// is neither and gives nothing.
+
+// routine is one way a Multiattack goes: how many times it takes each step and how many attacks it makes.
+type routine struct {
+	steps   map[string]int
+	attacks int
+}
+
+// routinesOf reads the routines of every Multiattack of the plan.
+func routinesOf(plan *rules.MonsterPlan) []routine {
+	var out []routine
 	for _, a := range plan.Actions {
-		for _, step := range slices.Concat(a.Routines...) {
-			if step.ActionKey != "" && step.ActionKey == actionKey {
-				allowed = max(allowed, step.Count, 1)
-			}
+		for _, entries := range a.Routines {
+			out = append(out, routineOf(plan, entries))
 		}
 	}
-	return allowed
+	return out
+}
+
+func routineOf(plan *rules.MonsterPlan, entries []rules.MultiattackStep) routine {
+	r := routine{steps: map[string]int{}}
+	for _, e := range entries {
+		action, ok := plan.Action(e.ActionKey)
+		switch {
+		case !ok:
+		case action.Attack != nil:
+			r.attacks += max(e.Count, 1)
+		default:
+			r.steps[e.ActionKey] += max(e.Count, 1)
+		}
+	}
+	return r
+}
+
+// takenSteps keeps of the actions taken those that are a step of some routine.
+func takenSteps(routines []routine, taken map[string]int) map[string]int {
+	out := map[string]int{}
+	for key, times := range taken {
+		if times > 0 && slices.ContainsFunc(routines, func(r routine) bool { return r.steps[key] > 0 }) {
+			out[key] = times
+		}
+	}
+	return out
+}
+
+// holds says the routine takes every step at least as many times as asked.
+func (r routine) holds(steps map[string]int) bool {
+	for key, times := range steps {
+		if r.steps[key] < times {
+			return false
+		}
+	}
+	return true
+}
+
+// names says the routine has every step, however many times.
+func (r routine) names(steps map[string]int) bool {
+	for key := range steps {
+		if r.steps[key] == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func mostAttacks(routines []routine) int {
+	most := 0
+	for _, r := range routines {
+		most = max(most, r.attacks)
+	}
+	return most
+}
+
+// StepAllowed says the turn may take the stat block action as a step of its Multiattack: some routine has room for it
+// beside the steps already taken and holds at least the attacks already made. taken counts the stat block actions the
+// turn used, by key.
+func StepAllowed(plan *rules.MonsterPlan, taken map[string]int, key string, attacks int) bool {
+	routines := routinesOf(plan)
+	want := maps.Clone(taken)
+	if want == nil {
+		want = map[string]int{}
+	}
+	want[key]++
+	want = takenSteps(routines, want)
+	return want[key] > 0 && slices.ContainsFunc(routines, func(r routine) bool { return r.attacks >= attacks && r.holds(want) })
+}
+
+// AttacksReplaced is how many attacks of the Attack action the steps of the turn took the place of: what the routines
+// that have every step taken make fewer than the routine with the most.
+func AttacksReplaced(plan *rules.MonsterPlan, taken map[string]int) int {
+	routines := routinesOf(plan)
+	steps := takenSteps(routines, taken)
+	named := slices.DeleteFunc(slices.Clone(routines), func(r routine) bool { return !r.holds(steps) })
+	if len(named) == 0 { // a step confirmed past every routine: the routines that have it at all
+		named = slices.DeleteFunc(slices.Clone(routines), func(r routine) bool { return !r.names(steps) })
+	}
+	if len(steps) == 0 || len(named) == 0 {
+		return 0
+	}
+	return mostAttacks(routines) - mostAttacks(named)
+}
+
+// UnevenRoutines says some routine of the creature makes fewer attacks than another, so that a step may take the place
+// of one.
+func UnevenRoutines(plan *rules.MonsterPlan) bool {
+	routines := routinesOf(plan)
+	return slices.ContainsFunc(routines, func(r routine) bool { return r.attacks < mostAttacks(routines) })
 }

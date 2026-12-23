@@ -53,7 +53,7 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 	}
 	perAction := max(sheet.AttacksPerAction, 1)
 	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
-	turn := turnOfAttacks(attacker)
+	turn := turnOfAttacks(attacker, sheet.AttacksReplaced)
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
 	}
@@ -66,8 +66,8 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 }
 
 // turnOfAttacks is what combat.AttacksLeft reads of the combatant's turn.
-func turnOfAttacks(who playdb.Combatant) combat.TurnState {
-	return combat.TurnState{ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade), LastAttackKey: conv.OrZero(who.ActionAttackKey)}
+func turnOfAttacks(who playdb.Combatant, replaced int) combat.TurnState {
+	return combat.TurnState{AttacksReplaced: replaced, ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade), LastAttackKey: conv.OrZero(who.ActionAttackKey)}
 }
 
 // errActionUsed is the refusal of an attack that finds the action of the turn spent.

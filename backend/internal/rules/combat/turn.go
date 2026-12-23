@@ -19,6 +19,8 @@ type TurnState struct {
 	// AttacksMade is how many attacks the Attack action made this turn
 	// (Extra Attack); the first one spends the action.
 	AttacksMade int
+	// AttacksReplaced is how many attacks of an NPC's Multiattack the steps of this turn took the place of (AttacksReplaced).
+	AttacksReplaced int
 	// ActionSurged says Action Surge was used this turn: it is used once per
 	// turn, whatever the uses left.
 	ActionSurged bool
@@ -392,14 +394,14 @@ func diceText(f rules.DiceFormula) string {
 // all of them while the action is free, the rest of them after the first
 // attack spent it (Extra Attack) or after another step of a Multiattack took
 // the action (RoutineAttackKey), none when something else spent it. perAction
-// is Derived.AttacksPerAction.
+// is Derived.AttacksPerAction. The attacks a step of the turn took the place of (AttacksReplaced) are not left either.
 func AttacksLeft(perAction int, turn TurnState) int {
 	perAction = max(perAction, 1)
 	switch {
 	case !turn.ActionUsed:
 		return perAction
 	case turn.AttacksMade > 0 || turn.LastAttackKey == RoutineAttackKey:
-		return max(perAction-turn.AttacksMade, 0)
+		return max(perAction-turn.AttacksMade-turn.AttacksReplaced, 0)
 	}
 	return 0
 }
