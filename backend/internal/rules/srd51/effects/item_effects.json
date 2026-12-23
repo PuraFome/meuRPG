@@ -54,7 +54,7 @@
       {"type": "modifier", "target": "ac", "mode": "add", "value": "1"}
     ],
     "item:mantle-of-spell-resistance": [
-      {"type": "roll_mode", "roll": "advantage", "targets": ["save.all"], "tags": ["against:spells"], "text_pt": "Vantagem em testes de resistência contra magias."}
+      {"type": "roll_mode", "roll": "advantage", "targets": ["save.all"], "tags": ["against:magic"], "text_pt": "Vantagem em testes de resistência contra magias."}
     ],
     "item:necklace-of-adaptation": [
       {"type": "note", "text_pt": "Você respira normalmente em qualquer ambiente."},
