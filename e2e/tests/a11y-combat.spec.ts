@@ -2562,8 +2562,9 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
 });
 
 /** "Quem mais é atingido?" (#868): a weapon cantrip's hit with two enemies beside the target asks before the roll, with
- * nothing chosen and the roll waiting; with one chosen the result says what the second creature took. */
-async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+ * nothing chosen and the roll waiting; with one chosen the result says what the second creature took. Without `hitDice`
+ * the cantrip adds nothing to the hit at this level, the normal case below level 5: the damage has no parts. */
+async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark', width: number, hitDice = true): Promise<void> {
   const viewport = { width, height: 900 };
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
@@ -2585,7 +2586,7 @@ async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark
           attack: '',
           damage: [],
           descPt: ['A lâmina acende e a chama salta para o lado.'],
-          weaponAttack: { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second },
+          weaponAttack: hitDice ? { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second } : { second },
         }));
         sheetFields.cantripKeys = [key];
         return pensantus;
@@ -2631,5 +2632,5 @@ test('a segunda criatura de um truque com arma passa no axe e nas conferências 
 
 test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
-  await scanSecondCreature(browser, 'dark', 390);
+  await scanSecondCreature(browser, 'dark', 390, false);
 });
