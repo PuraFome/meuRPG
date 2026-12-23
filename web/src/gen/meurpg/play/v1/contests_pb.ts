@@ -1466,9 +1466,9 @@ export const ContestService: GenService<{
    * opens the contest. The player starts it for their own combatant on its turn; the
    * master for any combatant (an NPC's turn too). An ESCAPE with a fixed DC resolves at
    * once; any other contest waits for the defender (RespondContest). A grapple or a shove
-   * of the master's past the reach or the size on a map or off it is warned (`REACH`,
-   * `GRAPPLE_SIZE` in `MasterRuleWarning`; no reach without a map or a square) where a
-   * player's is refused; ESCAPE_DC is asked neither.
+   * of the master's past the reach on a map (`REACH`), or of a target too big, with or
+   * without a map (`GRAPPLE_SIZE`), is warned in `MasterRuleWarning` where a player's is
+   * refused; without a map or a square no reach is measured. ESCAPE_DC is asked neither.
    *
    * Errors:
    *   - `not_found`: the combat, the combatant or the target is not found for the

@@ -6127,7 +6127,8 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
 
   /**
    * True when the attack cannot reach it: the distance is beyond its range,
-   * or unknown for a player (RollAttack refuses it). Never true for the
+   * or unknown for a player. RollAttack refuses a player and warns the master
+   * past the range. Never true for the
    * master when the distance is unknown: the master is not held to a square.
    * Always false in THEATRE mode, where the server never measures the reach: the
    * master judges, and the list holds every target the rules allow.
@@ -20758,7 +20759,8 @@ export const CombatService: GenService<{
    *
    * A player must be in reach: the target at most the attack's range (a
    * melee attack: its reach, 5 ft unless the weapon says more) from them.
-   * Disadvantage at long range or next to an enemy is not applied yet. On a map
+   * A ranged attack beyond its normal range (past the long range too, for a shot the
+   * master confirmed) or next to a hostile creature rolls with disadvantage. On a map
    * the master past the attack's range is warned and may go ahead (`REACH` in
    * `MasterRuleWarning`, `SPELL_RANGE` for a spell's line); a creature with no
    * square is refused to a player only. An answer to an opportunity attack

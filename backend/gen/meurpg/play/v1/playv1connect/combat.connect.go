@@ -935,7 +935,8 @@ type CombatServiceClient interface {
 	//
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
-	// Disadvantage at long range or next to an enemy is not applied yet. On a map
+	// A ranged attack beyond its normal range (past the long range too, for a shot the
+	// master confirmed) or next to a hostile creature rolls with disadvantage. On a map
 	// the master past the attack's range is warned and may go ahead (`REACH` in
 	// `MasterRuleWarning`, `SPELL_RANGE` for a spell's line); a creature with no
 	// square is refused to a player only. An answer to an opportunity attack
@@ -3282,7 +3283,8 @@ type CombatServiceHandler interface {
 	//
 	// A player must be in reach: the target at most the attack's range (a
 	// melee attack: its reach, 5 ft unless the weapon says more) from them.
-	// Disadvantage at long range or next to an enemy is not applied yet. On a map
+	// A ranged attack beyond its normal range (past the long range too, for a shot the
+	// master confirmed) or next to a hostile creature rolls with disadvantage. On a map
 	// the master past the attack's range is warned and may go ahead (`REACH` in
 	// `MasterRuleWarning`, `SPELL_RANGE` for a spell's line); a creature with no
 	// square is refused to a player only. An answer to an opportunity attack
