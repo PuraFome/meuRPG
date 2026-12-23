@@ -23,6 +23,7 @@ import { Recharge } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { CLASS_BLOCKED_TEXT } from './combat-errors-class';
 import { CONTEST_BLOCKED_TEXT } from './combat-errors-contest';
 import { LEGENDARY_BLOCKED_TEXT } from './combat-errors-legendary';
+import { CREATURE_BLOCKED_TEXT } from './combat-errors-creatures';
 import { SUMMON_BLOCKED_TEXT } from './combat-errors-summon';
 import { LIMITED_ACTION_BLOCKED_TEXT } from './combat-errors-limits';
 import { circleLabel } from './combat-grid';
@@ -296,18 +297,6 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
     'Esse estado já não está ligado. A tela foi atualizada; nada mudou.',
   ],
   [
-    EncounterBlockedReason.CREATURE_CANNOT_ATTACK,
-    'Essa criatura não ataca assim: um familiar não ataca, e o do Pacto da Corrente só quando o bruxo cede um ataque.',
-  ],
-  [
-    EncounterBlockedReason.FAMILIAR_NOT_OWNER_TURN,
-    'O familiar só ataca na vez do bruxo, no lugar de um ataque dele.',
-  ],
-  [
-    EncounterBlockedReason.FAMILIAR_NO_ATTACK_LEFT,
-    'O bruxo não tem um ataque da ação Atacar para ceder ao familiar agora.',
-  ],
-  [
     EncounterBlockedReason.TOO_MANY_COMBATANTS,
     'Não cabem mais combatentes neste combate. Nada foi gasto.',
   ],
@@ -427,6 +416,7 @@ export function blockedMessage(blocked: EncounterBlocked): string {
     CLASS_BLOCKED_TEXT.get(blocked.reason) ??
     LEGENDARY_BLOCKED_TEXT.get(blocked.reason) ??
     SUMMON_BLOCKED_TEXT.get(blocked.reason) ??
+    CREATURE_BLOCKED_TEXT.get(blocked.reason) ??
     LIMITED_ACTION_BLOCKED_TEXT.get(blocked.reason) ??
     BLOCKED_TEXT_WITH_NUMBERS.get(blocked.reason)?.(blocked) ??
     'O combate não está num estado que aceite isso. A tela foi atualizada.'
