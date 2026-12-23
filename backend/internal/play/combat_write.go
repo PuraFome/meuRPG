@@ -222,6 +222,8 @@ type combatTx struct {
 	// told are the vitals of the characters whose Wild Shape form or familiar sight
 	// ended: write tells the streams and the fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
+	// endedAir is, for an undo, where the combatants were whose form ended inside the action taken back.
+	endedAir map[string]bool
 	// zonesMoved says the change put, moved or took away a spell zone that changes what is seen (a cloud, a
 	// darkness): write tells the fog after the commit.
 	zonesMoved bool

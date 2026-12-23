@@ -260,3 +260,17 @@ describe('the refusals of a feature used with UseFeature', () => {
     }
   });
 });
+
+describe('the refusal of a prone creature that jumps or takes off (#1164)', () => {
+  it('says it only crawls and must stand up first', () => {
+    const blocked = create(EncounterBlockedSchema, {
+      reason: EncounterBlockedReason.STAND_UP_FIRST,
+    });
+    const err = new ConnectError('x', Code.FailedPrecondition, undefined, [
+      { desc: EncounterBlockedSchema, value: blocked },
+    ]);
+    expect(combatErrorMessage(err, 'saltar')).toBe(
+      'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.',
+    );
+  });
+});

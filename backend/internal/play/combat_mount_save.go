@@ -31,7 +31,7 @@ import (
 //     or a zone, a trap);
 //
 // and what does not: the mount's own move (its rider's player, or the master), the master's token, a teleport (the spell moves its
-// caster, so the mount's own or the rider's, which is refused), the return of a mover to the square it left the reach at, the master's
+// caster: the mount's takes the rider along, the rider's leaves the mount), the return of a mover to the square it left the reach at, the master's
 // manual edit of the conditions and every undo.
 
 // mountSaveDC is the DC of the saving throw, the SRD's 10.

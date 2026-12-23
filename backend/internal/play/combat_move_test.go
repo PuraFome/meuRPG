@@ -502,9 +502,7 @@ func TestRN21_DifficultTerrainAndOtherCreaturesCostMore(t *testing.T) {
 	c.undoLast(t)
 
 	// A flier pays only the line: 18,0 ft through the same rubble.
-	if _, err := c.h.pool.Exec(t.Context(), `UPDATE combatants SET speed_fly_ft = 30 WHERE id = $1`, c.id(t, "Toren")); err != nil {
-		t.Fatalf("give Toren wings: %v", err)
-	}
+	flying("Toren", 30)(t, c)
 	c.mustMove(t, c.master, "Pensantus", 5, 8)
 	if opts, err := c.options(t, c.caio, "Toren"); err != nil || !opts.GetFlier() {
 		t.Fatalf("GetMoveOptions of a flier = %v, %v; want flier", opts, err)
@@ -514,9 +512,7 @@ func TestRN21_DifficultTerrainAndOtherCreaturesCostMore(t *testing.T) {
 		t.Errorf("a flier through the rubble = %d dft used, want 180", got.GetMovementUsedDft())
 	}
 	c.undoLast(t)
-	if _, err := c.h.pool.Exec(t.Context(), `UPDATE combatants SET speed_fly_ft = 0 WHERE id = $1`, c.id(t, "Toren")); err != nil {
-		t.Fatalf("take Toren's wings: %v", err)
-	}
+	flying("Toren", 0)(t, c)
 
 	// Passing an ally costs 5 ft more; ending on one is refused.
 	c.mustMove(t, c.master, "Toren", 6, 7)
@@ -1530,7 +1526,7 @@ func pickSquares(t *testing.T, p *placement, n int) []grid.Square {
 	t.Helper()
 	var out []grid.Square
 	for range n {
-		sq, ok := p.next()
+		sq, ok := p.Next()
 		if !ok {
 			t.Fatalf("no square left after %v", out)
 		}
@@ -1604,7 +1600,7 @@ func TestPlacementTakesFreeFloorNearTheMiddleAwayFromThePlayers(t *testing.T) {
 	}
 
 	// A map with nothing to stand on has no square.
-	if _, ok := newPlacement(openTerrain(1, 1, grid.Square{}), nil, nil).next(); ok {
+	if _, ok := newPlacement(openTerrain(1, 1, grid.Square{}), nil, nil).Next(); ok {
 		t.Error("a map of walls gave a square")
 	}
 }

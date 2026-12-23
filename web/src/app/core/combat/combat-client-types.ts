@@ -331,3 +331,11 @@ export interface HpAdjust {
  * never runs twice, and a call the app repeats on purpose is a new action.
  * Callers map errors to Portuguese with `combat-errors.ts`.
  */
+
+/** A jump spent without a map (`SpendMovement`): its length or height, the running start the player says, the landing. */
+export interface SpendJump {
+  readonly kind: 'long' | 'high';
+  readonly dft: number;
+  readonly runningStart: boolean;
+  readonly landingDifficult: boolean;
+}

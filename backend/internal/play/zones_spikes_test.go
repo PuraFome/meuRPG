@@ -172,7 +172,7 @@ func TestSpikeGrowthDoesNotHurtAFlier(t *testing.T) {
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
 	c.mustMove(t, c.master, "Ogro", 11, 7)
-	c.execSQL(t, `UPDATE combatants SET speed_fly_ft = 60 WHERE id = $1`, c.id(t, "Ogro"))
+	flying("Ogro", 60)(t, c)
 	c.walkOgre(t, 13, 7)
 	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 0 {
 		t.Errorf("damages of the flying ogre = %v, want none", got)

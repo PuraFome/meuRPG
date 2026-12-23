@@ -213,7 +213,7 @@ func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 	if err != nil {
 		return nil, adjusted, fmt.Errorf("next event number: %w", err)
 	}
-	encID, round, actor, hidden := s.shapeLine(ctx, q, sessionID, call.charText)
+	encID, round, actor, hidden, _ := s.shapeLine(ctx, q, sessionID, call.charText)
 	ended, err := json.Marshal(actionEvent{OwnerCharacter: call.charText, Beast: before.GetWildShape().GetBeastKey(), Reason: endedByMaster, EncounterID: encID, Round: round, Actor: actor, Secret: hidden})
 	if err != nil {
 		return nil, adjusted, fmt.Errorf("encode the event payload: %w", err)
@@ -304,7 +304,7 @@ func (s *Service) touchCombatOf(ctx context.Context, q *playdb.Queries, sessionI
 		return nil, nil
 	}
 	if ownBody != nil {
-		if err := applyBody(ctx, &combatTx{q: q}, cs[i], *ownBody); err != nil {
+		if err := applyBody(ctx, &combatTx{q: q}, cs[i], *ownBody, true); err != nil {
 			return nil, err
 		}
 	}

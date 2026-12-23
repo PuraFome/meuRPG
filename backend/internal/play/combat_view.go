@@ -187,6 +187,14 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
 }
 
+// mayJumpPastLimit says the caller is not held to the creature's jump limits.
+func (v combatViewer) mayJumpPastLimit() bool { return v.master }
+
+// mustStandUpFirst says the caller may not make the creature jump until it stands up (moving.Body.MustStandUpFirst).
+func (v combatViewer) mustStandUpFirst(c playdb.Combatant) bool {
+	return bodyOf(c).MustStandUpFirst(v.master)
+}
+
 // encounterData is a combat as stored: the row and its combatants in turn
 // order. The filter for a viewer is view.
 type encounterData struct {
@@ -529,6 +537,7 @@ type combatantReader struct {
 // read builds the copy of a combatant the viewer sees.
 func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	d, v, e := r.d, r.v, r.d.enc
+	c = v.asRidden(d.cs, c) // a mounted rider is in the air when the mount the viewer sees is
 	var vit *playv1.CharacterVitals
 	if c.Kind == kindPlayer { // a creature's character_id is its owner's: never the owner's vitals
 		vit = r.vitals[c.CharacterID]
@@ -727,24 +736,26 @@ func stateWordFor(state playv1.CombatantState, c playdb.Combatant, v combatViewe
 // is in the same joint turn (the rest of the detail stays the owner's).
 //
 // The speed and what is left of it are those of the surface the combatant stands on (#819, SRD 5.1 "Using Different Speeds"), which is
-// the floor unless the view says otherwise: see standingSurfaces.
+// the floor unless the view says otherwise: see standingSurfaces. A creature that may walk or fly reads the most of the two, for
+// both numbers.
 func shareEconomy(out *playv1.Combatant, c playdb.Combatant, standing grid.Surface) {
 	// The movement is kept in tenths of a foot; the `_ft` fields are those rounded
 	// down, for the web that is already shipped (RN-21).
 	out.SpeedFt = c.SpeedFt
 	out.SpeedFlyFt = c.SpeedFlyFt
 	out.SpeedSwimFt, out.SpeedClimbFt, out.SpeedBurrowFt = c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt
-	out.SpeedDft = clamp32(speedOnDFt(c, standing), 0, math.MaxInt32)
+	out.SpeedDft = clamp32(mostSpeedDFt(c, standing), 0, math.MaxInt32)
 	out.SpeedsNow = speedsNow(c)
 	out.MovementUsedFt = c.MovementUsedDft / 10
 	out.MovementUsedDft = c.MovementUsedDft
-	left := movementLeftAtDFt(c, standing)
+	left := mostLeftDFt(c, standing)
 	out.MovementLeftFt = clamp32(left/10, 0, 1200) // twice the largest speed
 	out.MovementLeftDft = clamp32(left, 0, math.MaxInt32)
 	out.Dashed, out.ActionUsed, out.BonusActionUsed, out.ReactionUsed = c.Dashed, c.ActionUsed, c.BonusActionUsed, c.ReactionUsed
 	out.Disengaged = c.Disengaged
 	out.StandUpCostDft = clamp32(standUpCostDFt(c, standing), 0, math.MaxInt32)
 	out.MountMoveUsed = c.MountMoveUsed
+	out.Airborne, out.Crawling = bodyOf(c).Airborne, bodyOf(c).Crawls()
 }
 
 // markKeyOf is the cover the master marked, as an event keeps it ("" for none).

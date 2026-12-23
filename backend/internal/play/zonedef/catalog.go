@@ -124,8 +124,9 @@ type Def struct {
 	// RestrainKey is the effect a failed save puts on the creature of a restraining zone.
 	RestrainKey string
 	// Slows says a creature the zone catches moves at half speed for the turn (Spirit Guardians), and
-	// Difficult says the squares are difficult terrain (Web, Grease, Entangle).
-	Slows, Difficult bool
+	// Difficult says the squares are difficult terrain (Web, Grease, Entangle); FillsAir that the area fills its volume
+	// (Web), so a flier pays it too.
+	Slows, Difficult, FillsAir bool
 	// Corners says the area spreads around corners: it is the part of the shape the origin reaches.
 	Corners bool
 	// KeepsCastHits says the cast still hits the creatures inside the area when the spell is cast (the
@@ -211,7 +212,7 @@ var Defs = map[string]Def{
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS,
 	},
 	"spell:web": {
-		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true,
+		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
 		RestrainKey: webRestrainedKey,
 		Placement:   playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
@@ -296,6 +297,10 @@ func FromStored(raw []byte) (Def, bool) {
 
 // Burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
 func (d Def) Burns() bool { return d.Kind == Damage || d.Kind == Wall }
+
+// OnGround says the area's difficult terrain lies on the ground: a creature in the air is spared that terrain and Spike
+// Growth's damage; its saves are as for any creature.
+func (d Def) OnGround() bool { return d.Difficult && !d.FillsAir }
 
 // Area is the zone's shape and size for the geometry of the map.
 func (d Def) Area() grid.Area { return grid.Area{Shape: d.Shape, SizeFt: d.SizeFt} }

@@ -273,7 +273,9 @@ Where a spell level could be confused with the character's level, the text says 
 | Turno conjunto | Joint turn | Combatants with the same initiative total who play a single turn, each with their own economy (MR-013, RN-19). A player sees only the group that has a player character (RN-20). |
 | Vez do mestre | Master's turn | What a player sees when the combatant acting is hidden from them (RN-10, RN-20). |
 | Lado | Side | Party or enemies. It decides who can pass through whom and who provokes. The master marks an NPC "Aliado" to put it on the party's side (MR-034). |
-| Salto | Jump | Distance by Strength with a run-up of at least 3 m; it costs its length in movement (MR-034). |
+| Salto | Jump | Distance by Strength with a run-up of at least 3 m; it costs its length in movement. It works with and without a map (MR-034). |
+| A pé, voando | On foot, flying | The two ways of moving of a creature that walks and flies: on a map it chooses one for each part of its move, and what it already moved counts against both speeds (MR-034). |
+| Rastejar | Crawl | How a Derrubado creature moves: each metre costs one more (MR-034). |
 | Movimento forçado | Forced movement | A move the master makes for a teleport, push or pull; it provokes nothing. The box "Movimento forçado" turns it on for one drag. |
 | Seguir mesmo assim | Go ahead anyway | The master sends the same call again past the rules the warning named (the button reads "Fazer mesmo assim"); the combat log says "O mestre seguiu mesmo assim" to the master and the rule breaker's player (RN-29). |
 | Teatro da mente | Theatre of the mind | Combat without a map or grid, chosen at the start: the master judges range (a player's spell without an attack roll is refused at a target marked as beyond its range), movement is a number ("Gastar movimento"), and the opportunity attack is offered by the master ("Oferecer ataque de oportunidade"). No fog, traps or summoned-creature position (RN-25). |

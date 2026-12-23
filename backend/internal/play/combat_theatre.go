@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 )
@@ -120,7 +121,7 @@ func keySeen(ctx context.Context, q *playdb.Queries, sessionID, key string) (boo
 type spendCall struct {
 	m                  authz.Membership
 	key, encID, combID string
-	ft                 int32
+	req                *playv1.SpendMovementRequest
 	hash               *string
 }
 
@@ -139,11 +140,10 @@ func readSpendCall(ctx context.Context, req *playv1.SpendMovementRequest) (spend
 	if err != nil {
 		return spendCall{}, err
 	}
-	ft := req.GetDistanceFt()
-	if ft < 1 || ft > maxSpendFt {
-		return spendCall{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("distance_ft must be 1 to %d", maxSpendFt))
+	if why := moving.SpendProblem(req, maxSpendFt, maxJumpDFt); why != "" {
+		return spendCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
-	return spendCall{m: m, key: key, encID: encID, combID: combID, ft: ft, hash: idem.Hash(req)}, nil
+	return spendCall{m: m, key: key, encID: encID, combID: combID, req: req, hash: idem.Hash(req)}, nil
 }
 
 // SpendMovement implements playv1connect.CombatServiceHandler.
@@ -210,7 +210,7 @@ func (s *Service) spendWrite(ctx context.Context, c *combatTx, call spendCall, r
 	if err := s.mustBeFreeToMove(ctx, c, v, target, run.onTurn); err != nil {
 		return nil, err
 	}
-	return s.spendTheatreFeet(ctx, c, target, call.ft, run)
+	return s.spendTheatreFeet(ctx, c, v, target, call.req, run)
 }
 
 // mustBeFreeToMove refuses a player whose turn it is not, and anyone on turn while a held
@@ -233,20 +233,29 @@ func (s *Service) mustBeFreeToMove(ctx context.Context, c *combatTx, v combatVie
 	return s.mustNotWait(ctx, c, target)
 }
 
-// spendTheatreFeet takes the feet from the movement the turn has, writes the combatant's
-// movement and the combatant_moved event.
-func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, target playdb.Combatant, ft int32, run *spendRun) (any, error) {
+// spendTheatreFeet takes the feet, or the jump, from the movement the turn has, writes the combatant's movement and the
+// combatant_moved event. A player's jump is held to its limit and a Prone creature does not make it.
+func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatViewer, target playdb.Combatant, req *playv1.SpendMovementRequest, run *spendRun) (any, error) {
+	spend, last, jump := bodyOf(target).SpendOf(req), target.LastMoveDft, jumpKeys[req.GetJump()]
+	if jump != "" {
+		if err := standUpRefusal(target, v); err != nil {
+			return nil, err
+		}
+		if !v.mayJumpPastLimit() && spend.CostDFt > spend.LimitDFt {
+			return nil, tooFar(spend.CostDFt-spend.LimitDFt, moving.JumpLimit(spend.LimitDFt, req.GetJumpRunningStart()))
+		}
+		last = 0 // a jump ends the running start
+	}
 	// Never more than the movement the turn has (speed, Dash): the same limit a
 	// move on a map has, for the master too. The path is not judged.
-	cost := int(ft) * 10
-	if left := movementLeftAtDFt(target, grid.SurfaceFloor); cost > left { // no map: the floor's speed
-		return nil, tooFar(cost - left)
+	if left := mostLeftDFt(target, grid.SurfaceFloor); spend.CostDFt > left { // no map: the better of walking and flying
+		return nil, tooFar(spend.CostDFt - left)
 	}
-	used := int(target.MovementUsedDft) + cost
+	used := int(target.MovementUsedDft) + spend.CostDFt
 	if err := c.q.SetCombatantMove(ctx, playdb.SetCombatantMoveParams{
 		ID: target.ID, GridCol: nil, GridRow: nil,
 		MovementUsedFt: clamp32(used/10, 0, math.MaxInt32), MovementUsedDft: clamp32(used, 0, math.MaxInt32),
-		LastMoveDft: target.LastMoveDft, CoverMark: target.CoverMark, // nobody moved on a map: the master's cover mark stays
+		LastMoveDft: last, CoverMark: target.CoverMark, // nobody moved on a map: the master's cover mark stays
 	}); err != nil {
 		return nil, fmt.Errorf("spend the movement: %w", err)
 	}
@@ -258,10 +267,17 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, target play
 	// A combatant_moved event, so the log, the undo and the combat's history
 	// treat the spent movement as the move it is: how far it went and what it
 	// had walked before, which the undo puts back. There is no square.
-	return actionEvent{
+	made := actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OnTurn: run.onTurn, From: moveStateOf(target),
-		CostFt: ft, CostDFt: clamp32(cost, 0, math.MaxInt32), DistanceFt: ft, DistanceDFt: clamp32(cost, 0, math.MaxInt32),
-	}, nil
+		CostFt: clamp32(spend.CostDFt/10, 0, math.MaxInt32), CostDFt: clamp32(spend.CostDFt, 0, math.MaxInt32),
+		DistanceFt: clamp32(spend.DistanceDFt/10, 0, math.MaxInt32), DistanceDFt: clamp32(spend.DistanceDFt, 0, math.MaxInt32),
+		Jump: jump, HeightDFt: clamp32(spend.HeightDFt, 0, math.MaxInt32),
+		JumpRunning: jump == jumpLong && req.GetJumpRunningStart(), LandingDifficult: req.GetLandingDifficult(),
+	}
+	if jump == "" && spend.CostDFt != spend.DistanceDFt { // written when the movement spent is not the distance
+		made.SpentDFt, made.Crawling = made.CostDFt, spend.Crawls
+	}
+	return made, nil
 }
 
 // maxSpendFt is the most a call spends: 600 ft, twice the largest speed a

@@ -33,6 +33,8 @@ The service is `play/combat_contests*.go` (start, answer, shove choice, close, r
   A grapple or a shove starts with `endHiding` and, against the other side, notes the attack for the Rage.
 - **The stand-in attack key.** A grapple or a shove writes `special:contest` (`combat.ContestAttackKey`): Flurry of Blows sees the Attack action taken, the Martial Arts strike does not.
 - **Dragging.** `GetMoveOptions` halves the movement (`dragging_halved`, the path costs twice) and `MoveCombatant` carries the grappled creature to the penultimate square of the path (`NO_ROOM_TO_DRAG` when a creature the caller sees is on that square; for a player, a creature they do not see there gets the walk's generic `MOVE_BLOCKED` refusal, so the drag does not reveal it, RN-10).
+  A long jump drags too (`jumpOptionsWithDrag`, `moving.JumpDragSquare`): the drag doubles its cost, not its limit, and the creature ends behind the landing or on another square touching it.
+  The square is chosen on what the caller sees; one it may not really end on is `MOVE_BLOCKED`, with no other square chosen.
   The dragged creature is not a reactor against its grappler (`opportunityReactors` skips it), while the other enemies the pair leaves still get their opportunity attacks.
   `pruneHolds` ends a grapple whose grappler is incapacitated or out of the fight, or whose target left the reach.
   A grapple the master confirmed from past the reach keeps the distance it was taken at (`combat_holds.taken_ft`) and holds there or nearer: it ends when the two go farther apart than that. So does the hold of a creature's rider when its attack was confirmed from past the reach. A grapple the master makes by an escape DC has the natural reach alone.

@@ -46,6 +46,10 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
     'Só dá para montar ou desmontar uma vez por movimento. Nada foi mudado.',
   ],
   [
+    EncounterBlockedReason.STAND_UP_FIRST,
+    'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.',
+  ],
+  [
     EncounterBlockedReason.MOUNTED,
     'Quem está montado anda com a montaria. Desmonte antes de andar sozinho. Nada foi mudado.',
   ],

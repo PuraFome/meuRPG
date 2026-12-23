@@ -215,6 +215,9 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := c.q.KeepAnsweredWindowsOfLeaver(ctx, who.ID); err != nil { // the foreign key would delete what came off a held roll
 		return fmt.Errorf("keep the answered windows: %w", err)
 	}
+	if err := landRiders(ctx, c.q, who.ID); err != nil { // the foreign key is about to take a mount's rider off it
+		return err
+	}
 	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}
