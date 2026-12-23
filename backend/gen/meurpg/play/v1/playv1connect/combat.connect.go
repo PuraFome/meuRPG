@@ -1812,8 +1812,13 @@ type CombatServiceClient interface {
 	// Presence) is part of that one action: it goes before, between or after the routine's attacks,
 	// as many times a turn as the step's count, once when the step has no number. With the action
 	// spent and no such step left, the call is refused with `MasterRuleWarning` (ACTION_USED) until
-	// `confirmed_rules` names it. The master alone: the stat block's numbers never reach a player,
-	// who reads the save they made and the damage they take (RN-20).
+	// `confirmed_rules` names it. On an NPC it is the master's alone: the stat block's numbers never
+	// reach a player, who reads the save they made and the damage they take (RN-20).
+	//
+	// A creature its owner's bonus action commands (#874) uses an action of text of its entry, and no other, by its
+	// owner or the master, on the owner's turn. It takes no targets and writes the line; as the first thing the creature
+	// does in that turn it spends the owner's bonus action. A spent bonus action and an owner too far refuse the
+	// player and warn the master (BONUS_ACTION_USED, COMMAND_RANGE).
 	//
 	// On a map, an action with an area (a cone, a line, a sphere) is placed with `origin` or
 	// `direction` as CastSpell places a spell, and the server takes who is inside; without a map the
@@ -1826,15 +1831,17 @@ type CombatServiceClient interface {
 	// (`creature_action_targets`).
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
+	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`, but for a commanded
+	//     creature of theirs.
 	//   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
 	//     action that has none (or none for one that needs it).
 	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED and ACTION_RANGE, as above.
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
 	//     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
-	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block
-	//     has no such action, or the action is an attack roll or a Multiattack: those are made with
-	//     TakeAction).
+	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is neither an NPC nor a commanded
+	//     creature, it has no such action, or the action is an attack roll or a Multiattack: those are made with
+	//     TakeAction). For a commanded creature also COMMAND_OWNER_CANNOT_ACT, BONUS_ACTION_USED, COMMAND_OUT_OF_RANGE,
+	//     CANNOT_ACT and, for a player, ACTION_USED.
 	UseCreatureAction(context.Context, *connect.Request[v1.UseCreatureActionRequest]) (*connect.Response[v1.UseCreatureActionResponse], error)
 	// The master spends the legendary actions of a creature on one of its stat block's options
 	// that the engine does not resolve (kind "text": a gaze, a cantrip, a teleport): the spend is
@@ -4210,8 +4217,13 @@ type CombatServiceHandler interface {
 	// Presence) is part of that one action: it goes before, between or after the routine's attacks,
 	// as many times a turn as the step's count, once when the step has no number. With the action
 	// spent and no such step left, the call is refused with `MasterRuleWarning` (ACTION_USED) until
-	// `confirmed_rules` names it. The master alone: the stat block's numbers never reach a player,
-	// who reads the save they made and the damage they take (RN-20).
+	// `confirmed_rules` names it. On an NPC it is the master's alone: the stat block's numbers never
+	// reach a player, who reads the save they made and the damage they take (RN-20).
+	//
+	// A creature its owner's bonus action commands (#874) uses an action of text of its entry, and no other, by its
+	// owner or the master, on the owner's turn. It takes no targets and writes the line; as the first thing the creature
+	// does in that turn it spends the owner's bonus action. A spent bonus action and an owner too far refuse the
+	// player and warn the master (BONUS_ACTION_USED, COMMAND_RANGE).
 	//
 	// On a map, an action with an area (a cone, a line, a sphere) is placed with `origin` or
 	// `direction` as CastSpell places a spell, and the server takes who is inside; without a map the
@@ -4224,15 +4236,17 @@ type CombatServiceHandler interface {
 	// (`creature_action_targets`).
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
+	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`, but for a commanded
+	//     creature of theirs.
 	//   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
 	//     action that has none (or none for one that needs it).
 	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED and ACTION_RANGE, as above.
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
 	//     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
-	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block
-	//     has no such action, or the action is an attack roll or a Multiattack: those are made with
-	//     TakeAction).
+	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is neither an NPC nor a commanded
+	//     creature, it has no such action, or the action is an attack roll or a Multiattack: those are made with
+	//     TakeAction). For a commanded creature also COMMAND_OWNER_CANNOT_ACT, BONUS_ACTION_USED, COMMAND_OUT_OF_RANGE,
+	//     CANNOT_ACT and, for a player, ACTION_USED.
 	UseCreatureAction(context.Context, *connect.Request[v1.UseCreatureActionRequest]) (*connect.Response[v1.UseCreatureActionResponse], error)
 	// The master spends the legendary actions of a creature on one of its stat block's options
 	// that the engine does not resolve (kind "text": a gaze, a cantrip, a teleport): the spend is

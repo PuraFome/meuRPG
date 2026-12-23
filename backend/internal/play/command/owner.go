@@ -85,6 +85,8 @@ func OrderRefusal(code rulesv1.DisabledReasonCode) (playv1.EncounterBlockedReaso
 		return playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the owner's bonus action of this turn is used", true
 	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_OUT_OF_RANGE:
 		return playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE, "the creature is too far from its owner", true
+	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_DONE:
+		return playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the creature took its action of this turn", true
 	}
 	return 0, "", false
 }

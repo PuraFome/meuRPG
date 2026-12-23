@@ -19,8 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// ownedOf reads what an order to the creature who goes by, and its owner when the fight has it. A write passes its
-// transaction; a read passes nil.
+// ownedOf reads what an order to the creature who goes by, and its owner when the fight has it (a read passes no tx).
 func (s *Service) ownedOf(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant) (command.Owned, *playdb.Combatant, error) {
 	o := command.Owned{
 		OwnerActs: actsNow(enc, who), Commanded: who.Commanded, ActionUsed: who.ActionUsed, RangeFt: conv.OrZero(who.CommandRangeFt),
@@ -46,16 +45,14 @@ func (s *Service) ownedOf(ctx context.Context, tx pgx.Tx, campaignID string, enc
 	return o, owner, nil
 }
 
-// order is what a call of a commanded creature does to the order: told is kept on its event (nil for any other
-// combatant), and pays says the call spends the owner's bonus action.
+// order is what a call does to the order: told is kept on its event (nil for others), pays spends the owner's bonus.
 type order struct {
 	told *command.Told
 	pays bool
 }
 
-// checkOrder asks the order of an act of who, before anything is written; it answers nothing for any other combatant.
-// With warns, a master who may go past a rule has the spent bonus action and the distance noted for settleRules;
-// without it they are refused to the master too (his paid drag of a token).
+// checkOrder asks the order of an act of who before anything is written, nothing for any other combatant. With warns,
+// the master has the spent bonus action and the distance noted for settleRules; without, he is refused them too.
 func (s *Service) checkOrder(ctx context.Context, c *combatTx, v combatViewer, cs []playdb.Combatant, who playdb.Combatant, warns bool) (order, error) {
 	if !who.ActsOnOwnerBonus {
 		return order{}, nil
@@ -89,8 +86,7 @@ func orderError(code rulesv1.DisabledReasonCode, o command.Owned) error {
 	return errEncounter(reason, message)
 }
 
-// passOrder asks the two rules of an order the master goes past, each that is broken: a player is refused with the
-// first, and the master's are noted.
+// passOrder asks each broken rule of the two: a player is refused with the first, the master's are noted.
 func (c *combatTx) passOrder(v combatViewer, who playdb.Combatant, o command.Owned) error {
 	if o.BonusUsed {
 		refusal := orderError(rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED, o)
@@ -105,8 +101,7 @@ func (c *combatTx) passOrder(v combatViewer, who playdb.Combatant, o command.Own
 	return nil
 }
 
-// giveOrder writes what the order spends, the owner's bonus action and the creature commanded, and keeps on the event
-// what the undo puts back.
+// giveOrder writes what the order spends and keeps on the event what the undo puts back.
 func giveOrder(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, o order, ev *actionEvent) error {
 	ev.Order = o.told
 	if !o.pays {
@@ -127,8 +122,7 @@ func giveOrder(ctx context.Context, c *combatTx, cs []playdb.Combatant, who play
 	return nil
 }
 
-// checkWalkOrder asks the order of a move of a commanded creature that walks: a player's, and the master's paid drag
-// (its owner has no player). Putting the token elsewhere asks nothing.
+// checkWalkOrder asks the order of a walk: a player's, or the master's paid drag. Placing the token asks nothing.
 func (s *Service) checkWalkOrder(ctx context.Context, a *moveAttempt) error {
 	if a.v.placesFreely(a.paysItsWay()) {
 		return nil
@@ -161,8 +155,7 @@ func (s *Service) orderMoveOptions(ctx context.Context, campaignID string, d *en
 	return nil
 }
 
-// orderOptions makes the turn options those of a commanded creature and answers why nothing of them can be done now;
-// code is the gate's, which comes first.
+// orderOptions makes the options a commanded creature's and answers why nothing of them can be done; code is the gate's.
 func (s *Service) orderOptions(ctx context.Context, campaignID string, d *encounterData, who playdb.Combatant, opts *rulesv1.TurnOptions, code rulesv1.DisabledReasonCode) (rulesv1.DisabledReasonCode, error) {
 	if !who.ActsOnOwnerBonus {
 		return code, nil
@@ -171,7 +164,7 @@ func (s *Service) orderOptions(ctx context.Context, campaignID string, d *encoun
 	if err != nil {
 		return code, err
 	}
-	command.Own(opts, content.CreatureTextPlans(conv.OrZero(who.MonsterKey)))
+	command.Own(opts, content.CreatureTextPlans(conv.OrZero(who.MonsterKey)), who.ActionUsed)
 	if code != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED {
 		return code, nil
 	}
@@ -179,12 +172,12 @@ func (s *Service) orderOptions(ctx context.Context, campaignID string, d *encoun
 	if err != nil {
 		return code, err
 	}
+	o.ActionUsed = o.ActionUsed && !command.AttackLeft(opts)
 	_, code = command.Order(o, true)
 	return code, nil
 }
 
-// commandBlocks writes, on each commanded creature the viewer is the master or the owner of, why no order can be
-// given now.
+// commandBlocks writes why no order can be given, on the creatures whose order the viewer reads.
 func (s *Service) commandBlocks(ctx context.Context, campaignID string, d *encounterData, v combatViewer, out *playv1.Encounter) error {
 	if d.enc.Status != statusActive {
 		return nil
@@ -198,7 +191,15 @@ func (s *Service) commandBlocks(ctx context.Context, campaignID string, d *encou
 		if err != nil {
 			return err
 		}
-		p.CommandBlock = command.Block(o, mostLeftDFt(who, grid.SurfaceFloor) > 0)
+		moves := mostLeftDFt(who, grid.SurfaceFloor) > 0
+		if o.ActionUsed && !moves { // one action may be several attacks
+			opts, err := s.optionsOf(ctx, nil, campaignID, who)
+			if err != nil {
+				return err
+			}
+			o.ActionUsed = !command.AttackLeft(opts)
+		}
+		p.CommandBlock = command.Block(o, moves)
 	}
 	return nil
 }

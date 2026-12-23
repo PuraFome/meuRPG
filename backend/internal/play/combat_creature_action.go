@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -193,26 +194,17 @@ func (f *creatureFlow) orderActor(ctx context.Context) error {
 	return err
 }
 
-// textPlan is the action of text of the commanded creature's entry that has the key.
-func (f *creatureFlow) textPlan(ctx context.Context) (rules.ActionPlan, bool, error) {
+// planOfCall is the action the call names: of a commanded creature, one of text alone.
+func (f *creatureFlow) planOfCall(ctx context.Context) (rules.ActionPlan, bool, error) {
+	if !f.actor.ActsOnOwnerBonus {
+		return f.s.planOfAction(ctx, f.c, f.actor, f.call.actionKey)
+	}
 	content, err := f.s.contentOf(ctx, f.c)
 	if err != nil {
 		return rules.ActionPlan{}, false, err
 	}
-	plans := content.CreatureTextPlans(conv.OrZero(f.actor.MonsterKey))
-	i := slices.IndexFunc(plans, func(p rules.ActionPlan) bool { return p.Key == f.call.actionKey })
-	if i < 0 {
-		return rules.ActionPlan{}, false, nil
-	}
-	return plans[i], true, nil
-}
-
-// planOfCall is the action the call names: of a commanded creature, one of text alone.
-func (f *creatureFlow) planOfCall(ctx context.Context) (rules.ActionPlan, bool, error) {
-	if f.actor.ActsOnOwnerBonus {
-		return f.textPlan(ctx)
-	}
-	return f.s.planOfAction(ctx, f.c, f.actor, f.call.actionKey)
+	plan, ok := command.Text(content.CreatureTextPlans(conv.OrZero(f.actor.MonsterKey)), f.call.actionKey)
+	return plan, ok, nil
 }
 
 // pickAction finds the action in the stat block: one that asks a saving throw or rolls nothing.
