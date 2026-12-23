@@ -3,6 +3,7 @@
 package spelloptions
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -124,3 +125,24 @@ func For(f Facts, mods []link.SpellModifier, vitals *playv1.CharacterVitals) []*
 
 // Cost is how many uses of its resource an option spends: the cost the feature says, at least 1.
 func Cost(m link.SpellModifier) int { return max(m.Cost, 1) }
+
+// HasDie says an option of the character adds dice.
+func HasDie(mods []link.SpellModifier) bool {
+	return slices.ContainsFunc(mods, func(m link.SpellModifier) bool { return m.Dice > 0 })
+}
+
+// CantripDies are the dice the always-on options add to the hit of a cantrip that rolls to hit, of the line's damage
+// type when the option names none; none when det is nil (the attack is no spell).
+func CantripDies(det *rules.SpellDetails, mods []link.SpellModifier, lineType string) []link.Die {
+	if det == nil {
+		return nil
+	}
+	f := FactsOfDetails(det)
+	var out []link.Die
+	for _, m := range mods {
+		if m.Change == rules.SpellChangeBonusDamage && m.Dice > 0 && AlwaysOn(m) && f.Fits(m) {
+			out = append(out, link.Die{Key: m.Key, NamePT: m.NamePT, DamageType: cmp.Or(m.BonusType, lineType), Count: m.Dice, Sides: m.Sides})
+		}
+	}
+	return out
+}

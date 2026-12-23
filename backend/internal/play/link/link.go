@@ -266,11 +266,11 @@ type PowerAttack struct {
 // says which spells it fits ("damage_spell", "cantrip", a school key or a damage type key) and Change what
 // it does ("damage_type_swap", "bonus_damage" or "extra_dice_per_slot_over"). From are the types a swap is
 // among, Bonus and BonusType the fixed damage and its type (empty is the spell's), ExtraDice the dice per
-// slot level above the spell's own, and Resource the resource each use spends ("" for none).
+// slot level above the spell's own, Dice and Sides the dice of a bonus of dice, and Resource the resource each use spends ("" for none).
 type SpellModifier struct {
 	Key, NamePT, AppliesTo, Change, BonusType, Resource, TextPT string
 	From                                                        []string
-	Bonus, ExtraDice, Cost                                      int
+	Bonus, ExtraDice, Cost, Dice, Sides                         int
 }
 
 // LuckyTrait is the content key of the halfling's Lucky (SRD 5.1, Halfling): the sheet that
@@ -591,6 +591,12 @@ type Dice struct {
 	DamageType string
 }
 
+// Die is the dice a table feature's option adds to one damage roll of a cast: Key is the feature, NamePT its name.
+type Die struct {
+	Key, NamePT, DamageType string
+	Count, Sides            int
+}
+
 // Spell is what a cast needs from a spell and the caster's sheet, resolved at
 // the slot level the spell is cast with (MR-014).
 type Spell struct {
@@ -632,6 +638,8 @@ type Spell struct {
 	// Bonus, nil when it does not heal.
 	Damages []Dice
 	Heal    *Dice
+	// Dies are the dice the caster's options add to one damage roll of the cast, each on the damage of its type.
+	Dies []Die `json:",omitempty"`
 	// DamageChoice says what the caster picks among the damage types: "scale"
 	// (every part is dealt, the higher-slot dice go to the picked type),
 	// "alternative" (only the picked type is dealt) or "" (nothing to pick).

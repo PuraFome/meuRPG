@@ -606,6 +606,18 @@ SELECT * FROM pending_damages
 WHERE encounter_id = $1 AND status IN ('awaiting_reaction', 'awaiting_roll', 'awaiting_group_sum', 'rolled')
 ORDER BY created_at, id;
 
+-- name: CastDieTaken :one
+-- Says the die of a casting is taken: another pending damage of the combat that lists it (its parts hold the mark, JSONB
+-- containment) rolled it, or a roll a reaction window holds did.
+SELECT (EXISTS (
+    SELECT 1 FROM pending_damages d
+    WHERE d.encounter_id = sqlc.arg(encounter_id) AND d.id <> sqlc.arg(pending_id)
+      AND d.parts @> sqlc.arg(mark)::JSONB AND d.part_rolls @> sqlc.arg(rolled)::JSONB
+) OR EXISTS (
+    SELECT 1 FROM reaction_holds h
+    WHERE h.encounter_id = sqlc.arg(encounter_id) AND h.state = 'held' AND h.data @> sqlc.arg(held)::JSONB
+))::BOOLEAN AS taken;
+
 -- name: ListCastPendingDamages :many
 -- The pending damages of one spell cast, oldest first.
 SELECT * FROM pending_damages

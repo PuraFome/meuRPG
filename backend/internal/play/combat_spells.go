@@ -629,6 +629,9 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.S
 		return err
 	}
 	hit.Pending = p.ID
+	if err := addCastDies(ctx, c, p.ID, sp.Name, sp.Damages[0], sp.Dies); err != nil {
+		return err
+	}
 	// A part the caster's table options added (another damage type) is its own damage, apart from the hit.
 	for _, part := range sp.Damages[1:] {
 		if err := s.openSpellPending(ctx, c, sp, part, caster, target, false, false, hit); err != nil {
@@ -835,7 +838,10 @@ func (s *Service) openSpellPending(ctx context.Context, c *combatTx, sp link.Spe
 	} else {
 		hit.More = append(hit.More, p.ID)
 	}
-	return nil
+	if healing || sp.AttackType != "" { // a spell attack's dice go on its hit (openSpellAttackHit)
+		return nil
+	}
+	return addCastDies(ctx, c, p.ID, sp.Name, dmg, slices.DeleteFunc(slices.Clone(sp.Dies), func(d link.Die) bool { return d.DamageType != dmg.DamageType }))
 }
 
 // spellSaveScene is what the saving throw of a target against a spell needs: the target's sheet, what the combat

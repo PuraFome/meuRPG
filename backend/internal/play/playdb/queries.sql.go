@@ -579,6 +579,40 @@ func (q *Queries) CarryRiders(ctx context.Context, id string) error {
 	return err
 }
 
+const castDieTaken = `-- name: CastDieTaken :one
+SELECT (EXISTS (
+    SELECT 1 FROM pending_damages d
+    WHERE d.encounter_id = $1 AND d.id <> $2
+      AND d.parts @> $3::JSONB AND d.part_rolls @> $4::JSONB
+) OR EXISTS (
+    SELECT 1 FROM reaction_holds h
+    WHERE h.encounter_id = $1 AND h.state = 'held' AND h.data @> $5::JSONB
+))::BOOLEAN AS taken
+`
+
+type CastDieTakenParams struct {
+	EncounterID string
+	PendingID   string
+	Mark        []byte
+	Rolled      []byte
+	Held        []byte
+}
+
+// Says the die of a casting is taken: another pending damage of the combat that lists it (its parts hold the mark, JSONB
+// containment) rolled it, or a roll a reaction window holds did.
+func (q *Queries) CastDieTaken(ctx context.Context, arg CastDieTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, castDieTaken,
+		arg.EncounterID,
+		arg.PendingID,
+		arg.Mark,
+		arg.Rolled,
+		arg.Held,
+	)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const clearCombatTurns = `-- name: ClearCombatTurns :exec
 UPDATE combatants
 SET turn_state = 'idle', commanded = false

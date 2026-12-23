@@ -1027,8 +1027,9 @@ func (f *attackFlow) closeThrow(ctx context.Context) error {
 // openHitDamage opens the damage of a hit: the dice of the weapon, what a critical hit adds, the parts of the
 // damage and the riders the hit offers.
 func (f *attackFlow) openHitDamage(ctx context.Context) error {
-	if !f.result.Hit {
-		return nil
+	dies, err := f.cantripDies(ctx) // on a miss too: the next beam of the casting reads its id
+	if err != nil || !f.result.Hit {
+		return err
 	}
 	f.out.made.Outcome = outcomeHit
 	if f.result.Critical {
@@ -1042,7 +1043,7 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := f.writeHitParts(ctx, bonus, p.ID); err != nil {
+	if err := f.writeHitParts(ctx, bonus, p.ID, dies); err != nil {
 		return err
 	}
 	f.out.made.Pending = p.ID
@@ -1062,9 +1063,9 @@ func (f *attackFlow) damageBonus() int {
 }
 
 // writeHitParts writes the parts of the damage of a hit.
-func (f *attackFlow) writeHitParts(ctx context.Context, bonus int, pendingID string) error {
+func (f *attackFlow) writeHitParts(ctx context.Context, bonus int, pendingID string, dies []partRecord) error {
 	disadvantage := slices.ContainsFunc(f.truth.Sources, func(s combat.Source) bool { return s.Effect == combat.ModeDisadvantage })
-	return f.s.hitParts(ctx, f.c, f.m.CampaignID, f.v, f.modeIn, f.attacker, f.coverTarget, f.sheet, f.attack, bonus, f.rolled.Choice.Mode, disadvantage, f.call.opportunity(), pendingID, f.powerEvent())
+	return f.s.hitParts(ctx, f.c, f.m.CampaignID, f.v, f.modeIn, f.attacker, f.coverTarget, f.sheet, f.attack, bonus, f.rolled.Choice.Mode, disadvantage, f.call.opportunity(), pendingID, f.powerEvent(), dies)
 }
 
 // answerOffer answers the opportunity offer the attack was made on, with the damage it opened (the 0 hit

@@ -97,7 +97,8 @@ type partRecord struct {
 	Effect string `json:"effect,omitempty"`
 	// Hide says the source is not the other players' to read: a spell's effect the master hides or that is the owner's, or the
 	// feature of a power attack the master retired or switched off (they read "Outra fonte").
-	Hide bool `json:"hide,omitempty"`
+	Hide bool   `json:"hide,omitempty"`
+	Cast string `json:"cast,omitempty"` // the casting of a die (combat_cast_die.go)
 }
 
 // partRoll is what a part rolled, in the pending damage's part_rolls column and in the
@@ -1084,7 +1085,7 @@ func partIdent(sp partRecord) string {
 
 // inGroup says whether a part is one of the dice parts a typed damage type covers.
 func (r rollPartsInput) inGroup(sp partRecord, typ string, count int) bool {
-	return r.counts(sp) && sp.DamageType == typ && count > 0 && sp.Sides > 0 && sp.Key != combat.ExtraDivineSmiteExtra
+	return r.counts(sp) && sp.DamageType == typ && count > 0 && sp.Sides > 0 && sp.Key != combat.ExtraDivineSmiteExtra && sp.Cast == ""
 }
 
 // check refuses a group with no dice part and a sum outside the combined range of its parts. The roller is the owner or
@@ -1140,10 +1141,10 @@ func freeSmiteSlots(v *playv1.CharacterVitals) []*playv1.SlotOption {
 // pending damage the attack opened. A hit with no extra and no automatic line has none. A cantrip's hit has
 // parts when it also deals a damage of another type.
 func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, v combatViewer, in attackModeInputs, attacker, target playdb.Combatant,
-	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent,
+	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent, dies []partRecord,
 ) error {
 	if !attack.Weapon {
-		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID)
+		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID, dies)
 	}
 	names, err := s.namerFor(ctx, c.tx, campaignID)
 	if err != nil {
@@ -1185,9 +1186,9 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 }
 
 // storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
-// part for each.
-func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string) error {
-	if len(attack.Bonuses) == 0 {
+// part for each, then the dice of the table's options.
+func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) error {
+	if len(attack.Bonuses)+len(dies) == 0 {
 		return nil
 	}
 	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
@@ -1197,7 +1198,7 @@ func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus
 			Source: b.Key, Selected: true, Available: true,
 		})
 	}
-	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
+	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(append(parts, dies...))})
 }
 
 // isHurt says the combatant is below its hit point maximum.
@@ -1423,6 +1424,7 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 		reads = reads || v.owns(cs[j])
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
+	s.dropTakenDies(ctx, p, out)
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
 	if i >= 0 && !v.master && holdsHP(cs[i]) && !v.owns(cs[i]) {
 		showAsRolled(out, p)

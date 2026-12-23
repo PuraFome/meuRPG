@@ -434,8 +434,10 @@ type actionEvent struct {
 	// did to each target and the concentration it set or ended; a feature action:
 	// the resource a use of which was spent. For a damage roll of a cast, Settled
 	// is every pending damage the one roll settled.
-	CastID string   `json:"cast_id,omitempty"`
-	Slot   *slotRef `json:"slot,omitempty"`
+	CastID string `json:"cast_id,omitempty"`
+	// DieCast is the casting a cantrip's die belongs to: its beams share it.
+	DieCast string   `json:"cast,omitempty"`
+	Slot    *slotRef `json:"slot,omitempty"`
 	// CastLevel is the level a cast with no slot was made at when it is not the spell's own: the cast level of the
 	// grant it went through. The undo gives back no slot for it; the replay of the cast reads the spell at it.
 	CastLevel int32 `json:"cast_level,omitempty"`
