@@ -2,14 +2,30 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 import { summonCannon } from './cannon-support';
 import { openOrderRow } from './combat-layout';
-import { beginCreatureCombat, passTurnsTo, tableForCreatureCombat } from './creatures-combat-support';
+import { combatRPC, type Encounter, getEncounterRPC } from './combat-support';
+import { beginCreatureCombat, floorAt, passTurnsTo, tableForCreatureCombat } from './creatures-combat-support';
 import { sessionRoute } from './fog-support';
 import { endOpenSessionRPC } from './live-session-support';
 import { authStatePath } from './support';
 import { expectScreenPasses } from './a11y-support';
 
+// A free floor square of the cave at least `squares` away from the combatant.
+function squareFarFrom(enc: Encounter, label: string, squares: number): { col: number; row: number } {
+  const from = enc.combatants.find((c) => c.label === label)!;
+  for (let col = 0; col < enc.gridColumns; col++) {
+    for (let row = 0; row < enc.gridRows; row++) {
+      const away = Math.max(Math.abs(col - (from.col ?? 0)), Math.abs(row - (from.row ?? 0)));
+      if (away >= squares && floorAt(col, row) && !enc.combatants.some((c) => (c.col ?? 0) === col && (c.row ?? 0) === row)) {
+        return { col, row };
+      }
+    }
+  }
+  throw new Error(`no floor square ${squares} away from ${label}`);
+}
+
 // A creature that acts with its owner's bonus action (#874): its owner's page free and commanded, the master's "Ordem"
-// with its row open and another player's order (the strip below 1280 px), at a phone, a tablet and a computer.
+// with its row open, another player's order (the strip below 1280 px) and the master acting for the owner with the
+// warning on screen, at a phone, a tablet and a computer.
 async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
   const contexts = await Promise.all(
     (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
@@ -55,6 +71,20 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await t.goto(sessionRoute(campaignId));
     const other = () => t.locator('app-order-strip').getByText('Com Sálvia').or(t.locator('app-order-column').getByText('Age com a ação bônus de Sálvia'));
     await scanWidths(t, 'A ordem de outro jogador, com o canhão', () => other().filter({ visible: true }));
+
+    // The next turn of Sálvia, with the cannon past its 18 m: the master who acts for her is warned, not refused.
+    const given = await getEncounterRPC(m, campaignId);
+    await combatRPC(m, 'EndTurn', { campaignId, encounterId: given.id, expectedCombatantId: given.currentCombatantId, discardPendingDamage: true });
+    const enc = await passTurnsTo(m, campaignId, 'Sálvia');
+    const far = squareFarFrom(enc, 'Sálvia', 13);
+    const cannonId = enc.combatants.find((c) => c.label === 'Canhão')!.id;
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, ...far, forced: true });
+    await m.setViewportSize({ width: 390, height: 844 });
+    await m.goto(sessionRoute(campaignId));
+    await m.getByRole('button', { name: 'Agir por Sálvia' }).click();
+    await m.getByRole('tablist', { name: 'O que Sálvia joga' }).getByRole('tab', { name: /Canhão/ }).click();
+    await m.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
+    await scanWidths(m, 'O mestre age pela dona, com o aviso do canhão', () => m.getByRole('button', { name: 'Seguir mesmo assim' }));
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
