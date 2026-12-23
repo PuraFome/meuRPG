@@ -18,8 +18,8 @@ func LandingSquares(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, ride
 func besideMount(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, rider grid.Mover) (whole, smaller []grid.Square) {
 	side := rider.Size.Side()
 	cut := func(sq grid.Square) bool {
-		from := mount.Nearest(sq)
-		return t.Move(from, t.Held(grid.Space{At: sq, Side: side}).Nearest(from), occ, rider).Blocked
+		from := mount.Nearest(sq) // a shut door it would enter stops it, as a forced move (Bars)
+		return Bars(t.Move(from, t.Held(grid.Space{At: sq, Side: side}).Nearest(from), occ, rider), mount)
 	}
 	whole, smaller = freeAround(t, mount, occ, rider, 1)
 	return slices.DeleteFunc(whole, cut), slices.DeleteFunc(smaller, cut)

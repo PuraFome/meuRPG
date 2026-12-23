@@ -94,7 +94,11 @@ func (f *castFlow) squareFree(to grid.Square) error {
 	s := grid.SpaceOf(to, sizeToGrid[sizeKey(f.caster.Size)])
 	alone := f.caster
 	alone.MountedOnID = nil
-	wall := slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return f.terrain.Grid.Contains(sq) && !f.terrain.Standable(sq) })
+	solid := f.terrain.Walls.Has // one square lands on a column or a shut door too
+	if s.Side > 1 {
+		solid = func(sq grid.Square) bool { return f.terrain.Grid.Contains(sq) && !f.terrain.Standable(sq) }
+	}
+	wall := slices.ContainsFunc(s.Squares(), solid)
 	taken := squareTaken(f.cs, alone, s)
 	off := len(s.On(f.terrain.Grid)) < len(s.Squares())
 	unseen := func(sq grid.Square) bool { return !f.v.sight.sight.Sees(f.v.userID, sq) }

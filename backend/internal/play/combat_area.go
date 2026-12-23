@@ -17,7 +17,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -43,53 +42,10 @@ import (
 //     measured to the point they asked for; the master's point past it is warned
 //     (SPELL_RANGE).
 
-// placementOf says how a spell's area is set on a grid. A sphere or a cylinder is
-// centered on a point within range, or on the caster when the spell's range is
-// Self; a cone, a line and a cube come out of the caster (range Self) in one of the
-// eight directions. Anything else (a wall far away, a cube at a distance, a spell
-// with a range of sight or Touch) stays on the caster's list: the SRD gives the
-// shape a point of origin the table does not lay out here.
-func placementOf(sp link.Spell) playv1.AreaPlacement {
-	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) { // a cast that lays its area on the map as a zone: laid out as the zone says
-		return z.Placement
-	}
-	shape := grid.Shape(sp.AreaShape)
-	switch shape {
-	case grid.ShapeSphere, grid.ShapeCylinder:
-		switch sp.RangeKind {
-		case rules.RangeSelf:
-			return playv1.AreaPlacement_AREA_PLACEMENT_CASTER
-		case rules.RangeRanged:
-			return playv1.AreaPlacement_AREA_PLACEMENT_POINT
-		}
-	case grid.ShapeCone, grid.ShapeLine, grid.ShapeCube:
-		if sp.RangeKind == rules.RangeSelf {
-			return playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION
-		}
-	}
-	return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
-}
-
-// laidAsZone says whether the spell's area is the zone's: a cast that lays it on the map, and always a spell that lays a
-// wall, whose line is not the one the spell's own data give (the turn options must say it is placed on a point).
-func laidAsZone(sp link.Spell, z zonedef.Def) bool { return sp.ZoneLaid || z.Kind == zonedef.Wall }
-
-// areaOf is the grid shape of a spell's area.
-func areaOf(sp link.Spell) grid.Area {
-	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) {
-		a := z.Area()
-		if sp.ZoneSizeFt > 0 {
-			a.SizeFt = sp.ZoneSizeFt
-		}
-		return a
-	}
-	return grid.Area{Shape: grid.Shape(sp.AreaShape), SizeFt: sp.AreaSizeFt, WidthFt: sp.AreaWidthFt}
-}
-
 // placedRangeFt is how far the point of origin may be from the caster: the spell's
 // range for a point, 0 for the rest.
 func placedRangeFt(sp link.Spell) int32 {
-	if placementOf(sp) != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
+	if zonedef.PlacementOf(sp) != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
 		return 0
 	}
 	return clamp32(sp.RangeFt, 0, math.MaxInt32)
@@ -175,7 +131,7 @@ func badArea(msg string) error { return connect.NewError(connect.CodeInvalidArgu
 
 // planArea places the area and finds who is inside.
 func planArea(in areaInput) (areaPlan, error) {
-	placement := placementOf(in.sp)
+	placement := zonedef.PlacementOf(in.sp)
 	if placement == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return areaPlan{}, badArea("this spell has no area to place on the map")
 	}
@@ -196,7 +152,7 @@ func planArea(in areaInput) (areaPlan, error) {
 // place sets where the area lands from the caster's choice and its squares, walls taken out: the choice
 // must be the one the spell's placement takes.
 func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid.Space) error {
-	area := areaOf(in.sp)
+	area := zonedef.AreaOf(in.sp)
 	var raw []grid.Square
 	switch placement {
 	case playv1.AreaPlacement_AREA_PLACEMENT_POINT:
@@ -575,7 +531,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 		terrain = planOn(v, terrain, known)
 	}
 	var choice areaChoice
-	switch placementOf(sp) {
+	switch zonedef.PlacementOf(sp) {
 	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
 		d := grid.Direction{Dx: int(ev.Dx), Dy: int(ev.Dy)}
 		choice.dir = &d
@@ -639,25 +595,25 @@ func placementFor(sp link.Spell, theatre bool) playv1.AreaPlacement {
 	if theatre {
 		return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
 	}
-	return placementOf(sp)
+	return zonedef.PlacementOf(sp)
 }
 
 func areaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
 	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 	}
-	return reach.ShapeProto(areaOf(sp).Shape)
+	return reach.ShapeProto(zonedef.AreaOf(sp).Shape)
 }
 
 func areaSizeFor(sp link.Spell, theatre bool) int32 {
 	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return 0
 	}
-	return clamp32(areaOf(sp).SizeFt, 0, math.MaxInt32)
+	return clamp32(zonedef.AreaOf(sp).SizeFt, 0, math.MaxInt32)
 }
 
 func areaWidthFor(sp link.Spell, theatre bool) int32 {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED || areaOf(sp).Shape != grid.ShapeLine {
+	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED || zonedef.AreaOf(sp).Shape != grid.ShapeLine {
 		return 0
 	}
 	return clamp32(sp.AreaWidthFt, 0, math.MaxInt32)

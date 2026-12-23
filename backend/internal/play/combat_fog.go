@@ -234,6 +234,28 @@ func (f *fogSight) unseenFor(userID string, cs []playdb.Combatant) map[string]bo
 	return out
 }
 
+// unseenByPlayer is unseenFor the player of who, nil with no fog or no player. A rider's player may not see its own mount:
+// looking through a familiar the character sees nothing around itself.
+func unseenByPlayer(f *fogSight, who playdb.Combatant, cs []playdb.Combatant) map[string]bool {
+	if f == nil || who.UserID == nil {
+		return nil
+	}
+	return f.unseenFor(*who.UserID, cs)
+}
+
+// unseenByRider is unseenByPlayer for a rider in a change, whose squeeze is its mount's; nil for one on foot or out of a
+// change.
+func (c *combatTx) unseenByRider(ctx context.Context, who playdb.Combatant) (map[string]bool, error) {
+	if c == nil || c.sight == nil || who.MountedOnID == nil {
+		return nil, nil
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return unseenByPlayer(c.sight, who, cs), nil
+}
+
 // viewerFor is the viewer of a read outside a change: the caller, with the
 // combatants of the fog map they do not see.
 func (s *Service) viewerFor(ctx context.Context, m authz.Membership, enc playdb.Encounter, cs []playdb.Combatant) (combatViewer, error) {

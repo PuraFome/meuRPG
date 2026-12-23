@@ -288,6 +288,13 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 	if err != nil {
 		return nil, err
 	}
+	for i, who := range caught {
+		unseen, err := c.unseenByRider(ctx, who)
+		if err != nil {
+			return nil, err
+		}
+		targets[i].hide = hiddenToRoller(states, who, unseen)
+	}
 	outcomes, err := resolveTrap(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
 	if err != nil {
 		return nil, err
