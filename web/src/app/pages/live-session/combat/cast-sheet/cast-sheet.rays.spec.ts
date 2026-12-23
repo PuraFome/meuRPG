@@ -6,16 +6,23 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import { CoverDegree, CoverSource } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CoverDegree,
+  CoverSource,
+  SpellCastSchema,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import {
   ActionEconomy,
   MetamagicOptionSchema,
   SpellAttackType,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
+import { nextTurn } from '../../../../../test-settle';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
@@ -579,5 +586,38 @@ describe('CastSheet: a typed d20 for each ray', () => {
       { combatantId: 'a', darts: 2 },
       { combatantId: 'b', darts: 1 },
     ]);
+  });
+});
+
+describe("CastSheet: the master's warning over the typed rays", () => {
+  it('warns first, "Cancelar" keeps what was typed and a yes sends the same faces with the rules', async () => {
+    const warned = warningError([MasterRule.SPELL_RANGE]);
+    const s = await open({ master: true });
+    s.castSpell
+      .mockReset()
+      .mockRejectedValueOnce(warned)
+      .mockRejectedValueOnce(warned)
+      .mockResolvedValue({ encounter: encounter(), cast: create(SpellCastSchema, {}) });
+    answerWarnings(false, true);
+    await s.give('Goblin', 2);
+    await s.give('Esqueleto', 1);
+    await s.fillAll(['15', '4', '18']);
+
+    const send = async () => {
+      s.confirm()!.click();
+      await nextTurn();
+      await s.settle();
+    };
+    await send();
+    expect(s.castSpell).toHaveBeenCalledTimes(1);
+    expect(s.values()).toEqual(['15', '4', '18']);
+    expect(s.el.querySelector('[role="alert"]')).toBeNull();
+
+    await send();
+    expect(s.castSpell).toHaveBeenCalledTimes(3);
+    const [asked, sent] = [s.castSpell.mock.calls[1], s.castSpell.mock.calls[2]];
+    expect(sent[6]).toEqual({ rays: [[15], [4], [18]] });
+    expect(sent[6]).toEqual(asked[6]);
+    expect(sent[12]).toEqual({ ...asked[12], confirmedRules: [MasterRule.SPELL_RANGE] });
   });
 });

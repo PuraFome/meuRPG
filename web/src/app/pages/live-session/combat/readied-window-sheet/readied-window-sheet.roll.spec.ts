@@ -35,10 +35,13 @@ import {
   SpellHitPointEffectKind,
   TurnOptionsSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState as State } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
+import { nextTurn } from '../../../../../test-settle';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ReadiedWindowSheet, type ReadiedWindowSheetData } from './readied-window-sheet';
 
@@ -288,6 +291,34 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(el.querySelectorAll('[data-roll] input[type=number], [data-roll] input').length).toBe(
         2,
       );
+    });
+  });
+
+  describe("the master's warning over a typed release", () => {
+    it('warns first, "Cancelar" keeps what was typed and a yes sends the same face with the rules', async () => {
+      const warned = warningError([MasterRule.REACH]);
+      answerReaction
+        .mockRejectedValueOnce(warned)
+        .mockRejectedValueOnce(warned)
+        .mockResolvedValue({ encounter: encounter({ revision: 5 } as never) });
+      const { el, settle, button, type, field } = await toStepTwo();
+      answerWarnings(false, true);
+      await type('14');
+
+      button('Confirmar 14').click();
+      await nextTurn();
+      await settle();
+      expect(answerReaction).toHaveBeenCalledTimes(1);
+      expect(field().value).toBe('14');
+      expect(el.querySelector('[role=alert]')).toBeNull();
+
+      button('Confirmar 14').click();
+      await nextTurn();
+      await settle();
+      expect(answerReaction).toHaveBeenCalledTimes(3);
+      const [asked, sent] = [answerReaction.mock.calls[1], answerReaction.mock.calls[2]];
+      expect(sent[3]).toEqual({ ...asked[3], confirmedRules: [MasterRule.REACH] });
+      expect(sent[3]).toEqual(expect.objectContaining({ die: { typed: 14 } }));
     });
   });
 
