@@ -2591,7 +2591,7 @@ async function scanOffTurnDamage(browser: Browser, colorScheme: 'light' | 'dark'
     await expectScreenPasses(m, `Mestre, o dano de outra criatura a aplicar ${where}`);
     // The note names the attacker, however long its name is, and leaves the turn's button whole on the screen.
     await expect(m.getByText('Falta aplicar').filter({ hasText: DRAGON })).toBeInViewport({ ratio: 1 });
-    await expect(m.getByRole('button', { name: 'Próximo turno' })).toBeInViewport({ ratio: 1 });
+    await expect(m.getByRole('button', { name: 'Próximo turno', exact: true })).toBeInViewport({ ratio: 1 });
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
