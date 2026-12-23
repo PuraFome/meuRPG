@@ -12,6 +12,18 @@ export function spaceSide(c: Pick<Combatant, 'spaceSquares'>): number {
   return Math.max(1, c.spaceSquares);
 }
 
+/** Whether a move of this combatant changes more than its square: it takes more than one square or squeezes, or it rides
+ * or carries a creature that does. The page reads the combat again for it, since the move says only the square. */
+export function moveNeedsRead(combatants: readonly Combatant[], id: string): boolean {
+  const moved = combatants.find((c) => c.id === id);
+  if (!moved) {
+    return false;
+  }
+  return combatants
+    .filter((c) => c.id === id || c.id === moved.mountedOnId || c.id === moved.riderId)
+    .some((c) => spaceSide(c) > 1 || c.squeezed);
+}
+
 /** The squares of a block of `side` from its top-left square, in reading order. */
 export function blockSquares(at: Square, side: number): Square[] {
   return Array.from({ length: side * side }, (_, i) => ({
