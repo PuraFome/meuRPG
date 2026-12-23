@@ -12345,7 +12345,8 @@ type SpellOption struct {
 	// Set for a spell a granted_spell effect gives (GrantedSpell): it is cast with no slot,
 	// by CastSpellRequest.granted_by = grant.source_key, spending a use of grant.resource
 	// unless the grant is at will. A spell the character has both from a class and from
-	// a grant is two options. `slots` lists slots only when grant.also_with_slot.
+	// a grant is two options. `slots` lists slots when grant.also_with_slot, and for a feature's
+	// summon with no use left that a slot may pay.
 	Grant *SpellGrantOption `protobuf:"bytes,32,opt,name=grant,proto3" json:"grant,omitempty"`
 	// The cast options the character's table features offer for this spell (spell_modifier
 	// effects), at the spell's own level. Empty for a character with none. The cast checks

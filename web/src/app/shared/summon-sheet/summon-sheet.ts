@@ -255,7 +255,6 @@ export class SummonSheet {
   );
   /** "3º nível · 2 feras de ND 1 ou menos". */
   protected readonly setupLine = computed(() => setupLineOf(this.slot(), this.opt()));
-
   protected readonly replacesNote = computed(() => replacesNoteOf(this.spell()));
 
   protected readonly rows = computed<readonly ChoiceRow[]>(() =>
@@ -293,12 +292,10 @@ export class SummonSheet {
       this.missing() === '' &&
       !this.busy() &&
       this.spell() !== null &&
-      !this.spent() &&
+      // A feature's summon with no use left and no slot to pay it: there is nothing to cast.
+      !(this.spendsUse() && this.spell()?.usesLeft === 0) &&
       (!this.needsFace() || this.face() !== null),
   );
-
-  /** A feature's summon with no use left and no slot to pay it: there is nothing to cast. */
-  private readonly spent = computed(() => this.spendsUse() && this.spell()?.usesLeft === 0);
 
   /** "Conjurar como ritual · 1 hora · sem gastar espaço", or what the slot costs. */
   protected readonly costLine = computed(() =>
@@ -425,6 +422,7 @@ export class SummonSheet {
         names,
         count: keys.length,
         dismissed: res.replacedIds.length,
+        ...(spell.grantedBy && !slot ? { use: true as const } : {}),
       });
     } catch (err) {
       this.error.set(

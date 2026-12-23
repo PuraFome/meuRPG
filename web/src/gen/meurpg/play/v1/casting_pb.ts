@@ -318,7 +318,8 @@ export type CastingGrant = Message<"meurpg.play.v1.CastingGrant"> & {
   ritualOnly: boolean;
 
   /**
-   * Whether a cast works now: it is at will, or a use is left.
+   * Whether a cast works now: it is at will, a use is left, or, for a feature's summon with no use
+   * left, a free spell slot may pay it (`uses_left` does not cover `uses_cost` then).
    *
    * @generated from field: bool ready = 8;
    */
@@ -1078,8 +1079,9 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
   ritual: boolean;
 
   /**
-   * The slot level the spell was cast at (0: no slot, for a cantrip, a ritual or a cast through a grant, which is
-   * at the grant's `cast_level`) and whether it was a pact magic slot.
+   * The level of the slot spent (0: none, for a cantrip, a ritual or a cast through a grant with no slot, which
+   * is at the grant's `cast_level`) and whether it was a pact magic slot. A feature's summon paid with a slot
+   * says that slot here; the slot does not change the level the summon is cast at.
    *
    * @generated from field: int32 slot_level = 9;
    */

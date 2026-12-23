@@ -414,7 +414,8 @@ message CastingGrant {
   // A spell slot casts it too, and: it casts only as a ritual.
   bool also_with_slot = 6;
   bool ritual_only = 7;
-  // Whether a cast works now: it is at will, or a use is left.
+  // Whether a cast works now: it is at will, a use is left, or, for a feature's summon with no use
+  // left, a free spell slot may pay it (`uses_left` does not cover `uses_cost` then).
   bool ready = 8;
   // The casting ability of the grant and the numbers it gives.
   string ability = 9;
@@ -661,8 +662,9 @@ message OutsideCast {
   OutsideCastStatus status = 7;
   // Cast as a ritual (no slot, 10 minutes more).
   bool ritual = 8;
-  // The slot level the spell was cast at (0: no slot, for a cantrip, a ritual or a cast through a grant, which is
-  // at the grant's `cast_level`) and whether it was a pact magic slot.
+  // The level of the slot spent (0: none, for a cantrip, a ritual or a cast through a grant with no slot, which
+  // is at the grant's `cast_level`) and whether it was a pact magic slot. A feature's summon paid with a slot
+  // says that slot here; the slot does not change the level the summon is cast at.
   int32 slot_level = 9;
   bool slot_pact = 10;
   // The minutes the casting takes (the ritual's 10 included); 0 when it was cast at once.

@@ -63,10 +63,12 @@ export function castNotice(
   ritual: boolean,
   time: string,
   dismissed: number,
+  use = false,
 ): string {
+  const spent = use ? '1 uso foi gasto' : 'o espaço de magia foi gasto';
   const cost = ritual
     ? `${spellNamePt}, ritual de ${time}. Nenhum espaço de magia foi gasto.`
-    : `${spellNamePt}: o espaço de magia foi gasto.`;
+    : `${spellNamePt}: ${spent}.`;
   const left =
     dismissed > 0
       ? ` ${dismissed === 1 ? 'Uma criatura foi dispensada' : creaturesText(dismissed) + ' foram dispensadas'} no lugar.`

@@ -820,7 +820,8 @@ type CastingGrant struct {
 	// A spell slot casts it too, and: it casts only as a ritual.
 	AlsoWithSlot bool `protobuf:"varint,6,opt,name=also_with_slot,json=alsoWithSlot,proto3" json:"also_with_slot,omitempty"`
 	RitualOnly   bool `protobuf:"varint,7,opt,name=ritual_only,json=ritualOnly,proto3" json:"ritual_only,omitempty"`
-	// Whether a cast works now: it is at will, or a use is left.
+	// Whether a cast works now: it is at will, a use is left, or, for a feature's summon with no use
+	// left, a free spell slot may pay it (`uses_left` does not cover `uses_cost` then).
 	Ready bool `protobuf:"varint,8,opt,name=ready,proto3" json:"ready,omitempty"`
 	// The casting ability of the grant and the numbers it gives.
 	Ability     string `protobuf:"bytes,9,opt,name=ability,proto3" json:"ability,omitempty"`
@@ -2151,8 +2152,9 @@ type OutsideCast struct {
 	Status      OutsideCastStatus `protobuf:"varint,7,opt,name=status,proto3,enum=meurpg.play.v1.OutsideCastStatus" json:"status,omitempty"`
 	// Cast as a ritual (no slot, 10 minutes more).
 	Ritual bool `protobuf:"varint,8,opt,name=ritual,proto3" json:"ritual,omitempty"`
-	// The slot level the spell was cast at (0: no slot, for a cantrip, a ritual or a cast through a grant, which is
-	// at the grant's `cast_level`) and whether it was a pact magic slot.
+	// The level of the slot spent (0: none, for a cantrip, a ritual or a cast through a grant with no slot, which
+	// is at the grant's `cast_level`) and whether it was a pact magic slot. A feature's summon paid with a slot
+	// says that slot here; the slot does not change the level the summon is cast at.
 	SlotLevel int32 `protobuf:"varint,9,opt,name=slot_level,json=slotLevel,proto3" json:"slot_level,omitempty"`
 	SlotPact  bool  `protobuf:"varint,10,opt,name=slot_pact,json=slotPact,proto3" json:"slot_pact,omitempty"`
 	// The minutes the casting takes (the ritual's 10 included); 0 when it was cast at once.

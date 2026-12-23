@@ -344,4 +344,6 @@ export interface SummonSheetResult {
   readonly names: readonly string[];
   readonly count: number;
   readonly dismissed: number;
+  /** Set when a use of a feature paid the cast, so no slot was spent. */
+  readonly use?: true;
 }
