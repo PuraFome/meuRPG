@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -471,7 +472,7 @@ func (s *Service) checkNotAHitSpell(ctx context.Context, c *combatTx, plan castP
 		return err
 	}
 	if def, ok := content.CombatSpellEffect(plan.spell); ok {
-		if _, hits := hitModifierOf(def.Modifiers); hits {
+		if _, hits := effectmods.HitModifier(def.Modifiers); hits {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("this spell adds damage to weapon hits and works only in a combat"))
 		}
 	}

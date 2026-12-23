@@ -34,7 +34,7 @@ Code in `lasting_effects_clock.go`.
   A target that went down, an effect the master ended and an undone cast leave nothing to land.
 - **Start of a turn.** `startTurn` first ends what ends at the start (`effectsBeforeTurn`), then rolls the damage of a turn trigger once for the creature (`effectsAfterTurnStart`) and opens the start saves.
 
-Acid Arrow's effect (`applies: hit`) is made only on a target the spell attack hit, with the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`defAtSlot`); the cast's undo takes the row back with the cast's other effects.
+Acid Arrow's effect (`applies: hit`) is made only on a target the spell attack hit, with the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`effectmods.DefAtSlot`); the cast's undo takes the row back with the cast's other effects.
 
 ## A rider spent by a roll
 
@@ -175,10 +175,10 @@ A spell with a `weapon_hit_damage` modifier (`lasting_effects_hit.go`, `applyHit
 How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hit-effect).
 
 - **The pending effect is the caster's row.**
-  It carries the modifier with the dice worked out for the slot of the cast (`dice` set, `per_slot_dice` zeroed: `hitModifiersAtSlot`) and the spell's save DC.
+  It carries the modifier with the dice worked out for the slot of the cast (`dice` set, `per_slot_dice` zeroed: `effectmods.HitAtSlot`) and the spell's save DC.
   The kind `weapon_hit_damage` is in the shared vocabulary (`modifierKinds`, `EffectModifierKind` 27), so an SRD effect file may use it too.
 - **Two blocks in one spell.**
-  What the effect does to the targets (conditions, the other modifiers) lands on them as a lasting effect like any other (`putLastingOnTargets`), and the hit modifier stays on the caster (`targetSideOf`, `withoutHitModifiers`).
+  What the effect does to the targets (conditions, the other modifiers) lands on them as a lasting effect like any other (`putLastingOnTargets`), and the hit modifier stays on the caster (`effectmods.TargetSide`, `effectmods.WithoutHit`).
   A spell that only adds hit damage has no target row.
   The rows share the cast's group, so one concentration ends all of them, and the undo of the cast takes all of them away.
   A recast ends the old rows first.
@@ -194,7 +194,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   A character outside a combat has no hit to spend it on: the cast is refused with `failed_precondition` before a slot is spent (`checkNotAHitSpell`).
 - **The card.**
   `EffectModifier.hit` (`WeaponHitDamage`: `trigger`, `die`, `dice`, `per_slot_dice`, `max_dice`, `damage_type_key`, `damage_type_pt`, `save`, `condition_keys`, `condition_names_pt`, `condition_duration`) is set by `effectViewer.modifierCard`, and `LastingEffect.spent` says a `next_hit` was used.
-  The card of the caster says "pending" or "used"; its tags read the damage ("+1d6 no próximo golpe com arma, ...", `tagsOfRow`), and a row on a target reads what the spell does to that creature, never the damage.
+  The card of the caster says "pending" or "used"; its tags read the damage ("+1d6 no próximo golpe com arma, ...", `effectmods.RowTags`), and a row on a target reads what the spell does to that creature, never the damage.
   Only the master and the combatant's own player are given a card at all (`decorateCard`), and a mark has no modifier, so no other player is ever given these numbers: they read the label alone.
 - **The marked creature's id.**
   `LastingEffect.marked_combatant_id` is set on the caster's row of a `marked_target` spell (`effectViewer.markedIDOf`) and read by the master and the caster's player; every other row and reader gets it empty.

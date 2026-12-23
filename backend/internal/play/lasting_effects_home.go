@@ -12,6 +12,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -420,7 +421,7 @@ func (s *Service) giveCharacterTempHP(ctx context.Context, c *combatTx, row play
 	}
 	v, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, row.CharacterID)
 	if connect.CodeOf(err) == connect.CodeNotFound { // no vitals: no hit points to give, and nothing to take back
-		return c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: row.ID, Modifiers: claimedTempHP(mods, 0)})
+		return c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: row.ID, Modifiers: effectmods.ClaimedTempHP(mods, 0)})
 	}
 	if err != nil {
 		return err
@@ -430,7 +431,7 @@ func (s *Service) giveCharacterTempHP(ctx context.Context, c *combatTx, row play
 	} else if err := s.raiseCharacterTempHP(ctx, c, row, amount); err != nil {
 		return err
 	}
-	return c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: row.ID, Modifiers: claimedTempHP(mods, amount)})
+	return c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: row.ID, Modifiers: effectmods.ClaimedTempHP(mods, amount)})
 }
 
 // priorCharacterClaim is the temp_hp claim of the same spell's effect another casting left on the character,
@@ -466,7 +467,7 @@ func (s *Service) raiseCharacterTempHP(ctx context.Context, c *combatTx, row pla
 		if o.ID == row.ID || combat.TempHPClaim(modifiersOf(o.Modifiers)) == 0 {
 			continue
 		}
-		if err := c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: o.ID, Modifiers: claimedTempHP(modifiersOf(o.Modifiers), 0)}); err != nil {
+		if err := c.q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: o.ID, Modifiers: effectmods.ClaimedTempHP(modifiersOf(o.Modifiers), 0)}); err != nil {
 			return fmt.Errorf("drop the claim of an older effect: %w", err)
 		}
 		c.news().effectsTold(o)
