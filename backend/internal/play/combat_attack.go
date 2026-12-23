@@ -378,9 +378,15 @@ func (f *attackFlow) checkOffer(ctx context.Context) error {
 	if offer.ReactorID != f.attacker.ID || !offerTargets(f.cs, offer, f.target.ID) {
 		return f.onOffer(connect.NewError(connect.CodeInvalidArgument, errors.New("an opportunity attack is made by the offer's reactor on its mover or the mover's rider")))
 	}
-	if f.attacker.ReactionUsed {
+	// The master's side is warned by the economy (checkEconomy), unless the offer was confirmed for it.
+	if f.attacker.ReactionUsed && !f.v.mayGoPast() {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")
 	}
+	rules, err := offerRules(ctx, f.c, offer.ID)
+	if err != nil {
+		return err
+	}
+	f.c.warn.Inherit(f.attacker.ID, rules...)
 	// One offer is one attack. The answer to the question of the held one is that attack, as its retry and its replay are (they
 	// carry its key).
 	if _, answering := heldReplyOf(ctx); answering {

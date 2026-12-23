@@ -271,6 +271,7 @@ type offerCall struct {
 	m                              authz.Membership
 	key, encID, moverID, reactorID string
 	hash                           *string
+	confirmed                      []playv1.MasterRule
 }
 
 // offerRun is what the change of OfferOpportunity leaves for after the commit.
@@ -296,7 +297,7 @@ func readOfferCall(ctx context.Context, req *playv1.OfferOpportunityRequest) (of
 	if moverID == reactorID {
 		return offerCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a combatant cannot leave its own reach"))
 	}
-	return offerCall{m: m, key: key, encID: encID, moverID: moverID, reactorID: reactorID, hash: idem.Hash(req)}, nil
+	return offerCall{m: m, key: key, encID: encID, moverID: moverID, reactorID: reactorID, hash: idem.Hash(req), confirmed: req.GetConfirmedRules()}, nil
 }
 
 // OfferOpportunity implements playv1connect.CombatServiceHandler.
@@ -348,6 +349,9 @@ func (s *Service) offerWrite(ctx context.Context, c *combatTx, call offerCall, r
 	mover := run.mover
 	if slices.ContainsFunc(pending, func(o playdb.OpportunityOffer) bool { return o.MoverID == mover.ID && o.ReactorID == reactor.ID }) {
 		return nil, errNoOpportunity("the same offer already waits")
+	}
+	if err := c.settleRules(ctx, reactor.ID, call.confirmed); err != nil {
+		return nil, err
 	}
 	return s.insertOffer(ctx, c, mover, reactor, run)
 }
@@ -424,8 +428,10 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, reactor, mover 
 		return errNoOpportunity("the reactor is not hostile to the mover")
 	case slices.ContainsFunc(reactor.Conditions, func(k string) bool { return slices.Contains(cantReact, k) }), reactor.EffectNoReaction:
 		return errNoOpportunity("the reactor cannot react now")
-	case reactor.ReactionUsed:
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")
+	case reactor.ReactionUsed: // an NPC's attack is the master's to make past it (#1260); a player's answer is theirs
+		if err := c.takeSpent(reactor.Kind == kindNPC, reactor, "the reaction is used"); err != nil {
+			return err
+		}
 	}
 	if err := mayAttack(reactor, true); err != nil {
 		return err

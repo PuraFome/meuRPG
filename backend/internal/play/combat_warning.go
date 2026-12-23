@@ -5,8 +5,10 @@ package play
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -79,6 +81,23 @@ func (c *combatTx) takeSpent(master bool, reactor playdb.Combatant, message stri
 		return nil
 	}
 	return c.warn.TakeReaction(master, reactor.ID, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, message))
+}
+
+// offerRules are the rules the offer was confirmed for when the master made it by hand, read from its event: the attack
+// that answers it keeps them and is not asked for them again (#1260).
+func offerRules(ctx context.Context, c *combatTx, offerID string) ([]playv1.MasterRule, error) {
+	payload, err := c.q.GetOfferRulesEvent(ctx, playdb.GetOfferRulesEventParams{EncounterID: &c.enc.ID, OfferID: offerID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the rules of an offer: %w", err)
+	}
+	ev, err := readEvent(payload)
+	if err != nil {
+		return nil, err
+	}
+	return ev.RulesPassed, nil
 }
 
 // masterMakes is mayGoPast of who makes the change; a held request run again for its die is its maker's.

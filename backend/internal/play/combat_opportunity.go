@@ -244,8 +244,14 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 func (s *Service) nobodyCanAnswer(ctx context.Context, c *combatTx, byID map[string]playdb.Combatant, o playdb.OpportunityOffer) (bool, error) {
 	mover, okM := byID[o.MoverID]
 	r, okR := byID[o.ReactorID]
-	if !okM || !okR || mover.Defeated || r.Defeated || r.ReactionUsed || r.EffectNoReaction || cannotReact(r) {
+	if !okM || !okR || mover.Defeated || r.Defeated || r.EffectNoReaction || cannotReact(r) {
 		return true, nil
+	}
+	if r.ReactionUsed { // an offer the master confirmed for the spent reaction still waits for its attack
+		rules, err := offerRules(ctx, c, o.ID)
+		if err != nil || !slices.Contains(rules, playv1.MasterRule_MASTER_RULE_REACTION_USED) {
+			return true, err
+		}
 	}
 	return s.isDown(ctx, c.tx, c.session.CampaignID, r)
 }
