@@ -16,6 +16,7 @@ import (
 	"time"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // What a Wild Shape change refuses with (MR-037): the characters module returns
@@ -445,6 +446,8 @@ type Attack struct {
 	DiceCount, DiceSides, DiceBonus int
 	// DamageType is a content key such as "damage-type:slashing".
 	DamageType string
+	// Bonuses are the fixed damages of other types a cantrip's hit also deals (rules.Attack.DamageBonuses).
+	Bonuses []rules.DamageBonus `json:",omitempty"`
 	// RangeFt is the reach or normal range, LongRangeFt the long range, both
 	// in feet; 0 when the sheet says none (a melee attack reaches 5 ft).
 	RangeFt, LongRangeFt int

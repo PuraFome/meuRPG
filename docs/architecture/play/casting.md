@@ -82,7 +82,12 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
-Options apply to casts (`CastSpell`); the attack cantrips rolled by `RollAttack`, and the darts of Magic Missile, do not read them.
+Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them.
+A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`):
+
+- a bonus with no type, or of the line's type, is in `Attack.damage` and `damage_dice` (`spell_dice` stays the plain dice), so each beam has it;
+- a bonus of another type is in `Attack.bonus_parts`, and the hit's pending damage has a fixed part of that type, which resistance reads by itself;
+- a critical hit doubles neither, and the options the caster ticks are not offered for an attack roll.
 
 **The bonus action spell limit.** `combatants.spell_cast` and `combatants.bonus_spell_cast` say which kinds of spell the combatant cast this turn (a cantrip with a casting time of 1 action counts as neither); `ResetCombatantTurn` clears both and the undo of a cast puts them back.
 A spell is refused with `BONUS_ACTION_SPELL_LIMIT` when a bonus action spell was cast and this is not that cantrip, or when this is a bonus action spell and another one was cast.

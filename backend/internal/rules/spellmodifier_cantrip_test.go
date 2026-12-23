@@ -90,3 +90,11 @@ func TestAnAlwaysOnBonusDamageIsOnEldritchBlastsLineAndKeepsItsBeams(t *testing.
 		t.Errorf("Beams = %d, want 2", a.Beams)
 	}
 }
+
+func TestAnAlwaysOnBonusOfAnotherTypeIsABonusPartOfTheCantripsLine(t *testing.T) {
+	t.Parallel()
+	a := cantripLineWith(t, pensantus(), "spell:fire-bolt", []Effect{focusBonus(SpellAppliesCantrip, "3", "damage-type:cold")})
+	if len(a.DamageBonuses) != 1 || a.DamageBonuses[0].Amount != 3 || a.DamageBonuses[0].DamageType != "damage-type:cold" || a.DamageBonuses[0].DamageTypeNamePT == "" {
+		t.Errorf("DamageBonuses = %+v, want 3 of cold", a.DamageBonuses)
+	}
+}

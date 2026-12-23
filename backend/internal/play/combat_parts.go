@@ -1137,12 +1137,13 @@ func freeSmiteSlots(v *playv1.CharacterVitals) []*playv1.SlotOption {
 }
 
 // hitParts works out the parts of the hit of a weapon attack and stores them on the
-// pending damage the attack opened. A hit with no extra and no automatic line has none.
+// pending damage the attack opened. A hit with no extra and no automatic line has none. A cantrip's hit has
+// parts when it also deals a damage of another type.
 func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, v combatViewer, in attackModeInputs, attacker, target playdb.Combatant,
 	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent,
 ) error {
 	if !attack.Weapon {
-		return nil
+		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID)
 	}
 	names, err := s.namerFor(ctx, c.tx, campaignID)
 	if err != nil {
@@ -1174,7 +1175,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 		if err != nil {
 			return err
 		}
-		h.usesLeft = usesLeftOf(vit)
+		h.usesLeft = link.UsesLeft(vit)
 	}
 	parts := h.buildParts()
 	if parts == nil {
@@ -1183,13 +1184,20 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
 }
 
-// usesLeftOf is the uses left of each resource of a character's vitals.
-func usesLeftOf(v *playv1.CharacterVitals) map[string]int32 {
-	out := map[string]int32{}
-	for _, r := range v.GetResources() {
-		out[r.GetKey()] = r.GetTotal() - r.GetUsed()
+// storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
+// part for each.
+func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string) error {
+	if len(attack.Bonuses) == 0 {
+		return nil
 	}
-	return out
+	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
+	for _, b := range attack.Bonuses {
+		parts = append(parts, partRecord{
+			Key: b.Key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
+			Source: b.Key, Selected: true, Available: true,
+		})
+	}
+	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
 }
 
 // isHurt says the combatant is below its hit point maximum.
@@ -1268,7 +1276,7 @@ func (s *Service) checkManeuverUses(ctx context.Context, e extraCheck, sp partRe
 	if err != nil {
 		return err
 	}
-	if usesLeftOf(vit)[sp.Resource] <= 0 {
+	if link.UsesLeft(vit)[sp.Resource] <= 0 {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left")
 	}
 	return nil

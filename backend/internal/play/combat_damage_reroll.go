@@ -59,7 +59,7 @@ func (f *damageFlow) rerollDamage(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	left := usesLeftOf(vit)
+	left := link.UsesLeft(vit)
 	for _, r := range rs {
 		if r.Resource != "" && int(left[r.Resource]) < r.Cost {
 			continue

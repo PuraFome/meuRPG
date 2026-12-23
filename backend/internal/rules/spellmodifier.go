@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/formula"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/srd51"
 )
 
 // The spell_modifier effect (table content only): a cast option a feature offers for the spells it
@@ -169,21 +170,65 @@ func (b *overlayBuilder) checkSpellModifier(site effectSite, e *Effect) error {
 	return b.checkAffordable(site, e)
 }
 
-// spellModifiers fills Derived.SpellModifiers from the spell_modifier effects the character has. A resource
-// the character does not have at this level leaves the effect out.
-func (x *deriver) spellModifiers() {
-	for _, a := range x.active {
-		e := a.effect
-		if e.Type != "spell_modifier" || !x.applies(a) {
+// SpellModifierAlwaysOn says the option applies without being chosen: it spends no resource and is not a swap.
+func SpellModifierAlwaysOn(resource, change string) bool {
+	return resource == "" && change != SpellChangeDamageTypeSwap
+}
+
+// SpellModifierFits says the option is for a spell of that level and school that deals damage of those types: the
+// spell deals damage and is what appliesTo names.
+func SpellModifierFits(appliesTo string, level int, school string, types []string) bool {
+	if len(types) == 0 {
+		return false
+	}
+	switch appliesTo {
+	case SpellAppliesDamageSpell:
+		return true
+	case SpellAppliesCantrip:
+		return level == 0
+	}
+	return appliesTo == school || slices.Contains(types, appliesTo)
+}
+
+// cantripBonuses is what the always-on bonus_damage options add to the attack line of a cantrip: own is the fixed
+// damage of the line's type (or of no type of its own), others the ones of another damage type.
+func (x *deriver) cantripBonuses(s *srd51.Spell) (own int, others []DamageBonus) {
+	types := make([]string, 0, len(s.Damage))
+	for _, d := range s.Damage {
+		types = append(types, d.DamageType)
+	}
+	for _, m := range x.d.SpellModifiers {
+		if m.Change != SpellChangeBonusDamage || !SpellModifierAlwaysOn(m.Resource, m.Change) || !SpellModifierFits(m.AppliesTo, s.Level, s.School, types) {
 			continue
 		}
-		if e.Resource != "" && !slices.ContainsFunc(x.d.Resources, func(r Resource) bool { return r.Key == e.Resource }) {
+		if m.BonusType == "" || m.BonusType == types[0] {
+			own += m.Bonus
+			continue
+		}
+		others = append(others, DamageBonus{Key: m.Key, NamePT: m.NamePT, DamageType: m.BonusType, DamageTypeNamePT: x.c.namePT(m.BonusType), Amount: m.Bonus})
+	}
+	return own, others
+}
+
+// spellModifiers fills Derived.SpellModifiers from the spell_modifier effects the character has.
+// dropSpellModifiersWithoutResource then leaves out the ones whose resource the character does not have.
+func (x *deriver) spellModifiers() {
+	for _, a := range x.active {
+		if a.effect.Type != "spell_modifier" || !x.applies(a) {
 			continue
 		}
 		if m, ok := x.spellModifierOf(a); ok {
 			x.d.SpellModifiers = append(x.d.SpellModifiers, m)
 		}
 	}
+}
+
+// dropSpellModifiersWithoutResource leaves out the options that spend a resource the character does not have at
+// this level. It runs once the resources are worked out.
+func (x *deriver) dropSpellModifiersWithoutResource() {
+	x.d.SpellModifiers = slices.DeleteFunc(x.d.SpellModifiers, func(m SpellModifier) bool {
+		return m.Resource != "" && !slices.ContainsFunc(x.d.Resources, func(r Resource) bool { return r.Key == m.Resource })
+	})
 }
 
 // spellModifierOf works out one spell_modifier for the character: the cost (at least 1) and the fixed damage. A

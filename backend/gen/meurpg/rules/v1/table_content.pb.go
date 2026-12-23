@@ -1993,7 +1993,9 @@ type TableEffect struct {
 	// spell's damage die for each slot level above the spell's own). `resource`, when set,
 	// names a resource effect of the same entry or its class: using the option spends `cost`
 	// uses (a formula, empty is 1; the cost field of grant_action), and the caster ticks it on the cast sheet. Without a resource, bonus_damage and
-	// extra_dice_per_slot_over are always on and damage_type_swap is a free choice.
+	// extra_dice_per_slot_over are always on and damage_type_swap is a free choice. An
+	// always-on bonus_damage is also on the attack line of a cantrip it fits
+	// (Attack.damage, or Attack.bonus_parts for a damage of another type).
 	AppliesTo   string `protobuf:"bytes,50,opt,name=applies_to,json=appliesTo,proto3" json:"applies_to,omitempty"`
 	SpellChange string `protobuf:"bytes,51,opt,name=spell_change,json=spellChange,proto3" json:"spell_change,omitempty"`
 	// proficiency, level "expertise" on a skill ("skill:*" is every skill) only: the

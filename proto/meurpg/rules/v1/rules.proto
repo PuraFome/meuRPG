@@ -1371,7 +1371,8 @@ message Attack {
   // The attack bonus to add to the d20. 0 for a spell that asks for a
   // saving throw instead: see save_dc.
   int32 attack_bonus = 4;
-  // The damage dice with the modifier, such as "1d6+1".
+  // The damage dice with the modifier, such as "1d6+1". A cantrip's includes the
+  // fixed damage of the character's always-on table options of the line's type.
   string damage = 5;
   // The damage type in Portuguese, such as "concussão".
   string damage_type_pt = 6;
@@ -1457,6 +1458,20 @@ message Attack {
   VersatileGrip grip = 30;
   // The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
   string infusion_name_pt = 31;
+  // For a cantrip (kind SPELL): the fixed damages of other types than damage_type_key that each hit of it
+  // also deals, from the character's always-on table options (spell_modifier). The bonus of the line's own
+  // type, or of no type, is in `damage` and `damage_dice` instead. A critical hit does not double them.
+  // Empty for every other line.
+  repeated AttackBonusPart bonus_parts = 39;
+}
+
+// AttackBonusPart is a fixed damage of a type of its own that each hit of an attack line also deals.
+message AttackBonusPart {
+  int32 amount = 1;
+  // Content key of the damage type, such as "damage-type:cold".
+  string damage_type_key = 2;
+  // The damage type in Portuguese, such as "frio".
+  string damage_type_pt = 3;
 }
 
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the

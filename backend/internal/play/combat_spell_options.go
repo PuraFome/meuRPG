@@ -38,18 +38,9 @@ func factsOfSpell(sp link.Spell) spellFacts {
 	return f
 }
 
-// fits says the modifier is for the spell: it deals damage and is what applies_to names.
+// fits says the modifier is for the spell (rules.SpellModifierFits, which the sheet's cantrip lines read too).
 func (f spellFacts) fits(m link.SpellModifier) bool {
-	if len(f.types) == 0 {
-		return false
-	}
-	switch m.AppliesTo {
-	case rules.SpellAppliesDamageSpell:
-		return true
-	case rules.SpellAppliesCantrip:
-		return f.level == 0
-	}
-	return m.AppliesTo == f.school || slices.Contains(f.types, m.AppliesTo)
+	return rules.SpellModifierFits(m.AppliesTo, f.level, f.school, f.types)
 }
 
 // swapTypes are the damage types a swap lets the caster pick for the spell: the effect's types, when the spell
@@ -69,7 +60,7 @@ func (f spellFacts) swapTypes(m link.SpellModifier) []string {
 
 // alwaysOn says the option applies without being ticked.
 func alwaysOn(m link.SpellModifier) bool {
-	return m.Resource == "" && m.Change != rules.SpellChangeDamageTypeSwap
+	return rules.SpellModifierAlwaysOn(m.Resource, m.Change)
 }
 
 // tableTick is an option the caster ticked, with the damage type a swap picked.

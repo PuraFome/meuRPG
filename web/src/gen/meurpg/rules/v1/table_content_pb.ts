@@ -617,7 +617,9 @@ export type TableEffect = Message<"meurpg.rules.v1.TableEffect"> & {
    * spell's damage die for each slot level above the spell's own). `resource`, when set,
    * names a resource effect of the same entry or its class: using the option spends `cost`
    * uses (a formula, empty is 1; the cost field of grant_action), and the caster ticks it on the cast sheet. Without a resource, bonus_damage and
-   * extra_dice_per_slot_over are always on and damage_type_swap is a free choice.
+   * extra_dice_per_slot_over are always on and damage_type_swap is a free choice. An
+   * always-on bonus_damage is also on the attack line of a cantrip it fits
+   * (Attack.damage, or Attack.bonus_parts for a damage of another type).
    *
    * @generated from field: string applies_to = 50;
    */
