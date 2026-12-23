@@ -220,7 +220,7 @@ func (s *Service) searchInTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 	if err != nil {
 		return err
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &ts.who.ID, kind: eventTrapSearched, actorUserID: ts.m.UserID, hash: ts.hash})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &ts.who.ID, kind: eventTrapSearched, actorUserID: ts.m.UserID, hash: ts.hash, castHints: h})
 	if err != nil {
 		return err
 	}

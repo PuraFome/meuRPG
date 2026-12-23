@@ -222,6 +222,7 @@ func castHeaderProto(ev actionEvent, v combatViewer, caster playdb.Combatant) *p
 	}
 	out.EffectKind, out.PoolRoll, out.EffectConditionKey, out.EffectThreshold = effectHeader(ev, v, caster)
 	out.SteedNote = ev.SteedNote
+	out.Failed, out.FailedWhyPt = ev.Read(v.readsFailureCause())
 	if ev.Res != nil && ev.Res.Kind == resMetamagic {
 		out.MetamagicKeys, out.SorceryPointsSpent = ev.Res.Keys, ev.Res.Spent
 	}

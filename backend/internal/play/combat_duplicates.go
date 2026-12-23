@@ -52,7 +52,7 @@ func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer
 	return &mirror.Roll{
 		Needed: mirror.Needed(left), Left: left, ArmorClass: mirror.ArmorClass(sheet.DexMod), Effect: row.ID, Before: row.Modifiers,
 		Hidden: !row.PlayerVisible, OwnerOnly: row.Audience != "all", Bearer: conv.OrZero(target.UserID),
-	}, v.readsRow(row, target), nil
+	}, v.readsEffect(row, target), nil
 }
 
 // needDuplicatesFace refuses a typed attack roll that would meet duplicates the caller reads and brings no d20 for them,

@@ -182,6 +182,12 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
 
+// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+func (v combatViewer) answersQuietWindows() bool { return v.master }
+
+// readsFailureCause says the viewer reads why a cast failed: the master alone.
+func (v combatViewer) readsFailureCause() bool { return v.master }
+
 // seesAtAction says the viewer reads a creature of an action as it was when the action was made: the master all of
 // them, a player one they see that the master had not hidden then. A combatant with no ID is one that is gone.
 func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool {
@@ -1106,12 +1112,6 @@ func (s *Service) cuttingWordsView(ctx context.Context, m authz.Membership, d *e
 			Ask: cutting.AskEnum(st.CuttingAsk), Allies: st.CuttingAllies, UsesLeft: kit{who: c, vit: vitals[c.CharacterID]}.resourceLeft(resBardic),
 		}
 	}
-}
-
-// readsRow says the viewer may read an effect row on its target. What the master hides is his alone, the target's player
-// included (RN-10).
-func (v combatViewer) readsRow(st playdb.CombatantState, target playdb.Combatant) bool {
-	return v.master || (st.PlayerVisible && (v.owns(target) || (v.sees(target) && st.Audience == "all")))
 }
 
 // duplicatesRead is what the viewer reads of an attack's duplicates; attacked says the viewer's own creature made the attack.

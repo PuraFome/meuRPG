@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/battleplan"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekinds"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -185,7 +186,7 @@ func (p *packagePart) stagePuzzle(in *campaignpackage.Import, pp *pkgv1.PackageP
 		return bad(pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID)
 	}
 	name = input.name
-	kind := kindOf(input.config)
+	kind := puzzlekinds.Of(input.config)
 	if kind == nil {
 		return bad(pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_UNKNOWN_CONTENT)
 	}
@@ -209,14 +210,14 @@ func (p *packagePart) stagePuzzle(in *campaignpackage.Import, pp *pkgv1.PackageP
 		return bad(reason)
 	}
 	seed := input.seed
-	if kind.generates() && seed <= 0 {
+	if kind.Generates() && seed <= 0 {
 		seed = s.newSeed()
 	}
-	built, err := kind.build(input, seed)
+	built, err := kind.Build(input.ofKind(), seed)
 	if err != nil {
 		return bad(pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID)
 	}
-	built.hintCheck, built.parts, built.onWrong = hintCheck, parts, onWrong
+	built.HintCheck, built.Parts, built.OnWrong = hintCheck, parts, onWrong
 	d, err := fromBuilt(kind, input, built, action, target)
 	if err != nil {
 		return bad(pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID)
@@ -290,7 +291,7 @@ func (p *packagePart) stageParts(in *campaignpackage.Import, name string, parts 
 
 // stageOnWrong normalises "Ao errar" as checkOnWrong does, and checks its trap
 // against the package.
-func (p *packagePart) stageOnWrong(in *campaignpackage.Import, name string, kind puzzleKind, on *playv1.PuzzleOnWrong) (*playv1.PuzzleOnWrong, pkgv1.PackageProblemReason) {
+func (p *packagePart) stageOnWrong(in *campaignpackage.Import, name string, kind puzzlekinds.Kind, on *playv1.PuzzleOnWrong) (*playv1.PuzzleOnWrong, pkgv1.PackageProblemReason) {
 	if on == nil {
 		return nil, 0
 	}
@@ -309,10 +310,10 @@ func (p *packagePart) stageOnWrong(in *campaignpackage.Import, name string, kind
 
 // stageWrongLimits checks the attempts, the moves and the time of "Ao errar" and
 // copies them into out.
-func stageWrongLimits(kind puzzleKind, on, out *playv1.PuzzleOnWrong) pkgv1.PackageProblemReason {
+func stageWrongLimits(kind puzzlekinds.Kind, on, out *playv1.PuzzleOnWrong) pkgv1.PackageProblemReason {
 	invalid := pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID
 	if n := on.GetAttemptsPerPlayer(); n != 0 {
-		if n < 1 || n > maxAttempts || !kind.judges() {
+		if n < 1 || n > maxAttempts || !kind.Judges() {
 			return invalid
 		}
 		out.AttemptsPerPlayer = n
@@ -334,12 +335,12 @@ func stageWrongLimits(kind puzzleKind, on, out *playv1.PuzzleOnWrong) pkgv1.Pack
 
 // stageWrongTrap checks the trap of "Ao errar" against the package and writes it,
 // with the new ids, into out.
-func stageWrongTrap(in *campaignpackage.Import, name string, kind puzzleKind, on, out *playv1.PuzzleOnWrong) pkgv1.PackageProblemReason {
+func stageWrongTrap(in *campaignpackage.Import, name string, kind puzzlekinds.Kind, on, out *playv1.PuzzleOnWrong) pkgv1.PackageProblemReason {
 	t := on.GetTrap()
 	if t == nil {
 		return 0
 	}
-	if !kind.judges() {
+	if !kind.Judges() {
 		return pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID
 	}
 	if in.Facts.PointMap[t.GetPointId()] != t.GetMapId() || in.Facts.PointKind[t.GetPointId()] != "trap" {

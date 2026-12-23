@@ -54,7 +54,7 @@ func (s *Service) applyLastingSpell(
 	if !ok || len(targs) == 0 || len(made.Hits) != len(targs) {
 		return nil
 	}
-	if _, hits := hitModifierOf(def.Modifiers); hits { // the damage it adds to the caster's weapon hits (lasting_effects_hit.go)
+	if _, hits := effectmods.HitModifier(def.Modifiers); hits { // the damage it adds to the caster's weapon hits (lasting_effects_hit.go)
 		return s.applyHitSpell(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)
 	}
 	_, err = s.putLastingOnTargets(ctx, c, cs, sp, slotLevel, caster, targs, ability, def, made)
@@ -75,6 +75,9 @@ func (s *Service) putLastingOnTargets(
 	}
 	def = effectmods.DefAtCast(def, sp, slotLevel)
 	dur := spellEffectDuration(content, def, sp.Key, caster)
+	if taken = c.stillRunning(cs, dur, &caster, taken, made); len(taken) == 0 {
+		return nil, nil
+	}
 	var dc *int32
 	if sp.CasterDC > 0 {
 		dc = new(clamp32(sp.CasterDC, 1, 40))
@@ -171,7 +174,7 @@ func (s *Service) priorTempClaims(ctx context.Context, c *combatTx, key, group s
 }
 
 func (s *Service) setClaim(ctx context.Context, c *combatTx, r playdb.CombatantState, mods []rules.EffectModifier, pool int) error {
-	if err := c.q.SetLastingEffectModifiers(ctx, playdb.SetLastingEffectModifiersParams{ID: r.ID, Modifiers: claimedTempHP(mods, pool)}); err != nil {
+	if err := c.q.SetLastingEffectModifiers(ctx, playdb.SetLastingEffectModifiersParams{ID: r.ID, Modifiers: effectmods.ClaimedTempHP(mods, pool)}); err != nil {
 		return fmt.Errorf("keep the temporary hit points the effect gave: %w", err)
 	}
 	return nil
@@ -199,15 +202,12 @@ func (s *Service) takeOverTempHP(ctx context.Context, c *combatTx, t fxTarget, r
 			continue
 		}
 		made.Hits[hit].Claims = append(made.Hits[hit].Claims, claimBack{ID: o.ID, Mods: o.Modifiers})
-		if err := c.q.SetLastingEffectModifiers(ctx, playdb.SetLastingEffectModifiersParams{ID: o.ID, Modifiers: claimedTempHP(effectModifiers(o), 0)}); err != nil {
+		if err := c.q.SetLastingEffectModifiers(ctx, playdb.SetLastingEffectModifiersParams{ID: o.ID, Modifiers: effectmods.ClaimedTempHP(effectModifiers(o), 0)}); err != nil {
 			return fmt.Errorf("drop the claim of an older effect: %w", err)
 		}
 	}
 	return nil
 }
-
-// claimedTempHP sets the claim on the temporary hit points of the modifiers (play/shaping).
-var claimedTempHP = effectmods.ClaimedTempHP
 
 // creatureKindsOf is the kind of creature an NPC was made from, by character, for the spells
 // that pick a type.

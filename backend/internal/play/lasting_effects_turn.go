@@ -39,7 +39,7 @@ func (s *Service) explainEffectReason(d *encounterData, who playdb.Combatant, v 
 	switch code {
 	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_INCAPACITATED:
 		player = "Você não pode agir."
-		master = "Não pode agir: " + joinNames(names, incapacitatingOf(who.Conditions))
+		master = "Não pode agir: " + effecttext.JoinNames(names, effecttext.Incapacitating(who.Conditions))
 	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_EFFECT_LETHARGY:
 		player = "Indisponível: a letargia."
 		master = player
@@ -58,24 +58,6 @@ func (s *Service) explainEffectReason(d *encounterData, who playdb.Combatant, v 
 			r.TextMasterPt = master
 		}
 	}
-}
-
-func incapacitatingOf(conds []string) []string {
-	var out []string
-	for _, k := range conds {
-		if (combat.Creature{Conditions: []string{k}}).Incapacitated() {
-			out = append(out, k)
-		}
-	}
-	return out
-}
-
-func joinNames(names func(string) string, keys []string) string {
-	var out []string
-	for _, k := range keys {
-		out = append(out, names(k))
-	}
-	return strings.Join(out, ", ")
 }
 
 // effectTurnInfo fills what the effects say of the turn of a combatant: the notes of what is
@@ -310,9 +292,11 @@ func (s *Service) endEffectsOfTheDead(ctx context.Context, c *combatTx, cs []pla
 	if who.CharacterID == "" {
 		return nil
 	}
-	if err := c.q.DeleteCharacterEffectsOfCharacter(ctx, who.CharacterID); err != nil {
+	gone, err := c.q.DeleteCharacterEffectsOfCharacter(ctx, who.CharacterID)
+	if err != nil {
 		return fmt.Errorf("end the effects of the dead: %w", err)
 	}
+	c.news().effectsTold(characterEffects(gone)...)
 	return s.syncArmorBase(ctx, c, who.CharacterID)
 }
 

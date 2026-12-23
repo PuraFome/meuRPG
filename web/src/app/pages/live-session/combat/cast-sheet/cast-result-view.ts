@@ -166,6 +166,7 @@ export function resultRowsOf<R>(rows: R[], details: SpellDetails | null, plain: 
 export function isPlainCast(c: SpellCast | null, kind: SpellKind): boolean {
   return (
     !!c &&
+    !c.failed &&
     kind === 'plain' &&
     c.targets.every(
       (t) =>

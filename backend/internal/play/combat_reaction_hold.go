@@ -123,6 +123,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	defer func() { c.kind, c.stamped, c.characterID, c.warn = kind, stamped, characterID, warn }()
 	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
+	held := len(c.madeHold)
 	payload, err := do(c)
 	if err != nil {
 		return combatResult{}, err
@@ -137,6 +138,9 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
+	}
+	if slices.Contains(undoableKinds, w.kind) { // as withEndedEffects does: the undo acts on this event
+		ev.MadeHold = c.madeHold[held:]
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.

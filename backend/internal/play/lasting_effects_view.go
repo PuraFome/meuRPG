@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
@@ -90,15 +91,14 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	return ev, nil
 }
 
-// readsEffect says the viewer reads an effect row on its target: the master always; the target's own player when the
-// master leaves it visible; the others when it is visible to everyone and they see the target; the caster's player also a
+// readsEffect is combatViewer.readsEffect for an effect on a combatant of this combat; the caster's player also reads a
 // visible spell on another player character's weapon (casterReads).
 func (ev *effectViewer) readsEffect(st playdb.CombatantState) bool {
 	if ev.v.master {
 		return true
 	}
 	target, ok := ev.byID[st.CombatantID]
-	return ok && (ev.v.readsRow(st, target) || ev.casterReads(st))
+	return ok && (ev.v.readsEffect(st, target) || ev.casterReads(st))
 }
 
 // casterReads says the viewer plays the caster of a spell on another player character's weapon: they read it
@@ -251,10 +251,10 @@ func (ev *effectViewer) card(g effectGroup, onTarget string) *playv1.LastingEffe
 	ev.cardSaves(out, f, ev.v.master || (casterSeen && ev.v.owns(caster)) || ev.v.saveDCFor(ev.byID[onTarget]))
 	ev.cardNotes(out, f, def)
 	if !ev.readsSpent(f, caster) {
-		out.TagsPt = slices.DeleteFunc(out.TagsPt, func(t string) bool { return t == spentTagPT })
+		out.TagsPt = slices.DeleteFunc(out.TagsPt, func(t string) bool { return t == effecttext.SpentTagPT })
 	}
 	if ev.v.master {
-		out.PlayerVisible, out.Audience, out.PlayerLabel = f.PlayerVisible, audienceProto(f.Audience), conv.OrZero(f.PlayerLabel)
+		out.PlayerVisible, out.Audience, out.PlayerLabel = f.PlayerVisible, effecttext.AudienceProto(f.Audience), conv.OrZero(f.PlayerLabel)
 		out.EndTextPt = ev.endText(f, caster)
 		if f.PlayerVisible {
 			out.PlayersSeePt = ev.labelForOthers(f)
@@ -354,7 +354,7 @@ func (ev *effectViewer) cardSaves(out *playv1.LastingEffect, f playdb.CombatantS
 // cardNotes puts the tags, how to break free and what the effect changes on its card.
 func (ev *effectViewer) cardNotes(out *playv1.LastingEffect, f playdb.CombatantState, def *rules.EffectDef) {
 	if def != nil {
-		out.TagsPt = append(append(append([]string{}, tagsOfRow(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), spentTagsPT(f)...)
+		out.TagsPt = append(append(append([]string{}, effectmods.RowTags(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), effecttext.SpentTagsPT(f.SpentAt != nil)...)
 		out.BreakFreeAbility, out.ChangesPt = def.BreakFree, append(out.ChangesPt, def.ChangesPT...)
 	}
 	for _, k := range f.ConditionKeys {
@@ -424,13 +424,6 @@ func (ev *effectViewer) saveProto(ability, phase string, dc *int32, ownCaster bo
 	return out
 }
 
-func audienceProto(a string) playv1.EffectAudience {
-	if a == audienceAll {
-		return playv1.EffectAudience_EFFECT_AUDIENCE_ALL
-	}
-	return playv1.EffectAudience_EFFECT_AUDIENCE_OWNER
-}
-
 // decorateEncounter puts what the effects add on the combatants of a view the viewer reads.
 func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, names func(string) string, out *playv1.Encounter) error {
 	ev, err := s.effectViewerFor(ctx, m, d, v, names)
@@ -445,16 +438,4 @@ func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *en
 		ev.decorate(p, c)
 	}
 	return nil
-}
-
-// spentTagPT is the tag of an effect a roll used up while its clock still runs (Zombaria Viciosa:
-// the attack roll it gave disadvantage to was made).
-const spentTagPT = "Já usada em um ataque"
-
-// spentTagsPT is the tag of a spent effect, none for one that is not.
-func spentTagsPT(st playdb.CombatantState) []string {
-	if st.SpentAt == nil {
-		return nil
-	}
-	return []string{spentTagPT}
 }

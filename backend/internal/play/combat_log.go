@@ -305,7 +305,7 @@ var deltaSafeKinds = map[string]bool{
 	eventAttackRolled: true, eventDamageRolled: true, eventDamageApplied: true, eventDamageDiscarded: true,
 	eventActionTaken: true, eventHitPointsAdjusted: true, eventDeathSaveRolled: true, eventDeathConfirmed: true,
 	eventConditionsSet: true, eventSpellCast: true, eventReactionUsed: true, eventReactionDeclined: true,
-	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true,
+	eventLegendarySpent: true, eventRechargeRolled: true, eventFeatureUsed: true, eventLegendarySaveAnswered: true,
 }
 
 // sinceSeqOf is the number the log is filtered by: sinceSeq, or 0 (the whole log) when an event after it may have changed an
@@ -532,6 +532,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 	b := &logBuilder{
 		byPending: map[string]*logEntry{},
 		byFiring:  map[string]*logEntry{},
+		byCast:    map[string]*logEntry{},
 		byMove:    map[string]*logEntry{},
 		moveOf:    map[string]string{},
 		byCut:     map[string][]*logEntry{},
@@ -577,6 +578,7 @@ func undoneEvents(events []playdb.ListEncounterEventsRow) map[string]bool {
 type logBuilder struct {
 	byPending map[string]*logEntry
 	byFiring  map[string]*logEntry
+	byCast    map[string]*logEntry
 	// An opportunity offer's answer without an attack (a decline, a skip) is no
 	// line, but the master's undo can take it back: it belongs to the entry of
 	// the move that made the offer, so that entry is the one to undo.
@@ -628,6 +630,7 @@ var logHandlers = map[string]logHandler{
 	eventTurnPartEnded:           plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_TURN_PART_ENDED),
 	eventAttackRolled:            (*logBuilder).attackRolled,
 	eventSpellCast:               (*logBuilder).spellCast,
+	eventLegendarySaveAnswered:   (*logBuilder).saveAnswered,
 	eventTrapTriggered:           (*logBuilder).trapTriggered,
 	eventRollModeAnswered:        (*logBuilder).rollModeAnswered,
 	eventLastingAdded:            effectLine,
@@ -840,15 +843,34 @@ func (b *logBuilder) attackRolled(_ playdb.ListEncounterEventsRow, entry *logEnt
 func (b *logBuilder) spellCast(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST
 	entry.pend = map[string]*damageLog{}
-	for _, h := range entry.ev.Hits {
+	b.byCast[entry.ev.CastID] = entry
+	b.registerHits(entry, entry.ev.Hits)
+	return true
+}
+
+// registerHits puts the pending damages of a cast's targets on its entry.
+func (b *logBuilder) registerHits(host *logEntry, hits []castHit) {
+	for _, h := range hits {
 		for _, id := range append([]string{h.Pending}, h.More...) {
 			if id != "" {
-				entry.pend[id] = &damageLog{status: playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL}
-				b.byPending[id] = entry
+				host.pend[id] = &damageLog{status: playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL}
+				b.byPending[id] = host
 			}
 		}
 	}
-	return true
+}
+
+// saveAnswered joins the targets of an answered quiet window to the line of their cast; it is no line of its own.
+func (b *logBuilder) saveAnswered(e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	if host, ok := b.byCast[entry.ev.CastID]; ok {
+		host.ev.Hits = append(host.ev.Hits, entry.ev.Hits...)
+		b.registerHits(host, entry.ev.Hits)
+		for _, roll := range entry.ev.Rolls {
+			host.landRolled(roll)
+		}
+		host.hosts = append(host.hosts, e.ID)
+	}
+	return false
 }
 
 // hitRider is an answered rider: the damage a creature's rider opened (a ghoul's poison) is hosted by its event, as a
@@ -1579,7 +1601,7 @@ func (e *logEntry) fillAnswer(c *logViewing, out *playv1.CombatLogEntry) bool {
 }
 
 func (e *logEntry) fillState(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.State = &playv1.CombatLogStateChange{Kind: stateKindProto(e.ev.StateKind), Started: e.ev.StateStarted, Reason: e.ev.StateReason}
+	out.State = &playv1.CombatLogStateChange{Kind: apiwords.StateKind(e.ev.StateKind), Started: e.ev.StateStarted, Reason: e.ev.StateReason}
 	if e.ev.StateKind == stateTable {
 		out.State.Key, out.State.NamePt = e.ev.Key, e.ev.StateName
 	}
@@ -1711,6 +1733,7 @@ func (e *logEntry) spellView(v combatViewer, byID map[string]playdb.Combatant) *
 	caster := byID[e.ev.Actor]
 	out := &playv1.CombatLogSpell{Slot: slotProto(e.ev.Slot, v, caster), Concentrating: e.ev.Concentrate, ConcentrationEndedKey: concentrationEndedFor(e.ev.ConcEnded, v, caster)}
 	out.EffectKind, out.PoolRoll, out.EffectConditionKey, out.EffectThreshold = effectHeader(e.ev, v, caster)
+	out.Failed, out.FailedWhyPt = e.ev.Read(v.readsFailureCause())
 	out.MaterialSpent = e.ev.Material && (v.master || v.owns(caster)) // the diamonds are the caster's and the master's line
 	if e.ev.Res != nil && e.ev.Res.Kind == resMetamagic {
 		out.MetamagicKeys, out.SorceryPointsSpent = e.ev.Res.Keys, e.ev.Res.Spent

@@ -100,6 +100,7 @@ func (s *Service) endOnActionOutside(ctx context.Context, c *combatTx, character
 		if err := c.q.DeleteCharacterEffect(ctx, r.ID); err != nil {
 			return fmt.Errorf("end the effect: %w", err)
 		}
+		c.news().effectsTold(r)
 		if !r.Concentration {
 			continue
 		}

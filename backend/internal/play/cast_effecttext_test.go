@@ -157,9 +157,9 @@ func (a *armed) listedCast(t *testing.T, u *user, id string) *playv1.OutsideCast
 	return nil
 }
 
-// wantReaders checks what each viewer reads of the lines: the master and the caster's player all of them, the
+// wantLineReaders checks what each viewer reads of the lines: the master and the caster's player all of them, the
 // target's player only their own character's, a third player none.
-func (a *armed) wantReaders(t *testing.T, tc effectTextCase, id string) {
+func (a *armed) wantLineReaders(t *testing.T, tc effectTextCase, id string) {
 	t.Helper()
 	caster := a.playerOf(tc.caster)
 	for who, u := range map[string]*user{"the master": a.master, "Toren's player": a.caio, "Pensantus's player": a.ana, "Brisa's player": a.bia} {
@@ -193,7 +193,7 @@ func outsideEffectText(t *testing.T, name string) {
 	first := call()
 	wantEffectLines(t, "the cast", outsideLines(first), tc.want)
 	wantEffectLines(t, "a retry", outsideLines(call()), tc.want)
-	a.wantReaders(t, tc, first.GetId())
+	a.wantLineReaders(t, tc, first.GetId())
 	if !tc.ends {
 		return
 	}
@@ -201,7 +201,7 @@ func outsideEffectText(t *testing.T, name string) {
 		t.Fatalf("EndActiveSpell() error = %v", err)
 	}
 	wantEffectLines(t, "a retry after the effect ended", outsideLines(call()), tc.want)
-	a.wantReaders(t, tc, first.GetId())
+	a.wantLineReaders(t, tc, first.GetId())
 }
 
 func TestEffectTextOfAnOutsideCast(t *testing.T) {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -31,10 +33,10 @@ import (
 
 // The state kinds of combatant_states.
 const (
-	stateRage     = "rage"
-	stateMark     = "hunters_mark_target"
-	stateDodging  = "dodging"
-	stateReckless = "reckless"
+	stateRage     = apiwords.StateRage
+	stateMark     = apiwords.StateMark
+	stateDodging  = apiwords.StateDodging
+	stateReckless = apiwords.StateReckless
 )
 
 // statesOf groups the states of a combat by the combatant that has them.
@@ -639,7 +641,7 @@ const pairDice = 2
 // goes to one, to a viewer who reads the effect and an attacker they can fool.
 func (t turnModes) annotateDuplicates(tg *playv1.TargetInReach, target playdb.Combatant) {
 	row, left := duplicatesRow(effectsOn(t.facts.states, target.ID))
-	if left > 0 && t.viewer.readsRow(row, target) && !sparedDuplicates(t.who, t.pairs.Of(target.ID, target)) {
+	if left > 0 && t.viewer.readsEffect(row, target) && !sparedDuplicates(t.who, t.pairs.Of(target.ID, target)) {
 		tg.Duplicates, tg.DuplicateFrom = conv.Int32(left), conv.Int32(mirror.Needed(left))
 	}
 }

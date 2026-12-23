@@ -7,6 +7,7 @@ import (
 	pkgv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaignpackage/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekinds"
 )
 
 // Characterization of the staging of a puzzle's "Ao resolver", "Ao errar" and
@@ -166,13 +167,13 @@ func TestPackageStage_Parts(t *testing.T) {
 func TestPackageStage_OnWrong(t *testing.T) {
 	t.Parallel()
 	p := &packagePart{}
-	judging, plain := riddleKind{}, lightsKind{}
+	judging, plain := puzzlekinds.Riddle{}, puzzlekinds.Lights{}
 	trapOf := func(mapID, pointID string) *playv1.PuzzleTrapTarget {
 		return &playv1.PuzzleTrapTarget{MapId: mapID, PointId: pointID}
 	}
 
 	refusals := map[string]struct {
-		kind puzzleKind
+		kind puzzlekinds.Kind
 		on   *playv1.PuzzleOnWrong
 		want pkgv1.PackageProblemReason
 	}{
