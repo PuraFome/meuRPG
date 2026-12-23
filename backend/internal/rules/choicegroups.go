@@ -145,7 +145,7 @@ type Choice struct {
 	// which the level-up's feature choices carry; the others are scoped picks.
 	plain bool
 	// enemy are the picks of a free language choice that are a favored enemy's language: the sheet keeps them, and
-	// ChoiceProblemsSince refuses the ones the stored sheet lacks.
+	// ChoiceProblemsSince refuses the ones taken after it.
 	enemy []string
 	// legacy counts the selections a sheet made before they were asked here (a
 	// bonus cantrip in the cantrip list) without saying which ones.
@@ -314,20 +314,29 @@ const (
 )
 
 // ChoiceProblemsSince is ChoiceProblems of a sheet that is to replace the one whose stored picks (Build.FeatureChoices)
-// are stored: beside them, a free language pick of a favored enemy's language that the stored sheet did not hold is a
-// pick of a language the character speaks already. The sheet alone cannot tell it from one it keeps.
+// are stored: beside them, a free language pick the stored sheet did not hold is a pick of a language the character
+// speaks already when a favored enemy had given it there. Picks of both made at once are both offered, and stay.
 func (s ChoiceSet) ChoiceProblemsSince(stored []string, missing bool) []ChoiceProblem {
 	var out []ChoiceProblem
 	for _, g := range s.Groups {
 		for _, ch := range g.Choices {
 			for _, k := range ch.enemy {
-				if !slices.Contains(stored, ScopedChoice(ch.Key, k)) {
+				if !slices.Contains(stored, ScopedChoice(ch.Key, k)) && s.enemyGave(stored, k) {
 					out = append(out, ch.unmet(k))
 				}
 			}
 		}
 	}
 	return append(out, s.ChoiceProblems(missing)...)
+}
+
+// enemyGave says the stored picks have the language as a favored enemy's.
+func (s ChoiceSet) enemyGave(stored []string, language string) bool {
+	return slices.ContainsFunc(s.Groups, func(g ChoiceGroup) bool {
+		return slices.ContainsFunc(g.Choices, func(ch Choice) bool {
+			return ch.Kind == ChoiceKindLanguage && isFavoredEnemy(ch.FeatureKey) && slices.Contains(stored, ScopedChoice(ch.Key, language))
+		})
+	})
 }
 
 // unmet is the problem of the pick k of the choice, which the sheet cannot take.

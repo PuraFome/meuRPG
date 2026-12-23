@@ -42,16 +42,17 @@ func TestASaveRefusesANewFreePickOfTheEnemysLanguageAsItDoesCommon(t *testing.T)
 		}
 	}
 	// Both made at once are both offered: neither was closed on the stored sheet.
-	if _, err = tb.create(tb.ana, enemyRanger(enemy, rules.ScopedChoice(human, "language:giant"))); err != nil {
+	both := newChoiceTable(t)
+	if _, err = both.create(both.ana, enemyRanger(enemy, rules.ScopedChoice(human, "language:giant"))); err != nil {
 		t.Errorf("creating with both at once: %v", err)
 	}
 
 	// The race's pick held, the enemy's Giant chosen later, and both saved again.
 	complete := enemyRanger(rules.ScopedChoice(human, "language:giant"), rules.ScopedChoice(rules.LanguagePickKey(enemyType), rules.LanguageNone))
 	held := tb.openChoice(t, tb.caio, complete, enemyRanger(rules.ScopedChoice(human, "language:giant")))
-	both := enemyRanger(rules.ScopedChoice(human, "language:giant"), enemy)
+	together := enemyRanger(rules.ScopedChoice(human, "language:giant"), enemy)
 	for range 2 {
-		if held, err = tb.caio.update(t, held, held.GetName(), both); err != nil {
+		if held, err = tb.caio.update(t, held, held.GetName(), together); err != nil {
 			t.Fatalf("save beside the pick already held: %v", err)
 		}
 	}
