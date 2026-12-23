@@ -152,7 +152,7 @@ func tellNote(say func(string, live.Event), campaignID, encounterID string, n re
 	w := n.window
 	reactor, hasReactor := byID[conv.OrZero(w.ReactorID)]
 	audience := []live.Audience{{Master: true}}
-	if hasReactor && reactor.UserID != nil && !windowTriggerOf(w).Hidden { // a hidden creature's window is the master's alone (RN-10)
+	if hasReactor && reactor.UserID != nil && !windowTriggerOf(w).Hidden && holds(w) { // a hidden creature's window, and one that holds nothing, is the master's alone (RN-10)
 		audience = append(audience, live.Audience{UserID: *reactor.UserID})
 	}
 	for i, a := range audience {

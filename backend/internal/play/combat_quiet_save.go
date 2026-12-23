@@ -87,6 +87,54 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 	return err
 }
 
+// markUnseen makes a window on a creature the roller's player does not see one that holds nothing (holds).
+func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) error {
+	if !c.lateAnswer { // the mark is for the windows of the master's late answer alone
+		return nil
+	}
+	if sp.reactor == nil {
+		return nil
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	roller, _ := combatantByID(cs, c.roller)
+	if who, ok := combatantByID(cs, sp.reactor.ID); ok && roller.UserID != nil {
+		unseen := who.Hidden || c.sight != nil && c.sight.unseenFor(*roller.UserID, cs)[who.ID]
+		sp.trigger.Quiet = sp.trigger.Quiet || unseen
+	}
+	return nil
+}
+
+// publishSaveAnswered tells the streams of an answered save. Of a window that holds nothing, only the master hears, and who
+// sees a creature it changed.
+func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d *encounterData, quiet bool, changed []string) {
+	switch {
+	case !quiet:
+		s.publishEncounterChanged(ctx, campaignID, d.enc)
+	case len(changed) == 0:
+		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+	default:
+		s.publishEncounterChangedFor(ctx, campaignID, d, changed...)
+	}
+}
+
+// heldBy are the creature and those its concentration has an effect on.
+func heldBy(ctx context.Context, c *combatTx, caster string) ([]string, error) {
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list the effects: %w", err)
+	}
+	ids := []string{caster}
+	for _, st := range rows {
+		if st.Concentration && conv.OrZero(st.SourceID) == caster {
+			ids = append(ids, st.CombatantID)
+		}
+	}
+	return ids, nil
+}
+
 // landQuietSaves lands the kept saves on the creatures still in the combat, the chosen ones as successes, into the answer's event.
 func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membership, t windowTrigger, chosen []string, got *answered) error {
 	land := t.Landing
@@ -112,9 +160,10 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		s: s, c: c, m: m, req: &playv1.CastSpellRequest{}, call: castCall{spellKey: t.Key}, out: &castOut{},
 		v: c.viewer(m, cs), cs: cs, caster: caster, sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
 	}
-	c.castID = land.CastID
+	c.castID, c.roller, c.lateAnswer = land.CastID, t.Actor, true
 	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}
-	if err := f.landQuiet(ctx, land, chosen); err != nil {
+	revealed, err := f.landQuiet(ctx, land, chosen)
+	if err != nil {
 		return err
 	}
 	rolls, vitals, err := s.rollQuiet(ctx, c, m, t.Actor, land.CastID, f.targs)
@@ -122,10 +171,6 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		return err
 	}
 	f.out.made.Rolls = rolls
-	revealed, err := f.revealLanded(ctx, m, land.Reveal)
-	if err != nil {
-		return err
-	}
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)
 	got.publish = s.quietPublisher(m.CampaignID, got.ev, revealed, vitals)
@@ -133,10 +178,10 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 }
 
 // landQuiet is what the cast does to the creatures that waited: their damage, forced move and lasting effect.
-func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []string) error {
+func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []string) (revealed []string, err error) {
 	modes, err := f.s.spellModes(ctx, f.c, f.m, f.v, f.cs, f.caster, f.req, "")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, hit := range land.Hits {
 		target, ok := combatantByID(f.cs, hit.Target)
@@ -144,23 +189,27 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 			continue // it left the combat or fell: nothing lands on it
 		}
 		if err := f.landQuietHit(ctx, target, hit, slices.Contains(chosen, target.ID), modes); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(f.out.made.Hits) == 0 {
-		return nil
+		return nil, nil
+	}
+	// A creature the rule reveals appears before anything here opens a window on it.
+	if revealed, err = f.revealLanded(ctx, f.m, land.Reveal); err != nil {
+		return nil, err
 	}
 	if err := f.pushFailedSaves(ctx); err != nil {
-		return err
+		return nil, err
 	}
 	if f.sp.Concentration {
 		if on, err := concentratesOn(ctx, f.c, f.caster, f.call.spellKey, land.CastID); err != nil || !on {
-			return err
+			return nil, err
 		}
 	}
 	f.c.landClock = landClockOf(f.c.enc, f.cs, land.Round, land.Turn)
 	defer func() { f.c.landClock = nil }()
-	return f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
+	return revealed, f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
 }
 
 // landQuietHit is one creature's kept save: Legendary Resistance when the master chose it, and the damage it leaves.

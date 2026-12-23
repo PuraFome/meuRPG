@@ -321,7 +321,7 @@ func (s *Service) endSaveOpen(ctx context.Context, c *combatTx) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool { return reaction.Kind(w.Kind) == reaction.EffectSave }), nil
+	return slices.ContainsFunc(holding(open), func(w playdb.ReactionWindow) bool { return reaction.Kind(w.Kind) == reaction.EffectSave }), nil
 }
 
 // releaseHeldTurn passes the turn that waited for a saving throw once every window is

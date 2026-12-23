@@ -142,3 +142,36 @@ func TestQuietSave_ARollTakenBackIsNotTaken(t *testing.T) {
 func lineTargetOf(targets []*playv1.CombatLogSpellTarget, id string) int {
 	return slices.IndexFunc(targets, func(t *playv1.CombatLogSpellTarget) bool { return t.GetTargetId() == id })
 }
+
+// A window that the answer's damage opens on a creature the caster does not see holds nothing either.
+func TestQuietSave_TheSaveTheAnswerAsksHoldsNothing(t *testing.T) {
+	t.Parallel()
+	a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
+	a.concentrate(t, "Draco", webSpell)
+	w := areaAt(t, a, fireball, 3)
+	a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+	a.rollGoblins(t, fire, inAppDamage)
+	a.mustResist(t, w)
+	save := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if save == nil || !save.GetHoldsNothing() {
+		t.Fatalf("window = %v, want a concentration save that holds nothing", save)
+	}
+	for _, u := range []*user{a.master, a.ana, a.caio} {
+		if wait := a.get(t, u).GetReactionWait(); wait != nil {
+			t.Errorf("a wait %v, want none", wait)
+		}
+	}
+	for _, u := range []*user{a.ana, a.caio} {
+		if got := a.windows(t, u); len(got) != 0 {
+			t.Errorf("a player reads the windows %v", got)
+		}
+	}
+	a.mustEndTurn(t, a.ana, e)
+	a.mustEndTurn(t, a.master, e)
+	if _, err := a.resolveConcentration(t, a.master, e, save.GetId(), concentrationFace(1)); err != nil {
+		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	}
+	if got := byLabel(t, a.get(t, a.master), "Draco").GetConcentrationSpell(); got != "" {
+		t.Errorf("Draco concentrates on %q after the failed save, want nothing", got)
+	}
+}

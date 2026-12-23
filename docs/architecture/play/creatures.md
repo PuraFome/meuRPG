@@ -300,7 +300,8 @@ In a player's cast, the save of such a creature is rolled and kept at the cast, 
 A passed save lands at once as an ordinary hit.
 A failed one lands nothing then, and opens one window on the master's screen alone, which holds nothing: no wait, no refusal and no hint to a player (`holding`).
 The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
-The answer joins the line of its cast in the combat log, and each reader gets the target as any target of a cast.
+The answer joins the line of its cast in the combat log.
+A window that the answer's damage opens on a creature the caster's player does not see holds nothing either.
 A lasting effect that concentration holds lands only if the caster concentrates, at the answer, on that cast.
 Its clock runs from the cast, and an end that has already passed lands nothing of it.
 Nothing lands on a creature that fell before the answer.

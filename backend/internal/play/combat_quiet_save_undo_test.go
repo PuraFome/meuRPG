@@ -1,6 +1,7 @@
 package play
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -164,5 +165,55 @@ func TestUndoOfTheAnswerThenTheOtherAnswer(t *testing.T) {
 	a.mustResist(t, again)
 	if half, found := a.damageTo(t, "Draco"); !found || half {
 		t.Errorf("after the pass: damage found %v half %v, want the whole damage", found, half)
+	}
+}
+
+// The save that the answer's damage asks goes with the answer when it is undone. Once that save is answered, it closes
+// the undo, as any saving throw does.
+func TestUndoOfTheAnswerWithItsConcentrationSave(t *testing.T) {
+	t.Parallel()
+	for _, answered := range []bool{false, true} {
+		t.Run(fmt.Sprintf("answered=%v", answered), func(t *testing.T) {
+			t.Parallel()
+			undoWithAConcentrationSave(t, answered)
+		})
+	}
+}
+
+// undoWithAConcentrationSave answers a kept save on a creature that concentrates and undoes the answer, after the save
+// the damage asks was answered or not.
+func undoWithAConcentrationSave(t *testing.T, answered bool) {
+	t.Helper()
+	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.concentrate(t, "Draco", webSpell)
+	a.mustResist(t, fireballWithItsRoll(t, a))
+	save := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if save == nil || !save.GetHoldsNothing() {
+		t.Fatalf("window = %v, want a concentration save that holds nothing", save)
+	}
+	undo := &playv1.UndoLastActionRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey()}
+	undo.ExpectedEventId = a.log(t, a.master, e).GetUndoableEventId()
+	if answered {
+		if _, err := a.resolveConcentration(t, a.master, e, save.GetId(), concentrationFace(20)); err != nil {
+			t.Fatalf("ResolveConcentrationSave() error = %v", err)
+		}
+		if _, err := a.master.combat.UndoLastAction(t.Context(), connect.NewRequest(undo)); err == nil {
+			t.Error("UndoLastAction() after the save = nil, want a refusal")
+		}
+		return
+	}
+	if _, err := a.master.combat.UndoLastAction(t.Context(), connect.NewRequest(undo)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); got != nil {
+		t.Errorf("the save stays after the undo: %v", got)
+	}
+	a.mustResist(t, a.windowOf(t, a.master, resistKind))
+	if again := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); again == nil || !again.GetHoldsNothing() {
+		t.Errorf("window = %v after answering again, want one that holds nothing", again)
 	}
 }

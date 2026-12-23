@@ -46,7 +46,7 @@ func (s *Service) openEffectSave(ctx context.Context, c *combatTx, group string,
 	if err != nil {
 		return false, err
 	}
-	if slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
+	if slices.ContainsFunc(holding(open), func(w playdb.ReactionWindow) bool {
 		t := windowTriggerOf(w)
 		return reaction.Kind(w.Kind) == reaction.EffectSave && t.Effect == st.ID && t.Phase == phase && (t.OnDamage == damage || !damage)
 	}) {
@@ -230,6 +230,7 @@ type effectSaveRun struct {
 	offer  *playv1.OutsideInspirationOffer // the d20 was rolled and kept for the Bardic Inspiration question
 	lucky  *playv1.LuckyOffer              // or for the halfling's Lucky question, which comes first
 	held   *playv1.HeldRollOffer           // the same question, in the one shape every held roll has
+	quiet  bool                            // the window held nothing
 }
 
 // RollEffectSave implements playv1connect.LastingEffectServiceHandler.
@@ -264,7 +265,7 @@ func (s *Service) effectSaveAnswer(ctx context.Context, m authz.Membership, res 
 		return connect.NewResponse(&playv1.RollEffectSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, []string{run.made.Actor})
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret)
 	})
 	if err != nil {
@@ -334,6 +335,7 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 	if err := s.loadEffectSave(ctx, c, x); err != nil {
 		return nil, err
 	}
+	c.unheard, x.ev.Secret = x.t.Quiet, x.ev.Secret || x.t.Quiet
 	if x.legendary, err = s.legendaryResistOpen(ctx, c, x.reactor, msg.GetUseLegendaryResistance() && !call.skip); err != nil {
 		return nil, err
 	}
@@ -579,7 +581,7 @@ func (s *Service) settleEffectSave(ctx context.Context, c *combatTx, x *effectSa
 		return nil, err
 	}
 	c.characterID = &x.reactor.CharacterID
-	x.run.made = x.ev
+	x.run.made, x.run.quiet = x.ev, x.t.Quiet
 	return x.ev, nil
 }
 

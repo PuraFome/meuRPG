@@ -201,6 +201,9 @@ type reactionNote struct {
 func (s *Service) openWindows(ctx context.Context, c *combatTx, group string, holdID *string, specs []windowSpec) ([]playdb.ReactionWindow, error) {
 	var out []playdb.ReactionWindow
 	for _, sp := range specs {
+		if err := s.markUnseen(ctx, c, &sp); err != nil {
+			return nil, err
+		}
 		body, err := json.Marshal(sp.trigger)
 		if err != nil {
 			return nil, fmt.Errorf("encode the window's trigger: %w", err)

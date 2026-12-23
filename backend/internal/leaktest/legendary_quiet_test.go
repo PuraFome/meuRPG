@@ -289,3 +289,47 @@ func TestAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
 		t.Errorf("the table without the trait has a window: %v", without.window)
 	}
 }
+
+// The same with the dragon concentrating: the answer, and the save that its damage then asks, move nothing the players or
+// the screen read.
+func TestTheSaveAfterAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
+	q := newQuietSaveTable(t, false)
+	w, ctx := q.w, t.Context()
+	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET concentration_spell = 'spell:web' WHERE id = $1`, q.dragon); err != nil {
+		t.Fatalf("make the dragon concentrate: %v", err)
+	}
+	out := quietSaveRead{}
+	q.cast(t, &out)
+	q.goOn(t)
+	q.answer(t, &out)
+	var save *playv1.ReactionWindow
+	for _, rw := range q.read().GetReactionWindows() {
+		if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE {
+			save = rw
+		}
+	}
+	if save == nil || !save.GetHoldsNothing() {
+		t.Fatalf("window = %v, want the dragon's concentration save, holding nothing", save)
+	}
+	var after map[string]string
+	got := w.hiddenOnlyEvents(func() {
+		must(w.master.combat.ResolveConcentrationSave(ctx, rq(&playv1.ResolveConcentrationSaveRequest{
+			CampaignId: w.campaign, EncounterId: q.encounter, WindowId: save.GetId(), IdempotencyKey: newKey(),
+			Roll: &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1},
+		})))
+		after = q.reads(t) // the reads are made with the session open
+	})
+	for name, before := range out.beforeAnswer {
+		if out.afterAnswer[name] != before {
+			t.Errorf("%s reads the answer:\n--- before\n%s\n--- after\n%s", name, before, out.afterAnswer[name])
+		}
+		if after[name] != before {
+			t.Errorf("%s reads the save:\n--- before\n%s\n--- after\n%s", name, before, after[name])
+		}
+	}
+	for _, name := range []string{"Ana", "Caio"} {
+		if len(got[name]) != 0 {
+			t.Errorf("%s hears of the save: %v", name, got[name])
+		}
+	}
+}
