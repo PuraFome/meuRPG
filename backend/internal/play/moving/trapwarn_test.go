@@ -1,7 +1,6 @@
 package moving
 
 import (
-	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -56,7 +55,8 @@ func TestOptionsGoByTheWholeSpace(t *testing.T) {
 // A one-square mover gets the same options whether its side is set or not.
 func TestOptionsOfOneSquareDoNotChangeWithTheSide(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(5, 973))
+	r := newDraws(5)
+	surfaces := []grid.Surface{grid.SurfaceFloor, grid.SurfaceWater, grid.SurfaceClimb}
 	g := grid.Grid{Columns: 9, Rows: 7}
 	for n := range 400 {
 		tr := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Difficult: grid.NewLayer(g), Surface: grid.NewSurfaceLayer(g), Doors: grid.NewDoorLayer(g)}
@@ -64,7 +64,7 @@ func TestOptionsOfOneSquareDoNotChangeWithTheSide(t *testing.T) {
 		for range 8 {
 			tr.Walls.Set(r.IntN(9), r.IntN(7), true)
 			tr.Difficult.Set(r.IntN(9), r.IntN(7), true)
-			tr.Surface.Set(r.IntN(9), r.IntN(7), grid.Surface(r.IntN(3)))
+			tr.Surface.Set(r.IntN(9), r.IntN(7), surfaces[r.IntN(len(surfaces))])
 			occ[sq(r.IntN(9), r.IntN(7))] = grid.Occupant{Size: grid.SizeMedium, Hostile: r.IntN(2) == 0}
 		}
 		from := sq(r.IntN(9), r.IntN(7))

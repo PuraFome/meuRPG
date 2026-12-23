@@ -41,9 +41,6 @@ func ogreIn(at [2]int32, col, row int32) bool {
 
 func TestSpaceMoveEndingOrCrossingAFarSquareIsRefused(t *testing.T) {
 	t.Parallel()
-	c := newCave(t)
-	c.spaceFight(t)
-	c.mustMove(t, c.master, "Ogro", 17, 5) // covers (17..18, 5..6)
 	for _, tc := range []struct {
 		name     string
 		from, to [2]int32
@@ -53,6 +50,10 @@ func TestSpaceMoveEndingOrCrossingAFarSquareIsRefused(t *testing.T) {
 		{"crosses only the far square (18, 6)", [2]int32{19, 5}, [2]int32{17, 7}, reasonEnemy},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := newCave(t)
+			c.spaceFight(t)
+			c.mustMove(t, c.master, "Ogro", 17, 5) // covers (17..18, 5..6)
 			c.mustMove(t, c.master, "Toren", tc.from[0], tc.from[1])
 			opts, err := c.options(t, c.caio, "Toren")
 			if err != nil {

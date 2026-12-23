@@ -47,8 +47,8 @@ func TestRN10_SpaceUnitAHiddenCreatureStopsTheJumpOnEverySquare(t *testing.T) {
 	t.Parallel()
 	big := walker("big", "party", "large", 1, 1)
 	v := combatViewer{unseen: map[string]bool{"goblin": true}}
-	for _, at := range []grid.Square{walkSq(4, 1), walkSq(5, 1), walkSq(4, 2), walkSq(5, 2)} {
-		goblin := walker("goblin", "enemy", "small", int32(at.Col), int32(at.Row))
+	for _, at := range [][2]int32{{4, 1}, {5, 1}, {4, 2}, {5, 2}} {
+		goblin := walker("goblin", "enemy", "small", at[0], at[1])
 		a, p := jumpAttempt([]playdb.Combatant{big, goblin}, big, v, walkSq(4, 1))
 		if err := a.planLongJump(p); err != nil {
 			t.Fatalf("jump onto %v: %v", at, err)

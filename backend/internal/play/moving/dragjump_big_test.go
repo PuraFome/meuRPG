@@ -1,7 +1,6 @@
 package moving
 
 import (
-	"math/rand/v2"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -11,7 +10,7 @@ import (
 func cell(col, row int) grid.Square { return grid.Square{Col: col, Row: row} }
 
 // drawnTerrain is a 10 x 8 map with walls, water and closed doors drawn at random.
-func drawnTerrain(r *rand.Rand) grid.Terrain {
+func drawnTerrain(r *draws) grid.Terrain {
 	t := terrainWith()
 	t.Surface = grid.NewSurfaceLayer(t.Grid)
 	for row := range t.Grid.Rows {
@@ -29,10 +28,10 @@ func drawnTerrain(r *rand.Rand) grid.Terrain {
 	return t
 }
 
-func drawnSquare(r *rand.Rand) grid.Square { return cell(r.IntN(10), r.IntN(8)) }
+func drawnSquare(r *draws) grid.Square { return cell(r.IntN(10), r.IntN(8)) }
 
 // drawnFree is a set of taken squares, as the free of a drag of one square.
-func drawnFree(r *rand.Rand) func(grid.Square) bool {
+func drawnFree(r *draws) func(grid.Square) bool {
 	seed := r.IntN(1000)
 	return func(at grid.Square) bool { return (at.Col*31+at.Row*17+seed)%3 != 0 }
 }
@@ -40,7 +39,7 @@ func drawnFree(r *rand.Rand) func(grid.Square) bool {
 // Between two creatures of one square a drag is DragSquare and JumpDragSquare.
 func TestADragOfOneSquareIsAsBefore(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(1, 2))
+	r := newDraws(1)
 	for range 20000 {
 		terrain, from, to, free := drawnTerrain(r), drawnSquare(r), drawnSquare(r), drawnFree(r)
 		mover := grid.Mover{Size: grid.SizeMedium, Side: 1, Flier: r.IntN(2) == 0}
@@ -63,7 +62,7 @@ func TestADragOfOneSquareIsAsBefore(t *testing.T) {
 // square of its space is one the grappler does not take.
 func TestABigDragEndsBesideTheNewSpaceWhereItFits(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(3, 4))
+	r := newDraws(3)
 	for range 4000 {
 		terrain := drawnTerrain(r)
 		by, held := grid.Space{At: drawnSquare(r), Side: 1 + r.IntN(3)}, grid.Space{At: drawnSquare(r), Side: 1 + r.IntN(3)}
@@ -155,10 +154,10 @@ func TestABigDragIsNotLeftInAWallItDidNotKnow(t *testing.T) {
 }
 
 // jumpsOf are the squares offered to a long jump, with what each costs and leaves.
-func jumpsOf(out *playv1.GetMoveOptionsResponse) map[grid.Square][2]int32 {
-	got := map[grid.Square][2]int32{}
+func jumpsOf(out *playv1.GetMoveOptionsResponse) map[grid.Square][2]int {
+	got := map[grid.Square][2]int{}
 	for _, r := range out.Reachable {
-		got[cell(int(r.Col), int(r.Row))] = [2]int32{r.CostDft, r.LeftAfterDft}
+		got[cell(int(r.Col), int(r.Row))] = [2]int{int(r.CostDft), int(r.LeftAfterDft)}
 	}
 	return got
 }
@@ -166,7 +165,7 @@ func jumpsOf(out *playv1.GetMoveOptionsResponse) map[grid.Square][2]int32 {
 // A jumper of one square is offered what it was, and a bigger one only where its whole space lands.
 func TestTheOptionsOfAJumpGoByTheWholeSpace(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(5, 6))
+	r := newDraws(5)
 	body := Body{WalkFt: 30, SwimFt: 10, JumpLongDFt: 400, Size: grid.SizeMedium}
 	for range 500 {
 		terrain, from := drawnTerrain(r), drawnSquare(r)
@@ -175,7 +174,7 @@ func TestTheOptionsOfAJumpGoByTheWholeSpace(t *testing.T) {
 		sp := body.Speeds()
 		for at, got := range jumpsOf(one) {
 			mv := terrain.Jump(from, at, occ, grid.Mover{Size: grid.SizeMedium})
-			if want := [2]int32{int32(mv.CostDFt), int32(max(sp.LeftAt(terrain.Surface.Get(at.Col, at.Row))-mv.CostDFt, 0))}; mv.Blocked || got != want {
+			if want := [2]int{mv.CostDFt, max(sp.LeftAt(terrain.Surface.Get(at.Col, at.Row))-mv.CostDFt, 0)}; mv.Blocked || got != want {
 				t.Fatalf("jump %v to %v = %v, want %v (blocked %v)", from, at, got, want, mv.Blocked)
 			}
 		}
@@ -221,4 +220,17 @@ func TestADragThroughTheDoorsItsWalkOpens(t *testing.T) {
 	if sq, ok = d.Place(true, func(grid.Square) bool { return true }); !ok || sq != cell(4, 3) || !d.MayLeave(sq, true) {
 		t.Errorf("through the wall the held creature ends on %v, %v; want (4, 3)", sq, ok)
 	}
+}
+
+// draws is a small deterministic generator (xorshift64): the drawn cases are the same on every run.
+type draws struct{ state uint64 }
+
+func newDraws(seed uint64) *draws { return &draws{state: seed*0x9E3779B97F4A7C15 + 1} }
+
+// IntN is a number from 0 to n-1.
+func (d *draws) IntN(n int) int {
+	d.state ^= d.state << 13
+	d.state ^= d.state >> 7
+	d.state ^= d.state << 17
+	return int(uint32(d.state>>32)) % n
 }

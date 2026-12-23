@@ -2,7 +2,6 @@ package grid
 
 import (
 	"math"
-	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -15,7 +14,7 @@ type onceWalk struct {
 	k        int
 }
 
-func randomOnceWalk(r *rand.Rand) onceWalk {
+func randomOnceWalk(r *draws) onceWalk {
 	g := Grid{Columns: 14, Rows: 14}
 	rubble := NewLayer(g)
 	for row := range g.Rows {
@@ -80,7 +79,7 @@ func comparePast(t *testing.T, w onceWalk, one Space, m Mover) (compared int) {
 // A creature charged once costs the same whatever its side, first met on the same square, on any ground: the walk
 // past it, and the walk a hostile one stops.
 func TestMoveOnceCostsTheSameForEverySide(t *testing.T) {
-	r := rand.New(rand.NewPCG(10, 973))
+	r := newDraws(10)
 	m := Mover{Size: SizeMedium}
 	compared := 0
 	for range 4000 {
@@ -126,4 +125,17 @@ func TestMoveOnceBiggerMover(t *testing.T) {
 	if got := ground.Move(Square{0, 0}, Square{9, 0}, first, m).CostDFt; got != line+2*DFtPerSquare {
 		t.Errorf("rubble under a creature already paid: cost %d, want %d", got, line+2*DFtPerSquare)
 	}
+}
+
+// draws is a small deterministic generator (xorshift64): the drawn cases are the same on every run.
+type draws struct{ state uint64 }
+
+func newDraws(seed uint64) *draws { return &draws{state: seed*0x9E3779B97F4A7C15 + 1} }
+
+// IntN is a number from 0 to n-1.
+func (d *draws) IntN(n int) int {
+	d.state ^= d.state << 13
+	d.state ^= d.state >> 7
+	d.state ^= d.state << 17
+	return int(uint32(d.state>>32)) % n
 }

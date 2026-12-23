@@ -2,7 +2,6 @@ package play
 
 import (
 	"maps"
-	"math/rand/v2"
 	"slices"
 	"testing"
 
@@ -35,7 +34,7 @@ func TestRN10_SpaceUnitAHiddenOgreStopsTheWalkOnEverySquare(t *testing.T) {
 		{walkSq(5, 8), walkSq(5, 6), walkSq(5, 7)},
 		{walkSq(6, 8), walkSq(6, 6), walkSq(6, 7)},
 	} {
-		toren := walker("toren", "party", "medium", int32(tc.from.Col), int32(tc.from.Row))
+		toren := walker("toren", "party", "medium", int32Of(tc.from.Col), int32Of(tc.from.Row))
 		v := combatViewer{unseen: map[string]bool{"ogre": true}}
 		a, p := walkAttempt([]playdb.Combatant{toren, ogre}, toren, v, tc.to)
 		if err := a.planWalk(p); err != nil {
@@ -75,12 +74,12 @@ func TestSpaceUnitAWalkIntoAFarSquareIsRefused(t *testing.T) {
 // One square for one, the occupants of a move are what the stored squares say.
 func TestSpaceUnitOccupantsOfOneSquareCreaturesAreByTheirSquares(t *testing.T) {
 	t.Parallel()
-	r := rand.New(rand.NewPCG(7, 973))
+	r := newDraws(7)
 	sizes, sides := []string{"tiny", "small", "medium"}, []string{"party", "enemy"}
 	for n := range 2000 {
 		var cs []playdb.Combatant
 		for i := range 2 + r.IntN(6) {
-			c := walker(string(rune('a'+i)), sides[r.IntN(2)], sizes[r.IntN(3)], int32(r.IntN(3)), int32(r.IntN(3)))
+			c := walker(string(rune('a'+i)), sides[r.IntN(2)], sizes[r.IntN(3)], int32Of(r.IntN(3)), int32Of(r.IntN(3)))
 			c.Defeated = r.IntN(6) == 0
 			cs = append(cs, c)
 		}
@@ -169,7 +168,8 @@ func masterWalk(who playdb.Combatant, others []playdb.Combatant, door, wall, to 
 		cs: append([]playdb.Combatant{who}, others...), target: who, terrain: terrain, to: to,
 		mover: grid.Mover{Size: sizeToGrid[who.Size], Side: sizeToGrid[who.Size].Side()},
 	}
-	return a, a.planMasterWalk()
+	err := a.planMasterWalk()
+	return a, err
 }
 
 func TestSpaceUnitTheMastersCutShortWalkOfOneSquareStaysOutOfABigOne(t *testing.T) {
@@ -199,4 +199,17 @@ func TestSpaceUnitABigWalkEntersEveryTrapOfItsStep(t *testing.T) {
 	if len(th.entered) != 2 {
 		t.Errorf("entered %d traps, want 2", len(th.entered))
 	}
+}
+
+// draws is a small deterministic generator (xorshift64): the drawn cases are the same on every run.
+type draws struct{ state uint64 }
+
+func newDraws(seed uint64) *draws { return &draws{state: seed*0x9E3779B97F4A7C15 + 1} }
+
+// IntN is a number from 0 to n-1.
+func (d *draws) IntN(n int) int {
+	d.state ^= d.state << 13
+	d.state ^= d.state >> 7
+	d.state ^= d.state << 17
+	return int(uint32(d.state>>32)) % n
 }

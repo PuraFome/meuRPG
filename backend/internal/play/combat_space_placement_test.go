@@ -20,8 +20,10 @@ func TestSpaceTheMastersDragOfAnOgreChecksEverySquare(t *testing.T) {
 		setup func(t *testing.T, c *cave)
 		want  playv1.EncounterBlockedReason
 	}{
-		{"a far square is a wall", func(_ *testing.T, c *cave) { c.terrain.addWalls(grid.Square{Col: 19, Row: 6}) },
-			playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE},
+		{
+			"a far square is a wall", func(_ *testing.T, c *cave) { c.terrain.addWalls(grid.Square{Col: 19, Row: 6}) },
+			playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE,
+		},
 		{"a far square holds a creature", func(t *testing.T, c *cave) {
 			t.Helper()
 			c.mustMove(t, c.master, "Goblin 1", 19, 6)

@@ -88,7 +88,7 @@ func walkPastOnTurn(t *testing.T, who onceCreature, hidden bool) onceAnswer {
 func TestRN10_SpaceAHiddenCreatureCostsOnceWhateverItsSize(t *testing.T) {
 	t.Parallel()
 	for i, who := range onceCreatures {
-		seenDft := int32(250 + 50*i) // one occupied square more for each row of its space the walk crosses
+		seenDft := 250 + 50*int32Of(i) // one occupied square more for each row of its space the walk crosses
 		t.Run(who.name, func(t *testing.T) {
 			t.Parallel()
 			want := onceAnswer{col: 17, row: 8, usedDft: 250, leftDft: 350, lineFt: 20, liveCol: 17, liveRow: 8}
@@ -134,7 +134,7 @@ func TestRN10_SpaceTheMasterChargesAPlayersWalkByWhatThePlayerSees(t *testing.T)
 	for i, who := range onceCreatures {
 		t.Run(who.name, func(t *testing.T) {
 			t.Parallel()
-			for hidden, want := range map[bool]int32{true: 250, false: int32(250 + 50*i)} {
+			for hidden, want := range map[bool]int32{true: 250, false: 250 + 50*int32Of(i)} {
 				if cost := releasePast(t, who, hidden); cost != want {
 					t.Errorf("hidden %v: the walk cost %d dft, want %d", hidden, cost, want)
 				}
