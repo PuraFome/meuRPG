@@ -1173,10 +1173,13 @@ type CombatServiceClient interface {
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
 	//
-	// An NPC's summoning spell of 1 action, of a spell it knows (Conjurar
-	// Animais), not a table feature's, is only recorded: the slot or the use, the
-	// action and the concentration are spent, no creature is made and the master
-	// adds them (AddMonsters). It takes no `summon`, and may name no target.
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -3551,10 +3554,13 @@ type CombatServiceHandler interface {
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
 	//
-	// An NPC's summoning spell of 1 action, of a spell it knows (Conjurar
-	// Animais), not a table feature's, is only recorded: the slot or the use, the
-	// action and the concentration are spent, no creature is made and the master
-	// adds them (AddMonsters). It takes no `summon`, and may name no target.
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is

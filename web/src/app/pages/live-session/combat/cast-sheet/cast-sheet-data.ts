@@ -141,8 +141,8 @@ function npcSlots(turn: GetTurnOptionsResponse, spell: SpellOption | undefined) 
 
 /** The SRD spells that summon creatures and that the server only records for an NPC, with no target (#1586). The other
  * summoning spells (Conjure Elemental, Conjure Woodland Beings, Create Undead and the rest) have no such record: the server
- * still asks them for a target. Left out too: a table's own summoning spell, which the server records but the options do not
- * mark, so it still lists targets here; the server takes them. */
+ * still asks them for a target. A table's own summoning spell, recorded too, needs no key
+ * here: it targets the caster alone, so the server lists only the caster and the sheet draws no list. */
 const RECORDED_SUMMONS: ReadonlySet<string> = new Set(
   ['animate-dead', 'conjure-animals', 'find-familiar', 'find-steed'].map((k) => `spell:${k}`),
 );

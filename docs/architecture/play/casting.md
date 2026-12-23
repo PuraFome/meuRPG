@@ -111,7 +111,7 @@ The master casts for the NPC on turn with the same `CastSpell`; the NPC's card (
 
 - **Slots and numbers.** An NPC's slots are counted on the combatant: `GetTurnOptions.npc_spell_slots` lists them for the card, the cast sheet and the area dialog's slot picker, and `npc_spell_attack_bonus` is the bonus of a spell attack.
 - **Attack cantrips.** A stat block's are spells of the options, cast with `CastSpell`, which rolls to hit. A full sheet's are attacks of the options and stay on `RollAttack`.
-- **Summoning.** An NPC's summoning spell of 1 action, of a spell it knows (not a table feature's), is only recorded ([Creatures](creatures.md#casting-summons)). The web drops the target list for the SRD summoning spells it knows by key (`RECORDED_SUMMONS`, `cast-sheet-data.ts`); the options do not mark a table's own summoning spell, so its sheet still lists targets, and the server takes the cast with none.
+- **Summoning.** An NPC's summoning spell that the app would make creatures for, of a spell it knows (not a table feature's), is only recorded ([Creatures](creatures.md#casting-summons)): in a fight, Conjure Animals and a table's own summoning spell of an action or a bonus action. The web drops the target list for the SRD ones by key (`RECORDED_SUMMONS`, `cast-sheet-data.ts`). A table's own targets the caster alone, so the server lists only the caster and the sheet draws no list. The other SRD conjure spells still name a target.
 
 ## Spells that read HP
 

@@ -1226,7 +1226,7 @@ No spend is allowed while a reaction window or hold waits for an answer.
 The players read no spend, only the ordinary attack or movement line (RN-20).
 The master casts any spell of the NPC on turn from its card: with its slots, the slot it chooses for an area spell too, and its own save DC and spell attack bonus.
 Reactions come by their own window (RN-31), and a spell whose casting time is too long for a fight is not cast in one.
-An NPC's summoning spell of 1 action, of a spell it knows (Conjure Animals), not a table feature's, is only recorded: the slot or the use, the action and the concentration are spent, no target is asked for, no creature is made and the master adds them to the combat.
+An NPC's summoning spell is only recorded when the app would make creatures for it, the NPC knows the spell (not a table feature's) and it takes an action or a bonus action: of the SRD, Conjure Animals (the other three it makes creatures for, Animate Dead, Find Familiar and Find Steed, take too long for a combat), and a table's own summoning spell. The slot or the use, the action or bonus action and the concentration are spent, no target is asked for, no creature is made and the master adds them to the combat. The other SRD conjure spells, such as Conjure Woodland Beings, still name a target.
 A hand-made NPC that casts keeps the spell slots and per-day uses it spent, from one combat to the next, until the table's long rest.
 A monster in combat starts each fight with all its slots and uses, because each fight brings a new individual.
 Several copies of one hand-made NPC each start with the count the NPC kept, and it keeps the highest count any copy reached, not the sum.

@@ -54,7 +54,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
-import { fanaticCastsRPC, mapFight, openNpcCard, theatreFight, turnOfNpc } from './npc-spells-support';
+import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -2612,6 +2612,19 @@ async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', wi
     await expect(card).toContainText('Concentração: Imobilizar Pessoa');
     await expectScreenPasses(m, `Magias do NPC, a ação usada ${where}`);
 
+    // Another concentration spell, with the Vigia hidden: the sheet tags it and says what the cast would end.
+    await hideNpc(t, 'Vigia', true);
+    await card.locator('[data-group="l1"]').click();
+    const faith = card.getByRole('button', { name: /^Conjurar Escudo da Fé/ });
+    await faith.click();
+    const faithSheet = m.getByRole('dialog', { name: 'Conjurar Escudo da Fé' });
+    await expect(faithSheet.getByText('Escondido', { exact: true })).toBeVisible();
+    await expect(faithSheet.getByText('Escudo da Fé encerra a concentração em Imobilizar Pessoa.')).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, escondido e concentração que termina ${where}`);
+    await faithSheet.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(faithSheet).toHaveCount(0);
+    await hideNpc(t, 'Vigia', false);
+
     // The two other 2nd-level slots go, and Escudo da Fé takes the concentration off Pensantus, so no save waits later.
     await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
     await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
@@ -2619,6 +2632,14 @@ async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', wi
 
     const mage = await turnOfNpc(t, 'Arcanista');
     await mage.getByRole('tab', { name: /^Magias/ }).click();
+    await expect(mage.locator('[data-group="l3"]')).toHaveAttribute('aria-expanded', 'false');
+    await expectScreenPasses(m, `Magias da Arcanista, a lista fechada ${where}`);
+    const leftOut = mage.getByRole('button', { name: /^Fora desta lista/ });
+    await leftOut.click();
+    await expect(leftOut).toHaveAttribute('aria-expanded', 'true');
+    await expect(mage.getByText(/Escudo Arcano \(1º\)/)).toBeVisible();
+    await expect(mage.getByText(/Contramágica \(3º\)/)).toBeVisible();
+    await expectScreenPasses(m, `Magias da Arcanista, "Fora desta lista" aberto ${where}`);
     await mage.locator('[data-group="l3"]').click();
     await mage.getByRole('button', { name: /^Conjurar Bola de Fogo, 3º nível/ }).click();
     const area = m.getByRole('dialog', { name: 'Arcanista conjura Bola de Fogo' });
@@ -2668,6 +2689,53 @@ async function scanNpcSpellsTheatre(browser: Browser, colorScheme: 'light' | 'da
     await sheet.getByRole('button', { name: 'Cancelar' }).click();
     await expect(sheet).toHaveCount(0);
     await expect(hold).toBeFocused();
+
+    // A spell attack: the slot of the 1st or the 2nd level, and the d20.
+    await card.locator('[data-group="l1"]').click();
+    await card.getByRole('button', { name: /^Conjurar Infligir Ferimentos/ }).click();
+    const inflict = m.getByRole('dialog', { name: 'Conjurar Infligir Ferimentos' });
+    const slots = inflict.getByRole('radiogroup', { name: 'Espaço de magia a gastar' });
+    await expect(slots.getByRole('radio')).toHaveCount(2);
+    await pickChoice(inflict, 'Pensantus');
+    await expect(inflict.getByRole('button', { name: 'Conjurar e rolar no app' })).toBeVisible();
+    await expect(inflict.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, um ataque de magia ${where}`);
+    await inflict.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(inflict).toHaveCount(0);
+  } finally {
+    await t.done();
+  }
+}
+
+/** A hidden NPC, or back in sight, and the master's page reading it. */
+async function hideNpc(t: SpellsTable, label: string, hidden: boolean): Promise<void> {
+  const enc = await getEncounterRPC(t.m, t.campaignId);
+  const combatantId = enc.combatants.find((c) => c.label === label)!.id;
+  const after = await combatRPC(t.m, 'SetCombatantHidden', { campaignId: t.campaignId, encounterId: enc.id, combatantId, hidden });
+  await waitForEncounterRevision(t.m, after);
+}
+
+/** A list of twenty spells on a short phone (390 x 640): the tabs, the attack under them and the list, with no overflow. */
+async function scanNpcLongList(browser: Browser): Promise<void> {
+  const t = await archmageFight(browser, 'Acessibilidade muitas magias do NPC', { width: 390, height: 640, colorScheme: 'dark' });
+  const { m, campaignId } = t;
+  const fits = async () =>
+    expect(await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'sem rolagem lateral').toBeLessThanOrEqual(0);
+  try {
+    const card = await openNpcCard(m, campaignId, 'Arquimago');
+    const tabs = card.getByRole('tablist');
+    await tabs.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await expect(tabs).toBeInViewport({ ratio: 1 });
+    await expect(card.getByRole('tabpanel').getByText('Adaga').first()).toBeInViewport();
+    await fits();
+    await expectScreenPasses(m, 'Cartão do Arquimago, o ataque sob as abas (dark, 390x640)');
+
+    await card.getByRole('tab', { name: /^Magias/ }).click();
+    await tabs.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await expect(card.locator('[data-group="l0"]')).toBeInViewport({ ratio: 1 });
+    await expect(card.locator('[data-group="l9"]')).toBeAttached();
+    await fits();
+    await expectScreenPasses(m, 'Cartão do Arquimago, a lista de magias (dark, 390x640)');
   } finally {
     await t.done();
   }
@@ -2684,3 +2752,8 @@ for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro
     await scanNpcSpellsTheatre(browser, scheme, width);
   });
 }
+
+test('as magias do NPC no cartão com vinte magias cabem num celular de 640 px', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanNpcLongList(browser);
+});

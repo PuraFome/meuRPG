@@ -217,6 +217,48 @@ describe('CastSheet: an NPC casts', () => {
     expect(s.castSpell.mock.calls[0][5]).toEqual([]);
   });
 
+  it.each([
+    ['spell:chamado@mesa', 'Chamado da Matilha'],
+    ['spell:mirror-image', 'Reflexos'],
+  ])('lists no target for a spell that stays on the NPC (%s)', async (key, name) => {
+    // The server lists only the caster, and no number of targets (`spellTargetList`).
+    const data = castSheetData({
+      key,
+      campaignId: 'c',
+      encounter: encounter({ combatants }),
+      caster: combatants[0],
+      turn: {
+        options: {
+          attacks: [],
+          spells: [
+            create(SpellOptionSchema, {
+              enabled: true,
+              spell: { key, namePt: name, level: 2 },
+              slots: [{ level: 2, free: 2 }],
+            }),
+          ],
+        },
+        spellTargets: [{ ...targets(['g']), spellKey: key, maxTargets: 0 }],
+        npcSpellSlots: [{ level: 2, free: 2, total: 3, pact: false }],
+      } as never,
+      vitals: undefined,
+      master: true,
+      npc: true,
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      preference: DicePreference.APP,
+      state: { encounter: signal(encounter({ combatants })), apply: vi.fn() } as never,
+      map: null,
+    });
+    const s = await open({ ...data }, {}, cast(false));
+    expect(s.el.querySelector('app-cast-targets')).toBeNull();
+    const button = s.el.querySelector<HTMLButtonElement>('button.cast')!;
+    expect(button.textContent).toContain(`Conjurar ${name}`);
+    expect(button.getAttribute('aria-disabled')).not.toBe('true');
+    expect(button.disabled).toBe(false);
+    await press(s, `Conjurar ${name}`);
+    expect(s.castSpell.mock.calls[0][5]).toEqual([]);
+  });
+
   it('says the player’s words as before after a cast', async () => {
     const s = await open(player, {}, cast(true));
     await pick(s);

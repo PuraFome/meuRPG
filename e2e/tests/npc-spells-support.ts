@@ -25,12 +25,14 @@ export interface SpellsTable {
 
 interface Look {
   width: number;
+  /** 900 on a computer and 844 on a phone, unless said. */
+  height?: number;
   colorScheme: 'light' | 'dark';
 }
 
 /** The two signed-in pages and a table with Pensantus; `grid` false is the table of a fight without a map. */
 async function openTable(browser: Browser, name: string, look: Look, grid: boolean) {
-  const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.width >= 768 ? 900 : 844 }, colorScheme: look.colorScheme });
+  const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.height ?? (look.width >= 768 ? 900 : 844) }, colorScheme: look.colorScheme });
   const player: BrowserContext = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme: look.colorScheme });
   const m = await master.newPage();
   const p = await player.newPage();
@@ -49,10 +51,12 @@ const fanatic = (m: Page, campaignId: string) => createCreatureNpcRPC(m, campaig
 
 /**
  * A fight with a map: the Fanático (on turn), the Arcanista, the Vigia and Pensantus. The Arcanista stands 24 m from the
- * Fanático, past the reach of its Counterspell, so no cast of the Fanático waits for a reaction.
+ * Fanático, past the reach of its Counterspell, so no cast of the Fanático waits for a reaction. Pensantus's Wisdom save
+ * cannot pass (`weakenWisdomRPC`), so what a Hold Person leaves on the screen is the same on every run.
  */
 export async function mapFight(browser: Browser, name: string, look: Look): Promise<SpellsTable> {
   const t = await openTable(browser, name, look, true);
+  await weakenWisdomRPC(t.m, t.table);
   const npcs = [
     await fanatic(t.m, t.campaignId),
     await createCreatureNpcRPC(t.m, t.campaignId, 'monster:mage', 'Arcanista'),
@@ -65,6 +69,14 @@ export async function mapFight(browser: Browser, name: string, look: Look): Prom
     { Fanático: 20, Arcanista: 15, Vigia: 10, Pensantus: 1 },
     { Fanático: [2, 7], Pensantus: [3, 7], Arcanista: [18, 7], Vigia: [18, 2] },
   );
+  return { ...t, encounter };
+}
+
+/** A fight with a map of the Arquimago (on turn, twenty spells to list) and Pensantus. */
+export async function archmageFight(browser: Browser, name: string, look: Look): Promise<SpellsTable> {
+  const t = await openTable(browser, name, look, true);
+  const npc = await createCreatureNpcRPC(t.m, t.campaignId, 'monster:archmage', 'Arquimago');
+  const encounter = await beginPlacedCombatRPC(t.m, t.table, [npc], { Arquimago: 20, Pensantus: 1 }, { Arquimago: [2, 7], Pensantus: [3, 7] });
   return { ...t, encounter };
 }
 

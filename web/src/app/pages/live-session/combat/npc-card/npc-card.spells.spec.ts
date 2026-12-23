@@ -241,6 +241,32 @@ describe('NpcCard: what the spell list shows', () => {
     expect(text(list.querySelector('.legend'))).toContain('concentração');
   });
 
+  it('names in "Fora desta lista" what has no row, each kind on its own line', () => {
+    const reaction = { economy: ActionEconomy.REACTION };
+    const f = render(
+      turnOptions(
+        [
+          spell('spell:light', 'Luz', 0),
+          spell('spell:shield', 'Escudo Arcano', 1, reaction),
+          spell('spell:counterspell', 'Contramágica', 3, reaction),
+          spell('spell:identify', 'Identificar', 1, { economy: ActionEconomy.UNSPECIFIED }),
+        ],
+        [cantripAttack('spell:fire-bolt', 'Raio de Fogo')],
+      ),
+    );
+    const list = el(f).querySelector('app-npc-spells')!;
+    const fold = list.querySelector<HTMLButtonElement>('app-fold button')!;
+    expect(text(fold)).toContain('4');
+    click(f, fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect([...list.querySelectorAll('app-fold .fine > span')].map(text)).toEqual([
+      'Em “Ataques e ações”: Raio de Fogo. Rola ataque.',
+      'Reação: Contramágica (3º). Só quando o gatilho acontecer.',
+      'Reação: Escudo Arcano (1º). Quando ele for atingido, o app pergunta se quer usar.',
+      'Demora demais para um combate: Identificar (1º).',
+    ]);
+  });
+
   it('counts the pact slots on their own level', () => {
     const f = render(
       turnOptions(
