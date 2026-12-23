@@ -146,13 +146,15 @@ func TestAPlayerOutOfTheCombatPreparingBreaksNoUndo(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	a.longRest(t)
-	e := a.castersFight(t, 1)
-	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
-	})); err != nil {
-		t.Fatalf("RemoveCombatant() error = %v", err)
-	}
-	e = a.passTo(t, a.get(t, a.master), "Pensantus")
+	// Brisa is left out of the fight: only the listed player characters join it.
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId(), Count: 1}, {CharacterId: a.capitao.GetId()}, {CharacterId: a.pens.GetId()}, {CharacterId: a.toren.GetId()}},
+		npcRolls: []int{1, 1},
+		players:  map[string]int32{"Pensantus": 20, "Toren": 15},
+		reveal:   []string{"Capitão Goblin", "Goblin"},
+		at:       map[string][2]int32{"Pensantus": {5, 5}, "Toren": {6, 5}, "Capitão Goblin": {4, 4}, "Goblin": {7, 5}},
+	})
+	e = a.passTo(t, e, "Pensantus")
 	a.h.roller.queue(1)
 	a.mustCast(t, a.ana, e, "Pensantus", holdPerson, slotOfLevel(2), a.at(t, "Capitão Goblin"), noCastRoll)
 	before := a.log(t, a.master, e).GetUndoableEventId()

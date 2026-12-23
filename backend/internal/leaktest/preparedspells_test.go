@@ -101,9 +101,11 @@ func checkTheWindowIsRead(t *testing.T, w *world, id string) {
 
 func checkNoOtherReadsPreparing(t *testing.T, w *world, id, when string) {
 	t.Helper()
+	// The combat of the world has ended, and an ended combat has no fog (RN-20): its boss is everyone's to read.
+	ended := []string{"boss-name", "combatant-id"}
 	for _, p := range []*person{w.ana, w.pending} {
 		for _, r := range w.preparingReads(p, id) {
-			for _, f := range w.inspect(p, r, nil) {
+			for _, f := range w.inspect(p, r, ended) {
 				t.Errorf("%s, %s: %s\n\tanswer: %s", when, p.name, f, shorten(r.body))
 			}
 		}
