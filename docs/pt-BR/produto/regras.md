@@ -752,7 +752,8 @@ Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a 
 O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.
 Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz qual terminou.
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
-Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.
+Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas da conjuração de um personagem de jogador.
+A invocação de um NPC só é registrada ([RN-29](#rn-29-monstros-no-combate)), então os monstros que o mestre adicionou por ela ficam.
 O "desfazer" do mestre devolve a concentração e as mesmas criaturas.
 Uma magia que força um teste de resistência mais tarde (Esfera Flamejante, Nevasca, Terremoto) rola os testes e o dano quando é conjurada; o mestre chama os testes seguintes. Espíritos Guardiões, Raio Lunar, Névoa Mortal, Teia, Área Escorregadia, Constrição, Névoa Fétida, Crescer Espinhos e Muralha de Fogo são a exceção: o app mantém a área delas e chama os testes seguintes sozinho (RN-37).
 O Toque Vampírico ataca uma criatura ao alcance quando é conjurado, e cura quem conjura em metade do dano causado.
@@ -1223,6 +1224,9 @@ Um ataque ou um movimento passa pelo fluxo comum de ataque ou de movimento.
 Uma opção que o motor não resolve é oferecida como texto e conta do mesmo jeito.
 Nenhum gasto é permitido enquanto uma janela de reação ou uma espera aguarda resposta.
 Os jogadores não leem nenhum gasto, só a linha comum de ataque ou de movimento (RN-20).
+O mestre conjura qualquer magia do NPC da vez pelo cartão dele: com os espaços dele, o espaço que escolher também numa magia de área, e a CD e o bônus de ataque de magia dele.
+As reações vêm pela janela delas (RN-31), e uma magia com tempo de conjuração longo demais para um combate não é conjurada nele.
+A magia de invocação de 1 ação de um NPC, de uma magia que ele conhece (Conjurar Animais), não de uma característica da mesa, só é registrada: o espaço ou o uso, a ação e a concentração são gastos, nenhum alvo é pedido, nenhuma criatura é criada e o mestre as adiciona ao combate.
 Um NPC feito à mão que conjura guarda os espaços de magia e os usos por dia que gastou, de um combate para o outro, até o descanso longo da mesa.
 Um monstro em combate começa cada luta com todos os seus espaços e usos, porque cada luta traz um indivíduo novo.
 Várias cópias de um NPC feito à mão começam com a contagem que o NPC guardou, e ele guarda a maior contagem que uma cópia atingiu, não a soma.

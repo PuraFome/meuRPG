@@ -1163,7 +1163,8 @@ type CombatServiceClient interface {
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -1172,10 +1173,10 @@ type CombatServiceClient interface {
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
 	//
-	// A summoning spell of an NPC (Conjurar Animais) is only recorded: the slot or
-	// the use, the action and the concentration are spent, no creature is made and
-	// the master adds them (AddMonsters). It takes no `summon`, and may name no
-	// target.
+	// An NPC's summoning spell of 1 action, of a spell it knows (Conjurar
+	// Animais), not a table feature's, is only recorded: the slot or the use, the
+	// action and the concentration are spent, no creature is made and the master
+	// adds them (AddMonsters). It takes no `summon`, and may name no target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -3540,7 +3541,8 @@ type CombatServiceHandler interface {
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -3549,10 +3551,10 @@ type CombatServiceHandler interface {
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
 	//
-	// A summoning spell of an NPC (Conjurar Animais) is only recorded: the slot or
-	// the use, the action and the concentration are spent, no creature is made and
-	// the master adds them (AddMonsters). It takes no `summon`, and may name no
-	// target.
+	// An NPC's summoning spell of 1 action, of a spell it knows (Conjurar
+	// Animais), not a table feature's, is only recorded: the slot or the use, the
+	// action and the concentration are spent, no creature is made and the master
+	// adds them (AddMonsters). It takes no `summon`, and may name no target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is

@@ -105,6 +105,14 @@ An effect or a condition writes its own sentence instead (`explainEffectReason`)
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says which ended (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
+## An NPC's spells
+
+The master casts for the NPC on turn with the same `CastSpell`; the NPC's card (`npc-card`) reads `GetTurnOptions` and its rows end in `CombatSheets.npcCast`, which opens the Revivify sheet, the master's area dialog (an area spell placed on a map) or the cast sheet.
+
+- **Slots and numbers.** An NPC's slots are counted on the combatant: `GetTurnOptions.npc_spell_slots` lists them for the card, the cast sheet and the area dialog's slot picker, and `npc_spell_attack_bonus` is the bonus of a spell attack.
+- **Attack cantrips.** A stat block's are spells of the options, cast with `CastSpell`, which rolls to hit. A full sheet's are attacks of the options and stay on `RollAttack`.
+- **Summoning.** An NPC's summoning spell of 1 action, of a spell it knows (not a table feature's), is only recorded ([Creatures](creatures.md#casting-summons)). The web drops the target list for the SRD summoning spells it knows by key (`RECORDED_SUMMONS`, `cast-sheet-data.ts`); the options do not mark a table's own summoning spell, so its sheet still lists targets, and the server takes the cast with none.
+
 ## Spells that read HP
 
 Six SRD spells roll no damage because what they do depends on the HP of whoever is in the area, and two more (False Life and Aid) change hit points without being damage or healing (MR-014).

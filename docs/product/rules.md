@@ -752,7 +752,8 @@ A spell that deals two damage types gives one reminder for the cast, from the su
 The master's card reads "Teste de Constituição, 22 de dano, CD 11", with the whole damage of the blow; nobody else reads the DC.
 Casting a second concentration spell ends the first, and the log says which one ended.
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
-A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.
+A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of a player's character's casting.
+An NPC's summoning is only recorded ([RN-29](#rn-29-monsters-in-combat)), so the monsters the master added for it stay.
 The master's undo gives the concentration and the same creatures back.
 A spell that forces a saving throw later (Flaming Sphere, Sleet Storm, Earthquake) rolls its saves and damage when it is cast; the master calls for the later ones. Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Stinking Cloud, Spike Growth and Wall of Fire are the exception: the app keeps their area and calls for the later saves by itself (RN-37).
 Vampiric Touch attacks a creature in reach when it is cast, and heals the caster half the damage dealt.
@@ -1223,6 +1224,9 @@ An attack or a move goes through the ordinary attack or movement flow.
 An option the engine cannot resolve is offered as text and still counts.
 No spend is allowed while a reaction window or hold waits for an answer.
 The players read no spend, only the ordinary attack or movement line (RN-20).
+The master casts any spell of the NPC on turn from its card: with its slots, the slot it chooses for an area spell too, and its own save DC and spell attack bonus.
+Reactions come by their own window (RN-31), and a spell whose casting time is too long for a fight is not cast in one.
+An NPC's summoning spell of 1 action, of a spell it knows (Conjure Animals), not a table feature's, is only recorded: the slot or the use, the action and the concentration are spent, no target is asked for, no creature is made and the master adds them to the combat.
 A hand-made NPC that casts keeps the spell slots and per-day uses it spent, from one combat to the next, until the table's long rest.
 A monster in combat starts each fight with all its slots and uses, because each fight brings a new individual.
 Several copies of one hand-made NPC each start with the count the NPC kept, and it keeps the highest count any copy reached, not the sum.
