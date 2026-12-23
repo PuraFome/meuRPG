@@ -1303,6 +1303,9 @@ enum OpenChoiceKind {
   OPEN_CHOICE_KIND_TOOLS = 6;
   // Languages the race, a trait or the background let the player pick, not yet listed on the sheet.
   OPEN_CHOICE_KIND_LANGUAGES = 7;
+  // Ability score increases a class level gave and nothing paid. Missing counts points (2
+  // for a level), not levels.
+  OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT = 8;
 }
 
 // OpenChoice is a choice a sheet has not made yet.
@@ -4039,6 +4042,11 @@ enum ChoiceKind {
   CHOICE_KIND_LANGUAGE = 4;
   // Spells (a bonus cantrip, the Pact of the Tome's cantrips, an arcanum).
   CHOICE_KIND_SPELLS = 5;
+  // The Ability Score Improvement of a class level (one choice for each such level): the six
+  // abilities are the options. One key is every missing point in that ability, two keys are 1
+  // each. The points go to FullSheet.extra_ability_bonuses, never to feature_choice_keys, so
+  // the options have no stored_key.
+  CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT = 6;
 }
 
 // ChoicePrerequisiteKind is what an option asks for.
@@ -4085,7 +4093,8 @@ message ChoiceOption {
   // "ability:dex", "spell:guidance", "language:none").
   string key = 1;
   // What the sheet stores for it in feature_choice_keys: the key itself for an option
-  // of a feature or trait, "<choice key>=<key>" for the others.
+  // of a feature or trait, "<choice key>=<key>" for the others. Empty for an ability of an
+  // ability score increase, which is stored in extra_ability_bonuses: never send it.
   string stored_key = 2;
   string name_pt = 3;
   // The rule in one line, in Portuguese; empty when the name says it all.
@@ -4103,6 +4112,16 @@ message ChoiceOption {
   repeated string classes_pt = 10;
   // True for the option that takes free text (the two humanoid races).
   bool needs_text = 11;
+  // Field 12 is not to be used (another branch holds it).
+  // The next three are for an ability of an ability score increase only.
+  // The character's own score before this choice, the race and the earlier increases counted,
+  // without what a worn item sets.
+  int32 score = 13;
+  // How many points of this choice the ability still takes, 0 to 2. With 0, reason_pt says
+  // why.
+  int32 room = 14;
+  // The ability's modifier now, with one point and with two.
+  repeated int32 score_modifiers = 15;
 }
 
 // Choice is one thing the sheet asks the player to pick.
@@ -4144,6 +4163,10 @@ message Choice {
   // step marks them, a locked sheet and the master's list count them) but a player's sheet
   // is saved with them open, as it always was (RN-33).
   bool advisory = 17;
+  // For an ability score increase: what the manual bonuses of the sheet already pay of it
+  // ("Sabedoria +2"); empty when they pay nothing. A choice paid in full has picks 0 and no
+  // options.
+  string paid_pt = 18;
 }
 
 // ChoiceGroup is the choices one source asks at one level.
@@ -4193,6 +4216,10 @@ message PreviewChoicesRequest {
   // The draft the editor builds. With a character_id it may be left out: the stored
   // sheet is read.
   CharacterSheet sheet = 4;
+  // Picks of ability score increases that the sheet does not hold yet, laid over it for this
+  // answer only (nothing is stored), as CompleteCharacterChoices lays them. A pick of another
+  // kind of choice goes in the sheet's feature_choice_keys, not here.
+  repeated ChoicePick picks = 5;
 }
 
 // PreviewChoicesResponse is the choices the sheet asks.

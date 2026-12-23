@@ -310,6 +310,9 @@ const (
 	OpenChoiceKind_OPEN_CHOICE_KIND_TOOLS OpenChoiceKind = 6
 	// Languages the race, a trait or the background let the player pick, not yet listed on the sheet.
 	OpenChoiceKind_OPEN_CHOICE_KIND_LANGUAGES OpenChoiceKind = 7
+	// Ability score increases a class level gave and nothing paid. Missing counts points (2
+	// for a level), not levels.
+	OpenChoiceKind_OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT OpenChoiceKind = 8
 )
 
 // Enum value maps for OpenChoiceKind.
@@ -323,16 +326,18 @@ var (
 		5: "OPEN_CHOICE_KIND_EXPERTISE",
 		6: "OPEN_CHOICE_KIND_TOOLS",
 		7: "OPEN_CHOICE_KIND_LANGUAGES",
+		8: "OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT",
 	}
 	OpenChoiceKind_value = map[string]int32{
-		"OPEN_CHOICE_KIND_UNSPECIFIED":     0,
-		"OPEN_CHOICE_KIND_SKILLS":          1,
-		"OPEN_CHOICE_KIND_CANTRIPS":        2,
-		"OPEN_CHOICE_KIND_SPELLS_KNOWN":    3,
-		"OPEN_CHOICE_KIND_SPELLS_PREPARED": 4,
-		"OPEN_CHOICE_KIND_EXPERTISE":       5,
-		"OPEN_CHOICE_KIND_TOOLS":           6,
-		"OPEN_CHOICE_KIND_LANGUAGES":       7,
+		"OPEN_CHOICE_KIND_UNSPECIFIED":               0,
+		"OPEN_CHOICE_KIND_SKILLS":                    1,
+		"OPEN_CHOICE_KIND_CANTRIPS":                  2,
+		"OPEN_CHOICE_KIND_SPELLS_KNOWN":              3,
+		"OPEN_CHOICE_KIND_SPELLS_PREPARED":           4,
+		"OPEN_CHOICE_KIND_EXPERTISE":                 5,
+		"OPEN_CHOICE_KIND_TOOLS":                     6,
+		"OPEN_CHOICE_KIND_LANGUAGES":                 7,
+		"OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT": 8,
 	}
 )
 
@@ -2205,6 +2210,11 @@ const (
 	ChoiceKind_CHOICE_KIND_LANGUAGE ChoiceKind = 4
 	// Spells (a bonus cantrip, the Pact of the Tome's cantrips, an arcanum).
 	ChoiceKind_CHOICE_KIND_SPELLS ChoiceKind = 5
+	// The Ability Score Improvement of a class level (one choice for each such level): the six
+	// abilities are the options. One key is every missing point in that ability, two keys are 1
+	// each. The points go to FullSheet.extra_ability_bonuses, never to feature_choice_keys, so
+	// the options have no stored_key.
+	ChoiceKind_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT ChoiceKind = 6
 )
 
 // Enum value maps for ChoiceKind.
@@ -2216,14 +2226,16 @@ var (
 		3: "CHOICE_KIND_ENEMY",
 		4: "CHOICE_KIND_LANGUAGE",
 		5: "CHOICE_KIND_SPELLS",
+		6: "CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT",
 	}
 	ChoiceKind_value = map[string]int32{
-		"CHOICE_KIND_UNSPECIFIED": 0,
-		"CHOICE_KIND_OPTIONS":     1,
-		"CHOICE_KIND_ABILITIES":   2,
-		"CHOICE_KIND_ENEMY":       3,
-		"CHOICE_KIND_LANGUAGE":    4,
-		"CHOICE_KIND_SPELLS":      5,
+		"CHOICE_KIND_UNSPECIFIED":               0,
+		"CHOICE_KIND_OPTIONS":                   1,
+		"CHOICE_KIND_ABILITIES":                 2,
+		"CHOICE_KIND_ENEMY":                     3,
+		"CHOICE_KIND_LANGUAGE":                  4,
+		"CHOICE_KIND_SPELLS":                    5,
+		"CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT": 6,
 	}
 )
 
@@ -14133,7 +14145,8 @@ type ChoiceOption struct {
 	// "ability:dex", "spell:guidance", "language:none").
 	Key string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	// What the sheet stores for it in feature_choice_keys: the key itself for an option
-	// of a feature or trait, "<choice key>=<key>" for the others.
+	// of a feature or trait, "<choice key>=<key>" for the others. Empty for an ability of an
+	// ability score increase, which is stored in extra_ability_bonuses: never send it.
 	StoredKey string `protobuf:"bytes,2,opt,name=stored_key,json=storedKey,proto3" json:"stored_key,omitempty"`
 	NamePt    string `protobuf:"bytes,3,opt,name=name_pt,json=namePt,proto3" json:"name_pt,omitempty"`
 	// The rule in one line, in Portuguese; empty when the name says it all.
@@ -14150,9 +14163,19 @@ type ChoiceOption struct {
 	SchoolPt   string   `protobuf:"bytes,9,opt,name=school_pt,json=schoolPt,proto3" json:"school_pt,omitempty"`
 	ClassesPt  []string `protobuf:"bytes,10,rep,name=classes_pt,json=classesPt,proto3" json:"classes_pt,omitempty"`
 	// True for the option that takes free text (the two humanoid races).
-	NeedsText     bool `protobuf:"varint,11,opt,name=needs_text,json=needsText,proto3" json:"needs_text,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NeedsText bool `protobuf:"varint,11,opt,name=needs_text,json=needsText,proto3" json:"needs_text,omitempty"`
+	// Field 12 is not to be used (another branch holds it).
+	// The next three are for an ability of an ability score increase only.
+	// The character's own score before this choice, the race and the earlier increases counted,
+	// without what a worn item sets.
+	Score int32 `protobuf:"varint,13,opt,name=score,proto3" json:"score,omitempty"`
+	// How many points of this choice the ability still takes, 0 to 2. With 0, reason_pt says
+	// why.
+	Room int32 `protobuf:"varint,14,opt,name=room,proto3" json:"room,omitempty"`
+	// The ability's modifier now, with one point and with two.
+	ScoreModifiers []int32 `protobuf:"varint,15,rep,packed,name=score_modifiers,json=scoreModifiers,proto3" json:"score_modifiers,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ChoiceOption) Reset() {
@@ -14262,6 +14285,27 @@ func (x *ChoiceOption) GetNeedsText() bool {
 	return false
 }
 
+func (x *ChoiceOption) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *ChoiceOption) GetRoom() int32 {
+	if x != nil {
+		return x.Room
+	}
+	return 0
+}
+
+func (x *ChoiceOption) GetScoreModifiers() []int32 {
+	if x != nil {
+		return x.ScoreModifiers
+	}
+	return nil
+}
+
 // Choice is one thing the sheet asks the player to pick.
 type Choice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -14301,7 +14345,11 @@ type Choice struct {
 	// a trait, a background or a feature lets the player pick. They count as pending (the
 	// step marks them, a locked sheet and the master's list count them) but a player's sheet
 	// is saved with them open, as it always was (RN-33).
-	Advisory      bool `protobuf:"varint,17,opt,name=advisory,proto3" json:"advisory,omitempty"`
+	Advisory bool `protobuf:"varint,17,opt,name=advisory,proto3" json:"advisory,omitempty"`
+	// For an ability score increase: what the manual bonuses of the sheet already pay of it
+	// ("Sabedoria +2"); empty when they pay nothing. A choice paid in full has picks 0 and no
+	// options.
+	PaidPt        string `protobuf:"bytes,18,opt,name=paid_pt,json=paidPt,proto3" json:"paid_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14453,6 +14501,13 @@ func (x *Choice) GetAdvisory() bool {
 		return x.Advisory
 	}
 	return false
+}
+
+func (x *Choice) GetPaidPt() string {
+	if x != nil {
+		return x.PaidPt
+	}
+	return ""
 }
 
 // ChoiceGroup is the choices one source asks at one level.
@@ -14692,7 +14747,11 @@ type PreviewChoicesRequest struct {
 	Kind CharacterKind `protobuf:"varint,3,opt,name=kind,proto3,enum=meurpg.characters.v1.CharacterKind" json:"kind,omitempty"`
 	// The draft the editor builds. With a character_id it may be left out: the stored
 	// sheet is read.
-	Sheet         *CharacterSheet `protobuf:"bytes,4,opt,name=sheet,proto3" json:"sheet,omitempty"`
+	Sheet *CharacterSheet `protobuf:"bytes,4,opt,name=sheet,proto3" json:"sheet,omitempty"`
+	// Picks of ability score increases that the sheet does not hold yet, laid over it for this
+	// answer only (nothing is stored), as CompleteCharacterChoices lays them. A pick of another
+	// kind of choice goes in the sheet's feature_choice_keys, not here.
+	Picks         []*ChoicePick `protobuf:"bytes,5,rep,name=picks,proto3" json:"picks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14751,6 +14810,13 @@ func (x *PreviewChoicesRequest) GetKind() CharacterKind {
 func (x *PreviewChoicesRequest) GetSheet() *CharacterSheet {
 	if x != nil {
 		return x.Sheet
+	}
+	return nil
+}
+
+func (x *PreviewChoicesRequest) GetPicks() []*ChoicePick {
+	if x != nil {
+		return x.Picks
 	}
 	return nil
 }
@@ -16376,7 +16442,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x1b\n" +
 	"\tspell_key\x18\x02 \x01(\tR\bspellKey\x12\x17\n" +
 	"\aname_pt\x18\x03 \x01(\tR\x06namePt\x12\x18\n" +
-	"\areached\x18\x04 \x01(\bR\areached\"\xae\x03\n" +
+	"\areached\x18\x04 \x01(\bR\areached\"\x81\x04\n" +
 	"\fChoiceOption\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1d\n" +
 	"\n" +
@@ -16394,7 +16460,10 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"classes_pt\x18\n" +
 	" \x03(\tR\tclassesPt\x12\x1d\n" +
 	"\n" +
-	"needs_text\x18\v \x01(\bR\tneedsText\"\xf6\x03\n" +
+	"needs_text\x18\v \x01(\bR\tneedsText\x12\x14\n" +
+	"\x05score\x18\r \x01(\x05R\x05score\x12\x12\n" +
+	"\x04room\x18\x0e \x01(\x05R\x04room\x12'\n" +
+	"\x0fscore_modifiers\x18\x0f \x03(\x05R\x0escoreModifiers\"\x8f\x04\n" +
 	"\x06Choice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1f\n" +
 	"\vfeature_key\x18\x02 \x01(\tR\n" +
@@ -16414,7 +16483,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x05unmet\x18\x0e \x03(\tR\x05unmet\x12\x1a\n" +
 	"\boverflow\x18\x0f \x03(\tR\boverflow\x12\x18\n" +
 	"\amissing\x18\x10 \x01(\x05R\amissing\x12\x1a\n" +
-	"\badvisory\x18\x11 \x01(\bR\badvisory\"\x80\x02\n" +
+	"\badvisory\x18\x11 \x01(\bR\badvisory\x12\x17\n" +
+	"\apaid_pt\x18\x12 \x01(\tR\x06paidPt\"\x80\x02\n" +
 	"\vChoiceGroup\x12:\n" +
 	"\x06origin\x18\x01 \x01(\x0e2\".meurpg.characters.v1.ChoiceOriginR\x06origin\x12\x1d\n" +
 	"\n" +
@@ -16432,13 +16502,14 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x11ChoicePatronSpell\x12\x1b\n" +
 	"\tspell_key\x18\x01 \x01(\tR\bspellKey\x12\x1f\n" +
 	"\vclass_level\x18\x02 \x01(\x05R\n" +
-	"classLevel\"\xd0\x01\n" +
+	"classLevel\"\x88\x02\n" +
 	"\x15PreviewChoicesRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\x127\n" +
 	"\x04kind\x18\x03 \x01(\x0e2#.meurpg.characters.v1.CharacterKindR\x04kind\x12:\n" +
-	"\x05sheet\x18\x04 \x01(\v2$.meurpg.characters.v1.CharacterSheetR\x05sheet\"\x86\x03\n" +
+	"\x05sheet\x18\x04 \x01(\v2$.meurpg.characters.v1.CharacterSheetR\x05sheet\x126\n" +
+	"\x05picks\x18\x05 \x03(\v2 .meurpg.characters.v1.ChoicePickR\x05picks\"\x86\x03\n" +
 	"\x16PreviewChoicesResponse\x129\n" +
 	"\x06groups\x18\x01 \x03(\v2!.meurpg.characters.v1.ChoiceGroupR\x06groups\x12\x12\n" +
 	"\x04done\x18\x02 \x01(\x05R\x04done\x12\x14\n" +
@@ -16511,7 +16582,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\rLevelUpReason\x12\x1f\n" +
 	"\x1bLEVEL_UP_REASON_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12LEVEL_UP_REASON_XP\x10\x01\x12\x1d\n" +
-	"\x19LEVEL_UP_REASON_MILESTONE\x10\x02*\x93\x02\n" +
+	"\x19LEVEL_UP_REASON_MILESTONE\x10\x02*\xc3\x02\n" +
 	"\x0eOpenChoiceKind\x12 \n" +
 	"\x1cOPEN_CHOICE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17OPEN_CHOICE_KIND_SKILLS\x10\x01\x12\x1d\n" +
@@ -16520,7 +16591,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	" OPEN_CHOICE_KIND_SPELLS_PREPARED\x10\x04\x12\x1e\n" +
 	"\x1aOPEN_CHOICE_KIND_EXPERTISE\x10\x05\x12\x1a\n" +
 	"\x16OPEN_CHOICE_KIND_TOOLS\x10\x06\x12\x1e\n" +
-	"\x1aOPEN_CHOICE_KIND_LANGUAGES\x10\a*\x9d\x01\n" +
+	"\x1aOPEN_CHOICE_KIND_LANGUAGES\x10\a\x12.\n" +
+	"*OPEN_CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT\x10\b*\x9d\x01\n" +
 	"\n" +
 	"ClaimState\x12\x1b\n" +
 	"\x17CLAIM_STATE_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -16733,7 +16805,7 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x13CHOICE_ORIGIN_CLASS\x10\x02\x12\x1a\n" +
 	"\x16CHOICE_ORIGIN_SUBCLASS\x10\x03\x12\x1c\n" +
 	"\x18CHOICE_ORIGIN_BACKGROUND\x10\x04\x12\x16\n" +
-	"\x12CHOICE_ORIGIN_FEAT\x10\x05*\xa6\x01\n" +
+	"\x12CHOICE_ORIGIN_FEAT\x10\x05*\xd1\x01\n" +
 	"\n" +
 	"ChoiceKind\x12\x1b\n" +
 	"\x17CHOICE_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -16741,7 +16813,8 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x15CHOICE_KIND_ABILITIES\x10\x02\x12\x15\n" +
 	"\x11CHOICE_KIND_ENEMY\x10\x03\x12\x18\n" +
 	"\x14CHOICE_KIND_LANGUAGE\x10\x04\x12\x16\n" +
-	"\x12CHOICE_KIND_SPELLS\x10\x05*\xd4\x01\n" +
+	"\x12CHOICE_KIND_SPELLS\x10\x05\x12)\n" +
+	"%CHOICE_KIND_ABILITY_SCORE_IMPROVEMENT\x10\x06*\xd4\x01\n" +
 	"\x16ChoicePrerequisiteKind\x12(\n" +
 	"$CHOICE_PREREQUISITE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCHOICE_PREREQUISITE_KIND_LEVEL\x10\x01\x12\"\n" +
@@ -17209,108 +17282,109 @@ var file_meurpg_characters_v1_characters_proto_depIdxs = []int32{
 	177, // 183: meurpg.characters.v1.ChoiceSpellSource.patron_spells:type_name -> meurpg.characters.v1.ChoicePatronSpell
 	0,   // 184: meurpg.characters.v1.PreviewChoicesRequest.kind:type_name -> meurpg.characters.v1.CharacterKind
 	39,  // 185: meurpg.characters.v1.PreviewChoicesRequest.sheet:type_name -> meurpg.characters.v1.CharacterSheet
-	175, // 186: meurpg.characters.v1.PreviewChoicesResponse.groups:type_name -> meurpg.characters.v1.ChoiceGroup
-	176, // 187: meurpg.characters.v1.PreviewChoicesResponse.spell_sources:type_name -> meurpg.characters.v1.ChoiceSpellSource
-	180, // 188: meurpg.characters.v1.PreviewChoicesResponse.skills_allowed:type_name -> meurpg.characters.v1.PickAllowed
-	180, // 189: meurpg.characters.v1.PreviewChoicesResponse.expertise_allowed:type_name -> meurpg.characters.v1.PickAllowed
-	181, // 190: meurpg.characters.v1.CompleteCharacterChoicesRequest.picks:type_name -> meurpg.characters.v1.ChoicePick
-	33,  // 191: meurpg.characters.v1.CompleteCharacterChoicesResponse.character:type_name -> meurpg.characters.v1.Character
-	32,  // 192: meurpg.characters.v1.ChoiceRefusal.reason:type_name -> meurpg.characters.v1.ChoiceRefusalReason
-	184, // 193: meurpg.characters.v1.ChoiceRefusal.issues:type_name -> meurpg.characters.v1.ChoiceIssue
-	188, // 194: meurpg.characters.v1.GetCampaignOpenChoicesResponse.characters:type_name -> meurpg.characters.v1.OpenChoicesCharacter
-	60,  // 195: meurpg.characters.v1.CharacterService.CreateCharacter:input_type -> meurpg.characters.v1.CreateCharacterRequest
-	67,  // 196: meurpg.characters.v1.CharacterService.GetAbilityRolls:input_type -> meurpg.characters.v1.GetAbilityRollsRequest
-	69,  // 197: meurpg.characters.v1.CharacterService.RollAbilityScores:input_type -> meurpg.characters.v1.RollAbilityScoresRequest
-	71,  // 198: meurpg.characters.v1.CharacterService.CreateNpcFromCreature:input_type -> meurpg.characters.v1.CreateNpcFromCreatureRequest
-	73,  // 199: meurpg.characters.v1.CharacterService.GetCharacter:input_type -> meurpg.characters.v1.GetCharacterRequest
-	75,  // 200: meurpg.characters.v1.CharacterService.ListCharacters:input_type -> meurpg.characters.v1.ListCharactersRequest
-	77,  // 201: meurpg.characters.v1.CharacterService.UpdateCharacter:input_type -> meurpg.characters.v1.UpdateCharacterRequest
-	79,  // 202: meurpg.characters.v1.CharacterService.UpdateCharacterStory:input_type -> meurpg.characters.v1.UpdateCharacterStoryRequest
-	81,  // 203: meurpg.characters.v1.CharacterService.SetStoryEditing:input_type -> meurpg.characters.v1.SetStoryEditingRequest
-	83,  // 204: meurpg.characters.v1.CharacterService.SetEquipped:input_type -> meurpg.characters.v1.SetEquippedRequest
-	84,  // 205: meurpg.characters.v1.CharacterService.SetDailyChoice:input_type -> meurpg.characters.v1.SetDailyChoiceRequest
-	86,  // 206: meurpg.characters.v1.CharacterService.SetCuttingWords:input_type -> meurpg.characters.v1.SetCuttingWordsRequest
-	89,  // 207: meurpg.characters.v1.CharacterService.SetAttunement:input_type -> meurpg.characters.v1.SetAttunementRequest
-	91,  // 208: meurpg.characters.v1.CharacterService.SetPreparedSpells:input_type -> meurpg.characters.v1.SetPreparedSpellsRequest
-	93,  // 209: meurpg.characters.v1.CharacterService.MarkCharacterDead:input_type -> meurpg.characters.v1.MarkCharacterDeadRequest
-	95,  // 210: meurpg.characters.v1.CharacterService.GetMasterNotes:input_type -> meurpg.characters.v1.GetMasterNotesRequest
-	97,  // 211: meurpg.characters.v1.CharacterService.UpdateMasterNotes:input_type -> meurpg.characters.v1.UpdateMasterNotesRequest
-	99,  // 212: meurpg.characters.v1.CharacterService.ApproveCharacter:input_type -> meurpg.characters.v1.ApproveCharacterRequest
-	101, // 213: meurpg.characters.v1.CharacterService.RejectCharacter:input_type -> meurpg.characters.v1.RejectCharacterRequest
-	103, // 214: meurpg.characters.v1.CharacterService.RequestCharacterChanges:input_type -> meurpg.characters.v1.RequestCharacterChangesRequest
-	105, // 215: meurpg.characters.v1.CharacterService.ResubmitCharacter:input_type -> meurpg.characters.v1.ResubmitCharacterRequest
-	107, // 216: meurpg.characters.v1.CharacterService.ReviveCharacter:input_type -> meurpg.characters.v1.ReviveCharacterRequest
-	109, // 217: meurpg.characters.v1.CharacterService.CreateClaimLink:input_type -> meurpg.characters.v1.CreateClaimLinkRequest
-	111, // 218: meurpg.characters.v1.CharacterService.RevokeClaimLink:input_type -> meurpg.characters.v1.RevokeClaimLinkRequest
-	113, // 219: meurpg.characters.v1.CharacterService.ReturnCharacterToReserve:input_type -> meurpg.characters.v1.ReturnCharacterToReserveRequest
-	115, // 220: meurpg.characters.v1.CharacterService.DeleteReservedCharacter:input_type -> meurpg.characters.v1.DeleteReservedCharacterRequest
-	117, // 221: meurpg.characters.v1.CharacterService.PreviewClaim:input_type -> meurpg.characters.v1.PreviewClaimRequest
-	120, // 222: meurpg.characters.v1.CharacterService.ClaimCharacter:input_type -> meurpg.characters.v1.ClaimCharacterRequest
-	122, // 223: meurpg.characters.v1.CharacterService.GetLevelUpOptions:input_type -> meurpg.characters.v1.GetLevelUpOptionsRequest
-	140, // 224: meurpg.characters.v1.CharacterService.PreviewLevelUp:input_type -> meurpg.characters.v1.PreviewLevelUpRequest
-	61,  // 225: meurpg.characters.v1.CharacterService.PreviewCharacter:input_type -> meurpg.characters.v1.PreviewCharacterRequest
-	178, // 226: meurpg.characters.v1.CharacterService.PreviewChoices:input_type -> meurpg.characters.v1.PreviewChoicesRequest
-	182, // 227: meurpg.characters.v1.CharacterService.CompleteCharacterChoices:input_type -> meurpg.characters.v1.CompleteCharacterChoicesRequest
-	186, // 228: meurpg.characters.v1.CharacterService.GetCampaignOpenChoices:input_type -> meurpg.characters.v1.GetCampaignOpenChoicesRequest
-	143, // 229: meurpg.characters.v1.CharacterService.RollLevelUpHitPoints:input_type -> meurpg.characters.v1.RollLevelUpHitPointsRequest
-	145, // 230: meurpg.characters.v1.CharacterService.LevelUpCharacter:input_type -> meurpg.characters.v1.LevelUpCharacterRequest
-	147, // 231: meurpg.characters.v1.CharacterService.ListLevelUps:input_type -> meurpg.characters.v1.ListLevelUpsRequest
-	151, // 232: meurpg.characters.v1.CharacterService.ListCharacterCreatures:input_type -> meurpg.characters.v1.ListCharacterCreaturesRequest
-	161, // 233: meurpg.characters.v1.CharacterService.ListWildShapeForms:input_type -> meurpg.characters.v1.ListWildShapeFormsRequest
-	153, // 234: meurpg.characters.v1.CharacterService.GiveCreature:input_type -> meurpg.characters.v1.GiveCreatureRequest
-	155, // 235: meurpg.characters.v1.CharacterService.RenameCreature:input_type -> meurpg.characters.v1.RenameCreatureRequest
-	157, // 236: meurpg.characters.v1.CharacterService.DismissCreature:input_type -> meurpg.characters.v1.DismissCreatureRequest
-	159, // 237: meurpg.characters.v1.CharacterService.AdjustCreatureHitPoints:input_type -> meurpg.characters.v1.AdjustCreatureHitPointsRequest
-	163, // 238: meurpg.characters.v1.CharacterService.GetSummonOptions:input_type -> meurpg.characters.v1.GetSummonOptionsRequest
-	63,  // 239: meurpg.characters.v1.CharacterService.CreateCharacter:output_type -> meurpg.characters.v1.CreateCharacterResponse
-	68,  // 240: meurpg.characters.v1.CharacterService.GetAbilityRolls:output_type -> meurpg.characters.v1.GetAbilityRollsResponse
-	70,  // 241: meurpg.characters.v1.CharacterService.RollAbilityScores:output_type -> meurpg.characters.v1.RollAbilityScoresResponse
-	72,  // 242: meurpg.characters.v1.CharacterService.CreateNpcFromCreature:output_type -> meurpg.characters.v1.CreateNpcFromCreatureResponse
-	74,  // 243: meurpg.characters.v1.CharacterService.GetCharacter:output_type -> meurpg.characters.v1.GetCharacterResponse
-	76,  // 244: meurpg.characters.v1.CharacterService.ListCharacters:output_type -> meurpg.characters.v1.ListCharactersResponse
-	78,  // 245: meurpg.characters.v1.CharacterService.UpdateCharacter:output_type -> meurpg.characters.v1.UpdateCharacterResponse
-	80,  // 246: meurpg.characters.v1.CharacterService.UpdateCharacterStory:output_type -> meurpg.characters.v1.UpdateCharacterStoryResponse
-	82,  // 247: meurpg.characters.v1.CharacterService.SetStoryEditing:output_type -> meurpg.characters.v1.SetStoryEditingResponse
-	88,  // 248: meurpg.characters.v1.CharacterService.SetEquipped:output_type -> meurpg.characters.v1.SetEquippedResponse
-	85,  // 249: meurpg.characters.v1.CharacterService.SetDailyChoice:output_type -> meurpg.characters.v1.SetDailyChoiceResponse
-	87,  // 250: meurpg.characters.v1.CharacterService.SetCuttingWords:output_type -> meurpg.characters.v1.SetCuttingWordsResponse
-	90,  // 251: meurpg.characters.v1.CharacterService.SetAttunement:output_type -> meurpg.characters.v1.SetAttunementResponse
-	92,  // 252: meurpg.characters.v1.CharacterService.SetPreparedSpells:output_type -> meurpg.characters.v1.SetPreparedSpellsResponse
-	94,  // 253: meurpg.characters.v1.CharacterService.MarkCharacterDead:output_type -> meurpg.characters.v1.MarkCharacterDeadResponse
-	96,  // 254: meurpg.characters.v1.CharacterService.GetMasterNotes:output_type -> meurpg.characters.v1.GetMasterNotesResponse
-	98,  // 255: meurpg.characters.v1.CharacterService.UpdateMasterNotes:output_type -> meurpg.characters.v1.UpdateMasterNotesResponse
-	100, // 256: meurpg.characters.v1.CharacterService.ApproveCharacter:output_type -> meurpg.characters.v1.ApproveCharacterResponse
-	102, // 257: meurpg.characters.v1.CharacterService.RejectCharacter:output_type -> meurpg.characters.v1.RejectCharacterResponse
-	104, // 258: meurpg.characters.v1.CharacterService.RequestCharacterChanges:output_type -> meurpg.characters.v1.RequestCharacterChangesResponse
-	106, // 259: meurpg.characters.v1.CharacterService.ResubmitCharacter:output_type -> meurpg.characters.v1.ResubmitCharacterResponse
-	108, // 260: meurpg.characters.v1.CharacterService.ReviveCharacter:output_type -> meurpg.characters.v1.ReviveCharacterResponse
-	110, // 261: meurpg.characters.v1.CharacterService.CreateClaimLink:output_type -> meurpg.characters.v1.CreateClaimLinkResponse
-	112, // 262: meurpg.characters.v1.CharacterService.RevokeClaimLink:output_type -> meurpg.characters.v1.RevokeClaimLinkResponse
-	114, // 263: meurpg.characters.v1.CharacterService.ReturnCharacterToReserve:output_type -> meurpg.characters.v1.ReturnCharacterToReserveResponse
-	116, // 264: meurpg.characters.v1.CharacterService.DeleteReservedCharacter:output_type -> meurpg.characters.v1.DeleteReservedCharacterResponse
-	119, // 265: meurpg.characters.v1.CharacterService.PreviewClaim:output_type -> meurpg.characters.v1.PreviewClaimResponse
-	121, // 266: meurpg.characters.v1.CharacterService.ClaimCharacter:output_type -> meurpg.characters.v1.ClaimCharacterResponse
-	123, // 267: meurpg.characters.v1.CharacterService.GetLevelUpOptions:output_type -> meurpg.characters.v1.GetLevelUpOptionsResponse
-	141, // 268: meurpg.characters.v1.CharacterService.PreviewLevelUp:output_type -> meurpg.characters.v1.PreviewLevelUpResponse
-	62,  // 269: meurpg.characters.v1.CharacterService.PreviewCharacter:output_type -> meurpg.characters.v1.PreviewCharacterResponse
-	179, // 270: meurpg.characters.v1.CharacterService.PreviewChoices:output_type -> meurpg.characters.v1.PreviewChoicesResponse
-	183, // 271: meurpg.characters.v1.CharacterService.CompleteCharacterChoices:output_type -> meurpg.characters.v1.CompleteCharacterChoicesResponse
-	187, // 272: meurpg.characters.v1.CharacterService.GetCampaignOpenChoices:output_type -> meurpg.characters.v1.GetCampaignOpenChoicesResponse
-	144, // 273: meurpg.characters.v1.CharacterService.RollLevelUpHitPoints:output_type -> meurpg.characters.v1.RollLevelUpHitPointsResponse
-	146, // 274: meurpg.characters.v1.CharacterService.LevelUpCharacter:output_type -> meurpg.characters.v1.LevelUpCharacterResponse
-	148, // 275: meurpg.characters.v1.CharacterService.ListLevelUps:output_type -> meurpg.characters.v1.ListLevelUpsResponse
-	152, // 276: meurpg.characters.v1.CharacterService.ListCharacterCreatures:output_type -> meurpg.characters.v1.ListCharacterCreaturesResponse
-	162, // 277: meurpg.characters.v1.CharacterService.ListWildShapeForms:output_type -> meurpg.characters.v1.ListWildShapeFormsResponse
-	154, // 278: meurpg.characters.v1.CharacterService.GiveCreature:output_type -> meurpg.characters.v1.GiveCreatureResponse
-	156, // 279: meurpg.characters.v1.CharacterService.RenameCreature:output_type -> meurpg.characters.v1.RenameCreatureResponse
-	158, // 280: meurpg.characters.v1.CharacterService.DismissCreature:output_type -> meurpg.characters.v1.DismissCreatureResponse
-	160, // 281: meurpg.characters.v1.CharacterService.AdjustCreatureHitPoints:output_type -> meurpg.characters.v1.AdjustCreatureHitPointsResponse
-	164, // 282: meurpg.characters.v1.CharacterService.GetSummonOptions:output_type -> meurpg.characters.v1.GetSummonOptionsResponse
-	239, // [239:283] is the sub-list for method output_type
-	195, // [195:239] is the sub-list for method input_type
-	195, // [195:195] is the sub-list for extension type_name
-	195, // [195:195] is the sub-list for extension extendee
-	0,   // [0:195] is the sub-list for field type_name
+	181, // 186: meurpg.characters.v1.PreviewChoicesRequest.picks:type_name -> meurpg.characters.v1.ChoicePick
+	175, // 187: meurpg.characters.v1.PreviewChoicesResponse.groups:type_name -> meurpg.characters.v1.ChoiceGroup
+	176, // 188: meurpg.characters.v1.PreviewChoicesResponse.spell_sources:type_name -> meurpg.characters.v1.ChoiceSpellSource
+	180, // 189: meurpg.characters.v1.PreviewChoicesResponse.skills_allowed:type_name -> meurpg.characters.v1.PickAllowed
+	180, // 190: meurpg.characters.v1.PreviewChoicesResponse.expertise_allowed:type_name -> meurpg.characters.v1.PickAllowed
+	181, // 191: meurpg.characters.v1.CompleteCharacterChoicesRequest.picks:type_name -> meurpg.characters.v1.ChoicePick
+	33,  // 192: meurpg.characters.v1.CompleteCharacterChoicesResponse.character:type_name -> meurpg.characters.v1.Character
+	32,  // 193: meurpg.characters.v1.ChoiceRefusal.reason:type_name -> meurpg.characters.v1.ChoiceRefusalReason
+	184, // 194: meurpg.characters.v1.ChoiceRefusal.issues:type_name -> meurpg.characters.v1.ChoiceIssue
+	188, // 195: meurpg.characters.v1.GetCampaignOpenChoicesResponse.characters:type_name -> meurpg.characters.v1.OpenChoicesCharacter
+	60,  // 196: meurpg.characters.v1.CharacterService.CreateCharacter:input_type -> meurpg.characters.v1.CreateCharacterRequest
+	67,  // 197: meurpg.characters.v1.CharacterService.GetAbilityRolls:input_type -> meurpg.characters.v1.GetAbilityRollsRequest
+	69,  // 198: meurpg.characters.v1.CharacterService.RollAbilityScores:input_type -> meurpg.characters.v1.RollAbilityScoresRequest
+	71,  // 199: meurpg.characters.v1.CharacterService.CreateNpcFromCreature:input_type -> meurpg.characters.v1.CreateNpcFromCreatureRequest
+	73,  // 200: meurpg.characters.v1.CharacterService.GetCharacter:input_type -> meurpg.characters.v1.GetCharacterRequest
+	75,  // 201: meurpg.characters.v1.CharacterService.ListCharacters:input_type -> meurpg.characters.v1.ListCharactersRequest
+	77,  // 202: meurpg.characters.v1.CharacterService.UpdateCharacter:input_type -> meurpg.characters.v1.UpdateCharacterRequest
+	79,  // 203: meurpg.characters.v1.CharacterService.UpdateCharacterStory:input_type -> meurpg.characters.v1.UpdateCharacterStoryRequest
+	81,  // 204: meurpg.characters.v1.CharacterService.SetStoryEditing:input_type -> meurpg.characters.v1.SetStoryEditingRequest
+	83,  // 205: meurpg.characters.v1.CharacterService.SetEquipped:input_type -> meurpg.characters.v1.SetEquippedRequest
+	84,  // 206: meurpg.characters.v1.CharacterService.SetDailyChoice:input_type -> meurpg.characters.v1.SetDailyChoiceRequest
+	86,  // 207: meurpg.characters.v1.CharacterService.SetCuttingWords:input_type -> meurpg.characters.v1.SetCuttingWordsRequest
+	89,  // 208: meurpg.characters.v1.CharacterService.SetAttunement:input_type -> meurpg.characters.v1.SetAttunementRequest
+	91,  // 209: meurpg.characters.v1.CharacterService.SetPreparedSpells:input_type -> meurpg.characters.v1.SetPreparedSpellsRequest
+	93,  // 210: meurpg.characters.v1.CharacterService.MarkCharacterDead:input_type -> meurpg.characters.v1.MarkCharacterDeadRequest
+	95,  // 211: meurpg.characters.v1.CharacterService.GetMasterNotes:input_type -> meurpg.characters.v1.GetMasterNotesRequest
+	97,  // 212: meurpg.characters.v1.CharacterService.UpdateMasterNotes:input_type -> meurpg.characters.v1.UpdateMasterNotesRequest
+	99,  // 213: meurpg.characters.v1.CharacterService.ApproveCharacter:input_type -> meurpg.characters.v1.ApproveCharacterRequest
+	101, // 214: meurpg.characters.v1.CharacterService.RejectCharacter:input_type -> meurpg.characters.v1.RejectCharacterRequest
+	103, // 215: meurpg.characters.v1.CharacterService.RequestCharacterChanges:input_type -> meurpg.characters.v1.RequestCharacterChangesRequest
+	105, // 216: meurpg.characters.v1.CharacterService.ResubmitCharacter:input_type -> meurpg.characters.v1.ResubmitCharacterRequest
+	107, // 217: meurpg.characters.v1.CharacterService.ReviveCharacter:input_type -> meurpg.characters.v1.ReviveCharacterRequest
+	109, // 218: meurpg.characters.v1.CharacterService.CreateClaimLink:input_type -> meurpg.characters.v1.CreateClaimLinkRequest
+	111, // 219: meurpg.characters.v1.CharacterService.RevokeClaimLink:input_type -> meurpg.characters.v1.RevokeClaimLinkRequest
+	113, // 220: meurpg.characters.v1.CharacterService.ReturnCharacterToReserve:input_type -> meurpg.characters.v1.ReturnCharacterToReserveRequest
+	115, // 221: meurpg.characters.v1.CharacterService.DeleteReservedCharacter:input_type -> meurpg.characters.v1.DeleteReservedCharacterRequest
+	117, // 222: meurpg.characters.v1.CharacterService.PreviewClaim:input_type -> meurpg.characters.v1.PreviewClaimRequest
+	120, // 223: meurpg.characters.v1.CharacterService.ClaimCharacter:input_type -> meurpg.characters.v1.ClaimCharacterRequest
+	122, // 224: meurpg.characters.v1.CharacterService.GetLevelUpOptions:input_type -> meurpg.characters.v1.GetLevelUpOptionsRequest
+	140, // 225: meurpg.characters.v1.CharacterService.PreviewLevelUp:input_type -> meurpg.characters.v1.PreviewLevelUpRequest
+	61,  // 226: meurpg.characters.v1.CharacterService.PreviewCharacter:input_type -> meurpg.characters.v1.PreviewCharacterRequest
+	178, // 227: meurpg.characters.v1.CharacterService.PreviewChoices:input_type -> meurpg.characters.v1.PreviewChoicesRequest
+	182, // 228: meurpg.characters.v1.CharacterService.CompleteCharacterChoices:input_type -> meurpg.characters.v1.CompleteCharacterChoicesRequest
+	186, // 229: meurpg.characters.v1.CharacterService.GetCampaignOpenChoices:input_type -> meurpg.characters.v1.GetCampaignOpenChoicesRequest
+	143, // 230: meurpg.characters.v1.CharacterService.RollLevelUpHitPoints:input_type -> meurpg.characters.v1.RollLevelUpHitPointsRequest
+	145, // 231: meurpg.characters.v1.CharacterService.LevelUpCharacter:input_type -> meurpg.characters.v1.LevelUpCharacterRequest
+	147, // 232: meurpg.characters.v1.CharacterService.ListLevelUps:input_type -> meurpg.characters.v1.ListLevelUpsRequest
+	151, // 233: meurpg.characters.v1.CharacterService.ListCharacterCreatures:input_type -> meurpg.characters.v1.ListCharacterCreaturesRequest
+	161, // 234: meurpg.characters.v1.CharacterService.ListWildShapeForms:input_type -> meurpg.characters.v1.ListWildShapeFormsRequest
+	153, // 235: meurpg.characters.v1.CharacterService.GiveCreature:input_type -> meurpg.characters.v1.GiveCreatureRequest
+	155, // 236: meurpg.characters.v1.CharacterService.RenameCreature:input_type -> meurpg.characters.v1.RenameCreatureRequest
+	157, // 237: meurpg.characters.v1.CharacterService.DismissCreature:input_type -> meurpg.characters.v1.DismissCreatureRequest
+	159, // 238: meurpg.characters.v1.CharacterService.AdjustCreatureHitPoints:input_type -> meurpg.characters.v1.AdjustCreatureHitPointsRequest
+	163, // 239: meurpg.characters.v1.CharacterService.GetSummonOptions:input_type -> meurpg.characters.v1.GetSummonOptionsRequest
+	63,  // 240: meurpg.characters.v1.CharacterService.CreateCharacter:output_type -> meurpg.characters.v1.CreateCharacterResponse
+	68,  // 241: meurpg.characters.v1.CharacterService.GetAbilityRolls:output_type -> meurpg.characters.v1.GetAbilityRollsResponse
+	70,  // 242: meurpg.characters.v1.CharacterService.RollAbilityScores:output_type -> meurpg.characters.v1.RollAbilityScoresResponse
+	72,  // 243: meurpg.characters.v1.CharacterService.CreateNpcFromCreature:output_type -> meurpg.characters.v1.CreateNpcFromCreatureResponse
+	74,  // 244: meurpg.characters.v1.CharacterService.GetCharacter:output_type -> meurpg.characters.v1.GetCharacterResponse
+	76,  // 245: meurpg.characters.v1.CharacterService.ListCharacters:output_type -> meurpg.characters.v1.ListCharactersResponse
+	78,  // 246: meurpg.characters.v1.CharacterService.UpdateCharacter:output_type -> meurpg.characters.v1.UpdateCharacterResponse
+	80,  // 247: meurpg.characters.v1.CharacterService.UpdateCharacterStory:output_type -> meurpg.characters.v1.UpdateCharacterStoryResponse
+	82,  // 248: meurpg.characters.v1.CharacterService.SetStoryEditing:output_type -> meurpg.characters.v1.SetStoryEditingResponse
+	88,  // 249: meurpg.characters.v1.CharacterService.SetEquipped:output_type -> meurpg.characters.v1.SetEquippedResponse
+	85,  // 250: meurpg.characters.v1.CharacterService.SetDailyChoice:output_type -> meurpg.characters.v1.SetDailyChoiceResponse
+	87,  // 251: meurpg.characters.v1.CharacterService.SetCuttingWords:output_type -> meurpg.characters.v1.SetCuttingWordsResponse
+	90,  // 252: meurpg.characters.v1.CharacterService.SetAttunement:output_type -> meurpg.characters.v1.SetAttunementResponse
+	92,  // 253: meurpg.characters.v1.CharacterService.SetPreparedSpells:output_type -> meurpg.characters.v1.SetPreparedSpellsResponse
+	94,  // 254: meurpg.characters.v1.CharacterService.MarkCharacterDead:output_type -> meurpg.characters.v1.MarkCharacterDeadResponse
+	96,  // 255: meurpg.characters.v1.CharacterService.GetMasterNotes:output_type -> meurpg.characters.v1.GetMasterNotesResponse
+	98,  // 256: meurpg.characters.v1.CharacterService.UpdateMasterNotes:output_type -> meurpg.characters.v1.UpdateMasterNotesResponse
+	100, // 257: meurpg.characters.v1.CharacterService.ApproveCharacter:output_type -> meurpg.characters.v1.ApproveCharacterResponse
+	102, // 258: meurpg.characters.v1.CharacterService.RejectCharacter:output_type -> meurpg.characters.v1.RejectCharacterResponse
+	104, // 259: meurpg.characters.v1.CharacterService.RequestCharacterChanges:output_type -> meurpg.characters.v1.RequestCharacterChangesResponse
+	106, // 260: meurpg.characters.v1.CharacterService.ResubmitCharacter:output_type -> meurpg.characters.v1.ResubmitCharacterResponse
+	108, // 261: meurpg.characters.v1.CharacterService.ReviveCharacter:output_type -> meurpg.characters.v1.ReviveCharacterResponse
+	110, // 262: meurpg.characters.v1.CharacterService.CreateClaimLink:output_type -> meurpg.characters.v1.CreateClaimLinkResponse
+	112, // 263: meurpg.characters.v1.CharacterService.RevokeClaimLink:output_type -> meurpg.characters.v1.RevokeClaimLinkResponse
+	114, // 264: meurpg.characters.v1.CharacterService.ReturnCharacterToReserve:output_type -> meurpg.characters.v1.ReturnCharacterToReserveResponse
+	116, // 265: meurpg.characters.v1.CharacterService.DeleteReservedCharacter:output_type -> meurpg.characters.v1.DeleteReservedCharacterResponse
+	119, // 266: meurpg.characters.v1.CharacterService.PreviewClaim:output_type -> meurpg.characters.v1.PreviewClaimResponse
+	121, // 267: meurpg.characters.v1.CharacterService.ClaimCharacter:output_type -> meurpg.characters.v1.ClaimCharacterResponse
+	123, // 268: meurpg.characters.v1.CharacterService.GetLevelUpOptions:output_type -> meurpg.characters.v1.GetLevelUpOptionsResponse
+	141, // 269: meurpg.characters.v1.CharacterService.PreviewLevelUp:output_type -> meurpg.characters.v1.PreviewLevelUpResponse
+	62,  // 270: meurpg.characters.v1.CharacterService.PreviewCharacter:output_type -> meurpg.characters.v1.PreviewCharacterResponse
+	179, // 271: meurpg.characters.v1.CharacterService.PreviewChoices:output_type -> meurpg.characters.v1.PreviewChoicesResponse
+	183, // 272: meurpg.characters.v1.CharacterService.CompleteCharacterChoices:output_type -> meurpg.characters.v1.CompleteCharacterChoicesResponse
+	187, // 273: meurpg.characters.v1.CharacterService.GetCampaignOpenChoices:output_type -> meurpg.characters.v1.GetCampaignOpenChoicesResponse
+	144, // 274: meurpg.characters.v1.CharacterService.RollLevelUpHitPoints:output_type -> meurpg.characters.v1.RollLevelUpHitPointsResponse
+	146, // 275: meurpg.characters.v1.CharacterService.LevelUpCharacter:output_type -> meurpg.characters.v1.LevelUpCharacterResponse
+	148, // 276: meurpg.characters.v1.CharacterService.ListLevelUps:output_type -> meurpg.characters.v1.ListLevelUpsResponse
+	152, // 277: meurpg.characters.v1.CharacterService.ListCharacterCreatures:output_type -> meurpg.characters.v1.ListCharacterCreaturesResponse
+	162, // 278: meurpg.characters.v1.CharacterService.ListWildShapeForms:output_type -> meurpg.characters.v1.ListWildShapeFormsResponse
+	154, // 279: meurpg.characters.v1.CharacterService.GiveCreature:output_type -> meurpg.characters.v1.GiveCreatureResponse
+	156, // 280: meurpg.characters.v1.CharacterService.RenameCreature:output_type -> meurpg.characters.v1.RenameCreatureResponse
+	158, // 281: meurpg.characters.v1.CharacterService.DismissCreature:output_type -> meurpg.characters.v1.DismissCreatureResponse
+	160, // 282: meurpg.characters.v1.CharacterService.AdjustCreatureHitPoints:output_type -> meurpg.characters.v1.AdjustCreatureHitPointsResponse
+	164, // 283: meurpg.characters.v1.CharacterService.GetSummonOptions:output_type -> meurpg.characters.v1.GetSummonOptionsResponse
+	240, // [240:284] is the sub-list for method output_type
+	196, // [196:240] is the sub-list for method input_type
+	196, // [196:196] is the sub-list for extension type_name
+	196, // [196:196] is the sub-list for extension extendee
+	0,   // [0:196] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_characters_v1_characters_proto_init() }
