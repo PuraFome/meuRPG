@@ -387,6 +387,20 @@ type effectState struct {
 	noAction, noReaction, noMove bool
 }
 
+// fallOfEffects gives the combatant an effect made unconscious the Prone, which stays when the effect ends (no undo
+// restores it: it was there then).
+func (c *combatTx) fallOfEffects(ctx context.Context, cb playdb.Combatant, st *effectState) error {
+	if c.kind == eventActionUndone {
+		return nil
+	}
+	conds, fell, err := c.fallFor(ctx, cb, st.conds)
+	if fell {
+		st.conds = conds
+		c.fell = append(c.fell, cb.ID)
+	}
+	return err
+}
+
 // refreshOne works out again the combatant cs[i] and writes what changed.
 func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState, i int) error {
 	cb := cs[i]
@@ -395,6 +409,9 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 		return err
 	}
 	st := effectStateOf(cb, level, rows)
+	if err := c.fallOfEffects(ctx, cb, &st); err != nil {
+		return err
+	}
 	if err := s.refreshMageArmor(ctx, c, cs, i, st.mods); err != nil {
 		return err
 	}

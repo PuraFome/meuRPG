@@ -16319,8 +16319,8 @@ export enum CombatantState {
   /**
    * A player's character at 0 hit points that is still making death saves:
    * "Caído". It is not the prone condition ("condition:prone"),
-   * which the master marks as a label. The word is for everyone who sees the
-   * combatant, never its numbers.
+   * which the fall also gives the character and which stays after a heal until it
+   * stands up. The word is for everyone who sees the combatant, never its numbers.
    *
    * @generated from enum value: COMBATANT_STATE_DOWN = 5;
    */

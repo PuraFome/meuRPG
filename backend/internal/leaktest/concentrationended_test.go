@@ -67,6 +67,7 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 	if slices.ContainsFunc(ana.since(n), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetCombatLogChanged() != nil }) {
 		t.Error("Ana is told that the log changed")
 	}
+	checkProneReadings(w, npc.GetId(), players, readers)
 	for _, p := range append([]*person{w.master}, players...) {
 		reads := slices.ContainsFunc(w.logOfPerson(p), func(e *playv1.CombatLogEntry) bool { return e.GetConcentrationEndedKey() == sleepingSpell })
 		if want := p == w.master || slices.Contains(readers, p); reads != want {
@@ -79,6 +80,19 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 			for _, f := range w.inspect(p, r, nil) {
 				t.Errorf("%s: %s", p.name, f)
 			}
+		}
+	}
+}
+
+// checkProneReadings has the master and each player read the Prone the sleep brought only when they see the creature.
+func checkProneReadings(w *world, npcID string, players, readers []*person) {
+	w.t.Helper()
+	for _, p := range append([]*person{w.master}, players...) {
+		prone := slices.ContainsFunc(w.encounterOf(p).GetCombatants(), func(c *playv1.Combatant) bool {
+			return c.GetId() == npcID && slices.Contains(c.GetConditions(), "condition:prone")
+		})
+		if want := p == w.master || slices.Contains(readers, p); prone != want {
+			w.t.Errorf("%s reads that the creature is prone = %v, want %v", p.name, prone, want)
 		}
 	}
 }

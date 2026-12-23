@@ -459,11 +459,21 @@ func (s *Service) writeDeathSaves(ctx context.Context, c *combatTx, who playdb.C
 	return s.vitals.SetKeptDeathSaves(ctx, c.tx, who.CharacterID, p.DeathSuccesses, p.DeathFailures)
 }
 
-// playerJoined ends the familiar's sight a joining player's character had (MR-036: an action of a turn there) and puts
-// on its combatant the death save counts it kept at 0 hit points, the turn's save not rolled.
+// playerJoined ends the familiar's sight a joining player's character had (MR-036: an action of a turn there), makes one
+// at 0 hit points fall prone and puts on its combatant the death save counts it kept, the turn's save not rolled. Every
+// road that joins a character to a combat calls it (insertJoined, from the start and from AddCombatants).
 func (s *Service) playerJoined(ctx context.Context, c *combatTx, who playdb.Combatant) (playdb.Combatant, error) {
 	if err := s.endSight(ctx, c, who, sightCombatJoined, false); err != nil {
 		return who, err
+	}
+	vit, err := s.vitals.GetVitalsTx(ctx, c.tx, c.session.CampaignID, who.CharacterID)
+	if err != nil {
+		return who, err
+	}
+	if vit.GetHitPointsCurrent() == 0 && vit.GetHitPointsMax() > 0 {
+		if err := s.fallProne(ctx, c, &who); err != nil {
+			return who, err
+		}
 	}
 	successes, failures, err := s.vitals.KeptDeathSaves(ctx, c.tx, who.CharacterID)
 	if err != nil || successes == 0 && failures == 0 {

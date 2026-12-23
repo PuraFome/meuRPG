@@ -115,13 +115,22 @@ type endedConcentration struct {
 }
 
 // putConditions is the write of a combatant's conditions wherever one may be added: whoever they incapacitate stops
-// concentrating (loseToIncapacity).
-func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) error {
+// concentrating (loseToIncapacity), and Unconscious brings Prone (withFall).
+func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) (err error) {
+	fell := false
+	if own != nil { // the master's list: no immunity is asked, and no mount save, as for a Prone he marks
+		list = withFall(who.Conditions, list)
+	} else if list, fell, err = c.fallFor(ctx, *who, list); err != nil {
+		return err
+	}
 	if err := setConditions(ctx, c, *who, list); err != nil {
 		return err
 	}
 	who.Conditions = list
-	return s.loseToIncapacity(ctx, c, who, own)
+	if err := s.loseToIncapacity(ctx, c, who, own); err != nil || !fell {
+		return err
+	}
+	return s.riderProne(ctx, c, who.ID)
 }
 
 // asNow reads the combatant again: a change to several can, with the concentration of an earlier one, take effects off

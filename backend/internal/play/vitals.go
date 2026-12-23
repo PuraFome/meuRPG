@@ -380,7 +380,7 @@ type vitalsChange struct {
 }
 
 // followVitalsInCombat is what such a change leaves in the combat the character is in: the concentration a character at 0 hit
-// points loses, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
+// points loses, its fall, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
 // the rest), and then settleAndTell. enc becomes the row as it is left. It says whether a cloud went away (MR-036).
 func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, change vitalsChange, enc *playdb.Encounter) (zonesEnded bool, err error) {
 	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, master: true, hints: h})
@@ -388,6 +388,9 @@ func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints,
 		return false, err
 	}
 	if err := s.endConcentrationOfDownCharacter(ctx, c, change.characterID, change.after); err != nil {
+		return false, err
+	}
+	if err := s.fallOnDrop(ctx, c, change.characterID, change.before, change.after); err != nil {
 		return false, err
 	}
 	if err := s.followEndedStates(ctx, c, change.characterID, vitalsdiff.EndedBetween(change.before, change.after), func(key string) string {

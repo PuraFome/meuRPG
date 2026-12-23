@@ -852,6 +852,9 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := s.dropFormlessClocks(ctx, c, cs, ev.Restore); err != nil {
 		return nil, err
 	}
+	if err := u.fallBack(ctx, ev.Fell); err != nil {
+		return nil, err
+	}
 	// Last, so that nothing the undo works out again finds them concentrating while still incapacitated.
 	if err := u.endedConcentrationsBack(ctx, ev); err != nil {
 		return nil, err

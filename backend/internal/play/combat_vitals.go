@@ -69,6 +69,9 @@ func (s *Service) vitalsOf(ctx context.Context, c *combatTx, characterID string,
 	if err != nil {
 		return before, after, err
 	}
+	if err := s.fallOnDrop(ctx, c, characterID, before, after); err != nil {
+		return before, after, err
+	}
 	// Hit points at 0 end the states that say so: the combatant loses what they gave.
 	if ended := vitalsdiff.EndedBetween(before, after); len(ended) > 0 {
 		c.told = append(c.told, after)

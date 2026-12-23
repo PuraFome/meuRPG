@@ -151,6 +151,7 @@ func (s *Service) markConditions(ctx context.Context, c *combatTx, target *playd
 	if err := s.putConditions(ctx, c, target, conditions, ev); err != nil {
 		return false, err
 	}
+	conditions = target.Conditions // with the Prone an Unconscious brought
 	ev.CondSet, ev.Conditions, ev.CondBefore = true, conditions, condBefore
 	// A rage ends when the barbarian is knocked unconscious (SRD 5.1); a condition
 	// the master takes off by hand loses its source.

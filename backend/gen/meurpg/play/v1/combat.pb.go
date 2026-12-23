@@ -635,8 +635,8 @@ const (
 	CombatantState_COMBATANT_STATE_DEFEATED CombatantState = 4
 	// A player's character at 0 hit points that is still making death saves:
 	// "Caído". It is not the prone condition ("condition:prone"),
-	// which the master marks as a label. The word is for everyone who sees the
-	// combatant, never its numbers.
+	// which the fall also gives the character and which stays after a heal until it
+	// stands up. The word is for everyone who sees the combatant, never its numbers.
 	CombatantState_COMBATANT_STATE_DOWN CombatantState = 5
 	// A player's character at 0 hit points with three death save failures, waiting
 	// for the master to confirm the death: "Morrendo". Only the master gets it; a

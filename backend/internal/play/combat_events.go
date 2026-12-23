@@ -559,6 +559,8 @@ type actionEvent struct {
 	// EndedConcentrations are those the action ended by incapacitating their casters (loseToIncapacity): its
 	// undo puts them back.
 	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
+	// Fell are the combatants the action's falls put Prone on (fallProne): its undo takes it off. Sent to nobody.
+	Fell []string `json:"fell,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:
 	// its undo, which puts the ended effects back, takes these away, rows and lines.

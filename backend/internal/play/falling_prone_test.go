@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -160,6 +162,7 @@ func TestACharacterThatJoinsACombatAtZeroIsProne(t *testing.T) {
 type fallRoute struct {
 	name, label string
 	apply       func(t *testing.T, r *trapRig, e *playv1.Encounter)
+	undoable    bool
 }
 
 func fallBySleep(t *testing.T, r *trapRig, e *playv1.Encounter) {
@@ -185,12 +188,18 @@ func fallByHand(t *testing.T, r *trapRig, e *playv1.Encounter) {
 	r.setConditions(t, e, "Goblin", unconsciousC)
 }
 
+func fallByEffect(t *testing.T, r *trapRig, e *playv1.Encounter) {
+	t.Helper()
+	r.mustAddEffect(t, e, unconsciousC, []string{"Goblin"}, nil)
+}
+
 func TestACreatureMadeUnconsciousFallsProne(t *testing.T) {
 	t.Parallel()
 	for _, route := range []fallRoute{
-		{"Sleep", "Goblin", fallBySleep},
-		{"a trap", "Toren", fallByTrap},
-		{"the master", "Goblin", fallByHand},
+		{"Sleep", "Goblin", fallBySleep, true},
+		{"a trap", "Toren", fallByTrap, true},
+		{"the master", "Goblin", fallByHand, true},
+		{"an effect", "Goblin", fallByEffect, false},
 	} {
 		t.Run(route.name, func(t *testing.T) {
 			t.Parallel()
@@ -200,6 +209,13 @@ func TestACreatureMadeUnconsciousFallsProne(t *testing.T) {
 				t.Fatalf("%s is not unconscious", route.label)
 			}
 			r.wantProne(t, route.label, true)
+			if !route.undoable {
+				return
+			}
+			if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+				t.Fatalf("UndoLastAction() error = %v", err)
+			}
+			r.wantProne(t, route.label, false)
 		})
 	}
 }
@@ -241,4 +257,101 @@ func TestGuardADefeatedNPCGetsNoProne(t *testing.T) {
 		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 	}
 	r.wantProne(t, "Goblin", false)
+}
+
+// The effect that put it unconscious ends: it wakes prone.
+func TestACreatureWakesProneWhenTheEffectEnds(t *testing.T) {
+	t.Parallel()
+	r, e := newFallRig(t)
+	fallByEffect(t, r, e)
+	if err := r.coreEndEffect(t, e, "Goblin", unconsciousC, playv1.EffectEndScope_EFFECT_END_SCOPE_THIS); err != nil {
+		t.Fatalf("EndLastingEffect() error = %v", err)
+	}
+	if hasCondition(r.get(t, r.master), t, "Goblin", unconsciousC) {
+		t.Fatal("the goblin is still unconscious")
+	}
+	r.wantProne(t, "Goblin", true)
+}
+
+func TestACharacterAddedToARunningCombatAtZeroIsProne(t *testing.T) {
+	t.Parallel()
+	r, e := newFallRig(t)
+	if _, err := r.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: r.campaignID, EncounterId: e.GetId(), CombatantId: r.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant() error = %v", err)
+	}
+	r.correct(t, r.toren, hpIs(0))
+	if _, err := r.master.combat.AddCombatants(t.Context(), connect.NewRequest(&playv1.AddCombatantsRequest{
+		CampaignId: r.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(),
+		Participants: []*playv1.Participant{{CharacterId: r.toren.GetId()}},
+	})); err != nil {
+		t.Fatalf("AddCombatants() error = %v", err)
+	}
+	r.wantProne(t, "Toren", true)
+}
+
+// A creature immune to Prone that a trap makes unconscious stays up.
+func TestGuardACreatureImmuneToProneGetsNone(t *testing.T) {
+	t.Parallel()
+	r, e := newFallRig(t)
+	id := r.mustAddMonsters(t, e, func(q *playv1.AddMonstersRequest) {
+		q.CreatureKey, q.Count, q.Hidden = "monster:black-pudding", 1, new(false)
+	}).GetCombatantIds()[0]
+	p := r.trap(t, "Gás", 20, 12, manualTrap, func(s *mapsv1.TrapSpec) {
+		s.Effect = &rulesv1.TrapEffect{Conditions: []*rulesv1.TrapCondition{{ConditionKey: unconsciousC}}}
+	})
+	if _, err := r.fireRaw(t, p, func(q *playv1.FireTrapRequest) { q.TargetIds = []string{id} }); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	cs := r.get(t, r.master).GetCombatants()
+	got := cs[slices.IndexFunc(cs, func(c *playv1.Combatant) bool { return c.GetId() == id })].GetConditions()
+	if !slices.Equal(got, []string{unconsciousC}) {
+		t.Errorf("the pudding's conditions = %v, want only %s", got, unconsciousC)
+	}
+}
+
+func TestGuardACharacterAtZeroCannotStandUp(t *testing.T) {
+	t.Parallel()
+	r, e := newFallRig(t)
+	r.dropToren(t, e)
+	e = r.passTo(t, e, "Toren")
+	if _, err := r.standUp(t, r.caio, e, "Toren"); err == nil {
+		t.Error("StandUp() at 0 hit points succeeded, want it refused")
+	}
+	r.wantProne(t, "Toren", true)
+}
+
+// The undo of each fall puts the whole combat back.
+func TestUndoOfTheFallsPutsTheCombatBack(t *testing.T) {
+	t.Parallel()
+	t.Run("a blow", func(t *testing.T) {
+		t.Parallel()
+		r, e := newFallRig(t)
+		r.correct(t, r.toren, hpIs(1))
+		id := r.mustAttack(t, r.master, e, "Capitão Goblin", sword, "Toren", d20(19)).GetPendingDamage().GetId()
+		r.mustDamage(t, r.master, e, id, typedDamage(5))
+		newUndoWatch(t, r.armed).run(t, "the blow that drops Toren", nil, func() {
+			if _, err := r.armed.settle(t, r.master, e, id, true); err != nil {
+				t.Fatalf("apply the sword: %v", err)
+			}
+		})
+	})
+	t.Run("the master's Unconscious", func(t *testing.T) {
+		t.Parallel()
+		r, e := newFallRig(t)
+		newUndoWatch(t, r.armed).run(t, "Unconscious by hand", nil, func() { fallByHand(t, r, e) })
+	})
+	t.Run("Sleep on two", func(t *testing.T) {
+		t.Parallel()
+		a := newCasters(t)
+		e := a.castersFight(t, 1)
+		a.stand(t, map[string][2]int32{"Pensantus": {1, 1}, "Toren": {1, 2}, "Brisa": {2, 1}})
+		newUndoWatch(t, a).run(t, "Sleep", nil, func() {
+			a.h.roller.queue(8, 8, 8, 8, 8)
+			a.mustCast(t, a.ana, e, "Pensantus", sleepSpell, slotOfLevel(1), a.at(t, "Capitão Goblin", "Goblin"), poolInApp)
+			a.wantProne(t, "Goblin", true)
+			a.wantProne(t, "Capitão Goblin", true)
+		})
+	})
 }
