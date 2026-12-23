@@ -27,4 +27,13 @@ describe('OrderStrip: a commanded creature', () => {
     expect(cannon.classList).not.toContain('chip--commanded');
     expect(text(cannon)).not.toContain('Com ');
   });
+
+  it("is one list item with its owner's chip, the two named", () => {
+    const [owner, cannon] = chips(fight());
+    const item = cannon.closest('ol')!;
+    expect(item.getAttribute('aria-label')).toBe('Brasa e Canhão');
+    expect(owner.closest('ol')).toBe(item);
+    expect(item.closest('li')).not.toBeNull();
+    expect(item.querySelectorAll(':scope > li')).toHaveLength(2);
+  });
 });

@@ -101,7 +101,7 @@ describe('the line of a creature action', () => {
         kind: CombatLogKind.SPELL_CAST,
         actorId: 'c',
         actorLabel: 'Canhão',
-        creatureAction: { actionNamePt: 'Sinal Luminoso', reminder: true, text },
+        creatureAction: { actionNamePt: 'Sinal Luminoso', reminder: false, text },
       });
     const commanded = new Set(['c']);
     const own = logLine(used('Uma luz sobe.'), '', { ...PLAYER, commanded });

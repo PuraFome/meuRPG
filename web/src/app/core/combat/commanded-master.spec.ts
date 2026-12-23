@@ -1,0 +1,96 @@
+// The master acting for the owner of a creature that acts with the owner's bonus action (#874).
+import { CombatantKind, type CombatLogRound } from '../../../gen/meurpg/play/v1/combat_pb';
+import { DisabledReasonCode as Code } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { commandable, commandView, mayMove, ownerRows, playsNow, undoText } from './commanded';
+import { brasa, canhao, fight, goblin } from './commanded-testing';
+import { CommandWatch } from './commanded-watch';
+import { combatant } from './combat-testing';
+import { mineTabs, ownCreatures, tabWord } from './mine';
+
+const wolf = combatant({
+  id: 'w',
+  label: 'Lobo',
+  kind: CombatantKind.CREATURE,
+  ownerCharacterId: 'char-b',
+});
+const list = (over = {}) => fight([brasa(), canhao(over), wolf, goblin()]);
+
+describe('who plays a commanded creature', () => {
+  it('is the one who controls it, or the master acting for its owner', () => {
+    const e = list();
+    expect(playsNow(e, canhao())).toBe(false);
+    expect(playsNow(e, canhao({ controlledByMe: true }))).toBe(true);
+    expect(playsNow(e, canhao(), 'b')).toBe(true);
+    expect(playsNow(e, canhao(), 'g')).toBe(false);
+    expect(playsNow(e, wolf, 'b')).toBe(false);
+  });
+
+  it('lets the master order past the spent bonus action and the distance, a player not', () => {
+    const e = list();
+    for (const commandBlock of [Code.BONUS_ACTION_USED, Code.COMMAND_OUT_OF_RANGE]) {
+      expect(commandable(canhao({ commandBlock }), e, 'b')).toBe(true);
+      expect(mayMove(e, canhao({ commandBlock }), 'b')).toBe(true);
+      expect(commandable(canhao({ commandBlock, controlledByMe: true }))).toBe(false);
+    }
+    for (const commandBlock of [
+      Code.NOT_YOUR_TURN,
+      Code.COMMAND_OWNER_CANNOT_ACT,
+      Code.COMMAND_DONE,
+    ]) {
+      expect(commandable(canhao({ commandBlock }), e, 'b')).toBe(false);
+    }
+  });
+});
+
+describe("the master's words of a commanded creature", () => {
+  it('name the owner, and keep the controls on where the server only warns', () => {
+    const e = list();
+    const free = commandView(e, canhao(), '', true);
+    expect(free.tab).toBe('Com o bônus de Brasa');
+    expect(free.title).toBe('O Canhão age com a ação bônus de Brasa');
+    expect(free.tileName).toBe('Bônus de Brasa');
+    expect(free.line?.text).toBe('Andar ou atacar gasta a ação bônus de Brasa.');
+    expect(free.rowDetail).toBe('Anda e ataca com a ação bônus de Brasa.');
+    const spent = commandView(e, canhao({ commandBlock: Code.BONUS_ACTION_USED }), '', true);
+    expect(spent.off).toBe(false);
+    expect(spent.passes).toBe(true);
+    expect(spent.line?.text).toBe('Ação bônus já usada');
+    expect(commandView(e, canhao({ commandBlock: Code.COMMAND_DONE }), '', true).off).toBe(true);
+    expect(undoText(canhao(), 'walk', 'Brasa')).toBe(
+      'O mestre desfez o movimento do Canhão: a ação bônus de Brasa voltou.',
+    );
+  });
+
+  it("leaves the owner's page as it was", () => {
+    const own = commandView(list(), canhao({ commandBlock: Code.BONUS_ACTION_USED }));
+    expect(own.off).toBe(true);
+    expect(own.passes).toBe(false);
+    expect(own.title).toBe('O Canhão age com a sua ação bônus');
+  });
+});
+
+describe("the master's tabs while acting for a character", () => {
+  it('are the character and its commanded creatures only', () => {
+    const tabs = mineTabs(list(), 'b');
+    expect(tabs.map((t) => t.label)).toEqual(['Brasa', 'Canhão']);
+    expect(tabs[0].id).toBe('character');
+    expect(tabWord(tabs[1])).toBe('Com o bônus de Brasa');
+    expect(ownerRows(tabs)[0].detail).toBe('Anda e ataca com a ação bônus de Brasa.');
+    expect(ownCreatures(list(), 'b').map((c) => c.id)).toEqual(['c']);
+  });
+
+  it('are none when the master acts for nobody', () => {
+    expect(mineTabs(list())).toEqual([]);
+    expect(ownCreatures(list())).toEqual([]);
+  });
+
+  it('watches the creature for an undone order, in words that name the owner', () => {
+    const watch = new CommandWatch();
+    const rounds: CombatLogRound[] = [];
+    watch.read(list({ commanded: true }), rounds, 'b');
+    watch.read(list(), rounds, 'b');
+    expect(watch.undone().get('c')).toBe(
+      'O mestre desfez o movimento do Canhão: a ação bônus de Brasa voltou.',
+    );
+  });
+});
