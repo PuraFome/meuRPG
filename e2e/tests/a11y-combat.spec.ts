@@ -1897,6 +1897,8 @@ async function scanCreatureActions(browser: Browser, colorScheme: 'light' | 'dar
     await ghoulCard.getByRole('button', { name: 'Rolar dano' }).click();
     await ghoulCard.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
     await expect(m.getByTestId('hit-rider').first()).toBeVisible();
+    // The attack's button is off while the card still reads the damage as owed: scan the state the card stops on.
+    await expect(ghoulCard.getByRole('button', { name: 'Rolar ataque' })).toBeEnabled();
     await expectScreenPasses(m, `A ficha do mestre, a oferta do efeito das garras ${where}`);
     await m.getByTestId('hit-rider').first().getByRole('button', { name: /^Aplicar / }).click();
     // The apply settles before the part ends, as a master does it: the offer is gone once the answer is on screen.
