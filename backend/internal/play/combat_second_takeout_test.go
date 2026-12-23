@@ -203,22 +203,35 @@ func TestARolledDamageSaysWithTheSecondDiceThatItTookASecondCreature(t *testing.
 				readers["the attacker's player"] = a.caio // an applied damage is listed to the master alone
 			}
 			for who, u := range readers {
-				var got *playv1.PendingDamage
-				for _, p := range a.mustOptions(t, u, e, "Toren").GetPendingDamages() {
-					if p.GetId() == id {
-						got = p
-					}
-				}
-				if got == nil {
-					t.Fatalf("%s lists no damage %s", who, id)
-				}
-				if d := got.GetSecondDice(); (d != nil) != tc.took || (tc.took && (d.GetDiceCount() != 1 || d.GetDiceSides() != 8)) {
-					t.Errorf("%s reads the second dice %v, want them %v", who, d, tc.took)
-				}
-				if len(got.GetSecondCreatures()) != 0 || got.GetSecondWithinFt() != 0 {
-					t.Errorf("%s reads who could be picked on a rolled damage: %v within %d", who, got.GetSecondCreatures(), got.GetSecondWithinFt())
-				}
+				wantSecondDiceRead(t, who, a.listedDamage(t, u, e, who, id), tc.took)
 			}
 		})
+	}
+}
+
+// listedDamage is the damage of the id in the options of Toren that the user reads.
+func (a *armed) listedDamage(t *testing.T, u *user, e *playv1.Encounter, who, id string) *playv1.PendingDamage {
+	t.Helper()
+	var got *playv1.PendingDamage
+	for _, p := range a.mustOptions(t, u, e, "Toren").GetPendingDamages() {
+		if p.GetId() == id {
+			got = p
+		}
+	}
+	if got == nil {
+		t.Fatalf("%s lists no damage %s", who, id)
+	}
+	return got
+}
+
+// wantSecondDiceRead checks that a rolled damage says the second creature's dice only if it took one, and lists nobody to
+// pick.
+func wantSecondDiceRead(t *testing.T, who string, got *playv1.PendingDamage, took bool) {
+	t.Helper()
+	if d := got.GetSecondDice(); (d != nil) != took || (took && (d.GetDiceCount() != 1 || d.GetDiceSides() != 8)) {
+		t.Errorf("%s reads the second dice %v, want them %v", who, d, took)
+	}
+	if len(got.GetSecondCreatures()) != 0 || got.GetSecondWithinFt() != 0 {
+		t.Errorf("%s reads who could be picked on a rolled damage: %v within %d", who, got.GetSecondCreatures(), got.GetSecondWithinFt())
 	}
 }
