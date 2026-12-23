@@ -104,11 +104,15 @@ func TestRN10_SpaceCombatPositionsOfARider(t *testing.T) {
 func TestMR036_SpaceFamiliarSightOfACombatThatEndedIsFiledOutsideTheCombat(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)
-	s.nanquim(t)
+	owl := s.nanquim(t)
 	e := s.pensantusFirst(t, map[string][2]int32{"Pensantus": {4, 4}, "Nanquim": {6, 4}})
 	if _, err := s.endTurn(t, s.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}
+	// Outside a combat the sight is measured between the tokens of the current map.
+	x, y := centerBP(4, 4)
+	s.h.placeToken(s.mapID, s.pens.GetId(), x, y)
+	s.placeCreatureToken(t, owl, 6, 4)
 	s.h.svc.afterSightRead = func(string) {
 		s.h.svc.afterSightRead = nil
 		s.endCombat(t, e)
@@ -120,7 +124,7 @@ func TestMR036_SpaceFamiliarSightOfACombatThatEndedIsFiledOutsideTheCombat(t *te
 		t.Fatalf("read the event: %v", err)
 	}
 	if combat != nil {
-		t.Errorf("the stop is filed under the combat %s", *combat)
+		t.Errorf("the sight is filed under the combat %s", *combat)
 	}
 }
 
