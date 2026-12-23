@@ -183,8 +183,8 @@ export function areaSpellOf(turn: GetTurnOptionsResponse | null | undefined, key
   };
 }
 
-/** The data of the master's area-spell picker for an NPC; the NPC's slots are not counted, so it casts with the lowest slot
- * the options offer, or the spell's own level. */
+/** The data of the master's area-spell picker for an NPC: it casts with the lowest slot the options offer, or the spell's
+ * own level. */
 export function masterAreaCastData(req: {
   readonly campaignId: string;
   readonly encounter: Encounter;

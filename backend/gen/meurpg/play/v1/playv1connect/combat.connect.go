@@ -1158,8 +1158,8 @@ type CombatServiceClient interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
@@ -3530,8 +3530,8 @@ type CombatServiceHandler interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);

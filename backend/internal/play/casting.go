@@ -405,7 +405,7 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 }
 
 // spendGrantUse spends the use a cast through a limited grant costs: one of the grant's resource,
-// refused with NO_USES when none is left. An NPC keeps no uses, as it keeps no slots; nothing is
+// refused with NO_USES when none is left. Outside a combat an NPC's cast spends no use and no slot; nothing is
 // spent for a spell of the classes, an at-will grant or a cast with a slot.
 func (s *Service) spendGrantUse(ctx context.Context, c *combatTx, plan castPlan) ([]*playv1.CharacterVitals, error) {
 	g := plan.grant

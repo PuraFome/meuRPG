@@ -60,6 +60,9 @@ func creatureReactionStats(content *rules.Content, monsterKey string) link.React
 	if cr, ok := content.CreatureByKey(monsterKey); ok {
 		out.CharmImmune = slices.ContainsFunc(cr.ConditionImmunities, func(n rules.NamedKey) bool { return n.Key == "condition:charmed" })
 	}
+	if c, ok := content.MonsterCaster(monsterKey); ok { // at-will innate spells alone have no reaction casting below
+		out.SpellAttackBonus = attackBonusOf(c.Spellcasting.AttackBonus)
+	}
 	if c, ok := content.MonsterSpellcasting(monsterKey); ok {
 		out.Spells, out.SlotsTotal, out.CastingMod, out.SaveDC = c.Spells, c.Slots, c.AbilityMod, c.SaveDC
 		out.CheckMod = c.AbilityMod
@@ -128,10 +131,22 @@ func reactionSpellcasting(out *link.ReactionStats, d rules.Derived) {
 	for _, sc := range d.Spellcasting {
 		out.SaveDC = max(out.SaveDC, sc.SaveDC)
 	}
+	switch { // the first casting class's, as casterFor falls back to; else a granted spell's
+	case len(d.Spellcasting) > 0:
+		out.SpellAttackBonus = attackBonusOf(d.Spellcasting[0].AttackBonus)
+	case len(d.GrantedSpells) > 0:
+		out.SpellAttackBonus = attackBonusOf(d.GrantedSpells[0].AttackBonus)
+	}
 	if c := casterFor(d, nil); c != nil {
 		out.CastingMod = abilityMod(d, c.Ability)
 		out.CheckMod = rules.AbilityCheckBonus(d, c.Ability)
 	}
+}
+
+// attackBonusOf is a spell attack bonus of a sheet that casts.
+func attackBonusOf(n int) *int32 {
+	v := i32(n)
+	return &v
 }
 
 // infernalLegacyTrait is the trait that lets the tiefling cast Hellish Rebuke once a long rest.

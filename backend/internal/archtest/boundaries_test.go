@@ -402,6 +402,7 @@ var playSubpackages = map[string][]string{
 	"zonedef":      {"wall"},       // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":  {},             // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":     {},             // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
+	"npcslots":     {},             // an NPC's spell slots in a combat: what is spent, what is free, the master's table
 	"spelloptions": {"vitalsdiff"}, // the cast options of a character's table features: which fit a spell, the sheet's list and the damage they change
 }
 

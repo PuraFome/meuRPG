@@ -118,9 +118,10 @@ type CastingServiceClient interface {
 	//   - a summoning spell makes its creatures, as CastSummon does (`summon`);
 	//   - any other spell only goes to the log.
 	//
-	// The master can cast for an NPC with a full sheet: an NPC has no slots to spend,
-	// so the slot is only recorded. A cast by an NPC on the stage is seen by the
-	// players, one by an NPC that is not on the stage by the master alone.
+	// The master can cast for an NPC with a full sheet: an NPC's slots are counted only
+	// in a combat, so outside one the slot is only recorded. A cast by an NPC on the
+	// stage is seen by the players, one by an NPC that is not on the stage by the
+	// master alone.
 	//
 	// The character's player may cast for their own character and the master for
 	// any. The caster and the targets that are player characters get
@@ -376,9 +377,10 @@ type CastingServiceHandler interface {
 	//   - a summoning spell makes its creatures, as CastSummon does (`summon`);
 	//   - any other spell only goes to the log.
 	//
-	// The master can cast for an NPC with a full sheet: an NPC has no slots to spend,
-	// so the slot is only recorded. A cast by an NPC on the stage is seen by the
-	// players, one by an NPC that is not on the stage by the master alone.
+	// The master can cast for an NPC with a full sheet: an NPC's slots are counted only
+	// in a combat, so outside one the slot is only recorded. A cast by an NPC on the
+	// stage is seen by the players, one by an NPC that is not on the stage by the
+	// master alone.
 	//
 	// The character's player may cast for their own character and the master for
 	// any. The caster and the targets that are player characters get

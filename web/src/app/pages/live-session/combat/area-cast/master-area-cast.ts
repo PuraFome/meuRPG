@@ -90,7 +90,7 @@ export interface MasterAreaCastData {
   readonly name: string;
   /** 0 for a cantrip. */
   readonly level: number;
-  /** The slot the NPC casts with (its spell slots are not counted); `null` for a cantrip. */
+  /** The slot the NPC casts with, spent from the slots counted on the combatant; `null` for a cantrip. */
   readonly slot: SlotRef | null;
   readonly economy: ActionEconomy;
   readonly targets: SpellTargets;

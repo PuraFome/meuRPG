@@ -743,6 +743,8 @@ type ReactionStats struct {
 	// PactSlots the warlock's pact slots.
 	SlotsTotal           [9]int
 	PactLevel, PactSlots int
+	// SpellAttackBonus is the spell attack bonus of the sheet or stat block, nil when it casts nothing.
+	SpellAttackBonus *int32
 	// CastingMod is the spellcasting ability modifier, SaveDC the spell save DC.
 	CastingMod, SaveDC int
 	// CheckMod is the sheet's ability check bonus for the spellcasting ability, Jack of

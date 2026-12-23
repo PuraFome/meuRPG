@@ -1077,8 +1077,8 @@ service CombatService {
 
   // CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
   // their own character on its turn, and the master for any combatant on turn
-  // (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-  // not counted, only a player's character's are).
+  // (an NPC casts from its sheet or its stat block; its spell slots are counted
+  // on the combatant, a player's character's in its vitals).
   //
   // spell_key is one of the spells GetTurnOptions lists (options.spells), or a
   // cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
@@ -4612,6 +4612,15 @@ message GetTurnOptionsResponse {
   // `untargetable` is never set: total cover stops an attack and a spell, not such an action.
   // The master's alone: empty for a player.
   repeated CreatureActionTargets creature_action_targets = 104;
+
+  // The NPC's spell slots: a row for each slot level it has, by level and then the pact slots, each with the slots
+  // free and in all (`resource` is never set). A level with none free is listed. Empty for an NPC with no slots.
+  // The master's alone, of an NPC: empty for a player, the table screen, and a player's character or creature.
+  repeated meurpg.rules.v1.SlotChoice npc_spell_slots = 105;
+
+  // The NPC's spell attack bonus (the first casting class's, or the stat block's). Unset when it casts nothing.
+  // The master's alone, of an NPC, like npc_spell_slots.
+  optional int32 npc_spell_attack_bonus = 106;
 }
 
 // ManeuverDieOption is a weapon-attack table die the combatant can add to an attack roll.
