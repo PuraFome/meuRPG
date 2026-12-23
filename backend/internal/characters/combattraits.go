@@ -174,6 +174,7 @@ func traitsOf(content *rules.Content, d rules.Derived) link.Traits {
 	t.UnactedAdvantage, t.SurprisedCritical = d.UnactedAdvantage, d.SurprisedCritical
 	t.Maneuvers, t.ExtraDamages, t.SpellModifiers = tableTraitsOf(d)
 	t.PowerAttacks = powerAttacksOf(d)
+	t.HitRiders = hitRidersOf(d)
 	t.RerollRules = rerollRulesOf(d)
 	t.Flags = slices.Clone(d.Flags)
 	t.Auras = featureAurasOf(d)
@@ -190,6 +191,17 @@ func armorTrainingOf(d rules.Derived, kind string, beast *string) rules.ArmorUnt
 		return rules.ArmorUntrained{}
 	}
 	return d.ArmorUntrained
+}
+
+// hitRidersOf are the pushes and pulls the character's hits offer.
+func hitRidersOf(d rules.Derived) (out []link.HitRider) {
+	for _, r := range d.HitRiders {
+		out = append(out, link.HitRider{
+			Source: r.Key, NamePT: r.NamePT, Table: r.Table, Line: r.Line, ForcedMove: r.ForcedMove, ForcedMoveFt: r.ForcedMoveFt,
+			Frequency: r.Frequency, SaveAbility: string(r.SaveAbility), SaveDC: r.SaveDC, TextPT: r.TextPT,
+		})
+	}
+	return out
 }
 
 // tableTraitsOf are the maneuvers, extra damages and cast options the character's table features give.

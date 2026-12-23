@@ -351,6 +351,8 @@ type Traits struct {
 	Maneuvers []Maneuver
 	// ExtraDamages are the damage the table's features add to a weapon hit (extra_damage effects).
 	ExtraDamages []ExtraDamage
+	// HitRiders are the pushes and pulls a hit offers (hit_rider effects).
+	HitRiders []HitRider `json:",omitempty"`
 	// PowerAttacks are the trades of attack roll for damage the table's features offer (power_attack effects).
 	PowerAttacks []PowerAttack `json:",omitempty"`
 	// RerollRules are the rerolls of a die the table's features give (reroll effects).
@@ -385,6 +387,30 @@ type Traits struct {
 	// that give advantage against a creature that has not had its turn yet and make a hit on a
 	// surprised creature critical; empty for none.
 	UnactedAdvantage, SurprisedCritical string
+}
+
+// HitRider is a hit_rider effect of the table's content or the SRD: the move a hit offers, with the longest
+// distance in feet. Frequency is "once_per_turn" or "each_hit"; SaveAbility and SaveDC are the target's saving
+// throw, empty and 0 without one. Table says the feature is the table's.
+type HitRider struct {
+	Source, NamePT         string
+	Table                  bool
+	Line                   string
+	ForcedMove             string
+	ForcedMoveFt           int
+	Frequency, SaveAbility string
+	SaveDC                 int
+	TextPT                 string
+}
+
+// OfferedBy says a hit with the attack line offers the rider: the line it names (a weapon's also as the cantrip
+// made with it) or, when it names none, any line that is not a spell's. A hit of a spell with no attack line is
+// {Key: the spell's, Spell: true}.
+func (r HitRider) OfferedBy(a Attack) bool {
+	if r.Line == "" {
+		return !a.Spell
+	}
+	return a.IsLineOf(r.Line)
 }
 
 // FeatureAura is an aura a feature carries: the feature's key, the modifiers of the aura (the mark of its radius and

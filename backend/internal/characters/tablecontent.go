@@ -478,6 +478,7 @@ func tableEffectsOf(in []*rulesv1.TableEffect) []rules.Effect {
 			AttackBonus: int(e.GetAttackBonus()), DamageBonus: int(e.GetDamageBonus()), ReachFt: int(e.GetReachFt()),
 			AttackName: e.GetAttackName(), DamageDice: e.GetDamageDice(),
 			Line: e.GetLine(), LongRangeFt: int(e.GetLongRangeFt()),
+			ForcedMove: e.GetForcedMove(), ForcedMoveFt: int(e.GetForcedMoveFt()), SaveAbility: e.GetSaveAbility(),
 			Magical: e.GetMagical(), Silvered: e.GetSilvered(), Adamantine: e.GetAdamantine(),
 			MaxCR: e.GetMaxCr(), MaxCRFrom: e.GetMaxCrFrom(), FormCost: e.GetFormCost(), MagicalAttacks: e.GetMagicalAttacks(), NoFly: e.GetNoFly(), NoSwim: e.GetNoSwim(),
 			GivesSlot: e.GetGivesSlot(), SpendsSlot: e.GetSpendsSlot(), RecoverMaxLevel: e.GetRecoverMaxLevel(), RecoverLevels: e.GetRecoverLevels(),

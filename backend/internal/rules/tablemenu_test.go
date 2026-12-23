@@ -431,6 +431,7 @@ func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
 		"superiority_die":    {Type: "superiority_die", Applies: ManeuverDamage, Resource: "dados_de_teste", Value: "8"},
 		"ranged_attack":      {Type: "ranged_attack", Applies: RangedAttackSpell, IgnoreCover: true},
 		"extra_damage":       {Type: "extra_damage", Applies: ExtraDamageLargerTarget, Value: "2", Resource: "dados_de_teste"},
+		"hit_rider":          {Type: "hit_rider", ForcedMove: ForcedMovePush, ForcedMoveFt: 10},
 		"ambush":             {Type: "ambush", Applies: AmbushUnactedAdvantage},
 		"power_attack":       {Type: "power_attack", AttackPenalty: 5, DamageBonus: 10},
 		"reroll":             {Type: "reroll", Rolls: []string{RollAppliesAttack}, AtMost: 2},
@@ -524,6 +525,10 @@ func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
 			e.Flag = ""
 		case "aura":
 			e.Aura = nil
+		case "forced_move":
+			e.ForcedMove = ""
+		case "forced_move_ft":
+			e.ForcedMoveFt = 0
 		case "attack_penalty":
 			e.AttackPenalty = 0
 		case "damage_bonus":

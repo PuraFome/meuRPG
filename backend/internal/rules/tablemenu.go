@@ -140,6 +140,8 @@ const (
 	// extra_damage's weapon and frequency.
 	ListExtraDamageWeapons     = "extra_damage_weapons"
 	ListExtraDamageFrequencies = "extra_damage_frequencies"
+	// ListForcedMoves are the two ways of a hit_rider's forced_move.
+	ListForcedMoves = "forced_moves"
 	// ListSpellModifierTargets and ListSpellChanges are the spells a spell_modifier fits and what it changes.
 	ListSpellModifierTargets = "spell_modifier_targets"
 	// ListRollDieTargets are the skills and abilities a superiority die on ability checks may be limited to.
@@ -272,6 +274,17 @@ var menuTypes = []MenuType{
 		{Name: "when", Kind: "condition"},
 		{Name: "while", Kind: "state_ref"},
 		{Name: "line", Kind: "text"},
+		{Name: "text_pt", Kind: "text"},
+	}},
+	{Type: "hit_rider", NamePT: "Empurrar ou puxar ao acertar", HintPT: "Um acerto oferece mover o alvo em linha reta, para longe ou para perto, até a distância escolhida (de 5 a 60 ft, de 5 em 5). A linha limita a um só ataque (o nome de um ataque que esta entrada dá, a chave de uma arma ou a de uma magia com jogada de ataque); vazia, vale para todo acerto com arma ou golpe desarmado. Com um teste de resistência, o alvo testa contra CD 8 + proficiência + o modificador da habilidade. Por padrão vale uma vez por turno; pode valer em todo acerto.", Fields: []MenuField{
+		{Name: "forced_move", Required: true, Kind: "choice", List: ListForcedMoves},
+		{Name: "forced_move_ft", Required: true, Kind: "number", Min: feetStep, Max: MaxForcedMoveFt},
+		{Name: "frequency", Kind: "choice", List: ListExtraDamageFrequencies, AlwaysShown: true},
+		{Name: "save_ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
+		{Name: "ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
+		{Name: "line", Kind: "text"},
+		{Name: "when", Kind: "condition"},
+		{Name: "while", Kind: "state_ref"},
 		{Name: "text_pt", Kind: "text"},
 	}},
 	{Type: "power_attack", NamePT: "Ataque poderoso", HintPT: "Uma troca que o jogador faz ao atacar com arma: um número tirado da jogada de ataque (de 1 a 10) em troca de dano fixo somado ao acerto (de 1 a 20; o acerto crítico não o dobra). Vale para qualquer arma, só as corpo a corpo ou só as à distância, e a arma pode ter de ter todas as propriedades escolhidas (até 4) e de ser uma com que o personagem tem proficiência. Se a entrada define um recurso, cada uso da troca gasta um. O jogador escolhe usar na hora de atacar.", Fields: []MenuField{
@@ -779,6 +792,7 @@ func (c *content) menuLists() []MenuList {
 		{Name: ListExtraDamageApplies, Values: extraDamageValues()},
 		{Name: ListExtraDamageWeapons, Values: extraDamageWeaponValues()},
 		{Name: ListExtraDamageFrequencies, Values: extraDamageFrequencyValues()},
+		{Name: ListForcedMoves, Values: forcedMoveValues()},
 		{Name: ListSpellModifierTargets, Values: c.menuSpellTargets()},
 		{Name: ListRollDieTargets, Values: c.menuRollDieTargets()},
 		{Name: ListSpellChanges, Values: spellChangeValues()},

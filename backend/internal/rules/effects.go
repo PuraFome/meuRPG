@@ -222,6 +222,12 @@ type Effect struct {
 	// effect it is the line's key. LongRangeFt is the long range of a ranged pseudo_weapon, 0 for none.
 	Line        string `json:"line,omitempty"`
 	LongRangeFt int    `json:"long_range_ft,omitempty"`
+	// hit_rider (hitrider.go): ForcedMove is ForcedMovePush or ForcedMovePull and ForcedMoveFt its longest
+	// distance; SaveAbility, when set, is the ability of the target's saving throw, with Ability the one of the DC.
+	// Its Line may also be a spell with an attack roll, and its Frequency is extra_damage's.
+	ForcedMove   string `json:"forced_move,omitempty"`
+	ForcedMoveFt int    `json:"forced_move_ft,omitempty"`
+	SaveAbility  string `json:"save_ability,omitempty"`
 	// Magical, Silvered and Adamantine (weapon_rule only) mark the weapon lines the rule
 	// chooses as magical, silvered or adamantine, for the resistances and immunities to
 	// nonmagical attacks. The "magic" filter reads the sheet's own marks, never these.
@@ -378,7 +384,7 @@ var (
 		"resource", "choice", "grant_action", "extra_attack", "note", "handler", "wild_shape", "beast_spells", "replaces", "slot_recovery",
 		"ability_increase", "superiority_die", "song_of_rest", "ranged_attack", "extra_damage", "ambush", "resistance",
 		"state", "weapon_rule", "pseudo_weapon", "breathes_water", "condition_immunity", "granted_spell", "on_event", "spell_modifier",
-		"reroll", "roll_minimum", "flag", "natural_attack", "aura", "power_attack",
+		"reroll", "roll_minimum", "flag", "natural_attack", "aura", "power_attack", "hit_rider",
 	}
 	modifierTargets = []string{
 		"ac.base", "ac", "hp.max", "speed.walk", "speed.fly", "speed.swim", "speed.climb", "speed.burrow", "initiative",
@@ -492,6 +498,7 @@ var effectCheckers = map[string]func(x effectCompiler) error{
 	"on_event":           effectCompiler.onEvent,
 	"superiority_die":    effectCompiler.superiorityDie,
 	"extra_damage":       effectCompiler.extraDamage,
+	"hit_rider":          effectCompiler.hitRider,
 	"power_attack":       effectCompiler.powerAttack,
 	"spell_modifier":     effectCompiler.spellModifier,
 	"ambush":             effectCompiler.ambush,
@@ -649,8 +656,14 @@ func (x effectCompiler) straySpellAndRangeFields() error {
 // strayExtraDamage refuses the fields of extra_damage and spell_modifier on an effect of another type.
 func (x effectCompiler) strayExtraDamage() error {
 	e := x.e
-	if e.Type != "extra_damage" && (e.Dice != "" || e.DiceSides != 0 || e.Frequency != "" || e.NoCritDoubling) {
-		return x.fail("dice, dice_sides, frequency and no_crit_doubling belong to extra_damage")
+	if e.Type != "extra_damage" && (e.Dice != "" || e.DiceSides != 0 || e.NoCritDoubling) {
+		return x.fail("dice, dice_sides and no_crit_doubling belong to extra_damage")
+	}
+	if e.Type != "extra_damage" && e.Type != "hit_rider" && e.Frequency != "" {
+		return x.fail("frequency belongs to extra_damage and hit_rider")
+	}
+	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "") {
+		return x.fail("forced_move, forced_move_ft and save_ability belong to hit_rider")
 	}
 	if !slices.Contains(damageTypeEffects, e.Type) && e.DamageType != "" {
 		return x.fail("damage_type belongs to extra_damage, spell_modifier, pseudo_weapon, natural_attack and roll_minimum")
