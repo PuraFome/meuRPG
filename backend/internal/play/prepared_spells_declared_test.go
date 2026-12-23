@@ -93,6 +93,36 @@ func TestACastHeldForADieOfASpellTakenOutStillHappens(t *testing.T) {
 	}
 }
 
+// A readied area spell taken out is previewed for its release, by the caster and by the master, and released. Before the
+// master fires it there is no open window of its own, and another spell taken out is never previewed.
+func TestAReadiedAreaSpellTakenOutIsPreviewedAndReleased(t *testing.T) {
+	t.Parallel()
+	c := newAreaCave(t)
+	e := c.areaFight(t)
+	c.mustReady(t, c.ana, c.readySpell(t, e, "Pensantus", fireball, 3, ""))
+	c.takeOut(t, c.pens.GetId(), fireball)
+	c.takeOut(t, c.pens.GetId(), lightningBolt)
+	e = c.mustEndTurn(t, c.master, e)
+	refused := func(when, spell string) {
+		t.Helper()
+		_, err := c.preview(t, c.ana, "Pensantus", spell, slotOfLevel(3), at(20, 7), nil)
+		wantCode(t, when, err, connect.CodeInvalidArgument)
+	}
+	refused("the held spell before its window opens", fireball)
+	c.mustFire(t, e, "Pensantus")
+	refused("another spell taken out, with the window open", lightningBolt)
+	for name, u := range map[string]*user{"the caster": c.ana, "the master": c.master} {
+		if res, err := c.preview(t, u, "Pensantus", fireball, nil, at(20, 7), nil); err != nil || len(res.GetTargets()) == 0 {
+			t.Errorf("the preview of %s = %v, %v; want the creatures of the area", name, res, err)
+		}
+	}
+	c.h.roller.queue(10, 10, 10, 10)
+	c.mustCastArea(t, c.ana, "Pensantus", fireball, nil, at(20, 7), nil)
+	if got := c.readiedStatus(t, "Pensantus"); got != readiedFired {
+		t.Errorf("rows %q, want the readied spell released", got)
+	}
+}
+
 // Concentration on a spell taken out goes on; casting it again, not yet declared, is refused.
 func TestConcentrationGoesOnAndANewCastOfASpellTakenOutIsRefused(t *testing.T) {
 	t.Parallel()
