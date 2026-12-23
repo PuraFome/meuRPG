@@ -1094,6 +1094,87 @@ async function scanSpellRollScreens(browser: Browser, colorScheme: 'light' | 'da
   });
 }
 
+/** The master's "Atacar por Pensantus", once the list of creatures answered and the button is on. */
+async function openMasterStep(queue: Locator, use = 'Atacar por Pensantus'): Promise<Locator> {
+  const button = queue.getByRole('button', { name: use });
+  await expect(button).not.toHaveClass(/btn--off/);
+  await button.click();
+  const step = queue.getByTestId('master-step');
+  await expect(step.getByRole('button', { name: 'Digitar por Pensantus' })).toBeVisible();
+  return step;
+}
+
+/** The master's side of the same release (boards 938-05 and 938-06, cards 5 and 12): his queue row and the step inside it. */
+async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
+    const queue = m.locator('app-reaction-queue[part="rest"]');
+    const prompt = await daggerStep(p);
+    await expect(queue.getByTestId('readied-wait')).toContainText('rola o dado');
+    await expect(queue.getByRole('button', { name: 'Atacar por Pensantus' })).not.toHaveClass(/btn--off/);
+    await queue.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-rolando', 'a linha do mestre enquanto o jogador rola');
+    await prompt.getByRole('button', { name: 'Voltar' }).click();
+    await expect(queue.getByTestId('readied-wait')).not.toContainText('rola o dado');
+
+    const step = await openMasterStep(queue);
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-escolha', 'o mestre antes de escolher como rolar');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    const field = step.getByLabel(/Role 1d20 para Adaga/);
+    await field.fill('14');
+    await expect(step.getByRole('button', { name: 'Confirmar 14' })).not.toHaveAttribute('aria-disabled', 'true');
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-d20', 'o mestre digita o d20');
+    await field.fill('23');
+    await expect(step).toContainText('Digite um número de 1 a 20');
+    await scan(m, 'mestre-numero-fora', 'o número do mestre fora da faixa');
+
+    await m.route(answerRoute, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'sem resposta' }) }));
+    await field.fill('20');
+    await step.getByRole('button', { name: 'Confirmar 20' }).click();
+    await expect(step.getByRole('alert')).toContainText('Não deu para responder a reação');
+    await expect(step.getByRole('button', { name: 'Confirmar 20' })).not.toHaveAttribute('aria-disabled', 'true');
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-recusa', 'a recusa do servidor ao mestre');
+    await m.unroute(answerRoute);
+
+    await step.getByRole('button', { name: 'Confirmar 20' }).click();
+    await expect(step.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    await step.getByLabel(/para o dano/).fill('5');
+    await expect(step.getByRole('button', { name: /^Confirmar \d+$/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-acertou-dano', 'o acerto do mestre com o dano por rolar');
+    await step.getByRole('button', { name: /^Confirmar \d+$/ }).click();
+    await expect(step.locator('app-attack-result .part', { hasText: 'Dano' })).toContainText('dado físico');
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-dano-rolado', 'o dano rolado pelo mestre');
+  });
+
+  // The player answers while the master's step is open.
+  await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
+    const step = await openMasterStep(m.locator('app-reaction-queue[part="rest"]'));
+    await p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' }).getByRole('button', { name: 'Deixar passar' }).click();
+    await expect(step).toContainText('A janela fechou.');
+    await expect(step.getByRole('button', { name: 'Fechar' })).toBeVisible();
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-respondida', 'o passo do mestre depois da resposta do jogador');
+  });
+
+  // The rays, typed by the master.
+  const rays: Omit<FiredCase, 'physical'> = { build: { ...pensantus, level: 3 }, sheet: raysKit, held: { kind: 'spell', key: 'spell:scorching-ray', slot: 2 }, squares: rangedSquares };
+  await rollCase(browser, colorScheme, width, rays, async ({ m, scan }) => {
+    const queue = m.locator('app-reaction-queue[part="rest"]');
+    for (const who of ['Capitão Goblin', 'Goblin 1', 'Goblin 2']) {
+      await queue.getByRole('button', { name: `Pôr um raio em ${who}` }).click();
+    }
+    const step = await openMasterStep(queue, 'Soltar por Pensantus');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    await expect(step.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem')).toHaveCount(3);
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-raios', 'o mestre digita o d20 de cada raio');
+  });
+}
+
 for (const [colorScheme, theme] of [
   ['light', 'claro'],
   ['dark', 'escuro'],
@@ -1107,6 +1188,10 @@ for (const [colorScheme, theme] of [
     test(`o passo dos dados da magia preparada passa no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@RN-31', '@RN-18'] }, async ({ browser }) => {
       test.setTimeout(600_000);
       await scanSpellRollScreens(browser, colorScheme, width);
+    });
+    test(`o passo dos dados do mestre na linha da fila passa no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@RN-31', '@RN-18'] }, async ({ browser }) => {
+      test.setTimeout(600_000);
+      await scanMasterRollScreens(browser, colorScheme, width);
     });
   }
 }

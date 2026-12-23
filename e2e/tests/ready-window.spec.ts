@@ -317,6 +317,8 @@ test('o mestre escolhe em quem o ataque preparado, sem alvo no gatilho, é feito
     await queue.locator('label', { hasText: 'Capitão Goblin' }).click();
     await expect(use).not.toHaveClass(/btn--off/);
     await use.click();
+    // The master rolls either way: the step opens in the row, and here the dice are the app's.
+    await queue.getByTestId('master-step').getByRole('button', { name: 'Rolar no app' }).click();
     await expect(queue.locator('.row')).toHaveCount(0);
     const after = await getEncounterRPC(m, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
@@ -642,6 +644,59 @@ test('o segundo aparelho do jogador lê que a rolagem está em outro, até ele v
     await expect(second.getByTestId('readied-clock')).not.toContainText('outro aparelho');
     await prompt.getByRole('button', { name: 'Deixar passar' }).click();
     await expect(prompt).toHaveCount(0);
+  } finally {
+    await t.done();
+  }
+});
+
+const masterQueueOf = (m: Page) => m.locator('app-reaction-queue[part="rest"]');
+
+test('com dados físicos, o mestre ataca pelo jogador digitando o d20 na linha da fila e rola o dano ali mesmo', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados mestre', dagger);
+  try {
+    const queue = masterQueueOf(t.m);
+    const use = queue.getByRole('button', { name: 'Atacar por Pensantus' });
+    await expect(use).not.toHaveClass(/btn--off/);
+    await use.click();
+    const step = queue.getByTestId('master-step');
+    await expect(queue.getByTestId('readied-wait')).toContainText('Você responde por Pensantus · o relógio espera');
+    await expect(queue).toContainText('Pensantus ainda pode responder no próprio aparelho: vale a primeira resposta.');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    await step.getByLabel(/Role 1d20 para Adaga/).fill('20');
+    await step.getByRole('button', { name: 'Confirmar 20' }).click();
+    await expect(step.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    await typeDamage(step, /para o dano/, '5');
+    await expect(step.locator('app-attack-result .part', { hasText: 'Dano' })).toContainText('dado físico');
+    await step.getByRole('button', { name: 'Fechar' }).click();
+    await expect(step).toHaveCount(0);
+    await expectReactionUsed(t.m, t.campaignId, 'Pensantus');
+    await expect(daggerPrompt(t.p)).toContainText('A janela fechou e a sua reação foi usada.');
+  } finally {
+    await t.done();
+  }
+});
+
+test('a linha do mestre diz que o jogador rola o dado, e a resposta do jogador fecha o passo aberto do mestre', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados os dois', dagger);
+  try {
+    const prompt = daggerPrompt(t.p);
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    const queue = masterQueueOf(t.m);
+    await expect(queue.getByTestId('readied-wait')).toContainText(/Pensantus rola o dado · passa sozinho em/);
+    const use = queue.getByRole('button', { name: 'Atacar por Pensantus' });
+    await expect(use).not.toHaveClass(/btn--off/);
+    await use.click();
+    const step = queue.getByTestId('master-step');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    await step.getByLabel(/Role 1d20 para Adaga/).fill('14');
+    await prompt.getByLabel(/Role 1d20 para Adaga/).fill('1');
+    await prompt.getByRole('button', { name: 'Confirmar 1' }).click();
+    await expect(step).toContainText('A janela fechou e a reação de Pensantus foi usada.');
+    await expect(step.getByRole('textbox')).toHaveCount(0);
+    await step.getByRole('button', { name: 'Fechar' }).click();
+    await expect(step).toHaveCount(0);
   } finally {
     await t.done();
   }
