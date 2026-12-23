@@ -5,8 +5,8 @@ import { cameToMaster, holdingWindows } from './reactions';
 
 /**
  * The master's "Esperando você" queue (#557): the cards he must answer, one at a time, and the legendary cards after them.
- * Exactly one card is "Agora" (the first the master answers); the other blocking ones and the legendary cards read
- * "Depois". A card that waits on a player is not counted: it is not his to answer. Pure functions, no DOM.
+ * Of the cards that hold the combat, exactly one is "Agora" (the first the master answers) and the others read "Depois",
+ * as the legendary cards do; a card that holds nothing is "Agora" too. A card that waits on a player is not counted: it is not his to answer. Pure functions, no DOM.
  */
 export interface QueueItem {
   readonly card: ReactionCard;

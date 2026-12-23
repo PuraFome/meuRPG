@@ -32,7 +32,7 @@ func quietFightAgainst(t *testing.T, creature string, hidden []string, dragons .
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		createCharmCloud(t, a)
-		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud, "spell:ice-storm"}
+		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud, "spell:ice-storm", thunderwave}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 7,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
@@ -442,8 +442,40 @@ func TestQuietSave_AnotherPlayerSeesTheCreature(t *testing.T) {
 		t.Fatal("no window for the failed save")
 	}
 	before := f.log(t, f.ana, e)
+	seen := f.log(t, f.caio, e)
 	f.mustResist(t, w, "Draco")
+	// Who sees the creature reads the changed line from the number they hold; the caster's player reads no change.
+	if got := f.logSince(t, f.caio, e, seen.GetLastSeq()); lineTargetOf(spellEntry(t, got).GetSpell().GetTargets(), f.id(t, "Draco")) < 0 {
+		t.Errorf("the line Toren's player reads = %v, want Draco on it", got)
+	}
+	if got := f.logSince(t, f.ana, e, before.GetLastSeq()); len(got.GetRounds()) != 0 {
+		t.Errorf("the caster's player reads %v since their number, want nothing", got.GetRounds())
+	}
 	if after := f.log(t, f.ana, e); !proto.Equal(before, after) {
 		t.Errorf("the caster's player's log changed:\n%v\n%v", before, after)
+	}
+}
+
+func (a *armed) logSince(t *testing.T, u *user, e *playv1.Encounter, since int64) *playv1.ListCombatLogResponse {
+	t.Helper()
+	res, err := u.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), SinceSeq: since}))
+	if err != nil {
+		t.Fatalf("ListCombatLog() error = %v", err)
+	}
+	return res.Msg
+}
+
+// An effect of a kept save whose end has passed when it is answered lands on nobody.
+func TestQuietSave_AnEffectWhoseEndPassedLandsNothing(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFight(t, []string{"Draco"}, "Draco")
+	w := cloudAt(t, a, 10, 5, 1)
+	a.endTurnsUntil(t, "Pensantus", 12)
+	if got := byLabel(t, a.get(t, a.master), "Pensantus").GetConcentrationSpell(); got != charmCloud {
+		t.Fatalf("Pensantus concentrates on %q, want the cloud", got)
+	}
+	a.mustResist(t, w)
+	if got := a.conditionsOf(t, "Draco"); len(got) != 0 {
+		t.Errorf("Draco's conditions = %v, want none", got)
 	}
 }

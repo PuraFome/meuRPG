@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -171,6 +172,8 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		return err
 	}
 	f.out.made.Rolls = rolls
+	// Who sees a creature it landed on reads it on the cast's line.
+	f.out.made.Secret = !slices.ContainsFunc(f.out.made.Hits, func(h castHit) bool { return !h.HiddenAtCast })
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)
 	got.publish = s.quietPublisher(m.CampaignID, got.ev, revealed, vitals)
@@ -263,7 +266,7 @@ func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []s
 	}
 	return func(ctx context.Context, d *encounterData) {
 		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
-		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0)
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret)
 		s.publishPushed(ctx, campaignID, d, pushesOf(ev.Hits))
 		for _, vit := range vitals {
 			s.publishVitals(ctx, campaignID, vit)
@@ -473,6 +476,11 @@ func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d 
 		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 	}
 	s.publishLogChange(ctx, campaignID, d.enc.ID, len(revealed) > 0, true)
+	if !answer.Secret && len(revealed) == 0 {
+		for _, u := range answer.SeenBy {
+			s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatLogChangedMessage(d.enc.ID, false)})
+		}
+	}
 	if anyInTurn(d, revealed) {
 		s.publishTurnChanged(ctx, campaignID, d)
 	}

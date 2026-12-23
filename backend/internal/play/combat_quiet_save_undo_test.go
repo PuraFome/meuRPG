@@ -217,3 +217,51 @@ func undoWithAConcentrationSave(t *testing.T, answered bool) {
 		t.Errorf("window = %v after answering again, want one that holds nothing", again)
 	}
 }
+
+// The undo of the answer puts the creature a kept save pushed back on its square.
+func TestUndoOfTheAnswerPutsThePushedCreatureBack(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFightAgainst(t, vampireKey, []string{"Draco"}, "Draco")
+	caster := byLabel(t, a.get(t, a.master), "Pensantus")
+	a.put(t, "Draco", caster.GetCol()+1, caster.GetRow())
+	a.h.roller.queue(1, 1, 1, 1)
+	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", thunderwave, slotOfLevel(1), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Direction{Direction: toward(1, 0)}
+	}); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	square := func() [2]int32 {
+		t.Helper()
+		c := byLabel(t, a.get(t, a.master), "Draco")
+		return [2]int32{c.GetCol(), c.GetRow()}
+	}
+	before := square()
+	watch := newUndoWatch(t, a)
+	watch.run(t, "the answer that pushes", nil, func() {
+		a.mustResist(t, w)
+		if square() == before {
+			t.Fatal("Draco was not pushed")
+		}
+	})
+	if got := square(); got != before {
+		t.Errorf("Draco stands on %v after the undo, want %v", got, before)
+	}
+}
+
+// A creature that left the combat after the answer: the answer is not undone, and no window is left open.
+func TestUndoOfTheAnswerAfterTheCreatureLeft(t *testing.T) {
+	t.Parallel()
+	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a.mustResist(t, quietWindow(t, a, 1))
+	undo := &playv1.UndoLastActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedEventId: a.log(t, a.master, e).GetUndoableEventId(),
+	}
+	a.removeReactionCombatant(t, e, "Draco")
+	if _, err := a.master.combat.UndoLastAction(t.Context(), connect.NewRequest(undo)); err == nil {
+		t.Error("UndoLastAction() = nil, want a refusal")
+	}
+	if n := a.count(t, `SELECT count(*) FROM reaction_windows WHERE status = 'open'`); n != 0 {
+		t.Errorf("open windows = %d, want 0", n)
+	}
+}

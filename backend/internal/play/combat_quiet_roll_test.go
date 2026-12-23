@@ -1,6 +1,7 @@
 package play
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -32,13 +33,19 @@ func areaAt(t *testing.T, a *armed, spell string, slot int32) *playv1.ReactionWi
 // rollGoblins rolls the damage of the Goblin's pending damage of the type, as the caster's player.
 func (a *armed) rollGoblins(t *testing.T, damageType string, roll func(*playv1.RollDamageRequest)) {
 	t.Helper()
+	a.mustDamage(t, a.ana, a.get(t, a.master), a.pendingIDOf(t, "Goblin", damageType), roll)
+}
+
+// pendingIDOf is the pending damage of the creature and type.
+func (a *armed) pendingIDOf(t *testing.T, label, damageType string) string {
+	t.Helper()
 	for _, p := range a.mustOptions(t, a.master, a.get(t, a.master), "Pensantus").GetPendingDamages() {
-		if p.GetTargetId() == a.id(t, "Goblin") && p.GetDamageTypeKey() == damageType {
-			a.mustDamage(t, a.ana, a.get(t, a.master), p.GetId(), roll)
-			return
+		if p.GetTargetId() == a.id(t, label) && p.GetDamageTypeKey() == damageType {
+			return p.GetId()
 		}
 	}
-	t.Fatalf("no %s damage of the Goblin to roll", damageType)
+	t.Fatalf("no %s damage of %s", damageType, label)
+	return ""
 }
 
 // landed counts the pending damages of the creature and type that are applied with the roll's total and the amount.
@@ -173,5 +180,63 @@ func TestQuietSave_TheSaveTheAnswerAsksHoldsNothing(t *testing.T) {
 	}
 	if got := byLabel(t, a.get(t, a.master), "Draco").GetConcentrationSpell(); got != "" {
 		t.Errorf("Draco concentrates on %q after the failed save, want nothing", got)
+	}
+}
+
+// The area's roll made on a player's character's damage counts, waiting for the master or discarded by him.
+func TestQuietSave_ARollMadeForAnotherTargetCounts(t *testing.T) {
+	t.Parallel()
+	for _, discard := range []bool{false, true} {
+		t.Run(fmt.Sprintf("discarded=%v", discard), func(t *testing.T) {
+			t.Parallel()
+			a, _ := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
+			a.put(t, "Toren", 18, 5)
+			a.put(t, "Draco", 19, 5)
+			a.h.roller.queue(1, 1)
+			if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", fireball, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+				r.Area = &playv1.CastSpellRequest_Origin{Origin: at(18, 5)}
+			}); err != nil {
+				t.Fatalf("CastSpell() error = %v", err)
+			}
+			w := a.windowOf(t, a.master, resistKind)
+			pending := a.pendingIDOf(t, "Toren", fire)
+			a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+			a.mustDamage(t, a.ana, a.get(t, a.master), pending, inAppDamage)
+			if discard {
+				if _, err := a.settle(t, a.master, a.get(t, a.master), pending, false); err != nil {
+					t.Fatalf("DiscardPendingDamage() error = %v", err)
+				}
+			}
+			a.mustResist(t, w)
+			if n := a.landed(t, "Draco", fire, 24, 24, false); n != 1 {
+				t.Errorf("Draco's damage = %d rows, want 1", n)
+			}
+		})
+	}
+}
+
+// The damage a kept save lands counts in the caster's highlights, and no longer once the answer is undone.
+func TestQuietSave_TheHighlightsCountTheLandedDamage(t *testing.T) {
+	t.Parallel()
+	dealt := func(t *testing.T, undo bool) int32 {
+		t.Helper()
+		a, e := quietFightAgainst(t, lichKey, []string{"Draco"}, "Draco")
+		w := areaAt(t, a, fireball, 3)
+		a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+		a.rollGoblins(t, fire, inAppDamage)
+		a.mustResist(t, w)
+		if undo {
+			a.undoLast(t, e)
+		}
+		a.endCombat(t, e)
+		var out int32
+		for _, c := range a.mustHighlights(t, a.ana, e).GetCharacters() {
+			out += c.GetDamageDealt()
+		}
+		return out
+	}
+	kept, undone := dealt(t, false), dealt(t, true)
+	if kept-undone != 24 {
+		t.Errorf("highlights count %d with the answer and %d without it, want 24 more with it", kept, undone)
 	}
 }
