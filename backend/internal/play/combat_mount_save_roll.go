@@ -65,6 +65,7 @@ func readMountSaveCall(ctx context.Context, msg *playv1.RollMountSaveRequest) (m
 
 // mountSaveRun is what a try of the change leaves for the answer. A retry starts it over.
 type mountSaveRun struct {
+	quiet  bool // the window held nothing
 	made   actionEvent
 	result *playv1.MountSaveResult
 	offer  *playv1.OutsideInspirationOffer
@@ -96,7 +97,7 @@ func (s *Service) RollMountSave(ctx context.Context, req *connect.Request[playv1
 		return connect.NewResponse(&playv1.RollMountSaveResponse{Encounter: out, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
+		s.publishSaveAnswered(ctx, call.m.CampaignID, d, run.quiet, []string{run.made.Actor})
 		s.publishLogChanged(ctx, call.m.CampaignID, d.enc.ID, !run.made.Secret)
 	})
 	if err != nil {
@@ -178,7 +179,8 @@ func (s *Service) mountSaveWindowOf(ctx context.Context, c *combatTx, call mount
 	if err != nil {
 		return none, rider, err
 	}
-	if call.m.Role != authz.RoleMaster && (rider.UserID == nil || *rider.UserID != call.m.UserID || isCreature(rider)) {
+	player := call.m.Role != authz.RoleMaster
+	if player && (rider.UserID == nil || *rider.UserID != call.m.UserID || isCreature(rider)) {
 		return none, rider, errWindowDenied()
 	}
 	open, err := openWindowsOf(ctx, c)
@@ -188,7 +190,7 @@ func (s *Service) mountSaveWindowOf(ctx context.Context, c *combatTx, call mount
 	i := slices.IndexFunc(open, func(w playdb.ReactionWindow) bool {
 		return w.Kind == string(reaction.MountSave) && conv.OrZero(w.ReactorID) == rider.ID
 	})
-	if i < 0 {
+	if i < 0 || (player && !holds(open[i])) { // one that holds nothing is, to a player, none
 		return none, rider, errNotYourTurnToAnswer()
 	}
 	w, reactor, err := s.windowToAnswer(ctx, c, call.m, open[i].ID)
@@ -213,6 +215,7 @@ func (s *Service) writeMountSave(ctx context.Context, c *combatTx, call mountSav
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: rider.Hidden || mount.Hidden, Actor: rider.ID, Target: mount.ID}
 	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), Window: w.ID, ByMaster: master, SaveDC: mountSaveDC, Cause: t.Cause}
+	c.hushAnswer(t, &ev)
 	held, err := s.mountSaveOutcome(ctx, c, call, rider, mount, &ev, run)
 	if err != nil {
 		return nil, err
@@ -233,7 +236,7 @@ func (s *Service) writeMountSave(ctx context.Context, c *combatTx, call mountSav
 		return nil, err
 	}
 	c.characterID = &rider.CharacterID
-	run.made = ev
+	run.made, run.quiet = ev, t.Quiet
 	run.result = mountSaveResultOf(ev)
 	if !master {
 		hideMountResult(run.result, c.rules.ShowSaveDC)

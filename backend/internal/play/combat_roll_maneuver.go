@@ -5,14 +5,13 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/maneuver"
-
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -25,7 +24,7 @@ import (
 // maneuverForRoll finds the maneuver the player named and checks it goes on this roll.
 func maneuverForRoll(sheet link.Sheet, key, applies, skillKey, ability string) (link.Maneuver, error) {
 	i := slices.IndexFunc(sheet.Traits.Maneuvers, func(m link.Maneuver) bool { return m.Key == key })
-	if i < 0 || !maneuver.Fits(sheet.Traits.Maneuvers[i], applies, skillKey, ability) {
+	if i < 0 || !sheet.Traits.Maneuvers[i].Fits(applies, skillKey, ability) {
 		return link.Maneuver{}, connect.NewError(connect.CodeInvalidArgument, errors.New("maneuver_key is not a die of the character that goes on this roll"))
 	}
 	return sheet.Traits.Maneuvers[i], nil
@@ -49,7 +48,7 @@ func (s *Service) maneuverOfRoll(ctx context.Context, tx pgx.Tx, campaignID, cha
 	if err != nil {
 		return nil, err
 	}
-	if left, _ := poolLeft(vit, m.Resource); left <= 0 {
+	if left, _ := vitalsdiff.PoolLeft(vit, m.Resource); left <= 0 {
 		return nil, resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_USES_LEFT, "no uses left")
 	}
 	return &m, nil

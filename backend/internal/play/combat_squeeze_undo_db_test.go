@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
@@ -103,6 +104,7 @@ func TestSqueezeAFallIntoASmallerSpace(t *testing.T) {
 	c.steed(t)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.execSQL(t, `UPDATE combatants SET size = CASE WHEN id = $1 THEN 'huge' ELSE 'large' END WHERE id IN ($1, $2)`, c.id(t, "Ogro"), c.id(t, "Toren"))
+	c.execSQL(t, `UPDATE encounters SET grid_columns = 24, grid_rows = 16 WHERE id = $1`, c.get(t, c.master).GetId()) // the floor's own size
 	c.mustMove(t, c.master, "Ogro", 16, 2)
 	var floor onlyFloor // the mount's (16..18, 2..4) and a corridor one square wide beside it
 	for row := 2; row <= 4; row++ {
@@ -163,8 +165,8 @@ type unseeingFog struct {
 	user string
 }
 
-func (f unseeingFog) CombatSight(ctx context.Context, campaignID, mapID string) (maplink.CombatSight, error) {
-	sight, err := f.FogSource.CombatSight(ctx, campaignID, mapID)
+func (f unseeingFog) CombatSight(ctx context.Context, tx pgx.Tx, campaignID, mapID string) (maplink.CombatSight, error) {
+	sight, err := f.FogSource.CombatSight(ctx, tx, campaignID, mapID)
 	if err != nil || sight == nil {
 		return sight, err
 	}

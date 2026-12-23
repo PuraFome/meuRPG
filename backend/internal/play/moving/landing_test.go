@@ -41,7 +41,7 @@ func TestSpaceLandingGoesAroundTheWholeMount(t *testing.T) {
 	if !slices.Contains(big, grid.Square{Col: 1, Row: 3}) {
 		t.Errorf("LandingSquares of a big rider = %v, want the west side", big)
 	}
-	far := LandingFar(terrain, mount, occ, grid.Mover{Size: grid.SizeMedium}, 2)
+	far, _ := freeAround(terrain, mount, occ, grid.Mover{Size: grid.SizeMedium}, 2)
 	if near := slices.MinFunc(far, NearerLanding(mount, grid.SizeMedium)); !slices.Contains(far, grid.Square{Col: 1, Row: 1}) || near != (grid.Square{Col: 3, Row: 2}) {
 		t.Errorf("the nearest of %v is %v, want (3, 2)", far, near)
 	}

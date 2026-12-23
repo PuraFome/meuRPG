@@ -2,13 +2,9 @@
 package copies
 
 import (
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 )
 
 // MaxLabel is the longest combatant label, in characters.
@@ -58,28 +54,4 @@ func Labels(name string, count int, taken map[string]bool) []string {
 		}
 	}
 	return out
-}
-
-// SummonNames reads the names a casting gives its creatures: none, or one for
-// each, each 1 to 40 characters on one line (a blank one takes the creature's
-// name). The error is a bad argument of the request.
-func SummonNames(raw []string, n int) ([]string, error) {
-	if len(raw) == 0 {
-		return make([]string, n), nil
-	}
-	if len(raw) != n {
-		return nil, errors.New("summon.names must be empty or have one name for each creature")
-	}
-	out := make([]string, n)
-	for i, r := range raw {
-		if r == "" {
-			continue
-		}
-		name, err := names.Clean(r, 40)
-		if err != nil {
-			return nil, fmt.Errorf("summon.names[%d] %w", i, err)
-		}
-		out[i] = name
-	}
-	return out, nil
 }

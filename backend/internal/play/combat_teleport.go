@@ -10,24 +10,17 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// A teleport spell on a map (SRD 5.1, Misty Step): the caster's player picks the square the caster lands on, in
-// the cast itself. The server checks the square before anything is spent, and the cast then puts the caster on
-// it: no movement is spent, no opportunity attack is offered, the master's cover mark goes, and the undo puts the
-// caster back. Without a square the cast changes nothing on the map and the master moves the token.
+// A teleport spell on a map (SRD 5.1, Misty Step): the cast puts the caster on the square it was given, with no
+// movement spent, no opportunity attack and no cover mark. Without a square the master moves the token.
 //
 // A rider that teleports leaves its mount where it is and lands unmounted (leaveMount): the cast writes the dismount's event
 // before its own, and the undo of the cast takes both back.
-
-// mistyStepReachFt is how far Misty Step takes the caster, in feet.
-const mistyStepReachFt = 30
-
-// teleportReachFt is how far each teleport spell takes the caster, in feet.
-var teleportReachFt = map[string]int{"spell:misty-step": mistyStepReachFt}
 
 // teleportEvent is where a teleport put the caster and where it stood.
 type teleportEvent struct {
@@ -38,16 +31,10 @@ type teleportEvent struct {
 	Mount string `json:"mount,omitempty"`
 }
 
-// errUnavailable is the refusal of a square a player may not use. It is the same for a wall, a creature (seen
-// or not) and a square out of sight, so it never tells a player what they do not see (RN-10).
-func errUnavailable() error {
-	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_UNAVAILABLE, "that square is not available")
-}
-
 // checkTeleport checks the square a teleport spell was given, before anything is spent.
 func (f *castFlow) checkTeleport(context.Context) error {
 	dest := f.req.GetDestination()
-	reach, teleports := teleportReachFt[f.call.spellKey]
+	_, teleports := landing.ReachFt[f.call.spellKey]
 	if dest == nil {
 		return f.requireDestination(teleports)
 	}
@@ -62,18 +49,15 @@ func (f *castFlow) checkTeleport(context.Context) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster is not on the map yet")
 	}
 	to := grid.Square{Col: int(dest.GetCol()), Row: int(dest.GetRow())}
-	if over := grid.RangeFt(spaceOf(coverPool(f.cs, f.v), f.caster).Nearest(to), to) - reach; over > 0 { // from the space held (RN-10)
-		far := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: clamp32(over, 0, math.MaxInt32)}
-		if err := f.c.warn.Take(f.v.mayGoPast(), far,
-			errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR, "that square is farther than the spell reaches")); err != nil {
-			return err
-		}
-	}
-	if err := f.squareFree(to); err != nil {
+	over := grid.RangeFt(spaceOf(coverPool(f.cs, f.v), f.caster).Nearest(to), to) - landing.ReachFt[f.call.spellKey] // from the space held (RN-10)
+	if err := f.squareFree(to, over > 0 && !f.v.mayGoPast()); err != nil {
 		return err
 	}
-	if unseenMountOf(f.cs, f.v, f.caster) != nil {
-		return errUnavailable() // the rider of a mount the caller does not see is refused as for a square it may not use, after the checks of a caster on foot
+	if over > 0 && f.v.mayGoPast() { // after what refuses the master too
+		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: clamp32(over, 0, math.MaxInt32)})
+	}
+	if f.Failed {
+		return nil
 	}
 	f.landing = &to
 	return nil
@@ -88,29 +72,38 @@ func (f *castFlow) requireDestination(teleports bool) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_REQUIRED, "pick the square to teleport to")
 }
 
-// squareFree takes a whole free space in the caster's sight (RN-10); a player is only told it is not available.
-func (f *castFlow) squareFree(to grid.Square) error {
+// squareFree judges the caster's whole space from the square by the one rule of play/landing: an error refuses the cast
+// before anything is spent; a cast that fails is noted in f.Miss. far says the reach holds the caster: the master is
+// warned of it instead.
+func (f *castFlow) squareFree(to grid.Square, far bool) error {
 	// The caster's own size, and no mount of its own: a rider lands without it, so the mount's squares are taken for it.
 	s := grid.SpaceOf(to, sizeToGrid[sizeKey(f.caster.Size)])
 	alone := f.caster
 	alone.MountedOnID = nil
-	solid := f.terrain.Walls.Has // one square lands on a column or a shut door too
-	if s.Side > 1 {
-		solid = func(sq grid.Square) bool { return f.terrain.Grid.Contains(sq) && !f.terrain.Standable(sq) }
+	solid := func(t grid.Terrain) bool {
+		return slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool {
+			return t.Walls.Has(sq) || s.Side > 1 && t.Grid.Contains(sq) && !t.Standable(sq) // one square lands on a column or a shut door too
+		})
 	}
-	wall := slices.ContainsFunc(s.Squares(), solid)
-	taken := squareTaken(f.cs, alone, s)
-	off := len(s.On(f.terrain.Grid)) < len(s.Squares())
-	unseen := func(sq grid.Square) bool { return !f.v.sight.sight.Sees(f.v.userID, sq) }
+	refused, why := landing.Judge(landing.Facts{
+		Master: f.v.master, Accepted: f.c.replay != nil,
+		Far: far, OffMap: len(s.On(f.terrain.Grid)) < len(s.Squares()),
+		Unseen: f.v.sight != nil && slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return !f.v.sight.sight.Sees(f.v.userID, sq) }),
+		Wall:   solid(f.terrain), KnownWall: solid(planOn(f.v, f.terrain, f.known)),
+		Taken: squareTaken(f.cs, alone, s), SeenTaken: squareTaken(coverPool(f.cs, f.v), alone, s), // a hidden creature stands there too
+	})
 	switch {
-	case f.v.master && wall:
+	case !refused:
+		f.Miss = landing.MissOf(why)
+		return nil
+	case why == landing.Far:
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR, "that square is farther than the spell reaches")
+	case why == landing.Wall:
 		return errWall()
-	case f.v.master && taken:
+	case why == landing.Creature:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square")
-	case wall || taken || off || (!f.v.master && f.v.sight != nil && slices.ContainsFunc(s.Squares(), unseen)):
-		return errUnavailable()
 	}
-	return nil
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DESTINATION_UNAVAILABLE, "that square is not available")
 }
 
 // teleport puts the caster on the square the cast chose.
@@ -268,13 +261,4 @@ func (s *Service) publishTeleport(ctx context.Context, campaignID string, d *enc
 	s.positionChanged(ctx, campaignID, d.enc, moved, squareOfState(ev.Teleport.From))
 	s.publishRideAlong(ctx, campaignID, d, moved, squareOfState(ev.Teleport.From))
 	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, moved) // a trap near where the caster landed may be noticed, as after a move
-}
-
-// unseenMountOf is the mount a rider sits on when the viewer does not see it, or nil: a rider that is not on one, or whose mount the
-// viewer sees.
-func unseenMountOf(cs []playdb.Combatant, v combatViewer, rider playdb.Combatant) *playdb.Combatant {
-	if mount := ridingOn(cs, rider); mount != nil && !v.sees(*mount) {
-		return mount
-	}
-	return nil
 }

@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -13,7 +15,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -320,7 +321,7 @@ func previewTarget(t areaTarget, caster playdb.Combatant, counts bool, v combatV
 	}
 	if counts {
 		shown := t.cp.shown
-		out.Cover, out.CoverSource = reach.CoverDegree(shown.key()), shown.source
+		out.Cover, out.CoverSource = apiwords.CoverDegree(shown.key()), shown.source
 		if shown.degree == grid.CoverNone {
 			out.CoverSource = playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 		}
@@ -602,7 +603,7 @@ func areaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
 	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 	}
-	return reach.ShapeProto(zonedef.AreaOf(sp).Shape)
+	return apiwords.Shape(zonedef.AreaOf(sp).Shape)
 }
 
 func areaSizeFor(sp link.Spell, theatre bool) int32 {

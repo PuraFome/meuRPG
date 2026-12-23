@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -22,7 +24,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -179,6 +180,12 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 
 // readsRoomRefused says the viewer is told the size of the space a refused move had no room for: the master alone.
 func (v combatViewer) readsRoomRefused() bool { return v.master }
+
+// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+func (v combatViewer) answersQuietWindows() bool { return v.master }
+
+// readsFailureCause says the viewer reads why a cast failed: the master alone.
+func (v combatViewer) readsFailureCause() bool { return v.master }
 
 // seesAtAction says the viewer reads a creature of an action as it was when the action was made: the master all of
 // them, a player one they see that the master had not hidden then. A combatant with no ID is one that is gone.
@@ -653,7 +660,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		Side:               sideProto(c.Side),
 		Size:               sizeProto(c.Size),
 		SpaceSquares:       spaceSquares(c.Size),
-		CoverMark:          reach.CoverDegree(markKeyOf(c)),
+		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the

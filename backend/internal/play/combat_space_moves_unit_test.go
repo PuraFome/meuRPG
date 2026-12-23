@@ -25,18 +25,18 @@ func TestSpaceMovesATeleportNeedsTheWholeSpace(t *testing.T) {
 		{"past the edge", 9, 0, blockedUnavailable},
 	} {
 		for _, master := range []bool{true, false} {
-			f := &castFlow{caster: bear, cs: cs, terrain: floorOf(10, 8, grid.Square{Col: 4, Row: 1}), v: combatViewer{master: master}}
+			f := &castFlow{c: &combatTx{}, caster: bear, cs: cs, terrain: floorOf(10, 8, grid.Square{Col: 4, Row: 1}), v: combatViewer{master: master}}
 			want := tc.master
 			if !master {
 				want = blockedUnavailable
 			}
-			if got := wantBlockedBy(t, tc.name, f.squareFree(grid.Square{Col: tc.col, Row: tc.row}), want).GetSpaceSquares(); got != 0 {
+			if got := wantBlockedBy(t, tc.name, f.squareFree(grid.Square{Col: tc.col, Row: tc.row}, false), want).GetSpaceSquares(); got != 0 {
 				t.Errorf("%s: space_squares = %d, want 0", tc.name, got)
 			}
 		}
 	}
-	f := &castFlow{caster: bear, cs: cs, terrain: floorOf(10, 8), v: combatViewer{}}
-	if err := f.squareFree(grid.Square{Col: 2, Row: 1}); err != nil {
+	f := &castFlow{c: &combatTx{}, caster: bear, cs: cs, terrain: floorOf(10, 8), v: combatViewer{}}
+	if err := f.squareFree(grid.Square{Col: 2, Row: 1}, false); err != nil {
 		t.Errorf("a free space: %v", err)
 	}
 }

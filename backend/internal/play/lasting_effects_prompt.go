@@ -17,8 +17,9 @@ import (
 
 // The question of a reaction window of kind EFFECT_SAVE, for whoever answers it (RN-22): the
 // ability of the saving throw, the bonus, how the d20 rolls and what a pass does. The DC is
-// the master's, and the caster's own player's; the DC of an NPC's effect never reaches a
-// player (RN-10, RN-20).
+// read by the master, the caster's own player and, when the table shows the DC of a save, the
+// roller's own player (RN-10, RN-20, RN-24). Of an effect the reader may not read (readsEffect) they get the ability
+// and "Outra fonte" (effecttext.UnreadPrompt).
 
 // effectOf finds the effect row an effect window is about, in the combat as the view reads it.
 func (wv *windowView) effectOf(t windowTrigger) (playdb.CombatantState, bool) {
@@ -35,7 +36,7 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 		return wv.zoneSavePrompt(w, reactor, out)
 	}
 	st, ok := wv.effectOf(t)
-	p := &playv1.EffectSavePrompt{EffectId: t.Effect, HandedToMaster: t.Handed, Skippable: wv.v.master, Phase: phaseProto(t.Phase)}
+	p := &playv1.EffectSavePrompt{EffectId: t.Effect, HandedToMaster: t.Handed, Skippable: wv.v.master, Phase: effecttext.PhaseProto(t.Phase)}
 	if !ok {
 		out.Prompt = &playv1.ReactionWindow_EffectSave{EffectSave: p}
 		return nil
@@ -46,6 +47,11 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 		ability = conv.OrZero(st.StartSaveAbility)
 	}
 	p.SourceNamePt, p.Ability, p.AbilityNamePt = wv.names(key), ability, wv.names(ability)
+	var on playdb.Combatant
+	if reactor != nil {
+		on = *reactor
+	}
+	unread := !wv.v.readsEffect(st, on)
 	caster, casterKnown := wv.byID[conv.OrZero(st.SourceID)]
 	if wv.v.master || (casterKnown && wv.v.owns(caster)) || (reactor != nil && wv.v.saveDCFor(*reactor)) {
 		dc := conv.OrZero(st.SaveDc)
@@ -59,11 +65,14 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 		return wv.s.dbError(wv.ctx, "read the rules content", err)
 	}
 	def, _ := wv.s.effectDef(content, key)
-	p.TextPt = effecttext.SaveText(def, t.Phase, wv.names, conv.OrZero(st.EndSaveAbility), conv.OrZero(st.StartSaveAbility))
+	p.TextPt = effecttext.SaveQuestion(def, t.Phase == combat.PhaseStart, p.AbilityNamePt, wv.names)
 	if reactor != nil {
-		if err := wv.reactorSave(p, w.ID, *reactor, ability, against.EffectSave(key, def), t.OnDamage); err != nil {
+		if err := wv.reactorSave(p, w.ID, *reactor, ability, against.EffectSave(key, def), t.OnDamage, unread); err != nil {
 			return err
 		}
+	}
+	if unread {
+		effecttext.UnreadPrompt(p)
 	}
 	out.Prompt = &playv1.ReactionWindow_EffectSave{EffectSave: p}
 	return nil
@@ -71,7 +80,7 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 
 // reactorSave fills the part of an effect's save prompt that is the reactor's: the bonus, the mode with the
 // reasons for it (the racial advantages against what the effect is among them), the automatic failure and the dice.
-func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, windowID string, reactor playdb.Combatant, ability string, against []string, onDamage bool) error {
+func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, windowID string, reactor playdb.Combatant, ability string, against []string, onDamage, unread bool) error {
 	save, err := wv.s.saveOf(wv.ctx, nil, wv.m.CampaignID, reactor, ability)
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read a saving throw", err)
@@ -87,12 +96,17 @@ func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, windowID string, r
 	if err != nil {
 		return wv.s.dbError(wv.ctx, "read the circumstances of the save", err)
 	}
-	sources := combat.SaveMode(combat.SaveScene{Creature: creature, Ability: ability, EffectVisible: true, Against: against})
+	scene := combat.SaveScene{Creature: creature, Ability: ability, EffectVisible: true, Against: against}
+	sources, hide := combat.SaveMode(scene), wv.v.hidesSource(states, reactor)
+	if unread {
+		scene.Against = nil
+		hide = advantage.HideWhatItIs(hide, combat.SaveMode(scene))
+	}
 	if onDamage {
 		sources = append(sources, combat.Source{Kind: combat.SourceEffectSave, Effect: combat.ModeAdvantage})
 	}
 	p.Mode = advantage.ModeKey(combat.Resolve(sources))
-	for _, src := range advantage.ShownSourcesHiding(sources, wv.names, wv.v.hidesSource(states, reactor)) {
+	for _, src := range advantage.ShownSourcesHiding(sources, wv.names, hide) {
 		p.ModeSourcesPt = append(p.ModeSourcesPt, src.GetTextPt())
 	}
 	waiting := wv.s.waitingSaves(wv.ctx, wv.m.CampaignID, reactor.CharacterID, heldEffectSave)

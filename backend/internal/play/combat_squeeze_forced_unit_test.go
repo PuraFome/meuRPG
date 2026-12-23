@@ -40,16 +40,14 @@ func TestSpaceSqueezeATeleportNeedsAWholeFreeSpace(t *testing.T) {
 	cover, doors := grid.NewCoverLayer(g), grid.NewDoorLayer(g)
 	cover.Set(5, 5, grid.CoverThreeQuarters)
 	doors.Set(3, 5, grid.DoorClosed)
-	f := &castFlow{caster: ogre, cs: []playdb.Combatant{ogre}, terrain: grid.Terrain{Grid: g, Cover: cover, Doors: doors}, v: combatViewer{master: true}}
+	f := &castFlow{c: &combatTx{}, caster: ogre, cs: []playdb.Combatant{ogre}, terrain: grid.Terrain{Grid: g, Cover: cover, Doors: doors}, v: combatViewer{master: true}}
 	for name, sq := range map[string]grid.Square{"a column": walkSq(4, 4), "a shut door": walkSq(2, 4)} {
-		wantBlockedBy(t, name, f.squareFree(sq), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE)
+		wantBlockedBy(t, name, f.squareFree(sq, false), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE)
 		p := *f
 		p.v = combatViewer{}
-		if err := p.squareFree(sq); err == nil || err.Error() != errUnavailable().Error() {
-			t.Errorf("%s: a player is told %v", name, err)
-		}
+		wantBlockedBy(t, name, p.squareFree(sq, false), blockedUnavailable)
 	}
-	if err := f.squareFree(walkSq(0, 2)); err != nil {
+	if err := f.squareFree(walkSq(0, 2), false); err != nil {
 		t.Errorf("a whole free space: %v", err)
 	}
 }
@@ -96,13 +94,13 @@ func TestSpaceSqueezeATeleportOfOneSquare(t *testing.T) {
 	cover.Set(5, 5, grid.CoverThreeQuarters)
 	doors.Set(3, 5, grid.DoorClosed)
 	noPass.Set(6, 5, true)
-	f := &castFlow{caster: goblin, cs: []playdb.Combatant{goblin}, terrain: grid.Terrain{Grid: g, Walls: walls, Cover: cover, Doors: doors, NoPass: noPass}, v: combatViewer{master: true}}
+	f := &castFlow{c: &combatTx{}, caster: goblin, cs: []playdb.Combatant{goblin}, terrain: grid.Terrain{Grid: g, Walls: walls, Cover: cover, Doors: doors, NoPass: noPass}, v: combatViewer{master: true}}
 	for name, sq := range map[string]grid.Square{"a column": walkSq(5, 5), "a shut door": walkSq(3, 5), "no passage": walkSq(6, 5)} {
-		if err := f.squareFree(sq); err != nil {
+		if err := f.squareFree(sq, false); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	wantBlockedBy(t, "a wall", f.squareFree(walkSq(1, 5)), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE)
+	wantBlockedBy(t, "a wall", f.squareFree(walkSq(1, 5), false), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE)
 }
 
 // The player of a rider who sees no square of the mount, as one looking through a familiar, is not told of its squeeze.

@@ -25,12 +25,6 @@ func besideMount(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, rider g
 	return slices.DeleteFunc(whole, cut), slices.DeleteFunc(smaller, cut)
 }
 
-// LandingFar is where a rider with no square next to the mount ends: the free stored squares for its space within
-// reach squares of the mount's, the whole spaces first as in LandingSquares.
-func LandingFar(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, rider grid.Mover, reach int) []grid.Square {
-	return firstOf(freeAround(t, mount, occ, rider, reach))
-}
-
 func firstOf(whole, smaller []grid.Square) []grid.Square {
 	if len(whole) > 0 {
 		return whole

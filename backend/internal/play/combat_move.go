@@ -1408,7 +1408,7 @@ func (s *Service) SetCombatantCover(
 	if err != nil {
 		return nil, err
 	}
-	mark, ok := reach.CoverKey(req.Msg.GetCover())
+	mark, ok := reach.CoverMarkKey(req.Msg.GetCover())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cover must be NONE, HALF, THREE_QUARTERS or TOTAL"))
 	}

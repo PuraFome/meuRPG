@@ -364,17 +364,3 @@ func TraitModifier(r link.Resistance) combat.Modifier {
 	}
 	return m
 }
-
-// PendingCriticalRule is the rule a pending damage was made under: none for a hit
-// that was not a critical one, otherwise the one the table had when it was opened
-// (critical_max_rule: a critical hit with a flat damage keeps no maximum, and still
-// reports it).
-func PendingCriticalRule(critical, maxRule bool) playv1.CriticalDamageRule {
-	switch {
-	case !critical:
-		return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_UNSPECIFIED
-	case maxRule:
-		return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_MAX_PLUS_ROLL
-	}
-	return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_DOUBLED_DICE
-}

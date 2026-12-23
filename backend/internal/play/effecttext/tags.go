@@ -6,9 +6,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// ModifierTags are the tags the modifiers of an effect add to the file's: the ability an
+// ModifierTagsPT are the tags the modifiers of an effect add to the file's: the ability an
 // Aprimorar Habilidade was cast for.
-func ModifierTags(key string, mods []rules.EffectModifier) []string {
+func ModifierTagsPT(key string, mods []rules.EffectModifier) []string {
 	if isTableKey(key) {
 		return nil // a table spell's tags already name the abilities (EffectTagsPT)
 	}
@@ -32,8 +32,8 @@ var enhanceNotesPT = map[string]string{
 	"dex": "Graça do Gato: não sofre dano de queda de até 6 m se não estiver incapacitado.",
 }
 
-// NarratedNotes are the lines of what the effect gives that the table plays by narration.
-func NarratedNotes(key string, mods []rules.EffectModifier) []string {
+// NarratedNotesPT are the lines of what the effect gives that the table plays by narration.
+func NarratedNotesPT(key string, mods []rules.EffectModifier) []string {
 	if isTableKey(key) {
 		return nil // the notes are the SRD spell's own
 	}
