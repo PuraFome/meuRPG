@@ -91,6 +91,45 @@ func TestCannonCommandWalkActWalkAgainCostsNothingMore(t *testing.T) {
 	}
 }
 
+// The cannon's base makes two attacks with one action: after the first the second is still on and "Usar" is not.
+func TestCannonCommandOneActionMayBeSeveralAttacks(t *testing.T) {
+	t.Parallel()
+	c := newOrdered(t, false)
+	key := c.shotKey(t)
+	first := c.mustShoot(t)
+	for who, u := range map[string]*user{"master": c.master, "owner": c.ana} {
+		if shot, text := c.optionCodes(t, u); shot != codeNone || text != codeDone {
+			t.Errorf("%s: codes after the first attack = %v, %v; want none, %v", who, shot, text, codeDone)
+		}
+	}
+	_, err := c.useText(t, c.ana)
+	wantBlockedBy(t, "an action of text after an attack", err, blockedAction)
+	c.execSQL(t, `UPDATE combatants SET movement_used_dft = 10000 WHERE id = $1`, c.cannonOf(t, c.master).GetId())
+	if got := c.cannonOf(t, c.ana).GetCommandBlock(); got != codeNone {
+		t.Errorf("command_block with an attack left and no movement = %v, want none", got)
+	}
+	// the first hit's damage is rolled and applied before the second attack
+	c.h.roller.queue(2)
+	dmg := c.mustDamage(t, c.ana, c.get(t, c.master), first.GetPendingDamage().GetId(), inAppDamage).GetPendingDamage()
+	if dmg.GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
+		if _, err := c.settle(t, c.master, c.get(t, c.master), dmg.GetId(), true); err != nil {
+			t.Fatalf("apply the damage: %v", err)
+		}
+	}
+	if _, err := c.shoot(t, c.ana, key); err != nil {
+		t.Fatalf("the second attack: %v", err)
+	}
+	c.wantCommand(t, "after the second attack", true, true)
+	for who, u := range map[string]*user{"master": c.master, "owner": c.ana} {
+		if shot, text := c.optionCodes(t, u); shot != codeDone || text != codeDone {
+			t.Errorf("%s: codes after both attacks = %v, %v; want %v", who, shot, text, codeDone)
+		}
+	}
+	if got := c.cannonOf(t, c.ana).GetCommandBlock(); got != codeDone {
+		t.Errorf("command_block with nothing left = %v, want %v", got, codeDone)
+	}
+}
+
 // The creature acts on the turn it is made, when the owner still has the bonus action.
 func TestCannonCommandMadeInTheFightActsAtOnce(t *testing.T) {
 	t.Parallel()

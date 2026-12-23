@@ -31,50 +31,90 @@ func TestCannonCommandedListsNoneOfWhatItNeverHas(t *testing.T) {
 	}
 }
 
-func TestCannonCommandedIsRefusedWhatItNeverHas(t *testing.T) {
-	t.Parallel()
-	c := newOrdered(t, false)
-	c.putCannon(t, 5, 3)
-	key := c.shotKey(t)
-	c.mustAddEffect(t, c.e, "spell:haste", []string{"Canhão"}, c.rounds(t, 3, cannonOwner))
-	arena := &cx{armed: c.armed, e: c.e}
-	calls := map[string]func() error{
-		"Ready": func() error {
+type neverCall func(t *testing.T, c *ordered, arena *cx) error
+
+// neverCalls are the calls of what the creature does not have.
+func neverCalls() map[string]neverCall {
+	calls := map[string]neverCall{
+		"Ready": func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
 			_, err := c.ready(t, c.ana, &playv1.ReadyActionRequest{
 				CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, "Canhão"), IdempotencyKey: newKey(),
-				TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: key, TargetCombatantId: c.id(t, "Goblin"),
+				TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: c.shotKey(t), TargetCombatantId: c.id(t, "Goblin"),
 			})
 			return err
 		},
-		"Grapple": func() error { _, err := arena.grapple(t, c.ana, "Canhão", "Goblin", 10); return err },
-		"Shove": func() error {
+		"Grapple": func(t *testing.T, c *ordered, arena *cx) error {
+			t.Helper()
+			_, err := arena.grapple(t, c.ana, "Canhão", "Goblin", 10)
+			return err
+		},
+		"Shove": func(t *testing.T, c *ordered, arena *cx) error {
+			t.Helper()
 			_, err := arena.startContest(t, c.ana, func(r *playv1.StartContestRequest) {
 				r.InitiatorId, r.TargetId, r.Purpose = c.id(t, "Canhão"), c.id(t, "Goblin"), playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE
 			})
 			return err
 		},
-		"Help": func() error {
+		"Help": func(t *testing.T, c *ordered, arena *cx) error {
+			t.Helper()
 			_, err := arena.helpCheck(t, c.ana, "Canhão", cannonOwner, "skill:perception")
 			return err
 		},
-		"Hide": func() error { _, err := c.action(t, c.ana, c.e, "Canhão", actionHide); return err },
-		"Haste": func() error {
+		"Hide": func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
+			_, err := c.action(t, c.ana, c.e, "Canhão", actionHide)
+			return err
+		},
+		"Haste": func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
 			_, err := c.ana.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
-				CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, "Canhão"), ActionKey: "standard:dash",
+				CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, "Canhão"), ActionKey: actionDash,
 				IdempotencyKey: newKey(), UseExtraAction: true,
 			}))
 			return err
 		},
+		"Mount": func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
+			_, err := c.ana.combat.MountCombatant(t.Context(), connect.NewRequest(&playv1.MountCombatantRequest{
+				CampaignId: c.campaignID, EncounterId: c.e.GetId(), RiderId: c.id(t, "Canhão"), MountId: c.id(t, "Toren"), IdempotencyKey: newKey(),
+			}))
+			return err
+		},
+		"Dismount": func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
+			_, err := c.ana.combat.DismountCombatant(t.Context(), connect.NewRequest(&playv1.DismountCombatantRequest{
+				CampaignId: c.campaignID, EncounterId: c.e.GetId(), RiderId: c.id(t, "Canhão"), Col: cannonStartCol, Row: cannonStartLine, IdempotencyKey: newKey(),
+			}))
+			return err
+		},
 	}
-	for _, k := range []string{"standard:dash", "standard:dodge", "standard:disengage"} {
-		calls[k] = func() error { _, err := c.action(t, c.ana, c.e, "Canhão", k); return err }
-	}
-	for name, call := range calls {
-		wantRefused(t, name, call())
-		got := c.stored(t)
-		if got.OwnerBonus || got.Commanded || got.Acted || got.MovedDft != 0 {
-			t.Errorf("after %s: stored = %+v, want nothing spent", name, got)
+	for _, key := range []string{actionDash, actionDodge, actionDisengage} {
+		calls[key] = func(t *testing.T, c *ordered, _ *cx) error {
+			t.Helper()
+			_, err := c.action(t, c.ana, c.e, "Canhão", key)
+			return err
 		}
+	}
+	return calls
+}
+
+// A fresh fight for each call, so that none hides behind what an earlier one spent.
+func TestCannonCommandedIsRefusedWhatItNeverHas(t *testing.T) {
+	t.Parallel()
+	for name, call := range neverCalls() {
+		t.Run(name, func(t *testing.T) {
+			t.Helper()
+			t.Parallel()
+			c := newOrdered(t, false)
+			c.putCannon(t, 5, 3)
+			c.mustAddEffect(t, c.e, "spell:haste", []string{"Canhão"}, c.rounds(t, 3, cannonOwner))
+			err := call(t, c, &cx{armed: c.armed, e: c.e})
+			wantBlockedBy(t, name, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE)
+			if got := c.stored(t); got.OwnerBonus || got.Commanded || got.Acted || got.MovedDft != 0 {
+				t.Errorf("after %s: stored = %+v, want nothing spent", name, got)
+			}
+		})
 	}
 }
 

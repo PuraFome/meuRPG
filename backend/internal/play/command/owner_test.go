@@ -3,8 +3,10 @@ package command_test
 import (
 	"testing"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The order to a creature its owner's bonus action commands (#874).
@@ -49,6 +51,37 @@ func TestOrder(t *testing.T) {
 		}
 		if needs, code := command.Order(o, tc.action); needs != tc.needs || code != tc.code {
 			t.Errorf("%s: needs %v, code %v; want %v, %v", name, needs, code, tc.needs, tc.code)
+		}
+	}
+}
+
+// A second action is refused as the action used.
+func TestOrderRefusalOfASecondAction(t *testing.T) {
+	t.Parallel()
+	reason, message, ok := command.OrderRefusal(rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_DONE)
+	if !ok || reason != playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED || message == "" {
+		t.Errorf("OrderRefusal(COMMAND_DONE) = %v, %q, %v", reason, message, ok)
+	}
+}
+
+// One action may be several attacks: with the action taken the text is off, and the attacks say whether any is left.
+func TestOwnAfterTheAction(t *testing.T) {
+	t.Parallel()
+	texts := []rules.ActionPlan{{Key: "a#b", NamePT: "B"}}
+	for _, acted := range []bool{false, true} {
+		opts := &rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{{Enabled: true}}}
+		command.Own(opts, texts, acted)
+		got := opts.GetStandardActions()[0]
+		done := got.GetReason().GetCode() == rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_DONE
+		if got.GetEnabled() == acted || done != acted {
+			t.Errorf("acted %v: text = %v", acted, got)
+		}
+		if !command.AttackLeft(opts) {
+			t.Error("AttackLeft with an attack on = false")
+		}
+		opts.Attacks[0].Enabled = false
+		if command.AttackLeft(opts) {
+			t.Error("AttackLeft with no attack on = true")
 		}
 	}
 }

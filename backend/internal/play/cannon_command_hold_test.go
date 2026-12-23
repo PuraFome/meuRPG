@@ -28,20 +28,48 @@ func TestCannonCommandPendingDamageHoldsTheOwnersEndTurn(t *testing.T) {
 	}
 }
 
-// A saving throw the creature owes at the end of its turn opens when the owner's part ends and holds the turn.
+// A saving throw the creature owes at the end of its turn opens when the owner's part ends and holds the turn as the
+// owner's own does: nobody acts, and the next turn starts only at the answer.
 func TestCannonCommandSaveAtTheEndHoldsTheOwnersTurn(t *testing.T) {
 	t.Parallel()
-	c := newOrdered(t, false)
-	c.mustAddEffect(t, c.e, "spell:hold-person", []string{"Canhão"}, c.rounds(t, 3, cannonOwner))
-	if _, err := c.endTurnRaw(t, c.ana, c.get(t, c.master), false); err != nil {
-		t.Fatalf("EndTurn: %v", err)
+	for name, who := range map[string]string{"the owner owes it": cannonOwner, "the creature owes it": "Canhão"} {
+		t.Run(name, func(t *testing.T) {
+			t.Helper()
+			t.Parallel()
+			c := newOrdered(t, false)
+			c.mustAddEffect(t, c.e, "spell:hold-person", []string{who}, c.rounds(t, 3, cannonOwner))
+			if _, err := c.endTurnRaw(t, c.ana, c.get(t, c.master), false); err != nil {
+				t.Fatalf("EndTurn: %v", err)
+			}
+			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+			if w == nil {
+				t.Fatal("no saving throw window")
+			}
+			c.wantActing(t, "while the save is open", "")
+			if _, err := c.rollEffectSave(t, c.master, c.e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+				r.Roll = &playv1.RollEffectSaveRequest_Skip{Skip: true}
+			}); err != nil {
+				t.Fatalf("RollEffectSave: %v", err)
+			}
+			if got := current(c.get(t, c.master)); got == "" || got == cannonOwner {
+				t.Errorf("current after the answer = %q, want the next one", got)
+			}
+		})
 	}
-	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
-	if w == nil {
-		t.Fatal("no saving throw window for the cannon")
+}
+
+// wantActing fails unless the master reads this current combatant and, with none, nobody's part runs.
+func (c *ordered) wantActing(t *testing.T, when, label string) {
+	t.Helper()
+	if got := current(c.get(t, c.master)); got != label {
+		t.Errorf("current %s = %q, want %q", when, got, label)
 	}
-	if got := current(c.get(t, c.master)); got != cannonOwner {
-		t.Errorf("current while the save is open = %q, want %s", got, cannonOwner)
+	var acting int
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM combatants WHERE encounter_id = $1 AND turn_state = 'acting'`, c.e.GetId()).Scan(&acting); err != nil {
+		t.Fatalf("count who acts: %v", err)
+	}
+	if label == "" && acting != 0 {
+		t.Errorf("%d combatants act %s, want none", acting, when)
 	}
 }
 

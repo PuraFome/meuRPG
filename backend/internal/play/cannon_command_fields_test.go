@@ -160,7 +160,7 @@ func TestCannonCommandOwnerlessDragIsRefusedAndForced(t *testing.T) {
 			col := c.cannonOf(t, c.master).GetCol()
 			wantBlockedBy(t, "the drag", c.walk(t, c.master, col, cannonStartLine+1), tc.reason)
 			c.wantCommand(t, "after the refusal", tc.spent, false)
-			c.putCannon(t, col, cannonStartLine+1)
+			c.put(t, "Canhão", col, cannonStartLine+1) // "Mover mesmo assim"
 			c.wantCommand(t, "after the forced move", tc.spent, false)
 			if got := c.cannonOf(t, c.master).GetRow(); got != cannonStartLine+1 || c.stored(t).MovedDft != 0 {
 				t.Errorf("row %d, movement %d; want %d, 0", got, c.stored(t).MovedDft, cannonStartLine+1)

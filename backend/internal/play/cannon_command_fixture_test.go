@@ -54,8 +54,15 @@ func newOrdered(t *testing.T, theatre bool) *ordered {
 	return c
 }
 
-// textKey is the key of the cannon's action of text alone.
-func (f *cannoneers) textKey() string { return f.cannonKey + "#clarao" }
+// textKey is the key of the cannon's action of text, as the option of that name carries it.
+func (f *cannoneers) textKey(t *testing.T) string {
+	t.Helper()
+	a := textOption(f.mustOptions(t, f.master, f.get(t, f.master), "Canhão").GetOptions())
+	if a.GetAction().GetNamePt() != cannonText {
+		t.Fatalf("the cannon has no action of text %q: %v", cannonText, a)
+	}
+	return a.GetAction().GetKey()
+}
 
 // shotKey is the key of the cannon's ranged attack, as its master's options list it.
 func (f *cannoneers) shotKey(t *testing.T) string {
@@ -142,7 +149,7 @@ func (f *cannoneers) shoot(t *testing.T, u *user, key string, edit ...func(*play
 // useText is "Usar": UseCreatureAction of the cannon's action of text alone, by u.
 func (f *cannoneers) useText(t *testing.T, u *user, edit ...func(*playv1.UseCreatureActionRequest)) (*playv1.UseCreatureActionResponse, error) {
 	t.Helper()
-	return f.useAction(t, u, f.get(t, f.master), "Canhão", f.textKey(), nil, edit...)
+	return f.useAction(t, u, f.get(t, f.master), "Canhão", f.textKey(t), nil, edit...)
 }
 
 // moveOptionsErr is the error GetMoveOptions of the cannon answers u with.

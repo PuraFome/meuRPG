@@ -27,7 +27,7 @@ func (c *ordered) creatureLines(t *testing.T, u *user) []*playv1.CombatLogCreatu
 func TestCannonCommandUseWritesOneLineWithTheTextForItsOwner(t *testing.T) {
 	t.Parallel()
 	c := newOrdered(t, false)
-	key := c.textKey()
+	key := c.textKey(t)
 	res, err := c.useText(t, c.ana)
 	if err != nil {
 		t.Fatalf("UseCreatureAction: %v", err)
@@ -61,14 +61,14 @@ func TestCannonCommandUseIsReadBackFromItsEvent(t *testing.T) {
 	t.Parallel()
 	c := newOrdered(t, false)
 	req := &playv1.UseCreatureActionRequest{
-		CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, "Canhão"), ActionKey: c.textKey(), IdempotencyKey: newKey(),
+		CampaignId: c.campaignID, EncounterId: c.e.GetId(), CombatantId: c.id(t, "Canhão"), ActionKey: c.textKey(t), IdempotencyKey: newKey(),
 	}
 	for range 2 {
 		res, err := c.ana.combat.UseCreatureAction(t.Context(), connect.NewRequest(req))
 		if err != nil {
 			t.Fatalf("UseCreatureAction: %v", err)
 		}
-		if !res.Msg.GetResult().GetReminder() || res.Msg.GetResult().GetActionKey() != c.textKey() {
+		if !res.Msg.GetResult().GetReminder() || res.Msg.GetResult().GetActionKey() != req.GetActionKey() {
 			t.Errorf("result = %v", res.Msg.GetResult())
 		}
 	}

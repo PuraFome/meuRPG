@@ -147,7 +147,15 @@ func TestACreatureCommandedByItsOwnerShowsNothingToTheOthers(t *testing.T) {
 func TestTheTextOfACommandedCreaturesActionIsItsOwnersAlone(t *testing.T) {
 	w, creatureID := commandedWorld(t)
 	w.secrets.add(&canary{needle: "Zorvak4321", kind: "commanded-creature-text", readers: names([]*person{w.ana})})
-	key := w.notes["commandedEntry"] + "#clarao"
+	var key string
+	options := must(w.ana.combat.GetTurnOptions(t.Context(), rq(&playv1.GetTurnOptionsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: creatureID,
+	}))).GetOptions()
+	for _, a := range options.GetStandardActions() {
+		if a.GetAction().GetNamePt() == "Clarão" {
+			key = a.GetAction().GetKey()
+		}
+	}
 	must(w.ana.combat.UseCreatureAction(t.Context(), rq(&playv1.UseCreatureActionRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: creatureID, ActionKey: key, IdempotencyKey: newKey(),
 	})))

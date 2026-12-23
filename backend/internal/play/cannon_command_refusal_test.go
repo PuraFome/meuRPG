@@ -23,7 +23,7 @@ const (
 func farFromOwner(t *testing.T, c *ordered) {
 	t.Helper()
 	c.put(t, cannonOwner, ownerFarCol, cannonStartLine)
-	c.putCannon(t, cannonPast60, cannonStartLine)
+	c.put(t, "Canhão", cannonPast60, cannonStartLine) // forced: it spends nothing, player or not
 }
 
 type refusalCase struct {
