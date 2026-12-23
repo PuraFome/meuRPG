@@ -721,7 +721,7 @@ test('a linha do mestre diz que o jogador rola o dado, e a resposta do jogador f
     await step.getByLabel(/Role 1d20 para Adaga/).fill('14');
     await prompt.getByLabel(/Role 1d20 para Adaga/).fill('1');
     await prompt.getByRole('button', { name: 'Confirmar 1' }).click();
-    await expect(step).toContainText('Esta jogada já se resolveu. O resultado está no registro do combate.');
+    await expect(step).toContainText('A ação preparada de Pensantus foi usada. O resultado está no registro do combate.');
     await expect(step.getByRole('textbox')).toHaveCount(0);
     await step.getByRole('button', { name: 'Fechar' }).click();
     await expect(step).toHaveCount(0);

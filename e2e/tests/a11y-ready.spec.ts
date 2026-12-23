@@ -1110,6 +1110,13 @@ async function expectChipIconWhole(m: Page): Promise<void> {
   expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(13.5);
 }
 
+/** "Você responde por X · o relógio espera" takes at most two lines of 18px in the phone bar's chip (with its padding and border). */
+async function expectChipInTwoLines(m: Page): Promise<void> {
+  const chip = m.locator('.phone__bar > .mr-tag');
+  await expect(chip).toContainText('o relógio espera');
+  expect((await chip.boundingBox())!.height).toBeLessThan(50);
+}
+
 /** The master's side of the same release (boards 938-05 and 938-06, cards 5 and 12): his queue row and the step inside it. */
 async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
@@ -1136,6 +1143,7 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
       const next = (await m.getByRole('button', { name: 'Próximo turno' }).boundingBox())!;
       expect(next.x + next.width).toBeLessThanOrEqual(width);
       await expectChipIconWhole(m);
+      await expectChipInTwoLines(m);
     }
     await scan(m, 'mestre-escolha', 'o mestre antes de escolher como rolar');
     await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
@@ -1179,7 +1187,7 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
   await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
     const step = await openMasterStep(m.locator('app-reaction-queue[part="rest"]'));
     await p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' }).getByRole('button', { name: 'Deixar passar' }).click();
-    await expect(step).toContainText('Pensantus respondeu no próprio aparelho.');
+    await expect(step).toContainText('A ação preparada de Pensantus foi deixada passar.');
     await expect(step.getByRole('button', { name: 'Fechar' })).toBeVisible();
     await step.scrollIntoViewIfNeeded();
     await scan(m, 'mestre-respondida', 'o passo do mestre depois da resposta do jogador');
