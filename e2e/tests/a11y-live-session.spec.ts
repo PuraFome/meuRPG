@@ -1840,7 +1840,8 @@ test('o teste em grupo e a surpresa passam no axe e nas conferências de layout 
   await scanGroupCheckScreens(browser, 'dark', 390);
 });
 
-// #1643: the d4 field a physical-dice table opens on an asked check, on the player's sheet and in the master's row.
+// #1643: the d4 field a physical-dice table opens on an asked check, on the player's sheet and in the master's row, and the
+// effect's line of the written roll on both.
 async function scanAskedCheckDieScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const viewport = sizeOf(width);
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
@@ -1874,6 +1875,14 @@ async function scanAskedCheckDieScreens(browser: Browser, colorScheme: 'light' |
     await sheet.getByRole('button', { name: /^Confirmar/ }).click();
     await expect(sheet.getByLabel('Resultado do d4 (Outra fonte)')).toBeVisible();
     await expectScreenPasses(p, `O d4 do teste pedido, a folha do jogador ${where}`);
+
+    // Once written, the effect's line is on the player's result and under the name in the master's list.
+    await sheet.getByLabel('Resultado do d4 (Outra fonte)').fill('3');
+    await sheet.getByRole('button', { name: /^Confirmar/ }).click();
+    await expect(sheet).toContainText('Orientação +1d4: 3');
+    await expectScreenPasses(p, `O efeito somado ao teste pedido, o resultado do jogador ${where}`);
+    await expect(open).toContainText('Orientação +1d4: 3');
+    await expectScreenPasses(m, `O efeito somado ao teste pedido, a lista do mestre ${where}`);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
