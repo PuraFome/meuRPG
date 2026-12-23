@@ -75,20 +75,23 @@ function halfElfChoice(keys: readonly string[]) {
   });
 }
 
-function increaseChoice(picked: string[]) {
+/** As the server: the positive manual bonuses pay points first, and picks that do not split what is owed are not laid. */
+function increaseChoice(options: readonly string[], paid: number) {
+  const owed = Math.max(2 - paid, 0);
+  const picked = options.length > 0 && owed % options.length === 0 ? [...options] : [];
   return create(ChoiceSchema, {
     key: 'feature:asi-4',
     kind: ChoiceKind.ABILITY_SCORE_IMPROVEMENT,
     level: 4,
-    picks: 2,
+    picks: owed,
     picked,
-    missing: picked.length > 0 ? 0 : 2,
+    missing: picked.length > 0 ? 0 : owed,
     options: ['str', 'con'].map((k) =>
       create(ChoiceOptionSchema, {
         key: `ability:${k}`,
         namePt: k === 'str' ? 'Força' : 'Constituição',
         score: 10,
-        room: 2,
+        room: owed,
         scoreModifiers: [0, 0, 1],
       }),
     ),
@@ -126,7 +129,12 @@ function answer(input: PreviewCharacterInput): ChoicesPreviewVm {
         sourceNamePt: 'Guerreiro',
         classNamePt: 'Guerreiro',
         level: 4,
-        choices: [increaseChoice([...(pick?.options ?? [])])],
+        choices: [
+          increaseChoice(
+            pick?.options ?? [],
+            Object.values(input.full.extraAbilityBonuses).reduce((n, v) => n + Math.max(v, 0), 0),
+          ),
+        ],
       }),
     );
   }
@@ -531,7 +539,7 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
 
     const asked = fake.previews.at(-1)!;
     expect(asked.increasePicks).toEqual([
-      { choiceKey: 'feature:asi-4', options: ['ability:str'], each: 2 },
+      { choiceKey: 'feature:asi-4', options: ['ability:str'] },
     ]);
     expect(asked.full.extraAbilityBonuses.str).toBe(0);
     expect(create().getAttribute('aria-disabled')).toBe('false');
@@ -553,6 +561,97 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
 
     expect(cmp.picks.increasePicks().size).toBe(0);
     expect(ctx.el.querySelector('app-ability-increases .block')).toBeNull();
+  });
+
+  /** "+n" the block shows on Força ("10 → 12"), and what a save writes on it. */
+  const shown = (el: HTMLElement) => {
+    const n = el.querySelector('app-ability-increases .row__n')?.textContent?.split('→');
+    return n?.length === 2 ? Number(n[1]) - Number(n[0]) : 0;
+  };
+
+  async function player() {
+    const ctx = await render();
+    await ctx.draft('race:human', 'class:fighter', 4);
+    ctx.cmp.picks.pickChoice({
+      choice: ctx.cmp.server.choiceGroups()[0].choices[0],
+      optionKeys: ['dueling'],
+    });
+    await pickStrength(ctx);
+    const bonus = async (con: number) => {
+      ctx.cmp.fullForm.patchValue({ extraAbilityBonuses: { con } });
+      await wait(PAUSE);
+      await settle(ctx.fixture);
+    };
+    const save = async () => {
+      ctx.create().click();
+      await settle(ctx.fixture);
+    };
+    return { ...ctx, bonus, save };
+  }
+
+  it('writes what the block shows when a manual bonus takes one of the points', async () => {
+    const { el, bonus, save, fake } = await player();
+    await bonus(1);
+    expect(shown(el)).toBe(1);
+
+    await save();
+
+    expect(fake.created[0].full?.extraAbilityBonuses).toMatchObject({ str: 1, con: 1 });
+  });
+
+  it('writes what the block shows when the manual bonus goes again', async () => {
+    const { el, bonus, save, fake } = await player();
+    await bonus(1);
+    await bonus(0);
+    expect(shown(el)).toBe(2);
+
+    await save();
+
+    expect(fake.created[0].full?.extraAbilityBonuses).toMatchObject({ str: 2, con: 0 });
+  });
+
+  it('drops "+1 em duas" when one point is left to choose', async () => {
+    const { el, cmp, bonus, fixture } = await player();
+    cmp.picks.pickIncrease({
+      choiceKey: 'feature:asi-4',
+      options: ['ability:str', 'ability:con'],
+    });
+    await wait(PAUSE);
+    await settle(fixture);
+
+    await bonus(1);
+
+    expect(cmp.picks.increasePicks().size).toBe(0);
+    expect(el.querySelector('app-ability-increases .block')?.textContent).toContain('Falta escolher');
+  });
+
+  it('asks about the form it saves before it saves it, inside the pause', async () => {
+    const { cmp, save, fake } = await player();
+    cmp.fullForm.patchValue({ level: 3 });
+
+    await save();
+
+    expect(fake.previews.at(-1)?.full.level).toBe(3);
+    expect(fake.created[0].full?.extraAbilityBonuses.str).toBe(0);
+  });
+
+  it('saves nothing when that question fails, says so, and saves on the next try', async () => {
+    const { el, save, fake, fixture } = await player();
+    const real = fake.previewChoices.bind(fake);
+    fake.previewChoices = () => Promise.reject(new Error('offline'));
+
+    await save();
+    await settle(fixture);
+
+    expect(fake.created).toEqual([]);
+    expect(el.querySelector('.editor__notice[role="alert"]')?.textContent).toContain(
+      'Não deu para conferir o incremento. Nada foi salvo',
+    );
+
+    fake.previewChoices = real;
+    await save();
+    await settle(fixture);
+    expect(fake.created[0].full?.extraAbilityBonuses.str).toBe(2);
   });
 
   it('tells the master and never blocks', async () => {
