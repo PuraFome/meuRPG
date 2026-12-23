@@ -113,8 +113,7 @@ async function scanCastingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
     // The Capitão steps beside Pensantus, within the reach of its scimitar, for the attacks of its card.
     await waitTurnLeaves(m, campaignId, 'Pensantus');
-    const near = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: begun.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 8, row: 8, forced: true });
-    await waitForEncounterRevision(m, near);
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: begun.id, combatantId: begun.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 8, row: 8, forced: true });
     await openTurn(m);
     const card = m.getByRole('region', { name: /Ações do Capitão Goblin|Vez do Capitão Goblin/ });
     await card.getByRole('button', { name: 'Digitar o resultado' }).click();

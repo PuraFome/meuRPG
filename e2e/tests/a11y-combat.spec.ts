@@ -333,8 +333,7 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
     // The Capitão steps beside Pensantus, within the reach of its scimitar; only now, so that no foe stood beside her for her shot.
     await waitTurnLeaves(m, campaignId, 'Pensantus');
     const shot = await getEncounterRPC(m, campaignId);
-    const near = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: shot.id, combatantId: shot.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 6, row: 7, forced: true });
-    await waitForEncounterRevision(p, near);
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: shot.id, combatantId: shot.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 6, row: 7, forced: true });
     await openSessionPage(m, campaignId);
     await expect(m.getByRole('heading', { name: /Ações do Capitão Goblin|Vez do Capitão Goblin/ })).toBeVisible();
     await expectScreenPasses(m, `Cartão do mestre, antes de rolar ${where}`);
