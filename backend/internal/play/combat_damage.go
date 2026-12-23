@@ -674,31 +674,31 @@ func (s *Service) damageResponse(ctx context.Context, m authz.Membership, res co
 	if ev.Reaction != nil && ev.Reaction.Hold { // a reaction window holds the damage: it is not rolled yet
 		return connect.NewResponse(resp), nil
 	}
-	if resp.PendingDamage, err = s.pendingFor(ctx, res, ev.Pending, v); err != nil {
-		return nil, err
-	}
-	decorate(resp.PendingDamage, ev, v, s.membersOf(ctx, res))
-	if resp.CastPendingDamages, err = s.settledPendings(ctx, res, ev, v); err != nil {
+	if resp.PendingDamage, resp.CastPendingDamages, err = s.rolledPendings(ctx, res, ev, v); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(resp), nil
 }
 
-// settledPendings are the other pending damages the roll settled, as the caller may read them.
-func (s *Service) settledPendings(ctx context.Context, res combatResult, ev actionEvent, v combatViewer) ([]*playv1.PendingDamage, error) {
-	var out []*playv1.PendingDamage
+// rolledPendings are the pending damage the roll was for and the others it settled, as the caller may read them.
+// Their actions are named together, so that the content is read once for the answer.
+func (s *Service) rolledPendings(ctx context.Context, res combatResult, ev actionEvent, v combatViewer) (main *playv1.PendingDamage, others []*playv1.PendingDamage, err error) {
+	if main, err = s.readPending(ctx, res, ev.Pending, v); err != nil {
+		return nil, nil, err
+	}
+	decorate(main, ev, v, s.membersOf(ctx, res))
 	for _, h := range ev.Settled {
 		if h.Pending == ev.Pending {
 			continue
 		}
-		other, err := s.pendingFor(ctx, res, h.Pending, v)
+		other, err := s.readPending(ctx, res, h.Pending, v)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if other != nil {
 			decorate(other, ev, v, s.membersOf(ctx, res))
-			out = append(out, other)
+			others = append(others, other)
 		}
 	}
-	return out, nil
+	return main, others, s.nameActions(ctx, res.session.CampaignID, append(others, main)...)
 }

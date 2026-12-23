@@ -4,7 +4,9 @@ package statblock
 
 import (
 	"slices"
+	"strings"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -121,3 +123,25 @@ func Spell(plan rules.ActionPlan) link.Spell {
 // maxPlanPointFt is how far from the creature the point of a sphere or cylinder may be: the stat block
 // words the distance in its text, and the master places the point.
 const maxPlanPointFt = 120
+
+// NameActions writes on each pending damage whose attack_key names a stat block action (it holds a "#") that
+// action's Portuguese name. The key is the viewer's, so an NPC's action a player reads with no key stays unnamed
+// (RN-20). The content is read once, and only when some row needs it.
+func NameActions(rows []*playv1.PendingDamage, content func() (*rules.Content, error)) error {
+	var c *rules.Content
+	for _, p := range rows {
+		if !strings.Contains(p.GetAttackKey(), "#") {
+			continue
+		}
+		if c == nil {
+			var err error
+			if c, err = content(); err != nil {
+				return err
+			}
+		}
+		if plan, ok := c.MonsterActionPlan(p.GetAttackKey()); ok {
+			p.ActionNamePt = Name(plan)
+		}
+	}
+	return nil
+}

@@ -61,4 +61,22 @@ describe("NpcCard: the creature's other speeds (#1046)", () => {
   it('reads as before for an NPC that only walks', async () => {
     expect(await movement(key)).toBe('9,0 m · 6 quadrados');
   });
+
+  // The server sends what exhaustion and a Dash leave of each speed, in tenths of a foot; the sheet's numbers stay.
+  const griffon = { speedFt: 30, speedFlyFt: 80 };
+
+  it('halves every speed of a griffon at two levels of exhaustion', async () => {
+    const over = { ...griffon, speedDft: 400, speedsNow: { walkDft: 150, flyDft: 400 } };
+    expect(await movement(over)).toMatch(/^4,5 m · 3 quadrados, voo 12(,0)? m$/);
+  });
+
+  it('doubles every speed of a griffon that took Dash', async () => {
+    const over = {
+      ...griffon,
+      dashed: true,
+      speedDft: 1600,
+      speedsNow: { walkDft: 600, flyDft: 1600 },
+    };
+    expect(await movement(over)).toMatch(/^18(,0)? m · 12 quadrados, voo 48(,0)? m$/);
+  });
 });

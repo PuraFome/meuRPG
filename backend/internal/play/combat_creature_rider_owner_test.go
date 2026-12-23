@@ -324,3 +324,29 @@ func TestOwnedCreatureRider_TheOwnerRollsTheDamageItOpens(t *testing.T) {
 	}
 	a.mustDamage(t, a.bia, e, opened[0].GetId(), typedDamage(5))
 }
+
+// The extra damage a form's rider opens is still the druid's to roll after it leaves the form, under the action's
+// Portuguese name: her own options no longer hold the snake's attack.
+func TestOwnedCreatureRider_TheDruidOutOfTheFormReadsTheActionsName(t *testing.T) {
+	t.Parallel()
+	const bite = "monster:poisonous-snake#bite"
+	a, e := shapedFight(t, 5, "monster:poisonous-snake", true, nil)
+	pd := a.hitFor(t, a.bia, e, "Sálvia", bite, banditLabel).GetId() // the bite's 1 has no die to type
+	res := a.mustDamage(t, a.master, e, pd, inAppDamage)
+	if res.GetPendingDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
+		if _, err := a.settle(t, a.master, e, pd, true); err != nil {
+			t.Fatalf("apply the bite: %v", err)
+		}
+	}
+	o := a.wantCreatureOffer(t, "Sálvia", banditLabel, wantedRider{action: bite, saveDC: 10})
+	a.h.roller.queue(1) // the bandit fails
+	if _, err := a.useRider(t, a.master, e, o.GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY); err != nil {
+		t.Fatalf("UseHitRider(apply) error = %v", err)
+	}
+	a.mustLeave(t, a.bia, a.druid())
+	opened := a.mustOptions(t, a.bia, a.get(t, a.bia), "Sálvia").GetPendingDamages()
+	if len(opened) != 1 || opened[0].GetAttackKey() != bite || opened[0].GetActionNamePt() != "Mordida" {
+		t.Fatalf("the damage the druid reads = %v, want the bite's poison, named", opened)
+	}
+	a.mustDamage(t, a.bia, e, opened[0].GetId(), typedDamage(5))
+}

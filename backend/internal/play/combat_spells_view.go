@@ -213,7 +213,7 @@ func (s *Service) castProto(ctx context.Context, res combatResult, ev actionEven
 		}
 		out.Targets = append(out.Targets, r)
 	}
-	return out, nil
+	return out, s.nameActions(ctx, res.session.CampaignID, out.PendingDamages...)
 }
 
 // castHeaderProto is what a cast says as a whole: the spell, the slot, the concentration it ended, the effect

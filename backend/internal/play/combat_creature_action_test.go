@@ -818,3 +818,36 @@ func TestCreatureRider_AResistedDamageShowsAnotherPlayerTheAmountAsRolled(t *tes
 		t.Errorf("amounts: master %d, Toren's player %d, another player %d; want 5, 5 and 10 (as rolled)", m, o, other)
 	}
 }
+
+// The name of a monster's action goes with its pending damages to the master alone: in the answer of the action and in
+// the master's turn options, and nowhere in what a player reads (RN-20).
+func TestCreatureAction_OnlyTheMasterReadsTheActionsName(t *testing.T) {
+	t.Parallel()
+	a, e, hound := houndFight(t, true)
+	a.h.roller.queue(18, 3)
+	answered := a.mustUseAction(t, a.master, e, hound, fireBreath, []string{"Toren", "Goblin"}).GetResult().GetPendingDamages()
+	if len(answered) != 2 || answered[0].GetActionNamePt() == "" {
+		t.Fatalf("the action's pending damages = %v, want two, named", answered)
+	}
+	name := answered[0].GetActionNamePt()
+	listed := a.mustOptions(t, a.master, a.get(t, a.master), hound).GetPendingDamages()
+	if len(listed) != 2 {
+		t.Fatalf("the master's list = %v, want two", listed)
+	}
+	for _, p := range append(answered, listed...) {
+		if p.GetActionNamePt() != name {
+			t.Errorf("the master reads %q for %q, want %q", p.GetActionNamePt(), p.GetAttackKey(), name)
+		}
+	}
+	for what, read := range map[string]string{
+		"the combat":   asJSON(t, a.get(t, a.caio)),
+		"turn options": asJSON(t, a.mustOptions(t, a.caio, a.get(t, a.caio), "Toren")),
+	} {
+		if strings.Contains(read, "actionNamePt") || strings.Contains(read, name) {
+			t.Errorf("a player reads the action's name in %s: %s", what, read)
+		}
+	}
+	if _, err := a.options(t, a.caio, e, hound); err == nil {
+		t.Error("a player reads the turn options of the monster, want a refusal")
+	}
+}

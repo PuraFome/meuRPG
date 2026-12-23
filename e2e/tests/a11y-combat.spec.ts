@@ -1883,7 +1883,7 @@ async function scanNpcSpeeds(browser: Browser, colorScheme: 'light' | 'dark', wi
 
     enc = await setConditionsRPC(m, campaignId, enc, 'Espreitador invisível', ['condition:stunned']);
     await waitForEncounterRevision(m, enc);
-    await expect(stalker).toHaveText(`0,0 m${squares(10)}`, seen);
+    await expect(stalker).toHaveText(`0,0 m${squares(0)}`, seen);
     await expectScreenPasses(m, `A carta do mestre, um NPC atordoado, sem deslocamento ${where}`);
 
     await passTurnsToAndWait(m, campaignId, 'Bandido', m);

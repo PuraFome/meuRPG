@@ -2956,6 +2956,17 @@ message ReactionPrompt {
   string spell_name_pt = 8;
 }
 
+// Each speed of a combatant as it is now, in tenths of a foot, 0 where it has no speed
+// of that kind (RN-21). A condition or effect that takes the speed away leaves all 0.
+message CombatantSpeeds {
+  int32 walk_dft = 1;
+  int32 fly_dft = 2;
+  int32 swim_dft = 3;
+  int32 climb_dft = 4;
+  // Only shown: the grid does not spend a burrow speed.
+  int32 burrow_dft = 5;
+}
+
 // Combatant is one who fights, as the caller may see it. Fields marked "only
 // the master" are left out for a player (zero or unset), and a hidden
 // combatant is not sent to a player at all.
@@ -3283,6 +3294,12 @@ message Combatant {
   // field, not even empty. Set only for a player's character with Cutting Words ("Palavras de Interrupção"), dead or alive; never
   // for a creature. It gives the combat view what its row and the master's line read without the turn options.
   CombatantCuttingWords cutting_words = 124;
+
+  // The speeds the creature has now, what a Dash, the effects and the conditions leave of
+  // each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
+  // them), for the master's NPC card. Same audience as `speed_dft`. Numbers 125 to 128 are
+  // taken by other work in progress.
+  CombatantSpeeds speeds_now = 129;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -4349,6 +4366,10 @@ message PendingDamage {
   // The damage an effect dealt to who started the turn under it (the web that burns): the
   // effect's Portuguese name ("Teia em chamas"). It has no attacker.
   string effect_source_name_pt = 100;
+  // The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
+  // English name when it has none. Only when the viewer's `attack_key` holds a "#" (a stat
+  // block action), so a player never reads the name of an NPC's action; empty otherwise.
+  string action_name_pt = 101;
 }
 
 // GetTurnOptionsRequest names a combatant.

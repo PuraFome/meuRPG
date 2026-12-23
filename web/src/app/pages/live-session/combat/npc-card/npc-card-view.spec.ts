@@ -120,7 +120,7 @@ describe('npc card view', () => {
   };
 
   it('lists no other speed while a condition holds the creature, flier or not', () => {
-    expect(speeds({ speedDft: 0, speedFlyFt: 60, speedSwimFt: 30 })).toBe('0,0 m|6 quadrados|');
+    expect(speeds({ speedDft: 0, speedFlyFt: 60, speedSwimFt: 30 })).toBe('0,0 m|0 quadrados|');
   });
 
   it('lists the other speeds in a theatre, without squares', () => {

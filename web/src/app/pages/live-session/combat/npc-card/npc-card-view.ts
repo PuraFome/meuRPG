@@ -88,19 +88,29 @@ export function rollWhyOf(options: GetTurnOptionsResponse | null, owed: number):
   return off ? reasonText(off.reason, true) : '';
 }
 
-/** The card's speed line: what the floor allows, then the creature's other speeds. A condition that holds it lists none. */
+/** The card's speed line: the speeds the creature has now, as the server says them (`speeds_now`), the walk first. A
+ * condition that holds it leaves all 0, so it lists none. */
 function speedOf(c: Combatant, theatre: boolean, hover: boolean) {
-  const held = c.speedDft === 0;
-  // The server's speed on the floor is the better of walking and flying: a flier's walk is its own number.
-  const flies = c.speedFlyFt > 0 && c.speedFlyFt >= c.speedFt;
+  const now = c.speedsNow;
+  const feet = (dft: number | undefined) => (dft ?? 0) / DFT_PER_FT;
+  const walk = feet(now?.walkDft);
+  // With no walking speed, a flier reads 0 and any other creature the speed of the surface it stands on (swim or climb).
+  const shown = c.speedFt === 0 && c.speedFlyFt === 0 ? feet(c.speedDft) : walk;
   return {
-    meters: metersFixed(!held && flies ? c.speedFt : c.speedDft / DFT_PER_FT),
-    squares: theatre ? '' : squaresText(reachSquares(c.speedFt)),
-    others: held
-      ? ''
-      : otherSpeedParts(c, metersFixed, hover)
-          .map((part) => `, ${part}`)
-          .join(''),
+    meters: metersFixed(shown),
+    squares: theatre ? '' : squaresText(reachSquares(walk)),
+    others: otherSpeedParts(
+      {
+        speedFlyFt: feet(now?.flyDft),
+        speedSwimFt: feet(now?.swimDft),
+        speedClimbFt: feet(now?.climbDft),
+        speedBurrowFt: feet(now?.burrowDft),
+      },
+      metersFixed,
+      hover,
+    )
+      .map((part) => `, ${part}`)
+      .join(''),
   };
 }
 
