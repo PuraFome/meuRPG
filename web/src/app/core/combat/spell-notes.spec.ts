@@ -109,14 +109,14 @@ describe('the notes of a spell', () => {
     [
       'fear',
       [
-        'Quem falhar larga o que estiver segurando e, em cada turno, usa a ação de Disparada para fugir de quem conjurou pelo caminho mais seguro: o mestre aplica isso.',
+        'Quem falhar larga o que estiver segurando e, em cada turno, usa a ação de Disparada para fugir de quem conjurou pelo caminho mais seguro, a menos que não haja para onde ir: o mestre aplica isso.',
       ],
     ],
     [
       'slow',
       [
         'Quem falhar usa, em cada turno, uma ação ou uma ação bônus, nunca as duas, e faz no máximo um ataque: o mestre aplica isso.',
-        'Se essa criatura conjurar uma magia de 1 ação, role 1d20: com 11 ou mais, a magia só acontece no turno seguinte dela.',
+        'Se essa criatura conjurar uma magia de 1 ação, role 1d20: com 11 ou mais, a magia só acontece no turno seguinte dela, que gasta a ação para completá-la; se não puder, a magia se perde.',
       ],
     ],
     [
@@ -143,7 +143,7 @@ describe('the notes of a spell', () => {
       'enthrall',
       [
         'Quem não pode ser enfeitiçado passa no teste de resistência. Quem está lutando contra quem conjurou ou os aliados dele tem vantagem.',
-        'Quem falhar tem desvantagem em testes de Sabedoria (Percepção) para notar qualquer criatura que não seja quem conjurou, por até 1 minuto: o mestre aplica isso.',
+        'Quem falhar tem desvantagem em testes de Sabedoria (Percepção) para notar qualquer criatura que não seja quem conjurou, por até 1 minuto ou até não poder mais ouvir essa pessoa. A magia acaba se quem conjurou ficar Incapacitado ou não puder falar: o mestre aplica isso.',
       ],
     ],
     [
@@ -156,14 +156,14 @@ describe('the notes of a spell', () => {
     [
       'gust-of-wind',
       [
-        'Uma criatura na linha que falhar no teste de resistência de Força é empurrada 4,5 m para longe de quem conjurou. Quem começa o turno na linha faz o teste de novo.',
-        'Aproximar-se de quem conjurou dentro da linha custa o dobro do deslocamento. Quem conjurou pode mudar a direção com uma ação bônus em cada turno: o mestre aplica isso.',
+        'Quem falhar no teste de resistência de Força é empurrado 4,5 m para longe de quem conjurou, na direção da linha. Quem começa o turno na linha faz o teste.',
+        'Aproximar-se de quem conjurou dentro da linha custa o dobro do deslocamento, e o vento dispersa gases e apaga chamas desprotegidas. Quem conjurou pode mudar a direção com uma ação bônus em cada turno: o mestre aplica isso.',
       ],
     ],
     [
       'wind-wall',
       [
-        'A muralha impede a passagem de névoa, fumaça e gases, de criaturas voadoras Pequenas ou menores e de projéteis comuns, como flechas: o mestre aplica isso.',
+        'A muralha impede a passagem de névoa, fumaça e gases, de criaturas em forma gasosa, de criaturas e objetos voadores Pequenos ou menores e de projéteis comuns, como flechas: o mestre aplica isso.',
       ],
     ],
   ] as [string, string[]][])('words %s exactly', (key, words) => {
