@@ -294,14 +294,50 @@ export function abilityRefusalMessage(reason: AbilityScoresRefusalReason): strin
   }
 }
 
-/** Whether the server refused a sheet for an ability score increase nobody made: it is on the "Habilidades" step. */
-export function isMissingIncrease(err: unknown): boolean {
+type MissingStep = 'atributos' | 'escolhas';
+
+const stepOfIssue = (field: string): MissingStep =>
+  field.endsWith('extra_ability_bonuses') ? 'atributos' : 'escolhas';
+
+/**
+ * Where a refusal for missing choices leads: the step of the first of its list, when it lists an ability score
+ * increase (which is on the "Habilidades" step); `null` for any other refusal.
+ */
+export function missingStep(err: unknown): MissingStep | null {
   const [refusal] = ConnectError.from(err, Code.Unavailable).findDetails(ChoiceRefusalSchema);
-  return (
-    refusal?.reason === ChoiceRefusalReason.CHOICES_MISSING &&
-    refusal.issues.length > 0 &&
-    refusal.issues.every((i) => i.field.endsWith('extra_ability_bonuses'))
-  );
+  if (
+    refusal?.reason !== ChoiceRefusalReason.CHOICES_MISSING ||
+    !refusal.issues.some((i) => stepOfIssue(i.field) === 'atributos')
+  ) {
+    return null;
+  }
+  return stepOfIssue(refusal.issues[0].field);
+}
+
+/** The sentence of the choices of one step still open. */
+function missingSentenceOf(step: MissingStep, labels: readonly string[]): string {
+  const where = step === 'atributos' ? 'Habilidades' : 'Escolhas';
+  if (labels.length === 1) {
+    return `Falta uma escolha: ${labels[0]}. Faça-${step === 'atributos' ? 'o' : 'a'} no passo "${where}".`;
+  }
+  return `Faltam escolhas: ${labels.join('; ')}. Faça-as no passo "${where}".`;
+}
+
+/** What `CHOICES_MISSING` says: each step its own sentence, in the order of the list. */
+function choicesMissingMessage(
+  issues: readonly { readonly field: string; readonly labelPt: string }[],
+): string {
+  const byStep = new Map<MissingStep, string[]>();
+  for (const i of issues) {
+    const step = stepOfIssue(i.field);
+    byStep.set(step, [...(byStep.get(step) ?? []), ...(i.labelPt ? [i.labelPt] : [])]);
+  }
+  const sentences = [...byStep]
+    .filter(([, labels]) => labels.length > 0)
+    .map(([step, labels]) => missingSentenceOf(step, labels));
+  return sentences.length === 0
+    ? 'Faltam escolhas de classe ou de raça. Faça-as no passo "Escolhas".'
+    : sentences.join(' ');
 }
 
 /**
@@ -317,21 +353,11 @@ export function choiceRefusalMessage(err: unknown): string | null {
   if (!refusal) {
     return null;
   }
-  const labels = refusal.issues.map((i) => i.labelPt).filter((l) => l !== '');
   switch (refusal.reason) {
     case ChoiceRefusalReason.RACE_FIRST:
       return 'Escolha antes os bônus da raça.';
     case ChoiceRefusalReason.CHOICES_MISSING:
-      if (isMissingIncrease(err)) {
-        return labels.length === 1
-          ? `Falta uma escolha: ${labels[0]}. Faça-o no passo "Habilidades".`
-          : `Faltam escolhas: ${labels.join('; ')}. Faça-as no passo "Habilidades".`;
-      }
-      return labels.length === 0
-        ? 'Faltam escolhas de classe ou de raça. Faça-as no passo "Escolhas".'
-        : labels.length === 1
-          ? `Falta uma escolha: ${labels[0]}. Faça-a no passo "Escolhas".`
-          : `Faltam escolhas: ${labels.join('; ')}. Faça-as no passo "Escolhas".`;
+      return choicesMissingMessage(refusal.issues);
     case ChoiceRefusalReason.PREREQUISITE_UNMET:
       return 'Uma das opções escolhidas pede algo que a ficha ainda não tem. Confira o passo "Escolhas".';
     case ChoiceRefusalReason.CHOICE_NOT_OFFERED:

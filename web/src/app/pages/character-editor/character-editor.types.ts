@@ -543,8 +543,6 @@ export interface ChoicesPreviewVm {
 }
 
 export interface CharacterForEdit {
-  /** The keys of the ability score increases the stored sheet has open; `undefined` when the page does not know. */
-  readonly openIncreases?: readonly string[];
   readonly kind: CharacterKind;
   readonly revision: number;
   readonly full: CharacterFormValue | null;
@@ -587,6 +585,11 @@ export abstract class CharacterEditorSource {
   /** One spell in full, for the "?" next to its name. */
   abstract loadSpellDetails(campaignId: string, spellKey: string): Promise<SpellDetailsVm>;
   abstract loadCharacterForEdit(campaignId: string, characterId: string): Promise<CharacterForEdit>;
+  /** The increases the stored sheet has open, by the server's reading of it; `undefined` when the read fails. */
+  abstract storedOpenIncreases(
+    campaignId: string,
+    characterId: string,
+  ): Promise<readonly string[] | undefined>;
   /** The table's ways of making ability scores, for a player (or a pending member) creating a sheet; `null` for the master, whose NPCs are free. */
   abstract loadAbilityTable(campaignId: string): Promise<AbilityTableVm | null>;
   /** `RollAbilityScores`: the server rolls the six sets (or stores the typed dice) and keeps them; asking again returns the same. */

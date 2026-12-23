@@ -1,4 +1,5 @@
 import { type Injector, type Signal, type WritableSignal, afterNextRender } from '@angular/core';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { characterBlockedMessage, contentRef } from '../../core/characters/character-errors';
 import { isFullSheetKind } from '../../core/characters/characters.types';
@@ -11,6 +12,16 @@ import { EDITOR_STEP_LABELS, type EditorStepKey } from './editor-labels';
 import type { EditorCore } from './editor-core';
 import type { EditorStepper } from './editor-stepper/editor-stepper';
 import type { SaveFlow } from './save-flow';
+
+/** The codes of a call that got no reason from the server: the network, a time out, a fault on its side. */
+const NO_REASON: ReadonlySet<Code> = new Set([
+  Code.Unavailable,
+  Code.Unknown,
+  Code.Internal,
+  Code.DeadlineExceeded,
+  Code.Canceled,
+  Code.DataLoss,
+]);
 
 /** What `EditorSubmit` reads from, and drives on, the page. */
 export interface EditorSubmitHost extends EditorCore {
@@ -26,8 +37,10 @@ export interface EditorSubmitHost extends EditorCore {
   /** The save waits for an ability score increase of the "Habilidades" step. */
   readonly increasesBlocked: Signal<boolean>;
   readonly increaseBlocks: () => AbilityIncreases | undefined;
-  /** Asks the server about the form as it is, before a save writes the increases' points. */
-  readonly freshIncreases: () => Promise<boolean>;
+  /** Waits for the server's answer about the form as it is, before a save writes the increases' points. */
+  readonly freshIncreases: () => Promise<void>;
+  /** The points each pick adds, as the blocks show them now. */
+  readonly shownPoints: () => Readonly<Record<string, number>>;
   /** Taken before a wait: whether the person is still on the page it began on. */
   readonly stillHere: () => () => boolean;
   readonly element: HTMLElement;
@@ -45,58 +58,98 @@ export class EditorSubmit {
   async submit(): Promise<void> {
     const h = this.host;
     const s = h.state();
-    if (s.status !== 'ready') {
+    // A second tap while a save is under way does nothing.
+    if (s.status !== 'ready' || h.saving.state().status === 'saving') {
       return;
     }
     const isBasic = !isFullSheetKind(s.kind);
     // A choice still open: the button only leads to it (it is aria-disabled, not disabled, so it can be reached and activated).
     if (!isBasic && h.choicesBlocked()) {
-      if (h.increasesBlocked()) {
-        this.focusFirstPending('atributos', () => h.increaseBlocks()?.focusFirstPending());
-      } else {
-        this.focusFirstPendingChoice();
+      this.focusWhatIsOpen();
+      return;
+    }
+    if (!isBasic && h.picks.increasePicks().size > 0 && this.readable()) {
+      if (!(await this.askBeforeSave())) {
+        return;
       }
+    }
+    // The form is checked and sent from what it holds now, after any wait.
+    const now = h.state();
+    if (now.status !== 'ready') {
       return;
     }
     if (h.draft.hasProblems(isBasic)) {
       this.showProblems(isBasic);
       return;
     }
-    if (!isBasic && h.picks.increasePicks().size > 0 && !(await this.askBeforeSave())) {
-      return;
-    }
-    await h.saving.run(s, isBasic);
+    await h.saving.run(now, isBasic);
+  }
+
+  /** The draft has what the server needs to read it. */
+  private readable(): boolean {
+    return this.host.views.selectedRaceKey() !== '' && this.host.views.selectedClassKey() !== '';
   }
 
   /**
-   * The save writes the points the server says each pick takes, so it waits for the answer about exactly this form.
-   * False when nothing is to be saved: no answer (the page says so), a pick that no longer fits, or a choice open.
+   * The save writes the points the block shows, so it waits for the server's answer about exactly this form. False
+   * when nothing is to be saved: a refusal or no answer (the page says so), a pick or its points that are not what the
+   * person saw when they tapped, or a choice open.
    */
   private async askBeforeSave(): Promise<boolean> {
     const h = this.host;
     const stillHere = h.stillHere();
+    const before = [...h.picks.increasePicks().keys()];
+    const shown = JSON.stringify(h.shownPoints());
     h.saving.state.set({ status: 'saving' });
-    let dropped: boolean;
     try {
-      dropped = await h.freshIncreases();
-    } catch {
+      await h.freshIncreases();
+    } catch (err) {
       if (stillHere()) {
-        h.saving.state.set({
-          status: 'error',
-          message: 'Não deu para conferir o incremento. Nada foi salvo: tente salvar de novo.',
-        });
+        this.refusedBeforeSave(err);
       }
       return false;
     }
     if (!stillHere()) {
       return false;
     }
-    if (dropped || h.choicesBlocked()) {
+    const after = h.picks.increasePicks();
+    if (before.some((key) => !after.has(key)) || JSON.stringify(h.shownPoints()) !== shown) {
+      h.saving.state.set({
+        status: 'error',
+        message:
+          'O incremento mudou e nada foi salvo. Confira o passo "Habilidades" e salve de novo.',
+      });
+      this.openStep('atributos');
+      afterNextRender(() => h.increaseBlocks()?.focusBlock(), { injector: h.injector });
+      return false;
+    }
+    if (h.choicesBlocked()) {
       h.saving.state.set({ status: 'idle' });
-      this.focusFirstPending('atributos', () => h.increaseBlocks()?.focusFirstPending());
+      this.focusWhatIsOpen();
       return false;
     }
     return true;
+  }
+
+  /** A refusal of the server is one of the save; only a failure with no reason says the check did not happen. */
+  private refusedBeforeSave(err: unknown): void {
+    const h = this.host;
+    if (NO_REASON.has(ConnectError.from(err, Code.Unavailable).code)) {
+      h.saving.state.set({
+        status: 'error',
+        message: 'Não deu para conferir o incremento. Nada foi salvo: tente salvar de novo.',
+      });
+      return;
+    }
+    h.saving.refused(err, h.draft.build(false));
+  }
+
+  private focusWhatIsOpen(): void {
+    if (this.host.increasesBlocked()) {
+      this.focusFirstPending('atributos', () => this.host.increaseBlocks()?.focusFirstPending());
+    } else {
+      this.focusFirstPendingChoice();
+    }
   }
 
   /** The index of the stepper's step with that label; -1 when the page has no stepper or the step. */
@@ -114,7 +167,7 @@ export class EditorSubmit {
   async showIncrease(): Promise<void> {
     const h = this.host;
     this.openStep('atributos');
-    await h.freshIncreases().catch(() => false);
+    await h.freshIncreases().catch(() => undefined);
     afterNextRender(() => h.increaseBlocks()?.focusFirstPending(), { injector: h.injector });
   }
 

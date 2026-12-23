@@ -16,7 +16,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { ChoiceGroup, ChoiceOption } from '../../../gen/meurpg/characters/v1/characters_pb';
-import { type IncreaseBlock, type IncreasePick, pointsOf, splitIncreases } from './increase-picks';
+import {
+  type IncreaseBlock,
+  type IncreasePick,
+  pointsEach,
+  pointsOf,
+  splitIncreases,
+} from './increase-picks';
 
 type Mode = 'one' | 'two';
 
@@ -115,6 +121,13 @@ export class AbilityIncreases {
     });
   }
 
+  /** The focus goes to the first block still to choose, else to the first one. */
+  focusBlock(): void {
+    if (!this.focusFirstPending()) {
+      this.host.nativeElement.querySelector<HTMLElement>('.block__title')?.focus();
+    }
+  }
+
   /** Moves the focus to the title of the first block that is still to choose. */
   focusFirstPending(): boolean {
     const title = this.host.nativeElement.querySelector<HTMLElement>(
@@ -137,7 +150,7 @@ export class AbilityIncreases {
     const mode: Mode =
       owed < 2 ? 'one' : (this.modes().get(key) ?? (selected.length === 2 ? 'two' : 'one'));
     const needed = mode === 'two' ? 2 : 1;
-    const each = owed / needed;
+    const each = pointsEach(choice, needed);
     const whole = selected.length === needed;
     const id = `asi-${slug(key)}`;
     const rows = choice.options.map((o) => this.row(id, o, mode, each, selected, needed));

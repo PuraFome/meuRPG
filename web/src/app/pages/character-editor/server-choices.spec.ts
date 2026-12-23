@@ -111,14 +111,22 @@ describe('ServerChoices', () => {
     expect(landed).toEqual([2]);
   });
 
-  it('asks once for what has not changed, however often it is told', async () => {
+  it('does not ask again for the change it saw before it was said', async () => {
     const { calls, ask } = held();
-    const choices = new ServerChoices(ask, undefined, { requestKey: () => 'a' });
+    let key = 'a';
+    const choices = new ServerChoices(ask, undefined, { requestKey: () => key });
     choices.draftChanged(true);
     await vi.advanceTimersByTimeAsync(400);
+    calls[0].resolve(answerOf(1));
+    await flush();
+    key = 'b';
+    const waiting = choices.fresh();
+    await flush();
     choices.draftChanged(true);
     await vi.advanceTimersByTimeAsync(400);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+    calls[1].resolve(answerOf(2));
+    expect((await waiting).done).toBe(2);
   });
 
   it("rejects with the server's error, and asks again the next time", async () => {

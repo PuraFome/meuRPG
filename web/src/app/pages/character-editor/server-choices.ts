@@ -13,12 +13,21 @@ export function sameAnswer<T>(a: T | null, b: T): boolean {
   return a !== null && JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** What `ServerChoices` needs to know beyond the question itself. */
+export interface ServerChoicesHooks<T> {
+  /** What the question would send now, as text: a change of it is a new version, told or not. */
+  readonly requestKey?: () => string;
+  /** An answer about the draft as it is landed (never an older one). */
+  readonly landed?: (res: T) => void;
+}
+
 /**
- * The choices the server reads in the draft on screen (`PreviewChoices`, PM-05). The browser knows no rule: which
- * choices a race and a class ask, what each option stores and what is still open are the server's answer. Each
- * change of the draft asks once, after a pause; only the newest answer counts; while one is on the way the last
- * stays; a draft the server cannot read yet (no race or class) shows none; a call that fails keeps the last answer
- * (the save is still checked by the server, which refuses what is open).
+ * The one owner of what the server said about which draft: the choices it reads in the draft on screen
+ * (`PreviewChoices`, PM-05). The browser knows no rule: which choices a race and a class ask, what each option stores
+ * and what is still open are the server's answer. Each change of what is asked raises a version and starts a pause; an
+ * answer lands only for the current version, an older one is dropped; while one is on the way the last stays; a draft
+ * the server cannot read yet (no race or class) shows none; a call that fails keeps the last answer. `fresh` gives the
+ * answer about the current version to whoever waits for it, on one request.
  */
 export class ServerChoices<T = ChoicesPreviewVm> {
   /** The newest answer, `null` while the draft has none to show. */
@@ -29,53 +38,80 @@ export class ServerChoices<T = ChoicesPreviewVm> {
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private version = 0;
+  private versionKey: string | null = null;
+  /** False for a version `fresh` found by itself, until `draftChanged` says the same change. */
+  private told = true;
+  private stamp: unknown;
+  private landedVersion = -1;
   private landedKey: string | null = null;
+  private travelling: { readonly version: number; readonly promise: Promise<T> } | null = null;
+  private stops = 0;
 
   /** `inputKey` says what the person entered, as text: it is read when each ask starts. */
   constructor(
     private readonly ask: () => Promise<T>,
     private readonly inputKey?: () => string,
+    private readonly hooks: ServerChoicesHooks<T> = {},
   ) {}
 
-  /** The draft changed. `ready` is false while it lacks what the server needs (a race and a class). */
-  draftChanged(ready: boolean): void {
-    const mine = ++this.version;
-    this.clearTimer();
+  /**
+   * The draft may have changed. `ready` is false while it lacks what the server needs (a race and a class). `stamp` is
+   * what the server's answer also depends on beside the request (the page's lists of content).
+   */
+  draftChanged(ready: boolean, stamp?: unknown): void {
     if (!ready) {
+      this.raise(null);
       this.answer.set(null);
       return;
     }
+    const key = this.hooks.requestKey?.() ?? null;
+    const seen = !this.told && key === this.versionKey && stamp === this.stamp;
+    this.stamp = stamp;
+    this.told = true;
+    // The change `fresh` saw before it was said: what it asked, or what landed, stands.
+    if (
+      seen &&
+      (this.travelling?.version === this.version || this.landedVersion === this.version)
+    ) {
+      return;
+    }
+    this.raise(key);
     this.timer = setTimeout(() => {
       this.timer = null;
-      const key = this.inputKey?.() ?? '';
-      Promise.resolve()
-        .then(() => this.ask())
-        .then(
-          (res) => {
-            if (mine !== this.version) {
-              return;
-            }
-            this.land(res, key);
-          },
-          () => {
-            // Keeps the last answer: a blip must not take the step away from under the person.
-          },
-        );
+      // A call that fails keeps the last answer: a blip must not take the step away from under the person.
+      this.send().catch(() => undefined);
     }, PAUSE_MS);
   }
 
   /**
-   * The answer about the draft as it is now, asked at once (the pause is cut): what a save waits for. A draft that
-   * changes while it travels is asked again. Rejects when the server does not answer.
+   * The answer about the draft as it is now: at once when it has landed, else by the request that travels for it, else
+   * asked now (the pause is cut). A draft that changes meanwhile is waited for. Rejects with the server's error.
    */
   async fresh(): Promise<T> {
+    const stops = this.stops;
     for (;;) {
-      const mine = ++this.version;
+      this.sync();
+      const current = this.answer();
+      if (this.landedVersion === this.version && current !== null) {
+        return current;
+      }
+      const mine = this.version;
       this.clearTimer();
-      const key = this.inputKey?.() ?? '';
-      const res = await this.ask();
+      let res: T;
+      try {
+        res = await this.send();
+      } catch (err) {
+        this.sync();
+        if (stops === this.stops && mine !== this.version) {
+          continue;
+        }
+        throw err;
+      }
+      if (stops !== this.stops) {
+        throw new Error('stopped');
+      }
+      this.sync();
       if (mine === this.version) {
-        this.land(res, key);
         return res;
       }
     }
@@ -83,18 +119,67 @@ export class ServerChoices<T = ChoicesPreviewVm> {
 
   /** The page is gone: nothing more is asked, and no late answer lands. */
   stop(): void {
-    this.version++;
-    this.clearTimer();
+    this.stops++;
+    this.raise(null);
     this.landedKey = null;
     this.answer.set(null);
   }
 
+  /** A new version of the question: nothing asked before lands. */
+  private raise(key: string | null): void {
+    this.version++;
+    this.versionKey = key;
+    this.clearTimer();
+  }
+
+  /** A draft that changed before anybody said so is a new version all the same. */
+  private sync(): void {
+    const key = this.hooks.requestKey?.();
+    if (key !== undefined && key !== this.versionKey) {
+      this.raise(key);
+      this.told = false;
+    }
+  }
+
+  /** The request of the current version: the one that travels, or a new one. */
+  private send(): Promise<T> {
+    if (this.travelling?.version === this.version) {
+      return this.travelling.promise;
+    }
+    const mine = this.version;
+    const key = this.inputKey?.() ?? '';
+    const promise = new Promise<T>((resolve) => resolve(this.ask())).then(
+      (res) => {
+        this.arrived(mine);
+        this.sync();
+        if (mine === this.version) {
+          this.land(res, key);
+        }
+        return res;
+      },
+      (err: unknown) => {
+        this.arrived(mine);
+        throw err;
+      },
+    );
+    this.travelling = { version: mine, promise };
+    return promise;
+  }
+
+  private arrived(version: number): void {
+    if (this.travelling?.version === version) {
+      this.travelling = null;
+    }
+  }
+
   private land(res: T, key: string): void {
+    this.landedVersion = this.version;
     this.sameInput = this.landedKey === null || this.landedKey === key;
     this.landedKey = key;
     if (!sameAnswer(this.answer(), res)) {
       this.answer.set(res);
     }
+    this.hooks.landed?.(res);
   }
 
   private clearTimer(): void {

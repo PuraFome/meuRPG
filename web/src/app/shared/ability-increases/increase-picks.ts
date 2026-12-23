@@ -76,9 +76,15 @@ export function pointsOf(choice: Choice): number {
   return choice.picked.length > 0 ? choice.picks - choice.missing : choice.picks;
 }
 
+/** What each of `count` abilities takes of a choice: all the points of one, half each of two. */
+export function pointsEach(choice: Choice, count: number): number {
+  return pointsOf(choice) / count;
+}
+
 /**
- * The points the picks add to each ability (what the save writes in the manual bonuses), by the answer's numbers: one
- * ability takes all of them, two take half each. A pick the answer did not lay adds nothing.
+ * The points the picks add to each ability: the block shows them, the save writes them in the manual bonuses and the
+ * hit points are counted with them. The abilities are the pick's, the numbers the answer's: one ability takes all the
+ * points, two take half each. A pick of an increase the answer does not have, or that no longer splits, adds nothing.
  */
 export function increasePoints(
   picks: ReadonlyMap<string, IncreasePick>,
@@ -86,13 +92,15 @@ export function increasePoints(
 ): Record<IncreaseAbility, number> {
   const out = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   for (const { choice } of splitIncreases(groups).increases) {
-    if (!picks.has(choice.key)) {
+    const options = picks.get(choice.key)?.options ?? [];
+    const each = pointsEach(choice, options.length);
+    if (options.length === 0 || !Number.isInteger(each)) {
       continue;
     }
-    for (const option of choice.picked) {
+    for (const option of options) {
       const ability = option.replace('ability:', '') as IncreaseAbility;
       if (ability in out) {
-        out[ability] += pointsOf(choice) / choice.picked.length;
+        out[ability] += each;
       }
     }
   }

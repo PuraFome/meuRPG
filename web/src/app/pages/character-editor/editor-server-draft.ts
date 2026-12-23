@@ -1,8 +1,9 @@
-import { type Signal, computed, effect, untracked } from '@angular/core';
+import { type Signal, computed, effect, signal, untracked } from '@angular/core';
 
 import { isFullSheetKind } from '../../core/characters/characters.types';
 import {
   countsWithoutIncreases,
+  increasePoints,
   keepLaidPicks,
   missingIncreaseSentence,
   openIncreaseSentence,
@@ -14,11 +15,12 @@ import type {
   CharacterEditorSource,
   CharacterFormValue,
   ChoicesPreviewVm,
+  PreviewCharacterInput,
 } from './character-editor.types';
 import type { EditorCatalog } from './editor-catalog';
 import { EDITOR_STEP_LABELS } from './editor-labels';
 import type { EditorPicks } from './editor-picks';
-import { type PageState, previewInputOf } from './editor-state';
+import { type PageState, type ReadyState, previewInputOf } from './editor-state';
 import { choicesAfterAnswer, serverDraftNeeded } from './full-draft';
 import { ServerHitPoints } from './hit-points-server';
 import { ServerChoices } from './server-choices';
@@ -30,7 +32,10 @@ function pageNotReady(): Promise<never> {
 
 /** What `EditorServerDraft` reads from the page. */
 export interface ServerDraftHost {
-  readonly source: Pick<CharacterEditorSource, 'previewCharacter' | 'previewChoices'>;
+  readonly source: Pick<
+    CharacterEditorSource,
+    'previewCharacter' | 'previewChoices' | 'storedOpenIncreases'
+  >;
   readonly state: Signal<PageState>;
   readonly views: EditorCatalog;
   readonly picks: EditorPicks;
@@ -63,17 +68,19 @@ export class EditorServerDraft {
   /** The choices the server reads in the draft while the "Escolhas" step may be on screen. */
   readonly choices = new ServerChoices(
     () => {
-      const s = this.host.state();
-      return s.status === 'ready'
-        ? this.host.source.previewChoices(
-            previewInputOf(s, this.host.buildForChoices(), true, [
-              ...this.host.picks.increasePicks().values(),
-            ]),
-          )
-        : pageNotReady();
+      const input = this.choicesInput();
+      return input ? this.host.source.previewChoices(input) : pageNotReady();
     },
     () => this.host.personInput(),
+    {
+      requestKey: () => JSON.stringify(this.choicesInput()),
+      landed: (answer) => this.answerLanded(answer),
+    },
   );
+  /** An edit only: the increases the stored sheet has open, `undefined` while the page does not know. */
+  private readonly baseline = signal<readonly string[] | undefined>(undefined);
+  /** The edited character, what the person's input was when its sheet opened, and whether its baseline was asked. */
+  private edited: { id: string; input: string; asked: boolean } | null = null;
   /** What the server said about the draft's feats (a prerequisite not met), by feat key. */
   readonly featIssues = computed(() => this.hitPoints.answer()?.featIssues ?? {});
   /** What the server says the effects add to the hit points of the draft; `null` while it has no answer (the box adds up by itself). */
@@ -113,7 +120,7 @@ export class EditorServerDraft {
     if (s.mode === 'create') {
       return missingIncreaseSentence(groups);
     }
-    const stored = s.openIncreases;
+    const stored = this.baseline();
     return stored
       ? missingIncreaseSentence(
           groups.map((g) => ({
@@ -184,35 +191,89 @@ export class EditorServerDraft {
     effect(() => {
       const s = this.host.state();
       if (s.status !== 'ready' || !isFullSheetKind(s.kind)) {
-        untracked(() => this.choices.stop());
+        untracked(() => this.forget());
         return;
       }
-      const ready = this.draftReady(false);
-      untracked(() => this.choices.draftChanged(ready));
+      untracked(() => this.follow(s));
+      // Reading what is asked, the increase picks included, makes every signal of it a reason to ask again.
+      const ready = this.draftReady(false) && this.choicesInput() !== null;
+      untracked(() => this.choices.draftChanged(ready, s));
     });
-    // A pick the draft stores that no choice offers any more goes, with its texts; the page says so when the person
-    // had changed nothing since the previous answer.
-    effect(() => {
-      const answer = this.choicesAnswer();
-      if (!answer) {
-        return;
+  }
+
+  /** What `PreviewChoices` is asked with now; `null` while the page has no lists. */
+  private choicesInput(): PreviewCharacterInput | null {
+    const s = this.host.state();
+    return s.status === 'ready'
+      ? previewInputOf(s, this.host.buildForChoices(), true, [
+          ...this.host.picks.increasePicks().values(),
+        ])
+      : null;
+  }
+
+  private forget(): void {
+    this.choices.stop();
+    this.edited = null;
+    this.baseline.set(undefined);
+  }
+
+  /** Remembers the input an edited sheet opened with. */
+  private follow(s: ReadyState): void {
+    const id = s.mode === 'edit' ? s.characterId : null;
+    if (id === (this.edited?.id ?? null)) {
+      return;
+    }
+    this.edited = id ? { id, input: this.host.personInput(), asked: false } : null;
+    this.baseline.set(undefined);
+  }
+
+  /**
+   * An answer about the draft as it is: the picks it did not lay go, and the texts of picks no choice offers; the page
+   * says so when the person had changed nothing since the previous answer.
+   */
+  private answerLanded(answer: ChoicesPreviewVm): void {
+    this.askBaseline(answer);
+    const { featureChoiceKeys, featureChoiceText } = this.host.picks;
+    this.keepIncreases(answer);
+    const next = choicesAfterAnswer(answer, featureChoiceKeys(), featureChoiceText());
+    if (next.keys) {
+      featureChoiceKeys.set(next.keys);
+    }
+    if (next.texts) {
+      featureChoiceText.set(next.texts);
+    }
+    // A pick taken back by a read asked for the input of the answer before it: the table changed under it.
+    if ((next.keys || next.texts) && this.choices.sameInput) {
+      this.host.noteContentChanged();
+    }
+  }
+
+  /**
+   * A player's edit needs what the stored sheet had open only once a draft shows an increase open. A draft that is
+   * still the stored sheet and shows none says it had none.
+   */
+  private askBaseline(answer: ChoicesPreviewVm): void {
+    const s = this.host.state();
+    const edited = this.edited;
+    if (s.status !== 'ready' || !edited || edited.asked || !this.playerGated()) {
+      return;
+    }
+    if (!splitIncreases(answer.groups).increases.some((b) => b.choice.missing > 0)) {
+      if (this.host.personInput() === edited.input) {
+        edited.asked = true;
+        this.baseline.set([]);
       }
-      const { featureChoiceKeys, featureChoiceText } = this.host.picks;
-      untracked(() => {
-        this.keepIncreases(answer);
-        const next = choicesAfterAnswer(answer, featureChoiceKeys(), featureChoiceText());
-        if (next.keys) {
-          featureChoiceKeys.set(next.keys);
+      return;
+    }
+    edited.asked = true;
+    this.host.source.storedOpenIncreases(s.campaignId, edited.id).then(
+      (open) => {
+        if (this.edited === edited) {
+          this.baseline.set(open);
         }
-        if (next.texts) {
-          featureChoiceText.set(next.texts);
-        }
-        // A pick taken back by a read asked for the input of the answer before it: the table changed under it.
-        if ((next.keys || next.texts) && this.choices.sameInput) {
-          this.host.noteContentChanged();
-        }
-      });
-    });
+      },
+      () => undefined,
+    );
   }
 
   /** Drops the increase the answer did not lay. */
@@ -224,18 +285,14 @@ export class EditorServerDraft {
     }
   }
 
-  /**
-   * The increases by the server's answer about the form as it is, before a save writes their points: the picks that no
-   * longer fit go first. Says whether one of those left its increase open, so the person sees it before saving.
-   */
-  async freshIncreases(): Promise<boolean> {
-    const before = [...this.host.picks.increasePicks().keys()];
-    const answer = await this.choices.fresh();
-    this.keepIncreases(answer);
-    const after = this.host.picks.increasePicks();
-    return splitIncreases(answer.groups).increases.some(
-      (b) => b.choice.missing > 0 && before.includes(b.choice.key) && !after.has(b.choice.key),
-    );
+  /** The points each pick adds, as the blocks show them now. */
+  shownPoints(): ReturnType<typeof increasePoints> {
+    return increasePoints(this.host.picks.increasePicks(), this.choicesAnswer()?.groups ?? []);
+  }
+
+  /** The answer about the form as it is, asked for when the page does not have it. */
+  async freshIncreases(): Promise<void> {
+    await this.choices.fresh();
   }
 
   /** The page is gone: nothing more is asked, and no late answer lands. */
@@ -251,7 +308,8 @@ export class EditorServerDraft {
     views.formChanges();
     const ready = views.selectedRaceKey() !== '' && views.selectedClassKey() !== '';
     if (ready) {
-      // The hit points add the increases' points; the choices are asked without them, so their own answer asks nothing.
+      // The hit points add the increases' points. The choices are asked with the sheet without them and the picks
+      // apart (`choicesInput`), so an answer that moves the points changes nothing they are asked with.
       (withIncreases ? this.host.build : this.host.buildForChoices)();
     }
     return ready;

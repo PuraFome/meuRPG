@@ -141,16 +141,12 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
     return spellDetailsFromGen(res.spell!);
   }
 
-  /** The increases the stored sheet has open, by the server's reading of it (no sheet sent); asked only for a
-   * player's sheet the caller may save. `undefined` when not asked or the read fails: the save is left to the server. */
-  private async storedOpenIncreases(
+  /** The increases the stored sheet has open, by the server's reading of it (no sheet sent). `undefined` when the
+   * read fails: the save is left to the server. */
+  async storedOpenIncreases(
     campaignId: string,
     characterId: string,
-    character: { readonly kind: GenCharacterKind; readonly canEdit: boolean },
   ): Promise<readonly string[] | undefined> {
-    if (KIND_FROM_GEN[character.kind] !== 'player' || !character.canEdit) {
-      return undefined;
-    }
     try {
       const res = await this.characterClient.previewChoices({ campaignId, characterId });
       return splitIncreases(res.groups)
@@ -176,7 +172,6 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
 
     return {
       kind,
-      openIncreases: await this.storedOpenIncreases(campaignId, characterId, character),
       revision: character.revision,
       // The server says whether this caller may save the sheet now: a
       // player's sheet locks at the first session (RN-01), and a dead

@@ -239,6 +239,7 @@ export class CharacterEditor {
     markSwitchedOff: (key) => this.submitting.markSwitchedOff(key),
     openStep: (step) => this.submitting.openStep(step),
     showIncrease: () => void this.submitting.showIncrease(),
+    showChoices: () => this.submitting.focusFirstPendingChoice(),
     refreshCatalog: () => this.refreshCatalog(),
   });
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */
@@ -255,6 +256,7 @@ export class CharacterEditor {
     choiceGroups: () => this.choiceGroups,
     increasesBlocked: this.server.increasesBlocked,
     freshIncreases: () => this.server.freshIncreases(),
+    shownPoints: () => this.server.shownPoints(),
     stillHere: () => this.loader.stillHere(),
     increaseBlocks: () => this.increaseBlocks,
     element: this.host.nativeElement,

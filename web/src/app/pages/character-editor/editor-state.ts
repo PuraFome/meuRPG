@@ -24,8 +24,6 @@ export const NPC_ROUTE_KINDS: Record<string, CharacterKind> = {
 
 export type ReadyState = {
   status: 'ready';
-  /** An edit only: the increases the stored sheet has open, `undefined` when the page does not know. */
-  openIncreases?: readonly string[];
   mode: CharacterEditorMode;
   kind: CharacterKind;
   campaignId: string;
@@ -108,7 +106,6 @@ export function readyForEdit(
     revision: existing.revision,
     catalog,
     xpLocked: existing.sheetLocked,
-    openIncreases: existing.openIncreases,
     reserved: existing.reserved === true,
   };
 }

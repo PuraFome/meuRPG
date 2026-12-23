@@ -677,9 +677,11 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
   });
 
   it('saves nothing when that question fails, says so, and saves on the next try', async () => {
-    const { el, save, fake, fixture } = await player();
+    const { cmp, el, save, fake, fixture } = await player();
     const real = fake.previewChoices.bind(fake);
     fake.previewChoices = () => Promise.reject(new Error('offline'));
+    // The draft changed since the answer on screen, so the save has to ask.
+    cmp.fullForm.patchValue({ name: 'Outro' });
 
     await save();
     await settle(fixture);
@@ -794,6 +796,8 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
         el.querySelector<HTMLInputElement>(
           'app-ability-increases input[aria-label^="Constituição"]',
         )!.click();
+        // The draft that changed under the answer is asked about.
+        await wait(0);
       }
       await release();
 
