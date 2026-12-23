@@ -228,17 +228,31 @@ export class MasterRelease {
       (offer.attackKey
         ? offer.attackKey === readied.actionKey
         : readied.kind === ReadiedKind.SPELL);
+    const window = encounter.reactionWindows.find((w) => w.id === this.window.id);
     if (offer && mine) {
       const text = heldWaitText(offer);
       if (text !== waiting.text) {
         this.waiting.set({ kind: 'held', text });
       }
-    } else if (
-      waiting.kind === 'held' ||
-      !encounter.reactionWindows.some((w) => w.id === this.window.id)
-    ) {
+    } else if (!window) {
       void this.recover();
+    } else if (window.answerNow) {
+      this.giveBack();
+    } else if (waiting.kind === 'held') {
+      // The question was answered and the roll still waits for others: the window takes no answer yet.
+      this.waiting.set({ kind: 'reactions', text: this.othersText() });
     }
+  }
+
+  private othersText(): string {
+    return `A jogada de ${this.window.reactorLabel} espera as reações de outros. Assim que responderem, ela acontece.`;
+  }
+
+  /** The server took the roll and then dropped it (the target fell meanwhile): the window takes an answer again, and so does the step. */
+  private giveBack(): void {
+    this.waiting.set(null);
+    this.error.set(`A jogada de ${this.window.reactorLabel} não aconteceu. Dá para enviar de novo.`);
+    this.focusWanted.set('first');
   }
 
   /** The roll is out and this screen has no answer of it: the damage it left, or the sentence that it was answered. */
@@ -404,8 +418,7 @@ export class MasterRelease {
       if (res.held) {
         this.waiting.set({ kind: 'held', text: heldWaitText(res.held) });
       } else if (res.result?.used === false) {
-        const text = `A jogada de ${window.reactorLabel} espera as reações de outros. Assim que responderem, ela acontece.`;
-        this.waiting.set({ kind: 'reactions', text });
+        this.waiting.set({ kind: 'reactions', text: this.othersText() });
       } else if (res.attackRoll || res.cast) {
         this.show(res);
       } else {

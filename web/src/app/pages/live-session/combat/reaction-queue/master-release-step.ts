@@ -72,14 +72,25 @@ export class MasterReleaseStep {
       );
     host.addEventListener('input', keep, true);
     inject(DestroyRef).onDestroy(() => host.removeEventListener('input', keep, true));
-    afterNextRender(() => {
+    // The fields come and go (a step drawn again, a roll given back): each time they are filled from what was typed.
+    const restore = () => {
       const draft = this.release().drafts.get(phase()) ?? [];
       fields().forEach((field, i) => {
-        if (draft[i]) {
+        if (!field.value && draft[i]) {
           field.value = draft[i];
           field.dispatchEvent(new Event('input'));
         }
       });
+    };
+    effect(() => {
+      const release = this.release();
+      release.note();
+      release.unread();
+      release.typing();
+      release.castTyping();
+      release.result()?.state.typing();
+      release.result()?.nextRoll();
+      untracked(() => afterNextRender(restore, { injector: this.injector }));
     });
     effect(() => {
       const release = this.release();
