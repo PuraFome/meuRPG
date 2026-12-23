@@ -452,10 +452,7 @@ func TestPactFamiliarIsRefusedWhileItsWarlockCannotAct(t *testing.T) {
 	for name, stop := range map[string]func(t *testing.T, c *chainTable){
 		"down": func(t *testing.T, c *chainTable) {
 			t.Helper()
-			cur, _, _ := c.hp(t, "Brisa")
-			if _, err := c.adjustHP(t, c.e, "Brisa", damageHP(cur)); err != nil {
-				t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-			}
+			c.correct(t, c.bri, func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = new(int32(0)) })
 		},
 		"incapacitated": func(t *testing.T, c *chainTable) {
 			t.Helper()

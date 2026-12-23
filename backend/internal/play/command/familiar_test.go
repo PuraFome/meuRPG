@@ -29,7 +29,7 @@ func TestFamiliar(t *testing.T) {
 	cases := []struct {
 		name     string
 		reaction bool
-		taken    bool // an effect takes the familiar\'s reactions away
+		taken    bool // an effect takes the familiar's reactions away
 		w        Warlock
 		want     rulesv1.DisabledReasonCode
 	}{
