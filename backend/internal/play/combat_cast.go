@@ -380,11 +380,11 @@ func (f *castFlow) findTargets(context.Context) error {
 	return nil
 }
 
-// pickSpell finds the spell among the ones the caster may cast now, as its turn options list them. Quickened
-// Spell makes the casting a bonus action: the action being spent does not stop it (the Metamagic checks the
-// bonus action).
+// pickSpell finds the spell among the ones the caster may cast now, as its turn options list them (a declared cast's is
+// listed even when since unprepared). Quickened Spell makes it a bonus action: a spent action does not stop it.
 func (f *castFlow) pickSpell(ctx context.Context) error {
-	opts, err := f.s.optionsOf(ctx, f.c.tx, f.m.CampaignID, f.caster)
+	_, answering := heldReplyOf(ctx) // readied, held for a reaction or for a die: declared already
+	opts, err := f.s.optionsOf(link.Declaring(ctx, f.call.spellKey, answering || f.readied != nil || f.c.replay != nil), f.c.tx, f.m.CampaignID, f.caster)
 	if err != nil {
 		return err
 	}
