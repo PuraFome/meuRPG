@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { TitleStrategy, provideRouter } from '@angular/router';
+import { TitleStrategy, provideRouter, withRouterConfig } from '@angular/router';
 
 import { routes } from './app.routes';
 import { AuthService } from './core/auth/auth.service';
@@ -28,7 +28,9 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ChunkReload);
     }),
-    provideRouter(routes),
+    // A guard that refuses the browser's back button puts the history back where it was (`computed`), instead of
+    // replacing the entry of the page before with the page the person stayed on.
+    provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // The error reporter is loaded ahead of any error: a tab older than a deploy cannot fetch it afterwards.
     provideAppInitializer(preloadBrowserReporter),
     // The transport asks the auth state to read `GetMe` again when a call answers `unauthenticated`; it cannot

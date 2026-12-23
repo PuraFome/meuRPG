@@ -198,6 +198,8 @@ export class AuthService {
     } catch {
       // Best-effort — see the doc comment above.
     }
+    // Signed out before the page unloads, so no unsaved form stops the person with the browser's question.
+    this.stateSignal.set({ status: 'signed-out' });
     window.location.assign('/');
   }
 }
