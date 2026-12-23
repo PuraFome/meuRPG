@@ -261,6 +261,10 @@ Opportunity offers (`Encounter.opportunity_offers`) become the player's `alertdi
 The offer reaches the player through `encounter_changed` without a revision, and the page reads the combat again at each of those; with a revision it reads only when newer.
 Each target's cover comes from `TargetInReach` (`core/combat/cover.ts`).
 
+## A squeezed space
+
+Only the terrain makes a creature squeeze (SRD 5.1, "Squeezing into a Smaller Space"; `grid.Terrain.Stand`): a space of more than one square that cannot all be stood on, with a block one square smaller that can, holds every square of it that is free. `combatants.space_off` keeps what it does not hold (`play/space.Pack`), with the square and the side it was worked out for, so it says nothing elsewhere. It is worked out at the opening and the end of each change of the combat, so a wall painted or a door shut meanwhile is read at the next change; inside a change the combatants read again are worked out again (`standingNow`). `spaceOf` and `spreadOf` return the held squares, so reach, cover, sight, areas and zones follow; sunlight reads the whole space. A rider's row carries its mount's. Its attacks and Dexterity saves have disadvantage and attacks against it advantage; `Combatant.squeezed` and `squeezed_squares`, with the label "Espremido", are read by who sees the creature, and a rider's by who sees its mount (RN-10).
+
 ## Limits
 
 A creature does not squeeze into a smaller space.
