@@ -123,3 +123,30 @@ func TestIssue1260_ATableFeatureWithNoFreeSlotIsRefusedBeforeTheWarning(t *testi
 		wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_FREE_SLOT)
 	}
 }
+
+// The window that closed while the master read the warning of its answer refuses the confirmed answer, and spends nothing.
+func TestIssue1260_AConfirmedAnswerToAWindowThatClosedIsRefused(t *testing.T) {
+	t.Parallel()
+	a, e := multiattackFight(t, "monster:goblin", "Batedor")
+	a.mustReady(t, a.master, &playv1.ReadyActionRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Batedor"), IdempotencyKey: newKey(),
+		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: sword, TargetCombatantId: a.id(t, "Toren"),
+	})
+	e = a.passTo(t, e, "Toren")
+	w := a.mustFire(t, e, "Batedor")
+	(&cave{armed: a}).mark(t, "Toren", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	answer := func(confirmed ...playv1.MasterRule) error {
+		_, err := a.answerReaction(t, a.master, e, w.GetId(), func(r *playv1.AnswerReactionRequest) {
+			useTyped(1)(r)
+			r.ConfirmedRules = confirmed
+		})
+		return err
+	}
+	wantMasterWarned(t, "the answer at total cover", answer(), brk(ruleTotalCover, 0, a.id(t, "Toren")))
+	a.setConditions(t, e, "Batedor", "condition:paralyzed")
+	before, revision := a.spentBy(t, "Batedor"), a.get(t, a.master).GetRevision()
+	wantBlockedBy(t, "the confirmed answer", answer(ruleTotalCover), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN_TO_ANSWER)
+	if got, now := a.spentBy(t, "Batedor"), a.get(t, a.master).GetRevision(); got != before || now != revision {
+		t.Errorf("after the refusal %+v at revision %d, want %+v at %d", got, now, before, revision)
+	}
+}
