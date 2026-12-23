@@ -125,6 +125,12 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/apiwords` | The API's names and the sentences of plain values: a grid shape, the state word of the table screen, the critical rule, the line of a solved puzzle |
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
+| `play/featureuse` | What a feature action of a sheet asks and spends when it is used, over plain values |
+| `play/puzzlestate` | The state and configuration of each kind of puzzle as the API says them |
+| `play/spellarea` | How a spell's area of effect is laid on a grid: where its origin may be, its shape and its size |
+| `play/words` | The words the rows and events keep for some of the API's enums, read both ways |
+| `play/riders` | What a hit offers: the monk's offers, their choices and saves, a feature's push or pull (who may answer, when it opens, how far) and the line of an answered offer |
+| `play/seconddmg` | The second creature of a weapon cantrip: who may be picked beside a hit's target, what it takes and its roll |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

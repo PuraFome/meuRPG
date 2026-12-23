@@ -329,7 +329,7 @@ Its fields are:
 A wrong or missing value is refused at its field.
 A feature may have more than one: the first has the feature's key and the next ones `<key>#2`, `#3`, each with its own frequency.
 `Derive` fills `Derived.HitRiders`; they reach play as `link.Traits.HitRiders`, and `HitRider.OfferedBy` says which hit offers each.
-The combat offers them when the hit's damage lands (see the attacks page and RN-40); the web screen is not built yet.
+The combat offers them when the hit's damage lands ([Attacks and damage](play/attacks-and-damage.md#a-features-push-or-pull), RN-40); the web screen is not built yet.
 Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
 
 ### Power attack

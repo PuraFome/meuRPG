@@ -372,8 +372,9 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
   deaths: CombatDeath[];
 
   /**
-   * The offers of the monk's riders after a hit (UseHitRider): the master gets all of
-   * them, a player the ones of their own character. Open until answered or the round ends.
+   * The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
+   * of their own character (never a creature's rider). A monk's and a creature's are open until
+   * answered or the round ends; a feature's until answered or its turn ends.
    *
    * @generated from field: repeated meurpg.play.v1.HitRiderOffer hit_riders = 30;
    */
@@ -1245,7 +1246,7 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   /**
    * The target's roll and the DC: the master's line, and the target's player's when the target
    * is a player's character. The monk's player reads only the result: an NPC's roll never
-   * reaches a player (RN-20).
+   * reaches a player (RN-20). On a feature's line the roll and the bonus reach no player.
    *
    * @generated from field: int32 d20 = 3;
    */
@@ -1267,8 +1268,8 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   numbers: boolean;
 
   /**
-   * A failed Strength save pushed the target this many feet away from the monk. 0 when
-   * it was not pushed, or could not move (then `push_stopped` says a wall or a creature
+   * The push (the monk's after a failed Strength save, or a feature's) moved the target this many
+   * feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
    * was in the way).
    *
    * @generated from field: int32 pushed_ft = 7;
@@ -1410,7 +1411,7 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   pulled: boolean;
 
   /**
-   * The name of the feature of a feature's offer.
+   * The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
    *
    * @generated from field: string source_name_pt = 27;
    */
@@ -17705,9 +17706,9 @@ export enum EncounterBlockedReason {
   STAND_UP_FIRST = 153,
 
   /**
-   * UseHitRider on a FEATURE offer: the offer no longer counts, or it is not one the caller has (the same refusal for
-   * both, so it tells nothing). The offer goes with the end of its turn, with the undo of its hit, or when another of a
-   * once-a-turn rider is applied. Nothing is spent.
+   * UseHitRider: there is no offer of that id (of any kind), or a FEATURE offer no longer counts or is not one the caller
+   * has (the same refusal for all, so it tells nothing). A feature's offer goes with the end of its turn, with the undo of
+   * its hit, or when another of a once-a-turn rider is applied. Nothing is spent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER = 157;
    */
@@ -22284,17 +22285,22 @@ export const CombatService: GenService<{
     output: typeof EndRageResponseSchema;
   },
   /**
-   * UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
+   * UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+   * rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
+   * master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
    * technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
    * Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
    * the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
    * what a failure does and writes the line. The monk's player or the master.
    *
    * Errors:
-   *   - `not_found`, `permission_denied`: as TakeAction.
-   *   - `failed_precondition`: the offer was already answered, or its round is over; or,
-   *     for Stunning Strike, there is no ki point left.
-   *   - `invalid_argument`: the choice is not one the offer has.
+   *   - `failed_precondition` with HIT_RIDER_OVER: there is no offer of that id (of any kind), or,
+   *     for a FEATURE offer, it no longer counts or is not the caller's.
+   *   - `not_found`, `permission_denied`: a monk's offer as TakeAction; `permission_denied` for a
+   *     creature's rider asked by a player.
+   *   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+   *     over; or, for Stunning Strike, there is no ki point left.
+   *   - `invalid_argument`: the choice or the distance is not one the offer has.
    *
    * @generated from rpc meurpg.play.v1.CombatService.UseHitRider
    */

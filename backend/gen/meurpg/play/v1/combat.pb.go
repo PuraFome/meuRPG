@@ -1119,9 +1119,9 @@ const (
 	// MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
 	// stands up first. Nothing is spent. The master is never refused.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST EncounterBlockedReason = 153
-	// UseHitRider on a FEATURE offer: the offer no longer counts, or it is not one the caller has (the same refusal for
-	// both, so it tells nothing). The offer goes with the end of its turn, with the undo of its hit, or when another of a
-	// once-a-turn rider is applied. Nothing is spent.
+	// UseHitRider: there is no offer of that id (of any kind), or a FEATURE offer no longer counts or is not one the caller
+	// has (the same refusal for all, so it tells nothing). A feature's offer goes with the end of its turn, with the undo of
+	// its hit, or when another of a once-a-turn rider is applied. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER EncounterBlockedReason = 157
 )
 
@@ -4542,8 +4542,9 @@ type Encounter struct {
 	// character, with the round and no more; for the others the list does not exist
 	// (RN-10, RN-03).
 	Deaths []*CombatDeath `protobuf:"bytes,26,rep,name=deaths,proto3" json:"deaths,omitempty"`
-	// The offers of the monk's riders after a hit (UseHitRider): the master gets all of
-	// them, a player the ones of their own character. Open until answered or the round ends.
+	// The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
+	// of their own character (never a creature's rider). A monk's and a creature's are open until
+	// answered or the round ends; a feature's until answered or its turn ends.
 	HitRiders []*HitRiderOffer `protobuf:"bytes,30,rep,name=hit_riders,json=hitRiders,proto3" json:"hit_riders,omitempty"`
 	// The areas that spells keep on the map (SpellZone), as the caller may see them: the
 	// master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
@@ -6160,13 +6161,13 @@ type CombatLogHitRider struct {
 	Result HitRiderLogResult      `protobuf:"varint,2,opt,name=result,proto3,enum=meurpg.play.v1.HitRiderLogResult" json:"result,omitempty"`
 	// The target's roll and the DC: the master's line, and the target's player's when the target
 	// is a player's character. The monk's player reads only the result: an NPC's roll never
-	// reaches a player (RN-20).
+	// reaches a player (RN-20). On a feature's line the roll and the bonus reach no player.
 	D20       int32 `protobuf:"varint,3,opt,name=d20,proto3" json:"d20,omitempty"`
 	SaveTotal int32 `protobuf:"varint,4,opt,name=save_total,json=saveTotal,proto3" json:"save_total,omitempty"`
 	Dc        int32 `protobuf:"varint,5,opt,name=dc,proto3" json:"dc,omitempty"`
 	Numbers   bool  `protobuf:"varint,6,opt,name=numbers,proto3" json:"numbers,omitempty"`
-	// A failed Strength save pushed the target this many feet away from the monk. 0 when
-	// it was not pushed, or could not move (then `push_stopped` says a wall or a creature
+	// The push (the monk's after a failed Strength save, or a feature's) moved the target this many
+	// feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
 	// was in the way).
 	PushedFt int32 `protobuf:"varint,7,opt,name=pushed_ft,json=pushedFt,proto3" json:"pushed_ft,omitempty"`
 	// The save was failed but the combat has no map (theatre of the mind), so the push is
@@ -6217,7 +6218,7 @@ type CombatLogHitRider struct {
 	// A feature's offer that pulled the target toward the attacker: `pushed_ft`, `push_no_map` and `push_stopped` then
 	// say the pull.
 	Pulled bool `protobuf:"varint,26,opt,name=pulled,proto3" json:"pulled,omitempty"`
-	// The name of the feature of a feature's offer.
+	// The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
 	SourceNamePt  string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

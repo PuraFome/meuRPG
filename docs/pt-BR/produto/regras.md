@@ -1715,6 +1715,14 @@ Depois que o dano caiu num alvo do outro lado, e o acerto não derrubou o alvo, 
 - **Limites que o mestre julga.** A oferta mostra o texto do SRD da ação ("Texto do SRD") e, quando a ficha define um, o limite de porte ("Só criaturas até grande"). O app não confere o porte nem o tipo do alvo: exceções como a paralisia do carniçal que ignora elfos e mortos-vivos, ou um agarrão que só prende criaturas até certo porte, ficam por conta do mestre ao aplicar. Uma ação cujo teste tem efeito próprio no sucesso ("other") é marcada como parcial, porque o plano a lê como nenhum. A disputa de escape de quem foi agarrado é contra a CD de fuga da ficha (RN-34), que só o mestre lê.
 
 Como é construído: [Ataques e dano](../../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
+**Empurrar ou puxar de uma característica.** Uma característica de uma ficha (a Explosão Repulsiva, ou uma da mesa) pode oferecer empurrar ou puxar a criatura acertada, depois que o dano caiu, ao lado de qualquer outra oferta daquele acerto.
+O jogador de quem ataca e o mestre respondem; num NPC, só o mestre.
+Escolhe-se a distância, até a da característica em passos de 1,5 m, ou dispensa-se.
+Não há oferta num erro, num alvo derrubado, num alvo do mesmo lado de quem ataca nem num que o jogador de quem ataca não vê.
+Ela acaba com o turno e com o desfazer do acerto.
+Uma característica de uma vez por turno é gasta quando aplicada, não quando dispensada.
+Um movimento de 1,5 m na diagonal é um quadrado.
+
 Testes: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` em `internal/leaktest`.
 
 ## RN-41: Ações sem rolagem

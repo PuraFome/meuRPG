@@ -524,6 +524,19 @@ The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`) and cannot be undo
 When the target is an NPC with Legendary Resistance and a use left, the answer waits for the master first, as a cast does (hold kind `hit_rider`; [Creatures](creatures.md#legendary-resistance)).
 Its log line carries the target's d20, save total and the DC only for the master, and for the target's player when a player's character made the save; the monk's player reads only the result, since an NPC's roll never reaches a player (`TestOpenHandRidersOnlyOnFlurryHits`).
 
+### A feature's push or pull
+
+A `hit_rider` of a sheet ([Hit rider](../rules-table-content.md#hit-rider)) opens a `hit_riders` row of the kind `feature` (`offerFeatureRiders`, `play/riders`) when the hit's damage lands, 0 included, beside any monk's or creature's offer of the same hit.
+None for a miss, a cast's or a trap's damage, a target the damage took down, one on the attacker's side, or one the attacker's player does not see.
+An NPC with a sheet that has the feature opens it too, and then the master alone reads and answers it; otherwise the attacker's player and the master do (`riders.May`, which also decides the monk's and a creature's offers).
+The row keeps the turn (`turn_key`) and the offer counts only in it: a view leaves an older one out before reading any sheet.
+The answer (`UseHitRider`) is PUSH or PULL with an optional `distance_ft`, or DECLINE, which moves and spends nothing.
+A rider with a save has the app roll the target's after the answer.
+The move uses the [forced movement](movement.md#forced-movement); a 5 ft move on the diagonal is one square and counts 5 ft.
+A rider of once a turn closes the attacker's other open offers of it when applied.
+A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
+The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back, and an answered one cannot be undone.
+
 ### A creature's actions and riders
 
 An NPC's stat block carries more than its sheet attacks: `rules.ActionPlan` (see [Rules: creatures](../rules-creatures-items.md#creatures)) says which action asks a saving throw, which attack has a rider and which attack has several damage parts. `combat_creature_plan.go` ties a combatant to its plan by its monster key; an attack key with `#` (a creature's or a beast form's) names its action by itself, whatever the attacker; an NPC's basic-sheet attack (`basic:i`) is matched to the action by its name, cut to the sheet's 40 characters.

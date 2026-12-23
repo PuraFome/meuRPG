@@ -1715,6 +1715,14 @@ Once its damage has landed on a target from the other side, and the hit did not 
 - **Limits the master judges.** The offer shows the action's SRD text ("Texto do SRD") and, when the stat block sets one, the size limit ("Só criaturas até grande"). The app does not check the target's size or type: exceptions like the ghoul's paralysis ignoring elves and undead, or a grapple that holds only creatures up to a size, are the master's call when applying. An action whose save has its own effect on a success ("other") is marked partial, because the plan reads it as none. The grappled creature's escape contest is against the stat block's escape DC (RN-34), which only the master reads.
 
 How it is built: [Attacks and damage](../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
+**A feature's push or pull.** A feature of a sheet (Repelling Blast, or one of the table) may offer to push or pull the creature it hit, once the damage has landed, beside any other offer of that hit.
+The attacker's player and the master answer it; for an NPC, the master alone.
+They choose how far, up to the feature's length in steps of 5 ft, or decline.
+There is none on a miss, on a target taken down, on the attacker's own side or on one the attacker's player does not see.
+It ends with the turn and with the undo of its hit.
+A feature of once a turn is spent when applied, not when declined.
+A 5 ft move on the diagonal is one square.
+
 Tests: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` in `internal/leaktest`.
 
 ## RN-41: Actions without a roll
