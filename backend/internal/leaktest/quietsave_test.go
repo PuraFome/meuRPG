@@ -502,8 +502,9 @@ func TestRN10_TheAdvantageAfterDamageOfAHiddenEffectIsAnotherSource(t *testing.T
 		t.Run("visible "+strconv.FormatBool(visible), func(t *testing.T) {
 			w := newWorld(t)
 			toren, bandit := w.banditsTurn()
+			blow := w.banditsBlow(toren, bandit) // before the effect, whose conditions change the attack's d20
 			w.quietEffect(bandit, quietScene{key: "spell:hideous-laughter", dc: quietHighDC, visible: visible})
-			w.banditHitsToren(toren, bandit, 1)
+			w.applyBlow(blow, 1)
 			const kind = playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE
 			win := windowOfKind(w.caio, w, kind)
 			if win == nil {
