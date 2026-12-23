@@ -4425,9 +4425,13 @@ type DerivedSheet struct {
 	// armor_class and the attacks already include the counting ones.
 	ItemModifiers []*ItemModifier `protobuf:"bytes,55,rep,name=item_modifiers,json=itemModifiers,proto3" json:"item_modifiers,omitempty"`
 	// The daily choices of skills and tools the character has, picked or waiting (TableEffect.daily_choice).
-	DailyChoices  []*DailyChoice `protobuf:"bytes,56,rep,name=daily_choices,json=dailyChoices,proto3" json:"daily_choices,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DailyChoices []*DailyChoice `protobuf:"bytes,56,rep,name=daily_choices,json=dailyChoices,proto3" json:"daily_choices,omitempty"`
+	// How many of the sheet's picked prepared spells the server compares with the sum of Spellcasting.prepared_max. The
+	// always-prepared spells, the spells a feature or trait grants and the spells of a class that knows its spells are
+	// not counted.
+	PreparedSpellsCounted int32 `protobuf:"varint,57,opt,name=prepared_spells_counted,json=preparedSpellsCounted,proto3" json:"prepared_spells_counted,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *DerivedSheet) Reset() {
@@ -4852,6 +4856,13 @@ func (x *DerivedSheet) GetDailyChoices() []*DailyChoice {
 	return nil
 }
 
+func (x *DerivedSheet) GetPreparedSpellsCounted() int32 {
+	if x != nil {
+		return x.PreparedSpellsCounted
+	}
+	return 0
+}
+
 // RollMinimum is a roll minimum a feature gives: a die of the covered rolls that
 // shows less than `value` counts as `value`.
 type RollMinimum struct {
@@ -4927,25 +4938,26 @@ func (x *RollMinimum) GetFeatureName() string {
 	return ""
 }
 
-// ItemModifier is one magic bonus of the gear on one number of the sheet.
+// ItemModifier is one magic bonus, of the gear or of a magic item, on one number of the sheet.
 type ItemModifier struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "ac", "attack:<weapon key>" or "damage:<weapon key>".
+	// "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative" or "skill.all"
+	// (the same number on every skill). No target is for a plain ability check.
 	Target string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	// The bonus, 1 to 3.
+	// The number added.
 	Value int32 `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`
-	// Content key of the piece it comes from.
+	// Content key of the piece or magic item it comes from.
 	SourceKey string `protobuf:"bytes,3,opt,name=source_key,json=sourceKey,proto3" json:"source_key,omitempty"`
-	// The piece's name in Portuguese.
+	// The piece's or magic item's name in Portuguese.
 	SourceNamePt string `protobuf:"bytes,4,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
 	// The bonus is in the numbers of the sheet.
 	Counts bool `protobuf:"varint,5,opt,name=counts,proto3" json:"counts,omitempty"`
 	// Why it adds nothing now, in Portuguese; empty when it counts.
 	ReasonPt string `protobuf:"bytes,6,opt,name=reason_pt,json=reasonPt,proto3" json:"reason_pt,omitempty"`
-	// The Portuguese name of the infusion this bonus comes from; empty when it comes from the piece itself. Read by the
+	// The Portuguese name of the infusion this bonus comes from; empty when it comes from the piece or item itself. Read by the
 	// owner and the master only.
 	InfusionNamePt string `protobuf:"bytes,7,opt,name=infusion_name_pt,json=infusionNamePt,proto3" json:"infusion_name_pt,omitempty"`
-	// The id of the infusion record the bonus comes from; empty when it comes from the piece itself. Read by the owner
+	// The id of the infusion record the bonus comes from; empty when it comes from the piece or item itself. Read by the owner
 	// and the master only.
 	InfusionId    string `protobuf:"bytes,8,opt,name=infusion_id,json=infusionId,proto3" json:"infusion_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -6955,9 +6967,16 @@ type CharacterSpell struct {
 	// a class that knows its spells, and the spells on the sheet's prepared
 	// list. A cantrip that only a grant gives (the high elf's) is not prepared:
 	// the grant casts it.
-	Prepared      bool `protobuf:"varint,2,opt,name=prepared,proto3" json:"prepared,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Prepared bool `protobuf:"varint,2,opt,name=prepared,proto3" json:"prepared,omitempty"`
+	// True when a subclass of the character always prepares the spell at its class level, also when the player picked it
+	// too. Such a spell is castable today, does not count against Spellcasting.prepared_max and cannot be taken out of
+	// the prepared list.
+	AlwaysPrepared bool `protobuf:"varint,3,opt,name=always_prepared,json=alwaysPrepared,proto3" json:"always_prepared,omitempty"`
+	// The Portuguese name of the subclass that always prepares it, the first in the sheet's class order when two do;
+	// empty unless always_prepared.
+	AlwaysPreparedSourcePt string `protobuf:"bytes,4,opt,name=always_prepared_source_pt,json=alwaysPreparedSourcePt,proto3" json:"always_prepared_source_pt,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *CharacterSpell) Reset() {
@@ -7002,6 +7021,20 @@ func (x *CharacterSpell) GetPrepared() bool {
 		return x.Prepared
 	}
 	return false
+}
+
+func (x *CharacterSpell) GetAlwaysPrepared() bool {
+	if x != nil {
+		return x.AlwaysPrepared
+	}
+	return false
+}
+
+func (x *CharacterSpell) GetAlwaysPreparedSourcePt() string {
+	if x != nil {
+		return x.AlwaysPreparedSourcePt
+	}
+	return ""
 }
 
 // GrantedSpell is a spell an entry of the character gives (granted_spell effect), at
@@ -14971,7 +15004,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\fdesc_pt_only\x18\r \x01(\bR\n" +
 	"descPtOnly\x121\n" +
 	"\x15lacks_feature_name_pt\x18\x0e \x01(\tR\x12lacksFeatureNamePt\x120\n" +
-	"\x14lacks_feature_hidden\x18\x0f \x01(\bR\x12lacksFeatureHidden\"\xf5\x15\n" +
+	"\x14lacks_feature_hidden\x18\x0f \x01(\bR\x12lacksFeatureHidden\"\xad\x16\n" +
 	"\fDerivedSheet\x12'\n" +
 	"\x0fcontent_version\x18\x01 \x01(\tR\x0econtentVersion\x12 \n" +
 	"\frace_name_pt\x18\x02 \x01(\tR\n" +
@@ -15038,7 +15071,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\rroll_minimums\x185 \x03(\v2\x1c.meurpg.rules.v1.RollMinimumR\frollMinimums\x12*\n" +
 	"\x11carry_capacity_lb\x186 \x01(\x05R\x0fcarryCapacityLb\x12D\n" +
 	"\x0eitem_modifiers\x187 \x03(\v2\x1d.meurpg.rules.v1.ItemModifierR\ritemModifiers\x12A\n" +
-	"\rdaily_choices\x188 \x03(\v2\x1c.meurpg.rules.v1.DailyChoiceR\fdailyChoices\"\x81\x01\n" +
+	"\rdaily_choices\x188 \x03(\v2\x1c.meurpg.rules.v1.DailyChoiceR\fdailyChoices\x126\n" +
+	"\x17prepared_spells_counted\x189 \x01(\x05R\x15preparedSpellsCounted\"\x81\x01\n" +
 	"\vRollMinimum\x12\x18\n" +
 	"\aapplies\x18\x01 \x03(\tR\aapplies\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value\x12\x1f\n" +
@@ -15222,10 +15256,12 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\tPactMagic\x12\x1d\n" +
 	"\n" +
 	"slot_level\x18\x01 \x01(\x05R\tslotLevel\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"Z\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xbe\x01\n" +
 	"\x0eCharacterSpell\x12,\n" +
 	"\x05spell\x18\x01 \x01(\v2\x16.meurpg.rules.v1.SpellR\x05spell\x12\x1a\n" +
-	"\bprepared\x18\x02 \x01(\bR\bprepared\"\xb5\x04\n" +
+	"\bprepared\x18\x02 \x01(\bR\bprepared\x12'\n" +
+	"\x0falways_prepared\x18\x03 \x01(\bR\x0ealwaysPrepared\x129\n" +
+	"\x19always_prepared_source_pt\x18\x04 \x01(\tR\x16alwaysPreparedSourcePt\"\xb5\x04\n" +
 	"\fGrantedSpell\x12,\n" +
 	"\x05spell\x18\x01 \x01(\v2\x16.meurpg.rules.v1.SpellR\x05spell\x12\x1d\n" +
 	"\n" +

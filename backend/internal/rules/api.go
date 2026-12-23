@@ -784,6 +784,9 @@ type Derived struct {
 	// plus the subclass's always-prepared spells), cantrips first, then by
 	// level and NamePT.
 	Spells []CharacterSpell
+	// PreparedSpellsCounted is how many of the picked prepared spells count against the number the
+	// classes prepare.
+	PreparedSpellsCounted int `json:",omitempty"`
 	// GrantedSpells are the spells the character's traits, feats and features grant
 	// (granted_spell effects), by level and name; see GrantedSpell.
 	GrantedSpells []GrantedSpell
@@ -941,6 +944,12 @@ type CharacterSpell struct {
 	// expanded list. It is set only on a sheet with the Book of Ancient Secrets, which casts the
 	// warlock spells the character knows as rituals.
 	WarlockList bool `json:",omitempty"`
+	// AlwaysPrepared says a subclass always prepares the spell at its class level, also when the
+	// player picked it too: it does not count against the prepared limit.
+	AlwaysPrepared bool `json:",omitempty"`
+	// AlwaysPreparedSourcePT is the Portuguese name of that subclass, the first in the sheet's class
+	// order when two give the spell.
+	AlwaysPreparedSourcePT string `json:",omitempty"`
 }
 
 // NamedKey is a content key with its Portuguese name.

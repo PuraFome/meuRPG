@@ -840,6 +840,10 @@ message DerivedSheet {
   repeated ItemModifier item_modifiers = 55;
   // The daily choices of skills and tools the character has, picked or waiting (TableEffect.daily_choice).
   repeated DailyChoice daily_choices = 56;
+  // How many of the sheet's picked prepared spells the server compares with the sum of Spellcasting.prepared_max. The
+  // always-prepared spells, the spells a feature or trait grants and the spells of a class that knows its spells are
+  // not counted.
+  int32 prepared_spells_counted = 57;
 }
 
 // RollMinimum is a roll minimum a feature gives: a die of the covered rolls that
@@ -856,24 +860,25 @@ message RollMinimum {
   string feature_name = 4;
 }
 
-// ItemModifier is one magic bonus of the gear on one number of the sheet.
+// ItemModifier is one magic bonus, of the gear or of a magic item, on one number of the sheet.
 message ItemModifier {
-  // "ac", "attack:<weapon key>" or "damage:<weapon key>".
+  // "ac", "attack:<weapon key>", "damage:<weapon key>", "save.all" (every saving throw), "initiative" or "skill.all"
+  // (the same number on every skill). No target is for a plain ability check.
   string target = 1;
-  // The bonus, 1 to 3.
+  // The number added.
   int32 value = 2;
-  // Content key of the piece it comes from.
+  // Content key of the piece or magic item it comes from.
   string source_key = 3;
-  // The piece's name in Portuguese.
+  // The piece's or magic item's name in Portuguese.
   string source_name_pt = 4;
   // The bonus is in the numbers of the sheet.
   bool counts = 5;
   // Why it adds nothing now, in Portuguese; empty when it counts.
   string reason_pt = 6;
-  // The Portuguese name of the infusion this bonus comes from; empty when it comes from the piece itself. Read by the
+  // The Portuguese name of the infusion this bonus comes from; empty when it comes from the piece or item itself. Read by the
   // owner and the master only.
   string infusion_name_pt = 7;
-  // The id of the infusion record the bonus comes from; empty when it comes from the piece itself. Read by the owner
+  // The id of the infusion record the bonus comes from; empty when it comes from the piece or item itself. Read by the owner
   // and the master only.
   string infusion_id = 8;
 }
@@ -1322,6 +1327,13 @@ message CharacterSpell {
   // list. A cantrip that only a grant gives (the high elf's) is not prepared:
   // the grant casts it.
   bool prepared = 2;
+  // True when a subclass of the character always prepares the spell at its class level, also when the player picked it
+  // too. Such a spell is castable today, does not count against Spellcasting.prepared_max and cannot be taken out of
+  // the prepared list.
+  bool always_prepared = 3;
+  // The Portuguese name of the subclass that always prepares it, the first in the sheet's class order when two do;
+  // empty unless always_prepared.
+  string always_prepared_source_pt = 4;
 }
 
 // GrantedSpell is a spell an entry of the character gives (granted_spell effect), at
