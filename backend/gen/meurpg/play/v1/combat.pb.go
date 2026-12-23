@@ -25333,7 +25333,8 @@ func (x *CombatLogDamage) GetTempHpAbsorbed() int32 {
 }
 
 // CombatLogSecondCreature is the second creature of an attack's line: its damage reads as
-// a damage line on that creature does (a player: as rolled, never what it resists).
+// a damage line on that creature does. The master and the creature's own player read what
+// landed; the other players read it as rolled, never what it resists.
 type CombatLogSecondCreature struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TargetId      string                 `protobuf:"bytes,1,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`

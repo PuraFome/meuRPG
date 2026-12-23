@@ -375,14 +375,19 @@ Nothing says that a creature was left out.
 `RollDamageRequest.second_target_id` picks one, empty for nobody; an id not on the list is refused as a combatant that does not exist, before anything is rolled.
 The damage is a pending damage of its own, rolled in the same call: `cast_id` is the hit's pending damage and `attack_key` the spell.
 It is a spell's damage: the cantrip's dice of the level plus the casting modifier when the spell says so, never below 0, with its own type and the creature's own resistances and hit point rules, never doubled on a critical hit.
-The table's minimum dice of its type count its dice; a damage reroll (weapon dice) does not.
+The table's minimum dice of its type count its dice.
+A table's reroll rule on damage rolls its low dice again too when the app rolled them; one use covers the hit's dice and these, and the line lists the die rolled again (`DiceRoll.rerolled`).
+A fighting style's reroll of weapon dice (Great Weapon Fighting) does not.
 No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
 With physical dice its sum is one more typed part, `second`.
 A take-out of an extra from the hit's damage leaves the second damage standing, and no second creature is picked on the awaited sum.
 The roll of that sum carries it (`Carries`, `SecondRoll` on its event), so the undo of that roll takes it back too, with its hit points and the concentration it ended.
 A second damage the master applied or discarded himself before the sum is settled and is not carried.
-The attack's line carries it (`CombatLogEntry.second_creature`), with the damage as rolled for whoever is not the creature's player.
-A reader has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
+The attack's line carries it (`CombatLogEntry.second_creature`): the master and the creature's own player read what landed, the other players the damage as rolled.
+The master always has it.
+A player has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
+Hiding, showing or removing it sends an open page of the log the whole log again.
+A change to the second damage alone does not move the line for a reader with no second creature.
 
 ## Roll modes
 
