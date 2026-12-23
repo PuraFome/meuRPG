@@ -519,7 +519,8 @@ type CombatServiceClient interface {
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
 	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
 	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
-	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+	// air, and one on the ground does not take off (`mode` FLY): both are
+	// `failed_precondition`, STAND_UP_FIRST; the master is let through. The limits
 	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
@@ -555,7 +556,8 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
 	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
-	//     creature (STAND_UP_FIRST, with or without a map).
+	//     creature (STAND_UP_FIRST, with or without a map), or the squares it flies to
+	//     (`mode` FLY) of a Prone creature on the ground (STAND_UP_FIRST, on a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -2864,7 +2866,8 @@ type CombatServiceHandler interface {
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
 	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
 	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
-	// air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+	// air, and one on the ground does not take off (`mode` FLY): both are
+	// `failed_precondition`, STAND_UP_FIRST; the master is let through. The limits
 	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
@@ -2900,7 +2903,8 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
 	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
-	//     creature (STAND_UP_FIRST, with or without a map).
+	//     creature (STAND_UP_FIRST, with or without a map), or the squares it flies to
+	//     (`mode` FLY) of a Prone creature on the ground (STAND_UP_FIRST, on a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.

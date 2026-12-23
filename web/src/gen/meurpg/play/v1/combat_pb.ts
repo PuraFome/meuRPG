@@ -3585,7 +3585,7 @@ export type MoveCombatantRequest = Message<"meurpg.play.v1.MoveCombatantRequest"
    * For a creature that may choose between walking and flying: the way this move is made, read by the server for its
    * cost and for where the creature ends, on the ground or in the air. UNSPECIFIED is as it stands now. A way the
    * creature does not have (flying with no fly speed, walking when it hovers or has no walking speed), and FLY with a
-   * jump, are `invalid_argument`.
+   * jump, are `invalid_argument`. FLY for a player's Prone creature on the ground is refused (STAND_UP_FIRST).
    * WALK to the creature's own square, by one in the air that may choose, lands it: no movement is spent, no
    * opportunity attack or trap, no running start, and an area that lies on the ground there is entered.
    *
@@ -3982,7 +3982,8 @@ export type GetMoveOptionsRequest = Message<"meurpg.play.v1.GetMoveOptionsReques
 
   /**
    * For a creature that may choose between walking and flying: the way the answer is for, read by the server to price
-   * the squares. UNSPECIFIED is as it stands now.
+   * the squares. UNSPECIFIED is as it stands now. FLY for a player's Prone creature on the ground is refused
+   * (STAND_UP_FIRST).
    *
    * @generated from field: meurpg.play.v1.MoveMode mode = 6;
    */
@@ -17326,7 +17327,8 @@ export enum EncounterBlockedReason {
   READY_SPELL_NOT_RELEASABLE = 148,
 
   /**
-   * MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not. It
+   * MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not.
+   * MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
    * stands up first. Nothing is spent. The master is never refused.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
@@ -20224,7 +20226,8 @@ export const CombatService: GenService<{
    * difficult terrain on the way (it cannot cross a wall or land on a creature),
    * and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
    * and moves nobody. A player's Prone creature does not jump, on the ground or in the
-   * air (`failed_precondition`, STAND_UP_FIRST); the master is let through. The limits
+   * air, and one on the ground does not take off (`mode` FLY): both are
+   * `failed_precondition`, STAND_UP_FIRST; the master is let through. The limits
    * come from the sheet (GetTurnOptions,
    * options.jumps) and a running start needs a move of 10 ft or more on foot
    * right before. A move clears the master's manual cover mark of the combatant
@@ -20268,7 +20271,8 @@ export const CombatService: GenService<{
    *   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
    *     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
    *     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
-   *     creature (STAND_UP_FIRST, with or without a map).
+   *     creature (STAND_UP_FIRST, with or without a map), or the squares it flies to
+   *     (`mode` FLY) of a Prone creature on the ground (STAND_UP_FIRST, on a map).
    *
    * In THEATRE mode the answer is valid and empty: no square is reachable or
    * refused, and `movement_left_dft` is what SpendMovement can still spend.

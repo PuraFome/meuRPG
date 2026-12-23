@@ -1113,7 +1113,8 @@ const (
 	// answer does not: a point or a direction on a map, an ability, a damage type, the creatures of a summon, or the dead creature of a
 	// revival. Held, it could only be let pass. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE EncounterBlockedReason = 148
-	// MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not. It
+	// MoveCombatant, GetMoveOptions and SpendMovement: a player asked a Prone creature to jump, in the air or not.
+	// MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
 	// stands up first. Nothing is spent. The master is never refused.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST EncounterBlockedReason = 153
 )
@@ -9738,7 +9739,7 @@ type MoveCombatantRequest struct {
 	// For a creature that may choose between walking and flying: the way this move is made, read by the server for its
 	// cost and for where the creature ends, on the ground or in the air. UNSPECIFIED is as it stands now. A way the
 	// creature does not have (flying with no fly speed, walking when it hovers or has no walking speed), and FLY with a
-	// jump, are `invalid_argument`.
+	// jump, are `invalid_argument`. FLY for a player's Prone creature on the ground is refused (STAND_UP_FIRST).
 	// WALK to the creature's own square, by one in the air that may choose, lands it: no movement is spent, no
 	// opportunity attack or trap, no running start, and an area that lies on the ground there is entered.
 	Mode          MoveMode `protobuf:"varint,13,opt,name=mode,proto3,enum=meurpg.play.v1.MoveMode" json:"mode,omitempty"`
@@ -10515,7 +10516,8 @@ type GetMoveOptionsRequest struct {
 	// square MoveCombatant would refuse. Ignored without a jump.
 	JumpRunningStart bool `protobuf:"varint,5,opt,name=jump_running_start,json=jumpRunningStart,proto3" json:"jump_running_start,omitempty"`
 	// For a creature that may choose between walking and flying: the way the answer is for, read by the server to price
-	// the squares. UNSPECIFIED is as it stands now.
+	// the squares. UNSPECIFIED is as it stands now. FLY for a player's Prone creature on the ground is refused
+	// (STAND_UP_FIRST).
 	Mode          MoveMode `protobuf:"varint,6,opt,name=mode,proto3,enum=meurpg.play.v1.MoveMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
