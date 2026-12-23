@@ -555,7 +555,7 @@ If it does not, everyone uses the type the master picks.
 
 In a battle with several identical NPCs, each rolls its own initiative; the group does not roll together.
 
-- The app rolls every NPC copy at once, one roll each (d20 plus the sheet's bonus). The player rolls their own, in the app or typing the physical d20 (RN-18). The one exception is the creatures of a single summon of a player character, which share one roll.
+- The app rolls every NPC copy at once, one roll each (d20 plus the sheet's bonus). The player rolls their own, in the app or typing the physical d20 (RN-18). The exceptions are the creatures of a single summon of a player character, which share one roll, and a creature its owner's bonus action commands, which rolls none.
 - The order is the highest total, then the highest bonus, and when both tie the master decides. Combat starts only with all initiatives in.
 - A reserved character (not claimed by a player yet) does not fight.
 - **Shared turn.** Combatants side by side in the order with the same total, players and NPCs, play a single turn: everyone's turn starts together, each with their own economy, each player ends their own part, and the turn passes when the last one ends. Someone alone on a total is a group of one. A reinforcement with the same total acts from the group's next turn. Whoever leaves, dies or is defeated no longer holds the turn.
@@ -802,7 +802,10 @@ Members read the campaign's content, except creatures (below); only the master w
 - **A table spell can summon creatures.** They are the table's or the SRD's.
   They follow the rules of the SRD's summoning spells: the slot, concentration, replacement, dismissal and undo.
   The number of creatures may depend on the caster and on the slot used.
-  A summon can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat such a creature rolls its own initiative and takes its own turn.
+  A summon can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none.
+  In a combat such a creature has no initiative and no turn: it sits right after its owner and acts on its owner's turn, the turn it is made included.
+  Its economy, its effects and the areas on it count with its owner's turn; with the owner dead, when the order passes the owner's place.
+  It has no reaction.
   Players read the creatures as for any summon.
   The caster is offered the names of the creatures (no numbers) when choosing which to bring.
 - **A table feature can summon creatures.** A class, subclass, race trait or background feature, or a feature the master adds to a class as its own entry, may bring creatures of the table or of the SRD.

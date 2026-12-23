@@ -4482,7 +4482,8 @@ type Encounter struct {
 	// The combatants on turn, in the order: the members of the group whose turn
 	// it is, the ones who still act and the ones whose part ended
 	// (Combatant.turn_part_ended). Empty in SETUP, when ENDED and when nobody is
-	// on turn. A group of one has one id.
+	// on turn. A group of one has one id. A creature that acts with its owner's
+	// bonus action (Combatant.acts_on_owner_bonus) is never a member.
 	//   - The master gets every member.
 	//   - A player gets it only for a group that holds a player's character,
 	//     without any member hidden from them, and for a group of NPCs alone
@@ -7021,7 +7022,8 @@ type Combatant struct {
 	// for a player it is always false (a hidden one is not sent).
 	Hidden bool `protobuf:"varint,6,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	// The initiative total (d20 + bonus). Unset until rolled. A player gets it
-	// for player combatants only, never an NPC's roll (RN-20).
+	// for player combatants only, never an NPC's roll (RN-20). Unset for everyone
+	// when `acts_on_owner_bonus`, as `initiative_bonus` and `initiative_face` are.
 	Initiative *int32 `protobuf:"varint,7,opt,name=initiative,proto3,oneof" json:"initiative,omitempty"`
 	// The bonus added to the d20, and the d20 itself. Only the master and the
 	// combatant's own player get them.

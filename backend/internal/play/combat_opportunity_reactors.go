@@ -65,6 +65,9 @@ func cannotReact(r playdb.Combatant) bool {
 // reactorCandidate turns a foe into a candidate. A player's warning (not exact)
 // takes it at the default reach; the server's own list asks what it can really do.
 func (s *Service) reactorCandidate(ctx context.Context, tx pgx.Tx, campaignID string, r playdb.Combatant, exact bool) (candidate, bool, error) {
+	if r.ActsOnOwnerBonus {
+		return candidate{}, false, nil // no reaction, which everyone who reads it knows
+	}
 	if !exact {
 		return candidate{who: r, reachFt: meleeReachFt}, true, nil
 	}

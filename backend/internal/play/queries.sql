@@ -264,7 +264,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: SetCombatantTurnState :exec
 -- The part a combatant takes of the running turn: 'acting' (the mount that joins its rider's turn after its own passed) or
--- 'idle' (the mount that gets off and leaves the group).
+-- 'idle' (the mount that gets off and leaves the group); 'commanded' (a commanded creature that joins while its owner's part runs).
 UPDATE combatants
 SET turn_state = $2
 WHERE id = $1;
@@ -313,10 +313,12 @@ WHERE id = $1;
 -- gets it): movement, action, bonus action, dash, reaction and the attacks
 -- made come back, the Escudo bonus ends, a death save is due again, and the
 -- combatant acts ('acting') in the turn that starts. The legendary actions it
--- spent come back (creature_spent keeps every other key).
+-- spent come back (creature_spent keeps every other key). A creature its owner's
+-- bonus action commands is 'commanded' instead, with no order given yet.
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false, reaction_used = false, reaction_kind = NULL, reaction_round = NULL,
-    attacks_made = 0, action_attack_key = NULL, bonus_attacks_left = 0, ac_bonus = 0, extra_action_used = false, death_save_rolled = false, turn_state = 'acting'
+    attacks_made = 0, action_attack_key = NULL, bonus_attacks_left = 0, ac_bonus = 0, extra_action_used = false, death_save_rolled = false, commanded = false,
+    turn_state = CASE WHEN acts_on_owner_bonus THEN 'commanded' ELSE 'acting' END
 WHERE id = $1;
 
 -- name: JoinCombatantTurn :exec
@@ -331,15 +333,16 @@ WHERE id = $1;
 -- Nobody is on turn: every combatant of the combat goes back to 'idle'. A new
 -- turn starts with this and then ResetCombatantTurn for each of its members.
 UPDATE combatants
-SET turn_state = 'idle'
+SET turn_state = 'idle', commanded = false
 WHERE encounter_id = $1 AND turn_state <> 'idle';
 
 -- name: EndCombatantTurnPart :exec
 -- A member of the joint turn ended its part: it acts no more until its group's
--- next turn.
+-- next turn. So do the commanded creatures of a player's part.
 UPDATE combatants
 SET turn_state = 'ended'
-WHERE id = $1;
+WHERE combatants.id = $1 OR (combatants.turn_state = 'commanded' AND (combatants.encounter_id, combatants.character_id) IN (
+    SELECT o.encounter_id, o.character_id FROM combatants o WHERE o.id = $1 AND o.kind = 'player'));
 
 -- name: MarkCombatantDashed :exec
 UPDATE combatants
@@ -945,13 +948,13 @@ INSERT INTO combatants (
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at,
     creature_id, monster_key, summon_attack, summon_group_id,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne, acts_on_owner_bonus, command_range_ft, stays_pt
 ) VALUES (
     $1, $2, $3, $4, 'creature', false, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, 0, $14,
     $15, $16, $17, $18,
     'party', $19, $20, $21, $22,
-    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11
+    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11, $28, $29, $30
 )
 RETURNING *;
 

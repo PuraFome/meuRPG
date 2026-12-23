@@ -40,8 +40,8 @@ func TestCannonSummonedBeforeTheFightIsNeverAskedForANumber(t *testing.T) {
 	if current(begun) != cannonOwner || group(begun) != cannonOwner {
 		t.Errorf("the combat began with current %q, group %q; want %s alone", current(begun), group(begun), cannonOwner)
 	}
-	if got := f.turnStateOf(t, cannon.GetId()); got != turnCommandedDB {
-		t.Errorf("the cannon's turn state on its owner's first turn = %q, want %q", got, turnCommandedDB)
+	if got := f.turnStateOf(t, cannon.GetId()); got != turnCommanded {
+		t.Errorf("the cannon's turn state on its owner's first turn = %q, want %q", got, turnCommanded)
 	}
 }
 
@@ -68,50 +68,12 @@ func TestCannonMadeInItsOwnersTurnActsAtOnce(t *testing.T) {
 	cannon := f.cannonOf(t, f.master)
 	f.wantSeats(t, "after the summon", cannonOwner, "Canhão", "Sálvia", "Toren", "Goblin")
 	f.wantSeatedOnOwner(t)
-	if got := f.turnStateOf(t, cannon.GetId()); got != turnCommandedDB {
-		t.Errorf("turn state = %q, want %q: it acts on the turn it is made", got, turnCommandedDB)
+	if got := f.turnStateOf(t, cannon.GetId()); got != turnCommanded {
+		t.Errorf("turn state = %q, want %q: it acts on the turn it is made", got, turnCommanded)
 	}
 	now := f.get(t, f.master)
 	if current(now) != cannonOwner || group(now) != cannonOwner {
 		t.Errorf("after the summon: current %q, group %q; want %s alone", current(now), group(now), cannonOwner)
-	}
-}
-
-// A creature made on another's turn waits. It is made here as a reinforcement: the owner leaves in SETUP (taking the
-// creature) and comes back, with it, in the middle of the goblin's turn.
-func TestCannonJoiningAsAReinforcementWaitsForItsOwner(t *testing.T) {
-	t.Parallel()
-	f := newCannoneers(t)
-	f.summonBefore(t)
-	p := f.cannonPlan(false)
-	p.setup = true
-	e := f.start(t, p)
-	f.removeFromCombat(t, e, cannonOwner)
-	if got := creatureCombatants(f.get(t, f.master)); len(got) != 0 {
-		t.Fatalf("creatures after the owner left in SETUP = %v, want none", got)
-	}
-	f.begin(t, e)
-	f.turnOf(t, "Goblin")
-
-	if _, err := f.master.combat.AddCombatants(t.Context(), connect.NewRequest(&playv1.AddCombatantsRequest{
-		CampaignId: f.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(),
-		Participants: []*playv1.Participant{{CharacterId: f.gaia.GetId()}},
-	})); err != nil {
-		t.Fatalf("AddCombatants(owner) error = %v", err)
-	}
-
-	cannon := f.cannonOf(t, f.master)
-	order := labels(f.get(t, f.master))
-	if i := slices.Index(order, cannonOwner); i < 0 || i+1 >= len(order) || order[i+1] != "Canhão" {
-		t.Errorf("order = %v, want the cannon right after its owner", order)
-	}
-	f.wantSeatedOnOwner(t)
-	if got := f.turnStateOf(t, cannon.GetId()); got != turnIdle {
-		t.Errorf("turn state on the goblin's turn = %q, want %q", got, turnIdle)
-	}
-	f.turnOf(t, cannonOwner)
-	if got := f.turnStateOf(t, cannon.GetId()); got != turnCommandedDB {
-		t.Errorf("turn state on its owner's turn = %q, want %q", got, turnCommandedDB)
 	}
 }
 
@@ -186,8 +148,8 @@ func TestTwoCannonsSitAfterTheirOwnerInTheOrderTheyJoined(t *testing.T) {
 		if n, ok := names[c.GetCreatureId()]; ok {
 			seats = append(seats, n)
 			wantNoNumber(t, c)
-			if got := f.turnStateOf(t, c.GetId()); got != turnCommandedDB {
-				t.Errorf("%s: turn state = %q, want %q", n, got, turnCommandedDB)
+			if got := f.turnStateOf(t, c.GetId()); got != turnCommanded {
+				t.Errorf("%s: turn state = %q, want %q", n, got, turnCommanded)
 			}
 			continue
 		}

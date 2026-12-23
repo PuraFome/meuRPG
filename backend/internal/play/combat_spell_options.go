@@ -12,6 +12,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -230,7 +231,7 @@ func tableOptionsFor(f spellFacts, mods []link.SpellModifier, vitals *playv1.Cha
 			continue
 		}
 		if m.Resource != "" {
-			left, _ := poolLeft(vitals, m.Resource)
+			left, _ := resourcepool.Left(vitals, m.Resource)
 			o.UsesLeft, o.Cost = max(left, 0), clamp32(optionCost(m), 1, math.MaxInt32)
 			if int(left) < optionCost(m) {
 				o.Allowed, o.DisabledReasonPt = false, "Sem usos do recurso."

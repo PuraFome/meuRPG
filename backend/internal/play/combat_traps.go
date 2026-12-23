@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/critrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -287,7 +288,7 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := resolveTrap(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
+	outcomes, err := resolveTrap(effect, targets, critrule.RuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
 	if err != nil {
 		return nil, err
 	}

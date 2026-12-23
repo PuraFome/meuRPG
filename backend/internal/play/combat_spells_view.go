@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -258,7 +259,7 @@ func targetResultProto(ev actionEvent, h castHit, v combatViewer, caster, target
 		}
 	}
 	coverKey, coverSource := h.coverFor(v, ev.CoverUsers)
-	r.Cover, r.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	r.Cover, r.CoverSource = coverwire.DegreeProto(coverKey), coverwire.SourceProto(coverSource)
 	return r
 }
 

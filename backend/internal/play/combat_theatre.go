@@ -452,7 +452,7 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := c.takeSpent(reactor.Kind == kindNPC, reactor, "the reaction is used"); err != nil {
 		return err
 	}
-	if err := mayAttack(reactor); err != nil {
+	if err := mayReact(reactor); err != nil {
 		return err
 	}
 	down, err := s.isDown(ctx, c.tx, c.session.CampaignID, reactor)

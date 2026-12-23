@@ -14,7 +14,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -106,7 +108,7 @@ func (s *Service) flowActionOf(ctx context.Context, c *combatTx, m authz.Members
 
 // startRefusal is the refusal of an action the options show disabled, which a spent economy is not for the master.
 func startRefusal(v combatViewer, action *rulesv1.ActionOption) error {
-	if action.GetEnabled() || (v.mayGoPast() && masterMayOverride(action.GetReason().GetCode())) {
+	if action.GetEnabled() || (v.mayGoPast() && featureuse.MasterMayOverride(action.GetReason().GetCode())) {
 		return nil
 	}
 	return featureError(action.GetReason(), v.master)
@@ -271,36 +273,6 @@ func (s *Service) creatureTypeOf(ctx context.Context, c *combatTx, target playdb
 	return creature.Type, nil
 }
 
-// poolLeft is the points a resource has left in a character's vitals, and its key's usage.
-func poolLeft(v *playv1.CharacterVitals, key string) (left int32, found bool) {
-	for _, r := range v.GetResources() {
-		if r.GetKey() == key {
-			return r.GetTotal() - r.GetUsed(), true
-		}
-	}
-	return 0, false
-}
-
-// poolName is the Portuguese name of the resource pool key, "" for a pool the character does not have.
-func poolName(v *playv1.CharacterVitals, key string) string {
-	for _, r := range v.GetResources() {
-		if r.GetKey() == key {
-			return r.GetNamePt()
-		}
-	}
-	return ""
-}
-
-// poolRecharge is when the resource pool key comes back, RECHARGE_UNSPECIFIED for a pool the character does not have.
-func poolRecharge(v *playv1.CharacterVitals, key string) rulesv1.Recharge {
-	for _, r := range v.GetResources() {
-		if r.GetKey() == key {
-			return r.GetRecharge()
-		}
-	}
-	return rulesv1.Recharge_RECHARGE_UNSPECIFIED
-}
-
 // layCall is what UseLayOnHands reads from its request before the change.
 type layCall struct {
 	fr     flowRequest
@@ -376,14 +348,14 @@ func (s *Service) layOnHandsAnswer(ctx context.Context, m authz.Membership, out 
 	resp := &playv1.UseLayOnHandsResponse{Encounter: out}
 	if ev.Res != nil {
 		resp.Spent, resp.NothingHappened = ev.Res.Spent, ev.Res.Nothing
-		if target, ok := findInEncounter(out, ev.Target); ok && (v.master || target.GetMine()) {
+		if target, ok := resourcepool.FindInEncounter(out, ev.Target); ok && (v.master || target.GetMine()) {
 			healed := ev.Res.Healed
 			resp.Healed = &healed
 		}
 	}
 	// What is left in the pool, from the character's own vitals now.
 	if cur, err := s.vitals.GetVitals(ctx, m.CampaignID, characterOf(out, ev.Actor)); err == nil {
-		resp.PoolLeft, _ = poolLeft(cur, rules.LayOnHandsKey)
+		resp.PoolLeft, _ = resourcepool.Left(cur, rules.LayOnHandsKey)
 	}
 	return resp
 }
@@ -439,7 +411,7 @@ func (s *Service) layOnHandsCost(ctx context.Context, c *combatTx, characterID s
 	if err != nil {
 		return 0, err
 	}
-	left, _ := poolLeft(pool, rules.LayOnHandsKey)
+	left, _ := resourcepool.Left(pool, rules.LayOnHandsKey)
 	if call.cure == "" {
 		if err := rules.LayOnHandsAmount(int(call.amount), int(left)); err != nil {
 			return 0, connect.NewError(connect.CodeInvalidArgument, errors.New("amount must be from 1 to what the pool has left"))
@@ -522,21 +494,11 @@ const (
 	conditionPoisoned = "condition:poisoned"
 )
 
-// findInEncounter finds a combatant in the combat as the caller sees it.
-func findInEncounter(e *playv1.Encounter, id string) (*playv1.Combatant, bool) {
-	for _, c := range e.GetCombatants() {
-		if c.GetId() == id {
-			return c, true
-		}
-	}
-	return nil, false
-}
-
 // characterOf is the character a combatant of the combat stands for, "" when the caller
 // does not see it (a player gets the character of a player's own combatants and the
 // party's).
 func characterOf(e *playv1.Encounter, combatantID string) string {
-	if c, ok := findInEncounter(e, combatantID); ok {
+	if c, ok := resourcepool.FindInEncounter(e, combatantID); ok {
 		return c.GetCharacterId()
 	}
 	return ""
@@ -951,7 +913,7 @@ func resourceTargetsFor(terrain grid.Terrain, cs []playdb.Combatant, who playdb.
 
 // layOnHandsTargets lists who the paladin can touch: itself and what its reach holds.
 func layOnHandsTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, theatre bool) *playv1.ResourceTargets {
-	touch := resourceList(layOnHandsAction)
+	touch := resourcepool.ResourceList(layOnHandsAction)
 	self := int32(0) // the paladin's distance to itself
 	touch.Targets = append(touch.Targets, &playv1.ResourceTarget{Target: &playv1.TargetInReach{CombatantId: who.ID, Label: who.Label, State: stateOf(who), DistanceFt: &self}})
 	for _, t := range targetsFor(terrain, cs, who, v, meleeReachFt, targetScope{theatre: theatre}) {
@@ -964,7 +926,7 @@ func layOnHandsTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.C
 // get a die when it cannot.
 func bardicInspirationTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, enc playdb.Encounter) *playv1.ResourceTargets {
 	theatre := isTheatre(enc)
-	voice := resourceList(bardicInspirationFt)
+	voice := resourcepool.ResourceList(bardicInspirationFt)
 	byID := map[string]playdb.Combatant{}
 	for _, c := range cs {
 		byID[c.ID] = c
@@ -990,8 +952,4 @@ func bardicTargetReason(t *playv1.TargetInReach, c playdb.Combatant, theatre boo
 		reason = "Além de 18 m"
 	}
 	return reason
-}
-
-func resourceList(action string) *playv1.ResourceTargets {
-	return &playv1.ResourceTargets{ActionKey: action}
 }

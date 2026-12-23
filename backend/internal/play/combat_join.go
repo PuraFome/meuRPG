@@ -373,6 +373,9 @@ func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (or
 	if err != nil {
 		return nil, nil, err
 	}
+	if order, err = syncMounts(ctx, c, order); err != nil { // a commanded creature takes its owner's initiative and part
+		return nil, nil, err
+	}
 	// The added combatants as they are now in the order.
 	for i, a := range j.added {
 		j.added[i] = order[slices.IndexFunc(order, func(o playdb.Combatant) bool { return o.ID == a.ID })]

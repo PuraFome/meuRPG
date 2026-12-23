@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlewire"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -157,22 +158,6 @@ func int32s(in []int) []int32 {
 	return out
 }
 
-func ints(in []int32) []int {
-	out := make([]int, len(in))
-	for i, v := range in {
-		out[i] = int(v)
-	}
-	return out
-}
-
-func symbolsOf(in []puzzle.Symbol) []*playv1.PuzzleSymbol {
-	out := make([]*playv1.PuzzleSymbol, len(in))
-	for i, s := range in {
-		out[i] = &playv1.PuzzleSymbol{Key: s.Key, NamePt: s.NamePT}
-	}
-	return out
-}
-
 // --- "Apagar as luzes" ---
 
 type lightsKind struct{}
@@ -180,12 +165,6 @@ type lightsKind struct{}
 func (lightsKind) id() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LIGHTS }
 func (lightsKind) stored() string        { return "lights" }
 func (lightsKind) generates() bool       { return true }
-
-func lightsSize(cfg *playv1.PuzzleConfig) int { return int(cfg.GetLights().GetSize()) }
-
-func lightsState(n int, state uint64) *playv1.PuzzleState {
-	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lights{Lights: &playv1.LightsState{Lit: puzzle.LightsToBools(n, state)}}}
-}
 
 // lightsBits reads the board of a state.
 func lightsBits(n int, state *playv1.PuzzleState) (uint64, error) {
@@ -203,7 +182,7 @@ func (k lightsKind) build(in puzzleInput, seed int64) (puzzleBuilt, error) {
 	if in.config.GetLights() == nil {
 		return puzzleBuilt{}, wrongKind("config")
 	}
-	n := lightsSize(in.config)
+	n := puzzlewire.LightsSize(in.config)
 	start, err := puzzle.LightsStart(n, seedOf(seed))
 	if err != nil {
 		return puzzleBuilt{}, rulesError(err, "config.lights.size")
@@ -211,18 +190,18 @@ func (k lightsKind) build(in puzzleInput, seed int64) (puzzleBuilt, error) {
 	return puzzleBuilt{
 		config:   &playv1.PuzzleConfig{Kind: &playv1.PuzzleConfig_Lights{Lights: &playv1.LightsConfig{Size: in.config.GetLights().GetSize()}}},
 		solution: &playv1.PuzzleSolution{},
-		start:    lightsState(n, start),
+		start:    puzzlewire.LightsState(n, start),
 		seed:     seed,
 	}, nil
 }
 
 func (lightsKind) generate(d puzzleDef, seed int64) (*playv1.PuzzleState, error) {
-	n := lightsSize(d.config)
+	n := puzzlewire.LightsSize(d.config)
 	start, err := puzzle.LightsStart(n, seedOf(seed))
 	if err != nil {
 		return nil, rulesError(err, "config.lights.size")
 	}
-	return lightsState(n, start), nil
+	return puzzlewire.LightsState(n, start), nil
 }
 
 func (lightsKind) judges() bool { return false }
@@ -231,7 +210,7 @@ func (lightsKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.Puzzle
 	if mv.GetLights() == nil {
 		return moveOutcome{}, wrongKind("move")
 	}
-	n := lightsSize(d.config)
+	n := puzzlewire.LightsSize(d.config)
 	cur, err := lightsBits(n, state)
 	if err != nil {
 		return moveOutcome{}, err
@@ -246,16 +225,16 @@ func (lightsKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.Puzzle
 			cells = append(cells, clamp32(i, 0, 1<<20))
 		}
 	}
-	return moveOutcome{state: lightsState(n, next), changed: cells}, nil
+	return moveOutcome{state: puzzlewire.LightsState(n, next), changed: cells}, nil
 }
 
 func (lightsKind) solved(d puzzleDef, state *playv1.PuzzleState) (bool, error) {
-	cur, err := lightsBits(lightsSize(d.config), state)
+	cur, err := lightsBits(puzzlewire.LightsSize(d.config), state)
 	return puzzle.LightsSolved(cur), err
 }
 
 func (lightsKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
-	n := lightsSize(d.config)
+	n := puzzlewire.LightsSize(d.config)
 	cur, err := lightsBits(n, state)
 	if err != nil {
 		return nil, err
@@ -291,18 +270,6 @@ func (lockKind) id() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LO
 func (lockKind) stored() string        { return "lock" }
 func (lockKind) generates() bool       { return false }
 
-func lockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
-	switch cfg.GetLock().GetAlphabet() {
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_DIGITS:
-		return puzzle.Digits
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_LETTERS:
-		return puzzle.Letters
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_RUNES:
-		return puzzle.Runes
-	}
-	return 0
-}
-
 func lockState(wheels []int) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lock{Lock: &playv1.LockState{Wheels: int32s(wheels)}}}
 }
@@ -318,8 +285,8 @@ func (lockKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	if in.start.GetLock() == nil {
 		return puzzleBuilt{}, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "start", "a lock needs its start")
 	}
-	solution, start := ints(in.solution.GetLock().GetWheels()), ints(in.start.GetLock().GetWheels())
-	if err := puzzle.ValidateLock(int(cfg.GetWheels()), lockAlphabet(in.config), solution, start); err != nil {
+	solution, start := puzzlewire.Ints(in.solution.GetLock().GetWheels()), puzzlewire.Ints(in.start.GetLock().GetWheels())
+	if err := puzzle.ValidateLock(int(cfg.GetWheels()), puzzlewire.LockAlphabet(in.config), solution, start); err != nil {
 		field := "config.lock"
 		switch {
 		case errors.Is(err, puzzle.ErrSolved):
@@ -349,7 +316,7 @@ func (lockKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.PuzzleMo
 	if state.GetLock() == nil {
 		return moveOutcome{}, wrongKind("state")
 	}
-	next, err := puzzle.LockTurn(lockAlphabet(d.config), ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
+	next, err := puzzle.LockTurn(puzzlewire.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
 	if err != nil {
 		return moveOutcome{}, rulesError(err, "move.lock")
 	}
@@ -360,14 +327,14 @@ func (lockKind) solved(d puzzleDef, state *playv1.PuzzleState) (bool, error) {
 	if state.GetLock() == nil || d.solution.GetLock() == nil {
 		return false, wrongKind("state")
 	}
-	return puzzle.LockSolved(ints(state.GetLock().GetWheels()), ints(d.solution.GetLock().GetWheels())), nil
+	return puzzle.LockSolved(puzzlewire.Ints(state.GetLock().GetWheels()), puzzlewire.Ints(d.solution.GetLock().GetWheels())), nil
 }
 
 func (lockKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	if state.GetLock() == nil || d.solution.GetLock() == nil {
 		return nil, wrongKind("state")
 	}
-	moves, path := puzzle.LockMinimum(lockAlphabet(d.config), ints(state.GetLock().GetWheels()), ints(d.solution.GetLock().GetWheels()))
+	moves, path := puzzle.LockMinimum(puzzlewire.LockAlphabet(d.config), puzzlewire.Ints(state.GetLock().GetWheels()), puzzlewire.Ints(d.solution.GetLock().GetWheels()))
 	out := &playv1.PuzzleMinimum{Solvable: true, Moves: clamp32(moves, 0, 1<<20)}
 	for _, st := range path {
 		out.Path = append(out.Path, &playv1.PuzzleMove{Kind: &playv1.PuzzleMove_Lock{Lock: &playv1.LockMove{Wheel: clamp32(st.Wheel, 0, 6), Delta: clamp32(st.Delta, -1, 1)}}})
@@ -377,7 +344,7 @@ func (lockKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleM
 
 func (lockKind) playerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
 func (lockKind) symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
-	return symbolsOf(lockAlphabet(cfg).Symbols())
+	return puzzlewire.Symbols(puzzlewire.LockAlphabet(cfg).Symbols())
 }
 
 // --- the turning symbols ---
@@ -393,7 +360,7 @@ func pillarsRules(cfg *playv1.PuzzleConfig) puzzle.Pillars {
 	c := cfg.GetPillars()
 	p := puzzle.Pillars{Count: int(c.GetPillars()), Glyphs: int(c.GetSymbols())}
 	for _, l := range c.GetLinks() {
-		p.Links = append(p.Links, ints(l.GetAlsoTurns()))
+		p.Links = append(p.Links, puzzlewire.Ints(l.GetAlsoTurns()))
 	}
 	return p
 }
@@ -418,7 +385,7 @@ func (pillarsKind) build(in puzzleInput, seed int64) (puzzleBuilt, error) {
 		}
 		return puzzleBuilt{}, rulesError(err, field)
 	}
-	target := ints(in.solution.GetPillars().GetPillars())
+	target := puzzlewire.Ints(in.solution.GetPillars().GetPillars())
 	if err := p.CheckState(target); err != nil {
 		return puzzleBuilt{}, rulesError(err, "solution")
 	}
@@ -442,7 +409,7 @@ func (pillarsKind) build(in puzzleInput, seed int64) (puzzleBuilt, error) {
 }
 
 func (pillarsKind) generate(d puzzleDef, seed int64) (*playv1.PuzzleState, error) {
-	start, err := pillarsRules(d.config).Start(ints(d.solution.GetPillars().GetPillars()), seedOf(seed))
+	start, err := pillarsRules(d.config).Start(puzzlewire.Ints(d.solution.GetPillars().GetPillars()), seedOf(seed))
 	if err != nil {
 		return nil, rulesError(err, "config.pillars")
 	}
@@ -458,7 +425,7 @@ func (pillarsKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.Puzzl
 	if state.GetPillars() == nil {
 		return moveOutcome{}, wrongKind("state")
 	}
-	next, changed, err := pillarsRules(d.config).Turn(ints(state.GetPillars().GetPillars()), int(mv.GetPillars().GetPillar()), int(mv.GetPillars().GetDelta()))
+	next, changed, err := pillarsRules(d.config).Turn(puzzlewire.Ints(state.GetPillars().GetPillars()), int(mv.GetPillars().GetPillar()), int(mv.GetPillars().GetDelta()))
 	if err != nil {
 		return moveOutcome{}, rulesError(err, "move.pillars")
 	}
@@ -469,14 +436,14 @@ func (pillarsKind) solved(d puzzleDef, state *playv1.PuzzleState) (bool, error) 
 	if state.GetPillars() == nil || d.solution.GetPillars() == nil {
 		return false, wrongKind("state")
 	}
-	return puzzle.PillarsSolved(ints(state.GetPillars().GetPillars()), ints(d.solution.GetPillars().GetPillars())), nil
+	return puzzle.PillarsSolved(puzzlewire.Ints(state.GetPillars().GetPillars()), puzzlewire.Ints(d.solution.GetPillars().GetPillars())), nil
 }
 
 func (pillarsKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	if state.GetPillars() == nil || d.solution.GetPillars() == nil {
 		return nil, wrongKind("state")
 	}
-	moves, path, ok, err := pillarsRules(d.config).Minimum(ints(state.GetPillars().GetPillars()), ints(d.solution.GetPillars().GetPillars()))
+	moves, path, ok, err := pillarsRules(d.config).Minimum(puzzlewire.Ints(state.GetPillars().GetPillars()), puzzlewire.Ints(d.solution.GetPillars().GetPillars()))
 	if err != nil {
 		return nil, rulesError(err, "config.pillars")
 	}
@@ -497,7 +464,7 @@ func (pillarsKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.Puzz
 func (pillarsKind) playerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
 
 func (pillarsKind) symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
-	return symbolsOf(puzzle.Glyphs(int(cfg.GetPillars().GetSymbols())))
+	return puzzlewire.Symbols(puzzle.Glyphs(int(cfg.GetPillars().GetSymbols())))
 }
 
 // --- the riddle ---
@@ -511,10 +478,6 @@ func (riddleKind) judges() bool          { return true }
 
 // maxRiddleText is the longest riddle, in characters.
 const maxRiddleText = 500
-
-func riddleState() *playv1.PuzzleState {
-	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Riddle{Riddle: &playv1.RiddleState{}}}
-}
 
 func (riddleKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	cfg := in.config.GetRiddle()
@@ -539,7 +502,7 @@ func (riddleKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	return puzzleBuilt{
 		config:   &playv1.PuzzleConfig{Kind: &playv1.PuzzleConfig_Riddle{Riddle: &playv1.RiddleConfig{Text: text}}},
 		solution: &playv1.PuzzleSolution{Kind: &playv1.PuzzleSolution_Riddle{Riddle: &playv1.RiddleSolution{Answers: trimmed}}},
-		start:    riddleState(),
+		start:    puzzlewire.RiddleState(),
 	}, nil
 }
 
@@ -602,7 +565,7 @@ func (sequenceKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	if in.solution.GetSequence() == nil {
 		return puzzleBuilt{}, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "solution", "a sequence needs its steps")
 	}
-	steps := ints(in.solution.GetSequence().GetSteps())
+	steps := puzzlewire.Ints(in.solution.GetSequence().GetSteps())
 	if err := puzzle.ValidateSequence(int(cfg.GetBells()), steps); err != nil {
 		field := "config.sequence.bells"
 		switch {
@@ -632,7 +595,7 @@ func (sequenceKind) move(d puzzleDef, state *playv1.PuzzleState, mv *playv1.Puzz
 	if state.GetSequence() == nil || d.solution.GetSequence() == nil {
 		return moveOutcome{}, wrongKind("state")
 	}
-	steps := ints(d.solution.GetSequence().GetSteps())
+	steps := puzzlewire.Ints(d.solution.GetSequence().GetSteps())
 	bell := int(mv.GetSequence().GetBell())
 	if bell < 0 || bell >= int(d.config.GetSequence().GetBells()) {
 		return moveOutcome{}, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_MOVE, "move.sequence.bell", "move.sequence.bell is not one of the bells")
@@ -666,7 +629,7 @@ func (sequenceKind) minimum(d puzzleDef, state *playv1.PuzzleState) (*playv1.Puz
 
 func (sequenceKind) playerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
 func (sequenceKind) symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
-	return symbolsOf(puzzle.Bells(int(cfg.GetSequence().GetBells())))
+	return puzzlewire.Symbols(puzzle.Bells(int(cfg.GetSequence().GetBells())))
 }
 
 // gate: a sequence is struck only after the master has played it, and not while it
@@ -707,15 +670,6 @@ func (cipherKind) stored() string        { return "cipher" }
 func (cipherKind) generates() bool       { return false }
 func (cipherKind) judges() bool          { return true }
 
-func cipherState() *playv1.PuzzleState {
-	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Cipher{Cipher: &playv1.CipherState{}}}
-}
-
-// cipherKey is the rules package's view of a solution's key.
-func cipherKey(sol *playv1.CipherSolution) puzzle.CipherKey {
-	return puzzle.CipherKey{Shift: int(sol.GetShift()), Keyword: sol.GetKeyword()}
-}
-
 func (cipherKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	cfg := in.config.GetCipher()
 	if cfg == nil {
@@ -726,7 +680,7 @@ func (cipherKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 		return puzzleBuilt{}, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "solution", "a cipher needs its message and key")
 	}
 	message := strings.TrimSpace(sol.GetMessage())
-	ciphertext, err := puzzle.Encipher(message, cipherKey(sol))
+	ciphertext, err := puzzle.Encipher(message, puzzlewire.CipherKey(sol))
 	if err != nil {
 		return puzzleBuilt{}, rulesError(err, "solution.cipher")
 	}
@@ -739,7 +693,7 @@ func (cipherKind) build(in puzzleInput, _ int64) (puzzleBuilt, error) {
 	return puzzleBuilt{
 		config:   &playv1.PuzzleConfig{Kind: &playv1.PuzzleConfig_Cipher{Cipher: &playv1.CipherConfig{Ciphertext: ciphertext, KeyClueId: cfg.GetKeyClueId()}}},
 		solution: &playv1.PuzzleSolution{Kind: &playv1.PuzzleSolution_Cipher{Cipher: stored}},
-		start:    cipherState(),
+		start:    puzzlewire.CipherState(),
 	}, nil
 }
 

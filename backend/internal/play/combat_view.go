@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
@@ -374,7 +375,8 @@ func (d *encounterData) turnFor(v combatViewer) turnView {
 	if d.enc.Status != statusActive {
 		return turnView{}
 	}
-	members := turnMembers(d.cs)
+	// A commanded creature is in the turn with its owner and is no member of the group.
+	members := slices.DeleteFunc(turnMembers(d.cs), func(c playdb.Combatant) bool { return c.ActsOnOwnerBonus })
 	first, someone := firstActing(members)
 	if !someone {
 		return turnView{}
@@ -553,7 +555,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if v.master || v.owns(c) { // the limits of a creature: the master's and the player's who controls it (RN-29)
 		p.LimitedActions = limitedActionsView(r.npcs[sheetKey(c)].limited, c, r.npcs[sheetKey(c)].persistent && c.Kind == kindNPC)
 	}
-	if (r.shared && inParty(c) && !v.owns(c) && inTurn(e, c)) || v.drives(d.cs, c) { // a joint turn's partner, or the player who moves a controlled mount for its rider
+	if r.partner(c) || v.drives(d.cs, c) { // a joint turn's partner, or the player who moves a controlled mount for its rider
 		shareEconomy(p, c, r.standing[c.ID])
 	}
 	p.InspirationDie = inspirationDieView(d.cs, c, e.Round, v)
@@ -569,6 +571,11 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	}
 	heldSpellView(p, p.GetReadied(), c)
 	return p
+}
+
+// partner says c is a joint turn's partner of the viewer, whose economy they read.
+func (r combatantReader) partner(c playdb.Combatant) bool {
+	return r.shared && inParty(c) && !c.ActsOnOwnerBonus && !r.v.owns(c) && inTurn(r.d.enc, c)
 }
 
 // masterView adds what only the master reads of a creature of a monster (RN-20): its creature, rating, Legendary actions and Parry ask.
@@ -601,15 +608,8 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 		out.Col, out.Row = *c.GridCol, *c.GridRow
 	}
 	identityFor(out, c, v, detail, names)
-	// A player's roll is public among the players, and so is a creature's: it
-	// is on the party's side. An NPC's never reaches a player (RN-20).
-	if c.Initiative != nil && (v.master || inParty(c)) {
-		out.Initiative = c.Initiative
-	}
+	initiativeView(out, c, v.master || inParty(c), detail)
 	if detail {
-		out.InitiativeBonus = new(c.InitiativeBonus)
-		out.InitiativeFace = c.InitiativeFace
-		shareInitiativeMinimum(out, c)
 		shareEconomy(out, c, standing)
 		if c.ReactionUsed { // which reaction and when: the owner's and the master's; a joint-turn partner reads reaction_used
 			out.ReactionKind, out.ReactionRound = reactionKindOf(c.ReactionKind), conv.OrZero(c.ReactionRound)
@@ -648,8 +648,9 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		Conditions:         c.Conditions,
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
 		Side:               sideProto(c.Side),
+		ActsOnOwnerBonus:   c.ActsOnOwnerBonus,
 		Size:               sizeProto(c.Size),
-		CoverMark:          coverDegreeProto(markKeyOf(c)),
+		CoverMark:          coverwire.DegreeProto(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the
@@ -733,6 +734,27 @@ func stateWordFor(state playv1.CombatantState, c playdb.Combatant, v combatViewe
 		return playv1.CombatantState_COMBATANT_STATE_DOWN
 	}
 	return state
+}
+
+// initiativeView sets the combatant's place in the order. A commanded creature has no number of its own: its owner
+// and the master read what an order to it goes by.
+func initiativeView(out *playv1.Combatant, c playdb.Combatant, rollShown, detail bool) {
+	if c.ActsOnOwnerBonus {
+		if detail {
+			out.Commanded, out.CommandRangeFt, out.StaysPt = c.Commanded, conv.OrZero(c.CommandRangeFt), c.StaysPt
+		}
+		return
+	}
+	// A player's roll is public among the players, and so is a creature's: it
+	// is on the party's side. An NPC's never reaches a player (RN-20).
+	if c.Initiative != nil && rollShown {
+		out.Initiative = c.Initiative
+	}
+	if detail {
+		out.InitiativeBonus = new(c.InitiativeBonus)
+		out.InitiativeFace = c.InitiativeFace
+		shareInitiativeMinimum(out, c)
+	}
 }
 
 // shareEconomy gives a player's combatant's turn economy to another player who

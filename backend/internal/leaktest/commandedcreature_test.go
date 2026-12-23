@@ -55,8 +55,10 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 		CampaignId: w.campaign, CharacterId: w.pens.GetId(), SpellKey: opts[0].GetSpellKey(), GrantedBy: opts[0].GetGrantedBy(), IdempotencyKey: newKey(),
 		Summon: &playv1.SummonChoice{CreatureKeys: []string{entry.GetKey()}},
 	})))
+	foe, _ := w.npc("commanded-foe", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Ponte", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
+		Participants: []*playv1.Participant{{CharacterId: foe.GetId()}},
 	}))).GetEncounter()
 	for label, face := range map[string]int32{"Pensantus": 18, "Toren": 5} {
 		w.rollInitiativeOf(e, label, face)

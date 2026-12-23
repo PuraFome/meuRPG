@@ -24,6 +24,7 @@ In the "Conjurar" sheet a spell with `CastingSpell.summons` asks for no target: 
 
 **In combat.** `CastSpell` carries `summon` (the option, the creature keys and names) and the group's initiative roll in the same `roll_in_app` / `d20_face` (the spell rolls nothing else), which the player makes like any die (RN-18).
 The creatures are born on free squares next to the caster and enter the order with a single initiative; they play together if the total ties with another combatant (the usual joint turn).
+A creature its owner's bonus action commands takes no initiative (see [A creature commanded by its owner](#a-creature-commanded-by-its-owner)).
 Refusals: `CASTING_TIME_TOO_LONG` ("Leva 1 hora: conjure fora do combate"), `SUMMON_CHOICE_INVALID`, `SUMMON_NEEDS_INITIATIVE`, and `TOO_MANY_COMBATANTS` before spending the slot (a combat has 40 combatants, counting the creatures of the concentration that ends).
 The group's bonus is the first creature's of the summon, whichever member the player rolls for.
 
@@ -32,7 +33,7 @@ The creatures have `source` `table` and `summon_key` the spell's key.
 
 The count is the spell's formula with `slot()` the cast slot, plus the creatures added for each circle above the spell's own.
 A formula creature resolves with `slot()` the cast slot, and its numbers are kept in `character_creatures.stat_block`.
-A summon with its own initiative gives each creature its own `summon_group_id` and its own roll; one with the owner's group roll shares the casting's group.
+A summon with its own initiative gives each creature its own `summon_group_id` and its own roll; one with the owner's group roll, or commanded by the owner's bonus action, shares the casting's group.
 The turn mode is read from the spell's rule when it is cast and stays in each creature's group: editing the spell changes no creature already made.
 In a combat, a casting of more than one creature with its own initiative needs `roll_in_app`: one typed die is one face, and a typed face is refused with `SUMMON_NEEDS_INITIATIVE` before anything is spent.
 The `creature_summoned` event keeps the roll of the first creature only; each combatant keeps its own initiative.
@@ -200,7 +201,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   A monster (the `combat_only` NPC of a creature) starts every combat with an empty count.
   A hand-made NPC keeps its count in `npc_spell_use`: each copy starts a combat with it, each change writes it back as the highest count any copy holds (never the sum), and the table's long rest clears it.
   The master reads the slots and uses left in the options; a player never does.
-- **Turn and economy.** The creature has its own turn and economy, computed from `MonsterDerived`: attacks (each action with an attack bonus, the first damage part), Dash and the standard actions, without "Cast a spell".
+- **Turn and economy.** The creature has its own turn (a commanded one, its owner's) and economy, computed from `MonsterDerived`: attacks (each action with an attack bonus, the first damage part), Dash and the standard actions, without "Cast a spell".
   The familiar does not attack (no attacks nor the Attack action, even for the master: `CREATURE_CANNOT_ATTACK`); the Pact of the Chain's attacks only as one its warlock gives up (below); those of Animate Dead and Conjure Animals attack like any creature.
 - **The Pact of the Chain's familiar (SRD 5.1).** `RollAttack` with `as_reaction` is accepted only when `familiarAttack` says so, and the master is held to it.
   The decision is `command.Familiar` (`play/command`): the familiar's reaction is free and no effect takes it away (`REACTION_USED`), its warlock is on turn (`FAMILIAR_NOT_OWNER_TURN`), and the warlock can act and has the action free or an attack of the Attack action left (`FAMILIAR_NO_ATTACK_LEFT`).
@@ -228,6 +229,23 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   `creature_summoned` and `creature_dismissed` are written before the change's event and do not close the undo chain.
   In combat the defeated creature writes no event of its own (the damage that defeated it is its record); outside combat `creature_dismissed` with `reason: defeated` is written.
 
+### A creature commanded by its owner
+
+A table summon whose turn mode is `owner_bonus_action` makes creatures with no turn of their own.
+The combatant keeps `acts_on_owner_bonus`, `command_range_ft` and `stays_pt` from the moment it joins; `play/seat` holds the rules.
+
+- **Seat.** It has its owner's four initiative columns (`syncMounts` writes them) and sits right after its owner, before the owner's controlled mount.
+  It is asked for no initiative (`SubmitInitiative` answers `invalid_argument`), ties nobody and shows no number to anyone.
+- **Turn.** While its owner's part runs it is `commanded`: in the turn, able to walk and attack as on a turn of its own, and no member of the group.
+  `EndTurn` on it is refused (`aborted`).
+  A creature that joins while its owner's part runs is `commanded` at once.
+- **What counts on a turn** (economy, effects, areas, recharges, saving throws) starts and ends with the owner's part.
+  Its damage still to roll holds the owner's `EndTurn`.
+- **An owner who is dead** keeps the place in the order.
+  When the order passes it, the creature's start-of-turn and then its end-of-turn effects run, once a round.
+- **No reaction.** No opportunity attack reaches it and `OfferOpportunity` refuses it (`CREATURE_CANNOT_ATTACK`).
+- **Who reads what.** Everyone reads `acts_on_owner_bonus` and the owner; only the owner and the master read `commanded`, `command_range_ft` and `stays_pt`.
+
 ### Where a creature is not an NPC
 
 Some combat paths ask "does it hold HP on the combatant?" (`holdsHP`: NPC or creature) or "is it on the group's side?" (`inParty`: character or creature); the rest still ask for the kind.
@@ -237,7 +255,7 @@ Some combat paths ask "does it hold HP on the combatant?" (`holdsHP`: NPC or cre
 | `landDamage`, `healCombatant`, `AdjustCombatantHitPoints`, `readFxTarget`, `dropToZero`, `pendingProto` (`target_defeated`), `UndoLastAction` (damage, heal, spell, HP correction) | `holdsHP`: takes damage and healing at once; `syncCreatures` rebuilds the owner's list |
 | `stateOf` | `holdsHP`: Ileso / Ferido / Muito ferido / Derrotado |
 | `turnFor`, `EndTurn`, the joint turn's split economy | `inParty`: a group with a creature is the player's, not "NPCs only" (`npcOnlyGroups`) |
-| `combatantToProto` | `owner_character_id` in place of `character_id`; public initiative |
+| `combatantToProto` | `owner_character_id` in place of `character_id`; public initiative (none for a commanded creature) |
 | `armorClasses`, portraits, log names | The sheet comes from the creature (`sheetKey`, `sheetOf`): never the owner's AC; portraits are NPCs only |
 | `CopyDeathSavesToCombatant`, `MarkDeathSaveRolledOnTurn` | `AND kind = 'player'`: a creature's `character_id` is the owner's |
 | `RollAttack`, `GetTurnOptions`, `TakeAction`, `CastSpell` | The creature's sheet; `mayAttack` applies what the spell left |

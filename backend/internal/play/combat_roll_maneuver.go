@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -67,7 +68,7 @@ func (s *Service) maneuverOfRoll(ctx context.Context, tx pgx.Tx, campaignID, cha
 	if err != nil {
 		return nil, err
 	}
-	if left, _ := poolLeft(vit, m.Resource); left <= 0 {
+	if left, _ := resourcepool.Left(vit, m.Resource); left <= 0 {
 		return nil, resourceBlocked(playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_USES_LEFT, "no uses left")
 	}
 	return &m, nil

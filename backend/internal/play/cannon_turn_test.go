@@ -19,8 +19,8 @@ func TestCannonTurnPassesFromItsOwnerToTheNextAndNeverStopsOnIt(t *testing.T) {
 	for who, u := range map[string]*user{"master": f.master, "owner": f.ana} {
 		wantCode(t, "EndTurn on the cannon by the "+who, f.endCannonPart(t, u), connect.CodeAborted)
 	}
-	if got := f.turnStateOf(t, id); got != turnCommandedDB {
-		t.Errorf("turn state after the refused ends = %q, want %q", got, turnCommandedDB)
+	if got := f.turnStateOf(t, id); got != turnCommanded {
+		t.Errorf("turn state after the refused ends = %q, want %q", got, turnCommanded)
 	}
 
 	var seen, states []string
@@ -41,7 +41,7 @@ func TestCannonTurnPassesFromItsOwnerToTheNextAndNeverStopsOnIt(t *testing.T) {
 	if want := []string{"Sálvia", "Toren", "Goblin", cannonOwner}; !slices.Equal(seen, want) {
 		t.Errorf("turns = %v, want %v", seen, want)
 	}
-	if want := []string{turnIdle, turnIdle, turnIdle, turnCommandedDB}; !slices.Equal(states, want) {
+	if want := []string{turnIdle, turnIdle, turnIdle, turnCommanded}; !slices.Equal(states, want) {
 		t.Errorf("the cannon's turn states = %v, want %v", states, want)
 	}
 }
@@ -78,8 +78,8 @@ func TestCannonFollowsItsOwnersPartInAJointTurn(t *testing.T) {
 	if got := group(e); got != cannonOwner+",Toren" {
 		t.Fatalf("group = %q, want %s,Toren (the cannon is not a member)", got, cannonOwner)
 	}
-	if got := f.turnStateOf(t, cannon); got != turnCommandedDB {
-		t.Errorf("turn state while the owner's part runs = %q, want %q", got, turnCommandedDB)
+	if got := f.turnStateOf(t, cannon); got != turnCommanded {
+		t.Errorf("turn state while the owner's part runs = %q, want %q", got, turnCommanded)
 	}
 
 	e = f.mustEndPart(t, f.ana, e, cannonOwner)
@@ -101,7 +101,7 @@ func TestCannonFollowsItsOwnersPartInAJointTurn(t *testing.T) {
 func TestCannonCommandedStateToTheTurnHelpers(t *testing.T) {
 	t.Parallel()
 	enc := playdb.Encounter{Status: statusActive}
-	cannon := playdb.Combatant{ID: "cannon", TurnState: turnCommandedDB}
+	cannon := playdb.Combatant{ID: "cannon", TurnState: turnCommanded}
 	cs := []playdb.Combatant{{ID: "owner", TurnState: turnEnded}, cannon}
 
 	for name, got := range map[string]bool{

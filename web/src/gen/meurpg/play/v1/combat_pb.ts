@@ -254,7 +254,8 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
    * The combatants on turn, in the order: the members of the group whose turn
    * it is, the ones who still act and the ones whose part ended
    * (Combatant.turn_part_ended). Empty in SETUP, when ENDED and when nobody is
-   * on turn. A group of one has one id.
+   * on turn. A group of one has one id. A creature that acts with its owner's
+   * bonus action (Combatant.acts_on_owner_bonus) is never a member.
    *   - The master gets every member.
    *   - A player gets it only for a group that holds a player's character,
    *     without any member hidden from them, and for a group of NPCs alone
@@ -1804,7 +1805,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The initiative total (d20 + bonus). Unset until rolled. A player gets it
-   * for player combatants only, never an NPC's roll (RN-20).
+   * for player combatants only, never an NPC's roll (RN-20). Unset for everyone
+   * when `acts_on_owner_bonus`, as `initiative_bonus` and `initiative_face` are.
    *
    * @generated from field: optional int32 initiative = 7;
    */
@@ -20223,8 +20225,9 @@ export const CombatService: GenService<{
    *     NOT_IN_SETUP); the player's initiative is already set
    *     (INITIATIVE_ALREADY_SET); the master forced the other way of rolling
    *     (WRONG_DICE_MODE).
-   *   - `invalid_argument`: neither roll_in_app nor d20_face is set, or the
-   *     face is not 1 to 20.
+   *   - `invalid_argument`: neither roll_in_app nor d20_face is set, the
+   *     face is not 1 to 20, or the combatant has no initiative of its own
+   *     (`acts_on_owner_bonus`).
    *
    * @generated from rpc meurpg.play.v1.CombatService.SubmitInitiative
    */
@@ -20342,7 +20345,9 @@ export const CombatService: GenService<{
    *     for its roller's answer about a die. This holds for the master too, who
    *     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
    *     first).
-   *   - `aborted`: expected_combatant_id is not a member who still acts.
+   *   - `aborted`: expected_combatant_id is not a member who still acts (a
+   *     creature that acts with its owner's bonus action is none: its owner's
+   *     part ends for both).
    *
    * @generated from rpc meurpg.play.v1.CombatService.EndTurn
    */
@@ -20607,7 +20612,8 @@ export const CombatService: GenService<{
    *     blinded reactor, say, with no sense that reaches it), or the mover is
    *     defeated, hidden or took the Disengage action, or the same offer already
    *     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
-   *     that may not attack (CREATURE_CANNOT_ATTACK).
+   *     that may not attack or has no reaction (`acts_on_owner_bonus`)
+   *     (CREATURE_CANNOT_ATTACK).
    * For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
    * waits for its attack, which keeps the rule without asking again.
    *

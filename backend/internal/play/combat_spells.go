@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -407,7 +408,7 @@ func checkTargetReach(caster, t playdb.Combatant, limit, slack int32) error {
 func (s *Service) resolveOnTarget(ctx context.Context, c *combatTx, m authz.Membership, sp link.Spell, caster, target playdb.Combatant, slotLevel int, in rollInput, cp coverPair, hit *castHit, modes *spellModes, made *actionEvent) error {
 	// A table feat's ranged_attack effect: the caster's ranged spell attack gets past
 	// half and three-quarters cover (total cover was refused before).
-	cp = cp.ignoring(modes != nil && spellIgnoresCover(modes.traits, sp))
+	cp = cp.ignoring(modes != nil && coverwire.SpellIgnores(modes.traits, sp))
 	cover := cp.real
 	// The cover counts for a spell attack and a Dexterity save (D4).
 	if sp.AttackType != "" || (sp.SaveAbility == "dex" && !cover.total() && !sp.IgnoresCover) {

@@ -11,8 +11,11 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
+	"github.com/PuraFome/meuRPG/backend/internal/play/critrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -254,7 +257,7 @@ func (s *Service) startTurnOptions(ctx context.Context, m authz.Membership, d *e
 	if err != nil {
 		return nil, grid.Terrain{}, s.dbError(ctx, "read the table's rules", err)
 	}
-	res := &playv1.GetTurnOptionsResponse{Options: opts, YourTurn: actsNow(d.enc, who), CriticalRule: criticalRuleProto(table)}
+	res := &playv1.GetTurnOptionsResponse{Options: opts, YourTurn: actsNow(d.enc, who), CriticalRule: critrule.RuleProto(table)}
 	s.effectTurnInfo(d, who, v, res, s.namesFor(ctx, m.CampaignID))
 	return res, planOn(v, terrain, known), nil
 }
@@ -383,7 +386,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 	}
 	out := make([]*playv1.ManeuverDieOption, 0, len(dice))
 	for _, m := range dice {
-		left, _ := poolLeft(vit, m.Resource)
+		left, _ := resourcepool.Left(vit, m.Resource)
 		out = append(out, &playv1.ManeuverDieOption{
 			Die: &rulesv1.RollDie{
 				Key: m.Key, NamePt: m.NamePT, Applies: m.Applies, Sides: clamp32(m.Sides, 0, 100), Resource: m.Resource,
@@ -433,6 +436,6 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 
 // withCover puts the cover a target has against the attacker on its list entry.
 func withCover(t *playv1.TargetInReach, cv coverView) *playv1.TargetInReach {
-	t.Cover, t.CoverSource = coverDegreeProto(cv.key()), cv.source
+	t.Cover, t.CoverSource = coverwire.DegreeProto(cv.key()), cv.source
 	return t
 }

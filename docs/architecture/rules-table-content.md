@@ -865,7 +865,7 @@ The spell is registered with the SRD's summoning spells, so `SummonSpells`, `Sum
 | `creature_keys` | Table creatures or SRD creatures the caster picks from | 1 to 8 (`MaxTableSummonCreatures`), none twice, each one that exists |
 | `count` | A formula of the caster and of `slot()`; one that fails when it runs counts as 1 | The sum with the per-circle part is clamped to 1 to 20 (`MaxTableSummonCount`); a formula that fails to compile is `formula` at `.summon.count`; a plain number above `max_live` (the number clamped to 20) is `value` at `.summon.max_live` |
 | `count_per_slot_level` | Creatures added for each circle above the spell's own | 0 to 10 |
-| `turn_mode` | `own_initiative` (the default), `owner_roll_group` or `owner_bonus_action`. In a combat, a creature of `owner_bonus_action` rolls its own initiative and takes its own turn | `after_owner` is refused |
+| `turn_mode` | `own_initiative` (the default), `owner_roll_group` or `owner_bonus_action`. In a combat, a creature of `owner_bonus_action` has no initiative and no turn: it acts on its owner's ([Creatures](play/creatures.md#a-creature-commanded-by-its-owner)) | `after_owner` is refused |
 | `command_range_ft` | The most feet between the owner and the creature for a command | 0 (none) or 5 to 600, only with `owner_bonus_action`; `bad_value` at `.summon.command_range_ft` |
 | `slot_min_level` | The lowest circle of a slot that may pay a feature's summon; the app does not spend a slot for one | Refused on a spell (`value` at `.summon.slot_min_level`); on a feature 0 (never) to 9 |
 | `role` | `companion` | `mount` is refused |

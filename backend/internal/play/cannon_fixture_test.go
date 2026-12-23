@@ -17,13 +17,12 @@ import (
 // database (MEURPG_TEST_DATABASE_URL).
 
 const (
-	cannonOwner     = "Pensantus"
-	cannonUses      = "cargas"
-	cannonRangeFt   = 60
-	cannonStays     = "Fica por até 1 hora."
-	cannonHP        = 31
-	cannonSpeedFt   = 25 // the animated armor's
-	turnCommandedDB = "commanded"
+	cannonOwner   = "Pensantus"
+	cannonUses    = "cargas"
+	cannonRangeFt = 60
+	cannonStays   = "Fica por até 1 hora."
+	cannonHP      = 31
+	cannonSpeedFt = 25 // the animated armor's
 )
 
 // cannoneers is the party with the guardian who summons the cannon.

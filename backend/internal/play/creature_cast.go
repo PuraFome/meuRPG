@@ -158,7 +158,10 @@ func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Com
 	if err != nil {
 		return err
 	}
-	if _, err := saveOrder(ctx, c.q, order, orderCombatants(order)); err != nil {
+	if order, err = saveOrder(ctx, c.q, order, orderCombatants(order)); err != nil {
+		return err
+	}
+	if _, err := syncMounts(ctx, c, order); err != nil { // a commanded creature takes its owner's initiative and part
 		return err
 	}
 	return s.creatureEvent(ctx, c, eventCreatureSummoned, caster, actionEvent{

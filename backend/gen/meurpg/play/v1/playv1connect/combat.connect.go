@@ -346,8 +346,9 @@ type CombatServiceClient interface {
 	//     NOT_IN_SETUP); the player's initiative is already set
 	//     (INITIATIVE_ALREADY_SET); the master forced the other way of rolling
 	//     (WRONG_DICE_MODE).
-	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, or the
-	//     face is not 1 to 20.
+	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the
+	//     face is not 1 to 20, or the combatant has no initiative of its own
+	//     (`acts_on_owner_bonus`).
 	SubmitInitiative(context.Context, *connect.Request[v1.SubmitInitiativeRequest]) (*connect.Response[v1.SubmitInitiativeResponse], error)
 	// SetInitiativeOrder decides the order of combatants tied on the same
 	// initiative total and the same bonus (RN-19): combatant_ids lists them in
@@ -441,7 +442,9 @@ type CombatServiceClient interface {
 	//     for its roller's answer about a die. This holds for the master too, who
 	//     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
 	//     first).
-	//   - `aborted`: expected_combatant_id is not a member who still acts.
+	//   - `aborted`: expected_combatant_id is not a member who still acts (a
+	//     creature that acts with its owner's bonus action is none: its owner's
+	//     part ends for both).
 	EndTurn(context.Context, *connect.Request[v1.EndTurnRequest]) (*connect.Response[v1.EndTurnResponse], error)
 	// MoveCombatant puts a combatant on a square of the grid (RN-21).
 	//
@@ -666,7 +669,8 @@ type CombatServiceClient interface {
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
 	//     defeated, hidden or took the Disengage action, or the same offer already
 	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
-	//     that may not attack (CREATURE_CANNOT_ATTACK).
+	//     that may not attack or has no reaction (`acts_on_owner_bonus`)
+	//     (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
 	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)
@@ -2740,8 +2744,9 @@ type CombatServiceHandler interface {
 	//     NOT_IN_SETUP); the player's initiative is already set
 	//     (INITIATIVE_ALREADY_SET); the master forced the other way of rolling
 	//     (WRONG_DICE_MODE).
-	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, or the
-	//     face is not 1 to 20.
+	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, the
+	//     face is not 1 to 20, or the combatant has no initiative of its own
+	//     (`acts_on_owner_bonus`).
 	SubmitInitiative(context.Context, *connect.Request[v1.SubmitInitiativeRequest]) (*connect.Response[v1.SubmitInitiativeResponse], error)
 	// SetInitiativeOrder decides the order of combatants tied on the same
 	// initiative total and the same bonus (RN-19): combatant_ids lists them in
@@ -2835,7 +2840,9 @@ type CombatServiceHandler interface {
 	//     for its roller's answer about a die. This holds for the master too, who
 	//     answers it and then ends the turn (a player reads OPPORTUNITY_PENDING
 	//     first).
-	//   - `aborted`: expected_combatant_id is not a member who still acts.
+	//   - `aborted`: expected_combatant_id is not a member who still acts (a
+	//     creature that acts with its owner's bonus action is none: its owner's
+	//     part ends for both).
 	EndTurn(context.Context, *connect.Request[v1.EndTurnRequest]) (*connect.Response[v1.EndTurnResponse], error)
 	// MoveCombatant puts a combatant on a square of the grid (RN-21).
 	//
@@ -3060,7 +3067,8 @@ type CombatServiceHandler interface {
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
 	//     defeated, hidden or took the Disengage action, or the same offer already
 	//     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
-	//     that may not attack (CREATURE_CANNOT_ATTACK).
+	//     that may not attack or has no reaction (`acts_on_owner_bonus`)
+	//     (CREATURE_CANNOT_ATTACK).
 	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
 	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)

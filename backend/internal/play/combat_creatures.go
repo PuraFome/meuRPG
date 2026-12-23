@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -131,6 +132,14 @@ func (s *Service) saveOf(ctx context.Context, tx pgx.Tx, campaignID string, c pl
 		return s.roster.CombatSave(ctx, tx, campaignID, c.CharacterID, ability)
 	}
 	return s.roster.CreatureSave(ctx, tx, campaignID, conv.OrZero(c.CreatureID), conv.OrZero(c.MonsterKey), ability)
+}
+
+// mayReact is mayAttack for a reaction: a commanded creature has none (#874).
+func mayReact(c playdb.Combatant) error {
+	if c.ActsOnOwnerBonus {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature has no reaction")
+	}
+	return mayAttack(c)
 }
 
 // mayAttack checks what the spell that brought a creature lets it do on its own: a familiar never takes the Attack
@@ -279,6 +288,7 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 		Size: sizeKey(cr.Size), SpeedFlyFt: clamp32(cr.SpeedFlyFt, 0, 600), Hovers: cr.Hovers,
 		JumpLongDft: clamp32(cr.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(cr.JumpHighDFt, 0, 6000),
 		SpeedSwimFt: clamp32(cr.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(cr.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(cr.SpeedBurrowFt, 0, 600),
+		StaysPt: seat.Stays(cr.Duration),
 	}
 	if cr.OwnerUserID != "" {
 		row.UserID = &cr.OwnerUserID
@@ -292,7 +302,10 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 	} else {
 		groupBonus[cr.GroupID] = row.InitiativeBonus
 	}
-	if roll, ok := rolls[cr.GroupID]; ok {
+	if cr.ActsOnOwnerBonus { // it takes its owner's initiative (syncMounts), never a roll
+		row.ActsOnOwnerBonus = true
+		row.CommandRangeFt = new(clamp32(cr.CommandRangeFt, 0, 600))
+	} else if roll, ok := rolls[cr.GroupID]; ok {
 		row.Initiative, row.InitiativeFace, row.InitiativeBonus = new(roll.Total), new(roll.Face), roll.Bonus
 	}
 	return row

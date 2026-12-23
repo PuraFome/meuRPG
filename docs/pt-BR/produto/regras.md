@@ -555,7 +555,7 @@ Se não deixa, todos usam o tipo que o mestre define.
 
 Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grupo não rola junto.
 
-- O app rola todas as cópias de NPC de uma vez, uma rolagem cada (d20 mais o bônus da ficha). O jogador rola a própria, no app ou digitando o d20 físico (RN-18). A única exceção são as criaturas de uma mesma invocação de um personagem de jogador, que dividem uma rolagem.
+- O app rola todas as cópias de NPC de uma vez, uma rolagem cada (d20 mais o bônus da ficha). O jogador rola a própria, no app ou digitando o d20 físico (RN-18). As exceções são as criaturas de uma mesma invocação de um personagem de jogador, que dividem uma rolagem, e uma criatura comandada pela ação bônus do dono, que não rola nenhuma.
 - A ordem é o maior total, depois o maior bônus, e quando os dois empatam o mestre decide. O combate só começa com todas as iniciativas lançadas.
 - Um personagem reservado (ainda não assumido por um jogador) não luta.
 - **Turno compartilhado.** Combatentes lado a lado na ordem com o mesmo total, jogadores e NPCs, jogam um único turno: o turno de todos começa junto, cada um com a própria economia de ações, cada jogador encerra a própria parte, e o turno passa quando o último termina. Quem está sozinho num total é um grupo de um. Um reforço com o mesmo total age a partir do próximo turno do grupo. Quem sai, morre ou é derrotado deixa de segurar o turno.
@@ -802,7 +802,10 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Uma magia da mesa pode invocar criaturas.** Elas são da mesa ou do SRD.
   Seguem as regras das magias de invocação do SRD: o espaço de magia, a concentração, a substituição, a dispensa e o desfazer.
   O número de criaturas pode depender de quem conjura e do espaço usado.
-  Uma invocação pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, essa criatura rola a própria iniciativa e tem o próprio turno.
+  Uma invocação pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite.
+  Num combate, essa criatura não tem iniciativa nem turno: fica logo depois do dono e age no turno dele, inclusive no turno em que é criada.
+  A economia, os efeitos e as áreas sobre ela contam com o turno do dono; com o dono morto, quando a ordem passa pelo lugar dele.
+  Ela não tem reação.
   Os jogadores leem as criaturas como em qualquer invocação.
   Quem conjura recebe os nomes das criaturas (sem números) ao escolher quais trazer.
 - **Uma habilidade da mesa pode invocar criaturas.** Uma habilidade de classe, subclasse, traço de raça ou antecedente, ou uma habilidade que o mestre adiciona a uma classe como entrada própria, pode trazer criaturas da mesa ou do SRD.

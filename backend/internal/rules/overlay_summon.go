@@ -103,9 +103,9 @@ type tableSummonRule struct {
 }
 
 // OwnInitiativeInCombat says whether each creature of a summon of this turn mode takes an initiative of its own in a
-// combat: own_initiative, and owner_bonus_action, which the combat reads the same way.
+// combat: own_initiative alone. A creature of owner_bonus_action has none (it takes its owner's).
 func OwnInitiativeInCombat(turnMode string) bool {
-	return turnMode == SummonTurnOwnInitiative || turnMode == SummonTurnOwnerBonusAction
+	return turnMode == SummonTurnOwnInitiative
 }
 
 // The limits of a command's distance and of the circle of a paying slot.

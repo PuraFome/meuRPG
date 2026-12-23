@@ -10,6 +10,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -694,7 +695,7 @@ func (u *undoer) draggedBack(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	if err := u.c.q.SetCombatantPlace(ctx, playdb.SetCombatantPlaceParams{
-		ID: ev.Dragged, GridCol: &ev.DraggedFrom.Col, GridRow: &ev.DraggedFrom.Row, CoverMark: coverOrNone(ev.DraggedFrom.Cover),
+		ID: ev.Dragged, GridCol: &ev.DraggedFrom.Col, GridRow: &ev.DraggedFrom.Row, CoverMark: coverwire.OrNone(ev.DraggedFrom.Cover),
 	}); err != nil {
 		return fmt.Errorf("put back the dragged creature: %w", err)
 	}

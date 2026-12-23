@@ -64,8 +64,8 @@ func TestCannonSummonInTheFightIsUndone(t *testing.T) {
 	}
 	f.summonInFight(t, e)
 	f.wantSeats(t, "summoned again", cannonOwner, "Canhão", "Sálvia", "Toren", "Goblin")
-	if got := f.turnStateOf(t, f.cannonOf(t, f.master).GetId()); got != turnCommandedDB {
-		t.Errorf("turn state after the second summon = %q, want %q", got, turnCommandedDB)
+	if got := f.turnStateOf(t, f.cannonOf(t, f.master).GetId()); got != turnCommanded {
+		t.Errorf("turn state after the second summon = %q, want %q", got, turnCommanded)
 	}
 }
 
@@ -87,8 +87,8 @@ func TestCannonDefeatIsUndoneWithItsTurnStateAndSeat(t *testing.T) {
 	if c.GetDefeated() || c.GetHitPointsCurrent() != cannonHP {
 		t.Errorf("after the undo: defeated %v, %d hit points; want alive with %d", c.GetDefeated(), c.GetHitPointsCurrent(), cannonHP)
 	}
-	if got := f.turnStateOf(t, id); got != turnCommandedDB || f.initiativeRowOf(t, id) != before {
-		t.Errorf("after the undo: turn state %q, initiative %s; want %q and %s", got, f.initiativeRowOf(t, id), turnCommandedDB, before)
+	if got := f.turnStateOf(t, id); got != turnCommanded || f.initiativeRowOf(t, id) != before {
+		t.Errorf("after the undo: turn state %q, initiative %s; want %q and %s", got, f.initiativeRowOf(t, id), turnCommanded, before)
 	}
 	f.wantSeats(t, "undone", cannonOwner, "Canhão", "Sálvia", "Toren", "Goblin")
 }

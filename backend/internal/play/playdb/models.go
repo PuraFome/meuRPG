@@ -241,6 +241,10 @@ type Combatant struct {
 	MountMoveUsed           bool
 	Airborne                bool
 	Hovers                  bool
+	ActsOnOwnerBonus        bool
+	CommandRangeFt          *int32
+	Commanded               bool
+	StaysPt                 string
 }
 
 type CombatantState struct {
