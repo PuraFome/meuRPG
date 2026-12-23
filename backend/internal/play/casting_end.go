@@ -230,6 +230,8 @@ func (s *Service) finishCastTx(ctx context.Context, c *combatTx, m authz.Members
 	if err := s.mayFinishNow(ctx, c, g.caster); err != nil {
 		return castOutcome{}, err
 	}
+	// The character's own casting (a slot or a ritual, no grant) finishes as it started, whatever the prepared list says now.
+	ctx = link.Declaring(ctx, row.SpellKey, row.GrantSource == "" && (row.Ritual || row.SlotLevel > 0))
 	plan, err := s.planFinish(ctx, c, m, g, row)
 	if err != nil {
 		return castOutcome{}, err

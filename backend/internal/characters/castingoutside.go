@@ -170,6 +170,7 @@ func (s *Service) OutsideSpell(ctx context.Context, tx pgx.Tx, campaignID, chara
 	if !ok {
 		return link.OutsideSpell{}, connect.NewError(connect.CodeNotFound, errUnknownSpell)
 	}
+	d = withDeclaredSpell(d, content, link.DeclaredSpell(ctx)) // a casting under way keeps its spell
 	if slotLevel < det.Spell.Level {
 		slotLevel = det.Spell.Level
 	}
