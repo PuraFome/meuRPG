@@ -164,14 +164,6 @@ func (s *Service) walkerWith(ctx context.Context, tx pgx.Tx, campaignID string, 
 	return m, err
 }
 
-// noSpeed are the conditions that leave a creature with no speed (SRD 5.1):
-// grappled and restrained set it to 0, and a paralyzed, petrified, stunned or
-// unconscious creature cannot move at all. (Prone does not set the speed to 0: standing
-// up costs half of it, see combat_standup.go.)
-var noSpeed = []string{
-	"condition:grappled", "condition:restrained", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
-}
-
 // placed says whether the combatant has a square on the grid.
 func placed(c playdb.Combatant) bool { return c.GridCol != nil && c.GridRow != nil }
 
@@ -180,6 +172,11 @@ func placed(c playdb.Combatant) bool { return c.GridCol != nil && c.GridRow != n
 // sees, and the real move is then cut short where something unseen is in the way. The master sees everyone.
 func occupantsFor(cs []playdb.Combatant, mover playdb.Combatant, v combatViewer) grid.OccupantMap {
 	return space.ForMove(spaceOf(cs, mover), bodiesAround(coverPool(cs, v), mover))
+}
+
+// walkedOn is who stands where in the walk itself: a creature the walker's player does not see costs once in it.
+func (a *moveAttempt) walkedOn() grid.OccupantMap {
+	return space.Walked(spaceOf(a.cs, a.target), bodiesAround(a.cs, a.target), bodiesAround(a.c.controllerPool(a.cs, a.actor), a.target))
 }
 
 // moveStop is the failed_precondition for a straight move that cannot be made (moving.Stop).
@@ -674,7 +671,7 @@ func (s *Service) planPlayerMove(ctx context.Context, a *moveAttempt) error {
 	p := playerPlan{
 		terrain: planOn(a.v, a.terrain, known), // the walls and rubble the player knows; the rest is floor to them
 		seen:    occupantsFor(a.cs, a.target, a.v),
-		all:     occupantsFor(a.cs, a.target, combatViewer{master: true}),
+		all:     a.walkedOn(),
 		mover:   a.mover,
 		origin:  squareOfCombatant(a.target),
 		leftDFt: a.movementBudgetDFt() / a.factor, // the path that fits (a jump's: on foot): a drag costs twice its length
@@ -801,7 +798,7 @@ func (a *moveAttempt) paysItsWay() bool {
 // planNPCWalk is an NPC's drag on its own turn: a player's straight move, planned on everything there is
 // (the master sees all, so nothing cuts it short unseen).
 func (a *moveAttempt) planNPCWalk() error {
-	all := occupantsFor(a.cs, a.target, combatViewer{master: true})
+	all := a.walkedOn()
 	return a.planWalk(playerPlan{
 		terrain: a.terrain,
 		seen:    all,

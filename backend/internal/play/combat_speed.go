@@ -21,7 +21,7 @@ func bodyOf(c playdb.Combatant) moving.Body {
 	return moving.Body{
 		Airborne: c.Airborne && c.SpeedFlyFt > 0, Hovers: c.Hovers,
 		WalkFt: c.SpeedFt, FlyFt: c.SpeedFlyFt, SwimFt: c.SpeedSwimFt, ClimbFt: c.SpeedClimbFt,
-		Prone: isProne(c), Stopped: c.EffectNoMove || slices.ContainsFunc(c.Conditions, func(k string) bool { return slices.Contains(noSpeed, k) }),
+		Prone: isProne(c), Stopped: c.EffectNoMove || slices.ContainsFunc(c.Conditions, func(k string) bool { return slices.Contains(moving.NoSpeed, k) }),
 		Dashed: c.Dashed, SpeedAddFt: c.EffectSpeedAddFt, SpeedPct: c.EffectSpeedPct,
 		UsedDFt: c.MovementUsedDft, RunDFt: c.LastMoveDft, Size: sizeToGrid[sizeKey(c.Size)],
 		JumpLongDFt: c.JumpLongDft, JumpLongBonusDFt: c.JumpLongBonusDft, JumpHighDFt: c.JumpHighDft, JumpDoubled: c.JumpDoubled,

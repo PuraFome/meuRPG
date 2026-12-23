@@ -59,7 +59,9 @@ type tread struct {
 	// under are the squares a squeezed mover stands on; nil for its whole space.
 	under    []Square
 	occupied bool
-	footing  footing
+	// met are the creatures charged once up to this step (charge).
+	met     []uint16
+	footing footing
 }
 
 // pace is a mover on its way along a line.
@@ -75,6 +77,7 @@ type pace struct {
 	footing
 	buf []Square // the squares the current step newly enters
 	cur tread    // the step being judged
+	met []uint16 // the creatures charged once by the steps taken
 }
 
 // pace starts the mover on the way from from to to.
@@ -112,7 +115,7 @@ func (t Terrain) startFooting(s Space, occ Occupants, m Mover) (f footing, stuck
 func (t Terrain) clear(s Space) bool { return t.blockIn(s, nil, Mover{}, true) == StopNone }
 
 // take moves the mover along a step judged good.
-func (p *pace) take(tr *tread) { p.at, p.footing = tr.Square, tr.footing }
+func (p *pace) take(tr *tread) { p.at, p.footing, p.met = tr.Square, tr.footing, tr.met }
 
 // tread judges the next step of the line: with the whole space, and, for a
 // mover that squeezes, squeezed when the whole space cannot take it or, on the
@@ -185,7 +188,7 @@ func (p *pace) whole(st stride) {
 			tr.by = StopOccupied
 		}
 	}
-	tr.occupied = p.holds(tr.gains)
+	tr.occupied, tr.met = charge(p.occ, tr.gains, p.met)
 }
 
 // one is whole for a one-square mover, without the lists a bigger space needs.
@@ -195,7 +198,10 @@ func (p *pace) one(s Step) {
 	// Field by field: clearing the whole tread costs as much as judging it.
 	tr.Step, tr.after.At, tr.entered, tr.gains = s, s.Square, p.buf, p.buf
 	tr.occupied, tr.by = p.t.oneStep(s, p.occ, p.m)
-	tr.hit = s.Square
+	tr.hit, tr.met = s.Square, p.met
+	if tr.occupied {
+		tr.occupied, tr.met = charge(p.occ, tr.gains, p.met)
+	}
 }
 
 // oneStep says whether a creature is met on the step of a one-square mover, and
@@ -228,14 +234,6 @@ func (p *pace) slipsThrough(st stride) bool {
 		}
 	}
 	return true
-}
-
-// holds says whether a creature stands on any of the squares.
-func (p *pace) holds(squares []Square) bool {
-	return slices.ContainsFunc(squares, func(sq Square) bool {
-		_, ok := occupantAt(p.occ, sq)
-		return ok
-	})
 }
 
 // stood says whether the mover used the square where it stands, with its space
@@ -283,7 +281,7 @@ func (p *pace) squeeze(st stride, last bool) (tread, bool) {
 		}
 	}
 	p.claim(&tr, from, best >= late)
-	tr.occupied = p.holds(tr.gains)
+	tr.occupied, tr.met = charge(p.occ, tr.gains, p.met)
 	return tr, tr.footing.blocks != 0
 }
 

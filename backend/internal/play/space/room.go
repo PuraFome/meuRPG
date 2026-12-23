@@ -2,6 +2,7 @@
 package space
 
 import (
+	"math"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -29,6 +30,21 @@ func Occupants(bodies []Body) grid.OccupantMap {
 			}
 			cur.Hostile = cur.Hostile || b.Hostile
 			out[sq] = cur
+		}
+	}
+	return out
+}
+
+// Walked is ForMove for the walk itself, over every body there is: a creature on squares that none of eyes, the
+// bodies the walker's player sees, stands on costs once in the walk (grid.Occupant.Once).
+func Walked(start grid.Space, bodies, eyes []Body) grid.OccupantMap {
+	out, seen := ForMove(start, bodies), Occupants(eyes)
+	for i, b := range bodies {
+		for _, sq := range b.Space.Squares() {
+			if o := out[sq]; o.Once == 0 && !seen.Has(sq) {
+				o.Once = uint16(i%math.MaxUint16) + 1
+				out[sq] = o
+			}
 		}
 	}
 	return out

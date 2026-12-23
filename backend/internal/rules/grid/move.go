@@ -47,6 +47,28 @@ func (s Size) rank() int {
 type Occupant struct {
 	Size    Size
 	Hostile bool
+	// Once, when not zero, names a creature that costs once in a walk: the first of its squares a step newly takes
+	// costs as any occupied square does, and its other squares cost as if nobody were on them. Zero costs on every
+	// square.
+	Once uint16
+}
+
+// charge says whether a creature on the squares a step newly takes costs: one charged on every square, or one
+// charged once that is not in met. It returns met with those of the second kind the step takes, never writing over
+// what another step was given.
+func charge(o Occupants, squares []Square, met []uint16) (bool, []uint16) {
+	costs, out := false, slices.Clip(met)
+	for _, sq := range squares {
+		held, ok := occupantAt(o, sq)
+		switch {
+		case !ok:
+		case held.Once == 0:
+			costs = true
+		case !slices.Contains(met, held.Once):
+			costs, out = true, append(out, held.Once)
+		}
+	}
+	return costs, out
 }
 
 // Occupants says who stands where. The caller builds it for one mover: it
@@ -299,7 +321,7 @@ type Move struct {
 // distance between the centers, exact to the nearest tenth of a foot, plus
 // 5 ft for each square the line enters that is difficult terrain or holds a
 // creature (the SRD counts another creature's space as difficult terrain,
-// hostile or not). A flier pays no extra for the ground's difficult terrain; it
+// hostile or not; one named by Occupant.Once costs once in the walk, on the first of its squares). A flier pays no extra for the ground's difficult terrain; it
 // pays for the areas that fill the air (ZoneAir, Web).
 //
 // The move is blocked by a wall, a square of three-quarters cover, a squeeze
@@ -376,6 +398,7 @@ func (t Terrain) walk(from, to Square, occ Occupants, m Mover, clears bool) Move
 // without a pace, which a move of every square of Reach cannot afford.
 func (t Terrain) walkOne(res *Move, line []Step, from Square, way Occupants, m Mover, clears bool) (surfaceCount, StopReason) {
 	var paid surfaceCount
+	var met []uint16
 	lc := lineCost{from: from}
 	for _, s := range line {
 		occupied, by := t.oneStep(s, way, m)
@@ -384,6 +407,9 @@ func (t Terrain) walkOne(res *Move, line []Step, from Square, way Occupants, m M
 		}
 		res.Entered = append(res.Entered, s.Square)
 		gains := res.Entered[len(res.Entered)-1:]
+		if occupied {
+			occupied, met = charge(way, gains, met)
+		}
 		res.Opens = t.opened(res.Opens, gains)
 		if clears && len(res.Opens) > 0 {
 			return paid, StopWall
@@ -616,7 +642,7 @@ type Stopped struct {
 //
 // The cost is from the start to the center of Reached plus 5 ft for each
 // square of difficult terrain (for a flier, only one of ZoneAir) or holding a creature it
-// entered, once per square. It never goes down along the line, so what the
+// entered, once per square (a creature named by Occupant.Once once in all). It never goes down along the line, so what the
 // mover can afford is a stretch from the start. A start or a destination
 // outside the grid gives a move that never leaves the start.
 //

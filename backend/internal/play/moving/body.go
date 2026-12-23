@@ -199,3 +199,11 @@ func (b Body) StandUpCostDFt(standing grid.Surface) int {
 	}
 	return b.HalfSpeedDFt(standing)
 }
+
+// NoSpeed are the conditions that leave a creature with no speed (SRD 5.1):
+// grappled and restrained set it to 0, and a paralyzed, petrified, stunned or
+// unconscious creature cannot move at all. (Prone does not set the speed to 0: standing
+// up costs half of it, see combat_standup.go.)
+var NoSpeed = []string{
+	"condition:grappled", "condition:restrained", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
+}
