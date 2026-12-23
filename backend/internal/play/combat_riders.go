@@ -20,16 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// The monk's riders on a hit (SRD 5.1, Monk).
-//
-// Open Hand technique (Way of the Open Hand, level 3): whenever the monk hits with one of the
-// attacks Flurry of Blows grants, it may impose one effect on the target: a Dexterity save or
-// be knocked prone, a Strength save or be pushed up to 15 ft, or no reactions until the end of
-// the monk's next turn. Stunning Strike (level 5): on a melee weapon hit, 1 ki point; the
-// target makes a Constitution save or is stunned until the end of the monk's next turn. Both
-// use the ki save DC. A hit that qualifies opens one offer (hit_riders) per rider, open until
-// answered or the round ends. The server rolls the target's save, as it does for a spell.
-// The push moves the target's token away from the monk (combat_forced.go).
+// The monk's riders on a hit (play/riders); the push moves the target's token (combat_forced.go).
 
 const (
 	riderOpenHand = riders.OpenHand
@@ -98,6 +89,8 @@ type riderEvent struct {
 	// alone (combat_legendary_hold.go).
 	Resisted   bool  `json:"resisted,omitempty"`
 	ResistLeft int32 `json:"resist_left,omitempty"`
+	// SourceName is the name of the feature of a feature's offer (combat_feature_riders.go).
+	SourceName string `json:"source_name,omitempty"`
 	// save is the target's save as it was rolled, kept for the hold of a creature with Legendary Resistance; it is
 	// never stored with the event.
 	save *saveRoll
@@ -123,14 +116,14 @@ func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target
 func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.CharacterVitals) []*playv1.HitRiderOffer {
 	var out []*playv1.HitRiderOffer
 	for _, r := range d.riders {
-		if r.Used || r.Round != d.enc.Round {
+		if r.Used || r.Round != d.enc.Round || r.Kind == riders.Feature {
 			continue
 		}
 		a, okA := combatantByID(d.cs, r.AttackerID)
 		t, okT := combatantByID(d.cs, r.TargetID)
 		// Only the master and the attacker's own player see the offer, and only on a target they see; a
 		// creature's rider is the master's alone.
-		mayRead := v.master || (v.owns(a) && r.Kind != riderCreature)
+		mayRead := riders.May(r.Kind, v.master, v.owns(a))
 		if !okA || !okT || a.Defeated || !mayRead || !v.sees(t) {
 			continue
 		}
@@ -204,17 +197,24 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := s.riderHeld(ctx, c); err != nil {
 		return actionEvent{}, err
 	}
-	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
+	choice, ability, feature, ok, err := s.answerChoice(ctx, c, m, row, attacker, msg)
+	if err != nil {
+		return actionEvent{}, err
+	}
 	if !ok {
 		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("the choice is not one this offer has"))
 	}
-	guard, err := s.guardRider(ctx, c, row, target, choice)
+	guard, err := s.guardRider(ctx, c, row, target, choice, ability)
 	if err != nil {
 		return actionEvent{}, err
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: secretOf(attacker, target), Actor: attacker.ID, Target: target.ID, Key: row.Kind}
 	re := &riderEvent{Choice: choice, Result: riderDecl}
-	if err := s.applyAnswer(ctx, c, m, cs, row, attacker, target, choice, re); err != nil {
+	apply := func() error { return s.applyAnswer(ctx, c, m, cs, row, attacker, target, choice, re) }
+	if feature != nil {
+		apply = func() error { return s.applyFeature(ctx, c, m, cs, row, attacker, target, feature, re) }
+	}
+	if err := apply(); err != nil {
 		guard.abort(ctx, c)
 		return actionEvent{}, err
 	}
@@ -236,6 +236,19 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	return ev, nil
 }
 
+// answerChoice reads the choice of an answer and the save it rolls; a feature's offer is read against its rider.
+func (s *Service) answerChoice(ctx context.Context, c *combatTx, m authz.Membership, row playdb.HitRider, attacker playdb.Combatant, msg *playv1.UseHitRiderRequest) (string, string, *riders.Call, bool, error) {
+	if row.Kind == riders.Feature {
+		f, err := s.featureCallOf(ctx, c, m, row, attacker, msg)
+		if err != nil {
+			return "", "", nil, false, err
+		}
+		return f.Choice, f.Ability(), f, true, nil
+	}
+	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
+	return choice, riders.SaveAbility(choice), nil, ok, nil
+}
+
 // applyAnswer applies the choice of an offer: a creature's rider, a monk's rider, or nothing for a decline.
 func (s *Service) applyAnswer(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, row playdb.HitRider, attacker, target playdb.Combatant, choice string, re *riderEvent) error {
 	if row.Kind == riderCreature {
@@ -252,17 +265,18 @@ func (s *Service) applyAnswer(ctx context.Context, c *combatTx, m authz.Membersh
 func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, riderID string) (playdb.HitRider, playdb.Combatant, playdb.Combatant, error) {
 	v := c.viewer(m, cs)
 	row, err := c.q.GetHitRider(ctx, playdb.GetHitRiderParams{EncounterID: c.enc.ID, ID: riderID})
-	if err != nil {
-		if !v.master {
-			return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
-		}
-		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
-	}
-	if row.Kind == riderCreature && !v.master { // a creature's rider is the master's: a player is told nothing of an NPC's attack (RN-10)
-		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
+	if err != nil { // the same for who has no such offer: an offer gone with its hit is not there either
+		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
 	}
 	attacker, okA := combatantByID(cs, row.AttackerID)
 	target, okT := combatantByID(cs, row.TargetID)
+	may := v.mayAnswer(row.Kind, attacker)
+	if row.Kind == riders.Feature && (!may || !okA || !okT || !featureLive(c.enc, v, row, attacker, target)) {
+		return row, attacker, target, errRiderOver()
+	}
+	if row.Kind == riderCreature && !may { // a creature's rider is the master's: a player is told nothing of an NPC's attack (RN-10)
+		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
+	}
 	if !okA || !okT {
 		return row, attacker, target, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
 	}
@@ -478,7 +492,7 @@ func riderLogProto(r *riderEvent, numbers, showDC bool) *playv1.CombatLogHitRide
 	return riders.LogProto(riders.Line{
 		Choice: r.Choice, Result: r.Result, PushedFt: pushedFt(r.Pushed), NoMap: pushedNoMap(r.Pushed), Stopped: pushedStopped(r.Pushed),
 		ActionKey: r.ActionKey, ActionName: r.ActionName, Duration: r.Duration, ConditionKey: r.ConditionKey, ConditionName: r.ConditionName,
-		RepeatSave: r.RepeatSave, Given: r.Given, EscapeDC: r.EscapeDC, OwnersOnly: r.OwnersOnly,
+		RepeatSave: r.RepeatSave, Given: r.Given, EscapeDC: r.EscapeDC, OwnersOnly: r.OwnersOnly, SourceName: r.SourceName,
 		D20: r.D20, Total: r.Total, DC: r.DC, CountedAs: r.CountedAs, CountedSource: legacySource(r.CountedBy),
 	}, numbers, showDC)
 }

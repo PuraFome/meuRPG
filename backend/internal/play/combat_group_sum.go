@@ -149,7 +149,7 @@ func (s *Service) rollToTakeBack(ctx context.Context, c *combatTx, recent []play
 	if err != nil {
 		return row, ev, fmt.Errorf("list the riders: %w", err)
 	}
-	if slices.ContainsFunc(riders, func(h playdb.HitRider) bool { return h.Used && conv.OrZero(h.PendingID) == p.ID }) {
+	if slices.ContainsFunc(riders, func(h playdb.HitRider) bool { return h.Choice != nil && conv.OrZero(h.PendingID) == p.ID }) {
 		return row, ev, nothing
 	}
 	return row, ev, nil

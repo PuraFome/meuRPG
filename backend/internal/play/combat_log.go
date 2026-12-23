@@ -25,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -1478,6 +1479,9 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		// The target's roll is the master's (an NPC's roll never reaches a player, RN-20), or the
 		// target's own player's when a player's character made the save.
 		target := c.byID[e.ev.Target]
+		if e.ev.Key == riders.Feature { // the roll and the bonus of a push or a pull's save reach no player
+			target = playdb.Combatant{}
+		}
 		showDC := c.v.saveDCFor(target)
 		if r.ActionKey != "" { // a creature's DC is a number of its stat block: the master's alone, even when the table shows a save's DC
 			showDC = c.v.master

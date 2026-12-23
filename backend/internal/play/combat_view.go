@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -188,6 +189,11 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
 }
 
+// mayAnswer says the viewer reads and answers the offer of a kind made to the attacker (riders.May).
+func (v combatViewer) mayAnswer(kind string, attacker playdb.Combatant) bool {
+	return riders.May(kind, v.readsHitPointsOf(attacker) && !v.owns(attacker), v.owns(attacker)) // the first is the master
+}
+
 // mayJumpPastLimit says the caller is not held to the creature's jump limits.
 func (v combatViewer) mayJumpPastLimit() bool { return v.master }
 
@@ -215,6 +221,8 @@ type encounterData struct {
 	// the character's, not the combatant's, since the die it may use is still the character's own.
 	setupOffers map[string]heldOffer
 	riders      []playdb.HitRider
+	// featureRiders are the pushes and pulls of the sheets with an open feature's offer, by combatant.
+	featureRiders map[string][]link.HitRider
 	// zones are the areas spells keep on the map.
 	zones []*zone
 	// readied are the readied actions that wait (ready_turn.go).
@@ -471,7 +479,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 	turn := d.turnFor(v)
 	out.CurrentCombatantId, out.MasterTurn, out.TurnGroupIds = turn.currentID, turn.masterTurn, turn.groupIDs
 	out.NpcOnlyGroups = d.npcOnlyGroups(v)
-	out.HitRiders = d.hitRidersView(v, vitals)
+	out.HitRiders = append(d.hitRidersView(v, vitals), d.featureOffers(v)...)
 	out.Zones = d.zonesView(v, names)
 	d.sunlightView(v, out)
 	rd := combatantReader{
@@ -882,6 +890,7 @@ func (s *Service) viewWithSurfaces(ctx context.Context, m authz.Membership, d *e
 	if err != nil {
 		return nil, s.dbError(ctx, "read the surfaces combatants stand on", err)
 	}
+	d.featureRiders = s.featureRidersOf(ctx, m, d)
 	return d.viewOn(v, byCharacter, s.armorClasses(ctx, m, d), s.npcDetails(ctx, m, d), names, standing), nil
 }
 

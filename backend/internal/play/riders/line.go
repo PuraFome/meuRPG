@@ -17,6 +17,8 @@ type Line struct {
 	// CountedAs is the number the d20 counted as when a minimum raised it, and CountedSource who raised it.
 	CountedAs     int32
 	CountedSource string
+	// SourceName is the name of the feature of a feature's offer.
+	SourceName string
 }
 
 var choiceProtos = map[string]playv1.HitRiderChoice{
@@ -25,6 +27,7 @@ var choiceProtos = map[string]playv1.HitRiderChoice{
 	NoReactions: playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS,
 	Stun:        playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN,
 	Apply:       playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY,
+	Pull:        playv1.HitRiderChoice_HIT_RIDER_CHOICE_PULL,
 }
 
 var resultProtos = map[string]playv1.HitRiderLogResult{
@@ -45,7 +48,7 @@ func LogProto(r Line, numbers, showDC bool) *playv1.CombatLogHitRider {
 	if !ok {
 		result = playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_DECLINED
 	}
-	out := &playv1.CombatLogHitRider{Choice: choice, Result: result, PushedFt: r.PushedFt, PushNoMap: r.NoMap, PushStopped: r.Stopped}
+	out := &playv1.CombatLogHitRider{Choice: choice, Result: result, PushedFt: r.PushedFt, PushNoMap: r.NoMap, PushStopped: r.Stopped, Pulled: r.Choice == Pull, SourceNamePt: r.SourceName}
 	if r.ActionKey != "" {
 		out.ActionKey, out.ActionNamePt, out.DurationText, out.RepeatSave = r.ActionKey, r.ActionName, r.Duration, r.RepeatSave
 		if r.Given {

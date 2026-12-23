@@ -9,6 +9,13 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
+// The monk's offers (SRD 5.1, Monk). Open Hand technique (Way of the Open Hand, level 3): whenever the monk hits
+// with one of the attacks Flurry of Blows grants, it may impose one effect on the target: a Dexterity save or be
+// knocked prone, a Strength save or be pushed up to 15 ft, or no reactions until the end of the monk's next turn.
+// Stunning Strike (level 5): on a melee weapon hit, 1 ki point; the target makes a Constitution save or is stunned
+// until the end of the monk's next turn. Both use the ki save DC. A hit that qualifies opens one offer (hit_riders)
+// per rider, open until answered or the round ends. The server rolls the target's save, as it does for a spell.
+
 // The kinds of an offer, as hit_riders keeps them. Creature is the rider of a creature's attack.
 const (
 	OpenHand = "open_hand"

@@ -276,7 +276,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if !ok || !placed(owner) {
 		return nil
 	}
-	to := moving.PlanPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), zonedef.DriftFt).To
+	to := moving.PlanForced(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, squareOfCombatant(owner), z.origin(), zonedef.DriftFt, false).To
 	if to == z.origin() {
 		return nil
 	}
