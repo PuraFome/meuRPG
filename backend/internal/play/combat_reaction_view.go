@@ -364,6 +364,9 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 		Id: w.ID, Kind: reactionKindProto[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
 		ForYou: true, SecondStep: w.Step == stepSecond, Rolling: mark.Rolling, Busy: busyOf(mark), WaitBeganAt: timestampOrNil(mark.WaitBegan), WaitedMs: waitedMs(mark.WaitBegan, wv.s.now()),
 	}
+	if kind != reaction.Readied {
+		out.Busy = playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED
+	}
 	if reactor != nil {
 		out.ReactorId, out.ReactorLabel, out.ReactorIsPlayer = reactor.ID, reactor.Label, reactor.Kind == kindPlayer
 	}

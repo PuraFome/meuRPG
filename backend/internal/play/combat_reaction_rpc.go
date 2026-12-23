@@ -221,6 +221,9 @@ func (s *Service) MarkReactionRolling(
 	if err != nil {
 		return nil, err
 	}
+	if _, known := playv1.ReactionBusy_name[int32(req.Msg.GetBusy())]; !known {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("busy is not a ReactionBusy"))
+	}
 	var changed bool
 	var reactorUser string
 	// The window's own id is the key: no event is written, so it is never looked up as one.
@@ -272,6 +275,9 @@ func (s *Service) markRolling(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	reactorUser = conv.OrZero(reactor.UserID)
 	t := windowTriggerOf(w)
+	if reaction.Kind(w.Kind) != reaction.Readied {
+		busy = playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED // the mark of any other window is a die
+	}
 	if master {
 		changed = beginWait(&t, c.now)
 	} else {
