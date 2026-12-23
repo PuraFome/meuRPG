@@ -5,10 +5,10 @@ The numbers combat needs from a sheet are copied to the combatant when it enters
 The turn's movement is the flying speed in the air (`combatants.airborne`) and the walking one on the ground; a creature with neither (a shark, a spider on its web) moves on the better of its swim and climb speeds (`moving.Body.BestFt`).
 The swim and climb speeds (`combatants.speed_swim_ft`, `speed_climb_ft`) lift the extra cost of the water and of a climbable surface, and the burrow speed (`speed_burrow_ft`) is carried and shown.
 A Wild Shape form and a creature bring their own (`applyBody`).
-A basic sheet with a `monster_key` the content knows brings the fly, swim, climb and burrow speeds of the stat block; its walking speed is the sheet's (`statBlockSpeeds`).
+A basic sheet with a `monster_key` the content knows brings the fly, swim, climb and burrow speeds of the stat block; its walking speed is the sheet's, but one that flies and whose stat block has no walking speed (a ghost, a swarm of bats) joins with 0 and never walks (`statBlockSpeeds`).
 The NPC card lists those speeds from the combatant and the hover from the stat block.
 The numbers it prints are `Combatant.speeds_now` (walk, fly, swim, climb and burrow as the Dash, the effects and the conditions leave them, 0 for a kind it has not; same audience as `speed_dft`), not the sheet's `speed_*_ft`; burrow is only shown, the grid does not spend it.
-The first number it prints is `walk_dft`, which is also what its squares count; an NPC of the bestiary with no walking speed (a shark, a ghost) joins with its best speed as its own `speed_ft`, so that is its first number. A combatant whose own `speed_ft` is 0 reads 0 there if it flies, and `speed_dft`, the speed of the surface it stands on, if it does not.
+The first number it prints is `walk_dft`, which is also what its squares count; an NPC of the bestiary that neither walks nor flies (a shark) joins with its best speed as its own `speed_ft`, so that is its first number. A combatant whose own `speed_ft` is 0 reads 0 there if it flies, and `speed_dft`, the speed of the surface it stands on, if it does not.
 What stays on the server (RN-20): the AC with cover never goes to a player.
 Without a grid (theatre of the mind) none of this applies; see [Theatre of the mind](theatre.md).
 
@@ -271,7 +271,8 @@ A jump starts and ends on the ground and is paid by the walking speed; a creatur
 A player's prone creature on the ground does not take off (`STAND_UP_FIRST`, `moving.Body.MustStandUpFirst`); the master may.
 The master's free, forced and placing moves change where the creature is only when they say the way; a dragged, carried or pushed creature keeps its own.
 `Combatant.movement_left_dft` is the most left by any way it may choose; `GetMoveOptionsResponse` carries `mode`, `mode_choice`, `walk_left_dft`, `fly_left_dft` and `take_off_blocked`.
-A landing is `WALK` to the creature's own square by one in the air that may choose (`moveAttempt.lands`), asked by whoever moves it; a move of no distance is otherwise refused.
+A landing is `WALK` to the creature's own square by one in the air that may choose (`moveAttempt.lands`), asked by whoever moves it; a move of no distance is otherwise refused, except the master's: with `FLY` it lifts the creature where it stands, and spends nothing.
+On the master's map a drop of the token on its own square sends it when the way chosen in the head is not the one the creature is in (`FlowWays.turnsOver`); any other drop there sends nothing.
 It spends nothing, offers no opportunity attack, fires no trap and leaves no running start; the log says so (`CombatLogEntry.landed`) to whoever reads that creature's moves, and the undo puts it back in the air.
 A move that ends a flight (a landing, a walk or jump from the air, a forced move that says `WALK`) enters the areas that lie on the ground (Grease, Entangle, Spike Growth) on the square it comes down on (`moving.Step.Lands`); a mount's rider comes down with it.
 A move that a creature the player does not see stops before its first square takes off or brings down nobody.

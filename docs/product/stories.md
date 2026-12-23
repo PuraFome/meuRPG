@@ -918,7 +918,7 @@ The data rules, limits and the server side are in [Table content: rules](../arch
   - Movement never exceeds what is left in the turn; Dash doubles it; out of turn is refused; the game master spends for an NPC and for a player who left; undo restores it.
   - The game master can offer an opportunity attack to a player ("Oferecer ataque de oportunidade"); the question reaches only that player, uses their one reaction of the round, and the game master can follow without waiting ("Seguir sem esperar") or withdraw it ("Retirar a oferta").
   - Attacks, spells and actions work without reach: the player's list holds whoever the character sees and the rules allow attacking, with no distance ("O mestre decide quem está ao alcance"); the game master sets cover for the targets ("Cobertura dos alvos": none, half +2, three-quarters +5, total).
-  - What needs a map does not exist: moving, jumping and placing on the map are refused with a reason, and so are traps, doors, fog, a summoned creature's square and the familiar's eyes.
+  - What needs a map does not exist: moving to a square and placing on the map are refused with a reason (movement, a crawl and a jump are spent by number), and so are traps, doors, fog, a summoned creature's square and the familiar's eyes.
   - Grappled and restrained leave speed 0; paralyzed, petrified, stunned and unconscious cannot walk.
   - A hidden NPC is never named to a player.
   - The game master sees the label "Teatro da mente" and the card "Ações do …" with "Gastar movimento" (in 1.5 m steps); the player sees "Combate sem mapa" and a "Gastar movimento" sheet with "Depois restam 3,0 m", which is only a preview of the server's number.

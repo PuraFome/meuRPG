@@ -917,7 +917,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
   - O movimento nunca passa do que sobra no turno; a Disparada o dobra; fora do turno é recusado; o mestre gasta por um NPC e por um jogador que saiu; desfazer o restaura.
   - O mestre pode oferecer um ataque de oportunidade a um jogador ("Oferecer ataque de oportunidade"); a pergunta chega só a esse jogador, usa a única reação dele na rodada, e o mestre pode seguir sem esperar ("Seguir sem esperar") ou retirar a oferta ("Retirar a oferta").
   - Ataques, magias e ações funcionam sem alcance: a lista do jogador tem quem o personagem vê e as regras deixam atacar, sem distância ("O mestre decide quem está ao alcance"); o mestre define a cobertura dos alvos ("Cobertura dos alvos": nenhuma, meia +2, três quartos +5, total).
-  - O que precisa de mapa não existe: mover, saltar e pôr no mapa são recusados com um motivo, e também as armadilhas, as portas, a névoa, o quadrado de uma criatura invocada e os olhos do familiar.
+  - O que precisa de mapa não existe: mover para um quadrado e pôr no mapa são recusados com um motivo (o movimento, o rastejar e o salto são gastos por número), e também as armadilhas, as portas, a névoa, o quadrado de uma criatura invocada e os olhos do familiar.
   - Agarrado e Impedido deixam o deslocamento em 0; Paralisado, Petrificado, Atordoado e Inconsciente não conseguem andar.
   - Um NPC escondido nunca é nomeado a um jogador.
   - O mestre vê o rótulo "Teatro da mente" e o cartão "Ações do …" com "Gastar movimento" (em passos de 1,5 m); o jogador vê "Combate sem mapa" e uma folha "Gastar movimento" com "Depois restam 3,0 m", que é só uma prévia do número do servidor.
