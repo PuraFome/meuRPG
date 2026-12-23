@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
@@ -1094,7 +1095,7 @@ type creatureActionEvent struct {
 // floor is the floor the check was rolled with.
 func (ev actionEvent) floor() rollFloor {
 	if ev.Floor == 0 && ev.ReliableTalent {
-		return rollFloor{Value: rules.ReliableTalentFloor, Source: reliableTalentSource}
+		return rollFloor{Value: rules.ReliableTalentFloor, Source: floors.ReliableTalentSource}
 	}
 	return rollFloor{Value: int(ev.Floor), Source: ev.FloorBy}
 }

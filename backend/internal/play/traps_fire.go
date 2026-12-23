@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
+	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -798,7 +799,7 @@ func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effec
 		return trapTarget{}, err
 	}
 	creature.Evasion = traits.Evasion
-	t.lucky, t.facts, t.saveFloor = traits.Lucky, creature, floorFor(traits, rules.RollAppliesSave, false)
+	t.lucky, t.facts, t.saveFloor = traits.Lucky, creature, floors.For(traits, rules.RollAppliesSave, false)
 	t.saveAuto = combat.AutoFailsSave(creature, ability)
 	return t, nil
 }

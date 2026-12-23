@@ -385,6 +385,8 @@ var playSubpackages = map[string][]string{
 	"wall":        {}, // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
+	"floors":      {}, // the lowest number a die counts as: Reliable Talent and the table's minimum on a d20 and on the damage dice
+	"lucky":       {}, // the die the halfling's Lucky rolls again, over plain values
 	"tvline":      {}, // the sentence of a combat log entry on the table screen
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {}, // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer

@@ -9,6 +9,8 @@ import (
 
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lucky"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -280,10 +282,10 @@ func (r trapRolls) save(sv *rulesv1.TrapSaveEffect, t trapTarget) (trapSaveRoll,
 	if err != nil {
 		return trapSaveRoll{}, err
 	}
-	value := countedFace(face, t.saveFloor)
+	value := floors.CountedFace(face, t.saveFloor)
 	roll := trapSaveRoll{d20: face, bonus: t.save + delta, total: value + t.save + delta, dc: dc, known: t.saveKnown, other: other, counted: counted, mode: t.saveMode, extra: extra, lucky: lucky}
 	if value != face {
-		roll.countedRoll = countedRoll{CountedAs: countedAs(face, value), CountedBy: t.saveFloor.Source}
+		roll.countedRoll = countedRoll{CountedAs: floors.CountedAs(face, value), CountedBy: t.saveFloor.Source}
 	}
 	roll.saved = combat.SaveSucceeded(roll.total, roll.dc)
 	return roll, nil
@@ -384,14 +386,14 @@ func rollModed(d20 func() (int, error), mode combat.RollMode) (face, other, coun
 // rollModedLucky is rollModed for a creature's saving throw: for a lucky creature (a halfling
 // player's character) the first die that shows a 1 is rolled again by itself before the die that
 // counts is picked (autoLucky, combat_lucky.go), and reroll says what it did (nil when nothing).
-func rollModedLucky(d20 func() (int, error), mode combat.RollMode, lucky bool) (face, other, counted int, reroll *luckyReroll, err error) {
+func rollModedLucky(d20 func() (int, error), mode combat.RollMode, isLucky bool) (face, other, counted int, reroll *luckyReroll, err error) {
 	faces := make([]int, mode.Dice())
 	for i := range faces {
 		if faces[i], err = d20(); err != nil {
 			return 0, 0, 0, nil, err
 		}
 	}
-	if faces, reroll, err = autoLucky(faces, lucky, d20); err != nil {
+	if faces, reroll, err = lucky.Auto(faces, isLucky, d20); err != nil {
 		return 0, 0, 0, nil, err
 	}
 	counted = mode.Pick(faces)
