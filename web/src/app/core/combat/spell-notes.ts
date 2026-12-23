@@ -38,7 +38,9 @@ export const SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
   'spell:burning-hands': FLAMMABLE,
   'spell:fireball': FLAMMABLE,
   'spell:lightning-bolt': FLAMMABLE,
-  'spell:delayed-blast-fireball': FLAMMABLE,
+  'spell:delayed-blast-fireball': [
+    'O fogo causa dano aos objetos na área, e os inflamáveis que ninguém veste nem carrega pegam fogo: o mestre aplica isso.',
+  ],
   'spell:thunderwave': [
     'Objetos soltos completamente dentro da área são empurrados 3 m, e o estrondo se ouve a até 90 m: o mestre aplica isso.',
   ],
@@ -62,6 +64,7 @@ export const SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
     'Enquanto a magia durar, quem conjurou pode usar uma ação bônus, em cada turno seguinte, para causar o dano de novo.',
   ],
   'spell:call-lightning': [
+    'A nuvem tem 3 m de altura e 18 m de raio, 30 m acima de quem conjurou. A magia falha onde ela não cabe, como numa sala; uma grande caverna serve: o mestre aplica isso.',
     'Enquanto a magia durar, quem conjurou pode usar uma ação, em cada turno seguinte, para chamar outro raio, sem gastar outro espaço.',
     'Se já houver uma tempestade ao ar livre, o dano aumenta 1d10: o mestre aplica isso.',
   ],

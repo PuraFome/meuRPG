@@ -87,12 +87,18 @@ describe('the notes of a spell', () => {
         'Enquanto a magia durar, o alvo causa só metade do dano com ataques de arma que usam Força: o mestre aplica isso.',
       ],
     ],
-    ...['burning-hands', 'fireball', 'lightning-bolt', 'delayed-blast-fireball'].map((k) => [
+    ...['burning-hands', 'fireball', 'lightning-bolt'].map((k) => [
       k,
       [
         'Objetos inflamáveis na área que ninguém veste nem carrega pegam fogo: o mestre aplica isso.',
       ],
     ]),
+    [
+      'delayed-blast-fireball',
+      [
+        'O fogo causa dano aos objetos na área, e os inflamáveis que ninguém veste nem carrega pegam fogo: o mestre aplica isso.',
+      ],
+    ],
     [
       'thunderwave',
       [
@@ -136,6 +142,7 @@ describe('the notes of a spell', () => {
     [
       'call-lightning',
       [
+        'A nuvem tem 3 m de altura e 18 m de raio, 30 m acima de quem conjurou. A magia falha onde ela não cabe, como numa sala; uma grande caverna serve: o mestre aplica isso.',
         'Enquanto a magia durar, quem conjurou pode usar uma ação, em cada turno seguinte, para chamar outro raio, sem gastar outro espaço.',
         'Se já houver uma tempestade ao ar livre, o dano aumenta 1d10: o mestre aplica isso.',
       ],
