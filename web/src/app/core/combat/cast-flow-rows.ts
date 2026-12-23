@@ -14,7 +14,7 @@ import {
 import type { AdvantageSource, RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { LastingEffectOutcome } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { ActionEconomy } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { rollFormula } from './combat-dice';
+import { rollFormula, typedTotal } from './combat-dice';
 import { d20Formula } from './roll-mode';
 import { tight } from '../format/text';
 import { article } from './combat-log';
@@ -22,6 +22,16 @@ import { aidChange, effectWords, gainLine } from './hp-effects';
 import { stateWord } from './combat-view';
 import { diceNaturalMark } from './natural-mark';
 import { luckyText } from './lucky';
+import {
+  DUPLICATE_ICON,
+  DUPLICATE_NO_DAMAGE,
+  DUPLICATE_PILL,
+  afterText,
+  dieLead,
+  rayDieText,
+  rayResultText,
+  struckText,
+} from './duplicates';
 
 // ---- what the cast did ----
 
@@ -44,8 +54,18 @@ export interface CastRow {
   readonly summary: string;
   /** The damage of this target still waits to be rolled. */
   readonly owed: boolean;
+  /** The rays of Raio Ardente at this target, when they met duplicates (Reflexos), and how many are left. */
+  readonly rays?: readonly CastRay[];
+  readonly duplicates?: number;
   /** The d20 of the attack and of the save, with the mode each rolled in and why: two faces are drawn for advantage and disadvantage. */
   readonly d20s?: readonly CastD20[];
+}
+
+/** One ray of the result: "Raio 1", what the duplicates' d20 said and what the attack did. */
+export interface CastRay {
+  readonly title: string;
+  readonly die: string;
+  readonly result: string;
 }
 
 /** A d20 of a cast result: "Ataque" or "Resistência", the roll and the circumstances behind its mode. */
@@ -81,9 +101,87 @@ export function castRows(
   pendings: ReadonlyMap<string, PendingDamage>,
   labels: ReadonlyMap<string, { label: string; state: CombatantState }>,
 ): CastRow[] {
+  if (cast.spellKey === 'spell:scorching-ray' && cast.targets.some((t) => t.duplicateRoll)) {
+    return rayRows(cast, pendings, labels);
+  }
   return cast.targets.map((t) =>
     castRow(t, pendings.get(t.pendingDamageId), labels.get(t.combatantId), cast),
   );
+}
+
+/** Raio Ardente against duplicates: one block for each creature, two lines for each ray (each reads the duplicates
+ * left), then the damage of the rays that hit it. */
+function rayRows(
+  cast: SpellCast,
+  pendings: ReadonlyMap<string, PendingDamage>,
+  labels: ReadonlyMap<string, { label: string; state: CombatantState }>,
+): CastRow[] {
+  const numbered = cast.targets.map((t, i) => ({ t, n: i + 1 }));
+  return [...new Set(cast.targets.map((t) => t.combatantId))].map((id) => {
+    const mine = numbered.filter((x) => x.t.combatantId === id);
+    const lines: string[] = [];
+    for (const { t, n } of mine) {
+      const damage = damagePart(t, pendings.get(t.pendingDamageId));
+      lines.push(...damage.lines.map((l) => `Raio ${n}: ${l}`));
+      if (damage.summary) {
+        lines.push(`Raio ${n}: ${damage.summary}`);
+      }
+      if (damage.owed) {
+        lines.push(`Falta rolar o dano do raio ${n}.`);
+      }
+      if (t.effectTextPt) {
+        lines.push(t.effectTextPt);
+      }
+    }
+    const left = mine.flatMap((x) => x.t.duplicateRoll?.left ?? []).at(-1) ?? 0;
+    return {
+      id,
+      label: labels.get(id)?.label ?? 'Alvo',
+      state: '',
+      word: '',
+      tone: 'plain',
+      lines,
+      summary: '',
+      owed: false,
+      rays: mine.map(({ t, n }) => rayOf(t, n)),
+      duplicates: left,
+      d20s: mine.flatMap(({ t, n }) =>
+        t.attackRoll
+          ? [
+              {
+                caption: `Raio ${n}`,
+                roll: t.attackRoll,
+                mode: t.attackMode,
+                sources: t.attackSources,
+              },
+            ]
+          : [],
+      ),
+    };
+  });
+}
+
+/** "15 + 7 = 22": the d20 that counted with its bonus, the whole formula when an effect's die is in the total. */
+function rayFormula(roll: DiceRoll): string {
+  const kept = roll.faces[roll.countedIndex] ?? roll.faces[0];
+  return kept !== undefined && kept + roll.modifier === roll.total
+    ? typedTotal(kept, roll.modifier)
+    : d20Formula(roll);
+}
+
+function rayOf(t: SpellTargetResult, n: number): CastRay {
+  const d = t.duplicateRoll;
+  const outcome =
+    t.outcome === AttackOutcome.CRITICAL_HIT
+      ? 'crítico'
+      : t.outcome === AttackOutcome.MISS
+        ? 'errou'
+        : 'acertou';
+  return {
+    title: `Raio ${n}`,
+    die: d ? rayDieText(d) : '',
+    result: rayResultText(t.attackRoll ? rayFormula(t.attackRoll) : '', d, outcome),
+  };
 }
 
 /** What a spell that reads hit points did, as one live sentence for the whole
@@ -235,6 +333,14 @@ function attackPart(t: SpellTargetResult): RowPart {
     return { lines, d20s };
   }
   const hit = t.outcome !== AttackOutcome.MISS;
+  const dup = t.duplicateRoll;
+  if (dup) {
+    lines.unshift([dieLead(dup.face), struckText(dup.struck)].filter(Boolean).join(' '));
+    lines.push(...[afterText(dup), dup.struck ? DUPLICATE_NO_DAMAGE : ''].filter(Boolean));
+  }
+  if (dup?.destroyed) {
+    return { word: DUPLICATE_PILL, icon: DUPLICATE_ICON, tone: 'plain', lines, d20s };
+  }
   return {
     word: t.outcome === AttackOutcome.CRITICAL_HIT ? 'Crítico' : hit ? 'Acertou' : 'Errou',
     tone: hit ? 'good' : 'bad',

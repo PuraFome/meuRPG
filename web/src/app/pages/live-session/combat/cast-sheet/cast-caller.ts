@@ -13,7 +13,9 @@ import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+import { DUPLICATE_MISSING, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import type { CastArea } from './cast-area';
+import type { CastDuplicates } from './cast-duplicates';
 import type { CastChoices } from './cast-choices';
 import type { CastDamage } from './cast-damage';
 import type { CastQuestions } from './cast-questions';
@@ -38,6 +40,8 @@ export class CastCaller {
       readonly animator: Pick<RollAnimator, 'play'>;
       /** The box of the master's Inspiração: ticked, the cast spends it and sends no mode of its own. */
       readonly fav?: FavorSpend;
+      /** The duplicates (Reflexos) of the targets of a spell attack. */
+      readonly duplicates: CastDuplicates;
       /** A release the server refused as a closed window: the sheet shows the gone state instead of the refusal. */
       readonly windowClosed?: () => void;
       /** The reactor's name when the master releases the spell: the refusals he reads name the reactor. */
@@ -77,6 +81,11 @@ export class CastCaller {
 
   async cast(die: AttackDie | PoolDie | PairDie | null): Promise<void> {
     if (this.s.busy() || !this.choices.ready()) {
+      return;
+    }
+    const dup = this.host.duplicates.state.take(!!die && ('face' in die || 'faces' in die));
+    if (dup === null) {
+      this.s.error.set(DUPLICATE_MISSING);
       return;
     }
     const { data } = this.s;
@@ -126,12 +135,18 @@ export class CastCaller {
             ? { mode: picked, reason: this.s.reason().trim() }
             : undefined,
           metamagicChoices(this.s.chosenMeta(), this.s.picks(), this.choices.beyondIds()),
-          this.extras(sculpted, destination, spend),
+          {
+            ...this.extras(sculpted, destination, spend),
+            ...(dup ? { duplicateD20Face: dup } : {}),
+          },
         );
         this.host.fav?.spent();
         this.show(res.encounter, res.cast);
       },
       (err) => {
+        if (isDuplicateRefusal(err)) {
+          void this.host.duplicates.refused(err, this.host.api);
+        }
         if (this.questions.asks(err)) {
           // The d20 is rolled and kept for a question: the Inspiração is spent already.
           this.host.fav?.spent();

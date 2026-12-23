@@ -79,7 +79,10 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
   ],
   [EncounterBlockedReason.FEATURE_TARGET, 'O alvo saiu do alcance. Escolha outro alvo.'],
   [EncounterBlockedReason.FEATURE_CHOICE, 'Essa opção não vale mais. Escolha outra.'],
-  [EncounterBlockedReason.DUPLICATE_ROLL_NEEDED, 'Role antes o d20 dos reflexos.'],
+  [
+    EncounterBlockedReason.DUPLICATE_ROLL_NEEDED,
+    'O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.',
+  ],
   [EncounterBlockedReason.WEAPON_NOT_ELIGIBLE, 'Esta arma não pode receber a magia.'],
 ]);
 

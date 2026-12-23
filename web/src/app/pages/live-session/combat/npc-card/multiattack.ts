@@ -1,3 +1,5 @@
+import { type Signal, computed, signal } from '@angular/core';
+
 import type { Attack, Creature } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 /** One part of a routine: "2 × Pancada", with the attack of the NPC that makes it (`''` when the card has none by that name). */
@@ -60,4 +62,52 @@ export function attacksMade(per: number | undefined, left: number | undefined): 
     return 0;
   }
   return Math.max(per - left, 0);
+}
+
+/** The Multiattack of the creature on turn, as the card follows it: the routines, the one picked and how far it went. */
+export class MultiattackTurn {
+  /** The routine the master picked, when the creature has a choice between several. */
+  readonly routineIdx = signal(0);
+  /** "Encerrar os ataques": the master ended the routine before its last attack; the action counts as used. */
+  readonly ended = signal(false);
+  /** The routines this NPC can make; none for a creature without one (the card is then as it was). */
+  readonly routines: Signal<Routine[]>;
+  readonly routine: Signal<Routine | null>;
+  /** The attacks of the Attack action made this turn, from the count the server keeps. */
+  readonly made: Signal<number>;
+  /** The routine is done: its last attack was made, or the master ended it. */
+  readonly routineDone: Signal<boolean>;
+  /** Some attacks of the routine were made and more may be: the action is under way, not used. */
+  readonly underWay: Signal<boolean>;
+  /** The "Ação" chip: its word and whether it reads as spent. */
+  readonly actionChip: Signal<{ used: boolean; word: string }>;
+
+  constructor(card: {
+    readonly block: () => Creature | null;
+    readonly attacks: () => readonly Attack[];
+    readonly economy: () => { attacksPerAction: number; attacksLeft: number } | undefined;
+    readonly actionUsed: () => boolean;
+  }) {
+    this.routines = computed(() => routinesOf(card.block(), card.attacks()));
+    this.routine = computed(
+      () => this.routines()[Math.min(this.routineIdx(), this.routines().length - 1)] ?? null,
+    );
+    this.made = computed(() => {
+      const eco = card.economy();
+      return attacksMade(eco?.attacksPerAction, eco?.attacksLeft);
+    });
+    this.routineDone = computed(() => {
+      const r = this.routine();
+      return !!r && (this.ended() || this.made() >= r.total);
+    });
+    this.underWay = computed(() => !!this.routine() && this.made() > 0 && !this.routineDone());
+    this.actionChip = computed(() => {
+      const r = this.routine();
+      if (r && this.underWay()) {
+        return { used: false, word: `${this.made()} de ${r.total}` };
+      }
+      const used = r && this.routineDone() ? true : card.actionUsed();
+      return { used, word: used ? 'Usada' : 'Disponível' };
+    });
+  }
 }

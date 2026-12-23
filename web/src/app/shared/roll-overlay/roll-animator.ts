@@ -20,6 +20,8 @@ export interface ShownDie {
   readonly sides: DieSides;
   readonly face: number;
   readonly counts?: boolean;
+  /** The d20 of the target's duplicates (Reflexos): named in the line, and never the die that counts. */
+  readonly duplicate?: boolean;
 }
 
 /** What the overlay shows for one roll: only what the screen that rolled it already displays (RN-20), nothing more. */
@@ -191,7 +193,7 @@ export function trayDice(roll: RollShow | null): { dice: DieSpec[]; hidden: numb
     }
     drawn.push(d);
   }
-  const counted = drawn.findIndex((d) => d.sides === D20 && d.counts !== false);
+  const counted = drawn.findIndex((d) => d.sides === D20 && d.counts !== false && !d.duplicate);
   return {
     dice: drawn.map((d, i) => ({
       sides: d.sides,
@@ -218,7 +220,7 @@ export function outcomeLine(roll: RollShow): string {
 /** "Dano: 2 + 5 + 3 = 10 de fogo." */
 function sentence(roll: RollShow): string {
   const faces = roll.dice
-    .filter((d) => d.counts !== false)
+    .filter((d) => d.counts !== false && !d.duplicate)
     .map((d) => d.face)
     .join(', ');
   const text = [
@@ -272,6 +274,30 @@ export function showOfDice(
     outcome: more.outcome,
     critical: more.critical && sides === D20 && face === D20,
     fumble: more.fumble && sides === D20 && face === 1,
+  };
+}
+
+/**
+ * The attack's throw with the duplicates' d20 first and named (Reflexos): one throw, no new piece in the tray. A face of
+ * 0 is one the caller may not read; a duplicate that was hit takes the outcome word, which would read as a miss.
+ */
+export function withDuplicates(
+  show: RollShow | null,
+  rolls: readonly ({ readonly face: number; readonly destroyed: boolean } | undefined)[],
+): RollShow | null {
+  const faces = rolls.flatMap((r) => (r && r.face > 0 ? [r.face] : []));
+  if (!show || faces.length === 0) {
+    return show;
+  }
+  const named = `d20 dos reflexos: ${faces.join(', ')}`;
+  return {
+    ...show,
+    dice: [
+      ...faces.map((face): ShownDie => ({ sides: D20 as DieSides, face, duplicate: true })),
+      ...show.dice,
+    ],
+    line: show.line ? `${named} · ${show.line}` : named,
+    outcome: rolls.some((r) => r?.destroyed) ? undefined : show.outcome,
   };
 }
 

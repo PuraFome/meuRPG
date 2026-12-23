@@ -89,6 +89,10 @@ export class RollPicker {
   readonly hideTotal = input(false);
   /** No empty result box while the number is not typed: only the status text for a screen reader. */
   readonly hideWait = input(false);
+  /** The id of a notice the two buttons point to (`aria-describedby`). */
+  readonly describedBy = input('');
+  /** What "Digitar o resultado" brings into view and focuses instead of the picker, when another die comes first. */
+  readonly leadIn = input<(() => void) | null>(null);
   /** Typing mode, two-way: the sheet reads it to change its title. */
   readonly typing = model(false);
 
@@ -160,6 +164,11 @@ export class RollPicker {
     this.typing.set(true);
     afterNextRender(
       () => {
+        const lead = this.leadIn();
+        if (lead) {
+          lead();
+          return;
+        }
         // The whole typed form (label, field, error, "Confirmar") comes into view: at
         // the top of a sheet that scrolls, in the middle of the page otherwise.
         this.host.nativeElement.scrollIntoView({ block: this.sticky() ? 'start' : 'center' });
