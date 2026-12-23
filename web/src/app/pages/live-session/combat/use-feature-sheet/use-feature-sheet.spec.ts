@@ -402,7 +402,7 @@ describe('UseFeatureSheet (#743)', () => {
       expect(button('Usar').getAttribute('aria-disabled')).toBeNull();
     });
 
-    it('calls UseFeature as any use: the server lets the master through', async () => {
+    it('calls UseFeature as any use: the server warns the master before it lets the use through', async () => {
       useFeature.mockResolvedValue({
         encounter: create(EncounterSchema, { id: 'enc', revision: 3 }),
         healed: 0,

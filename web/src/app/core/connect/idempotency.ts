@@ -1,5 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
+import { HeldRollAsked } from '../held-rolls/held-roll-offer';
+
 /** A fresh idempotency key (a UUID). A screen makes one per action and sends
  * it again on a retry: a second call with the same key changes nothing and
  * answers with what the first one did. */
@@ -51,7 +53,8 @@ const NO_ANSWER: ReadonlySet<Code> = new Set([
 ]);
 
 export function answerLost(err: unknown): boolean {
-  return NO_ANSWER.has(ConnectError.from(err).code);
+  // The roll that waits for a question is the server's answer: nothing was lost.
+  return !(err instanceof HeldRollAsked) && NO_ANSWER.has(ConnectError.from(err).code);
 }
 
 /** How many unanswered requests are remembered; past it the oldest one is dropped. */
