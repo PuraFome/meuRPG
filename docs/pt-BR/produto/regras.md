@@ -74,7 +74,7 @@ As marcas de uma arma (mágica, prateada, adamantina) e os bônus mágicos (+1 a
   - Em combate, só na vez do dono: a primeira arma sacada ou guardada no turno é grátis, a segunda arma e o escudo gastam a ação, e a armadura é recusada.
   - O mestre equipa e guarda a qualquer momento, sem custo.
 - **Preparar magias não é editar.** Uma classe que prepara magias troca a lista preparada depois de um descanso longo (SRD 5.1), e o dono faz isso com a ficha travada.
-  - Um descanso longo abre uma troca. Um salvamento a gasta, mesmo com a lista igual; um descanso curto, um nível ganho ou um segundo descanso longo não dão outra.
+  - Cada descanso longo dá uma troca; a que não foi usada não se soma à seguinte, e um descanso curto ou um nível ganho não dão nenhuma. Um salvamento a gasta, mesmo com a lista igual.
   - Nunca enquanto o personagem está em um combate.
   - O mestre muda a lista a qualquer momento, sem gastar a troca do dono.
   - Menos magias que o limite é permitido, e os minutos que o SRD pede para preparar não são contados.

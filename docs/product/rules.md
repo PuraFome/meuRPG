@@ -74,7 +74,7 @@ The marks of a weapon (magical, silvered, adamantine) and the magic bonuses (+1 
   - In a combat, only on the owner's turn: the first weapon drawn or stowed in the turn is free, the second weapon and the shield cost the action, and armour is refused.
   - The master equips and stows at any time, with no cost.
 - **Preparing spells is not an edit.** A class that prepares spells changes its prepared list after a long rest (SRD 5.1), and the owner does it on a locked sheet.
-  - A long rest opens one change. A save spends it, also a save of the same list; a short rest, a level gained or a second long rest gives no second one.
+  - Each long rest gives one change; one not used does not add up with the next, and a short rest or a level gained gives none. A save spends it, also a save of the same list.
   - Never while the character is in a combat.
   - The master changes the list at any time, without spending the owner's change.
   - Fewer spells than the limit are allowed, and the minutes the SRD asks for preparing are not counted.
