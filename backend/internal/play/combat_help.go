@@ -110,6 +110,8 @@ type helpPlan struct {
 	allyID   string
 	targetID string // a Help with an attack
 	taskKey  string // a Help with a check
+	// confirmed are the rules the master confirms going past (#1257).
+	confirmed []playv1.MasterRule
 }
 
 // parseHelpPlan reads the ids and the form of a Help, refusing a request whose form does not fit its
@@ -123,7 +125,7 @@ func parseHelpPlan(msg *playv1.HelpRequest) (helpPlan, error) {
 	if p.allyID, err = parseCombatID(msg.GetAllyId(), "combatant"); err != nil {
 		return p, err
 	}
-	p.kind, p.taskKey = msg.GetKind(), msg.GetTaskKey()
+	p.kind, p.taskKey, p.confirmed = msg.GetKind(), msg.GetTaskKey(), msg.GetConfirmedRules()
 	switch p.kind {
 	case playv1.HelpKind_HELP_KIND_CHECK:
 		err = checkHelpWithACheck(msg)
@@ -227,6 +229,9 @@ func (s *Service) giveHelp(ctx context.Context, c *combatTx, m authz.Membership,
 	if err := s.aimHelp(ctx, c, v, cs, helper, p, &row); err != nil {
 		return actionEvent{}, err
 	}
+	if err := c.settleRules(ctx, helper.ID, p.confirmed); err != nil {
+		return actionEvent{}, err
+	}
 	if _, err := breakRun(ctx, c, helper); err != nil {
 		return actionEvent{}, err
 	}
@@ -269,7 +274,7 @@ func (s *Service) helpParties(ctx context.Context, c *combatTx, v combatViewer, 
 }
 
 // mustHaveHelpAction checks that Help is an action of the helper's sheet and that the action is
-// free (the master is not stopped by a spent action).
+// free (a spent one warns the master).
 func (s *Service) mustHaveHelpAction(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, helper playdb.Combatant) error {
 	opts, err := s.optionsOf(ctx, c.tx, m.CampaignID, helper)
 	if err != nil {
@@ -280,8 +285,8 @@ func (s *Service) mustHaveHelpAction(ctx context.Context, c *combatTx, m authz.M
 	switch {
 	case i < 0:
 		return errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AVAILABLE, "the combatant has no Help action")
-	case !list[i].GetEnabled() && !v.master:
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
+	case !list[i].GetEnabled():
+		return c.takeEconomy(v, helper.ID, spentActionError(list[i], v.master))
 	}
 	return nil
 }

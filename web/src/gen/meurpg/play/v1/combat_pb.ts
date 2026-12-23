@@ -20710,8 +20710,8 @@ export const CombatService: GenService<{
    * spends the action and no points: the master keeps the pool.
    *
    * The combatant must be on turn. Its player may act for their own
-   * character, and the master for any (the master may act again with the
-   * action used).
+   * character, and the master for any (with the action, the bonus action or the
+   * reaction used, the master is warned: MasterRuleWarning).
    *
    * Errors:
    *   - `not_found`: the combat or the combatant is not in this campaign's

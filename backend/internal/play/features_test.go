@@ -537,8 +537,8 @@ func (m *featureTable) validArgs(t *testing.T, name string) func(*playv1.UseFeat
 
 // What GetTurnOptions calls enabled is what UseFeature accepts, in every state the table goes through: on turn, with the
 // economy and the uses spent, off turn, with the reaction spent, and while the turn waits (a question for the master, an
-// opportunity offer). The master has the last word on the economy and nothing else: a row his options call disabled for the
-// economy may be used, one that is disabled for another reason may not.
+// opportunity offer). The master may go past the economy and nothing else: a row his options call disabled for the economy is
+// used with that rule confirmed, one that is disabled for another reason may not.
 func TestUseFeatureOptionsAgreeWithTheCall(t *testing.T) {
 	t.Parallel()
 	m := newFeatureTable(t)
@@ -549,7 +549,21 @@ func TestUseFeatureOptionsAgreeWithTheCall(t *testing.T) {
 		for _, name := range names {
 			m.h.roller.queue(3)
 			row := m.row(t, u, e, "Pensantus", name)
-			_, err := m.use(t, u, e, "Pensantus", name, m.validArgs(t, name))
+			valid := m.validArgs(t, name)
+			_, err := m.use(t, u, e, "Pensantus", name, func(r *playv1.UseFeatureRequest) {
+				valid(r)
+				if u != m.master || row.GetEnabled() {
+					return
+				}
+				switch row.GetReason().GetCode() { // the master confirms the one rule the row is disabled by
+				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED:
+					r.ConfirmedRules = []playv1.MasterRule{ruleActionUsed}
+				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED:
+					r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed}
+				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED:
+					r.ConfirmedRules = []playv1.MasterRule{ruleReactionUsed}
+				}
+			})
 			agrees := (err == nil) == row.GetEnabled()
 			if !agrees && u == m.master && err == nil && masterMayOverride(row.GetReason().GetCode()) {
 				agrees = true // the economy the master overrides
@@ -591,7 +605,11 @@ func TestUseFeatureMasterOverridesTheEconomyNotTheUses(t *testing.T) {
 	e := m.fight(t)
 	m.h.roller.queue(3, 3, 3)
 	m.mustUse(t, m.master, e, "Pensantus", "Brado", m.validArgs(t, "Brado"))
-	if _, err := m.use(t, m.master, e, "Pensantus", "Brado", m.validArgs(t, "Brado")); err != nil {
+	valid := m.validArgs(t, "Brado")
+	if _, err := m.use(t, m.master, e, "Pensantus", "Brado", func(r *playv1.UseFeatureRequest) {
+		valid(r)
+		r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed}
+	}); err != nil {
 		t.Fatalf("the second Brado, by the master with the bonus action spent: %v", err)
 	}
 	if row := m.row(t, m.master, e, "Pensantus", "Brado"); row.GetEnabled() {

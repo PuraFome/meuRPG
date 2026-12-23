@@ -183,6 +183,13 @@ func (s *Service) attemptHide(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return actionEvent{}, nil, err
 	}
+	option, fa, err := s.checkHide(ctx, c, m, v, who, p.actionKey)
+	if err != nil {
+		return actionEvent{}, nil, err
+	}
+	if err := c.settleRules(ctx, who.ID, p.req.GetConfirmedRules()); err != nil {
+		return actionEvent{}, nil, err
+	}
 	// A Cutting Words can take a die off the Stealth roll: it waits for the windows, with nothing
 	// spent (combat_cutting_checks.go).
 	if held, ok, err := s.holdHide(ctx, c, m, v, p, cs, who); err != nil || ok {
@@ -204,7 +211,7 @@ func (s *Service) attemptHide(ctx context.Context, c *combatTx, m authz.Membersh
 		*held = s.heldCheckOffer(ctx, c, gate)
 		return actionEvent{}, nil, nil
 	}
-	vitals, err := s.spendHide(ctx, c, m, v, who, p.actionKey)
+	vitals, err := s.spendHide(ctx, c, who, option, fa)
 	if err != nil {
 		return actionEvent{}, nil, err
 	}
@@ -272,13 +279,13 @@ func (s *Service) hider(ctx context.Context, c *combatTx, m authz.Membership, v 
 	return who, nil
 }
 
-// spendHide spends what the Hide costs the combatant: the action of the standard Hide, or
-// the economy and the resource of a feature that gives Hide (the rogue's Cunning Action).
-// It refuses a combatant that has no such action, or whose economy is spent.
-func (s *Service) spendHide(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, who playdb.Combatant, actionKey string) (*playv1.CharacterVitals, error) {
+// checkHide finds what the Hide costs the combatant: the standard Hide, or a feature that gives Hide (the rogue's Cunning
+// Action). It refuses a combatant that has no such action, or whose economy is spent (the master is warned).
+func (s *Service) checkHide(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, who playdb.Combatant, actionKey string) (*rulesv1.ActionOption, link.FeatureAction, error) {
+	var fa link.FeatureAction
 	opts, err := s.optionsOf(ctx, c.tx, m.CampaignID, who)
 	if err != nil {
-		return nil, err
+		return nil, fa, err
 	}
 	feature := actionKey != actionHide
 	list := opts.GetStandardActions()
@@ -287,25 +294,29 @@ func (s *Service) spendHide(ctx context.Context, c *combatTx, m authz.Membership
 	}
 	i := slices.IndexFunc(list, func(a *rulesv1.ActionOption) bool { return a.GetAction().GetKey() == actionKey })
 	if i < 0 {
-		return nil, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AVAILABLE, "the combatant has no such action")
+		return nil, fa, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AVAILABLE, "the combatant has no such action")
 	}
 	option := list[i]
-	var fa link.FeatureAction
 	if feature {
 		if fa, err = s.hideFeature(ctx, c, m, who, actionKey); err != nil {
-			return nil, err
+			return nil, fa, err
 		}
 	}
-	if !option.GetEnabled() && !v.master {
-		return nil, spentHideRefusal(option, feature, v.master)
+	if !option.GetEnabled() {
+		return option, fa, c.takeEconomy(v, who.ID, spentHideRefusal(option, feature, v.mayGoPast()))
 	}
+	return option, fa, nil
+}
+
+// spendHide spends what checkHide found the Hide costs: the economy, and the resource of a feature.
+func (s *Service) spendHide(ctx context.Context, c *combatTx, who playdb.Combatant, option *rulesv1.ActionOption, fa link.FeatureAction) (*playv1.CharacterVitals, error) {
 	if _, err := breakRun(ctx, c, who); err != nil {
 		return nil, err
 	}
 	if err := spendHideEconomy(ctx, c, who, option.GetAction().GetEconomy()); err != nil {
 		return nil, err
 	}
-	if feature && fa.Resource != "" && !fa.Pool && who.Kind == kindPlayer {
+	if fa.Resource != "" && !fa.Pool && who.Kind == kindPlayer {
 		return s.spendResource(ctx, c, who.CharacterID, fa.Resource, 1)
 	}
 	return nil, nil
@@ -331,10 +342,13 @@ func (s *Service) hideFeature(ctx context.Context, c *combatTx, m authz.Membersh
 // spentHideRefusal is why a Hide whose economy is spent is refused: the reason of the feature,
 // or the bonus action or the action that is used.
 func spentHideRefusal(option *rulesv1.ActionOption, feature, master bool) error {
-	if feature {
-		if err := featureError(option.GetReason(), master); err != nil {
+	switch {
+	case feature:
+		if err := featureError(option.GetReason(), master); err != nil || master {
 			return err
 		}
+	case master && option.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED:
+		return nil
 	}
 	if option.GetAction().GetEconomy() == rulesv1.ActionEconomy_ACTION_ECONOMY_BONUS_ACTION {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")

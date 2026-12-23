@@ -34,6 +34,8 @@ type useFeatureCall struct {
 	actionKey, choice             string
 	targets                       []string
 	useExtra                      bool
+	// confirmed are the rules the master confirms going past (#1257).
+	confirmed []playv1.MasterRule
 }
 
 // readUseFeatureCall reads the request, in the order the answers are given: the ids, the key, the targets, the choice.
@@ -46,6 +48,7 @@ func readUseFeatureCall(req *playv1.UseFeatureRequest) (useFeatureCall, error) {
 	if call.combatantID, err = parseCombatID(req.GetCombatantId(), "combatant"); err != nil {
 		return call, err
 	}
+	call.confirmed = req.GetConfirmedRules()
 	if call.actionKey = req.GetActionKey(); call.actionKey == "" || len(call.actionKey) > maxActionKey {
 		return call, connect.NewError(connect.CodeInvalidArgument, errors.New("action_key is a feature's key"))
 	}
@@ -243,8 +246,8 @@ func featureGateError(code rulesv1.DisabledReasonCode) error {
 	return gateError(code)
 }
 
-// mayUse checks the economy the feature spends, its resource and the uses of its scope, in the order the options say it. The
-// master has the last word on the economy only: a spent resource or scope stops him too.
+// mayUse checks the economy the feature spends, its resource and the uses of its scope, in the order the options say it. A
+// spent economy warns the master; a spent resource or scope stops him too.
 func (f *featureFlow) mayUse(ctx context.Context) error {
 	if f.call.useExtra {
 		// The extra action pays a standard action: a feature is no standard action (as TakeAction says).
@@ -261,7 +264,15 @@ func (f *featureFlow) mayUse(ctx context.Context) error {
 	}
 	// The use got past a spent economy only because the master said so: the line keeps it.
 	f.fe.Overridden = f.v.master && !f.row.GetEnabled() && masterMayOverride(f.row.GetReason().GetCode())
+	if f.fe.Overridden {
+		return f.c.takeEconomy(f.v, f.who.ID, featureError(f.row.GetReason(), true))
+	}
 	return nil
+}
+
+// askRules asks the master for the rules the use breaks, after every check.
+func (f *featureFlow) askRules(ctx context.Context) error {
+	return f.c.settleRules(ctx, f.who.ID, f.call.confirmed)
 }
 
 // featureRefusal is the refusal of a reason the checks found, nil when there is none. It fails closed: a disabled row whose

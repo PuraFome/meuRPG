@@ -33,7 +33,6 @@ internal/play/combat_attack.go (*Service).attackRollOf flag 2
 internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
 internal/play/combat_cast.go (*Service).castReply flag 1
-internal/play/combat_cast.go (*castFlow).checkEnabled flag 1
 internal/play/combat_cast.go (*castFlow).checkSpellAttack flag 1
 internal/play/combat_cast.go (*castFlow).findCaster flag 1
 internal/play/combat_concentration.go (*Service).rollConcentration role 1
@@ -112,7 +111,6 @@ internal/play/combat_help.go (*Service).mustHaveHelpAction flag 1
 internal/play/combat_help.go helpTarget flag 1
 internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
-internal/play/combat_hide.go (*Service).spendHide flag 2
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
 internal/play/combat_inspiration.go inspirationOfferView flag 1
 internal/play/combat_legendary.go (*Service).creatureLimits flag 2
@@ -160,7 +158,6 @@ internal/play/combat_log_rolls.go (*logEntry).dressParts flag 2
 internal/play/combat_log_rolls.go (*logEntry).removalView flag 1
 internal/play/combat_lucky.go luckyOfferView flag 1
 internal/play/combat_maneuvers.go (*Service).answerManeuverReduce flag 3
-internal/play/combat_metamagic.go (*castMeta).checkQuickened flag 1
 internal/play/combat_mount.go mountFor flag 1
 internal/play/combat_mount_calls.go (*Service).dismountSquare mint 1
 internal/play/combat_mount_calls.go (*Service).ridersOf mint 1
@@ -450,7 +447,6 @@ internal/play/revivify.go (*Service).bringBack flag 1
 internal/play/revivify.go (*Service).deathsOf flag 1
 internal/play/revivify.go (*Service).previewSees flag 1
 internal/play/revivify.go (*Service).previewSees mint 1
-internal/play/revivify.go (*Service).revivifyCaster flag 1
 internal/play/revivify.go (*Service).revivifyTarget flag 1
 internal/play/revivify.go combatDeathOf flag 1
 internal/play/revivify.go deadInOrder flag 1
