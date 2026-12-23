@@ -55,9 +55,6 @@ func (s *Service) ListCharacterEffects(
 		if !master && !playerReadsCharacterEffect(r, owned[r.CharacterID]) {
 			continue
 		}
-		if !master && !owned[r.CharacterID] && slices.Contains(ownerOnlyConditions, r.SourceKey) {
-			continue // the condition itself is the source: its name is the leak
-		}
 		out.Effects = append(out.Effects, characterEffectProto(r, name, names, content, master, owned[r.CharacterID]))
 	}
 	return connect.NewResponse(out), nil
@@ -92,9 +89,9 @@ func (s *Service) effectCharacters(ctx context.Context, m authz.Membership, rows
 }
 
 // playerReadsCharacterEffect says a player reads what the master leaves visible, on their own
-// characters, and the effects for everyone on the others (RN-10).
+// characters, and the effects for everyone on the others, but not one whose source is a condition only its owner reads (RN-10).
 func playerReadsCharacterEffect(r playdb.CharacterEffect, own bool) bool {
-	return r.PlayerVisible && (own || r.Audience == "all")
+	return r.PlayerVisible && (own || (r.Audience == "all" && !slices.Contains(ownerOnlyConditions, r.SourceKey)))
 }
 
 // characterEffectProto is the effect on a character as the caller reads it.
@@ -186,6 +183,10 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err != nil {
 		return err
 	}
+	before, err := q.ListCharacterEffectsOfCampaign(ctx, m.CampaignID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
 	if msg.GetScope() == playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP {
 		out.ended, err = s.endCharacterCasting(ctx, c, row)
 	} else {
@@ -197,8 +198,7 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingEnded, userID: m.UserID, key: key, hash: hash}, gameTimeEvent{Ended: out.ended}); err != nil {
 		return err
 	}
-	tellEffects(h, m.CampaignID, c.told)
-	return nil
+	return tellEffects(ctx, c, before)
 }
 
 // endCharacterCasting ends every effect of a casting on the characters, and the cast that held
@@ -251,6 +251,6 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
 		tags = tagsOfRow(d, mods)
 	}
-	tags = append(append([]string{}, tags...), modifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), narratedNotesPT(r.SourceKey, mods)...)
+	tags = append(append([]string{}, tags...), effecttext.ModifierTagsPT(r.SourceKey, mods)...)
+	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
 }

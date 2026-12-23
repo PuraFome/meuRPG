@@ -267,10 +267,8 @@ type combatTx struct {
 	// opened: a critical hit and who sees the death saves follow them from the
 	// next roll on, and are never kept longer than the change.
 	rules tablerules.Rules
-	// castsChanged says the casts outside a combat changed in this change (a combat
-	// that began failed a casting, carried a concentration, ended one): castsUnchanged,
-	// castsMasterOnly or castsPublic. write tells the streams after the commit.
-	castsChanged int
+	// castHints is where the change notes the casts it altered when it has no hints of its own (casting_hint.go).
+	castHints *hints
 	// reactionNotes are the reaction windows the change opened or closed, told
 	// after the commit to their reactor and the master; replay is set while a held
 	// action is replayed (combat_reaction_hold.go); lastAnswered is the reaction the
@@ -470,14 +468,11 @@ func stillOpenOr(ctx context.Context, q *playdb.Queries, campaignID, wantID stri
 	return session, nil
 }
 
-// tellChange collects what the committed change leaves to tell: the casts outside a combat that changed, the vitals and the
+// tellChange collects what the committed change leaves to tell: the vitals and the
 // fog of a familiar's sight that ended, the fog of the zones that moved, and the reaction windows it opened and closed. The
 // change wrote an event, so the session's number moves whatever else it tells.
 func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 	h.touch()
-	if c.castsChanged != castsUnchanged {
-		h.tell(campaignID, castsChangedEvent(c.castsChanged == castsMasterOnly))
-	}
 	// A turn that started ended some familiar's sight (MR-036): the player's vitals
 	// and the fog's view change.
 	for _, v := range c.told {
@@ -507,7 +502,7 @@ func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 // tellReplayed fills h for a change whose key was found stored, with what the first call would have told, worked out from what
 // is stored: the first call may have died between its commit and its sending. Nothing was written, so h only replays (the
 // session's number stays as it is). What the first call told is not kept, so this tells a superset, to the audiences the
-// first call's would reach at most: the master's casts (a public cast change is not recovered: the level is not kept), the
+// first call's would reach at most: the master's casts (a public cast change is not recovered: the casts are not kept), the
 // vitals of the combat's players (each to the master and its own player), the open reaction windows (to their reactor and
 // the master), and the fog of the combat's map. The windows that closed are not recovered: the combat the retry reads shows them closed.
 func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {

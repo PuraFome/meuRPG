@@ -1,8 +1,9 @@
 // Package castrow is what the row of a cast made outside a combat keeps, over plain values: its audience, the timed
-// duration of its spell, the rest that ends it and the dice faces.
+// duration of its spell, the rest that ends it and the dice faces; and who reads it.
 package castrow
 
 import (
+	"reflect"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -28,6 +29,35 @@ func Outside(kept []string, userID string, outsideNow bool) bool {
 		return outsideNow
 	}
 	return !slices.Contains(kept, userID)
+}
+
+// Readers is who reads a cast with an NPC in it, among the players: all of them, or these users, sorted. It is the audience
+// the cast keeps (with none kept, the one of the scene open now) and the caster's own player, "" for an NPC.
+func Readers(kept []string, sceneAll bool, inScene []string, casterUser string) (all bool, users []string) {
+	switch {
+	case kept == nil && sceneAll:
+		return true, nil
+	case kept == nil:
+		kept = inScene
+	}
+	users = append([]string{}, kept...)
+	if casterUser != "" {
+		users = append(users, casterUser)
+	}
+	slices.Sort(users)
+	return false, slices.Compact(users)
+}
+
+// Changed are the values of before and after that the other list does not hold.
+func Changed[T any](before, after []T) []T {
+	return append(missing(before, after), missing(after, before)...)
+}
+
+// missing are the values of a that b does not hold.
+func missing[T any](a, b []T) []T {
+	return slices.DeleteFunc(slices.Clone(a), func(v T) bool {
+		return slices.ContainsFunc(b, func(o T) bool { return reflect.DeepEqual(v, o) })
+	})
 }
 
 // Duration is the timed duration a cast records: nil when the spell has none.

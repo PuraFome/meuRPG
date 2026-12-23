@@ -149,6 +149,7 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 		return fmt.Errorf("finish the cast: %w", err)
 	}
 	out.row = row
+	c.castsTold(row)
 	return nil
 }
 

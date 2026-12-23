@@ -96,6 +96,5 @@ func (s *Service) advanceGameTimeIn(ctx context.Context, tx pgx.Tx, h *hints, se
 	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventGameTimeAdvanced, userID: m.UserID, key: keyText, hash: hash}, gameTimeEvent{Seconds: seconds, Ended: done.ended}); err != nil {
 		return err
 	}
-	tellEffects(h, m.CampaignID, c.told)
-	return nil
+	return tellEffects(ctx, c, before)
 }

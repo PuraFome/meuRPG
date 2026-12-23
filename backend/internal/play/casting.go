@@ -519,6 +519,8 @@ func (s *Service) startLongCast(ctx context.Context, c *combatTx, plan castPlan,
 	if err := c.q.SetSpellCastTargets(ctx, playdb.SetSpellCastTargetsParams{ID: row.ID, Targets: body}); err != nil {
 		return castOutcome{}, fmt.Errorf("keep the cast's targets: %w", err)
 	}
+	row.Targets = body
+	c.castsTold(row)
 	ended, dismissed := closed.ended, closed.dismissed
 	made := castOutcome{row: row, ended: ended, dismissed: dismissed, vitals: closed.vitals, guard: g}
 	made.ev = castEvent{

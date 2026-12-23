@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -144,24 +145,31 @@ func revivifyChangedEvent(casterUserID string) live.Event {
 	}
 }
 
-// tellEffects collects what a write of the lasting effects on characters outside a combat changed: the casts, for the master and the
-// players, and the vitals the write changed, each to the master and the character's player.
-func tellEffects(h *hints, campaignID string, vitals []*playv1.CharacterVitals) {
-	h.tell(campaignID, castsChangedEvent(false))
-	for _, v := range vitals {
+// tellEffects collects what a write of the lasting effects on characters outside a combat changed, from the effects as they
+// were before it: the hint of the casts, for who may read an effect that changed (casting_hint.go), and the vitals the write
+// changed, each to the master and the character's player.
+func tellEffects(ctx context.Context, c *combatTx, before []playdb.CharacterEffect) error {
+	after, err := c.q.ListCharacterEffectsOfCampaign(ctx, c.session.CampaignID)
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	c.noteNews(nil, castrow.Changed(before, after))
+	for _, v := range c.told {
 		if v != nil {
-			h.tell(campaignID, vitalsHint(v))
+			c.hints.tell(c.session.CampaignID, vitalsHint(v))
 		}
 	}
+	return nil
 }
 
-// tellEffectsAgain fills h for a retry of such a write whose key was found stored, with what the first call would have told: the casts
+// tellEffectsAgain fills h for a retry of such a write whose key was found stored: the casts to the master only (who else was
+// told is not kept)
 // and, once the transaction committed, the vitals of the characters it may have changed, as they stand, each to the master and its
 // player. A write that kept who it changed passes them; one that did not (no id) tells every character's. Nothing was written, so h
 // only replays.
 func (s *Service) tellEffectsAgain(h *hints, campaignID string, characterIDs ...string) {
 	h.replay()
-	h.tell(campaignID, castsChangedEvent(false))
+	h.tell(campaignID, castsChangedEvent(true))
 	if len(characterIDs) > 0 {
 		s.tellVitalsAfter(h, campaignID, characterIDs...)
 		return

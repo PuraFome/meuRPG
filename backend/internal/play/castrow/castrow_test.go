@@ -46,3 +46,36 @@ func TestOutside(t *testing.T) {
 		}
 	}
 }
+
+func TestReaders(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		kept     []string
+		sceneAll bool
+		inScene  []string
+		caster   string
+		all      bool
+		want     []string
+	}{
+		{name: "none kept, scene open to all", sceneAll: true, caster: "a", all: true},
+		{name: "none kept, the scene now", inScene: []string{"b"}, caster: "a", want: []string{"a", "b"}},
+		{name: "the kept audience, not the scene", kept: []string{"c"}, sceneAll: true, want: []string{"c"}},
+		{name: "an empty audience and an NPC caster", kept: []string{}, sceneAll: true},
+	} {
+		all, got := Readers(tc.kept, tc.sceneAll, tc.inScene, tc.caster)
+		if all != tc.all || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: Readers() = %t %v, want %t %v", tc.name, all, got, tc.all, tc.want)
+		}
+	}
+}
+
+func TestChanged(t *testing.T) {
+	t.Parallel()
+	type row struct{ id, left int }
+	got := Changed([]row{{1, 9}, {2, 9}, {3, 9}}, []row{{1, 9}, {2, 3}, {4, 9}})
+	want := []row{{2, 9}, {3, 9}, {2, 3}, {4, 9}}
+	if !slices.Equal(got, want) {
+		t.Errorf("Changed() = %v, want %v", got, want)
+	}
+}

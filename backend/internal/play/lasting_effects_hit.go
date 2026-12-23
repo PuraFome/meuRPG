@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -185,7 +186,7 @@ func tagsOfRow(def *rules.EffectDef, mods []rules.EffectModifier) []string {
 // own card reads. Only the master and the combatant's own player are given a card at all (decorateCard), and the
 // mark a marked_target leaves on its target carries no modifier, so no other player is ever given these numbers.
 func (ev *effectViewer) modifierCard(m rules.EffectModifier) *playv1.EffectModifier {
-	out := modifierProto(m)
+	out := effecttext.ModifierProto(m)
 	if m.Kind != rules.ModifierWeaponHitDamage {
 		return out
 	}

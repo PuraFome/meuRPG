@@ -369,7 +369,7 @@ func (h *hintTryTx) write(ctx context.Context, plan hintTryPlan, step gateResult
 
 // spend uses the once-only effects and the helps the check counted.
 func (h *hintTryTx) spend(ctx context.Context, cm checkMode) error {
-	spendTx, err := h.s.openTx(ctx, combatTx{tx: h.tx, q: h.q, session: h.session, now: h.s.now(), svc: h.s, master: true})
+	spendTx, err := h.s.openTx(ctx, combatTx{tx: h.tx, q: h.q, session: h.session, now: h.s.now(), svc: h.s, master: true, castHints: h.hs})
 	if err != nil {
 		return err
 	}

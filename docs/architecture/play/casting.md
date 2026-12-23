@@ -245,12 +245,17 @@ The same correction of a character who is a combatant of the open combat, taken 
 
 **Who sees what (RN-10, RN-20).** The master reads every cast.
 A player names an NPC on the stage by its place on it (`StageNpc.id`), never by the character id, in the targets they send and in everything they read.
-A cast by an NPC that is not on the stage is stored with `secret = true` and its hint goes to the master only.
+A cast by an NPC that is not on the stage is stored with `secret = true`, read by the master only.
 Every cast keeps the audience of its scene (`spell_casts.audience`): the players in the scene when it was made and, for a long casting, also the ones in it when it finished; with the scene open to the whole table, or none open, it keeps none.
-A cast by or on an NPC is read, in the list, the log and the hint of a cast or its finish, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Audience`, `castrow.Outside`).
+A cast by or on an NPC is read, in the list, the log and the hint, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Audience`, `castrow.Outside`).
 A player who comes into the scene later does not get the earlier casts, and one taken out keeps the ones they were in the audience of.
 What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
 The stream hint is `spell_casts_changed` (contentless); the caster and player targets also get `vitals_changed`.
+One function works out who hears it (`casting_hint.go`), after the commit, for every road that changes a cast: casting, finishing, interrupting and ending a spell, a new concentration, a rest, an ended effect, a correction of hit points, donning armor and a combat that starts or ends.
+The transaction notes the rows it changed (`closeCast` notes every cast that ends), and each stream gets at most one hint for a write.
+The master always hears it.
+A player hears it when they may read one of those casts (never a secret one, nor one by an NPC hidden on the stage; everyone for a cast with no NPC; else its audience and the caster's own player) or one of the effects on characters that changed: a hidden effect or an NPC's is the master's alone, one for its owner is also that character's player's, one for everyone on a player's character is everyone's (`playerReadsCharacterEffect`).
+When the audience cannot be read, and on the retry of a key that does not keep the casts, the master alone hears it; a consumable and a Bardic Inspiration die tell the table.
 The history gets `spell_cast_outside`, `spell_cast_started`, `spell_cast_finished`, `spell_cast_interrupted` and `spell_cast_ended`, with ids and numbers only.
 
 **In the app.** The session page holds `casting-panel` (the caster's "Conjurar", the cast going on, the spells that last with "Encerrar", the log; for the master the queue with "Concluir conjuração", a note that outside a combat there is no clock, and "Conjurar como NPC") and `cast-out-sheet` (the spell, the way, the slot, the targets, the dice).

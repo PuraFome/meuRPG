@@ -157,6 +157,10 @@ func (s *Service) giveCharacterEffect(ctx context.Context, tx pgx.Tx, h *hints, 
 	if err != nil {
 		return charEffectEvent{}, err
 	}
+	before, err := q.ListCharacterEffectsOfCampaign(ctx, m.CampaignID)
+	if err != nil {
+		return charEffectEvent{}, fmt.Errorf("list the effects: %w", err)
+	}
 	made, err := s.putCharEffects(ctx, c, m.CampaignID, in, plan)
 	if err != nil {
 		return charEffectEvent{}, err
@@ -167,8 +171,7 @@ func (s *Service) giveCharacterEffect(ctx context.Context, tx pgx.Tx, h *hints, 
 	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingAdded, userID: m.UserID, key: in.key, hash: hash}, made); err != nil {
 		return charEffectEvent{}, err
 	}
-	tellEffects(h, m.CampaignID, c.told)
-	return made, nil
+	return made, tellEffects(ctx, c, before)
 }
 
 // requireOutsideCombat refuses characters the campaign's roster does not know as players' (an NPC,
