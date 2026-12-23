@@ -100,9 +100,11 @@
 
   .pm__go {
     grid-column: 1;
-    padding: 0 var(--mr-space-2);
+    // The grid keeps the halves at one height; a label that breaks makes both grow, 8px inside the border.
+    padding: var(--mr-space-2);
     font-size: var(--mr-font-15);
     line-height: 18px;
+    text-align: center;
   }
 }
 
