@@ -97,7 +97,7 @@ func (s *Service) fireReadiedTx(ctx context.Context, c *combatTx, id string, con
 }
 
 // mayFire refuses a readier that cannot use its reaction now: out of the fight, down, surprised, acting on its own turn,
-// incapacitated, with its reaction spent, or already asked.
+// incapacitated, or already asked; and a player's character with its reaction spent, where an NPC's is noted for the warning.
 func (s *Service) mayFire(ctx context.Context, c *combatTx, who playdb.Combatant, rowID string) error {
 	if who.Defeated {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN, "the readier is out of the fight")

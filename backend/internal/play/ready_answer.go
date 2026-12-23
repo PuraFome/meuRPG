@@ -38,7 +38,7 @@ type readiedUse struct {
 }
 
 // readiedUseOf checks that the window is the open READIED window of who, for a readied action of the kind that waits,
-// and that who's reaction is free. A window that is not who's is refused as one that does not exist.
+// and that who's reaction is free, or was confirmed as spent when the window opened. A window that is not who's is refused as one that does not exist.
 func readiedUseOf(ctx context.Context, c *combatTx, windowID string, who playdb.Combatant, kind string) (*readiedUse, error) {
 	w, err := c.q.GetReactionWindowForUpdate(ctx, playdb.GetReactionWindowForUpdateParams{EncounterID: c.enc.ID, ID: windowID})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (reaction.Kind(w.Kind) != reaction.Readied || conv.OrZero(w.ReactorID) != who.ID)) {

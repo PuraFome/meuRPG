@@ -204,7 +204,7 @@ func (s *Service) mustNotWaitForReadiedOffers(ctx context.Context, c *combatTx) 
 
 // pruneOffers skips the pending offers nobody can answer any more, after any
 // change: the mover is defeated, or the reactor is gone, defeated, down,
-// incapacitated or has no reaction left (spent on another offer, or on anything).
+// incapacitated or has no reaction left (spent on another offer, or on anything), unless the master confirmed the offer for that.
 // A mover is never held by an offer nobody can answer. The question of its attack goes
 // with it (pruneQuestions); an attack held for a window stays, and its replay drops it. (A mover or a reactor
 // that left the combat takes its offers with it: the foreign keys cascade.)
@@ -240,14 +240,14 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 }
 
 // nobodyCanAnswer says a pending offer is dead: its mover or reactor is gone or
-// defeated, the reactor has no reaction left or cannot react, or is down.
+// defeated, the reactor has no reaction left (and the offer was not confirmed for that) or cannot react, or is down.
 func (s *Service) nobodyCanAnswer(ctx context.Context, c *combatTx, byID map[string]playdb.Combatant, o playdb.OpportunityOffer) (bool, error) {
 	mover, okM := byID[o.MoverID]
 	r, okR := byID[o.ReactorID]
 	if !okM || !okR || mover.Defeated || r.Defeated || r.EffectNoReaction || cannotReact(r) {
 		return true, nil
 	}
-	if r.ReactionUsed { // an offer the master confirmed for the spent reaction still waits for its attack
+	if r.ReactionUsed && o.ID != c.offered { // an offer the master confirmed for the spent reaction still waits for its attack
 		rules, err := offerRules(ctx, c, o.ID)
 		if err != nil || !slices.Contains(rules, playv1.MasterRule_MASTER_RULE_REACTION_USED) {
 			return true, err

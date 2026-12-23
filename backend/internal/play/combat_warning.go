@@ -120,6 +120,14 @@ func (c *combatTx) keepRules(payload any) any {
 	return ev
 }
 
+// rulesRead is the rules the event keeps as the viewer reads them: none but for the master and the breaker's player.
+func (ev actionEvent) rulesRead(v combatViewer, byID map[string]playdb.Combatant) []playv1.MasterRule {
+	if !v.readsRulesOf(byID[ev.RuleBreaker]) {
+		return nil
+	}
+	return rulesFor(v, ev.RulesPassed, ev.RulesCoverRestricted, ev.RulesCoverSeenBy)
+}
+
 // rulesFor is the rules passed as the viewer, who reads them, takes them: TOTAL_COVER only for who knows the cover
 // (coverFor, RN-10), restricted and seenBy saying who that is.
 func rulesFor(v combatViewer, rules []playv1.MasterRule, restricted bool, seenBy []string) []playv1.MasterRule {

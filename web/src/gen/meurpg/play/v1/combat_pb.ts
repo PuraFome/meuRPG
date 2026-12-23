@@ -21466,7 +21466,8 @@ export const CombatService: GenService<{
    *     NOT_YOUR_TURN_TO_ANSWER (out of order, or already answered or closed),
    *     NO_SLOT (with min_level), REACTION_USED, REACTION_NEEDS_ROLL,
    *     WRONG_DICE_MODE.
-   * REACTION_USED is a player's: the master is warned instead (MasterRuleWarning).
+   * REACTION_USED is a player's: the master is warned instead (MasterRuleWarning). A READIED window alone refuses
+   * both, unless the master confirmed the spent reaction when they fired it.
    *
    * @generated from rpc meurpg.play.v1.CombatService.AnswerReaction
    */

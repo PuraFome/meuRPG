@@ -287,7 +287,7 @@ func (s *Service) answerCounterspell(ctx context.Context, c *combatTx, w playdb.
 	return nil
 }
 
-// counterspellSlotOf is the reactor's kit and the slot its answer spends: the reaction must be free,
+// counterspellSlotOf is the reactor's kit and the slot its answer spends: a spent reaction refuses a player and is noted for the master,
 // and a free slot of the 3rd level or above must be the one chosen.
 func (s *Service) counterspellSlotOf(ctx context.Context, c *combatTx, reactor playdb.Combatant, req *playv1.AnswerReactionRequest) (kit, slotRef, error) {
 	if err := c.takeSpent(c.masterMakes(ctx), reactor, "the reaction is already used"); err != nil {

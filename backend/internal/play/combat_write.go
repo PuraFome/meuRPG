@@ -230,6 +230,8 @@ type combatTx struct {
 	master bool
 	// by is who makes the change, as a viewer (takeSpent).
 	by combatViewer
+	// offered is the offer this change makes by hand, whose event is not written yet: pruneOffers leaves it.
+	offered string
 	// sight is what the players see of the combat's map, read before the
 	// transaction opened (nil without the fog of war): it filters what the change
 	// tells its caller and stamps who could see the event (combat_fog.go).

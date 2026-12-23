@@ -390,6 +390,7 @@ func (s *Service) insertOffer(ctx context.Context, c *combatTx, mover, reactor p
 	if err != nil {
 		return nil, fmt.Errorf("offer the opportunity attack: %w", err)
 	}
+	c.offered = offer.ID
 	if err := touch(ctx, c); err != nil {
 		return nil, err
 	}
@@ -410,8 +411,8 @@ func errNoOpportunity(msg string) error {
 
 // checkReactor says whether the reactor may be offered an opportunity attack on the
 // mover, by the rules a move's offers follow (opportunityReactors): hostile to the
-// mover, awake, with its reaction, able to attack with it and holding a melee
-// attack, not surprised; and a mover that is still there to be attacked (not defeated,
+// mover, awake, with its reaction (an NPC's spent one is noted for the warning), able to attack with it and holding
+// a melee attack, not surprised; and a mover that is still there to be attacked (not defeated,
 // not hidden, not after the Disengage action). It does not look at places, reach or fog:
 // the master says who left whose reach, on a map or off it.
 func (s *Service) checkReactor(ctx context.Context, c *combatTx, reactor, mover playdb.Combatant) error {

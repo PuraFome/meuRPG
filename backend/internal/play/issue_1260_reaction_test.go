@@ -213,3 +213,23 @@ func TestIssue1260_AnAnswerToAnOfferWithTheReactionFreeGoesWithNoWarning(t *test
 		t.Fatalf("the answer with the reaction free error = %v", err)
 	}
 }
+
+// A player who answers with the reaction spent is refused; TestIssue1257 has the player who confirms.
+func TestIssue1260_APlayersAnswerToAShieldWindowWithTheReactionSpentIsStillRefused(t *testing.T) {
+	t.Parallel()
+	a := newCastingParty(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3}, reveal: []string{"Goblin"},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {5, 3}, "Brisa": {8, 8}},
+	})
+	e = a.passTo(t, e, "Goblin")
+	a.mustAttack(t, a.master, e, "Goblin", sword, "Pensantus", d20(19))
+	w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_SHIELD)
+	if w == nil {
+		t.Fatal("the hit opened no Shield window for Pensantus's player")
+	}
+	a.spendReaction(t, "Pensantus")
+	_, err := a.answerReaction(t, a.ana, e, w.GetId(), useAnswer(1))
+	wantBlockedBy(t, "a player's answer with the reaction spent", err, blockedReactionUsed)
+}
