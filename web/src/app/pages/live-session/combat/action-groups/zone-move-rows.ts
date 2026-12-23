@@ -27,14 +27,15 @@ import { ActionRow } from './action-row';
       />
     }
   `,
-  // No box of its own: with no row it leaves no gap in the panel, and a row keeps to its own 12px above the tabs.
+  // No box of its own: with no row it leaves no gap in the panel. A row's own 12px keep it from the divider above and from the
+  // tabs or the next row below, so only the column's gap under it is taken back.
   styles: `
     :host {
       display: contents;
     }
 
     .groups__zone {
-      margin: calc(var(--mr-space-3) * -1) 12px;
+      margin: 0 12px calc(var(--mr-space-3) * -1);
     }
   `,
 })
