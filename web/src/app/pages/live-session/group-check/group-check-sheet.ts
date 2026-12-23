@@ -28,6 +28,7 @@ import {
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { effectivePreference } from '../../../core/campaigns/dice-labels';
 import { ActionKey } from '../../../core/connect/idempotency';
+import { ExtraDiceState } from '../../../core/effects/extra-dice-state';
 import { HeldFollow } from '../../../core/held-rolls/held-follow';
 import { HeldRollController } from '../../../core/held-rolls/held-roll-controller';
 import { ResourceClient } from '../../../core/resources/resources-client';
@@ -163,6 +164,12 @@ export class GroupCheckSheet {
     contestSteps(STEPS, this.stage() === 'roll' ? 0 : 1),
   );
   protected readonly open = computed(() => this.check()?.open ?? false);
+  private readonly checkId = computed(() => this.check()?.id ?? '');
+  /** The d4 an effect adds (Orientação, Bênção) with physical dice; another check starts with none. */
+  protected readonly extra = computed(() => {
+    this.checkId();
+    return new ExtraDiceState();
+  });
   /** The player's own option as the check has it now; while a request is out it stays as it was when it was sent. */
   protected readonly option = linkedSignal<
     { now: CheckOption | undefined; sent: boolean },
@@ -222,6 +229,12 @@ export class GroupCheckSheet {
     if (!check || this.busy()) {
       return;
     }
+    const dice = this.extra();
+    const extra = dice.take(!('inApp' in die));
+    if (extra === null) {
+      this.error.set(dice.missingText());
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     const noDie = this.option()?.autoFail ?? false;
@@ -232,8 +245,9 @@ export class GroupCheckSheet {
         this.data.campaignId,
         check.id,
         die,
-        this.keys.keyFor({ check: check.id, die, favor: spend }),
+        this.keys.keyFor({ check: check.id, die, extra, favor: spend }),
         spend,
+        extra,
       );
       this.fav.spent();
       if (made.$typeName === 'meurpg.play.v1.HeldRollOffer') {
@@ -251,6 +265,11 @@ export class GroupCheckSheet {
         // Not an error: the d20 is rolled and kept, and the session panel asks about the die.
         this.error.set('');
         this.sheet.close(true);
+        return;
+      }
+      const more = dice.fromRefusal(err);
+      if (more) {
+        this.error.set(more);
         return;
       }
       // A save that stopped failing by itself after the sheet drew it takes only the table's kind of roll: the check read

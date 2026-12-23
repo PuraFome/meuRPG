@@ -13,7 +13,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type { GroupCheckMemberView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
+import type {
+  GroupCheckMemberView,
+  GroupCheckView,
+} from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import { type CheckDie, ContestClient } from '../../../core/combat/contest-client';
@@ -32,6 +35,7 @@ import { askedWho, askTaskGroups } from '../../../core/combat/ask-roll';
 import { GroupCheckState } from '../../../core/combat/group-check-state';
 import { HELP_TASKS } from '../../../core/combat/help-view';
 import { ActionKey } from '../../../core/connect/idempotency';
+import { ExtraDiceState } from '../../../core/effects/extra-dice-state';
 import { CheckRollForm } from '../combat/check-roll-form/check-roll-form';
 import { DC_MAX, DC_MIN, dcOf } from './group-check-dc';
 
@@ -102,6 +106,12 @@ export class GroupCheckMaster {
   protected readonly showDc = signal(false);
   /** The character the master is rolling for. */
   protected readonly rolling = signal('');
+  private readonly rollingFor = computed(() => `${this.open()?.id}/${this.rolling()}`);
+  /** The d4 an effect adds to the roll typed for that character; another character or check starts with none. */
+  protected readonly extra = computed(() => {
+    this.rollingFor();
+    return new ExtraDiceState();
+  });
   /** The closed check the master put away. */
   protected readonly dismissed = signal('');
 
@@ -158,6 +168,17 @@ export class GroupCheckMaster {
     return g ? memberBonus(g, m) : '';
   }
 
+  /** What the effects added to the member's roll ("Orientação +1d4: 3"). */
+  protected effectLines(m: GroupCheckMemberView): readonly string[] {
+    return (m.roll?.notes ?? []).filter((n) => n.kind === 'effect_bonus').map((n) => n.labelPt);
+  }
+
+  /** "Rolar por <nome>": opens that character's form, or closes it; an error of another form goes with it. */
+  protected toggleRolling(characterId: string): void {
+    this.rolling.set(this.rolling() === characterId ? '' : characterId);
+    this.error.set('');
+  }
+
   protected pickEveryone(): void {
     this.picked.set(new Set());
   }
@@ -201,17 +222,34 @@ export class GroupCheckMaster {
 
   protected async rollFor(m: GroupCheckMemberView, die: CheckDie): Promise<void> {
     const g = this.open();
-    if (!g) {
+    if (!g || this.busy()) {
+      return;
+    }
+    const dice = this.extra();
+    const extra = dice.take(!('inApp' in die));
+    if (extra === null) {
+      this.error.set(dice.missingText());
       return;
     }
     await this.run(`rolar por ${m.name}`, async () => {
-      const view = await this.api.rollForPlayer(
-        this.campaignId(),
-        g.id,
-        m.characterId,
-        die,
-        this.keys.keyFor({ g: g.id, c: m.characterId, die }),
-      );
+      let view: GroupCheckView;
+      try {
+        view = await this.api.rollForPlayer(
+          this.campaignId(),
+          g.id,
+          m.characterId,
+          die,
+          this.keys.keyFor({ g: g.id, c: m.characterId, die, extra }),
+          extra,
+        );
+      } catch (err) {
+        const more = dice.fromRefusal(err);
+        if (!more) {
+          throw err;
+        }
+        this.error.set(more);
+        return;
+      }
       this.checks.apply(view);
       // The master's roll for a player who has not answered, as the panel lists it.
       const show = showOfCheck(

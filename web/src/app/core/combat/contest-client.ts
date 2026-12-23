@@ -264,6 +264,7 @@ export class ContestClient {
     die: CheckDie,
     key: string,
     spendFavor = false,
+    extraDieFaces: readonly number[] = [],
   ): Promise<GroupCheckView | HeldRollOffer> {
     const res = await this.client.rollGroupCheck({
       campaignId,
@@ -271,6 +272,7 @@ export class ContestClient {
       groupCheckId,
       roll: rollInput(die),
       ...(spendFavor ? { spendFavor: true } : {}),
+      ...(extraDieFaces.length ? { extraDieFaces: [...extraDieFaces] } : {}),
     });
     const asked = heldOfferOf(res);
     if (asked) {
@@ -432,6 +434,7 @@ export class ContestClient {
     characterId: string,
     die: CheckDie,
     key: string,
+    extraDieFaces: readonly number[] = [],
   ): Promise<GroupCheckView> {
     const res = await this.client.rollForPlayer({
       campaignId,
@@ -439,6 +442,7 @@ export class ContestClient {
       groupCheckId,
       characterId,
       roll: rollInput(die),
+      ...(extraDieFaces.length ? { extraDieFaces: [...extraDieFaces] } : {}),
     });
     return need(res.groupCheck, 'RollForPlayer');
   }
