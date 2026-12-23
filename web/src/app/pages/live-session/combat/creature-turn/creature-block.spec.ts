@@ -210,7 +210,7 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
 
   describe('the familiar of the chain and its warlock', () => {
     const imp = { label: 'Diabrete', creatureAttack: CreatureAttack.REACTION };
-    const mirela = { name: 'Mirela', mine: true, acting: true };
+    const mirela = { name: 'Mirela', acting: true };
     const off = (code: DisabledReasonCode) => {
       const o = options(['monster:imp#sting']) as {
         options: { attacks: { enabled: boolean; reason?: unknown }[] };

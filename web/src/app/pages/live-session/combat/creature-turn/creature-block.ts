@@ -45,7 +45,7 @@ import { PartState } from '../joint-turn/part-state';
  *   - the familiar of the Pacto da Corrente, which attacks with its reaction, for an attack its warlock gives up on
  *     the warlock's turn: a "Reação" row with "Atacar".
  * Each creature has its own action and its own movement: attacking with one never spends another's. Off its turn
- * every button is off with the reason in a line. The numbers and the lists are what the server sent (`GetTurnOptions`
+ * every button but the familiar's "Reação" row is off with the reason in a line. The numbers and the lists are what the server sent (`GetTurnOptions`
  * on the creature); nothing is worked out here.
  */
 @Component({
@@ -126,21 +126,17 @@ export class CreatureBlock {
   /** The warlock whose running turn is when the chain's familiar attacks, else `null`. */
   private readonly onWarlocksTurn = computed(() => {
     const warlock = this.warlock();
-    return this.mode() === CreatureAttack.REACTION && warlock?.acting ? warlock : null;
+    const attacks = this.mode() === CreatureAttack.REACTION && !this.creature().defeated;
+    return attacks && warlock?.acting ? warlock : null;
   });
   /** The line over the block is news of what may be done, not a block: it has the info icon. */
   protected readonly whyIcon = computed(() =>
     !this.locked() && !this.ended() && this.onWarlocksTurn() ? 'info' : 'block',
   );
   /** The chain's familiar's own line under its attack: whose attack it spends. */
-  protected readonly spends = computed(() => {
-    const warlock = this.warlock();
-    if (!warlock) {
-      return '';
-    }
-    const whose = warlock.mine ? 'um ataque seu' : `um ataque de ${warlock.name}`;
-    return `Gasta ${whose} e a reação do familiar.`;
-  });
+  protected readonly spends = computed(() =>
+    this.warlock() ? 'Gasta um ataque seu e a reação do familiar.' : '',
+  );
   protected readonly off = computed(() => !!this.why());
   protected readonly actionWord = computed(() =>
     this.creature().actionUsed ? 'Usada' : 'Disponível',

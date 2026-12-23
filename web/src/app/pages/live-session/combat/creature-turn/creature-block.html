@@ -78,6 +78,8 @@
         [note]="spends()"
         [rider]="atk.notes"
         button="Atacar"
+        icon="swords"
+        [filled]="true"
         [buttonLabel]="'Atacar com ' + attackName(atk) + ' como reação: ' + c().label"
         [off]="!a.enabled || c().reactionUsed || !!locked()"
         [reason]="locked() || reactionWhy() || familiarReason(a.reason)"

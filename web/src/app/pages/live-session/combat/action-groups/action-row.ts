@@ -103,7 +103,7 @@ let nextId = 0;
     }
     @if (button()) {
       <button
-        matButton="outlined"
+        [matButton]="filled() && !dashed() ? 'filled' : 'outlined'"
         type="button"
         class="row__btn"
         [style.display]="choosing() ? 'none' : null"
@@ -179,6 +179,8 @@ export class ActionRow {
   readonly button = input('');
   /** The icon beside the button's word (a wand for "Conjurar", swords for "Atacar"); none for a button without one. */
   readonly icon = input('');
+  /** A filled button while the row is on; off, it is the dashed outline of any row. */
+  readonly filled = input(false);
   /** The button's accessible name: "Atacar com Raio de Fogo". */
   readonly buttonLabel = input<string | null>(null);
   readonly off = input(false);

@@ -3,8 +3,7 @@ import {
   CombatantState,
   type Encounter,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { groupName, isCreature } from './creature-names';
-import { isPlayer } from './combat-view';
+import { groupName, isCreature, ownerOf } from './creature-names';
 import { acts, actingIds, turnMembers } from './joint-turn';
 
 /**
@@ -134,16 +133,12 @@ export function dyingIds(e: Encounter | null | undefined): Set<string> {
 /** The warlock of the chain's familiar, as its owner's creature block words it. */
 export interface Warlock {
   readonly name: string;
-  /** The caller's own character: the block says "seu" instead of the name. */
-  readonly mine: boolean;
   /** Its turn (or its part of a joint turn) is running. */
   readonly acting: boolean;
 }
 
 /** The character that owns a creature of the combat, or `null` when it is not in it. */
 export function warlockOf(e: Encounter, creature: Combatant): Warlock | null {
-  const owner = e.combatants
-    .filter((c) => isPlayer(c) && c.characterId === creature.ownerCharacterId)
-    .pop();
-  return owner ? { name: owner.label, mine: owner.mine, acting: acts(e, owner) } : null;
+  const owner = ownerOf(e, creature);
+  return owner ? { name: owner.label, acting: acts(e, owner) } : null;
 }
