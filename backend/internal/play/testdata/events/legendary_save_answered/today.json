@@ -239,6 +239,7 @@
           "used_dft": 1,
           "last_dft": 1,
           "cover": "x",
+          "airborne": true,
           "rider_id": "x",
           "rider_cover": "x"
         },
@@ -364,6 +365,9 @@
       },
       "concentration_dc": 1
     }
+  ],
+  "rolls": [
+    {}
   ],
   "placed": true,
   "area_col": 1,
@@ -624,9 +628,11 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
+  "landed": true,
   "stopped_early": true,
   "locked_door": true,
   "move_id": "x",
@@ -642,6 +648,7 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
@@ -683,7 +690,8 @@
   "unseated": [
     {
       "rider": "x",
-      "mount": "x"
+      "mount": "x",
+      "air": true
     }
   ],
   "join": {
@@ -741,6 +749,9 @@
   "shape_before": {
     "beast": "x",
     "hp": 1
+  },
+  "air_before": {
+    "x": true
   },
   "stay": true,
   "stay_left": 1,
@@ -1075,6 +1086,7 @@
         "used_dft": 1,
         "last_dft": 1,
         "cover": "x",
+        "airborne": true,
         "rider_id": "x",
         "rider_cover": "x"
       },
@@ -1159,6 +1171,7 @@
     "used_dft": 1,
     "last_dft": 1,
     "cover": "x",
+    "airborne": true,
     "rider_id": "x",
     "rider_cover": "x"
   },
@@ -1170,14 +1183,17 @@
       "used_dft": 1,
       "last_dft": 1,
       "cover": "x",
+      "airborne": true,
       "rider_id": "x",
       "rider_cover": "x"
     },
     "col": 1,
-    "row": 1
+    "row": 1,
+    "mount": "x"
   },
   "failed": true,
   "failed_why": "x",
+  "mount_move_used": true,
   "contest": {
     "contest_id": "x",
     "purpose": "x",

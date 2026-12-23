@@ -622,10 +622,11 @@ func fillPayload(v reflect.Value, seen map[reflect.Type]int) {
 			}
 		}
 	case reflect.Slice:
-		if seen[t.Elem()] >= 2 {
+		s := reflect.MakeSlice(t, 1, 1)
+		if seen[t.Elem()] >= 1 { // a list of the type that holds it: one empty element, whose keys this file already has
+			v.Set(s)
 			return
 		}
-		s := reflect.MakeSlice(t, 1, 1)
 		fillPayload(s.Index(0), seen)
 		v.Set(s)
 	case reflect.Map:
