@@ -3752,6 +3752,123 @@ describe('CharacterEditor, leaving with something typed (#1641)', () => {
     expect(s.leave()).toBe(true);
   });
 
+  // While the save is in the air nothing can be typed, so the question that closes by itself has nothing to lose.
+  describe.each<{ form: string; params: Record<string, string>; create: boolean; short: boolean }>([
+    { form: 'a new sheet', params: { id: 'camp-1' }, create: true, short: false },
+    {
+      form: 'the short NPC form',
+      params: { id: 'camp-1', kind: 'minion' },
+      create: true,
+      short: true,
+    },
+    {
+      form: 'the full NPC form',
+      params: { id: 'camp-1', kind: 'boss' },
+      create: true,
+      short: false,
+    },
+    {
+      form: 'the edit of a saved sheet',
+      params: { id: 'camp-1', characterId: 'char-9' },
+      create: false,
+      short: false,
+    },
+  ])('while $form is being saved', ({ params, create, short }) => {
+    async function saving() {
+      configure(params);
+      fake.loadCharacterForEditFn = () => Promise.resolve(fullSheetFor());
+      let pending = deferred<{ characterId: string; revision: number }>();
+      const answered = () => (pending = deferred()).promise;
+      fake.createCharacterFn = answered;
+      fake.updateCharacterFn = answered;
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const s = await render();
+      const form = short ? s.cmp.basicForm : s.cmp.fullForm;
+      const name = short ? 'Goblin da ponte' : create ? 'Pensantus' : 'Pensantus II';
+      const valid = {
+        race: 'race:gnome',
+        className: 'class:wizard',
+        level: 3,
+        background: 'background:acolyte',
+      };
+      form.patchValue(create && !short ? { ...valid, name } : { name });
+      await s.settle();
+      const button = () => s.el.querySelector<HTMLButtonElement>('button.editor__primary')!;
+      const start = async () => {
+        button().focus();
+        const done = s.cmp.submitting.submit() as Promise<void>;
+        await s.settle();
+        return done;
+      };
+      const calls = () =>
+        create ? fake.createCharacterCalls.length : fake.updateCharacterCalls.length;
+      return {
+        ...s,
+        name,
+        form,
+        button,
+        start: () => ({ done: start() }),
+        calls,
+        pending: () => pending,
+      };
+    }
+    const inert = (node: Element) => node.closest('[inert]') !== null;
+    const sentence = create ? 'Criando…' : 'Salvando…';
+
+    it('takes no typing until a refusal or a lost answer gives the fields back', async () => {
+      const s = await saving();
+      const body = s.el.querySelector('form')!;
+      expect(inert(body)).toBe(false);
+      const failures = [
+        new ConnectError('não', Code.InvalidArgument),
+        new ConnectError('caiu', Code.Unavailable),
+      ];
+      for (const [i, failure] of failures.entries()) {
+        const { done } = s.start();
+        await s.settle();
+        expect(inert(body)).toBe(true);
+        // The actions stay live, and the button keeps the focus instead of dropping it on the page.
+        const cancel = s.el.querySelector('.editor__cancel')!;
+        expect(inert(cancel)).toBe(false);
+        expect(inert(s.button())).toBe(false);
+        expect(s.button().disabled).toBe(false);
+        expect(s.button().getAttribute('aria-disabled')).toBe('true');
+        const said = Array.from(s.el.querySelectorAll('[role="status"]')).filter(
+          (n) => n.textContent?.trim() === sentence,
+        );
+        expect(said.length).toBe(1);
+        expect(inert(said[0])).toBe(false);
+        s.button().click();
+        await s.settle();
+        expect(s.calls()).toBe(i + 1);
+
+        s.pending().reject(failure);
+        await done;
+        await s.settle();
+        expect(inert(body)).toBe(false);
+        expect(said[0].textContent?.trim()).toBe('');
+        expect(s.button().getAttribute('aria-disabled')).not.toBe('true');
+        expect(s.form.controls.name.value).toBe(s.name);
+        expect(document.activeElement).toBe(s.button());
+      }
+    });
+
+    it('saves once and lets the person who pressed "Cancelar" go', async () => {
+      const s = await saving();
+      const { done } = s.start();
+      await s.settle();
+      const { answer, text } = await s.asked();
+      expect(text).toContain('Sair sem salvar?');
+      expect(inert(s.el.querySelector('form')!)).toBe(true);
+      s.pending().resolve({ characterId: 'char-1', revision: 2 });
+      await done;
+      await s.settle();
+      expect(await answer).toBe(true);
+      expect(s.calls()).toBe(1);
+      expect(s.prevented()).toBe(false);
+    });
+  });
+
   describe('a link pressed while "Criar" is on its way', () => {
     async function creating() {
       configure({ id: 'camp-1', kind: 'minion' });
