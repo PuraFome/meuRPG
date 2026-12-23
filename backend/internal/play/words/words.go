@@ -28,6 +28,7 @@ const (
 	SideEnemyKey = "enemy"
 )
 
+// SolveActionOf is the action of a stored name, NOTIFY for any other.
 func SolveActionOf(stored string) playv1.PuzzleSolveAction {
 	switch stored {
 	case SolveOpenDoor:
@@ -40,6 +41,7 @@ func SolveActionOf(stored string) playv1.PuzzleSolveAction {
 	return playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_NOTIFY
 }
 
+// SolveActionName is the stored name of an action.
 func SolveActionName(a playv1.PuzzleSolveAction) string {
 	switch a {
 	case playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR:
@@ -52,7 +54,7 @@ func SolveActionName(a playv1.PuzzleSolveAction) string {
 	return SolveNotify
 }
 
-// The stored names of what "Ao resolver" did (puzzle_runs.solve_outcome).
+// OutcomeNames are the stored names of what "Ao resolver" did (puzzle_runs.solve_outcome).
 var OutcomeNames = map[playv1.PuzzleSolveOutcome]string{
 	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_NOTIFIED:               "notified",
 	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED:            "door_opened",
@@ -64,8 +66,10 @@ var OutcomeNames = map[playv1.PuzzleSolveOutcome]string{
 	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_TARGET_GONE:            "target_gone",
 }
 
+// OutcomeName is the stored name of an outcome.
 func OutcomeName(o playv1.PuzzleSolveOutcome) string { return OutcomeNames[o] }
 
+// OutcomeOf is the outcome of a stored name, UNSPECIFIED for any other.
 func OutcomeOf(stored string) playv1.PuzzleSolveOutcome {
 	for o, name := range OutcomeNames {
 		if name == stored {

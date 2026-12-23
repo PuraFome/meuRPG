@@ -104,15 +104,6 @@ func takeOutFight(t *testing.T) (a *armed, e *playv1.Encounter, id, two string) 
 	return a, e, id, res.GetCastPendingDamages()[0].GetId()
 }
 
-func (a *armed) takeSneakOut(t *testing.T, e *playv1.Encounter, id string) {
-	t.Helper()
-	if _, err := a.master.combat.RemoveDamagePart(t.Context(), connect.NewRequest(&playv1.RemoveDamagePartRequest{
-		CampaignId: a.campaignID, EncounterId: e.GetId(), PendingDamageId: id, PartKey: "sneak-attack", Reason: "não vale", IdempotencyKey: newKey(),
-	})); err != nil {
-		t.Fatalf("RemoveDamagePart() error = %v", err)
-	}
-}
-
 // A table's rule that rolls damage dice again covers the second creature's die too, with one use for the whole roll, and the
 // line shows the die it rolled again.
 func TestARerollRuleOnDamageRollsTheSecondDiceAgain(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -322,13 +323,7 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	if err != nil {
 		return ev, fmt.Errorf("list the combatants: %w", err)
 	}
-	if ev.Second != nil { // who saw the second creature is kept apart from who saw the target
-		two := *ev.Second
-		if sq := npcSquaresOf(kind, actionEvent{Target: two.Target}, cs); len(sq) > 0 {
-			two.Fogged, two.SeenBy = true, c.seenByAll(sq)
-		}
-		ev.Second = &two
-	}
+	ev.Second = c.stampSecond(kind, ev.Second, cs) // who saw the second creature is kept apart from who saw the target
 	if kind == eventDoorOpened {
 		return c.stampDoor(ctx, ev, cs)
 	}
@@ -355,6 +350,18 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	ev.Fogged = true
 	ev.SeenBy = c.seenByAll(npcSquares)
 	return ev, nil
+}
+
+// stampSecond is the second creature of a damage with who saw it, a copy; nil for none.
+func (c *combatTx) stampSecond(kind string, second *seconddmg.Roll, cs []playdb.Combatant) *seconddmg.Roll {
+	if second == nil {
+		return nil
+	}
+	two := *second
+	if sq := npcSquaresOf(kind, actionEvent{Target: two.Target}, cs); len(sq) > 0 {
+		two.Fogged, two.SeenBy = true, c.seenByAll(sq)
+	}
+	return &two
 }
 
 // stampChannel is stamp for the entries of a Channel Divinity action: each NPC a save or a heal names keeps who saw it
@@ -686,10 +693,9 @@ func (ev actionEvent) combatantIDs() []string {
 		}
 	}
 	for _, h := range ev.Settled {
-		if ev.Second != nil && h.Pending == ev.Second.Pending {
-			continue // a reader who does not see it reads the line without it
+		if !ev.Second.Is(h.Pending) { // a reader who does not see the second creature reads the line without it
+			add(h.Target)
 		}
-		add(h.Target)
 	}
 	if re := ev.Reaction; re != nil {
 		for _, id := range re.Saved2 {

@@ -80,6 +80,7 @@ func SquaresProto(sq []grid.Square) []*playv1.SpellOrigin {
 	return out
 }
 
+// OriginProto is a square as the API says a spell's origin.
 func OriginProto(s grid.Square) *playv1.SpellOrigin {
 	return &playv1.SpellOrigin{Col: int32Of(s.Col), Row: int32Of(s.Row)}
 }
@@ -93,6 +94,7 @@ func PlacementFor(sp link.Spell, theatre bool) playv1.AreaPlacement {
 	return PlacementOf(sp)
 }
 
+// AreaShapeProto is the shape of the area the screen lays out, UNSPECIFIED when none is laid.
 func AreaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
 	if PlacementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
@@ -100,6 +102,7 @@ func AreaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
 	return apiwords.Shape(AreaOf(sp).Shape)
 }
 
+// AreaSizeFor is the size in feet of the area the screen lays out, 0 when none is.
 func AreaSizeFor(sp link.Spell, theatre bool) int32 {
 	if PlacementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return 0
@@ -107,6 +110,7 @@ func AreaSizeFor(sp link.Spell, theatre bool) int32 {
 	return int32Of(AreaOf(sp).SizeFt)
 }
 
+// AreaWidthFor is the width in feet of a line the screen lays out, 0 otherwise.
 func AreaWidthFor(sp link.Spell, theatre bool) int32 {
 	if PlacementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED || AreaOf(sp).Shape != grid.ShapeLine {
 		return 0
@@ -114,6 +118,7 @@ func AreaWidthFor(sp link.Spell, theatre bool) int32 {
 	return int32Of(sp.AreaWidthFt)
 }
 
+// PlacedRangeFor is how far the origin may be placed, 0 without a grid.
 func PlacedRangeFor(sp link.Spell, theatre bool) int32 {
 	if theatre {
 		return 0
@@ -122,4 +127,4 @@ func PlacedRangeFor(sp link.Spell, theatre bool) int32 {
 }
 
 // int32Of is a distance in feet or a square as an int32, never below 0.
-func int32Of(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) } //nolint:gosec // clamped
+func int32Of(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) }

@@ -18,11 +18,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// The second creature of a weapon cantrip in the combat (#868). Its damage is a pending damage of its own, whose cast_id
-// is the id of the hit's pending damage and whose attack_key is the spell: a spell's damage, not the weapon's.
+// The second creature of a weapon cantrip (#868): its damage is pending on its own (cast_id the hit's, attack_key the spell).
 
-// secondAdds is what the hit's cantrip gives a second creature at the attacker's level, nil when the pending damage is no
-// hit of such a cantrip.
+// secondAdds is what the hit's cantrip gives a second creature at the attacker's level, nil for a hit of no such cantrip.
 func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, p playdb.PendingDamage, attacker playdb.Combatant) (*rules.CantripSecond, error) {
 	// Only a hit's damage still to be rolled: a damage that waits for a group's sum was rolled once already, and one hit
 	// never gives two second damages.

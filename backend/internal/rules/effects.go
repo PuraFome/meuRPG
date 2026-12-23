@@ -621,6 +621,9 @@ func (x effectCompiler) straySidesReplacesChoice() error {
 	if e.Type != "choice" && (e.Name != "" || e.Set != "") {
 		return x.fail("name and set belong to choice")
 	}
+	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "") {
+		return x.fail("forced_move, forced_move_ft and save_ability belong to hit_rider")
+	}
 	return nil
 }
 
@@ -661,9 +664,6 @@ func (x effectCompiler) strayExtraDamage() error {
 	}
 	if e.Type != "extra_damage" && e.Type != "hit_rider" && e.Frequency != "" {
 		return x.fail("frequency belongs to extra_damage and hit_rider")
-	}
-	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "") {
-		return x.fail("forced_move, forced_move_ft and save_ability belong to hit_rider")
 	}
 	if !slices.Contains(damageTypeEffects, e.Type) && e.DamageType != "" {
 		return x.fail("damage_type belongs to extra_damage, spell_modifier, pseudo_weapon, natural_attack and roll_minimum")

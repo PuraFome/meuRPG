@@ -48,8 +48,12 @@ func (a *armed) takeSneak(t *testing.T, e *playv1.Encounter, id string) error {
 func TestAnExtraIsNotTakenOutOfARolledDamageWithASecondCreature(t *testing.T) {
 	t.Parallel()
 	for name, fight := range map[string]func(t *testing.T) (*armed, *playv1.Encounter, string){
-		"applied to an NPC": func(t *testing.T) (*armed, *playv1.Encounter, string) { return sneakOnTheGoblin(t, "Vulto") },
+		"applied to an NPC": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
+			return sneakOnTheGoblin(t, "Vulto")
+		},
 		"waiting": func(t *testing.T) (*armed, *playv1.Encounter, string) {
+			t.Helper()
 			a, e, id, _ := takeOutFight(t)
 			return a, e, id
 		},

@@ -77,10 +77,10 @@ func HitNumber(rows []Row, of Row) int32 {
 
 // FeatureChoice reads the answer to an offer that does forced (Push or Pull): that, or a refusal.
 func FeatureChoice(forced string, in playv1.HitRiderChoice) (string, bool) {
-	switch {
-	case in == playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE:
+	switch in {
+	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE:
 		return Decline, true
-	case in == choiceProtos[forced]:
+	case choiceProtos[forced]:
 		return forced, true
 	}
 	return "", false
@@ -138,7 +138,7 @@ func (r Row) Live(turn string) bool { return !r.Used && r.Turn == turn }
 // attacker in the turn opens none.
 func Offered(rs []link.HitRider, attack link.Attack, rows []Row, attacker, turn string) (out []link.HitRider) {
 	for _, r := range rs {
-		if r.OfferedBy(attack) && !(OncePerTurn(r) && Spent(rows, attacker, r.Source, turn)) {
+		if r.OfferedBy(attack) && (!OncePerTurn(r) || !Spent(rows, attacker, r.Source, turn)) {
 			out = append(out, r)
 		}
 	}

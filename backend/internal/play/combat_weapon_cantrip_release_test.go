@@ -19,7 +19,8 @@ func heldDagger(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a, e := cantripFight(t)
 	a.mustReady(t, a.caio, a.readySpell(t, e, "Toren", emberKey+"@equipment:dagger", 0, "Goblin"))
-	return a, a.passTo(t, e, "Goblin")
+	e = a.passTo(t, e, "Goblin")
+	return a, e
 }
 
 // The release rolls the weapon's attack with the spell's part, spends the reaction and ends the concentration; one
@@ -108,9 +109,7 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 	cantrip := daggerLines(t, emberKey+"@equipment:dagger", []int{3, 5})
 	plain := daggerLines(t, "equipment:dagger", []int{3})
 	for name, l := range cantrip.lines {
-		if l.GetKeyNamePt() != "Lâmina de Brasa com Adaga" || l.GetKey() != emberKey+"@equipment:dagger" {
-			t.Errorf("%s reads %q (%q), want the cantrip and the weapon", name, l.GetKeyNamePt(), l.GetKey())
-		}
+		wantCantripName(t, name, l)
 		want := plain.lines[name]
 		if got := l.GetDamage().GetAmount() - want.GetDamage().GetAmount(); got != 5 {
 			t.Errorf("%s reads %d more damage than the dagger, want the spell's 5", name, got)
@@ -128,6 +127,14 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 		}
 	}
 	mustNotContain(t, "the table screen", cantrip.screen, "Brasa", emberKey) // RN-23
+}
+
+// wantCantripName wants the line to name the cantrip and the weapon.
+func wantCantripName(t *testing.T, reader string, l *playv1.CombatLogEntry) {
+	t.Helper()
+	if l.GetKeyNamePt() != "Lâmina de Brasa com Adaga" || l.GetKey() != emberKey+"@equipment:dagger" {
+		t.Errorf("%s reads %q (%q), want the cantrip and the weapon", reader, l.GetKeyNamePt(), l.GetKey())
+	}
 }
 
 // comparableLine is a line without what differs between two fights and between a cantrip and its weapon. The roll and the

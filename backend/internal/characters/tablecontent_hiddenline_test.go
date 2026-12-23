@@ -15,8 +15,8 @@ import (
 // whole: without its line it would read as an effect of every hit. Every name is invented.
 
 const (
-	secretSpell  = "spell:segredo@mesa"
-	secretWeapon = "weapon:lamina-secreta@mesa"
+	secretSpell  = "spell:segredo@mesa"         //nolint:gosec // a content key, no credential
+	secretWeapon = "weapon:lamina-secreta@mesa" //nolint:gosec // a content key, no credential
 )
 
 func linedEffects() []*rulesv1.TableEffect {
@@ -66,23 +66,28 @@ func TestAPlayerReadsNoEffectOfALineTheyMayNotRead(t *testing.T) {
 			if strings.Contains(string(raw), "segredo") || strings.Contains(string(raw), "lamina-secreta") {
 				t.Errorf("a player reads a hidden line: %s", raw)
 			}
-			effects := effectsOf(read)
-			if len(effects) == 0 {
-				t.Fatal("no effects left to check")
-			}
-			for _, list := range effects {
-				lines := make([]string, len(list))
-				for i, e := range list {
-					lines[i] = e.GetLine()
-				}
-				if !slices.Equal(lines, []string{"equipment:dagger", ""}) {
-					t.Errorf("lines of the effects read = %q, want only the readable ones", lines)
-				}
-			}
+			onlyReadableLines(t, effectsOf(read))
 			if !proto.Equal(body, before) {
 				t.Error("the stored entry, which the master reads, changed")
 			}
 		})
+	}
+}
+
+// onlyReadableLines wants, of each list of effects, the two whose line a player may read.
+func onlyReadableLines(t *testing.T, effects [][]*rulesv1.TableEffect) {
+	t.Helper()
+	if len(effects) == 0 {
+		t.Fatal("no effects left to check")
+	}
+	for _, list := range effects {
+		lines := make([]string, len(list))
+		for i, e := range list {
+			lines[i] = e.GetLine()
+		}
+		if !slices.Equal(lines, []string{"equipment:dagger", ""}) {
+			t.Errorf("lines of the effects read = %q, want only the readable ones", lines)
+		}
 	}
 }
 

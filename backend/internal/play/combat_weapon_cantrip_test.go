@@ -141,7 +141,8 @@ func holdBoth(t *testing.T) (*armed, *playv1.Encounter) {
 	a.mustReady(t, a.caio, a.readySpell(t, e, "Toren", emberKey+"@equipment:dagger", 0, ""))
 	e = a.passTo(t, e, "Pensantus")
 	a.mustReady(t, a.ana, a.readySpell(t, e, "Pensantus", fireBolt, 0, ""))
-	return a, a.passTo(t, e, "Goblin")
+	e = a.passTo(t, e, "Goblin")
+	return a, e
 }
 
 // Another player and the table screen read of a held weapon cantrip what they read of a held Fire Bolt.

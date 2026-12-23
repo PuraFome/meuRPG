@@ -126,6 +126,9 @@ type Roll struct {
 	SeenBy []string `json:"seen_by,omitempty"`
 }
 
+// Is says the pending damage is the second creature's; a nil roll has none.
+func (r *Roll) Is(pending string) bool { return r != nil && r.Pending == pending }
+
 // Typed checks the typed sum of a physical roll and keeps its dice as they came: it is taken with dice to roll by hand,
 // and only then. Its errors are for the caller's request.
 func (r Roll) Typed(sum int, has, inApp bool) (Roll, error) {
@@ -170,7 +173,7 @@ func (r Roll) With(res dice.Result) Roll {
 	for i, f := range res.Faces {
 		r.Faces[i] = int32(f) //nolint:gosec // a die face
 	}
-	r.Total, r.Physical = int32(min(max(res.Total, 0), math.MaxInt32)), res.Physical //nolint:gosec // clamped
+	r.Total, r.Physical = int32(min(max(res.Total, 0), math.MaxInt32)), res.Physical
 	return r
 }
 

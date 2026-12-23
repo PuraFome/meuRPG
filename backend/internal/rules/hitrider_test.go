@@ -156,7 +156,7 @@ func TestAHitRiderIsOnTheMenuWithItsFields(t *testing.T) {
 	}
 	hint := menu.Types[i].HintPT
 	if !strings.Contains(hint, "1,5 a 18 m") || strings.Contains(hint, " ft") || strings.Contains(hint, "chave") {
-		t.Errorf("hint = %q, want the distance in metres and no instruction for a field the page does not have", hint)
+		t.Errorf("hint = %q, want the distance in meters and no instruction for a field the page does not have", hint)
 	}
 	want := []string{"forced_move", "forced_move_ft", "frequency", "save_ability", "ability", "line", "when", "while", "text_pt"}
 	if !slices.Equal(names, want) {

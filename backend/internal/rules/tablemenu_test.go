@@ -412,6 +412,19 @@ func checkMenuOptionSet(t *testing.T, set MenuOptionSet) {
 	}
 }
 
+// clearForcedMove empties a field of the hit_rider, the last ones the clearing knows.
+func clearForcedMove(t *testing.T, e *Effect, field string) {
+	t.Helper()
+	switch field {
+	case "forced_move":
+		e.ForcedMove = ""
+	case "forced_move_ft":
+		e.ForcedMoveFt = 0
+	default:
+		t.Fatalf("no way to clear %q", field)
+	}
+}
+
 // TestEffectMenuRequiredFieldsAreRequired: each field the menu marks required is
 // refused when empty, and the effect is accepted with it.
 func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
@@ -525,16 +538,12 @@ func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
 			e.Flag = ""
 		case "aura":
 			e.Aura = nil
-		case "forced_move":
-			e.ForcedMove = ""
-		case "forced_move_ft":
-			e.ForcedMoveFt = 0
 		case "attack_penalty":
 			e.AttackPenalty = 0
 		case "damage_bonus":
 			e.DamageBonus = 0
 		default:
-			t.Fatalf("no way to clear %q", field)
+			clearForcedMove(t, e, field)
 		}
 	}
 	with := func(e Effect) error {

@@ -243,7 +243,8 @@ func (s *Service) answerChoice(ctx context.Context, c *combatTx, m authz.Members
 		if err != nil {
 			return "", "", nil, false, err
 		}
-		return f.Choice, f.Ability(), f, true, nil
+		ability := f.Ability()
+		return f.Choice, ability, f, true, nil
 	}
 	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
 	return choice, riders.SaveAbility(choice), nil, ok, nil
