@@ -50,6 +50,9 @@ The UI text is Portuguese until i18n lands, so these English pages quote UI stri
   Focus goes to the safe choice, or to the new button where the question is only a confirmation ("Marcar como morto" becomes "Confirmar morte", focus on it).
   "Recusar personagem" opens "Recusar <name>?" with "Confirmar recusa" outlined in `danger-ink` and focus on "Cancelar".
   An undoable action (stopping the shown image, "Reviver") does not ask.
+- **Typed text is not lost without a question.** Leaving a page with something typed and not saved asks "Sair sem salvar?" first, by a link, a button or the browser's back: the open point of the map editor, "Notas do mestre", a sheet or an NPC form. A reload or a closed tab gets the browser's own question, only while something is unsaved. "Typed" is a difference in value from what loaded (or from the empty form), so a field typed back asks nothing; the form's own defaults are not typing. After a save, a sign-out or a lost session nothing asks. There is no "Salvar e sair": the page's own button is on screen.
+  One piece does it for every page (`shared/leave-question`: `LeaveQuestion` behind the route guard, `<app-leave-question>` over `<app-doc-dialog>`); Esc is "Continuar editando", and the focus goes back where it was.
+  The campaign document asks with its own words and never on a reload.
 - **A double click never confirms.** The safe choice ("Voltar", "Cancelar", "Ainda não") sits where the opening button was, so the second click of a double click lands on it.
   A confirmation whose destructive choice appears where the opening button was marks its container `data-confirm`: for the first 500 ms its buttons ignore clicks and carry `aria-disabled="true"` (`core/confirm-guard`, `CONFIRM_GUARD_MS`).
   It is opt-in: a guard on every form-like container swallowed ordinary clicks.
