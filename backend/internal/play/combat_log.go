@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/loglines"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -95,6 +96,8 @@ type logEntry struct {
 	// hosts are the events the entry shows: an attack's own and the ones of its
 	// damage, so the entry of the last action is the one to undo.
 	hosts []string
+	// undoIDs are events the master's Desfazer takes back from the line and no player's number follows (hostLate).
+	undoIDs []string
 	// removed is the master's removal of an extra of the damage, partLabel the extra's
 	// name on a line of the removal, rolls what the log reads of the combat's own tables.
 	removed   *actionEvent
@@ -271,7 +274,7 @@ type logCut struct {
 func (c logCut) rounds(ctx context.Context, entries []*logEntry, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastSeq int64) ([]*playv1.CombatLogRound, int64) {
 	var rounds []*playv1.CombatLogRound
 	for _, e := range slices.Backward(entries) {
-		if v.master && c.since > 0 && e.seq <= c.since && !slices.Contains(e.hosts, c.lastID) {
+		if v.master && c.since > 0 && e.seq <= c.since && !e.undoes(c.lastID) {
 			continue // the app holds this line as it is (the master's undoable line is always sent: its flag moves with the log's end)
 		}
 		out, ok := e.view(ctx, v, byID, names, c.lastID)
@@ -287,7 +290,7 @@ func (c logCut) rounds(ctx context.Context, entries []*logEntry, v combatViewer,
 		if v.master { // a player's entries carry no number: the gaps where a hidden event sits would show it
 			out.Seq = e.seq
 		}
-		rounds = appendToRound(rounds, out)
+		rounds = loglines.AppendToRound(rounds, out)
 	}
 	return rounds, lastSeq
 }
@@ -521,17 +524,6 @@ func (s *Service) logViewer(ctx context.Context, m authz.Membership) (combatView
 	return v, nil
 }
 
-// appendToRound puts a line in the group of its round: the last group when it is the
-// round's, else a new one.
-func appendToRound(rounds []*playv1.CombatLogRound, out *playv1.CombatLogEntry) []*playv1.CombatLogRound {
-	if n := len(rounds); n == 0 || rounds[n-1].Round != out.Round {
-		rounds = append(rounds, &playv1.CombatLogRound{Round: out.Round})
-	}
-	last := rounds[len(rounds)-1]
-	last.Entries = append(last.Entries, out)
-	return rounds
-}
-
 // buildLog turns a combat's events, in order, into entries. An event an undo
 // took back leaves no trace; the events of one attack (its roll, its damage,
 // the master's apply or discard, a reaction) merge into one entry, and those of
@@ -544,6 +536,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		byMove:    map[string]*logEntry{},
 		moveOf:    map[string]string{},
 		byCut:     map[string][]*logEntry{},
+		byJoined:  map[string]*logEntry{},
 		finals:    map[string]cutFinal{},
 		dropped:   map[string]string{},
 	}
@@ -595,6 +588,8 @@ type logBuilder struct {
 	byCut   map[string][]*logEntry
 	finals  map[string]cutFinal
 	dropped map[string]string
+	// byJoined is the line of whoever came into the running fight, by combatant.
+	byJoined map[string]*logEntry
 }
 
 // logHandler fills the entry of an event of one kind and says whether the event is a line
@@ -602,7 +597,7 @@ type logBuilder struct {
 type logHandler func(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool
 
 // logHandlers are the events that make a line or join one, by event kind; the others
-// (initiative, turns, reinforcements) are not lines of the log.
+// (turns, an NPC's reinforcements) are not lines of the log.
 var logHandlers = map[string]logHandler{
 	eventCombatBegun:             plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_COMBAT_BEGUN),
 	eventEncounterEnded:          plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_COMBAT_ENDED),
@@ -611,6 +606,7 @@ var logHandlers = map[string]logHandler{
 	eventCombatantDismounted:     plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED),
 	eventDoorOpened:              plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_DOOR_OPENED),
 	eventCombatantsAdded:         (*logBuilder).monstersAdded,
+	eventInitiativeSubmitted:     (*logBuilder).lateRoll,
 	eventLegendarySpent:          masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_LEGENDARY_SPENT),
 	eventRechargeRolled:          masterLine(playv1.CombatLogKind_COMBAT_LOG_KIND_RECHARGE_ROLLED),
 	eventGearSwapped:             gearSwappedLine,
@@ -760,17 +756,6 @@ func itemUseKind(eventKind string, use itemUseEvent) playv1.CombatLogKind {
 	return playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_CHARGE_SPENT
 }
 
-// ownerLineKinds are the lines the owner of the acting combatant reads whatever the fog says (RN-10, RN-29), and for a consumable's
-// use the receiver's owner too; the other players read a line by the table's visibility, the whole table a CONSUMABLE_USED line.
-var ownerLineKinds = map[playv1.CombatLogKind]bool{
-	playv1.CombatLogKind_COMBAT_LOG_KIND_RECHARGE_ROLLED:         true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_GEAR_SWAPPED:            true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_CHARGE_SPENT:       true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_LAST_CHARGE_ROLLED: true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_AMMUNITION_SPENT:        true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_CONSUMABLE_USED:         true,
-}
-
 // effectLine is the handler of the events of the effects that last.
 func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
@@ -810,13 +795,46 @@ func (b *logBuilder) moved(_ playdb.ListEncounterEventsRow, entry *logEntry) boo
 func (b *logBuilder) monstersAdded(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	if entry.ev.Joined { // a player's character came into the running fight
 		entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED
+		b.byJoined[entry.ev.Actor] = entry
 		return true
+	}
+	if late := entry.ev.LateJoin; late != nil {
+		b.additionToUndo(late.Added, entry.id)
 	}
 	if entry.ev.Monsters == nil {
 		return false // other reinforcements (AddCombatants) are no line
 	}
 	entry.kind, entry.masterOnly = playv1.CombatLogKind_COMBAT_LOG_KIND_MONSTERS_ADDED, true
 	return true
+}
+
+// additionToUndo puts the summary of an addition into a running fight on one of its lines, the newest, and notes that
+// line for who came with no line of its own (a creature): the rolls of those go there.
+func (b *logBuilder) additionToUndo(added []string, eventID string) {
+	var line *logEntry
+	for _, id := range added {
+		line = cmp.Or(b.byJoined[id], line)
+	}
+	if line == nil {
+		return
+	}
+	line.undoIDs = append(line.undoIDs, eventID)
+	for _, id := range added {
+		b.byJoined[id] = cmp.Or(b.byJoined[id], line)
+	}
+}
+
+// lateRoll puts an initiative rolled in a running fight on the line of who came in; it is no line of its own.
+func (b *logBuilder) lateRoll(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	if line := b.byJoined[entry.ev.Actor]; line != nil && entry.ev.LateRoll != nil {
+		line.undoIDs = append(line.undoIDs, entry.id)
+	}
+	return false
+}
+
+// undoes says the master's Desfazer of the event is offered on the line.
+func (e *logEntry) undoes(eventID string) bool {
+	return slices.Contains(e.hosts, eventID) || slices.Contains(e.undoIDs, eventID)
 }
 
 func (b *logBuilder) hiddenSet(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
@@ -1172,7 +1190,7 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 	}
 	// The roll of a Recharge is the line of the master and of the player who controls the creature (RN-29), on
 	// any map: the row is secret and fogged for everybody else.
-	if ownerLineKinds[e.kind] && (v.owns(actor) || (e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_CONSUMABLE_USED && v.owns(target))) {
+	if loglines.OwnerReads[e.kind] && (v.owns(actor) || (e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_CONSUMABLE_USED && v.owns(target))) {
 		return true, true
 	}
 	return visible && e.hitsVisible(byID), seen
@@ -1243,31 +1261,10 @@ func (e *logEntry) ownersOnly(v combatViewer, actor, target playdb.Combatant) bo
 	return false
 }
 
-// actedForPlayerKinds are the lines of what a character does on its turn: when the master's hand
-// made one for a player's character, the line says so (his corrections of hit points, conditions
-// and the like are the master's own tools, not an act for the character).
-var actedForPlayerKinds = map[playv1.CombatLogKind]bool{
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:                  true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_SAVE:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED:                   true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION:                  true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_GEAR_SWAPPED:            true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION_READIED:          true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_CHARGE_SPENT:       true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_LAST_CHARGE_ROLLED: true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_AMMUNITION_SPENT:        true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_CONSUMABLE_USED:         true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_FEATURE_USED:            true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_RESOURCE:                true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_WILD_SHAPE:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_TURN_PART_ENDED:         true,
-}
-
 // byMasterFor says the line is the master's act for the player's character that is its actor: a
 // user other than the character's player made it.
 func (e *logEntry) byMasterFor(actor playdb.Combatant) bool {
-	return actedForPlayerKinds[e.kind] && actor.Kind == kindPlayer && actor.UserID != nil && e.actorUser != nil && *e.actorUser != *actor.UserID
+	return loglines.ActedForPlayer[e.kind] && actor.Kind == kindPlayer && actor.UserID != nil && e.actorUser != nil && *e.actorUser != *actor.UserID
 }
 
 // commonFields are the fields every entry has, and the master's marks.
@@ -1280,7 +1277,7 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 	out.ByMaster = e.byMasterFor(c.actor)
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)
-		out.Undoable = slices.Contains(e.hosts, lastID)
+		out.Undoable = e.undoes(lastID)
 	}
 	switch e.kind {
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK, playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION,

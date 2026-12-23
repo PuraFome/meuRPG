@@ -42,7 +42,7 @@ Whichever path rolls the d20 asks the same gate.
 
 **Counterspell.** The ability check of a Counterspell whose slot is below the spell (`counterspellCheck`) is put through the gate before the reaction or the slot is spent (`counterspellD20`). A kept d20 leaves the window open and writes nothing, and the response of `AnswerReaction` carries `held_roll_offer` instead of the result; the answer runs `AnswerReaction` again with the same request and settles the check with the die added (the line of the check shows it as part of the modifier). A reactor that is not a player's character (an enemy wizard, the master's NPC) rolls at once.
 
-**Initiative.** Initiative is a Dexterity check (SRD 5.1), so `initiativeGate` asks a character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, before the total is set. In SETUP the roller is the character alone (no combatant has a die yet) and the die is the one in `character_inspiration`; in a running fight it is the combatant's. The hold is the character's, and the combat's read hands the question to the character's combatant (`openInitiatives`, for its player and the master) so a reload finds it. Nothing is written while it waits: the initiative stays unset and the player can still be told "Esperando". The die adds to the total, not to the bonus, so a tie is still told by the same bonus. An NPC's and a creature's initiative, and the master's roll for them, wait for nobody.
+**Initiative.** Initiative is a Dexterity check (SRD 5.1), so `initiativeGate` asks a character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, before the total is set. In SETUP the roller is the character alone (no combatant has a die yet) and the die is the one in `character_inspiration`; in a running fight it is the combatant's. The hold is the character's and names no combatant and no round, in SETUP and in a running fight, so it never goes stale with a round; the combat's read hands the question to the character's combatant (`openInitiatives`, for its player and the master) so a reload finds it. Nothing is written while it waits: the initiative stays unset and the player can still be told "Esperando". The die adds to the total, not to the bonus, so a tie is still told by the same bonus. An NPC's and a creature's initiative, and the master's roll for them, wait for nobody.
 
 **Not held, on purpose:**
 
@@ -108,7 +108,7 @@ A saving throw that fails with no die (a scene's, a group check's, an effect's, 
 While it waits, nothing says the save fails by itself: not the scene's action, the group check's option and row, or the effect's and the mount's save prompts (`auto_fail`, `stillFails`).
 A save rolled before the fall keeps all of its answers, "roll again" included: the roll was made.
 A weapon attack's Lucky answer keeps the new d20 on the row only when the die's question follows.
-A hold made in a combat records its `round`; one of an earlier round, or whose combatant no longer holds the die, is stale and forgotten by the next roll (`heldRoll.stale`).
+A hold made in a combat records its `round` (an initiative's does not); one of an earlier round, or whose combatant no longer holds the die, is stale and forgotten by the next roll (`heldRoll.stale`).
 
 A hold made out of a combat has no round, so it never goes stale.
 What a refused answer does to the question is in [A rerun that fails](#a-rerun-that-fails).

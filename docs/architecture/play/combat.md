@@ -195,7 +195,8 @@ A player's character comes into a fight by one road at the setup and after it (`
 It brings its hit points, effects, form, concentration and creatures, and no initiative.
 It stands on its token's square when that is free (`occupiedBy`), otherwise off the map.
 `nextTurnGroup` never gives the turn to a combatant without an initiative, so every road that hands on a turn skips it, creatures that came unrolled too.
-If nobody had the turn, the roll starts one.
+If nobody who can act holds the turn (a defeated combatant left on it holds nothing), the roll starts one.
+The log hosts the addition and the roll on the line of who came in (`logEntry.undoIDs`), which no player's number follows.
 An effect anchored on its turn ends at the latest as the next round starts while it has no initiative (`effectsEndingAtStart`).
 
 ## Joint turn
@@ -360,7 +361,7 @@ The server's refusals (`FEATURE_TARGET` with the refused creatures, `FEATURE_CHO
 
 The master may make any act of a player's character on its turn (attack, cast, feature, death save, Wild Shape, summon, familiar, Bardic Inspiration, move, end of turn); the server takes the master where it takes the character's player (`mayAct`), on that combatant's turn only.
 
-- **Marked in the log.** A log line the master's hand made for a player's character (the kinds in `actedForPlayerKinds`) carries `CombatLogEntry.by_master`, derived from the event's user against the character's player; every viewer of the line gets the flag, so the player reads "(pelo mestre)" when back. The master's own tools (hit point corrections, conditions, confirming a death) are not marked.
+- **Marked in the log.** A log line the master's hand made for a player's character (the kinds in `loglines.ActedForPlayer`) carries `CombatLogEntry.by_master`, derived from the event's user against the character's player; every viewer of the line gets the flag, so the player reads "(pelo mestre)" when back. The master's own tools (hit point corrections, conditions, confirming a death) are not marked.
 - **No lock.** The player and the master may both act during the turn; the economy is the character's, so the second act reads what the first left.
 - **Targets follow the character's eyes.** For an attack or a cast the master makes for a player's character, the target is found as the character's player would find it (`combatTx.actorSight`): a creature the master hid, or an NPC in the dark of a fog map, is `not_found`. `GetTurnOptions` for that character, read by the master, keeps such creatures listed with `TargetInReach.not_seen` and `untargetable` so the screen can dim them. The master's reads of an NPC's turn are untouched.
 - **Reaction questions.** A reaction window of a player's character stays answerable by the player and by the master. The master reads `ReactionWindow.unanswered` once the player's first 10 s (`heldPlayerFirst`) pass without an answer. The first answer wins; a later one is refused with `REACTION_ALREADY_ANSWERED` ("Já respondido").

@@ -203,9 +203,9 @@ func freeOnRing(e playdb.Encounter, col, row, ring int32, taken func(c, r int32)
 // appears next to its owner's combatant when that is on the map. The
 // creatures of a group in rolls take that group's initiative (a casting in a
 // running combat, an undo); without one a creature has none yet and its owner's
-// player rolls it (a combat in SETUP). A creature of Conjurar Animais seeds
-// its owner's concentration when the owner has none. The caller saves the
-// order.
+// player rolls it (a combat in SETUP, or coming into a running fight).
+// A creature of Conjurar Animais seeds its owner's concentration when the owner has none.
+// The caller saves the order.
 func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.Combatant, creatures []link.Creature, rolls map[string]groupRoll) (_, added []playdb.Combatant, err error) {
 	all = slices.Clone(all)
 	taken := make(map[string]bool, len(all))

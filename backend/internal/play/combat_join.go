@@ -208,7 +208,7 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 		}
 	}
 	// A player's character brings its creatures (MR-037): the ones it has when the
-	// combat is set up. Each has no initiative yet; its owner's player rolls one
+	// character joins. Each has no initiative yet; its owner's player rolls one
 	// for the group, and the master can take any of them out.
 	if err := s.joinOwnCreatures(ctx, c, &j, parts); err != nil {
 		return nil, nil, err

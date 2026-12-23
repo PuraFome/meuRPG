@@ -68,7 +68,7 @@ func (u *undoer) entryBack(ctx context.Context, ev actionEvent) error {
 		if err != nil {
 			return err
 		}
-		u.vitals = append(u.vitals, after)
+		u.vitals, u.c.told = append(u.vitals, after), append(u.c.told, after) // told: the fog too
 	}
 	for _, who := range added {
 		if err := u.c.ownerGone(ctx, who.ID); err != nil {
@@ -146,18 +146,30 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 	return ev, nil
 }
 
-// startWaitingTurn gives the turn, after a roll in a running fight, when nobody had it: everybody else was out and only
-// the ones without initiative were left. It says whether a turn started: that is not undone.
+// startWaitingTurn gives the turn, after a roll in a running fight, when nobody who can act holds it: only the ones
+// without initiative were left (a defeated combatant still on turn holds nothing). It says whether a turn started: that
+// is not undone.
 func startWaitingTurn(ctx context.Context, c *combatTx) (bool, error) {
 	cs, err := listCombatants(ctx, c)
-	if err != nil || len(turnMembers(cs)) > 0 {
+	if err != nil {
 		return false, err
 	}
-	next, _, ok := nextTurnGroup(cs, "", "")
+	held, current := turnMembers(cs), ""
+	if slices.ContainsFunc(held, func(o playdb.Combatant) bool { return !o.Defeated }) {
+		return false, nil
+	}
+	if len(held) > 0 {
+		current = held[0].ID
+	}
+	next, newRound, ok := nextTurnGroup(cs, current, "")
 	if !ok {
 		return false, nil
 	}
-	return true, startTurn(ctx, c, next, c.enc.Round)
+	round := c.enc.Round
+	if newRound {
+		round++
+	}
+	return true, startTurn(ctx, c, next, round)
 }
 
 // rollBack takes back an initiative rolled in a running fight: the columns as they were, the die the roll used and

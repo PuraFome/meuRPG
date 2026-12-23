@@ -726,7 +726,8 @@ service CombatService {
   // and creatures, and without an initiative. In an ACTIVE combat no turn is
   // given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
   // UndoLastAction takes back the roll, then the entry; it closes at the end of a
-  // turn, as for every action.
+  // turn, as for every action. Both are offered on that line (`undoable`). When
+  // nobody who can act holds the turn, the roll starts one and is not undone.
   //
   // Errors:
   //   - `not_found`: a participant is not a living character of the campaign.
@@ -1045,8 +1046,9 @@ service CombatService {
   // UndoLastAction takes back the last action, one step ("Desfazer"): an
   // attack roll, a damage roll, an applied or discarded damage, a standard or
   // feature action, a spell cast, a reaction used or declined, a death save,
-  // the conditions or the concentration marked, or an NPC's hit point change.
-  // It restores the hit points, the vitals (spell slots, class resources,
+  // the conditions or the concentration marked, an NPC's hit point change, or
+  // the entry of a player's character into a running fight and the initiative
+  // rolled there. It restores the hit points, the vitals (spell slots, class resources,
   // hit points), the economy, the Escudo bonus, the concentration, the death
   // save counts, the defeated flag and the pending damage exactly as they
   // were, and writes a compensating event: the history keeps both. The undone
