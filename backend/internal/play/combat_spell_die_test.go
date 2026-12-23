@@ -412,6 +412,7 @@ func TestTheTargetThatSavedAndIsRolledTakesHalfOfTheRollWithTheDie(t *testing.T)
 		"an NPC that resists the type": {"Veterano meio-dragão vermelho", func(t *testing.T, g *optionTable) *playv1.Encounter {
 			t.Helper()
 			_, e := monsterFightOn(t, g.armed, "monster:half-red-dragon-veteran", "Veterano meio-dragão vermelho")
+			g.stand(t, map[string][2]int32{"Toren": {5, 3}, "Brisa": {5, 2}}) // off the cone to the Veteran
 			return g.passTo(t, e, "Pensantus")
 		}, 5, 65 - 2},
 	} {
