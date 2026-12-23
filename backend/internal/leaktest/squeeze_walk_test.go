@@ -35,7 +35,8 @@ func walkerWorld(t *testing.T, from, at [2]int32, large bool) (*world, *playv1.C
 		CampaignId: w.campaign, CharacterId: w.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: w.master.revisionOf(w, w.pens.GetId()), HitPointsCurrent: proto.Int32(5),
 	}))) // the fixture left her down
 	w.toTurnOf(w.pens.GetId())
-	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.pens).GetId(), from[0], from[1]})
+	// The goblin she sees leaves the corridor, so that only the hidden creature is in the way.
+	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.seenNPC).GetId(), 1, 10}, placement{w.combatant(w.pens).GetId(), from[0], from[1]})
 	return w, hidden
 }
 

@@ -141,7 +141,7 @@ func TestSqueezeZeroHitPointsSendsABigMoverBackSqueezed(t *testing.T) {
 	}
 	left := [2]int32{offers[0].GetLeftCol(), offers[0].GetLeftRow()}
 	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Goblin 1"))
-	res, err := c.offerAttack(t, c.caio, "Toren", offers[0].GetAttacks()[0].GetKey(), "Goblin 1", offers[0].GetId(), d20(15))
+	res, err := c.offerAttack(t, c.caio, "Toren", offers[0].GetAttacks()[0].GetKey(), "Goblin 1", offers[0].GetId(), twoD20(15)) // it squeezes where it is hit: the attack has advantage
 	if err != nil || res.GetPendingDamage() == nil {
 		t.Fatalf("Toren's opportunity attack = (%v, %v), want a hit", res, err)
 	}
@@ -171,7 +171,9 @@ func TestSqueezeAMoveThatOpensTheDoorUnderItLeavesItWhole(t *testing.T) {
 	if ogre := f.who(t, f.master, "Ogro"); !squeezedOn(ogre, [2]int32{16, 2}, [2]int32{17, 2}, [2]int32{16, 3}) {
 		t.Fatalf("the ogre over the shut door reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
 	}
-	f.mustMove(t, f.master, "Ogro", 16, 3) // (16..17, 3..4) holds the door
+	if _, err := f.move(t, f.master, "Ogro", 16, 3); err != nil { // a walk, not a placement: (16..17, 3..4) holds the door
+		t.Fatalf("the ogre's walk over the door error = %v", err)
+	}
 	if got := f.doorAt(t, 17, 3); got != grid.DoorOpen {
 		t.Errorf("the door is %v after the move, want open", got)
 	}
