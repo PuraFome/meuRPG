@@ -49,7 +49,7 @@ async function scanEditorRolls(browser: Browser, colorScheme: 'light' | 'dark', 
       await page.getByRole('button', { name: /^Força: colocar o/ }).click();
       await page.getByRole('button', { name: /^\d+ [\d ]*Livre$/ }).first().click();
     } else {
-      await page.getByLabel('Força', { exact: true }).selectOption({ index: 1 });
+      await page.getByRole('combobox', { name: 'Força', exact: true }).selectOption({ index: 1 });
     }
     await expectScreenPasses(page, `Habilidades, Rolar 4d6 ${where}`);
 
