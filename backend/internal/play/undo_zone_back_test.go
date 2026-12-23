@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -27,12 +28,25 @@ type zoneBack struct {
 
 func newZoneBack(t *testing.T) *zoneBack {
 	t.Helper()
+	c, shaman := newZoneBackCave(t)
+	z := &zoneBack{cave: c}
+	z.begin(t, shaman)
+	return z
+}
+
+func newZoneBackCave(t *testing.T) (*cave, *charactersv1.Character) {
+	t.Helper()
 	var shaman *charactersv1.Character
 	c := newCaveOf(t, 5, []string{thunderwave}, func(a *armed) *charactersv1.Character {
 		shaman = a.master.fullCasterNPC(t, a.campaignID, shamanLabel, []string{moonbeamKey})
-		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey, barkskinKey})
+		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey, barkskinKey, fogCloudKey})
 	})
-	z := &zoneBack{cave: c}
+	return c, shaman
+}
+
+func (z *zoneBack) begin(t *testing.T, shaman *charactersv1.Character) {
+	t.Helper()
+	c := z.cave
 	z.e = c.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}, {CharacterId: c.goblins.GetId()}, {CharacterId: shaman.GetId()}},
 		npcRolls: []int{2, 2, 20},
@@ -40,7 +54,6 @@ func newZoneBack(t *testing.T) *zoneBack {
 		reveal:   []string{"Ogro", "Goblin", shamanLabel},
 		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {7, 7}, "Goblin": {20, 7}, shamanLabel: {9, 7}},
 	})
-	return z
 }
 
 func (u *user) createSheet(t *testing.T, campaignID, name string, kind charactersv1.CharacterKind, sheet *charactersv1.FullSheet) *charactersv1.Character {
@@ -226,4 +239,41 @@ func TestUndoBringsBackAMovedAreaWithItsHitMarks(t *testing.T) {
 		t.Fatalf("the area's hit marks = %q, want the ogre's", marks)
 	}
 	z.wantAreaBack(t, "Toren", z.endByHand(t, "Toren"))
+}
+
+// seenBy are the squares u sees now on the map, of the cave's 24 x 16.
+func (f *fogCave) seenBy(t *testing.T, u *user) []bool {
+	t.Helper()
+	res, err := f.mapsAs(u).GetMapVision(t.Context(), connect.NewRequest(&mapsv1.GetMapVisionRequest{CampaignId: f.campaignID, MapId: f.mapID}))
+	if err != nil {
+		t.Fatalf("GetMapVision() error = %v", err)
+	}
+	var out []bool
+	for n := range int(res.Msg.GetGridColumns()) * len(caveRows) {
+		code := res.Msg.GetStates()[n/2] >> (4 * (n % 2)) & 0xf
+		out = append(out, code >= 2 && code <= 4)
+	}
+	return out
+}
+
+// A cloud on a fogged map hides what is behind it again once its end is undone.
+func TestUndoOfTheEndBringsBackWhatACloudHides(t *testing.T) {
+	t.Parallel()
+	c, shaman := newZoneBackCave(t)
+	f := newFogCaveWith(t, c)
+	z := &zoneBack{cave: c}
+	z.begin(t, shaman)
+	z.e = z.passTo(t, z.e, "Toren")
+	z.mustCastArea(t, z.caio, "Toren", fogCloudKey, slotOfLevel(1), at(17, 7), nil)
+	before := f.seenBy(t, z.ana)
+	z.endByHand(t, "Toren")()
+	if slices.Equal(f.seenBy(t, z.ana), before) {
+		t.Fatal("Pensantus sees the same with and without the cloud, want the cloud to hide squares")
+	}
+	if err := z.undo(t, z.master, z.e, lastUndoable(t, z.armed)); err != nil {
+		t.Fatalf("UndoLastAction() of the end error = %v", err)
+	}
+	if !slices.Equal(f.seenBy(t, z.ana), before) {
+		t.Error("after the undo Pensantus does not see what she saw with the cloud up, want the same")
+	}
 }
