@@ -663,7 +663,7 @@ func doorMoverOf(ev actionEvent, cs []playdb.Combatant) doorMover {
 }
 
 // combatantIDs lists the combatants an event is about: who did it, who it was done
-// to, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
+// to, the creature a Help is aimed at, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
 func (ev actionEvent) combatantIDs() []string {
 	var ids []string
 	add := func(id string) {

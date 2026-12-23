@@ -154,7 +154,8 @@ func (ev actionEvent) playersReadTheHide() bool {
 	return ev.Contest != nil && ev.Contest.Line == contestLineHideTriedNPC && !ev.Secret
 }
 
-// parseHidePlan reads the combatant, the action (the standard Hide unless a feature gives it) and the roll of a Hide.
+// parseHidePlan reads the combatant, the action (the standard Hide unless a feature gives it) and
+// the roll of a Hide.
 func parseHidePlan(msg *playv1.HideRequest) (hidePlan, error) {
 	combatantID, err := parseCombatID(msg.GetCombatantId(), "combatant")
 	if err != nil {
@@ -172,7 +173,8 @@ func parseHidePlan(msg *playv1.HideRequest) (hidePlan, error) {
 	return hidePlan{combatantID: combatantID, actionKey: actionKey, in: in, req: msg}, nil
 }
 
-// attemptHide is the change of a Hide: the cost of the action, the Stealth roll and the pending attempt that waits for the master. It gives what a feature spent, for the vitals to stream.
+// attemptHide is the change of a Hide: the cost of the action, the Stealth roll and the pending
+// attempt that waits for the master. It gives what a feature spent, for the vitals to stream.
 func (s *Service) attemptHide(ctx context.Context, c *combatTx, m authz.Membership, p hidePlan, held **playv1.HeldRollOffer) (actionEvent, *playv1.CharacterVitals, error) {
 	if err := mustBeRunning(c); err != nil {
 		return actionEvent{}, nil, err
@@ -243,9 +245,15 @@ func (s *Service) recordHide(ctx context.Context, c *combatTx, v combatViewer, w
 		return actionEvent{}, err
 	}
 	c.characterID = &who.CharacterID
+	// The players read the line of an NPC's Hide only. The kind says which it is: a character or a
+	// creature may have no player.
+	line := contestLineHideTried
+	if who.Kind == kindNPC {
+		line = contestLineHideTriedNPC
+	}
 	return actionEvent{
 		Round: c.enc.Round, Secret: who.Hidden, Actor: who.ID, Key: p.actionKey,
-		Contest: &contestEvent{ContestID: attempt.ID, Line: map[bool]string{false: contestLineHideTried, true: contestLineHideTriedNPC}[initiatorIsNPC(who)]},
+		Contest: &contestEvent{ContestID: attempt.ID, Line: line},
 	}, nil
 }
 
@@ -254,7 +262,8 @@ func (p hidePlan) favorAsk(v combatViewer, who playdb.Combatant) favorAsk {
 	return favorAsk{Want: p.in.spend, CharacterID: who.CharacterID, Own: ownsCharacter(v, who), Key: p.key, Kind: heldHide, Rolls: true}
 }
 
-// holdHide holds the Stealth roll for the windows of a Cutting Words, with nothing rolled or spent; an Inspiration the replay could not take is refused now.
+// holdHide holds the Stealth roll for the windows of a Cutting Words, with nothing rolled or spent; an Inspiration the replay could
+// not take is refused now.
 func (s *Service) holdHide(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, p hidePlan, cs []playdb.Combatant, who playdb.Combatant) (actionEvent, bool, error) {
 	ev, held, err := s.holdCheck(ctx, c, m, "hide", p.req, cs, who, nil, p.in)
 	if err != nil || !held {
@@ -324,7 +333,8 @@ func (s *Service) spendHide(ctx context.Context, c *combatTx, who playdb.Combata
 	return nil, nil
 }
 
-// hideFeature finds the feature action of the sheet that gives the Hide, refusing a key that is not a Hide.
+// hideFeature finds the feature action of the sheet that gives the Hide, refusing a key that is
+// not a Hide.
 func (s *Service) hideFeature(ctx context.Context, c *combatTx, m authz.Membership, who playdb.Combatant, actionKey string) (link.FeatureAction, error) {
 	sheet, err := s.sheetOf(ctx, c.tx, m.CampaignID, who)
 	if err != nil {
@@ -340,7 +350,8 @@ func (s *Service) hideFeature(ctx context.Context, c *combatTx, m authz.Membersh
 	return sheet.FeatureActions[fi], nil
 }
 
-// spentHideRefusal is why a spent Hide is refused: the feature's reason, or the bonus action or the action that is used.
+// spentHideRefusal is why a Hide whose economy is spent is refused: the reason of the feature,
+// or the bonus action or the action that is used.
 func spentHideRefusal(option *rulesv1.ActionOption, feature, master bool) error {
 	switch {
 	case feature:
@@ -456,7 +467,8 @@ func (s *Service) ResolveHide(
 	return connect.NewResponse(&playv1.ResolveHideResponse{Encounter: out, Attempt: attempt}), nil
 }
 
-// decideHide is the change of ResolveHide: the master refuses the attempt, or applies it and each creature that could see the hider keeps what it noticed.
+// decideHide is the change of ResolveHide: the master refuses the attempt, or applies it and each
+// creature that could see the hider keeps what it noticed.
 func (s *Service) decideHide(ctx context.Context, c *combatTx, m authz.Membership, p resolveHidePlan) (actionEvent, error) {
 	if err := notEnded(c.enc); err != nil {
 		return actionEvent{}, err
@@ -517,7 +529,8 @@ func pendingHideAttempt(ctx context.Context, c *combatTx, attemptID string) (pla
 	return attempt, nil
 }
 
-// noteObservers replaces the hiding of the hider with what each creature of the other side notices of the roll: its passive Perception against the total, or seeing the hider clearly.
+// noteObservers replaces the hiding of the hider with what each creature of the other side
+// notices of the roll: its passive Perception against the total, or seeing the hider clearly.
 func (s *Service) noteObservers(ctx context.Context, c *combatTx, m authz.Membership, hider playdb.Combatant, roll *contestRoll, clearly []string, cs []playdb.Combatant) error {
 	if err := c.q.DeleteHidingOfHider(ctx, hider.ID); err != nil {
 		return fmt.Errorf("forget the earlier hiding: %w", err)

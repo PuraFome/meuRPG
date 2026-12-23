@@ -115,7 +115,8 @@ type helpPlan struct {
 	confirmed []playv1.MasterRule
 }
 
-// parseHelpPlan reads the ids and the form of a Help, refusing a form that does not fit its kind. A kind the app does not know passes.
+// parseHelpPlan reads the ids and the form of a Help, refusing a request whose form does not fit its
+// kind. A kind the app does not know passes.
 func parseHelpPlan(msg *playv1.HelpRequest) (helpPlan, error) {
 	var p helpPlan
 	var err error

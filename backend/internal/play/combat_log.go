@@ -439,7 +439,7 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
+// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
 	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id {
@@ -1210,14 +1210,21 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 // that left the combat is unknown now, and an entry about it would be anonymous: a player
 // does not get it either.
 func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combatant, actor, target playdb.Combatant) bool {
-	_, actorKnown := byID[e.ev.Actor]
-	_, targetKnown := byID[e.ev.Target]
-	known := (e.ev.Actor == "" || actorKnown) && (e.ev.Target == "" || targetKnown || e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION)
-	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && known
+	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
 		visible = false
 	}
 	return visible
+}
+
+// combatantsKnown says the actor, the target and the creature a Help is aimed at, when the entry names them, are still in the
+// combat. A reaction's line stands without its target.
+func (e *logEntry) combatantsKnown(byID map[string]playdb.Combatant) bool {
+	in := func(id string) bool {
+		_, ok := byID[id]
+		return id == "" || ok
+	}
+	return in(e.ev.Actor) && (in(e.ev.Target) || e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION) && in(e.ev.Aimed)
 }
 
 // hitsVisible says that every target of a spell is a combatant the players may see. An
