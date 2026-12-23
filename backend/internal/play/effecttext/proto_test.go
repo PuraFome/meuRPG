@@ -18,6 +18,7 @@ func TestAddedAudience(t *testing.T) {
 		{all, public, owner, owner},
 		{owner, public, public, owner}, // narrowed by hand
 		{owner, public, owner, owner},
+		{owner, "master", public, public}, // a master's entry opened to the owner: a widening
 	} {
 		if got := AddedAudience(tc.stored, tc.own, tc.added); got != tc.want {
 			t.Errorf("AddedAudience(%q, %q, %q) = %q, want %q", tc.stored, tc.own, tc.added, got, tc.want)
