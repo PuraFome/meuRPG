@@ -1060,6 +1060,8 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Errorf("%s as a player: %v, want not_found", name, err)
 			}
+		case name == "UseHitRider": // the refusal is the same whether the offer exists or not, so it tells nobody of one (RN-10)
+			wantBlockedBy(t, name+" as another player", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
 		default: // another player's combatant
 			if connect.CodeOf(err) != connect.CodePermissionDenied && connect.CodeOf(err) != connect.CodeAborted {
 				t.Errorf("%s as another player: %v, want permission_denied", name, err)

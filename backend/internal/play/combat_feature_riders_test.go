@@ -111,6 +111,12 @@ func TestAFeaturesOfferAndACreaturesRiderOpenOnOneHit(t *testing.T) {
 // npcFeatureHit is a fight where Orla, an enemy whose sheet has the feature, hit Ragna and the damage landed.
 func npcFeatureHit(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return npcFeatureHitAfter(t, nil)
+}
+
+// npcFeatureHitAfter is npcFeatureHit with something done to the fight before Orla attacks.
+func npcFeatureHitAfter(t *testing.T, before func(a *armed, e *playv1.Encounter)) (*armed, *playv1.Encounter) {
+	t.Helper()
 	var race string
 	a := newArmedWith(t, func(a *armed) {
 		race = riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
@@ -137,6 +143,9 @@ func npcFeatureHit(t *testing.T) (*armed, *playv1.Encounter) {
 		reveal:   []string{"Orla"},
 		at:       map[string][2]int32{"Ragna": {3, 3}, "Orla": {4, 3}, "Pensantus": {10, 3}, "Brisa": {8, 8}},
 	})
+	if before != nil {
+		before(a, e)
+	}
 	pd := a.hitFor(t, a.master, e, "Orla", greataxe, "Ragna")
 	a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(2))
 	if got := a.featureOffers(t, a.master); len(got) != 0 {
