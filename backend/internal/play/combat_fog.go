@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -206,7 +207,7 @@ func spreadOf(cs []playdb.Combatant, c playdb.Combatant, all bool) grid.Space {
 	if placed(c) {
 		s.At = squareOfCombatant(c)
 	}
-	return s
+	return space.Apply(s, c.SpaceOff)
 }
 
 // seenSpace is spreadOf for a publisher, which has no combatants at hand: they are read for a rider alone.

@@ -9665,7 +9665,7 @@ func (q *Queries) ListShownStage(ctx context.Context, gameSessionID string) ([]S
 const listSpaces = `-- name: ListSpaces :many
 SELECT id, size, grid_col, grid_row, mounted_on_id, hidden, space_off FROM combatants
 WHERE encounter_id = $1 AND NOT dismissed
-    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off <> 0)
+    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off IS NOT NULL)
 `
 
 type ListSpacesRow struct {
@@ -9675,7 +9675,7 @@ type ListSpacesRow struct {
 	GridRow     *int32
 	MountedOnID *string
 	Hidden      bool
-	SpaceOff    int64
+	SpaceOff    *int64
 }
 
 // What settling the spaces reads (combat_squeeze.go): the combatants whose space can be less than whole. A rider is
@@ -11224,7 +11224,7 @@ WHERE id = $1
 
 type SetCombatantSpaceParams struct {
 	ID       string
-	SpaceOff int64
+	SpaceOff *int64
 }
 
 // What a combatant's space does not hold, as worked out for where it stands (play/space.Pack).

@@ -653,6 +653,13 @@ func (th *trapHook) fire(ctx context.Context, c *combatTx, trap maplink.Trap, cs
 	if rider := riderOf(after, moved.ID); rider != nil { // the rider went along on the mount's square
 		rider.GridCol, rider.GridRow = moved.GridCol, moved.GridRow
 	}
+	after, err := th.s.standingNow(ctx, c, after)
+	if err != nil {
+		return nil, err
+	}
+	if now, ok := combatantByID(after, moved.ID); ok { // the mover may squeeze where it landed
+		moved = now
+	}
 	caught := []playdb.Combatant{moved}
 	if trap.Spec.GetEffect().GetTargets() != rulesv1.TrapTargets_TRAP_TARGETS_MANUAL {
 		caught = inArea(after, trap)

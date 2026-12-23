@@ -170,6 +170,7 @@ func (p *pusher) remember(id string, col, row int32) {
 			p.cs[i].GridCol, p.cs[i].GridRow, p.cs[i].CoverMark = &col, &row, "none"
 		}
 	}
+	p.cs = standing(p.cs, p.terrain)
 }
 
 // pushFailedSaves pushes the creatures that failed the save of a cast, the farthest from the

@@ -664,15 +664,20 @@ func (s *Service) openChange(ctx context.Context, tx pgx.Tx, h *hints, q *playdb
 	if sight != nil && enc.Revision != sight.rev {
 		return nil, errSightStale
 	}
-	if w.encounterID != "" {
-		c.enc = enc
+	if w.encounterID == "" {
+		return c, nil
 	}
-	return c, nil
+	c.enc = enc
+	return c, s.settleSpaces(ctx, c) // the terrain may have changed since the last change
 }
 
 // settleChange follows what the change did through the rest of the combat, before the
 // change's own event is written.
 func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
+	// Where the change left the creatures, for what follows and for who reads next.
+	if err := s.settleSpaces(ctx, c); err != nil {
+		return err
+	}
 	// A change to a combatant's hit points may defeat a creature or give one back
 	// (MR-037): the creatures follow.
 	if err := s.syncCreatures(ctx, c); err != nil {
@@ -1062,7 +1067,10 @@ func listCombatants(ctx context.Context, c *combatTx) ([]playdb.Combatant, error
 	if err != nil {
 		return nil, fmt.Errorf("list the combatants: %w", err)
 	}
-	return cs, nil
+	if c.svc == nil {
+		return cs, nil
+	}
+	return c.svc.standingNow(ctx, c, cs) // a move of this change may have left a row behind
 }
 
 // touch bumps the encounter's revision, as every change of a combat does, and keeps

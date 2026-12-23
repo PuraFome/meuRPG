@@ -43,7 +43,7 @@ func (u sunlight) lit(c playdb.Combatant) bool {
 	if !placed(c) {
 		return !u.squaresOnly
 	}
-	return slices.ContainsFunc(spreadOf(u.cs, c, true).Squares(), func(sq grid.Square) bool {
+	return slices.ContainsFunc(spreadOf(u.cs, c, true).Whole().Squares(), func(sq grid.Square) bool {
 		return (u.board == grid.Grid{} || u.board.Contains(sq)) && !u.dark[sq] && (!u.squaresOnly || u.squares[sq])
 	})
 }

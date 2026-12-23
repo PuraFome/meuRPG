@@ -137,7 +137,7 @@ func spaceOf(cs []playdb.Combatant, c playdb.Combatant) grid.Space {
 	if m := ridingOn(cs, c); m != nil && c.EncounterID != "" && placed(*m) {
 		c = *m
 	}
-	return grid.SpaceOf(squareOfCombatant(c), sizeToGrid[sizeKey(c.Size)])
+	return space.Apply(grid.SpaceOf(squareOfCombatant(c), sizeToGrid[sizeKey(c.Size)]), c.SpaceOff)
 }
 
 // moverWith is moverOf with what the combatant's sheet adds: the flags that lift the cost of the map's difficult terrain
@@ -938,6 +938,7 @@ func (s *Service) openMoveFeatures(ctx context.Context, a *moveAttempt) error {
 	}
 	moved, from := a.target, a.target
 	moved.GridCol, moved.GridRow = &a.newCol, &a.newRow
+	moved = standing([]playdb.Combatant{moved}, a.terrain)[0]
 	ids, err := s.openFeatureWindows(ctx, a.c, a.cs, featureMoment{kind: rules.FeatureTriggerMoves, mover: moved, from: &from})
 	a.made.FeatureWindows = ids
 	return err

@@ -136,6 +136,7 @@ func mountFor(out *playv1.Combatant, c playdb.Combatant, cs []playdb.Combatant, 
 	if rider := riderOf(cs, c.ID); rider != nil && v.sees(*rider) {
 		out.RiderId = rider.ID
 	}
+	squeezeFor(out, c, cs, v)
 }
 
 // spaceSquares is Combatant.space_squares for the size: the side of its space, 0 for one square.

@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -106,7 +107,8 @@ func (v combatViewer) hidesSource(states map[string][]playdb.CombatantState, cs 
 		conds = append(conds, hiddenConditionsOf(states, c)...)
 		unread = unread || hasUnreadEffect(states, c, v)
 	}
-	return advantage.HideFor(conds, unread)
+	veiled := slices.ContainsFunc(cs, func(c playdb.Combatant) bool { return space.Veiled(c.SpaceOff) })
+	return advantage.Veiling(advantage.HideFor(conds, unread), veiled)
 }
 
 // hiddenFrom is deathHiddenFrom for an event that was stamped when it was written:

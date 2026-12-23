@@ -57,6 +57,7 @@ func creatureFacts(c playdb.Combatant, states map[string][]playdb.CombatantState
 	attackDisadvantage, spares := effectAttackDisadvantage(states, c.ID)
 	return combat.Creature{
 		ID:              c.ID,
+		Squeezed:        squeezes(c),
 		Conditions:      c.Conditions,
 		Dodging:         hasState(states, c.ID, stateDodging),
 		Reckless:        hasState(states, c.ID, stateReckless),
@@ -256,6 +257,7 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.TargetUnseen = f.unseen(attacker, target)
 	s.AllyNearTarget = known && traits.PackTactics && f.allyOf(attacker, target, view) != nil
 	s.HostileNearAttacker = known && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
+	seenSqueezes(&s, pool, attacker, target)
 	f.ambush(&s, target, traits)
 	return s
 }

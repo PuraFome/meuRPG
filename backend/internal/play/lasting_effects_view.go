@@ -150,6 +150,9 @@ func (ev *effectViewer) decorate(p *playv1.Combatant, c playdb.Combatant) {
 		}
 		ev.decorateCard(p, c, own)
 	}
+	if p.Squeezed {
+		p.EffectLabels = append(p.EffectLabels, &playv1.EffectLabel{EffectId: squeezedLabelID, TextPt: squeezedLabelPt})
+	}
 }
 
 // decorateConditions leaves on the combatant only the conditions the viewer may read.

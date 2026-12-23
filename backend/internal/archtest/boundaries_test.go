@@ -388,6 +388,7 @@ var playSubpackages = map[string][]string{
 	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
 	"tvline":      {}, // the sentence of a combat log entry on the table screen
 	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
+	"sourcenames": {}, // the names of the features an answer names by their content key
 	"sight":       {}, // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 	"statblock":   {}, // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 	"spellwords":  {}, // the sentence of a spell that a turn has disabled

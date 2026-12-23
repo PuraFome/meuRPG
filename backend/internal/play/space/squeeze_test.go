@@ -13,8 +13,8 @@ func TestSqueezePackAndApply(t *testing.T) {
 	whole := grid.SpaceOf(at, grid.SizeLarge)
 	held := whole.WithOff(0b1010)
 	v := Pack(held, false)
-	if v == 0 || Pack(whole, false) != 0 || Pack(whole, true) != 0 {
-		t.Fatalf("Pack = %d, of a whole space %d", v, Pack(whole, false))
+	if v == nil || Pack(whole, false) != nil || Pack(whole, true) != nil {
+		t.Fatalf("Pack = %v, of a whole space %v", v, Pack(whole, false))
 	}
 	for name, tc := range map[string]struct {
 		s    grid.Space
@@ -29,7 +29,7 @@ func TestSqueezePackAndApply(t *testing.T) {
 			t.Errorf("%s: Apply = %+v, want %+v", name, got, tc.want)
 		}
 	}
-	if !Squeezed(v, at) || Squeezed(v, grid.Square{Col: 3, Row: 8}) || Squeezed(0, at) {
+	if !Squeezed(v, at) || Squeezed(v, grid.Square{Col: 3, Row: 8}) || Squeezed(nil, at) {
 		t.Error("Squeezed answers for another square, or for no value")
 	}
 	if Veiled(v) || !Veiled(Pack(held, true)) || Apply(whole, Pack(held, true)) != held {
@@ -47,7 +47,7 @@ func TestSqueezeStored(t *testing.T) {
 	if sq := got.Squares(); len(sq) != 2 || sq[0] != want[0] || sq[1] != want[1] {
 		t.Errorf("squares = %v, want %v", sq, want)
 	}
-	if v := Stored(terrain, grid.SizeLarge, grid.Square{Col: 6, Row: 6}, false); v != 0 {
-		t.Errorf("Stored on open floor = %d, want 0", v)
+	if v := Stored(terrain, grid.SizeLarge, grid.Square{Col: 6, Row: 6}, false); v != nil {
+		t.Errorf("Stored on open floor = %d, want none", *v)
 	}
 }

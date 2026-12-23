@@ -82,7 +82,11 @@ func (s *Service) dragTo(ctx context.Context, c *combatTx, v combatViewer, cs []
 		return dragged, err
 	}
 	dragged.GridCol, dragged.GridRow, dragged.CoverMark = &col, &row, "none"
-	return dragged, nil
+	now, err := s.standingNow(ctx, c, []playdb.Combatant{dragged})
+	if err != nil {
+		return dragged, err
+	}
+	return now[0], nil
 }
 
 // dragPlace is where the creature the mover holds ends: chosen on what the mover's caller sees. A square it may not really
