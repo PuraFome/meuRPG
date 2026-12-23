@@ -79,6 +79,17 @@ On a player character's turn the master's "Turno" leads with that character's ca
 - **A reaction nobody answered (C8-04):** after 10 s the player's optional reaction comes to the master at the top of "Turno" (`app-reaction-queue` with `part="late"`, above the held questions and the NPC card), on the warning surface: "Pensantus pode usar Escudo Arcano", the tag "10 s sem resposta", the numbers (the attack against the armor class, with and without the spell), the cost (the reaction and the lowest free slot, "1º nível (3 de 4 livres)"), and "Usar" / "Não usar", outlined, the same size. The bar says "Falta responder por Pensantus" and the tab count includes it. Nothing passes it by itself: the master answers, the player may too, the first answer wins and the other reads "Já respondido".
 - **Rolling for someone (C8-05):** in the initiative list of the setup, "Rolar por Brisa" (the app's dice, with the character's bonus) sits beside "Digitar pelo jogador" for each player who has not rolled; in the group check and the scene's requests the same button, with the typed result when the table plays with physical dice. "Começar o combate" is dashed until everyone has rolled.
 
+### The master's warning
+
+When a call of the master breaks rules of the game, the server answers with the list and the screen asks (`shared/rule-warning`, mw-01 to mw-04; the rule is [RN-29](../product/rules.md#the-masters-warning)). A legal call never opens it, and a player never gets it.
+
+- **The frame.** An alert dialog, 440 px wide on a laptop; on a phone the same dialog laid out as a sheet at the bottom of the screen, over the sheet that sent the call, which keeps its choices. The icon is `gavel`, the title "Isso quebra uma regra" or "Isso quebra 2 regras", and the subtitle names what was about to be done.
+- **The rules.** One warning notice for each rule, in the server's order: its icon, or the spent shape of the turn's part (`app-economy-mark`), the sentence in bold and, for each target, a line with the numbers.
+- **The quiet line.** "Se você seguir, o registro guarda a regra. Só você vê." For a character's call, or a creature's of theirs: "Só você e o dono de Brisa veem."
+- **The answers.** "Cancelar" has the focus and Esc does the same: nothing is sent, the form stays as it was and the focus goes back to the button that sent it. "Fazer mesmo assim" sends the same request with the rules of this list and no others; when the second call breaks a new rule, the dialog opens again with the new list. A tap outside does not close it.
+- **A lost answer.** When the answer to a confirmed call does not arrive, sending the same form again repeats that call, with its rules and its key and with no dialog, so it is never done twice.
+- **Before the call,** the lists and the buttons say what will be asked: the `gavel` with the reason on a row, and "O app avisa antes de usar." or "… antes de rolar." under a button.
+
 ### A call that went past a rule, in the log
 
 A log line whose entry carries `rules_passed` has a small line of its own under the sentence and its notes (`app-rules-past-line`, mw-06): `gavel`, bold and muted, 14/20, "O mestre seguiu mesmo assim: fora do alcance; o alvo está atrás de cobertura total" (the warning's sentences, each starting in lower case, joined by "; "), then who reads it.
