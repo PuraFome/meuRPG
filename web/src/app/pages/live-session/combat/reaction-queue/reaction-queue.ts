@@ -213,8 +213,8 @@ export class ReactionQueue extends ReactionQueueWords {
           untracked(() =>
             afterNextRender(
               () => {
-                // An open step keeps the focus: the master may be typing in it.
-                if (this.steps.releases.all().length === 0) {
+                // A step being typed in keeps the focus.
+                if (!this.steps.releases.all().some((r) => r.beingTyped())) {
                   this.host.nativeElement
                     .querySelector<HTMLElement>('[data-initial]:not([disabled])')
                     ?.focus();

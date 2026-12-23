@@ -109,6 +109,8 @@ export class MasterRelease {
   readonly typing = signal(false);
   readonly castTyping = signal(false);
   readonly drafts = new Map<'roll' | 'damage', readonly string[]>();
+  /** The typed field the master is in, by its place in the step: a step drawn again takes the focus back to it. */
+  field: number | null = null;
   /** Where the focus goes the next time the step is drawn. */
   readonly focusWanted = signal<'first' | 'result' | 'close' | null>('first');
   private readonly waiting = signal<ReleaseWaiting | null>(null);
@@ -162,6 +164,11 @@ export class MasterRelease {
   readonly rolling = computed(
     () => !this.result() && !this.waiting() && !this.lost() && !this.watch.gone(),
   );
+
+  /** The master is in a typed field of a step with something still to send. */
+  beingTyped(): boolean {
+    return this.field !== null && !this.closable();
+  }
 
   constructor(
     readonly window: ReactionWindow,
