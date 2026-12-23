@@ -199,15 +199,15 @@ describe('reaction-queue-text', () => {
   });
 
   describe('the concentration save', () => {
-    it('tells the master of an attack that waits only when the window holds', () => {
+    it('tells the master that the combat waits only when the window holds', () => {
       expect(concentrationMasterText(conc())).toBe(
-        'Goblin concentra em Voo. O ataque que deu o dano espera este teste.',
+        'Goblin concentra em Voo. O combate espera este teste.',
       );
       expect(concentrationMasterText(conc({}, { holdsNothing: true }))).toBe(
         'Goblin concentra em Voo.',
       );
       expect(concentrationMasterText(conc(), true)).toBe(
-        `Goblin concentra em Voo. O ataque que deu o dano espera o teste (${concentrationAsk(conc())}).`,
+        `Goblin concentra em Voo. O combate espera o teste (${concentrationAsk(conc())}).`,
       );
       expect(concentrationMasterText(conc({}, { holdsNothing: true }), true)).toBe(
         'Goblin concentra em Voo.',

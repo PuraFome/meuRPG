@@ -172,12 +172,12 @@ export function concentrationLead(w: ReactionWindow): string {
   return `${w.reactorLabel} concentra em ${concentrationSpell(w)}.`;
 }
 
-/** The master's card: who concentrates, and that the attack waits when the window holds, for whose test when it is a player's. */
+/** The master's card: who concentrates, and that the combat waits when the window holds, for whose test when it is a player's. */
 export function concentrationMasterText(w: ReactionWindow, player = false): string {
   const test = player ? `o teste (${concentrationAsk(w)})` : 'este teste';
   return w.holdsNothing
     ? concentrationLead(w)
-    : `${concentrationLead(w)} O ataque que deu o dano espera ${test}.`;
+    : `${concentrationLead(w)} O combate espera ${test}.`;
 }
 
 export function concentrationRule(w: ReactionWindow): string {

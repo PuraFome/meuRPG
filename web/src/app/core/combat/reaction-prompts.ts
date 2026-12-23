@@ -261,7 +261,7 @@ function concentrationSavePrompt(c: PromptOf<'concentrationSave'>, rodada: strin
     name: 'Teste de concentração',
     question: `Você mantém a concentração em ${spell}. Faça um teste de resistência de Constituição${against}${half}.`,
     costs: [],
-    note: `Se falhar, a concentração em ${spell} acaba. O ataque que deu o dano espera o seu teste.`,
+    note: `Se falhar, a concentração em ${spell} acaba. O combate espera o seu teste.`,
     useLabel: 'Rolar no app',
     ariaLabel: `Concentração em risco: teste de resistência de Constituição${against}`,
   };

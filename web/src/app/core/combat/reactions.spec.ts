@@ -667,6 +667,12 @@ describe('the DC of a concentration save reaches the screen only when the server
     expect(`${view?.question} ${view?.ariaLabel}`).not.toMatch(/CD|metade/);
   });
 
+  it('the note says that the combat waits, whatever the damage came from', () => {
+    expect(prompt(0)?.note).toBe(
+      'Se falhar, a concentração em Voo acaba. O combate espera o seu teste.',
+    );
+  });
+
   it('the answer names the DC only when it arrives', () => {
     expect(plain(result(17).text[0])).toContain('contra CD 17.');
     expect(plain(result(0).text[0])).not.toContain('CD');
