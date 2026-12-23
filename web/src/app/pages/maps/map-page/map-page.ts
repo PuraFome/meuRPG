@@ -114,6 +114,8 @@ export class MapPage {
   protected readonly visionTick = signal(0);
   private generation = 0;
   private mapId = '';
+  /** "Apagar mapa" worked: there is nothing left to lose on it. */
+  private deleted = false;
   /** The campaign's live stream while it has an open session: the map, its tokens and the fog follow the table. */
   private readonly live = new MapLive({
     open: (campaignId, signal) => this.liveClient.watch(campaignId, signal),
@@ -150,6 +152,7 @@ export class MapPage {
     const generation = ++this.generation;
     const campaignChanged = campaignId !== this.campaignId();
     this.mapId = mapId;
+    this.deleted = false;
     this.campaignId.set(campaignId);
     this.notice.set(null);
     if (campaignChanged || this.phase() !== 'ready') {
@@ -222,7 +225,7 @@ export class MapPage {
 
   /** For the route guard: the editor sends or asks about the strokes that wait. */
   confirmLeave(): boolean | Promise<boolean> {
-    return this.editor()?.confirmLeave() ?? true;
+    return this.deleted || (this.editor()?.confirmLeave() ?? true);
   }
 
   protected retry(): void {
@@ -278,6 +281,7 @@ export class MapPage {
     } catch (err) {
       throw new Error(editorErrorMessage(err, 'delete', 'apagar o mapa'), { cause: err });
     }
+    this.deleted = true;
     await this.router.navigate(['/campaigns', this.campaignId()]);
   };
 
