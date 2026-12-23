@@ -50,6 +50,7 @@
           [(release)]="release"
           [(plan)]="plan"
           [(options)]="options"
+          [keep]="givenBack.given()"
           (touched)="wait.choosing()"
         />
       }
@@ -101,6 +102,7 @@
           [preferApp]="preferApp"
           [busy]="busy()"
           [clock]="wait.line()"
+          [(typing)]="givenBack.typing"
           (app)="answerRoll('app')"
           (typed)="answerRoll($event)"
           (rays)="answerRays($event)"

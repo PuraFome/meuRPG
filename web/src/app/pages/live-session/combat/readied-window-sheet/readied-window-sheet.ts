@@ -20,7 +20,6 @@ import type { GetTurnOptionsResponse } from '../../../../../gen/meurpg/play/v1/c
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
-import { article } from '../../../../core/format/article';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type ReleaseTyped,
@@ -45,7 +44,7 @@ import {
   releaseComplete,
   releaseMapNotice,
 } from '../../../../core/combat/readied-release';
-import { readiedPrompt } from '../../../../core/combat/reaction-readied';
+import { readiedPrompt, useLabelAt } from '../../../../core/combat/reaction-readied';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -61,6 +60,7 @@ import { askDice } from './readied-ask-dice';
 import { ReadiedDetails } from './readied-details';
 import { ReadiedHeldView } from './readied-held-view';
 import { ReadiedWindowWait } from './readied-window-wait';
+import { ReadiedGiveBack } from './readied-give-back';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { answerWarned } from '../answer-warned';
@@ -176,17 +176,13 @@ export class ReadiedWindowSheet {
   });
 
   /** "Atacar o Zumbi 1" once a creature is chosen; "Atacar" before it. */
-  protected readonly useLabel = computed(() => {
-    const id = this.target();
-    const label = this.data.state.encounter()?.combatants.find((c) => c.id === id)?.label;
-    if (!label) {
-      return this.view.useLabel;
-    }
-    const male = article(label) !== 'a';
-    return this.data.readied?.kind === ReadiedKind.SPELL
-      ? `Soltar ${male ? 'no' : 'na'} ${label}`
-      : `${this.view.useLabel} ${male ? 'o' : 'a'} ${label}`;
-  });
+  protected readonly useLabel = computed(() =>
+    useLabelAt(
+      this.view.useLabel,
+      this.data.readied,
+      this.data.state.encounter()?.combatants.find((c) => c.id === this.target())?.label,
+    ),
+  );
   protected readonly ready = computed(() => {
     if (this.loadFailed()) {
       return false;
@@ -248,6 +244,17 @@ export class ReadiedWindowSheet {
     canApp: this.canApp,
     rays: () => this.roll()?.kind === 'rays',
     target: () => releaseTarget(this.target(), this.release().chosen),
+    giveBack: () => this.givenBack.take(),
+  });
+  /** A roll the server dropped after holding it gives its step back. */
+  protected readonly givenBack: ReadiedGiveBack = new ReadiedGiveBack({
+    host: this.host.nativeElement,
+    stage: this.stage,
+    roll: this.roll,
+    loading: computed(() => this.need() === 'loading'),
+    error: this.error,
+    wait: this.wait,
+    focusAsk: () => this.focusInitial(),
   });
   /** No foot is drawn when it would hold nothing: no rule or room is left under the body. */
   protected readonly footed = computed(
@@ -350,16 +357,7 @@ export class ReadiedWindowSheet {
     }
     this.stage.set('roll');
     this.wait.enterRoll();
-    // Step 2 opens on its field (or on the first button where the player chooses how to roll).
-    afterNextRender(
-      () =>
-        (
-          this.host.nativeElement.querySelector(
-            '[data-roll] :is(input, button)',
-          ) as HTMLElement | null
-        )?.focus(),
-      { injector: this.injector },
-    );
+    this.givenBack.focusStep();
   }
 
   /** "Voltar": step 1 again with what was picked there; nothing was sent, and the mark comes off. */
@@ -368,6 +366,7 @@ export class ReadiedWindowSheet {
       return;
     }
     this.error.set('');
+    this.givenBack.left();
     this.stage.set('ask');
     this.wait.leaveRoll();
     afterNextRender(
@@ -408,6 +407,7 @@ export class ReadiedWindowSheet {
   }
 
   private async send(answer: ReactionAnswer, use: boolean): Promise<void> {
+    this.givenBack.sending();
     this.busy.set(true);
     this.error.set('');
     if (use) {

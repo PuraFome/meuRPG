@@ -149,6 +149,11 @@ export class ReadiedWindowWait {
     void this.mark.leave().finally(() => this.leaving.set(false));
   }
 
+  /** The server dropped the release: the window is open again. */
+  reopen(): void {
+    this.mark.reopen();
+  }
+
   /** The release went through: the window is closed, and there is nothing to clear. */
   finish(): void {
     this.mark.finish();

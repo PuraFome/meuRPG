@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 
 import {
+  type Encounter,
   type HeldRollOffer,
   type PendingDamage,
   PendingDamageStatus,
@@ -31,6 +32,7 @@ import { ResourceClient } from '../../../../core/resources/resources-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { SheetHandle } from '../../../../shared/sheet/sheet-host';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
+import { waitingNow } from '../reaction-queue/master-release-reads';
 import type { ReadiedWindowSheetData } from './readied-window-data';
 import type { ReadiedWindowWait } from './readied-window-wait';
 import { ReleaseResult, type ReleaseRolled } from './release-result';
@@ -52,6 +54,8 @@ export interface ReadiedAfterHost {
   readonly rays: () => boolean;
   /** The creature the release is aimed at; `''` when it is aimed at more than one. */
   readonly target: () => string | undefined;
+  /** The server dropped the roll it held: the window takes an answer again, and so does the sheet. */
+  readonly giveBack: () => void;
 }
 
 /** What was known when the use was sent. */
@@ -102,6 +106,8 @@ export class ReadiedAfter {
   /** The creature a question of this release names; the only one a sheet that sent nothing knows. */
   private askedTarget = '';
   private owed = false;
+  /** The combat as the last answer left it: only a later one says that a roll that waits was dropped. */
+  private heldSince: Encounter | null = null;
   private recovering = false;
   /** The sheet is gone: a read that comes back late shows nothing. */
   private destroyed = false;
@@ -127,6 +133,8 @@ export class ReadiedAfter {
       const shown = this.question.offer();
       const gone = h.wait.gone();
       const stage = h.stage();
+      // A later read of the combat is what tells a dropped roll.
+      h.data.state.encounter();
       // While a call is in the air its answer says what comes.
       if (!h.busy() && !this.question.busy() && stage !== 'result') {
         untracked(() => this.reconcile(me ? heldOfferOf(me) : undefined, shown, gone, stage));
@@ -156,6 +164,7 @@ export class ReadiedAfter {
     sent: ReadiedSent,
   ): void {
     this.sent = sent;
+    this.heldSince = this.h.data.state.encounter();
     if (sent.use && res.held) {
       // No outcome yet: this sheet asks the question, and shows the result once it is answered.
       this.release.answeredWith(res.held.holdId);
@@ -197,9 +206,31 @@ export class ReadiedAfter {
     const mine = !!open && this.release.owns(open, this.h.data.state.encounter());
     if (open && mine && !wasAnsweredHere(open)) {
       this.ask(open);
-    } else if (gone && (stage === 'question' || this.useHeld())) {
-      void this.recover();
+    } else if (stage === 'question' || this.useHeld()) {
+      if (gone) {
+        void this.recover();
+      } else if (!open && this.dropped()) {
+        this.takeBack();
+      }
     }
+  }
+
+  /** The window is listed, no question of this release is open and nothing else is waited for: the server dropped the roll. */
+  private dropped(): boolean {
+    const { data } = this.h;
+    const encounter = data.state.encounter();
+    if (!encounter || !data.readied || encounter === this.heldSince) {
+      return false;
+    }
+    const takes = () => !encounter.reactionWait;
+    return waitingNow(encounter, data.window, data.readied, takes) === 'back';
+  }
+
+  private takeBack(): void {
+    this.useHeld.set(false);
+    this.question.ask(null);
+    this.askedTarget = '';
+    this.h.giveBack();
   }
 
   private ask(offer: HeldRollOffer): void {

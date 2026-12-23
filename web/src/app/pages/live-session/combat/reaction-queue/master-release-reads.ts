@@ -140,11 +140,14 @@ export async function readAgain(r: {
 /**
  * What a roll that waits is waiting for, as the combat has it: the roller's question (`held`, its words), others (the window takes
  * no answer), nothing because the server dropped it (`back`: the window takes an answer again), or `gone` with its window.
+ * `takesAnswer` says whether the listed window does: the server says `answer_now` to the master only, so a player's screen
+ * reads it from the combat having nothing else to wait for.
  */
 export function waitingNow(
   encounter: Encounter,
   window: ReactionWindow,
   readied: ReadiedAction,
+  takesAnswer: (open: ReactionWindow) => boolean = (open) => open.answerNow,
 ): 'gone' | 'back' | 'others' | { readonly held: string } {
   const reactor = encounter.combatants.find((c) => c.id === window.reactorId);
   const offer = reactor ? heldOfferOf(reactor) : undefined;
@@ -158,7 +161,7 @@ export function waitingNow(
   if (!open) {
     return 'gone';
   }
-  return open.answerNow ? 'back' : 'others';
+  return takesAnswer(open) ? 'back' : 'others';
 }
 
 /** A window that went away, in one sentence. */

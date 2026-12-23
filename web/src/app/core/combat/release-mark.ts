@@ -109,6 +109,11 @@ export class ReleaseMark {
     }
   }
 
+  /** The server dropped the release it took: the window is open again, and the next entry marks it. */
+  reopen(): void {
+    this.finished = false;
+  }
+
   /** The release went through: the window is closed, and there is nothing to clear. */
   finish(): void {
     this.finished = true;
