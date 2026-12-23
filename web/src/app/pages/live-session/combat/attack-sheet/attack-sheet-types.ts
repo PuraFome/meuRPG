@@ -32,6 +32,9 @@ export interface AttackSheetData {
   /** An opportunity attack: a melee attack off turn that spends the reaction
    * instead of the action (`RollAttack.as_reaction`). */
   readonly asReaction?: boolean;
+  /** The attack of the chain's familiar, given up by its warlock: it spends the familiar's reaction and is no
+   * opportunity attack, so it keeps its own reach and range and the server's word on each target. */
+  readonly givenUpAttack?: boolean;
   /** The master rolls it (for an NPC): any roll mode, with no need to ask. */
   readonly master?: boolean;
   /** Extra Attack: how many attacks of the Attack action remain before this

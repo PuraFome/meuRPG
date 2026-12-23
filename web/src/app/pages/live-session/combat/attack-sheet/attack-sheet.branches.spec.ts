@@ -282,7 +282,7 @@ describe('AttackSheet: the list of targets', () => {
     });
     const blocked = (id: string) => sheet.rows().find((r: { id: string }) => r.id === id).blocked;
     expect(blocked('g')).toBe('');
-    expect(blocked('b')).toContain('6 m');
+    expect(blocked('b')).toContain('6\u00a0m');
     expect(sheet.rangeText).toContain('6');
     expect(sheet.detail).toContain('Reação');
     expect(sheet.detail).toContain('6\u00a0m');

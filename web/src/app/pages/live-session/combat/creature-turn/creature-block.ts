@@ -17,10 +17,16 @@ import {
   type GetTurnOptionsResponse,
   type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { ActionOption, AttackOption } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  type ActionOption,
+  type AttackOption,
+  type DisabledReason,
+  DisabledReasonCode,
+} from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { attackDetail, attackName, reasonText } from '../../../../core/combat/combat-options';
 import { article } from '../../../../core/combat/combat-log';
 import { stateWord } from '../../../../core/combat/combat-view';
+import type { Warlock } from '../../../../core/combat/mine';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { standUpRow } from '../../../../core/combat/stand-up';
 import { tight } from '../../../../core/format/text';
@@ -36,7 +42,8 @@ import { PartState } from '../joint-turn/part-state';
  * class to a player), the state of its part in a joint turn, its action and its movement, then what it can do:
  *   - a creature that attacks: its attacks with "Atacar" and "Mover o Lobo atroz 1";
  *   - a familiar, which does not attack: "O familiar não ataca. Ele usa as outras ações:" and the standard actions;
- *   - the familiar of the Pacto da Corrente, which attacks with its reaction: a "Reação" row with "Atacar".
+ *   - the familiar of the Pacto da Corrente, which attacks with its reaction, for an attack its warlock gives up on
+ *     the warlock's turn: a "Reação" row with "Atacar".
  * Each creature has its own action and its own movement: attacking with one never spends another's. Off its turn
  * every button is off with the reason in a line. The numbers and the lists are what the server sent (`GetTurnOptions`
  * on the creature); nothing is worked out here.
@@ -65,6 +72,9 @@ export class CreatureBlock {
   readonly pending = input<PendingDamage | null>(null);
   /** What a trap did to this creature this round (9.14's note, for the creature whose part is showing). */
   readonly trapNote = input<FallNote | null>(null);
+
+  /** The character that owns it (the chain's familiar reads its turn and name). */
+  readonly warlock = input<Warlock | null>(null);
 
   /** In the air with nothing left and both speeds: "Mover" stays, to land. */
   readonly mayLand = input(false);
@@ -102,12 +112,34 @@ export class CreatureBlock {
     if (this.locked()) {
       return this.locked();
     }
-    if (!this.acting()) {
-      return this.ended()
-        ? 'Esta parte do turno já foi encerrada.'
-        : `Ainda não é a vez ${article(this.creature().label) === 'a' ? 'dela' : 'dele'}.`;
+    if (this.acting()) {
+      return '';
     }
-    return '';
+    if (this.ended()) {
+      return 'Esta parte do turno já foi encerrada.';
+    }
+    const warlock = this.onWarlocksTurn();
+    return warlock
+      ? `Na vez de ${warlock.name}, o familiar só ataca, com a reação.`
+      : `Ainda não é a vez ${article(this.creature().label) === 'a' ? 'dela' : 'dele'}.`;
+  });
+  /** The warlock whose running turn is when the chain's familiar attacks, else `null`. */
+  private readonly onWarlocksTurn = computed(() => {
+    const warlock = this.warlock();
+    return this.mode() === CreatureAttack.REACTION && warlock?.acting ? warlock : null;
+  });
+  /** The line over the block is news of what may be done, not a block: it has the info icon. */
+  protected readonly whyIcon = computed(() =>
+    !this.locked() && !this.ended() && this.onWarlocksTurn() ? 'info' : 'block',
+  );
+  /** The chain's familiar's own line under its attack: whose attack it spends. */
+  protected readonly spends = computed(() => {
+    const warlock = this.warlock();
+    if (!warlock) {
+      return '';
+    }
+    const whose = warlock.mine ? 'um ataque seu' : `um ataque de ${warlock.name}`;
+    return `Gasta ${whose} e a reação do familiar.`;
   });
   protected readonly off = computed(() => !!this.why());
   protected readonly actionWord = computed(() =>
@@ -165,6 +197,18 @@ export class CreatureBlock {
         );
       });
     });
+  }
+
+  /** The server's reason, with the warlock's name where it is about the warlock. */
+  protected familiarReason(reason: DisabledReason | undefined): string {
+    const name = this.warlock()?.name;
+    if (name && reason?.code === DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN) {
+      return `Só na vez de ${name}`;
+    }
+    if (name && reason?.code === DisabledReasonCode.FAMILIAR_NO_ATTACK_LEFT) {
+      return `${name} não tem mais ataques nesta ação`;
+    }
+    return reasonText(reason);
   }
 
   protected detail(o: AttackOption): string {

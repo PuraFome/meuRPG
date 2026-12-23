@@ -1144,7 +1144,12 @@ describe('CombatView sheets: the attacks of a creature', () => {
 
   it("gives the familiar's block the warlock's name and turn", async () => {
     const m = await mount(wolfTurn(), {
-      enc: theatre({}, [toren(), wolf({ creatureAttack: CreatureAttack.REACTION }), goblin()]),
+      creatures: { statBlock: async () => ({ armorClass: 13 }) },
+      enc: theatre({}, [
+        toren(),
+        wolf({ creatureAttack: CreatureAttack.REACTION, monsterKey: 'monster:imp' }),
+        goblin(),
+      ]),
     });
     m.view.tabId.set('w');
     await settle(m.fixture, 2);

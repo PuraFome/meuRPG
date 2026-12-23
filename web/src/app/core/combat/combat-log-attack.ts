@@ -147,8 +147,12 @@ function bonusDiceNote(e: CombatLogEntry): string {
     .join('');
 }
 
-/** " (ataque de oportunidade)" for a reaction attack that is not the use of a readied action. */
-function opportunityNote(e: CombatLogEntry, readied: boolean): string {
+/** " (Mirela cedeu um ataque)" for the familiar's attack, when the reader sees the warlock; " (ataque de
+ * oportunidade)" for a reaction attack that is not the use of a readied action. */
+function attackNote(e: CombatLogEntry, readied: boolean): string {
+  if (e.attackGivenUpBy) {
+    return ` (${e.attackGivenUpBy} cedeu um ataque)`;
+  }
   return e.asReaction && !readied ? ' (ataque de oportunidade)' : '';
 }
 
@@ -157,8 +161,8 @@ export function attackText(e: CombatLogEntry, readied = false): string {
   const target = e.targetLabel || 'alguém';
   const weapon = e.keyNamePt ? ` com ${the(e.keyNamePt)}` : '';
   const verb = isShot(e.key) ? `atira ${inThe(target)}` : `ataca ${the(target)}`;
-  const opportunity = opportunityNote(e, readied);
-  let out = ` ${verb}${weapon}${opportunity}: ${e.outcome === AttackOutcome.CRITICAL_HIT ? 'crítico' : e.outcome === AttackOutcome.MISS ? 'errou' : 'acertou'}`;
+  const note = attackNote(e, readied);
+  let out = ` ${verb}${weapon}${note}: ${e.outcome === AttackOutcome.CRITICAL_HIT ? 'crítico' : e.outcome === AttackOutcome.MISS ? 'errou' : 'acertou'}`;
   out += coverNote(e);
   out += bonusDiceNote(e);
   out += powerAttackNote(e.powerAttack);

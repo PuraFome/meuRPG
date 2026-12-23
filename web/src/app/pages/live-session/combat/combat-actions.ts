@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { warlockOf } from '../../../core/combat/mine';
 import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { EconomyMark } from '../../../shared/economy-shapes/economy-shapes';
 import { ActionGroups } from './action-groups/action-groups';
@@ -91,4 +92,5 @@ export type CombatActionsReads = Pick<
 export class CombatActions {
   readonly reads = input.required<CombatActionsReads>();
   readonly encounter = input.required<Encounter>();
+  protected readonly warlockOf = warlockOf;
 }

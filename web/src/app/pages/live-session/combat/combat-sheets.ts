@@ -123,7 +123,12 @@ export class CombatSheets {
         AttackSheet,
         {
           data: target ? { ...data, target } : data,
-          ariaLabel: attackAriaLabel(data.attack, req.asReaction ?? false, req.who),
+          ariaLabel: attackAriaLabel(
+            data.attack,
+            req.asReaction ?? false,
+            req.who,
+            data.givenUpAttack,
+          ),
           labelledBy: 'sheet-t',
         },
       ),

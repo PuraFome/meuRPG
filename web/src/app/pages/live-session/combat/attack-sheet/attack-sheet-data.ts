@@ -1,15 +1,16 @@
 import { create } from '@bufbuild/protobuf';
 
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  Combatant,
-  Encounter,
-  GetTurnOptionsResponse,
-  HeldRollOffer,
-  ManeuverDieOption,
-  PendingDamage,
-  ReactionWindow,
-  TargetInReach,
+import {
+  type Combatant,
+  CreatureAttack,
+  type Encounter,
+  type GetTurnOptionsResponse,
+  type HeldRollOffer,
+  type ManeuverDieOption,
+  type PendingDamage,
+  type ReactionWindow,
+  type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type Attack,
@@ -115,6 +116,11 @@ function sheetMagicBonus(req: AttackSheetRequest, option: AttackOption | undefin
   return req.master || req.thrown ? 0 : magicBonusOf(option);
 }
 
+/** The attack of the chain's familiar is one its warlock gives up: the one place that reads it from the creature. */
+function givenUpOf(attacker: Combatant): Pick<AttackSheetData, 'givenUpAttack'> {
+  return attacker.creatureAttack === CreatureAttack.REACTION ? { givenUpAttack: true } : {};
+}
+
 /** What the attack sheet is handed, or `null` when the attack is not among the options (nothing to open). */
 export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null {
   const found = findAttack(req.options, req.key, req.thrown);
@@ -138,6 +144,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
     preference: req.preference,
     state: req.state,
     asReaction: req.asReaction,
+    ...givenUpOf(req.attacker),
     master: req.master,
     ...(req.catchWindowId ? { catchWindowId: req.catchWindowId } : {}),
     ...(req.useExtraAction ? { useExtraAction: req.useExtraAction } : {}),
@@ -158,9 +165,18 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
   };
 }
 
-/** The sheet's accessible name: an opportunity attack says so; a creature's attack names who attacks. */
-export function attackAriaLabel(attack: Attack, asReaction: boolean, creature?: Combatant): string {
+/** The sheet's accessible name: an opportunity attack says so; a creature's attack names who attacks, and one given up
+ * by the warlock says it is made as a reaction. */
+export function attackAriaLabel(
+  attack: Attack,
+  asReaction: boolean,
+  creature?: Combatant,
+  givenUp = false,
+): string {
   const name = attack.namePt || attack.name;
+  if (givenUp) {
+    return `Atacar com ${name} como reação${creature ? `: ${creature.label}` : ''}`;
+  }
   return asReaction
     ? `Ataque de oportunidade com ${name}`
     : `Atacar com ${name}${creature ? `: ${creature.label}` : ''}`;

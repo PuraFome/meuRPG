@@ -225,20 +225,23 @@ export class AttackSheet {
   // here, not its thrown range.
   // The Deflect Missiles throw back is a ranged attack of its own (20 ft, long range 60 ft).
   private readonly thrown = !!this.data.catchWindowId;
-  protected readonly detail = this.thrown
-    ? `Reação · ${attackDetail(this.attack)}`
-    : this.data.asReaction
-      ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
-      : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
+  /** A reaction that reaches 5 ft. The familiar's attack is a reaction too, with its own reach and range. */
+  private readonly opportunityReach = !!this.data.asReaction && !this.data.givenUpAttack;
+  protected readonly detail =
+    this.thrown || this.data.givenUpAttack
+      ? `Reação · ${attackDetail(this.attack)}`
+      : this.opportunityReach
+        ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
+        : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
   protected readonly cantrip = isCantrip(this.attack);
-  protected readonly rangeText = rangeTextOf(this.attack, this.thrown, !!this.data.asReaction);
+  protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = computed(() =>
     withAllies(
       attackTargetRows({
         opportunity: this.data.opportunity,
         thrown: this.thrown,
-        asReaction: this.data.asReaction ?? false,
+        asReaction: this.opportunityReach,
         targets: this.data.targets,
         attack: this.attack,
         casterId: this.data.attackerId,
@@ -284,6 +287,7 @@ export class AttackSheet {
       : spentText({
           byMaster: !!this.data.opportunity?.byMaster,
           asReaction: !!this.data.asReaction,
+          givenUp: this.data.givenUpAttack,
           bonusRule: this.data.bonusRule,
           bonusAttacksLeft: this.data.bonusAttacksLeft,
           cantrip: this.cantrip,

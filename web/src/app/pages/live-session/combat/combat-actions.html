@@ -6,6 +6,7 @@
       <app-creature-block
         [campaignId]="r.campaignId()"
         [creature]="m"
+        [warlock]="warlockOf(e, m)"
         [options]="r.creatureOptions.data().get(m.id) ?? null"
         [acting]="ct.acting.includes(m)"
         [joint]="ct.members.length > 1"

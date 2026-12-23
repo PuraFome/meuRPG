@@ -25,7 +25,7 @@
   </ul>
 
   @if (why()) {
-    <p class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ why() }}</p>
+    <p class="why"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
   }
 
   <div class="mr-live" role="status">
@@ -75,11 +75,12 @@
         [name]="attackName(atk)"
         [tags]="['Reação']"
         [detail]="detail(a)"
+        [note]="spends()"
         [rider]="atk.notes"
         button="Atacar"
         [buttonLabel]="'Atacar com ' + attackName(atk) + ' como reação: ' + c().label"
         [off]="!a.enabled || c().reactionUsed || !!locked()"
-        [reason]="locked() || reactionWhy() || reasonText(a.reason)"
+        [reason]="locked() || reactionWhy() || familiarReason(a.reason)"
         [busy]="busy()"
         (press)="reactionAttack.emit(atk.key)"
       />

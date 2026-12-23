@@ -160,7 +160,7 @@ export class CreaturePage {
       return `Como familiar, ${name} não ataca. Pode fazer as outras ações e entregar magias de toque (livro de regras).`;
     }
     if (s.creature.attack === CreatureAttack.REACTION) {
-      return `${name} só ataca com a reação, quando alguém sai do alcance dele.`;
+      return `${name} só ataca na vez do bruxo, com a reação, quando o bruxo cede um ataque.`;
     }
     return '';
   });
