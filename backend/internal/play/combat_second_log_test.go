@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -60,6 +61,7 @@ func TestTheSecondCreatureIsOnTheAttacksLineForEachReader(t *testing.T) {
 		}
 	}
 	mustNotContain(t, "the table screen", asJSON(t, a.mustGetScreen(t)), "Brasa", emberKey)
+	hitDamage := a.attackLineOf(t, a.ana, e).GetDamage()
 	if _, err := a.settle(t, a.master, e, other.GetId(), true); err != nil {
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
@@ -67,8 +69,8 @@ func TestTheSecondCreatureIsOnTheAttacksLineForEachReader(t *testing.T) {
 	if got := line.GetSecondCreature().GetDamage(); got.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED {
 		t.Errorf("after the apply the line's second damage = %v, want applied", got)
 	}
-	if line.GetDamage().GetStatus() == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
-		t.Errorf("the apply of the second damage moved the hit's: %v", line.GetDamage())
+	if !proto.Equal(line.GetDamage(), hitDamage) {
+		t.Errorf("the apply of the second damage moved the hit's: %v, was %v", line.GetDamage(), hitDamage)
 	}
 }
 
