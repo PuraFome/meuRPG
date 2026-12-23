@@ -10202,8 +10202,10 @@ export const CharacterService: GenService<{
    * it while the character is in a combat; the master may at any time, with no rest and in a
    * combat too, without spending the owner's window. It is no edit of the sheet: a locked
    * sheet takes it, the lock of the draft does not matter, and nothing else on the sheet
-   * changes. The list is judged as the sheet's own save judges it: over the limit, or a new
-   * problem with a spell, is refused; fewer spells than the limit are fine.
+   * changes. The list is checked by the sheet's own rules, but what they find is treated
+   * differently: the sheet's save stores a list over the limit or with a problem and keeps the
+   * issue in the sheet's known issues, while this call refuses it (a problem the stored list
+   * already had for the same spell is tolerated). Fewer spells than the limit are fine.
    *
    * Errors: `not_found` (no such character, or not the caller's), `invalid_argument` (a
    * basic sheet, no class that prepares, a repeated or malformed key, too many keys, a
