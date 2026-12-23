@@ -90,12 +90,15 @@ export class AutoPassClock {
   private readonly sent = new Set<string>();
   /** Since when each window's clock waits, for one the master is answering on this screen (`hold`). */
   private readonly heldSince = new Map<string, number>();
+  /** The windows asked to be held, also while they stop waiting for a moment. */
+  private holding: ReadonlySet<string> = new Set();
 
   /**
    * The windows whose clock waits from `now` on: they are not due, and once one leaves the list it goes on with the seconds it had. A
    * wait the server dates (`wait_began_at`) is not stopped by this: it only holds the pass back.
    */
   hold(windowIds: ReadonlySet<string>, now: number): void {
+    this.holding = windowIds;
     for (const [id, since] of [...this.heldSince]) {
       if (!windowIds.has(id)) {
         this.heldSince.delete(id);
@@ -152,6 +155,9 @@ export class AutoPassClock {
     for (const id of waiting) {
       if (!this.seen.has(id)) {
         this.seen.set(id, now);
+        if (this.holding.has(id)) {
+          this.heldSince.set(id, now);
+        }
       }
     }
   }
