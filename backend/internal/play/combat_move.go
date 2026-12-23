@@ -811,13 +811,16 @@ func (a *moveAttempt) planNPCWalk() error {
 
 // planMasterWalk is the master's move: free, and no wall stops it, but the doors
 // do what they do for everyone (RN-26): it opens the closed ones on its line, and
-// a locked, barred or secret one stops it before. The master unlocks by painting.
+// a locked, barred or secret one stops it before. The master unlocks by painting. It does not squeeze here: with no walls
+// on this terrain, a smaller block would take it past a lock on a square of its space.
 func (a *moveAttempt) planMasterWalk() error {
 	if !a.req.walking() || !placed(a.target) || a.terrain.Doors.Count() == 0 {
 		return nil
 	}
 	origin := squareOfCombatant(a.target)
-	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, a.mover, nil, math.MaxInt)
+	walker := a.mover
+	walker.Squeezes = false
+	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, walker, nil, math.MaxInt)
 	a.made.StoppedEarly, a.made.LockedDoor = st.Reason != grid.StopNone, st.Reason == grid.StopLocked
 	a.to, a.opened, a.passesWalls = st.Reached, st.Opens, true
 	if st.Reason != grid.StopNone {

@@ -118,6 +118,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds |
 | `play/conditions` | A combatant's list of conditions with some added or taken off |
 | `play/sourcenames` | The names of the features an answer of an RPC names by their content key, and the name of an attack or action on a sheet |
+| `play/puzzlereason` | The reason of the API for an error of `rules/puzzle` |
 | `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, the names of the actions that pending damages come from, and what a creature took of its Multiattack in the turn that is on |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
 | `play/vitalsdiff` | What a change of a character's vitals is: whether Relentless Endurance holds a damage, the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |

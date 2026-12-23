@@ -359,8 +359,8 @@ func (s *Service) SkipOpportunity(
 // reach. pendingID is the damage that landed. It returns the mover's state
 // before it went back (for the event, which the undo puts back), or nil when the
 // damage is not an opportunity attack's. blocked says the mover has no room there
-// (a combatant, or for a big one also a wall or the edge): it stays where it is, and
-// the master's log says so. The caller checked that the damage dropped the mover
+// (a combatant, or for a big one no block free of walls, or the edge): it stays where
+// it is, and the master's log says so. The caller checked that the damage dropped the mover
 // from above 0 to 0.
 func (s *Service) returnToReach(ctx context.Context, c *combatTx, pendingID string, mover playdb.Combatant) (back *moveState, blocked bool, err error) {
 	o, err := c.q.GetOpportunityOfferByAttack(ctx, playdb.GetOpportunityOfferByAttackParams{EncounterID: c.enc.ID, AttackPendingID: &pendingID})
@@ -394,15 +394,15 @@ func (s *Service) returnToReach(ctx context.Context, c *combatTx, pendingID stri
 	return before, false, nil
 }
 
-// roomBack says whether the mover's whole space is free with its stored square on at.
+// roomBack says whether the mover can stand on at again (space.Back).
 func (s *Service) roomBack(ctx context.Context, c *combatTx, cs []playdb.Combatant, mover playdb.Combatant, at grid.Square) (bool, error) {
 	to := spaceOf(cs, mover).MoveTo(at)
-	taken := squareTaken(cs, mover, to)
-	if taken || to.Side == 1 {
-		return !taken, nil
+	var terrain grid.Terrain
+	var err error
+	if to.Side > 1 {
+		terrain, err = s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
 	}
-	terrain, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
-	return err == nil && roomAt(terrain, cs, mover, at), err
+	return err == nil && space.Back(terrain, to, bodiesAround(cs, mover), moverOf(mover)), err
 }
 
 // squareTaken says whether a standing combatant other than the mover, its rider or its mount is on a square of to.

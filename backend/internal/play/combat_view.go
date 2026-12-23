@@ -142,22 +142,22 @@ func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.mas
 
 // seesAt says whether the viewer sees the combatant standing on the square, as it
 // stood there at some moment (an opportunity offer's square, a move's old one): a
-// combatant they see now, or an NPC whose square they see, whatever it is now.
-func (v combatViewer) seesAt(c playdb.Combatant, sq grid.Square) bool {
+// combatant they see now, or an NPC of which they see a square it held there, on ground.
+func (v combatViewer) seesAt(ground grid.Terrain, c playdb.Combatant, sq grid.Square) bool {
 	if v.sees(c) {
 		return true
 	}
-	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.seesAny(v.userID, spreadOf(nil, c, false).SquaresAt(sq))
+	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.seesAny(v.userID, space.SquaresAt(ground, spreadOf(nil, c, false), sq))
 }
 
 // seesAtOffer is seesAt for the square an opportunity offer was made at. An offer
 // the master made by hand has no square: nobody
 // stood anywhere, so the viewer sees the mover only if they see it now.
-func (v combatViewer) seesAtOffer(c playdb.Combatant, o playdb.OpportunityOffer) bool {
+func (v combatViewer) seesAtOffer(ground grid.Terrain, c playdb.Combatant, o playdb.OpportunityOffer) bool {
 	if o.LeftCol == nil || o.LeftRow == nil {
 		return v.sees(c)
 	}
-	return v.seesAt(c, grid.Square{Col: int(*o.LeftCol), Row: int(*o.LeftRow)})
+	return v.seesAt(ground, c, grid.Square{Col: int(*o.LeftCol), Row: int(*o.LeftRow)})
 }
 
 func viewerOf(m authz.Membership) combatViewer {

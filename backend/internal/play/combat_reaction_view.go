@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -203,10 +204,12 @@ func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*
 	for _, o := range offers {
 		mover, ok1 := wv.byID[o.MoverID]
 		reactor, ok2 := wv.byID[o.ReactorID]
+		var ground grid.Terrain
 		if ok1 {
-			mover = offerMoverFor(wv.d.cs, wv.v, mover, o)
+			ground = wv.s.groundNow(wv.ctx, wv.m.CampaignID, wv.d.enc, spreadOf(nil, mover, false))
+			mover = offerMoverFor(ground, wv.d.cs, wv.v, mover, o)
 		}
-		if !ok1 || !ok2 || !wv.v.seesAtOffer(mover, o) {
+		if !ok1 || !ok2 || !wv.v.seesAtOffer(ground, mover, o) {
 			continue
 		}
 		answers := wv.v.master || wv.v.owns(reactor)

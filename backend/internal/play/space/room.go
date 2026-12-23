@@ -127,3 +127,15 @@ func Near(from grid.Square, rings int, free func(grid.Square) bool) (grid.Square
 	}
 	return grid.Square{}, false
 }
+
+// Back says whether the mover can stand on s again, where it stood before: squeezed too, so a big one is kept away
+// only by no room at all, and any mover by a body on a square it would hold.
+func Back(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) bool {
+	if s.Side > 1 {
+		if room, _ := t.RoomFor(s, Occupants(bodies), m); room == grid.RoomNone {
+			return false
+		}
+		s = t.Held(s)
+	}
+	return len(Standing(s, bodies)) == 0
+}

@@ -358,7 +358,11 @@ func (f *attackFlow) movedTarget(ctx context.Context) (playdb.Combatant, bool) {
 		return playdb.Combatant{}, false
 	}
 	i := slices.IndexFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.call.targetID })
-	if i < 0 || !f.v.seesAtOffer(f.cs[i], o) {
+	if i < 0 {
+		return playdb.Combatant{}, false
+	}
+	ground, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
+	if err != nil || !f.v.seesAtOffer(ground, f.cs[i], o) {
 		return playdb.Combatant{}, false
 	}
 	return f.cs[i], true
