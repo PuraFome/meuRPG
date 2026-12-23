@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -17,7 +18,7 @@ import (
 
 // What a spell that adds weapon damage to the caster's hits leaves (#577): the effect rides on the CASTER, not
 // on the spell's target. Its row carries the weapon_hit_damage modifier with the dice worked out for the slot
-// the cast used (Dice set, PerSlotDice zeroed, as defAtSlot does for a trigger), and the spell's save DC.
+// the cast used (Dice set, PerSlotDice zeroed, as effectmods.DefAtSlot does for a trigger), and the spell's save DC.
 // For the trigger marked_target the cast also writes a second row of the same group on the TARGET: a mark with
 // no modifier and no condition, as visible to the players as the effect (they read its name and nothing more),
 // whose source is the caster. An effect that also has what a spell does to its targets (conditions, other
@@ -34,7 +35,7 @@ func (s *Service) applyHitSpell(
 	ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, slotLevel int, caster playdb.Combatant, targs []playdb.Combatant, ability string, def *rules.EffectDef, made *actionEvent,
 ) error {
 	var onTargets []playdb.CombatantState
-	if side := effecttext.TargetSideOf(def); side != nil {
+	if side := effectmods.TargetSide(def); side != nil {
 		var err error
 		if onTargets, err = s.putLastingOnTargets(ctx, c, cs, sp, slotLevel, caster, targs, ability, side, made); err != nil {
 			return err
@@ -67,11 +68,11 @@ func (s *Service) putHitRows(
 	if err != nil {
 		return nil, err
 	}
-	hits, _ := effecttext.HitModifierOf(def.Modifiers)
+	hits, _ := effectmods.HitModifier(def.Modifiers)
 	spec := effectSpec{
 		key: sp.Key, sourceKind: "spell", def: def, caster: &caster, group: made.CastID, targets: []playdb.Combatant{caster},
 		dur: spellEffectDuration(content, def, sp.Key, caster), concentration: def.Concentration,
-		conditions: []string{}, modifiers: effecttext.HitModifiersAtSlot(effecttext.OnlyHitModifiers(def.Modifiers), slotLevel-sp.Level),
+		conditions: []string{}, modifiers: effectmods.HitAtSlot(effectmods.OnlyHit(def.Modifiers), slotLevel-sp.Level),
 	}
 	if sp.CasterDC > 0 {
 		spec.dc = new(clamp32(sp.CasterDC, 1, 40))
@@ -107,7 +108,7 @@ func (f *castFlow) checkHitTargets(ctx context.Context) error {
 	if !ok {
 		return nil
 	}
-	if hit, has := effecttext.HitModifierOf(def.Modifiers); !has || hit.Trigger != rules.HitTriggerMarkedTarget {
+	if hit, has := effectmods.HitModifier(def.Modifiers); !has || hit.Trigger != rules.HitTriggerMarkedTarget {
 		return nil
 	}
 	if len(f.targs) != 1 || f.targs[0].ID == f.caster.ID {
@@ -143,7 +144,7 @@ func (ev *effectViewer) modifierCard(m rules.EffectModifier) *playv1.EffectModif
 // one, or one the fog hides), so the id never tells a player a creature is there (RN-10). The mark is the row of the
 // same casting on the creature (carriesMark), so it needs no column.
 func (ev *effectViewer) markedIDOf(f playdb.CombatantState, caster playdb.Combatant) string {
-	if hit, ok := effecttext.HitModifierOf(effectModifiers(f)); !ok || hit.Trigger != rules.HitTriggerMarkedTarget {
+	if hit, ok := effectmods.HitModifier(effectModifiers(f)); !ok || hit.Trigger != rules.HitTriggerMarkedTarget {
 		return ""
 	}
 	if !ev.v.master && !ev.v.owns(caster) {

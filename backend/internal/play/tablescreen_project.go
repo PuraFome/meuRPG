@@ -8,6 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -163,7 +165,7 @@ func (s *Service) projectCombat(ctx context.Context, tv authz.Membership, sessio
 	}
 	for _, c := range enc.GetCombatants() {
 		out.Order = append(out.Order, &playv1.TvCombatant{
-			Name: c.GetLabel(), Initial: initialOf(c.GetLabel()), State: tvstage.StateOf(c.GetState()),
+			Name: c.GetLabel(), Initial: initialOf(c.GetLabel()), State: apiwords.TVState(c.GetState()),
 			OnTurn: onTurn[c.GetId()], IsPlayer: c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER,
 			AwaitsInitiative: tvstage.AwaitsInitiative(c),
 		})

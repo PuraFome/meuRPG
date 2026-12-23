@@ -9,7 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The dice a spell's hit effect adds per slot level are worked out at the cast (hitModifiersAtSlot) into the row, so the
+// The dice a spell's hit effect adds per slot level are worked out at the cast (effectmods.HitAtSlot) into the row, so the
 // damage part and the typed group read them: a level-1 spell of 2d8 and one more d8 for each level above, cast in a
 // level-3 slot, rolls 4d8 (4 to 32, doubled to 8 to 64 on a critical hit).
 func TestAHitSpellCastInAHigherSlotRollsItsPerLevelDiceInTheTypedGroup(t *testing.T) {

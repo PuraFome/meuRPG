@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
-
-	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 )
 
 // The card of a weapon-hit-damage effect (#577): the caster's player and the master read it whole, with the dice

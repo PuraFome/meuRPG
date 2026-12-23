@@ -74,7 +74,7 @@ func (s *Service) effectLogView(ctx context.Context, e *logEntry, out *playv1.Co
 		return
 	}
 	le := &playv1.CombatLogEffect{
-		SourceKey: l.Key, SourceNamePt: names(l.Key), Change: effecttext.EffectChangeToProto[l.Change],
+		SourceKey: l.Key, SourceNamePt: names(l.Key), Change: effecttext.LogChange[l.Change],
 		Ability: l.Ability, Amount: l.Amount, Reason: l.Reason,
 	}
 	le.Unused = l.Change == "ended" && l.Unused

@@ -155,7 +155,7 @@ func TestCoreSetupRefusals(t *testing.T) {
 
 	// AddCombatants.
 	wantRefusal(t, "a player's character that is in already", x.addCombatants(t, &playv1.Participant{CharacterId: x.toren.GetId()}),
-		invalid, "a player's character joins a combat once")
+		connect.CodeFailedPrecondition, "a player's character joins a combat once")
 	var many []*playv1.Participant
 	for _, name := range []string{"Arqueiro", "Lanceiro", "Mago", "Chefe"} {
 		many = append(many, &playv1.Participant{CharacterId: x.master.npc(t, x.campaignID, name, 5, 10).GetId(), Count: maxNPCCopies})
@@ -235,8 +235,8 @@ func TestCoreRunningCombatRefusals(t *testing.T) {
 	})
 	wantBlockedBy(t, "a second initiative after the begin", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_INITIATIVE_ALREADY_SET)
 	wantRefusal(t, "a second initiative after the begin", err, connect.CodeFailedPrecondition, "your initiative is already set")
-	wantRefusal(t, "a player's character that joins late", x.addCombatants(t, &playv1.Participant{CharacterId: x.toren.GetId()}),
-		connect.CodeInvalidArgument, "a player's character joins a combat once")
+	wantRefusal(t, "a player's character that is in the running fight already", x.addCombatants(t, &playv1.Participant{CharacterId: x.toren.GetId()}),
+		connect.CodeFailedPrecondition, "a player's character joins a combat once")
 	err = x.remove(t, x.master, "Toren")
 	wantBlockedBy(t, "a player removed from a running combat", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT)
 	wantRefusal(t, "a player removed from a running combat", err, connect.CodeFailedPrecondition, "a player's combatant cannot leave a combat that is running")

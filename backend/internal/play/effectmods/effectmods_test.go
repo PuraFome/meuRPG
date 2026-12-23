@@ -1,4 +1,4 @@
-package effecttext
+package effectmods
 
 import (
 	"testing"

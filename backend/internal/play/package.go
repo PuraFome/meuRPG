@@ -15,6 +15,7 @@ import (
 	pkgv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaignpackage/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/battleplan"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlerules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -82,7 +83,7 @@ func (p *packagePart) Export(ctx context.Context, tx pgx.Tx, campaignID string, 
 	}
 	list := &pkgv1.PackageEncounters{}
 	for _, e := range encs {
-		be, err := battleEncounterOf(e.Encounter)
+		be, err := battleplan.Read(e.Encounter)
 		if err != nil {
 			return err
 		}
@@ -149,7 +150,7 @@ func (p *packagePart) stageEncounters(in *campaignpackage.Import, list *pkgv1.Pa
 			continue
 		}
 		seen[e.GetPointId()] = true
-		be, _, _, err := normalBattleEncounter(p.srd, e.GetEncounter())
+		be, _, _, err := battleplan.Normal(p.srd, e.GetEncounter(), errUnknownCreature)
 		if err != nil {
 			reason := pkgv1.PackageProblemReason_PACKAGE_PROBLEM_REASON_INVALID
 			if ce, ok := errors.AsType[*connect.Error](err); ok && strings.Contains(ce.Message(), "not an SRD creature") {

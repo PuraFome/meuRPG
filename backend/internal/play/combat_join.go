@@ -306,7 +306,8 @@ func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID str
 		return
 	}
 	col, r := squareOf(j.grid, t.XBP, t.YBP)
-	if !occupiedBy(j.all, playdb.Combatant{}, grid.Square{Col: int(col), Row: int(r)}) {
+	square := grid.Square{Col: int(col), Row: int(r)}
+	if !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return !o.Defeated && placed(o) && squareOfCombatant(o) == square }) {
 		row.GridCol, row.GridRow = &col, &r
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -88,24 +89,13 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	return ev, nil
 }
 
-// readsEffect says the viewer reads an effect row on its target: the master always; the target's
-// own player when the master leaves it visible; the others when the master leaves it visible to everyone and they see the
-// target.
+// readsEffect is combatViewer.readsEffect for an effect on a combatant of this combat.
 func (ev *effectViewer) readsEffect(st playdb.CombatantState) bool {
 	if ev.v.master {
 		return true
 	}
 	target, ok := ev.byID[st.CombatantID]
-	if !ok {
-		return false
-	}
-	if !st.PlayerVisible {
-		return false // what the master hides is his alone, the target's player included (RN-10)
-	}
-	if ev.v.owns(target) {
-		return true
-	}
-	return ev.v.sees(target) && st.Audience == "all"
+	return ok && ev.v.readsEffect(st, target)
 }
 
 // conditionHidden says the viewer may not read a condition of a combatant: one with no outward
@@ -355,7 +345,7 @@ func (ev *effectViewer) cardSaves(out *playv1.LastingEffect, f playdb.CombatantS
 // cardNotes puts the tags, how to break free and what the effect changes on its card.
 func (ev *effectViewer) cardNotes(out *playv1.LastingEffect, f playdb.CombatantState, def *rules.EffectDef) {
 	if def != nil {
-		out.TagsPt = append(append(append([]string{}, effecttext.TagsOfRow(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), spentTagsPT(f)...)
+		out.TagsPt = append(append(append([]string{}, effectmods.RowTags(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), effecttext.SpentTagsPT(f.SpentAt != nil)...)
 		out.BreakFreeAbility = def.BreakFree
 	}
 	for _, k := range f.ConditionKeys {
@@ -466,12 +456,4 @@ func (s *Service) decorateEffects(ctx context.Context, m authz.Membership, d *en
 		ev.decorate(p, c)
 	}
 	return nil
-}
-
-// spentTagsPT is the tag of a spent effect, none for one that is not.
-func spentTagsPT(st playdb.CombatantState) []string {
-	if st.SpentAt == nil {
-		return nil
-	}
-	return []string{effecttext.SpentTagPT}
 }

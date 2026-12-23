@@ -423,6 +423,9 @@
       "concentration_dc": 1
     }
   ],
+  "rolls": [
+    {}
+  ],
   "placed": true,
   "area_col": 1,
   "area_row": 1,
@@ -545,7 +548,8 @@
     "owner_only": true,
     "unused": true,
     "zone": "x",
-    "mark": "x"
+    "mark": "x",
+    "quiet": "AQ=="
   },
   "extra": [
     {
@@ -609,6 +613,9 @@
     }
   ],
   "follow_up_lines": [
+    "x"
+  ],
+  "made_hold": [
     "x"
   ],
   "extra_used": true,
@@ -1246,6 +1253,8 @@
     "row": 1,
     "mount": "x"
   },
+  "failed": true,
+  "failed_why": "x",
   "mount_move_used": true,
   "contest": {
     "contest_id": "x",

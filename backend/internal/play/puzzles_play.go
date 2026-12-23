@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -21,7 +23,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlerules"
 )
 
 // What the players do with a puzzle: see which are shown, read one, and move.
@@ -137,6 +138,7 @@ func (s *Service) GetPuzzleRun(
 
 // moveResult is what a move's transaction leaves for after the commit.
 type moveResult struct {
+	hints    *hints // where the move notes the casts and effects it changed (casting_hint.go)
 	d        puzzleDef
 	run      playdb.PuzzleRun
 	who      link.Character
@@ -287,7 +289,7 @@ func (s *Service) MakePuzzleMove(
 	var res *moveResult
 	var names runNames
 	err = s.txOpenOr(ctx, m.CampaignID, errNoOpenSessionForPuzzle, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		res = &moveResult{}
+		res = &moveResult{hints: h}
 		var err error
 		if names, err = s.applyMove(ctx, tx, session, m, id, key, req.Msg.GetMove(), res); err != nil {
 			return err
@@ -543,7 +545,7 @@ func (s *Service) fireWrongTrap(ctx context.Context, tx pgx.Tx, q *playdb.Querie
 		return "", err
 	}
 	// openTx reads the table's rules in this transaction, so the trap's critical follows them (RN-24).
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: now, characterID: &who.ID, kind: eventTrapTriggered, actorUserID: m.UserID, svc: s})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: now, characterID: &who.ID, kind: eventTrapTriggered, actorUserID: m.UserID, svc: s, castHints: res.hints})
 	if err != nil {
 		return "", err
 	}
@@ -618,7 +620,7 @@ func (s *Service) solvePuzzle(ctx context.Context, tx pgx.Tx, m authz.Membership
 	if err != nil {
 		return 0, "", err
 	}
-	return outcome, puzzlerules.SolveLine(d.onSolve.GetMessage(), outcome, pointName), nil
+	return outcome, apiwords.SolveLine(d.onSolve.GetMessage(), outcome, pointName), nil
 }
 
 // solveGone is the outcome of a target that cannot be reached any more.

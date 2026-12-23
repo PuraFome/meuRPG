@@ -100,7 +100,7 @@ func (u *undoer) castsBack(ctx context.Context, added []playdb.Combatant) error 
 		if err := u.c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true}); err != nil {
 			return fmt.Errorf("give the concentration back: %w", err)
 		}
-		u.c.castsTold(r.Secret)
+		u.c.castsTold(r)
 	}
 	return nil
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -271,16 +272,6 @@ func (s *Service) creatureTypeOf(ctx context.Context, c *combatTx, target playdb
 	return creature.Type, nil
 }
 
-// poolLeft is the points a resource has left in a character's vitals, and its key's usage.
-func poolLeft(v *playv1.CharacterVitals, key string) (left int32, found bool) {
-	for _, r := range v.GetResources() {
-		if r.GetKey() == key {
-			return r.GetTotal() - r.GetUsed(), true
-		}
-	}
-	return 0, false
-}
-
 // layCall is what UseLayOnHands reads from its request before the change.
 type layCall struct {
 	fr     flowRequest
@@ -363,7 +354,7 @@ func (s *Service) layOnHandsAnswer(ctx context.Context, m authz.Membership, out 
 	}
 	// What is left in the pool, from the character's own vitals now.
 	if cur, err := s.vitals.GetVitals(ctx, m.CampaignID, characterOf(out, ev.Actor)); err == nil {
-		resp.PoolLeft, _ = poolLeft(cur, rules.LayOnHandsKey)
+		resp.PoolLeft, _ = vitalsdiff.PoolLeft(cur, rules.LayOnHandsKey)
 	}
 	return resp
 }
@@ -419,7 +410,7 @@ func (s *Service) layOnHandsCost(ctx context.Context, c *combatTx, characterID s
 	if err != nil {
 		return 0, err
 	}
-	left, _ := poolLeft(pool, rules.LayOnHandsKey)
+	left, _ := vitalsdiff.PoolLeft(pool, rules.LayOnHandsKey)
 	if call.cure == "" {
 		if err := rules.LayOnHandsAmount(int(call.amount), int(left)); err != nil {
 			return 0, connect.NewError(connect.CodeInvalidArgument, errors.New("amount must be from 1 to what the pool has left"))

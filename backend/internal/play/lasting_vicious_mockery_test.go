@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
-
-	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 )
 
 // Vicious Mockery (SRD 5.1): a creature that fails the Wisdom saving throw takes psychic damage and
