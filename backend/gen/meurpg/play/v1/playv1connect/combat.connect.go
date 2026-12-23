@@ -1784,7 +1784,7 @@ type CombatServiceClient interface {
 	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
 	//   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
 	//     action that has none (or none for one that needs it).
-	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED, as above.
+	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED and ACTION_RANGE, as above.
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
 	//     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
 	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block
@@ -4137,7 +4137,7 @@ type CombatServiceHandler interface {
 	//   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
 	//   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
 	//     action that has none (or none for one that needs it).
-	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED, as above.
+	//   - `failed_precondition` (MasterRuleWarning): ACTION_USED and ACTION_RANGE, as above.
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
 	//     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
 	//     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block

@@ -65,12 +65,14 @@ func (a *armed) takeCall(t *testing.T, e *playv1.Encounter, actor, key string) r
 	}
 }
 
-// creatureCall is the master's UseCreatureAction, with a saving throw of 20 queued.
-func (a *armed) creatureCall(t *testing.T, e *playv1.Encounter, actor, action, target string) ruleCall {
+// creatureCall is the master's UseCreatureAction, with a saving throw of 20 queued for each target.
+func (a *armed) creatureCall(t *testing.T, e *playv1.Encounter, actor, action string, targets ...string) ruleCall {
 	t.Helper()
 	return func(confirmed ...playv1.MasterRule) error {
-		a.h.roller.queue(20)
-		_, err := a.useAction(t, a.master, e, actor, action, []string{target},
+		for range targets {
+			a.h.roller.queue(20)
+		}
+		_, err := a.useAction(t, a.master, e, actor, action, targets,
 			func(r *playv1.UseCreatureActionRequest) { r.ConfirmedRules = confirmed })
 		return err
 	}

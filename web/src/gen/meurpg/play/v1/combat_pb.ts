@@ -5782,8 +5782,9 @@ export type GetTurnOptionsResponse = Message<"meurpg.play.v1.GetTurnOptionsRespo
   featureTargets: ResourceTargets[];
 
   /**
-   * For each action of the combatant's stat block that picks its targets and whose text gives a distance, who it can pick,
-   * with the distance and `too_far` as in `attack_targets`.
+   * For each action of the combatant's stat block that picks its targets, whose text gives a distance and that is neither
+   * recharging nor out of uses, who it can pick, with the distance, the cover and `too_far` as in `attack_targets`.
+   * `untargetable` is never set: total cover stops an attack and a spell, not such an action.
    * The master's alone: empty for a player.
    *
    * @generated from field: repeated meurpg.play.v1.CreatureActionTargets creature_action_targets = 104;
@@ -21871,7 +21872,7 @@ export const CombatService: GenService<{
    *   - `not_found`, `permission_denied`: as TakeAction. A player gets `permission_denied`.
    *   - `invalid_argument`: no action key, a target repeated or too many, or an area chosen for an
    *     action that has none (or none for one that needs it).
-   *   - `failed_precondition` (MasterRuleWarning): ACTION_USED, as above.
+   *   - `failed_precondition` (MasterRuleWarning): ACTION_USED and ACTION_RANGE, as above.
    *   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, INCAPACITATED,
    *     CREATURE_ACTION_RECHARGING, CREATURE_ACTION_NO_USES_LEFT,
    *     TARGET_DEFEATED, and CREATURE_ACTION_UNAVAILABLE (the combatant is no NPC, its stat block

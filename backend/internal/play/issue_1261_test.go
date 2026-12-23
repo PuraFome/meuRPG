@@ -101,3 +101,26 @@ func TestIssue1261_AnActionWithNoDistanceTakesAnyTargetWithNoWarning(t *testing.
 	a.h.roller.queue(20)
 	a.mustUseAction(t, a.master, e, "Sombra", "monster:succubus-incubus#draining-kiss", []string{"Brisa"})
 }
+
+func TestIssue1261_ASpentActionPastTheDistanceIsOneWarning(t *testing.T) {
+	t.Parallel()
+	a, e := creatureOnMap(t, "monster:mummy", "Guardião", 21) // Brisa at 100 ft, Toren at 10 ft
+	a.h.roller.queue(20)
+	a.mustUseAction(t, a.master, e, "Guardião", mummyGlare, []string{"Toren"})
+	if got := a.glareTargets(t, a.master, e, "Guardião"); len(got) == 0 {
+		t.Error("the master reads no candidates with the action spent, want them")
+	}
+	a.statesWarning(t, warned{
+		actor: "Guardião", call: a.creatureCall(t, e, "Guardião", mummyGlare, "Brisa"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleActionRange, 40, a.id(t, "Brisa")), brk(ruleActionUsed, 0, "")}, kept: a.masterLines(e),
+	})
+}
+
+func TestIssue1261_OneOfTwoTargetsPastTheDistanceIsNamedAlone(t *testing.T) {
+	t.Parallel()
+	a, e := creatureOnMap(t, "monster:stone-golem", "Guardião", 21) // Slow: 10 ft
+	a.statesWarning(t, warned{
+		actor: "Guardião", call: a.creatureCall(t, e, "Guardião", "monster:stone-golem#slow", "Toren", "Brisa"),
+		breaks: []*playv1.MasterRuleBreak{brk(ruleActionRange, 90, a.id(t, "Brisa"))}, kept: a.masterLines(e),
+	})
+}
