@@ -191,7 +191,10 @@ func TestIssue1252_ASwordPastItsReachAtTotalCoverIsWarnedOnce(t *testing.T) {
 func TestIssue1252_AStatBlockShortbowAt200ftGoesWithNoWarning(t *testing.T) {
 	t.Parallel()
 	x := reachFight(t, reachPlan{creature: goblinKey, name: archerName, cols: 70, toCol: 41}) // 200 ft
-	x.wantAttackGoes(t, "a shortbow at 200 ft", archerName, secondLine, "Toren")
+	res := x.wantAttackGoes(t, "a shortbow at 200 ft", archerName, secondLine, "Toren")
+	if got := res.GetRoll().GetMode(); got != playv1.RollMode_ROLL_MODE_DISADVANTAGE {
+		t.Errorf("the shortbow past its normal range rolled with %v, want disadvantage", got)
+	}
 }
 
 func TestIssue1252_APlayersGrappleAt15ftIsStillRefused(t *testing.T) {

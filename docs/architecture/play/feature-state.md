@@ -97,7 +97,7 @@ See [The feature window](reactions.md#the-feature-window).
 The event keeps the cost (`featureUseEvent.Economy`, `ResourceName`, `ResourceLeft`, `ResourceMax`), written by `spend` for every use: a use from the Usar sheet and the use that answers a FEATURE window are the same steps.
 `economy` is `ACTION`, `BONUS_ACTION`, `REACTION` or `NONE` (a free action or movement); A use that spends a resource of its own fills `resource_name_pt`, `resource_left` and `resource_max` (the resource's total).
 A use limited by a scope only (Halo: 2 per combat) leaves `resource_name_pt` empty and counts the scope: `resource_left` is the uses left after this one and `resource_max` the uses the scope allows (`countScope`), so the web reads "gastou 1 uso (restam 1 de 2)".
-`overridden` is true when the master used the feature with the turn's economy spent ("Usar mesmo assim"): `featureFlow.mayUse` sets `featureUseEvent.Overridden` when the row was disabled by an economy reason and the master's call went past it.
+`overridden` is true when the master used the feature past a spent part of the turn (after [the master's warning](combat.md#the-masters-warning)), a use once a turn or Flurry before the Attack action: `featureFlow.mayUse` sets `featureUseEvent.Overridden` when the row was disabled by one of those reasons and the master's call went past it.
 An ordinary use, and the line another player reads, are false.
 A use with no limit leaves both at 0, and the line has no parenthesis.
 The web writes the sentence from these fields; an older event, which kept none, reads `UNSPECIFIED`, "", 0 and 0; every other player reads those four too.
