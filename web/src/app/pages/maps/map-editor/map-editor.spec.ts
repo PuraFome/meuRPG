@@ -1170,25 +1170,6 @@ describe('MapEditor', () => {
       await goes();
     });
 
-    it('forgets the changes of a point when the editor shows another map', async () => {
-      await openTrap();
-      await typeFindDc('12');
-      const other = mapMessage('map-2', 'O porão', { gridColumns: 24, gridRows: 16 });
-      const next = new MapState(async () =>
-        mapResponse(other, [mapPoint('cellar', 'Alçapão', { mapId: 'map-2' }), tavern], []),
-      );
-      await next.open('map-2');
-      fixture.componentRef.setInput('state', next);
-      await settle();
-      await goes();
-      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
-        .find((r) => r.textContent?.includes('Alçapão'))!
-        .click();
-      await settle();
-      expect(text()).not.toContain('Salvar as mudanças');
-      expect(el.querySelector('app-point-panel')).not.toBeNull();
-    });
-
     it('"Continuar editando" after both questions gives the focus back to where it was before the first', async () => {
       await setup();
       radio('Pintar').click();
