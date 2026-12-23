@@ -133,8 +133,9 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     m.state.apply(enc(revision, windows));
     await settle(m.fixture, 3);
   }
+  // The creatures of the row's list only: the turn's card has radios of its own (the roll mode).
   const radios = (m: Mounted) =>
-    Array.from(m.el.querySelectorAll<HTMLInputElement>('input[type=radio]'));
+    Array.from(m.el.querySelectorAll<HTMLInputElement>('app-readied-aim input[type=radio]'));
   const checked = (m: Mounted) => radios(m).findIndex((r) => r.checked);
   const sentAt = (m: Mounted) =>
     m.callsOf('answerReaction').map((c) => (c.args[3] as { creatureIds?: string[] }).creatureIds);
