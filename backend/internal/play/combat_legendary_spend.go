@@ -245,20 +245,6 @@ func (f *attackFlow) spendLegendary(ctx context.Context) error {
 	return nil
 }
 
-// validateLegendary refuses a legendary move that no state of the combat could make right: not the
-// master's, or a jump, a forced move or a placement (a legendary move is a walk).
-func (r moveRequest) validateLegendary(master bool) error {
-	switch {
-	case r.legendary == "":
-		return nil
-	case !master:
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master spends legendary actions"))
-	case r.forced || r.place || r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED:
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("a legendary move is a walk: no jump, no forced move, no placement"))
-	}
-	return nil
-}
-
 // spendLegendaryMove pays the cost of a legendary move, in the move's transaction: a move that is
 // refused after this (too far, a wall) rolls the spend back with it.
 //

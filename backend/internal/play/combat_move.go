@@ -272,44 +272,15 @@ func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (mov
 	if err != nil {
 		return moveRequest{}, err
 	}
-	r := moveRequest{
+	if why, denied := moving.MoveProblem(msg, viewerOf(m).master, maxJumpDFt); denied {
+		return moveRequest{}, connect.NewError(connect.CodePermissionDenied, errors.New(why))
+	} else if why != "" {
+		return moveRequest{}, connect.NewError(connect.CodeInvalidArgument, errors.New(why))
+	}
+	return moveRequest{
 		m: m, key: key, encID: encID, combID: combID, col: msg.GetCol(), row: msg.GetRow(),
 		jump: msg.GetJump(), height: msg.GetJumpHeightDft(), forced: msg.GetForced(), place: msg.GetPlace(), mode: msg.GetMode(), legendary: msg.GetLegendaryOption(), release: msg.GetReleaseReadied(),
-	}
-	return r, r.validate()
-}
-
-// validate refuses what no state of the combat could make right: a jump that is
-// not one, and what only the master may ask.
-func (r moveRequest) validate() error {
-	switch r.jump {
-	case playv1.JumpKind_JUMP_KIND_UNSPECIFIED, playv1.JumpKind_JUMP_KIND_LONG:
-	case playv1.JumpKind_JUMP_KIND_HIGH:
-		if r.height < 1 || r.height > maxJumpDFt {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("jump_height_dft must be 1 to %d", maxJumpDFt))
-		}
-	default:
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be a kind of jump"))
-	}
-	if r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED && r.mode == playv1.MoveMode_MOVE_MODE_FLY {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("a jump is not a flight"))
-	}
-	if !moving.Known(r.mode) {
-		return errNoSuchWay()
-	}
-	master := viewerOf(r.m).master
-	// A forced move (a teleport, a token put right) is the master's, and never
-	// provokes.
-	if r.forced && !master {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master may force a move"))
-	}
-	if r.place && !master {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master may place a combatant"))
-	}
-	if r.place && r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("a placement is not a jump"))
-	}
-	return r.validateLegendary(master)
+	}, nil
 }
 
 // A drag and a crawl each make a foot of path cost this many.
@@ -529,7 +500,7 @@ func (a *moveAttempt) takeWay() error {
 
 // errNoSuchWay is the invalid_argument of a way the creature does not have.
 func errNoSuchWay() error {
-	return connect.NewError(connect.CodeInvalidArgument, errors.New("the creature cannot move that way"))
+	return connect.NewError(connect.CodeInvalidArgument, errors.New(moving.NoSuchWay))
 }
 
 // setFactor works out what a foot of path costs: twice when the mover drags a creature at half speed.

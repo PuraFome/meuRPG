@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -27,8 +27,8 @@ type zone struct {
 	in      map[grid.Square]bool
 	marks   map[string]string
 	// wall is how a wall zone was laid, nil for any other zone.
-	// reach is the squares within 10 ft of its damaging side, and the wall itself (zones_wall.go).
-	wall  *wallSpec
+	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go).
+	wall  *wall.Spec
 	reach map[grid.Square]bool
 }
 
@@ -48,7 +48,7 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 	if !ok {
 		return nil, false
 	}
-	z := &zone{row: row, def: def, marks: map[string]string{}, wall: moving.WallOfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt)}
+	z := &zone{row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt)}
 	z.setSquares(squaresOfJSON(row.Squares))
 	_ = json.Unmarshal(row.HitMarks, &z.marks) // a value this package wrote
 	return z, true
@@ -200,18 +200,6 @@ func (s *Service) withZoneTerrain(ctx context.Context, tx pgx.Tx, enc playdb.Enc
 			ground = append(ground, z.squares...)
 		}
 	}
-	t.ZoneDifficult, t.ZoneAir = layerOf(t.Grid, ground), layerOf(t.Grid, air)
+	t.ZoneDifficult, t.ZoneAir = grid.LayerOf(t.Grid, ground), grid.LayerOf(t.Grid, air)
 	return t, nil
-}
-
-// layerOf is the layer with the squares, nil when there is none.
-func layerOf(g grid.Grid, squares []grid.Square) *grid.Layer {
-	if len(squares) == 0 {
-		return nil
-	}
-	layer := grid.NewLayer(g)
-	for _, sq := range squares {
-		layer.Set(sq.Col, sq.Row, true)
-	}
-	return layer
 }

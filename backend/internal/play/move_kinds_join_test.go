@@ -198,6 +198,25 @@ func TestTheUndoOfAFormThatEndedByItselfKeepsItLanded(t *testing.T) {
 	}
 }
 
+// A massive damage ends the landed form and kills the druid outright: its undo takes the failures back and gives the owl back,
+// on the ground.
+func TestTheUndoOfAnInstantDeathThroughALandedFormGivesBothBack(t *testing.T) {
+	t.Parallel()
+	s, e := owlDruid(t)
+	landDruid(t, s.armed, e)
+	hit := s.mustAttack(t, s.master, s.get(t, s.master), "Capitão Goblin", sword, "Sálvia", d20(15), func(r *playv1.RollAttackRequest) { r.AsReaction = true })
+	id := hit.GetPendingDamage().GetId()
+	actionsRestRolled(t, s.armed, e, id, 4)
+	zeroHPApply(t, s.armed, e, id, 500)
+	wantFallen(t, s, 3)
+	wantDruidAir(t, s, "killed outright", false)
+	s.undoLast(t, s.get(t, s.master))
+	if v, c := s.vitals(t, s.bri), byLabel(t, s.get(t, s.master), "Sálvia"); v.GetWildShape() == nil || v.GetHitPointsCurrent() == 0 || c.GetDeathFailures() != 0 {
+		t.Errorf("after the undo: vitals %v, %d failures; want the owl back, hit points and no failure", v, c.GetDeathFailures())
+	}
+	wantDruidAir(t, s, "the death undone", false)
+}
+
 // hitDruid has the Capitão hit Sálvia for 8.
 func hitDruid(t *testing.T, a *armed) {
 	t.Helper()

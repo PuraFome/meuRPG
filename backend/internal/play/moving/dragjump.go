@@ -45,7 +45,7 @@ func JumpDragSquare(t grid.Terrain, from, to grid.Square, mover grid.Mover, free
 	}
 	for _, found := range [][]grid.Square{dry, water} {
 		if len(found) > 0 {
-			return slices.MinFunc(found, NearerTo(from)), true
+			return slices.MinFunc(found, grid.NearerTo(from)), true
 		}
 	}
 	return grid.Square{}, false

@@ -1,7 +1,8 @@
-package moving
+// Package wall is the pure part of a wall (Wall of Fire, SRD 5.1): the wall a caster lays from a point of origin,
+// as a line or a ring of squares, its geometry, the reading of a request's and of a zone row's wall.
+package wall
 
 import (
-	"errors"
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -10,15 +11,21 @@ import (
 
 // The largest a wall is, in feet: a straight wall's length and a ring's diameter.
 const (
-	WallLineFt = 60
-	wallRingFt = 20
+	LineFt = 60
+	RingFt = 20
 )
 
-// wallReachFt is how far from the damaging side the wall hurts.
-const wallReachFt = 10
+// reachFt is how far from the damaging side the wall hurts.
+const reachFt = 10
 
-// Wall is a wall as the caster laid it.
-type Wall struct {
+// InvalidError is what a request's wall has wrong, as the words of the refusal.
+type InvalidError string
+
+// Error implements error.
+func (e InvalidError) Error() string { return string(e) }
+
+// Spec is a wall as the caster laid it.
+type Spec struct {
 	// Ring says the wall is a ring around the point of origin; otherwise it is a straight wall from it.
 	Ring bool `json:"ring,omitempty"`
 	// Dir is the way a straight wall runs from the point of origin; unset for a ring.
@@ -29,57 +36,60 @@ type Wall struct {
 	Side playv1.WallSide `json:"side"`
 }
 
-// WallSideNames are the names the zone row keeps for the sides (WallOfRow reads them back).
-var WallSideNames = map[playv1.WallSide]string{
+// sideNames are the names the zone row keeps for the sides (OfRow reads them back).
+var sideNames = map[playv1.WallSide]string{
 	playv1.WallSide_WALL_SIDE_LEFT:  "left",
 	playv1.WallSide_WALL_SIDE_RIGHT: "right",
 	playv1.WallSide_WALL_SIDE_INNER: "inner",
 	playv1.WallSide_WALL_SIDE_OUTER: "outer",
 }
 
-// ReadWall checks a wall the request sends and fills in its full size.
+// Read checks a wall the request sends and fills in its full size.
 // A straight wall runs in one of the eight directions and has a left or a right side.
 // A ring has no direction and an inner or an outer side.
-func ReadWall(w *playv1.SpellWall) (Wall, error) {
+func Read(w *playv1.SpellWall) (Spec, error) {
 	side := w.GetSide()
-	spec := Wall{Ring: w.GetRing(), Side: side}
-	size, sideOK := WallLineFt, side == playv1.WallSide_WALL_SIDE_LEFT || side == playv1.WallSide_WALL_SIDE_RIGHT
+	spec := Spec{Ring: w.GetRing(), Side: side}
+	size, sideOK := LineFt, side == playv1.WallSide_WALL_SIDE_LEFT || side == playv1.WallSide_WALL_SIDE_RIGHT
 	if w.GetRing() {
-		size, sideOK = wallRingFt, side == playv1.WallSide_WALL_SIDE_INNER || side == playv1.WallSide_WALL_SIDE_OUTER
+		size, sideOK = RingFt, side == playv1.WallSide_WALL_SIDE_INNER || side == playv1.WallSide_WALL_SIDE_OUTER
 		if w.GetDirection() != nil {
-			return Wall{}, errors.New("a ringed wall has no direction")
+			return Spec{}, InvalidError("a ringed wall has no direction")
 		}
 	} else {
 		if w.GetDirection() == nil {
-			return Wall{}, errors.New("a straight wall needs its direction")
+			return Spec{}, InvalidError("a straight wall needs its direction")
 		}
 		spec.Dir = grid.Direction{Dx: int(w.GetDirection().GetDx()), Dy: int(w.GetDirection().GetDy())}
 		if !spec.Dir.Valid() {
-			return Wall{}, errors.New("the direction must be one of the eight: dx and dy from -1 to 1, not both 0")
+			return Spec{}, InvalidError("the direction must be one of the eight: dx and dy from -1 to 1, not both 0")
 		}
 	}
 	if !sideOK {
-		return Wall{}, errors.New("the side must be LEFT or RIGHT for a straight wall and INNER or OUTER for a ring")
+		return Spec{}, InvalidError("the side must be LEFT or RIGHT for a straight wall and INNER or OUTER for a ring")
 	}
-	length, err := wallLength(int(w.GetLengthFt()), size)
+	length, err := checkLength(int(w.GetLengthFt()), size)
 	spec.LengthFt = length
 	return spec, err
 }
 
-// wallLength is the length a request asks for: 0 is the full size, anything else a multiple of 5 up to the size.
-func wallLength(asked, size int) (int, error) {
+// checkLength is the length a request asks for: 0 is the full size, anything else a multiple of 5 up to the size.
+func checkLength(asked, size int) (int, error) {
 	if asked == 0 {
 		return size, nil
 	}
 	if asked < grid.FeetPerSquare || asked > size || asked%grid.FeetPerSquare != 0 {
-		return 0, errors.New("length_ft must be a multiple of 5 up to the spell's size (60 for a straight wall, 20 for a ring), or 0 for the full size")
+		return 0, InvalidError("length_ft must be a multiple of 5 up to the spell's size (60 for a straight wall, 20 for a ring), or 0 for the full size")
 	}
 	return asked, nil
 }
 
-// WallOfRow rebuilds the wall a zone row keeps; nil for a zone that is no wall.
-func WallOfRow(side string, dx, dy int16, lengthFt int32) *Wall {
-	w := &Wall{Dir: grid.Direction{Dx: int(dx), Dy: int(dy)}, LengthFt: int(lengthFt)}
+// SideName is the name of the damaging side as the zone row keeps it.
+func (w Spec) SideName() string { return sideNames[w.Side] }
+
+// OfRow rebuilds the wall a zone row keeps; nil for a zone that is no wall.
+func OfRow(side string, dx, dy int16, lengthFt int32) *Spec {
+	w := &Spec{Dir: grid.Direction{Dx: int(dx), Dy: int(dy)}, LengthFt: int(lengthFt)}
 	switch side {
 	case "left":
 		w.Side = playv1.WallSide_WALL_SIDE_LEFT
@@ -95,16 +105,16 @@ func WallOfRow(side string, dx, dy int16, lengthFt int32) *Wall {
 	return w
 }
 
-// RingFt is the distance of the squares of a ring from the point of origin, in feet.
+// ringFt is the distance of the squares of a ring from the point of origin, in feet.
 // It is the radius taken up to the next multiple of 5.
-func (w Wall) RingFt() int {
+func (w Spec) ringFt() int {
 	return (w.LengthFt/2 + grid.FeetPerSquare - 1) / grid.FeetPerSquare * grid.FeetPerSquare
 }
 
 // Shape is the shape and the size the zone view tells: a line of the wall's length, or a sphere of the ring's radius.
-func (w Wall) Shape() (grid.Shape, int) {
+func (w Spec) Shape() (grid.Shape, int) {
 	if w.Ring {
-		return grid.ShapeSphere, w.RingFt()
+		return grid.ShapeSphere, w.ringFt()
 	}
 	return grid.ShapeLine, w.LengthFt
 }
@@ -120,7 +130,7 @@ func (w Wall) Shape() (grid.Shape, int) {
 // The radius is half the diameter, taken up to the next multiple of 5.
 // A diameter of 20 feet is the squares 10 feet out.
 // A diameter of 10 feet is the 8 squares around the point of origin.
-func (w Wall) Squares(origin grid.Square) []grid.Square {
+func (w Spec) Squares(origin grid.Square) []grid.Square {
 	if w.Ring {
 		return w.ringSquares(origin)
 	}
@@ -138,13 +148,13 @@ func (w Wall) Squares(origin grid.Square) []grid.Square {
 	return out
 }
 
-func (w Wall) ringSquares(origin grid.Square) []grid.Square {
+func (w Spec) ringSquares(origin grid.Square) []grid.Square {
 	out := []grid.Square{}
-	reach := w.RingFt() / grid.FeetPerSquare
+	reach := w.ringFt() / grid.FeetPerSquare
 	for dr := -reach; dr <= reach; dr++ {
 		for dc := -reach; dc <= reach; dc++ {
 			sq := grid.Square{Col: origin.Col + dc, Row: origin.Row + dr}
-			if d := grid.RangeFt(origin, sq); d <= w.RingFt() && d > w.RingFt()-grid.FeetPerSquare {
+			if d := grid.RangeFt(origin, sq); d <= w.ringFt() && d > w.ringFt()-grid.FeetPerSquare {
 				out = append(out, sq)
 			}
 		}
@@ -154,7 +164,7 @@ func (w Wall) ringSquares(origin grid.Square) []grid.Square {
 
 // Laid is the squares of the wall on the map: the ones off the map and the walls of the map are left out and, in a
 // straight wall, the first of them ends it. The ring is cut like any area, by the line of effect from its center.
-func (w Wall) Laid(t grid.Terrain, origin grid.Square) []grid.Square {
+func (w Spec) Laid(t grid.Terrain, origin grid.Square) []grid.Square {
 	raw := w.Squares(origin)
 	open := t.OpenArea(origin, raw, false)
 	if w.Ring {
@@ -179,15 +189,15 @@ func (w Wall) Laid(t grid.Terrain, origin grid.Square) []grid.Square {
 //
 // Of a ring, INNER is the squares closer to the point of origin than the ring.
 // OUTER is the squares farther.
-func (w Wall) Reach(origin grid.Square, wall []grid.Square) map[grid.Square]bool {
+func (w Spec) Reach(origin grid.Square, wall []grid.Square) map[grid.Square]bool {
 	out := make(map[grid.Square]bool, len(wall)*3)
-	span := wallReachFt / grid.FeetPerSquare
+	span := reachFt / grid.FeetPerSquare
 	for _, sq := range wall {
 		out[sq] = true
 		for dr := -span; dr <= span; dr++ {
 			for dc := -span; dc <= span; dc++ {
 				near := grid.Square{Col: sq.Col + dc, Row: sq.Row + dr}
-				if grid.RangeFt(sq, near) <= wallReachFt && w.onDamagingSide(origin, near) {
+				if grid.RangeFt(sq, near) <= reachFt && w.onDamagingSide(origin, near) {
 					out[near] = true
 				}
 			}
@@ -197,9 +207,9 @@ func (w Wall) Reach(origin grid.Square, wall []grid.Square) map[grid.Square]bool
 }
 
 // onDamagingSide says whether the square lies on the side of the wall that deals damage.
-func (w Wall) onDamagingSide(origin, sq grid.Square) bool {
+func (w Spec) onDamagingSide(origin, sq grid.Square) bool {
 	if w.Ring {
-		inside := grid.RangeFt(origin, sq) < w.RingFt()
+		inside := grid.RangeFt(origin, sq) < w.ringFt()
 		return inside == (w.Side == playv1.WallSide_WALL_SIDE_INNER)
 	}
 	cross := w.Dir.Dx*(sq.Row-origin.Row) - w.Dir.Dy*(sq.Col-origin.Col)
@@ -209,8 +219,9 @@ func (w Wall) onDamagingSide(origin, sq grid.Square) bool {
 	return cross > 0
 }
 
-// Burning is the squares of the damaging side that are not the wall's own, for a wall laid as these squares from the origin.
-func (w Wall) Burning(origin grid.Square, wall []grid.Square) []grid.Square {
+// Burning is the squares of the damaging side that the wall's own squares do not take, row by row from the top,
+// for a wall laid as these squares from the origin.
+func (w Spec) Burning(origin grid.Square, wall []grid.Square) []grid.Square {
 	own := make(map[grid.Square]bool, len(wall))
 	for _, sq := range wall {
 		own[sq] = true

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -139,7 +140,7 @@ type areaPlan struct {
 	targets       []areaTarget
 	corners       bool
 	// wall is how a wall was laid (Wall of Fire); nil for any other area.
-	wall *wallSpec
+	wall *wall.Spec
 }
 
 // areaCoverFn is the cover a target has against an origin: a combatant standing on
@@ -157,7 +158,7 @@ type areaInput struct {
 	choice  areaChoice
 	cover   areaCoverFn
 	// wall is the wall the caster laid, for a spell that lays one.
-	wall *wallSpec
+	wall *wall.Spec
 }
 
 func badArea(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }

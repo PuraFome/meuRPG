@@ -5,28 +5,13 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
-	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // A wall (Wall of Fire, SRD 5.1) is a zone whose squares are a line or a ring laid from the point of origin.
 // They are not a shape of the spell's area.
 // A creature is inside the wall when its square is one of them.
-
-// wallSpec is a wall as the caster laid it (moving.Wall).
-type wallSpec = moving.Wall
-
-// wallLineFt is a straight wall's largest length, in feet.
-const wallLineFt = moving.WallLineFt
-
-// readWall is moving.ReadWall with its refusal as the API's.
-func readWall(w *playv1.SpellWall) (wallSpec, error) {
-	spec, err := moving.ReadWall(w)
-	if err != nil {
-		return wallSpec{}, badArea(err.Error())
-	}
-	return spec, nil
-}
 
 // needsWall says the spell lays a wall: the cast must say its shape and its damaging side.
 func needsWall(sp link.Spell) bool {
@@ -37,7 +22,7 @@ func needsWall(sp link.Spell) bool {
 // wallFor reads the wall of a cast or a preview on a map.
 // A spell that lays a wall must have one, laid from a point of origin.
 // No other spell takes one.
-func wallFor(sp link.Spell, w *playv1.SpellWall, origin *playv1.SpellOrigin) (*wallSpec, error) {
+func wallFor(sp link.Spell, w *playv1.SpellWall, origin *playv1.SpellOrigin) (*wall.Spec, error) {
 	switch {
 	case !needsWall(sp):
 		if w != nil {
@@ -49,9 +34,9 @@ func wallFor(sp link.Spell, w *playv1.SpellWall, origin *playv1.SpellOrigin) (*w
 	case origin == nil:
 		return nil, badArea("a wall is laid from the point of origin: set origin")
 	}
-	spec, err := readWall(w)
+	spec, err := wall.Read(w)
 	if err != nil {
-		return nil, err
+		return nil, badArea(err.Error())
 	}
 	return &spec, nil
 }
@@ -81,12 +66,12 @@ type wallStored struct {
 }
 
 // storedWall is the wall as the zone row keeps it; the zero value for a zone that is no wall.
-func storedWall(w *wallSpec) wallStored {
+func storedWall(w *wall.Spec) wallStored {
 	if w == nil {
 		return wallStored{}
 	}
 	return wallStored{
-		side: moving.WallSideNames[w.Side], dx: int16(w.Dir.Dx), dy: int16(w.Dir.Dy), //nolint:gosec // -1 to 1
+		side: w.SideName(), dx: int16(w.Dir.Dx), dy: int16(w.Dir.Dy), //nolint:gosec // -1 to 1
 		lengthFt: clamp32(w.LengthFt, 0, math.MaxInt32),
 	}
 }
