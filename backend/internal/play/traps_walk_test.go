@@ -120,6 +120,70 @@ func TestMR035_AGroupWalkStopsOnlyWhoEntersTheTrapFirst(t *testing.T) {
 	r.wantState(t, line, walkTriggered)
 }
 
+// TestMR035_AnNPCWalksOverATrap: an NPC's token that crosses a trap nobody knows is not stopped and fires nothing.
+func TestMR035_AnNPCWalksOverATrap(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 8, 7)
+	r.walkStart(t, r.goblins.GetId())
+	wantWalked(t, r.walk(t, r.master, r.mapID, 10, 7, r.goblins.GetId()), 0, 10, 7, 4, walkThere)
+	r.wantState(t, hole, walkArmed)
+}
+
+// TestMR035_AByHandTrapIsWalkedOver: a trap the master fires by hand stops no walk.
+func TestMR035_AByHandTrapIsWalkedOver(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 8, 7, manualTrap)
+	r.walkStart(t, r.toren.GetId())
+	wantWalked(t, r.walk(t, r.master, r.mapID, 10, 7, r.toren.GetId()), 0, 10, 7, 4, walkThere)
+	r.wantState(t, hole, walkArmed)
+}
+
+// TestMR035_ADiagonalWalkStopsAtTheTrap: the squares walked to the stop are counted as the squares asked are, by range.
+func TestMR035_ADiagonalWalkStopsAtTheTrap(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 7, 8)
+	r.walkStart(t, r.toren.GetId())
+	res := r.walk(t, r.master, r.mapID, 8, 8, r.toren.GetId())
+	wantWalked(t, res, 0, 7, 8, 1, walkTrap)
+	if got := res.GetMoves()[0].GetSquaresAsked(); got != 2 {
+		t.Errorf("squares asked = %d, want 2", got)
+	}
+	r.wantState(t, hole, walkTriggered)
+}
+
+// TestMR035_AHiddenTokenIsStoppedByATrap: a character's token the master hid walks into a trap as any other.
+func TestMR035_AHiddenTokenIsStoppedByATrap(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 8, 7)
+	r.walkStart(t, r.toren.GetId())
+	if _, err := r.mc(r.master).SetMapTokenHidden(t.Context(), connect.NewRequest(&mapsv1.SetMapTokenHiddenRequest{CampaignId: r.campaignID, MapId: r.mapID, CharacterId: r.toren.GetId(), Hidden: true})); err != nil {
+		t.Fatalf("SetMapTokenHidden() error = %v", err)
+	}
+	wantWalked(t, r.walk(t, r.master, r.mapID, 10, 7, r.toren.GetId()), 0, 8, 7, 2, walkTrap)
+	r.wantState(t, hole, walkTriggered)
+}
+
+// TestMR035_AGroupDoesNotNoticeATrapOneOfItsTokensFires: the one who arrives beside a trap that another token of the same move fires
+// is not also told it noticed it.
+func TestMR035_AGroupDoesNotNoticeATrapOneOfItsTokensFires(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.walkStart(t, r.toren.GetId(), r.pens.GetId())
+	// Made after the tokens stand there: placing them would already notice it.
+	hole := r.trap(t, "Fosso Dourado", 8, 7, func(s *mapsv1.TrapSpec) { s.NoticeDc = 1 })
+	res := r.walk(t, r.master, r.mapID, 9, 7, r.toren.GetId(), r.pens.GetId())
+	wantWalked(t, res, 0, 8, 7, 2, walkTrap)
+	wantWalked(t, res, 1, 9, 8, 3, walkThere)
+	r.wantState(t, hole, walkTriggered)
+	if n := r.eventCount(t, "trap_noticed"); n != 0 {
+		t.Errorf("trap_noticed events = %d, want 0: the trap that fired was not also noticed", n)
+	}
+}
+
 // TestMR035_AKnownTrapIsWalkedOver: a trap the character knows stops nothing, and fires for who ends inside its area.
 func TestMR035_AKnownTrapIsWalkedOver(t *testing.T) {
 	t.Parallel()

@@ -2,9 +2,10 @@ package leaktest
 
 import (
 	"bytes"
+	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -12,6 +13,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1/mapsv1connect"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 )
 
 // A walk outside a combat stops at a trap the character does not know (MR-035, RN-10): before it fires, nothing a player is answered
@@ -52,7 +54,7 @@ func movedAnswer(t *testing.T, r reply) *mapsv1.MoveMapTokensResponse {
 }
 
 // TestAWalkThatDoesNotReachAHiddenTrapAnswersAsWithoutIt: the same move, and the same refused moves, before and after the master hides
-// a trap beside the way.
+// a trap beside the way of the move and on the way of the move the master closed.
 func TestAWalkThatDoesNotReachAHiddenTrapAnswersAsWithoutIt(t *testing.T) {
 	w := newWorld(t)
 	walkTurn(w)
@@ -67,7 +69,7 @@ func TestAWalkThatDoesNotReachAHiddenTrapAnswersAsWithoutIt(t *testing.T) {
 		w.place(w.fogMap, w.toren.GetId(), 10, 13)
 		a.notYours = w.walk(w.pens.GetId(), 8, 13)
 		setPlayersMove(w, false)
-		a.closed = w.walk(w.toren.GetId(), 12, 13)
+		a.closed = w.walk(w.toren.GetId(), 6, 11) // the line from (10, 13) goes through (8, 12)
 		setPlayersMove(w, true)
 		return a
 	}
@@ -87,60 +89,79 @@ func TestAWalkThatDoesNotReachAHiddenTrapAnswersAsWithoutIt(t *testing.T) {
 }
 
 // TestAWalkStoppedByATrapTellsTheOthersWhatALandingDoes: Caio's walk stops on trap-caio and fires it; his next one ends on another trap,
-// which fires as a landing does. Ana's stream hears the same kinds of news both times, and nothing on it or on the table screen
-// says a walk stopped.
+// which fires as a landing does. Ana's stream carries the same news both times, field by field, once what names the two walks apart is
+// taken out. (The table screen's stream says only "read again", with no field to compare.)
 func TestAWalkStoppedByATrapTellsTheOthersWhatALandingDoes(t *testing.T) {
 	w := newWorld(t)
 	walkTurn(w)
 	ana := w.watchStream(w.ana)
-	tv := w.watchTV(w.master)
 	heard := func(col, row int) (*mapsv1.MoveMapTokensResponse, []string) {
 		t.Helper()
 		w.settle(ana)
 		n := ana.count()
 		res := movedAnswer(t, w.walk(w.toren.GetId(), col, row))
 		w.settle(ana)
-		var kinds []string
-		for _, ev := range ana.since(n) {
-			if ev.GetCurrentMapChanged() == nil && ev.GetHeartbeat() == nil {
-				kinds = append(kinds, eventCase(ev))
-			}
-		}
-		slices.Sort(kinds)
-		return res, slices.Compact(kinds)
+		return res, eventsAfter(ana, n)
 	}
 	stopped, afterStop := heard(12, 13)
 	if mv := stopped.GetMoves()[0]; mv.GetStoppedBy() != mapsv1.MapMoveStop_MAP_MOVE_STOP_TRAP || mv.GetSquaresMoved() != 1 {
 		t.Fatalf("the walk = %v, want it stopped by the trap after one square", stopped)
 	}
-	w.point(w.fogMap, mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, w.secrets.marker("trap-next-name"), w.secrets.marker("trap-next-description"), 11, 12, func(r *mapsv1.CreateMapPointRequest) {
+	next := w.point(w.fogMap, mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, w.secrets.marker("trap-next-name"), w.secrets.marker("trap-next-description"), 11, 12, func(r *mapsv1.CreateMapPointRequest) {
 		r.Trap = w.trapSpec()
 	})
 	landed, afterLanding := heard(11, 12)
 	if mv := landed.GetMoves()[0]; mv.GetStoppedBy() != mapsv1.MapMoveStop_MAP_MOVE_STOP_UNSPECIFIED {
 		t.Fatalf("the walk onto the trap = %v, want it got there", landed)
 	}
-	if len(afterStop) == 0 || !slices.Equal(afterStop, afterLanding) {
-		t.Errorf("Ana heard %v after the stop and %v after the landing, want the same", afterStop, afterLanding)
+	names := []string{w.pts["trap-caio"].GetName(), next.GetName()}
+	stopNews, landingNews := bareNews(t, afterStop, names), bareNews(t, afterLanding, names)
+	if len(stopNews) == 0 || !slices.Equal(stopNews, landingNews) {
+		t.Errorf("Ana heard %v after the stop and %v after the landing, want the same", stopNews, landingNews)
 	}
-	var sent []reply
-	for _, ev := range ana.since(0) {
-		sent = append(sent, asReply(ev))
-	}
-	tv.mu.Lock()
-	defer tv.mu.Unlock()
-	for _, ev := range tv.events {
-		sent = append(sent, asReply(ev))
-	}
-	wantNoStopNamed(t, sent)
 }
 
-// wantNoStopNamed says none of the news holds why a walk stopped.
-func wantNoStopNamed(t *testing.T, news []reply) {
+// bareNews are the different events of a stream, without their ids, times, squares, numbers in the session and the names given.
+func bareNews(t *testing.T, events, names []string) []string {
 	t.Helper()
-	for _, r := range news {
-		if strings.Contains(string(r.body), "MAP_MOVE_STOP") {
-			t.Errorf("Ana's stream or the table screen says a walk stopped: %s", r.body)
+	out := make([]string, 0, len(events))
+	for _, ev := range events {
+		var v any
+		if err := json.Unmarshal([]byte(ev), &v); err != nil {
+			t.Fatalf("read an event: %v", err)
+		}
+		body, err := json.Marshal(bare(v, names)) // the keys come out sorted
+		if err != nil {
+			t.Fatalf("write an event: %v", err)
+		}
+		out = append(out, string(body))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// bare empties, all the way down, what differs between two walks of the same kind; the fields stay, so one more or one less still shows.
+func bare(v any, names []string) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, f := range x {
+			switch k {
+			case "sessionSeq", "xBp", "yBp", "col", "row":
+				x[k] = nil
+			default:
+				x[k] = bare(f, names)
+			}
+		}
+	case []any:
+		for i, f := range x {
+			x[i] = bare(f, names)
+		}
+	case string:
+		_, isID := uid.Canonical(x)
+		_, notTime := time.Parse(time.RFC3339Nano, x)
+		if isID || notTime == nil || slices.Contains(names, x) {
+			return ""
 		}
 	}
+	return v
 }

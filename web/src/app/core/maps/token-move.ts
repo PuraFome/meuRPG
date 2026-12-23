@@ -193,11 +193,17 @@ function walkedLine(r: TokenMoveResult): string {
   return `${r.name} andou ${r.moved} (${metersOf(r.moved)}).`;
 }
 
+/** A token that ended before where it was sent: it walked fewer squares, or the server says what stopped it (the squares are counted by
+ * range, so a stop on the way can leave the same count, MR-035). */
+export function stoppedShort(r: TokenMoveResult): boolean {
+  return r.moved < r.asked || r.stopped !== MapMoveStop.UNSPECIFIED;
+}
+
 /** What the player reads after their own move (C9-02): "Brisa andou 2 (3 m).", or "O movimento parou antes." with the reason and how far
  * it got; when the server could not say why (`BLOCKED`: something the player has not seen, RN-10), only "O movimento parou antes.". */
 function playerNotice(outcome: MoveOutcome): MoveNotice {
   const mine = outcome.results[0];
-  if (!mine || mine.moved >= mine.asked) {
+  if (!mine || !stoppedShort(mine)) {
     return { tone: 'done', lead: '', text: mine ? walkedLine(mine) : '' };
   }
   const hidden = mine.stopped === MapMoveStop.BLOCKED;
@@ -225,7 +231,7 @@ export function moveNotice(
       text: `${who} não cabe ali: o quadrado está bloqueado. Escolha outro destino ou tire ${who} da seleção.`,
     };
   }
-  const short = outcome.results.filter((r) => r.moved < r.asked);
+  const short = outcome.results.filter(stoppedShort);
   if (short.length === 0) {
     const n = outcome.results.length;
     return {

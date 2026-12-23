@@ -48,7 +48,7 @@ func (s *Service) trapsOnTheWay(ctx context.Context, tx pgx.Tx, campaignID strin
 func landingOrder(steps []tokenStep, landed []int) []int {
 	rank := func(i int) int {
 		if steps[i].trapped {
-			return steps[i].moved
+			return steps[i].walked
 		}
 		return math.MaxInt
 	}

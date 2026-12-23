@@ -567,7 +567,9 @@ const (
 	MapMoveStop_MAP_MOVE_STOP_LOCKED MapMoveStop = 3
 	// It stopped early and the caller may not know why: a player's move that ran into
 	// something the player has not seen (on a map with the fog of war on, a marked
-	// square they neither see nor remember). The master always gets the real reason.
+	// square they neither see nor remember). The master always gets the real reason,
+	// except when a trap stopped the token and did not fire (disarmed or fired
+	// meanwhile): then the master gets this too.
 	MapMoveStop_MAP_MOVE_STOP_BLOCKED MapMoveStop = 4
 	// It walked into the area of a trap, which fired. Outside combat a move stops on the
 	// first square of the area of an armed "Ao entrar na área" trap that the character

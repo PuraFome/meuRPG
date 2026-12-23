@@ -190,6 +190,18 @@ func TestAMoveStopsAtATrapsArea(t *testing.T) {
 			[]moveTrap{{area(sqr(12, 4)), all(2)}},
 			[]want{{sqr(15, 4), false, false}, {sqr(15, 5), false, false}},
 		},
+		"a diagonal stop counts the squares as the range does": {
+			[]grid.Square{sqr(1, 1), sqr(1, 3)},
+			sqr(3, 2),
+			[]moveTrap{{area(sqr(2, 2)), all(2)}},
+			[]want{{sqr(2, 2), true, true}, {sqr(3, 4), false, false}},
+		},
+		"a longer diagonal stop counts the squares as the range does": {
+			[]grid.Square{sqr(1, 1), sqr(9, 1)},
+			sqr(5, 3),
+			[]moveTrap{{area(sqr(4, 3)), all(2)}},
+			[]want{{sqr(4, 3), true, true}, {sqr(13, 3), false, false}},
+		},
 		"a refused group stops and fires nothing": {
 			[]grid.Square{sqr(3, 2), sqr(4, 2)},
 			sqr(7, 2),
@@ -205,5 +217,14 @@ func TestAMoveStopsAtATrapsArea(t *testing.T) {
 				t.Errorf("%s: token %d = %+v, want %+v", name, i, s, w)
 			}
 		}
+	}
+}
+
+// The landings of a group go in the order the tokens got to their traps along their lines, whatever the range each moved.
+func TestTheStoppedTokensLandInTheOrderTheyGotThere(t *testing.T) {
+	t.Parallel()
+	steps := []tokenStep{{trapped: true, walked: 4, moved: 2}, {}, {trapped: true, walked: 3, moved: 3}}
+	if got := landingOrder(steps, []int{0, 1, 2}); !slices.Equal(got, []int{2, 0, 1}) {
+		t.Errorf("landingOrder = %v, want the one that entered fewer squares first, then the one no trap stopped", got)
 	}
 }

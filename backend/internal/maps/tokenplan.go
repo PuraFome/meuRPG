@@ -9,7 +9,7 @@ import (
 )
 
 // tokenStep is what a move does to one token: where it ends, how many squares it was asked
-// to go and really went, why it stopped early, and the closed doors it walked through.
+// to go and really went (both as grid.RangeSquares counts them), why it stopped early, and the closed doors it walked through.
 type tokenStep struct {
 	reached      grid.Square
 	asked, moved int
@@ -19,6 +19,8 @@ type tokenStep struct {
 	inTheWay grid.Square
 	// trapped says a trap's area stopped it on the way, or holds the square it walked into first.
 	trapped bool
+	// walked is how many squares of a group's line a trapped token entered to get to the trap: it orders the landings.
+	walked int
 	// freeAt is where the token ends on a map with no grid, in base points (nil on a grid).
 	freeAt *[2]int32
 }
@@ -127,7 +129,7 @@ func stopAtTraps(t grid.Terrain, steps []tokenStep, starts, dests []grid.Square,
 			continue
 		}
 		s := &steps[e.token]
-		s.trapped, s.reached, s.moved = true, e.at, e.walked
+		s.trapped, s.reached, s.moved, s.walked = true, e.at, grid.RangeSquares(starts[e.token], e.at), e.walked
 		if e.at != dests[e.token] {
 			s.stop = grid.StopMarked
 		}
