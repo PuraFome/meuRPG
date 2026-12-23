@@ -65,7 +65,6 @@ export const DUPLICATE_ICON = 'group';
 export const DUPLICATE_NO_DAMAGE = 'Sem dano: o ataque foi num reflexo.';
 export const DUPLICATE_REFUSAL =
   'O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.';
-export const DUPLICATE_MISSING = 'Digite o resultado do d20 dos reflexos antes de confirmar.';
 
 /** The duplicates' d20 typed before the attack's d20, or before the two of advantage. */
 export function duplicateField(pair: boolean): ExtraDieField {

@@ -14,6 +14,7 @@ import { DuplicateRollSchema } from '../../../../../gen/meurpg/play/v1/combat_ro
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
+import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { NpcCard } from './npc-card';
 
@@ -77,10 +78,13 @@ const answer = (duplicateRoll?: object) => ({
   pending: undefined,
 });
 
-async function setup(api: object, row: object = {}) {
+async function setup(api: object, row: object = {}, play?: (show: unknown) => void) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
-    providers: [{ provide: CombatClient, useValue: fakeCombatClient(api) }],
+    providers: [
+      { provide: CombatClient, useValue: fakeCombatClient(api) },
+      ...(play ? [{ provide: RollAnimator, useValue: { play } }] : []),
+    ],
   });
   const fixture = TestBed.createComponent(NpcCard);
   fixture.componentRef.setInput('campaignId', 'c');
@@ -107,7 +111,11 @@ async function setup(api: object, row: object = {}) {
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
-  return { el, settle, button, type };
+  const reread = async (next: never) => {
+    fixture.componentRef.setInput('options', next);
+    await settle();
+  };
+  return { el, settle, button, type, reread, card: fixture.componentInstance };
 }
 
 const dup = '[data-duplicate] input';
@@ -183,5 +191,96 @@ describe('NpcCard: a target with duplicates (Reflexos)', () => {
     expect(s.el.querySelector('[role="note"]')).not.toBeNull();
     expect(document.activeElement).toBe(s.el.querySelector(dup));
     expect(s.el.querySelector<HTMLInputElement>(d20)!.value).toBe('15');
+  });
+
+  const refused = () =>
+    new ConnectError('dup', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: { reason: EncounterBlockedReason.DUPLICATE_ROLL_NEEDED },
+      },
+    ]);
+  const none = { duplicates: 0, duplicateFrom: 0 };
+
+  async function taught(rollAttack = vi.fn()) {
+    rollAttack.mockRejectedValueOnce(refused());
+    const turnOptions = vi.fn().mockResolvedValue(options());
+    const s = await setup({ rollAttack, turnOptions }, none);
+    s.button('Digitar o resultado').click();
+    await s.settle();
+    s.type(d20, '15');
+    s.button('Confirmar').click();
+    await s.settle();
+    await s.settle();
+    return s;
+  }
+  const noteText = (el: HTMLElement) => plain(el.querySelector('[role="note"] p')?.textContent);
+
+  it('lets the live row decide again once it changes after a refusal', async () => {
+    const s = await taught();
+    expect(noteText(s.el)).toContain('2 reflexos');
+    await s.reread(options({ duplicates: 1, duplicateFrom: 11 }));
+    expect(noteText(s.el)).toContain('1 reflexo.');
+    await s.reread(options(none));
+    expect(s.el.querySelector('[role="note"]')).toBeNull();
+    expect(s.el.querySelector(dup)).toBeNull();
+  });
+
+  it('drops what the refusal taught once a roll on that target succeeds', async () => {
+    const rollAttack = vi
+      .fn()
+      .mockResolvedValue(answer({ face: 9, struck: true, destroyed: true, left: 1 }));
+    const s = await taught(rollAttack);
+    s.type(dup, '9');
+    s.button('Confirmar 15').click();
+    await s.settle();
+    expect(s.el.querySelector('[role="note"]')).toBeNull();
+    s.button('Digitar o resultado').click();
+    await s.settle();
+    expect(s.el.querySelector(dup)).toBeNull();
+  });
+
+  it('forgets the face typed when the target changes', async () => {
+    const s = await setup({});
+    const two = options() as unknown as { attackTargets: { targets: object[] }[] };
+    two.attackTargets[0].targets.push(
+      create(TargetInReachSchema, {
+        combatantId: 'z',
+        label: 'Arquimago',
+        duplicates: 1,
+        duplicateFrom: 11,
+      }),
+    );
+    await s.reread(two as never);
+    s.button('Digitar o resultado').click();
+    await s.settle();
+    s.type(dup, '9');
+    (s.card as unknown as { pickTarget(id: string): void }).pickTarget('z');
+    await s.settle();
+    expect(s.el.querySelector<HTMLInputElement>(dup)!.value).toBe('');
+    s.type(d20, '15');
+    expect(s.button('Confirmar').classList).toContain('pick__main--off');
+  });
+
+  it('shows nothing and sends no face for a row with no duplicates', async () => {
+    const rollAttack = vi.fn().mockResolvedValue(answer());
+    const s = await setup({ rollAttack }, none);
+    expect(s.el.querySelector('[role="note"]')).toBeNull();
+    s.button('Digitar o resultado').click();
+    await s.settle();
+    expect(s.el.querySelector(dup)).toBeNull();
+    s.type(d20, '15');
+    s.button('Confirmar 15').click();
+    await s.settle();
+    expect(rollAttack.mock.calls[0][11].duplicateD20Face).toBeUndefined();
+  });
+
+  it("throws the duplicates' d20 first in the tray", async () => {
+    const play = vi.fn();
+    const rollAttack = vi.fn().mockResolvedValue(answer({ face: 9, struck: true, left: 2 }));
+    const s = await setup({ rollAttack }, {}, play);
+    s.button('Rolar ataque').click();
+    await s.settle();
+    expect(play.mock.calls[0][0].dice.map((d: { face: number }) => d.face)).toEqual([9, 15]);
   });
 });

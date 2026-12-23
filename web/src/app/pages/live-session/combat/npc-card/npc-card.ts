@@ -70,7 +70,7 @@ import {
   statsOf,
 } from './npc-card-view';
 import { MultiattackTurn } from './multiattack';
-import { DUPLICATE_MISSING } from '../../../../core/combat/duplicates';
+import { DUPLICATE_REFUSAL } from '../../../../core/combat/duplicates';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesLine } from '../duplicates/duplicates-line';
 import { DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
@@ -268,6 +268,7 @@ export class NpcCard {
     row: () => this.targets().find((t) => t.combatantId === this.targetId()),
     typing: () => this.typing(),
     pair: () => this.faceCount() === 2,
+    attack: () => this.attackKey(),
   });
   protected readonly d20Fields = D20_FIELDS;
   protected readonly combine = this.mode.combine;
@@ -420,7 +421,7 @@ export class NpcCard {
     }
     const dup = this.dups.take(!('inApp' in die));
     if (dup === null) {
-      this.error.set(DUPLICATE_MISSING);
+      this.error.set(DUPLICATE_REFUSAL);
       return;
     }
     this.busy.set(true);
@@ -441,6 +442,7 @@ export class NpcCard {
         dup ? { duplicateD20Face: dup } : {},
       );
       this.key = newKey();
+      this.dups.succeeded(target);
       this.state().apply(res.encounter);
       this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: this.subject().id });
       const show = attackShow(a, res.roll);

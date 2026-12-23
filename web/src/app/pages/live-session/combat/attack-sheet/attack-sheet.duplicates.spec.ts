@@ -13,6 +13,8 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
   EncounterMode,
+  HeldRollKind,
+  HeldRollOfferSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DuplicateRollSchema, RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
@@ -21,6 +23,9 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { heldAttackAnswer } from '../../../../core/held-rolls/held-roll-testing';
+import { ResourceClient } from '../../../../core/resources/resources-client';
+import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -92,6 +97,8 @@ function setup(
     result?: unknown;
     api?: object;
     opportunity?: boolean;
+    play?: (show: unknown) => void;
+    answerHeldRoll?: unknown;
   } = {},
 ) {
   const state = new CombatState();
@@ -114,7 +121,10 @@ function setup(
     preference: DicePreference.APP,
     state,
     ...(opts.opportunity
-      ? { opportunity: { targetId: 'm', targetLabel: 'Arquimago', offerId: 'o', byMaster: false } }
+      ? {
+          asReaction: true,
+          opportunity: { targetId: 'm', targetLabel: 'Arquimago', offerId: 'o', byMaster: false },
+        }
       : {}),
   };
   TestBed.configureTestingModule({
@@ -122,6 +132,8 @@ function setup(
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close: () => undefined } },
       { provide: CombatClient, useValue: fakeCombatClient({ rollAttack, ...opts.api }) },
+      ...(opts.play ? [{ provide: RollAnimator, useValue: { play: opts.play } }] : []),
+      { provide: ResourceClient, useValue: { answerHeldRoll: opts.answerHeldRoll } },
     ],
   });
   const fixture = TestBed.createComponent(AttackSheet);
@@ -256,6 +268,137 @@ describe('AttackSheet: a target with duplicates (Reflexos)', () => {
     });
   });
 
+  it('has the notice and the field from the start on an opportunity attack', () => {
+    const s = setup({ opportunity: true, diceMode: DiceMode.PHYSICAL });
+    expect(plain(s.el.querySelector('[role="note"] p')!.textContent)).toBe(notice);
+    expect(s.el.querySelector(dup)).not.toBeNull();
+    expect(plain(s.el.querySelector('.chosen')!.textContent)).toContain('2 reflexos');
+  });
+
+  it('holds "Confirmar" of the two d20 until the die of the duplicates is there', async () => {
+    const s = setup({ target: { rollMode: RollMode.ADVANTAGE } });
+    s.choose();
+    const id = s.el.querySelector('[role="note"]')!.id;
+    for (const text of ['Rolar 2d20 no app', 'Digitar o resultado']) {
+      expect(s.button(text)!.getAttribute('aria-describedby')).toBe(id);
+    }
+    s.button('Digitar o resultado')!.click();
+    await s.settle();
+    expect(document.activeElement).toBe(s.el.querySelector(dup));
+    const [first, second] = s.el.querySelectorAll<HTMLInputElement>('app-multi-roll input');
+    for (const [field, value] of [
+      [first, '4'],
+      [second, '14'],
+    ] as const) {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    }
+    s.fixture.detectChanges();
+    const confirm = s.button('Confirmar')!;
+    expect(confirm.classList).toContain('pick__main--off');
+    expect(s.el.querySelector('.type__num')).toBeNull();
+    confirm.click();
+    await s.settle();
+    expect(s.rollAttack).not.toHaveBeenCalled();
+    expect(plain(s.el.querySelector('[role="alert"]')!.textContent)).toContain(
+      'O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.',
+    );
+    s.type(dup, '9');
+    expect(confirm.classList).not.toContain('pick__main--off');
+    confirm.click();
+    await s.settle();
+    expect(s.rollAttack.mock.calls[0][5]).toEqual({ faces: [4, 14] });
+    expect(s.rollAttack.mock.calls[0][11].duplicateD20Face).toBe(9);
+  });
+
+  it('forgets the face typed when the target is chosen again', async () => {
+    const s = setup({ diceMode: DiceMode.PHYSICAL });
+    s.choose();
+    s.type(dup, '9');
+    s.button('Trocar')!.click();
+    await s.settle();
+    s.choose();
+    await s.settle();
+    expect(s.el.querySelector<HTMLInputElement>(dup)!.value).toBe('');
+  });
+
+  it('makes another key when the face of the duplicates changes, the same when it does not', async () => {
+    const rollAttack = vi.fn().mockRejectedValue(new ConnectError('lost', Code.Unavailable));
+    const s = setup({ diceMode: DiceMode.PHYSICAL, api: { rollAttack } });
+    s.choose();
+    s.type(attack, '14');
+    for (const face of ['9', '9', '10']) {
+      s.type(dup, face);
+      s.button('Confirmar 14')!.click();
+      await s.settle();
+    }
+    const keys = rollAttack.mock.calls.map((c) => c[6]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('shows nothing and sends no face for a row with no duplicates', async () => {
+    const s = setup({ diceMode: DiceMode.PHYSICAL, target: { duplicates: 0, duplicateFrom: 0 } });
+    const label = 'app-duplicates-label:not([hidden])';
+    expect(s.el.querySelector(label)).toBeNull();
+    s.choose();
+    expect(s.el.querySelector('[role="note"]')).toBeNull();
+    expect(s.el.querySelector(dup)).toBeNull();
+    expect(s.el.querySelector(label)).toBeNull();
+    s.type(attack, '14');
+    s.button('Confirmar')!.click();
+    await s.settle();
+    expect(s.rollAttack.mock.calls[0][11].duplicateD20Face).toBeUndefined();
+  });
+
+  it("throws the duplicates' d20 first in the tray", async () => {
+    const play = vi.fn();
+    const rolled = answer({ face: 9, struck: true, left: 2 });
+    rolled.roll.d20!.physical = false;
+    const s = setup({ result: rolled, play });
+    s.choose();
+    s.button('Rolar no app')!.click();
+    await s.settle();
+    expect(play.mock.calls[0][0].dice.map((d: { face: number }) => d.face)).toEqual([9, 14]);
+  });
+
+  it("throws the duplicates' d20 first when the answer of a held attack brings it", async () => {
+    const play = vi.fn();
+    const offer = create(HeldRollOfferSchema, {
+      holdId: 'h',
+      kind: HeldRollKind.WEAPON_ATTACK,
+      d20: create(DiceRollSchema, {
+        diceSides: 20,
+        diceCount: 1,
+        faces: [1],
+        modifier: 6,
+        total: 7,
+      }),
+      question: { case: 'lucky', value: { luckyIndex: 0 } },
+      attackKey: sword.key,
+      targetId: 'm',
+    });
+    const after = answer({ face: 9, struck: true, left: 2 });
+    after.roll.d20 = create(DiceRollSchema, {
+      diceSides: 20,
+      diceCount: 1,
+      faces: [12],
+      modifier: 6,
+      total: 18,
+      rerolled: [{ index: 0, from: 1, to: 12, sourceKey: 'trait:lucky' }],
+    });
+    const answerHeldRoll = vi.fn().mockResolvedValue(heldAttackAnswer(after));
+    const held = { ...answer(), roll: create(AttackRollSchema, { d20: offer.d20 }), held: offer };
+    const s = setup({ result: held, play, answerHeldRoll, diceMode: DiceMode.APP });
+    s.choose();
+    s.button('Rolar no app')!.click();
+    await s.settle();
+    play.mockClear();
+    s.button('Rolar de novo')!.click();
+    await s.settle();
+    expect(play.mock.calls[0][0].dice.map((d: { face: number }) => d.face)).toEqual([9, 12]);
+  });
+
   describe('the result', () => {
     const rolled = async (duplicateRoll: object | undefined, outcome = AttackOutcome.MISS) => {
       const s = setup({ result: answer(duplicateRoll, outcome) });
@@ -300,7 +443,12 @@ describe('AttackSheet: a target with duplicates (Reflexos)', () => {
     });
 
     it('reads an ordinary miss for who may not read the effect', async () => {
-      const { text } = await rolled(undefined);
+      const s = setup({ target: { duplicates: 0, duplicateFrom: 0 } });
+      s.choose();
+      expect(s.el.querySelector('[role="note"]')).toBeNull();
+      s.button('Rolar no app')!.click();
+      await s.settle();
+      const text = plain(s.el.textContent);
       expect(text).toContain('Errou');
       expect(text).not.toContain('reflexo');
     });
