@@ -25,6 +25,16 @@ const (
 // featurePushRace makes Toren of a table race whose trait pushes on a hit, with a Strength save.
 func (rt *rollsTable) featurePushRace() {
 	ctx := rt.t.Context()
+	sheet := rt.toren.GetSheet()
+	sheet.GetFull().RaceKey = rt.featurePushEntry()
+	rt.toren = must(rt.master.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: rt.campaign, CharacterId: rt.toren.GetId(), Revision: rt.toren.GetRevision(), Name: rt.toren.GetName(), Sheet: sheet,
+	}))).GetCharacter()
+}
+
+// featurePushEntry creates the table race whose trait pushes, and returns its key.
+func (rt *rollsTable) featurePushEntry() string {
+	ctx := rt.t.Context()
 	entry := must(rt.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: rt.campaign, Body: &rulesv1.CreateTableEntryRequest_TableRace{TableRace: &rulesv1.TableRace{
 			NamePt: "Raça de Teste da Mesa", Size: "Medium", SpeedFt: 30, Languages: []string{"language:common"},
@@ -33,11 +43,7 @@ func (rt *rollsTable) featurePushRace() {
 			}}}},
 		}},
 	}))).GetEntry()
-	sheet := rt.toren.GetSheet()
-	sheet.GetFull().RaceKey = entry.GetKey()
-	rt.toren = must(rt.master.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
-		CampaignId: rt.campaign, CharacterId: rt.toren.GetId(), Revision: rt.toren.GetRevision(), Name: rt.toren.GetName(), Sheet: sheet,
-	}))).GetCharacter()
+	return entry.GetKey()
 }
 
 // featureOffersOf are the features' offers p reads.
@@ -111,7 +117,20 @@ func TestAFeaturesPushIsTheAttackersAndTheMastersAlone(t *testing.T) {
 			}
 		}
 	}
+	// The positive controls of the two loops: the master reads the feature's name in the line, the players read the line, and
+	// the screen prints lines of the same turn.
+	if got := lines[0].GetHitRider().GetSourceNamePt(); got != featurePushName {
+		t.Errorf("the master's line names %q, want the feature: the positive control", got)
+	}
+	for _, p := range []*person{caio, ana} {
+		if len(rt.saveLines(p)) == 0 {
+			t.Errorf("%s reads no line of the answer: the positive control", p.name)
+		}
+	}
 	screen := must(m.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
+	if len(screen.GetStage().GetCombat().GetLog()) == 0 {
+		t.Error("the table screen prints no line of the turn: the positive control")
+	}
 	for _, line := range screen.GetStage().GetCombat().GetLog() {
 		if containsFeature(line) {
 			t.Errorf("the table screen names the table's feature: %q", line)
