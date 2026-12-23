@@ -252,7 +252,7 @@ func preparedProblems(d rules.Derived, keys []string) []preparedProblem {
 			continue
 		}
 		p := preparedProblem{code: is.Code, field: preparedField + rest, message: is.Message}
-		if i, err := strconv.Atoi(strings.Trim(rest, "[]")); err == nil && i >= 0 && i < len(keys) {
+		if i, ok := preparedPlace(is.Field, keys); ok {
 			p.spell = keys[i]
 		}
 		out = append(out, p)
@@ -290,9 +290,30 @@ func (s *Service) writePrepared(ctx context.Context, tx pgx.Tx, content *rules.C
 	return row, nil
 }
 
-// preparedKnownIssues is the known issues of the sheet with the new prepared list.
+// preparedKnownIssues is the known issues of the sheet with the new prepared list. An identity holds the place in the
+// list, so an issue about a prepared spell is the same one by its problem and spell, as in judgePrepared: the known one
+// stays known where its spell moved to, and one nobody acknowledged does not become known.
 func preparedKnownIssues(content *rules.Content, stored, next *charactersv1.FullSheet) []string {
-	return knownAfter(content, stored, next, issueByID)
+	return knownAfter(content, stored, next, preparedIssueKey)
+}
+
+// preparedIssueKey is issueByID, but an issue about a prepared spell is told by its code and the spell.
+func preparedIssueKey(sheet *charactersv1.FullSheet, is rules.Issue) string {
+	keys := sheet.GetPreparedSpellKeys()
+	if i, ok := preparedPlace(is.Field, keys); ok {
+		return is.Code + "|" + preparedField + "|" + keys[i]
+	}
+	return is.ID()
+}
+
+// preparedPlace is the place in the prepared list an issue's field is about.
+func preparedPlace(field string, keys []string) (int, bool) {
+	rest, ok := strings.CutPrefix(field, "full."+preparedField)
+	if !ok {
+		return 0, false
+	}
+	i, err := strconv.Atoi(strings.Trim(rest, "[]"))
+	return i, err == nil && i >= 0 && i < len(keys)
 }
 
 // spellsPreparedPayload is what the session event keeps: the character and two counts (docs/privacy.md).
