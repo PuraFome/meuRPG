@@ -198,6 +198,9 @@ func (s *Service) advanceGameTime(ctx context.Context, c *combatTx, seconds int3
 	if err := s.afterCharacterEffectsGone(ctx, c, ended, endedExpired); err != nil {
 		return err
 	}
+	if err := s.advanceConcentrations(ctx, c, seconds); err != nil {
+		return err
+	}
 	return s.syncArmorBase(ctx, c, touched...)
 }
 

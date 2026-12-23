@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -161,7 +162,9 @@ func (s *Service) toldBy(ctx context.Context, c *combatTx) (*castrow.Told, error
 			return nil, err
 		}
 	}
-	return castrow.ToldOf(n.campaignID != "", to.all, to.users, party, c.told), nil
+	t := castrow.ToldOf(n.campaignID != "", to.all, to.users, party, c.told)
+	t.Creatures, t.Setup = c.creaturesLeft, c.setupChanged
+	return t, nil
 }
 
 // tellEffects tells what t keeps, the same for a write and for its retry: the hint of the casts, then vitals, or on a retry
@@ -177,6 +180,7 @@ func (s *Service) tellEffects(ctx context.Context, tx pgx.Tx, h *hints, campaign
 			return err
 		}
 		tellTo(h, campaignID, true, viewers{all: t.Everyone}.union(usersViewers(t.Users(party))).audiences(), castsChangedMessage)
+		tellCreaturesAgain(h, campaignID, t.Creatures, party)
 	}
 	for _, v := range vitals {
 		if v != nil {
@@ -186,5 +190,31 @@ func (s *Service) tellEffects(ctx context.Context, tx pgx.Tx, h *hints, campaign
 	if h.replayed {
 		s.tellVitalsAfter(h, campaignID, t.Vitals...)
 	}
+	if h.replayed && t.Setup {
+		return s.tellSetupAgain(ctx, tx, h, campaignID)
+	}
 	return nil
+}
+
+// tellSetupAgain tells the combat in setup changed, on a retry, while it is still in setup.
+func (s *Service) tellSetupAgain(ctx context.Context, tx pgx.Tx, h *hints, campaignID string) error {
+	q := s.queries.WithTx(tx)
+	session, err := q.GetOpenGameSession(ctx, campaignID)
+	if err != nil {
+		return fmt.Errorf("find the open session: %w", err)
+	}
+	enc, err := setupEncounter(ctx, q, session.ID)
+	if err == nil && enc != nil {
+		s.tellEncounterRowAfter(h, campaignID, *enc)
+	}
+	return err
+}
+
+// tellCreaturesAgain tells, on a retry, the players whose creatures the first call sent away (it told them as it did).
+func tellCreaturesAgain(h *hints, campaignID string, left []string, party []link.Character) {
+	for _, ch := range party {
+		if h.replayed && slices.Contains(left, ch.ID) {
+			h.tell(campaignID, creaturesChangedEvent(ch.PlayerUserID))
+		}
+	}
 }

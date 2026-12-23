@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -116,6 +117,88 @@ func (s *Service) endSpellsAtRest(ctx context.Context, c *combatTx, restMinutes 
 }
 
 const secondsPerMinute = 60
+
+// advanceConcentrations takes game time that passed off the time each running concentration has left, and ends the ones
+// with none (SRD 5.1, "Duration"). A spell with no time keeps none. A combat that is fighting counts its casts in rounds;
+// one still in setup does not, so the casts it carries lose the time too.
+func (s *Service) advanceConcentrations(ctx context.Context, c *combatTx, seconds int32) error {
+	setup, err := setupEncounter(ctx, c.q, c.session.ID)
+	if err != nil {
+		return err
+	}
+	live, err := c.q.ListLiveSpellCasts(ctx, c.session.CampaignID)
+	if err != nil {
+		return fmt.Errorf("list the casts: %w", err)
+	}
+	for _, r := range live {
+		counted := r.CarriedEncounterID != nil && (setup == nil || setup.ID != *r.CarriedEncounterID)
+		if r.Status != castActive || !r.Concentrating || r.DurationSeconds == nil || counted {
+			continue
+		}
+		if left := *r.DurationSeconds - seconds; left > 0 {
+			if err := c.q.SetSpellCastDuration(ctx, playdb.SetSpellCastDurationParams{ID: r.ID, DurationSeconds: &left}); err != nil {
+				return fmt.Errorf("set the time the cast has left: %w", err)
+			}
+			c.castsTold(r)
+			continue
+		}
+		_, vitals, _, err := s.closeCast(ctx, c, r, castEnded, endConcentration)
+		if err != nil {
+			return err
+		}
+		c.told = append(c.told, vitals...)
+	}
+	return nil
+}
+
+// setupEncounter is the session's open combat while it is still in setup, nil otherwise.
+func setupEncounter(ctx context.Context, q *playdb.Queries, sessionID string) (*playdb.Encounter, error) {
+	enc, err := q.GetOpenEncounter(ctx, sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("find the open encounter: %w", err)
+	}
+	if enc.Status != statusSetup {
+		return nil, nil
+	}
+	return &enc, nil
+}
+
+// freeSetupCombatants stops the combatants of a combat in setup concentrating on a carried cast that ended.
+func (s *Service) freeSetupCombatants(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	enc, err := setupEncounter(ctx, c.q, c.session.ID)
+	if err != nil || enc == nil || r.CarriedEncounterID == nil || enc.ID != *r.CarriedEncounterID {
+		return err
+	}
+	cs, err := c.q.ListCombatants(ctx, enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the combatants: %w", err)
+	}
+	freed := false
+	for _, cb := range cs {
+		if cb.CharacterID != r.CasterID || isCreature(cb) || !holdsConcentration(cb, r.SpellKey) {
+			continue
+		}
+		if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cb.ID}); err != nil {
+			return fmt.Errorf("end the concentration of the combatant: %w", err)
+		}
+		freed = true
+	}
+	if !freed {
+		return nil
+	}
+	touched, err := c.q.TouchEncounter(ctx, enc.ID)
+	if err != nil {
+		return fmt.Errorf("touch the encounter: %w", err)
+	}
+	c.setupChanged = true
+	if h := c.news(); h != nil {
+		s.tellEncounterRowAfter(h, c.session.CampaignID, touched)
+	}
+	return nil
+}
 
 // armorWithSpells is the armor class a character has with the effects that last on it (Mage
 // Armor, SRD 5.1): the better of the sheet's and the effect's base. A combat reads it from the

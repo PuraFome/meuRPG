@@ -45,9 +45,8 @@ Brisa has 24 hit points and 6 temporary
 ## after 59 seconds: Brisa
 Brisa has 24 hit points and 0 temporary
 ## casts
-spell:bless OUTSIDE_CAST_STATUS_ACTIVE
 spell:mage-armor OUTSIDE_CAST_STATUS_ACTIVE
 log: spell:mage-armor OUTSIDE_CAST_STATUS_ACTIVE
-spell:bless OUTSIDE_CAST_STATUS_ACTIVE
+spell:bless OUTSIDE_CAST_STATUS_ENDED
 ## after the long rest: rows
 <char:toren> condition:poisoned kind=master conc=false dur=until_dismissed left=- visible=false audience=all label=- caster=- conds=[condition:poisoned]

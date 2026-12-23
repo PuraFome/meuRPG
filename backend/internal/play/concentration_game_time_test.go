@@ -46,18 +46,26 @@ func TestGameTimeOutsideEndsAConcentrationThatRanOut(t *testing.T) {
 	t.Parallel()
 	casts := map[string]func(t *testing.T, a *armed) string{
 		"left by a combat": func(t *testing.T, a *armed) string {
+			t.Helper()
 			e := a.passTo(t, a.closeFight(t), "Brisa")
 			a.mustCast(t, a.bia, e, "Brisa", blessKey, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
 			a.endCombat(t, e)
 			return a.oneActive(t, a.master, blessKey).GetId()
 		},
 		"made outside": func(t *testing.T, a *armed) string {
+			t.Helper()
 			return a.mustCastOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, []*charactersv1.Character{a.toren}).GetCast().GetId()
 		},
 	}
 	moves := map[string]func(t *testing.T, a *armed){
-		"the master's time":     func(t *testing.T, a *armed) { a.advanceGameTime(t, 600) },
-		"a long casting's time": func(t *testing.T, a *armed) { a.ritualFinished(t) },
+		"the master's time": func(t *testing.T, a *armed) {
+			t.Helper()
+			a.advanceGameTime(t, 600)
+		},
+		"a long casting's time": func(t *testing.T, a *armed) {
+			t.Helper()
+			a.ritualFinished(t)
+		},
 	}
 	for cName, cast := range casts {
 		for mName, move := range moves {
@@ -127,8 +135,12 @@ func TestGameTimeOutsideLeavesAConcentrationWithNoTime(t *testing.T) {
 func TestGameTimeInACombatSetupEndsTheCarriedConcentration(t *testing.T) {
 	t.Parallel()
 	moves := map[string]func(t *testing.T, a *armed){
-		"the master's time": func(t *testing.T, a *armed) { a.advanceGameTime(t, 600) },
+		"the master's time": func(t *testing.T, a *armed) {
+			t.Helper()
+			a.advanceGameTime(t, 600)
+		},
 		"a long rest": func(t *testing.T, a *armed) {
+			t.Helper()
 			if err := a.rpcLongRest(t); err != nil {
 				t.Fatalf("TakeRest(long) error = %v", err)
 			}
@@ -139,7 +151,7 @@ func TestGameTimeInACombatSetupEndsTheCarriedConcentration(t *testing.T) {
 			t.Parallel()
 			a := newCastingParty(t)
 			id := a.mustCastOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, []*charactersv1.Character{a.toren}).GetCast().GetId()
-			e := a.start(t, plan{
+			a.start(t, plan{
 				npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3},
 				players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true,
 			})
@@ -147,8 +159,7 @@ func TestGameTimeInACombatSetupEndsTheCarriedConcentration(t *testing.T) {
 			if c := a.castByID(t, a.master, id); c.GetStatus() != playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_ENDED {
 				t.Errorf("the cast = %v, want ended", c)
 			}
-			e = a.get(t, a.master)
-			if got := byLabel(t, e, "Brisa").GetConcentrationSpell(); got != "" {
+			if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != "" {
 				t.Errorf("Brisa concentrates on %q in the combat, want nothing", got)
 			}
 		})

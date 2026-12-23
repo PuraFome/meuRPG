@@ -48,6 +48,9 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 	if err := s.endCharacterEffectsOfCast(ctx, c, r.ID); err != nil {
 		return r, nil, nil, err
 	}
+	if err := s.freeSetupCombatants(ctx, c, was); err != nil {
+		return r, nil, nil, err
+	}
 	var vitals []*playv1.CharacterVitals
 	if was.Status == castActive {
 		v, err := s.takeBackCast(ctx, c, row)
@@ -138,6 +141,7 @@ func (s *Service) dismissConcentrationCreatures(ctx context.Context, c *combatTx
 	}
 	for _, o := range owners {
 		c.tellCreaturesLeft(o.PlayerUserID)
+		c.creaturesLeft = append(c.creaturesLeft, o.ID)
 	}
 	was := c.characterID
 	c.characterID = &characterID
