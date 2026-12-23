@@ -104,6 +104,10 @@ The number and unit travel together (non-breaking space) and a "·" never starts
 
 - **Attack sheet:** a bottom sheet under 768 px, a 480 px dialog above (`openSheet`). Three steps (Alvo, Rolar, Dano); a target out of reach is dashed with `block` and the reason.
   `app-roll-picker` offers the two RN-18 ways; the typing field's border is its focus (2 px `accent`, 2 px `danger-ink` on error); "Confirmar 16" is dashed until valid.
+  A spell with several attack rolls (Raio Ardente's rays, or one for each target) takes its typed d20s in one step (`app-ray-roll`), one row for each ray in the order of the targets and of each target's rays, and "Confirmar os 3 raios".
+  Where the player chooses the dice, "Conjurar e rolar no app" and "Digitar o resultado" come first and typing opens the rows.
+  A ray moved to another target empties its own field and a new mode empties them all; a refusal keeps what was typed.
+  With targets whose modes differ and none picked the button waits with "Com dados físicos, escolha um alvo por vez.".
   A damage with parts typed from physical dice has one field for each damage type, because the target's resistance counts by type (`app-multi-roll`, `core/combat/typed-fields.ts`).
   A field of one part reads "Rapieira, perfurante: 1d8" with "De 1 a 8." under it; parts of the same type share one field, "Soma dos dados: 1d8 + 1d6", with the combined range.
   The extra die of Golpe Divino keeps a field of its own.
