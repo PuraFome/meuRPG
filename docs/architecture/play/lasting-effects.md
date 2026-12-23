@@ -71,7 +71,7 @@ An outlined creature gets nothing from being invisible, as attacker or target; a
 
 `target_type` (`humanoid`, `beast`) and `max_intelligence` limit whom an effect takes hold of (`beyondLimit`, `noEffectWhy`): the creature saves as any other, the hit reads "no effect" and only the master reads why.
 `ends_on_damage` is under [What damage ends](attacks-and-damage.md#what-damage-ends), and `fight_advantage` under [Roll modes](attacks-and-damage.md#roll-modes).
-A spell of an hour or more may state `duration: until_dismissed`: a combat counts no round for it, and it goes with its character out of the fight as such.
+A charm states no duration: it takes the spell's own time, as every effect does (rounds in a fight, seconds of game time once it goes with its character out of it).
 `per_target` gives each creature an effect of its own, so the master ends one alone.
 The save a damage asks again has advantage when the row says `damage_advantage` (Hideous Laughter).
 
