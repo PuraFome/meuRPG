@@ -73,6 +73,18 @@ describe('CombatClient.moves.setConcentrationNameSeen', () => {
     return { choose, sent };
   }
 
+  it('sends the combatant and the choice', async () => {
+    const { choose, sent } = withChoices([]);
+    await choose(true);
+    expect(sent[0]).toMatchObject({
+      campaignId: 'c',
+      encounterId: 'e',
+      combatantId: 'a',
+      seen: true,
+    });
+    expect(sent[0].idempotencyKey).not.toBe('');
+  });
+
   it('takes a new key for a choice whose answer was lost once the other one worked', async () => {
     const { choose, sent } = withChoices([new ConnectError('lost', Code.Unavailable)]);
     await expect(choose(true)).rejects.toBeInstanceOf(ConnectError);

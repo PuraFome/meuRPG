@@ -159,6 +159,44 @@ describe("the master's line of a concentration", () => {
     expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it("says who else reads it for a player's creature", () => {
+    const { hint } = setup(
+      acolyte({
+        kind: CombatantKind.CREATURE,
+        side: CombatantSide.PARTY,
+        ownerCharacterId: 'sc',
+        concentrationNameSeen: false,
+      }),
+    );
+    expect(hint()).toBe('Só você e quem conjura veem o nome da magia.');
+  });
+
+  it('keeps the eye still while the screen is busy with another change', () => {
+    const send = vi.fn(() => Promise.resolve());
+    const { fixture, eye } = setup(acolyte(), send);
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    expect(eye()?.getAttribute('aria-disabled')).toBe('true');
+    eye()!.click();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('drops the warning on the next press', async () => {
+    const send = vi
+      .fn<SendNameSeen>()
+      .mockRejectedValueOnce(new ConnectError('', Code.Unavailable))
+      .mockReturnValue(new Promise<void>(() => undefined));
+    const { fixture, el, eye } = setup(acolyte(), send);
+    eye()!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+
+    eye()!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it.each([
     ['a hidden combatant', { hidden: true }],
     ['a readied spell', { readied: { kind: ReadiedKind.SPELL } }],
