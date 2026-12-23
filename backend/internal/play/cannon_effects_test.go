@@ -213,7 +213,7 @@ func TestCannonIsNotOfferedAnAttackByAWalk(t *testing.T) {
 	f.putCannon(t, 4, 4)
 	f.turnOf(t, "Goblin")
 	c := &cave{armed: f.armed}
-	c.mustMove(t, f.master, "Goblin", 8, 8)
+	c.moveOffering(t, "Goblin", 4, 1)
 	var reactors []string
 	for _, o := range f.get(t, f.master).GetOpportunityOffers() {
 		reactors = append(reactors, o.GetReactorLabel())
