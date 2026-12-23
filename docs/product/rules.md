@@ -843,7 +843,7 @@ Members read the campaign's content, except creatures (below); only the master w
 - **A cantrip may be a melee weapon attack.** The master writes what it adds to the attack (damage on the hit, on a second creature or when the target moves), by cantrip tier; the sheet and the turn show one line for each melee weapon that may make it, however the character has the cantrip (a class, a pick, or a race, feat or feature that grants it at will). A grant with a limit of uses shows none.
   The line takes the whole action and is readied as a spell, never an opportunity attack.
   It is the weapon's attack, with the shorter of the two reaches; a hit adds the spell's dice of the character's level, of the spell's damage type, doubled on a critical hit as the weapon's.
-  With no melee weapon the spell cannot be cast. The app does not roll the second creature, the damage on a move or the release of a readied one yet.
+  With no melee weapon the spell cannot be cast. A readied one is released as the weapon's attack with the spell's part. The app does not roll the second creature or the damage on a move yet.
 - **A spell may leave a lasting effect.**
   A table spell may put an effect on its targets while it lasts.
   The effect is a set of conditions and changes: a bonus to armor class, to attack rolls, saving throws or ability checks (flat or a die), temporary hit points, resistance, immunity or vulnerability to a damage type, a change of speed, advantage or disadvantage on a roll.

@@ -359,7 +359,13 @@ It is refused as an opportunity attack, with the extra action of Haste and in ar
 A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
 With no dice at the level there is no part, and a miss adds nothing.
 The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
-`second` and `on_move` are not rolled, and a readied one is not released (`Attack.NotRolled`).
+`second` and `on_move` are not rolled.
+A readied one is released as this attack ([Readying](readying.md)).
+
+The log's attack line names the cantrip and the weapon to whoever reads it; a viewer who does not see the attacker or the target gets no line, as for a plain weapon attack.
+The dice and the parts of the damage are the master's and the attacker's player's.
+The table screen names no table spell (`tvline`).
+A reaction's prompt reads the attack's key and name (`ReactionTrigger`): a viewer who does not see the attacker is told the weapon's own line (`link.ToldLine`), so nothing says a cantrip was cast.
 
 ## Roll modes
 

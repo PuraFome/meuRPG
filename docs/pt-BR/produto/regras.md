@@ -843,7 +843,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Um truque pode ser um ataque com arma corpo a corpo.** O mestre escreve o que ele soma ao ataque (dano no acerto, em uma segunda criatura ou quando o alvo se move), por faixa do truque; a ficha e o turno mostram uma linha para cada arma corpo a corpo que pode fazê-lo. Vale para o truque que o personagem tenha de qualquer forma (pela classe, por uma escolha, ou por raça, talento ou característica que o conceda à vontade). Uma concessão com limite de usos não mostra linha.
   A linha gasta a ação inteira, é preparada como magia e nunca é um ataque de oportunidade.
   É o ataque da arma, com o menor dos dois alcances; o acerto soma os dados da magia no nível do personagem, do tipo de dano da magia, dobrados no acerto crítico como os da arma.
-  Sem arma corpo a corpo a magia não pode ser conjurada. O app ainda não rola a segunda criatura, o dano do movimento nem a liberação de uma preparada.
+  Sem arma corpo a corpo a magia não pode ser conjurada. Uma preparada é liberada como o ataque da arma com a parte da magia. O app ainda não rola a segunda criatura nem o dano do movimento.
 - **Uma magia pode deixar um efeito duradouro.**
   Uma magia da mesa pode pôr um efeito nos alvos enquanto dura.
   O efeito é um conjunto de condições e mudanças: um bônus na classe de armadura, nas jogadas de ataque, nos testes de resistência ou nos testes de habilidade (fixo ou um dado), pontos de vida temporários, resistência, imunidade ou vulnerabilidade a um tipo de dano, uma mudança de deslocamento, vantagem ou desvantagem numa jogada.

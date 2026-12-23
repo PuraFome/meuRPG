@@ -187,7 +187,8 @@ A spell attack cantrip (Fire Bolt, Ray of Frost) is readied as a spell, with no 
 Its row has no `spell_cast_id` (`heldSpellAttackRow`), and its release is `RollAttack` as a reaction, as a readied attack's (`usedAs`).
 As an `attack` it is refused (`READY_ACTION`): it would hold no concentration.
 A cantrip made with a weapon is such a cantrip: `spell_key` is its attack line's key (`<spell>@<weapon>`), which the row keeps as `action_key` for the release.
-`RollAttack` refuses that release for now (`Attack.NotRolled`), so the held energy can only be let go.
+Its release is the attack of that line (`RollAttack` with the window, or `AnswerReaction` USE): the weapon's attack with the spell's part, from the square and with the reach the combatant has then.
+A refused release (the target out of reach, the weapon no longer in hand) leaves the window open, and one undo of a release holds the energy again.
 What names the held concentration (the combatant, the concentration save and its log line) names the spell (`rules.CantripSpellKey`).
 A pact slot is spent only when no plain slot of that level is free.
 Targets and range are checked at the release, not at Ready.
