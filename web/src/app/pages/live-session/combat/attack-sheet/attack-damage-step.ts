@@ -44,6 +44,8 @@ export class AttackDamageStep {
   readonly preferApp = input.required<boolean>();
   /** The master's row (#938): outlined buttons only, and no box repeating the typed number. */
   readonly outlined = input(false);
+  /** The button that opens the typed field: the master's row names the player he types for. */
+  readonly typeLabel = input('Digitar o resultado');
 
   /** The two-way bindings of the pickers write the state's own signals. */
   protected get typing() {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
@@ -35,7 +35,8 @@ export class ReadiedReleaseView {
   readonly preferApp = input(false);
   /** The player the master answered for; empty for the player's own window. It also makes the pickers the master's (outlined). */
   readonly master = input('');
-  protected readonly typing = signal(false);
+  /** The cast's damage is being typed: the master's step keeps it. */
+  readonly typing = model(false);
   protected readonly usedText = computed(
     () =>
       `A reação foi usada; ela volta no começo da ${this.master() ? `vez de ${this.master()}` : 'sua vez'}.`,

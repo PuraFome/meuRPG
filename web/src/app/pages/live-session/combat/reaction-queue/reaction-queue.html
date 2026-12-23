@@ -1,7 +1,7 @@
     @if (showHeader()) {
       <header class="qhead" data-testid="queue-header">
         <mat-icon aria-hidden="true">hourglass_top</mat-icon>
-        <h2 class="qhead__title">
+        <h2 class="qhead__title" tabindex="-1">
           {{ queue().title }}
           <span class="qhead__count" aria-hidden="true">{{ count() }}</span>
           <span class="mr-visually-hidden">{{ ' (' + count() + (count() === 1 ? ' janela' : ' janelas') + ')' }}</span>
@@ -36,7 +36,7 @@
         }
         @case ('queue') {
           <section class="card" [attr.aria-labelledby]="uid + card.id">
-            <h2 class="card__title" [id]="uid + card.id">{{ card.title }}</h2>
+            <h2 class="card__title" tabindex="-1" [id]="uid + card.id">{{ card.title }}</h2>
             <p class="card__sub">{{ card.subtitle }}</p>
             <ul class="rows">
               @for (row of card.rows; track row.window.id) {
@@ -323,9 +323,11 @@
       }
     }
     <app-master-release-cards
-      [cards]="releases.leftOver()"
-      [notes]="releases.footNotes()"
-      (closed)="releases.end($event)"
+      [cards]="steps.leftOver()"
+      [notes]="steps.footNotes()"
+      [emptied]="steps.emptied()"
+      (closed)="steps.end($event)"
+      (reread)="steps.reread($event)"
     />
     <ng-content />
     <span class="mr-visually-hidden" role="status" aria-live="polite">{{ said() }}</span>
@@ -355,13 +357,13 @@
         @if (row.status) {
           <p class="row__status" [id]="uid + row.window.id + '-why'">{{ row.status }}</p>
         }
-        @let release = releases.of(row.window.id);
+        @let release = steps.releases.of(row.window.id);
         @if (row.readied) {
           <app-readied-wait-line
             class="row__status row__status--wait"
             [id]="uid + row.window.id + '-wait'"
             data-testid="readied-wait"
-            [wait]="release ? { text: answeringText(row.window.reactorLabel) } : aim.waitOf(row, autoLeft()[row.window.id])"
+            [wait]="release?.rolling() ? { text: answeringText(row.window.reactorLabel) } : aim.waitOf(row, autoLeft()[row.window.id])"
           />
         } @else if (autoLeft()[row.window.id] !== undefined) {
           <p class="row__status">
@@ -396,11 +398,12 @@
             data-testid="master-step"
             [attr.data-release]="row.window.id"
             [release]="release"
-            (back)="releases.end(row.window.id)"
-            (closed)="releases.end(row.window.id)"
+            (back)="steps.end(row.window.id)"
+            (closed)="steps.end(row.window.id)"
+            (reread)="steps.reread(row.window.id)"
           />
-        }
-        <div class="btns" [class.row__hidden]="!!release">
+        } @else {
+        <div class="btns">
           @if (row.readied) {
             <!-- A readied action: the safe answer ("Deixar passar") comes first, as on the player's own prompt (582-05). -->
             <ng-container *ngTemplateOutlet="passTpl; context: { row: row }" />
@@ -410,6 +413,7 @@
             <ng-container *ngTemplateOutlet="passTpl; context: { row: row }" />
           }
         </div>
+        }
       </div>
     </ng-template>
 

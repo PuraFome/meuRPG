@@ -15,7 +15,7 @@ import { MasterReleaseStep } from './master-release-step';
   template: `
     @for (release of cards(); track release.window.id) {
       <section class="card" [attr.aria-label]="'Ação preparada de ' + release.window.reactorLabel">
-        <h2 class="card__title">Ação preparada</h2>
+        <h2 class="card__title" tabindex="-1">Ação preparada</h2>
         <p class="card__text">
           <b>{{ release.window.reactorLabel }}</b> · {{ release.picked.readied.actionNamePt }}
         </p>
@@ -25,8 +25,12 @@ import { MasterReleaseStep } from './master-release-step';
           [release]="release"
           (back)="closed.emit(release.window.id)"
           (closed)="closed.emit(release.window.id)"
+          (reread)="reread.emit(release.window.id)"
         />
       </section>
+    }
+    @if (emptied()) {
+      <h2 class="mr-visually-hidden" tabindex="-1" data-queue-heading>Reações</h2>
     }
     @for (note of notes(); track $index) {
       <p class="foot-note"><mat-icon aria-hidden="true">info</mat-icon><span>{{ note }}</span></p>
@@ -80,5 +84,7 @@ import { MasterReleaseStep } from './master-release-step';
 export class MasterReleaseCards {
   readonly cards = input.required<readonly MasterRelease[]>();
   readonly notes = input.required<readonly string[]>();
+  readonly emptied = input(false);
   readonly closed = output<string>();
+  readonly reread = output<string>();
 }

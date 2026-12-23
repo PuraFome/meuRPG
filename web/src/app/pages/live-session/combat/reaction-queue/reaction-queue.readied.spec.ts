@@ -36,6 +36,7 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { EffectsClient } from '../../../../core/effects/effects-client';
 import { ReactionQueue } from './reaction-queue';
+import { MasterReleases } from './master-releases';
 
 const plain = (text: string | null | undefined) =>
   (text ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -113,6 +114,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        MasterReleases,
         { provide: CombatClient, useValue: fakeCombatClient(api) },
         { provide: EffectsClient, useValue: { rollEffectSave: vi.fn() } },
         {
@@ -409,6 +411,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       label = 'Atacar por Tor',
     ) {
       const s = setup(row, {}, false, spellTargets, extra);
+      // Two turns: a read of the held spell that fails settles a turn after one that works.
+      await settle(s.fixture);
       await settle(s.fixture);
       buttons(s.el)
         .find((b) => plain(b.textContent) === label)!
@@ -546,7 +550,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       const s = await open({}, [], { optionsFail: true });
       stepButton(s.el, 'Rolar no app').click();
       await settle(s.fixture);
-      expect(sent()).toEqual({ use: true, creatureIds: ['z1'], die: { inApp: true } });
+      // Nothing was picked without the list: the server releases at the creature named when the action was readied.
+      expect(sent()).toEqual({ use: true, die: { inApp: true } });
     });
 
     const hit = create(PendingDamageSchema, {
@@ -631,12 +636,17 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
 
     it('keeps the focus on the answer: the heading, then "Fechar", then the queue’s heading', async () => {
       const s = await open();
-      api.answerReaction.mockImplementation(async () => ({
-        encounter: encounter(gone(5) as never),
-        result: { used: true },
-        attackRoll: { outcome: AttackOutcome.HIT, d20: { total: 20, faces: [14], modifier: 6 } },
-        pendingDamage: hit,
-      }));
+      api.answerReaction.mockImplementation(async () => {
+        const next = encounter(gone(5) as never);
+        // As on the screen: the queue's combat is the state's, so the window leaves the queue with the answer.
+        s.fixture.componentRef.setInput('encounter', next);
+        return {
+          encounter: next,
+          result: { used: true },
+          attackRoll: { outcome: AttackOutcome.HIT, d20: { total: 20, faces: [14], modifier: 6 } },
+          pendingDamage: hit,
+        };
+      });
       rollDamage.mockImplementation(async () => ({
         encounter: encounter(gone(6) as never),
         pending: create(PendingDamageSchema, { ...hit, status: PendingDamageStatus.ROLLED }),
@@ -644,10 +654,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       await typeD20(s, '14');
       stepButton(s.el, 'Confirmar 14').click();
       await settle(s.fixture);
-      s.fixture.componentRef.setInput('encounter', encounter(gone(5) as never));
-      await settle(s.fixture);
       expect(document.activeElement?.tagName).toBe('H2');
-      stepButton(s.el, 'Rolar no app').click();
+      stepButton(s.el, 'Rolar 1d8 no app').click();
       await settle(s.fixture);
       await settle(s.fixture);
       expect(plain(document.activeElement?.textContent)).toBe('Fechar');

@@ -9,9 +9,11 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -59,7 +61,7 @@ import { masterAnsweringText } from '../../../../core/combat/readied-wait';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ReadiedDetails } from '../readied-window-sheet/readied-details';
 import { MasterReleaseCards } from './master-release-cards';
-import { MasterReleases } from './master-releases';
+import { QueueSteps } from './queue-steps';
 import { ReactionQueueWords } from './reaction-queue-words';
 import { ReadiedWaitLine } from './readied-wait-line';
 import { MasterReleaseStep } from './master-release-step';
@@ -122,7 +124,7 @@ export class ReactionQueue extends ReactionQueueWords {
   /** The window whose "Pular o teste" waits for the master's confirmation. */
   protected readonly skipAsked = signal('');
   /** What the last answer did, for the live region. */
-  protected readonly said = signal('');
+  protected readonly said = linkedSignal(() => this.steps.said());
   /** The roll the master made for a player waits for the roller's question (a reroll rule): where it is and when he may answer. */
   private readonly heldAsked = signal<{ readonly window: string; readonly text: string } | null>(
     null,
@@ -209,10 +211,14 @@ export class ReactionQueue extends ReactionQueueWords {
         if (id) {
           untracked(() =>
             afterNextRender(
-              () =>
-                this.host.nativeElement
-                  .querySelector<HTMLElement>('[data-initial]:not([disabled])')
-                  ?.focus(),
+              () => {
+                // An open step keeps the focus: the master may be typing in it.
+                if (this.steps.releases.all().length === 0) {
+                  this.host.nativeElement
+                    .querySelector<HTMLElement>('[data-initial]:not([disabled])')
+                    ?.focus();
+                }
+              },
               { injector: this.injector },
             ),
           );
@@ -254,24 +260,19 @@ export class ReactionQueue extends ReactionQueueWords {
     this.uid,
     () => new ReadiedDetails(this.spellCatalog, this.campaignId()),
   );
-  /** The roll steps open in the rows (#938). */
-  protected readonly releases: MasterReleases = new MasterReleases({
-    host: {
-      campaignId: () => this.campaignId(),
-      encounter: () => this.encounter(),
-      state: () => this.state(),
-      api: this.api,
-      warning: this.warning,
-      animator: this.animator,
-      injector: this.injector,
-    },
+  private readonly aimLists = viewChildren(ReadiedAimList);
+  /** The master's open roll steps (#938). */
+  protected readonly steps = new QueueSteps({
+    part: () => this.part(),
+    listed: computed(
+      () =>
+        new Set(
+          this.cards().flatMap((c) => (c.type === 'queue' ? c.rows.map((r) => r.window.id) : [])),
+        ),
+    ),
+    headed: () => this.showHeader(),
+    aimLists: () => this.aimLists(),
     element: this.host.nativeElement,
-    listed: () =>
-      new Set(
-        this.cards().flatMap((c) => (c.type === 'queue' ? c.rows.map((r) => r.window.id) : [])),
-      ),
-    say: (text) => this.said.set(text),
-    held: (window, text) => this.heldAsked.set({ window, text }),
   });
   protected readonly answeringText = masterAnsweringText;
   /** The master releases a held spell that needs the map, or a held move, on the map: the screen opens it. */
@@ -296,7 +297,11 @@ export class ReactionQueue extends ReactionQueueWords {
       const picked = this.aim.rollPicked(row);
       if (picked) {
         if (row.answerNow && !this.busy()) {
-          this.releases.start(w, picked);
+          this.steps.emptied.set(false);
+          this.steps.releases.start(w, picked, this.aim.unreadOf(row), {
+            campaignId: this.campaignId(),
+            state: this.state(),
+          });
         }
         return Promise.resolve();
       }

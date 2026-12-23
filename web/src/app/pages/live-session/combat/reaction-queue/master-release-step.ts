@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  DestroyRef,
+  Injector,
+  afterNextRender,
   effect,
   inject,
   input,
@@ -50,17 +53,68 @@ export class MasterReleaseStep {
   readonly back = output<void>();
   /** "Fechar": the step leaves the queue. */
   readonly closed = output<void>();
+  /** "Tentar de novo" worked and there is a pick to make: the row takes over and reads again. */
+  readonly reread = output<void>();
+  private readonly injector = inject(Injector);
 
   constructor() {
-    // A hit waiting for a reaction, or a damage that went away, follows the combat.
+    const host = this.host.nativeElement;
+    const fields = () =>
+      Array.from(
+        host.querySelectorAll<HTMLInputElement>('input:not([type=checkbox], [type=radio])'),
+      );
+    const phase = () => (this.release().result() ? 'damage' : 'roll');
+    // Capture: the typed numbers are kept as they are typed, so a step drawn again somewhere else has them.
+    const keep = () =>
+      this.release().drafts.set(
+        phase(),
+        fields().map((f) => f.value),
+      );
+    host.addEventListener('input', keep, true);
+    inject(DestroyRef).onDestroy(() => host.removeEventListener('input', keep, true));
+    afterNextRender(() => {
+      const draft = this.release().drafts.get(phase()) ?? [];
+      fields().forEach((field, i) => {
+        if (draft[i]) {
+          field.value = draft[i];
+          field.dispatchEvent(new Event('input'));
+        }
+      });
+    });
     effect(() => {
       const release = this.release();
-      const result = release.result();
-      release.combat();
-      if (result) {
-        untracked(() => void result.follow());
+      const wanted = release.focusWanted();
+      if (wanted) {
+        untracked(() => this.focus(release, wanted));
       }
     });
+  }
+
+  private focus(release: MasterRelease, wanted: 'first' | 'result' | 'close'): void {
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const target =
+          wanted === 'result'
+            ? host.closest('.card')?.querySelector<HTMLElement>('h2')
+            : host.querySelector<HTMLElement>(wanted === 'close' ? '.close' : 'button');
+        if (host.isConnected && target) {
+          target.focus();
+          release.focusWanted.set(null);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected retry(): void {
+    void this.release()
+      .retry()
+      .then((done) => {
+        if (!done) {
+          this.reread.emit();
+        }
+      });
   }
 
   protected answer(how: 'app' | readonly number[]): void {

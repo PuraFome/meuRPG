@@ -1,10 +1,18 @@
-import { computed, type Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  type EffectRef,
+  type Injector,
+  runInInjectionContext,
+  signal,
+  untracked,
+  type WritableSignal,
+} from '@angular/core';
 
-import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   type Encounter,
+  EncounterStatus,
   type GetTurnOptionsResponse,
-  type HeldRollOffer,
   type ReactionWindow,
   type ReadiedAction,
   ReadiedKind,
@@ -18,7 +26,19 @@ import {
   type ReleasePick,
   type ReleasePlan,
   aimedUse,
+  releaseComplete,
 } from '../../../../core/combat/readied-release';
+import type { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import { masterResult } from './master-release-result';
+import { heldWaitText } from './reaction-queue-text';
+import {
+  damagesLeft,
+  needsDetails,
+  pickedWithOptions,
+  type ReleaseOf,
+  goneSentence,
+} from './master-release-reads';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {
   type ReleaseRoll,
@@ -39,7 +59,7 @@ import { extraDiceProblem } from '../attack-sheet/attack-sheet-view';
 import { watchGroupSum } from '../attack-sheet/group-sum-follow';
 import { askDice } from '../readied-window-sheet/readied-ask-dice';
 import { readiedRays } from '../readied-window-sheet/readied-rays';
-import { ReleaseResult, type ReleaseRolled } from '../readied-window-sheet/release-result';
+import type { ReleaseResult, ReleaseRolled } from '../readied-window-sheet/release-result';
 
 /** What the list of creatures of the row held when the master asked to use the readied action. */
 export interface MasterReleasePicked {
@@ -51,22 +71,31 @@ export interface MasterReleasePicked {
   readonly details: SpellDetails | null;
 }
 
-/** What one step needs of the queue that opened it. */
+/** What did not load when the step opened: the turn options of the readier, or the details of the held spell. */
+export type ReleaseUnread = 'options' | 'spell';
+
+/** The roll is out and has no result yet: held for the roller's question, or for other reactions. */
+interface ReleaseWaiting {
+  readonly kind: 'held' | 'reactions';
+  readonly text: string;
+}
+
+/** What one step needs of the screen that opened it. */
 export interface MasterReleaseHost {
-  readonly campaignId: () => string;
-  readonly encounter: () => Encounter;
-  readonly state: () => CombatState;
+  readonly campaignId: string;
+  readonly state: CombatState;
   readonly api: CombatClient;
+  readonly catalog: SpellCatalog;
   readonly warning: MasterWarning;
   readonly animator: RollAnimator;
   readonly injector: Injector;
-  /** The answer went through with nothing to show here: the roll waits for a question or for reactions, or nothing was rolled. */
-  readonly settled: (held: HeldRollOffer | undefined) => void;
   /** The answer went through: what the live region says of it. */
   readonly answered: (
     answer: ReactionAnswer,
     result: NonNullable<AnswerResult['result']>['result'] | undefined,
   ) => void;
+  /** The answer went through and nothing was rolled: the step has nothing to show. */
+  readonly nothing: () => void;
 }
 
 /**
@@ -79,42 +108,83 @@ export class MasterRelease {
   readonly extra = new ExtraDiceState();
   /** The d20 the server said the one attack takes, once it refused the number sent. */
   private readonly asked = signal<1 | 2 | null>(null);
-  readonly roll = computed(() => releaseRollOf({ ...this.picked, faces: this.asked() }));
+  /** What the row had picked when the step opened; "Tentar de novo" fills in what did not load. */
+  private readonly chosen: WritableSignal<MasterReleasePicked>;
+  /** What did not load; while set, nothing is typed and only the master's tap rolls in the app. */
+  readonly unread: WritableSignal<ReleaseUnread | null>;
+  readonly roll = computed(() => releaseRollOf({ ...this.chosen(), faces: this.asked() }));
   readonly rays;
   readonly busy = signal(false);
   readonly error = signal('');
   readonly result = signal<ReleaseResult | null>(null);
+  /** The fields are open ("Digitar por X"), and the numbers typed in them: kept here, so a step drawn again has them. */
+  readonly typing = signal(false);
+  readonly castTyping = signal(false);
+  readonly drafts = new Map<'roll' | 'damage', readonly string[]>();
+  /** Where the focus goes the next time the step is drawn. */
+  readonly focusWanted = signal<'first' | 'result' | 'close' | null>('first');
+  private readonly waiting = signal<ReleaseWaiting | null>(null);
+  /** The roll that waited was answered elsewhere and left nothing this screen can read. */
+  private readonly lost = signal(false);
   private readonly watch: ReleaseWatch;
   private readonly key = new ActionKey();
+  private readonly encounterId: string;
+  private readonly first: Encounter;
+  /** The damages already owed when the use was sent. */
+  private owed: readonly string[] = [];
+  /** The combat as the answer left it: only a later one says what became of a roll that waits. */
+  private heldSince: Encounter | null = null;
+  private reading = false;
 
-  /** The window went away while the step was open: the player answered, the wait ran out, or the trigger was undone. */
-  readonly gone = computed(() => !this.result() && !this.busy() && this.watch.gone());
-  readonly goneText = computed(() => {
-    const view = this.watch.view();
-    if (!view) {
-      return '';
+  /** The window went away before the step was answered: the player answered, the wait ran out, or the trigger was undone. */
+  private readonly gone = computed(
+    () => !this.result() && !this.waiting() && !this.lost() && !this.busy() && this.watch.gone(),
+  );
+  private readonly goneText = computed(() =>
+    goneSentence(this.watch.view(), this.chosen().readied.kind === ReadiedKind.SPELL),
+  );
+  /** The sentence that stands in the place of the dice: what the roll waits for, or why there is nothing to roll. */
+  readonly note = computed(() => {
+    if (this.lost()) {
+      const who = this.window.reactorLabel;
+      return `A jogada de ${who} foi respondida. Se houver dano, ele fica com ${who}.`;
     }
-    // The words of a spell or a move that did not happen do not fit a weapon: the sentence stops at "A janela fechou.".
-    const spell = this.picked.readied.kind === ReadiedKind.SPELL;
-    const rest = !spell && view.lead === 'A janela fechou.' ? '' : view.rest;
-    return rest ? `${view.lead} ${rest}` : view.lead;
+    return this.waiting()?.text ?? (this.gone() ? this.goneText() : '');
+  });
+  /** "Fechar" is offered: nothing more comes to this step, and no damage is owed to it. */
+  readonly closable = computed(() => {
+    const result = this.result();
+    if (result) {
+      return !result.asksDamage() && !result.waiting() && !result.castWaits();
+    }
+    return this.lost() || this.gone();
   });
   /** The step is on screen and not answered yet: this screen's automatic pass of the window waits. */
-  readonly rolling = computed(() => !this.result() && !this.watch.gone());
+  readonly rolling = computed(
+    () => !this.result() && !this.waiting() && !this.lost() && !this.watch.gone(),
+  );
 
   constructor(
     readonly window: ReactionWindow,
-    readonly picked: MasterReleasePicked,
+    picked: MasterReleasePicked,
+    unread: ReleaseUnread | null,
     private readonly host: MasterReleaseHost,
   ) {
+    this.chosen = signal(picked);
+    this.unread = signal(unread);
+    this.first = host.state.shown()!;
+    this.encounterId = this.first.id;
     this.rays = readiedRays(window.id, this.roll);
     const { readied } = picked;
+    runInInjectionContext(host.injector, () => {
+      this.watching = [effect(() => this.follow()), effect(() => this.focusClose())];
+    });
     this.watch = runInInjectionContext(
       host.injector,
       () =>
         new ReleaseWatch(
-          () => host.encounter(),
-          (id) => host.state().passedAlone(id),
+          () => this.combat(),
+          (id) => host.state.passedAlone(id),
           {
             windowId: window.id,
             readiedId: readied.id,
@@ -125,28 +195,169 @@ export class MasterRelease {
           },
         ),
     );
+    this.askExtraDice();
+  }
+
+  private watching: readonly EffectRef[] = [];
+  private owes = false;
+
+  get picked(): MasterReleasePicked {
+    return this.chosen();
+  }
+
+  private askExtraDice(): void {
     const roll = this.roll();
     if (roll?.kind === 'attack' && !roll.cast) {
-      const reactor = host.encounter().combatants.find((c) => c.id === window.reactorId);
+      const reactor = this.combat().combatants.find((c) => c.id === this.window.reactorId);
       this.extra.asked.set(dieFields(rollDiceOf(reactor?.effects, EffectRollKind.ATTACK)));
     }
   }
 
-  /** The combat as the queue has it now. */
-  combat(): Encounter {
-    return this.host.encounter();
+  /** The result follows the combat (a hit waiting for a reaction, a damage rolled elsewhere), and so does a roll that waits. */
+  private follow(): void {
+    const encounter = this.host.state.shown();
+    const result = this.result();
+    const waiting = this.waiting();
+    untracked(() => {
+      if (result) {
+        void result.follow();
+      } else if (waiting && encounter && encounter !== this.heldSince) {
+        this.reconcile(encounter, waiting);
+      }
+    });
   }
 
-  /** The step is done with: its clock stops. */
+  /** Once the damage is in, the focus goes to "Fechar". */
+  private focusClose(): void {
+    const owes = !!this.result()?.asksDamage();
+    if (this.owes && !owes) {
+      untracked(() => this.focusWanted.set('close'));
+    }
+    this.owes = owes;
+  }
+
+  private reconcile(encounter: Encounter, waiting: ReleaseWaiting): void {
+    const reactor = encounter.combatants.find((c) => c.id === this.window.reactorId);
+    const offer = reactor ? heldOfferOf(reactor) : undefined;
+    const { readied } = this.chosen();
+    const mine =
+      !!offer &&
+      (offer.attackKey
+        ? offer.attackKey === readied.actionKey
+        : readied.kind === ReadiedKind.SPELL);
+    if (offer && mine) {
+      const text = heldWaitText(offer);
+      if (text !== waiting.text) {
+        this.waiting.set({ kind: 'held', text });
+      }
+    } else if (
+      waiting.kind === 'held' ||
+      !encounter.reactionWindows.some((w) => w.id === this.window.id)
+    ) {
+      void this.recover();
+    }
+  }
+
+  /** The roll is out and this screen has no answer of it: the damage it left, or the sentence that it was answered. */
+  private async recover(): Promise<void> {
+    if (this.reading) {
+      return;
+    }
+    this.reading = true;
+    try {
+      const made = await damagesLeft(this.readsOf(), this.chosen().readied.actionKey, this.owed);
+      if (made.length === 0) {
+        this.lost.set(true);
+      } else {
+        const one = this.roll()?.kind === 'rays' || made.length > 1 ? undefined : made[0];
+        this.show({
+          attackRoll: undefined,
+          pendingDamage: one,
+          cast: undefined,
+          castResume: one ? [] : made,
+        });
+      }
+      this.waiting.set(null);
+      this.focusWanted.set('result');
+    } catch {
+      // The step keeps waiting; the next change of the combat reads again.
+    } finally {
+      this.reading = false;
+    }
+  }
+
+  private readsOf(): ReleaseOf {
+    const { api, campaignId } = this.host;
+    return { api, campaignId, encounterId: this.encounterId, reactorId: this.window.reactorId };
+  }
+
+  /** "Tentar de novo": what did not load is read again. `false` when the row has to take over: there is a pick to make, or
+   * nothing to type. */
+  async retry(): Promise<boolean> {
+    if (this.busy()) {
+      return true;
+    }
+    this.busy.set(true);
+    try {
+      let picked = this.chosen();
+      if (this.unread() === 'options') {
+        picked = await pickedWithOptions(this.readsOf(), picked, this.combat());
+      }
+      if (needsDetails(picked)) {
+        this.unread.set('spell');
+        const { campaignId, catalog } = this.host;
+        picked = {
+          ...picked,
+          details: await catalog.details(campaignId, picked.readied.actionKey),
+        };
+        if (!picked.details) {
+          return true;
+        }
+      }
+      this.chosen.set(picked);
+      if ((picked.plan && !releaseComplete(picked.plan, picked.pick)) || !this.roll()) {
+        return false;
+      }
+      this.unread.set(null);
+      this.askExtraDice();
+      this.focusWanted.set('first');
+      return true;
+    } catch {
+      return true;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** The combat as the screen has it now; the one the step opened in once there is none. */
+  combat(): Encounter {
+    return this.host.state.shown() ?? this.first;
+  }
+
+  /** The combat of the step is over, or gave way to another. */
+  ended(): boolean {
+    const e = this.host.state.shown();
+    return !e || e.id !== this.encounterId || e.status === EncounterStatus.ENDED;
+  }
+
+  /** The step is done with: its clock and its watch stop. */
   close(): void {
     this.watch.destroy();
+    this.watching.forEach((e) => e.destroy());
   }
 
   /** "Rolar no app", or the d20, its pair or the pool's sum as typed. */
   async answer(how: 'app' | readonly number[], stepElement: HTMLElement): Promise<void> {
     const roll = this.roll();
     const base = this.base();
-    if (!roll || !base || this.busy()) {
+    if (!base || this.busy()) {
+      return;
+    }
+    // What did not load has no fields to type in: the app rolls, on the master's tap.
+    if (!roll || this.unread()) {
+      if (how === 'app') {
+        await this.send(base, roll, stepElement);
+      }
       return;
     }
     const typed: ReleaseTyped =
@@ -173,27 +384,28 @@ export class MasterRelease {
   }
 
   private base(): ReactionAnswer | null {
-    const { plan, pick, target } = this.picked;
+    const { plan, pick, target } = this.chosen();
     return aimedUse(plan, pick, target);
   }
 
   private async send(
     answer: ReactionAnswer,
-    roll: ReleaseRoll,
+    roll: ReleaseRoll | null,
     stepElement: HTMLElement,
   ): Promise<void> {
     this.busy.set(true);
     this.error.set('');
     const { host, window } = this;
+    this.owed = (this.chosen().options?.pendingDamages ?? []).map((p) => p.id);
     try {
       const res = await answerWarned(
         host.warning,
         host.api.attacks,
-        () => host.encounter(),
+        () => this.combat(),
         'Reação',
         {
-          campaignId: host.campaignId(),
-          encounterId: host.encounter().id,
+          campaignId: host.campaignId,
+          encounterId: this.encounterId,
           window,
           answer,
           key: this.key.keyFor({ window: window.id, answer }),
@@ -203,13 +415,21 @@ export class MasterRelease {
         return;
       }
       this.key.renew();
-      host.state().apply(res.encounter);
+      host.state.apply(res.encounter);
+      this.heldSince = host.state.shown();
       host.answered(answer, res.result?.result);
-      if (!res.held && res.result?.used !== false && (res.attackRoll || res.cast)) {
+      if (res.held) {
+        this.waiting.set({ kind: 'held', text: heldWaitText(res.held) });
+      } else if (res.result?.used === false) {
+        const text = `A jogada de ${window.reactorLabel} espera as reações de outros. Assim que responderem, ela acontece.`;
+        this.waiting.set({ kind: 'reactions', text });
+      } else if (res.attackRoll || res.cast) {
         this.show(res);
       } else {
-        host.settled(res.held);
+        host.nothing();
+        return;
       }
+      this.focusWanted.set('result');
     } catch (err) {
       this.refused(err, roll, stepElement);
     } finally {
@@ -217,8 +437,8 @@ export class MasterRelease {
     }
   }
 
-  private refused(err: unknown, roll: ReleaseRoll, stepElement: HTMLElement): void {
-    const count = roll.kind === 'attack' ? singleDiceRefusal(err) : null;
+  private refused(err: unknown, roll: ReleaseRoll | null, stepElement: HTMLElement): void {
+    const count = roll?.kind === 'attack' ? singleDiceRefusal(err) : null;
     if (count) {
       this.asked.set(count);
       this.error.set(askDice(count, stepElement, this.host.injector));
@@ -232,30 +452,11 @@ export class MasterRelease {
 
   private show(rolled: ReleaseRolled): void {
     const { host, window, picked } = this;
-    // A spell at more than one creature has no single name.
-    const aimed = [...new Set(rolled.cast?.targets.map((t) => t.combatantId))];
-    const chosen = [...new Set(picked.pick.chosen)];
-    const named =
-      aimed.length > 1 ? '' : (aimed[0] ?? picked.target ?? (chosen.length === 1 ? chosen[0] : ''));
-    const encounter = host.encounter();
-    const combatants = host.state().encounter()?.combatants ?? encounter.combatants;
-    const result = new ReleaseResult({
-      campaignId: host.campaignId(),
-      encounterId: encounter.id,
-      round: encounter.round,
-      attackerId: window.reactorId,
-      actionKey: picked.readied.actionKey,
-      name: picked.readied.actionNamePt,
-      targetLabel: combatants.find((c) => c.id === named)?.label ?? '',
-      rolled,
-      diceMode: DiceMode.PLAYERS_CHOOSE,
-      preference: DicePreference.APP,
-      state: host.state(),
-      canApp: true,
-      api: host.api,
-      animator: host.animator,
-    });
-    runInInjectionContext(host.injector, () => watchGroupSum(result.state, host.api));
+    const { campaignId, state, api, animator } = host;
+    const encounter = this.combat();
+    const of = { window, picked, encounter, rolled, campaignId, state, api, animator };
+    const result = masterResult(of);
+    runInInjectionContext(host.injector, () => watchGroupSum(result.state, api));
     this.result.set(result);
   }
 }

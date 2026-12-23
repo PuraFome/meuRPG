@@ -7,8 +7,8 @@ import {
   inject,
   Injector,
   input,
+  model,
   output,
-  signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -70,7 +70,8 @@ import { SourceRows } from '../roll-mode/source-rows';
     /* The master's two ways, side by side over "Voltar" (card 938-06 5). */
     .ways {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      /* Stacked where half the column would break a way's words in more than two lines. */
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px;
 
       button {
@@ -167,7 +168,8 @@ export class ReadiedRollStep {
     return `Role ${n}d20 para ${roll.name} (${sign}${Math.abs(roll.bonus)})`;
   });
 
-  protected readonly typing = signal(false);
+  /** The typed fields are open: the master's step keeps it, so it is still open when drawn again. */
+  readonly typing = model(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 

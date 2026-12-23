@@ -12,7 +12,7 @@ import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { masterRowWait, rollingDice } from '../../../../core/combat/readied-wait';
 import { releaseRollOf } from '../../../../core/combat/release-roll';
 import type { ReadiedDetails } from '../readied-window-sheet/readied-details';
-import type { MasterReleasePicked } from './master-release';
+import type { MasterReleasePicked, ReleaseUnread } from './master-release';
 import { readiedOfWindow } from '../../../../core/combat/reaction-readied';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {
@@ -49,6 +49,17 @@ export class ReadiedAimState {
     private readonly newDetails: () => ReadiedDetails | null = () => null,
   ) {}
 
+  /** What did not load of a row whose use may roll: nothing is rolled for want of it. */
+  unreadOf(row: QueueRow): ReleaseUnread | null {
+    if (!row.readied?.aims || !this.held(row)) {
+      return null;
+    }
+    if (this.needOf(row) === 'failed') {
+      return 'options';
+    }
+    return this.spells().get(row.window.id)?.failed() ? 'spell' : null;
+  }
+
   setOptions(row: QueueRow, options: GetTurnOptionsResponse | null): void {
     this.lists.update((m) => ({ ...m, [row.window.id]: options }));
   }
@@ -79,7 +90,7 @@ export class ReadiedAimState {
     return window ? this.held({ window }) : undefined;
   }
 
-  /** What the use of the row would roll, with what is picked now; `null` when it rolls nothing here. */
+  /** What the use of the row would roll, with what is picked now; `null` when it rolls nothing here (and all of it loaded). */
   rollPicked(row: QueueRow): MasterReleasePicked | null {
     const readied = this.held(row);
     if (!readied || !row.readied?.aims) {
@@ -93,7 +104,7 @@ export class ReadiedAimState {
       target: this.targetOf(row),
       details: this.spells().get(row.window.id)?.details() ?? null,
     };
-    return releaseRollOf(picked) ? picked : null;
+    return this.unreadOf(row) || releaseRollOf(picked) ? picked : null;
   }
 
   /** What a row's buttons point to: the reason "use" is off, the wait another window holds, or the line that says who the table waits for. */

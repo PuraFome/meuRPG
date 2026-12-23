@@ -32,6 +32,7 @@ import { MapTab } from './map-tabs/map-tab';
 import { MasterLayout } from './master-layout';
 import { keepFocusClear } from './sticky-room';
 import { openAddCombatants } from './add-combatants';
+import { MasterReleases } from './reaction-queue/master-releases';
 import { type RiderPick } from './hit-rider/hit-rider-card';
 
 /**
@@ -51,6 +52,8 @@ import { type RiderPick } from './hit-rider/hit-rider-card';
  */
 @Component({
   selector: 'app-combat-view',
+  // The master's open roll steps live as long as the combat view, wherever its queue is drawn (#938).
+  providers: [MasterReleases],
   imports: COMBAT_VIEW_IMPORTS,
   templateUrl: './combat-view.html',
   styleUrl: './combat-view.scss',

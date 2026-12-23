@@ -58,6 +58,7 @@
         [sticky]="!master()"
         [outlined]="!!master()"
         [typeOutlined]="!!master()"
+        [typeLabel]="master() ? 'Digitar por ' + master() : 'Digitar o resultado'"
         [hideTotal]="!!master()"
         [(typing)]="typing"
         (app)="r.castDamage.rollAll()"
@@ -88,6 +89,7 @@
         [canType]="canType()"
         [preferApp]="preferApp()"
         [outlined]="!!master()"
+        [typeLabel]="master() ? 'Digitar por ' + master() : 'Digitar o resultado'"
       />
     }
   }
