@@ -278,6 +278,20 @@ describe('MapGrid, the older grid page, on a calibrated map (RN-25)', () => {
       );
     });
 
+    it('"Voltar" is off while the confirmed write is on its way', async () => {
+      const s = await paintedPage();
+      await press(s, 'Salvar grade');
+      vi.spyOn(s.api, 'setGrid').mockReturnValue(new Promise<never>(() => undefined));
+      await press(s, 'Apagar e mudar a grade');
+      const back = Array.from(s.el.querySelectorAll('button')).find(
+        (b) => b.textContent?.trim() === 'Voltar',
+      )!;
+      expect(back.getAttribute('aria-disabled')).toBe('true');
+      back.click();
+      s.fixture.detectChanges();
+      expect(text(s.el)).toContain('Mudar a grade?');
+    });
+
     it('checks the calibration again after the answer', async () => {
       const s = await paintedPage();
       await press(s, 'Salvar grade');

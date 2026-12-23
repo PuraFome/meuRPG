@@ -1063,6 +1063,162 @@ describe('MapEditor', () => {
       expect(question()).toBe(false);
     });
 
+    const open = async (name: string) => {
+      await setup();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes(name))!
+        .click();
+      await settle();
+    };
+    const typeIn = async (label: string, value: string) => {
+      const field = Array.from(el.querySelectorAll('mat-form-field'))
+        .find((f) => f.querySelector('mat-label')?.textContent?.trim() === label)!
+        .querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    /** `UpdateMapPoint` as the server answers it: the texts trimmed, and the trap state kept unless one was sent. */
+    const serverTrims = (after: () => Promise<void> = () => Promise.resolve()) =>
+      vi.spyOn(api, 'updatePoint').mockImplementation(async (_c, _m, id, changes) => {
+        await after();
+        const point = state.points().find((p) => p.id === id)!;
+        const { trap, ...rest } = changes;
+        const saved = create(MapPointSchema, {
+          ...point,
+          ...(rest as Partial<MapPoint>),
+          name: (rest.name ?? point.name).trim(),
+          description: (rest.description ?? point.description).trim(),
+        });
+        if (trap) {
+          saved.trap = create(MapPointSchema, {
+            trap: { ...trap, state: trap.state || point.trap!.state },
+          }).trap;
+        }
+        return saved;
+      });
+    const save = async () => {
+      button('Salvar ponto').click();
+      await settle();
+      await settle();
+    };
+
+    /** The leave goes at once, with no question. */
+    const goes = async () => {
+      const answer = fixture.componentInstance.confirmLeave();
+      await settle();
+      expect(question()).toBe(false);
+      expect(await answer).toBe(true);
+    };
+
+    for (const [kind, point, label, typed] of [
+      ['a scene, the name alone', 'Taverna', 'Nome', 'Taverna '],
+      ['a scene, the description', 'Taverna', 'Descrição para os jogadores', 'Cheiro de pão.\n'],
+      ['a trap', 'Fosso escondido', 'Nome', 'Fosso escondido '],
+      ['a treasure', 'Baú de moedas', 'Nome', 'Baú de moedas '],
+      ['a light', 'Tocha da guarita', 'Nome', 'Tocha da guarita '],
+    ] as const) {
+      it(`asks nothing after a save that the server trimmed: ${kind}`, async () => {
+        await open(point);
+        serverTrims();
+        await typeIn(label, typed);
+        await save();
+        await goes();
+        expect(prevented()).toBe(false);
+      });
+    }
+
+    it("asks nothing after a save of a trap's state", async () => {
+      await open('Fosso escondido');
+      serverTrims();
+      radio('Disparada').click();
+      await settle();
+      await save();
+      await goes();
+    });
+
+    it('keeps what was typed while the save was on its way, and still asks', async () => {
+      await open('Taverna');
+      let arrive!: () => void;
+      serverTrims(() => new Promise<void>((done) => (arrive = done)));
+      await typeIn('Nome', 'Taverna do Javali ');
+      button('Salvar ponto').click();
+      await settle();
+      await typeIn('Descrição para os jogadores', 'Uma lareira acesa.');
+      arrive();
+      await settle();
+      await settle();
+      const answer = fixture.componentInstance.confirmLeave();
+      await settle();
+      expect(text()).toContain('O que você escreveu em Taverna do Javali ainda não foi salvo.');
+      const fields = Array.from(
+        el.querySelectorAll<HTMLInputElement>('app-point-panel input, app-point-panel textarea'),
+      );
+      expect(fields.map((f) => f.value)).toContain('Taverna do Javali');
+      expect(fields.map((f) => f.value)).toContain('Uma lareira acesa.');
+      button('Sair e descartar').click();
+      expect(await answer).toBe(true);
+    });
+
+    it('asks nothing about a point that was deleted', async () => {
+      await openTrap();
+      await typeFindDc('12');
+      button('Apagar ponto').click();
+      await settle();
+      button('Apagar ponto', true).click();
+      await settle();
+      await goes();
+    });
+
+    it('forgets the changes of a point when the editor shows another map', async () => {
+      await openTrap();
+      await typeFindDc('12');
+      const other = mapMessage('map-2', 'O porão', { gridColumns: 24, gridRows: 16 });
+      const next = new MapState(async () =>
+        mapResponse(other, [mapPoint('cellar', 'Alçapão', { mapId: 'map-2' }), tavern], []),
+      );
+      await next.open('map-2');
+      fixture.componentRef.setInput('state', next);
+      await settle();
+      await goes();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Alçapão'))!
+        .click();
+      await settle();
+      expect(text()).not.toContain('Salvar as mudanças');
+      expect(el.querySelector('app-point-panel')).not.toBeNull();
+    });
+
+    it('"Continuar editando" after both questions gives the focus back to where it was before the first', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Parede').click();
+      api.failWith = new ConnectError('down', Code.Unavailable);
+      surface()!.stroke.emit({ centers: [{ col: 3, row: 4 }], erase: false });
+      await flush();
+      radio('Pontos').click();
+      await settle();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes('Fosso escondido'))!
+        .click();
+      await settle();
+      await typeFindDc('12');
+      const link = document.body.appendChild(document.createElement('a'));
+      link.href = '#';
+      link.focus();
+      const answer = fixture.componentInstance.confirmLeave();
+      await flush();
+      button('Sair e perder os traços').focus();
+      button('Sair e perder os traços').click();
+      await settle();
+      button('Continuar editando').click();
+      await settle();
+      expect(await answer).toBe(false);
+      expect(document.activeElement).toBe(link);
+      link.remove();
+    });
+
     it('the browser asks on a reload only while the point is unsaved', async () => {
       await openTrap();
       expect(prevented()).toBe(false);

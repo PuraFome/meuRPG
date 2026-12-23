@@ -3751,4 +3751,62 @@ describe('CharacterEditor, leaving with something typed (#1641)', () => {
     expect(s.cmp.fullForm.controls.abilities.controls.str.value).toBe(8);
     expect(s.leave()).toBe(true);
   });
+
+  describe('a link pressed while "Criar" is on its way', () => {
+    async function creating() {
+      configure({ id: 'camp-1', kind: 'minion' });
+      let answerCreate!: { resolve(v: { characterId: string }): void; reject(e: unknown): void };
+      const create = vi
+        .spyOn(fake, 'createCharacter')
+        .mockImplementation(
+          () => new Promise((resolve, reject) => (answerCreate = { resolve, reject })),
+        );
+      // The link's navigation took the place of the save's, so the save's never lands.
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+      const s = await render();
+      s.cmp.basicForm.controls.name.setValue('Goblin da ponte');
+      const saved = s.cmp.submitting.submit();
+      await s.settle();
+      const { answer, text } = await s.asked();
+      expect(text).toContain('Sair sem salvar?');
+      return { ...s, create, answer, saved, answerCreate: () => answerCreate };
+    }
+    const createButton = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('button.editor__primary')!;
+
+    it('closes the question and lets the person go when the answer arrives first', async () => {
+      const s = await creating();
+      s.answerCreate().resolve({ characterId: 'char-1' });
+      await s.saved;
+      await s.settle();
+      expect(s.el.textContent).not.toContain('Sair sem salvar?');
+      expect(await s.answer).toBe(true);
+      expect(createButton(s.el).disabled).toBe(true);
+      await s.cmp.submitting.submit();
+      expect(s.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('cannot create again when the answer arrives after "Continuar editando"', async () => {
+      const s = await creating();
+      await s.press('Continuar editando');
+      expect(await s.answer).toBe(false);
+      s.answerCreate().resolve({ characterId: 'char-1' });
+      await s.saved;
+      await s.settle();
+      expect(createButton(s.el).disabled).toBe(true);
+      await s.cmp.submitting.submit();
+      expect(s.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the question open when the save fails', async () => {
+      const s = await creating();
+      s.answerCreate().reject(new Error('down'));
+      await s.saved;
+      await s.settle();
+      expect(s.el.textContent).toContain('Sair sem salvar?');
+      await s.press('Continuar editando');
+      expect(await s.answer).toBe(false);
+      expect(createButton(s.el).disabled).toBe(false);
+    });
+  });
 });
