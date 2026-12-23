@@ -1516,12 +1516,13 @@ SET parts = COALESCE(sqlc.narg(parts)::JSONB, parts), part_rolls = sqlc.arg(part
     after_steps = sqlc.narg(after_steps), landed_before = sqlc.narg(landed_before)
 WHERE id = sqlc.arg(id);
 
--- name: SetPendingDamageLanding :exec
+-- name: SetPendingDamageLanding :one
 -- The damage that lands, changed on its own: a monk's Slow Fall took points off a
 -- fall (and an undo of it puts them back).
 UPDATE pending_damages
 SET amount = $2
-WHERE id = $1;
+WHERE id = $1
+RETURNING *;
 
 -- name: SetPendingDamageAmount :exec
 -- The master took an extra out: the new total and what lands.

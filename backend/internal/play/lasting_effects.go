@@ -73,10 +73,12 @@ type lastingEvent struct {
 	Total   int32    `json:"total,omitempty"`
 	DC      int32    `json:"dc,omitempty"`
 	Amount  int32    `json:"amount,omitempty"`
-	DType   string   `json:"damage_type,omitempty"`
-	Level   int32    `json:"level,omitempty"`
-	Before  int32    `json:"before,omitempty"`
-	Rounds  int32    `json:"rounds,omitempty"`
+	// Shown is the damage before an NPC's or a creature's modifiers, what a player who owns no target reads.
+	Shown  int32  `json:"shown,omitempty"`
+	DType  string `json:"damage_type,omitempty"`
+	Level  int32  `json:"level,omitempty"`
+	Before int32  `json:"before,omitempty"`
+	Rounds int32  `json:"rounds,omitempty"`
 	// Effects are the ids of the rows it concerns.
 	Effects []string `json:"effects,omitempty"`
 	// Seen is, for each NPC among Targets, who saw it when the line was written on a map with fog:

@@ -256,19 +256,19 @@ func (s *Service) dealEffectDamage(ctx context.Context, c *combatTx, who playdb.
 		status, resolved = pendingApplied, &c.now
 	}
 	dtype := conv.OrZero(st.TriggerDamageType)
-	amount, err := s.afterResistance(ctx, c, who, dtype, clamp32(roll.Total, 0, math.MaxInt32))
+	d, err := s.settleDamage(ctx, c, who, dtype, clamp32(roll.Total, 0, math.MaxInt32))
 	if err != nil {
 		return false, err
 	}
 	p, err := c.q.InsertEffectPendingDamage(ctx, playdb.InsertEffectPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: who.ID, Status: status, DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100),
-		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: dtype, Faces: faces32(roll.Faces), Amount: &amount, RollTotal: new(conv.Int32(roll.Total)),
+		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: dtype, Faces: faces32(roll.Faces), Amount: &d.amount, RollTotal: new(conv.Int32(roll.Total)),
 		CreatedAt: c.now, ResolvedAt: resolved, EffectSourceKey: st.SourceKey,
 	})
 	if err != nil {
 		return false, fmt.Errorf("open the effect's damage: %w", err)
 	}
-	hit, _, err := s.landDamage(ctx, c, p, who, amount)
+	hit, _, err := s.landSettled(ctx, c, p, who, d)
 	if err != nil {
 		return false, err
 	}
@@ -278,7 +278,7 @@ func (s *Service) dealEffectDamage(ctx context.Context, c *combatTx, who playdb.
 	if err := insertEvent(ctx, c, eventLastingTriggered, &c.actorUserID, nil, actionEvent{
 		Round: round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{who}), Actor: who.ID, Target: who.ID, Pending: p.ID, Key: conv.OrZero(st.SourceKey),
 		Applied: hit.Applied, Before: hit.Before, After: hit.After,
-		Lasting: &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "damage", Caster: conv.OrZero(st.SourceID), Targets: []string{who.ID}, Amount: amount, DType: dtype, Effects: []string{st.ID}},
+		Lasting: &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "damage", Caster: conv.OrZero(st.SourceID), Targets: []string{who.ID}, Amount: d.amount, Shown: hit.Shown, DType: dtype, Effects: []string{st.ID}},
 	}); err != nil {
 		return false, err
 	}

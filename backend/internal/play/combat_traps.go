@@ -425,14 +425,14 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 	} else if holdsHP(*who) {
 		status, resolved = pendingApplied, &c.now
 	}
-	amount, err := s.afterResistance(ctx, c, *who, d.damageType, conv.Int32(d.amount))
+	settled, err := s.settleDamage(ctx, c, *who, d.damageType, conv.Int32(d.amount))
 	if err != nil {
 		return trapDamageEvent{}, err
 	}
 	p, err := c.q.InsertTrapPendingDamage(ctx, playdb.InsertTrapPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: who.ID, Status: status, Critical: d.critical,
 		DiceCount: clamp32(d.count, 0, 100), DiceSides: clamp32(d.sides, 0, 100), DiceBonus: clamp32(d.bonus, -1000, 1000),
-		DamageType: d.damageType, Faces: faces32(d.faces), Amount: &amount, RollTotal: new(conv.Int32(d.rollTotal)), Half: d.half,
+		DamageType: d.damageType, Faces: faces32(d.faces), Amount: &settled.amount, RollTotal: new(conv.Int32(d.rollTotal)), Half: d.half,
 		CreatedAt: c.now, ResolvedAt: resolved, TrapPointID: &pointID, CriticalMax: clamp32(d.criticalMax, 0, 10000), CriticalMaxRule: d.maxRule,
 	})
 	if err != nil {
@@ -440,8 +440,11 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 	}
 	var hit damageHit
 	if hold {
-		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: amount, Half: p.Half}
-	} else if hit, _, err = s.landDamage(ctx, c, p, *who, amount); err != nil { // only an NPC or a creature takes it now
+		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: settled.amount, Half: p.Half, Shown: settled.shown(*who)}
+		if err := keepSteps(ctx, c, p.ID, settled); err != nil {
+			return trapDamageEvent{}, err
+		}
+	} else if hit, _, err = s.landSettled(ctx, c, p, *who, settled); err != nil { // only an NPC or a creature takes it now
 		return trapDamageEvent{}, err
 	}
 	if hit.Applied && hit.After != nil {
@@ -880,7 +883,7 @@ func (v trapView) saveProto(sv saveRoll, sources []sourceRec, mine bool) *playv1
 
 // damageProto is one damage part done to the creature: where it is now, what the master applied
 // when it is not the rolled amount, and the dice for the target's own player and the master;
-// everyone else gets what the creature lost.
+// everyone else gets the damage as rolled, before the target's resistance, vulnerability or immunity.
 func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDone {
 	status := playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 	if d.Applied {
@@ -889,7 +892,10 @@ func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDo
 	if now, ok := v.statusOf(d.Pending); ok {
 		status = now
 	}
-	if v.amount != nil {
+	if !mine && d.Shown > 0 {
+		d.Amount = d.Shown // an NPC's modifiers are the master's (RN-20): as rolled
+	}
+	if v.amount != nil && mine { // what the master applied is after the target's modifiers
 		if a, ok := v.amount(d.Pending); ok {
 			d.Amount = a // the master changed it before applying
 		}

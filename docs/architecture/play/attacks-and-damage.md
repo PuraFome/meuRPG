@@ -213,7 +213,10 @@ The master may leave a source out when applying (`ignore_modifiers`, at most `ma
 An NPC's resistances reach the master alone (RN-20).
 `leaktest.TestAMaterialResistanceIsTheMastersAlone` proves it for a wight hit by a plain and a silvered weapon: the step, its label and the amounts are the master's, and no player reads the qualifier words in the roll, the combat, the log or the stream.
 The conditions a stat block is immune to do not go through these modifiers: they ride on the traits and `immuneToCondition` reads them when a condition is given (see [Creatures](creatures.md#what-the-combat-does-with-a-creature)).
-A trap's damage on an NPC or creature goes through the same adjustment.
+A damage that is no attack goes through the same modifiers (`settleDamage`): a zone's, a trap's, an effect's at the start or the end of a turn and a Hellish Rebuke's fire.
+An NPC or a creature takes the adjusted amount at once; a player's character's pending damage keeps the amount as rolled with the steps (`landSettled`), which `ApplyPendingDamage` takes.
+A player who owns no target reads an NPC's trap and effect damage as rolled, in the combat log too (`damageHit.Shown`, `lastingEvent.Shown`).
+Slow Fall takes its points off a fall before the resistance: the steps are worked out again from the reduced amount (`damagesteps.Rebase`).
 
 ### Damage by parts
 

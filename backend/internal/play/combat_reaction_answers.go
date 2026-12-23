@@ -529,11 +529,11 @@ func (s *Service) landRolled(ctx context.Context, c *combatTx, p playdb.PendingD
 	case combat.ShareNone:
 		amount = 0
 	}
-	amount, err := s.afterResistance(ctx, c, target, p.DamageType, amount)
+	d, err := s.settleDamage(ctx, c, target, p.DamageType, amount)
 	if err != nil {
 		return damageHit{}, nil, err
 	}
-	hit, vit, err := s.landDamage(ctx, c, p, target, amount)
+	hit, vit, err := s.landSettled(ctx, c, p, target, d)
 	if err != nil {
 		return hit, nil, err
 	}
@@ -543,7 +543,7 @@ func (s *Service) landRolled(ctx context.Context, c *combatTx, p playdb.PendingD
 	}
 	rolledTotal := clamp32(total, 0, math.MaxInt32)
 	if _, err := c.q.SetPendingDamageRolled(ctx, playdb.SetPendingDamageRolledParams{
-		ID: p.ID, Status: status, Faces: faces32(roll.Faces), Physical: roll.Physical, Amount: &amount, ResolvedAt: resolvedAt(status, c), RollTotal: &rolledTotal, CountedDice: countedColumn(counted),
+		ID: p.ID, Status: status, Faces: faces32(roll.Faces), Physical: roll.Physical, Amount: &d.amount, ResolvedAt: resolvedAt(status, c), RollTotal: &rolledTotal, CountedDice: countedColumn(counted),
 	}); err != nil {
 		return hit, nil, fmt.Errorf("save the damage roll: %w", err)
 	}

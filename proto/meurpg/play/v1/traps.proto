@@ -171,7 +171,8 @@ message TrapDamage {
   string damage_type_pt = 12;
   bool half = 13;
   bool critical = 14;
-  // What the master applied when it is not `amount`. Unset otherwise.
+  // What landed when it is not `amount` (the steps' amount, or the master's number).
+  // Unset otherwise.
   optional int32 applied_amount = 15;
   google.protobuf.Timestamp created_at = 16;
   // The game session the trap fired in: its number and when it started. Damage that
@@ -181,6 +182,14 @@ message TrapDamage {
   // Where this damage kills the character outright, as PendingDamage.instant_death
   // says. Set only for a damage in a combat that is still ROLLED, for the master.
   InstantDeath instant_death = 19;
+  // The steps the character's resistance, vulnerability and immunity take the damage
+  // through, as PendingDamage.steps: the master's, and only for a damage that waits.
+  // In a combat they are the ones the pending damage keeps; outside one they are
+  // worked out from the character as it is when read.
+  repeated DamageStep steps = 20;
+  // The damage after the steps: what applying with no amount lands. Unset when no
+  // step changes it.
+  optional int32 amount_after_steps = 21;
 }
 
 // ListTrapDamagesRequest asks for the open trap damages.
@@ -198,8 +207,9 @@ message ListTrapDamagesResponse {
 message ApplyTrapDamageRequest {
   string campaign_id = 1;
   string trap_damage_id = 2;
-  // What to apply when the master changes it (0 to 1000); unset applies the
-  // rolled amount. Resistances are not modelled: the master decides here (RN-02).
+  // What to apply when the master changes it (0 to 1000): it lands as sent. Unset
+  // applies what the character's resistance, vulnerability and immunity leave of the
+  // rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
   optional int32 amount = 3;
   string idempotency_key = 4;
 }

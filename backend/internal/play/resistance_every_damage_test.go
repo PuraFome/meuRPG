@@ -3,6 +3,7 @@ package play
 import (
 	"testing"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -10,7 +11,6 @@ import (
 
 // A character's resistance halves every damage of its type, whatever deals it (SRD 5.1,
 // "Damage Resistance and Vulnerability"). Toren is a tiefling, resistant to fire. These need the database.
-// Not covered here: the steps on the trap damage row read outside a combat.
 
 const fireDamageKey = "damage-type:fire"
 
@@ -97,8 +97,9 @@ func TestGuardTheMastersNumberForAResistantCharacterLandsAsSent(t *testing.T) {
 	r.wantLoses(t, 6, func() { zeroHPApply(t, r.armed, e, id, 6) })
 }
 
-func TestAResistantCharacterTakesHalfOfAnOngoingEffectsFire(t *testing.T) {
-	t.Parallel()
+// burningToren is a fight where the web's fire burned Toren at the start of his turn, rolling 4 and 4.
+func burningToren(t *testing.T) (*trapRig, *playv1.Encounter) {
+	t.Helper()
 	r, _ := newFireRig(t)
 	e := r.start(t, plan{ // the fire lasts one round, so his turn comes after it is put on him
 		npcs: []*playv1.Participant{{CharacterId: r.goblin.GetId()}}, npcRolls: []int{1}, reveal: []string{"Goblin"},
@@ -108,6 +109,12 @@ func TestAResistantCharacterTakesHalfOfAnOngoingEffectsFire(t *testing.T) {
 	r.mustAddEffect(t, e, "effect:web-fire", []string{"Toren"}, nil)
 	r.h.roller.queue(4, 4)
 	e = r.passTo(t, e, "Toren")
+	return r, e
+}
+
+func TestAResistantCharacterTakesHalfOfAnOngoingEffectsFire(t *testing.T) {
+	t.Parallel()
+	r, e := burningToren(t)
 	r.wantHalved(t, e, 8, 4)
 }
 
@@ -149,4 +156,68 @@ func TestGuardOutsideACombatTheMastersAmountLandsAsSent(t *testing.T) {
 	t.Parallel()
 	r := fireOutside(t)
 	r.wantLoses(t, 9, func() { r.applyOnlyTrapDamage(t, new(int32(9))) })
+}
+
+// The waiting damage outside a combat shows its steps and what lands, and the applied row keeps what landed.
+func TestOutsideACombatTheTrapDamageRowCarriesItsSteps(t *testing.T) {
+	t.Parallel()
+	r := fireOutside(t)
+	d := r.onlyTrapDamage(t)
+	if d.GetAmount() != 9 || len(d.GetSteps()) != 1 || d.GetAmountAfterSteps() != 4 {
+		t.Fatalf("waiting damage = %d, steps %v, after %d; want 9, one step and 4", d.GetAmount(), d.GetSteps(), d.GetAmountAfterSteps())
+	}
+	res := applyTrap(t, r.armed, d.GetId(), newKey())
+	if got := res.GetDamage(); got.GetAppliedAmount() != 4 || len(got.GetSteps()) != 0 || got.AmountAfterSteps != nil {
+		t.Errorf("applied damage = %v, want 4 applied and no steps", got)
+	}
+}
+
+// The steps come first, then the damage lands, then the concentration DC is of what landed (SRD 5.1): 10d6 of 6s is
+// 60, halved to 30, so DC 15.
+func TestOutsideACombatTheConcentrationDCOfAResistantCasterIsOfTheHalvedDamage(t *testing.T) {
+	t.Parallel()
+	c := newCaveFrom(t, func(a *armed) {
+		tieflingToren(t, a)
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:tiefling", 5, abilities(10, 12, 14, 16, 8), nil, nil, nil, []string{barkskinKey})
+	})
+	r := newTrapRigOn(t, c)
+	p := r.trap(t, "Fogo", 12, 7, manualTrap, func(s *mapsv1.TrapSpec) {
+		s.Effect = &rulesv1.TrapEffect{Damage: []*rulesv1.TrapDamage{{Dice: "10d6", DamageTypeKey: fireDamageKey}}}
+	})
+	cast := r.mustCastOut(t, r.bia, r.bri, barkskinKey, slotOfLevel(2), false, []*charactersv1.Character{r.bri}).GetCast()
+	r.place(t, r.bri.GetId(), 12, 7)
+	r.h.roller.queue(6, 6, 6, 6, 6, 6, 6, 6, 6, 6)
+	if _, err := r.fireByHand(t, p, r.bri.GetId()); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	before := r.vitals(t, r.bri).GetHitPointsCurrent()
+	res := applyTrap(t, r.armed, r.onlyTrapDamage(t).GetId(), newKey())
+	if lost := before - r.vitals(t, r.bri).GetHitPointsCurrent(); lost != 30 || res.GetConcentrationDc() != 15 || res.GetConcentrationCastId() != cast.GetId() {
+		t.Errorf("lost %d, DC %d on cast %q; want 30, DC 15 on %q", lost, res.GetConcentrationDc(), res.GetConcentrationCastId(), cast.GetId())
+	}
+}
+
+// The master's apply of a resistant character's trap and effect damage is taken back whole.
+func TestUndoOfTheApplyOfAResistantCharactersFireTakesBackWhatLanded(t *testing.T) {
+	t.Parallel()
+	t.Run("a trap", func(t *testing.T) {
+		t.Parallel()
+		r, e := trapInCombat(t)
+		id := r.fireOnToren(t)
+		newUndoWatch(t, r.armed).run(t, "a trap's fire applied", nil, func() {
+			if _, err := r.armed.settle(t, r.master, e, id, true); err != nil {
+				t.Fatalf("ApplyPendingDamage() error = %v", err)
+			}
+		})
+	})
+	t.Run("an effect", func(t *testing.T) {
+		t.Parallel()
+		r, e := burningToren(t)
+		id := r.fireOnToren(t)
+		newUndoWatch(t, r.armed).run(t, "an effect's fire applied", nil, func() {
+			if _, err := r.armed.settle(t, r.master, e, id, true); err != nil {
+				t.Fatalf("ApplyPendingDamage() error = %v", err)
+			}
+		})
+	})
 }

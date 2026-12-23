@@ -19,36 +19,61 @@ import (
 
 // Where a damage or a heal lands on its target, and the concentration save it owes.
 
-// afterResistance is the damage that lands on the target once its resistances, vulnerabilities and immunities to the
-// damage type are applied, after the bonuses and the half of a saving throw (SRD 5.1): settleDamage's amount.
-func (s *Service) afterResistance(ctx context.Context, c *combatTx, target playdb.Combatant, damageType string, amount int32) (int32, error) {
-	if !holdsHP(target) {
-		return amount, nil // a character's damage waits for the master: nothing here changes what lands
-	}
-	_, after, err := s.settleDamage(ctx, c, target, damageType, amount)
-	return after, err
+// settled is a damage that is no attack (a zone's, a trap's, an effect's, a Hellish Rebuke's fire) worked out on
+// its target: the steps, the damage before them and the amount its pending damage keeps.
+type settled struct {
+	steps       damagesteps.Landing
+	raw, amount int32
 }
 
-// settleDamage takes a damage that is no attack (a zone's, a trap's, an effect's) through the same modifiers an attack's
-// damage goes through (settleLanding: the creature's own, its lasting effects', a Silence's) and answers the steps and what
-// lands. Only a target that takes the damage at once is adjusted; for a player's character the steps are the preview the
-// master applies from, and the amount is the one given.
-func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.Combatant, damageType string, amount int32) (damagesteps.Landing, int32, error) {
+// shown is what a player who is not the target's reads of a damage an NPC or a creature took through its modifiers:
+// the damage before them (RN-20); 0 when the amount says it.
+func (d settled) shown(target playdb.Combatant) int32 {
+	if holdsHP(target) && d.steps.Changed {
+		return d.raw
+	}
+	return 0
+}
+
+// settleDamage takes a damage that is no attack through the same modifiers an attack's damage goes through
+// (settleLanding: the target's own, its lasting effects', a Silence's). Only a target that takes the damage at
+// once has the amount adjusted; for a player's character the steps are what the master applies from, and the
+// amount is the one given.
+func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.Combatant, damageType string, amount int32) (settled, error) {
+	d := settled{raw: amount, amount: amount}
 	if damageType == "" || amount <= 0 {
-		return damagesteps.Landing{}, amount, nil
+		return d, nil
 	}
 	states, err := s.statesAt(ctx, c.tx, c.q, c.enc.ID, nil)
 	if err != nil {
-		return damagesteps.Landing{}, 0, err
+		return d, err
 	}
-	steps, err := s.settleLanding(ctx, c, states, target, map[string]int{damageType: int(amount)}, combat.Origin{})
-	if err != nil {
-		return damagesteps.Landing{}, 0, err
+	if d.steps, err = s.settleLanding(ctx, c, states, target, map[string]int{damageType: int(amount)}, combat.Origin{}); err != nil {
+		return d, err
 	}
-	if holdsHP(target) && steps.Changed {
-		return steps, steps.Amount, nil
+	if holdsHP(target) && d.steps.Changed {
+		d.amount = d.steps.Amount
 	}
-	return steps, amount, nil
+	return d, nil
+}
+
+// keepSteps writes on the pending damage the steps that changed it: the master reads them, and a player's
+// character's player.
+func keepSteps(ctx context.Context, c *combatTx, pendingID string, d settled) error {
+	if !d.steps.Changed {
+		return nil
+	}
+	return storePartsRoll(ctx, c, pendingID, nil, []partRoll{}, d.steps.Groups, &d.steps.Amount, nil)
+}
+
+// landSettled keeps the steps of a settled damage on its pending row and puts it on its target (landDamage).
+func (s *Service) landSettled(ctx context.Context, c *combatTx, p playdb.PendingDamage, target playdb.Combatant, d settled) (damageHit, *playv1.CharacterVitals, error) {
+	if err := keepSteps(ctx, c, p.ID, d); err != nil {
+		return damageHit{}, nil, err
+	}
+	hit, vit, err := s.landDamage(ctx, c, p, target, d.amount)
+	hit.Shown = d.shown(target)
+	return hit, vit, err
 }
 
 // landDamage puts a rolled damage or heal on its target, as far as the target's

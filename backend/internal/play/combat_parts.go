@@ -1319,10 +1319,7 @@ func (s *Service) modifiersOf(ctx context.Context, c *combatTx, campaignID strin
 func effectResistancesOf(states map[string][]playdb.CombatantState, id string) []combat.Modifier {
 	var out []combat.Modifier
 	for _, st := range effectsOn(states, id) {
-		for _, m := range combat.EffectResistances(conv.OrZero(st.SourceKey), effectModifiers(st)) {
-			m.Hidden = !st.PlayerVisible
-			out = append(out, m)
-		}
+		out = append(out, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible)...)
 	}
 	return out
 }
@@ -1339,38 +1336,7 @@ func (s *Service) ownModifiersOf(ctx context.Context, c *combatTx, campaignID st
 	if err != nil {
 		return nil, err
 	}
-	var out []combat.Modifier
-	raging := hasState(states, who.ID, stateRage) && !sheet.Traits.HeavyArmor
-	for _, r := range sheet.Traits.Resistances {
-		if !rules.ResistanceActive(r.While, raging) {
-			continue
-		}
-		out = append(out, traitModifier(r))
-	}
-	for _, r := range sheet.Traits.DamageReductions {
-		m := combat.Modifier{Kind: combat.StepReduction, Source: r.Source, Amount: r.Amount}
-		if r.Nonmagical {
-			m.Qualifier = combat.QualifierNonmagical
-		}
-		out = append(out, m)
-	}
-	return out, nil
-}
-
-// traitModifier is the modifier a sheet's resistance, immunity or vulnerability makes. A trait of the
-// content that names no kind is a resistance.
-func traitModifier(r link.Resistance) combat.Modifier {
-	m := combat.Modifier{Kind: combat.StepResistance, Source: r.Source, DamageTypes: r.DamageTypes}
-	switch r.Kind {
-	case rules.ResistanceKindImmune:
-		m.Kind = combat.StepImmunity
-	case rules.ResistanceKindVulnerable:
-		m.Kind = combat.StepVulnerability
-	}
-	if r.Nonmagical {
-		m.Qualifier = combat.QualifierNonmagical
-	}
-	return m
+	return damagesteps.SheetModifiers(sheet.Traits, hasState(states, who.ID, stateRage)), nil
 }
 
 // statBlockModifiers are the immunities, resistances and vulnerabilities of a creature

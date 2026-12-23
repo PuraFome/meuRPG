@@ -1163,7 +1163,7 @@ func (u *undoer) reactionUsed(ctx context.Context, ev actionEvent) error {
 // waited for a window waits for it again).
 func (u *undoer) fallCutsBack(ctx context.Context, ev actionEvent) error {
 	for _, cut := range ev.FallCuts {
-		if err := u.c.q.SetPendingDamageLanding(ctx, playdb.SetPendingDamageLandingParams{ID: cut.Pending, Amount: &cut.Before}); err != nil {
+		if err := setFallAmount(ctx, u.c, cut.Pending, cut.Before); err != nil {
 			return fmt.Errorf("put back the fall damage: %w", err)
 		}
 		if cut.Prev == "" {

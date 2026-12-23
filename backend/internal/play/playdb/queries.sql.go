@@ -11913,10 +11913,11 @@ func (q *Queries) SetPendingDamageGroupSum(ctx context.Context, arg SetPendingDa
 	return i, err
 }
 
-const setPendingDamageLanding = `-- name: SetPendingDamageLanding :exec
+const setPendingDamageLanding = `-- name: SetPendingDamageLanding :one
 UPDATE pending_damages
 SET amount = $2
 WHERE id = $1
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
 `
 
 type SetPendingDamageLandingParams struct {
@@ -11926,9 +11927,49 @@ type SetPendingDamageLandingParams struct {
 
 // The damage that lands, changed on its own: a monk's Slow Fall took points off a
 // fall (and an undo of it puts them back).
-func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) error {
-	_, err := q.db.Exec(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
-	return err
+func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) (PendingDamage, error) {
+	row := q.db.QueryRow(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
+	var i PendingDamage
+	err := row.Scan(
+		&i.ID,
+		&i.EncounterID,
+		&i.AttackerID,
+		&i.TargetID,
+		&i.AttackKey,
+		&i.Status,
+		&i.Critical,
+		&i.DiceCount,
+		&i.DiceSides,
+		&i.DiceBonus,
+		&i.DamageType,
+		&i.Faces,
+		&i.Physical,
+		&i.Amount,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+		&i.CastID,
+		&i.Healing,
+		&i.Half,
+		&i.AppliedAmount,
+		&i.AttackTotal,
+		&i.RollTotal,
+		&i.AttackArmorClass,
+		&i.TrapPointID,
+		&i.CriticalMax,
+		&i.CriticalMaxRule,
+		&i.Taken,
+		&i.ExtraDice,
+		&i.Parts,
+		&i.PartRolls,
+		&i.Steps,
+		&i.LandedBefore,
+		&i.AfterSteps,
+		&i.EffectSourceKey,
+		&i.SavageDice,
+		&i.CountedDice,
+		&i.AwaitedDamageTypeKey,
+	)
+	return i, err
 }
 
 const setPendingDamageParts = `-- name: SetPendingDamageParts :exec

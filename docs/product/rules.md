@@ -129,6 +129,9 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   - A sheet that is immune to a condition takes none of the effects that give it (a spell's, a rider's, a trap's, a grapple or a shove that knocks prone); the master's own change of the conditions is not blocked.
   - A character's creature has its own hit points. Its damage lands at once, and at 0 it is dismissed.
   - A trap's damage follows the same path. Outside a combat, what waits for the master survives until they apply or discard it.
+  - A character's resistance, immunity and vulnerability count against every damage of their type, an attack's or not (a trap, a zone, a burning effect, a Hellish Rebuke's fire), in a combat and outside one.
+    The master reads them as steps before applying, and applying with no number of their own lands what the steps give; a number they type lands as it is.
+    The concentration save is worked out from what landed.
 - **Magic bonus of gear.**
   A weapon with a magic bonus (+1 to +3) adds it to the attack roll and to the damage of its own line, and that line is magical.
   An armor or a shield with a magic bonus adds it to the armor class.

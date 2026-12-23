@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -101,11 +102,26 @@ func reduceFall(ctx context.Context, c *combatTx, fall []playdb.PendingDamage, m
 			break
 		}
 		now := *p.Amount - cut
-		if err := c.q.SetPendingDamageLanding(ctx, playdb.SetPendingDamageLandingParams{ID: p.ID, Amount: &now}); err != nil {
+		if err := setFallAmount(ctx, c, p.ID, now); err != nil {
 			return nil, 0, fmt.Errorf("take the fall damage down: %w", err)
 		}
 		cuts = append(cuts, fallCut{Pending: p.ID, Before: *p.Amount, Prev: p.Status})
 		left, taken = left-cut, taken+cut
 	}
 	return cuts, taken, nil
+}
+
+// setFallAmount puts a new amount on a fall's pending damage and works its steps out again from it: Slow Fall
+// comes before the resistance (SRD 5.1).
+func setFallAmount(ctx context.Context, c *combatTx, pendingID string, amount int32) error {
+	p, err := c.q.SetPendingDamageLanding(ctx, playdb.SetPendingDamageLandingParams{ID: pendingID, Amount: &amount})
+	if err != nil {
+		return err
+	}
+	groups := damagesteps.Read(p.Steps)
+	if len(groups) == 0 {
+		return nil
+	}
+	groups, after := damagesteps.Rebase(groups, amount)
+	return storePartsRoll(ctx, c, pendingID, nil, []partRoll{}, groups, &after, nil)
 }

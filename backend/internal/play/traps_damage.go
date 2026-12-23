@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
@@ -27,7 +28,8 @@ import (
 // (MR-035; RN-02). In a combat it is a pending_damages row, which the
 // master applies with CombatService.ApplyPendingDamage like any other; outside a
 // combat it is a trap_damages row, applied here to the character's vitals. The
-// master may change the amount before applying: resistances are not modeled.
+// character's resistance, vulnerability and immunity are steps the master reads
+// (outsideSteps); the amount he sends, when he sends one, lands as it is.
 
 // ListTrapDamages implements playv1connect.PlayServiceHandler.
 func (s *Service) ListTrapDamages(
@@ -47,6 +49,9 @@ func (s *Service) ListTrapDamages(
 		return nil, err
 	}
 	damages := waiting.protos(trapNames, names)
+	if err := s.readTrapSteps(ctx, m.CampaignID, waiting, damages); err != nil {
+		return nil, s.dbError(ctx, "read the trap damages' steps", err)
+	}
 	marks := map[string][]**playv1.InstantDeath{}
 	for _, d := range damages { // the master's list: the mark of a damage in a combat still to be applied
 		if d.CombatantId != "" && d.Status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
@@ -166,6 +171,65 @@ func (w *waitingTrapDamages) protos(trapNames, names map[string]string) []*playv
 	return out
 }
 
+// readTrapSteps puts on the waiting damages the steps their characters take them through, the master's to
+// read: in a combat the ones the pending damage keeps, outside one worked out from the character as it is now.
+// damages is in the order protos gave.
+func (s *Service) readTrapSteps(ctx context.Context, campaignID string, w *waitingTrapDamages, damages []*playv1.TrapDamage) error {
+	names := s.namesFor(ctx, campaignID)
+	put := func(d *playv1.TrapDamage, groups []damagesteps.Group, after *int32) {
+		if len(groups) > 0 {
+			d.Steps, d.AmountAfterSteps = damagesteps.Proto(groups, nil, names, dtPT, true), after
+		}
+	}
+	for i, p := range w.inCombat {
+		put(damages[i], damagesteps.Read(p.Steps), p.AfterSteps)
+	}
+	for i, d := range w.outside {
+		steps, err := s.outsideSteps(ctx, nil, campaignID, d.CharacterID, d.DamageType, d.Amount)
+		if err != nil {
+			return err
+		}
+		if steps.Changed {
+			put(damages[len(w.inCombat)+i], steps.Groups, &steps.Amount)
+		}
+	}
+	return nil
+}
+
+// outsideSteps is what a damage comes to on a character outside a combat: its sheet's resistances,
+// immunities, vulnerabilities and reductions (no rage: it is a state of a combat) and its effects'. A character
+// with no sheet to read takes it as it is.
+func (s *Service) outsideSteps(ctx context.Context, tx pgx.Tx, campaignID, characterID, damageType string, amount int32) (damagesteps.Landing, error) {
+	var none damagesteps.Landing
+	if damageType == "" || amount <= 0 {
+		return none, nil
+	}
+	sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, characterID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return none, nil
+	}
+	if err != nil {
+		return none, err
+	}
+	mods := damagesteps.SheetModifiers(sheet.Traits, false)
+	q := s.queriesIn(tx)
+	rows, err := q.ListCharacterEffects(ctx, []string{characterID})
+	if err != nil {
+		return none, fmt.Errorf("list the character's effects: %w", err)
+	}
+	for _, r := range rows {
+		mods = append(mods, damagesteps.EffectModifiers(r.SourceKey, modifiersOf(r.Modifiers), r.PlayerVisible)...)
+	}
+	inCombat, err := q.ListCombatEffectsOfCharacter(ctx, characterID) // in a running combat its effects are its combatant's
+	if err != nil {
+		return none, fmt.Errorf("list the effects in the combats: %w", err)
+	}
+	for _, st := range inCombat {
+		mods = append(mods, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible)...)
+	}
+	return damagesteps.Settle(map[string]int{damageType: int(amount)}, mods, nil, combat.Origin{}), nil
+}
+
 // trapDamageOf is the row of a listing as the trap_damages row it is.
 func trapDamageOf(d playdb.ListCampaignTrapDamagesRow) playdb.TrapDamage {
 	return playdb.TrapDamage{
@@ -190,7 +254,7 @@ func trapDamageProto(d playdb.TrapDamage, trapName, characterName string) *playv
 }
 
 // settleTrapDamage applies or discards a trap damage outside a combat. apply says
-// which; override is the master's amount, nil to apply the rolled one.
+// which; override is the master's amount, nil to apply what the character's steps leave of the roll.
 //
 // The damage outlives its session, so it may be settled with none open: then it is the damage's own session that is locked (its
 // row is the one the vitals' event is written in), and nothing is told, because no stream watches a session that is over.
@@ -517,18 +581,30 @@ func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error
 }
 
 // landTrapDamageOnVitals puts the damage on the character's vitals and tells the event what
-// changed. It returns the master's amount when he changed it, nil when the rolled one was applied.
+// changed. It returns what landed when that is not the rolled amount, nil when it is.
 // RN-02: the damage goes through the character's vitals, temporary hit points first, never below
 // 0; a druid in a beast form takes the rest on the beast, and what is left goes to the druid when the
 // beast falls (MR-037). What changes is the open session's, even when the trap fired in an
 // earlier one.
 func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *playdb.Queries, st *trapSettle, session playdb.GameSession, hasSession bool, ev *actionEvent) (*int32, error) {
-	amount, applied := st.row.Amount, (*int32)(nil)
-	if st.override != nil && *st.override != st.row.Amount {
-		amount, applied = *st.override, st.override
-	}
-	ev.Amount, ev.Overridden, ev.Rolled = amount, applied != nil, st.row.Amount
 	campaignID, characterID := st.m.CampaignID, st.row.CharacterID
+	steps, err := s.outsideSteps(ctx, tx, campaignID, characterID, st.row.DamageType, st.row.Amount)
+	if err != nil {
+		return nil, err
+	}
+	amount, applied := st.row.Amount, (*int32)(nil)
+	if steps.Changed {
+		amount = steps.Amount
+	}
+	expected := amount
+	if st.override != nil {
+		amount = *st.override
+	}
+	if amount != st.row.Amount {
+		applied = &amount
+	}
+	ev.Amount, ev.Overridden, ev.Rolled = amount, amount != expected, st.row.Amount
+	ev.Steps = steps.Groups
 	now, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID)
 	if err != nil {
 		return nil, err

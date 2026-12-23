@@ -370,7 +370,7 @@ var playSubpackages = map[string][]string{
 	"advantage":    {},                           // the modes, the source kinds of the API and the sentence of each source
 	"consumable":   {},                           // the dice, the healing, the resistance and the payload of the use of a consumable
 	"deathsave":    {},                           // the outcomes of a death saving throw and what a d20 does to it
-	"damagesteps":  {},                           // what a damage lands as after the target's modifiers, the stored steps and their text
+	"damagesteps":  {"link"},                     // what a damage lands as after the target's modifiers, the stored steps and their text
 	"effecttext":   {},                           // the words of an effect: the title, the whole length and the time left of its card, and the note on a hit's part
 	"freeroll":     {},                           // the free dice roller's roll: what may be asked, the dice, its words, its event's payload and its proto
 	"infusion":     {},                           // the session event kinds of an Artificer's infusions, their payload and the characters a change names

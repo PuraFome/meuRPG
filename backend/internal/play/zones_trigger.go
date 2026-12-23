@@ -224,7 +224,7 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	if saved {
 		total /= 2
 	}
-	steps, amount, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32))
+	d, err := s.settleDamage(ctx, c, k.who, k.z.row.DamageType, clamp32(total, 0, math.MaxInt32))
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}
@@ -234,22 +234,17 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	}
 	p, err := c.q.InsertEffectPendingDamage(ctx, playdb.InsertEffectPendingDamageParams{
 		EncounterID: c.enc.ID, TargetID: k.who.ID, Status: status, DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100),
-		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &amount,
+		DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType, Faces: faces32(roll.Faces), Amount: &d.amount,
 		RollTotal: new(conv.Int32(roll.Total)), CreatedAt: c.now, ResolvedAt: resolved, EffectSourceKey: &k.z.row.SpellKey,
 	})
 	if err != nil {
 		return zoneDamageDealt{}, fmt.Errorf("open the zone's damage: %w", err)
 	}
-	if steps.Changed { // the steps the effects and the stat block took it through: the master reads them, and a player's character's player
-		if err := storePartsRoll(ctx, c, p.ID, nil, []partRoll{}, steps.Groups, &steps.Amount, nil); err != nil {
-			return zoneDamageDealt{}, err
-		}
-	}
-	hit, _, err := s.landDamage(ctx, c, p, k.who, amount)
+	hit, _, err := s.landSettled(ctx, c, p, k.who, d)
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}
-	return zoneDamageDealt{amount: amount, dtype: k.z.row.DamageType, pending: p, hit: hit, landed: hit.Applied}, nil
+	return zoneDamageDealt{amount: d.amount, dtype: k.z.row.DamageType, pending: p, hit: hit, landed: hit.Applied}, nil
 }
 
 // writeZoneCaught writes the line of a creature caught by a zone: why, the saving throw, and the damage.

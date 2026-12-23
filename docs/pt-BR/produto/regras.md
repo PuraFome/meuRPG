@@ -129,6 +129,9 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   - Uma ficha imune a uma condição não recebe nenhum dos efeitos que a dão (de uma magia, de um adicional, de uma armadilha, uma agarrada ou um empurrão que derruba); a mudança das condições feita pelo próprio mestre não é bloqueada.
   - A criatura de um personagem tem PV próprios. O dano dela vale na hora, e em 0 ela é dispensada.
   - O dano de uma armadilha segue o mesmo caminho. Fora de um combate, o que espera o mestre sobrevive até ele aplicar ou descartar.
+  - A resistência, a imunidade e a vulnerabilidade de um personagem valem contra todo dano do tipo delas, de ataque ou não (uma armadilha, uma zona, um efeito de queimadura, o fogo da Repreensão Infernal), num combate e fora dele.
+    O mestre as lê como passos antes de aplicar, e aplicar sem um número dele aplica o que os passos dão; um número que ele digita vale como está.
+    O teste de concentração é calculado sobre o dano que de fato entrou.
 - **Bônus mágico do equipamento.**
   Uma arma com bônus mágico (+1 a +3) soma o bônus à jogada de ataque e ao dano da sua própria linha, e essa linha é mágica.
   Uma armadura ou um escudo com bônus mágico soma o bônus à classe de armadura.
