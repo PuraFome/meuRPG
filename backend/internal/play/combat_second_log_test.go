@@ -209,9 +209,11 @@ func TestUndoOfASecondDamageThatEndedAConcentration(t *testing.T) {
 		reveal:  []string{"Goblin"},
 		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {4, 4}, "Brisa": {8, 8}},
 	})
-	cur, _, _ := a.hp(t, "Pensantus")
-	if _, err := a.adjustHP(t, e, "Pensantus", damageHP(cur-1)); err != nil {
-		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	one := int32(1)
+	if _, err := a.master.play.AdjustCharacterVitals(t.Context(), connect.NewRequest(&playv1.AdjustCharacterVitalsRequest{
+		CampaignId: a.campaignID, CharacterId: a.pens.GetId(), IdempotencyKey: newKey(), ExpectedRevision: a.master.revisionOf(t, a.campaignID, a.pens.GetId()), HitPointsCurrent: &one,
+	})); err != nil {
+		t.Fatalf("AdjustCharacterVitals() error = %v", err)
 	}
 	a.mustReady(t, a.ana, a.readySpell(t, e, "Pensantus", fireBolt, 0, ""))
 	e = a.passTo(t, e, "Toren")
@@ -279,6 +281,26 @@ func TestTheSecondDamageGoesWithTheSumRolledAfterATakeOut(t *testing.T) {
 	}
 	if got, _, _ := a.hp(t, "Goblin"); rows != 0 || got != before || line() != "" {
 		t.Errorf("after the undo of the sum: %d rows, Goblin %d hit points (was %d), line %q; want none of the second damage", rows, got, before, line())
+	}
+}
+
+// The table's minimum of a damage die of a type (#757) counts the second creature's die too: it is a die of the
+// cantrip's damage, rolled with the hit's by the same attacker.
+func TestTheMinimumOfADamageDieCountsTheSecondDamage(t *testing.T) {
+	t.Parallel()
+	a := weaponCantripParty(t, secondWizard())
+	a.giveFeat(t, a.toren, a.namedFeat(t, "Brasa Firme", minimumDamage("6", "damage-type:fire")))
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		reveal:  []string{"Goblin"},
+		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {4, 4}, "Brisa": {8, 8}},
+	})
+	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
+	a.h.roller.queue(3, 4, 1)
+	res := a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), second(a.id(t, "Pensantus")))
+	if got := res.GetCastPendingDamages(); len(got) != 1 || got[0].GetAmount() != 9 {
+		t.Errorf("the second damage = %v, want the die of 1 counted as 6, plus 3", got)
 	}
 }
 
