@@ -425,6 +425,9 @@ func (f *castFlow) pickSlot(ctx context.Context) error {
 	if f.abilityKey, err = f.s.abilityChoiceOf(ctx, f.c, f.call.spellKey, f.req.GetAbilityKey()); err != nil {
 		return err
 	}
+	if err := f.pickCondition(ctx); err != nil {
+		return err
+	}
 	if f.c.replay != nil { // the die a Cutting Words took off the spell attack roll (PM-04)
 		f.sp.ToHit -= int(f.c.replay.reduction)
 	}
