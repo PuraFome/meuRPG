@@ -103,7 +103,15 @@ func (st *secondTable) unseenNow(label string) (shown func()) {
 	before := len(st.secrets.list)
 	st.secrets.add(&canary{needle: st.combatantOf(st.master, label).GetLabel(), kind: "hidden-combatant-name"})
 	st.secrets.id("hidden-combatant", st.ids[label])
-	return func() { st.secrets.list = st.secrets.list[:before] }
+	return func() {
+		// The control: the master reads them, so every refusal to the others could have failed.
+		for _, c := range st.secrets.list[before:] {
+			if !st.got.holds(st.master, c) {
+				st.t.Errorf("the master reads %s in no answer: the canary is unreachable", c)
+			}
+		}
+		st.secrets.list = st.secrets.list[:before]
+	}
 }
 
 // listed says the hit's pending damage lists the creature as a second one.
