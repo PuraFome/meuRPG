@@ -172,3 +172,103 @@ describe('NpcCard: a row of a spell', () => {
     el(f).remove();
   });
 });
+
+describe('NpcCard: what the spell list shows', () => {
+  const inPanel = (f: ComponentFixture<NpcCard>, id: string) =>
+    el(f).querySelectorAll<HTMLElement>('[role="tabpanel"]')[id === 'actions' ? 0 : 1];
+  const described = (f: ComponentFixture<NpcCard>, b: HTMLElement) =>
+    (b.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => text(el(f).querySelector(`[id="${id}"]`)))
+      .join(' ');
+
+  it('hides the panel of the tab that is not picked', () => {
+    const f = render(cast());
+    expect(inPanel(f, 'actions').hidden).toBe(false);
+    expect(inPanel(f, 'spells').hidden).toBe(true);
+    click(f, tab(f, 'Magias'));
+    expect(inPanel(f, 'actions').hidden).toBe(true);
+    expect(inPanel(f, 'spells').hidden).toBe(false);
+  });
+
+  it('has the gavel on the row, and the warning the row points to', () => {
+    const f = render(
+      turnOptions([
+        spell('spell:command', 'Comando', 1, off(DisabledReasonCode.ACTION_USED)),
+        spell('spell:light', 'Luz', 0),
+      ]),
+    );
+    const b = row(f, 'Comando');
+    expect(text(b.querySelector('.sp__icon--may'))).toBe('gavel');
+    expect(text(row(f, 'Luz').querySelector('.sp__icon--may'))).toBe('');
+    expect(described(f, b)).toContain('O app avisa antes de conjurar.');
+  });
+
+  it('keeps "Fora desta lista" folded with its count, and has the legend', () => {
+    const f = render(
+      turnOptions(
+        [spell('spell:light', 'Luz', 0)],
+        [cantripAttack('spell:fire-bolt', 'Raio de Fogo')],
+      ),
+    );
+    const list = el(f).querySelector('app-npc-spells')!;
+    const fold = [...list.querySelectorAll<HTMLButtonElement>('app-fold button')][0];
+    expect(text(fold)).toContain('Fora desta lista');
+    expect(text(fold)).toContain('1');
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(text(list.querySelector('.legend'))).toContain('sem marca: 1 ação');
+    expect(text(list.querySelector('.legend'))).toContain('ação bônus');
+    expect(text(list.querySelector('.legend'))).toContain('concentração');
+  });
+
+  it('counts the pact slots on their own level', () => {
+    const f = render(
+      turnOptions(
+        [
+          spell('spell:hold-person', 'Imobilizar Pessoa', 3, {
+            slots: [{ level: 3, pact: true, free: 1, total: 2 }],
+          }),
+        ],
+        [],
+        [{ ...slot(3, 1, 2), pact: true }],
+      ),
+    );
+    expect(level(f, '3º nível').getAttribute('aria-label')).toBe('3º nível, 1 livre de 2, 1 magia');
+    expect(level(f, '3º nível').querySelector('app-slot-dots')).not.toBeNull();
+  });
+
+  it('mutes the uses line and where the slot comes from, not a reason that turns off', () => {
+    const f = render(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, {
+            slots: [{ level: 2, pact: false, free: 3, total: 3 }],
+          }),
+          spell('spell:bless', 'Bênção', 1, {
+            slots: [],
+            grant: { sourceKey: 'item:x', sourceNamePt: 'Graça', usesLeft: 1, usesCost: 1 },
+          }),
+          spell('spell:light', 'Luz', 0, off(DisabledReasonCode.SURPRISED)),
+        ],
+        [],
+        [slot(1, 0, 4), slot(2, 3, 3)],
+      ),
+    );
+    click(f, level(f, '1º nível'));
+    click(f, level(f, 'Truques'));
+    // jsdom does not resolve a custom property in `color`: the class that carries the muted token is what it can tell.
+    const quiet = (e: Element | null) => e!.classList.contains('sub--quiet');
+    expect(quiet(level(f, '1º nível').querySelector('.sub'))).toBe(true);
+    expect(quiet(row(f, 'Bênção').querySelector('.sub'))).toBe(true);
+    expect(quiet(row(f, 'Luz').querySelector('.sub'))).toBe(false);
+  });
+
+  it('gives no gap to the "Outras ações" of an NPC that has none', () => {
+    const f = render(cast());
+    document.body.appendChild(el(f));
+    const other = el(f).querySelector('app-creature-actions')!;
+    expect(other.children).toHaveLength(0);
+    expect(getComputedStyle(other).display).toBe('none');
+    el(f).remove();
+  });
+});

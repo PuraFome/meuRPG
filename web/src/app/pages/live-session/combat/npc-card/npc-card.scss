@@ -22,7 +22,8 @@
   overflow-wrap: anywhere;
 }
 
-.card > :empty {
+.card > :empty,
+.panel > :empty {
   display: none;
 }
 

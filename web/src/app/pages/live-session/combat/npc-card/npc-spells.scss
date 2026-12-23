@@ -124,6 +124,11 @@
   }
 }
 
+// What only informs (the uses, where the slot comes from) is quiet; a reason that turns a row off keeps the ink.
+.sub--quiet {
+  color: var(--mr-ink-muted);
+}
+
 .sp__name {
   font-size: var(--mr-font-16);
   overflow-wrap: anywhere;

@@ -35,7 +35,7 @@
                 </span>
               }
               @if (g.sub) {
-                <span class="sub" [id]="uid + '-' + g.id + '-sub'">
+                <span class="sub" [class.sub--quiet]="!g.off" [id]="uid + '-' + g.id + '-sub'">
                   @if (g.off) {<mat-icon aria-hidden="true">block</mat-icon>}{{ g.sub }}
                 </span>
               }
@@ -59,7 +59,7 @@
                 <span class="sp__text">
                   <b class="sp__name">{{ r.name }}</b>
                   @if (r.note) {
-                    <span class="sub" [id]="uid + '-' + r.ref + '-note'">
+                    <span class="sub" [class.sub--quiet]="!r.off" [id]="uid + '-' + r.ref + '-note'">
                       @if (r.off) {<mat-icon aria-hidden="true">block</mat-icon>}{{ r.note }}
                     </span>
                   }

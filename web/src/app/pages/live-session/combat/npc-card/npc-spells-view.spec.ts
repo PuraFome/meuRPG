@@ -7,6 +7,13 @@ import { cantripAttack, off, slot, spell, turnOptions } from './npc-spells-testi
 import { hasSpells, npcSpellView } from './npc-spells-view';
 
 const bonus = { economy: ActionEconomy.BONUS_ACTION };
+const limit = (name: string) => ({
+  enabled: false,
+  reason: {
+    code: DisabledReasonCode.BONUS_ACTION_SPELL_LIMIT,
+    textPt: `Você já conjurou uma magia de ação bônus neste turno: ${name} não cabe, só um truque de 1 ação.`,
+  },
+});
 const innate = (atWill: boolean, usesLeft = 0) => ({
   slots: [],
   grant: {
@@ -66,12 +73,8 @@ describe('npc spells view', () => {
             ...bonus,
             ...off(DisabledReasonCode.BONUS_ACTION_USED),
           }),
-          spell(
-            'spell:b',
-            'Imobilizar Pessoa',
-            2,
-            off(DisabledReasonCode.BONUS_ACTION_SPELL_LIMIT),
-          ),
+          spell('spell:b', 'Imobilizar Pessoa', 2, limit('Imobilizar Pessoa')),
+          spell('spell:c', 'Invisibilidade', 2, limit('Invisibilidade')),
         ],
         [],
         [slot(2, 3, 3)],
@@ -82,6 +85,7 @@ describe('npc spells view', () => {
     );
     expect(v.groups[0].rows.map((r) => [r.may, r.off, r.spent])).toEqual([
       [true, false, true],
+      [true, false, false],
       [true, false, false],
     ]);
   });
@@ -175,5 +179,87 @@ describe('npc spells view', () => {
       'Reação: Escudo Arcano (1º). Quando ele for atingido, o app pergunta se quer usar.',
       'Demora demais para um combate: Identificação (1º).',
     ]);
+  });
+
+  it('says why on a row the level line does not speak for', () => {
+    const none = { slots: [], ...off(DisabledReasonCode.NO_SLOT) };
+    const v = npcSpellView(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, none),
+          spell('spell:bless', 'Bênção', 1, { ...innate(false, 1), slots: [] }),
+        ],
+        [],
+        [slot(1, 0, 4)],
+      ),
+    );
+    const level = v.groups.find((g) => g.id === 'l1')!;
+    expect(level.off).toBe(true);
+    const mixed = npcSpellView(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, none),
+          spell('spell:bless', 'Bênção', 1, {
+            slots: [],
+            grant: { sourceKey: 'item:x', sourceNamePt: 'Graça', usesLeft: 1, usesCost: 1 },
+          }),
+        ],
+        [],
+        [slot(1, 0, 4)],
+      ),
+    ).groups[0];
+    expect(mixed).toMatchObject({ off: false, sub: '' });
+    expect(mixed.rows[0]).toMatchObject({ off: true, noSlot: false, note: 'Sem espaço' });
+  });
+
+  it('lets a reason other than the slots win over "Sem espaço"', () => {
+    const v = npcSpellView(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, {
+            slots: [],
+            ...off(DisabledReasonCode.INCAPACITATED),
+          }),
+        ],
+        [],
+        [slot(1, 0, 4)],
+      ),
+    );
+    expect(v.groups[0]).toMatchObject({ off: false, sub: '' });
+    expect(v.groups[0].rows[0]).toMatchObject({ noSlot: false, note: 'Você não pode agir.' });
+  });
+
+  it('keeps the sentence of Escudo Arcano when the turn gate turns everything off', () => {
+    const v = npcSpellView(
+      turnOptions([
+        spell('spell:shield', 'Escudo Arcano', 1, {
+          economy: ActionEconomy.REACTION,
+          ...off(DisabledReasonCode.INCAPACITATED),
+        }),
+      ]),
+    );
+    expect(v.leftOut.map((l) => l.text)).toEqual([
+      'Escudo Arcano (1º). Quando ele for atingido, o app pergunta se quer usar.',
+    ]);
+  });
+
+  it('says what the pact slots give on a level without slots of its own', () => {
+    const v = npcSpellView(
+      turnOptions(
+        [
+          spell('spell:command', 'Comando', 1, {
+            slots: [{ level: 3, pact: true, free: 1, total: 2 }],
+          }),
+        ],
+        [],
+        [{ ...slot(3, 1, 2), pact: true }],
+      ),
+    );
+    expect(v.groups[0]).toMatchObject({
+      openText: 'Espaços de pacto de 3º: 1 livre de 2',
+      label: '1º nível, Espaços de pacto de 3º: 1 livre de 2, 1 magia',
+      dots: null,
+      sub: '',
+    });
   });
 });

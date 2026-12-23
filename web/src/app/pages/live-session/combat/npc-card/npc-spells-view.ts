@@ -3,6 +3,7 @@ import {
   ActionEconomy,
   type AttackOption,
   AttackKind,
+  type DisabledReason,
   DisabledReasonCode,
   type SlotChoice,
   type SpellGrantOption,
@@ -137,7 +138,12 @@ function stateOf(s: SpellOption): State {
   const level = s.spell?.level ?? 0;
   const may = !s.enabled && onlyEconomy(s);
   const off = !s.enabled && !may;
-  const noSlot = off && level > 0 && !s.grant && s.slots.length === 0;
+  const noSlot =
+    off &&
+    level > 0 &&
+    !s.grant &&
+    s.slots.length === 0 &&
+    s.reason?.code === DisabledReasonCode.NO_SLOT;
   const uses = s.grant ? usesText(s.grant, level) : '';
   const why = off && !noSlot ? reasonText(s.reason, true) : '';
   return { may, off, noSlot, note: why || uses };
@@ -206,6 +212,14 @@ function slotsOf(o: GetTurnOptionsResponse | null, level: number) {
   return { total, free };
 }
 
+/** What a level with no slots of its own says on a caster with pact slots above it; `''` otherwise. */
+function pactText(o: GetTurnOptionsResponse | null, level: number): string {
+  const pact = (o?.npcSpellSlots ?? []).find((s) => s.pact && !s.resource && s.level > level);
+  return pact && level > 0 && !slotsOf(o, level)
+    ? `Espaços de pacto de ${pact.level}º: ${freeText(pact.free, pact.total)}`
+    : '';
+}
+
 /** "Sem espaço de 1º: gasta um de 2º.", when the level has none free and a row may use a higher one. */
 function fromAbove(level: number, placed: readonly Placed[], free: number): string {
   if (level === 0 || free > 0) {
@@ -246,11 +260,16 @@ function levelGroup(
   level: number,
   placed: readonly Placed[],
 ): NpcSpellGroup {
-  const rows = placed.map((p) => p.row);
   const slots = level > 0 ? slotsOf(o, level) : null;
-  const off = rows.every((r) => r.noSlot);
-  const sub = off ? 'Sem espaço' : fromAbove(level, placed, slots?.free ?? 0);
-  const free = slots ? freeText(slots.free, slots.total) : '';
+  const off = placed.every((p) => p.row.noSlot);
+  // Unless the level's line says it for all of them, a row without a slot says it itself.
+  const rows = placed.map(({ row }) =>
+    !off && row.noSlot ? { ...row, noSlot: false, note: 'Sem espaço' } : row,
+  );
+  const pact = pactText(o, level);
+  const above = pact ? '' : fromAbove(level, placed, slots?.free ?? 0);
+  const sub = off ? 'Sem espaço' : above;
+  const free = slots ? freeText(slots.free, slots.total) : pact;
   const title = level === 0 ? 'Truques' : `${level}º`;
   const name = level === 0 ? title : `${title} nível`;
   return {
@@ -280,11 +299,16 @@ function groupsOf(o: GetTurnOptionsResponse | null, placed: readonly Placed[]): 
   });
 }
 
+/** The reason of the turn's economy without the spell's name, which the server's sentence carries. */
+function economyText(reason: DisabledReason | undefined): string {
+  return reason ? reasonText({ ...reason, textPt: '', textMasterPt: '' }, true) : '';
+}
+
 /** The reasons of the rows with a gavel, each once, in the order they show. */
 function warningOf(o: GetTurnOptionsResponse | null, groups: readonly NpcSpellGroup[]): string {
   const reasons = new Map<string, string>([
-    ...spellsOf(o).map((s) => [castRefOf(s), reasonText(s.reason, true)] as const),
-    ...saveCantripsOf(o).map((a) => [a.attack?.key ?? '', reasonText(a.reason, true)] as const),
+    ...spellsOf(o).map((s) => [castRefOf(s), economyText(s.reason)] as const),
+    ...saveCantripsOf(o).map((a) => [a.attack?.key ?? '', economyText(a.reason)] as const),
   ]);
   const said = new Set(
     groups.flatMap((g) => g.rows.filter((r) => r.may).map((r) => reasons.get(r.ref) ?? '')),
@@ -304,7 +328,9 @@ const withLevel = (spells: readonly SpellOption[]): string[] => [
 ];
 
 function reactionLines(reactions: readonly SpellOption[]): { lines: LeftOutLine[]; count: number } {
-  const onHit = (s: SpellOption) => s.reason?.code === DisabledReasonCode.REACTION_ONLY_WHEN_HIT;
+  // Escudo Arcano waits for a hit whatever the reason says: the turn gate writes its own code over it.
+  const onHit = (s: SpellOption) =>
+    s.spell?.key === 'spell:shield' || s.reason?.code === DisabledReasonCode.REACTION_ONLY_WHEN_HIT;
   const said: [string[], string][] = [
     [withLevel(reactions.filter((s) => !onHit(s))), 'Só quando o gatilho acontecer.'],
     [withLevel(reactions.filter(onHit)), 'Quando ele for atingido, o app pergunta se quer usar.'],
