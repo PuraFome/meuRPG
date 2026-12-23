@@ -45,7 +45,7 @@ import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
 import { brisa, brisaAidSheet, ragna, ragnaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
-import { createEntryRPC, rerollFeatBody } from './content-support';
+import { createEntryRPC, rerollFeatBody, spellBody } from './content-support';
 import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
@@ -2559,4 +2559,77 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
 test('o registro de uma chamada que passou de uma regra passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanRulesPassedLog(browser, 'dark', 390);
+});
+
+/** "Quem mais é atingido?" (#868): a weapon cantrip's hit with two enemies beside the target asks before the roll, with
+ * nothing chosen and the roll waiting; with one chosen the result says what the second creature took. */
+async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const sheetFields: Record<string, unknown> = { weaponKeys: ['equipment:dagger'] };
+    const table = await tableForCombat(m, p, `Acessibilidade segunda criatura ${Date.now()}`, true, false, {
+      sheet: sheetFields,
+      before: async (id, page) => {
+        const second = { damage: { damageTypeKey: 'damage-type:fire', dice: '1d8', addsModifier: true }, withinFt: 5 };
+        const key = await createEntryRPC(page, id, 'tableSpell', spellBody('Lâmina de Brasa', {
+          level: 0,
+          range: { kind: 'SPELL_RANGE_KIND_TOUCH' },
+          attack: '',
+          damage: [],
+          descPt: ['A lâmina acende e a chama salta para o lado.'],
+          weaponAttack: { hit: { damageTypeKey: 'damage-type:fire', dice: '1d8' }, second },
+        }));
+        sheetFields.cantripKeys = [key];
+        return pensantus;
+      },
+    });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, {
+      'Goblin 1': [6, 7],
+      'Goblin 2': [7, 7],
+      'Capitão Goblin': [6, 8],
+    });
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Atacar com Lâmina de Brasa com Adaga' }).click();
+    const sheet = p.getByRole('dialog');
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await typeD20(sheet, 19);
+
+    const question = sheet.getByRole('radiogroup', { name: /^Quem mais é atingido\?/ });
+    await expect(question).toBeVisible();
+    await expect(sheet.getByText('Escolha uma criatura ou “Ninguém”.')).toBeVisible();
+    const roll = sheet.getByRole('button', { name: /no app$/ });
+    await expect(roll).toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `Ficha de ataque, "Quem mais é atingido?" sem escolha ${where}`);
+
+    await pickRadio(question, 'Goblin 2');
+    await roll.click();
+    await expect(sheet.getByText('Também em Goblin 2:')).toBeVisible();
+    await expectScreenPasses(p, `Ficha de ataque, o dano da segunda criatura ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanSecondCreature(browser, 'light', 1280);
+});
+
+test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanSecondCreature(browser, 'dark', 390);
 });
