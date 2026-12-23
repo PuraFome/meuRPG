@@ -973,6 +973,19 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
   });
+
+  it("brings the window's sheet back, once, for a held spell's question that comes after it closed", async () => {
+    const m = await setup({ enc: enc({}), turnOptions: options });
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    const asked = { ...offer, kind: HeldRollKind.SPELL_ATTACK, attackKey: '', targetId: '' };
+    m.state.apply({ ...enc({ heldRollOffer: asked }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
+    m.opened[1].close(undefined);
+    await settle(m.fixture, 2);
+    expect(m.opened).toHaveLength(2);
+  });
 });
 
 describe('CombatView sheets: the damage that waits', () => {
