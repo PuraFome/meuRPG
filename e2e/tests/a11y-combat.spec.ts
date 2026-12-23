@@ -2561,6 +2561,29 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
   await scanRulesPassedLog(browser, 'dark', 390);
 });
 
+/** "Digitar o resultado" on a phone, tall and short: the sheet's body alone scrolls to the fields, so the title and the
+ * close button stay on the screen. */
+async function typingKeepsTheHead(p: Page, sheet: Locator): Promise<void> {
+  const before = p.viewportSize()!;
+  for (const height of [900, 640]) {
+    await p.setViewportSize({ width: 390, height });
+    await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await expect(sheet.locator('input.type__field').first()).toBeInViewport();
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+    await expect(sheet.getByRole('heading', { level: 2 })).toBeInViewport();
+    const scrolledAround = await sheet.locator('.sheet__body').evaluate((body) => {
+      let scrolled = 0;
+      for (let e = body.parentElement; e && e !== document.body; e = e.parentElement) {
+        scrolled += e.scrollTop;
+      }
+      return scrolled;
+    });
+    expect(scrolledAround).toBe(0);
+    await sheet.getByRole('button', { name: /no app$/ }).click();
+  }
+  await p.setViewportSize(before);
+}
+
 /** "Quem mais é atingido?" (#868): a weapon cantrip's hit with two enemies beside the target asks before the roll, with
  * nothing chosen and the roll waiting; with one chosen the result says what the second creature took. Without `hitDice`
  * the cantrip adds nothing to the hit at this level, the normal case below level 5: the damage has no parts. */
@@ -2613,6 +2636,9 @@ async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark
     await expectScreenPasses(p, `Ficha de ataque, "Quem mais é atingido?" sem escolha ${where}`);
 
     await pickRadio(question, 'Goblin 2');
+    if (width < 600) {
+      await typingKeepsTheHead(p, sheet);
+    }
     await roll.click();
     await expect(sheet.getByText('Também em Goblin 2:')).toBeVisible();
     await expectScreenPasses(p, `Ficha de ataque, o dano da segunda criatura ${where}`);

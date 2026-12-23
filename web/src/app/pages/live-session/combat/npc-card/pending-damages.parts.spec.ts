@@ -155,6 +155,19 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
     },
   );
 
+  it('names the weapon alone in the breakdown of a weapon cantrip', () => {
+    const rolls = (pending as unknown as { partRolls: object[] }).partRolls;
+    const cantrip = {
+      ...(pending as object),
+      attackKey: 'spell:x@mesa@equipment:dagger',
+      partRolls: [{ ...rolls[0], labelPt: 'Lâmina de Brasa com Adaga' }, rolls[1]],
+    } as never;
+    const { el } = setup({ pendings: [cantrip] });
+    const rows = el.querySelector('ul.rows')!.textContent!;
+    expect(rows).toContain('Adaga');
+    expect(rows).not.toContain('com Adaga');
+  });
+
   it('keeps "Tirar", and no line, where nobody was picked', () => {
     const { el, plain } = setup();
     expect(el.querySelectorAll('.take')).toHaveLength(1);

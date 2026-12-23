@@ -16,6 +16,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
+import type { AttackState } from './attack-state';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
@@ -163,7 +164,8 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     };
     const labels = () =>
       Array.from(el.querySelectorAll('.type__label')).map((l) => plain(l.textContent));
-    return { el, settle, text, button, cards, checked, choose, type, labels };
+    const sheet = (fixture.componentInstance as unknown as { s: AttackState }).s;
+    return { el, sheet, settle, text, button, cards, checked, choose, type, labels };
   }
 
   const roll = 'Rolar 1d4 + 1d8 + 3 no app';
@@ -175,6 +177,12 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
       cast,
     });
   }
+
+  const scrollIntoView = Element.prototype.scrollIntoView;
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     Element.prototype.scrollTo = vi.fn();
@@ -264,7 +272,9 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
   });
 
   it('4: an ally alone is never chosen', () => {
-    expect(open(damage({ secondCreatures: [brasa] })).checked()).toEqual([]);
+    const { cards, checked } = open(damage({ secondCreatures: [brasa] }));
+    expect(cards()).toHaveLength(2);
+    expect(checked()).toEqual([]);
   });
 
   it('6: the result says what the second creature took', async () => {
@@ -405,8 +415,113 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     button(roll).click();
     await settle();
     expect(text()).not.toContain('Essa criatura não está mais na lista');
-    expect(text()).not.toBe('');
+    expect(text()).toContain('Esse combate não existe mais, ou você não o vê.');
   });
+
+  /** The refusal of the second creature, with the read of the list held until the test lets it answer. */
+  function heldRead() {
+    let answer!: (now: ReturnType<typeof damage>) => void;
+    rollDamage.mockRejectedValue(new ConnectError('combatant not found', Code.NotFound));
+    turnOptions.mockReturnValue(
+      new Promise((done) => (answer = (now) => done({ pendingDamages: [now] }))),
+    );
+    return (now = damage({ secondCreatures: [goblin3] })) => answer(now);
+  }
+
+  it('stays busy while the list is read again, then says the sentence', async () => {
+    const { el, text, button, settle } = open();
+    const answer = heldRead();
+    button(roll).click();
+    await settle();
+    expect(el.querySelector<HTMLButtonElement>('.sheet__close')!.disabled).toBe(true);
+    expect(button(roll).getAttribute('aria-disabled')).toBe('true');
+    answer();
+    await settle();
+    expect(text()).toContain('Essa criatura não está mais na lista.');
+    expect(el.querySelector<HTMLButtonElement>('.sheet__close')!.disabled).toBe(false);
+  });
+
+  it.each([
+    ['a second roll', (s: AttackState) => s.pending.set(damage({ id: 'p9' }))],
+    ['the sheet moved on', (s: AttackState) => s.stage.set('done')],
+  ])('a late answer after %s changes nothing', async (_, move) => {
+    const { sheet, text, button, settle } = open();
+    const answer = heldRead();
+    button(roll).click();
+    await settle();
+    move(sheet);
+    const pending = sheet.pending();
+    answer();
+    await settle();
+    expect(sheet.pending()).toBe(pending);
+    expect(text()).not.toContain('Nada foi rolado');
+  });
+
+  const tryAgain = 'Não foi possível falar com o servidor agora. Tente de novo em instantes.';
+
+  it.each([
+    ['the list cannot be read', () => turnOptions.mockRejectedValue(new Error('offline'))],
+    [
+      'the creature is still listed',
+      () => turnOptions.mockResolvedValue({ pendingDamages: [damage()] }),
+    ],
+  ])('asks to try again, keeping what was typed, when %s', async (_, read) => {
+    const { el, text, button, type, settle } = open(
+      damage(),
+      EncounterMode.GRID,
+      DiceMode.PHYSICAL,
+    );
+    for (const [i, v] of ['3', '6', '4'].entries()) {
+      await type(i, v);
+    }
+    rollDamage.mockRejectedValue(new ConnectError('combatant not found', Code.NotFound));
+    read();
+    button('Aplicar').click();
+    await settle();
+    expect(text()).toContain(tryAgain);
+    expect(text()).not.toContain('Recarregue');
+    expect(
+      Array.from(el.querySelectorAll<HTMLInputElement>('input.type__field'), (i) => i.value),
+    ).toEqual(['3', '6', '4']);
+  });
+
+  it('says only what happened when nobody is left to pick', async () => {
+    const { el, text, button, settle } = open();
+    rollDamage.mockRejectedValue(new ConnectError('combatant not found', Code.NotFound));
+    turnOptions.mockResolvedValue({ pendingDamages: [damage({ secondCreatures: [] })] });
+    button(roll).click();
+    await settle();
+    expect(el.querySelector('app-choice-cards')).toBeNull();
+    expect(text()).toContain('Goblin 2 não está mais ao alcance. Nada foi rolado.');
+    expect(text()).not.toContain('Escolha de novo');
+  });
+
+  it.each([
+    ['the question', [goblin3], 'app-choice-cards input'],
+    ['the roll button', [], 'app-multi-roll button.pick__main'],
+  ])(
+    'moves the focus to %s when the refusal takes away the field it was in',
+    async (_, left, to) => {
+      const { el, button, choose, type, settle } = open(
+        damage({ secondCreatures: [goblin2, goblin3] }),
+        EncounterMode.GRID,
+        DiceMode.PHYSICAL,
+      );
+      await choose('Goblin 2');
+      for (const [i, v] of ['3', '6', '4'].entries()) {
+        await type(i, v);
+      }
+      rollDamage.mockRejectedValue(new ConnectError('combatant not found', Code.NotFound));
+      turnOptions.mockResolvedValue({
+        pendingDamages: [damage({ secondCreatures: left as never })],
+      });
+      el.querySelectorAll<HTMLInputElement>('input.type__field')[2].focus();
+      el.querySelector('form.type')!.dispatchEvent(new Event('submit'));
+      await settle();
+      expect(button('Aplicar')).toBeTruthy();
+      expect(document.activeElement).toBe(el.querySelector(to));
+    },
+  );
 
   it('says why the roll waits right above the dashed button', () => {
     const { el, button } = open(damage({ secondCreatures: [goblin2, goblin3] }));
@@ -430,15 +545,60 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     expect(plain(el.querySelector('app-damage-parts')!.textContent)).not.toContain('com Adaga');
   });
 
-  it('brings the fields into view when typing opens', async () => {
-    const seen: Element[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) {
-      seen.push(this);
-    };
+  it('scrolls the body alone to the fields when typing opens, so the head stays', async () => {
+    const intoView = vi.fn();
+    Element.prototype.scrollIntoView = intoView;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const top = this.classList.contains('type__fields') ? 300 : 0;
+      return { top: this.classList.contains('sheet__body') ? 100 : top } as DOMRect;
+    });
     const { el, button, settle } = open(damage(), EncounterMode.GRID, DiceMode.UNSPECIFIED);
+    const body = el.querySelector('.sheet__body')!;
+    Object.defineProperty(body, 'scrollTop', { writable: true, value: 10 });
     button('Digitar o resultado').click();
     await settle();
-    expect(seen).toContain(el.querySelector('.type__fields'));
+    expect(body.scrollTop).toBe(210);
+    expect(intoView).not.toHaveBeenCalled();
+  });
+
+  it('names the weapon alone in the breakdown of the damage rolled', async () => {
+    const { el, button, settle } = open();
+    rollDamage.mockResolvedValue({
+      encounter: state.encounter()!,
+      pending: damage({
+        status: PendingDamageStatus.APPLIED,
+        amount: 12,
+        partRolls: [
+          {
+            partKey: 'weapon',
+            labelPt: 'Lâmina de Brasa com Adaga',
+            diceCount: 1,
+            diceSides: 4,
+            faces: [2],
+            flat: 3,
+            sum: 2,
+            counted: true,
+          },
+          {
+            partKey: 'cantrip',
+            labelPt: 'Lâmina de Brasa',
+            diceCount: 1,
+            diceSides: 8,
+            faces: [7],
+            sum: 7,
+            counted: true,
+          },
+        ],
+      }),
+      cast: [],
+    });
+    button(roll).click();
+    await settle();
+    const breakdown = plain(el.querySelector('app-damage-breakdown')!.textContent);
+    expect(breakdown).toContain('Adaga');
+    expect(breakdown).not.toContain('com Adaga');
   });
 
   it('shows the dice of a second damage that did not wait, a player character or not', async () => {

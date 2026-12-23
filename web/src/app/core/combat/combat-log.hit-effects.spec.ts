@@ -291,3 +291,36 @@ describe('the log lines of a push or a pull a feature offered', () => {
     );
   });
 });
+
+describe('the parts of a weapon cantrip hit in the log (#868)', () => {
+  it('names the weapon alone, the spell having its own line', () => {
+    const line = logLine(
+      create(CombatLogEntrySchema, {
+        id: 'a',
+        kind: CombatLogKind.ATTACK,
+        actorLabel: 'Brisa',
+        targetLabel: 'Zumbi 1',
+        key: 'spell:x@mesa@equipment:dagger',
+        damage: {
+          amount: 5,
+          status: PendingDamageStatus.APPLIED,
+          parts: [
+            {
+              partKey: 'weapon',
+              labelPt: 'Lâmina de Brasa com Adaga',
+              diceCount: 1,
+              diceSides: 4,
+              faces: [2],
+              flat: 3,
+              sum: 2,
+              counted: true,
+            },
+          ],
+        },
+      }),
+      '',
+      ctx,
+    )!;
+    expect(line.notes?.map(clean)).toContain('Adaga 1d4 (2) + 3 = 5');
+  });
+});
