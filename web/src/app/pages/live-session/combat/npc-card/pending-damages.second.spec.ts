@@ -28,13 +28,13 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     secondWithinFt: 5,
   } as never;
 
-  it('asks the same question and sends the choice', async () => {
-    const rollDamage = vi.fn().mockReturnValue(new Promise(() => undefined));
+  function open(rollDamage = vi.fn(), damage = pending) {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage }) }],
     });
     const fixture = TestBed.createComponent(PendingDamages);
-    fixture.componentRef.setInput('pendings', [pending]);
+    fixture.componentRef.setInput('pendings', [damage]);
     fixture.componentRef.setInput('applied', []);
     fixture.componentRef.setInput(
       'encounter',
@@ -49,20 +49,50 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     fixture.componentRef.setInput('state', new CombatState());
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const button = () =>
-      Array.from(el.querySelectorAll('button')).find((b) =>
-        plain(b.textContent).includes('no app'),
-      )!;
+    const button = (name = 'no app') =>
+      Array.from(el.querySelectorAll('button')).find((b) => plain(b.textContent).includes(name))!;
+    const choose = async (name: string) => {
+      Array.from(el.querySelectorAll('app-choice-cards label'))
+        .find((l) => plain(l.textContent).startsWith(name))!
+        .querySelector('input')!
+        .click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const settle = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { el, button, choose, settle };
+  }
+
+  it('asks the same question and sends the choice', async () => {
+    const rollDamage = vi.fn().mockReturnValue(new Promise(() => undefined));
+    const { el, button, choose } = open(rollDamage);
     expect(plain(el.textContent)).toContain('Quem mais é atingido?');
     button().click();
     expect(rollDamage).not.toHaveBeenCalled();
-    Array.from(el.querySelectorAll('app-choice-cards label'))
-      .find((l) => plain(l.textContent).startsWith('Toren'))!
-      .querySelector('input')!
-      .click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await choose('Toren');
     button().click();
     expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"targetId":"to"');
+  });
+
+  it("keeps the card's own look: an outlined roll and typing as a link", () => {
+    const { el, button } = open();
+    expect(button().classList).toContain('pick__main--quiet');
+    expect(el.querySelector('button.type__back')?.textContent).toContain('Digitar o resultado');
+  });
+
+  it("names the second field with the spell's name, as the sheet does", async () => {
+    const { el, button, choose, settle } = open(vi.fn(), {
+      ...(pending as object),
+      actionNamePt: 'Lâmina de Brasa com Adaga',
+      parts: [{ key: 'fury', labelPt: 'Fúria', auto: true }],
+    } as never);
+    await choose('Toren');
+    button('Digitar o resultado').click();
+    await settle();
+    const labels = Array.from(el.querySelectorAll('.type__label'), (l) => plain(l.textContent));
+    expect(labels.at(-1)).toBe('Lâmina de Brasa em Toren: 1d8');
   });
 });

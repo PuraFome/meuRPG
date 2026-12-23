@@ -310,4 +310,144 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     expect(cards()[0]).toContain('Goblin 3');
     expect(checked()).toEqual([]);
   });
+  const noDice = (more: Init = {}) =>
+    damage({ parts: [], diceCount: 1, diceSides: 4, bonus: 3, ...more });
+
+  it('no hit dice: asks too, with one enemy chosen, and sends it', () => {
+    const { text, cards, checked, button } = open(noDice());
+    expect(text()).toContain('Quem mais é atingido?');
+    expect(cards()).toEqual(['Goblin 2 1d8 + 3 de fogo', 'Ninguém']);
+    expect(checked()).toHaveLength(1);
+    answers();
+    button('no app').click();
+    expect(JSON.stringify(rollDamage.mock.calls[0])).toContain('"targetId":"g2"');
+  });
+
+  it('no hit dice: with two enemies the roll waits, and "Ninguém" sends no target', async () => {
+    const { el, checked, button, choose } = open(noDice({ secondCreatures: [goblin2, goblin3] }));
+    expect(checked()).toEqual([]);
+    const b = button('no app');
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      plain(el.querySelector('#' + b.getAttribute('aria-describedby'))!.textContent),
+    ).toContain('Escolha uma criatura ou “Ninguém”.');
+    await choose('Ninguém');
+    answers([]);
+    button('no app').click();
+    expect(JSON.stringify(rollDamage.mock.calls[0])).not.toContain('targetId');
+  });
+
+  it('no hit dice: an ally is asked about and never chosen, and with no map the master judges', () => {
+    expect(open(noDice({ secondCreatures: [brasa] })).checked()).toEqual([]);
+    const { text, checked } = open(noDice(), EncounterMode.THEATRE);
+    expect(text()).toContain('O mestre decide quem está a 1,5 m de Goblin 1.');
+    expect(checked()).toEqual([]);
+  });
+
+  it('no hit dice, typed: the sum of the weapon and the second creature last', async () => {
+    const { button, type, labels, settle } = open(noDice(), EncounterMode.GRID, DiceMode.PHYSICAL);
+    expect(labels()).toHaveLength(2);
+    expect(labels().at(-1)).toBe('Lâmina de Brasa em Goblin 2: 1d8');
+    await type(0, '3');
+    await type(1, '4');
+    answers();
+    button('Aplicar 6 de dano').click();
+    await settle();
+    const sent = JSON.stringify(rollDamage.mock.calls[0]);
+    expect(sent).toContain('"sum":3');
+    expect(sent).toContain('"sum":4');
+    expect(sent).toContain('"targetId":"g2"');
+  });
+
+  it('keeps the other picks and the typed sums after the creature left the list', async () => {
+    const extra = {
+      key: 'sneak-attack',
+      labelPt: 'Ataque Furtivo',
+      diceCount: 2,
+      diceSides: 6,
+      damageTypeKey: 'damage-type:piercing',
+      damageTypePt: 'perfurante',
+      choosable: true,
+      available: true,
+    };
+    const parts = [...damage().parts, extra] as never;
+    const { el, button, type, settle } = open(
+      damage({ parts }),
+      EncounterMode.GRID,
+      DiceMode.PHYSICAL,
+    );
+    const box = () => el.querySelector<HTMLInputElement>('app-damage-parts input[type=checkbox]')!;
+    box().click();
+    await settle();
+    expect(box().checked).toBe(true);
+    const values = () =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input.type__field'), (i) => i.value);
+    const count = values().length;
+    for (let i = 0; i < count; i++) {
+      await type(i, '4');
+    }
+    const before = values();
+    rollDamage.mockRejectedValue(new ConnectError('combatant not found', Code.NotFound));
+    turnOptions.mockResolvedValue({
+      pendingDamages: [damage({ parts, secondCreatures: [goblin3] })],
+    });
+    button('Aplicar').click();
+    await settle();
+    expect(box().checked).toBe(true);
+    // Only the second creature's choice is cleared: its field goes with it.
+    expect(values()).toEqual(before.slice(0, -1));
+  });
+
+  it('keeps its own words for a refusal that is not about the second creature', async () => {
+    const { text, button, settle } = open();
+    rollDamage.mockRejectedValue(new ConnectError('pending damage not found', Code.NotFound));
+    turnOptions.mockResolvedValue({ pendingDamages: [] });
+    button(roll).click();
+    await settle();
+    expect(text()).not.toContain('Essa criatura não está mais na lista');
+    expect(text()).not.toBe('');
+  });
+
+  it('says why the roll waits right above the dashed button', () => {
+    const { el, button } = open(damage({ secondCreatures: [goblin2, goblin3] }));
+    const b = button(roll);
+    expect(b.previousElementSibling).toBe(
+      el.querySelector('#' + b.getAttribute('aria-describedby')),
+    );
+  });
+
+  it('names the weapon alone among what goes into the damage', () => {
+    const parts = damage().parts.map((x) =>
+      x.key === 'weapon' ? { ...x, labelPt: 'Lâmina de Brasa com Adaga' } : x,
+    );
+    const { el, labels } = open(
+      damage({ parts: parts as never }),
+      EncounterMode.GRID,
+      DiceMode.PHYSICAL,
+    );
+    expect(labels()[0]).toContain('Adaga');
+    expect(labels()[0]).not.toContain('com Adaga');
+    expect(plain(el.querySelector('app-damage-parts')!.textContent)).not.toContain('com Adaga');
+  });
+
+  it('brings the fields into view when typing opens', async () => {
+    const seen: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this);
+    };
+    const { el, button, settle } = open(damage(), EncounterMode.GRID, DiceMode.UNSPECIFIED);
+    button('Digitar o resultado').click();
+    await settle();
+    expect(seen).toContain(el.querySelector('.type__fields'));
+  });
+
+  it('shows the dice of a second damage that did not wait, a player character or not', async () => {
+    const { text, button, choose, settle } = open(damage({ secondCreatures: [brasa] }));
+    await choose('Brasa');
+    answers([secondRolled('br')]);
+    button(roll).click();
+    await settle();
+    expect(text()).toContain('Também em Brasa: 7 de fogo · 1d8 (4) + 3');
+    expect(text()).not.toContain('espera o mestre');
+  });
 });
