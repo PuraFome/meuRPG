@@ -113,7 +113,7 @@ func (wv *windowView) openWindows(open []playdb.ReactionWindow, line *waitline.L
 func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, line *waitline.Line) (*playv1.ReactionWindow, error) {
 	reactor := wv.reactorOf(w)
 	if !holds(w) { // the master's alone: it is in no wait and holds nothing
-		if !wv.v.answersQuietWindows() {
+		if !wv.v.answersQuietWindows() || reaction.Kind(w.Kind) == reaction.MountSave { // a rider's save reads as Encounter.mount_save
 			return nil, nil
 		}
 		return wv.window(w, reactor, reaction.AnswerNow(order, w.ID))

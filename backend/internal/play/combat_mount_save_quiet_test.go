@@ -46,7 +46,8 @@ func (a *armed) wantWait(t *testing.T, what string, want bool) {
 	}
 }
 
-// wantSaveHolds checks the one open save of a rider: whether it holds. The API says it of no save of a rider.
+// wantSaveHolds checks the one open save of a rider in the store: whether it holds. Encounter.mount_save does not say it,
+// and the save is no window of the API's list.
 func (a *armed) wantSaveHolds(t *testing.T, what string, want bool) {
 	t.Helper()
 	n := a.count(t, `SELECT count(*) FROM reaction_windows WHERE kind = 'mount_save' AND status = 'open'`)
@@ -93,6 +94,9 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietSaveHold(t *testing.T) 
 			a.showGoblin(t)
 			a.wantWait(t, "after the answer", false)
 			a.wantSaveHolds(t, "after the answer", false)
+			if w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_UNSPECIFIED); w != nil || a.mountSaveOf(t, a.master) == nil {
+				t.Errorf("the master reads the window %v and the save %v, want the save alone", w, a.mountSaveOf(t, a.master))
+			}
 
 			mount := byLabel(t, a.get(t, a.master), "Draco")
 			a.passTo(t, a.get(t, a.master), "Toren")
