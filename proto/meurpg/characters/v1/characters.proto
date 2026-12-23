@@ -4240,7 +4240,9 @@ message PreviewChoicesRequest {
   // laid is left out: its choice comes back as it was.
   repeated ChoicePick picks = 5;
   // As CreateCharacterRequest.for_player: the master previews the sheet of a
-  // reserved character, which the master's rules allow. Ignored with a character_id.
+  // reserved character, which the master's rules allow. Whoever is not the
+  // campaign's master gets permission_denied, as in CreateCharacter. Ignored
+  // with a character_id.
   bool for_player = 6;
 }
 

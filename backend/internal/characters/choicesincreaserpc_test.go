@@ -6,11 +6,13 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // #1704: CompleteCharacterChoices makes an Ability Score Improvement on a locked sheet. A raise of
@@ -67,6 +69,48 @@ func TestCompletingAnIncreaseRaisesTheHitPoints(t *testing.T) {
 	}
 	if len(tb.spy.events) != 1 {
 		t.Errorf("a refused call wrote a line: %v", tb.spy.events)
+	}
+}
+
+// #1704: a table race whose placed bonuses are not chosen takes no increase: saved alone it would be read as them.
+// The refusal writes nothing, and the race's picks and the increase in one call are accepted.
+func TestCompletingAnIncreaseBeforeTheRacesBonusesIsRefused(t *testing.T) {
+	t.Parallel()
+	tb := newChoiceTable(t)
+	const increase = "feature:fighter-ability-score-improvement-1"
+	race := tb.master.addEntry(t, tb.campaign, testRace("Goblin da Mesa")).GetKey() // +2 and +1 to place
+	racePicks := []string{
+		rules.ScopedChoice(rules.BonusChoiceKey(race, 2), "ability:dex"), rules.ScopedChoice(rules.BonusChoiceKey(race, 1), "ability:wis"),
+	}
+	sheet := func(strength int32, picks ...string) *charactersv1.CharacterSheet {
+		s := choiceSheet(race, "", "class:fighter", "subclass:champion", 4, append([]string{"feature:fighter-fighting-style-defense"}, picks...)...)
+		s.GetFull().ExtraAbilityBonuses = &rulesv1.AbilityScores{Strength: strength}
+		return s
+	}
+	c := tb.openChoice(t, tb.ana, sheet(2, racePicks...), sheet(0))
+	tb.h.lockSheets(tb.campaign)
+	c = tb.ana.get(t, tb.campaign, c.GetId())
+
+	_, err := tb.complete(tb.ana, c, pick(increase, "ability:str"))
+	r := choiceRefusal(t, "an increase before the race's bonuses", err)
+	if r.GetReason() != charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_RACE_FIRST {
+		t.Errorf("reason = %v, want RACE_FIRST", r.GetReason())
+	}
+	if len(r.GetIssues()) != 1 || r.GetIssues()[0].GetChoiceKey() != increase {
+		t.Errorf("issues = %v, want the increase's choice", r.GetIssues())
+	}
+	after := tb.ana.get(t, tb.campaign, c.GetId())
+	if after.GetRevision() != c.GetRevision() || !proto.Equal(after.GetSheet(), c.GetSheet()) || len(tb.spy.events) != 0 {
+		t.Errorf("a refused call wrote: revision %d (was %d), history %v", after.GetRevision(), c.GetRevision(), tb.spy.events)
+	}
+
+	done, err := tb.complete(tb.ana, c,
+		pick(rules.BonusChoiceKey(race, 2), "ability:dex"), pick(rules.BonusChoiceKey(race, 1), "ability:wis"), pick(increase, "ability:str"))
+	if err != nil {
+		t.Fatalf("the race's bonuses and the increase in one call: %v", err)
+	}
+	if got := done.GetSheet().GetFull().GetExtraAbilityBonuses().GetStrength(); done.GetRevision() != c.GetRevision()+1 || got != 2 {
+		t.Errorf("revision %d, strength bonus %d; want the next revision and 2", done.GetRevision(), got)
 	}
 }
 

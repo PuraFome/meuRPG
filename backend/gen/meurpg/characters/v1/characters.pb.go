@@ -14827,7 +14827,9 @@ type PreviewChoicesRequest struct {
 	// laid is left out: its choice comes back as it was.
 	Picks []*ChoicePick `protobuf:"bytes,5,rep,name=picks,proto3" json:"picks,omitempty"`
 	// As CreateCharacterRequest.for_player: the master previews the sheet of a
-	// reserved character, which the master's rules allow. Ignored with a character_id.
+	// reserved character, which the master's rules allow. Whoever is not the
+	// campaign's master gets permission_denied, as in CreateCharacter. Ignored
+	// with a character_id.
 	ForPlayer     bool `protobuf:"varint,6,opt,name=for_player,json=forPlayer,proto3" json:"for_player,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
