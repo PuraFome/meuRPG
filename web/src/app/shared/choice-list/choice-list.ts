@@ -1,7 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { PickItem } from '../../../core/levelup/levelup-flow';
+import type { PickItem } from '../../core/levelup/levelup-flow';
 
 /** How many rows a long list shows before "Ver as outras N". */
 const FIRST_ROWS = 4;
@@ -23,17 +23,17 @@ const FIRST_ROWS = 4;
  * render if given: that caller passes none.
  */
 @Component({
-  selector: 'app-pick-list',
+  selector: 'app-choice-list',
   imports: [MatIconModule],
-  templateUrl: './pick-list.html',
-  styleUrl: './pick-list.scss',
+  templateUrl: './choice-list.html',
+  styleUrl: './choice-list.scss',
   host: {
     '[attr.data-missing]': 'missing() && !headingId() ? "" : null',
     '[attr.data-all]': 'showAll() ? "" : null',
     '[id]': '"pick-" + pickId()',
   },
 })
-export class PickList {
+export class ChoiceList {
   /** The picker's id, which the page uses to focus the first missing choice. */
   readonly pickId = input.required<string>();
   readonly title = input('');

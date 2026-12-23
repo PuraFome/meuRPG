@@ -1,6 +1,6 @@
 @let d = s().draft;
 @if (cantrips().n > 0) {
-  <app-pick-list
+  <app-choice-list
     pickId="cantrips"
     [title]="cantrips().title"
     [lead]="cantrips().lead"
@@ -17,7 +17,7 @@
   />
 }
 @if (spells().n > 0) {
-  <app-pick-list
+  <app-choice-list
     pickId="spells"
     [title]="spells().title"
     [lead]="spells().lead"
@@ -34,7 +34,7 @@
   />
 }
 @if (prepared().n > 0) {
-  <app-pick-list
+  <app-choice-list
     pickId="prepared"
     [showAll]="true"
     title="Magias preparadas"
