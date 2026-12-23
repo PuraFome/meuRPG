@@ -1,3 +1,5 @@
+import type { ActionOption } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { reasonText } from '../../../../core/combat/combat-options';
 import { grappledWord } from '../../../../core/combat/contest-view';
 import { moveLine } from '../../../../core/combat/move-line';
 import { tight } from '../../../../core/format/text';
@@ -10,6 +12,8 @@ export function turnLineOf(
   own: Combatant,
   o: {
     readonly grappled: boolean;
+    /** In the air with nothing left and both speeds: "Mover" stays, to land. */
+    readonly mayLand?: boolean;
     /** No map, or a surprised character: the metres stay on the walker, "Mover" goes. */
     readonly blocked: boolean;
     readonly attacksLeft: number;
@@ -18,7 +22,7 @@ export function turnLineOf(
 ): { readonly canMove: boolean; readonly shapes: EconomyShape[] } {
   const line = moveLine(own, o.grappled);
   return {
-    canMove: line.canMove && !o.blocked,
+    canMove: (line.canMove || (!!o.mayLand && !o.grappled)) && !o.blocked,
     shapes: economyShapes(own, {
       attacksLeft: o.attacksLeft,
       attacksPerAction: o.attacksPerAction,
@@ -51,4 +55,10 @@ export function movementOf(
     );
   }
   return { left, pill: left > 0 ? tight(`Restam ${leftM}`) : 'Sem movimento', text };
+}
+
+/** Why the first standard action that is off is off, or `''`. */
+export function firstWhy(actions: readonly ActionOption[]): string {
+  const first = actions.find((a) => !a.enabled);
+  return first ? reasonText(first.reason) : '';
 }

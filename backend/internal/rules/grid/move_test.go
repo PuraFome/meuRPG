@@ -551,3 +551,30 @@ func TestAMoverThatIgnoresMapDifficultTerrainStillPaysForASpellsArea(t *testing.
 		t.Error("Validate() of a spell layer sized for another grid = nil, want an error")
 	}
 }
+
+// Halfling Nimbleness (ThroughLarger): a hostile creature larger than the mover is passed, one its size or one size smaller
+// is not.
+func TestPassingAHostileCreatureLargerThanTheMover(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		mover, other  grid.Size
+		throughLarger bool
+		blocked       bool
+	}{
+		{"one size larger without the trait", grid.SizeSmall, grid.SizeMedium, false, true},
+		{"one size larger", grid.SizeSmall, grid.SizeMedium, true, false},
+		{"the same size", grid.SizeSmall, grid.SizeSmall, true, true},
+		{"one size smaller", grid.SizeSmall, grid.SizeTiny, true, true},
+		{"two sizes smaller", grid.SizeMedium, grid.SizeTiny, false, false},
+		{"a grown halfling and a Medium creature", grid.SizeMedium, grid.SizeMedium, true, true},
+	}
+	terrain := grid.Terrain{Grid: grid.Grid{Columns: 20, Rows: 20}}
+	for _, tt := range tests {
+		occ := grid.OccupantMap{sq(12, 7): {Size: tt.other, Hostile: true}}
+		got := terrain.Move(sq(11, 7), sq(13, 7), occ, grid.Mover{Size: tt.mover, ThroughLarger: tt.throughLarger})
+		if got.Blocked != tt.blocked {
+			t.Errorf("%s: blocked = %v, want %v", tt.name, got.Blocked, tt.blocked)
+		}
+	}
+}

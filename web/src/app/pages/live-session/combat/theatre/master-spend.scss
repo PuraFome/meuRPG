@@ -74,6 +74,18 @@
   }
 }
 
+// The jump's limit, which the master reads and may pass.
+.move__limit {
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 20px;
+  color: var(--mr-ink-muted);
+
+  b {
+    color: var(--mr-ink);
+  }
+}
+
 .move__why {
   font-size: var(--mr-font-14);
   color: var(--mr-ink-muted);

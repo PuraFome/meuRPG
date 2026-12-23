@@ -88,6 +88,12 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
  * on the square) is refused here, so the button never promises what the server refuses. */
 function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   const read = scene.verdict;
+  if (read?.kind === 'refused' && read.reason === MoveRefusal.NO_ROOM_TO_DRAG) {
+    const text = refusalText(read, scene.left);
+    if (text) {
+      return refused(text.title, text.detail);
+    }
+  }
   if (read?.kind === 'refused' && read.reason === MoveRefusal.WALL) {
     return refused('Sem caminho', 'Um salto não atravessa parede. Escolha outro quadrado.');
   }
@@ -149,6 +155,8 @@ export function walkSummary(
   v: SquareVerdict | null,
   left: number,
   combatants: readonly Combatant[],
+  /** "A pé." or "Voando." for a creature that may choose. */
+  way = '',
 ): MoveSummary {
   if (!to || !v || v.kind === 'unknown') {
     return IDLE_SUMMARY;
@@ -159,7 +167,7 @@ export function walkSummary(
     return {
       kind: 'ok',
       title: costTitle(v.square.costDft),
-      detail: [extraBreakdown(v.square), afterLeftText(v.square.leftAfterDft)]
+      detail: [extraBreakdown(v.square) || way, afterLeftText(v.square.leftAfterDft)]
         .filter(Boolean)
         .join(' '),
       warning: names.length > 0 ? provokeWarning(names) : '',
@@ -283,6 +291,23 @@ export function keepInViewScroll(
     left: keepAxis(sq.col * cell, cell, pad, box.left, box.width),
     top: keepAxis(sq.row * cell, cell, pad, box.top, box.height),
   };
+}
+
+/** The room kept between the chosen square and what covers the page above and below it, in px. */
+const PAGE_GAP = 8;
+
+/** A stretch of the screen from its top edge to its bottom edge, in px. */
+export interface Span {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** How far to scroll the page so the square is in the part of it that shows; `0` when it already is. */
+export function pageScrollBy(square: Span, visible: Span): number {
+  if (square.bottom + PAGE_GAP > visible.bottom) {
+    return square.bottom + PAGE_GAP - visible.bottom;
+  }
+  return Math.min(0, square.top - PAGE_GAP - visible.top);
 }
 
 /** The reach the map draws: the walk's squares, or the circle of the jump (a high jump has no map). */

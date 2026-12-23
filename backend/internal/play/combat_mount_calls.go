@@ -13,6 +13,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -88,25 +89,6 @@ func rideCost(rider playdb.Combatant, standing grid.Surface) *mountNo {
 		return nil
 	}
 	return &mountNo{reason: playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TOO_FAR, refusal: rulesv1.MountRefusal_MOUNT_REFUSAL_NO_MOVEMENT, missing: max(cost-left, 0)}
-}
-
-// landingSquares are the squares a rider may get off onto: the neighbors of the mount that hold a creature of no kind, that a
-// creature can stand on and that the rider can step to.
-func landingSquares(t grid.Terrain, mount grid.Square, occ grid.OccupantMap, rider grid.Mover) []grid.Square {
-	var out []grid.Square
-	for dc := -1; dc <= 1; dc++ {
-		for dr := -1; dr <= 1; dr++ {
-			sq := grid.Square{Col: mount.Col + dc, Row: mount.Row + dr}
-			if sq == mount || !t.Standable(sq) {
-				continue
-			}
-			if _, taken := occ.At(sq); taken || t.Move(mount, sq, occ, rider).Blocked {
-				continue
-			}
-			out = append(out, sq)
-		}
-	}
-	return out
 }
 
 // dismountVerdict says why the rider cannot get off now, or nil. to is the square it asked for, or nil to ask only whether it could get off.
@@ -260,7 +242,11 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	if err != nil || stopped {
 		return s.dismountStopped(ctx, c, err, rider, mount, done)
 	}
-	cost := mountCostDFt(rider, standing)
+	asPaid := rider
+	if call.dismount {
+		asPaid = dismounting(rider, mount)
+	}
+	cost := mountCostDFt(asPaid, standing)
 	after, err := rideTo(ctx, c, rider, mount, to, cost, call.dismount)
 	if err != nil {
 		return nil, err
@@ -277,7 +263,7 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	made := rideEvent(c.enc, rider, mount, to, cost, done.secret)
 	made.Join = joined
 	// The rider steps onto another square of the same map as a move does: the areas spells keep on it and the traps look at it.
-	if err := s.zonesAfterSteps(ctx, c, zoneStep{who: rider.ID, from: done.from, path: []grid.Square{to}, travels: true}); err != nil {
+	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Travels: true}); err != nil {
 		return nil, err
 	}
 	return s.fireTrapOnRide(ctx, c, call, cs, rider, after, to, made, done)
@@ -370,6 +356,7 @@ func hiddenPair(cs []playdb.Combatant, v combatViewer, rider, mount playdb.Comba
 // and, as a move does (movement.md), stops before that creature: stopped is true, nothing is spent and no refusal says why (RN-10).
 func (s *Service) dismountSquare(ctx context.Context, c *combatTx, call rideCall, cs []playdb.Combatant, v combatViewer, rider, mount playdb.Combatant, standing grid.Surface) (to grid.Square, stopped bool, err error) {
 	to = grid.Square{Col: int(call.col), Row: int(call.row)}
+	rider = dismounting(rider, mount) // what it lands with: the way it gets off
 	terrain, err := s.terrainOf(ctx, c.tx, call.m.CampaignID, c.enc)
 	if err != nil {
 		return to, false, err
@@ -379,11 +366,11 @@ func (s *Service) dismountSquare(ctx context.Context, c *combatTx, call rideCall
 		return to, false, err
 	}
 	at := squareOfCombatant(mount)
-	planned := landingSquares(terrain, at, occupantsFor(cs, rider, v), mover)
+	planned := moving.LandingSquares(terrain, at, occupantsFor(cs, rider, v), mover)
 	if no := dismountVerdict(rider, standing, planned, &to); no != nil {
 		return to, false, no.err()
 	}
-	actual := landingSquares(terrain, at, occupantsFor(cs, rider, combatViewer{master: true}), mover)
+	actual := moving.LandingSquares(terrain, at, occupantsFor(cs, rider, combatViewer{master: true}), mover)
 	return to, !slices.Contains(actual, to), nil
 }
 
@@ -420,6 +407,12 @@ func rideTo(ctx context.Context, c *combatTx, rider, mount playdb.Combatant, to 
 	p := playdb.SetCombatantRideParams{
 		ID: rider.ID, MountedOnID: on, GridCol: &col, GridRow: &row,
 		MovementUsedFt: clamp32(used/10, 0, math.MaxInt32), MovementUsedDft: clamp32(used, 0, math.MaxInt32), MountMoveUsed: true, CoverMark: cover,
+	}
+	if dismount {
+		if err := landRiders(ctx, c.q, mount.ID); err != nil {
+			return rider, err
+		}
+		rider = dismounting(rider, mount)
 	}
 	if err := c.q.SetCombatantRide(ctx, p); err != nil {
 		return rider, fmt.Errorf("write the ride: %w", err)
@@ -470,7 +463,8 @@ func (s *Service) attachMountOptions(ctx context.Context, campaignID string, d *
 
 // dismountOptions fills what a rider can do to get off: the mount, the cost, why it cannot now and the squares to land on.
 func dismountOptions(out *rulesv1.MountOptions, cs []playdb.Combatant, v combatViewer, rider, mount playdb.Combatant, terrain grid.Terrain, mover grid.Mover, standing grid.Surface) {
-	landing := landingSquares(terrain, squareOfCombatant(mount), occupantsFor(cs, rider, v), mover)
+	rider = dismounting(rider, mount)
+	landing := moving.LandingSquares(terrain, squareOfCombatant(mount), occupantsFor(cs, rider, v), mover)
 	out.MountedOnId = mount.ID
 	out.DismountCostDft = clamp32(mountCostDFt(rider, standing), 0, math.MaxInt32)
 	if no := dismountVerdict(rider, standing, landing, nil); no != nil {

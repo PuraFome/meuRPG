@@ -90,9 +90,9 @@
     type="button"
     matButton="outlined"
     class="go"
-    [class.go--off]="off() || c().movementLeftDft <= 0"
-    [class.mr-button--off]="off() || c().movementLeftDft <= 0"
-    [disabled]="busy() || off() || c().movementLeftDft <= 0"
+    [class.go--off]="off() || spent()"
+    [class.mr-button--off]="off() || spent()"
+    [disabled]="busy() || off() || spent()"
     disabledInteractive
     [attr.aria-label]="moveLabel()"
     (click)="move.emit()"
