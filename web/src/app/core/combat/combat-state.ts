@@ -57,7 +57,7 @@ function startOfTurn(c: Combatant, acts: boolean): Combatant {
           reactionUsed: false,
           movementUsedDft: 0,
           movementLeftDft: c.speedDft,
-          movementLeftFt: c.speedFt,
+          movementLeftFt: Math.floor(c.speedDft / 10),
         }
       : {}),
   };

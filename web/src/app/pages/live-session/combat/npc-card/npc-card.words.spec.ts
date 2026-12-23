@@ -141,20 +141,20 @@ describe('NpcCard: the words of the card', () => {
     expect(none.querySelector('.res__formula')?.textContent?.trim()).toBe('');
   });
 
-  it('shows the hit points, armor class and speed of an NPC, with the squares on a map', () => {
+  it('shows the hit points, armor class and speed of an NPC that flies faster than it walks, with the squares on a map', () => {
     const f = open({
       subject: {
         hitPointsCurrent: 7,
         hitPointsMax: 11,
         armorClass: 13,
-        speedDft: 90,
+        speedDft: 600,
         speedFt: 30,
-        movementLeftDft: 45,
-        movementLeftFt: 15,
+        movementLeftDft: 450,
+        movementLeftFt: 45,
       },
     });
-    expect(text(f)).toContain('Pontos de vida7 de 11CA13Deslocamento2,7 m · 6 quadrados');
-    expect(text(f)).toContain('Movimento 1,4 m · 3 quadrados');
+    expect(text(f)).toContain('Pontos de vida7 de 11CA13Deslocamento18,0 m · 12 quadrados');
+    expect(text(f)).toContain('Movimento 13,5 m · 9 quadrados');
   });
 
   it('says what is left of the movement in a combat without a map', () => {

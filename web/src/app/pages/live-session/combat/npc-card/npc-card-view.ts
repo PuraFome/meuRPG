@@ -90,7 +90,7 @@ export function statsOf(c: Combatant, theatre: boolean) {
     ac: c.armorClass,
     speed: {
       meters: metersFixed(c.speedDft / DFT_PER_FT),
-      squares: theatre ? '' : squaresText(reachSquares(c.speedFt)),
+      squares: theatre ? '' : squaresText(reachSquares(c.speedDft / DFT_PER_FT)),
     },
     movement: theatre
       ? restamText(c.movementLeftDft)

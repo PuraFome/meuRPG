@@ -17,8 +17,14 @@ import { MoveFlow } from './move-flow';
 const flyer = combatant({ id: 'g', label: 'Gárgula', speedFlyFt: 60, col: 2, row: 2 });
 const other = combatant({ id: 'z', label: 'Zumbi', col: 5, row: 5 });
 
-function setup(isMaster: boolean, who = flyer, more: (typeof flyer)[] = [], answer: object = {}) {
-  const current = isMaster ? who : { ...who, kind: CombatantKind.PLAYER, mine: true };
+function setup(
+  isMaster: boolean,
+  who = flyer,
+  more: (typeof flyer)[] = [],
+  answer: object = {},
+  owner: object = { kind: CombatantKind.PLAYER, mine: true },
+) {
+  const current = isMaster ? who : { ...who, ...owner };
   const now = encounter({
     combatants: [current, other, ...more],
     currentCombatantId: current.id,
@@ -230,5 +236,18 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
     const hovers = setup(false, spent, [], { modeChoice: false });
     await hovers.settle();
     expect(hovers.flow.landing.may('g')).toBe(false);
+  });
+
+  it('keeps "Mover" for a player\'s familiar in the air with nothing left, and asks nothing for one of someone else', async () => {
+    const spent = { ...flyer, airborne: true, movementLeftDft: 0, movementLeftFt: 0 };
+    const creature = { kind: CombatantKind.CREATURE, mine: false };
+    const familiar = setup(false, spent, [], {}, { ...creature, controlledByMe: true });
+    await familiar.settle();
+    expect(familiar.flow.landing.may('g')).toBe(true);
+    TestBed.resetTestingModule();
+    const others = setup(false, spent, [], {}, { ...creature, controlledByMe: false });
+    await others.settle();
+    expect(others.flow.landing.may('g')).toBe(false);
+    expect(others.moveOptions).not.toHaveBeenCalled();
   });
 });

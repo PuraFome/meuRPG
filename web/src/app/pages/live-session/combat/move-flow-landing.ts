@@ -52,7 +52,7 @@ export class FlowLanding {
           c.speedFt > 0 &&
           c.speedFlyFt > 0 &&
           c.movementLeftDft <= 0 &&
-          (this.ctx.isMaster() ? c.id === this.ctx.own()?.id : c.mine) &&
+          (this.ctx.isMaster() ? c.id === this.ctx.own()?.id : c.mine || c.controlledByMe) &&
           acts(e, c),
       )
       .map((c) => c.id);
