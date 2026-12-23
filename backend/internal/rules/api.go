@@ -731,9 +731,9 @@ type Derived struct {
 	// ShieldIdle says the build carries a shield that adds nothing to ArmorClass
 	// because a two-handed weapon is on the sheet.
 	ShieldIdle bool
-	// ItemModifiers lists the magic bonuses of the gear (Build.ItemBonuses) with their source.
-	// It keeps the order of the bonuses, the counting ones and the ones that add nothing now.
-	// ArmorClass, AttackBonus and Damage already include the counting ones.
+	// ItemModifiers lists, with their source, the magic bonuses of the gear (Build.ItemBonuses), then what the magic
+	// items add, then the spell focus lines: the counting ones and the ones that add nothing now. The sheet's numbers
+	// already include the counting ones.
 	ItemModifiers []ItemModifier `json:",omitempty"`
 	// Infusions has one entry per Build.Infusions record, in its order: what the sheet's infusion block reads.
 	Infusions []InfusionStatus `json:",omitempty"`
@@ -1116,7 +1116,8 @@ type SheetMagicItem struct {
 
 // ItemModifier is one line of Derived.ItemModifiers: what a magic piece or a magic item adds to one number
 // of the sheet, and where it comes from. Target is "ac", "attack:<weapon key>",
-// "damage:<weapon key>", "save.all", "initiative" or "skill.all" (the same number on every skill).
+// "damage:<weapon key>", "save.all", "initiative", "skill.all" (the same number on every skill) or "spell_attack"
+// (SpellAttackTarget, a spell focus).
 // One that adds nothing now is listed with Counts false and the reason in ReasonPT.
 type ItemModifier struct {
 	Target       string

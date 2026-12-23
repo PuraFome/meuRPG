@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// The closed flags of a flag effect: a rule of the game that a table feature switches on for its owner. The play reads
-// them through link.Traits.HasFlag only; the sheet itself reads FlagMediumArmorMastery.
+// The closed flags of a flag effect: a rule of the game that a feature, a trait or an active magic item
+// switches on for its owner. The play reads them through link.Traits.HasFlag only; the sheet itself reads FlagMediumArmorMastery.
 const (
 	// FlagNeverSurprised says the character cannot be surprised: no one marks it surprised, and a mark made before the
 	// flag came counts for nothing.

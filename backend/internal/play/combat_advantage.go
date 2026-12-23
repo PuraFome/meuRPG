@@ -92,7 +92,7 @@ func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string
 	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), down, nil
 }
 
-// taggedSavesOf are the racial advantages on saves against a kind of source the sheet has.
+// taggedSavesOf are the advantages on saves against a kind of source the sheet has, of any of its hints.
 func taggedSavesOf(saves []link.TaggedSave) []combat.TaggedSave {
 	out := make([]combat.TaggedSave, 0, len(saves))
 	for _, t := range saves {
