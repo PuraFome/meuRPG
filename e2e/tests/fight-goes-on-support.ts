@@ -1,7 +1,7 @@
-import { expect, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 
 import { type CombatTable, type Encounter, attackCombatSquares, beginAttackCombatRPC, brisa, brisaSheet, combatRPC, getEncounterRPC, tableForCombat, toren, torenSheet } from './combat-support';
-import { endOpenSessionRPC } from './live-session-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { idOf, playRPC, rollDamageRPC } from './offturn-damage-support';
 import { goblinTrigger, readiedOf, readyRPC, readySpellRPC } from './ready-support';
 import { pendingIdOf, type TakeOutTable } from './take-out-support';
@@ -177,4 +177,20 @@ export async function readiedSneakRPC(t: TakeOutTable): Promise<void> {
     idempotencyKey: crypto.randomUUID(),
     typedParts: [{ damageType: 'damage-type:piercing', sum: 12 }],
   });
+}
+
+/** The master's "Adicionar combatentes" of the running fight, open and with the group read. */
+export async function openAdding(m: Page, campaignId: string): Promise<Locator> {
+  await openSessionPage(m, campaignId);
+  const order = m.getByRole('tab', { name: /^Ordem/ });
+  const add = m.getByRole('button', { name: /^Adicionar/ }).first();
+  await expect(order.or(add).first()).toBeVisible();
+  if (await order.isVisible()) {
+    await order.click(); // below 1024 px the order is a tab
+  }
+  await add.click();
+  const dialog = m.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Grupo' })).toBeVisible();
+  await expect(dialog.getByText('Carregando...')).toHaveCount(0);
+  return dialog;
 }

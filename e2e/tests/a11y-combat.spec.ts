@@ -1,4 +1,5 @@
-import { dalva, dalvaSheet, fightTable, nearTheSpikes, readiedHealingRPC, readiedHitRPC, readiedSneakRPC, rolledOnBrisaRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
+import { reservedRPC } from './claim-support';
+import { dalva, dalvaSheet, fightTable, joinRPC, latePlayer, nearTheSpikes, openAdding, readiedHealingRPC, readiedHitRPC, readiedSneakRPC, rolledOnBrisaRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { pickerState, watchReads, type ReadAges } from './a11y-diagnostics';
@@ -2602,3 +2603,62 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
     }
   });
 }
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`"Adicionar combatentes" com o grupo passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-19'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await fightTable(browser, 'Acessibilidade de quem chega depois', { colorScheme: scheme, viewport: sizeOf(width) });
+    const { m, campaignId } = t;
+    let close = async (): Promise<void> => {};
+    const where = `(${scheme}, ${width}px)`;
+    try {
+      let dialog = await openAdding(m, campaignId);
+      await expect(dialog.getByText('Nenhum personagem do grupo para entrar.')).toBeVisible();
+      await expectScreenPasses(m, `Mestre, adicionar sem ninguém do grupo de fora ${where}`);
+      const late = await latePlayer(browser, t);
+      close = late.close;
+      await reservedRPC(m, campaignId, 'Sálvia');
+      dialog = await openAdding(m, campaignId);
+      await expect(dialog.getByText('Reservado: ainda sem jogador')).toBeVisible();
+      await expect(dialog.getByRole('checkbox', { name: /Sálvia/ })).toBeDisabled();
+      const brisaBox = dialog.getByRole('checkbox', { name: /Brisa/ });
+      await expectScreenPasses(m, `Mestre, adicionar com o grupo, ninguém escolhido ${where}`);
+      await brisaBox.check();
+      const go = dialog.getByRole('button', { name: 'Adicionar 1 personagem' });
+      await expect(go).toBeEnabled();
+      await expectScreenPasses(m, `Mestre, adicionar com uma personagem escolhida ${where}`);
+      await waitForEncounterRevision(m, await joinRPC(t, late.characterId));
+      await go.click();
+      await expect(dialog.getByRole('alert')).toContainText('Brisa já está no combate. Nada foi mudado.');
+      await expectScreenPasses(m, `Mestre, adicionar recusado ${where}`);
+    } finally {
+      await close();
+      await t.done();
+    }
+  });
+}
+
+test('num celular baixo, "Adicionar combatentes" mostra o grupo e o primeiro NPC, e o rodapé fica', { tag: ['@a11y', '@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Adicionar num celular baixo', { colorScheme: 'light', viewport: { width: 390, height: 640 } });
+  let close = async (): Promise<void> => {};
+  try {
+    close = (await latePlayer(browser, t)).close;
+    await reservedRPC(t.m, t.campaignId, 'Sálvia');
+    const dialog = await openAdding(t.m, t.campaignId);
+    await expect(dialog.getByText('Quem entra agora rola a iniciativa')).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('Brisa', { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('Sálvia', { exact: true })).toBeInViewport({ ratio: 1 });
+    const go = dialog.getByRole('button', { name: 'Adicionar', exact: true });
+    await expect(go).toBeInViewport({ ratio: 1 });
+    const npc = await dialog.locator('app-npc-row').first().boundingBox();
+    const foot = await dialog.locator('footer').boundingBox();
+    expect(npc!.y + npc!.height, 'the first NPC ends above the footer').toBeLessThanOrEqual(foot!.y);
+    await dialog.getByText('Quem está escondido só você vê').scrollIntoViewIfNeeded();
+    await expect(go).toBeInViewport({ ratio: 1 });
+    await expectScreenPasses(t.m, 'Mestre, adicionar num celular baixo (light, 390x640)');
+  } finally {
+    await close();
+    await t.done();
+  }
+});

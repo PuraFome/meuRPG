@@ -2,8 +2,9 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { brisa, brisaSheet, getEncounterRPC } from './combat-support';
-import { dalva, dalvaSheet, fightTable, nearTheSpikes, readiedHealingRPC, readiedHitRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
+import { dalva, dalvaSheet, fightTable, joinRPC, latePlayer, nearTheSpikes, openAdding, readiedHealingRPC, readiedHitRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 
 // A damage that waits for its player off the turn (#948, #1624): the turn card says it, its button opens the sheet at the
 // damage, and the damage is rolled without anybody's turn stopping.
@@ -81,6 +82,55 @@ test('fora da vez, a jogadora rola pelo aviso a cura que preparou', { tag: ['@RN
     await sheet.getByRole('button', { name: 'Fechar' }).last().click();
     await expect(notice).toHaveCount(0);
   } finally {
+    await t.done();
+  }
+});
+
+test('o mestre põe no combate em andamento a personagem de quem chegou depois', { tag: ['@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Quem chega depois');
+  const { m, campaignId } = t;
+  const late = await latePlayer(browser, t);
+  try {
+    const dialog = await openAdding(m, campaignId);
+    // Only who is out of the fight is offered, and nobody comes marked.
+    await expect(dialog.getByText('Toren', { exact: true })).toHaveCount(0);
+    const brisaBox = dialog.getByRole('checkbox', { name: /Brisa/ });
+    await expect(brisaBox).not.toBeChecked();
+    await expect(dialog.getByText('0 de 1 entra no combate')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Adicionar', exact: true })).toHaveAccessibleDescription('Escolha quem entra.');
+    await brisaBox.check();
+    await dialog.getByRole('button', { name: 'Adicionar 1 personagem' }).click();
+    await expect(dialog).toHaveCount(0);
+    const enc = await getEncounterRPC(m, campaignId);
+    expect(enc.combatants.at(-1)!.label).toBe('Brisa');
+    expect(enc.combatants.at(-1)!.initiative).toBeUndefined();
+    expect(enc.currentCombatantId).toBe(t.enc.currentCombatantId);
+    // She is no longer offered.
+    await expect((await openAdding(m, campaignId)).getByText('Nenhum personagem do grupo para entrar.')).toBeVisible();
+  } finally {
+    await late.close();
+    await t.done();
+  }
+});
+
+test('quem já entrou por outra tela é recusado com o nome, e o diálogo lê o grupo de novo', { tag: ['@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Quem já entrou');
+  const { m, campaignId } = t;
+  const late = await latePlayer(browser, t);
+  try {
+    const dialog = await openAdding(m, campaignId);
+    await dialog.getByRole('checkbox', { name: /Brisa/ }).check();
+    await waitForEncounterRevision(m, await joinRPC(t, late.characterId));
+    await dialog.getByRole('button', { name: 'Adicionar 1 personagem' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText(/Brisa já está no combate\. Nada foi mudado\./);
+    await expect(dialog.getByRole('checkbox', { name: /Brisa/ })).toHaveCount(0);
+    await expect(dialog.getByText('Nenhum personagem do grupo para entrar.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Adicionar', exact: true })).toBeVisible();
+    expect((await getEncounterRPC(m, campaignId)).combatants.filter((c) => c.label === 'Brisa')).toHaveLength(1);
+  } finally {
+    await late.close();
     await t.done();
   }
 });
