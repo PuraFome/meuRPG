@@ -327,3 +327,21 @@ func TestRN10_ACastLeftByACombatNamesNoTargetThatAPlayerDidNotSee(t *testing.T) 
 		}
 	}
 }
+
+// Game time that ends a cast a combat left tells the casts changed to who reads it, and to nobody else.
+func TestRN10_GameTimeThatEndsACastLeftByACombatReachesOnlyItsReaders(t *testing.T) {
+	f := newKeptFight(t)
+	f.castOnSelf(t, f.seen)
+	f.end(t)
+	master, ana, caio := f.watchStream(f.master), f.watchStream(f.ana), f.watchStream(f.caio)
+	f.settle(master, ana, caio)
+	m, a, c := master.count(), ana.count(), caio.count()
+	must(f.master.lasting.AdvanceGameTime(t.Context(), rq(&playv1.AdvanceGameTimeRequest{CampaignId: f.campaign, Seconds: 3600, IdempotencyKey: newKey()})))
+	f.settle(master, ana, caio)
+	if active, _ := f.keptBy(t, f.master); len(active) != 0 {
+		t.Errorf("running casts = %v, want none", active)
+	}
+	if !castsHinted(master, m) || !castsHinted(ana, a) || castsHinted(caio, c) {
+		t.Errorf("hinted: master %v, Ana %v, Caio %v; want true, true, false", castsHinted(master, m), castsHinted(ana, a), castsHinted(caio, c))
+	}
+}
