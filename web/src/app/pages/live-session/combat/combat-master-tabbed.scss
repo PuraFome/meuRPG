@@ -63,7 +63,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mr-space-3);
+  gap: var(--mr-space-2);
   box-sizing: border-box;
   padding: var(--mr-space-2) var(--mr-gutter);
   border-top: 1px solid var(--mr-line);
@@ -81,7 +81,9 @@
   min-width: 0;
   height: auto;
   min-height: 26px;
-  padding-block: 4px;
+  gap: 4px;
+  // Tight, so "Você responde por X · o relógio espera" takes two lines beside the button.
+  padding: 4px;
   line-height: 18px;
   white-space: normal;
 }
