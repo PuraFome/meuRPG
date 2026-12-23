@@ -122,11 +122,11 @@ func TestAnAskedRollKeptForTheBardicDieKeepsTheTypedFace(t *testing.T) {
 	held, err := a.caio.contests.RollGroupCheck(t.Context(), connect.NewRequest(&playv1.RollGroupCheckRequest{
 		CampaignId: a.campaignID, IdempotencyKey: newKey(), GroupCheckId: check, Roll: faces(10), ExtraDieFaces: []int32{3},
 	}))
-	if err != nil || held.Msg.GetInspirationOffer() == nil {
+	if err != nil || held.Msg.GetHeldRollOffer().GetDie() == nil {
 		t.Fatalf("RollGroupCheck() = %v, %v; want the die's question", held, err)
 	}
 	a.wantEffectRows(t, "while the question waits", guidanceKey, 1)
-	if _, err := a.answerOutside(t, a.caio, held.Msg.GetInspirationOffer().GetHoldId(), true, false, 5); err != nil {
+	if _, err := a.answerOutside(t, a.caio, held.Msg.GetHeldRollOffer().GetHoldId(), true, false, 5); err != nil {
 		t.Fatalf("AnswerOutsideInspiration() error = %v", err)
 	}
 	roll := memberOf(a.groupView(t, a.caio), a.toren.GetId()).GetRoll()
@@ -145,10 +145,10 @@ func TestAnAskedRollKeptForLuckyKeepsTheTypedFace(t *testing.T) {
 	held, err := dalila.contests.RollGroupCheck(t.Context(), connect.NewRequest(&playv1.RollGroupCheckRequest{
 		CampaignId: a.campaignID, IdempotencyKey: newKey(), GroupCheckId: check, Roll: faces(1), ExtraDieFaces: []int32{3},
 	}))
-	if err != nil || held.Msg.GetLuckyOffer() == nil {
+	if err != nil || held.Msg.GetHeldRollOffer().GetLucky() == nil {
 		t.Fatalf("RollGroupCheck() = %v, %v; want Lucky's question", held, err)
 	}
-	if _, err := answerOutsideLucky(t, dalila, a.campaignID, held.Msg.GetLuckyOffer().GetHoldId(), outsideRerollTyped(14)); err != nil {
+	if _, err := answerOutsideLucky(t, dalila, a.campaignID, held.Msg.GetHeldRollOffer().GetHoldId(), outsideRerollTyped(14)); err != nil {
 		t.Fatalf("AnswerOutsideLucky() error = %v", err)
 	}
 	roll := memberOf(a.groupView(t, dalila), dalilaID).GetRoll()

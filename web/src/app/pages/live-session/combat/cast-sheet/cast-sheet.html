@@ -180,6 +180,7 @@
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
           [total]="ch.dartsTotal()"
+          [footLine]="ft.line()"
           [npcs]="ch.npcs()"
           [creatures]="ch.creatures()"
           [area]="ch.hpArea()"
@@ -295,8 +296,8 @@
           />
         }
       }
-      <app-ray-count-line [line]="raysOwed()" icon="block" />
-      @if (raysShown()) {
+      <app-ray-count-line [line]="rv.owed()" icon="block" />
+      @if (rv.shown()) {
         <app-cast-rays
           [canApp]="canApp"
           [preferApp]="preferApp"
@@ -305,11 +306,11 @@
           [modifier]="data.attackBonus"
           [dice]="md.rayDice()"
           [spellName]="data.name"
-          [appLabel]="rayAppLabel()"
-          [blocked]="rayBlocked()"
+          [appLabel]="rv.appLabel(castText())"
+          [blocked]="rv.blocked()"
           [notReady]="!ch.ready()"
           [busy]="s.busy()"
-          [refused]="rayDice.ask()"
+          [refused]="rv.dice.ask()"
           [(typing)]="s.typing"
           (app)="caller.cast({ inApp: true })"
           (confirmed)="caller.cast({ rays: $event })"
@@ -460,7 +461,7 @@
       }
     </div>
   }
-  @if (!s.done() && !gone() && !ar.flow && ch.kind() !== 'attack' && !(ch.kind() === 'pool' && ch.usesPicker())) {
+  @if (ft.shown() === 'plain') {
     <div foot>
       @if (tx.endsConcentration(); as ends) {
         <!-- A concentration spell cast over another one: what it ends, and what goes with it (the combat's own data). -->
@@ -471,6 +472,7 @@
       } @else if (ch.dartsLine()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.dartsLine() }}</p>
       }
+      <app-over-limit [id]="ft.id" [text]="ft.over()" />
       @if (s.listAsking()) {
         <div class="actions actions--stack">
           <button matButton="filled" type="button" class="cast" [disabled]="s.busy()" (click)="caller.castAnyway()">
@@ -501,5 +503,8 @@
     <div foot>
       <button #back matButton="filled" type="button" class="cast" (click)="close()">{{ doneLabel }}</button>
     </div>
+  } @else if (ft.shown() === 'count') {
+    <!-- An attack spell's buttons are in its roll; its foot holds only the count of the rays past the slot. -->
+    <div foot><app-over-limit [id]="ft.id" [text]="ft.over()" /></div>
   }
 </app-sheet-frame>

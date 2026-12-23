@@ -75,9 +75,9 @@
       } @else {
         <p class="small">{{ view.note }}</p>
       }
-      @if (moveOff()) {
+      @if (move.off()) {
         <p class="missing" id="readied-limit" role="status">
-          <mat-icon aria-hidden="true">block</mat-icon>{{ moveOffLine() }}
+          <mat-icon aria-hidden="true">block</mat-icon>{{ move.line() }}
         </p>
       }
       </div>
@@ -141,9 +141,9 @@
               matButton="filled"
               type="button"
               class="pair__btn"
-              [class.pair__btn--off]="moveOff()"
-              [attr.aria-describedby]="moveOff() ? 'readied-limit' : null"
-              [disabled]="!ready() || busy() || moveOff()"
+              [class.pair__btn--off]="move.off()"
+              [attr.aria-describedby]="move.off() ? 'readied-limit' : null"
+              [disabled]="!ready() || busy() || move.off()"
               disabledInteractive
               data-testid="release-to-map"
               (click)="goToMap()"

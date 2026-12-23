@@ -31,7 +31,6 @@ import {
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { dieFields, rollDiceOf } from '../../../../core/effects/effects';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
-import { moveOffText } from '../../../../core/combat/release-text';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
 import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
@@ -54,8 +53,12 @@ import type { ReadiedWindowSheetData } from './readied-window-data';
 import { readiedRays } from './readied-rays';
 import { ReadiedReleaseView } from './readied-release-view';
 import { ReadiedRollStep } from './readied-roll-step';
+import { ReadiedMove } from './readied-move';
 import { ReadiedWindowWait } from './readied-window-wait';
 import { ReleaseResult, type ReleaseRolled } from './release-result';
+import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { answerWarned } from '../answer-warned';
 
 export type { ReadiedWindowSheetData };
 
@@ -88,6 +91,7 @@ export type { ReadiedWindowSheetData };
 })
 export class ReadiedWindowSheet {
   private readonly api = inject(CombatClient);
+  private readonly warning = inject(MasterWarning);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly sheet = injectSheet<ReadiedWindowSheetData, void>();
@@ -205,15 +209,7 @@ export class ReadiedWindowSheet {
       ? releaseMapNotice(this.plan(), this.data.readied.kind)
       : null,
   );
-  /** A move with no speed to spend (a grapple, a speed of 0): "Mover agora" is off, and the line says why. */
-  private readonly moveLeft = signal<number | null>(null);
-  protected readonly moveOff = computed(() => this.isMove && this.moveLeft() === 0);
-  protected readonly moveOffLine = computed(() => {
-    const who = this.data.state
-      .encounter()
-      ?.combatants.find((c) => c.id === this.data.window.reactorId);
-    return moveOffText(who?.conditions.includes('condition:grappled') ?? false);
-  });
+  protected readonly move = new ReadiedMove(this.data);
   /** The window's mark, its one wait and what became of it. */
   protected readonly wait = new ReadiedWindowWait(this.api.attacks, this.data, {
     rollStep: computed(() => this.stage() === 'roll'),
@@ -244,7 +240,7 @@ export class ReadiedWindowSheet {
 
   constructor() {
     if (this.isMove && this.data.toMap) {
-      void this.readMoveLeft();
+      void this.move.read(this.api.moves);
     }
     // A held spell that may roll a pool of dice: its details say how many (Sono, Leque Cromático).
     effect(() => {
@@ -276,24 +272,10 @@ export class ReadiedWindowSheet {
     }
   }
 
-  /** What the move can spend in this window: the server's own number, so a grapple or a speed of 0 shows before the map opens. */
-  private async readMoveLeft(): Promise<void> {
-    try {
-      const res = await this.api.moves.moveOptions(
-        this.data.campaignId,
-        this.data.encounterId,
-        this.data.window.reactorId,
-      );
-      this.moveLeft.set(res.movementLeftDft);
-    } catch {
-      // The map says it itself: the sheet keeps the button on.
-    }
-  }
-
   /** "Soltar no mapa" and "Mover agora": the sheet closes and the map opens for the release. */
   protected goToMap(): void {
     const toMap = this.data.toMap;
-    if (!toMap || this.busy() || !this.ready() || this.moveOff()) {
+    if (!toMap || this.busy() || !this.ready() || this.move.off()) {
       return;
     }
     this.sheet.close();
@@ -404,13 +386,23 @@ export class ReadiedWindowSheet {
     this.busy.set(true);
     this.error.set('');
     try {
-      const res = await this.api.attacks.answerReaction(
-        this.data.campaignId,
-        this.data.encounterId,
-        this.data.window.id,
-        answer,
-        this.key.keyFor({ window: this.data.window.id, answer }),
+      const res = await answerWarned(
+        this.warning,
+        this.api.attacks,
+        () => this.data.state.encounter(),
+        'Ação preparada',
+        {
+          campaignId: this.data.campaignId,
+          encounterId: this.data.encounterId,
+          window: this.data.window,
+          answer,
+          key: this.key.keyFor({ window: this.data.window.id, answer }),
+        },
       );
+      if (res === RULE_CANCELLED) {
+        this.busy.set(false);
+        return;
+      }
       this.key.renew();
       this.data.state.apply(res.encounter);
       this.busy.set(false);

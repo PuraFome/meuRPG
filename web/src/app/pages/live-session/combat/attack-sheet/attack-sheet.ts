@@ -30,12 +30,13 @@ import { HeldRollController } from '../../../../core/held-rolls/held-roll-contro
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { HeldVanishWatch } from '../../../../core/held-rolls/held-vanish';
 import { ResourceClient } from '../../../../core/resources/resources-client';
-import { metersText } from '../../../../core/units';
 import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
 import { ChosenRow } from '../../../../shared/chosen-row/chosen-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -56,6 +57,7 @@ import type { AttackSheetData } from './attack-sheet-types';
 import {
   D20_PAIR_FIELDS,
   attackTargetRows,
+  rangeTextOf,
   heldWait,
   outcomeOf,
   signedBonus,
@@ -91,6 +93,8 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    OutsideRuleNote,
+    RowReason,
     AttackResult,
     WeaponTags,
     BonusChip,
@@ -170,6 +174,7 @@ export class AttackSheet {
     api: this.api,
     trade: this.trade,
     animator: this.animator,
+    warning: inject(MasterWarning),
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
@@ -221,13 +226,7 @@ export class AttackSheet {
       ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
       : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
   protected readonly cantrip = isCantrip(this.attack);
-  protected readonly rangeText = metersText(
-    this.thrown
-      ? this.attack.longRangeFt
-      : this.data.asReaction
-        ? REACTION_REACH_FT
-        : this.attack.rangeFt,
-  );
+  protected readonly rangeText = rangeTextOf(this.attack, this.thrown, !!this.data.asReaction);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = computed(() =>
     withAllies(
@@ -238,6 +237,7 @@ export class AttackSheet {
         targets: this.data.targets,
         attack: this.attack,
         casterId: this.data.attackerId,
+        master: this.data.master,
       }),
       this.data.state.encounter()?.combatants ?? [],
       this.data.attackerId,

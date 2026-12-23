@@ -71,6 +71,8 @@ export class MultiRoll {
   readonly busy = input(false);
   /** A step that can be left (the window's roll step, #938): "Voltar", under the two buttons and before the confirm button. Empty: no way back drawn. */
   readonly backLabel = input('');
+  /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
+  readonly describedBy = input('');
   readonly typing = model(false);
 
   readonly app = output<void>();

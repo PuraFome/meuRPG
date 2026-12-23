@@ -8,6 +8,7 @@ import {
   dartTargets,
   dartsPlaced,
   dartsStatus,
+  pickLimit,
   dealOne,
   defaultSlot,
   lastSlotWarning,
@@ -92,7 +93,14 @@ export class CastChoices {
   /** A spell that reads hit points says its area: who is in it is for the caster to say. */
   readonly hpArea = computed(() => this.kind() === 'pool');
   readonly rule = computed(() =>
-    targetRule(this.s.data.targets, this.s.data.casterId, this.s.entryLevel(), this.s.slotLevel()),
+    targetRule(
+      this.s.data.targets,
+      this.s.data.casterId,
+      this.s.entryLevel(),
+      this.s.slotLevel(),
+      // With Twinned Spell the spell keeps its own number: the server refuses a second target, the master's too.
+      !!this.s.data.master && !this.s.chosenMeta().includes(TWINNED_KEY),
+    ),
   );
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
@@ -128,7 +136,10 @@ export class CastChoices {
   );
   /** How many attack rolls the cast makes: all of Raio Ardente's rays, placed or not. */
   readonly rayCount = computed(() =>
-    this.rule().rays ? this.dartsTotal() : this.rayRows().length,
+    this.rule().rays
+      ? // The master may hand out rays past the slot's number: each one dealt is rolled.
+        Math.max(this.dartsTotal(), dartsPlaced(this.s.dealt()))
+      : this.rayRows().length,
   );
   /** A spell attack of several attack rolls: physical dice take one d20 (or pair) for each. */
   readonly severalRays = computed(() => this.kind() === 'attack' && this.rayCount() > 1);
@@ -142,6 +153,7 @@ export class CastChoices {
       this.s.data.casterId,
       this.reachFt(),
       this.distant(),
+      !!this.s.data.master,
     ),
   );
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
@@ -243,8 +255,12 @@ export class CastChoices {
   /** The count of an attack's rays (Raio Ardente): `placed` once all have a target, else `owed`. */
   readonly raysLine = computed(() => {
     const line = this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '';
-    const all = dartsPlaced(this.s.dealt()) === this.dartsTotal();
-    return { placed: all ? line : '', owed: all ? '' : line };
+    const placed = dartsPlaced(this.s.dealt());
+    // Past the slot's number the count of the master's warning says it, so this line is not said.
+    return {
+      placed: placed === this.dartsTotal() ? line : '',
+      owed: placed < this.dartsTotal() ? line : '',
+    };
   });
 
   constructor(
@@ -275,13 +291,22 @@ export class CastChoices {
         .filter((t) => !t.blocked)
         .map((t) => t.id),
     );
-    const kept = keptTargets(this.s.chosen(), ok, r.max);
+    const kept = keptTargets(this.s.chosen(), ok, pickLimit(r));
     if (kept) {
       this.s.chosen.set(kept);
       untracked(() => this.hooks.changed());
     }
     if (r.kind === 'darts') {
-      const dealt = dartsAfterChange(this.s.dealt(), [...ok], this.dartsTotal(), !!this.s.cast());
+      // Darts place themselves only on a creature within the rules: a warned one is the master's to pick.
+      const dealt = dartsAfterChange(
+        this.s.dealt(),
+        this.targetRows()
+          .filter((t) => !t.blocked && !t.warn)
+          .map((t) => t.id),
+        this.dartsTotal(),
+        !!this.s.cast(),
+        pickLimit(this.rule(), this.dartsTotal()),
+      );
       if (dealt) {
         this.s.dealt.set(dealt);
         untracked(() => this.hooks.changed());
@@ -373,7 +398,9 @@ export class CastChoices {
   }
 
   deal(change: { id: string; delta: 1 | -1 }): void {
-    this.s.dealt.set(dealOne(this.s.dealt(), change.id, change.delta, this.dartsTotal()));
+    this.s.dealt.set(
+      dealOne(this.s.dealt(), change.id, change.delta, pickLimit(this.rule(), this.dartsTotal())),
+    );
     this.chose();
   }
 }

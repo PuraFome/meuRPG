@@ -15,7 +15,8 @@ import { MatIconModule } from '@angular/material/icon';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type { GroupCheckMemberView } from '../../../../gen/meurpg/play/v1/contest_types_pb';
 import { RollAnimator, showOfCheck } from '../../../shared/roll-overlay/roll-animator';
-import { combatErrorMessage, isPendingQuestionText } from '../../../core/combat/combat-errors';
+import { combatErrorMessage } from '../../../core/combat/combat-errors';
+import { isPendingQuestionText } from '../../../core/combat/combat-errors-question';
 import { type CheckDie, ContestClient } from '../../../core/combat/contest-client';
 import {
   autoFailReason,

@@ -212,6 +212,8 @@ export interface TargetRule {
   readonly max: number;
   /** At least this many: 0 for an area, which may meet nobody. */
   readonly min: number;
+  /** The master's: how far he may pick past `max`, the number the slot takes; the server warns. Absent: `max` holds. */
+  readonly cap?: number;
   /** The shares to hand out are rays (Raio Ardente), not darts: the words change, the stepper does not. */
   readonly rays?: boolean;
 }
@@ -243,6 +245,37 @@ export function castLevelOf(
  * own for the class's cast, the grant's cast level for a grant's; `slotLevel` is the level the cast scales at.
  */
 export function targetRule(
+  st: SpellTargets | undefined,
+  casterId: string,
+  entryLevel: number,
+  slotLevel: number,
+  master = false,
+): TargetRule {
+  const rule = slotRule(st, casterId, entryLevel, slotLevel);
+  // Only the number of targets or rays warns: a spell of one target at every level stays a choice of one, and Magic
+  // Missile's darts add up. A spell whose number grows with the slot is a choice of several even where the slot takes one.
+  const grows = !!st && (st.targetsPerLevel > 0 || st.extraTargetPerLevel);
+  const past =
+    rule.kind === 'multi' ||
+    (rule.kind === 'darts' && !!rule.rays) ||
+    (rule.kind === 'single' && grows);
+  if (!master || !past || rule.max >= MAX_CAST_TARGETS) {
+    return rule;
+  }
+  return { ...rule, kind: rule.kind === 'single' ? 'multi' : rule.kind, cap: MAX_CAST_TARGETS };
+}
+
+/** The most targets (or darts, rays) the picker holds: the slot's number, or the master's cap. */
+export function pickLimit(rule: TargetRule, total = rule.max): number {
+  return rule.cap ?? total;
+}
+
+/** "Alvos demais para este espaço: no máximo 3", once the master picked past the slot's number; else `''`. */
+export function overLimitText(rule: TargetRule, picked: number, total = rule.max): string {
+  return rule.cap && picked > total ? `Alvos demais para este espaço: no máximo ${total}` : '';
+}
+
+function slotRule(
   st: SpellTargets | undefined,
   casterId: string,
   entryLevel: number,
@@ -281,6 +314,8 @@ export interface CastTargetRow {
   readonly label: string;
   readonly sub: string;
   readonly blocked: string;
+  /** The master's: the rule this target breaks; the row stays pickable and the server warns before the cast. */
+  readonly warn?: string;
   /** The cover the target has against this caster ("Meia cobertura (do mapa)") and its pictogram. */
   readonly cover: string;
   readonly coverMark: 'half' | 'three' | null;
@@ -294,23 +329,22 @@ export function castTargetRows(
   casterId: string,
   reachFt: number | null,
   distant = false,
+  master = false,
 ): CastTargetRow[] {
   return targets.flatMap((t) => {
-    const cover = listing(t);
+    const cover = listing(t, master);
     if (cover.kind === 'left-out') {
       return [];
     }
+    const far = (distant ? t.tooFarDistant : t.tooFar) ? tight(tooFarText(reachFt, distant)) : '';
+    const warn = cover.kind === 'warned' ? cover.text : master ? far : '';
     return [
       {
         id: t.combatantId,
         label: t.label,
         sub: tight(joinDots(targetSubParts(t, casterId, true))),
-        blocked:
-          cover.kind === 'blocked'
-            ? cover.text
-            : (distant ? t.tooFarDistant : t.tooFar)
-              ? tight(tooFarText(reachFt, distant))
-              : '',
+        blocked: cover.kind === 'blocked' ? cover.text : master ? '' : far,
+        ...(warn ? { warn } : {}),
         cover: cover.kind === 'listed' ? cover.text : '',
         coverMark: cover.kind === 'listed' ? cover.mark : null,
       },
@@ -331,7 +365,7 @@ function tooFarText(reachFt: number | null, distant: boolean): string {
 
 /** Whether choosing `id` is allowed on top of the ones already chosen. */
 export function canPick(rule: TargetRule, chosen: readonly string[], id: string): boolean {
-  return chosen.includes(id) || chosen.length < rule.max;
+  return chosen.includes(id) || chosen.length < pickLimit(rule);
 }
 
 /** The ids with `id` toggled (a single target replaces the choice). */

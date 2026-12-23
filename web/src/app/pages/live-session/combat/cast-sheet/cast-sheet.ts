@@ -27,7 +27,6 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { grantLine } from '../../../../core/combat/combat-options';
 import { ON_MAP_TEXT } from '../../../../core/combat/readied-wait';
-import { RayDiceState } from '../../../../core/combat/ray-dice';
 import { ReleaseMark } from '../../../../core/combat/release-mark';
 import {
   RELEASE_BACK,
@@ -49,6 +48,7 @@ import { TeleportMap } from '../../../../shared/area-picker/teleport-map';
 import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -80,10 +80,13 @@ import { CastDamage } from './cast-damage';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
 import { CastRays } from './cast-rays';
+import { CastFoot } from './cast-foot';
+import { CastRayView } from './cast-ray-view';
 import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
+import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { CastTargets } from './cast-targets';
 import { CastTexts } from './cast-texts';
 import { DamageTypePicker } from './damage-type-picker';
@@ -120,6 +123,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     CastResult,
     CastSlots,
     CastTargets,
+    OverLimitLine,
     AbilityPicker,
     CheckRow,
     DamageTypePicker,
@@ -220,6 +224,7 @@ export class CastSheet {
     newCast: () => this.caller.newCast(),
   };
   protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
+  protected readonly ft = new CastFoot(this.s, this.ch, this.ar, () => this.gone());
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -236,27 +241,7 @@ export class CastSheet {
     changed: () => this.hooks.newCast(),
   });
   protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
-  /** The typed rays, or the app's button before them. The rows stay while the mode waits for its reason: taking them away
-   * would drop the typed faces and, back again, take the focus from the reason. */
-  protected readonly raysShown = computed(
-    () =>
-      this.ch.severalRays() &&
-      this.md.canType() &&
-      (this.md.ready() || !this.canApp || this.s.typing()),
-  );
-  /** The rays still with no target, said above the app's button, which waits for them. */
-  protected readonly raysOwed = computed(() =>
-    this.canApp && !this.s.typing() && this.md.ready() ? this.ch.raysLine().owed : '',
-  );
-  /** The d20 the rays take when the server says it is not the number asked. */
-  protected readonly rayDice = new RayDiceState(() =>
-    JSON.stringify([
-      this.md.chosen(),
-      this.s.picked(),
-      this.s.slot(),
-      this.ch.rayRows().map((r) => r.id),
-    ]),
-  );
+  protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
    * the result is told (`CastQuestions`). */
   protected readonly questions = new CastQuestions({
@@ -292,7 +277,8 @@ export class CastSheet {
       api: this.api,
       animator: this.animator,
       md: this.md,
-      raysRefused: (err) => this.rayDice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
+      raysRefused: (err) => this.rv.dice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
+      warning: inject(MasterWarning),
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,
       reactor: this.data.master ? this.release?.reactorLabel : undefined,
@@ -308,19 +294,6 @@ export class CastSheet {
   protected readonly rows = this.ch.rows;
   /** "Conjurar e gastar 1 ponto" once an option is marked, else "Conjurar X". */
   protected readonly castText = computed(() => castLabel(this.data.name, this.ch.metaCost()));
-  protected readonly rayAppLabel = computed(() =>
-    this.ch.metaCost() > 0 ? this.castText() : 'Conjurar e rolar no app',
-  );
-  /** Why the typed rays cannot be sent yet: what the cast still needs, a mode that waits for its reason or is not the
-   * caster's to pick, or targets whose modes differ with none picked. */
-  protected readonly rayBlocked = computed(
-    () =>
-      this.ch.missing() ||
-      this.md.waiting() ||
-      (this.md.mixed() && this.s.picked() === null
-        ? 'Com dados físicos, escolha um alvo por vez.'
-        : ''),
-  );
 
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
   private readonly frame = viewChild(SheetFrame);

@@ -1,3 +1,4 @@
+import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
   type AttackRoll,
   type ConcentrationSaveResult,
@@ -178,6 +179,8 @@ export type AreaChoice =
 
 /** What else a cast may carry: the placed area, and the master's choice on the hidden creatures it hits. */
 export interface CastExtras {
+  /** The rules the master confirmed after a warning (`MasterRuleWarning`). */
+  readonly confirmedRules?: readonly MasterRule[];
   readonly area?: AreaChoice | null;
   /** A spell that lays a wall (Wall of Fire): its shape, direction, length and burning side. */
   readonly wall?: WallChoice | null;
@@ -262,6 +265,8 @@ export interface ReactionAnswer {
   readonly extraDieFaces?: readonly number[];
   /** A maneuver reduction: the option of the prompt the player uses. */
   readonly maneuverKey?: string;
+  /** The rules the master confirmed after a warning. */
+  readonly confirmedRules?: readonly MasterRule[];
 }
 
 /** The answer to a Legendary Resistance window: the creatures whose failed save becomes a success (none: leave them as rolled). */
@@ -284,6 +289,7 @@ export interface AnswerResult {
 
 /** What an effect changes in an attack roll: the faces of the d4 it adds from physical dice, and the extra action it gives. */
 export interface AttackEffects {
+  readonly confirmedRules?: readonly MasterRule[];
   readonly extraDieFaces?: readonly number[];
   readonly useExtraAction?: boolean;
   /** The weapon-attack table die ticked (`RollAttackRequest.maneuver_key`); empty for none. */

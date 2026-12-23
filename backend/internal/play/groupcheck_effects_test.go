@@ -156,11 +156,11 @@ func TestAnAskedCheckKeptForTheBardicDieEndsGuidanceWithTheAnswer(t *testing.T) 
 	}
 	check := a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey = investigationKey })
 	held, err := a.rollGroupWith(t, a.caio, check.GetId(), rollIn())
-	if err != nil || held.GetInspirationOffer() == nil {
+	if err != nil || held.GetHeldRollOffer().GetDie() == nil {
 		t.Fatalf("RollGroupCheck() = %v, %v; want the die's question", held, err)
 	}
 	a.wantEffectRows(t, "while the question waits", guidanceKey, 1)
-	if _, err := a.answerOutside(t, a.caio, held.GetInspirationOffer().GetHoldId(), true, true, 0); err != nil {
+	if _, err := a.answerOutside(t, a.caio, held.GetHeldRollOffer().GetHoldId(), true, true, 0); err != nil {
 		t.Fatalf("AnswerOutsideInspiration() error = %v", err)
 	}
 	roll := memberOf(a.groupView(t, a.caio), a.toren.GetId()).GetRoll()
@@ -179,13 +179,13 @@ func TestAnAskedCheckKeptForLuckyEndsGuidanceWithTheAnswer(t *testing.T) {
 	check := a.mustRequestGroup(t, func(r *playv1.RequestGroupCheckRequest) { r.SkillKey = investigationKey })
 	a.h.roller.queue(1, 1) // the d20 shows a 1 whichever die is rolled first
 	held, err := a.rollGroupWith(t, dalila, check.GetId(), rollIn())
-	if err != nil || held.GetLuckyOffer() == nil {
+	if err != nil || held.GetHeldRollOffer().GetLucky() == nil {
 		t.Fatalf("RollGroupCheck() = %v, %v; want Lucky's question", held, err)
 	}
 	if got := a.effectRows(t, dalilaID, guidanceKey); got != 1 {
 		t.Errorf("while the question waits: %d effects of Guidance, want 1", got)
 	}
-	if _, err := answerOutsideLucky(t, dalila, a.campaignID, held.GetLuckyOffer().GetHoldId(), outsideRerollTyped(14)); err != nil {
+	if _, err := answerOutsideLucky(t, dalila, a.campaignID, held.GetHeldRollOffer().GetHoldId(), outsideRerollTyped(14)); err != nil {
 		t.Fatalf("AnswerOutsideLucky() error = %v", err)
 	}
 	roll := memberOf(a.groupView(t, dalila), dalilaID).GetRoll()
