@@ -132,6 +132,16 @@ export function injectSheet<D, R = void>(): SheetHandle<D, R> {
   const data =
     inject<D | null>(MAT_DIALOG_DATA, { optional: true }) ?? inject<D>(MAT_BOTTOM_SHEET_DATA);
   let opened = dialogRef?.disableClose ?? sheetRef?.disableClose ?? false;
+  let locked = false;
+  const hold = () => {
+    const off = locked || opened;
+    if (dialogRef) {
+      dialogRef.disableClose = off;
+    }
+    if (sheetRef) {
+      sheetRef.disableClose = off;
+    }
+  };
   return {
     data,
     inSheet: sheetRef !== null,
@@ -141,20 +151,11 @@ export function injectSheet<D, R = void>(): SheetHandle<D, R> {
     },
     allowDismiss: () => {
       opened = false;
-      if (dialogRef) {
-        dialogRef.disableClose = false;
-      }
-      if (sheetRef) {
-        sheetRef.disableClose = false;
-      }
+      hold();
     },
-    lock: (locked) => {
-      if (dialogRef) {
-        dialogRef.disableClose = locked || opened;
-      }
-      if (sheetRef) {
-        sheetRef.disableClose = locked || opened;
-      }
+    lock: (value) => {
+      locked = value;
+      hold();
     },
   };
 }
