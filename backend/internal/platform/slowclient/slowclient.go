@@ -10,9 +10,9 @@
 //     connection that never closed) ends the stream instead of blocking inside
 //     Send until the platform closes the connection;
 //   - the read of a request body that a client can trickle: ReadBody, for the
-//     image upload, the sign-in form and the campaign package's parts (the
-//     body clears the deadline itself when it ends), and
-//     Middleware, for every unary RPC (UnaryBodyTimeout);
+//     image upload, the sign-in form, the campaign package's parts and the
+//     browser errors, and Middleware, for every unary RPC (UnaryBodyTimeout).
+//     Only the end of the body clears its deadline;
 //   - the write of a large response on a plain route: WriteBody, for the
 //     image, thumbnail and tile downloads and the app's files.
 package slowclient
@@ -37,6 +37,8 @@ type controllerKey struct{}
 // Middleware puts the request's http.ResponseController in its context. Connect
 // does not hand the handler the ResponseWriter, and the write deadline can only
 // be set through it, so the Interceptor finds it here.
+// It also gives the body of every unary RPC UnaryBodyTimeout to arrive
+// (ReadBody); a route that reads its body under ReadBody sets its own time.
 func Middleware(next http.Handler) http.Handler {
 	return MiddlewareWith(UnaryBodyTimeout)(next)
 }
@@ -48,11 +50,9 @@ func MiddlewareWith(unaryBody time.Duration) func(http.Handler) http.Handler {
 			rc := http.NewResponseController(w)
 			ctx := context.WithValue(r.Context(), controllerKey{}, rc)
 			if IsUnaryRPC(r) {
-				// Set before the handler reads: Connect reads a unary body, up to its
+				// Armed before the handler reads: Connect reads a unary body, up to its
 				// whole limit, before any interceptor (the session's included) runs.
-				if rc.SetReadDeadline(time.Now().Add(unaryBody)) == nil {
-					r.Body = &deadlineBody{ReadCloser: r.Body, rc: rc}
-				}
+				ReadBody(w, r, unaryBody)
 			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -199,21 +199,4 @@ func IsUnaryRPC(r *http.Request) bool {
 		return true
 	}
 	return false
-}
-
-// deadlineBody clears the read deadline once the body is over (or failed). A
-// deadline left on the connection would reach its background read, which
-// net/http uses to notice a client that left, and cancel the request's
-// context while the handler still works.
-type deadlineBody struct {
-	io.ReadCloser
-	rc *http.ResponseController
-}
-
-func (b *deadlineBody) Read(p []byte) (int, error) {
-	n, err := b.ReadCloser.Read(p)
-	if err != nil {
-		_ = b.rc.SetReadDeadline(time.Time{})
-	}
-	return n, err
 }
