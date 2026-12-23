@@ -152,6 +152,9 @@ const (
 	// CombatServiceEndSpellZoneProcedure is the fully-qualified name of the CombatService's
 	// EndSpellZone RPC.
 	CombatServiceEndSpellZoneProcedure = "/meurpg.play.v1.CombatService/EndSpellZone"
+	// CombatServiceSetSpellZoneMembersProcedure is the fully-qualified name of the CombatService's
+	// SetSpellZoneMembers RPC.
+	CombatServiceSetSpellZoneMembersProcedure = "/meurpg.play.v1.CombatService/SetSpellZoneMembers"
 	// CombatServiceResolveHiddenRevealProcedure is the fully-qualified name of the CombatService's
 	// ResolveHiddenReveal RPC.
 	CombatServiceResolveHiddenRevealProcedure = "/meurpg.play.v1.CombatService/ResolveHiddenReveal"
@@ -1356,6 +1359,24 @@ type CombatServiceClient interface {
 	//   - `permission_denied`: the caller is not the master.
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
+	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+	// creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+	// line is the master's alone. The master may undo the edit.
+	//
+	// Errors:
+	//   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+	//   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+	//     with the edit, with no error).
+	//   - `not_found`: the zone is not in the combat.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running, or has a map), or
+	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+	//     (`combatant_ids` has those). Nothing is written.
+	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)
 	// ResolveHiddenReveal answers the question a player's area spell opened when it
 	// hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
 	// pending_hidden_reveals): `reveal` true makes them appear to the players, as
@@ -2077,6 +2098,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("EndSpellZone")),
 			connect.WithClientOptions(opts...),
 		),
+		setSpellZoneMembers: connect.NewClient[v1.SetSpellZoneMembersRequest, v1.SetSpellZoneMembersResponse](
+			httpClient,
+			baseURL+CombatServiceSetSpellZoneMembersProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("SetSpellZoneMembers")),
+			connect.WithClientOptions(opts...),
+		),
 		resolveHiddenReveal: connect.NewClient[v1.ResolveHiddenRevealRequest, v1.ResolveHiddenRevealResponse](
 			httpClient,
 			baseURL+CombatServiceResolveHiddenRevealProcedure,
@@ -2266,6 +2293,7 @@ type combatServiceClient struct {
 	previewSpellArea         *connect.Client[v1.PreviewSpellAreaRequest, v1.PreviewSpellAreaResponse]
 	moveSpellZone            *connect.Client[v1.MoveSpellZoneRequest, v1.MoveSpellZoneResponse]
 	endSpellZone             *connect.Client[v1.EndSpellZoneRequest, v1.EndSpellZoneResponse]
+	setSpellZoneMembers      *connect.Client[v1.SetSpellZoneMembersRequest, v1.SetSpellZoneMembersResponse]
 	resolveHiddenReveal      *connect.Client[v1.ResolveHiddenRevealRequest, v1.ResolveHiddenRevealResponse]
 	useReaction              *connect.Client[v1.UseReactionRequest, v1.UseReactionResponse]
 	declineReaction          *connect.Client[v1.DeclineReactionRequest, v1.DeclineReactionResponse]
@@ -2480,6 +2508,11 @@ func (c *combatServiceClient) MoveSpellZone(ctx context.Context, req *connect.Re
 // EndSpellZone calls meurpg.play.v1.CombatService.EndSpellZone.
 func (c *combatServiceClient) EndSpellZone(ctx context.Context, req *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error) {
 	return c.endSpellZone.CallUnary(ctx, req)
+}
+
+// SetSpellZoneMembers calls meurpg.play.v1.CombatService.SetSpellZoneMembers.
+func (c *combatServiceClient) SetSpellZoneMembers(ctx context.Context, req *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error) {
+	return c.setSpellZoneMembers.CallUnary(ctx, req)
 }
 
 // ResolveHiddenReveal calls meurpg.play.v1.CombatService.ResolveHiddenReveal.
@@ -3733,6 +3766,24 @@ type CombatServiceHandler interface {
 	//   - `permission_denied`: the caller is not the master.
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
+	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+	// creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+	// line is the master's alone. The master may undo the edit.
+	//
+	// Errors:
+	//   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+	//   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+	//     with the edit, with no error).
+	//   - `not_found`: the zone is not in the combat.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running, or has a map), or
+	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+	//     (`combatant_ids` has those). Nothing is written.
+	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)
 	// ResolveHiddenReveal answers the question a player's area spell opened when it
 	// hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
 	// pending_hidden_reveals): `reveal` true makes them appear to the players, as
@@ -4450,6 +4501,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("EndSpellZone")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServiceSetSpellZoneMembersHandler := connect.NewUnaryHandler(
+		CombatServiceSetSpellZoneMembersProcedure,
+		svc.SetSpellZoneMembers,
+		connect.WithSchema(combatServiceMethods.ByName("SetSpellZoneMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceResolveHiddenRevealHandler := connect.NewUnaryHandler(
 		CombatServiceResolveHiddenRevealProcedure,
 		svc.ResolveHiddenReveal,
@@ -4674,6 +4731,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServiceMoveSpellZoneHandler.ServeHTTP(w, r)
 		case CombatServiceEndSpellZoneProcedure:
 			combatServiceEndSpellZoneHandler.ServeHTTP(w, r)
+		case CombatServiceSetSpellZoneMembersProcedure:
+			combatServiceSetSpellZoneMembersHandler.ServeHTTP(w, r)
 		case CombatServiceResolveHiddenRevealProcedure:
 			combatServiceResolveHiddenRevealHandler.ServeHTTP(w, r)
 		case CombatServiceUseReactionProcedure:
@@ -4881,6 +4940,10 @@ func (UnimplementedCombatServiceHandler) MoveSpellZone(context.Context, *connect
 
 func (UnimplementedCombatServiceHandler) EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.EndSpellZone is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.SetSpellZoneMembers is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) ResolveHiddenReveal(context.Context, *connect.Request[v1.ResolveHiddenRevealRequest]) (*connect.Response[v1.ResolveHiddenRevealResponse], error) {

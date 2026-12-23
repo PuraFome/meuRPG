@@ -1279,6 +1279,25 @@ service CombatService {
   //   - `not_found`: the zone is not in the combat.
   rpc EndSpellZone(EndSpellZoneRequest) returns (EndSpellZoneResponse);
 
+  // SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+  // inside the area or near it (the second group of a zone that has one: a wall's burning side). Only the master may
+  // call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+  // map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+  // DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+  // creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+  // line is the master's alone. The master may undo the edit.
+  //
+  // Errors:
+  //   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+  //   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+  //     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+  //     with the edit, with no error).
+  //   - `not_found`: the zone is not in the combat.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running, or has a map), or
+  //     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+  //     (`combatant_ids` has those). Nothing is written.
+  rpc SetSpellZoneMembers(SetSpellZoneMembersRequest) returns (SetSpellZoneMembersResponse);
+
   // ResolveHiddenReveal answers the question a player's area spell opened when it
   // hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
   // pending_hidden_reveals): `reveal` true makes them appear to the players, as
