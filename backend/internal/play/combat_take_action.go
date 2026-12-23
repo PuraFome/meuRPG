@@ -366,7 +366,15 @@ func (f *takeActionFlow) mayTake(ctx context.Context) error {
 		}
 	}
 	if !f.action.GetEnabled() && !f.call.useExtra {
-		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, f.disabledError()), f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost()))
+		if err := f.c.takeEconomy(f.v, f.who.ID, f.disabledError()); err != nil {
+			return err
+		}
+		if f.call.actionKey == slowFallAction { // with no fall, the master is refused before any question
+			if _, err := f.s.waitingFall(ctx, f.c, f.who); err != nil {
+				return err
+			}
+		}
+		return f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost())
 	}
 	return nil
 }
