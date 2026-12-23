@@ -278,7 +278,7 @@
         }
       }
       @if (ch.kind() === 'attack') {
-        @if (s.chosen().length) {
+        @if (md.hasTargets()) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
           <app-roll-mode-picker
             [suggested]="md.suggested()"
@@ -293,7 +293,24 @@
           />
         }
       }
-      @if (ch.kind() === 'attack' && md.ready() && md.faceCount() === 2 && md.canType()) {
+      @if (ch.severalRays() && md.ready() && md.canType()) {
+        <app-cast-rays
+          [canApp]="canApp"
+          [preferApp]="preferApp"
+          [rays]="ch.rayRows()"
+          [total]="ch.rayCount()"
+          [modifier]="data.attackBonus"
+          [dice]="md.rayDice()"
+          [spellName]="data.name"
+          [appLabel]="rayAppLabel()"
+          [blocked]="rayBlocked()"
+          [notReady]="!ch.ready()"
+          [busy]="s.busy()"
+          [(typing)]="s.typing"
+          (app)="caller.cast({ inApp: true })"
+          (confirmed)="caller.cast({ rays: $event })"
+        />
+      } @else if (ch.kind() === 'attack' && md.ready() && md.faceCount() === 2 && md.canType()) {
         <app-multi-roll
           [fields]="d20Fields"
           [canApp]="canApp"

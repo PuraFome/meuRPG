@@ -77,6 +77,7 @@ import { CastChoices } from './cast-choices';
 import { CastDamage } from './cast-damage';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
+import { CastRays } from './cast-rays';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
@@ -125,6 +126,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     MetamagicPicker,
     MatIconModule,
     MultiRoll,
+    CastRays,
     RollModePicker,
     ReleaseBandView,
     RollPicker,
@@ -212,13 +214,7 @@ export class CastSheet {
     },
     newCast: () => this.caller.newCast(),
   };
-  protected readonly ch = new CastChoices(
-    this.s,
-    this.ar,
-    this.hooks,
-    this.canApp,
-    this.canTypeDamage,
-  );
+  protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -285,6 +281,17 @@ export class CastSheet {
   protected readonly rows = this.ch.rows;
   /** "Conjurar e gastar 1 ponto" once an option is marked, else "Conjurar X". */
   protected readonly castText = computed(() => castLabel(this.data.name, this.ch.metaCost()));
+  protected readonly rayAppLabel = computed(() =>
+    this.ch.metaCost() > 0 ? this.castText() : 'Conjurar e rolar no app',
+  );
+  /** Why the typed rays cannot be sent yet: what the cast still needs, or targets whose modes differ with none picked. */
+  protected readonly rayBlocked = computed(
+    () =>
+      this.ch.missing() ||
+      (this.md.mixed() && this.s.picked() === null
+        ? 'Com dados físicos, escolha um alvo por vez.'
+        : ''),
+  );
 
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
   private readonly frame = viewChild(SheetFrame);

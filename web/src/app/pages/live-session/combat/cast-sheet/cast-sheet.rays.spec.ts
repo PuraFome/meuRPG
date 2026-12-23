@@ -54,7 +54,7 @@ async function open(opts: Opts = {}) {
     concentration: false,
     cantripDice: '',
     economy: ActionEconomy.ACTION,
-    slots: [],
+    slots: [{ level: 2, pact: false, free: 2 }],
     usage: [{ level: 2, total: 2, used: 0 }],
     pact: null,
     targets: {
@@ -149,6 +149,7 @@ async function open(opts: Opts = {}) {
   const text = () => plain(el.textContent);
   const confirm = () => buttons().find((b) => plain(b.textContent).startsWith('Confirmar os'));
   return {
+    fixture,
     el,
     castSpell,
     button,
@@ -246,15 +247,20 @@ describe('CastSheet: a typed d20 for each ray', () => {
     const s = await open();
     await s.give('Goblin', 3);
     await s.fillAll(['15', '4', '18']);
-    s.confirm()!.click();
-    await s.settle();
-    expect(s.el.querySelector('[role="alert"]')).not.toBeNull();
+    /** Confirms and waits for the refused answer to be on screen, so the next tap is not dropped as busy. */
+    const send = async () => {
+      s.confirm()!.click();
+      await vi.waitFor(() => {
+        s.fixture.detectChanges();
+        expect(s.confirm()!.getAttribute('aria-disabled')).not.toBe('true');
+        expect(s.el.querySelector('[role="alert"]')).not.toBeNull();
+      });
+    };
+    await send();
     expect(s.fields().map((f) => f.value)).toEqual(['15', '4', '18']);
-    s.confirm()!.click();
-    await s.settle();
+    await send();
     await s.type(s.fields()[2], '19');
-    s.confirm()!.click();
-    await s.settle();
+    await send();
     const keys = s.castSpell.mock.calls.map((c) => c[7]);
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[0]);
@@ -263,7 +269,7 @@ describe('CastSheet: a typed d20 for each ray', () => {
   it('offers the two buttons first where the player chooses, and typing opens the rows', async () => {
     const s = await open({ diceMode: DiceMode.PLAYERS_CHOOSE });
     await s.give('Goblin', 3);
-    expect(s.button('casino Conjurar e rolar no app')).toBeDefined();
+    expect(s.text()).toContain('Conjurar e rolar no app');
     expect(s.rows()).toHaveLength(0);
     await s.press('Digitar o resultado');
     expect(s.rows()).toHaveLength(3);

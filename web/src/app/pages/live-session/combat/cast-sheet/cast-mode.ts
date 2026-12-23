@@ -19,8 +19,12 @@ export class CastMode {
   readonly approval: 'free' | 'blocked';
   /** The targets chosen for a spell attack, with the circumstances of each. */
   private readonly attacked = computed(() =>
-    (this.s.data.targets?.targets ?? []).filter((t) => this.s.chosen().includes(t.combatantId)),
+    (this.s.data.targets?.targets ?? []).filter((t) =>
+      this.choices.attackedIds().includes(t.combatantId),
+    ),
   );
+  /** A target is picked (or has a ray): the mode can be chosen. */
+  readonly hasTargets = computed(() => this.choices.attackedIds().length > 0);
   /** The targets suggest different modes: the pick, if any, counts for all of them. */
   readonly mixed = computed(
     () => new Set(this.attacked().map((t) => orNormal(t.rollMode))).size > 1,
@@ -39,12 +43,10 @@ export class CastMode {
   readonly ready = computed(() => this.state() === 'ready');
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
-  /** The d20 of a spell attack may be typed only for a single target (the server). */
-  readonly canType = computed(
-    () =>
-      this.s.data.diceMode !== DiceMode.APP &&
-      (this.choices.kind() !== 'attack' || this.s.chosen().length <= 1),
-  );
+  /** How many d20 each ray takes, and which counts. */
+  readonly rayDice = computed(() => (this.faceCount() === 1 ? 'one' : this.combine()));
+  /** The d20 of a spell attack may be typed unless the master made everybody roll in the app. */
+  readonly canType = computed(() => this.s.data.diceMode !== DiceMode.APP);
 
   constructor(
     private readonly s: CastState,

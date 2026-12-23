@@ -1,12 +1,12 @@
 import type { Encounter, SpellCast } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { dartTargets } from '../../../../core/combat/cast-flow';
 import { type CombatClient } from '../../../../core/combat/combat-client';
 import {
   type AttackDie,
   type PairDie,
   type PoolDie,
+  type RayDie,
 } from '../../../../core/combat/combat-client-types';
-import { newKey } from '../../../../core/connect/idempotency';
+import { ActionKey, newKey } from '../../../../core/connect/idempotency';
 import { releaseRefusal } from '../../../../core/combat/release-text';
 import { windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { metamagicChoices } from '../../../../core/resources/metamagic';
@@ -26,6 +26,8 @@ import type { Square } from '../../../../core/combat/combat-grid';
 export class CastCaller {
   /** Made again when the choice changes: a new cast, not a retry. */
   private castKey = newKey();
+  /** The faces of several rays are part of the request: other faces are another cast, the same ones a retry. */
+  private readonly rayKey = new ActionKey();
 
   constructor(
     private readonly s: CastState,
@@ -75,7 +77,7 @@ export class CastCaller {
     return this.cast(null);
   }
 
-  async cast(die: AttackDie | PoolDie | PairDie | null): Promise<void> {
+  async cast(die: AttackDie | PoolDie | PairDie | RayDie | null): Promise<void> {
     if (this.s.busy() || !this.choices.ready()) {
       return;
     }
@@ -89,6 +91,7 @@ export class CastCaller {
         const area = flow ? flow.choice() : null;
         const roll = die ?? (this.choices.kind() === 'pool' ? { inApp: true as const } : null);
         const sculpted = this.choices.sculptedIds();
+        const picked = this.s.picked();
         // A placed area's key follows its request: the same slot, place and roll again is a retry of it.
         const key = flow
           ? this.area.key.keyFor([
@@ -100,8 +103,9 @@ export class CastCaller {
               sculpted,
               this.s.tablePicks(),
             ])
-          : this.castKey;
-        const picked = this.s.picked();
+          : die && 'rays' in die
+            ? this.rayKey.keyFor([this.castKey, die.rays, picked, this.s.reason()])
+            : this.castKey;
         const spend = this.host.fav?.spend() ?? false;
         const destination = this.s.teleportFt > 0 ? this.s.destination() : null;
         const res = await this.host.api.casts.castSpell(
@@ -113,7 +117,7 @@ export class CastCaller {
           castTargetsOf(
             !!flow,
             this.choices.rule(),
-            () => dartTargets(this.s.dealt()),
+            () => this.choices.dartShares(),
             this.s.chosen(),
             this.choices.beyondIds(),
           ),
