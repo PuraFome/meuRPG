@@ -52,6 +52,7 @@ import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { tvRoute } from './table-screen-support';
+import { DRAGON } from './legendary-support';
 import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
@@ -2588,6 +2589,9 @@ async function scanOffTurnDamage(browser: Browser, colorScheme: 'light' | 'dark'
     await rollDamageRPC(m, campaignId, enc.id, pendingDamageId);
     await expect(card.getByRole('button', { name: /^Aplicar \d+ de dano$/ })).toBeVisible();
     await expectScreenPasses(m, `Mestre, o dano de outra criatura a aplicar ${where}`);
+    // The note names the attacker, however long its name is, and leaves the turn's button whole on the screen.
+    await expect(m.getByText('Falta aplicar').filter({ hasText: DRAGON })).toBeInViewport({ ratio: 1 });
+    await expect(m.getByRole('button', { name: 'Próximo turno' })).toBeInViewport({ ratio: 1 });
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
