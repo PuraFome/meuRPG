@@ -1,0 +1,65 @@
+<form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); send()">
+  <p class="type__label">{{ heading() }}</p>
+  <p class="type__hint">{{ hint() }}</p>
+  <ul class="rays" aria-label="O d20 de cada raio">
+    @for (r of rows(); track r.ray.id) {
+      <li class="ray">
+        <app-combatant-token
+          [initial]="r.ray.token.initial"
+          [npc]="r.ray.token.npc"
+          [creature]="r.ray.token.creature"
+          [size]="30"
+        />
+        <span class="ray__text">
+          <span class="ray__n"><b>Raio {{ r.ray.number }}</b> · {{ r.ray.targetName }}</span>
+          <span class="ray__s" [class.ray__s--bad]="r.bad" [id]="id + '-' + r.ray.id">
+            @if (r.bad) {
+              <mat-icon aria-hidden="true">error</mat-icon>Digite um número de 1 a 20
+            } @else {
+              {{ r.line }}
+            }
+          </span>
+        </span>
+        <span class="ray__fields">
+          @for (f of r.fields; track f.key) {
+            <input
+              #field
+              class="ray__field"
+              type="text"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              [attr.aria-label]="f.label"
+              [attr.aria-invalid]="f.bad"
+              [attr.aria-describedby]="id + '-' + r.ray.id"
+              [value]="f.text"
+              (input)="onType(f.key, $event)"
+              (keydown.enter)="next($event)"
+            />
+          }
+        </span>
+      </li>
+    }
+  </ul>
+  <div class="foot">
+    <div role="status">
+      @if (reason()) {
+        <p class="missing"><mat-icon aria-hidden="true">block</mat-icon>{{ reason() }}</p>
+      }
+    </div>
+    <div class="foot__row">
+      <ng-content select="[rayBack]" />
+      <button
+        matButton="filled"
+        type="submit"
+        class="confirm"
+        [class.confirm--off]="reason()"
+        [disabled]="!!reason() || busy()"
+        disabledInteractive
+      >
+        {{ confirmLabel() }}
+      </button>
+    </div>
+    <ng-content select="[rayLink]" />
+  </div>
+</form>
