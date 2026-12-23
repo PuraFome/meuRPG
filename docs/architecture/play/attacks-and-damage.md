@@ -313,7 +313,7 @@ The caster's player and the master read it true, and so do the other players whe
   Only the caster's player and the master read it and its reason.
   A spent row, another caster's row and a `marked_target` on an unmarked target are not listed at all.
 - **The dice.**
-  The row holds the dice already worked out for the slot of the cast: `dice` plus `per_slot_dice` for each slot level above the spell's own, never more than `max_dice` when it has one (`hitDiceAt`).
+  The row holds the dice already worked out for the slot of the cast: `dice` plus `per_slot_dice` for each slot level above the spell's own, never more than `max_dice` when it has one (`hitmods.HitDiceAt`).
   The part rolls them like every other part, with the app's dice or the typed sum of the part.
   A critical hit doubles them (`partCriticalDice`, as for a maneuver's die or an extra damage), never the fixed damage.
 - **The damage type.**
@@ -382,9 +382,10 @@ No reaction to the hit covers it; a concentration save opens as for any damage, 
 With physical dice its sum is one more typed part, `second`.
 A take-out of an extra from the hit's damage leaves the second damage standing, and no second creature is picked on the awaited sum.
 The roll of that sum carries it (`Carries`, `SecondRoll` on its event), so the undo of that roll takes it back too, with its hit points and the concentration it ended.
-A second damage the master applied or discarded himself before the sum is settled and is not carried.
+A second damage the master applied or discarded himself before the sum is settled and is not carried, and neither is one whose creature's hit points changed since (`asLeft`): carried, it would refuse the undo of the sum for good.
+What the second damage did beyond its pending damage (the hit points it left, the effects it ended, the lines it wrote about them, the temporary hit points it cleared) is kept apart on the roll's event (`second_wake`), and the event's own fields are the hit's alone: the take-out takes back the hit's, the roll of the sum carries the second's, and an undo takes both (`actionEvent.whole`).
 The attack's line carries it (`CombatLogEntry.second_creature`): the master and the creature's own player read what landed, the other players the damage as rolled.
-The master always has it.
+The master has it while the creature is in the combat.
 A player has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
 Hiding, showing or removing it sends an open page of the log the whole log again.
 A change to the second damage alone does not move the line for a reader with no second creature.

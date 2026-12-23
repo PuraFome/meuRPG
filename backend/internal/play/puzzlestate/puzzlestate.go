@@ -6,7 +6,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
-// Ints is moved from play.
+// Ints are the numbers of a request or a configuration as Go ints.
 func Ints(in []int32) []int {
 	out := make([]int, len(in))
 	for i, v := range in {
@@ -15,7 +15,7 @@ func Ints(in []int32) []int {
 	return out
 }
 
-// SymbolsOf is moved from play.
+// SymbolsOf are the symbols of a puzzle as the API says them.
 func SymbolsOf(in []puzzle.Symbol) []*playv1.PuzzleSymbol {
 	out := make([]*playv1.PuzzleSymbol, len(in))
 	for i, s := range in {
@@ -24,15 +24,15 @@ func SymbolsOf(in []puzzle.Symbol) []*playv1.PuzzleSymbol {
 	return out
 }
 
-// LightsSize is moved from play.
+// LightsSize is the side of the board of a lights puzzle.
 func LightsSize(cfg *playv1.PuzzleConfig) int { return int(cfg.GetLights().GetSize()) }
 
-// LightsState is moved from play.
+// LightsState is the state of a board of n by n lights, from its bits.
 func LightsState(n int, state uint64) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lights{Lights: &playv1.LightsState{Lit: puzzle.LightsToBools(n, state)}}}
 }
 
-// LockAlphabet is moved from play.
+// LockAlphabet is the alphabet of a lock's configuration, 0 when it names none.
 func LockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
 	switch cfg.GetLock().GetAlphabet() {
 	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_DIGITS:
@@ -45,12 +45,12 @@ func LockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
 	return 0
 }
 
-// RiddleState is moved from play.
+// RiddleState is the state of a riddle, which holds nothing.
 func RiddleState() *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Riddle{Riddle: &playv1.RiddleState{}}}
 }
 
-// CipherState is moved from play.
+// CipherState is the state of a cipher, which holds nothing.
 func CipherState() *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Cipher{Cipher: &playv1.CipherState{}}}
 }

@@ -165,7 +165,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   It carries the modifier with the dice worked out for the slot of the cast (`dice` set, `per_slot_dice` zeroed: `hitModifiersAtSlot`) and the spell's save DC.
   The kind `weapon_hit_damage` is in the shared vocabulary (`modifierKinds`, `EffectModifierKind` 27), so an SRD effect file may use it too.
 - **Two blocks in one spell.**
-  What the effect does to the targets (conditions, the other modifiers) lands on them as a lasting effect like any other (`putLastingOnTargets`), and the hit modifier stays on the caster (`targetSideOf`, `withoutHitModifiers`).
+  What the effect does to the targets (conditions, the other modifiers) lands on them as a lasting effect like any other (`putLastingOnTargets`), and the hit modifier stays on the caster (`targetSideOf`, `hitmods.WithoutHitModifiers`).
   A spell that only adds hit damage has no target row.
   The rows share the cast's group, so one concentration ends all of them, and the undo of the cast takes all of them away.
   A recast ends the old rows first.
