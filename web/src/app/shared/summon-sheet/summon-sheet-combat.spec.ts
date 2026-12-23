@@ -114,6 +114,30 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     expect(die).toEqual({ face: 14 });
   });
 
+  it.each([
+    [DiceMode.PHYSICAL, DicePreference.UNSPECIFIED],
+    [DiceMode.PLAYERS_CHOOSE, DicePreference.PHYSICAL],
+    [DiceMode.PLAYERS_CHOOSE, DicePreference.APP],
+  ])(
+    'creatures that act on the bonus action: no d20 asked or spoken of (dice %s, %s)',
+    async (mode, preference) => {
+      const { el, go, choose, castSpell, settle } = await setup(
+        mode,
+        preference,
+        undefined,
+        beastSpell({ actsOnOwnerBonus: true }),
+      );
+      await choose();
+      expect(el.querySelector('#initiative-face')).toBeNull();
+      expect(el.querySelector('.roll__line')).toBeNull();
+      expect(flat(el)).not.toContain('d20');
+      expect(isOff(go())).toBe(false);
+      go().click();
+      await settle();
+      expect((castSpell.mock.calls[0] as unknown[])[6]).toEqual({ inApp: true });
+    },
+  );
+
   it('app dice only: no field, and the server rolls it', async () => {
     const { el, go, choose, castSpell, settle } = await setup(
       DiceMode.APP,

@@ -74,7 +74,12 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
   it("puts its row in the owner's class tab, which only opens its tab", async () => {
     const { view, fixture } = mountCombatView({ enc: at(), creatures });
     await settle(fixture);
-    const row = (fixture.nativeElement as HTMLElement).querySelector('app-commanded-rows')!;
+    const el = fixture.nativeElement as HTMLElement;
+    const row = el.querySelector('app-commanded-rows')!;
+    // No class feature of her own: the tab is there for the row, and counts it.
+    const panel = row.closest('[role="tabpanel"]')!;
+    const button = el.querySelector(`#${panel.getAttribute('aria-labelledby')}`)!;
+    expect(flat(button)).toContain('1');
     expect(flat(row)).toContain('Anda e ataca com a sua ação bônus.');
     row.querySelector('button')!.click();
     await settle(fixture);

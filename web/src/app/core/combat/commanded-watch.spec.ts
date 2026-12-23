@@ -59,6 +59,14 @@ describe('CommandWatch: the undo of an order', () => {
     expect(watch.undone().size).toBe(0);
   });
 
+  it('takes the sentence away once the bonus action goes to something else', () => {
+    const watch = new CommandWatch();
+    watch.read(now(true, spent), log(CombatLogKind.ATTACK));
+    watch.read(now(false), []);
+    watch.read(now(true), []);
+    expect(watch.undone().size).toBe(0);
+  });
+
   it('takes the sentence away once it is commanded again', () => {
     const watch = new CommandWatch();
     watch.read(now(true, spent), log(CombatLogKind.ATTACK));
@@ -70,16 +78,17 @@ describe('CommandWatch: the undo of an order', () => {
 
 describe('CommandWatch: a creature at 0 hit points', () => {
   const words = 'O Canhão chegou a 0 PV e saiu do combate.';
+  const told = (watch: CommandWatch) => [...watch.down().values()];
 
   it('tells it once, takes it away with an undo, and is not news on the first read', () => {
     const watch = new CommandWatch();
     watch.read(now(false, { defeated: true }), []);
-    expect(watch.down()).toBe('');
+    expect(told(watch)).toEqual([]);
     watch.read(now(false), []);
     watch.read(now(false, { defeated: true, hitPointsCurrent: 0 }), []);
-    expect(watch.down()).toBe(words);
+    expect(told(watch)).toEqual([words]);
     watch.read(now(false), []);
-    expect(watch.down()).toBe('');
+    expect(told(watch)).toEqual([]);
   });
 
   it('tells it for one that left the list at 0, not for one dismissed with hit points', () => {
@@ -87,12 +96,27 @@ describe('CommandWatch: a creature at 0 hit points', () => {
     const watch = new CommandWatch();
     watch.read(now(false, { hitPointsCurrent: 0 }), []);
     watch.read(gone, []);
-    expect(watch.down()).toBe(words);
-    watch.dismiss();
-    expect(watch.down()).toBe('');
+    expect(told(watch)).toEqual([words]);
+    watch.dismiss('c');
+    expect(told(watch)).toEqual([]);
     watch.read(now(false), []);
     watch.read(gone, []);
-    expect(watch.down()).toBe('');
+    expect(told(watch)).toEqual([]);
+  });
+
+  it('tells both when two go down in one read, each dismissed on its own', () => {
+    const second = { id: 'c2', label: 'Canhão 2' };
+    const both = (over = {}) =>
+      encounter({
+        currentCombatantId: 'b',
+        combatants: [brasa(false), canhao(over), canhao({ ...second, ...over })],
+      });
+    const watch = new CommandWatch();
+    watch.read(both(), []);
+    watch.read(both({ defeated: true, hitPointsCurrent: 0 }), []);
+    expect(told(watch)).toEqual([words, 'O Canhão 2 chegou a 0 PV e saiu do combate.']);
+    watch.dismiss('c');
+    expect(told(watch)).toEqual(['O Canhão 2 chegou a 0 PV e saiu do combate.']);
   });
 
   it('starts over in another combat', () => {
@@ -100,6 +124,6 @@ describe('CommandWatch: a creature at 0 hit points', () => {
     watch.read(now(false), []);
     watch.read(now(false, { defeated: true }), []);
     watch.read(encounter({ id: 'other', combatants: [] }), []);
-    expect(watch.down()).toBe('');
+    expect(told(watch)).toEqual([]);
   });
 });

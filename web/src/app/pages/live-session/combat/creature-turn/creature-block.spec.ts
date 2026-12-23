@@ -8,8 +8,7 @@ import {
   AttackSchema,
   DisabledReasonCode,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { commandView } from '../../../../core/combat/commanded';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { combatant } from '../../../../core/combat/combat-testing';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { FakeCreaturesClient, flat, raven } from '../../../../core/creatures/creatures-testing';
 import { CreatureBlock } from './creature-block';
@@ -315,128 +314,5 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
   it('another player never gets numbers: only the state word', () => {
     const { el } = setup({ hitPointsCurrent: undefined, hitPointsMax: undefined }, null);
     expect(flat(el.querySelector('.head__sub'))).not.toMatch(/PV|\d+ de \d+/);
-  });
-
-  describe('a creature its owner commands (#874)', () => {
-    const brasa = (bonusActionUsed = false) =>
-      combatant({
-        id: 'b',
-        label: 'Brasa',
-        kind: CombatantKind.PLAYER,
-        characterId: 'char-b',
-        mine: true,
-        controlledByMe: true,
-        bonusActionUsed,
-      });
-    const facts = {
-      id: 'c',
-      label: 'Canhão',
-      ownerCharacterId: 'char-b',
-      controlledByMe: true,
-      actsOnOwnerBonus: true,
-      commandRangeFt: 60,
-      staysPt: 'Fica por até 1 hora.',
-      speedDft: 150,
-      movementLeftDft: 150,
-    };
-    const opts = () => {
-      const o = options(['monster:canhao#disparo']) as {
-        options: { standardActions: unknown[]; featureActions?: unknown[] };
-      };
-      o.options.standardActions = [
-        {
-          enabled: true,
-          textPt: 'Quem estiver perto fica iluminado.',
-          action: { key: 'x#sinal', namePt: 'Sinal Luminoso' },
-        },
-        { enabled: true, textPt: '', action: { key: 'standard:dash', namePt: 'Disparada' } },
-      ];
-      o.options.featureActions = [];
-      return o;
-    };
-    function commanded(
-      over: Record<string, unknown> = {},
-      input: Record<string, unknown> = {},
-      bonus = false,
-    ) {
-      const creature = combatant({
-        ...facts,
-        kind: CombatantKind.CREATURE,
-        monsterKey: 'monster:dire-wolf',
-        creatureAttack: CreatureAttack.FULL,
-        ...over,
-      });
-      const view = commandView(
-        encounter({ combatants: [brasa(bonus), creature] }),
-        creature,
-        (input['locked'] as string) ?? '',
-      );
-      return setup({ ...facts, ...over }, opts(), { acting: false, command: view, ...input });
-    }
-    const flatText = (el: Element | null) => (flat(el) ?? '').replace(/\u00a0/g, ' ');
-
-    it('free: the bonus tile, the cost line, the rows on, the text action and where it stays', () => {
-      const { el, fixture } = commanded();
-      expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Brasa Disponível');
-      expect(el.querySelector('.eco app-economy-mark')).not.toBeNull();
-      expect(flatText(el.querySelector('.why'))).toContain(
-        'Andar ou atacar gasta a sua ação bônus.',
-      );
-      expect(el.querySelector('.atk button')!.getAttribute('aria-disabled')).not.toBe('true');
-      expect(el.querySelector('.std')).toBeNull();
-      const use = el.querySelector<HTMLButtonElement>('.text button')!;
-      expect(flatText(el.querySelector('.text'))).toContain(
-        'O app não rola esta ação: leia e resolva na mesa.',
-      );
-      expect(flatText(el.querySelector('.text'))).toContain('Quem estiver perto fica iluminado.');
-      expect(use.getAttribute('aria-label')).toBe('Usar Sinal Luminoso: Canhão');
-      expect(flatText(el.querySelector('.stays'))).toContain('Fica por até 1 hora.');
-      const pressed: string[] = [];
-      fixture.componentInstance.useText.subscribe((k) => pressed.push(k));
-      use.click();
-      expect(pressed).toEqual(['x#sinal']);
-      expect(el.querySelector('.go')!.getAttribute('aria-label')).toBe('Mover o Canhão');
-      expect(el.querySelector('.go')!.getAttribute('aria-disabled')).not.toBe('true');
-    });
-
-    it('commanded after its attack: the tile says where the bonus went and the rows why', () => {
-      const { el } = commanded({ commanded: true, actionUsed: true }, { attacked: true }, true);
-      expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Brasa Gasta no Canhão');
-      expect(el.querySelector('.why')).toBeNull();
-      expect(flatText(el.querySelector('.atk .row__why'))).toContain(
-        'O Canhão já atacou neste turno.',
-      );
-      expect(el.querySelector('.atk button')!.getAttribute('aria-disabled')).toBe('true');
-      expect(el.querySelector('.text button')!.getAttribute('aria-disabled')).toBe('true');
-      expect(el.querySelector('.go')!.getAttribute('aria-disabled')).not.toBe('true');
-    });
-
-    it('blocked: every control is off with the line', () => {
-      const { el } = commanded({ commandBlock: DisabledReasonCode.COMMAND_OUT_OF_RANGE });
-      expect(flatText(el.querySelector('.why'))).toContain(
-        'Longe demais: ele obedece a até 18 m de Brasa.',
-      );
-      expect(el.querySelector('.go')!.getAttribute('aria-disabled')).toBe('true');
-      for (const b of el.querySelectorAll('.atk button, .text button')) {
-        expect(b.getAttribute('aria-disabled')).toBe('true');
-      }
-    });
-
-    it("says the master's wait first", () => {
-      const { el } = commanded({}, { locked: 'Esperando a reação do mestre' });
-      expect(flatText(el.querySelector('.why'))).toContain('Esperando a reação do mestre');
-      expect(el.querySelector('.atk button')!.getAttribute('aria-disabled')).toBe('true');
-    });
-
-    it('owed damage and the undo are said in the live region', () => {
-      const undone = 'O mestre desfez o ataque do Canhão: a sua ação bônus voltou.';
-      const { el } = commanded(
-        {},
-        { undone, pending: { id: 'p', attackKey: 'monster:canhao#disparo', attackerId: 'c' } },
-      );
-      const live = el.querySelector('.mr-live[role="status"]')!;
-      expect(flatText(live)).toContain(undone);
-      expect(flatText(live)).toContain('Role para poder encerrar o turno.');
-    });
   });
 });

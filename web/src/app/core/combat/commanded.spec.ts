@@ -150,7 +150,7 @@ describe('the creature its owner commands (#874): one place decides the words', 
       tab: 'Não pode agir',
       accent: false,
       tile: 'Disponível',
-      line: ['block', 'Você não pode agir.'],
+      line: ['block', 'O Canhão não pode agir.'],
       off: true,
     },
   ];

@@ -74,6 +74,55 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     expect(el.querySelector('button')).toBeNull();
   });
 
+  function bar(inputs: Record<string, unknown>) {
+    const fixture = TestBed.createComponent(CreatureBar);
+    fixture.componentRef.setInput('tabs', mineTabs(e));
+    fixture.componentRef.setInput('tab', tab);
+    for (const [k, v] of Object.entries({ ownerTurn: brasa, ...inputs })) {
+      fixture.componentRef.setInput(k, v);
+    }
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('fills the desktop button, as the board draws it', () => {
+    const { el } = hero(brasa);
+    expect(el.querySelector('app-end-turn button')!.classList).toContain('end--filled');
+  });
+
+  it('says "Passar o turno" to a surprised owner, in the header and in the bar', () => {
+    const { el, fixture } = hero(brasa);
+    fixture.componentRef.setInput('surprised', true);
+    fixture.detectChanges();
+    expect(flat(el.querySelector('app-end-turn'))).toContain('Passar o turno');
+    expect(flat(bar({ surprised: true }).querySelector('app-end-turn'))).toContain(
+      'Passar o turno',
+    );
+  });
+
+  it('in a joint turn with another player only ends the part, asking first', () => {
+    const { el, fixture } = hero(brasa);
+    fixture.componentRef.setInput('joint', ['Nanquim']);
+    fixture.detectChanges();
+    for (const root of [el, bar({ joint: ['Nanquim'] })]) {
+      expect(root.querySelector('app-end-turn')).toBeNull();
+      expect(flat(root.querySelector('app-end-part'))).toContain('Encerrar a minha parte');
+    }
+    let ended = 0;
+    fixture.componentInstance.endOwnTurn.subscribe(() => ended++);
+    el.querySelector<HTMLButtonElement>('app-end-part button')!.click();
+    fixture.detectChanges();
+    expect(ended).toBe(0);
+  });
+
+  it('takes the focus to the title when it appears, as the button that opened the tab is gone', async () => {
+    const { el } = hero(null);
+    document.body.appendChild(el);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(el.querySelector('h2'));
+    el.remove();
+  });
+
   it("the phone's bar has the tabs and the owner's Encerrar turno", () => {
     const fixture = TestBed.createComponent(CreatureBar);
     fixture.componentRef.setInput('tabs', mineTabs(e));

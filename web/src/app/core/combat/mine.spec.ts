@@ -161,6 +161,21 @@ describe('a creature its owner commands (#874)', () => {
     expect(membersToEnd(e, tab)).toEqual([]);
   });
 
+  it('gives each creature of one casting its own tab, with its own word', () => {
+    const cannon = (id: string, over = {}) =>
+      canhao({ id, label: `Canhão ${id}`, summonGroupId: 'g1', ...over });
+    const tabs = mineTabs(
+      encounter({
+        combatants: [brasa, cannon('1'), cannon('2', { commanded: true })],
+        currentCombatantId: 'b',
+        turnGroupIds: ['b'],
+      }),
+    );
+    expect(tabs.map((t) => t.id)).toEqual([CHARACTER_TAB, '1', '2']);
+    expect(tabs.map((t) => t.label).slice(1)).toEqual(['Canhão 1', 'Canhão 2']);
+    expect(tabs.slice(1).map((t) => tabWord(t))).toEqual(['Com o seu bônus', 'Age agora']);
+  });
+
   it('leaves the tabs at 0 hit points, so the page goes back to the character', () => {
     const tabs = mineTabs(at({ defeated: true }));
     expect(tabs.map((t) => t.id)).toEqual([CHARACTER_TAB]);
