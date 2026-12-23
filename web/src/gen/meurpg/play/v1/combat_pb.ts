@@ -13168,8 +13168,8 @@ export type ReactionWindow = Message<"meurpg.play.v1.ReactionWindow"> & {
   rolling: boolean;
 
   /**
-   * What the player is busy with while `rolling` is set (the map or the dice), read by whoever reads `rolling`. Unspecified
-   * when `rolling` is false or hidden.
+   * Only on a READIED window: what the player is busy with while `rolling` is set (the map or the dice), read by whoever
+   * reads `rolling`. Unspecified on any other window, and when `rolling` is false or hidden.
    *
    * @generated from field: meurpg.play.v1.ReactionBusy busy = 17;
    */
@@ -14561,7 +14561,8 @@ export type MarkReactionRollingRequest = Message<"meurpg.play.v1.MarkReactionRol
   /**
    * What the player is busy with: the map (choosing a square or a point) or the dice (typing them). Unspecified is the
    * map, what a mark meant before there was a choice. A mark that only changes this while the window is already marked
-   * updates it and does not restart the wait. Ignored when `clear` is set.
+   * updates it and does not restart the wait. Ignored when `clear` is set, and on a window that is not READIED. A number the
+   * enum does not have is INVALID_ARGUMENT.
    *
    * @generated from field: meurpg.play.v1.ReactionBusy busy = 5;
    */

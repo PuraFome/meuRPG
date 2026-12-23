@@ -253,7 +253,8 @@ The master's screen passes the window when the 120 s end, with `AnswerReaction` 
 The mark also says what the player is busy with (`busy`: the map or the dice), kept beside the flag in the window's trigger (`setMark`).
 A mark that names nothing is the map.
 A mark that only changes `busy` while the flag is on updates it and does not restart the wait; the clear takes `rolling` and `busy` off, and so does the undo that reopens the window.
-The view fills `busy` where it fills `rolling` (`busyOf`): the master and the reactor's player read it, and it is unspecified whenever `rolling` is false.
+Only a `READIED` window keeps and shows `busy`: on any other kind the mark is a die and `busy` stays unspecified. A number the enum does not have is `invalid_argument`.
+The master and the reactor's player read it (`busyOf`), and it is unspecified whenever `rolling` is false.
 The reactor's player reads the mark back too (a second device of the same player shows it), `rolling`, `wait_began_at` and `waited_ms`.
 No other player reads either: another player and the TV read the same wait line in every moment.
 Both ways are idempotent and are the reactor's player's to call.
@@ -315,7 +316,7 @@ The answer refuses what the released action does not use (`releaseFieldsOf`, `ca
 It is `invalid_argument` on a pass, another kind of window, and a readied action that is not released as an attack (a readied cast takes none: `CastSpellRequest` has no such field), in `diceNotUsed` and `releaseFieldsOf`.
 The answer carries what the release rolled, from the response of the call the release makes: `attack_roll` and `pending_damage` of `RollAttack` for a readied attack (a held spell attack too), `cast` of `CastSpell` for a readied cast.
 Those responses are built for the caller, so the answer shows what the same caller would read from them.
-They are unset for a pass, for the release of another action and while a roll a reaction window holds has not rolled.
+They are unset for a pass, for the release of another action and while a roll a reaction window holds has not rolled (the retry of that answer too).
 A hit off the readier's turn opens a pending damage that the readier's player and the master roll with `RollDamage`.
 A pool sum outside the range of the dice the spell rolls at its slot is refused in `prepare` (`checkPool`), before a Counterspell can hold the release, so nothing is spent and no window opens.
 The count of faces of a ray depends on that ray's mode, which is read when the ray is rolled (`d20With`): an earlier ray spends what it used, and the windows may change the mode, so a wrong count is met only at the replay of a held release.

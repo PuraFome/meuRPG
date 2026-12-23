@@ -25948,8 +25948,8 @@ type ReactionWindow struct {
 	// the release, and `busy` says with what; on any other kind, rolling a die. It never
 	// changes what the window accepts.
 	Rolling bool `protobuf:"varint,13,opt,name=rolling,proto3" json:"rolling,omitempty"`
-	// What the player is busy with while `rolling` is set (the map or the dice), read by whoever reads `rolling`. Unspecified
-	// when `rolling` is false or hidden.
+	// Only on a READIED window: what the player is busy with while `rolling` is set (the map or the dice), read by whoever
+	// reads `rolling`. Unspecified on any other window, and when `rolling` is false or hidden.
 	Busy ReactionBusy `protobuf:"varint,17,opt,name=busy,proto3,enum=meurpg.play.v1.ReactionBusy" json:"busy,omitempty"`
 	// Only the master: the reactor is a player's character and nobody answered in the first 10 s, so the question has come
 	// to the master ("10 s sem resposta"). The player may still answer; the first answer wins and the other reads
@@ -28581,7 +28581,8 @@ type MarkReactionRollingRequest struct {
 	Clear bool `protobuf:"varint,4,opt,name=clear,proto3" json:"clear,omitempty"`
 	// What the player is busy with: the map (choosing a square or a point) or the dice (typing them). Unspecified is the
 	// map, what a mark meant before there was a choice. A mark that only changes this while the window is already marked
-	// updates it and does not restart the wait. Ignored when `clear` is set.
+	// updates it and does not restart the wait. Ignored when `clear` is set, and on a window that is not READIED. A number the
+	// enum does not have is INVALID_ARGUMENT.
 	Busy          ReactionBusy `protobuf:"varint,5,opt,name=busy,proto3,enum=meurpg.play.v1.ReactionBusy" json:"busy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

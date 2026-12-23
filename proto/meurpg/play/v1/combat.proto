@@ -7570,8 +7570,8 @@ message ReactionWindow {
   // the release, and `busy` says with what; on any other kind, rolling a die. It never
   // changes what the window accepts.
   bool rolling = 13;
-  // What the player is busy with while `rolling` is set (the map or the dice), read by whoever reads `rolling`. Unspecified
-  // when `rolling` is false or hidden.
+  // Only on a READIED window: what the player is busy with while `rolling` is set (the map or the dice), read by whoever
+  // reads `rolling`. Unspecified on any other window, and when `rolling` is false or hidden.
   ReactionBusy busy = 17;
   // Only the master: the reactor is a player's character and nobody answered in the first 10 s, so the question has come
   // to the master ("10 s sem resposta"). The player may still answer; the first answer wins and the other reads
@@ -7973,7 +7973,8 @@ message MarkReactionRollingRequest {
   bool clear = 4;
   // What the player is busy with: the map (choosing a square or a point) or the dice (typing them). Unspecified is the
   // map, what a mark meant before there was a choice. A mark that only changes this while the window is already marked
-  // updates it and does not restart the wait. Ignored when `clear` is set.
+  // updates it and does not restart the wait. Ignored when `clear` is set, and on a window that is not READIED. A number the
+  // enum does not have is INVALID_ARGUMENT.
   ReactionBusy busy = 5;
 }
 
