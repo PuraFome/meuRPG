@@ -3873,6 +3873,11 @@ message SpendMovementRequest {
   // With a long jump only: it lands in difficult terrain. The server writes it in the master's log, for the landing
   // check.
   bool landing_difficult = 9;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // Asked only of a creature its owner's bonus action commands (`Combatant.acts_on_owner_bonus`): the owner's spent bonus
+  // action and, on a map, the distance. The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 10;
 }
 
 // StandUpRequest stands a Prone combatant up, on its turn.
@@ -3881,6 +3886,11 @@ message StandUpRequest {
   string encounter_id = 2;
   string combatant_id = 3;
   string idempotency_key = 4;
+
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+  // Asked only of a creature its owner's bonus action commands (`Combatant.acts_on_owner_bonus`): the owner's spent bonus
+  // action and, on a map, the distance. The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 5;
 }
 
 // StandUpResponse returns the combat and what the combatant has left.
