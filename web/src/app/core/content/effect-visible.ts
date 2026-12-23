@@ -79,6 +79,9 @@ const ROLL_DIE_HIDES: Readonly<Record<string, readonly string[]>> = {
   initiative: ['ability', 'targets', 'economy'],
 };
 
+/** The fields the menu lists that the screen has no input for: the draft carries what is stored and the save sends it back. */
+export const CARRIED_FIELDS: ReadonlySet<string> = new Set(['line', 'long_range_ft']);
+
 /** The fields of the draft's type that apply to it now: a spell_modifier shows only what its chosen change reads (none of the
  * change's own fields until one is chosen), a superiority_die on a roll only what that roll reads; every other type shows all
  * of its menu fields. */

@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { create } from '@bufbuild/protobuf';
 
-import { TableEffectSchema } from '../../../gen/meurpg/rules/v1/table_content_pb';
+import {
+  EffectMenuTypeSchema,
+  TableEffectSchema,
+} from '../../../gen/meurpg/rules/v1/table_content_pb';
 import {
   type EffectDraft,
   EffectMenuVm,
@@ -53,6 +56,24 @@ describe('EffectPicker (the closed menu of ADR-0018, from the server)', () => {
     select.selectedIndex = Array.from(select.options).findIndex((o) => o.text.trim() === label);
     select.dispatchEvent(new Event('change'));
   };
+
+  it('draws no input for the fields it carries without one', () => {
+    const res = menuResponse();
+    res.types
+      .find((t) => t.type === 'note')!
+      .fields.push(
+        ...create(EffectMenuTypeSchema, {
+          fields: [
+            { name: 'line', kind: 'text', alwaysShown: true },
+            { name: 'long_range_ft', kind: 'number', alwaysShown: true },
+          ],
+        }).fields,
+      );
+    setup(emptyEffect('note'), { menu: new EffectMenuVm(res) });
+    expect(field('type')).not.toBeNull();
+    expect(field('line')).toBeNull();
+    expect(field('long_range_ft')).toBeNull();
+  });
 
   it('lists the menu\'s types with "Só texto" first only where a feature may have none, and says what the type is for', () => {
     setup(emptyEffect('proficiency'), { allowTextOnly: true });

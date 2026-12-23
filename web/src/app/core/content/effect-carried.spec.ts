@@ -1,20 +1,35 @@
 import { create } from '@bufbuild/protobuf';
 
-import { TableEffectSchema } from '../../../gen/meurpg/rules/v1/table_content_pb';
-import { extraDamageMenu } from './content-testing-menu-damage';
-import { stateMenu } from './content-testing-states';
-import { draftToEffect, effectToDraft } from './effect-draft';
+import {
+  EffectMenuTypeSchema,
+  GetEffectMenuResponseSchema,
+  TableEffectSchema,
+} from '../../../gen/meurpg/rules/v1/table_content_pb';
+import { EffectMenuVm, draftToEffect, effectToDraft } from './effect-draft';
+
+/** The real menu's fields of the types that have a carried one. */
+const menu = new EffectMenuVm(
+  create(GetEffectMenuResponseSchema, {
+    types: [
+      ['extra_damage', ['value', 'line']],
+      ['weapon_rule', ['weapon', 'line']],
+      ['pseudo_weapon', ['weapon', 'range_ft', 'long_range_ft']],
+    ].map(([type, names]) =>
+      create(EffectMenuTypeSchema, {
+        type: type as string,
+        fields: (names as string[]).map((name) => ({ name, kind: 'text' })),
+      }),
+    ),
+  }),
+);
 
 /** `line` and `long_range_ft` have no input on the screen: opening and saving an effect keeps them. */
 describe('the fields the editor carries without drawing them', () => {
-  const reopen = (stored: object, m = stateMenu()) =>
-    draftToEffect(effectToDraft(create(TableEffectSchema, stored)), m);
+  const reopen = (stored: object) =>
+    draftToEffect(effectToDraft(create(TableEffectSchema, stored)), menu);
 
   it('keeps the line of an extra_damage', () => {
-    const e = reopen(
-      { type: 'extra_damage', applies: 'any_target', value: '2', line: 'Lançador de Faíscas' },
-      extraDamageMenu(),
-    );
+    const e = reopen({ type: 'extra_damage', value: '2', line: 'Lançador de Faíscas' });
     expect(e.line).toBe('Lançador de Faíscas');
   });
 
@@ -23,8 +38,9 @@ describe('the fields the editor carries without drawing them', () => {
     expect(e.line).toBe('equipment:dagger');
   });
 
-  it('keeps the long range of a pseudo_weapon', () => {
-    const e = reopen({ type: 'pseudo_weapon', weapon: 'ranged', rangeFt: 30, longRangeFt: 60 });
-    expect(e.longRangeFt).toBe(60);
+  it('keeps the long range of a pseudo_weapon, and leaves it out of a melee one', () => {
+    const stored = { type: 'pseudo_weapon', rangeFt: 30, longRangeFt: 60 };
+    expect(reopen({ ...stored, weapon: 'ranged' }).longRangeFt).toBe(60);
+    expect(reopen({ ...stored, weapon: 'melee' })).not.toHaveProperty('longRangeFt');
   });
 });

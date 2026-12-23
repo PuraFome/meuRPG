@@ -34,7 +34,7 @@ import {
 import { readField, withNumber } from '../../core/content/effect-number';
 import { withResource, withRolls } from '../../core/content/effect-edits';
 import { keptView } from '../../core/content/effect-kept';
-import { neverFolded, visibleFields } from '../../core/content/effect-visible';
+import { CARRIED_FIELDS, neverFolded, visibleFields } from '../../core/content/effect-visible';
 import type { EffectMenuField } from '../../../gen/meurpg/rules/v1/table_content_pb';
 import { CheckGroup, type CheckOption } from '../form-fields/check-group';
 import { CheckRow } from '../form-fields/check-row';
@@ -196,6 +196,7 @@ export class EffectPicker {
       // The feat editor names a choice by itself ("habilidade"), so the field is not asked.
       (f) =>
         !(f.name === 'name' && this.featEditor()) &&
+        !CARRIED_FIELDS.has(f.name) &&
         !(this.power.active() && POWER_BLOCK_FIELDS.has(f.name)) &&
         !this.source.hidden(f) &&
         !this.feat.inCards(f, this.issuesOf()(this.path(f.name)).length > 0),
