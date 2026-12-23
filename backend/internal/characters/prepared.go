@@ -297,11 +297,12 @@ func preparedKnownIssues(content *rules.Content, stored, next *charactersv1.Full
 	return knownAfter(content, stored, next, preparedIssueKey)
 }
 
-// preparedIssueKey is issueByID, but an issue about a prepared spell is told by its code and the spell.
+// preparedIssueKey is issueByID, but an issue about a prepared spell is told by its code, the spell and its message
+// (one spell can hold two warnings of one code; the message holds no place).
 func preparedIssueKey(sheet *charactersv1.FullSheet, is rules.Issue) string {
 	keys := sheet.GetPreparedSpellKeys()
 	if i, ok := preparedPlace(is.Field, keys); ok {
-		return is.Code + "|" + preparedField + "|" + keys[i]
+		return is.Code + "|" + preparedField + "|" + keys[i] + "|" + is.Message
 	}
 	return is.ID()
 }
