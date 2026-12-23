@@ -232,6 +232,15 @@ describe('summon views: the lines of the sheet', () => {
     ).toBe('Habilidade · 1 ação · gasta 1 uso (restam 2)');
   });
 
+  it("says no use is left, not a use spent, when a slot pays a feature's summon (#874)", () => {
+    const feature = spell({ grantedBy: 'feature:chamado@mesa', usesLeft: 0, slotMinLevel: 2 });
+    expect(
+      plain(
+        subtitleOf({ spell: feature, done: false, inCombat: false, ritual: false, slot: null }),
+      ),
+    ).toBe('Habilidade · 1 ação · sem usos restantes');
+  });
+
   it("says the slot, as a spell does, for a feature's summon whose use is gone (#874)", () => {
     const feature = spell({
       grantedBy: 'feature:chamado@mesa',
