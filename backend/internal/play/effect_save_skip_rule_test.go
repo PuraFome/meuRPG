@@ -180,13 +180,17 @@ func fearHold(t *testing.T, die, spent bool) *savedHold {
 	}
 	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	f := favorFightOf(t, a, e)
-	face := int32(1)
+	// The halfling is Brave, so the save against being frightened takes two typed d20.
+	face, second := int32(1), int32(1)
 	if die {
 		a.giveCombatantDie(t, "Toren", e)
-		face = 3
+		face, second = 3, 2
 	}
-	if _, err := a.rollEffectSave(t, a.caio, e, w.GetId(), effectSaveFace(face)); err != nil {
-		t.Fatalf("RollEffectSave(%d) error = %v", face, err)
+	if _, err := a.rollEffectSave(t, a.caio, e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+		effectSaveFace(face)(r)
+		r.SecondD20Face = &second
+	}); err != nil {
+		t.Fatalf("RollEffectSave(%d, %d) error = %v", face, second, err)
 	}
 	h := &savedHold{f: f, kind: string(heldEffectSave), who: "Toren", spent: spent, hasDie: die}
 	h.keep(t, "Toren", a.toren.GetId())
