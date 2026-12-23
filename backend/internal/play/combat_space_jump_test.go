@@ -51,18 +51,33 @@ func TestRN10_SpaceAJumpStoppedByAHiddenOgreTellsNobodyOfIt(t *testing.T) {
 	if toren := c.who(t, c.caio, "Toren"); toren.GetCol() != 6 || toren.GetRow() != 7 || toren.GetMovementUsedDft() != 0 {
 		t.Errorf("Toren on (%d, %d) with %d spent, want (6, 7) and nothing", toren.GetCol(), toren.GetRow(), toren.GetMovementUsedDft())
 	}
-	for name, u := range map[string]*user{"the jumper's player": c.caio, "another player": c.ana, "a third player": c.bia} {
-		e := c.get(t, u)
-		for part, text := range map[string]string{"the answer": asJSON(t, res.Msg), "the combat": asJSON(t, e), "the log": asJSON(t, c.log(t, u, e))} {
-			for _, secret := range []string{ogre, "Ogro"} {
-				if strings.Contains(text, secret) {
-					t.Errorf("%s reads %q in %s", name, secret, part)
-				}
-			}
-		}
+	if text := asJSON(t, res.Msg); strings.Contains(text, ogre) || strings.Contains(text, "Ogro") {
+		t.Errorf("the answer names the ogre: %s", text)
 	}
+	c.wantNobodyReads(t, ogre, "Ogro")
 	if got := c.who(t, c.master, "Ogro").GetSpaceSquares(); got != 2 {
 		t.Errorf("the master reads the ogre with space_squares %d, want 2", got)
+	}
+}
+
+// wantNobodyReads checks that no player's combat or log, nor the table screen, has any of the secrets.
+func (c *cave) wantNobodyReads(t *testing.T, secrets ...string) {
+	t.Helper()
+	screen, err := c.master.screen.GetTableScreen(t.Context(), connect.NewRequest(&playv1.GetTableScreenRequest{CampaignId: c.campaignID}))
+	if err != nil {
+		t.Fatalf("GetTableScreen() error = %v", err)
+	}
+	read := map[string]string{"the table screen": asJSON(t, screen.Msg)}
+	for name, u := range map[string]*user{"Toren's player": c.caio, "another player": c.ana, "a third player": c.bia} {
+		e := c.get(t, u)
+		read[name+"'s combat"], read[name+"'s log"] = asJSON(t, e), asJSON(t, c.log(t, u, e))
+	}
+	for who, text := range read {
+		for _, secret := range secrets {
+			if strings.Contains(text, secret) {
+				t.Errorf("%s has %q", who, secret)
+			}
+		}
 	}
 }
 
@@ -143,9 +158,11 @@ func TestRN10_SpaceADragIntoAHiddenCreatureIsAWalksRefusal(t *testing.T) {
 	c.hide(t, "Goblin 2")
 	_, err := c.move(t, c.caio, "Toren", 12, 7)
 	wantBlockedBy(t, "a drag over a hidden creature", err, reasonMoveBlocked)
-	for _, secret := range []string{c.id(t, "Goblin 2"), "Goblin 2"} {
+	goblin := c.id(t, "Goblin 2")
+	for _, secret := range []string{goblin, "Goblin 2"} {
 		if strings.Contains(err.Error(), secret) {
 			t.Errorf("the refusal reads %q: %v", secret, err)
 		}
 	}
+	c.wantNobodyReads(t, goblin, "Goblin 2")
 }
