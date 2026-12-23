@@ -6,6 +6,7 @@ import {
   type SlotRow,
   dartsAt,
   dartTargets,
+  dartsPlaced,
   dartsStatus,
   dealOne,
   defaultSlot,
@@ -238,6 +239,12 @@ export class CastChoices {
     }
     return dartsStatus(this.dartsTotal(), this.s.dealt(), this.rule().rays);
   });
+
+  /** The count of an attack's rays (Raio Ardente): under the steppers once all have a target, else above the app's button. */
+  readonly raysLine = computed(() =>
+    this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '',
+  );
+  readonly raysPlaced = computed(() => dartsPlaced(this.s.dealt()) === this.dartsTotal());
 
   constructor(
     private readonly s: CastState,
