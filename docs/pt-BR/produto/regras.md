@@ -592,7 +592,7 @@ Um membro escondido nunca é nomeado: o turno espera a parte do mestre como "Fal
 - O teste de resistência de um alvo vai ao jogador como uma palavra (passou ou falhou). Os dados vão ao mestre e ao dono de um personagem alvo, nunca de um NPC. A CD vai ao mestre e ao conjurador, e ao dono do alvo que faz o teste quando a regra da mesa "Os jogadores veem a CD dos testes de resistência" está ligada (RN-24).
 - A chave e os usos por dia de um uso inato vão ao mestre e ao dono do conjurador, e os outros jogadores leem só que a conjuração foi inata ("conjuração inata").
 - Uma conjuração que toca um combatente escondido não deixa linha para o jogador. O aviso de reação não carrega nem o atacante nem o total do acerto. O jogador não pode mirar em um alvo escondido.
-- **Magias que leem PV** (Sono, Leque Cromático, Palavra de Poder Atordoar, Palavra de Poder Matar, Estabilizar, Cura Completa) são resolvidas com os PV reais, e o jogador ainda vê só palavras. O conjurador vê o próprio total (`5d8 (2, 4, 1, 5, 3) = 15`) e quem foi afetado ("adormeceu"; "Sem efeito" para um alvo que a magia não afetou), nunca os PV de um alvo nem o motivo. O mestre vê o total, os PV de cada criatura, o que sobrou e o motivo. Os outros jogadores veem só quem foi afetado e a condição. Os alvos são listados na ordem do conjurador, não na ordem do total, que revelaria quem tem menos PV. Palavra de Poder Matar num personagem de jogador o leva a 0 com três falhas, e o mestre confirma a morte (RN-03). Sono deixa os alvos inconscientes por um minuto, e quem sofre dano acorda (só ele); Leque Cromático cega até o começo do próximo turno do conjurador. Sono não toca mortos-vivos, quem é imune a ser enfeitiçado nem quem tem Ancestralidade Feérica; Leque Cromático não toca quem não enxerga; quem é ignorado não gasta nada da soma. O jogador o lê como quem a soma não alcançou; o mestre lê o motivo, e o jogador de um elfo ou meio-elfo lê as palavras da Ancestralidade Feérica só sobre o próprio personagem.
+- **Magias que leem PV** (Sono, Leque Cromático, Palavra de Poder Atordoar, Palavra de Poder Matar, Estabilizar, Cura Completa) são resolvidas com os PV reais, e o jogador ainda vê só palavras. O conjurador vê o próprio total (`5d8 (2, 4, 1, 5, 3) = 15`) e quem foi afetado ("adormeceu"; "Sem efeito" para um alvo que a magia não afetou), nunca os PV de um alvo nem o motivo. O mestre vê o total, os PV de cada criatura, o que sobrou e o motivo. Os outros jogadores veem só quem foi afetado e a condição. Os alvos são listados na ordem do conjurador, não na ordem do total, que revelaria quem tem menos PV. Palavra de Poder Matar num personagem de jogador o leva a 0 com três falhas, e o mestre confirma a morte (RN-03). O que Sono e Leque Cromático fazem, e quem eles ignoram, está na [RN-22](#rn-22-condições-e-concentração). O jogador lê uma criatura ignorada como quem a soma não alcançou; o mestre lê o motivo, e o jogador de um elfo ou meio-elfo lê as palavras da Ancestralidade Feérica só sobre o próprio personagem.
 - **Uma cura que depende do dano causado** (Toque Vampírico) é metade do dano que o golpe causou, depois das resistências do alvo, onde quer que o dano caia: os PV temporários, os PV e o que passa de 0 contam.
   A cura é uma linha do registro, escrita em todo golpe que acerta, com 0 quando nada cura.
   Os números dela vão só ao mestre e ao dono de quem conjura; os outros jogadores leem a linha sem números, e, quando o alvo está escondido, nenhum jogador lê a linha, nem o dono de quem conjura.
@@ -763,6 +763,16 @@ As públicas são legíveis por todos.
 As da classe do dono (enfeitiçado, surdo, exaustão, amedrontado, invisível, envenenado) são legíveis só pelo jogador do personagem e pelo mestre.
 Outro jogador nunca lê a chave nem o nome delas, no combate, num rótulo ou no registro; um efeito que dá Envenenado e Derrubado aparece como "Derrubado" para os demais.
 As condições de um combatente escondido não chegam a nenhum jogador (RN-10, RN-20).
+
+Sono e Leque Cromático alcançam as criaturas a partir da que tem menos PV atuais, enquanto durar a soma que rolam.
+Sono deixa cada criatura alcançada inconsciente por um minuto, e quem sofre dano acorda, só ele.
+Leque Cromático deixa cada uma cega até o começo do próximo turno do conjurador; o dano não encerra a cegueira.
+Os dois ignoram a criatura que está inconsciente ou com 0 PV.
+Sono ignora também os mortos-vivos, quem é imune a ser enfeitiçado e quem tem Ancestralidade Feérica.
+Leque Cromático ignora também quem não enxerga: quem já está cego ou é imune a ficar cego.
+Quem é ignorado não gasta nada da soma.
+O efeito de cada criatura é só dela: o mestre encerra um e os outros continuam ([Efeitos que duram](#efeitos-que-duram)).
+Quem lê por que uma criatura foi ignorada está na [RN-20](#rn-20-o-que-o-jogador-vê-dos-inimigos-no-combate).
 
 ### Efeitos que duram
 
