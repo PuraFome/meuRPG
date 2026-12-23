@@ -1,7 +1,8 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { adjustVitalsRPC } from './combat-support';
+import { adjustVitalsRPC, getEncounterRPC } from './combat-support';
+import { addEffectRPC } from './effects-support';
 import { castSheet, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, tableForCasting, tableForHealing, shareRays, tableForRays } from './casting-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { newSignedInContext } from './support';
@@ -136,6 +137,17 @@ test(
   },
 );
 
+/** The result of three rays typed 20 and 20 at Goblin 1 and 1 at Goblin 2, under the dialog's name once the spell is cast. */
+async function expectTwoCritsAndANaturalOne(player: Page): Promise<void> {
+  const done = player.getByRole('dialog', { name: 'Você conjurou Raio Ardente' });
+  const first = done.getByRole('region', { name: 'Goblin 1', exact: true });
+  await expect(first.locator('.pill')).toHaveText([/Crítico$/, /Crítico$/]);
+  await expect(first.getByText('20 + 6 = 26', { exact: true })).toHaveCount(2);
+  const second = done.getByRole('region', { name: 'Goblin 2', exact: true });
+  await expect(second.locator('.pill')).toHaveText([/Errou · 1 natural$/]);
+  await expect(second.getByText('1 + 6 = 7', { exact: true })).toHaveCount(1);
+}
+
 // #947: a spell of several attack rolls takes a typed d20 for each ray.
 test(
   'numa mesa de dados físicos, o Raio Ardente pede o d20 de cada raio, em dois alvos, e um deles erra',
@@ -165,9 +177,54 @@ test(
       await sheet.getByLabel('d20 do raio 3, Goblin 2').fill('1');
       await confirm.click();
 
-      const result = sheet.locator('app-cast-result');
-      await expect(result.getByText('Errou', { exact: true })).toHaveCount(1);
-      await expect(result.getByText('Crítico', { exact: true })).toHaveCount(2);
+      await expectTwoCritsAndANaturalOne(player);
+    } finally {
+      await endOpenSessionRPC(master, campaignId);
+      await masterContext.close();
+      await playerContext.close();
+    }
+  },
+);
+
+// #947: Zombaria Viciosa gives disadvantage to the caster's next attack roll alone, so the rays after the first take one d20,
+// which the sheet learns from the server's refusal.
+test(
+  'numa mesa de dados físicos, com Zombaria Viciosa no conjurador, os raios depois do primeiro pedem um d20 só',
+  { tag: ['@MR-048', '@RN-18'] },
+  async ({ browser }) => {
+    const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+    const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+    let campaignId = '';
+    const master = await masterContext.newPage();
+    try {
+      const player = await playerContext.newPage();
+      await master.goto('/');
+      await player.goto('/');
+      const table = await tableForRays(master, player, `Zombaria ${Date.now()}`);
+      campaignId = table.campaignId;
+      const encounter = await getEncounterRPC(master, campaignId);
+      const caster = encounter.combatants.find((c) => c.label === 'Pensantus')!;
+      await addEffectRPC(master, campaignId, encounter.id, 'spell:vicious-mockery', [caster.id]);
+      await openSessionPage(player, campaignId);
+
+      const sheet = await shareRays(player);
+      await expect(sheet.getByText('Dois d20 para cada raio, na ordem em que saíram (1 a 20 cada).')).toBeVisible();
+      const fields = sheet.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('textbox');
+      await expect(fields).toHaveCount(6);
+      for (const [i, face] of ['20', '20', '20', '20', '1', '1'].entries()) {
+        await fields.nth(i).fill(face);
+      }
+      const confirm = sheet.getByRole('button', { name: 'Confirmar os 3 raios' });
+      await confirm.click();
+
+      await expect(sheet.getByRole('alert')).toHaveText(/Os raios 2 e 3 levam só um d20: digite de novo\.$/);
+      await expect(fields).toHaveCount(4);
+      await expect(fields.nth(2)).toBeFocused();
+      await sheet.getByLabel('d20 do raio 2, Goblin 1', { exact: true }).fill('20');
+      await sheet.getByLabel('d20 do raio 3, Goblin 2', { exact: true }).fill('1');
+      await confirm.click();
+
+      await expectTwoCritsAndANaturalOne(player);
     } finally {
       await endOpenSessionRPC(master, campaignId);
       await masterContext.close();
