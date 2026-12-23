@@ -21,7 +21,6 @@ import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { article } from '../../../../core/format/article';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import type { CombatState } from '../../../../core/combat/combat-state';
 import {
   type ReleaseTyped,
   releaseAnswerOf,
