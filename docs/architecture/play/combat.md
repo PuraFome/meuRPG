@@ -126,15 +126,43 @@ The encounter revision goes up with a change, and the combat streams are told af
 
 A master's call that breaks a rule of `MasterRule` (`rule_warning.proto`) is refused with `failed_precondition` and the detail `MasterRuleWarning`, which lists every rule broken and, for each, the target and the numbers, except the rules the action already carries (confirmed when it was offered or held).
 Nothing is written, spent, rolled or held.
-The master sends the call again with those rules in `confirmed_rules`, and it goes ahead; a rule that the call does not break is ignored.
-It holds for whoever the master acts for: an NPC, a monster or a player's character.
-A player's call is refused as the rule says, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
-Today one rule is checked this way, a spell's range on a map (`SPELL_RANGE`): the listed targets, the point of an area, a spell rolled as an attack line, the square of a teleport, Revivify's touch and the targets of a cast outside a combat. For listed targets, the attack line, Revivify and casts outside a combat, a caster or a target with no square is the master's to judge.
+The master sends the call again with those rules in `confirmed_rules`, and it goes ahead.
+A confirmation covers only the rules it names, and a rule that the call does not break is ignored and not kept.
+It holds for whoever the master acts for: an NPC, a monster, a creature or a player's character.
+A player's call is refused as the rule says, a legal call never warns, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
+The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 
-The question is asked once, after the call's checks and before a reaction window can hold it.
+| `MasterRule` | Where it is checked | `missing_ft`, `limit` |
+| --- | --- | --- |
+| `SPELL_RANGE` | A listed target and each ray (`checkTargetRange`), the point of an area (`planArea`, noted by the cast), a spell rolled as an attack line (`attackFlow.checkReach`), a teleport's square (`checkTeleport`), Revivify's touch (`revivify.go`) and a cast outside a combat (`casting_reach.go`) | feet past the range |
+| `REACH` | An attack (`attackFlow.checkReach`, against the longer of the weapon's reach or range and its long range), a grapple or a shove (`mustBeInReach`, the natural reach) and Help with an attack (`helpTarget`, 5 ft) | feet past the reach |
+| `TOTAL_COVER` | An attack (`readCover`), a listed spell target in a combat (`checkTargetCover`) and outside one (`casting_cover.go`) | none |
+| `ACTION_USED`, `BONUS_ACTION_USED` | Every call that spends one and has `confirmed_rules`: attacks, casts, standard actions, Help, Hide, grapple, shove and escape, a creature action, a feature, a maneuver's grapple, a metamagic cost and Revivify (`takeEconomy`) | none |
+| `REACTION_USED` | A reaction attack, a reaction window's answer, an opportunity offer made by hand and a readied release for an NPC, and a feature that spends the reaction (`takeEconomy`, `takeSpent`) | none |
+| `ATTACKS_USED` | An attack after the last one of the Attack action or the Multiattack (`attackEconomy`) | none |
+| `BONUS_ACTION_SPELL_LIMIT` | A cast in a turn that already has the bonus action spell, or the other way round (`takeEconomy`, `behindEconomy`) | none |
+| `ACTION_RANGE` | A target of a stat block action that picks its targets, past the distance its text gives (`creatureFlow.measure`) | feet past the distance |
+| `GRAPPLE_SIZE` | A grapple or a shove of a creature more than one size larger (`mustBeInReach`) | none |
+| `TARGET_COUNT` | More targets or rays than the slot takes, in a combat and outside one (`checkCount`) | `limit`: the most it takes |
+
+A break of a rule that concerns a creature names it in `target_id`: a combatant in a combat, a character outside one.
+
+On a map, a creature with no square is no break of the master's for reach, range or distance.
+Without a map (RN-25) no distance and no map cover is measured; the master's total cover mark, the economy, the count and the grapple size are checked.
+The closeness of several targets and the tools by hand (moves, conditions, effects, hit points, the undo) are not checked.
+Potions, equipping, a search, moving a zone, readying and ending a rage take no `confirmed_rules`; Lay on Hands, sorcery points and Bardic Inspiration used by the master are not stopped by a spent part of the turn.
+A feature's use once a turn and Flurry of Blows before the Attack action pass for the master with no warning ([feature state](feature-state.md#using-a-feature)).
+
+**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, and more targets than any cast takes (`maxSpellTargets`).
+
+**When it asks.** The question is asked once, after the call's checks and before a reaction window can hold it.
 A casting that takes time is asked when it starts, not when it finishes.
-A held action that runs again, and the answer to a held roll, never ask.
-The event of the action keeps the rules it went past (`rules_passed`) and the combatant that broke them; the log line shows them to the master and to that combatant's player alone.
+A held action that runs again, and the answer to a held roll, never ask; a rule such a run breaks that the call did not break when it was made goes through, and the log says it like any other, to the same readers.
+An answer given now to a window or an offer asks, and passes its own `confirmed_rules` on.
+The attack that answers an opportunity offer made by hand, and a readied release, inherit the rules confirmed before (from the offer's event, or the `READIED` window's `trigger`) and name only the rules still to be asked.
+
+**What is kept.** The event of the action itself, never a side line of the same change, keeps the rules it went past (`rules_passed`) and the combatant that broke them; a contest keeps them on its start event, which the line of its resolution reads.
+`CombatLogEntry.rules_passed` shows them to the master and to the player who owns that combatant, never to the target's owner, another player or the table screen; `TOTAL_COVER` is left out for a player who does not know the cover (RN-10).
 A cast outside a combat keeps them on its own event, and `OutsideCast.rules_passed` shows them to the master and to the caster's player alone.
 
 A new rule takes one value of the enum, its sentence in the web (`combat-errors.ts`) and one check, which notes the break with `Collector.Take` in place of the refusal; a route asks with `combatTx.settleRules`.
