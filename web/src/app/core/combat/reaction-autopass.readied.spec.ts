@@ -77,4 +77,15 @@ describe("the master's clock of a readied window (#857)", () => {
     clock.sync([shield], T0);
     expect(clock.secondsLeft('s1', T0 + 10 * MS)).toBe(110);
   });
+
+  it('keeps holding a window the master answers when it stops waiting for a moment and waits again (#938)', () => {
+    const clock = new AutoPassClock();
+    clock.sync([readied()], T0);
+    clock.hold(new Set(['w1']), T0);
+    clock.sync([readied({ answerNow: false })], T0 + 5 * MS);
+    clock.sync([readied()], T0 + 10 * MS);
+    expect(clock.due(T0 + 90 * MS)).toEqual([]);
+    clock.hold(new Set(), T0 + 90 * MS);
+    expect(clock.due(T0 + 121 * MS)).toEqual(['w1']);
+  });
 });

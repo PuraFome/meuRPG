@@ -7,6 +7,7 @@ import {
   AttackTargetsSchema,
   CombatantKind,
   GetTurnOptionsResponseSchema,
+  HeldRollOfferSchema,
   PendingDamageSchema,
   PendingDamageStatus,
   ReactionBusy,
@@ -26,6 +27,7 @@ import {
   SpellHitPointEffectKind,
   TurnOptionsSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -52,7 +54,10 @@ const held = (over: Record<string, unknown> = {}) =>
 
 describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => {
   const turnOptions = vi.fn();
-  const api = { answerReaction: vi.fn(), turnOptions };
+  const rollDamage = vi.fn();
+  const api = { answerReaction: vi.fn(), turnOptions, rollDamage };
+  /** Makes the next reads of the held spell's details fail. */
+  let spellFails = false;
 
   function setup(
     row: Record<string, unknown> = {},
@@ -61,7 +66,8 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     spellTargets: Record<string, unknown>[] = [],
     extra: {
       rollMode?: RollMode;
-      warns?: boolean;
+      warns?: boolean | 'cancel';
+      optionsFail?: boolean;
     } = {},
   ) {
     turnOptions.mockReset().mockResolvedValue(
@@ -96,6 +102,10 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         ],
       }),
     );
+    if (extra.optionsFail) {
+      turnOptions.mockRejectedValueOnce(new Error('offline'));
+    }
+    rollDamage.mockReset();
     api.answerReaction.mockReset().mockImplementation(async () => ({
       encounter: encounter({ revision: 9 } as never),
       result: undefined,
@@ -109,30 +119,36 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
           provide: SpellCatalog,
           useValue: {
             details: async (_c: string, key: string) =>
-              key === 'spell:sleep'
-                ? create(SpellDetailsSchema, {
-                    spell: { key, level: 1 },
-                    hitPointEffect: {
-                      kind: SpellHitPointEffectKind.POOL,
-                      poolDiceCount: 5,
-                      poolDiceSides: 8,
-                      poolDicePerLevel: 2,
-                    },
-                  } as never)
-                : create(SpellDetailsSchema, { spell: { key, level: 1 } } as never),
+              spellFails
+                ? Promise.reject(new Error('offline'))
+                : key === 'spell:sleep'
+                  ? create(SpellDetailsSchema, {
+                      spell: { key, level: 1 },
+                      hitPointEffect: {
+                        kind: SpellHitPointEffectKind.POOL,
+                        poolDiceCount: 5,
+                        poolDiceSides: 8,
+                        poolDicePerLevel: 2,
+                      },
+                    } as never)
+                  : create(SpellDetailsSchema, { spell: { key, level: 1 } } as never),
           },
         },
         ...(extra.warns
           ? [
               {
-                // The master-warning confirmation: the answer is sent again with the rules it confirmed.
+                // The master-warning confirmation: the server refuses the first send, and what the master confirms is sent once
+                // again with the rules he confirmed. "Cancelar" sends nothing more.
                 provide: MasterWarning,
                 useValue: {
-                  send: (
+                  send: async (
                     _subject: unknown,
                     key: string,
                     call: (rules: string[] | undefined, key: string) => Promise<unknown>,
-                  ) => call(['RULE_X'], key),
+                  ) => {
+                    await call(undefined, key).catch(() => undefined);
+                    return extra.warns === 'cancel' ? RULE_CANCELLED : call(['RULE_X'], key);
+                  },
                 },
               },
             ]
@@ -140,37 +156,43 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       ],
     });
     const fixture = TestBed.createComponent(ReactionQueue);
-    fixture.componentRef.setInput(
-      'encounter',
-      encounter({
-        combatants: [
-          combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, readied: held(row) }),
-          combatant({ id: 'z1', label: 'Zumbi 1' }),
-        ],
-        reactionWindows: [
-          reactionWindow({
-            id: 'w1',
-            kind: ReactionKind.READIED,
-            groupId: 'fire-1',
-            reactorId: 'tor',
-            reactorLabel: 'Tor',
-            reactorIsPlayer: true,
-            answerNow: true,
-            ...window,
-          } as never),
-        ],
-        reactionWait: wait
-          ? create(ReactionWaitSchema, {
-              titlePt: 'Esperando o mestre',
-              detailPt: 'Um ataque preparado espera outras reações',
-            })
-          : undefined,
-      } as never),
-    );
+    const state = new CombatState();
+    const first = encounter({
+      combatants: [
+        combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, readied: held(row) }),
+        combatant({ id: 'z1', label: 'Zumbi 1' }),
+      ],
+      reactionWindows: [
+        reactionWindow({
+          id: 'w1',
+          kind: ReactionKind.READIED,
+          groupId: 'fire-1',
+          reactorId: 'tor',
+          reactorLabel: 'Tor',
+          reactorIsPlayer: true,
+          answerNow: true,
+          ...window,
+        } as never),
+      ],
+      reactionWait: wait
+        ? create(ReactionWaitSchema, {
+            titlePt: 'Esperando o mestre',
+            detailPt: 'Um ataque preparado espera outras reações',
+          })
+        : undefined,
+    } as never);
+    state.apply(first);
+    fixture.componentRef.setInput('encounter', first);
     fixture.componentRef.setInput('campaignId', 'camp');
-    fixture.componentRef.setInput('state', new CombatState());
+    fixture.componentRef.setInput('state', state);
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement };
+    return { fixture, state, el: fixture.nativeElement as HTMLElement };
+  }
+  /** The combat as a later read has it: the screen's state takes it, and the queue is handed it. */
+  function push(s: ReturnType<typeof setup>, next: Record<string, unknown>): void {
+    const e = encounter(next as never);
+    s.state.apply(e);
+    s.fixture.componentRef.setInput('encounter', e);
   }
   const buttons = (el: HTMLElement) =>
     Array.from(el.querySelectorAll<HTMLButtonElement>('.btns button'));
@@ -379,7 +401,11 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     async function open(
       row: Record<string, unknown> = {},
       spellTargets: Record<string, unknown>[] = [],
-      extra: { rollMode?: RollMode; warns?: boolean } = {},
+      extra: {
+        rollMode?: RollMode;
+        warns?: boolean | 'cancel';
+        optionsFail?: boolean;
+      } = {},
       label = 'Atacar por Tor',
     ) {
       const s = setup(row, {}, false, spellTargets, extra);
@@ -435,17 +461,201 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       expect(sent()).toEqual({ use: true, creatureIds: ['z1'], die: { typed: 14 } });
     });
 
-    it('sends the typed number again with the master-warning confirmation', async () => {
+    it('sends the typed number once more with the master-warning confirmation, after the refusal', async () => {
       const s = await open({}, [], { warns: true });
+      await typeD20(s, '14');
+      api.answerReaction.mockRejectedValueOnce(new Error('warned'));
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      const answer = { use: true, creatureIds: ['z1'], die: { typed: 14 } };
+      expect(api.answerReaction.mock.calls.map((c) => c[3])).toEqual([
+        answer,
+        { ...answer, confirmedRules: ['RULE_X'] },
+      ]);
+    });
+
+    it('keeps the typed number and sends nothing more when the warning is cancelled', async () => {
+      const s = await open({}, [], { warns: 'cancel' });
+      await typeD20(s, '14');
+      api.answerReaction.mockRejectedValueOnce(new Error('warned'));
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      expect(api.answerReaction).toHaveBeenCalledTimes(1);
+      expect(step(s.el).querySelector('input')!.value).toBe('14');
+    });
+
+    it('draws neither of the row’s two answers while the step is open', async () => {
+      const s = await open();
+      expect(buttons(s.el)).toHaveLength(0);
+      stepButton(s.el, 'Voltar').click();
+      await settle(s.fixture);
+      expect(buttons(s.el).map((b) => plain(b.textContent))).toEqual([
+        'Deixar passar',
+        'Atacar por Tor',
+      ]);
+    });
+
+    const stepTexts = (el: HTMLElement) =>
+      Array.from(step(el).querySelectorAll('button')).map((b) => plain(b.textContent));
+
+    for (const unread of [
+      {
+        name: 'the turn options',
+        row: {},
+        extra: { optionsFail: true },
+        label: 'Atacar por Tor',
+        reason: 'Não deu para ler quem está ao alcance.',
+      },
+      {
+        name: "the held spell's details",
+        row: {
+          kind: ReadiedKind.SPELL,
+          actionKey: 'spell:sleep',
+          actionNamePt: 'Sono',
+          slotLevel: 1,
+        },
+        extra: {},
+        label: 'Soltar por Tor',
+        reason: 'Não deu para ler a magia.',
+      },
+    ]) {
+      it(`rolls nothing by itself when ${unread.name} did not load: the reason, a retry and the app`, async () => {
+        spellFails = unread.row.kind === ReadiedKind.SPELL;
+        const s = await open(
+          unread.row,
+          [{ spellKey: 'spell:sleep', maxTargets: 0, targets: [] }],
+          unread.extra,
+          unread.label,
+        );
+        spellFails = false;
+        expect(api.answerReaction).not.toHaveBeenCalled();
+        expect(plain(step(s.el).textContent)).toContain(unread.reason);
+        expect(stepTexts(s.el)).toEqual([
+          'Tentar de novo',
+          'casinoRolar no app',
+          'arrow_backVoltar',
+        ]);
+        stepButton(s.el, 'Tentar de novo').click();
+        await settle(s.fixture);
+        expect(stepTexts(s.el)).toContain('Digitar por Tor');
+        expect(api.answerReaction).not.toHaveBeenCalled();
+      });
+    }
+
+    it('rolls in the app for what did not load only when the master says so', async () => {
+      const s = await open({}, [], { optionsFail: true });
+      stepButton(s.el, 'Rolar no app').click();
+      await settle(s.fixture);
+      expect(sent()).toEqual({ use: true, creatureIds: ['z1'], die: { inApp: true } });
+    });
+
+    const hit = create(PendingDamageSchema, {
+      id: 'p1',
+      attackerId: 'tor',
+      targetId: 'z1',
+      attackKey: 'equipment:longsword',
+      status: PendingDamageStatus.AWAITING_ROLL,
+      diceCount: 1,
+      diceSides: 8,
+      bonus: 3,
+    } as never);
+    const tor = (over: Record<string, unknown> = {}) =>
+      combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, ...over } as never);
+    const gone = (revision: number) => ({
+      revision,
+      combatants: [tor({ reactionUsed: true }), combatant({ id: 'z1', label: 'Zumbi 1' })],
+      reactionWindows: [],
+    });
+    const owing = () =>
+      create(GetTurnOptionsResponseSchema, {
+        options: create(TurnOptionsSchema, {}),
+        pendingDamages: [hit],
+      });
+
+    /** The use is sent with a 14 and the server holds the roll: for others' reactions, or for the roller's own question. */
+    async function sendHeld(kind: 'reactions' | 'question') {
+      const s = await open();
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter({ revision: 1 } as never),
+        ...(kind === 'reactions'
+          ? { result: { used: false } }
+          : {
+              result: undefined,
+              held: create(HeldRollOfferSchema, {
+                holdId: 'h1',
+                rollerLabel: 'Tor',
+                attackKey: 'equipment:longsword',
+              } as never),
+            }),
+      }));
       await typeD20(s, '14');
       stepButton(s.el, 'Confirmar 14').click();
       await settle(s.fixture);
-      expect(sent()).toEqual({
-        use: true,
-        creatureIds: ['z1'],
-        die: { typed: 14 },
-        confirmedRules: ['RULE_X'],
+      return { s };
+    }
+
+    for (const [kind, sentence] of [
+      [
+        'reactions',
+        'A jogada de Tor espera as reações de outros. Assim que responderem, ela acontece.',
+      ],
+      ['question', 'A jogada de Tor espera a resposta à pergunta'],
+    ] as const) {
+      it(`stays while the roll waits (${kind}) and asks the damage it left`, async () => {
+        const { s } = await sendHeld(kind);
+        expect(plain(step(s.el)?.textContent)).toContain(sentence);
+        expect(stepButton(s.el, 'Fechar')).toBeUndefined();
+        turnOptions.mockResolvedValue(owing());
+        push(s, gone(5));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(plain(step(s.el).textContent)).toContain('Acertou: role o dano.');
+        // Owed to this step: there is no way to close it until the damage is in, whoever rolls it.
+        expect(stepButton(s.el, 'Fechar')).toBeUndefined();
+        turnOptions.mockResolvedValue(create(GetTurnOptionsResponseSchema, {}));
+        push(s, gone(6));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(stepButton(s.el, 'Fechar')).toBeDefined();
       });
+
+      it(`says the player answered when the roll that waited (${kind}) left nothing to read`, async () => {
+        const { s } = await sendHeld(kind);
+        push(s, gone(5));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(plain(step(s.el).textContent)).toContain('A jogada de Tor foi respondida.');
+        expect(stepButton(s.el, 'Fechar')).toBeDefined();
+      });
+    }
+
+    it('keeps the focus on the answer: the heading, then "Fechar", then the queue’s heading', async () => {
+      const s = await open();
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter(gone(5) as never),
+        result: { used: true },
+        attackRoll: { outcome: AttackOutcome.HIT, d20: { total: 20, faces: [14], modifier: 6 } },
+        pendingDamage: hit,
+      }));
+      rollDamage.mockImplementation(async () => ({
+        encounter: encounter(gone(6) as never),
+        pending: create(PendingDamageSchema, { ...hit, status: PendingDamageStatus.ROLLED }),
+      }));
+      await typeD20(s, '14');
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      s.fixture.componentRef.setInput('encounter', encounter(gone(5) as never));
+      await settle(s.fixture);
+      expect(document.activeElement?.tagName).toBe('H2');
+      stepButton(s.el, 'Rolar no app').click();
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(document.activeElement?.textContent)).toBe('Fechar');
+      (document.activeElement as HTMLButtonElement).click();
+      await settle(s.fixture);
+      expect(step(s.el)).toBeNull();
+      expect(document.activeElement?.tagName).toBe('H2');
+      expect(s.el.contains(document.activeElement)).toBe(true);
     });
 
     it('takes the two d20 of disadvantage', async () => {
@@ -524,16 +734,13 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     it('closes with the sentence of the window when the player answers it first', async () => {
       const s = await open();
       await typeD20(s, '14');
-      s.fixture.componentRef.setInput(
-        'encounter',
-        encounter({
-          revision: 2,
-          combatants: [
-            combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, reactionUsed: true }),
-          ],
-          reactionWindows: [],
-        } as never),
-      );
+      push(s, {
+        revision: 2,
+        combatants: [
+          combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, reactionUsed: true }),
+        ],
+        reactionWindows: [],
+      });
       await settle(s.fixture);
       expect(step(s.el).querySelectorAll('input')).toHaveLength(0);
       expect(plain(s.el.textContent)).toContain('A janela fechou e a reação de Tor foi usada.');
