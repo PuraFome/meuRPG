@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/sourcenames"
 )
 
 // namingRoster names two keys; "feature:retired" is one the master retired, so it has no name.
@@ -71,7 +72,7 @@ func TestRerollQuestionCarriesTheD20Sides(t *testing.T) {
 }
 
 // TestEveryNamedSourcePairIsInTheTable fails when a message of the protos has a source key with a sibling name field that
-// namedSourceFields does not list, or the table lists a pair that no longer exists.
+// sourcenames.Fields does not list, or the table lists a pair that no longer exists.
 func TestEveryNamedSourcePairIsInTheTable(t *testing.T) {
 	t.Parallel()
 	seen := map[protoreflect.FullName]bool{}
@@ -96,8 +97,8 @@ func TestEveryNamedSourcePairIsInTheTable(t *testing.T) {
 						continue
 					}
 					seen[md.FullName()] = true
-					if !slices.Contains(namedSourceFields[md.FullName()], sourceNamePair{k.Name(), protoreflect.Name(want)}) {
-						t.Errorf("%s has %s with %s, which namedSourceFields does not list: no name would be filled", md.FullName(), n, want)
+					if !slices.Contains(sourcenames.Fields[md.FullName()], sourcenames.Pair{k.Name(), protoreflect.Name(want)}) {
+						t.Errorf("%s has %s with %s, which sourcenames.Fields does not list: no name would be filled", md.FullName(), n, want)
 					}
 				}
 			}
@@ -105,9 +106,9 @@ func TestEveryNamedSourcePairIsInTheTable(t *testing.T) {
 		walk(fd.Messages())
 		return true
 	})
-	for name := range namedSourceFields {
+	for name := range sourcenames.Fields {
 		if !seen[name] {
-			t.Errorf("namedSourceFields lists %s, which has no such pair in the protos", name)
+			t.Errorf("sourcenames.Fields lists %s, which has no such pair in the protos", name)
 		}
 	}
 }

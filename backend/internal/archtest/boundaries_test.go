@@ -372,6 +372,7 @@ var playSubpackages = map[string][]string{
 	"consumable":    {},          // the dice, the healing, the resistance and the payload of the use of a consumable
 	"deathsave":     {},          // the outcomes of a death saving throw and what a d20 does to it
 	"damagesteps":   {},          // what a damage lands as after the target's modifiers, the stored steps and their text
+	"sourcenames":   {},          // the content keys of an answer's rolls and the names filled beside them
 	"seconddmg":     {},          // the second creature of a weapon cantrip: who may be picked, the dice and their roll
 	"puzzlestate":   {},          // the state and configuration of each kind of puzzle as the API says them, over plain values
 	"featureuse":    {},          // what a feature action of a sheet asks and spends when it is used, over plain values
