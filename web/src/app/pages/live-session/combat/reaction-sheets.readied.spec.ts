@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 
 import {
   CombatantKind,
+  HeldRollKind,
   ReactionKind,
   ReadiedActionSchema,
   ReadiedKind,
@@ -85,12 +86,31 @@ describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
     expect(opened[0].data.window.id).toBe('w1');
   });
 
+  it("brings no window back for the character's spell question under a creature's window (#938)", () => {
+    const { sheets, opened } = setup();
+    const own = (held?: object) =>
+      combatant({ id: 'toren', label: 'Toren', heldRollOffer: held as never });
+    const e = encounterWith([encounterWindow()]);
+    sheets.openOwn(e, own());
+    sheets.openOwn(e, own({ holdId: 'h-spell', kind: HeldRollKind.SPELL_ATTACK }));
+    expect(opened).toHaveLength(1);
+  });
+
   it('shows nothing again when the window is gone', () => {
     const { sheets, opened } = setup('none');
     sheets.reopenReadied('w1');
     expect(opened).toHaveLength(0);
   });
 });
+
+function encounterWith(windows: ReturnType<typeof encounterWindow>[]) {
+  return encounter({
+    combatants: [
+      combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER, readied: spell }),
+    ],
+    reactionWindows: windows,
+  } as never);
+}
 
 function encounterWindow() {
   return reactionWindow({

@@ -1,6 +1,9 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { Observable } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -938,7 +941,9 @@ describe('CombatView sheets: the held roll', () => {
 });
 
 describe('CombatView sheets: the held roll of a readied release', () => {
+  // The window's wait began at 2 s: a question held before it is not of its release.
   const window = reactionWindow({
+    waitBeganAt: timestampFromMs(2000),
     id: 'w9',
     kind: ReactionKind.READIED,
     reactorId: 't',
@@ -957,6 +962,7 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     kind: HeldRollKind.WEAPON_ATTACK,
     attackKey: 'attack:longsword',
     targetId: 'g',
+    createdAt: timestampFromMs(3000),
     question: { case: 'die', value: { sides: 8, fromName: 'Orla' } },
   };
   const enc = (own: object) =>
@@ -974,17 +980,61 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
   });
 
+  const spellRow = {
+    ...row,
+    kind: ReadiedKind.SPELL,
+    actionKey: 'spell:guiding-bolt',
+    actionNamePt: 'Raio Guia',
+  };
+  const asked = { ...offer, kind: HeldRollKind.SPELL_ATTACK, attackKey: '', targetId: '' };
+  const spellEnc = (own: object) => enc({ readied: spellRow, ...own });
+
   it("brings the window's sheet back, once, for a held spell's question that comes after it closed", async () => {
-    const m = await setup({ enc: enc({}), turnOptions: options });
+    const m = await setup({ enc: spellEnc({}), turnOptions: options });
     m.opened[0].close(undefined);
     await settle(m.fixture, 2);
-    const asked = { ...offer, kind: HeldRollKind.SPELL_ATTACK, attackKey: '', targetId: '' };
-    m.state.apply({ ...enc({ heldRollOffer: asked }), revision: 9 });
+    m.state.apply({ ...spellEnc({ heldRollOffer: asked }), revision: 9 });
     await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
     m.opened[1].close(undefined);
     await settle(m.fixture, 2);
     expect(m.opened).toHaveLength(2);
+  });
+
+  it('brings no window back for a spell question when the held action is a weapon', async () => {
+    const m = await setup({ enc: enc({}), turnOptions: options });
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    m.state.apply({ ...enc({ heldRollOffer: asked }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened).toHaveLength(1);
+  });
+
+  it('waits for another sheet to close before it brings the window back', async () => {
+    const m = await setup({ enc: spellEnc({}), turnOptions: options });
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    const closed = new Subject<void>();
+    const dialog = TestBed.inject(MatDialog);
+    Object.assign(dialog, { openDialogs: [{ afterClosed: () => closed.asObservable() }] });
+    m.state.apply({ ...spellEnc({ heldRollOffer: asked }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened).toHaveLength(1);
+    Object.assign(dialog, { openDialogs: [] });
+    closed.next();
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
+  });
+
+  it('opens the attack sheet, as without a window, at a question held before the window fired', async () => {
+    const before = { ...offer, createdAt: timestampFromMs(1000) };
+    const m = await setup({ enc: enc({ heldRollOffer: before }), turnOptions: options });
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
+  });
+
+  it("opens no attack sheet on reading the screen again at the release's own question", async () => {
+    const m = await setup({ enc: enc({ heldRollOffer: offer }), turnOptions: options });
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet]);
   });
 });
 
