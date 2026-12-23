@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -117,3 +118,23 @@ func BeastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.
 
 // clamp keeps a number of hit points between 0 and the largest int32.
 func clamp(n int) int32 { return conv.Int32(min(max(n, 0), math.MaxInt32)) }
+
+// PoolName is the Portuguese name of the resource pool key, "" for a pool the character does not have.
+func PoolName(v *playv1.CharacterVitals, key string) string {
+	for _, r := range v.GetResources() {
+		if r.GetKey() == key {
+			return r.GetNamePt()
+		}
+	}
+	return ""
+}
+
+// PoolRecharge is when the resource pool key comes back, RECHARGE_UNSPECIFIED for a pool the character does not have.
+func PoolRecharge(v *playv1.CharacterVitals, key string) rulesv1.Recharge {
+	for _, r := range v.GetResources() {
+		if r.GetKey() == key {
+			return r.GetRecharge()
+		}
+	}
+	return rulesv1.Recharge_RECHARGE_UNSPECIFIED
+}

@@ -1575,7 +1575,7 @@ A spell the master wrote for the table can keep its area the same way ([RN-23](#
   After the save the damage lands as the damage of an effect does (halved on a pass): an NPC takes it, a player's character waits for the master to apply it.
   A zone whose spell asks no saving throw has the damage wait to be rolled, by whoever rolls the caster's damage.
   They may roll it at once, on anyone's turn.
-  It holds no turn but the caster's own: on that turn it is asked before the turn ends, as any open damage is.
+  It holds only the caster's own turn, also at 0 hit points or dead, and the master can always settle it for an absent player; a damage on a creature the player does not see holds nothing.
   The log line of the meeting says that the damage is not rolled yet, and takes the amount with the roll.
   A damage discarded before it landed (by the master, by a turn that passed over it, by a creature that left the fight or by its end) makes the line say so: the rolled amount "descartado", or "o dano foi descartado" if it was never rolled.
   The master's undo of the movement takes the damage that waits away with its line.

@@ -1575,7 +1575,7 @@ Uma magia que o mestre escreveu para a mesa pode manter a área do mesmo jeito (
   Depois do teste o dano cai como o dano de um efeito (metade num sucesso): um NPC o sofre, o personagem de um jogador espera o mestre aplicar.
   Numa zona cuja magia não pede teste, o dano espera ser rolado por quem rola o dano de quem conjurou.
   Essa pessoa pode rolar na hora, no turno de qualquer um.
-  O dano não segura o turno de ninguém além do próprio conjurador: nesse turno ele é cobrado antes de o turno acabar, como qualquer dano em aberto.
+  O dano só segura o turno do próprio conjurador, também com 0 pontos de vida ou morto, e o mestre sempre pode resolvê-lo por um jogador ausente; um dano numa criatura que o jogador não vê não segura nada.
   A linha do encontro no registro diz que o dano ainda não foi rolado, e recebe o valor com a rolagem.
   Um dano descartado antes de entrar (pelo mestre, por um turno que passou por cima dele, por uma criatura que saiu do combate ou pelo fim do combate) faz a linha dizer isso: o valor rolado "descartado", ou "o dano foi descartado" se nunca foi rolado.
   O "Desfazer" do movimento, pelo mestre, leva o dano que espera junto com a linha dele.
