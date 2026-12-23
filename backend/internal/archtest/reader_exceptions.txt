@@ -256,10 +256,10 @@ internal/play/combat_reactions.go (*Service).reactionTarget mint 1
 internal/play/combat_reactions.go (*Service).useShield flag 2
 internal/play/combat_resources.go (*Service).inspirationRefusal flag 1
 internal/play/combat_resources.go (*Service).layOnHandsAnswer flag 1
-internal/play/combat_resources.go (*Service).startFlow flag 1
 internal/play/combat_resources.go inspirationDieView flag 1
 internal/play/combat_resources.go layOnHandsLogView flag 2
 internal/play/combat_resources.go resourceLogView flag 2
+internal/play/combat_resources.go startRefusal flag 1
 internal/play/combat_resources.go touchReach flag 1
 internal/play/combat_reveal.go (*Service).hiddenRevealsView flag 1
 internal/play/combat_reveal.go (*Service).settleHidden flag 2
