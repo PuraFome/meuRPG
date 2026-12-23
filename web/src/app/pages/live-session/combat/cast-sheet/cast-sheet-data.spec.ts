@@ -358,6 +358,14 @@ describe('the master casting an NPC area spell', () => {
     expect(data.slot).toEqual({ level: 4, pact: false });
   });
 
+  it("lists the NPC's pact slots with its levels", () => {
+    const o = npcTurn(3);
+    o.npcSpellSlots = [{ level: 3, free: 2, total: 2, pact: true }] as never;
+    const data = npcData(o);
+    expect(data.slotRows?.map((r) => [r.level, r.pact, r.free])).toEqual([[3, true, 2]]);
+    expect(data.slot).toEqual({ level: 3, pact: true });
+  });
+
   it('offers no picker for a cantrip or a spell cast through a grant', () => {
     expect(npcData(npcTurn(0)).slotRows ?? []).toEqual([]);
     const granted = npcTurn(3, { grant: { sourceKey: 'trait:inato', alsoWithSlot: true } });

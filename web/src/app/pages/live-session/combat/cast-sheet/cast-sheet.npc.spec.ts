@@ -15,6 +15,7 @@ import {
   SpellAttackType,
   SpellDetailsSchema,
   SpellHitPointEffectKind,
+  SpellOptionSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -24,6 +25,7 @@ import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { nextTurn, settle } from '../../../../../test-settle';
 import { CastSheet, type CastSheetData } from './cast-sheet';
+import { castSheetData } from './cast-sheet-data';
 
 /** The cast sheet with an NPC as the caster (#1586), and the same sheet for a player, which reads as it did. */
 describe('CastSheet: an NPC casts', () => {
@@ -178,6 +180,41 @@ describe('CastSheet: an NPC casts', () => {
     );
     await press(s, 'Conjurar Imobilizar Pessoa');
     expect(s.text()).toContain('As criaturas entram por “Adicionar combatentes”.');
+  });
+
+  it('has "Conjurar" ready at once for a summoning spell, and sends no target', async () => {
+    const key = 'spell:conjure-animals';
+    const data = castSheetData({
+      key,
+      campaignId: 'c',
+      encounter: encounter({ combatants }),
+      caster: combatants[0],
+      turn: {
+        options: {
+          attacks: [],
+          spells: [
+            create(SpellOptionSchema, {
+              enabled: true,
+              spell: { key, namePt: 'Conjurar Animais', level: 3 },
+              slots: [{ level: 3, free: 1 }],
+            }),
+          ],
+        },
+        spellTargets: [targets(['t'])].map((t) => ({ ...t, spellKey: key })),
+        npcSpellSlots: [{ level: 3, free: 1, total: 1, pact: false }],
+      } as never,
+      vitals: undefined,
+      master: true,
+      npc: true,
+      diceMode: DiceMode.PLAYERS_CHOOSE,
+      preference: DicePreference.APP,
+      state: { encounter: signal(encounter({ combatants })), apply: vi.fn() } as never,
+      map: null,
+    });
+    const s = await open({ ...data }, {}, cast(false));
+    expect(s.el.querySelector('app-cast-targets')).toBeNull();
+    await press(s, 'Conjurar Conjurar Animais');
+    expect(s.castSpell.mock.calls[0][5]).toEqual([]);
   });
 
   it('says the player’s words as before after a cast', async () => {

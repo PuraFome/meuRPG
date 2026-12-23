@@ -13,7 +13,7 @@
   <div class="cols">
     <div class="col">
       @if (slotRows.length) {
-        <app-slot-picker [rows]="slotRows" [chosen]="chosenRow()" (pick)="pickSlot($event)" />
+        <app-slot-picker [rows]="slotRows" [chosen]="chosenRow()" [disabled]="busy()" (pick)="pickSlot($event)" />
       }
       <app-area-step [n]="1" [title]="stepOne" />
       @if (flow.wall(); as w) {
@@ -30,7 +30,7 @@
         [casterId]="data.caster.id"
         [spell]="data.name"
         [placement]="placement"
-        [area]="area"
+        [area]="area()"
         [rangeFt]="data.targets.rangeFt"
         [placed]="flow.placed()"
         [preview]="flow.preview()"
@@ -57,7 +57,7 @@
           }
         }
       </div>
-      @if (flow.step() === 'list') {
+      @if (flow.step() === 'list' && flow.preview()) {
         <app-area-list
           [rows]="rows()"
           [count]="count()"
@@ -75,6 +75,10 @@
             [disabled]="busy()"
             (toggle)="toggle($event)"
           />
+        }
+      } @else if (flow.step() === 'list') {
+        @if (flow.loading()) {
+          <p class="wait" role="status">Vendo quem está na área…</p>
         }
       } @else {
         <p class="wait">Coloque o ponto no mapa e confirme o local para ver quem está na área.</p>
@@ -113,7 +117,7 @@
           Mudar o local
         </button>
       }
-      <button matButton="filled" type="button" class="btn" [disabled]="busy()" (click)="cast()">
+      <button matButton="filled" type="button" class="btn" [disabled]="busy() || !flow.preview()" (click)="cast()">
         <mat-icon aria-hidden="true">auto_awesome</mat-icon>{{ nobody() ? 'Conjurar mesmo assim' : 'Conjurar ' + data.name }}
       </button>
     } @else {

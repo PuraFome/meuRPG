@@ -14,6 +14,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
+import { slotRows } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
@@ -29,12 +30,14 @@ const goblin = combatant({ id: 'g1', label: 'Goblin 1', col: 6, row: 5 });
 
 const details = {
   spell: { level: 4 },
-  damage: [{ damageTypeKey: 'fire', bySlotLevel: { 4: '5d8' }, byCharacterLevel: {} }],
+  damage: [{ damageTypeKey: 'fire', bySlotLevel: { 4: '5d8', 5: '6d8' }, byCharacterLevel: {} }],
   healBySlotLevel: {},
   higherLevel: [],
 };
 
-async function open(over: { castSpell?: ReturnType<typeof vi.fn> } = {}) {
+async function open(
+  over: { castSpell?: ReturnType<typeof vi.fn>; data?: Partial<MasterAreaCastData> } = {},
+) {
   TestBed.resetTestingModule();
   const castSpell =
     over.castSpell ?? vi.fn().mockResolvedValue({ encounter: encounter(), cast: { targets: [] } });
@@ -75,6 +78,7 @@ async function open(over: { castSpell?: ReturnType<typeof vi.fn> } = {}) {
       encounter: signal(encounter({ combatants: [zuk, goblin] })),
       apply: vi.fn(),
     } as never,
+    ...over.data,
   };
   TestBed.configureTestingModule({
     providers: [
@@ -197,5 +201,24 @@ describe('MasterAreaCast: the master lays a Muralha de Fogo for an NPC', () => {
     const third = castSpell.mock.calls[2] as unknown[];
     expect(third[7]).not.toBe(calls[0][7]);
     expect((third[12] as { wall: { side: WallSide } }).wall.side).toBe(WallSide.LEFT);
+  });
+
+  it("rolls the burning side's dice of the slot the master picks", async () => {
+    const s = await open({
+      data: {
+        slotRows: slotRows(
+          4,
+          [
+            { level: 4, pact: false, free: 1 } as never,
+            { level: 5, pact: false, free: 1 } as never,
+          ],
+          [],
+        ),
+      },
+    });
+    expect(plain(s.el.textContent)).toContain('5d8');
+    s.el.querySelectorAll<HTMLInputElement>('app-slot-picker input')[1].click();
+    await s.settle();
+    expect(plain(s.el.textContent)).toContain('6d8');
   });
 });

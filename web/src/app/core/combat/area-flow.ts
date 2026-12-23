@@ -164,6 +164,17 @@ export class AreaFlow {
     this.place({ kind: 'point', square });
   }
 
+  /** What the area is asked with changed (the caster picked another slot): the old answer is dropped and a new one asked
+   * for, with the point and the step where they were. Only the latest answer counts, as for a new place. */
+  refresh(): void {
+    this.preview.set(null);
+    this.error.set('');
+    this.nobodyAccepted.set(false);
+    if (this.placed() || this.placement === AreaPlacement.CASTER) {
+      void this.load();
+    }
+  }
+
   private wallAsked(): WallChoice | null {
     const wall = this.wall();
     return wall ? askable(wall) : null;

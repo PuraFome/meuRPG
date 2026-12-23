@@ -81,6 +81,12 @@ import { ReleaseBandView } from '../release-band/release-band';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
+/** The SRD areas that grow with the slot (the server's `zonedef` catalog): the turn's options give the size at the spell's
+ * own level, and the preview answers with squares, not with the size. */
+const GROWING_AREAS: Readonly<Record<string, { level: number; ftPerLevel: number }>> = {
+  'spell:fog-cloud': { level: 1, ftPerLevel: 20 },
+};
+
 /** What the page hands the master's area cast. */
 export interface MasterAreaCastData {
   readonly campaignId: string;
@@ -182,11 +188,16 @@ export class MasterAreaCast {
 
   protected readonly placement = this.data.targets.placement;
   protected readonly Placement = AreaPlacement;
-  protected readonly area: AreaShape = {
-    shape: this.data.targets.areaShape ?? SpellAreaShape.UNSPECIFIED,
-    sizeFt: this.data.targets.areaSizeFt,
-    widthFt: this.data.targets.areaWidthFt,
-  };
+  /** The area at the level the NPC casts it with. */
+  protected readonly area = computed<AreaShape>(() => {
+    const grows = GROWING_AREAS[this.data.spellKey];
+    const above = grows ? Math.max((this.slot()?.level ?? this.data.level) - grows.level, 0) : 0;
+    return {
+      shape: this.data.targets.areaShape ?? SpellAreaShape.UNSPECIFIED,
+      sizeFt: this.data.targets.areaSizeFt + (grows?.ftPerLevel ?? 0) * above,
+      widthFt: this.data.targets.areaWidthFt,
+    };
+  });
   protected readonly flow = new AreaFlow(
     this.placement,
     (area, wall) => this.preview(area, wall),
@@ -267,7 +278,7 @@ export class MasterAreaCast {
         0,
         '',
         '',
-        shapeText(this.area),
+        shapeText(this.area()),
       ),
     ];
     const slot = this.slot();
@@ -344,9 +355,14 @@ export class MasterAreaCast {
     });
   }
 
+  /** The area may grow with the slot: the server is asked again who is inside. */
   protected pickSlot(row: SlotRow): void {
+    if (this.busy()) {
+      return;
+    }
     this.slot.set({ level: row.level, pact: row.pact });
     this.error.set('');
+    this.flow.refresh();
   }
 
   protected toggle(on: boolean): void {
@@ -362,7 +378,8 @@ export class MasterAreaCast {
   }
 
   protected async cast(): Promise<void> {
-    if (this.busy() || this.flow.step() !== 'list') {
+    // Nothing is cast before the answer for the slot and the point in use is on the screen.
+    if (this.busy() || this.flow.step() !== 'list' || !this.flow.preview()) {
       return;
     }
     if (this.nobody()) {
