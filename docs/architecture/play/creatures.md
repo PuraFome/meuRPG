@@ -309,6 +309,7 @@ The damage of a kept save is the area's one roll: a damage type already rolled l
 The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
 The master can undo the answer, and the window opens again ([Undo](undo.md)).
 With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
+The save of a spell zone against such a creature is an `EFFECT_SAVE` window that holds nothing ([Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)).
 
 **The save of a hit rider** (`combat_legendary_rider.go`).
 The answer to a rider that rolls the save of a creature with the trait and a use left is held the same way, by the same path.

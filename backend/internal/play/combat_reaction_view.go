@@ -116,7 +116,7 @@ func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, 
 		if !wv.v.answersQuietWindows() {
 			return nil, nil
 		}
-		return wv.window(w, reactor, true)
+		return wv.window(w, reactor, reaction.AnswerNow(order, w.ID))
 	}
 	answers := wv.v.master || (wv.ownerAnswers(w, reactor) && !windowTriggerOf(w).Hidden)
 	now := reaction.AnswerNow(order, w.ID)

@@ -2,10 +2,15 @@
 package apiwords
 
 import (
+	"errors"
+	"fmt"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -134,4 +139,70 @@ func CoverSource(key string) playv1.CoverSource {
 		return playv1.CoverSource_COVER_SOURCE_MARK
 	}
 	return playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
+}
+
+// ZoneSave says what the saving throw of a spell's area asks of who makes it, without a number: what a failure does
+// (to fall prone, to lose the action, to be restrained, or the damage of the type named).
+func ZoneSave(ability, damage string, prone, retch, restrain bool) string {
+	switch {
+	case prone:
+		return "Teste de resistência de " + ability + ". Se falhar, você cai no chão."
+	case retch:
+		return "Teste de resistência de " + ability + ". Se falhar, você passa a ação deste turno enjoado e cambaleando."
+	case restrain:
+		return "Teste de resistência de " + ability + ". Se falhar, você fica contido até se soltar."
+	}
+	return "Teste de resistência de " + ability + ". Se falhar, você sofre dano de " + damage + ". Se passar, metade do dano."
+}
+
+// SummonNames reads the names a casting gives its creatures: none, or one for
+// each, each 1 to 40 characters on one line (a blank one takes the creature's
+// name).
+func SummonNames(raw []string, n int) ([]string, error) {
+	if len(raw) == 0 {
+		return make([]string, n), nil
+	}
+	if len(raw) != n {
+		return nil, errors.New("summon.names must be empty or have one name for each creature")
+	}
+	out := make([]string, n)
+	for i, r := range raw {
+		if r == "" {
+			continue
+		}
+		name, err := names.Clean(r, 40)
+		if err != nil {
+			return nil, fmt.Errorf("summon.names[%d] %w", i, err)
+		}
+		out[i] = name
+	}
+	return out, nil
+}
+
+// TypedD20Faces checks the faces of a physical d20 pair: one or two, 1 to 20 each.
+func TypedD20Faces(raw []int32) ([]int, error) {
+	if len(raw) < 1 || len(raw) > 2 {
+		return nil, errors.New("set roll_in_app, d20_face or d20_faces")
+	}
+	out := make([]int, len(raw))
+	for i, f := range raw {
+		if f < 1 || f > 20 {
+			return nil, errors.New("d20_faces must be 1 to 20 each")
+		}
+		out[i] = int(f)
+	}
+	return out, nil
+}
+
+// LockAlphabet is the symbols of a lock as its configuration names them, 0 when it names none.
+func LockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
+	switch cfg.GetLock().GetAlphabet() {
+	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_DIGITS:
+		return puzzle.Digits
+	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_LETTERS:
+		return puzzle.Letters
+	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_RUNES:
+		return puzzle.Runes
+	}
+	return 0
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -182,7 +183,7 @@ func searchRollOf(msg *playv1.SearchForTrapsRequest, skill string) (rollInput, i
 		}
 	default:
 		var err error
-		if in.typedFaces, err = typedD20Faces(msg.GetD20Faces()); err != nil {
+		if in.typedFaces, err = invalidArgument(apiwords.TypedD20Faces(msg.GetD20Faces())); err != nil {
 			return in, 0, err
 		}
 	}

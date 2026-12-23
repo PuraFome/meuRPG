@@ -1,0 +1,198 @@
+package play
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// The quiet zone save: a creature with Legendary Resistance that the player of the zone's owner does not see at the catch.
+// The master's question holds nothing, and its answer lands what the catch asked. These tests need the database
+// (MEURPG_TEST_DATABASE_URL).
+
+// noWait fails when somebody reads a wait, or a player a window.
+func (c *cave) noWait(t *testing.T) {
+	t.Helper()
+	for _, u := range []*user{c.master, c.ana, c.caio, c.bia} {
+		if wait := c.get(t, u).GetReactionWait(); wait != nil {
+			t.Errorf("a wait %v, want none", wait)
+		}
+	}
+	for _, u := range []*user{c.ana, c.caio, c.bia} {
+		if got := c.windows(t, u); len(got) != 0 {
+			t.Errorf("a player reads the windows %v", got)
+		}
+	}
+}
+
+// hiddenLichInMoonbeam is lichInMoonbeam with the lich hidden from the start.
+func (c *cave) hiddenLichInMoonbeam(t *testing.T) (*playv1.Encounter, *playv1.ReactionWindow) {
+	t.Helper()
+	e := c.lichFight(t)
+	c.setHidden(t, e, "Lich")
+	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(8, 7), nil)
+	c.declineCounterspell(t)
+	c.endTurnsUntilAsked(t, e)
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the hidden lich's save, holding nothing", w)
+	}
+	return e, w
+}
+
+func TestAQuietZoneSaveHoldsNothingAndLandsWithTheAnswer(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		face  int32
+		use   bool
+		hp    int32
+		spent int
+	}{
+		{"the failed save", 1, false, 135 - 10, 0},
+		{"the passed save", 20, false, 135 - 5, 0},
+		{"the failed save with the trait", 1, true, 135 - 5, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := druidCave(t)
+			e, w := c.hiddenLichInMoonbeam(t)
+			c.noWait(t)
+			if _, err := c.endTurnRaw(t, c.master, e, true); err != nil {
+				t.Fatalf("EndTurn() with the window open error = %v", err)
+			}
+			c.h.roller.queue(5, 5)
+			if _, err := c.answerBoss(t, w, tc.face, tc.use); err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			if cur, _, _ := c.hp(t, "Lich"); cur != tc.hp {
+				t.Errorf("the lich's hit points = %d, want %d", cur, tc.hp)
+			}
+			if got := c.lichSpent(t); got != tc.spent {
+				t.Errorf("uses spent = %d, want %d", got, tc.spent)
+			}
+		})
+	}
+}
+
+func (c *cave) endZone(t *testing.T, zoneID string) {
+	t.Helper()
+	e := c.get(t, c.master)
+	if _, err := c.master.combat.EndSpellZone(t.Context(), connect.NewRequest(&playv1.EndSpellZoneRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), ZoneId: zoneID, IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndSpellZone() error = %v", err)
+	}
+}
+
+func TestAQuietZoneSaveOutlivesItsZone(t *testing.T) {
+	t.Parallel()
+	c := druidCave(t)
+	_, w := c.hiddenLichInMoonbeam(t)
+	c.endZone(t, w.GetEffectSave().GetZoneId())
+	left := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if left == nil || left.GetEffectSave().GetSourceNamePt() == "" {
+		t.Fatalf("the window after the zone ended = %v, want the save still asked by name", left)
+	}
+	c.execSQL(t, `UPDATE combatants SET concentration_spell = 'spell:web' WHERE id = $1`, c.id(t, "Lich"))
+	c.h.roller.queue(5, 5)
+	if _, err := c.answerBoss(t, left, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if cur, _, _ := c.hp(t, "Lich"); cur != 135-10 {
+		t.Errorf("the lich's hit points = %d, want 125", cur)
+	}
+	if w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w == nil || !w.GetHoldsNothing() {
+		t.Errorf("the lich's concentration save = %v, want one that holds nothing", w)
+	}
+}
+
+// hideVampire starts the fight with the vampire in it, on Pensantus's turn, and hides it.
+func (c *cave) hideVampire(t *testing.T) *playv1.Encounter {
+	t.Helper()
+	e := c.bossFight(t, vampireKey, "Vampiro")
+	c.passTo(t, e, "Pensantus")
+	c.setHidden(t, e, "Vampiro")
+	return e
+}
+
+// greaseOnVampire casts Grease over the hidden vampire and returns the master's window.
+func (c *cave) greaseOnVampire(t *testing.T) *playv1.ReactionWindow {
+	t.Helper()
+	c.mustCastArea(t, c.ana, "Pensantus", greaseKey, slotOfLevel(1), at(8, 7), nil)
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the vampire's save, holding nothing", w)
+	}
+	return w
+}
+
+func TestAQuietGreaseSaveAtTheCast(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	c.hideVampire(t)
+	w := c.greaseOnVampire(t)
+	c.noWait(t)
+	if c.isProne(t, "Vampiro") {
+		t.Error("the vampire fell before the answer")
+	}
+	c.endZone(t, w.GetEffectSave().GetZoneId())
+	if _, err := c.answerBoss(t, w, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if !c.isProne(t, "Vampiro") {
+		t.Error("the vampire stands after its failed save")
+	}
+}
+
+// The cast undone, with the window never answered and after its answer, leaves the combat as before the cast.
+func TestTheUndoOfACastWithAQuietZoneSave(t *testing.T) {
+	t.Parallel()
+	for _, answered := range []bool{false, true} {
+		t.Run(fmt.Sprintf("answered=%v", answered), func(t *testing.T) {
+			t.Parallel()
+			undoGrease(t, answered)
+		})
+	}
+}
+
+func undoGrease(t *testing.T, answered bool) {
+	t.Helper()
+	c := greaseCave(t)
+	c.hideVampire(t)
+	watch := newUndoWatch(t, c.armed)
+	before := watch.picture(t)
+	w := c.greaseOnVampire(t)
+	if answered {
+		if _, err := c.answerBoss(t, w, 1, true); err != nil {
+			t.Fatalf("RollEffectSave() error = %v", err)
+		}
+	}
+	c.undoLast(t)
+	if diff := withoutWindowRows(difference(before, watch.picture(t))); len(diff) != 0 {
+		t.Errorf("after the undo of the cast the combat differs by\n%s", strings.Join(diff, "\n"))
+	}
+	if left := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); left != nil {
+		t.Errorf("the window stays after the undo of the cast: %v", left)
+	}
+}
+
+func TestAQuietRestraintClosesWithItsArea(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	e := c.hideVampire(t)
+	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(8, 7), nil)
+	c.endTurnsUntilAsked(t, e)
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the vampire's save in the web, holding nothing", w)
+	}
+	c.endZone(t, w.GetEffectSave().GetZoneId())
+	if left := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); left != nil {
+		t.Errorf("the window stays after the web ended: %v", left)
+	}
+}

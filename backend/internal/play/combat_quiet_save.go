@@ -102,10 +102,14 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 	}
 	roller, _ := combatantByID(cs, c.roller)
 	if who, ok := combatantByID(cs, sp.reactor.ID); ok && roller.UserID != nil {
-		unseen := who.Hidden || c.sight != nil && c.sight.unseenFor(*roller.UserID, cs)[who.ID]
-		sp.trigger.Quiet = sp.trigger.Quiet || unseen
+		sp.trigger.Quiet = sp.trigger.Quiet || c.unseenBy(*roller.UserID, who, cs)
 	}
 	return nil
+}
+
+// unseenBy says the player does not see the creature: it is what makes a window on it quiet.
+func (c *combatTx) unseenBy(userID string, who playdb.Combatant, cs []playdb.Combatant) bool {
+	return who.Hidden || c.sight != nil && c.sight.unseenFor(userID, cs)[who.ID]
 }
 
 // publishSaveAnswered tells the streams of an answered save. Of a window that holds nothing, only the master hears, and who
@@ -419,7 +423,7 @@ func (u *undoer) castQuietBack(ctx context.Context, _ playdb.Combatant, ev actio
 		return err
 	}
 	for _, w := range open {
-		if holds(w) || windowTriggerOf(w).Landing.CastID != ev.CastID {
+		if t := windowTriggerOf(w); holds(w) || t.Landing == nil || t.Landing.CastID != ev.CastID {
 			continue
 		}
 		if _, err := u.s.closeWindow(ctx, u.c, w, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, ""); err != nil {

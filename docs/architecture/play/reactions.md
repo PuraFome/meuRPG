@@ -38,6 +38,7 @@ The window of a creature that the caster's player does not see holds nothing and
 The damage its answer lands is the area's one roll, already made or still to come.
 `holding` is the one place that says which open windows hold.
 A zone's save against such a creature has no hold: the master answers the zone's `EFFECT_SAVE` window, which only the master reads, with the roll and the choice of the trait.
+That window holds nothing when the player of the zone's owner does not see the creature.
 [Creatures](creatures.md#legendary-resistance) lists the saves that are not offered the trait.
 
 `AnswerReaction` answers a window: "Usar" (with the slot, `use_racial`, the die, the creatures of a Feather Fall) or "Deixar passar".

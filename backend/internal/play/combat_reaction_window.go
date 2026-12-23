@@ -138,6 +138,8 @@ type windowTrigger struct {
 	// Quiet says the window holds nothing (holding), and Landing is what its answer lands.
 	Quiet   bool          `json:"quiet,omitempty"`
 	Landing *quietLanding `json:"landing,omitempty"`
+	// ZoneRow is the zone as it stood at the catch of a quiet zone save, whose Turn is the turn of that catch.
+	ZoneRow *playdb.SpellZone `json:"zone_row,omitempty"`
 }
 
 // windowOutcome is what an answered window did: kept with the window, and, for the

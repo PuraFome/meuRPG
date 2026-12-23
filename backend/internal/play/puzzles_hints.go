@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -96,7 +97,7 @@ func hintRollInput(msg *playv1.TryPuzzleHintRequest) (rollInput, error) {
 			return rollInput{}, connect.NewError(connect.CodeInvalidArgument, errors.New("d20_face must be 1 to 20"))
 		}
 	default:
-		faces, err := typedD20Faces(msg.GetD20Faces())
+		faces, err := invalidArgument(apiwords.TypedD20Faces(msg.GetD20Faces()))
 		if err != nil {
 			return rollInput{}, err
 		}

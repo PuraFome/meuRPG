@@ -116,7 +116,7 @@ func readAttackRoll(req *playv1.RollAttackRequest) (rollInput, error) {
 		}
 	default:
 		var err error
-		if in.typedFaces, err = typedD20Faces(req.GetD20Faces()); err != nil {
+		if in.typedFaces, err = invalidArgument(apiwords.TypedD20Faces(req.GetD20Faces())); err != nil {
 			return in, err
 		}
 	}

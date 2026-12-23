@@ -64,10 +64,16 @@ func (q *quietSaveTable) read() *playv1.Encounter {
 // newQuietSaveTable starts the combat and passes turns until the wizard's. With spent, the dragon's uses are all spent.
 func newQuietSaveTable(t *testing.T, spent bool) *quietSaveTable {
 	t.Helper()
+	return newQuietTable(t, spent, false)
+}
+
+// newQuietTable is newQuietSaveTable with, when druid is set, Toren a druid who prepared Moonbeam.
+func newQuietTable(t *testing.T, spent, druid bool) *quietSaveTable {
+	t.Helper()
 	q := &quietSaveTable{w: quietSaveWorld(t), text: map[string]*strings.Builder{"Ana": {}, "Caio": {}, "screen": {}}}
 	w, ctx := q.w, t.Context()
 	m := w.master
-	spells := []string{"spell:fireball"}
+	spells := []string{"spell:fireball", "spell:grease"}
 	wizard := must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -76,7 +82,12 @@ func newQuietSaveTable(t *testing.T, spent bool) *quietSaveTable {
 			KnownSpellKeys: spells, PreparedSpellKeys: spells,
 		}}},
 	}))).GetCharacter()
-	toren := w.pc(w.caio, "Toren", "race:human")
+	var toren *charactersv1.Character
+	if druid {
+		toren = w.druid(t)
+	} else {
+		toren = w.pc(w.caio, "Toren", "race:human")
+	}
 	seen, _ := w.npc("quiet-seen", &charactersv1.BasicSheet{HitPointsMax: 80, ArmorClass: 12, SpeedFt: 30})
 	shown, hide := false, true
 	q.encounter = must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
@@ -331,5 +342,113 @@ func TestTheSaveAfterAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing
 		if len(got[name]) != 0 {
 			t.Errorf("%s hears of the save: %v", name, got[name])
 		}
+	}
+}
+
+// druid is Caio's druid of level 3 with Moonbeam prepared.
+func (w *world) druid(t *testing.T) *charactersv1.Character {
+	t.Helper()
+	return must(w.caio.characters.CreateCharacter(t.Context(), rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 12, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 10},
+			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:druid", Level: 3}},
+			PreparedSpellKeys: []string{"spell:moonbeam"},
+		}}},
+	}))).GetCharacter()
+}
+
+// passTurns has the master end turns until the combatant's.
+func (q *quietSaveTable) passTurns(t *testing.T, id string) {
+	t.Helper()
+	for range 8 {
+		cur := q.read()
+		if cur.GetCurrentCombatantId() == id {
+			return
+		}
+		must(q.w.master.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{CampaignId: q.w.campaign, EncounterId: q.encounter, IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
+	}
+	t.Fatal("the turn never came")
+}
+
+// layZone casts the area over the dragon: Grease, which catches at the cast, or Moonbeam, which catches it as its turn starts.
+func (q *quietSaveTable) layZone(t *testing.T, grease bool) {
+	t.Helper()
+	p, who, spell, level := q.w.ana, q.caster, "spell:grease", int32(1)
+	if !grease {
+		p, who, spell, level = q.w.caio, q.toren, "spell:moonbeam", 2
+		q.passTurns(t, who)
+	}
+	q.say(p.name, answered(p.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+		CampaignId: q.w.campaign, EncounterId: q.encounter, CasterId: who, SpellKey: spell, Slot: &playv1.SpellSlot{Level: level}, IdempotencyKey: newKey(),
+		Area: &playv1.CastSpellRequest_Origin{Origin: &playv1.SpellOrigin{Col: 11, Row: 5}},
+	}))))
+	if !grease {
+		q.passTurns(t, q.dragon)
+	}
+}
+
+// quietZoneRun lays the area over the hidden dragon and, when the master is asked, lets the save fail after the turn went on.
+func quietZoneRun(t *testing.T, spent, grease bool) quietSaveRead {
+	t.Helper()
+	q := newQuietTable(t, spent, !grease)
+	w, ctx := q.w, t.Context()
+	out := quietSaveRead{read: map[string]string{}}
+	got := w.hiddenOnlyEvents(func() {
+		q.layZone(t, grease)
+		for _, rw := range q.read().GetReactionWindows() {
+			if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE {
+				out.window = rw
+			}
+		}
+		q.readAll(t)
+		q.goOn(t)
+		q.readAll(t)
+		if out.window == nil {
+			return
+		}
+		out.beforeAnswer = q.reads(t)
+		must(w.master.lasting.RollEffectSave(ctx, rq(&playv1.RollEffectSaveRequest{
+			CampaignId: w.campaign, EncounterId: q.encounter, WindowId: out.window.GetId(), IdempotencyKey: newKey(),
+			Roll: &playv1.RollEffectSaveRequest_D20Face{D20Face: 1},
+		})))
+		out.afterAnswer = q.reads(t)
+	})
+	for name, b := range q.text {
+		b.WriteString(strings.Join(got[name], "\n"))
+		out.read[name] = normalizeRead(readRevision.ReplaceAllString(b.String(), `"revision":0`))
+	}
+	return out
+}
+
+func TestAQuietZoneSaveReadsAsNoneToThePlayers(t *testing.T) {
+	for name, grease := range map[string]bool{"Grease at the cast": true, "Moonbeam at the start of a turn": false} {
+		t.Run(name, func(t *testing.T) {
+			var with, without quietSaveRead
+			t.Run("with the trait", func(t *testing.T) { with = quietZoneRun(t, false, grease) })
+			t.Run("without it", func(t *testing.T) { without = quietZoneRun(t, true, grease) })
+			sameZoneReads(t, with, without)
+		})
+	}
+}
+
+// sameZoneReads compares the two tables, and the table with the trait around the answer.
+func sameZoneReads(t *testing.T, with, without quietSaveRead) {
+	t.Helper()
+	for who := range with.read {
+		if with.read[who] != without.read[who] {
+			t.Errorf("%s reads the two tables differently:\n--- with the trait\n%s\n--- without\n%s", who, with.read[who], without.read[who])
+		}
+	}
+	for who, before := range with.beforeAnswer {
+		if after := with.afterAnswer[who]; after != before {
+			t.Errorf("%s reads the answer:\n--- before\n%s\n--- after\n%s", who, before, after)
+		}
+	}
+	if with.window == nil || !with.window.GetHoldsNothing() {
+		t.Errorf("the master's window = %v, want one that holds nothing", with.window)
+	}
+	if without.window != nil {
+		t.Errorf("the table without the trait has a window: %v", without.window)
 	}
 }

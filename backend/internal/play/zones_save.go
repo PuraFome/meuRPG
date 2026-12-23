@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 
 	"github.com/google/uuid"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -31,9 +33,13 @@ func zoneWindowGroup(encounterID, reactorID, mark string) string {
 }
 
 // askZoneSave opens the question of the saving throw: to the creature's player, or, for an NPC with Legendary
-// Resistance, to the master (asksTheSave).
-func (s *Service) askZoneSave(ctx context.Context, c *combatTx, k zoneCatch, owner playdb.Combatant) error {
+// Resistance, to the master (asksTheSave). The question about an NPC the player of the zone's owner does not see at the
+// catch holds nothing (holds) and keeps what the catch needs to land after the area is gone.
+func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) error {
 	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
+	if owner.Kind == kindPlayer && owner.UserID != nil && k.who.Kind == kindNPC && c.unseenBy(*owner.UserID, k.who, cs) {
+		trigger.Quiet, trigger.ZoneRow, trigger.Turn = true, &k.z.row, k.mark
+	}
 	if k.made != nil { // a catch at the cast: the cast records the creature, with the conditions the answer may change
 		h := castHit{Target: k.who.ID}
 		if k.z.def.kind == zoneProne {
@@ -78,11 +84,14 @@ type zoneSaveStep struct {
 
 // loadZoneSave reads the zone a window asks for and starts the event and the log line of the answer.
 func (s *Service) loadZoneSave(ctx context.Context, c *combatTx, x *effectSaveStep) error {
-	row, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: x.t.Zone, EncounterID: c.enc.ID})
-	z, ok := readZone(row)
-	if err != nil || !ok {
-		return errNotYourTurnToAnswer() // the window closes with its zone: never reached
+	z, ok := x.t.keptZone()
+	if !ok {
+		row, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: x.t.Zone, EncounterID: c.enc.ID})
+		if z, ok = readZone(row); err != nil || !ok {
+			return errNotYourTurnToAnswer() // the window closes with its zone: never reached
+		}
 	}
+	var err error
 	if x.cs, err = listCombatants(ctx, c); err != nil {
 		return err
 	}
@@ -103,6 +112,12 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 		return nil
 	}
 	k := zoneCatch{z: x.zone.z, who: x.reactor, why: x.t.Phase, round: c.enc.Round}
+	if x.t.Quiet { // a late answer of the master: what its landing opens is counted over the zone's owner
+		c.lateAnswer, c.roller = true, x.zone.owner.ID
+		if lands, err := s.stillLands(ctx, c, k, x.zone.owner, x.t.Turn); err != nil || !lands {
+			return err
+		}
+	}
 	dealt, err := s.applyZone(ctx, c, x.cs, k, x.zone.owner, saved, &castHit{Target: x.reactor.ID})
 	if err != nil {
 		return err
@@ -117,14 +132,44 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 	return nil
 }
 
-// closeZoneWindows closes the questions a zone had open: it ended.
+// stillLands says whether a save answered after its catch still does something: the lost action is that of the turn of
+// the catch, and a creature the area holds already is not restrained again.
+func (s *Service) stillLands(ctx context.Context, c *combatTx, k zoneCatch, owner playdb.Combatant, caughtOn string) (bool, error) {
+	switch k.z.def.kind {
+	case zoneRetch:
+		return caughtOn == currentMark(c) || strings.HasPrefix(caughtOn, currentMark(c)+":"), nil
+	case zoneRestrain:
+		held, err := s.heldByZone(ctx, c, k.z, owner, k.who)
+		return !held, err
+	}
+	return true, nil
+}
+
+// keptZone is the zone a quiet window keeps from its catch.
+func (t windowTrigger) keptZone() (*zone, bool) {
+	if t.ZoneRow == nil {
+		return nil, false
+	}
+	return readZone(*t.ZoneRow)
+}
+
+// closeZoneWindows closes the questions a zone had open: it ended. A quiet one stays and lands later, except the one
+// that restrains, which the area holds.
 func (s *Service) closeZoneWindows(ctx context.Context, c *combatTx, zoneID, reason string) error {
+	return s.closeZoneSaves(ctx, c, reason, func(t windowTrigger) bool {
+		z, kept := t.keptZone()
+		return t.Zone == zoneID && (!kept || z.def.kind == zoneRestrain)
+	})
+}
+
+// closeZoneSaves closes the open saving throws of effects and zones that the choice takes.
+func (s *Service) closeZoneSaves(ctx context.Context, c *combatTx, reason string, takes func(windowTrigger) bool) error {
 	open, err := openWindowsOf(ctx, c)
 	if err != nil {
 		return err
 	}
 	for _, w := range open {
-		if reaction.Kind(w.Kind) != reaction.EffectSave || windowTriggerOf(w).Zone != zoneID {
+		if reaction.Kind(w.Kind) != reaction.EffectSave || !takes(windowTriggerOf(w)) {
 			continue
 		}
 		if _, err := s.closeWindow(ctx, c, w, windowClosed, windowReasonOf(reason), windowOutcome{}, ""); err != nil {
@@ -134,21 +179,16 @@ func (s *Service) closeZoneWindows(ctx context.Context, c *combatTx, zoneID, rea
 	return nil
 }
 
-// closeCastZoneWindows closes the questions the zones of a cast had open: the cast is undone.
+// closeCastZoneWindows closes the questions the zones of a cast had open, the quiet ones too: the cast is undone.
 func (s *Service) closeCastZoneWindows(ctx context.Context, c *combatTx, castID string) error {
 	zs, err := listZones(ctx, c)
 	if err != nil {
 		return err
 	}
-	for _, z := range zs {
-		if z.row.CastID != castID {
-			continue
-		}
-		if err := s.closeZoneWindows(ctx, c, z.row.ID, endByMaster); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.closeZoneSaves(ctx, c, endByMaster, func(t windowTrigger) bool {
+		return (t.ZoneRow != nil && t.ZoneRow.CastID == castID) ||
+			slices.ContainsFunc(zs, func(z *zone) bool { return z.row.CastID == castID && z.row.ID == t.Zone })
+	})
 }
 
 // zoneResistsBack gives back the uses of Legendary Resistance the master spent on the answers to the catches of a cast
@@ -206,7 +246,7 @@ func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, cs []playdb.C
 func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Combatant, out *playv1.ReactionWindow) error {
 	t := windowTriggerOf(w)
 	p := &playv1.EffectSavePrompt{EffectId: t.Zone, ZoneId: t.Zone, ZoneReason: t.Phase, HandedToMaster: t.Handed, Skippable: wv.v.master}
-	z := wv.zoneOfWindow(t.Zone)
+	z := wv.zoneOfWindow(t)
 	if z == nil {
 		out.Prompt = &playv1.ReactionWindow_EffectSave{EffectSave: p}
 		return nil
@@ -215,7 +255,7 @@ func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Co
 	if owner, ok := wv.byID[z.row.OwnerID]; (ok && (wv.v.master || wv.v.owns(owner))) || (reactor != nil && wv.v.saveDCFor(*reactor)) {
 		p.Dc = new(z.row.SaveDc)
 	}
-	p.TextPt = zoneSaveText(z, wv.names)
+	p.TextPt = apiwords.ZoneSave(p.AbilityNamePt, wv.names(z.row.DamageType), z.def.kind == zoneProne, z.def.kind == zoneRetch, z.def.kind == zoneRestrain)
 	if z.row.DamageDice != "" {
 		p.DamageTypeNamePt, p.HalfOnSave = wv.names(z.row.DamageType), true
 	}
@@ -231,7 +271,11 @@ func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Co
 
 // zoneOfWindow is the zone a window asks about. The view reads the zones and then the windows, each through the pool,
 // so a cast that commits between the two leaves a window whose zone the first read did not see: it is read again.
-func (wv *windowView) zoneOfWindow(id string) *zone {
+func (wv *windowView) zoneOfWindow(t windowTrigger) *zone {
+	if z, kept := t.keptZone(); kept {
+		return z
+	}
+	id := t.Zone
 	if i := slices.IndexFunc(wv.d.zones, func(z *zone) bool { return z.row.ID == id }); i >= 0 {
 		return wv.d.zones[i]
 	}
@@ -241,19 +285,4 @@ func (wv *windowView) zoneOfWindow(id string) *zone {
 	}
 	z, _ := readZone(row)
 	return z
-}
-
-// zoneSaveText says what the save asks, without a number.
-func zoneSaveText(z *zone, names func(string) string) string {
-	ability := names("ability:" + z.row.SaveAbility)
-	if z.def.kind == zoneProne {
-		return "Teste de resistência de " + ability + ". Se falhar, você cai no chão."
-	}
-	if z.def.kind == zoneRetch {
-		return "Teste de resistência de " + ability + ". Se falhar, você passa a ação deste turno enjoado e cambaleando."
-	}
-	if z.def.kind == zoneRestrain {
-		return "Teste de resistência de " + ability + ". Se falhar, você fica contido até se soltar."
-	}
-	return "Teste de resistência de " + ability + ". Se falhar, você sofre dano de " + names(z.row.DamageType) + ". Se passar, metade do dano."
 }

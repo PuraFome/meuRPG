@@ -659,7 +659,7 @@ internal/play	play	TestATypedGroupGetsTheResistanceOfItsTypeLikeTheSamePartsRoll
 internal/play	play	TestATypedGroupIsCheckedAgainstTheCombinedRangeOfItsParts	12	24
 internal/play	play	TestATypedGroupRangeDoublesOnACritical	8	19
 internal/play	play	TestAWindowClosesByItselfWhenWhatOpenedItIsGone	16	30
-internal/play	play	TestAZoneAsksTheMasterForAHiddenLichAndNamesItToNoPlayer	13	20
+internal/play	play	TestAZoneAsksTheMasterForAHiddenLichAndNamesItToNoPlayer	11	17
 internal/play	play	TestAcceptAndCancelRace	11	17
 internal/play	play	TestActionLimit_UsesADayAndRestRunOut	10	17
 internal/play	play	TestAddLastingEffectOutcomes	8	20
