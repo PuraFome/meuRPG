@@ -23,9 +23,9 @@ func cantripEntry(key, name string, rng TableRange, w *TableSpellWeaponAttack) T
 	}
 }
 
-func cantripOverlay(t *testing.T) *Content {
+func cantripOverlay(t *testing.T, subclasses ...TableSubclass) *Content {
 	t.Helper()
-	return withOverlay(t, Overlay{Revision: 1, Spells: []TableSpell{
+	return withOverlay(t, Overlay{Revision: 1, Subclasses: subclasses, Spells: []TableSpell{
 		cantripEntry(emberSpell, "Lâmina de Brasa", TableRange{Kind: RangeTouch}, &TableSpellWeaponAttack{
 			Hit: &TableSpellTierDamage{Type: "damage-type:thunder", PerTier: "1d8"},
 			Second: &TableSpellSecondCreature{WithinFt: 5, Damage: TableSpellTierDamage{
@@ -151,6 +151,55 @@ func TestAWeaponCantripThatIsWrongIsRefusedAtItsField(t *testing.T) {
 		oe, ok := errors.AsType[*OverlayError](err)
 		if !ok || !slices.ContainsFunc(oe.Violations(), func(v *OverlayError) bool { return strings.HasSuffix(v.Field, "."+tc.field) }) {
 			t.Errorf("%s: error = %v, want a violation at it", tc.field, err)
+		}
+	}
+}
+
+// A weapon rule's reach is the row's too, as far as the spell's own distance goes.
+func TestAWeaponCantripRowTakesTheReachOfAWeaponRule(t *testing.T) {
+	t.Parallel()
+	o := stateOverlay([]Effect{{Type: "weapon_rule", Weapon: WeaponAny, ReachFt: 10}})
+	c := cantripOverlay(t, o.Subclasses...)
+	b := cantripBuild("class:wizard", 5)
+	b.Classes = []ClassLevel{{Class: "class:fighter", Level: 3, Subclass: stateSubclass}, {Class: "class:wizard", Level: 2}}
+	d := Derive(b, c)
+	for key, reach := range map[string]int{emberSpell + "@equipment:dagger": 5, boneSpell + "@equipment:dagger": 10} {
+		row, ok := attackOf(d, key)
+		if reachFt := map[int]int{5: 0, 10: 10}[reach]; !ok || row.RangeFt != reach || row.ReachFt != reachFt {
+			t.Errorf("%s: range %d, reach %d, want %d and %d", key, row.RangeFt, row.ReachFt, reach, reachFt)
+		}
+	}
+}
+
+// A monk's weapon gives the bonus unarmed strike; the cantrip made with it does not, as it is no Attack action.
+func TestAWeaponCantripRowIsNoMartialArtsAttack(t *testing.T) {
+	t.Parallel()
+	b := cantripBuild("class:wizard", 5)
+	b.Classes = []ClassLevel{{Class: "class:monk", Level: 1}, {Class: "class:wizard", Level: 4}}
+	d := Derive(b, cantripOverlay(t))
+	weapon, _ := attackOf(d, "equipment:dagger")
+	row, ok := attackOf(d, emberSpell+"@equipment:dagger")
+	if !ok || !weapon.MartialArts || row.MartialArts {
+		t.Errorf("weapon martial arts %v, row %v, want true and false", weapon.MartialArts, row.MartialArts)
+	}
+}
+
+// A negative casting modifier takes from the dice; with no dice yet there is nothing to add, and nothing is said.
+func TestAWeaponCantripWithANegativeModifier(t *testing.T) {
+	t.Parallel()
+	c := cantripOverlay(t)
+	for level, want := range map[int]string{
+		1: "",
+		5: "+1d8 trovejante no acerto; outra criatura a até 1,5 m: 1d8 - 2 de fogo",
+	} {
+		b := cantripBuild("class:wizard", level)
+		b.BaseScores[INT] = 5
+		row, _ := attackOf(Derive(b, c), emberSpell+"@equipment:dagger")
+		if row.CastAddsPT != want {
+			t.Errorf("level %d adds %q, want %q", level, row.CastAddsPT, want)
+		}
+		if level == 1 && row.CantripAdds != nil {
+			t.Errorf("level 1: additions %+v, want none", row.CantripAdds)
 		}
 	}
 }

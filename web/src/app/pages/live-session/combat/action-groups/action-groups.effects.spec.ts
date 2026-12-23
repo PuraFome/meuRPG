@@ -40,9 +40,13 @@ const haste = (over: object = {}) =>
   });
 
 describe('ActionGroups: the extra action an effect gives (RN-22)', () => {
-  function setup(extra: ReturnType<typeof haste> | null, locked = '') {
+  function setup(
+    extra: ReturnType<typeof haste> | null,
+    locked = '',
+    offered = [longsword],
+  ) {
     const fixture = TestBed.createComponent(ActionGroups);
-    fixture.componentRef.setInput('options', create(TurnOptionsSchema, { attacks: [longsword] }));
+    fixture.componentRef.setInput('options', create(TurnOptionsSchema, { attacks: offered }));
     fixture.componentRef.setInput(
       'own',
       create(CombatantSchema, { movementLeftFt: 30, speedFt: 30 }),
@@ -83,6 +87,21 @@ describe('ActionGroups: the extra action an effect gives (RN-22)', () => {
       'Esconder',
       'Usar um objeto',
     ]);
+  });
+
+  it('never offers it for a cantrip made with a weapon', () => {
+    const row = create(AttackOptionSchema, {
+      enabled: true,
+      attack: {
+        key: 'spell:x@attack:longsword',
+        namePt: 'Lâmina de Brasa com Espada longa',
+        kind: AttackKind.WEAPON,
+        castSpellKey: 'spell:x',
+      },
+    });
+    const { el } = setup(haste(), '', [longsword, row]);
+    expect(plain(section(el)!.textContent)).toContain('Espada longa');
+    expect(plain(section(el)!.textContent)).not.toContain('Lâmina de Brasa');
   });
 
   it('spends it on a weapon attack or on a standard action, by key', () => {

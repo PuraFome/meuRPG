@@ -59,3 +59,14 @@ func TestOptionsACantripMadeWithAWeaponIsNoBonusAttack(t *testing.T) {
 		t.Errorf("after both attacks: row %+v, want no bonus attack for it (the dagger is one)", got)
 	}
 }
+
+// One light weapon and the cantrip made with it are one light weapon: no off-hand attack.
+func TestOptionsACantripMadeWithAWeaponIsNoSecondLightWeapon(t *testing.T) {
+	t.Parallel()
+	d, dagger, _, row := cantripSheet()
+	d.AttacksPerAction, d.Attacks = 1, []rules.Attack{dagger, row}
+	spent := Options(d, TurnState{ActionUsed: true, AttacksMade: 1, LastAttackKey: dagger.Key}, Usage{})
+	if got := optionOf(t, spent, dagger.Key); got.Bonus != BonusNone || got.Enabled {
+		t.Errorf("the dagger after its attack = %+v, want no off-hand attack", got)
+	}
+}

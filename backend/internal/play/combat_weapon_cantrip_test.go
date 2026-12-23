@@ -93,3 +93,34 @@ func TestAWeaponAttackCantripIsNotRolledYet(t *testing.T) {
 		t.Errorf("after the refusal: %v, want the action still free", o)
 	}
 }
+
+// Ready takes the line as it takes an attack cantrip: held as a spell, with concentration, never as a weapon
+// attack. Its release is refused until the combat side rolls it.
+func TestAWeaponAttackCantripIsReadiedAsASpell(t *testing.T) {
+	t.Parallel()
+	a, e := cantripFight(t)
+	row := emberKey + "@equipment:dagger"
+	ready := func(kind playv1.ReadiedKind, actionKey, spellKey string, slot int32) error {
+		_, err := a.ready(t, a.caio, &playv1.ReadyActionRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), Kind: kind,
+			ActionKey: actionKey, SpellKey: spellKey, SlotLevel: slot, TriggerText: readyTrigger, IdempotencyKey: newKey(),
+		})
+		return err
+	}
+	if err := ready(playv1.ReadiedKind_READIED_KIND_ATTACK, row, "", 0); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("ReadyAction(attack) error = %v, want failed_precondition", err)
+	}
+	if err := ready(playv1.ReadiedKind_READIED_KIND_SPELL, "", row, 1); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("ReadyAction(spell, slot 1) error = %v, want invalid_argument", err)
+	}
+	if err := ready(playv1.ReadiedKind_READIED_KIND_SPELL, "", row, 0); err != nil {
+		t.Fatalf("ReadyAction(spell) error = %v", err)
+	}
+	after := a.mustOptions(t, a.caio, e, "Toren")
+	if o := attackOption(after, longsword); o.GetEnabled() {
+		t.Errorf("after Ready: %v, want the action used", o)
+	}
+	if got := a.concentrationAs(t, a.caio, "Toren"); got != emberKey {
+		t.Errorf("concentration = %q, want the held spell", got)
+	}
+}

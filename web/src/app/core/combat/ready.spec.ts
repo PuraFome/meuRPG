@@ -171,6 +171,25 @@ describe('Ready (#582): the lists', () => {
     expect(plain(rows[0].sub)).toBe('+6 para acertar · 1d8 + 3 cortante · corpo a corpo, 1,5 m');
   });
 
+  it('lists a cantrip made with a weapon with the cantrips, not with the attacks', () => {
+    const row = {
+      attack: {
+        ...sword.attack,
+        key: 'spell:x@equipment:longsword',
+        namePt: 'Lâmina de Brasa com Espada longa',
+        castSpellKey: 'spell:x',
+      },
+      enabled: true,
+    };
+    const all = options({ attacks: [sword, row] });
+    expect(readyAttackRows(all).map((r) => r.id)).toEqual(['equipment:longsword']);
+    const held = readySpellRows(all);
+    expect(held.map((r) => [r.id, r.spell, r.level])).toEqual([
+      ['spell:x@equipment:longsword', true, 0],
+    ]);
+    expect(plain(held[0].sub)).toBe('Truque · 1d8 + 3 cortante · corpo a corpo, 1,5 m');
+  });
+
   it('lists a cantrip that attacks as a spell with no slot', () => {
     const rows = readySpellRows(options({ attacks: [sword, fireBolt] }));
     expect(rows).toHaveLength(1);
