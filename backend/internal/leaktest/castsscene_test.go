@@ -59,7 +59,7 @@ func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 	cure := func(caster, target string) string {
 		return must(m.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
 			CampaignId: w.campaign, CasterCharacterId: caster, SpellKey: "spell:cure-wounds", Slot: &playv1.SpellSlot{Level: 1},
-			TargetIds: []string{target}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
+			TargetIds: []string{target}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true}, ConfirmedRules: castApart,
 		}))).GetCast().GetId()
 	}
 
@@ -196,6 +196,9 @@ func (w *world) checkEveryReader(t *testing.T, npcEntry string) {
 		req := &playv1.CastSpellOutsideCombatRequest{
 			CampaignId: w.campaign, CasterCharacterId: c.caster, SpellKey: "spell:cure-wounds", Slot: &playv1.SpellSlot{Level: 1},
 			TargetIds: []string{c.target}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
+		}
+		if c.by == w.master {
+			req.ConfirmedRules = castApart
 		}
 		var first, again *playv1.CastSpellOutsideCombatResponse
 		made := w.castHints(streams, func() { first = must(c.by.casting.CastSpellOutsideCombat(ctx, rq(req))) })

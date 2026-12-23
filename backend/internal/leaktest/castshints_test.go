@@ -70,11 +70,14 @@ func (h *hintTable) rest(kind playv1.RestKind) {
 
 func (h *hintTable) longRest() { h.rest(playv1.RestKind_REST_KIND_LONG) }
 
+// castApart are the rules a master's cast outside a combat goes past when the map keeps the caster and the target apart.
+var castApart = []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_SPELL_RANGE, playv1.MasterRule_MASTER_RULE_TOTAL_COVER}
+
 // bless has the master cast Bless for Ana's character, which concentrates on it.
 func (h *hintTable) bless(targets ...string) string {
 	return must(h.master.casting.CastSpellOutsideCombat(h.t.Context(), rq(&playv1.CastSpellOutsideCombatRequest{
 		CampaignId: h.campaign, CasterCharacterId: h.pens.GetId(), SpellKey: blessSpell, Slot: &playv1.SpellSlot{Level: 1},
-		TargetIds: targets, IdempotencyKey: newKey(), ConfirmedRules: []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_SPELL_RANGE}, // the map may keep them apart
+		TargetIds: targets, IdempotencyKey: newKey(), ConfirmedRules: castApart,
 	}))).GetCast().GetId()
 }
 
@@ -344,7 +347,7 @@ func (h *hintTable) checkCasterNoPlayerSees(t *testing.T) {
 	bless := func() string {
 		return must(h.master.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
 			CampaignId: h.campaign, CasterCharacterId: h.casterNPC.GetId(), SpellKey: blessSpell, Slot: &playv1.SpellSlot{Level: 1},
-			TargetIds: []string{h.toren.GetId()}, IdempotencyKey: newKey(),
+			TargetIds: []string{h.toren.GetId()}, IdempotencyKey: newKey(), ConfirmedRules: castApart,
 		}))).GetCast().GetId()
 	}
 	h.longRest()
