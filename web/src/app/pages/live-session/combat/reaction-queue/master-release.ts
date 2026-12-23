@@ -19,12 +19,7 @@ import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effect
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { AnswerResult, ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import {
-  type ReleasePick,
-  type ReleasePlan,
-  aimedUse,
-  releaseComplete,
-} from '../../../../core/combat/readied-release';
+import { aimedUse, releaseComplete } from '../../../../core/combat/readied-release';
 import type { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import type { MasterReleasePicked } from './master-release-picked';
