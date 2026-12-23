@@ -41,6 +41,7 @@ import { FavorChip } from '../../../../shared/favor-chip/favor-chip';
 import { FavorState } from '../../../../core/play/favor-state';
 import { RowFavor } from './row-favor';
 import { RowStateLine } from './row-state-line';
+import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
 import { NudgeButton } from '../../nudge-button/nudge-button';
@@ -72,17 +73,12 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
+import { concentrationOf, isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
 import { PartState } from '../joint-turn/part-state';
-
-/** The spell a combatant concentrates on, as the question says it. */
-function concentrationOf(c: Combatant): string {
-  return c.concentrationSpellNamePt || 'A magia';
-}
 
 /**
  * The master's order of initiative while the combat runs (E6-11, E6-12): who
@@ -108,6 +104,7 @@ function concentrationOf(c: Combatant): string {
     OrderLegend,
     RowCover,
     RowStateLine,
+    RowConcentration,
     RowCuttingWordsLine,
     DeathRow,
     MatButtonModule,
@@ -131,6 +128,8 @@ export class OrderList {
   /** The time each form has left by character ("52 min restantes"): only what the viewer may read is in it. */
   readonly formTimes = input<ReadonlyMap<string, string>>(new Map());
   readonly busy = input(false);
+  /** The master's eye on a concentration's name. */
+  readonly nameSeen = input<SendNameSeen>(() => Promise.resolve());
 
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */

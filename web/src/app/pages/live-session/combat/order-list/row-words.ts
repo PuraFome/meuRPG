@@ -84,3 +84,8 @@ export function rowFacts(c: Combatant, shield: number, aidTag: string): string {
   const druid = own ? `${article(c.label)} ${c.label} tem ${own.current} de ${own.max}` : '';
   return joinDots([ac, hp, druid].filter(Boolean));
 }
+
+/** The spell a combatant concentrates on, as the question says it. */
+export function concentrationOf(c: Combatant): string {
+  return c.concentrationSpellNamePt || 'A magia';
+}

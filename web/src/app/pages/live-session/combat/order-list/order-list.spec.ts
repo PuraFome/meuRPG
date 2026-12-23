@@ -242,8 +242,8 @@ describe("OrderList with a player's creatures (E9-12)", () => {
     const open = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       b.textContent?.includes('Perdeu a concentração'),
     )!;
-    expect(text(open.closest('.row__extra'))).toContain(
-      'Concentração: Conjurar Animais · 2 Lobos atrozes',
+    expect(text(open.closest('.row__extra'))).toMatch(
+      /Concentração: Conjurar Animais.*· 2 Lobos atrozes/,
     );
     open.click();
     fixture.detectChanges();

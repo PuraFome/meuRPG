@@ -224,8 +224,8 @@
             </div>
           }
           @if (live() && c.concentrationSpell && losing() !== c.id && removing() !== c.id) {
-            <div class="row__extra">
-              <p class="row__conc"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Concentração: <b>{{ c.concentrationSpellNamePt }}</b>{{ held(c) }}</p>
+            <div class="row__extra row__holding">
+              <app-row-concentration [c]="c" [held]="held(c)" [busy]="busy()" [send]="nameSeen()" />
               @if (heldBy(c).length > 0) {
                 <button matButton="outlined" type="button" class="row__lose" [disabled]="busy()" (click)="losing.set(c.id)">Perdeu a concentração</button>
               }

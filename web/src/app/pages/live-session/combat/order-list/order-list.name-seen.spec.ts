@@ -1,0 +1,168 @@
+// The master's line of a concentration: the name, the eye and its hint.
+import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
+
+import {
+  type Combatant,
+  CombatantKind,
+  CombatantSide,
+  ReadiedKind,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { OrderList } from './order-list';
+import { openAllRows } from './order-list-testing';
+import type { SendNameSeen } from './row-concentration';
+
+const acolyte = (over: Partial<Combatant> = {}) =>
+  combatant({
+    id: 'a',
+    label: 'Acólito',
+    concentrating: true,
+    concentrationSpell: 'spell:bless',
+    concentrationSpellNamePt: 'Bênção',
+    ...over,
+  } as never);
+
+function setup(c: Combatant, send?: SendNameSeen, others: Combatant[] = []) {
+  const fixture = TestBed.createComponent(OrderList);
+  const show = (next: Combatant) => {
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ combatants: [next, ...others], currentCombatantId: next.id }),
+    );
+    fixture.detectChanges();
+  };
+  if (send) {
+    fixture.componentRef.setInput('nameSeen', send);
+  }
+  show(c);
+  document.body.appendChild(fixture.nativeElement);
+  openAllRows(fixture);
+  const el = fixture.nativeElement as HTMLElement;
+  const eye = () => el.querySelector<HTMLButtonElement>('.eye');
+  const hint = () => el.querySelector('.hint')?.textContent?.trim();
+  return { fixture, el, eye, hint, show };
+}
+
+describe("the master's line of a concentration", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it('starts not seen for an enemy, with the eye crossed out', () => {
+    const { el, eye, hint } = setup(acolyte());
+    expect(eye()?.getAttribute('aria-label')).toBe('Mostrar Bênção aos jogadores');
+    expect(eye()?.textContent?.trim()).toBe('visibility_off');
+    expect(eye()?.hasAttribute('aria-pressed')).toBe(false);
+    expect(el.querySelector('.row__conc--seen')).toBeNull();
+    expect(hint()).toBe('Só você vê o nome da magia.');
+    expect(el.querySelector('.hint')?.getAttribute('role')).toBe('status');
+  });
+
+  it('starts seen for the party, and the choice of the server wins over the side', () => {
+    const { el, eye, hint, show } = setup(acolyte({ side: CombatantSide.PARTY }));
+    expect(eye()?.getAttribute('aria-label')).toBe('Esconder Bênção dos jogadores');
+    expect(eye()?.textContent?.trim()).toBe('visibility');
+    expect(el.querySelector('.row__conc--seen')).not.toBeNull();
+    expect(hint()).toBe('Os jogadores veem o nome da magia.');
+
+    show(acolyte({ side: CombatantSide.PARTY, concentrationNameSeen: false }));
+    expect(hint()).toBe('Só você vê o nome da magia.');
+  });
+
+  it("says who else reads it for a player's own character", () => {
+    const { hint } = setup(
+      acolyte({
+        kind: CombatantKind.PLAYER,
+        side: CombatantSide.PARTY,
+        concentrationNameSeen: false,
+      }),
+    );
+    expect(hint()).toBe('Só você e quem conjura veem o nome da magia.');
+  });
+
+  it('changes when the server answers, keeps the focus, and sends nothing on a second press', async () => {
+    let answer!: () => void;
+    const send = vi.fn(() => new Promise<void>((done) => (answer = done)));
+    const { fixture, eye, hint, show } = setup(acolyte(), send);
+    eye()!.focus();
+    eye()!.click();
+    fixture.detectChanges();
+    expect(send).toHaveBeenCalledWith('a', true);
+    expect(eye()?.getAttribute('aria-disabled')).toBe('true');
+    expect(eye()?.hasAttribute('disabled')).toBe(false);
+    expect(eye()?.classList).toContain('eye--busy');
+    expect(eye()?.getAttribute('aria-label')).toBe('Mostrar Bênção aos jogadores');
+    expect(hint()).toBe('Só você vê o nome da magia.');
+    eye()!.click();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    show(acolyte({ concentrationNameSeen: true }));
+    answer();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(hint()).toBe('Os jogadores veem o nome da magia.');
+    expect(eye()?.getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(eye());
+  });
+
+  it.each([
+    [
+      'no answer',
+      new ConnectError('', Code.Unavailable),
+      'O que os jogadores veem não mudou. O servidor não respondeu: tente de novo.',
+    ],
+    [
+      'another refusal',
+      new ConnectError('', Code.PermissionDenied),
+      'Você não pode fazer isso agora.',
+    ],
+  ])('warns when the change is refused: %s', async (_name, error, words) => {
+    const { fixture, el, eye, hint } = setup(acolyte(), () => Promise.reject(error));
+    eye()!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const notice = el.querySelector('[role="alert"]');
+    expect(notice?.textContent?.trim()).toBe(words);
+    expect(notice?.classList).toContain('mr-notice--warning');
+    expect(hint()).toBe('Só você vê o nome da magia.');
+  });
+
+  it.each([
+    ['a hidden combatant', { hidden: true }],
+    ['a readied spell', { readied: { kind: ReadiedKind.SPELL } }],
+  ])('has no eye and no hint for %s', (_name, over) => {
+    const { el, eye, hint } = setup(acolyte(over as never));
+    expect(el.querySelector('.row__conc')?.textContent).toContain('Concentração: Bênção');
+    expect(eye()).toBeNull();
+    expect(hint()).toBeUndefined();
+  });
+
+  it('puts what the spell keeps after the eye, then the hint, then the way to lose it', () => {
+    const druid = acolyte({
+      id: 's',
+      label: 'Sálvia',
+      kind: CombatantKind.PLAYER,
+      side: CombatantSide.PARTY,
+      characterId: 'sc',
+      concentrationSpellNamePt: 'Conjurar Animais',
+    } as never);
+    const wolf = (id: string, label: string) =>
+      combatant({
+        id,
+        label,
+        kind: CombatantKind.CREATURE,
+        ownerCharacterId: 'sc',
+        summonGroupId: 'cast',
+        monsterKey: 'monster:dire-wolf',
+        monsterNamePt: 'Lobo atroz',
+      });
+    const { el } = setup(druid, undefined, [
+      wolf('w1', 'Lobo atroz 1'),
+      wolf('w2', 'Lobo atroz 2'),
+    ]);
+    const block = el.querySelector('.row__holding')!;
+    const text = block.textContent!.replace(/\s+/g, ' ');
+    expect(text).toMatch(
+      /Conjurar Animais ?visibility · 2 Lobos atrozes ?Os jogadores veem o nome da magia\. ?Perdeu a concentração/,
+    );
+  });
+});

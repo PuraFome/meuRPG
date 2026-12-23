@@ -146,6 +146,27 @@ export class CombatMoveCalls {
     return need(res.encounter, 'SetCombatantSide');
   }
 
+  /** The master's choice of whether the players read the name of what a combatant concentrates on. */
+  async setConcentrationNameSeen(
+    campaignId: string,
+    encounterId: string,
+    combatantId: string,
+    seen: boolean,
+  ): Promise<Encounter> {
+    const res = await this.base.keyed(
+      ['setConcentrationNameSeen', campaignId, encounterId, combatantId, seen],
+      (sent) =>
+        this.base.client.setConcentrationNameSeen({
+          campaignId,
+          encounterId,
+          combatantId,
+          idempotencyKey: sent,
+          seen,
+        }),
+    );
+    return need(res.encounter, 'SetConcentrationNameSeen');
+  }
+
   /** The master's "Marcar cobertura": the cover the map does not show. */
   async setCover(
     campaignId: string,

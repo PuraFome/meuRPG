@@ -1,0 +1,103 @@
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
+
+import {
+  type Combatant,
+  CombatantSide,
+  ReadiedKind,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { answerLost } from '../../../../core/connect/idempotency';
+
+/** Sends the master's choice and applies the server's answer; rejects when it is refused. */
+export type SendNameSeen = (combatantId: string, seen: boolean) => Promise<void>;
+
+const NO_ANSWER = 'O que os jogadores veem não mudou. O servidor não respondeu: tente de novo.';
+
+/**
+ * The master's line of a concentration in an opened row: the spell's name, the eye that says whether the players read it (with
+ * its hint and tooltip), what the caster holds, and the warning when a change was refused. A hidden combatant and a readied
+ * spell have the line with no eye and no hint.
+ */
+@Component({
+  selector: 'app-row-concentration',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatIconModule, MatTooltip],
+  styleUrl: './row-concentration.scss',
+  template: `
+    <p class="row__conc" [class.row__conc--seen]="eye() && seen()">
+      <mat-icon class="row__glass" aria-hidden="true">hourglass_empty</mat-icon>
+      <span class="words"
+        >Concentração: <b [class.name--eye]="eye()">{{ c().concentrationSpellNamePt }}</b
+        >@if (eye()) {<button
+            type="button"
+            class="eye"
+            [class.eye--busy]="pending()"
+            [attr.aria-label]="label()"
+            [attr.aria-disabled]="pending() || busy()"
+            [matTooltip]="label()"
+            matTooltipPosition="above"
+            matTooltipTouchGestures="off"
+            (click)="press()"
+          >
+            <mat-icon aria-hidden="true">{{ seen() ? 'visibility' : 'visibility_off' }}</mat-icon>
+          </button>}{{ held() }}</span
+      >
+    </p>
+    @if (eye()) {
+      <span class="hint" role="status">{{ hint() }}</span>
+      @if (refused()) {
+        <div class="mr-notice mr-notice--warning" role="alert">{{ refused() }}</div>
+      }
+    }
+  `,
+})
+export class RowConcentration {
+  readonly c = input.required<Combatant>();
+  /** " · 2 Lobos atrozes": what the spell keeps, after the name. */
+  readonly held = input('');
+  /** The screen is busy with another change. */
+  readonly busy = input(false);
+  readonly send = input.required<SendNameSeen>();
+
+  protected readonly pending = signal(false);
+  protected readonly refused = signal('');
+
+  protected readonly eye = computed(
+    () => !this.c().hidden && this.c().readied?.kind !== ReadiedKind.SPELL,
+  );
+  /** What the master chose; with no choice, the party's is read and an enemy's is not. */
+  protected readonly seen = computed(
+    () => this.c().concentrationNameSeen ?? this.c().side === CombatantSide.PARTY,
+  );
+  protected readonly label = computed(() => {
+    const spell = this.c().concentrationSpellNamePt;
+    return this.seen() ? `Esconder ${spell} dos jogadores` : `Mostrar ${spell} aos jogadores`;
+  });
+  protected readonly hint = computed(() => {
+    if (this.seen()) {
+      return 'Os jogadores veem o nome da magia.';
+    }
+    // A player's character, and a creature of one: its player reads the name whatever the choice.
+    return isPlayer(this.c()) || this.c().ownerCharacterId
+      ? 'Só você e quem conjura veem o nome da magia.'
+      : 'Só você vê o nome da magia.';
+  });
+
+  protected async press(): Promise<void> {
+    if (this.pending() || this.busy()) {
+      return;
+    }
+    this.pending.set(true);
+    this.refused.set('');
+    try {
+      await this.send()(this.c().id, !this.seen());
+    } catch (err) {
+      this.refused.set(answerLost(err) ? NO_ANSWER : combatErrorMessage(err));
+    } finally {
+      this.pending.set(false);
+    }
+  }
+}

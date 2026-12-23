@@ -23,6 +23,7 @@ export type CombatOrderBlockReads = Pick<
   | 'loseConcentration'
   | 'remove'
   | 'reveal'
+  | 'setConcentrationNameSeen'
   | 'setCover'
   | 'setParryAsk'
   | 'setSide'
