@@ -806,7 +806,7 @@ func pendingGroups(s ChoiceSet) []ChoiceGroup {
 	for _, g := range s.Groups {
 		var open []Choice
 		for _, ch := range g.Choices {
-			if ch.Missing() > 0 && !ch.Advisory {
+			if ch.Missing() > 0 && !ch.Advisory && ch.Kind != ChoiceKindAbilityIncrease {
 				open = append(open, ch)
 			}
 		}
@@ -832,7 +832,7 @@ func newScopedGroups(before, after ChoiceSet) []ChoiceGroup {
 	for _, g := range after.Groups {
 		var fresh []Choice
 		for _, ch := range g.Choices {
-			if had[ch.Key] || ch.Missing() == 0 || ch.plain || ch.viaCantrips || ch.Advisory {
+			if had[ch.Key] || ch.Missing() == 0 || ch.plain || ch.viaCantrips || ch.Advisory || ch.Kind == ChoiceKindAbilityIncrease {
 				continue
 			}
 			fresh = append(fresh, ch)
@@ -1728,7 +1728,8 @@ func checkChoiceProblems(setBefore, setAfter ChoiceSet, stored []string, opened 
 	opens := openedChoices(setBefore, setAfter, opened)
 	past, pastAfter := overflowSizes(setBefore), overflowSizes(setAfter)
 	for _, p := range slices.Concat(setAfter.unmetPoolPicks(), setAfter.ChoiceProblemsSince(stored, true)) {
-		if p.Code == ChoiceProblemMissing && opens[p.ChoiceKey] || p.Code == ChoiceProblemPrerequisite && lacked[p.OptionKey] {
+		// An increase left behind stops no level (question-1 F6): checkAbilities judges the level's own.
+		if p.Code == ChoiceProblemMissing && (p.increase || opens[p.ChoiceKey]) || p.Code == ChoiceProblemPrerequisite && lacked[p.OptionKey] {
 			continue
 		}
 		if p, excused := pastNotNew(p, past, pastAfter, setBefore, setAfter); !excused {

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"maps"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -81,9 +82,9 @@ func TestADruidOfLevel4HasOneIncreaseOpen(t *testing.T) {
 		t.Fatalf("options = %+v, want the six abilities", ch.Options)
 	}
 	str := ch.Options[0] // Strength: 15 and the human's +1
-	if str.Key != "ability:str" || str.NamePT != "Força" || str.Stored != "" || str.Score != 16 || str.Room != 2 || str.Blocked() ||
-		!slices.Equal(str.ScoreModifiers, []int{3, 3, 4}) {
-		t.Errorf("strength = %+v", str)
+	want := ChoiceOption{Key: "ability:str", NamePT: "Força", Score: 16, Room: 2, ScoreModifiers: []int{3, 3, 4}}
+	if !reflect.DeepEqual(str, want) {
+		t.Errorf("strength = %+v, want %+v", str, want)
 	}
 	if n := openIncrease(Derive(druidOf(4), c)); n != 2 {
 		t.Errorf("open increase points = %d, want 2", n)
@@ -109,8 +110,11 @@ func TestWhatPaysAnIncrease(t *testing.T) {
 		{"level 8 owes two increases", nil, 8, map[string]int{druidASI1: 2, druidASI2: 2}, []string{"", ""}},
 		{"+2 pays", func(b *Build) { b.ExtraAbilityBonuses = map[Ability]int{WIS: 2} }, 4, map[string]int{}, []string{"Sabedoria +2"}},
 		{"one point is owed", func(b *Build) { b.ExtraAbilityBonuses = map[Ability]int{WIS: 1} }, 4, map[string]int{druidASI1: 1}, []string{"Sabedoria +1"}},
-		{"the points pay the levels in order", func(b *Build) { b.ExtraAbilityBonuses = map[Ability]int{CON: 1, WIS: 2} }, 8,
-			map[string]int{druidASI2: 1}, []string{"Constituição +1 e Sabedoria +1", "Sabedoria +1"}},
+		{
+			"the points pay the levels in order", func(b *Build) { b.ExtraAbilityBonuses = map[Ability]int{CON: 1, WIS: 2} }, 8,
+			map[string]int{druidASI2: 1},
+			[]string{"Constituição +1 e Sabedoria +1", "Sabedoria +1"},
+		},
 		{"a negative bonus pays and owes nothing", func(b *Build) { b.ExtraAbilityBonuses = map[Ability]int{STR: -4} }, 4, map[string]int{druidASI1: 2}, []string{""}},
 		{"an item's score pays nothing", func(b *Build) { b.ItemAbilityScores = map[Ability]int{CON: 19} }, 4, map[string]int{druidASI1: 2}, []string{""}},
 		{"a feat in place of the increase pays its own level", func(b *Build) {
@@ -131,23 +135,29 @@ func TestWhatPaysAnIncrease(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(&b)
 			}
-			set := c.Choices(b)
-			if got := owed(set); !maps.Equal(got, tt.want) {
-				t.Errorf("owed = %v, want %v", got, tt.want)
-			}
-			var paid []string
-			total := 0
-			for _, ch := range increaseChoices(set) {
-				paid = append(paid, ch.PaidPT)
-				total += ch.Missing()
-			}
-			if !slices.Equal(paid, tt.paid) {
-				t.Errorf("paid = %q, want %q", paid, tt.paid)
-			}
-			if got := openIncrease(Derive(b, c)); got != total {
-				t.Errorf("Derive's open points = %d, want %d", got, total)
-			}
+			checkIncreases(t, c, b, tt.want, tt.paid)
 		})
+	}
+}
+
+// checkIncreases compares what b owes by choice, and what its manual bonuses pay in each.
+func checkIncreases(t *testing.T, c *Content, b Build, want map[string]int, wantPaid []string) {
+	t.Helper()
+	set := c.Choices(b)
+	if got := owed(set); !maps.Equal(got, want) {
+		t.Errorf("owed = %v, want %v", got, want)
+	}
+	var paid []string
+	total := 0
+	for _, ch := range increaseChoices(set) {
+		paid = append(paid, ch.PaidPT)
+		total += ch.Missing()
+	}
+	if !slices.Equal(paid, wantPaid) {
+		t.Errorf("paid = %q, want %q", paid, wantPaid)
+	}
+	if got := openIncrease(Derive(b, c)); got != total {
+		t.Errorf("Derive's open points = %d, want %d", got, total)
 	}
 }
 
@@ -264,17 +274,22 @@ func TestLayingAbilityIncreases(t *testing.T) {
 			if !maps.Equal(tt.b.ExtraAbilityBonuses, before) || !slices.Equal(laid.FeatureChoices, tt.b.FeatureChoices) {
 				t.Errorf("the build given or the feature choices changed")
 			}
-			code := ""
-			if len(problems) > 0 {
-				code = problems[0].Code
-				if problems[0].Field != "full.extra_ability_bonuses" {
-					t.Errorf("field = %q", problems[0].Field)
-				}
-			}
-			if code != tt.code {
-				t.Errorf("problems = %+v, want %q", problems, tt.code)
-			}
+			checkIncreaseProblems(t, problems, tt.code)
 		})
+	}
+}
+
+func checkIncreaseProblems(t *testing.T, problems []ChoiceProblem, want string) {
+	t.Helper()
+	code := ""
+	if len(problems) > 0 {
+		code = problems[0].Code
+		if problems[0].Field != "full.extra_ability_bonuses" {
+			t.Errorf("field = %q", problems[0].Field)
+		}
+	}
+	if code != want {
+		t.Errorf("problems = %+v, want %q", problems, want)
 	}
 }
 
@@ -340,15 +355,21 @@ func TestALevelUpIsNotRefusedForAMissingIncrease(t *testing.T) {
 		if err := CheckLevelUp(before, after, c); err != nil {
 			t.Errorf("level %d to %d: %v", level, level+1, err)
 		}
-		offer, err := LevelUpOptions(before, "class:fighter", c)
-		if err != nil {
-			t.Fatalf("level %d: %v", level, err)
-		}
-		for _, g := range slices.Concat(offer.LateChoices, offer.NewChoices) {
-			for _, ch := range g.Choices {
-				if ch.Kind == ChoiceKindAbilityIncrease {
-					t.Errorf("level %d offers %s among the choices", level, ch.Key)
-				}
+		wantNoIncreaseOffered(t, c, before)
+	}
+}
+
+// wantNoIncreaseOffered fails when the level-up of the fighter offers an increase among its choices.
+func wantNoIncreaseOffered(t *testing.T, c *Content, before Build) {
+	t.Helper()
+	offer, err := LevelUpOptions(before, "class:fighter", c)
+	if err != nil {
+		t.Fatalf("LevelUpOptions: %v", err)
+	}
+	for _, g := range slices.Concat(offer.LateChoices, offer.NewChoices) {
+		for _, ch := range g.Choices {
+			if ch.Kind == ChoiceKindAbilityIncrease {
+				t.Errorf("level %d offers %s among the choices", before.Classes[0].Level, ch.Key)
 			}
 		}
 	}

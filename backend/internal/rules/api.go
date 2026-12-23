@@ -1344,6 +1344,8 @@ const (
 	OpenChoiceExpertise = "expertise"
 	OpenChoiceTools     = "tools"
 	OpenChoiceLanguages = "languages"
+	// OpenChoiceAbilityIncrease is an Ability Score Improvement still owed; Missing is in points.
+	OpenChoiceAbilityIncrease = "ability_score_improvement"
 )
 
 // OpenChoice is a choice the character's class gives and the sheet has not

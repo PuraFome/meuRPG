@@ -1,0 +1,308 @@
+package rules
+
+import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
+
+// The Ability Score Improvement a class level reached and nothing paid (SRD 5.1, "Ability Score Improvement"; #1704)
+// is a choice of the sheet, one for each such level. It is judged in points: each level owes 2, and what pays them is,
+// in this order, a feat taken in its place (its own level) and the positive manual bonuses, less what such a feat wrote
+// there and less the points of a table race that were placed there by hand. The points pay the levels in the order of
+// the sheet's classes and levels, and a sheet is never asked for more than its abilities still take.
+//
+// A pick goes to Build.ExtraAbilityBonuses and nowhere else: LayAbilityIncreases is the one function that writes it,
+// for the preview (ChoicesWithPicks) and for the save.
+
+// IncreasePick answers one increase choice: the choice's key and the option keys. One ability key takes all the points
+// the choice misses, two take 1 each. A feat in place of the increase would be one more kind of option key.
+type IncreasePick struct {
+	ChoiceKey string
+	Options   []string
+}
+
+// increaseField is the sheet field an increase is written to.
+const increaseField = "full.extra_ability_bonuses"
+
+// increaseLevel is a class level that gives an increase.
+type increaseLevel struct {
+	class, feature    string
+	classIndex, level int // classIndex is the position in Build.Classes, from 1
+}
+
+// increaseDue is an increase level that no feat took, with the points it misses and the manual ones that pay it.
+type increaseDue struct {
+	increaseLevel
+	missing int
+	paid    map[Ability]int
+}
+
+// increaseState is a due increase with what its choice shows: the own score of each ability before it, and the pick
+// laid on it, when one was.
+type increaseState struct {
+	increaseDue
+	before map[Ability]int
+	room   map[Ability]int // the points each ability can still take here
+	picked []string
+	raised map[Ability]int
+}
+
+func (c *content) increaseLevels(b Build) []increaseLevel {
+	var out []increaseLevel
+	for i, cl := range b.Classes {
+		rows := c.classLevels[cl.Class]
+		for level := 1; level <= cl.Level && level <= len(rows); level++ {
+			if key := asiFeatureKey(rows[level-1]); key != "" {
+				out = append(out, increaseLevel{class: cl.Class, feature: key, classIndex: i + 1, level: level})
+			}
+		}
+	}
+	return out
+}
+
+// increasesDue are the increase levels of b that owe points or that manual bonuses paid; abilities are the scores of b.
+func (c *content) increasesDue(b Build, abilities []AbilityScore) []increaseDue {
+	levels := c.increaseLevels(b)
+	if len(levels) == 0 {
+		return nil
+	}
+	free := positiveManual(b)
+	c.takeRacePoints(b, free)
+	taken := c.takeFeats(b, levels, free)
+	room := 0
+	for _, s := range abilities {
+		own, ceiling := s.ownAndCeiling()
+		room += max(ceiling-own, 0)
+	}
+	var out []increaseDue
+	for _, l := range levels {
+		if taken[l.feature] {
+			continue
+		}
+		d := increaseDue{increaseLevel: l, paid: takePoints(free, AllAbilities(), abilityScoreImprovementPoints, abilityScoreImprovementPoints)}
+		d.missing = min(abilityScoreImprovementPoints-sumOfPoints(d.paid), room)
+		room -= d.missing
+		if d.missing > 0 || len(d.paid) > 0 {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func positiveManual(b Build) map[Ability]int {
+	out := map[Ability]int{}
+	for a, v := range b.ExtraAbilityBonuses {
+		if v > 0 {
+			out[a] = v
+		}
+	}
+	return out
+}
+
+func sumOfPoints(points map[Ability]int) int {
+	n := 0
+	for _, v := range points {
+		n += v
+	}
+	return n
+}
+
+// takePoints takes up to want points from free, over the abilities of from in their order, up to each from one of
+// them, and returns what it took.
+func takePoints(free map[Ability]int, from []Ability, want, each int) map[Ability]int {
+	out := map[Ability]int{}
+	for _, a := range from {
+		if n := min(free[a], each, want); n > 0 {
+			out[a] = n
+			free[a] -= n
+			want -= n
+		}
+	}
+	return out
+}
+
+// takeRacePoints takes from free the points of a table race that the sheet placed in the manual bonuses, before they
+// were picks: the race is paid first.
+func (c *content) takeRacePoints(b Build, free map[Ability]int) {
+	if c.racePlacedPoints(b.Race, b.Subrace) == 0 {
+		return
+	}
+	i := c.legacyBonusSet(b.Race, b.ExtraAbilityBonuses, scopedOf(b.FeatureChoices))
+	if i < 0 {
+		return
+	}
+	used := map[Ability]bool{}
+	for _, v := range c.raceBonusSets(b.Race)[i] { // largest first
+		from := slices.DeleteFunc(AllAbilities(), func(a Ability) bool { return used[a] || free[a] < v })
+		if len(from) > 0 {
+			a := slices.MaxFunc(from, func(x, y Ability) int { return cmp.Compare(free[x], free[y]) })
+			free[a] -= v
+			used[a] = true
+		}
+	}
+}
+
+// takeFeats says which increase levels a feat took, and takes from free what those feats wrote there.
+func (c *content) takeFeats(b Build, levels []increaseLevel, free map[Ability]int) map[string]bool {
+	taken := map[string]bool{}
+	for _, feat := range slices.Sorted(maps.Keys(b.FeatSlots)) {
+		slot := b.FeatSlots[feat]
+		if !slices.Contains(b.Feats, feat) || !slices.ContainsFunc(levels, func(l increaseLevel) bool { return l.feature == slot }) {
+			continue
+		}
+		taken[slot] = true
+		if f := c.feats[feat]; f != nil {
+			if inc := c.featEntry(f).Increase; inc != nil {
+				takePoints(free, inc.From, inc.Count*inc.Value, inc.Value)
+			}
+		}
+	}
+	return taken
+}
+
+// LayAbilityIncreases returns b with the picks added to its manual ability bonuses, and a problem for each pick it did
+// not lay. The picks are laid in the order of the sheet's increase levels, whatever their order, so that each one finds
+// the room the ones before it left. It never changes b nor its feature choices.
+func (c *Content) LayAbilityIncreases(b Build, picks []IncreasePick) (Build, []ChoiceProblem) {
+	laid, _, problems := c.c.layIncreases(b, picks)
+	return laid, problems
+}
+
+// ChoicesWithPicks is Choices of the sheet with the picks laid on it, as the save lays them: each increase choice shows
+// its pick, over what b's own manual bonuses already pay.
+func (c *Content) ChoicesWithPicks(b Build, picks []IncreasePick) (ChoiceSet, []ChoiceProblem) {
+	laid, states, problems := c.c.layIncreases(b, picks)
+	return c.c.choiceSetOf(laid, states), problems
+}
+
+func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increaseState, []ChoiceProblem) {
+	if len(c.increaseLevels(b)) == 0 && len(picks) == 0 {
+		return b, nil, nil
+	}
+	abilities := derive(b, c).Abilities
+	score, ceiling := map[Ability]int{}, map[Ability]int{}
+	for _, s := range abilities {
+		score[s.Ability], ceiling[s.Ability] = s.ownAndCeiling()
+	}
+	laid := b.clone()
+	rest := slices.Clone(picks)
+	var states []increaseState
+	var problems []ChoiceProblem
+	for _, due := range c.increasesDue(b, abilities) {
+		st := increaseState{increaseDue: due, before: maps.Clone(score), room: map[Ability]int{}}
+		for _, a := range AllAbilities() {
+			st.room[a] = max(min(due.missing, ceiling[a]-score[a]), 0)
+		}
+		i := slices.IndexFunc(rest, func(p IncreasePick) bool { return p.ChoiceKey == due.feature })
+		if i >= 0 && due.missing > 0 {
+			options := rest[i].Options
+			rest = slices.Delete(rest, i, i+1)
+			if !st.lay(options, &laid, score) {
+				problems = append(problems, increaseProblem(ChoiceProblemNotOffered, due.feature, due.missing))
+			}
+		}
+		states = append(states, st)
+	}
+	for _, p := range rest {
+		problems = append(problems, increaseProblem(ChoiceProblemNotOpen, p.ChoiceKey, 0))
+	}
+	return laid, states, problems
+}
+
+// lay adds what the option keys raise to the sheet and to the running scores; false when they are not an answer.
+func (st *increaseState) lay(options []string, laid *Build, score map[Ability]int) bool {
+	st.raised = raisedBy(options, st.missing, st.room)
+	if st.raised == nil {
+		return false
+	}
+	st.picked = abilityOptions(st.raised)
+	if laid.ExtraAbilityBonuses == nil {
+		laid.ExtraAbilityBonuses = map[Ability]int{}
+	}
+	for a, n := range st.raised {
+		laid.ExtraAbilityBonuses[a] += n
+		score[a] += n
+	}
+	return true
+}
+
+// raisedBy is what the option keys raise on a choice that misses this many points, nil when they are not an answer
+// to it.
+func raisedBy(options []string, missing int, room map[Ability]int) map[Ability]int {
+	if len(options) == 0 || missing%len(options) != 0 {
+		return nil
+	}
+	each := missing / len(options)
+	out := map[Ability]int{}
+	for _, k := range options {
+		index, isAbility := strings.CutPrefix(k, abilityPrefix)
+		a, ok := ability(index)
+		if !isAbility || !ok || out[a] != 0 || room[a] < each {
+			return nil
+		}
+		out[a] = each
+	}
+	return out
+}
+
+// abilityOptions are the option keys of the abilities raised, in the order of the abilities.
+func abilityOptions(raised map[Ability]int) []string {
+	var out []string
+	for _, a := range AllAbilities() {
+		if raised[a] > 0 {
+			out = append(out, abilityValue(a))
+		}
+	}
+	return out
+}
+
+func increaseProblem(code, choiceKey string, missing int) ChoiceProblem {
+	return ChoiceProblem{Code: code, ChoiceKey: choiceKey, Field: increaseField, Required: missing}
+}
+
+// increases adds the choice of each due increase to the group of its class level.
+func (cb *choiceBuilder) increases(states []increaseState) {
+	c := cb.c
+	for _, st := range states {
+		g := cb.group(ChoiceOriginClass, st.class, st.level, st.classIndex)
+		ch := cb.addChoice(g, &Choice{
+			Key: st.feature, FeatureKey: st.feature, Kind: ChoiceKindAbilityIncrease, TitlePT: c.namePT(st.feature),
+			Picks: st.missing, Picked: st.picked, PaidPT: c.paidText(st.paid),
+		})
+		if st.missing == 0 {
+			continue
+		}
+		var results []string
+		for _, a := range AllAbilities() {
+			score := st.before[a]
+			o := ChoiceOption{
+				Key: abilityValue(a), NamePT: c.namePT(string(a)), Score: score, Room: st.room[a],
+				ScoreModifiers: []int{modifier(score), modifier(score + 1), modifier(score + 2)},
+			}
+			if o.Room == 0 {
+				o.ReasonPT = fmt.Sprintf("Já está em %d.", score)
+			}
+			ch.Options = append(ch.Options, o)
+			if n := st.raised[a]; n > 0 {
+				results = append(results, fmt.Sprintf("%s %d → %d", o.NamePT, score, score+n))
+			}
+		}
+		if len(results) > 0 {
+			ch.ResultPT = joinList(results) + "."
+		}
+	}
+}
+
+// paidText is what the manual bonuses pay of an increase ("Sabedoria +2"), "" for nothing.
+func (c *content) paidText(paid map[Ability]int) string {
+	var parts []string
+	for _, a := range AllAbilities() {
+		if n := paid[a]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%s %s", c.namePT(string(a)), signed(n)))
+		}
+	}
+	return joinList(parts)
+}

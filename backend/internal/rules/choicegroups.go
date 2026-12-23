@@ -48,6 +48,9 @@ const (
 	// ChoiceKindSpells picks spells (a bonus cantrip, the Pact of the Tome's, an
 	// arcanum).
 	ChoiceKindSpells
+	// ChoiceKindAbilityIncrease is a class level's Ability Score Improvement still owed (abilityincrease.go): Picks
+	// is the points missing, and one ability picked takes them all, two take 1 each.
+	ChoiceKindAbilityIncrease
 )
 
 // OptionPrerequisite is one thing an option asks for.
@@ -97,6 +100,11 @@ type ChoiceOption struct {
 	ClassesPT  []string
 	// NeedsText says the option takes free text (the humanoid favored enemy).
 	NeedsText bool
+	// Score, Room and ScoreModifiers describe an ability of an increase: the character's own score before this choice,
+	// the points it can still take here (0 to 2), and the modifier now, with one point and with two.
+	Score          int   `json:",omitempty"`
+	Room           int   `json:",omitempty"`
+	ScoreModifiers []int `json:",omitempty"`
 }
 
 // Blocked says the option cannot be taken now.
@@ -132,6 +140,8 @@ type Choice struct {
 	// Unmet are the picked options whose prerequisites are not met, and Overflow the
 	// picks past what the choice takes or that it does not offer.
 	Unmet, Overflow []string
+	// PaidPT is, on an increase, what the manual bonuses already pay of it ("Sabedoria +2").
+	PaidPT string `json:",omitempty"`
 	// Advisory says the choice only warns while it is open: the languages and the tools a race, a trait, a
 	// background or a feature lets the player pick. It is pending (the step marks it, the locked sheet and the master's
 	// list count it) but no problem is raised for it and a level-up does not ask it, as before the picks were here.
@@ -158,6 +168,9 @@ type Choice struct {
 // Done is how many of the choice's selections are made (never more than Picks). A pick of an
 // option another choice took is a repeat, not a selection made.
 func (ch Choice) Done() int {
+	if ch.Kind == ChoiceKindAbilityIncrease && len(ch.Picked) == 1 {
+		return ch.Picks // the one ability picked takes every point
+	}
 	n := min(len(ch.Picked)-ch.repeats()+ch.legacy, ch.Picks)
 	if n > 0 && ch.needsTexts() && !ch.textsComplete() {
 		return n - 1
@@ -304,6 +317,8 @@ type ChoiceProblem struct {
 	OptionKey        string
 	// pool names the pool of a pick past the number its choice takes (Choice.pool), "" for any other problem.
 	pool string
+	// increase says the choice is an Ability Score Improvement's.
+	increase bool
 }
 
 // The codes of a ChoiceProblem.
@@ -311,6 +326,8 @@ const (
 	ChoiceProblemMissing      = "missing"
 	ChoiceProblemPrerequisite = "prerequisite"
 	ChoiceProblemNotOffered   = "not_offered"
+	// ChoiceProblemNotOpen is an increase pick for a choice the sheet does not have open (LayAbilityIncreases).
+	ChoiceProblemNotOpen = "not_open"
 )
 
 // ChoiceProblemsSince is ChoiceProblems of a sheet that is to replace the one whose stored picks (Build.FeatureChoices)
@@ -391,7 +408,11 @@ func overflowProblems(out []ChoiceProblem, ch Choice) []ChoiceProblem {
 // missingProblem is a choice left open.
 func missingProblem(out []ChoiceProblem, ch Choice) []ChoiceProblem {
 	if ch.Missing() > 0 && !ch.Advisory {
-		out = append(out, ChoiceProblem{Code: ChoiceProblemMissing, ChoiceKey: ch.Key, Field: choiceKeysField, LabelPT: ch.LabelPT, Picked: ch.Done(), Required: ch.Picks})
+		field := choiceKeysField
+		if ch.Kind == ChoiceKindAbilityIncrease {
+			field = increaseField
+		}
+		out = append(out, ChoiceProblem{Code: ChoiceProblemMissing, ChoiceKey: ch.Key, Field: field, LabelPT: ch.LabelPT, Picked: ch.Done(), Required: ch.Picks, increase: ch.Kind == ChoiceKindAbilityIncrease})
 	}
 	return out
 }
@@ -442,6 +463,12 @@ type choiceBuilder struct {
 }
 
 func (c *content) choiceSet(b Build) ChoiceSet {
+	_, states, _ := c.layIncreases(b, nil)
+	return c.choiceSetOf(b, states)
+}
+
+// choiceSetOf is the choices of b with these increases.
+func (c *content) choiceSetOf(b Build, increases []increaseState) ChoiceSet {
 	x := &deriver{b: b, c: c, d: &Derived{}, proficient: map[string]bool{}, conditions: map[*Effect]bool{}}
 	x.resolve()
 	cb := &choiceBuilder{c: c, b: b, x: x, scoped: map[string][]string{}, used: map[string]bool{}, groups: map[string]*groupBuild{}}
@@ -462,6 +489,7 @@ func (c *content) choiceSet(b Build) ChoiceSet {
 	for _, oc := range x.classes {
 		cb.class(oc)
 	}
+	cb.increases(increases)
 	cb.assignPools()
 	return cb.finish()
 }

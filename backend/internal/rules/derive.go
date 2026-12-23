@@ -117,6 +117,13 @@ type activeEffect struct {
 func derive(b Build, c *content) Derived {
 	d, _ := deriveRounds(b, c)
 	d.Notices = c.shieldIdleNotices(b, d)
+	points := 0
+	for _, due := range c.increasesDue(b, d.Abilities) {
+		points += due.missing
+	}
+	if points > 0 {
+		d.OpenChoices = append(d.OpenChoices, OpenChoice{Kind: OpenChoiceAbilityIncrease, Missing: points})
+	}
 	return d
 }
 
