@@ -432,6 +432,7 @@ It returns `ErrAmmunitionRecovered` when it was done and `ErrNothingToRecover` w
 It runs under play's funnel (`InSession`): the session's row first, then the character's.
 The window is `character_vitals.prepare_open` (`CharacterVitals.prepare_open`): a long rest sets it for a character whose class prepares (`TakeRest`, no revision moves), and the owner's save clears it, also a save of the same list. A return to the reserve clears it too, and a sheet with no class that prepares reads it as closed.
 The master needs no window and spends none.
+The page offers each class that prepares the list `ListContent` has; only for a table subclass does it also read `ListSpells` (the class's key, or a table third caster's subclass's, with `character_id`), where a subclass's expanded list is.
 `Character.can_prepare_spells` says whether the caller may call it now.
 The checks run in this order: the request's shape, `not_found`, a stale revision (`aborted`), a basic sheet or no class that prepares, a dead character, for the owner a combat (`PREPARE_IN_COMBAT`) and the window (`PREPARE_NEEDS_LONG_REST`), then the list (the content's archived entries, then the issues of the derived sheet).
 A change moves the sheet's revision, sends `vitals_changed` to the master and the character's player, and, with a session open, writes the session event `character_spells_prepared` with the character and how many spells came in and went out, no spell name.

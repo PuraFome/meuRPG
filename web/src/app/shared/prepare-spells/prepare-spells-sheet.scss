@@ -170,3 +170,10 @@
     height: 48px;
   }
 }
+
+// Two buttons side by side at 320 px: with Material's side padding "Salvar magias" broke in two lines.
+@media (max-width: 359.98px) {
+  .foot__buttons button {
+    padding-inline: var(--mr-space-2);
+  }
+}

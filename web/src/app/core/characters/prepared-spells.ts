@@ -5,12 +5,19 @@ import {
   CharacterBlockedReason,
   CharacterBlockedSchema,
   CharacterService,
+  type FullSheet,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { CombatService, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
-import { ContentService, type Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
+import {
+  type Content,
+  ContentService,
+  type Spell,
+  type Spellcasting,
+  type SubclassSpellcasting,
+} from '../../../gen/meurpg/rules/v1/rules_pb';
 import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
 import { CastingClient } from '../casting/casting-client';
-import { preparableSpells } from '../levelup/levelup-flow';
+import { type PreparableRule, preparableSpells } from '../levelup/levelup-flow';
 import { CONNECT_TRANSPORT } from '../connect/transport';
 import { spellDetailsFromGen } from '../../shared/spell-details/spell-details-map';
 import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
@@ -56,6 +63,9 @@ export interface PreparedRefusal {
   readonly text: string;
 }
 
+/** The most rows `ListSpells` gives at once. */
+const LIST_PAGE = 400;
+
 const STALE =
   'A ficha mudou enquanto você escolhia. Nada foi salvo: confira a lista e salve de novo.';
 const USED = 'Você já trocou as magias depois deste descanso longo. Nada foi salvo.';
@@ -78,6 +88,21 @@ export function preparedRefusal(
     return { kind: 'used', text: USED };
   }
   return { kind: 'other', text: describeCharacterError(e, nameOf) };
+}
+
+/** What one class that prepares can prepare from: `third` is its subclass's casting, when it casts on its own. */
+function preparableRuleOf(
+  c: Spellcasting,
+  third: SubclassSpellcasting | undefined,
+  content: Content,
+  level: number,
+): PreparableRule {
+  const casting = third ?? content.classes.find((cl) => cl.key === c.classKey)?.spellcasting;
+  return {
+    listClassKey: casting?.listClassKey || c.classKey,
+    maxSpellLevel: casting?.maxSpellLevelByLevel[level - 1] ?? 0,
+    fromBook: c.spellbook,
+  };
 }
 
 const byLevelAndName = (a: PreparedOptionVm, b: PreparedOptionVm) =>
@@ -116,20 +141,11 @@ export class PreparedSpellsClient {
     }
     const book = new Set(sheet.value.knownSpellKeys);
     const held = new Set([...book, ...sheet.value.preparedSpellKeys]);
-    // The level-up's own rule: a third caster's list is its subclass's, not the class's.
-    const lists = preparing.map((c) => {
-      const own = sheet.value.classes.find((cl) => cl.classKey === c.classKey);
-      const casting =
-        content.subclasses.find(
-          (s) => own?.subclass.case === 'subclassKey' && s.key === own.subclass.value,
-        )?.spellcasting ?? content.classes.find((cl) => cl.key === c.classKey)?.spellcasting;
-      const rule = {
-        listClassKey: casting?.listClassKey || c.classKey,
-        maxSpellLevel: casting?.maxSpellLevelByLevel[(own?.level ?? 0) - 1] ?? 0,
-        fromBook: c.spellbook,
-      };
-      return preparableSpells(rule, content.spells, book, held);
-    });
+    const lists = await Promise.all(
+      preparing.map((c) =>
+        this.listFor({ campaignId, characterId }, c, sheet.value, content, book, held),
+      ),
+    );
     const stored = sheet.value.preparedSpellKeys;
     const sheetSpells = derived.spells.flatMap((cs) => (cs.spell ? [{ cs, spell: cs.spell }] : []));
     const always: AlwaysPreparedVm[] = sheetSpells
@@ -156,6 +172,59 @@ export class PreparedSpellsClient {
       always,
       book: onlyBooks ? lists.reduce((n, l) => n + l.length, 0) : null,
     };
+  }
+
+  /** The spells one class that prepares offers. */
+  private async listFor(
+    ids: { readonly campaignId: string; readonly characterId: string },
+    c: Spellcasting,
+    sheet: FullSheet,
+    content: Content,
+    book: ReadonlySet<string>,
+    held: ReadonlySet<string>,
+  ): Promise<Spell[]> {
+    // The level-up's own rule: a third caster's list is its subclass's, not the class's.
+    const own = sheet.classes.find((cl) => cl.classKey === c.classKey);
+    const subclassKey = own?.subclass.case === 'subclassKey' ? own.subclass.value : '';
+    const third = content.subclasses.find((s) => s.key === subclassKey)?.spellcasting;
+    const rule = preparableRuleOf(c, third, content, own?.level ?? 0);
+    const list = preparableSpells(rule, content.spells, book, held);
+    // Only the server knows a table subclass's expanded list; a book takes nothing from it.
+    if (c.spellbook || !subclassKey.endsWith('@mesa') || rule.maxSpellLevel < 1) {
+      return list;
+    }
+    const served = await this.listSpells(
+      ids.campaignId,
+      ids.characterId,
+      third ? subclassKey : c.classKey,
+      rule.maxSpellLevel,
+    );
+    return [...list, ...served.filter((s) => !s.archived || held.has(s.key))];
+  }
+
+  /** `ListSpells` for one of the character's lists, circles 1 to `maxLevel`, every page. */
+  private async listSpells(
+    campaignId: string,
+    characterId: string,
+    classKey: string,
+    maxLevel: number,
+  ): Promise<Spell[]> {
+    const levels = Array.from({ length: maxLevel }, (_, i) => i + 1);
+    const spells: Spell[] = [];
+    let pageToken = '';
+    do {
+      const page = await this.content.listSpells({
+        campaignId,
+        characterId,
+        classKey,
+        levels,
+        pageSize: LIST_PAGE,
+        pageToken,
+      });
+      spells.push(...page.spells);
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    return spells;
   }
 
   /** Replaces the prepared list at the revision the caller read. */

@@ -8,7 +8,7 @@ import {
   CharacterSchema,
   CharacterService,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
-import { ContentService } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { ContentService, type ListSpellsRequest } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { CONNECT_TRANSPORT } from '../connect/transport';
 import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
 import { CombatService, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -29,6 +29,9 @@ interface Sheet {
   readonly stored?: readonly string[];
   readonly known?: readonly string[];
   readonly spells?: readonly object[];
+  /** `ListSpells`' pages, in order; `asked` records each request. */
+  readonly pages?: readonly (readonly object[])[];
+  readonly asked?: ListSpellsRequest[];
 }
 
 const listed = (key: string, namePt: string, level: number, classKeys: string[], over = {}) => ({
@@ -116,7 +119,15 @@ function clientWith(sent: unknown[] = [], over: Sheet = {}) {
         return {};
       },
     });
-    service(ContentService, { listContent: () => ({ content: CATALOG }) });
+    service(ContentService, {
+      listContent: () => ({ content: CATALOG }),
+      listSpells: (req) => {
+        sheet.asked?.push(req);
+        const page = Number(req.pageToken || 0);
+        const next = page + 1 < (sheet.pages?.length ?? 0) ? String(page + 1) : '';
+        return { spells: [...(sheet.pages?.[page] ?? [])], nextPageToken: next };
+      },
+    });
   });
   TestBed.configureTestingModule({
     providers: [{ provide: CONNECT_TRANSPORT, useValue: transport }],
@@ -175,6 +186,83 @@ describe('PreparedSpellsClient', () => {
       spells: [],
     });
     expect(keys).toEqual(['spell:cure-wounds', 'spell:barkskin']);
+  });
+
+  const tableDruid = (over: Sheet = {}): Sheet => ({
+    classes: [
+      {
+        classKey: 'class:druid',
+        level: 3,
+        subclass: { case: 'subclassKey', value: 'subclass:brejo@mesa' },
+      },
+    ],
+    spellcasting: [{ classKey: 'class:druid', preparedMax: 5 }],
+    stored: [],
+    spells: [],
+    ...over,
+  });
+
+  it('offers a table subclass’s own list, read from ListSpells page by page', async () => {
+    const asked: ListSpellsRequest[] = [];
+    const keys = await keysOf(
+      tableDruid({
+        asked,
+        pages: [
+          [listed('spell:cure-wounds', 'Curar Ferimentos', 1, ['class:druid'])],
+          [
+            listed('spell:missile', 'Dardo do Brejo', 1, ['class:wizard']),
+            listed('spell:gone', 'Retirada do Brejo', 1, ['class:wizard'], { archived: true }),
+          ],
+        ],
+      }),
+    );
+    expect(keys).toEqual(['spell:cure-wounds', 'spell:missile', 'spell:barkskin']);
+    expect(
+      asked.map((r) => [r.campaignId, r.characterId, r.classKey, r.levels, r.pageToken]),
+    ).toEqual([
+      ['camp', 'c1', 'class:druid', [1, 2], ''],
+      ['camp', 'c1', 'class:druid', [1, 2], '1'],
+    ]);
+  });
+
+  it('asks ListSpells for a table third caster by its subclass', async () => {
+    const asked: ListSpellsRequest[] = [];
+    const keys = await keysOf({
+      classes: [
+        {
+          classKey: 'class:fighter',
+          level: 3,
+          subclass: { case: 'subclassKey', value: 'subclass:arcano@mesa' },
+        },
+      ],
+      spellcasting: [{ classKey: 'class:fighter', preparedMax: 3 }],
+      stored: [],
+      spells: [],
+      asked,
+      pages: [[listed('spell:cure-wounds', 'Curar Ferimentos', 1, ['class:druid'])]],
+    });
+    expect(keys).toEqual(['spell:cure-wounds', 'spell:shield']);
+    expect(asked.map((r) => r.classKey)).toEqual(['subclass:arcano@mesa']);
+  });
+
+  it('asks ListSpells nothing for a sheet with no table subclass, or one that keeps a book', async () => {
+    const asked: ListSpellsRequest[] = [];
+    await keysOf({ asked });
+    TestBed.resetTestingModule();
+    await keysOf({
+      classes: [
+        {
+          classKey: 'class:wizard',
+          level: 3,
+          subclass: { case: 'subclassKey', value: 'subclass:tinta@mesa' },
+        },
+      ],
+      spellcasting: [{ classKey: 'class:wizard', preparedMax: 5, spellbook: true }],
+      stored: [],
+      spells: [],
+      asked,
+    });
+    expect(asked).toEqual([]);
   });
 
   it('offers a retired spell only to the sheet that holds it', async () => {

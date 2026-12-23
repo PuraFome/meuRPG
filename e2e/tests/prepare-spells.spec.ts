@@ -14,6 +14,7 @@ import {
   toggleSpell,
 } from './prepare-support';
 import { expectCharacterBlocked, newSignedInContext } from './support';
+import { createPlainSubclassRPC } from './table-sheet-support';
 
 // "Preparar magias" on screen (#1125): the long rest tells the player's open page, the player changes the list once, the
 // master changes it at any time, and in a combat the player cannot. The tables come through the API.
@@ -116,6 +117,47 @@ test(
 
       await expect(magic(p).getByText('3 de 6 preparadas', { exact: true })).toBeVisible();
       await expect(magic(p).getByText('Muda num descanso longo')).toBeVisible();
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'a lista de uma subclasse da mesa que amplia a da classe entra em "Preparar magias", e a magia dela é salva',
+  { tag: ['@1125'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      // "Círculo do Brejo" adds Mísseis Mágicos, a spell the druid's list does not have.
+      const table = await tableForLevelUp(m, p, `Preparar da subclasse ${Date.now()}`, {
+        build: { ...folhaverde, subclassKey: undefined, subclass: undefined },
+        sheet: { preparedSpellKeys: ['spell:entangle'] },
+        milestone: false,
+        prepare: async (id) => {
+          const subclassKey = await createPlainSubclassRPC(m, id, 'class:druid', 'Círculo do Brejo', 2, [{ classLevel: 2, spellKey: 'spell:magic-missile' }], true);
+          return { classes: [{ classKey: 'class:druid', level: 3, subclassKey }] };
+        },
+      });
+      campaignId = table.campaignId;
+
+      await m.goto(sheetRoute(campaignId, table.characterId));
+      await magic(m).getByRole('button', { name: 'Mudar as magias preparadas' }).click();
+      const sheet = m.getByRole('dialog', { name: 'Preparar magias · Folhaverde' });
+      await toggleSpell(sheet, 'Mísseis Mágicos');
+      await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+
+      await expect(sheet).toHaveCount(0);
+      expect((await preparedOfRPC(m, campaignId, table.characterId)).keys.sort()).toEqual(['spell:entangle', 'spell:magic-missile']);
     } finally {
       await endOpenSessionRPC(m, campaignId);
       await master.close();
@@ -244,6 +286,13 @@ for (const viewport of [
         };
         await expect(sheet).toContainText('6 de 6 preparadas.');
         await footerInView();
+        // "Salvar magias" stays on one line, at 320 px too: its text has one line box.
+        const lines = await save.locator('.mdc-button__label').evaluate((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines).toBe(1);
 
         const frame = sheet.locator('.frame');
         const height = (await frame.boundingBox())!.height;
@@ -251,6 +300,8 @@ for (const viewport of [
         await expect(spellRow(sheet, 'Raio Lunar')).toBeVisible();
         expect((await frame.boundingBox())!.height).toBeCloseTo(height, 0);
         await sheet.getByLabel('Buscar magia').fill('');
+        // The rows of the results leave a moment after the search is cleared: the row tapped below is the list's own.
+        await expect(sheet.getByRole('heading', { name: 'Resultados da busca' })).toHaveCount(0);
 
         // Unmarking brings rows in above the tapped one.
         const tapped = spellRow(sheet, 'Raio Lunar');
