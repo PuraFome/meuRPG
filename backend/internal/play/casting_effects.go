@@ -216,10 +216,10 @@ func (s *Service) keepStable(ctx context.Context, c *combatTx, characterID strin
 func narratedTargets(plan castPlan) []castTarget {
 	var out []castTarget
 	for _, t := range plan.g.targets {
-		out = append(out, castTarget{ID: t.ID, Effect: castNarrated, Weapon: effecttext.EnchantedOf(plan.osp.Spell.WeaponName, levelOf(plan))})
+		out = append(out, castTarget{ID: t.ID, Effect: castNarrated, Said: true, Weapon: effecttext.EnchantedOf(plan.osp.Spell.WeaponName, levelOf(plan))})
 	}
 	if len(out) == 0 && plan.osp.Spell.SelfOnly() {
-		out = append(out, castTarget{ID: plan.g.caster.ID, Effect: castNarrated})
+		out = append(out, castTarget{ID: plan.g.caster.ID, Effect: castNarrated, Said: true})
 	}
 	return out
 }

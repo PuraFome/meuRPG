@@ -808,7 +808,7 @@ const (
 	maxTempHP    = 1000
 )
 
-// checkWard checks the creature types of a ward, and that only a ward names conditions.
+// checkClimbAsWalk checks that the modifier says nothing but its kind.
 func checkClimbAsWalk(m EffectModifier) error {
 	if !reflect.DeepEqual(m, EffectModifier{Kind: m.Kind}) {
 		return modifierField("kind", "climb_as_walk takes no other field")
@@ -816,6 +816,7 @@ func checkClimbAsWalk(m EffectModifier) error {
 	return nil
 }
 
+// checkWard checks the creature types of a ward, and that only a ward names conditions.
 func checkWard(m EffectModifier) error {
 	if len(m.Conditions) > 0 && len(m.CreatureTypes) == 0 {
 		return modifierField("conditions", "conditions go with creature_types")

@@ -77,6 +77,8 @@ type castTarget struct {
 	Extra int32 `json:"extra,omitempty"`
 	// Weapon is the weapon a spell was cast on (Magic Weapon).
 	Weapon *effecttext.Enchanted `json:"weapon,omitempty"`
+	// Said says the result has the line of what the spell did (effecttext.CastLineOf); a cast stored before the line existed has none.
+	Said bool `json:"said,omitempty"`
 	// AC is the armor class Mage Armor gave.
 	AC int32 `json:"ac,omitempty"`
 	// Blessed marks the caster's own regained hit points of Blessed Healer, which are

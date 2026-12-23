@@ -235,7 +235,7 @@ func targetResultProto(content *rules.Content, ev actionEvent, h castHit, v comb
 		AttackRoll: attackRollView(h, v, caster), Save: creatureSaveView(ev, h, v, caster, target),
 		Effect: effectView(h, v, target), DuplicateRoll: v.duplicatesRead(h.Duplicate, v.owns(caster)),
 	}
-	r.EffectTextPt = effecttext.CastLineOf(content, effecttext.Cast{Key: shownKey(v, caster, ev.Key), Target: target.Label, Held: h.Lasting == lastingApplied, Reads: v.readsHitPointsOf(target), Casts: v.owns(caster), Weapon: effecttext.Enchanted{Name: ev.Weapon, Level: cmp.Or(castSlotLevel(ev.Slot), ev.CastLevel)}})
+	r.EffectTextPt = effecttext.CastLineOf(content, effecttext.Cast{Key: shownKey(v, caster, ev.Key), Target: target.Label, Held: h.Lasting == lastingApplied && target.ID != "", Reads: v.readsHitPointsOf(target), Casts: v.owns(caster), Weapon: effecttext.Enchanted{Name: ev.Weapon, Level: cmp.Or(castSlotLevel(ev.Slot), ev.CastLevel)}})
 	r.AttackMode = advantage.ModeToProto[advantage.ModeOfKey(h.RollMode)]
 	if h.BonusFace != 0 && r.AttackRoll != nil { // only who reads the roll reads the die added to it
 		r.BonusDice = []*playv1.BonusDie{{SourceKey: bardicInspirationFt, Sides: h.BonusSides, Face: h.BonusFace, Used: true}}

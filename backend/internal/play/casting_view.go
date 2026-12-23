@@ -182,7 +182,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 			ot.Effect, ot.ExtraHitPoints = castEffectToProto[t.Effect], t.Extra
 			ot.Amount, ot.HitPointsBefore, ot.HitPointsAfter, ot.ArmorClass = t.Amount, t.Before, t.After, t.AC
 		}
-		ot.EffectTextPt = effecttext.CastLineOf(l.content, effecttext.Cast{Key: r.SpellKey, Target: ch.Name, Held: t.Effect != "", Reads: own, Casts: l.mine(r.CasterID), NPCOutside: !ch.Player, Weapon: t.Weapon.Value()})
+		ot.EffectTextPt = effecttext.CastLineOf(l.content, effecttext.Cast{Key: r.SpellKey, Target: ch.Name, Held: t.Said, Reads: own, Casts: l.mine(r.CasterID), NPCOutside: !ch.Player, Weapon: t.Weapon.Value()})
 		out.Targets = append(out.Targets, ot)
 	}
 	return out
