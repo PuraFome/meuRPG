@@ -69,3 +69,28 @@ func TestCompletingAnIncreaseRaisesTheHitPoints(t *testing.T) {
 		t.Errorf("a refused call wrote a line: %v", tb.spy.events)
 	}
 }
+
+// #1704: the master previews the choices of the reserved character they are making (for_player), as they
+// preview its numbers; without the flag the master still cannot preview a player's sheet.
+func TestPreviewChoicesOfAReservedCharacter(t *testing.T) {
+	t.Parallel()
+	tb := newChoiceTable(t)
+	req := &charactersv1.PreviewChoicesRequest{
+		CampaignId: tb.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER,
+		Sheet: choiceSheet("race:human", "", "class:fighter", "subclass:champion", 4),
+	}
+	if _, err := tb.master.api.PreviewChoices(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("without for_player = %v, want permission_denied", err)
+	}
+	req.ForPlayer = true
+	res, err := tb.master.api.PreviewChoices(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("the master previews a reserved character: %v", err)
+	}
+	if len(res.Msg.GetGroups()) == 0 {
+		t.Error("no choices for a fighter of level 4")
+	}
+	if _, err := tb.ana.api.PreviewChoices(t.Context(), connect.NewRequest(req)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("a player with for_player = %v, want permission_denied", err)
+	}
+}
