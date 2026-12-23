@@ -4,14 +4,13 @@ import {
   ElementRef,
   Injector,
   Directive,
-  afterNextRender,
+  afterEveryRender,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
-  untracked,
 } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -46,6 +45,9 @@ import { MasterAutoPass } from '../../../core/combat/auto-pass';
 import { CombatCalls } from '../../../core/combat/combat-calls';
 import { removalsOf, spellSavesOf } from '../../../core/combat/group-take-out';
 import { CombatReads } from './combat-reads';
+
+const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open]';
+const TYPING = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
 
 /**
  * What the combat screen is handed (its inputs and outputs), the services it builds on and the core of what it shows: the
@@ -209,15 +211,24 @@ export abstract class CombatViewStateDirective {
   private readonly lateCard = computed(
     () => this.lateRoll() && this.own()?.initiative === undefined,
   );
-  /** The focus goes to the card's title when it arrives, once, as it goes to the hero when a turn arrives. */
-  protected readonly focusLateCard = effect(() => {
-    if (this.lateCard()) {
-      untracked(() =>
-        afterNextRender(
-          () => this.host.nativeElement.querySelector<HTMLElement>('#roll-title')?.focus(),
-          { injector: this.injector },
-        ),
-      );
+  /** The card arrived and its title has not been drawn yet. */
+  private focusOwed = false;
+  protected readonly arrival = effect(() => {
+    this.focusOwed = this.lateCard();
+  });
+  /** The focus goes to the card's title once, when it is first drawn, as it goes to the hero when a turn arrives. A dialog
+   * open or a field being typed in keeps the focus, and it is not taken later. */
+  protected readonly focusLateCard = afterEveryRender(() => {
+    if (!this.focusOwed) {
+      return;
+    }
+    const title = this.host.nativeElement.querySelector<HTMLElement>('#roll-title');
+    if (!title) {
+      return;
+    }
+    this.focusOwed = false;
+    if (!document.querySelector(DIALOG) && !document.activeElement?.matches(TYPING)) {
+      title.focus();
     }
   });
   /** The tabs of the turn bar: the character, then each group of creatures (a casting's, in a joint turn, or one alone). */

@@ -94,7 +94,9 @@
   min-width: 0;
 }
 
+// The space the rail leaves between its blocks, above the card too (the tab bar) and below it.
 .player__late {
+  margin-top: var(--mr-space-4);
   margin-bottom: var(--mr-space-4);
 }
 

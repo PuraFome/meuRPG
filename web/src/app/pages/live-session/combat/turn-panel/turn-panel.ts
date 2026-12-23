@@ -303,7 +303,10 @@ export class TurnPanel {
     return !!joint && !joint.npcOnly && !joint.members.some((m) => m.mine);
   });
   /** "do Capitão Goblin": who plays right before the player's own turn. */
-  protected readonly before = computed(() => playsBefore(this.encounter()));
+  protected readonly before = computed(() =>
+    // One without initiative is last in the order only until it rolls: nobody plays before it yet.
+    this.own()?.initiative === undefined ? '' : playsBefore(this.encounter()),
+  );
   protected readonly nextLine = computed(() => {
     const banner = this.banner();
     // One without initiative is last in the order and has no turn to be next for.

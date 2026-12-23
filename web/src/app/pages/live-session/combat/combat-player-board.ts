@@ -94,6 +94,6 @@ export type CombatPlayerBoardReads = Pick<
 export class CombatPlayerBoard {
   readonly reads = input.required<CombatPlayerBoardReads>();
   readonly encounter = input.required<Encounter>();
-  /** From 1024 px, the roll card of a character without initiative: first in the actions rail. */
+  /** From 1024 px, the roll card of a character without initiative: first in the actions rail, above its tab panels. */
   readonly lateCard = input<TemplateRef<unknown> | null>(null);
 }

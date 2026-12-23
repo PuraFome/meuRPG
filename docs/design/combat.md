@@ -73,10 +73,11 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
 A character that comes into a running fight rolls its own initiative on its player's page. The fight does not wait.
 
 - **The card** is the setup's roll card (`player-initiative`), with the kicker "Você entrou no combate", the title "Role a iniciativa" and the lead "A luta continua enquanto você rola.". It has no "Quem já rolou". The dice box, the two ways, a kept d20's question, "Mudar" and "Suas criaturas" are the setup's. Its button is the only filled one: the creatures' buttons are outlined.
-- **Where:** under 1024 px it is first on the page, before the map. From 1024 px it is first in the actions rail, above the reaction. The rail is on for this character, also at 0 hit points.
-- **Focus** goes once to the title when the card arrives.
+- **Where:** under 1024 px it is first on the page, before the map. From 1024 px it is in the actions rail between the tab bar and the tab panels, so it shows with "Ações" or "Conversa" open, and the open tab does not change; with "Ações" open it is above the reaction. The rail is on for this character, also at 0 hit points.
+- **Focus** goes once to the title when the card arrives, or when it is first drawn (the map page was open). With a dialog open or a field being typed in, the focus stays and is not taken later.
+- **Creatures:** once the character has rolled, "Suas criaturas" stays in the card's place while an own creature has no initiative.
 - **After the roll** the card leaves. The turn card shows one neutral notice in its status region, after any damage that waits: "Iniciativa 18. Você age nesta rodada." or "… na próxima rodada.". The server says which (`Combatant.first_turn`); the web never works it out.
-- A refused roll says "Sua iniciativa já foi rolada." in the card's error place.
+- A refused roll says "Sua iniciativa já foi rolada." in the card's error place. The card shows no other call's error.
 
 ### The initiative setup
 

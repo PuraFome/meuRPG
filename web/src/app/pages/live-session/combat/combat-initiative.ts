@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import type { Encounter, HeldRollOffer } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { AnswerHeldRollResponse } from '../../../../gen/meurpg/play/v1/resources_pb';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
 import type { CombatClient } from '../../../core/combat/combat-client';
 import type { InitiativeManeuver, InitiativeRoll } from '../../../core/combat/combat-client-types';
+import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import { initiativeLine } from '../../../core/combat/combat-derived';
 import { HeldRollController } from '../../../core/held-rolls/held-roll-controller';
 import type { HeldAnswer } from '../../../core/held-rolls/held-roll-offer';
@@ -34,6 +36,8 @@ export class CombatInitiative {
   readonly held: HeldRollController;
   /** The table die the player ticked for their own initiative (set by the initiative screen); sent with their roll. */
   maneuver: InitiativeManeuver | null = null;
+  /** What the last initiative call was refused with, in words: the running fight's card shows this and no other call's error. */
+  readonly refused = signal('');
 
   constructor(private readonly ctx: CombatInitiativeContext) {
     this.held = new HeldRollController({
@@ -66,9 +70,16 @@ export class CombatInitiative {
     return this.ctx.calls.run(async (e) => {
       const maneuver = combatantId === this.ctx.ownId() ? this.maneuver : null;
       const args = [this.ctx.campaignId(), e.id, combatantId, roll] as const;
-      const res = await (maneuver
-        ? this.ctx.api.turn.submitInitiative(...args, maneuver)
-        : this.ctx.api.turn.submitInitiative(...args));
+      this.refused.set('');
+      let res;
+      try {
+        res = await (maneuver
+          ? this.ctx.api.turn.submitInitiative(...args, maneuver)
+          : this.ctx.api.turn.submitInitiative(...args));
+      } catch (err) {
+        this.refused.set(combatErrorMessage(err));
+        throw err;
+      }
       // The master's roll for a player: the question sits in the player's row (the order's), so only the player's own is asked here.
       if (res.held && combatantId === this.ctx.ownId()) {
         this.held.ask(res.held);
