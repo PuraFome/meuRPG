@@ -193,7 +193,7 @@ export class PendingDamages {
     }
     this.tried.set(p);
     await runBusy(this.busy, this.error, work, (err) =>
-      this.error.set(combatErrorMessage(err, 'resolver o dano')),
+      this.error.set(combatErrorMessage(err, p.healing ? 'resolver a cura' : 'resolver o dano')),
     );
   }
 
@@ -220,7 +220,7 @@ export class PendingDamages {
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).
       const show =
         'inApp' in die
-          ? showOfDice('Dano', res.pending.roll, {
+          ? showOfDice(p.healing ? 'Cura' : 'Dano', res.pending.roll, {
               withTotal: true,
               note: res.pending.damageTypePt || undefined,
             })

@@ -211,6 +211,7 @@ describe('PendingDamages: the words of a card', () => {
     healing: true,
     diceCount: 1,
     diceSides: 8,
+    criticalMax: 0,
   };
 
   it.each([
@@ -228,6 +229,10 @@ describe('PendingDamages: the words of a card', () => {
     expect(text(el)).toContain('Rolar cura');
     typeIt(el);
     expect(text(el)).toContain('Role 1d8 para a cura');
+    const field = el.querySelector('input')!;
+    field.value = '5';
+    field.dispatchEvent(new Event('input'));
+    shown.detectChanges();
     expect(text(el)).toContain('Cura total');
     expect(text(el).toLowerCase()).not.toContain('dano');
   });

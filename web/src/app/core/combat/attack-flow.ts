@@ -270,14 +270,17 @@ export function pendingNote(
   if (pendings.some((p) => p.status === PendingDamageStatus.AWAITING_REACTION)) {
     return 'Falta a reação do alvo';
   }
-  const roll = pendings.find((p) => p.status === PendingDamageStatus.AWAITING_ROLL);
+  const rolls = pendings.filter((p) => p.status === PendingDamageStatus.AWAITING_ROLL);
   const sum = pendings.find((p) => p.status === PendingDamageStatus.AWAITING_GROUP_SUM);
-  if (sum && !roll) {
+  if (sum && rolls.length === 0) {
     // A take-out asked the attacker for the sum of one damage type again: whose it is.
     const who = attackerLabel(sum);
     return who ? `Falta a soma de ${who}` : 'Falta rolar o dano';
   }
-  return roll || sum ? 'Falta rolar o dano' : null;
+  if (rolls.length > 0 && rolls.every((p) => p.healing)) {
+    return 'Falta rolar a cura';
+  }
+  return rolls.length > 0 || sum ? 'Falta rolar o dano' : null;
 }
 
 /** The open damages of one attacker (or, with none, of one target), oldest first. */
@@ -335,7 +338,7 @@ function othersNote(
   const { targetId } = first.pendings[0];
   const list = who ? first.pendings : first.pendings.filter((p) => p.targetId === targetId);
   const note = pendingNote(list, () => who);
-  const unnamed = note?.startsWith('Falta aplicar') || note === 'Falta rolar o dano';
+  const unnamed = note?.startsWith('Falta aplicar') || note?.startsWith('Falta rolar ');
   const on = who ? undefined : labelOf(targetId);
   const whose = on ? ` em ${on}` : who && ` de ${who}`;
   return whose && unnamed ? `${note}${whose}` : note;
