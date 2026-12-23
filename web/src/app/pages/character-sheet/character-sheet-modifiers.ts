@@ -54,7 +54,7 @@ function lineTarget(
   const names = Array.from(keys, (k) => attacks.find((a) => a.key === k)?.namePt ?? '').filter(
     Boolean,
   );
-  return names.length > 0 ? `${words} com ${joinNames(names)}` : words;
+  return names.length > 0 ? `${words} com ${joinNames([...new Set(names)])}` : words;
 }
 
 /**
