@@ -170,10 +170,16 @@ export class PlayerMove {
       this.open.set(true);
       return;
     }
+    const characterId = this.characterId();
     const data: PlayerMoveSheetData = {
       mover,
       name: this.name(),
-      canMove: () => this.canMove(),
+      // A token the master hid or took off the map closes the sheet like the switch turned off.
+      canMove: () =>
+        this.canMove() &&
+        this.state()
+          .tokens()
+          .some((t) => t.characterId === characterId && !t.creatureId),
     };
     this.open.set(true);
     const region = this.host.closest('section');
