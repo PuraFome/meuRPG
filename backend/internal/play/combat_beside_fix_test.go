@@ -78,7 +78,7 @@ func TestBeside_AHiddenAllyOfPackTacticsChangesOnlyTheMode(t *testing.T) {
 			rest = append(rest, names.protoLines(t, part.section, part.m)...)
 		}
 		rest = slices.DeleteFunc(rest, func(l string) bool {
-			return slices.ContainsFunc([]string{"ollMode", "uggestedMode", ".sources", ".d20.diceCount", ".d20.faces"}, func(k string) bool { return strings.Contains(l, k) })
+			return slices.ContainsFunc([]string{"ollMode", ".roll.mode", "uggestedMode", ".sources", ".d20.diceCount", ".d20.faces"}, func(k string) bool { return strings.Contains(l, k) })
 		})
 		slices.Sort(rest)
 		return rest, res.GetRoll().GetMode(), res.GetRoll().GetSources()
