@@ -2,13 +2,16 @@ import type { TableEffect } from '../../../gen/meurpg/rules/v1/table_content_pb'
 import type { EffectDraft, EffectInit } from './effect-draft.types';
 import { signed } from '../creatures/creature-format';
 import { outsideTheBlock } from './power-attack-limits';
+import { rangeMeters } from './effect-range';
 
 /** The stored effect a draft carries untouched, or `undefined` when the editor's block can show it: the draft's other fields are then
  * the editor's own and the effect is written from them. A power_attack with a number outside the range of its block, a weapon kind that
  * is not one of the three or a filter the block cannot hold is kept exactly as stored: shown read-only, written back untouched, never
- * rewritten into something the block would make of it. */
+ * rewritten into something the block would make of it. A `hit_rider` has no block at all and is always kept. */
 export function keptOf(e: TableEffect): TableEffect | undefined {
-  return e.type === 'power_attack' && outsideTheBlock(e) ? e : undefined;
+  return e.type === 'hit_rider' || (e.type === 'power_attack' && outsideTheBlock(e))
+    ? e
+    : undefined;
 }
 
 /** What a kept effect sends: the stored effect with only the fields that hold something, as a request carries any effect. */
@@ -39,6 +42,9 @@ export function keptLines(
   if (!k) {
     return [];
   }
+  if (k.type === 'hit_rider') {
+    return hitRiderLines(k, nameOf);
+  }
   const lines: [string, string][] = [
     ['Penalidade no ataque', signed(-k.attackPenalty)],
     ['Bônus no dano', signed(k.damageBonus)],
@@ -57,6 +63,31 @@ export function keptLines(
   return lines;
 }
 
+/** The lines of a `hit_rider`. */
+function hitRiderLines(
+  k: TableEffect,
+  nameOf: (list: string, key: string) => string,
+): readonly (readonly [string, string])[] {
+  const move = k.forcedMove === 'pull' ? 'puxar' : 'empurrar';
+  const lines: [string, string][] = [
+    ['Movimento', `${move} ${rangeMeters(k.forcedMoveFt)} m`],
+    ['Ataque', k.line === '' ? 'todo acerto com arma ou golpe desarmado' : k.line],
+    ['Frequência', k.frequency === 'each_hit' ? 'em todo acerto' : 'uma vez por turno'],
+  ];
+  if (k.saveAbility !== '') {
+    lines.push(
+      ['Teste de resistência', nameOf('abilities', k.saveAbility)],
+      ['Habilidade da CD', nameOf('abilities', k.ability)],
+    );
+  }
+  const optional: [string, string][] = [
+    ['Condição', k.when],
+    ['Só enquanto o estado', k.while],
+    ['Texto', k.textPt],
+  ];
+  return [...lines, ...optional.filter(([, text]) => text !== '')];
+}
+
 const WEAPON_PT: Readonly<Record<string, string>> = {
   any: 'qualquer',
   melee: 'corpo a corpo',
@@ -67,7 +98,15 @@ const WEAPON_PT: Readonly<Record<string, string>> = {
 export const KEPT_NOTE =
   'Este efeito tem valores fora do que o editor aceita, e o editor não muda o que não entende. Ele é salvo como está; só dá para removê-lo.';
 
+/** The same for a `hit_rider`, which the editor has no fields for. */
+export const HIT_RIDER_NOTE =
+  'O editor não tem campos para este efeito. Ele é salvo como está; só dá para removê-lo.';
+
 /** What the picker draws for a kept effect: its lines and the note, or `null` for an effect the editor writes. */
 export function keptView(d: EffectDraft, menu: { nameOf(list: string, key: string): string }) {
-  return d.kept ? { rows: keptLines(d, (l, k) => menu.nameOf(l, k)), note: KEPT_NOTE } : null;
+  if (!d.kept) {
+    return null;
+  }
+  const note = d.kept.type === 'hit_rider' ? HIT_RIDER_NOTE : KEPT_NOTE;
+  return { rows: keptLines(d, (l, k) => menu.nameOf(l, k)), note };
 }

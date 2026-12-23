@@ -124,5 +124,6 @@ export function offeredTypes(
   types: readonly EffectMenuType[],
   featEditor: boolean,
 ): readonly EffectMenuType[] {
-  return types.filter((t) => featEditor || !t.featOnly);
+  // The editor has no fields for a hit_rider: one already stored is kept, none is added.
+  return types.filter((t) => t.type !== 'hit_rider' && (featEditor || !t.featOnly));
 }
