@@ -7,6 +7,7 @@ import {
   type SlotChoice,
   type SpellDetails,
   SpellAttackType,
+  SpellTargetKind,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { metersText } from '../units';
 import { joinDots, tight } from '../format/text';
@@ -250,8 +251,9 @@ export function targetRule(
   entryLevel: number,
   slotLevel: number,
   master = false,
+  anyCreatures = false,
 ): TargetRule {
-  const rule = slotRule(st, casterId, entryLevel, slotLevel);
+  const rule = slotRule(st, casterId, entryLevel, slotLevel, anyCreatures);
   // Only the number of targets or rays warns: a spell of one target at every level stays a choice of one, and Magic
   // Missile's darts add up. A spell whose number grows with the slot is a choice of several even where the slot takes one.
   const grows = !!st && (st.targetsPerLevel > 0 || st.extraTargetPerLevel);
@@ -280,6 +282,7 @@ function slotRule(
   casterId: string,
   entryLevel: number,
   slotLevel: number,
+  anyCreatures = false,
 ): TargetRule {
   if (!st) {
     return { kind: 'none', max: 0, min: 0 };
@@ -292,6 +295,10 @@ function slotRule(
       min: 1,
       ...(st.spellKey === SCORCHING_RAY_KEY ? { rays: true } : {}),
     };
+  }
+  // Several creatures with no count: from 1 up to what a cast takes, the caster among them by hand.
+  if (anyCreatures && st.maxTargets === 0) {
+    return { kind: 'multi', max: MAX_CAST_TARGETS, min: 1 };
   }
   // A spell that stays on the caster lists only the caster.
   if (st.maxTargets === 0 && st.targets.every((t) => t.combatantId === casterId)) {
@@ -425,4 +432,9 @@ export function dartTargets(dealtNow: Dealt): { combatantId: string; darts: numb
   return [...dealtNow]
     .filter(([, n]) => n > 0)
     .map(([combatantId, darts]) => ({ combatantId, darts }));
+}
+
+/** A spell for several creatures whose text says how many (`count` 0): the server lists it with no maximum, as an area. */
+export function anyNumberOfCreatures(details: SpellDetails | null): boolean {
+  return details?.target?.kind === SpellTargetKind.CREATURES && details.target.count === 0;
 }

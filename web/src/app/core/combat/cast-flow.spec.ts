@@ -397,7 +397,7 @@ describe('what a spell that reads hit points did (E8-03)', () => {
       ['Capitão Goblin', 'Sem efeito', 'block'],
     ]);
     expect(effectSentence(sleep, labels, isNpc)).toBe(
-      'O Goblin 1 adormeceu. Sem efeito no Capitão Goblin.',
+      'O Goblin 1 adormeceu por 1 minuto ou até sofrer dano. Sem efeito no Capitão Goblin.',
     );
   });
 
@@ -634,5 +634,54 @@ describe('the level a cast scales at', () => {
     expect(targetRule(bless(5), 'me', 3, castLevelOf({ level: 2 }, { castLevel: 3 }, 1)).max).toBe(
       4,
     );
+  });
+});
+
+describe('the targets of a spell for several creatures with no count', () => {
+  const st = (ids: string[]) =>
+    ({
+      spellKey: 'spell:pass-without-trace',
+      maxTargets: 0,
+      targets: ids.map((combatantId) => ({ combatantId })),
+      darts: [],
+    }) as never;
+
+  it('takes 1 to 10, also when only the caster is listed', () => {
+    expect(targetRule(st(['me', 'you']), 'me', 2, 2, true)).toEqual({
+      kind: 'multi',
+      max: 10,
+      min: 1,
+    });
+    expect(targetRule(st(['me']), 'me', 2, 2, true)).toEqual({ kind: 'multi', max: 10, min: 1 });
+  });
+
+  it('leaves an area with no count as it is', () => {
+    expect(targetRule(st(['me', 'you']), 'me', 2, 2, false).min).toBe(0);
+  });
+});
+
+describe('the sentence says when the sleep and the blindness end', () => {
+  const labels = new Map([['g1', { label: 'Goblin 1', state: CombatantState.UNHURT }]]);
+  const cast = (spellKey: string, effectConditionKey: string) =>
+    create(SpellCastSchema, {
+      spellKey,
+      effectKind: SpellEffectKind.POOL,
+      effectConditionKey,
+      targets: [{ combatantId: 'g1', effect: { outcome: SpellEffectOutcome.AFFECTED } }],
+    });
+
+  it.each([
+    [
+      'spell:sleep',
+      'condition:unconscious',
+      'O Goblin 1 adormeceu por 1 minuto ou até sofrer dano.',
+    ],
+    [
+      'spell:color-spray',
+      'condition:blinded',
+      'O Goblin 1 ficou cego até o fim do próximo turno de quem conjurou.',
+    ],
+  ])('%s', (spellKey, condition, sentence) => {
+    expect(effectSentence(cast(spellKey, condition), labels, () => true)).toBe(sentence);
   });
 });

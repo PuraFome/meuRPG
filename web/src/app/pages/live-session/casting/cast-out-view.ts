@@ -21,6 +21,7 @@ import {
 import type { CastDice, OutsideCastRequest } from '../../../core/casting/casting-client';
 import type { SlotRow } from '../../../core/combat/cast-flow';
 import { abilityMissing } from '../../../core/effects/ability-choice';
+import { conditionMissing } from '../../../core/effects/condition-choice';
 import { castNotice, creaturesText } from '../../../core/creatures/summon-labels';
 import type { SummonSheetResult } from '../../../shared/summon-sheet/summon-sheet';
 import type { ChoiceRow } from './choice-cards';
@@ -178,6 +179,9 @@ export interface CastPicks {
   readonly chosen: readonly string[];
   readonly spellKey: string;
   readonly ability: string;
+  readonly condition?: string;
+  /** A spell for several creatures with no count asks for at least one, though the server only records it. */
+  readonly anyCreatures?: boolean;
   /** The grant the cast goes through, and whether it casts with a slot; the class's own when absent. */
   readonly pick?: WayPick | null;
 }
@@ -191,10 +195,13 @@ export function missingOf(s: CastingSpell | null, picks: CastPicks): string {
   if (slotWay && (s.spell?.level ?? 0) > 0 && !picks.slot) {
     return 'Escolha o espaço de magia.';
   }
-  if (picks.showTargets && needsTarget(s) && picks.chosen.length === 0) {
+  if (picks.showTargets && (needsTarget(s) || picks.anyCreatures) && picks.chosen.length === 0) {
     return 'Escolha em quem a magia age.';
   }
-  return abilityMissing(picks.spellKey, picks.ability);
+  return (
+    abilityMissing(picks.spellKey, picks.ability) ||
+    conditionMissing(picks.spellKey, picks.condition ?? '')
+  );
 }
 
 /** Everything the cast request is made of. */
@@ -212,6 +219,8 @@ export interface CastRequestParts {
   readonly dice: CastDice | null;
   /** `null`: the spell asks for no ability. */
   readonly ability: string | null;
+  /** `null`: the spell asks for no condition. */
+  readonly condition?: string | null;
   /** The way picked, for a grant's: `grantedBy` and whether a slot goes with it. */
   readonly pick?: WayPick | null;
 }
@@ -231,6 +240,7 @@ export function castRequestOf(p: CastRequestParts): OutsideCastRequest {
     ...(p.beyond?.length ? { beyondIds: p.beyond.filter((id) => p.chosen.includes(id)) } : {}),
     dice: p.dice,
     ...(p.ability === null ? {} : { abilityKey: p.ability }),
+    ...(p.condition == null ? {} : { conditionKey: p.condition }),
     ...(grant ? { grantedBy: grant.sourceKey } : {}),
   };
 }
