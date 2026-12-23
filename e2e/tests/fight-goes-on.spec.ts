@@ -216,6 +216,8 @@ test('quem está na conversa vê que precisa rolar, e o que escreve não perde o
   const b = late.page;
   try {
     await openSessionPage(b, campaignId);
+    // The scene is drawn until the fight is read, and the fight's rail opens on "Ações".
+    await expect(b.getByRole('heading', { name: 'Vez do Toren' })).toBeVisible();
     await b.getByRole('tab', { name: /^Conversa/ }).click();
     for (let i = 1; i <= 12; i++) {
       await say(b, `Brisa chega pela trilha, passo ${i}`);
