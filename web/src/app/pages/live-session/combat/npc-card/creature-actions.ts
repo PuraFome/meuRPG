@@ -47,6 +47,8 @@ import {
 import { CheckBox } from '../../../../shared/check-box/check-box';
 import type { CreatureActionOutcome } from '../area-cast/master-creature-area';
 import { PendingDamages } from './pending-damages';
+import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
 /** "Usar" on an action placed on the map: the page opens the picker and answers with what the action did (or `null`: nothing was used). */
 export interface CreatureAreaRequest {
@@ -99,6 +101,7 @@ export class CreatureActions {
 
   protected readonly actions = computed(() => usableActions(this.creature()?.actions));
   private readonly undone = inject(CombatUndone);
+  private readonly warning = inject(MasterWarning);
   /** What the last use did: its result stays under the list until the turn changes or the use is undone. */
   protected readonly outcome = signal<CreatureActionOutcome | null>(null);
   protected readonly busy = signal(false);
@@ -131,6 +134,8 @@ export class CreatureActions {
       usage: usageText(a.usage),
       limit: this.limitOf(a),
       why: this.whyNot(a),
+      // A spent action is a rule the master may go past: the button stays on and says so (`gavel`).
+      warn: this.spent() ? 'A ação deste turno já foi usada.' : '',
     })),
   );
   protected readonly shown = computed(() => {
@@ -231,9 +236,6 @@ export class CreatureActions {
 
   /** Why "Usar" cannot be pressed now, or `''`. */
   private whyNot(a: CreatureAction): string {
-    if (this.spent()) {
-      return 'A ação deste turno já foi usada.';
-    }
     const limit = this.limitOf(a).why;
     if (limit) {
       return limit;
@@ -283,13 +285,25 @@ export class CreatureActions {
     this.busy.set(true);
     try {
       const targetIds = this.takesTargets(a) ? [...this.chosen()] : [];
-      const res = await this.api.casts.useCreatureAction(
-        this.campaignId(),
-        this.encounter().id,
-        this.subject().id,
-        a.key,
-        targetIds,
+      const res = await this.warning.send(
+        () => combatSubject(this.encounter(), this.subject().id, actionName(a)),
+        '',
+        (confirmedRules) => {
+          const base = [
+            this.campaignId(),
+            this.encounter().id,
+            this.subject().id,
+            a.key,
+            targetIds,
+          ] as const;
+          return confirmedRules
+            ? this.api.casts.useCreatureAction(...base, null, confirmedRules)
+            : this.api.casts.useCreatureAction(...base);
+        },
       );
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.state().apply(res.encounter);
       this.outcome.set({ action: a, result: res.result });
     } catch (err) {

@@ -1,6 +1,11 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import { CoverSource } from '../../../gen/meurpg/play/v1/combat_pb';
+import {
+  CombatantKind,
+  CoverSource,
+  type Encounter,
+  type TargetInReach,
+} from '../../../gen/meurpg/play/v1/combat_pb';
 import {
   MasterRule,
   type MasterRuleBreak,
@@ -26,7 +31,7 @@ export const RULE_CANCELLED = Symbol('rule-cancelled');
 export type RuleCancelled = typeof RULE_CANCELLED;
 
 /** A call that can be sent past rules: the rules the master confirmed, and the idempotency key of this request. */
-export type WarnedSend<T> = (confirmedRules: MasterRule[], key: string) => Promise<T>;
+export type WarnedSend<T> = (confirmedRules: MasterRule[] | undefined, key: string) => Promise<T>;
 
 const confirmedKeys = new ActionKey();
 
@@ -35,30 +40,30 @@ const confirmedKeys = new ActionKey();
  * with rules is another request, so it has its own key, which stays for a retry of the same rules (a lost answer). A new
  * warning for the second call asks again with its list; a yes is for one call. Any other error is thrown as it came.
  */
-export async function sendPastRules<T>(
+export function sendPastRules<T>(
   key: string,
   send: WarnedSend<T>,
   ask: (warning: MasterRuleWarning) => Promise<boolean>,
 ): Promise<T | RuleCancelled> {
-  let confirmed: MasterRule[] = [];
-  let sendKey = key;
-  for (;;) {
-    try {
-      const result = await send(confirmed, sendKey);
-      confirmedKeys.renew();
-      return result;
-    } catch (err) {
-      const warning = ruleWarningOf(err);
-      if (!warning) {
-        throw err;
-      }
-      if (!(await ask(warning))) {
-        return RULE_CANCELLED;
-      }
-      confirmed = [...warning.rules];
-      sendKey = confirmedKeys.keyFor([key, confirmed]);
-    }
-  }
+  const attempt = (confirmed: MasterRule[] | undefined): Promise<T | RuleCancelled> => {
+    const sendKey = confirmed ? confirmedKeys.keyFor([key, confirmed]) : key;
+    // One `then` on the call: a call that breaks no rule settles as fast as it did without the warning.
+    return send(confirmed, sendKey).then(
+      (result) => {
+        confirmedKeys.renew();
+        return result;
+      },
+      // Not `async`: another refusal goes through with no extra turn.
+      (err: unknown) => {
+        const warning = ruleWarningOf(err);
+        if (!warning) {
+          throw err;
+        }
+        return ask(warning).then((yes) => (yes ? attempt([...warning.rules]) : RULE_CANCELLED));
+      },
+    );
+  };
+  return attempt(undefined);
 }
 
 /** What the caller knows about a target that the warning does not carry. */
@@ -141,4 +146,29 @@ export function ruleRows(warning: MasterRuleWarning, subject: RuleSubject): Rule
       .filter((line) => line !== null)
       .filter((line) => line.left || line.right),
   }));
+}
+
+/** The warning's subject for a call in a combat: who acts (and, for a character the master acts for, whose log it is) and what. */
+export function combatSubject(
+  encounter: Encounter | null | undefined,
+  actorId: string,
+  what: string,
+  known: {
+    readonly targets?: readonly TargetInReach[];
+    readonly picked?: number;
+    readonly size?: (targetId: string) => string | undefined;
+  } = {},
+): RuleSubject {
+  const find = (id: string) => encounter?.combatants.find((c) => c.id === id);
+  const actor = find(actorId);
+  return {
+    subtitle: actor ? `${actor.label} · ${what}` : what,
+    actingFor: actor?.kind === CombatantKind.PLAYER ? actor.label : undefined,
+    picked: known.picked,
+    target: (id) => ({
+      name: find(id)?.label,
+      coverSource: known.targets?.find((t) => t.combatantId === id)?.coverSource,
+      size: known.size?.(id),
+    }),
+  };
 }

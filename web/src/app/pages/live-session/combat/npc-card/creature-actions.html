@@ -97,7 +97,7 @@
             class="offer"
             [class.mr-button--off]="!!c.why"
             [attr.aria-label]="'Usar ' + c.name"
-            [attr.aria-describedby]="c.why ? 'act-why-' + $index : null"
+            [attr.aria-describedby]="c.why || c.warn ? 'act-why-' + $index : null"
             [disabled]="busy() || turnBusy() || !!c.why"
             disabledInteractive
             (click)="use(c.action)"
@@ -106,6 +106,8 @@
           </button>
           @if (c.why) {
             <p class="act__why" [id]="'act-why-' + $index"><mat-icon aria-hidden="true">block</mat-icon>{{ c.why }}</p>
+          } @else if (c.warn) {
+            <p class="act__why act__why--warn" [id]="'act-why-' + $index"><mat-icon aria-hidden="true">gavel</mat-icon>{{ c.warn }}</p>
           }
         </div>
       </li>

@@ -19,7 +19,6 @@ import {
   type Combatant,
   type Encounter,
   type GetTurnOptionsResponse,
-  type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { RechargeNotice } from './recharge-notice';
@@ -36,6 +35,8 @@ import { cannotAct, conditionTags } from '../../../../core/combat/conditions';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { RULE_CANCELLED, sendNpcAttack } from './npc-attack';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import {
   combatantInitial,
@@ -115,6 +116,7 @@ import { PendingDamages } from './pending-damages';
 export class NpcCard {
   private readonly api = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
+  private readonly warning = inject(MasterWarning);
   private readonly undone = inject(CombatUndone);
   private readonly creatures = inject(CreaturesClient);
 
@@ -384,13 +386,8 @@ export class NpcCard {
     this.key = newKey();
   }
 
-  protected coverNote(t: TargetInReach): string {
-    return coverNoteOf(t);
-  }
-
-  protected distance(ft: number | undefined, tooFar: boolean): string {
-    return distanceText(ft, tooFar);
-  }
+  protected readonly coverNote = coverNoteOf;
+  protected readonly distance = distanceText;
 
   protected rollApp(): Promise<void> {
     return this.rollAttack({ inApp: true });
@@ -448,18 +445,20 @@ export class NpcCard {
     this.busy.set(true);
     this.error.set('');
     try {
-      const res = await this.api.attacks.rollAttack(
-        this.campaignId(),
-        this.encounter().id,
-        this.subject().id,
-        a.key,
+      const res = await sendNpcAttack(this.warning, this.api, {
+        campaignId: this.campaignId(),
+        encounter: this.encounter(),
+        attackerId: this.subject().id,
+        attack: a,
+        targets: this.targets(),
         target,
         die,
-        this.key,
-        false,
-        '',
-        this.mode.choice(),
-      );
+        mode: this.mode.choice(),
+        key: this.key,
+      });
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.key = newKey();
       this.state().apply(res.encounter);
       this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: this.subject().id });

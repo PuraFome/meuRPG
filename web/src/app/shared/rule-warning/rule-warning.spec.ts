@@ -99,7 +99,7 @@ describe('the master warning', () => {
       await expect(TestBed.inject(MasterWarning).send(() => subject, 'k', send)).resolves.toBe(
         'ok',
       );
-      expect(send).toHaveBeenCalledExactlyOnceWith([], 'k');
+      expect(send).toHaveBeenCalledExactlyOnceWith(undefined, 'k');
       expect(open).not.toHaveBeenCalled();
     });
 
@@ -115,7 +115,7 @@ describe('the master warning', () => {
       );
       expect(open).toHaveBeenCalledTimes(2);
       expect(send.mock.calls.map((c) => c[0])).toEqual([
-        [],
+        undefined,
         [MasterRule.REACH],
         [MasterRule.REACH, MasterRule.ACTION_USED],
       ]);
@@ -125,8 +125,8 @@ describe('the master warning', () => {
     it('keeps the key of a confirmed request for its retry', async () => {
       answer(true);
       const keys: string[] = [];
-      const send = async (rules: MasterRule[], key: string) => {
-        if (!rules.length) {
+      const send = async (rules: MasterRule[] | undefined, key: string) => {
+        if (!rules) {
           throw warningError([MasterRule.REACH]);
         }
         keys.push(key);

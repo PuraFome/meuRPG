@@ -1,3 +1,4 @@
+import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
   type CreatureActionResult,
   type Encounter,
@@ -214,6 +215,7 @@ export class CombatCastCalls {
     actionKey: string,
     targetIds: readonly string[],
     area?: AreaChoice | null,
+    confirmedRules: readonly MasterRule[] = [],
   ): Promise<{
     readonly encounter: Encounter;
     readonly result: CreatureActionResult;
@@ -233,6 +235,7 @@ export class CombatCastCalls {
         actionKey,
         targetIds.join(','),
         ...places,
+        ...confirmedRules,
       ],
       (sent) =>
         this.base.client.useCreatureAction({
@@ -243,6 +246,7 @@ export class CombatCastCalls {
           targetIds: [...targetIds],
           area: areaOneof(area),
           idempotencyKey: sent,
+          ...(confirmedRules.length ? { confirmedRules: [...confirmedRules] } : {}),
         }),
     );
     return {

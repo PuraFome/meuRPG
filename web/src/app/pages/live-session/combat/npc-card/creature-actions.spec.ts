@@ -258,11 +258,13 @@ describe('CreatureActions: using a save action', () => {
     expect(button.getAttribute('aria-describedby')).toBe('act-why-0');
   });
 
-  it('is off once the action of the turn is spent', async () => {
-    const { root, use, useCreatureAction } = await open({ spent: true, theatre: true });
-    use('Sopro de fogo').click();
-    expect(useCreatureAction).not.toHaveBeenCalled();
-    expect(text(root)).toContain('A ação deste turno já foi usada.');
+  it('stays on once the action of the turn is spent, with the reason and the gavel: the server warns', async () => {
+    const { root, use } = await open({ spent: true, theatre: true });
+    expect(use('Sopro de fogo').getAttribute('aria-disabled')).not.toBe('true');
+    expect(use('Sopro de fogo').classList).not.toContain('mr-button--off');
+    const line = root.querySelector('.act__why--warn');
+    expect(line?.querySelector('mat-icon')?.textContent?.trim()).toBe('gavel');
+    expect(line?.textContent).toContain('A ação deste turno já foi usada.');
   });
 
   it('says the refusal in words and keeps the actions', async () => {

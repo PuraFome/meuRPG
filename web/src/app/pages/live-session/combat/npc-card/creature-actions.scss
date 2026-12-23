@@ -312,3 +312,8 @@
 .acts__live:empty {
   position: absolute;
 }
+
+// A rule the master may go past: the gavel and the warning ink, the button stays on.
+.act__why--warn {
+  color: var(--mr-warning-ink);
+}
