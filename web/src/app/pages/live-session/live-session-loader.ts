@@ -162,6 +162,10 @@ export class LiveSessionLoader {
       return null;
     }
     this.state.campaign.set(campaign);
+    if (campaign.isMaster) {
+      // The stream may be `ready` before this answer, when the page does not know the master yet and asks for no damage.
+      void this.parts.trapBoard.refreshDamages();
+    }
     return campaign;
   }
 

@@ -2829,6 +2829,20 @@ describe('LiveSession', () => {
       expect(damages).toHaveBeenCalledTimes(1);
     });
 
+    it('reads the damages that wait when the campaign tells of the master after the stream is ready', async () => {
+      asMaster();
+      const campaign = await source.getCampaign();
+      let answer: (c: CampaignInfoVm) => void = () => undefined;
+      vi.spyOn(source, 'getCampaign').mockReturnValue(new Promise((r) => (answer = r)));
+      const damages = vi.spyOn(TestBed.inject(TrapsClient), 'damages');
+      const fixture = TestBed.createComponent(LiveSession);
+      await settle(fixture);
+      expect(damages).not.toHaveBeenCalled();
+      answer(campaign);
+      await settle(fixture);
+      expect(damages).toHaveBeenCalledTimes(1);
+    });
+
     it('moves the turn in place, and reads the combat when it is not the one on screen', async () => {
       const { fixture, get, state } = await withCombat();
       source.push({
