@@ -65,7 +65,11 @@ export class MasterReleaseStep {
       Array.from(
         host.querySelectorAll<HTMLInputElement>('input:not([type=checkbox], [type=radio])'),
       );
-    const phase = () => (this.release().result() ? 'damage' : 'roll');
+    // The draft of a damage is its own: the next one starts empty.
+    const phase = () => {
+      const result = this.release().result();
+      return result ? `damage:${result.nextRoll()?.pending.id ?? ''}` : 'roll';
+    };
     // Capture: the typed numbers are kept as they are typed, so a step drawn again somewhere else has them.
     const keep = () =>
       this.release().drafts.set(

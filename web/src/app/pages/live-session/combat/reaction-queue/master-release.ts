@@ -108,7 +108,7 @@ export class MasterRelease {
   /** The fields are open ("Digitar por X"), and the numbers typed in them: kept here, so a step drawn again has them. */
   readonly typing = signal(false);
   readonly castTyping = signal(false);
-  readonly drafts = new Map<'roll' | 'damage', readonly string[]>();
+  readonly drafts = new Map<string, readonly string[]>();
   /** The typed field the master is in, by its place in the step: a step drawn again takes the focus back to it. */
   field: number | null = null;
   /** Where the focus goes the next time the step is drawn. */
