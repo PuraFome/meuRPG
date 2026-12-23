@@ -83,8 +83,11 @@ export class LeaveQuestion {
     return this.injector.get(AuthService).state().status === 'signed-out';
   }
 
-  /** For the route guard: `true` when there is nothing to lose, else the answer to the question. */
-  confirm(): boolean | Promise<boolean> {
+  /**
+   * For the route guard: `true` when there is nothing to lose, else the answer to the question. `returnTo` is where the focus
+   * goes on "Continuar editando", for a page that asked something else first; by default it is where the focus is now.
+   */
+  confirm(returnTo?: Element | null): boolean | Promise<boolean> {
     const words = this.words();
     if (!words || this.signedOut()) {
       this.answer(true); // an open question has nothing left to ask about
@@ -94,7 +97,7 @@ export class LeaveQuestion {
     if (this.pending) {
       return this.pending;
     }
-    const active = this.document.activeElement;
+    const active = returnTo ?? this.document.activeElement;
     this.trigger = active instanceof HTMLElement ? active : null;
     this.question.set(words);
     this.pending = new Promise<boolean>((resolve) => {

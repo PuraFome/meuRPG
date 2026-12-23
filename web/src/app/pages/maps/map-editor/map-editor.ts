@@ -396,7 +396,9 @@ export class MapEditor {
     if (strokes && this.leave.signedOut()) {
       return true;
     }
-    return (await this.paint.confirmLeave()) && (await this.leave.confirm());
+    // Before the strokes' question takes the focus: "Continuar editando" of the second question gives it back there.
+    const before = this.host.nativeElement.ownerDocument.activeElement;
+    return (await this.paint.confirmLeave()) && (await this.leave.confirm(before));
   }
 
   // ---- toolbar ----
