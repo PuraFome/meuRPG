@@ -17,14 +17,20 @@ func TestTheCharmSpellsRows(t *testing.T) {
 	if !ok || friend.FightAdvantage || friend.TargetType != TargetTypeBeast || friend.MaxIntelligence != 3 {
 		t.Errorf("Animal Friendship = %+v, %v", friend, ok)
 	}
-	for _, d := range []*EffectDef{person, friend} {
-		if d.EndsOnDamage != EndsOnCasterSideDamage || !d.PerTarget || d.Duration == nil || d.Duration.Kind != EffectDurationUntilDismissed {
-			t.Errorf("%s = %+v, want an effect for each creature that ends by harm from the caster's side and no round", d.Key, d)
-		}
-	}
+	wantCharm(t, person, friend)
 	laughter, _ := c.CombatSpellEffect("spell:hideous-laughter")
 	if laughter.EndSave == nil || !laughter.EndSave.DamageAdvantage {
 		t.Errorf("Hideous Laughter's save = %+v, want the damage's advantage", laughter.EndSave)
+	}
+}
+
+// wantCharm checks what both charms share.
+func wantCharm(t *testing.T, defs ...*EffectDef) {
+	t.Helper()
+	for _, d := range defs {
+		if d.EndsOnDamage != EndsOnCasterSideDamage || !d.PerTarget || d.Duration == nil || d.Duration.Kind != EffectDurationUntilDismissed {
+			t.Errorf("%s = %+v, want an effect for each creature that ends by harm from the caster's side and no round", d.Key, d)
+		}
 	}
 }
 

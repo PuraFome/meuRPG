@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -46,7 +47,7 @@ func (rt *rollsTable) charmOn(p *person, label string) bool {
 
 func TestACharmAndWhyItPassedOverACreatureReachOnlyWhoMayReadThem(t *testing.T) {
 	rt := newRollsTableWith(t, charmerSheet)
-	w, m, caio, ana := rt.world, rt.master, rt.caio, rt.ana
+	w, m := rt.world, rt.master
 	rt.buildRows()
 	rt.encounter = rt.encounterOf(m)
 	for label, col := range map[string]int32{"Lobo": 7, labelToren: 8, "Bandido": 9} {
@@ -55,12 +56,21 @@ func TestACharmAndWhyItPassedOverACreatureReachOnlyWhoMayReadThem(t *testing.T) 
 		})))
 	}
 	rt.toTurn(labelPens)
-	// The master's own effect puts the charm on a character and on a monster, so that no save decides the test.
+	rt.putCharms(t)
+	rt.wantCharmsReadByTheirReaders(t)
+	rt.wantNoCharmWords(t)
+	rt.ask(t, "a charm and a creature it passed over")
+}
+
+// putCharms charms a character and a monster by the master's own effect, so that no save decides the test, and casts
+// Charm Person on a beast, which it passes over whatever the save.
+func (rt *rollsTable) putCharms(t *testing.T) {
+	t.Helper()
+	w, m, ana := rt.world, rt.master, rt.ana
 	must(m.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:charm-person",
 		TargetIds: []string{rt.ids[labelToren], rt.ids["Bandido"]}, CasterId: rt.ids[labelPens],
 	})))
-	// A beast is no humanoid: the cast is passed over whatever its save.
 	res := must(ana.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CasterId: rt.ids[labelPens], SpellKey: "spell:charm-person", Slot: &playv1.SpellSlot{Level: 1},
 		Targets: []*playv1.SpellTarget{{CombatantId: rt.ids["Lobo"]}}, IdempotencyKey: newKey(),
@@ -70,6 +80,12 @@ func TestACharmAndWhyItPassedOverACreatureReachOnlyWhoMayReadThem(t *testing.T) 
 			t.Errorf("the caster's player reads %v, want no reason", got)
 		}
 	}
+}
+
+// wantCharmsReadByTheirReaders checks who reads each charm on its creature.
+func (rt *rollsTable) wantCharmsReadByTheirReaders(t *testing.T) {
+	t.Helper()
+	m, ana, caio := rt.master, rt.ana, rt.caio
 	for _, label := range []string{labelToren, "Bandido"} {
 		if !rt.charmOn(m, label) {
 			t.Fatalf("the master reads no charm on %s: the needle is unreachable", label)
@@ -81,35 +97,34 @@ func TestACharmAndWhyItPassedOverACreatureReachOnlyWhoMayReadThem(t *testing.T) 
 	if rt.charmOn(ana, labelToren) || rt.charmOn(ana, "Bandido") || rt.charmOn(caio, "Bandido") {
 		t.Error("a player reads a charm that is not their character's")
 	}
-	screen, err := protojson.Marshal(must(m.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign}))))
-	if err != nil {
-		t.Fatalf("marshal the table screen: %v", err)
-	}
-	for p, needles := range map[string][]string{
-		"the caster's player": {charmedKey, charmedTag, whyNotHuman},
-		"another player":      {whyNotHuman},
-		"the table screen":    {charmedKey, charmedTag, whyNotHuman},
+}
+
+// wantNoCharmWords checks the words of a charm and of the passed-over reason in what each may not read: the caster's
+// player's log and combat, the other player's log and the table screen.
+func (rt *rollsTable) wantNoCharmWords(t *testing.T) {
+	t.Helper()
+	screen := rt.asText(t, must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign}))))
+	for _, read := range []struct {
+		who, text string
+		needles   []string
+	}{
+		{"the caster's player", rt.asText(t, rt.logOf(rt.ana)) + rt.asText(t, rt.encounterOf(rt.ana)), []string{charmedKey, charmedTag, whyNotHuman}},
+		{"another player", rt.asText(t, rt.logOf(rt.caio)), []string{whyNotHuman}},
+		{"the table screen", screen, []string{charmedKey, charmedTag, whyNotHuman}},
 	} {
-		text := string(screen)
-		if who := map[string]*person{"the caster's player": ana, "another player": caio}[p]; who != nil {
-			log, err := protojson.Marshal(rt.logOf(who))
-			if err != nil {
-				t.Fatalf("marshal the log: %v", err)
-			}
-			text = string(log)
-			if who == ana {
-				encounter, err := protojson.Marshal(rt.encounterOf(who))
-				if err != nil {
-					t.Fatalf("marshal the combat: %v", err)
-				}
-				text += string(encounter)
-			}
-		}
-		for _, needle := range needles {
-			if strings.Contains(text, needle) {
-				t.Errorf("%s reads %q", p, needle)
+		for _, needle := range read.needles {
+			if strings.Contains(read.text, needle) {
+				t.Errorf("%s reads %q", read.who, needle)
 			}
 		}
 	}
-	rt.ask(t, "a charm and a creature it passed over")
+}
+
+func (rt *rollsTable) asText(t *testing.T, m proto.Message) string {
+	t.Helper()
+	b, err := protojson.Marshal(m)
+	if err != nil {
+		t.Fatalf("marshal what was read: %v", err)
+	}
+	return string(b)
 }
