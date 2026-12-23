@@ -300,7 +300,8 @@ type EffectDef struct {
 	// spell asks), "hit" (Acid Arrow: the ones the spell attack hit) or "pool" (Sleep: the ones the
 	// pool of hit points reached; the condition is the one effects/spells.json gives the spell).
 	Applies string `json:"applies,omitempty"`
-	// PerTarget gives each creature of a pool an effect of its own, so that the master ends one alone.
+	// PerTarget gives each creature the spell holds (of a pool or of a charm) an effect of its own, so that the
+	// master ends one alone.
 	PerTarget bool `json:"per_target,omitempty"`
 	// EndsOnDamage ends the effect on a creature that takes damage, and on no other: EndsOnAnyDamage (Sleep) or
 	// EndsOnCasterSideDamage, only from someone on the caster's side (Charm Person).
@@ -532,14 +533,9 @@ func (c *content) checkEffectDefs(_ *combatEffectsFile, out *combatEffects) erro
 }
 
 // checkRiderDuration refuses a duration on a spell's entry, but for the rider of an instantaneous
-// spell, whose clock is its target's next turn (riderDurations), and until_dismissed on a spell of an hour or
-// more, whose time a fight does not count.
+// spell, whose clock is its target's next turn (riderDurations).
 func checkRiderDuration(sp *srd51.Spell, d *EffectDuration) error {
-	own := parseDuration(sp.Duration, sp.Concentration)
-	if secs, timed := own.Seconds(); d.Kind == EffectDurationUntilDismissed && timed && secs >= secondsPerHour {
-		return nil
-	}
-	if own.Kind != DurationInstantaneous {
+	if parseDuration(sp.Duration, sp.Concentration).Kind != DurationInstantaneous {
 		return errors.New("a spell's duration comes from the spell, leave duration out (only the rider of an instantaneous spell has its own)")
 	}
 	if !slices.Contains(riderDurations, d.Kind) {

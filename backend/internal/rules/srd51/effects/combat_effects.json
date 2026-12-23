@@ -164,7 +164,6 @@
       "ends_on_damage": "caster_side",
       "visibility": "owner",
       "conditions": ["condition:charmed"],
-      "duration": {"kind": "until_dismissed"},
       "tags_pt": ["Quando a magia acabar, saberá que foi enfeitiçado por quem conjurou"]
     },
     "spell:animal-friendship": {
@@ -174,8 +173,7 @@
       "per_target": true,
       "ends_on_damage": "caster_side",
       "visibility": "owner",
-      "conditions": ["condition:charmed"],
-      "duration": {"kind": "until_dismissed"}
+      "conditions": ["condition:charmed"]
     },
     "spell:faerie-fire": {
       "applies": "failed_save",
