@@ -111,6 +111,8 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     asking?: ReleaseAsking;
     /** A second creature the sword reaches. */
     second?: boolean;
+    /** The sword no longer reaches the zombie (it fell). */
+    gone?: () => boolean;
   }
 
   function setup(opts: Opts = {}) {
@@ -223,28 +225,30 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
                   }),
                   create(AttackTargetsSchema, {
                     attackKey: 'equipment:longsword',
-                    targets: [
-                      create(TargetInReachSchema, {
-                        combatantId: 'z1',
-                        label: 'Zumbi 1',
-                        state: CombatantState.UNHURT,
-                        distanceFt: 5,
-                        rollMode: opts.rollMode ?? RollMode.NORMAL,
-                        sources: (opts.sources ?? []).map((s) =>
-                          create(AdvantageSourceSchema, s as never),
-                        ),
-                      }),
-                      ...(opts.second
-                        ? [
-                            create(TargetInReachSchema, {
-                              combatantId: 'z2',
-                              label: 'Zumbi 2',
-                              state: CombatantState.UNHURT,
-                              distanceFt: 5,
-                            }),
-                          ]
-                        : []),
-                    ],
+                    targets: opts.gone?.()
+                      ? []
+                      : [
+                          create(TargetInReachSchema, {
+                            combatantId: 'z1',
+                            label: 'Zumbi 1',
+                            state: CombatantState.UNHURT,
+                            distanceFt: 5,
+                            rollMode: opts.rollMode ?? RollMode.NORMAL,
+                            sources: (opts.sources ?? []).map((s) =>
+                              create(AdvantageSourceSchema, s as never),
+                            ),
+                          }),
+                          ...(opts.second
+                            ? [
+                                create(TargetInReachSchema, {
+                                  combatantId: 'z2',
+                                  label: 'Zumbi 2',
+                                  state: CombatantState.UNHURT,
+                                  distanceFt: 5,
+                                }),
+                              ]
+                            : []),
+                        ],
                   }),
                 ],
               });
@@ -551,6 +555,43 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       button('Confirmar 11').click();
       await settle();
       expect(el.querySelector('app-attack-damage-step .type--compact')).not.toBeNull();
+    });
+
+    it('draws the title of a damage of several types compact', async () => {
+      const hitOf = hit();
+      answerReaction.mockResolvedValue({
+        ...hitOf,
+        pendingDamage: create(PendingDamageSchema, {
+          ...hitOf.pendingDamage,
+          parts: [
+            {
+              key: 'sword',
+              labelPt: 'Espada longa',
+              diceCount: 1,
+              diceSides: 8,
+              flat: 3,
+              damageTypeKey: 'damage-type:slashing',
+              damageTypePt: 'cortante',
+            },
+            {
+              key: 'frost',
+              labelPt: 'Geada no Punho',
+              diceCount: 1,
+              diceSides: 6,
+              flat: 0,
+              damageTypeKey: 'damage-type:cold',
+              damageTypePt: 'frio',
+            },
+          ],
+        } as never),
+      });
+      const { el, settle, button, type } = await toStepTwo();
+      await type('11');
+      button('Confirmar 11').click();
+      await settle();
+      button('Digitar o resultado').click();
+      await settle();
+      expect(el.querySelector('app-multi-roll .type--compact')).not.toBeNull();
     });
 
     it('ends a miss on "Voltar à sessão", which closes the sheet', async () => {
@@ -1125,6 +1166,88 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     });
   });
 
+  describe('a roll the server drops after holding it', () => {
+    const DROPPED = 'A sua jogada não aconteceu. Dá para enviar de novo.';
+    /** The window is still listed; `waiting` while another window holds the roll. */
+    const listed = (revision: number, waiting: boolean) =>
+      encounter({
+        revision,
+        combatants: both(),
+        reactionWindows: [window],
+        reactionWait: waiting
+          ? { titlePt: 'Esperando o mestre', detailPt: 'O turno continua quando ele responder.' }
+          : undefined,
+      } as never);
+    const value = (el: HTMLElement) =>
+      el.querySelector<HTMLInputElement>('[data-roll] input')?.value;
+
+    async function sendAndHold(opts: Opts = {}) {
+      answerReaction.mockResolvedValue({ encounter: listed(5, true), result: { used: false } });
+      const s = await toStepTwo(opts);
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+      return s;
+    }
+    async function drop(s: Awaited<ReturnType<typeof toStepTwo>>, revision = 7) {
+      s.state.apply(listed(revision, false));
+      await s.settle();
+      await s.settle();
+      await s.settle();
+    }
+
+    it('gives the fields back with the typed number after a wait for reactions, and sends again', async () => {
+      const s = await sendAndHold();
+      s.state.apply(listed(6, true));
+      await s.settle();
+      expect(flat(s.el.querySelector('.body'))).toContain('A sua jogada espera');
+      await drop(s);
+      expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
+      expect(flat(s.el.querySelector('.body'))).not.toContain('A sua jogada espera');
+      expect(value(s.el)).toBe('14');
+      expect(markReactionRolling).toHaveBeenCalledTimes(2);
+      s.button('Confirmar 14').click();
+      await s.settle();
+      expect(answerReaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives them back after a held question that left no roll', async () => {
+      const die = heldLucky([1], 6, {
+        holdId: 'h-weapon',
+        kind: HeldRollKind.WEAPON_ATTACK,
+        attackKey: 'equipment:longsword',
+        targetId: 'z1',
+      });
+      const asked = encounter({
+        revision: 5,
+        combatants: [
+          combatant({ id: 'tor', label: 'Tor', mine: true, heldRollOffer: die as never }),
+          combatant({ id: 'z1', label: 'Zumbi 1' }),
+        ],
+        reactionWindows: [window],
+      } as never);
+      answerReaction.mockResolvedValue({ encounter: asked, result: { used: true }, held: die });
+      const s = await toStepTwo();
+      await s.type('14');
+      s.button('Confirmar 14').click();
+      await s.settle();
+      await drop(s);
+      expect(s.el.querySelector('app-held-roll-prompt')).toBeNull();
+      expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
+      expect(value(s.el)).toBe('14');
+    });
+
+    it('goes back to step 1 with the line when the target cannot be aimed at any more', async () => {
+      let fallen = false;
+      const s = await sendAndHold({ gone: () => fallen });
+      fallen = true;
+      await drop(s);
+      expect(s.el.querySelector('[data-roll]')).toBeNull();
+      expect(flat(s.el.querySelector('[role=alert]'))).toContain(DROPPED);
+      expect(s.button('Deixar passar')).toBeTruthy();
+    });
+  });
+
   describe('the result', () => {
     const hitWith = (status = PendingDamageStatus.AWAITING_ROLL) =>
       answered({
@@ -1235,6 +1358,11 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         ],
         reactionWindows: [{ ...window, ...fired }],
       } as never);
+    /** The roll was resolved: the window left the combat with it. */
+    const resolved = (revision: number) => ({
+      ...windowsOpen(null, revision),
+      reactionWindows: [],
+    });
     const weaponDie = heldLucky([1], 6, {
       holdId: 'h-weapon',
       kind: HeldRollKind.WEAPON_ATTACK,
@@ -1334,7 +1462,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       });
       const s = await toStepTwo();
       await toHeld(s);
-      s.state.apply(windowsOpen(null, 6));
+      s.state.apply(resolved(6));
       await s.settle();
       await s.settle();
       expect(prompt(s.el)).toBeNull();
@@ -1350,7 +1478,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       const s = await toStepTwo();
       await toHeld(s);
       markAnsweredHere(weaponDie);
-      s.state.apply(windowsOpen(null, 6));
+      s.state.apply(resolved(6));
       await s.settle();
       await s.settle();
       expect(prompt(s.el)).toBeNull();

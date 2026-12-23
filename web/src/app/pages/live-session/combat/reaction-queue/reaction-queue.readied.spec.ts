@@ -405,7 +405,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
   });
 
   describe('the step where the master rolls for the player (#938, boards 938-05 and 938-06)', () => {
-    const RESOLVED = 'Esta jogada já se resolveu. O resultado está no registro do combate.';
+    const RESOLVED = 'A ação preparada de Tor foi usada. O resultado está no registro do combate.';
     async function open(
       row: Record<string, unknown> = {},
       spellTargets: Record<string, unknown>[] = [],
@@ -474,6 +474,36 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       });
     }
 
+    it('reads the pass again after the step was given back', async () => {
+      const { s } = await sendHeld('reactions');
+      push(s, stillOpen(5, true));
+      await settle(s.fixture);
+      await settle(s.fixture);
+      log.mockResolvedValue(passLine(ReadiedStatus.IGNORED));
+      push(s, { revision: 6, combatants: [tor()], reactionWindows: [] });
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain(
+        'A ação preparada de Tor foi deixada passar.',
+      );
+    });
+
+    it('draws the title of a weapon’s damage of several types compact', async () => {
+      const s = await open();
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter({ revision: 5, reactionWindows: [], combatants: [] } as never),
+        result: { used: true },
+        attackRoll: { outcome: AttackOutcome.HIT, d20: { total: 20, faces: [14], modifier: 6 } },
+        pendingDamage: create(PendingDamageSchema, { ...hit, parts: twoTypes } as never),
+      }));
+      await typeD20(s, '14');
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      stepButton(s.el, 'Digitar o resultado').click();
+      await settle(s.fixture);
+      expect(step(s.el).querySelector('app-multi-roll .type--compact')).not.toBeNull();
+    });
+
     it('says the readier fell, not that the play resolved, when the window left with no roll', async () => {
       const { s } = await sendHeld('reactions');
       push(s, {
@@ -495,13 +525,15 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       rounds: [{ entries: [{ readiedFired: { readiedId: 'r1', status } }] }],
     });
 
-    it('says the player answered on their own device when the log has their pass', async () => {
+    it('says the action was let pass, not by whom, when the log has the pass', async () => {
       const s = await open();
       log.mockResolvedValue(passLine(ReadiedStatus.IGNORED));
       push(s, { revision: 2, combatants: [tor()], reactionWindows: [] });
       await settle(s.fixture);
       await settle(s.fixture);
-      expect(plain(step(s.el).textContent)).toContain('Tor respondeu no próprio aparelho.');
+      expect(plain(step(s.el).textContent)).toContain(
+        'A ação preparada de Tor foi deixada passar.',
+      );
       expect(plain(step(s.el).textContent)).not.toContain('A janela fechou');
     });
 
@@ -511,7 +543,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       await settle(s.fixture);
       await settle(s.fixture);
       expect(plain(step(s.el).textContent)).toContain('A janela fechou.');
-      expect(plain(step(s.el).textContent)).not.toContain('Tor respondeu');
+      expect(plain(step(s.el).textContent)).not.toContain('deixada passar');
     });
 
     it('never shows the failure again after a retry that worked, in the step or in the row', async () => {
@@ -757,6 +789,26 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       diceSides: 8,
       bonus: 3,
     } as never);
+    const twoTypes = [
+      {
+        key: 'sword',
+        labelPt: 'Espada longa',
+        diceCount: 1,
+        diceSides: 8,
+        flat: 3,
+        damageTypeKey: 'damage-type:slashing',
+        damageTypePt: 'cortante',
+      },
+      {
+        key: 'frost',
+        labelPt: 'Geada no Punho',
+        diceCount: 1,
+        diceSides: 6,
+        flat: 0,
+        damageTypeKey: 'damage-type:cold',
+        damageTypePt: 'frio',
+      },
+    ];
     const tor = (over: Record<string, unknown> = {}) =>
       combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER, ...over } as never);
     const gone = (revision: number) => ({

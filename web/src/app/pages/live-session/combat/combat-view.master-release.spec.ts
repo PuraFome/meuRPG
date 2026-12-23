@@ -192,6 +192,19 @@ describe('CombatView, the step of the master who rolls for a player (#938)', () 
     }
   });
 
+  it('keeps the field through a press outside that takes no focus, as a scroll drag', async () => {
+    const m = mount([released('tor', 'Tor')]);
+    await openStep(m);
+    await click(m, step(m)!, 'Digitar por Tor');
+    const field = step(m)!.querySelector('input')!;
+    field.focus();
+    field.value = '14';
+    field.dispatchEvent(new Event('input'));
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await move(m, 2, [released('tor', 'Tor'), shield]);
+    expect(document.activeElement).toBe(step(m)!.querySelector('input'));
+  });
+
   it('does not let a step with nothing being typed in stop the focus on a new window', async () => {
     const m = mount([released('tor', 'Tor')]);
     await openStep(m);
