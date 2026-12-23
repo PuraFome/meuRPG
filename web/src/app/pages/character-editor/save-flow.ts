@@ -72,6 +72,8 @@ export interface SaveFlowContext {
   readonly refreshCatalog: () => Promise<void>;
   /** Opens a step of the editor, so a refusal that is about its field is on screen. */
   readonly openStep?: (step: EditorStepKey) => void;
+  /** The server took the sheet: what the page holds is saved, so the navigation that follows asks nothing. */
+  readonly saved?: () => void;
 }
 
 /**
@@ -162,12 +164,14 @@ export class SaveFlow {
       if (!stillHere()) {
         return false;
       }
+      this.host.saved?.();
       await this.host.navigate(afterCreateTarget(s, res.characterId));
     } else if (s.characterId) {
       await this.host.source.updateCharacter(this.updateInputOf(s, s.characterId, isBasic));
       if (!stillHere()) {
         return false;
       }
+      this.host.saved?.();
       await this.host.navigate(['/campaigns', s.campaignId, 'characters', s.characterId]);
     }
     return true;

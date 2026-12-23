@@ -30,6 +30,8 @@ import { LiveSessionSourceLive } from '../../core/play/live-session-source.live'
 import { isFullSheetKind } from '../../core/characters/characters.types';
 import { ChoiceGroups } from '../../shared/choice-groups/choice-groups';
 import { FictionNotice } from '../../shared/fiction-notice/fiction-notice';
+import { LeaveDialog } from '../../shared/leave-question/leave-dialog';
+import { LeaveQuestion, typedIn } from '../../shared/leave-question/leave-question';
 import { OpenDown } from '../../shared/form-fields/open-down';
 import { TableMark } from '../../shared/table-mark/table-mark';
 import { AbilityFields } from './ability-fields/ability-fields';
@@ -130,6 +132,7 @@ import { EditorSpellDetails } from './editor-spell-details';
     EditorStepper,
     FictionNotice,
     HitPointsRolls,
+    LeaveDialog,
     MatButtonModule,
     MatCheckboxModule,
     MatFormFieldModule,
@@ -216,6 +219,7 @@ export class CharacterEditor {
     build: () => this.draft.build(),
     personInput: () => this.draft.personInput(),
     noteContentChanged: () => this.loader.noteContentChanged(),
+    keepClean: (write) => this.draft.keepClean(write),
   });
   /** The save: the request, the navigation after it and what a refusal does (`SaveFlow`). */
   protected readonly saving: SaveFlow = new SaveFlow({
@@ -231,7 +235,18 @@ export class CharacterEditor {
     markSwitchedOff: (key) => this.submitting.markSwitchedOff(key),
     openStep: (step) => this.submitting.openStep(step),
     refreshCatalog: () => this.refreshCatalog(),
+    saved: () => this.draft.markLoaded(),
   });
+  /** "Sair sem salvar?" while the page holds something typed; the route guard asks it. */
+  protected readonly leave = new LeaveQuestion(
+    () => {
+      const s = this.state();
+      return s.status === 'ready' && this.draft.unsaved()
+        ? typedIn(s.kind === 'player' ? 'nesta ficha' : 'neste NPC')
+        : null;
+    },
+    { browser: true },
+  );
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */
   /** The save button and what it does before the request (`EditorSubmit`). */
   protected readonly submitting: EditorSubmit = new EditorSubmit({
@@ -288,7 +303,9 @@ export class CharacterEditor {
     contentNote: this.contentNote,
     campaignId: this.campaignIdSignal,
     reservedRoute: () => this.isReservedRoute(),
+    loaded: () => this.draft.markLoaded(),
     forget: () => {
+      this.draft.forget();
       this.server.choices.stop();
       this.saving.reset();
     },
@@ -343,6 +360,11 @@ export class CharacterEditor {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.loader.resolve(params);
     });
+  }
+
+  /** For the route guard: true when it is fine to leave. */
+  confirmLeave(): boolean | Promise<boolean> {
+    return this.leave.confirm();
   }
 
   /**
