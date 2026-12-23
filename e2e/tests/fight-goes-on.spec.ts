@@ -176,3 +176,31 @@ test('quem chega depois rola na sua página e age quando chega a sua vez, sem a 
     await t.done();
   }
 });
+
+test('quando a resposta se perde, "Adicionar" de novo não põe ninguém duas vezes', { tag: ['@RN-19'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Resposta perdida');
+  const { m, campaignId } = t;
+  const late = await latePlayer(browser, t);
+  try {
+    const dialog = await openAdding(m, campaignId);
+    await dialog.getByRole('checkbox', { name: /Brisa/ }).check();
+    // The server does it, and its answer never comes back.
+    await m.route('**/meurpg.play.v1.CombatService/AddCombatants', async (route) => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await dialog.getByRole('button', { name: 'Adicionar 1 personagem' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    // The master changes the choice before trying again: one goblin more.
+    await dialog.locator('app-npc-row').first().getByRole('button', { name: /Mais|Aumentar|Adicionar/ }).click();
+    await dialog.getByRole('button', { name: 'Adicionar 2 combatentes' }).click();
+    await expect(dialog).toHaveCount(0);
+    const labels = (await getEncounterRPC(m, campaignId)).combatants.map((c) => c.label);
+    expect(labels.filter((l) => l === 'Brisa')).toHaveLength(1);
+    expect(labels).toHaveLength(t.enc.combatants.length + 2);
+  } finally {
+    await late.close();
+    await t.done();
+  }
+});
