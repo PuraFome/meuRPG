@@ -305,7 +305,12 @@ func TestAnAskedSaveOfAHiddenNPCTellsThePlayersNothing(t *testing.T) {
 	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET hidden = true WHERE id = $1`, a.id(t, "Goblin")); err != nil {
 		t.Fatalf("hide the Goblin: %v", err)
 	}
+	// With no fog a player's revision counts every change, the master's private ones too: the ask moves it as far as a hit
+	// point correction of the same hidden NPC does.
+	start := a.get(t, a.ana).GetRevision()
+	a.adjustForDC(t, e, "Goblin", newKey(), damageHP(1))
 	before, revision := a.log(t, a.ana, e), a.get(t, a.ana).GetRevision()
+	step := revision - start
 	streams := a.listen(t)
 	a.h.roller.queue(20) // kept: a failed save tells the players what a failed save of a hidden creature's damage tells them
 	if _, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey()); err != nil {
@@ -320,10 +325,32 @@ func TestAnAskedSaveOfAHiddenNPCTellsThePlayersNothing(t *testing.T) {
 	if after := a.log(t, a.ana, e).GetLastSeq(); after != before.GetLastSeq() {
 		t.Errorf("Ana's last_seq = %d, want the one before, %d", after, before.GetLastSeq())
 	}
-	if after := a.get(t, a.ana).GetRevision(); after != revision {
-		t.Errorf("Ana's revision = %d, want the one before, %d", after, revision)
+	if after := a.get(t, a.ana).GetRevision(); after != revision+step {
+		t.Errorf("Ana's revision = %d, want %d, as far as the correction moved it", after, revision+step)
 	}
 	if view := a.get(t, a.ana); view.GetReactionWait() != nil || len(view.GetReactionWindows()) != 0 {
 		t.Errorf("Ana reads a wait or a window: %v", view)
+	}
+}
+
+// On a map with fog a player's revision counts only what they may see: a hidden creature's asked save does not move it.
+func TestAnAskedSaveOfAHiddenNPCOnAFogMapMovesNoRevision(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	f.fight(t)
+	f.stage(t)
+	f.hide(t, "Goblin 2")
+	f.concentrate(t, "Goblin 2", webSpell)
+	e := f.get(t, f.master)
+	before, revision := f.log(t, f.ana, e), f.get(t, f.ana).GetRevision()
+	f.h.roller.queue(20)
+	if _, err := f.askConcentration(t, f.master, e, "Goblin 2", 10, newKey()); err != nil {
+		t.Fatalf("AskConcentrationSave() error = %v", err)
+	}
+	if after := f.get(t, f.ana).GetRevision(); after != revision {
+		t.Errorf("Ana's revision = %d, want the one before, %d", after, revision)
+	}
+	if after := f.log(t, f.ana, e); !proto.Equal(&playv1.ListCombatLogResponse{Rounds: before.GetRounds()}, &playv1.ListCombatLogResponse{Rounds: after.GetRounds()}) {
+		t.Errorf("Ana's log after = %v, want the one before, %v", after.GetRounds(), before.GetRounds())
 	}
 }

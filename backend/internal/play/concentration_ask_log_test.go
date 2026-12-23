@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -152,12 +153,37 @@ func TestARetriedTrapDamageWithNoEventToReadWorksTheDCOut(t *testing.T) {
 			if res := applyTrap(t, a, id, key); res.GetConcentrationDc() != 12 || res.GetConcentrationCastId() != cast {
 				t.Errorf("the retry answers DC %d on %q, want 12 on %q", res.GetConcentrationDc(), res.GetConcentrationCastId(), cast)
 			}
-			if _, err := a.endSpell(t, a.bia, cast); err != nil {
-				t.Fatalf("EndActiveSpell() error = %v", err)
-			}
+			a.endSpellInASession(t, !later, cast)
 			if res := applyTrap(t, a, id, key); res.GetConcentrationDc() != 0 || res.GetConcentrationCastId() != "" {
 				t.Errorf("after the spell ended the retry answers %d on %q, want none", res.GetConcentrationDc(), res.GetConcentrationCastId())
 			}
 		})
+	}
+}
+
+// endSpellInASession ends the spell as its caster, opening a session first when closed says none is.
+func (a *armed) endSpellInASession(t *testing.T, closed bool, castID string) {
+	t.Helper()
+	if closed {
+		a.master.start(t, a.campaignID)
+	}
+	if _, err := a.endSpell(t, a.bia, castID); err != nil {
+		t.Fatalf("EndActiveSpell() error = %v", err)
+	}
+}
+
+// A spell concentrated on only after the damage was applied was not at stake in it: a retry answers none.
+func TestARetriedTrapDamageAsksNothingOfASpellCastLater(t *testing.T) {
+	t.Parallel()
+	a := newBarkSummoners(t)
+	id, key := waitingTrapDamage(t, a, a.bri, 24), newKey()
+	a.endSession(t)
+	if res := applyTrap(t, a, id, key); res.GetConcentrationDc() != 0 {
+		t.Fatalf("not concentrating: DC %d, want 0", res.GetConcentrationDc())
+	}
+	a.master.start(t, a.campaignID)
+	a.mustCastOut(t, a.bia, a.bri, barkskinKey, slotOfLevel(2), false, []*charactersv1.Character{a.bri})
+	if res := applyTrap(t, a, id, key); res.GetConcentrationDc() != 0 || res.GetConcentrationCastId() != "" {
+		t.Errorf("the retry answers DC %d on %q, want none", res.GetConcentrationDc(), res.GetConcentrationCastId())
 	}
 }
