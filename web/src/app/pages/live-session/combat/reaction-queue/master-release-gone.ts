@@ -11,7 +11,7 @@ import type { ReleaseWatch } from '../../../../core/combat/release-watch';
 import { goneSentence, passWasLogged, RESOLVED_TEXT, wasUsed } from './master-release-reads';
 import type { MasterReleasePicked } from './master-release-picked';
 
-/** What the step says of a window that left the combat (#938): resolved, passed by its player, or the window's own sentence. */
+/** What the step says of a window that left the combat (#938): used, let pass (the log does not say by whom), or the window's own sentence. */
 export class MasterReleaseGone {
   /** Whether the readied action was used when the window went away; kept, as a new turn frees the reaction. */
   private readonly used = signal<boolean | null>(null);
@@ -23,7 +23,7 @@ export class MasterReleaseGone {
       return RESOLVED_TEXT;
     }
     if (this.passed() && !this.host.state.passedAlone(this.window.id)) {
-      return `${this.window.reactorLabel} respondeu no próprio aparelho.`;
+      return `A ação preparada de ${this.window.reactorLabel} foi deixada passar.`;
     }
     return goneSentence(this.watch().view(), this.chosen().readied.kind === ReadiedKind.SPELL);
   });
