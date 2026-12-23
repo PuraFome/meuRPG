@@ -293,3 +293,17 @@ export async function startTheatreFightRPC(masterPage: Page, campaignId: string)
   });
   expect(res.ok(), await res.text()).toBeTruthy();
 }
+
+/** Rolls every initiative of the open theatre fight (the master types them) and begins it. */
+export async function beginTheatreFightRPC(masterPage: Page, campaignId: string): Promise<void> {
+  const call = async (method: string, body: object) => {
+    const res = await callRPC(masterPage, `meurpg.play.v1.CombatService/${method}`, { campaignId, ...body });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return (await res.json()) as { encounter: { id: string; combatants: { id: string }[] } };
+  };
+  const { encounter } = await call('GetEncounter', {});
+  for (const [i, c] of encounter.combatants.entries()) {
+    await call('SubmitInitiative', { encounterId: encounter.id, combatantId: c.id, d20Face: 20 - i, idempotencyKey: crypto.randomUUID() });
+  }
+  await call('BeginCombat', { encounterId: encounter.id, idempotencyKey: crypto.randomUUID() });
+}

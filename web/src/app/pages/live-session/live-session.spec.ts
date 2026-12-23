@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { BehaviorSubject, of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { SESSION_END_WARNING } from '../../core/play/session-end-warning';
 import { TurnAlert } from '../../core/combat/turn-alert';
 import { LightPresets } from '../../core/maps/light-presets';
 import { MapsClient } from '../../core/maps/maps-client';
@@ -1049,6 +1050,7 @@ describe('LiveSession', () => {
         diceMode: 1,
         dicePreference: 1,
       };
+      vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockResolvedValue(null);
       const fixture = TestBed.createComponent(LiveSession);
       const el = await settle(fixture);
       const page = flat(fixture) as unknown as { combat: CombatState };
@@ -1077,6 +1079,43 @@ describe('LiveSession', () => {
       endPhone();
     }
   });
+
+  it.each([
+    ['was not answered yet', () => new Promise<never>(() => undefined)],
+    ['failed', () => Promise.reject(new Error('down'))],
+  ])(
+    'the confirm of the end does not say there is no fight while its read %s (#1626)',
+    async (_name, read) => {
+      source.campaign = {
+        name: 'Mirathel',
+        isMaster: true,
+        awaitingApproval: false,
+        diceMode: 1,
+        dicePreference: 1,
+      };
+      const get = vi.spyOn(TestBed.inject(CombatClient).turn, 'get').mockImplementation(read);
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      openSessionMenu(el);
+      await settle(fixture);
+      sessionMenuItem('Encerrar sessão')!.click();
+      await settle(fixture);
+      const said = () => el.querySelector('#confirm-end-text')!.textContent!;
+      expect(said()).toContain(SESSION_END_WARNING.unknown);
+
+      // A read that answers "no combat" is known: only the question is left.
+      get.mockResolvedValue(null);
+      source.push({ kind: 'ready' });
+      await settle(fixture);
+      expect(said()).not.toContain('combate');
+
+      // A reconnection whose read fails may have missed a fight begun meanwhile.
+      get.mockRejectedValue(new Error('down'));
+      source.push({ kind: 'ready' });
+      await settle(fixture);
+      expect(said()).toContain(SESSION_END_WARNING.unknown);
+    },
+  );
 
   it('opens the session by itself when the master starts it (the RN-06 poll sees it)', async () => {
     source.events = [];

@@ -227,8 +227,8 @@ func TestAHiddenCreaturesZoneDamageTellsThePlayersNothing(t *testing.T) {
 
 const darkDruid = "Druida Sombrio"
 
-// npcSpikes has the master's druid cast the spikes and the goblin walk through them on its turn.
-func (c *cave) npcSpikes(t *testing.T) *playv1.Encounter {
+// darkDruidCharacter creates the master's druid who knows the spikes and answers its ID.
+func (c *cave) darkDruidCharacter(t *testing.T) string {
 	t.Helper()
 	res, err := c.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 		CampaignId: c.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: darkDruid,
@@ -240,8 +240,15 @@ func (c *cave) npcSpikes(t *testing.T) *playv1.Encounter {
 	if err != nil {
 		t.Fatalf("CreateCharacter(%s) error = %v", darkDruid, err)
 	}
+	return res.Msg.GetCharacter().GetId()
+}
+
+// npcSpikes has the master's druid cast the spikes and the goblin walk through them on its turn.
+func (c *cave) npcSpikes(t *testing.T) *playv1.Encounter {
+	t.Helper()
+	druid := c.darkDruidCharacter(t)
 	c.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: res.Msg.GetCharacter().GetId()}, {CharacterId: c.goblins.GetId()}},
+		npcs:     []*playv1.Participant{{CharacterId: druid}, {CharacterId: c.goblins.GetId()}},
 		npcRolls: []int{2, 2},
 		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5},
 		reveal:   []string{darkDruid, "Goblin"},
@@ -501,36 +508,157 @@ func spikesAndWolves(t *testing.T) *cave {
 	})
 }
 
-// A conjured creature that its caster's concentration takes out of the fight keeps its row, and nobody can roll a damage
-// on it: the line says discarded, and waits again when the master undoes the end of the concentration.
-func TestACreatureTheConcentrationTakesAwayLeavesNoDamageWaiting(t *testing.T) {
-	t.Parallel()
+// wolfInTheSpikes has Toren cast the spikes and one of Sálvia's conjured wolves, on the wolf's turn, walk three squares
+// through them: a damage waits on a creature that a concentration keeps in the fight.
+func wolfInTheSpikes(t *testing.T, npcs ...*playv1.Participant) (*cave, *playv1.Encounter) {
+	t.Helper()
 	c := spikesAndWolves(t)
+	rolls := []int{2}
+	for range npcs {
+		rolls = append(rolls, 2)
+	}
 	e := c.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}},
-		npcRolls: []int{2},
+		npcs:     append([]*playv1.Participant{{CharacterId: c.ogre.GetId()}}, npcs...),
+		npcRolls: rolls,
 		players:  map[string]int32{"Toren": 18, "Sálvia": 15, "Pensantus": 5},
 		reveal:   []string{"Ogro"},
 		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {2, 7}, "Sálvia": {3, 7}, "Ogro": {7, 7}},
 	})
 	c.mustCastArea(t, c.caio, "Toren", spikeGrowthKey, slotOfLevel(2), at(14, 7), nil)
+	c.summonAndWalkTheWolf(t, e)
+	return c, e
+}
+
+const conjuredWolf = "Lobo atroz 1"
+
+// summonAndWalkTheWolf has Sálvia conjure the wolves on her turn, and walks the first one through the spikes on its own.
+func (c *cave) summonAndWalkTheWolf(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
 	c.passTo(t, c.get(t, c.master), "Sálvia")
 	if _, err := c.summonWolves(t, c.bia, e, 11); err != nil {
 		t.Fatalf("CastSpell(Conjurar Animais) error = %v", err)
 	}
-	const wolf = "Lobo atroz 1"
-	c.passTo(t, c.get(t, c.master), wolf)
-	c.mustMove(t, c.master, wolf, 18, 7)
-	if _, err := c.move(t, c.master, wolf, 15, 7); err != nil {
-		t.Fatalf("MoveCombatant(%s through the spikes) error = %v", wolf, err)
+	c.passTo(t, c.get(t, c.master), conjuredWolf)
+	c.mustMove(t, c.master, conjuredWolf, 18, 7)
+	if _, err := c.move(t, c.master, conjuredWolf, 15, 7); err != nil {
+		t.Fatalf("MoveCombatant(%s through the spikes) error = %v", conjuredWolf, err)
 	}
-	c.wantSpikeLine(t, "before it leaves", true, 0, c.master)
+}
+
+// endSalviasConcentration has the master end it: the wolves leave the fight, their rows kept.
+func (c *cave) endSalviasConcentration(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
 	if _, err := c.conditions(t, c.master, e, "Sálvia", nil, false, true); err != nil {
 		t.Fatalf("SetCombatantConditions(end the concentration) error = %v", err)
 	}
+}
+
+// A conjured creature that its caster's concentration takes out of the fight keeps its row, and nobody can roll a damage
+// on it: the line says discarded, and waits again when the master undoes the end of the concentration.
+func TestACreatureTheConcentrationTakesAwayLeavesNoDamageWaiting(t *testing.T) {
+	t.Parallel()
+	c, e := wolfInTheSpikes(t)
+	c.wantSpikeLine(t, "before it leaves", true, 0, c.master)
+	c.endSalviasConcentration(t, e)
 	c.wantDiscardedLine(t, "the concentration ended", 0, c.master, c.caio, c.ana)
 	c.undoLast(t)
 	c.wantSpikeLine(t, "the concentration back", true, 0, c.master, c.caio, c.ana)
+}
+
+// The damage on a creature that left holds nobody's turn: the caster's passes for the master too, with no discard, and the
+// row stays.
+func TestADismissedTargetsDamageHoldsNoTurn(t *testing.T) {
+	t.Parallel()
+	for name, byMaster := range map[string]bool{"the master ends the turn": true, "the caster's player ends the turn": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, e := wolfInTheSpikes(t)
+			wolf := c.id(t, conjuredWolf)
+			c.endSalviasConcentration(t, e)
+			e = c.passTo(t, c.get(t, c.master), "Toren")
+			by := c.caio
+			if byMaster {
+				by = c.master
+			}
+			if _, err := c.endTurn(t, by, e, false); err != nil {
+				t.Fatalf("EndTurn() with the damage of a creature that left error = %v", err)
+			}
+			var status string
+			if err := c.h.pool.QueryRow(t.Context(), `SELECT status FROM pending_damages WHERE target_id = $1`, wolf).Scan(&status); err != nil || status != "awaiting_roll" {
+				t.Errorf("the damage of the wolf = %q (%v), want it kept, to roll", status, err)
+			}
+		})
+	}
+}
+
+// Nor does it keep its attacker in the fight: no list offers it to anyone, so the master removes the NPC caster.
+func TestADismissedTargetsDamageLetsItsAttackerLeave(t *testing.T) {
+	t.Parallel()
+	c := spikesAndWolves(t)
+	druid := c.darkDruidCharacter(t)
+	e := c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: druid}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Toren": 18, "Sálvia": 15, "Pensantus": 5},
+		reveal:   []string{darkDruid},
+		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {2, 7}, "Sálvia": {3, 7}, darkDruid: {22, 7}},
+	})
+	c.passTo(t, c.get(t, c.master), darkDruid)
+	c.mustCastArea(t, c.master, darkDruid, spikeGrowthKey, slotOfLevel(2), at(14, 7), nil)
+	c.summonAndWalkTheWolf(t, e)
+	c.endSalviasConcentration(t, e)
+	if _, err := c.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, darkDruid), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Errorf("RemoveCombatant(the caster) error = %v", err)
+	}
+}
+
+// A hit of a weapon whose damage was never rolled is discarded by the end of the fight, and its line says so.
+func TestTheEndOfTheFightDiscardsAnAttacksDamage(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.capitao.GetId()}}, npcRolls: []int{3}, reveal: []string{"Capitão Goblin"},
+		players: map[string]int32{"Toren": 18, "Pensantus": 5, "Brisa": 4},
+		at:      map[string][2]int32{"Toren": {3, 3}, "Capitão Goblin": {4, 3}},
+	})
+	if res := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Capitão Goblin", d20(18)); res.GetPendingDamage() == nil {
+		t.Fatalf("the attack = %v, want a hit", res.GetRoll())
+	}
+	if _, err := a.master.combat.EndEncounter(t.Context(), connect.NewRequest(&playv1.EndEncounterRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndEncounter() error = %v", err)
+	}
+	for _, u := range []*user{a.master, a.caio, a.ana} {
+		var got []playv1.PendingDamageStatus
+		for _, en := range logEntries(a.log(t, u, e)) {
+			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK {
+				got = append(got, en.GetDamage().GetStatus())
+			}
+		}
+		if len(got) != 1 || got[0] != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED {
+			t.Errorf("%s reads the attack's damage as %v, want discarded", u.id, got)
+		}
+	}
+}
+
+// The end of the session ends the fight, and with it the zone's open damage. Nobody reads the log of a
+// session that is over, so the row is what tells.
+func TestTheEndOfTheSessionDiscardsTheZonesDamage(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.pensantusWalks(t)
+	sessions, err := c.master.play.ListGameSessions(t.Context(), connect.NewRequest(&playv1.ListGameSessionsRequest{CampaignId: c.campaignID}))
+	if err != nil {
+		t.Fatalf("ListGameSessions() error = %v", err)
+	}
+	c.master.end(t, sessions.Msg.GetGameSessions()[0])
+	var open int
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM pending_damages WHERE encounter_id = $1 AND status <> 'discarded'`, e.GetId()).Scan(&open); err != nil || open != 0 {
+		t.Errorf("damages left open = %d (%v), want none", open, err)
+	}
 }
 
 // The undo of the discard gives the line back as it was.

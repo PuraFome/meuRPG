@@ -5,7 +5,7 @@ import { canvasJpeg, newCampaign, uploadThroughPicker } from './gallery-support'
 import { saveDocumentRPC, tableWithDocumentParts } from './document-support';
 import { exportThroughScreen, joinAsPlayer, tableForPackage, zipWithManifest } from './campaign-package-support';
 import { expectLoaded } from './loaded';
-import { endOpenSessionRPC, endSessionRPC, openRolls, openSessionPage, openLive, startSessionRPC, tableWithPensantus, endSessionFromBar, startTheatreFightRPC } from './live-session-support';
+import { endOpenSessionRPC, endSessionRPC, openRolls, openSessionPage, openLive, startSessionRPC, tableWithPensantus, endSessionFromBar, startTheatreFightRPC, beginTheatreFightRPC } from './live-session-support';
 import { canvasPng, createMapRPC, createPointRPC, tableForMaps, uploadImageRPC } from './maps-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, setShowDcRPC, tableForScenes } from './scene-support';
 import { addClueRPC, cartClues, cartHooks, createNoteRPC } from './notes-support';
@@ -1610,7 +1610,8 @@ test('as sessões anteriores e o resumo passam no axe e nas conferências de lay
   await scanPastSessions(browser, 'light', 320);
 });
 
-/** The campaign page's "Encerrar sessão" asked in place with a combat open (#1626): the warning is said before the question. */
+/** The campaign page's "Encerrar sessão" asked in place with a combat open, in setup and then running (#1626): the warning is
+ * said before the question. */
 async function scanEndSessionWithFight(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   const phone = width < 768;
   const viewport = { width, height: phone ? 844 : 900 };
@@ -1629,18 +1630,25 @@ async function scanEndSessionWithFight(browser: Browser, colorScheme: 'light' | 
     // The campaign page of a master with a session open keeps the session's stream: not `open`.
     await openLive(m, `/campaigns/${campaignId}`);
 
-    if (phone) {
-      await m.getByRole('button', { name: 'Mais ações da sessão' }).click();
-      await m.getByRole('menuitem', { name: 'Encerrar sessão' }).click();
-    } else {
-      await m.getByRole('button', { name: 'Encerrar sessão' }).click();
-    }
-    const ask = m.getByRole('group', { name: /Encerrar a sessão \d+\? Ela não reabre depois\./ });
-    await expect(ask).toContainText('O combate que você está montando acaba com a sessão');
-    await expect(ask.getByRole('button', { name: 'Confirmar encerramento' })).toBeEnabled();
-    await expectScreenPasses(m, `Campanha, encerrar a sessão com um combate (${colorScheme}, ${width}px)`);
-    await ask.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(ask).toHaveCount(0);
+    const askToEnd = async (says: string, fight: string) => {
+      if (phone) {
+        await m.getByRole('button', { name: 'Mais ações da sessão' }).click();
+        await m.getByRole('menuitem', { name: 'Encerrar sessão' }).click();
+      } else {
+        await m.getByRole('button', { name: 'Encerrar sessão' }).click();
+      }
+      const ask = m.getByRole('group', { name: /Encerrar a sessão \d+\? Ela não reabre depois\./ });
+      await expect(ask).toContainText(says);
+      await expect(ask.getByRole('button', { name: 'Confirmar encerramento' })).toBeEnabled();
+      await expectScreenPasses(m, `Campanha, encerrar a sessão com um combate ${fight} (${colorScheme}, ${width}px)`);
+      await ask.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(ask).toHaveCount(0);
+    };
+
+    await askToEnd('O combate que você está montando acaba com a sessão', 'em montagem');
+    // The confirm reads the combat each time it opens: no reload is needed to see it running.
+    await beginTheatreFightRPC(m, campaignId);
+    await askToEnd('Para dar o XP', 'em andamento');
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -1649,6 +1657,11 @@ async function scanEndSessionWithFight(browser: Browser, colorScheme: 'light' | 
     await player.close();
   }
 }
+
+test('a confirmação de encerrar a sessão com um combate, na campanha, passa no axe no tema claro, no celular de 320', { tag: ['@a11y', '@MR-011'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  await scanEndSessionWithFight(browser, 'light', 320);
+});
 
 test('a confirmação de encerrar a sessão com um combate, na campanha, passa no axe no tema claro, no desktop', { tag: ['@a11y', '@MR-011'] }, async ({ browser }) => {
   test.setTimeout(180_000);
