@@ -197,6 +197,8 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   The master says the time has passed and calls `ConfirmCastTimePassed`, which spends the slot and applies the effect.
   The app keeps no clock.
   If the concentration breaks, the cast fails (`interrupted`) and no slot is spent.
+  A spell taken out of the prepared list meanwhile does not stop the end of the caster's own casting (a slot or a ritual, no grant): it is read with `link.Declaring`, and everything else is checked then.
+  A spell no class of the sheet could cast any more is refused.
   The unique partial indexes make it a fact of the table: one `casting` row and one concentrating row per caster.
   Casting a second concentration spell ends the first and the creatures it summoned (`ended_cast_ids`, `dismissed_creature_ids`).
 - **Rituals follow the class.** `rules/casting.go` allows a ritual to a bard (spells known), a cleric or druid (prepared) and a wizard (the spellbook).
