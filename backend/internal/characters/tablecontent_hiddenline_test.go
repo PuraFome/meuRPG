@@ -15,18 +15,18 @@ import (
 // whole: without its line it would read as an effect of every hit. Every name is invented.
 
 const (
-	secretSpell  = "spell:segredo@mesa"         //nolint:gosec // a content key, no credential
-	secretWeapon = "weapon:lamina-secreta@mesa" //nolint:gosec // a content key, no credential
+	hiddenSpell  = "spell:segredo@mesa"
+	hiddenWeapon = "weapon:lamina-secreta@mesa"
 )
 
 func linedEffects() []*rulesv1.TableEffect {
 	return []*rulesv1.TableEffect{
-		{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Line: secretSpell},
-		{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 15, Line: secretWeapon},
-		{Type: "extra_damage", Value: "1", Line: secretSpell},
-		{Type: "extra_damage", Value: "2", Line: secretWeapon},
-		{Type: "weapon_rule", AttackBonus: 1, Line: secretSpell},
-		{Type: "weapon_rule", AttackBonus: 2, Line: secretWeapon},
+		{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Line: hiddenSpell},
+		{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 15, Line: hiddenWeapon},
+		{Type: "extra_damage", Value: "1", Line: hiddenSpell},
+		{Type: "extra_damage", Value: "2", Line: hiddenWeapon},
+		{Type: "weapon_rule", AttackBonus: 1, Line: hiddenSpell},
+		{Type: "weapon_rule", AttackBonus: 2, Line: hiddenWeapon},
 		{Type: "extra_damage", Value: "3", Line: "equipment:dagger"},
 		{Type: "hit_rider", ForcedMove: "pull", ForcedMoveFt: 5},
 	}
@@ -53,7 +53,7 @@ func linedBodies() map[string]tableBody {
 
 func TestAPlayerReadsNoEffectOfALineTheyMayNotRead(t *testing.T) {
 	t.Parallel()
-	hidden := func(k string) bool { return k == secretSpell || k == secretWeapon }
+	hidden := func(k string) bool { return k == hiddenSpell || k == hiddenWeapon }
 	for name, body := range linedBodies() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

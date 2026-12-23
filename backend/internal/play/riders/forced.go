@@ -19,9 +19,14 @@ const (
 )
 
 // The distances the SRD text gives.
+const (
+	thunderwavePushedFeet = 10 // "pushed 10 feet away from you"
+	openHandPushFeet      = 15 // "you can push it up to 15 feet away from you"
+)
+
 var forced = map[string]Forced{
-	SpellThunderwave: {PushFeet: 10}, //nolint:mnd // the SRD text's distance
-	FeatureOpenHand:  {PushFeet: 15}, //nolint:mnd // the SRD text's distance
+	SpellThunderwave: {PushFeet: thunderwavePushedFeet},
+	FeatureOpenHand:  {PushFeet: openHandPushFeet},
 }
 
 // ForcedOf is the push of a key, false for one that pushes nobody.

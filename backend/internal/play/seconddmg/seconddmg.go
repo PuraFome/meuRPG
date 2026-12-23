@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -171,7 +172,7 @@ func (r Roll) Expr() dice.Expr {
 func (r Roll) With(res dice.Result) Roll {
 	r.Faces = make([]int32, len(res.Faces))
 	for i, f := range res.Faces {
-		r.Faces[i] = int32(f) //nolint:gosec // a die face
+		r.Faces[i] = conv.Int32(f)
 	}
 	r.Total, r.Physical = int32(min(max(res.Total, 0), math.MaxInt32)), res.Physical
 	return r
@@ -192,7 +193,7 @@ func (r *Roll) Reroll(roller dice.Roller, atMost int, source string, count func(
 		if err != nil {
 			return false, fmt.Errorf("reroll the second damage: %w", err)
 		}
-		to := int32(n) //nolint:gosec // a die face
+		to := conv.Int32(n)
 		r.Rerolled = append(r.Rerolled, Reroll{Index: int32(i), From: face, To: to, SourceKey: source})
 		r.Faces[i], changed = to, true
 	}
