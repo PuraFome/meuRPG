@@ -544,6 +544,15 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(button('Voltar à sessão')).toBeTruthy();
     });
 
+    it('draws the title of the damage compact, as the d20’s', async () => {
+      answerReaction.mockResolvedValue(hit());
+      const { el, settle, button, type } = await toStepTwo();
+      await type('11');
+      button('Confirmar 11').click();
+      await settle();
+      expect(el.querySelector('app-attack-damage-step .type--compact')).not.toBeNull();
+    });
+
     it('ends a miss on "Voltar à sessão", which closes the sheet', async () => {
       answerReaction.mockResolvedValue({
         encounter: encounter({ revision: 5 } as never),
@@ -736,6 +745,47 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await s.settle();
       expect(rollDamage.mock.calls[0]).toContain('p1');
       expect(s.button('Voltar à sessão')).toBeTruthy();
+    });
+
+    it('opens the damage field of the next ray empty, with the compact title of the d20', async () => {
+      const pending = (id: string, status: PendingDamageStatus) =>
+        create(PendingDamageSchema, {
+          id,
+          attackerId: 'tor',
+          targetId: 'z1',
+          status,
+          diceCount: 2,
+          diceSides: 6,
+        } as never);
+      answerReaction.mockResolvedValue({
+        encounter: encounter({ revision: 5 } as never),
+        cast: create(SpellCastSchema, {
+          spellKey: 'spell:scorching-ray',
+          targets: [{ combatantId: 'z1', outcome: AttackOutcome.HIT, pendingDamageId: 'p1' }],
+          pendingDamages: [
+            pending('p1', PendingDamageStatus.AWAITING_ROLL),
+            pending('p2', PendingDamageStatus.AWAITING_ROLL),
+          ],
+        } as never),
+      });
+      rollDamage.mockResolvedValue({
+        encounter: encounter({ revision: 6 } as never),
+        pending: pending('p1', PendingDamageStatus.APPLIED),
+        cast: [],
+      });
+      const s = await toRays();
+      await typeRays(s, ['15', '4', '18']);
+      s.button('Confirmar os 3 raios').click();
+      await s.settle();
+      const field = () => s.el.querySelector('app-roll-picker input') as HTMLInputElement;
+      expect(s.el.querySelector('app-roll-picker .type--compact')).not.toBeNull();
+      field().value = '7';
+      field().dispatchEvent(new Event('input'));
+      await s.settle();
+      s.button('Confirmar 7').click();
+      await s.settle();
+      await s.settle();
+      expect(field().value).toBe('');
     });
 
     it('never calls a damage it just rolled a miss when the rays come back from a hold', async () => {

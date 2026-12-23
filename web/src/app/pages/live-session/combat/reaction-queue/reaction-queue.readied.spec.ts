@@ -18,6 +18,8 @@ import {
   ReadiedStatus,
   SpellTargetsSchema,
   TargetInReachSchema,
+  CombatantState,
+  SpellCastSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import {
@@ -37,6 +39,7 @@ import { combatant, encounter, reactionWindow } from '../../../../core/combat/co
 import { EffectsClient } from '../../../../core/effects/effects-client';
 import { ReactionQueue } from './reaction-queue';
 import { MasterReleases } from './master-releases';
+import { MasterAnswering } from '../../../../core/combat/master-answering';
 
 const plain = (text: string | null | undefined) =>
   (text ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -56,7 +59,8 @@ const held = (over: Record<string, unknown> = {}) =>
 describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => {
   const turnOptions = vi.fn();
   const rollDamage = vi.fn();
-  const api = { answerReaction: vi.fn(), turnOptions, rollDamage };
+  const log = vi.fn();
+  const api = { answerReaction: vi.fn(), turnOptions, rollDamage, log };
   /** Makes the next reads of the held spell's details fail. */
   let spellFails = false;
 
@@ -107,6 +111,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       turnOptions.mockRejectedValueOnce(new Error('offline'));
     }
     rollDamage.mockReset();
+    log.mockReset().mockResolvedValue({ rounds: [] });
     api.answerReaction.mockReset().mockImplementation(async () => ({
       encounter: encounter({ revision: 9 } as never),
       result: undefined,
@@ -400,6 +405,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
   });
 
   describe('the step where the master rolls for the player (#938, boards 938-05 and 938-06)', () => {
+    const RESOLVED = 'Esta jogada já se resolveu. O resultado está no registro do combate.';
     async function open(
       row: Record<string, unknown> = {},
       spellTargets: Record<string, unknown>[] = [],
@@ -442,6 +448,201 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         'Tor ainda pode responder no próprio aparelho: vale a primeira resposta.',
       );
       expect(api.answerReaction).not.toHaveBeenCalled();
+    });
+
+    const stillOpen = (revision: number, answerNow: boolean) => ({
+      revision,
+      combatants: [tor({ readied: held() }), combatant({ id: 'z1', label: 'Zumbi 1' })],
+      reactionWindows: [
+        reactionWindow({
+          id: 'w1',
+          kind: ReactionKind.READIED,
+          reactorId: 'tor',
+          reactorLabel: 'Tor',
+          reactorIsPlayer: true,
+          answerNow,
+        } as never),
+      ],
+    });
+    const said = (el: HTMLElement) =>
+      plain(el.querySelector('.mr-visually-hidden[aria-live=polite]')?.textContent);
+
+    for (const kind of ['reactions', 'question'] as const) {
+      it(`gives the step back, with the typed number, when the server dropped the roll it held (${kind})`, async () => {
+        const { s } = await sendHeld(kind);
+        // Still waiting: the window takes no answer.
+        push(s, stillOpen(5, false));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(step(s.el).querySelector('input')).toBeNull();
+        expect(TestBed.inject(MasterAnswering).ids().has('w1')).toBe(false);
+        push(s, stillOpen(6, true));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(plain(step(s.el).textContent)).toContain(
+          'A jogada de Tor não aconteceu. Dá para enviar de novo.',
+        );
+        expect(step(s.el).querySelector('input')?.value).toBe('14');
+        expect(stepButton(s.el, 'Confirmar 14')).toBeDefined();
+        expect(TestBed.inject(MasterAnswering).ids().has('w1')).toBe(true);
+      });
+    }
+
+    it('says the readier fell, not that the play resolved, when the window left with no roll', async () => {
+      const { s } = await sendHeld('reactions');
+      push(s, {
+        revision: 5,
+        combatants: [
+          tor({ state: CombatantState.DOWN }),
+          combatant({ id: 'z1', label: 'Zumbi 1' }),
+        ],
+        reactionWindows: [],
+      });
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain('Condição Caído.');
+      expect(plain(step(s.el).textContent)).not.toContain('já se resolveu');
+      expect(stepButton(s.el, 'Fechar')).toBeDefined();
+    });
+
+    const passLine = (status: ReadiedStatus) => ({
+      rounds: [{ entries: [{ readiedFired: { readiedId: 'r1', status } }] }],
+    });
+
+    it('says the player answered on their own device when the log has their pass', async () => {
+      const s = await open();
+      log.mockResolvedValue(passLine(ReadiedStatus.IGNORED));
+      push(s, { revision: 2, combatants: [tor()], reactionWindows: [] });
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain('Tor respondeu no próprio aparelho.');
+      expect(plain(step(s.el).textContent)).not.toContain('A janela fechou');
+    });
+
+    it('keeps "A janela fechou." when the log says nothing of a pass', async () => {
+      const s = await open();
+      push(s, { revision: 2, combatants: [tor()], reactionWindows: [] });
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain('A janela fechou.');
+      expect(plain(step(s.el).textContent)).not.toContain('Tor respondeu');
+    });
+
+    it('never shows the failure again after a retry that worked, in the step or in the row', async () => {
+      spellFails = true;
+      const s = await open(
+        { kind: ReadiedKind.SPELL, actionKey: 'spell:sleep', actionNamePt: 'Sono', slotLevel: 1 },
+        [{ spellKey: 'spell:sleep', maxTargets: 0, targets: [] }],
+        { optionsFail: true },
+        'Soltar por Tor',
+      );
+      // The options load now, the details still do not.
+      stepButton(s.el, 'Tentar de novo').click();
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).toContain('Não deu para ler a magia.');
+      spellFails = false;
+      stepButton(s.el, 'Tentar de novo').click();
+      await settle(s.fixture);
+      await settle(s.fixture);
+      expect(step(s.el)).not.toBeNull();
+      expect(stepButton(s.el, 'Digitar por Tor')).toBeDefined();
+      stepButton(s.el, 'Voltar').click();
+      await settle(s.fixture);
+      expect(plain(s.el.textContent)).not.toContain('Não deu para ler');
+      buttons(s.el)[1].click();
+      await settle(s.fixture);
+      expect(plain(step(s.el).textContent)).not.toContain('Não deu para ler');
+      expect(stepButton(s.el, 'Digitar por Tor')).toBeDefined();
+    });
+
+    for (const kind of ['reactions', 'question'] as const) {
+      it(`says in the live region what waits, not that the reaction was used (${kind})`, async () => {
+        const { s } = await sendHeld(kind);
+        expect(said(s.el)).not.toContain('Reação usada.');
+        expect(said(s.el)).toContain('A jogada de Tor espera');
+      });
+    }
+
+    for (const reads of ['the read before the use', 'the read after the answer'] as const) {
+      it(`takes no older damage for this release with the options not loaded (${reads})`, async () => {
+        const s = await open({}, [], { optionsFail: true });
+        if (reads === 'the read after the answer') {
+          turnOptions.mockRejectedValueOnce(new Error('offline'));
+        }
+        turnOptions.mockResolvedValue(owing());
+        api.answerReaction.mockImplementation(async () => ({
+          encounter: encounter({ revision: 1 } as never),
+          result: { used: false },
+        }));
+        stepButton(s.el, 'Rolar no app').click();
+        await settle(s.fixture);
+        push(s, gone(5));
+        await settle(s.fixture);
+        await settle(s.fixture);
+        expect(plain(step(s.el).textContent)).not.toContain('Acertou: role o dano.');
+        expect(plain(step(s.el).textContent)).toContain(RESOLVED);
+      });
+    }
+
+    const ray = (id: string, status: PendingDamageStatus) =>
+      create(PendingDamageSchema, {
+        id,
+        attackerId: 'tor',
+        targetId: 'z1',
+        status,
+        diceCount: 2,
+        diceSides: 6,
+      } as never);
+
+    it('opens the damage field of the next ray empty, and compact as the d20’s title', async () => {
+      const s = await open();
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter({ revision: 5, reactionWindows: [], combatants: [] } as never),
+        result: { used: true },
+        cast: create(SpellCastSchema, {
+          spellKey: 'spell:scorching-ray',
+          targets: [{ combatantId: 'z1', outcome: AttackOutcome.HIT, pendingDamageId: 'p1' }],
+          pendingDamages: [
+            ray('p1', PendingDamageStatus.AWAITING_ROLL),
+            ray('p2', PendingDamageStatus.AWAITING_ROLL),
+          ],
+        } as never),
+      }));
+      rollDamage.mockImplementation(async () => ({
+        encounter: encounter({ revision: 6 } as never),
+        pending: ray('p1', PendingDamageStatus.APPLIED),
+        cast: [],
+      }));
+      await typeD20(s, '14');
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      stepButton(s.el, 'Digitar por Tor').click();
+      await settle(s.fixture);
+      expect(step(s.el).querySelector('app-roll-picker .type--compact')).not.toBeNull();
+      typeInto(s.el, 0, '7');
+      await settle(s.fixture);
+      stepButton(s.el, 'Confirmar 7').click();
+      await settle(s.fixture);
+      await settle(s.fixture);
+      stepButton(s.el, 'Digitar por Tor').click();
+      await settle(s.fixture);
+      expect(step(s.el).querySelector('input')?.value).toBe('');
+    });
+
+    it('draws the title of a weapon’s damage compact, as the d20’s', async () => {
+      const s = await open();
+      api.answerReaction.mockImplementation(async () => ({
+        encounter: encounter({ revision: 5, reactionWindows: [], combatants: [] } as never),
+        result: { used: true },
+        attackRoll: { outcome: AttackOutcome.HIT, d20: { total: 20, faces: [14], modifier: 6 } },
+        pendingDamage: hit,
+      }));
+      await typeD20(s, '14');
+      stepButton(s.el, 'Confirmar 14').click();
+      await settle(s.fixture);
+      stepButton(s.el, 'Digitar por Tor').click();
+      await settle(s.fixture);
+      expect(step(s.el).querySelector('app-attack-damage-step .type--compact')).not.toBeNull();
     });
 
     it('closes with "Voltar", back to the two answers, and sends nothing', async () => {
@@ -624,12 +825,12 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         expect(stepButton(s.el, 'Fechar')).toBeDefined();
       });
 
-      it(`says the player answered when the roll that waited (${kind}) left nothing to read`, async () => {
+      it(`says the play is resolved when the roll that waited (${kind}) left nothing to read`, async () => {
         const { s } = await sendHeld(kind);
         push(s, gone(5));
         await settle(s.fixture);
         await settle(s.fixture);
-        expect(plain(step(s.el).textContent)).toContain('A jogada de Tor foi respondida.');
+        expect(plain(step(s.el).textContent)).toContain(RESOLVED);
         expect(stepButton(s.el, 'Fechar')).toBeDefined();
       });
     }
@@ -751,7 +952,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       });
       await settle(s.fixture);
       expect(step(s.el).querySelectorAll('input')).toHaveLength(0);
-      expect(plain(s.el.textContent)).toContain('A janela fechou e a reação de Tor foi usada.');
+      expect(plain(s.el.textContent)).toContain(RESOLVED);
       expect(api.answerReaction).not.toHaveBeenCalled();
       stepButton(s.el, 'Fechar').click();
       await settle(s.fixture);

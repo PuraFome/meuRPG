@@ -73,6 +73,9 @@ const enc = (revision: number, windows: unknown[]) =>
     reactionWindows: windows,
   } as never);
 
+/** The creatures the sword reaches, by the options' read; `reach` is changed by the spec that takes one away. */
+let reach = ['z1'];
+
 function mount(windows: unknown[]) {
   return mountCombatView({
     enc: enc(1, windows),
@@ -96,9 +99,13 @@ function mount(windows: unknown[]) {
       attackTargets: [
         create(AttackTargetsSchema, {
           attackKey: 'equipment:longsword',
-          targets: [
-            create(TargetInReachSchema, { combatantId: 'z1', label: 'Zumbi 1', distanceFt: 5 }),
-          ],
+          targets: reach.map((id) =>
+            create(TargetInReachSchema, {
+              combatantId: id,
+              label: `Zumbi ${id.slice(1)}`,
+              distanceFt: 5,
+            }),
+          ),
         }),
       ],
     }),
@@ -119,7 +126,77 @@ async function openStep(m: Mounted) {
 }
 
 describe('CombatView, the step of the master who rolls for a player (#938)', () => {
+  beforeEach(() => (reach = ['z1']));
   afterEach(() => vi.useRealTimers());
+
+  async function move(m: Mounted, revision: number, windows: unknown[]) {
+    m.state.apply(enc(revision, windows));
+    await settle(m.fixture, 3);
+  }
+  const radios = (m: Mounted) =>
+    Array.from(m.el.querySelectorAll<HTMLInputElement>('input[type=radio]'));
+  const checked = (m: Mounted) => radios(m).findIndex((r) => r.checked);
+  const sentAt = (m: Mounted) =>
+    m.callsOf('answerReaction').map((c) => (c.args[3] as { creatureIds?: string[] }).creatureIds);
+
+  for (const moment of ['with the step open', 'with no step open'] as const) {
+    it(`keeps the creature the master picked when the queue moves ${moment}`, async () => {
+      reach = ['z1', 'z2'];
+      const m = mount([released('tor', 'Tor')]);
+      await settle(m.fixture, 2);
+      radios(m)[1].click();
+      await settle(m.fixture, 2);
+      if (moment === 'with the step open') {
+        await click(m, m.el, 'Atacar por Tor');
+      }
+      await move(m, 2, [released('tor', 'Tor'), shield]);
+      await move(m, 3, [released('tor', 'Tor')]);
+      if (moment === 'with the step open') {
+        await click(m, step(m)!, 'Voltar');
+      }
+      expect(checked(m)).toBe(1);
+      await click(m, m.el, 'Atacar por Tor');
+      await click(m, step(m)!, 'Rolar no app');
+      expect(sentAt(m)).toEqual([['z2']]);
+    });
+  }
+
+  it('picks nobody when the creature the master picked can no longer be aimed at', async () => {
+    reach = ['z1', 'z2'];
+    const m = mount([released('tor', 'Tor')]);
+    await settle(m.fixture, 2);
+    radios(m)[1].click();
+    await settle(m.fixture, 2);
+    reach = ['z1'];
+    await move(m, 2, [released('tor', 'Tor'), shield]);
+    await move(m, 3, [released('tor', 'Tor')]);
+    expect(checked(m)).toBe(-1);
+    expect(button(m.el, 'Atacar por Tor').classList.contains('btn--off')).toBe(true);
+  });
+
+  it('gives the focus back to the field he was typing in after the queue is redrawn', async () => {
+    const m = mount([released('tor', 'Tor')]);
+    await openStep(m);
+    await click(m, step(m)!, 'Digitar por Tor');
+    const field = step(m)!.querySelector('input')!;
+    field.focus();
+    field.value = '14';
+    field.dispatchEvent(new Event('input'));
+    for (const [revision, windows] of [
+      [2, [released('tor', 'Tor'), shield]],
+      [3, [released('tor', 'Tor')]],
+    ] as const) {
+      await move(m, revision, [...windows]);
+      expect(document.activeElement).toBe(step(m)!.querySelector('input'));
+    }
+  });
+
+  it('does not let a step with nothing being typed in stop the focus on a new window', async () => {
+    const m = mount([released('tor', 'Tor')]);
+    await openStep(m);
+    await move(m, 2, [released('tor', 'Tor'), shield]);
+    expect((document.activeElement as HTMLElement).hasAttribute('data-initial')).toBe(true);
+  });
 
   it('keeps the step and the typed number while the queue moves to the top and back', async () => {
     const m = mount([released('tor', 'Tor')]);
