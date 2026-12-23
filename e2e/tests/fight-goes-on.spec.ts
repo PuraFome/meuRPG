@@ -2,10 +2,12 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import { brisa, brisaSheet, combatRPC, getEncounterRPC, passTurnsTo } from './combat-support';
+import { openOrderRow } from './combat-layout';
 import { lineOf, messageBoxOf, say } from './conversa-support';
 import { dalva, dalvaSheet, fightTable, joinRPC, latePlayer, nearTheSpikes, openAdding, readiedHealingRPC, readiedHitRPC, secondInTheSpikesRPC, spikesRPC } from './fight-goes-on-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
+import { tvRoute } from './table-screen-support';
 
 // A damage that waits for its player off the turn (#948, #1624): the turn card says it, its button opens the sheet at the
 // damage, and the damage is rolled without anybody's turn stopping.
@@ -232,6 +234,42 @@ test('quem está na conversa vê que precisa rolar, e o que escreve não perde o
     await b.getByRole('button', { name: 'Rolar no app' }).click();
     await expect(title).toHaveCount(0);
     expect((await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Brisa')!.initiative).toBeDefined();
+  } finally {
+    await late.close();
+    await t.done();
+  }
+});
+
+test('o mestre vê quem falta rolar no fim da ordem e digita por ela, e a mesa vê que ela espera', { tag: ['@RN-19', '@RN-20'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await fightTable(browser, 'Falta a iniciativa');
+  const { m, p, campaignId } = t;
+  const late = await latePlayer(browser, t);
+  const tv = await m.context().newPage();
+  try {
+    await joinRPC(t, late.characterId);
+    await Promise.all([openSessionPage(m, campaignId), openSessionPage(p, campaignId), openSessionPage(late.page, campaignId), tv.goto(tvRoute(campaignId))]);
+    const row = m.locator('app-order-list').getByRole('listitem').last();
+    await expect(row).toContainText('Brisa');
+    await expect(row).toContainText('Falta a iniciativa');
+    const waits = [p, tv].map((page) => page.getByText('Esperando a iniciativa'));
+    for (const wait of waits) {
+      await expect(wait).toHaveCount(1); // hers alone: a goblin's number is not read, and its row says nothing of it
+    }
+    await openOrderRow(m, 'Brisa');
+    await expect(row.getByRole('button', { name: 'Rolar por Brisa' })).toBeVisible();
+    await row.getByRole('button', { name: 'Digitar pelo jogador' }).click();
+    await row.getByRole('textbox').fill('10');
+    await row.getByRole('button', { name: 'Salvar' }).click();
+    await expect(m.locator('app-order-list').getByText('Falta a iniciativa')).toHaveCount(0);
+    const enc = await getEncounterRPC(m, campaignId);
+    const brisaNow = enc.combatants.find((c) => c.label === 'Brisa')!;
+    await expect(m.locator('app-order-list')).toContainText(`Inic. ${brisaNow.initiative}`);
+    await expect(m.getByRole('button', { name: 'Rolar por Brisa' })).toHaveCount(0);
+    for (const wait of waits) {
+      await expect(wait).toHaveCount(0);
+    }
+    await expect(late.page.getByTestId('first-turn')).toContainText('Você age nesta rodada.');
   } finally {
     await late.close();
     await t.done();

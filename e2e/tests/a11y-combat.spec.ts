@@ -51,6 +51,7 @@ import { createEntryRPC, rerollFeatBody } from './content-support';
 import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
+import { tvRoute } from './table-screen-support';
 import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
@@ -2769,6 +2770,41 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], [
       await expect(title).toHaveCount(0);
       await expect(b.getByTestId('first-turn')).toContainText('Você age nesta rodada.');
       await expectScreenPasses(b, `Jogadora, quando age quem entrou ${where}`);
+    } finally {
+      await close();
+      await t.done();
+    }
+  });
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`quem falta rolar a iniciativa, na ordem do mestre e na da mesa, passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-19'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const t = await fightTable(browser, 'Acessibilidade de quem falta rolar', { colorScheme: scheme, viewport: sizeOf(width) });
+    const { m, p, campaignId } = t;
+    let close = async (): Promise<void> => {};
+    const where = `(${scheme}, ${width}px)`;
+    try {
+      const late = await latePlayer(browser, t);
+      close = late.close;
+      await joinRPC(t, late.characterId);
+      await openSessionPage(m, campaignId);
+      await openOrderRow(m, 'Brisa');
+      const row = m.locator('app-order-list').getByRole('listitem').last();
+      await expect(row).toContainText('Falta a iniciativa');
+      const roll = row.getByRole('button', { name: 'Rolar por Brisa' });
+      expect((await boxOf(roll)).height).toBeGreaterThanOrEqual(56);
+      await expectScreenPasses(m, `Mestre, a linha de quem falta rolar ${where}`);
+      await row.getByRole('button', { name: 'Digitar pelo jogador' }).click();
+      await expect(row.getByRole('button', { name: 'Salvar' })).toBeVisible();
+      await expectScreenPasses(m, `Mestre, digitando a iniciativa na linha ${where}`);
+      await openSessionPage(p, campaignId);
+      await expect(p.getByText('Esperando a iniciativa')).toHaveCount(1);
+      await expectScreenPasses(p, `Outro jogador, a ordem com quem espera a iniciativa ${where}`);
+      const tv = await m.context().newPage();
+      await tv.goto(tvRoute(campaignId));
+      await expect(tv.getByText('Esperando a iniciativa')).toHaveCount(1);
+      await expectScreenPasses(tv, `A TV, a ordem com quem espera a iniciativa ${where}`);
     } finally {
       await close();
       await t.done();
