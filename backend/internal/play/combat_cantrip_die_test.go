@@ -175,3 +175,24 @@ func TestAnNPCOfTheSameSubclassHasNoDie(t *testing.T) {
 		t.Errorf("parts = %v, want no die", pending.GetParts())
 	}
 }
+
+// A beam held by a reaction window is still of the casting of the beam before it: one die in all.
+func TestABeamHeldForAReactionSharesTheCastingsDie(t *testing.T) {
+	t.Parallel()
+	g := newCantripTable(t, dieBeams)
+	e := g.focusFight(t)
+	g.shootBeam(t, e, beamShot{15, true})
+	g.setRules(t, enemyReactionsAlways) // the master's check holds every attack and hit on an enemy
+	g.mustAttack(t, g.ana, e, "Pensantus", blast, "Capitão Goblin", d20(15))
+	for range 2 { // the attack's check, then the hit's
+		w := g.windowOf(t, g.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK)
+		if w == nil {
+			t.Fatal("the master has no check to answer")
+		}
+		g.mustAnswer(t, g.master, e, w.GetId(), passAnswer)
+	}
+	listed := g.mustOptions(t, g.ana, e, "Pensantus").GetPendingDamages()
+	if len(listed) != 1 || diePartOf(listed[0].GetParts(), g.dieKey(t)) != nil {
+		t.Errorf("pending damages = %v, want the held beam's with no die: the first beam took it", listed)
+	}
+}

@@ -221,6 +221,12 @@ func TestShieldAgainstARayLeavesTheDieForTheNext(t *testing.T) {
 	_, e := monsterFightOn(t, g.armed, mageKey, "Mago")
 	e = g.passTo(t, e, "Pensantus")
 	g.rays(t, e, map[string]int32{"Mago": 1, "Goblin": 2}, []string{"Mago", "Goblin"}, []int{9, 15, 15})
+	// The Mage can counter the cast, which holds it before any ray: it lets it through.
+	counter := g.windowOf(t, g.master, playv1.ReactionKind_REACTION_KIND_COUNTERSPELL)
+	if counter == nil {
+		t.Fatal("the Mage has no Counterspell window")
+	}
+	g.mustAnswer(t, g.master, e, counter.GetId(), passAnswer)
 	window := g.windowOf(t, g.master, playv1.ReactionKind_REACTION_KIND_SHIELD)
 	if window == nil {
 		t.Fatal("the Mage has no Shield window")
@@ -373,10 +379,131 @@ func TestTheLaterRollOfALastingAreaTakesNoDie(t *testing.T) {
 	t.Parallel()
 	g := newOptionTableOf(t, dieCleric, dieEffect(""))
 	e := g.optionFight(t)
-	g.mustCast(t, g.ana, e, "Pensantus", spiritGuardiansSpell, slotOfLevel(3), nil, noCastRoll)
+	// The area stays on the map only when the cast names its point: the caster's square.
+	g.mustCast(t, g.ana, e, "Pensantus", spiritGuardiansSpell, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(5, 5)}
+	})
 	g.h.roller.queue(1, 1, 1, 1) // the Goblin's save, then 3d8
 	g.passTo(t, e, "Goblin")
 	if cur, _, _ := g.hp(t, "Goblin"); cur != 7-3 {
 		t.Errorf("the Goblin has %d PV, want %d: 3d8 and no die", cur, 7-3)
+	}
+}
+
+// halvedRoll is the damage of the target that passed its save, rolled first: the whole roll halved once, rounded down.
+type halvedRoll struct {
+	label  string
+	start  func(t *testing.T, g *optionTable) *playv1.Encounter
+	amount int32
+	hp     int32
+}
+
+// Half for a save is on the damage of the roll's own target too: what lands on it and what its caster reads.
+func TestTheTargetThatSavedAndIsRolledTakesHalfOfTheRollWithTheDie(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]halvedRoll{
+		"no resistance, an odd total": {"Capitão Goblin", func(t *testing.T, g *optionTable) *playv1.Encounter {
+			e := g.optionFight(t)
+			g.stand(t, map[string][2]int32{"Goblin": {12, 8}, "Capitão Goblin": {5, 3}})
+			return e
+		}, 5, 27 - 5},
+		"an NPC that resists the type": {"Veterano", func(t *testing.T, g *optionTable) *playv1.Encounter {
+			_, e := monsterFightOn(t, g.armed, "monster:half-red-dragon-veteran", "Veterano")
+			return g.passTo(t, e, "Pensantus")
+		}, 5, 65 - 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newOptionTableOf(t, rayWizard, dieEffect(""))
+			wantHalvedRoll(t, g, tc.start(t, g), tc)
+		})
+	}
+}
+
+func wantHalvedRoll(t *testing.T, g *optionTable, e *playv1.Encounter, tc halvedRoll) {
+	t.Helper()
+	g.h.roller.queue(20) // the target passes
+	cast := g.mustCast(t, g.ana, e, "Pensantus", burningHands, slotOfLevel(1), g.at(t, tc.label), noCastRoll)
+	g.h.roller.queue(2, 2, 2, 5) // 11, halved to 5
+	res := g.mustDamage(t, g.ana, e, cast.GetCast().GetPendingDamages()[0].GetId(), inAppDamage)
+	if got := res.GetPendingDamage().GetAmount(); got != tc.amount {
+		t.Errorf("the caster reads %d, want %d", got, tc.amount)
+	}
+	if cur, _, _ := g.hp(t, tc.label); cur != tc.hp {
+		t.Errorf("%s has %d PV, want %d", tc.label, cur, tc.hp)
+	}
+}
+
+// One roll for two targets: what each one lists after it, to the caster and to the master, holds the die its total counts.
+func TestAGroupRollWithTheDieListsItInEveryTargetsDamage(t *testing.T) {
+	t.Parallel()
+	g := newOptionTableOf(t, rayWizard, dieEffect(""))
+	e := g.optionFight(t)
+	g.stand(t, map[string][2]int32{"Goblin": {12, 8}, "Toren": {5, 3}, "Brisa": {5, 2}})
+	g.h.roller.queue(1, 1) // both fail
+	cast := g.mustCast(t, g.ana, e, "Pensantus", burningHands, slotOfLevel(1), g.at(t, "Toren", "Brisa"), noCastRoll)
+	pending := cast.GetCast().GetPendingDamages()
+	g.h.roller.queue(2, 2, 2, 5)
+	g.mustDamage(t, g.ana, e, pending[0].GetId(), inAppDamage)
+	for who, u := range map[string]*user{"the caster": g.ana, "the master": g.master} {
+		listed := g.mustOptions(t, u, e, "Pensantus").GetPendingDamages()
+		if len(listed) != 2 {
+			t.Fatalf("%s lists %v, want the two targets", who, listed)
+		}
+		for _, p := range listed {
+			if diePartOf(p.GetParts(), g.featureKey(t)) == nil {
+				t.Errorf("%s reads the damage of %s with %v, want the die among its parts", who, p.GetTargetId(), p.GetParts())
+			}
+		}
+	}
+}
+
+// A save the master answers after the area's roll takes that roll, the die in it, halved when it passes.
+func TestALateSaveLandsTheRollWithTheDie(t *testing.T) {
+	t.Parallel()
+	g := newOptionTableOf(t, optionCaster{class: "class:wizard", level: 5, subLevel: 2, cantrips: []string{fireBolt}, spells: []string{fireball}}, dieEffect(""))
+	a, e := resistFightIn(t, g.armed, lichKey, "Draco")
+	a.setHidden(t, e, "Draco")
+	w := areaAt(t, a, fireball, 3)
+	a.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3, 5) // 8d6 and the die
+	a.rollGoblins(t, fire, inAppDamage)
+	a.mustResist(t, w, "Draco")
+	if n := a.landed(t, "Draco", fire, 29, 14, true); n != 1 || a.waiting(t, "Draco") != 0 {
+		t.Errorf("landed = %d, waiting = %d; want 1 and 0: half of 29", n, a.waiting(t, "Draco"))
+	}
+}
+
+// A readied cantrip is cast by its release, as the reaction: the die goes on its hit.
+func TestAReadiedCantripTakesTheDie(t *testing.T) {
+	t.Parallel()
+	g := newOptionTableOf(t, rayWizard, dieEffect(""))
+	e := g.castersFight(t, 1)
+	g.mustReady(t, g.ana, g.readySpell(t, e, "Pensantus", fireBolt, 0, "Capitão Goblin"))
+	e = g.mustEndTurn(t, g.master, e)
+	w := g.mustFire(t, e, "Pensantus")
+	g.h.roller.queue(19)
+	g.mustAnswer(t, g.ana, e, w.GetId(), useSpellAnswer)
+	listed := g.mustOptions(t, g.ana, e, "Pensantus").GetPendingDamages()
+	if len(listed) != 1 || diePartOf(listed[0].GetParts(), g.featureKey(t)) == nil {
+		t.Errorf("pending damages = %v, want the Fire Bolt's with the die", listed)
+	}
+}
+
+// A creature its player conjured attacks with its own attack: the player's options add nothing to it.
+func TestTheCreaturesOwnAttackTakesNoDie(t *testing.T) {
+	t.Parallel()
+	druid := optionCaster{class: "class:druid", level: 5, subLevel: 2, cantrips: []string{}, spells: []string{conjureAnimals}}
+	g := newOptionTableOf(t, druid, dieEffect(""))
+	e := g.optionFight(t)
+	g.mustCast(t, g.ana, e, "Pensantus", conjureAnimals, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 12}
+		r.Summon = &playv1.SummonChoice{Option: 1, CreatureKeys: []string{direWolf, direWolf}}
+	})
+	g.stand(t, map[string][2]int32{"Lobo atroz 1": {6, 2}, "Lobo atroz 2": {12, 2}})
+	e = g.passTo(t, e, "Lobo atroz 1")
+	res := g.mustAttack(t, g.ana, e, "Lobo atroz 1", direWolfBite, "Goblin", d20(15))
+	parts := res.GetPendingDamage().GetParts()
+	if res.GetPendingDamage() == nil || diePartOf(parts, g.featureKey(t)) != nil {
+		t.Errorf("the wolf's bite = %v, want its damage with no die", res.GetPendingDamage())
 	}
 }
