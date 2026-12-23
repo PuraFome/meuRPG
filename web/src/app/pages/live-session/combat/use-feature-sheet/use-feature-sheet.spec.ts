@@ -398,6 +398,7 @@ describe('UseFeatureSheet (#743)', () => {
         'Reação já usada. O app avisa antes de usar.',
       );
       expect(el.querySelector('.override')?.getAttribute('role')).toBe('status');
+      expect(el.querySelector('.override')?.classList).toContain('override--warn');
       expect(flat(button('Usar'))).toBe('Usar');
       expect(button('Usar').getAttribute('aria-disabled')).toBeNull();
     });
