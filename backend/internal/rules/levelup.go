@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/srd51"
@@ -1387,7 +1388,7 @@ func checkLevelUp(before, after Build, sent sentSwaps, c *content) *LevelUpError
 	if lerr := c.checkLevelUpSkills(before, after, offer); lerr != nil {
 		return lerr
 	}
-	if lerr := checkNewIssues(dBefore, dAfter, offOwnList); lerr != nil {
+	if lerr := checkNewIssues(before, after, dBefore, dAfter, offOwnList); lerr != nil {
 		return lerr
 	}
 	return c.checkNewSpellLevels(before, after, offer.MaxSpellLevel)
@@ -1527,22 +1528,45 @@ func (c *content) checkNewPicksPlaced(before, after Build) *LevelUpError {
 }
 
 // checkNewIssues refuses the first problem the sheet after has and the sheet
-// before did not: it must not end up with one. Magical Secrets spells
-// (offOwnList) are off the class list on purpose. The fit issue is the master's advisory and is never one.
-func checkNewIssues(dBefore, dAfter Derived, offOwnList map[string]bool) *LevelUpError {
+// before did not: it must not end up with one. A problem of an entry of a list is known by the key of the entry, not by
+// its place (issueIdentity). Magical Secrets spells (offOwnList, by the fields of the sheet after) are off the class
+// list on purpose. The fit issue is the master's advisory and is never one.
+func checkNewIssues(before, after Build, dBefore, dAfter Derived, offOwnList map[string]bool) *LevelUpError {
 	had := map[string]bool{}
 	for _, is := range dBefore.Issues {
-		had[is.ID()] = true
+		had[issueIdentity(is, before)] = true
 	}
 	for _, is := range dAfter.Issues {
 		if is.Code == IssueSpellNotOnList && offOwnList[is.Field] || is.Code == IssuePickFit {
 			continue // the master's fit issue never blocks a level: a new pick is judged by checkNewPicksPlaced
 		}
-		if !had[is.ID()] {
+		if !had[issueIdentity(is, after)] {
 			return &LevelUpError{Field: is.Field, Reason: LevelUpReasonSheetIssue, Code: is.Code, Message: is.Message}
 		}
 	}
 	return nil
+}
+
+// issueIdentity is Issue.ID with the place of an entry of the sheet b replaced by the entry's key, in the lists a level
+// up may take an entry out of: a swap moves the later entries, and their problems are the same ones.
+func issueIdentity(is Issue, b Build) string {
+	list, rest, indexed := strings.Cut(is.Field, "[")
+	if indexed && is.Lost == nil && is.Idle == nil { // those two are told apart without the place already
+		var keys []string
+		switch list {
+		case "full.cantrip_keys":
+			keys = b.Cantrips
+		case "full.known_spell_keys":
+			keys = b.SpellsKnown
+		case "full.feature_choice_keys":
+			keys = b.FeatureChoices
+		}
+		place, tail, _ := strings.Cut(rest, "]")
+		if i, err := strconv.Atoi(place); err == nil && i >= 0 && i < len(keys) {
+			is.Field = list + "[" + keys[i] + "]" + tail
+		}
+	}
+	return is.ID()
 }
 
 // checkLevelUpChoices checks the picks of the choice engine against the new level: the

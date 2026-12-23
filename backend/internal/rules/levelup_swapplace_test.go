@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -56,4 +57,20 @@ func TestASwapThatTakesInABadSpellStaysRefused(t *testing.T) {
 	b.SpellsKnown[1] = offList
 	ch, after := takeAs(t, c, b, "class:sorcerer", "spell:burning-hands", "spell:fly", "spell:bless")
 	wantRefusal(t, CheckLevelUpOf(b, after, ch, c), LevelUpReasonSpells, "full.known_spell_keys")
+}
+
+// An issue the sheet had once and has twice after is new: each entry is its own.
+func TestASecondBadEntryIsStillNew(t *testing.T) {
+	t.Parallel()
+	bad := func(i int) Issue {
+		return Issue{Code: IssueSpellNotOnList, Field: fmt.Sprintf("full.known_spell_keys[%d]", i), Message: "x"}
+	}
+	before := Build{SpellsKnown: []string{"spell:a", offList}}
+	after := Build{SpellsKnown: []string{offList, "spell:b"}}
+	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0)}}, nil); err != nil {
+		t.Errorf("the same entry in another place: %v", err)
+	}
+	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0), bad(1)}}, nil); err == nil {
+		t.Error("a second bad spell was taken as the first")
+	}
 }
