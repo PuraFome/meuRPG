@@ -81,19 +81,31 @@ export class MasterReleaseStep {
       const at = fields().indexOf(e.target as HTMLInputElement);
       this.release().field = at < 0 ? null : at;
     };
-    // Only the focus leaving for another control forgets the field: a step taken off the screen leaves no such event, and a
-    // press that takes no focus (a finger that scrolls) leaves the field as it is.
+    // Only the focus leaving for another control, or a press on one, forgets the field: a step taken off the screen leaves
+    // neither, and a press on anything else (a finger that scrolls) leaves the field as it is.
     const left = (e: Event) => {
       if (!host.contains(e.target as Node)) {
         this.release().field = null;
       }
     };
+    // iOS does not focus a tapped button or radio, so the press is what says the master left the field.
+    const pressed = (e: Event) => {
+      const control = (e.target as Element).closest(
+        'button, a[href], input, select, textarea, label, mat-radio-button',
+      );
+      const own = control instanceof HTMLLabelElement ? control.control : control;
+      if (control && !fields().includes(own as HTMLInputElement)) {
+        this.release().field = null;
+      }
+    };
     host.addEventListener('focusin', entered);
     document.addEventListener('focusin', left, true);
+    document.addEventListener('pointerdown', pressed, true);
     inject(DestroyRef).onDestroy(() => {
       host.removeEventListener('input', keep, true);
       host.removeEventListener('focusin', entered);
       document.removeEventListener('focusin', left, true);
+      document.removeEventListener('pointerdown', pressed, true);
     });
     // The fields come and go (a step drawn again, a roll given back): each time they are filled from what was typed.
     const restore = () => {
