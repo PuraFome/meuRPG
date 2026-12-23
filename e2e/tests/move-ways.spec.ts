@@ -33,6 +33,12 @@ async function flyingTable(browser: Browser, name: string) {
   };
 }
 
+/** Taps the raven's own square, read from the encounter (col and row are zero-based, and a zero is left out of the JSON). */
+async function tapNanquim(p: Page, campaignId: string): Promise<void> {
+  const at = await nanquim(p, campaignId);
+  await tapCaveSquare(p, at.col ?? 0, at.row ?? 0);
+}
+
 const nanquim = async (page: Page, campaignId: string) =>
   (await getEncounterRPC(page, campaignId)).combatants.find((c) => c.label === 'Nanquim') as unknown as { col?: number; row?: number; airborne?: boolean; movementUsedDft?: number };
 
@@ -56,13 +62,13 @@ test('quem anda e voa escolhe na página Mover, pousa no próprio quadrado, e o 
     await expect(ways.getByRole('radio', { name: 'A pé · 3,0 m' })).not.toBeChecked();
     // No jump in the air, and the own square is refused while flying.
     await expect(p.getByRole('radiogroup', { name: 'Como se mover' })).toHaveCount(0);
-    await tapCaveSquare(p, 5, 9);
+    await tapNanquim(p, campaignId);
     await expect(p.getByRole('alert')).toContainText('Você já está aqui');
     // Choosing alone changes nothing on the server.
     await pickRadio(ways, 'A pé');
     await expect(p.getByRole('radiogroup', { name: 'Como se mover' })).toBeVisible();
     expect((await nanquim(p, campaignId)).airborne).toBe(true);
-    await tapCaveSquare(p, 5, 9);
+    await tapNanquim(p, campaignId);
     const card = p.getByRole('status').filter({ hasText: 'Mover 0,0 m' });
     await expect(card).toContainText('A pé. Depois restam 3,0 m.');
     await expect(p.locator('label', { hasText: 'A pé' })).toBeInViewport({ ratio: 1 });

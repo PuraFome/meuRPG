@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, getEncounterRPC } from './combat-support';
+import { combatRPC, getEncounterRPC, passTurnsToAndWait } from './combat-support';
 import { masterLog } from './combat-layout';
 import { pickRadio } from './move-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -93,7 +93,7 @@ test('derrubado sem mapa: rasteja pelo dobro, não salta e o motivo está no con
   }
 });
 
-test('o movimento acaba antes do salto, e o mestre salta por um NPC pelo cartão dele', { tag: ['@MR-034', '@RN-25'] }, async ({ browser }) => {
+test('o movimento acaba antes do salto, e o mestre salta por uma criatura do bestiário pelo cartão dela', { tag: ['@MR-034', '@RN-25'] }, async ({ browser }) => {
   test.setTimeout(300_000);
   const t = await theatreTable(browser, 'Salto curto');
   const { m, p, campaignId } = t;
@@ -111,15 +111,16 @@ test('o movimento acaba antes do salto, e o mestre salta por um NPC pelo cartão
     await expect(p.getByText('Só restam 1,5 m.')).toBeVisible();
     await expect(p.getByRole('button', { name: 'Mais 1,5 m' })).toHaveAttribute('aria-disabled', 'true');
     await p.getByRole('button', { name: 'Cancelar' }).click();
-    // The Goblin's turn: the master's own NPC, with "Saltar" on its card.
+    // A wolf of the bestiary joins (the seed's Goblin is a basic sheet with no Strength, so no jump): on its turn, the
+    // master's own NPC has "Saltar" on its card.
     const now = await getEncounterRPC(m, campaignId);
-    const next = await combatRPC(m, 'EndTurn', { campaignId, encounterId: now.id, expectedCombatantId: now.currentCombatantId, discardPendingDamage: true });
-    await waitForEncounterRevision([m, p], next);
+    await combatRPC(m, 'AddMonsters', { campaignId, encounterId: now.id, creatureKey: 'monster:wolf', count: 1, name: 'Lobo', hidden: false });
+    await passTurnsToAndWait(m, campaignId, 'Lobo', [m, p]);
     const card = m.locator('app-master-spend');
     await pickRadio(card, 'Saltar');
-    await expect(card.getByText(/^Limite do Goblin: .* parado\. Para você, vale o número que escolher\.$/)).toBeVisible();
+    await expect(card.getByText(/^Limite do Lobo: .* parado\. Para você, vale o número que escolher\.$/)).toBeVisible();
     await card.getByRole('button', { name: 'Saltar', exact: true }).click();
-    await expect(await masterLog(m)).toContainText(/Goblin saltou \d,\d\sm/);
+    await expect(await masterLog(m)).toContainText(/Lobo saltou \d,\d\sm/);
   } finally {
     await t.done();
   }
