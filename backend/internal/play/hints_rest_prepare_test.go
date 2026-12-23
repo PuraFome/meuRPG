@@ -24,22 +24,27 @@ func TestTakeRestReplayTellsWhoseWindowToPrepareOpened(t *testing.T) {
 		if _, err := r.master.resource.TakeRest(t.Context(), connect.NewRequest(proto.Clone(req).(*playv1.TakeRestRequest))); err != nil {
 			t.Fatalf("%s: TakeRest() error = %v", phase, err)
 		}
-		heard := g.drain()
-		for _, who := range []string{"master", "Caio"} {
-			var got *playv1.CharacterVitals
-			for _, ev := range heard[who] {
-				if v := ev.GetVitalsChanged().GetVitals(); v.GetCharacterId() == r.multiclassed.GetId() {
-					got = v
-				}
-			}
-			if !got.GetPrepareOpen() {
-				t.Errorf("%s: %s heard %v of Doran, want his vitals with the window to prepare open", phase, who, got)
+		wantOnlyDoransVitals(t, phase, g.drain(), r.multiclassed.GetId())
+	}
+}
+
+// wantOnlyDoransVitals fails unless the master and Caio heard Doran's vitals with the window to prepare open, and Ana no vitals.
+func wantOnlyDoransVitals(t *testing.T, phase string, heard map[string][]*playv1.WatchGameSessionResponse, doran string) {
+	t.Helper()
+	for _, who := range []string{"master", "Caio"} {
+		var got *playv1.CharacterVitals
+		for _, ev := range heard[who] {
+			if v := ev.GetVitalsChanged().GetVitals(); v.GetCharacterId() == doran {
+				got = v
 			}
 		}
-		for _, ev := range heard["Ana"] {
-			if v := ev.GetVitalsChanged().GetVitals(); v != nil {
-				t.Errorf("%s: Ana heard the vitals of %s, want no vitals", phase, v.GetName())
-			}
+		if !got.GetPrepareOpen() {
+			t.Errorf("%s: %s heard %v of Doran, want his vitals with the window to prepare open", phase, who, got)
+		}
+	}
+	for _, ev := range heard["Ana"] {
+		if v := ev.GetVitalsChanged().GetVitals(); v != nil {
+			t.Errorf("%s: Ana heard the vitals of %s, want no vitals", phase, v.GetName())
 		}
 	}
 }
