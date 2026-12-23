@@ -215,30 +215,29 @@ func TestLateJoinRefusals(t *testing.T) {
 	e := a.lateParty(t)
 	want := len(e.GetCombatants())
 	for name, tc := range map[string]struct {
-		set  string
-		who  *charactersv1.Character
-		code connect.Code
+		set    string
+		who    *charactersv1.Character
+		code   connect.Code
+		reason playv1.EncounterBlockedReason
 	}{
-		"already in the fight": {"", a.toren, connect.CodeFailedPrecondition},
-		"another campaign":     {"", stranger, connect.CodeNotFound},
-		"dead":                 {"status = 'dead', died_at = now()", a.bri, connect.CodeNotFound},
-		"waiting for approval": {"status = 'pending'", a.bri, connect.CodeNotFound},
-		"reserved":             {"reserved = true, player_user_id = NULL", a.bri, connect.CodeFailedPrecondition},
+		"already in the fight": {"", a.toren, connect.CodeFailedPrecondition, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT},
+		"another campaign":     {"", stranger, connect.CodeNotFound, 0},
+		"dead":                 {"status = 'dead', died_at = now()", a.bri, connect.CodeNotFound, 0},
+		"waiting for approval": {"status = 'pending'", a.bri, connect.CodeNotFound, 0},
+		"reserved":             {"reserved = true, player_user_id = NULL", a.bri, connect.CodeFailedPrecondition, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_RESERVED},
 	} {
-		t.Run(name, func(t *testing.T) { // one after the other: they share the character
-			if tc.set != "" {
-				a.execSQL(t, `UPDATE characters SET `+tc.set+` WHERE id = $1`, tc.who.GetId())
-				defer a.execSQL(t, `UPDATE characters SET status = 'active', died_at = NULL, reserved = false, player_user_id = $2 WHERE id = $1`, tc.who.GetId(), a.bia.id)
-			}
-			_, err := a.joinLate(t, e, tc.who)
-			wantCode(t, "AddCombatants", err, tc.code)
-			if name == "already in the fight" {
-				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT)
-			}
-			if name == "reserved" {
-				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_RESERVED)
-			}
-		})
+		// One after the other: they share the character.
+		if tc.set != "" {
+			a.execSQL(t, `UPDATE characters SET `+tc.set+` WHERE id = $1`, tc.who.GetId())
+		}
+		_, err := a.joinLate(t, e, tc.who)
+		wantCode(t, "AddCombatants, "+name, err, tc.code)
+		if tc.reason != 0 {
+			wantEncounterBlocked(t, err, tc.reason)
+		}
+		if tc.set != "" {
+			a.execSQL(t, `UPDATE characters SET status = 'active', died_at = NULL, reserved = false, player_user_id = $2 WHERE id = $1`, tc.who.GetId(), a.bia.id)
+		}
 	}
 	if got := a.get(t, a.master).GetCombatants(); len(got) != want {
 		t.Errorf("combatants = %d after the refusals, want %d", len(got), want)

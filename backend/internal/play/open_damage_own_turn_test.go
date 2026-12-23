@@ -1,6 +1,7 @@
 package play
 
 import (
+	"fmt"
 	"regexp"
 	"testing"
 
@@ -172,9 +173,9 @@ func TestARollerAtZeroOwesTheDeathSaveAndTheDamageInEitherOrder(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			a, e := tt.open(t)
+			a, _ := tt.open(t)
 			a.correct(t, a.toren, hpIs(0))
-			e = a.passTo(t, a.get(t, a.master), "Toren")
+			e := a.passTo(t, a.get(t, a.master), "Toren")
 			by := a.caio
 			if tt.byMaster {
 				by = a.master
@@ -265,12 +266,12 @@ var (
 	timeInRead = regexp.MustCompile(`\d{4}-\d\d-\d\dT[\d:.]+Z`)
 )
 
-// comparable makes the reads of two fights comparable: each id becomes its place of first appearance, each time is blanked.
-func comparable(s string) string {
+// sameRead makes the reads of two fights comparable: each id becomes its place of first appearance, each time is blanked.
+func sameRead(s string) string {
 	seen := map[string]string{}
 	s = idInRead.ReplaceAllStringFunc(s, func(id string) string {
 		if _, ok := seen[id]; !ok {
-			seen[id] = "id" + string(rune('A'+len(seen)))
+			seen[id] = fmt.Sprintf("id%d", len(seen))
 		}
 		return seen[id]
 	})
@@ -298,11 +299,11 @@ func playersReads(t *testing.T, damage bool) (before, after string) {
 			asJSON(t, c.get(t, c.caio)) + asJSON(t, c.log(t, c.caio, e)) +
 			asJSON(t, c.get(t, c.ana)) + asJSON(t, c.log(t, c.ana, e))
 	}
-	before = comparable(read())
+	before = sameRead(read())
 	if _, err := c.endTurn(t, c.caio, e, false); err != nil {
 		t.Fatalf("the player's EndTurn (damage %v) error = %v", damage, err)
 	}
-	after = comparable(read())
+	after = sameRead(read())
 	if damage {
 		c.damageOfToren(t, c.master) // it stays for the master
 	}

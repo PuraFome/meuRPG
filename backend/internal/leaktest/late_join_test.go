@@ -169,7 +169,7 @@ func (w *lateJoinWorld) wantTheScreenToWait(t *testing.T, want ...string) {
 // heardDuring is the kinds of event each player's stream heard during the script, each once.
 func (w *lateJoinWorld) heardDuring(t *testing.T, act func()) map[string]string {
 	t.Helper()
-	w.stack.hints.Settle(t)
+	w.hints.Settle(t)
 	watchers := map[string]*streamWatcher{"Duda": w.watchStream(w.duda), "Ana": w.watchStream(w.ana)}
 	act()
 	must(w.master.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))

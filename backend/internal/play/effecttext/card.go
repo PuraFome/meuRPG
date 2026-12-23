@@ -15,6 +15,7 @@ const (
 	audienceAll   = "all"
 )
 
+// PhaseProto is the part of a turn a card says its effect ends at.
 func PhaseProto(p string) playv1.EffectPhase {
 	switch p {
 	case combat.PhaseStart:
@@ -25,6 +26,7 @@ func PhaseProto(p string) playv1.EffectPhase {
 	return playv1.EffectPhase_EFFECT_PHASE_UNSPECIFIED
 }
 
+// AudienceProto is who reads a card: everybody, or its owner when it says nothing else.
 func AudienceProto(a string) playv1.EffectAudience {
 	if a == audienceAll {
 		return playv1.EffectAudience_EFFECT_AUDIENCE_ALL
@@ -58,6 +60,7 @@ var rollKindProto = map[string]playv1.EffectRollKind{
 	rules.RollAppliesCheck:  playv1.EffectRollKind_EFFECT_ROLL_KIND_CHECK,
 }
 
+// ModifierProto is a modifier as a card shows it.
 func ModifierProto(m rules.EffectModifier) *playv1.EffectModifier {
 	out := &playv1.EffectModifier{
 		Kind: modifierKindProto[m.Kind], Die: clamp32(m.Die, 0, 100), Sign: clamp32(m.Sign, -1, 1), Value: clamp32(m.Value, -1000, 1000),

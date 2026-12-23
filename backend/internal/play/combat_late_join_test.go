@@ -109,7 +109,7 @@ func TestLateJoinAHighRollActsThisRoundAndALowOneTheNext(t *testing.T) {
 	a.execSQL(t, `UPDATE combatants SET initiative = 27 WHERE id = $1`, a.id(t, "Toren"))
 	a.passThrough(t, 1, "Goblin 1", "Goblin 2", "Toren")
 
-	e = a.mustJoinLate(t, e, a.bri)
+	a.mustJoinLate(t, e, a.bri)
 	a.execSQL(t, `UPDATE combatants SET initiative_bonus = 5 WHERE id = $1`, a.id(t, "Brisa"))
 	e = a.lateRoll(t, a.bia, "Brisa", 20)
 	if got := byLabel(t, e, "Brisa").GetInitiative(); got != 25 {

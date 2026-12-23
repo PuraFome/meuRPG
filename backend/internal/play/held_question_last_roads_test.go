@@ -187,12 +187,6 @@ func TestMarkingDeadWithNothingHeldWorks(t *testing.T) {
 
 // --- the saving throws of the dead ---
 
-// deadSave is a saving throw of a halfling's that waits with its Lucky question: asked has the window open and the question held.
-type deadSave struct {
-	name string
-	ask  func(t *testing.T) (a *armed, e *playv1.Encounter, c *charactersv1.Character, holdID string)
-}
-
 // concentrationSaveAsked is Pensantus, a halfling who concentrates on Teia, hit and asked a concentration save that shows a 1.
 func concentrationSaveAsked(t *testing.T) (*armed, *playv1.Encounter, *charactersv1.Character, string) {
 	t.Helper()
@@ -305,7 +299,7 @@ func freeReaction(t *testing.T, who string) (*favorFight, *playv1.Encounter, str
 func TestTheQuestionOfAFreeReactionEndsWhenItsRollerIsOnTurn(t *testing.T) {
 	t.Parallel()
 	f, e, id := freeReaction(t, "Goblin") // Toren plays after it
-	e = f.mustEndTurn(t, f.master, e)
+	f.mustEndTurn(t, f.master, e)
 	f.wantTurnOf(t, "Toren")
 	mustHaveEnded(t, f.favorParty, id, "a free reaction whose roller is on turn", true)
 	if err := f.endTurnOfToren(t, f.caio, newKey()); err != nil {

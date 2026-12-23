@@ -112,7 +112,8 @@ func defeatedGoblin(t *testing.T) (*armed, *playv1.Encounter, *playv1.PendingDam
 	if !byLabel(t, a.get(t, a.master), "Goblin").GetDefeated() {
 		t.Fatal("the goblin is not defeated")
 	}
-	return a, e, a.listedDamage(t, e, current(a.get(t, a.master)), "Toren")
+	damage := a.listedDamage(t, e, current(a.get(t, a.master)), "Toren")
+	return a, e, damage
 }
 
 func TestTheMasterDiscardsADamageOnADefeatedTarget(t *testing.T) {

@@ -283,12 +283,14 @@ func TestTheMasterRollsTheDamageOfHisCastersZoneOffTurn(t *testing.T) {
 func TestAReadiedHitsDamageIsRolledOffTurn(t *testing.T) {
 	t.Parallel()
 	weapon := func(t *testing.T) (*armed, *playv1.Encounter, *user, string) {
+		t.Helper()
 		a := newArmed(t)
 		e := a.readyThenPass(t, nil)
 		a.mustAnswer(t, a.caio, e, a.mustFire(t, e, "Toren").GetId(), useTyped(18))
 		return a, e, a.caio, "Toren"
 	}
 	spell := func(t *testing.T) (*armed, *playv1.Encounter, *user, string) {
+		t.Helper()
 		a := newCasters(t)
 		e := a.readyForRelease(t, fireBolt, 0, "Goblin")
 		w := a.mustFire(t, e, "Pensantus")
