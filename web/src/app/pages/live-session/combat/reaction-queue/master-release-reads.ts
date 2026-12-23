@@ -45,8 +45,11 @@ export async function damagesLeft(
   );
 }
 
-/** What the master reads of a roll that happened and left nothing this screen can show: a miss, a pool, a countered spell. */
-export const RESOLVED_TEXT = 'Esta jogada já se resolveu. O resultado está no registro do combate.';
+/** What the master reads of an action that was used and left nothing this screen can show: a miss, a pool, a countered spell, or
+ * a hit whose damage the player still rolls. */
+export function usedText(reactor: string): string {
+  return `A ação preparada de ${reactor} foi usada. O resultado está no registro do combate.`;
+}
 
 /** Whether the readied action was used: the reaction is spent and its row no longer waits. */
 export function wasUsed(encounter: Encounter, reactorId: string, readiedId: string): boolean {

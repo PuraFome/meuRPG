@@ -8,7 +8,7 @@ import {
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { ReleaseWatch } from '../../../../core/combat/release-watch';
-import { goneSentence, passWasLogged, RESOLVED_TEXT, wasUsed } from './master-release-reads';
+import { goneSentence, passWasLogged, usedText, wasUsed } from './master-release-reads';
 import type { MasterReleasePicked } from './master-release-picked';
 
 /** What the step says of a window that left the combat (#938): used, let pass (the log does not say by whom), or the window's own sentence. */
@@ -20,7 +20,7 @@ export class MasterReleaseGone {
 
   readonly text = computed(() => {
     if (this.used()) {
-      return RESOLVED_TEXT;
+      return usedText(this.window.reactorLabel);
     }
     if (this.passed() && !this.host.state.passedAlone(this.window.id)) {
       return `A ação preparada de ${this.window.reactorLabel} foi deixada passar.`;
