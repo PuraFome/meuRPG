@@ -22696,7 +22696,8 @@ type CombatLogEntry struct {
 	// DEATH_SAVE: the save.
 	DeathSave *CombatLogDeathSave `protobuf:"bytes,21,opt,name=death_save,json=deathSave,proto3" json:"death_save,omitempty"`
 	// CONDITIONS_CHANGED: the combatant's conditions now (keys of the SRD's), and
-	// the spell it stopped concentrating on, if it did.
+	// the spell it stopped concentrating on, if it did. The key is the master's and
+	// the combatant's player's; `concentration_ended` says that it stopped.
 	Conditions            []string `protobuf:"bytes,22,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	ConcentrationEndedKey string   `protobuf:"bytes,23,opt,name=concentration_ended_key,json=concentrationEndedKey,proto3" json:"concentration_ended_key,omitempty"`
 	// ATTACK: Escudo stopped the hit; `outcome` is MISS and there is no damage.
@@ -22818,9 +22819,12 @@ type CombatLogEntry struct {
 	// Read by the master and by the player who owns the combatant that broke the rule, who is not always the actor of the line.
 	// Every other reader gets the line without it.
 	// Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
-	RulesPassed   []MasterRule `protobuf:"varint,134,rep,packed,name=rules_passed,json=rulesPassed,proto3,enum=meurpg.play.v1.MasterRule" json:"rules_passed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RulesPassed []MasterRule `protobuf:"varint,134,rep,packed,name=rules_passed,json=rulesPassed,proto3,enum=meurpg.play.v1.MasterRule" json:"rules_passed,omitempty"`
+	// CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
+	// held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
+	ConcentrationEnded bool `protobuf:"varint,140,opt,name=concentration_ended,json=concentrationEnded,proto3" json:"concentration_ended,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CombatLogEntry) Reset() {
@@ -23355,6 +23359,13 @@ func (x *CombatLogEntry) GetRulesPassed() []MasterRule {
 		return x.RulesPassed
 	}
 	return nil
+}
+
+func (x *CombatLogEntry) GetConcentrationEnded() bool {
+	if x != nil {
+		return x.ConcentrationEnded
+	}
+	return false
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -24597,7 +24608,8 @@ type CombatLogSpell struct {
 	Targets []*CombatLogSpellTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	// The spell needs concentration.
 	Concentrating bool `protobuf:"varint,3,opt,name=concentrating,proto3" json:"concentrating,omitempty"`
-	// The spell the caster stopped concentrating on to cast this one.
+	// The spell the caster stopped concentrating on to cast this one. Only the master
+	// and the caster's player.
 	ConcentrationEndedKey string `protobuf:"bytes,4,opt,name=concentration_ended_key,json=concentrationEndedKey,proto3" json:"concentration_ended_key,omitempty"`
 	// The same four as SpellCast, with the same visibility: effect_kind and the
 	// condition for everyone who gets the entry, the pool roll for the master and
@@ -24618,9 +24630,12 @@ type CombatLogSpell struct {
 	// The cast failed: it was spent and did nothing. Everyone who gets the entry reads it.
 	Failed bool `protobuf:"varint,32,opt,name=failed,proto3" json:"failed,omitempty"`
 	// Why it failed, in Portuguese. Only the master.
-	FailedWhyPt   string `protobuf:"bytes,33,opt,name=failed_why_pt,json=failedWhyPt,proto3" json:"failed_why_pt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FailedWhyPt string `protobuf:"bytes,33,opt,name=failed_why_pt,json=failedWhyPt,proto3" json:"failed_why_pt,omitempty"`
+	// The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
+	// held a readied spell: the master and the caster's player alone (RN-10).
+	ConcentrationEnded bool `protobuf:"varint,34,opt,name=concentration_ended,json=concentrationEnded,proto3" json:"concentration_ended,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CombatLogSpell) Reset() {
@@ -24749,6 +24764,13 @@ func (x *CombatLogSpell) GetFailedWhyPt() string {
 		return x.FailedWhyPt
 	}
 	return ""
+}
+
+func (x *CombatLogSpell) GetConcentrationEnded() bool {
+	if x != nil {
+		return x.ConcentrationEnded
+	}
+	return false
 }
 
 // CombatLogSpellTarget is what a cast did to one target, in the log. Its fields
@@ -32973,7 +32995,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\x81\x1c\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xb3\x1c\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -33061,7 +33083,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\n" +
 	"mount_save\x18{ \x01(\v2\".meurpg.play.v1.CombatLogMountSaveR\tmountSave\x12\x17\n" +
 	"\x06landed\x18\x85\x01 \x01(\bR\x06landed\x12>\n" +
-	"\frules_passed\x18\x86\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\vrulesPassedB\x13\n" +
+	"\frules_passed\x18\x86\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\vrulesPassed\x120\n" +
+	"\x13concentration_ended\x18\x8c\x01 \x01(\bR\x12concentrationEndedB\x13\n" +
 	"\x11_hit_points_afterB\x15\n" +
 	"\x13_target_armor_class\"\xa3\x02\n" +
 	"\x12CombatLogMountSave\x124\n" +
@@ -33186,7 +33209,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bmodifier\x18\a \x01(\x05R\bmodifier\"3\n" +
 	"\rCombatLogDoor\x12\x10\n" +
 	"\x03col\x18\x01 \x01(\x05R\x03col\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\x05R\x03row\"\xd6\x05\n" +
+	"\x03row\x18\x02 \x01(\x05R\x03row\"\x87\x06\n" +
 	"\x0eCombatLogSpell\x12-\n" +
 	"\x04slot\x18\x01 \x01(\v2\x19.meurpg.play.v1.SpellSlotR\x04slot\x12>\n" +
 	"\atargets\x18\x02 \x03(\v2$.meurpg.play.v1.CombatLogSpellTargetR\atargets\x12$\n" +
@@ -33203,7 +33226,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0emetamagic_keys\x18\x1e \x03(\tR\rmetamagicKeys\x120\n" +
 	"\x14sorcery_points_spent\x18\x1f \x01(\x05R\x12sorceryPointsSpent\x12\x16\n" +
 	"\x06failed\x18  \x01(\bR\x06failed\x12\"\n" +
-	"\rfailed_why_pt\x18! \x01(\tR\vfailedWhyPtB\x13\n" +
+	"\rfailed_why_pt\x18! \x01(\tR\vfailedWhyPt\x12/\n" +
+	"\x13concentration_ended\x18\" \x01(\bR\x12concentrationEndedB\x13\n" +
 	"\x11_effect_thresholdB\x16\n" +
 	"\x14_revived_death_round\"\x9e\x06\n" +
 	"\x14CombatLogSpellTarget\x12\x1b\n" +

@@ -128,10 +128,10 @@ export function conditionsText(e: CombatLogEntry): string {
   const names = e.conditions.map(conditionName).filter(Boolean);
   // An entry that only ended a concentration carries no conditions: it must
   // not read as "ficou sem condições".
-  if (names.length > 0 || !e.concentrationEndedKey) {
+  if (names.length > 0 || !e.concentrationEnded) {
     parts.push(names.length > 0 ? `ficou ${listNames(names)}` : 'ficou sem condições');
   }
-  if (e.concentrationEndedKey) {
+  if (e.concentrationEnded) {
     parts.push('deixou de se concentrar');
   }
   return ` ${parts.join('; ')}`;

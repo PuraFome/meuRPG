@@ -1434,7 +1434,7 @@ func TestRN22_ConditionsAndTheConcentrationReminder(t *testing.T) {
 			ended = en
 		}
 	}
-	if ended == nil || ended.GetSpell().GetConcentrationEndedKey() != holdPerson || !ended.GetSpell().GetConcentrating() {
+	if ended == nil || !castEndedUnnamed(ended) || !ended.GetSpell().GetConcentrating() {
 		t.Errorf("the log's entry for Teia = %v, want it to say Hold Person ended", ended)
 	}
 
@@ -1469,7 +1469,7 @@ func TestRN22_ConditionsAndTheConcentrationReminder(t *testing.T) {
 			line = en
 		}
 	}
-	if line == nil || line.GetConcentrationEndedKey() != webSpell || line.GetTargetLabel() != "Pensantus" {
+	if line == nil || !endedUnnamed(line) || line.GetTargetLabel() != "Pensantus" {
 		t.Errorf("the log's line = %v, want Teia ended on Pensantus", line)
 	}
 	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {

@@ -243,7 +243,7 @@ export function castText(e: CombatLogEntry, ctx: LogContext): { text: string; ca
       : `: ${targets.map((t) => castTargetText(t, ctx)).join('; ')}`;
   }
   out += metamagicNote(e.spell);
-  if (e.spell?.concentrationEndedKey) {
+  if (e.spell?.concentrationEnded) {
     out += '. A concentração anterior acabou';
   }
   return { text: out };

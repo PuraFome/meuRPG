@@ -6804,7 +6804,8 @@ message CombatLogEntry {
   // DEATH_SAVE: the save.
   CombatLogDeathSave death_save = 21;
   // CONDITIONS_CHANGED: the combatant's conditions now (keys of the SRD's), and
-  // the spell it stopped concentrating on, if it did.
+  // the spell it stopped concentrating on, if it did. The key is the master's and
+  // the combatant's player's; `concentration_ended` says that it stopped.
   repeated string conditions = 22;
   string concentration_ended_key = 23;
   // ATTACK: Escudo stopped the hit; `outcome` is MISS and there is no damage.
@@ -6928,6 +6929,9 @@ message CombatLogEntry {
   // Every other reader gets the line without it.
   // Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
   repeated MasterRule rules_passed = 134;
+  // CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
+  // held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
+  bool concentration_ended = 140;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7210,7 +7214,8 @@ message CombatLogSpell {
   repeated CombatLogSpellTarget targets = 2;
   // The spell needs concentration.
   bool concentrating = 3;
-  // The spell the caster stopped concentrating on to cast this one.
+  // The spell the caster stopped concentrating on to cast this one. Only the master
+  // and the caster's player.
   string concentration_ended_key = 4;
   // The same four as SpellCast, with the same visibility: effect_kind and the
   // condition for everyone who gets the entry, the pool roll for the master and
@@ -7232,6 +7237,9 @@ message CombatLogSpell {
   bool failed = 32;
   // Why it failed, in Portuguese. Only the master.
   string failed_why_pt = 33;
+  // The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
+  // held a readied spell: the master and the caster's player alone (RN-10).
+  bool concentration_ended = 34;
 }
 
 // CombatLogSpellTarget is what a cast did to one target, in the log. Its fields

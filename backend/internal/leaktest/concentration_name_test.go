@@ -11,7 +11,7 @@ import (
 
 // The name of what a combatant concentrates on (RN-10, RN-22): who does not read it gets the same whole
 // answers whatever the spell is. The rows compare GetEncounter, the turn options of the reader's own
-// combatant and the table screen's answer; the combat log is not compared here.
+// combatant, the combat log, the cast list and the table screen's answer.
 
 const (
 	teiaKey, teiaPt         = "spell:web", "Teia"
@@ -57,6 +57,8 @@ func (n *nameTable) reads(t *testing.T) map[*person][]proto.Message {
 		out[p] = []proto.Message{
 			must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))),
 			must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: id}))),
+			must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()}))),
+			must(p.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign}))),
 		}
 	}
 	out[nil] = []proto.Message{must(w.master.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))}
@@ -189,4 +191,85 @@ func TestRN10_ChoosingWithNoConcentrationSendsPlayersNoHint(t *testing.T) {
 		n.choose(false)
 	})
 	requireOnlyMaster(t, n.w, got, "the name of no concentration being chosen")
+}
+
+// endedLine is the line of a reader's log that says the combatant stopped concentrating, by its conditions or by a new cast.
+func endedLine(t *testing.T, got []proto.Message, combatantID string) *playv1.CombatLogEntry {
+	t.Helper()
+	for _, r := range got[2].(*playv1.ListCombatLogResponse).GetRounds() {
+		for _, e := range r.GetEntries() {
+			conditions := e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_CONDITIONS_CHANGED && e.GetTargetId() == combatantID
+			cast := e.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST && e.GetActorId() == combatantID
+			if conditions || cast {
+				return e
+			}
+		}
+	}
+	t.Fatal("a reader has no line of the end of the concentration")
+	return nil
+}
+
+// endedOf is what a line says of the concentration that ended: that it did, and on which spell.
+func endedOf(e *playv1.CombatLogEntry) (bool, string) {
+	if s := e.GetSpell(); s != nil {
+		return s.GetConcentrationEnded(), s.GetConcentrationEndedKey()
+	}
+	return e.GetConcentrationEnded(), e.GetConcentrationEndedKey()
+}
+
+// compareEnded compares the answers after the enemy's concentration on Teia ended, with the key the event stored and with
+// another in its place: every player reads the same for both, and the master reads each key.
+func (n *nameTable) compareEnded(t *testing.T, step string) {
+	t.Helper()
+	read := func(from, key string) map[*person][]proto.Message {
+		tag, err := n.w.pool.Exec(t.Context(), `UPDATE session_events SET payload = jsonb_set(payload, '{conc_ended}', to_jsonb($2::text)) WHERE payload->>'conc_ended' = $1`, from, key)
+		if err != nil || tag.RowsAffected() != 1 {
+			t.Fatalf("switch the ended spell: %v, %d rows", err, tag.RowsAffected())
+		}
+		got := n.reads(t)
+		for p := range n.own {
+			ended, k := endedOf(endedLine(t, got[p], n.bandit))
+			want := ""
+			if p == n.w.master {
+				want = key
+			}
+			if !ended || k != want {
+				t.Errorf("%s: %s reads ended %v and the key %q, want true and %q", step, p.name, ended, k, want)
+			}
+		}
+		return got
+	}
+	web := read(teiaKey, teiaKey)
+	hold := read(teiaKey, paralyzeKey)
+	read(paralyzeKey, teiaKey)
+	sameAnswers(t, step, "Ana", web[n.w.ana], hold[n.w.ana])
+	sameAnswers(t, step, "Caio", web[n.w.caio], hold[n.w.caio])
+	sameAnswers(t, step, "the table screen", web[nil], hold[nil])
+}
+
+func TestRN10_TheLogOfAnEnemysEndedConcentrationNamesNoSpellToAPlayer(t *testing.T) {
+	n := newNameTable(t)
+	n.concentrate(t, teiaKey)
+	must(n.w.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: n.w.campaign, EncounterId: n.w.encounter.GetId(), CombatantId: n.bandit, IdempotencyKey: newKey(), EndConcentration: true,
+	})))
+	n.compareEnded(t, "ended by the master")
+	n.choose(true)
+	n.compareEnded(t, "ended by the master, the name seen")
+}
+
+// The same for a concentration that a new cast ended: a mage next to Toren casts Detect Magic over it.
+func TestRN10_TheLogOfAnEnemysReplacedConcentrationNamesNoSpellToAPlayer(t *testing.T) {
+	n := newNameTable(t)
+	w := n.w
+	w.placeForced(w.master, w.encounter.GetId(), placement{n.bandit, 11, 13})
+	n.bandit = w.monsterOnTurn("monster:mage", "Maga", false).GetId()
+	n.own[w.master] = n.bandit
+	n.concentrate(t, teiaKey)
+	must(w.master.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CasterId: n.bandit, SpellKey: "spell:detect-magic", Slot: &playv1.SpellSlot{Level: 1}, IdempotencyKey: newKey(),
+	})))
+	n.compareEnded(t, "replaced by a cast")
+	n.choose(true)
+	n.compareEnded(t, "replaced by a cast, the name seen")
 }
