@@ -25,19 +25,26 @@ export interface ReleaseFacts {
  * Whether a held question is of this release (#938). It is when it came in the answer to the sheet's own call, or when it is the
  * readied weapon's (a spell's for a readied spell), held not before the window's wait began and aimed at the creature sent, when one
  * was. Any other is somebody else's to ask, an opportunity attack with the same weapon among them.
+ *
+ * The wait begins only at a mark, so a release sent with none has no wait to compare with. A spell's question is then the release's
+ * all the same: no opportunity attack is made with a spell, so nothing else asks it. A weapon's is left to the attack sheet, which
+ * asks any weapon's question, so nobody is left without it.
  */
 export function isReleaseQuestion(offer: HeldRollOffer, release: ReleaseFacts): boolean {
   const { readied, answered, waitBeganAt, sentTarget } = release;
   if (answered.has(offer.holdId)) {
     return true;
   }
-  const ofAction = offer.attackKey
-    ? offer.attackKey === readied?.actionKey
-    : offer.kind === HeldRollKind.SPELL_ATTACK && readied?.kind === ReadiedKind.SPELL;
-  if (!ofAction || !waitBeganAt || !offer.createdAt) {
+  const spell = offer.kind === HeldRollKind.SPELL_ATTACK && readied?.kind === ReadiedKind.SPELL;
+  const ofAction = offer.attackKey ? offer.attackKey === readied?.actionKey : spell;
+  if (!ofAction) {
     return false;
   }
-  if (timestampMs(offer.createdAt) < timestampMs(waitBeganAt)) {
+  if (!waitBeganAt || !offer.createdAt) {
+    if (!spell) {
+      return false;
+    }
+  } else if (timestampMs(offer.createdAt) < timestampMs(waitBeganAt)) {
     return false;
   }
   return !sentTarget || !offer.targetId || offer.targetId === sentTarget;
