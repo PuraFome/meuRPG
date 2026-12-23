@@ -107,7 +107,10 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   A spell with several attack rolls (Raio Ardente's rays, or one for each target) takes its typed d20s in one step (`app-ray-roll`), one row for each ray in the order of the targets and of each target's rays, and "Confirmar os 3 raios".
   Where the player chooses the dice, "Conjurar e rolar no app" and "Digitar o resultado" come first and typing opens the rows.
   A ray moved to another target empties its own field and a new mode empties them all; a refusal keeps what was typed.
-  With targets whose modes differ and none picked the button waits with "Com dados físicos, escolha um alvo por vez.".
+  With targets whose modes differ and none picked the button waits with "Com dados físicos, escolha um alvo por vez."; a pick is judged against every target's suggested mode (a reason if one differs, "Só o mestre dá Vantagem aqui." if it is better than one). The second target of a Twinned Spell has its own ray.
+  The rows stay while the mode waits for its reason ("Escreva o motivo antes de confirmar."), and take the focus only after "Digitar o resultado" or a refusal.
+  A ray may take another number of d20 than asked (Zombaria Viciosa counts for the first attack roll alone): the server's refusal names it, spends nothing, and the named ray and those after it get that many fields, with "Os raios 2 e 3 levam só um d20: digite de novo." and no reason.
+  Under the steppers, "3 de 3 raios distribuídos."; while one has no target, the count is above the app's button.
   A damage with parts typed from physical dice has one field for each damage type, because the target's resistance counts by type (`app-multi-roll`, `core/combat/typed-fields.ts`).
   A field of one part reads "Rapieira, perfurante: 1d8" with "De 1 a 8." under it; parts of the same type share one field, "Soma dos dados: 1d8 + 1d6", with the combined range.
   The extra die of Golpe Divino keeps a field of its own.
