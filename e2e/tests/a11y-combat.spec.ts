@@ -41,6 +41,7 @@ import {
 import { beginJointCombat, endPartRPC, jointTable } from './joint-turn-support';
 import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
 import { closeSheet, typeD20 } from './contests-support';
+import { pickChoice } from './casting-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
 import { brisa, brisaAidSheet, ragna, ragnaSheet } from './combat-support';
@@ -53,6 +54,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
+import { fanaticCastsRPC, mapFight, openNpcCard, theatreFight, turnOfNpc } from './npc-spells-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -2560,3 +2562,122 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
   test.setTimeout(240_000);
   await scanRulesPassedLog(browser, 'dark', 390);
 });
+
+/** The NPC's spells in a fight with a map: the card's two tabs, the list, the cast sheet and its done step, the action
+ * used, the area dialog with its slot picker, innate casting and a level with no slot. */
+async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await mapFight(browser, 'Acessibilidade magias do NPC', { width, colorScheme });
+  const { m, campaignId } = t;
+  try {
+    const card = await openNpcCard(m, campaignId, 'Fanático');
+    const spells = card.getByRole('tab', { name: /^Magias/ });
+    await expect(card.getByRole('tab', { name: 'Ataques e ações' })).toHaveAttribute('aria-selected', 'true');
+    await expect(spells).toHaveAccessibleName('Magias 8, 8 magias');
+    await expectScreenPasses(m, `Cartão do NPC, as duas abas, em "Ataques e ações" ${where}`);
+
+    await spells.click();
+    const second = card.getByRole('button', { name: '2º nível, 3 livres de 3, 2 magias', exact: true });
+    const hold = card.getByRole('button', { name: 'Conjurar Imobilizar Pessoa, 2º nível, 1 ação, concentração', exact: true });
+    await expect(second).toHaveAttribute('aria-expanded', 'false');
+    await expect(card.getByRole('button', { name: 'Truques, 3 magias', exact: true })).toHaveAttribute('aria-expanded', 'false');
+    await expect(hold).toBeHidden();
+    await expectScreenPasses(m, `Magias do NPC, a lista fechada ${where}`);
+
+    await second.click();
+    await expect(second).toHaveAttribute('aria-expanded', 'true');
+    await expect(hold).toBeVisible();
+    await expectScreenPasses(m, `Magias do NPC, um nível aberto ${where}`);
+
+    await hold.click();
+    const sheet = m.getByRole('dialog');
+    await expect(sheet.getByRole('heading', { name: 'Conjurar Imobilizar Pessoa' })).toBeFocused();
+    await expect(sheet.getByText('Escolha o alvo (você vê todos)')).toBeVisible();
+    await pickChoice(sheet, 'Pensantus');
+    await expectScreenPasses(m, `Conjurar com o NPC, com mapa ${where}`);
+
+    await sheet.getByRole('button', { name: 'Conjurar Imobilizar Pessoa' }).click();
+    await expect(sheet.getByRole('heading', { name: 'Imobilizar Pessoa conjurada' })).toBeVisible();
+    await expect(sheet.getByText('A ação do Fanático foi usada.')).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, a magia conjurada ${where}`);
+    await sheet.getByRole('button', { name: 'Fechar', exact: true }).last().click();
+    await expect(sheet).toHaveCount(0);
+
+    await expect(hold).toBeFocused();
+    await expect(hold).toHaveAccessibleDescription(/O app avisa antes de conjurar\./);
+    await expect(card.getByRole('button', { name: '2º nível, 2 livres de 3, 2 magias', exact: true })).toBeVisible();
+    await expect(card).toContainText('Concentração: Imobilizar Pessoa');
+    await expectScreenPasses(m, `Magias do NPC, a ação usada ${where}`);
+
+    // The two other 2nd-level slots go, and Escudo da Fé takes the concentration off Pensantus, so no save waits later.
+    await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
+    await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
+    await fanaticCastsRPC(t, 'spell:shield-of-faith', 1, 'Fanático');
+
+    const mage = await turnOfNpc(t, 'Arcanista');
+    await mage.getByRole('tab', { name: /^Magias/ }).click();
+    await mage.locator('[data-group="l3"]').click();
+    await mage.getByRole('button', { name: /^Conjurar Bola de Fogo, 3º nível/ }).click();
+    const area = m.getByRole('dialog', { name: 'Arcanista conjura Bola de Fogo' });
+    const slots = area.getByRole('radiogroup', { name: 'Espaço de magia a gastar' });
+    await expect(slots.getByRole('radio')).toHaveCount(3);
+    await expect(slots.getByRole('radio', { name: /3º nível/ })).toBeChecked();
+    await expectScreenPasses(m, `Área do NPC, a escolha do espaço ${where}`);
+    await area.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(area).toHaveCount(0);
+
+    const drow = await turnOfNpc(t, 'Vigia');
+    await drow.getByRole('tab', { name: /^Magias/ }).click();
+    await expect(drow.getByRole('button', { name: 'À vontade, 1 magia', exact: true })).toBeVisible();
+    await drow.getByRole('button', { name: 'Por dia, 2 magias', exact: true }).click();
+    await expect(drow.getByRole('button', { name: /^Conjurar Escuridão, 2º nível/ })).toContainText('1 uso');
+    await expect(drow.getByRole('button', { name: /^Conjurar Fogo das Fadas, 1º nível/ })).toContainText('1 uso');
+    await expectScreenPasses(m, `Magias do NPC, conjuração inata ${where}`);
+
+    // Back on the Fanático, with a fresh action: the 2nd level has no slot.
+    const again = await turnOfNpc(t, 'Fanático');
+    const empty = again.getByRole('button', { name: '2º nível, 0 livres de 3, 2 magias, Sem espaço', exact: true });
+    await expect(empty).toHaveAttribute('aria-expanded', 'true');
+    const off = again.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ });
+    await expect(off).toHaveAttribute('aria-disabled', 'true');
+    await expect(off).toHaveAccessibleDescription(/Sem espaço/);
+    await expectScreenPasses(m, `Magias do NPC, um nível sem espaço ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The cast sheet with an NPC in a fight without a map: no distance, and the master says who is in reach. */
+async function scanNpcSpellsTheatre(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await theatreFight(browser, 'Acessibilidade magias do NPC sem mapa', { width, colorScheme });
+  const { m, campaignId } = t;
+  try {
+    const card = await openNpcCard(m, campaignId, 'Fanático');
+    await card.getByRole('tab', { name: /^Magias/ }).click();
+    await card.getByRole('button', { name: '2º nível, 3 livres de 3, 2 magias', exact: true }).click();
+    const hold = card.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ });
+    await hold.click();
+    const sheet = m.getByRole('dialog', { name: 'Conjurar Imobilizar Pessoa' });
+    await expect(sheet.getByText('Você decide quem está ao alcance.')).toBeVisible();
+    await pickChoice(sheet, 'Pensantus');
+    await expectScreenPasses(m, `Conjurar com o NPC, sem mapa ${where}`);
+    await sheet.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(hold).toBeFocused();
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as magias do NPC no cartão, na folha de conjurar e na área passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanNpcSpells(browser, scheme, width);
+  });
+
+  test(`a folha de conjurar de um NPC sem mapa passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanNpcSpellsTheatre(browser, scheme, width);
+  });
+}
