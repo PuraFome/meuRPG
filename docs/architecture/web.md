@@ -31,14 +31,14 @@ The reporter is a lazy chunk, loaded once after the first navigation settles and
 So a tab older than the last deploy, whose lazy files are gone, can still report.
 A failure to load it or to send is ignored.
 After a failed load the next error asks for the import again; a browser that remembers a failed import answers with the same failure, and that page sends no report.
-It posts to `/browser-errors` with `credentials: omit` and `keepalive`, and sends [closed values only](logs.md#browser-errors).
+It posts to `/browser-errors` with `credentials: omit` and `keepalive`, and sends [closed values, bounded numbers and script file names of the build's shape](logs.md#browser-errors), with no field for the error's text.
 Each distinct report goes once per page load, at most 10 per page load, and is never retried.
 These are not reported: a chunk error that reloads the page, an `AbortError`, a `ConnectError` that is `canceled`, `unavailable`, `deadline_exceeded` or `unauthenticated`, a failed `fetch`, a connection lost while a body is read, and anything while the page is leaving.
 A frame is sent only for a script at the top of the app's origin whose name has the build's shape (a name, a dash, 8 upper-case letters or digits, `.js`), with its line and column.
 A Chrome stack starts with the message: the reporter skips it before it reads the frames, and sends none when it does not find it there.
 A Firefox or Safari stack holds no message: the reporter reads its lines, and sends none when the first one is not a frame's, or when the stack repeats a message that has more than one line, `@` or `://`.
-A message changed after the stack was captured can leave a line of it read as a frame, so a file name of that shape and two numbers written in a message can travel.
-The server logs a frame only when the file is one of its own build's.
+The one limit: when the message was changed after the stack was captured, a line of the old message shaped like a frame of the build is read as one, so its file name, line and column travel, and nothing else of the line, within the report's 10 frames.
+The server logs a frame only when the file is one of its own build's, so the most the log takes from such a line is its two numbers.
 
 ### Content Security Policy
 

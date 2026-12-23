@@ -90,6 +90,13 @@ describe('Privacy', () => {
     expect(t).toContain('Sem anúncios, sem rastreamento e sem venda de dados');
   });
 
+  it('says what an error report holds', () => {
+    const { el } = render(Privacy);
+    expect(el.textContent).toContain(
+      'o tipo do erro, qual tela, a versão do app, o navegador e a versão dele e o ponto do código do app, nunca o texto do erro',
+    );
+  });
+
   it('draws the retention periods as a table with headers, and the cookies as code', () => {
     const { el } = render(Privacy);
     const table = el.querySelector('table.legal-table')!;

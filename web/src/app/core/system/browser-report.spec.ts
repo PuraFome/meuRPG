@@ -269,6 +269,25 @@ describe('the report', () => {
     expect(bodies()[0].frames).toEqual([FRAME]);
   });
 
+  // The one limit: a frame-shaped line left by a message changed after the throw gives its file and two numbers.
+  it('takes only the file and the two numbers of a frame-shaped line of a changed message', async () => {
+    const line = `    at ${TYPED} (${location.origin}/chunk-ABCD1234.js:77:88)`;
+    setup().handleError(
+      Object.assign(new TypeError('bad'), {
+        stack: `TypeError: bad\n${line}\n    at ${TYPED}\n    at b (${location.origin}/chunk-ABCD1234.js:1:20)`,
+      }),
+    );
+    await nextTurn();
+    expect((send.mock.calls[0][1] as RequestInit).body).not.toContain(TYPED);
+    expect(bodies()[0]).toEqual({
+      class: 'TypeError',
+      route: 'other',
+      build: 'main-ABCD1234.js',
+      ...browserOf(navigator.userAgent),
+      frames: [{ file: 'chunk-ABCD1234.js', line: 77, column: 88 }, FRAME],
+    });
+  });
+
   it('takes any thrown value, and unwraps a rejection', async () => {
     const handler = setup();
     handler.handleError(TYPED);
