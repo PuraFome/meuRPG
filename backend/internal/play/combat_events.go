@@ -468,7 +468,9 @@ type actionEvent struct {
 	// question (ResolveHiddenReveal), which has no hits, and of an event written before
 	// RevealedHits. PendingReveal is the question the cast opened for the master. They are
 	// what an undo of the cast puts back (revealedIDs).
-	RevealedHits  bool     `json:"revealed_hits,omitempty"`
+	RevealedHits bool `json:"revealed_hits,omitempty"`
+	// revealChoice is the cast's choice on the hidden creatures it hits, for a zone's catch; it is not stored.
+	revealChoice  *bool
 	Revealed      []string `json:"revealed,omitempty"`
 	PendingReveal string   `json:"pending_reveal,omitempty"`
 	// RevealLines are the IDs of the "revealed" lines (combatant_hidden_set) the cast

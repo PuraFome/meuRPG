@@ -301,12 +301,13 @@ A passed save lands at once as an ordinary hit.
 A failed one lands nothing then, and opens one window on the master's screen alone, which holds nothing: no wait, no refusal and no hint to a player (`holding`).
 The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
 The answer joins the line of its cast in the combat log.
-A window that the answer's damage opens on a creature the caster's player does not see holds nothing either.
+A window that the answer opens on a creature the caster's player does not see holds nothing either, and its own answer is the master's alone (`hushAnswer`).
+The save an effect asks for damage is asked once for the damage of one answer.
 A lasting effect that concentration holds lands only if the caster concentrates, at the answer, on that cast.
 Its clock runs from the cast, and an end that has already passed lands nothing of it.
 Nothing lands on a creature that fell before the answer.
 The damage of a kept save is the area's one roll: a damage type already rolled lands with the answer, and one not rolled yet, or whose roll was taken back, waits for the roll with the others.
-The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
+The window closes with nothing landed when the creature or the caster leaves the combat, the combat ends or the cast is undone.
 The master can undo the answer, and the window opens again ([Undo](undo.md)).
 With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
 The save of a spell zone against such a creature is an `EFFECT_SAVE` window that holds nothing ([Spell zones](spell-zones.md#the-save-question-the-end-and-the-other-effects)).

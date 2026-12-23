@@ -1001,6 +1001,7 @@ func (f *castFlow) affect(ctx context.Context) error {
 		return err
 	}
 	// What a spell that lasts leaves on the targets it took hold of (RN-22).
+	f.out.made.revealChoice = f.req.RevealHidden
 	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.landedTargets(), f.abilityKey, &f.out.made); err != nil {
 		return err
 	}

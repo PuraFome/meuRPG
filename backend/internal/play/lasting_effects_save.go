@@ -37,9 +37,9 @@ import (
 const defaultEffectDC = 10
 
 // openEffectSave opens the saving throw of an effect on its target at a phase of the turn,
-// once for the turn: a repeat finds the window open and opens none. damage says the
-// window opened because the target took damage (advantage on the roll).
-func (s *Service) openEffectSave(ctx context.Context, c *combatTx, group string, st playdb.CombatantState, target playdb.Combatant, phase string, damage bool) (bool, error) {
+// once for the turn: a repeat finds the window open and opens none. damaged is the damage
+// that opened it, nil for none (advantage on the roll); the undo of that damage closes it.
+func (s *Service) openEffectSave(ctx context.Context, c *combatTx, group string, st playdb.CombatantState, target playdb.Combatant, phase string, damaged *playdb.PendingDamage) (bool, error) {
 	if target.Defeated && target.Kind != kindPlayer {
 		return false, nil // a defeated creature owes no saving throw
 	}
@@ -47,13 +47,20 @@ func (s *Service) openEffectSave(ctx context.Context, c *combatTx, group string,
 	if err != nil {
 		return false, err
 	}
-	if slices.ContainsFunc(holding(open), func(w playdb.ReactionWindow) bool {
+	damage := damaged != nil
+	if slices.ContainsFunc(open, func(w playdb.ReactionWindow) bool {
+		if !holds(w) && !c.openedNow(w.ID) { // one of an earlier change is answered apart
+			return false
+		}
 		t := windowTriggerOf(w)
 		return reaction.Kind(w.Kind) == reaction.EffectSave && t.Effect == st.ID && t.Phase == phase && (t.OnDamage == damage || !damage)
 	}) {
 		return false, nil
 	}
 	trigger := windowTrigger{Actor: conv.OrZero(st.SourceID), Target: target.ID, Key: conv.OrZero(st.SourceKey), Effect: st.ID, Phase: phase, OnDamage: damage}
+	if damage {
+		trigger.Pending = damaged.ID
+	}
 	_, err = s.openWindows(ctx, c, group, nil, []windowSpec{{kind: reaction.EffectSave, reactor: &target, trigger: trigger}})
 	return err == nil, err
 }
@@ -268,6 +275,9 @@ func (s *Service) effectSaveAnswer(ctx context.Context, m authz.Membership, res 
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
 		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, []string{cmp.Or(run.made.Target, run.made.Actor)})
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret)
+		if anyInTurn(d, run.made.Revealed) {
+			s.publishTurnChanged(ctx, m.CampaignID, d)
+		}
 	})
 	if err != nil {
 		return nil, err
@@ -336,7 +346,11 @@ func (s *Service) writeEffectSave(ctx context.Context, c *combatTx, call effectS
 	if err := s.loadEffectSave(ctx, c, x); err != nil {
 		return nil, err
 	}
-	c.unheard, x.ev.Secret = x.t.Quiet, x.ev.Secret || x.t.Quiet && x.zone == nil // a zone's line is read by who sees the creature
+	secret := x.ev.Secret
+	c.hushAnswer(x.t, &x.ev)
+	if x.zone != nil { // a zone's line is read by who sees the creature
+		x.ev.Secret = secret
+	}
 	if x.legendary, err = s.legendaryResistOpen(ctx, c, x.reactor, msg.GetUseLegendaryResistance() && !call.skip); err != nil {
 		return nil, err
 	}
@@ -662,7 +676,7 @@ func (s *Service) effectDamageSaves(ctx context.Context, c *combatTx, target pla
 		if !ok || def.EndSave == nil || !def.EndSave.OnDamage {
 			continue
 		}
-		if _, err := s.openEffectSave(ctx, c, group, st, target, combat.PhaseEnd, true); err != nil {
+		if _, err := s.openEffectSave(ctx, c, group, st, target, combat.PhaseEnd, &d.pending); err != nil {
 			return err
 		}
 	}

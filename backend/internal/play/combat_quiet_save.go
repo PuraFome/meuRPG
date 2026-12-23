@@ -112,6 +112,35 @@ func (c *combatTx) unseenBy(userID string, who playdb.Combatant, cs []playdb.Com
 	return who.Hidden || c.sight != nil && c.sight.unseenFor(userID, cs)[who.ID]
 }
 
+// openedNow says the change itself opened the window.
+func (c *combatTx) openedNow(id string) bool {
+	return slices.ContainsFunc(c.reactionNotes, func(n reactionNote) bool { return n.opened && n.window.ID == id })
+}
+
+// hushAnswer marks the answer of a window: of one that holds nothing, its events are the master's alone.
+func (c *combatTx) hushAnswer(t windowTrigger, ev *actionEvent) {
+	c.unheard = t.Quiet
+	ev.Secret = ev.Secret || t.Quiet
+}
+
+// hushWindowAnswer is hushAnswer and its hints for an answer of AnswerReaction. A kept save's answer lands a cast and
+// says by itself who hears it (quietPublisher).
+func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *answered) {
+	t := windowTriggerOf(w)
+	if !t.Quiet || reaction.Kind(w.Kind) == reaction.LegendaryResistance {
+		return
+	}
+	c.hushAnswer(t, &got.ev)
+	campaignID, reactor, vitals := c.session.CampaignID, conv.OrZero(w.ReactorID), got.vitals
+	got.publish = func(ctx context.Context, d *encounterData) {
+		s.publishSaveAnswered(ctx, campaignID, d, true, []string{reactor})
+		s.publishLogChanged(ctx, campaignID, d.enc.ID, false)
+		for _, v := range vitals {
+			s.publishVitals(ctx, campaignID, v)
+		}
+	}
+}
+
 // publishSaveAnswered tells the streams of an answered save. Of a window that holds nothing, only the master hears, and who
 // sees a creature it changed.
 func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d *encounterData, quiet bool, changed []string) {
@@ -176,7 +205,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		return err
 	}
 	f.out.made.Rolls = rolls
-	// Who sees a creature it landed on reads it on the cast's line.
+	// The answer's event is secret when every hit is on a creature that was hidden at the cast.
 	f.out.made.Secret = !slices.ContainsFunc(f.out.made.Hits, func(h castHit) bool { return !h.HiddenAtCast })
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)

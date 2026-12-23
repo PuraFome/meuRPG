@@ -444,7 +444,7 @@ func TestQuietSave_AnotherPlayerSeesTheCreature(t *testing.T) {
 	before := f.log(t, f.ana, e)
 	seen := f.log(t, f.caio, e)
 	f.mustResist(t, w, "Draco")
-	// Who sees the creature reads the changed line from the number they hold; the caster's player reads no change.
+	// Each player reads the combat's log again from their own number.
 	if got := f.logSince(t, f.caio, e, seen.GetLastSeq()); lineTargetOf(spellEntry(t, got).GetSpell().GetTargets(), f.id(t, "Draco")) < 0 {
 		t.Errorf("the line Toren's player reads = %v, want Draco on it", got)
 	}
@@ -477,5 +477,17 @@ func TestQuietSave_AnEffectWhoseEndPassedLandsNothing(t *testing.T) {
 	a.mustResist(t, w)
 	if got := a.conditionsOf(t, "Draco"); len(got) != 0 {
 		t.Errorf("Draco's conditions = %v, want none", got)
+	}
+}
+
+// A creature the answer makes appear is asked the save its damage brings from an ordinary window.
+func TestQuietSave_ACreatureThatAppearsGetsTheOrdinaryWindow(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	a.concentrate(t, "Draco", webSpell)
+	a.mustResist(t, fireballWithItsRoll(t, a))
+	if w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE); w == nil || w.GetHoldsNothing() {
+		t.Errorf("window = %v, want a concentration save that holds", w)
 	}
 }

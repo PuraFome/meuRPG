@@ -425,3 +425,52 @@ func TestMountedCombat_TheHeldQuestionGoesWithItsWindow(t *testing.T) {
 		})
 	}
 }
+
+// The answer of a window that holds nothing, a rider's save or a dismount, writes lines of the master's alone.
+func TestMountedCombat_TheAnswerOfAWindowThatHoldsNothingIsTheMastersLine(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		open   func(t *testing.T) (*cave, *playv1.Encounter)
+		answer func(t *testing.T, c *cave, e *playv1.Encounter)
+	}{
+		{"a rider's save", func(t *testing.T) (*cave, *playv1.Encounter) {
+			t.Helper()
+			c := newAreaCave(t)
+			c.mountedWave(t)
+			c.wave(t)
+			e := c.get(t, c.master)
+			return c, e
+		}, func(t *testing.T, c *cave, _ *playv1.Encounter) {
+			t.Helper()
+			c.mustRollSave(t, c.master, "Toren", saveFace(1))
+		}},
+		{"a dismount let pass", defeatedMount, func(t *testing.T, c *cave, e *playv1.Encounter) {
+			t.Helper()
+			c.mustAnswer(t, c.master, e, c.windowOf(t, c.master, reactionDismount).GetId(), passAnswer)
+		}},
+		{"a dismount taken", defeatedMount, func(t *testing.T, c *cave, e *playv1.Encounter) {
+			t.Helper()
+			c.mustAnswer(t, c.master, e, c.windowOf(t, c.master, reactionDismount).GetId(), useAnswer(0))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, e := tc.open(t)
+			c.execSQL(t, `UPDATE reaction_windows SET trigger = jsonb_set(trigger, '{quiet}', 'true') WHERE status = 'open'`)
+			before := map[*user]int{}
+			for _, u := range []*user{c.master, c.ana, c.caio} {
+				before[u] = len(logEntries(c.log(t, u, e)))
+			}
+			tc.answer(t, c, e)
+			if got := len(logEntries(c.log(t, c.master, e))); got <= before[c.master] {
+				t.Errorf("the master's log = %d entries, want more than %d", got, before[c.master])
+			}
+			for _, u := range []*user{c.ana, c.caio} {
+				if got := len(logEntries(c.log(t, u, e))); got != before[u] {
+					t.Errorf("a player's log = %d entries, want %d", got, before[u])
+				}
+			}
+		})
+	}
+}

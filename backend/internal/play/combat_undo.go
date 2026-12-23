@@ -191,6 +191,11 @@ func chainStateEndedByVitals(c chainEvent) chainVerdict {
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
 // the undo chain. The same holds for the answer of a player's character to that catch.
 func chainCastZoneCatch(c chainEvent) chainVerdict {
+	if c.row.Kind == eventCombatantHiddenSet { // the line of an area's reveal, written beside the change that made it
+		if ev, ok := c.payload(); ok && ev.ByArea {
+			return chainSkip
+		}
+	}
 	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
 		return chainGoOn
 	}
@@ -625,7 +630,7 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 		return s.takeBackFiring(ctx, c, run, recent, last, ev)
 	}
 	if last.Kind == eventSpellCast && ev.CastID != "" {
-		return s.zoneResistsBack(ctx, c, recent, last, ev.CastID)
+		return s.zoneResistsBack(ctx, c, run, recent, last, ev.CastID)
 	}
 	return nil
 }

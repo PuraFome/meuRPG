@@ -397,6 +397,7 @@ var playSubpackages = map[string][]string{
 	"sourcenames": {},        // the messages of an answer that name a feature next to its content key
 	"apiwords":    {},        // the API's names and the sentences of plain values
 	"waitline":    {},        // what the open windows a member does not answer say of the wait
+	"sunlit":      {},        // the squares of a combat the sunlight reaches, as the master's request changes them
 	"settling":    {},        // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 

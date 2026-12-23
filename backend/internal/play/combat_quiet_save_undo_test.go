@@ -269,3 +269,58 @@ func TestUndoOfTheAnswerAfterTheCreatureLeft(t *testing.T) {
 		t.Errorf("open windows = %d, want 0", n)
 	}
 }
+
+// A save asked from a kept save's damage holds nothing and keeps no landing: a later cast is undone with it open.
+func TestUndoOfALaterCastWithTheAnswersSaveOpen(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.concentrate(t, "Draco", webSpell)
+	a.mustResist(t, fireballWithItsRoll(t, a))
+	a.endTurnsUntil(t, "Pensantus", 2)
+	a.h.roller.queue(20, 20, 20)
+	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", charmCloud, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(2, 2)}
+	}); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	a.undoLast(t, a.get(t, a.master))
+	if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE) == nil {
+		t.Error("the concentration save closed with the undo of another cast")
+	}
+}
+
+// An effect whose save the damage asks is asked once for the two damage types of one answer, and the undo of the answer
+// takes the question back.
+func TestUndoOfTheAnswerTakesBackItsSaveOnDamage(t *testing.T) {
+	t.Parallel()
+	a, e := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.mustAddEffect(t, e, "spell:hideous-laughter", []string{"Draco"}, a.rounds(t, 10, "Pensantus"))
+	w := areaAt(t, a, "spell:ice-storm", 4)
+	a.h.roller.queue(3, 3)
+	a.rollGoblins(t, "damage-type:bludgeoning", inAppDamage)
+	a.h.roller.queue(3, 3, 3, 3)
+	a.rollGoblins(t, "damage-type:cold", inAppDamage)
+	saves := func() int {
+		t.Helper()
+		return a.count(t, `SELECT count(*) FROM reaction_windows WHERE status = 'open' AND kind = 'effect_save'`)
+	}
+	a.mustResist(t, w)
+	if got := saves(); got != 1 {
+		t.Errorf("open saves after the answer = %d, want 1", got)
+	}
+	a.undoLast(t, a.get(t, a.master))
+	if got := saves(); got != 0 {
+		t.Errorf("open saves after the undo = %d, want 0", got)
+	}
+	a.mustResist(t, a.windowOf(t, a.master, resistKind))
+	if got := saves(); got != 1 {
+		t.Errorf("open saves after answering again = %d, want 1", got)
+	}
+}

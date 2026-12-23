@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -199,5 +200,97 @@ func TestAQuietRestraintClosesWithItsArea(t *testing.T) {
 	c.endZone(t, w.GetEffectSave().GetZoneId())
 	if left := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); left != nil {
 		t.Errorf("the window stays after the web ended: %v", left)
+	}
+}
+
+// Under the rule that reveals, the creature an area catches at the cast appears when its save is answered, and the undo
+// of the cast hides it again.
+func TestAQuietZoneSaveAtTheCastRevealsWithTheAnswer(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	c.hideVampire(t)
+	hidden := func() bool {
+		t.Helper()
+		return byLabel(t, c.get(t, c.master), "Vampiro").GetHidden()
+	}
+	w := c.greaseOnVampire(t)
+	if !hidden() {
+		t.Error("the vampire appeared at the cast")
+	}
+	if _, err := c.answerBoss(t, w, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if hidden() {
+		t.Error("the vampire is hidden after the answer")
+	}
+	c.undoLast(t)
+	if !hidden() {
+		t.Error("the vampire is shown after the undo of the cast")
+	}
+}
+
+// The action a failed save against Stinking Cloud takes is the one of the turn of the catch.
+func TestAQuietStinkingCloudSaveTakesTheActionOfItsTurnAlone(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		after bool
+	}{{"answered on its turn", false}, {"answered after its turn", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := obscureCave(t)
+			e := c.bossFight(t, blueDragon, "Draco")
+			c.passTo(t, e, "Pensantus")
+			c.setHidden(t, e, "Draco")
+			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(10, 7), nil)
+			c.endTurnsUntilAsked(t, e)
+			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+			if w == nil || !w.GetHoldsNothing() {
+				t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
+			}
+			if tc.after {
+				c.mustEndTurn(t, c.master, e)
+			}
+			if _, err := c.answerBoss(t, w, 1, false); err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			if got := byLabel(t, c.get(t, c.master), "Draco").GetActionUsed(); got == tc.after {
+				t.Errorf("action used = %v, want %v", got, !tc.after)
+			}
+		})
+	}
+}
+
+// A map with the fog, Toren in the room with the dragon and Pensantus casting from the corridor: the logs of both around
+// the answer.
+func TestAQuietZoneSaveAnswerWithTheFog(t *testing.T) {
+	t.Parallel()
+	f := newFogCaveWith(t, newCaveWith(t, 5, []string{greaseKey}))
+	e := f.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
+		at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
+	})
+	f.h.roller.queue(1)
+	f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Draco", new(false)
+	})
+	f.begin(t, f.get(t, f.master))
+	f.put(t, "Draco", 17, 3)
+	f.mustCastArea(t, f.ana, "Pensantus", greaseKey, slotOfLevel(1), at(17, 3), nil)
+	w := f.windowOf(t, f.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
+	}
+	before := f.log(t, f.ana, e)
+	seen := f.log(t, f.caio, e)
+	if _, err := f.answerBoss(t, w, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if got := f.logSince(t, f.caio, e, seen.GetLastSeq()); len(got.GetRounds()) == 0 {
+		t.Error("Toren's player reads no new line")
+	}
+	if after := f.log(t, f.ana, e); !proto.Equal(before, after) {
+		t.Errorf("the caster's player's log changed:\n%v\n%v", before, after)
 	}
 }

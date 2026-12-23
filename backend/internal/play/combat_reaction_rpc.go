@@ -168,6 +168,7 @@ func (s *Service) answerWindow(ctx context.Context, c *combatTx, m authz.Members
 		return nil, err
 	}
 	use := in.choice == playv1.ReactionChoice_REACTION_CHOICE_USE
+	c.unheard = windowTriggerOf(w).Quiet // before the answer writes any event
 	switch reaction.Kind(w.Kind) {
 	case reaction.Contest:
 		return nil, errContestWindow()
@@ -192,6 +193,7 @@ func (s *Service) answerWindow(ctx context.Context, c *combatTx, m authz.Members
 	if got.held != nil {
 		return nil, nil
 	}
+	s.hushWindowAnswer(c, w, got)
 	if got.kind != "" {
 		c.kind = got.kind
 	}

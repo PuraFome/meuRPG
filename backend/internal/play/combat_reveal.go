@@ -83,12 +83,25 @@ func (s *Service) settleHidden(ctx context.Context, c *combatTx, m authz.Members
 	case ask:
 		return s.openRevealQuestion(ctx, c, plan, spellKey, hit, made)
 	case reveal:
-		lines, err := s.revealCombatants(ctx, c, m, hit)
-		if err != nil {
-			return err
-		}
-		// The cast's undo hides them again and takes these lines back with it.
-		made.RevealedHits, made.RevealLines = true, lines
+		return s.revealHit(ctx, c, m, hit, made)
+	}
+	return nil
+}
+
+// revealHit reveals the hidden creatures the cast hit, but those whose save waits: they appear with its answer. The
+// cast's undo hides them again and takes these lines back with it.
+func (s *Service) revealHit(ctx context.Context, c *combatTx, m authz.Membership, hit []string, made *actionEvent) error {
+	now := slices.DeleteFunc(slices.Clone(hit), func(id string) bool {
+		return slices.ContainsFunc(made.Hits, func(h castHit) bool { return h.Target == id && h.waits })
+	})
+	lines, err := s.revealCombatants(ctx, c, m, now)
+	if err != nil {
+		return err
+	}
+	if made.RevealLines = lines; len(now) == len(hit) {
+		made.RevealedHits = true
+	} else {
+		made.Revealed = now
 	}
 	return nil
 }

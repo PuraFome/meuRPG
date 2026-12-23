@@ -301,9 +301,9 @@ func TestAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
 	}
 }
 
-// The same with the dragon concentrating: the answer, and the save that its damage then asks, move nothing the players or
-// the screen read.
-func TestTheSaveAfterAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing.T) {
+// The same with the dragon concentrating: the master answers the kept save, then the save its damage asks, and the reads
+// around both are compared.
+func TestTheSaveAfterAKeptSave_IsTheMastersToAnswer(t *testing.T) {
 	q := newQuietSaveTable(t, false)
 	w, ctx := q.w, t.Context()
 	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET concentration_spell = 'spell:web' WHERE id = $1`, q.dragon); err != nil {
@@ -312,7 +312,7 @@ func TestTheSaveAfterAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing
 	out := quietSaveRead{}
 	q.cast(t, &out)
 	q.goOn(t)
-	q.answer(t, &out)
+	answered := w.hiddenOnlyEvents(func() { q.answer(t, &out) })
 	var save *playv1.ReactionWindow
 	for _, rw := range q.read().GetReactionWindows() {
 		if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE {
@@ -339,8 +339,8 @@ func TestTheSaveAfterAQuietLegendaryResistanceReadsAsNoneToThePlayers(t *testing
 		}
 	}
 	for _, name := range []string{"Ana", "Caio"} {
-		if len(got[name]) != 0 {
-			t.Errorf("%s hears of the save: %v", name, got[name])
+		if len(answered[name]) != 0 || len(got[name]) != 0 {
+			t.Errorf("%s hears of the answer or the save: %v %v", name, answered[name], got[name])
 		}
 	}
 }

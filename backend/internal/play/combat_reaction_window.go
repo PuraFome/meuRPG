@@ -140,6 +140,8 @@ type windowTrigger struct {
 	Landing *quietLanding `json:"landing,omitempty"`
 	// ZoneRow is the zone as it stood at the catch of a quiet zone save, whose Turn is the turn of that catch.
 	ZoneRow *playdb.SpellZone `json:"zone_row,omitempty"`
+	// Reveal says the answer of a quiet zone save asked at the cast reveals the hidden creature.
+	Reveal bool `json:"reveal,omitempty"`
 }
 
 // windowOutcome is what an answered window did: kept with the window, and, for the

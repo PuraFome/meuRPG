@@ -73,7 +73,7 @@ type riderLanded struct {
 
 // dropRider takes the rider off the mount, prone: the rider that landed on its feet is answerDismount's. The fall has the line of a thrown rider.
 func (s *Service) dropRider(ctx context.Context, c *combatTx, rider, mount playdb.Combatant, cause string) error {
-	ev := actionEvent{Round: c.enc.Round, Secret: rider.Hidden || mount.Hidden, Actor: rider.ID, Target: mount.ID}
+	ev := actionEvent{Round: c.enc.Round, Secret: rider.Hidden || mount.Hidden || c.unheard, Actor: rider.ID, Target: mount.ID}
 	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), Cause: cause} // no save was asked: the cause says so, and no d20 or DC is written
 	if err := s.dropRiderOf(ctx, c, rider, mount, &ev, true); err != nil {
 		return err
@@ -142,7 +142,7 @@ func (s *Service) answerDismount(ctx context.Context, c *combatTx, w playdb.Reac
 	if !ok || reactor.MountedOnID == nil || *reactor.MountedOnID != mount.ID {
 		return errNotYourTurnToAnswer()
 	}
-	secret := reactor.Hidden || mount.Hidden
+	secret := reactor.Hidden || mount.Hidden || c.unheard
 	got.result = &playv1.ReactionResult{Kind: playv1.ReactionKind_REACTION_KIND_DISMOUNT, ByMaster: c.master, Used: use}
 	ev := actionEvent{Round: c.enc.Round, Secret: secret, Actor: reactor.ID, Target: mount.ID, ReactionBefore: reactor.ReactionUsed}
 	if !use {

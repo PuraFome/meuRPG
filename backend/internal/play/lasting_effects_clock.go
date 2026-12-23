@@ -215,7 +215,7 @@ func (s *Service) openStartSaves(ctx context.Context, c *combatTx, group string,
 		if i < 0 || st.StartSaveAbility == nil {
 			continue
 		}
-		if _, err := s.openEffectSave(ctx, c, group, st, cs[i], combat.PhaseStart, false); err != nil {
+		if _, err := s.openEffectSave(ctx, c, group, st, cs[i], combat.PhaseStart, nil); err != nil {
 			return err
 		}
 	}
@@ -308,7 +308,7 @@ func (s *Service) openEndSaves(ctx context.Context, c *combatTx, current playdb.
 	})
 	group := newGroup()
 	for _, st := range rows {
-		if _, err := s.openEffectSave(ctx, c, group, st, current, combat.PhaseEnd, false); err != nil {
+		if _, err := s.openEffectSave(ctx, c, group, st, current, combat.PhaseEnd, nil); err != nil {
 			return err
 		}
 	}

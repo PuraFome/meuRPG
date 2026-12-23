@@ -329,8 +329,8 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	dc := clamp32(reaction.ConcentrationDC(int(t.Taken)), 0, math.MaxInt32)
-	c.unheard = t.Quiet
-	ev := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden || c.unheard, Actor: reactor.ID, Target: t.Actor, Key: t.Key, Pending: t.Pending}
+	ev := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Key: t.Key, Pending: t.Pending}
+	c.hushAnswer(t, &ev)
 	ev.Reaction = &reactionEvent{Kind: string(reaction.Concentration), Window: w.ID, ByMaster: master, Spell: t.Spell, Held: t.HeldSpell, SaveDC: dc}
 	kept, err := s.concentrationOutcome(ctx, c, call, reactor, t, &ev, run)
 	if err != nil {

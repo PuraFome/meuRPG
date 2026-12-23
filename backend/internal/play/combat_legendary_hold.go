@@ -489,9 +489,6 @@ func offered(t windowTrigger, id string) bool {
 // Those are the targets with the trait and a use left, whatever their saves rolled, so the window lasts the same either way.
 // A window stored without them falls back to the creatures it offers.
 func resistGone(t windowTrigger, byID map[string]playdb.Combatant) bool {
-	if _, here := byID[t.Actor]; t.Quiet && !here {
-		return true // the caster left: nothing of the cast lands
-	}
 	held := t.Held
 	if len(held) == 0 {
 		for _, o := range t.Resist {

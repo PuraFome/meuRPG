@@ -41,7 +41,10 @@ func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Comb
 		trigger.Quiet, trigger.ZoneRow, trigger.Turn = true, &k.z.row, k.mark
 	}
 	if k.made != nil { // a catch at the cast: the cast records the creature, with the conditions the answer may change
-		h := castHit{Target: k.who.ID}
+		h := castHit{Target: k.who.ID, waits: trigger.Quiet}
+		if trigger.Quiet {
+			trigger.Reveal, _ = revealDecision(c.rules.HiddenAreaHits, k.made.revealChoice)
+		}
 		if k.z.def.kind == zoneProne {
 			h.CondSet, h.CondBefore = true, slices.Clone(k.who.Conditions)
 		}
@@ -106,8 +109,25 @@ func (s *Service) loadZoneSave(ctx context.Context, c *combatTx, x *effectSaveSt
 	return nil
 }
 
+// revealCaught reveals the creature of a quiet catch at the cast, when the cast's rule says so, with the answer.
+func (s *Service) revealCaught(ctx context.Context, c *combatTx, x *effectSaveStep) error {
+	if !x.t.Reveal || !x.reactor.Hidden {
+		return nil
+	}
+	lines, err := s.revealCombatants(ctx, c, x.call.m, []string{x.reactor.ID})
+	if err != nil {
+		return err
+	}
+	x.ev.Revealed, x.ev.RevealLines, x.ev.Secret = []string{x.reactor.ID}, lines, x.zone.owner.Hidden
+	x.reactor.Hidden = false
+	return nil
+}
+
 // settleZoneSave does what the answered save does to the creature: the damage, halved on a pass, or the restraint.
 func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSaveStep, saved bool) error {
+	if err := s.revealCaught(ctx, c, x); err != nil {
+		return err
+	}
 	if x.call.skip {
 		return nil
 	}
@@ -194,7 +214,7 @@ func (s *Service) closeCastZoneWindows(ctx context.Context, c *combatTx, castID 
 // zoneResistsBack gives back the uses of Legendary Resistance the master spent on the answers to the catches of a cast
 // (the creatures an area caught when it was cast): the answers are written after the cast, and the undo of the cast
 // takes back what they did.
-func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, castID string) error {
+func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, castID string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	if at <= 0 {
 		return nil
@@ -214,16 +234,22 @@ func (s *Service) zoneResistsBack(ctx context.Context, c *combatTx, recent []pla
 		if err := s.zoneAnswerBack(ctx, c, cs, ev); err != nil {
 			return err
 		}
+		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
 	}
 	return nil
 }
 
-// zoneAnswerBack gives back what one answer to a catch of the cast spent: the master's Legendary Resistance, or the Inspiration of
+// zoneAnswerBack takes back what one answer to a catch of the cast did and spent: the creature it revealed, the master's Legendary Resistance, or the Inspiration of
 // the player's character that rolled the save. The undo's transaction puts the row back; it does not stack on a newer grant.
 func (s *Service) zoneAnswerBack(ctx context.Context, c *combatTx, cs []playdb.Combatant, ev actionEvent) error {
 	reactor, here := combatantByID(cs, ev.Target)
 	if !here {
 		return nil // a creature that left the combat has nothing to put back
+	}
+	if slices.Contains(ev.Revealed, ev.Target) {
+		if err := c.q.SetCombatantHidden(ctx, playdb.SetCombatantHiddenParams{ID: ev.Target, Hidden: true}); err != nil {
+			return fmt.Errorf("hide the combatant again: %w", err)
+		}
 	}
 	if ev.Favor && reactor.CharacterID != "" {
 		// The master's question about that spend has nothing left to refund.

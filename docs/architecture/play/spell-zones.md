@@ -222,6 +222,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   It keeps the zone as it was at the catch (`windowTrigger.ZoneRow`), so its answer lands the damage, the fall or the lost action after the area ended; the lost action only while it is still the turn of the catch.
   A restraint is held by the area, and its window closes with it.
   The undo of the cast closes every window of the cast.
+  Under the rule that reveals hidden creatures hit by an area, a creature caught at the cast appears when the master answers (`revealCaught`), as an ordinary reveal, and the undo of the cast hides it again.
   Otherwise a player reads the wait any window gives.
   The cast's own line lists no save for that creature, as for a player's character, and the line of the save follows the answer.
   An NPC without the trait, or with no use left, is rolled at once.
