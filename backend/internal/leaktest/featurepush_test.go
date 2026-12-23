@@ -20,6 +20,12 @@ const (
 	featureSaveFace = 4 // the skeleton's save: it fails
 
 	kindFeaturePushOffer = "feature-push-offer"
+
+	// The table races of Toren and of the master's enemy: two entries of a kind may not share a name.
+	torenRaceName = "Raça de Teste da Mesa"
+	enemyRaceName = "Raça do Inimigo de Teste"
+	// inertTraitName is the trait of no effect: a table without the feature has the same race otherwise.
+	inertTraitName = "Traço sem efeito"
 )
 
 // featurePushRace makes Toren of a table race whose trait pushes on a hit, with a Strength save.
@@ -50,13 +56,27 @@ func (rt *rollsTable) featurePushEntry() string {
 }
 
 func (rt *rollsTable) featurePushEntryOf(name, frequency string) string {
-	ctx := rt.t.Context()
-	entry := must(rt.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
+	return rt.tableRaceOf(torenRaceName, name, pushEffects(frequency))
+}
+
+// inertRace makes Toren of the same table race with a trait that does nothing: a race:human Toren would differ from the
+// one with the feature in his Strength (and so in his jumps), and in the writes his sheet and the content got.
+func (rt *rollsTable) inertRace() {
+	key := rt.tableRaceOf(torenRaceName, inertTraitName, nil)
+	rt.changeToren(func(f *charactersv1.FullSheet) { f.RaceKey = key })
+}
+
+// pushEffects are the effects of the trait that pushes.
+func pushEffects(frequency string) []*rulesv1.TableEffect {
+	return []*rulesv1.TableEffect{{Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Frequency: frequency, SaveAbility: "str", Ability: "str"}}
+}
+
+// tableRaceOf creates a table race with one trait, and returns its key.
+func (rt *rollsTable) tableRaceOf(race, trait string, effects []*rulesv1.TableEffect) string {
+	entry := must(rt.master.table.CreateTableEntry(rt.t.Context(), rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: rt.campaign, Body: &rulesv1.CreateTableEntryRequest_TableRace{TableRace: &rulesv1.TableRace{
-			NamePt: "Raça de Teste da Mesa", Size: "Medium", SpeedFt: 30, Languages: []string{"language:common"},
-			Traits: []*rulesv1.TableFeature{{NamePt: name, DescPt: []string{"Texto de teste."}, Effects: []*rulesv1.TableEffect{{
-				Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Frequency: frequency, SaveAbility: "str", Ability: "str",
-			}}}},
+			NamePt: race, Size: "Medium", SpeedFt: 30, Languages: []string{"language:common"},
+			Traits: []*rulesv1.TableFeature{{NamePt: trait, DescPt: []string{"Texto de teste."}, Effects: effects}},
 		}},
 	}))).GetEntry()
 	return entry.GetKey()

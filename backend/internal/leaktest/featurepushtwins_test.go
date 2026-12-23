@@ -99,6 +99,8 @@ func (tw pushTwin) build(rt *rollsTable) string {
 		rt.twoAttackPusher(tw.frequency)
 	case tw.toren:
 		rt.featurePushRace()
+	default:
+		rt.inertRace()
 	}
 	key := rt.enemyRace(tw.npc && !tw.plain, cmp.Or(tw.feature, featurePushName))
 	npc := must(rt.master.characters.CreateCharacter(rt.t.Context(), rq(&charactersv1.CreateCharacterRequest{
@@ -210,12 +212,12 @@ func (rt *rollsTable) pushReads(t *testing.T, offer string, players map[*person]
 	return out
 }
 
-// enemyRace is the race of the master's enemy: the one that pushes, or a human.
+// enemyRace is the race of the master's enemy: the one that pushes, or the same with a trait that does nothing.
 func (rt *rollsTable) enemyRace(pushes bool, feature string) string {
 	if !pushes {
-		return "race:human"
+		return rt.tableRaceOf(enemyRaceName, inertTraitName, nil)
 	}
-	return rt.featurePushEntryOf(feature, "each_hit")
+	return rt.tableRaceOf(enemyRaceName, feature, pushEffects("each_hit"))
 }
 
 func (rt *rollsTable) hide(t *testing.T, label string) {
@@ -302,12 +304,12 @@ func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
 	unseen := func(pusher, feature string) pushTwin {
 		return pushTwin{
 			npc: true, npcHidden: true, pusher: pusher, feature: feature,
-			// EscondidoA leaves the square behind Toren, so the push moves him two squares.
+			// EscondidoA leaves the square Toren is pushed to: one diagonal square, 10 ft in a straight line.
 			arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); rt.move(t, "EscondidoA", 20, 14) },
 			act: func(t *testing.T, rt *rollsTable, offer string) {
 				t.Helper()
 				rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
-				rt.requireAt(t, labelToren, 1, 7)
+				rt.requireAt(t, labelToren, 2, 6)
 				if !strings.Contains(rt.logOf(rt.master).String(), feature) {
 					t.Errorf("the master reads no %q: the positive control", feature)
 				}
