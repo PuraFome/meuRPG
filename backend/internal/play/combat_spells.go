@@ -504,7 +504,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 		hit.BonusSides, hit.BonusFace = bonus.Sides, bonus.Face
 	}
 	d20 := step.Roll
-	modes.attack[target.ID] = rolled.truth.Shown
+	modes.attack[target.ID] = append(modes.attack[target.ID], rolled.truth.Shown)
 	made.Favor, made.FavorPrompt, made.FavorLost = modes.favor.Used, modes.favor.Prompt, modes.favor.Lost
 	if err := s.spendSpellAttackRoll(ctx, c, caster, target, modes, made); err != nil {
 		return err

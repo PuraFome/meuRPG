@@ -204,6 +204,7 @@
     "spell:chill-touch": {
       "applies": "hit",
       "visibility": "public",
+      "duration": {"kind": "until_start_of_turn_of", "anchor": "caster"},
       "modifiers": [{"kind": "no_healing"}],
       "tags_pt": ["Não recupera PV até o início do próximo turno de quem conjurou"]
     },

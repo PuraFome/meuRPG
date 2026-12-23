@@ -540,11 +540,11 @@ func (c *content) checkEffectDefs(_ *combatEffectsFile, out *combatEffects) erro
 }
 
 // checkRiderDuration refuses a duration on a spell's entry, but for the rider of an instantaneous
-// spell, whose clock is its target's next turn (riderDurations), or for a spell of 1 round that lasts to
-// the end of a turn instead (Guiding Bolt).
+// spell, whose clock is its target's next turn (riderDurations), or for a spell of 1 round that names the turn it
+// lasts to instead (Guiding Bolt: the end of the caster's; Chill Touch: its start).
 func checkRiderDuration(sp *srd51.Spell, d *EffectDuration) error {
 	own := parseDuration(sp.Duration, sp.Concentration)
-	if own.Kind == DurationTimed && own.Amount == 1 && own.Unit == DurationRound && d.Kind == EffectDurationUntilEndOfTurnOf {
+	if own.Kind == DurationTimed && own.Amount == 1 && own.Unit == DurationRound && slices.Contains(riderDurations, d.Kind) {
 		return nil
 	}
 	if own.Kind != DurationInstantaneous {
