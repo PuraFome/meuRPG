@@ -225,6 +225,35 @@ func TestAFishKeepsItsSwimmingSpeedAsItsOwn(t *testing.T) {
 	}
 }
 
+// #1229: the master lands and lifts an NPC where it stands, with nothing left to move: no movement is spent, nobody gets an
+// opportunity attack, and the undo of each puts it back as it was.
+func TestTheMasterLandsAndLiftsAnNPCWhereItStands(t *testing.T) {
+	t.Parallel()
+	c := tremorCave(t, false)
+	c.execSQL(t, `UPDATE combatants SET movement_used_dft = 800 WHERE id = $1`, c.id(t, "Alvo"))
+	want := func(when string, air bool) {
+		t.Helper()
+		if got := c.who(t, c.master, "Alvo"); got.GetAirborne() != air || got.GetMovementUsedDft() != 800 || got.GetCol() != 10 || got.GetRow() != 7 {
+			t.Errorf("%s: airborne %v, used %d, on (%d,%d); want %v, 800 and (10,7)", when, got.GetAirborne(), got.GetMovementUsedDft(), got.GetCol(), got.GetRow(), air)
+		}
+	}
+	for _, step := range []struct {
+		when string
+		mode playv1.MoveMode
+		air  bool
+	}{{"landed", modeWalk, false}, {"lifted", modeFly, true}} {
+		if _, err := c.move(t, c.master, "Alvo", 10, 7, inMode(step.mode)); err != nil {
+			t.Fatalf("%s: MoveCombatant error = %v", step.when, err)
+		}
+		want(step.when, step.air)
+		c.wantOffered(t, step.when)
+	}
+	c.undoLast(t)
+	want("the lift undone", false)
+	c.undoLast(t)
+	want("the landing undone", true)
+}
+
 // The jump of the master's flier starts and ends on the ground.
 func TestAnNPCThatFliesJumpsFromTheGround(t *testing.T) {
 	t.Parallel()

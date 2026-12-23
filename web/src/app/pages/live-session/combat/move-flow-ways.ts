@@ -91,6 +91,12 @@ export class FlowWays {
     return this.chosen(id) || (this.read(id)?.ways()?.mode ?? MoveMode.UNSPECIFIED);
   }
 
+  /** The way chosen in the head is not the one the creature is in: a drop on its own square lands or lifts it. */
+  turnsOver(e: Encounter, c: Combatant): boolean {
+    const way = this.chosen(c.id);
+    return headFlyer(e, c) && way !== MoveMode.UNSPECIFIED && (way === MoveMode.FLY) !== c.airborne;
+  }
+
   /** The way a jump is sent with: a jump is on foot, it never carries "Voando". */
   onFoot(id: string): MoveMode {
     const way = this.sent(id);

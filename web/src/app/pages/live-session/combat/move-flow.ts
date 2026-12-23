@@ -220,7 +220,8 @@ export class MoveFlow {
       return;
     }
     const from: Square = { col: c.col, row: c.row };
-    if (c.placed && from.col === drop.col && from.row === drop.row) {
+    // On its own square a drop moves nothing: only the master's may land or lift the creature, and only one that carries a way.
+    if (c.placed && from.col === drop.col && from.row === drop.row && !this.landsOrLifts(e, c)) {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
@@ -232,6 +233,11 @@ export class MoveFlow {
       return;
     }
     await this.dragToken(e, c, from, drop);
+  }
+
+  private landsOrLifts(e: Encounter, c: Combatant): boolean {
+    const carriesWay = !this.forcedMove() && this.legendaryMove()?.combatantId !== c.id;
+    return this.ctx.isMaster() && carriesWay && this.ways.turnsOver(e, c);
   }
 
   /** The master's drag: the token moves on the screen at once and the server decides (reach, walls, creatures). */

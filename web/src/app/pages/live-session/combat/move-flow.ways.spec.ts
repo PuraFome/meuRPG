@@ -135,6 +135,43 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
     expect(move.mock.calls[2]).toHaveLength(9);
   });
 
+  it.each([
+    { does: 'lands', airborne: true, way: MoveMode.WALK, back: MoveMode.FLY },
+    { does: 'lifts', airborne: false, way: MoveMode.FLY, back: MoveMode.WALK },
+  ])(
+    '$does a creature where it stands: dropped on its own square with the other way chosen',
+    async ({ airborne, way, back }) => {
+      const who = { ...flyer, airborne, movementLeftDft: 0, movementLeftFt: 0 };
+      const answer = { mode: airborne ? MoveMode.FLY : MoveMode.WALK };
+      const { flow, move, settle } = setup(true, who, [], answer);
+      await settle();
+      const own = { id: 'g', col: 2, row: 2 };
+      // Nothing chosen, then the way it is already in: nothing to change, so nothing goes.
+      await flow.drop(own);
+      flow.ways.setMaster('g', back);
+      await settle();
+      await flow.drop(own);
+      expect(move).not.toHaveBeenCalled();
+      flow.ways.setMaster('g', way);
+      await settle();
+      await flow.drop(own);
+      expect(move.mock.calls).toEqual([
+        ['c', 'enc', 'g', 2, 2, undefined, undefined, false, '', false, way],
+      ]);
+    },
+  );
+
+  it('sends nothing for a forced drag back to the same square, and keeps the box', async () => {
+    const { flow, move, settle } = setup(true, { ...flyer, airborne: true });
+    await settle();
+    flow.ways.setMaster('g', MoveMode.WALK);
+    await settle();
+    flow.forcedMove.set(true);
+    await flow.drop({ id: 'g', col: 2, row: 2 });
+    expect(move).not.toHaveBeenCalled();
+    expect(flow.forcedMove()).toBe(true);
+  });
+
   it("sends the player's walk in the way the page shows", async () => {
     const { flow, move, moving, settle } = setup(false);
     flow.open();
