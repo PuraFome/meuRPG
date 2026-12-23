@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -535,6 +536,41 @@ func TestMR874_TheEventKeepsTheSlotPaid(t *testing.T) {
 			ev := f.lastPayload(t, tt.kind)
 			if ev.Slot == nil || *ev.Slot != tt.want || ev.GrantUse != "" || ev.GrantCost != 0 {
 				t.Errorf("%s event: slot %v, grant_use %q, grant_cost %d; want slot %+v and no use", tt.kind, ev.Slot, ev.GrantUse, ev.GrantCost, tt.want)
+			}
+		})
+	}
+}
+
+// The options of "Conjurar" say the summon can be cast while a slot may pay it, so its row is on.
+func TestMR874_TheCastingOptionsSayASlotMayPay(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		minimum int32
+		spent   pools
+		ready   bool
+	}{
+		{"a slot may pay", 1, noUse, true},
+		{"every slot that may pay is spent", 2, pools{uses: 2, second: 2, pact: 2}, false},
+		{"no slot pays this summon", 0, noUse, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newSlotSummoners(t, c.minimum)
+			key := f.featureOptions(t).GetSpellKey()
+			f.setPools(t, c.spent)
+			res, err := f.ana.casting.GetCastOptions(t.Context(), connect.NewRequest(&playv1.GetCastOptionsRequest{CampaignId: f.campaignID, CharacterId: f.gaia.GetId()}))
+			if err != nil {
+				t.Fatalf("GetCastOptions() error = %v", err)
+			}
+			spells := res.Msg.GetSpells()
+			i := slices.IndexFunc(spells, func(s *playv1.CastingSpell) bool { return s.GetSpell().GetKey() == key })
+			if i < 0 || len(spells[i].GetGrants()) != 1 {
+				t.Fatalf("GetCastOptions() = %v, want the feature's summon with its grant", spells)
+			}
+			g := spells[i].GetGrants()[0]
+			if g.GetReady() != c.ready || g.GetUsesLeft() != 0 || (spells[i].GetReason() == nil) != c.ready {
+				t.Errorf("grant ready = %v, uses left %d, reason %v; want ready %v with no use", g.GetReady(), g.GetUsesLeft(), spells[i].GetReason(), c.ready)
 			}
 		})
 	}

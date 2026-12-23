@@ -214,6 +214,7 @@ describe('SummonSheet: casting a summon outside combat (E9-10, MR-037)', () => {
       grantedBy: 'feature:chamado@mesa',
       summon: { option: 0, creatureKeys: ['monster:skeleton'], names: [] },
     });
+    expect(close.mock.calls[0][0]).toMatchObject({ use: true });
   });
 
   it("says a feature's summon has no use left, not that the sheet lacks a slot", async () => {
@@ -308,6 +309,7 @@ describe('SummonSheet: casting a summon outside combat (E9-10, MR-037)', () => {
       grantedBy: 'feature:chamado@mesa',
       summon: { option: 0, creatureKeys: ['monster:skeleton'] },
     });
+    expect(close.mock.calls[0][0]).not.toHaveProperty('use');
   });
 
   it('with no use left and no free slot that may pay, says only that, and the cast is off', async () => {
