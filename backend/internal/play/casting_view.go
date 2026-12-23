@@ -512,7 +512,7 @@ func (s *Service) fillCastOptions(ctx context.Context, m authz.Membership, sessi
 		return err
 	}
 	for _, sp := range out.Spells {
-		if sp.Reach, err = s.reachOfTargets(ctx, m.CampaignID, sp, id, out.Targets, behind); err != nil {
+		if sp.Reach, err = s.reachOfTargets(ctx, m, sp, id, out.Targets, behind); err != nil {
 			return err
 		}
 	}
