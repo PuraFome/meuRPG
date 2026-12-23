@@ -18,8 +18,6 @@ const (
 	Wall Why = "wall"
 	// Creature is a creature on the square.
 	Creature Why = "creature"
-	// Mount is a mount that cannot go with its rider.
-	Mount Why = "mount"
 	// Unavailable is a refusal that names no cause.
 	Unavailable Why = "unavailable"
 )
@@ -29,7 +27,6 @@ var sentencesPt = map[Why]string{
 	Unseen:   "O espaço escolhido ficou fora de vista.",
 	Wall:     "Havia uma parede no espaço escolhido.",
 	Creature: "Havia uma criatura no espaço escolhido.",
-	Mount:    "A montaria não pode ir junto.",
 }
 
 // Facts is what is true of a square and of who casts.
@@ -44,8 +41,6 @@ type Facts struct {
 	Wall, KnownWall bool
 	// Taken is a creature that is there; SeenTaken one the player sees.
 	Taken, SeenTaken bool
-	// Mounted says the caster rides a mount.
-	Mounted bool
 }
 
 // Judge answers one of three: free (false, ""), refused (true, why), with nothing spent, or a cast that fails
@@ -76,8 +71,6 @@ func (f Facts) blocks() Why {
 		return Wall
 	case f.Taken:
 		return Creature
-	case f.Mounted:
-		return Mount
 	}
 	return ""
 }

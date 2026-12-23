@@ -192,6 +192,11 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 	if want != nil {
 		beast, beastHP = want.Beast, want.HP
 	}
+	now, err := u.s.vitals.GetVitalsTx(ctx, u.c.tx, u.c.session.CampaignID, who.CharacterID)
+	if err != nil {
+		return nil, err
+	}
+	formChanged := now.GetWildShape().GetBeastKey() != beast // only the beast's hit points put back: it stays where it is
 	restored, body, err := u.s.vitals.SetWildShape(ctx, u.c.tx, u.c.session.CampaignID, who.CharacterID, beast, beastHP)
 	if err != nil {
 		return nil, err
@@ -201,7 +206,14 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 		return nil, err
 	}
 	u.c.told = append(u.c.told, restored)
-	return restored, applyBody(ctx, u.c, who, body)
+	if err := applyBody(ctx, u.c, who, body, formChanged); err != nil {
+		return nil, err
+	}
+	// A form that comes back is in the air or not as it was when it ended.
+	if air, ok := u.c.endedAir[who.ID]; ok && want != nil && formChanged {
+		return restored, putAirBack(ctx, u.c, map[string]bool{who.ID: air})
+	}
+	return restored, nil
 }
 
 // putCreatureOrVitals puts back the hit points of a combatant: an NPC or a creature
@@ -683,7 +695,10 @@ func (u *undoer) moverBack(ctx context.Context, who playdb.Combatant, ev actionE
 	}); err != nil {
 		return fmt.Errorf("put back the move: %w", err)
 	}
-	return nil
+	if ev.From.Airborne == nil {
+		return nil
+	}
+	return putAirBack(ctx, u.c, map[string]bool{who.ID: *ev.From.Airborne})
 }
 
 // trapTriggered: the trap armed again, the hit points and conditions it changed put

@@ -18,16 +18,20 @@ const (
 	// FlagIgnoreDifficultTerrain says difficult terrain painted on the map costs the character no extra movement. The
 	// difficult terrain a spell makes still does.
 	FlagIgnoreDifficultTerrain = "ignore_difficult_terrain"
+	// FlagMoveThroughLarger says the character moves through the space of a hostile creature larger than itself (it
+	// still cannot end its move there).
+	FlagMoveThroughLarger = "move_through_larger"
 )
 
 // effectFlags are the flags a flag effect may name, in the order of the menu.
-var effectFlags = []string{FlagNeverSurprised, FlagIgnoreHostileNearby, FlagIgnoreDifficultTerrain}
+var effectFlags = []string{FlagNeverSurprised, FlagIgnoreHostileNearby, FlagIgnoreDifficultTerrain, FlagMoveThroughLarger}
 
 // effectFlagNames are the Portuguese names and hints of the flags.
 var effectFlagNames = map[string][2]string{
 	FlagNeverSurprised:         {"Nunca é surpreendido", "O personagem não pode ser surpreendido: o mestre não consegue marcá-lo como surpreso."},
 	FlagIgnoreHostileNearby:    {"Ignora hostil por perto", "Um ataque à distância com arma não sofre desvantagem por haver um inimigo a até 1,5 m. Ataques de magia continuam sofrendo."},
 	FlagIgnoreDifficultTerrain: {"Ignora terreno difícil do mapa", "O terreno difícil pintado no mapa não custa movimento extra. O terreno difícil criado por magias (Crescer Espinhos, Teia) continua custando."},
+	FlagMoveThroughLarger:      {"Passa por criaturas maiores", "O personagem atravessa o quadrado de uma criatura hostil de tamanho maior que o seu, mas não pode terminar o movimento nele."},
 }
 
 // effectFlagValues are the flags of the menu, with their names and hints.

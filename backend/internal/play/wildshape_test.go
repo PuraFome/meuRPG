@@ -46,6 +46,13 @@ type shapers struct {
 // and Irmã Dani's.
 func newShapers(t *testing.T) *shapers {
 	t.Helper()
+	return newShapersAt(t, 5)
+}
+
+// newShapersAt is newShapers with the druid at the level: a form that flies
+// needs level 8.
+func newShapersAt(t *testing.T, druidLevel int32) *shapers {
+	t.Helper()
 	var irma *charactersv1.Character
 	var dani *user
 	a := newArmedWith(t, func(a *armed) {
@@ -54,7 +61,7 @@ func newShapers(t *testing.T) *shapers {
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 9,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt},
 			[]string{findFamiliar, animateDead, magicMissileSpell}, []string{findFamiliar, animateDead, magicMissileSpell})
-		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:half-elf", 5,
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:half-elf", druidLevel,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, nil, nil, nil,
 			[]string{conjureAnimals})
 		dani = a.h.newUser("Dani")

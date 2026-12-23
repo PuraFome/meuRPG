@@ -77,6 +77,8 @@
       [optionsFailed]="moves.options.failed()"
       [moverId]="moves.moverId()"
       [jumps]="moves.jumps()"
+      [ways]="moves.ways.ofMover()"
+      (wayChange)="moves.ways.setMover($event)"
       [canDisengage]="moves.canDisengage()"
       [start]="moves.dropStart()"
       (confirm)="moves.confirmMove($event)"

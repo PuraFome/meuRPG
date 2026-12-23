@@ -15,8 +15,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	movewords "github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -129,25 +130,8 @@ func squareOfCombatant(c playdb.Combatant) grid.Square {
 	return grid.Square{Col: int(*c.GridCol), Row: int(*c.GridRow)}
 }
 
-// flies says whether the combatant moves on its fly speed: it has one and it is
-// the better of its speeds, the one the floor's speed is. A creature that walks faster
-// than it flies (walk 60, fly 10) walks.
-func flies(c playdb.Combatant) bool { return c.SpeedFlyFt > 0 && c.SpeedFlyFt >= c.SpeedFt }
-
-// moverOf says how a combatant moves: a creature that moves on its fly speed is
-// a flier (difficult terrain, water and climbing cost it nothing); one with a swimming or a climbing
-// speed swims or climbs for free (SRD 5.1: otherwise each foot costs 1 extra); a prone one on foot crawls
-// (1 extra foot per foot). The speeds are the combatant's own: the sheet's, the features' and effects' (what
-// combatCharacter copied when it entered), the creature's, or the Wild Shape form's.
-func moverOf(c playdb.Combatant) grid.Mover {
-	return grid.Mover{
-		Flier: flies(c), Swims: c.SpeedSwimFt > 0, Climbs: c.SpeedClimbFt > 0, Crawls: crawls(c),
-		Size: sizeToGrid[sizeKey(c.Size)],
-	}
-}
-
-// moverWith is moverOf with what the combatant's sheet adds: a table feature's flag that lifts the cost of the map's
-// difficult terrain.
+// moverWith is moverOf with what the combatant's sheet adds: the flags that lift the cost of the map's difficult terrain
+// and that let it pass a larger hostile creature.
 func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (grid.Mover, error) {
 	m := moverOf(c)
 	sheet, err := s.sheetOf(ctx, tx, campaignID, c)
@@ -158,6 +142,7 @@ func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c
 		return grid.Mover{}, err
 	}
 	m.IgnoresMapDifficult = sheet.Traits.HasFlag(rules.FlagIgnoreDifficultTerrain)
+	m.ThroughLarger = sheet.Traits.HasFlag(rules.FlagMoveThroughLarger)
 	return m, nil
 }
 
@@ -167,16 +152,6 @@ func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c
 // up costs half of it, see combat_standup.go.)
 var noSpeed = []string{
 	"condition:grappled", "condition:restrained", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
-}
-
-// speedFtOf is the floor's speed, in feet: the better of walking and flying, and for a creature with neither (a shark, a
-// spider on its web) the better of swimming and climbing. A swim or climb speed is the speed of its own surface (speedsOf,
-// SRD 5.1 "Using Different Speeds") and lifts the extra cost of the water and the climb (SRD 5.1, "Climbing, Swimming, and Crawling").
-func speedFtOf(c playdb.Combatant) int32 {
-	if speed := max(c.SpeedFt, c.SpeedFlyFt); speed > 0 {
-		return speed
-	}
-	return max(c.SpeedSwimFt, c.SpeedClimbFt)
 }
 
 // placed says whether the combatant has a square on the grid.
@@ -242,6 +217,8 @@ type moveState struct {
 	UsedDFt int32  `json:"used_dft,omitempty"`
 	LastDFt int32  `json:"last_dft,omitempty"`
 	Cover   string `json:"cover,omitempty"`
+	// Airborne says the mover was in the air; nil in a move written before the combat kept it.
+	Airborne *bool `json:"airborne,omitempty"`
 	// RiderID and RiderCover are the rider of a mount and the master's cover mark it had: the move clears the mark of a rider that
 	// changes square, and the undo gives it back (carryRiderBack).
 	RiderID    string `json:"rider_id,omitempty"`
@@ -249,7 +226,7 @@ type moveState struct {
 }
 
 func moveStateOf(c playdb.Combatant) *moveState {
-	st := &moveState{UsedDFt: c.MovementUsedDft, LastDFt: c.LastMoveDft, Cover: c.CoverMark}
+	st := &moveState{UsedDFt: c.MovementUsedDft, LastDFt: c.LastMoveDft, Cover: c.CoverMark, Airborne: &c.Airborne}
 	if placed(c) {
 		st.Placed, st.Col, st.Row = true, *c.GridCol, *c.GridRow
 	}
@@ -264,6 +241,7 @@ type moveRequest struct {
 	col, row      int32
 	jump          playv1.JumpKind
 	height        int32
+	mode          playv1.MoveMode // the way the move is made; unspecified is as the creature stands
 	// forced (a teleport, a token put right) and place (the first square of a
 	// combatant that has none) are the master's.
 	forced, place bool
@@ -279,6 +257,12 @@ func (r moveRequest) walking() bool {
 	return !r.forced && r.jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED
 }
 
+// carries says the move takes the creature the mover holds along: a plain walk or a long jump. The master's forced move and
+// placement move nobody else.
+func (r moveRequest) carries() bool {
+	return !r.forced && !r.place && r.jump != playv1.JumpKind_JUMP_KIND_HIGH
+}
+
 // readMoveRequest authorizes the caller and reads what the call asks.
 func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (moveRequest, error) {
 	m, key, encID, err := memberCall(ctx, msg.GetCampaignId(), msg.GetIdempotencyKey(), msg.GetEncounterId())
@@ -289,38 +273,15 @@ func readMoveRequest(ctx context.Context, msg *playv1.MoveCombatantRequest) (mov
 	if err != nil {
 		return moveRequest{}, err
 	}
-	r := moveRequest{
+	if why, denied := moving.MoveProblem(msg, viewerOf(m).master, maxJumpDFt); denied {
+		return moveRequest{}, connect.NewError(connect.CodePermissionDenied, errors.New(why))
+	} else if why != "" {
+		return moveRequest{}, connect.NewError(connect.CodeInvalidArgument, errors.New(why))
+	}
+	return moveRequest{
 		m: m, key: key, encID: encID, combID: combID, col: msg.GetCol(), row: msg.GetRow(),
-		jump: msg.GetJump(), height: msg.GetJumpHeightDft(), forced: msg.GetForced(), place: msg.GetPlace(), legendary: msg.GetLegendaryOption(), release: msg.GetReleaseReadied(),
-	}
-	return r, r.validate()
-}
-
-// validate refuses what no state of the combat could make right: a jump that is
-// not one, and what only the master may ask.
-func (r moveRequest) validate() error {
-	switch r.jump {
-	case playv1.JumpKind_JUMP_KIND_UNSPECIFIED, playv1.JumpKind_JUMP_KIND_LONG:
-	case playv1.JumpKind_JUMP_KIND_HIGH:
-		if r.height < 1 || r.height > maxJumpDFt {
-			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("jump_height_dft must be 1 to %d", maxJumpDFt))
-		}
-	default:
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be a kind of jump"))
-	}
-	master := viewerOf(r.m).master
-	// A forced move (a teleport, a token put right) is the master's, and never
-	// provokes.
-	if r.forced && !master {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master may force a move"))
-	}
-	if r.place && !master {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master may place a combatant"))
-	}
-	if r.place && r.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("a placement is not a jump"))
-	}
-	return r.validateLegendary(master)
+		jump: msg.GetJump(), height: msg.GetJumpHeightDft(), forced: msg.GetForced(), place: msg.GetPlace(), mode: msg.GetMode(), legendary: msg.GetLegendaryOption(), release: msg.GetReleaseReadied(),
+	}, nil
 }
 
 // A drag and a crawl each make a foot of path cost this many.
@@ -355,6 +316,9 @@ type moveAttempt struct {
 	th *trapHook
 	// from is where the target stood, and what it had walked, before the move.
 	from *moveState
+	// wasAir says the target was in the air before the move; target.Airborne is where the move leaves it. landing says the
+	// move is a landing (lands).
+	wasAir, landing bool
 	// to is where the move ends; cost is what it spends, length how far it goes
 	// and last the running start it leaves, all in tenths of a foot.
 	to                 grid.Square
@@ -473,7 +437,7 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 		return err
 	}
 	if isTheatre(a.c.enc) {
-		return errNeedsAMap() // no squares: a move, a jump and a placement are the master's word (SpendMovement)
+		return errNeedsAMap() // no squares: a move and a placement are refused; movement and jumps are spent by number (SpendMovement)
 	}
 	cs, err := listCombatants(ctx, a.c)
 	if err != nil {
@@ -500,8 +464,17 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 	if a.dragged, a.dragging, err = s.draggedBy(ctx, a.c.q, cs, a.target); err != nil {
 		return err
 	}
-	if a.dragging && a.dragged.MountedOnID != nil && a.req.walking() {
+	if a.dragging && a.dragged.MountedOnID != nil && a.req.carries() {
 		return mountedFor(a.v, cs, a.dragged, errMoveBlocked()) // the grappler cannot take a rider off its mount by dragging it
+	}
+	return s.readMoveOfMover(ctx, a)
+}
+
+// readMoveOfMover puts the mover in the way of the move, reads how it moves and what a foot of its path costs.
+func (s *Service) readMoveOfMover(ctx context.Context, a *moveAttempt) error {
+	err := a.takeWay()
+	if err != nil {
+		return err
 	}
 	if a.mover, err = s.moverWith(ctx, a.c.tx, a.req.m.CampaignID, a.target); err != nil {
 		return err
@@ -510,10 +483,31 @@ func (s *Service) loadMover(ctx context.Context, a *moveAttempt) error {
 	return nil
 }
 
+// takeWay puts the mover in the way the move is made (on the ground or in the air), which the rest of the move reads:
+// the way asked, else as it stands, and on the ground for a jump.
+func (a *moveAttempt) takeWay() error {
+	body := bodyOf(a.target)
+	if !body.Allows(a.req.mode) {
+		return errNoSuchWay()
+	}
+	a.wasAir = body.Airborne
+	body = body.In(a.req.mode)
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
+		body = body.Jumping()
+	}
+	a.target.Airborne = body.Airborne
+	return nil
+}
+
+// errNoSuchWay is the invalid_argument of a way the creature does not have.
+func errNoSuchWay() error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New(moving.NoSuchWay))
+}
+
 // setFactor works out what a foot of path costs: twice when the mover drags a creature at half speed.
 func (a *moveAttempt) setFactor() {
 	a.factor = 1
-	if a.dragging && a.req.walking() && combat.DragHalvesSpeed(a.target.Size, a.dragged.Size) {
+	if a.dragging && a.req.carries() && combat.DragHalvesSpeed(a.target.Size, a.dragged.Size) {
 		a.factor, a.dragHalves = slowedFoot, true
 	}
 	// Crawling is no factor: its extra foot per foot is part of the cost (grid.Mover.Crawls), added to the
@@ -531,7 +525,7 @@ func (s *Service) chooseSquare(ctx context.Context, a *moveAttempt) error {
 		if err != nil {
 			return err
 		}
-		sq, ok := p.next()
+		sq, ok := p.Next()
 		if !ok {
 			return errNoRoom()
 		}
@@ -593,18 +587,42 @@ func (s *Service) planMove(ctx context.Context, a *moveAttempt) error {
 		}
 	}
 	if a.v.master {
-		if a.paysItsWay() {
-			a.paid = true
-			return a.planNPCWalk()
-		}
-		return a.planMasterWalk()
+		return a.planForMaster()
 	}
 	if a.readied == nil {
 		if err := s.mustNotWait(ctx, a.c, a.actor); err != nil {
 			return err
 		}
 	}
+	if a.lands() {
+		return a.planLanding()
+	}
 	return s.planPlayerMove(ctx, a)
+}
+
+// planForMaster is the master's move: a landing, an NPC's paid walk or a free move.
+func (a *moveAttempt) planForMaster() error {
+	switch {
+	case a.lands():
+		return a.planLanding()
+	case a.paysItsWay():
+		a.paid = true
+		return a.planNPCWalk()
+	}
+	return a.planMasterWalk()
+}
+
+// planLanding is a landing: no movement, so nothing to plan, nothing paid and no running start left.
+func (a *moveAttempt) planLanding() error {
+	a.landing, a.last = true, 0
+	return nil
+}
+
+// lands says the move is a landing: on foot to the creature's own square, by one in the air that may walk or fly. It is
+// no movement, so nothing a move sets off happens, but an area on the ground is entered (zonesAfterMove).
+func (a *moveAttempt) lands() bool {
+	return a.req.walking() && a.req.mode == playv1.MoveMode_MOVE_MODE_WALK && !a.req.place && a.req.legendary == "" && a.readied == nil &&
+		placed(a.target) && a.to == squareOfCombatant(a.target) && a.wasAir && bodyOf(a.target).MayChoose()
 }
 
 // startMove opens the move's event and the trap hook, and takes the move to be
@@ -616,6 +634,8 @@ func (s *Service) startMove(ctx context.Context, a *moveAttempt) error {
 	}
 	a.th = th
 	a.from = moveStateIn(a.cs, a.target)
+	wasAir := a.wasAir
+	a.from.Airborne = &wasAir
 	a.made = actionEvent{Round: a.c.enc.Round, Secret: a.target.Hidden, Actor: a.target.ID, OnTurn: a.onTurn, From: a.from, SpendCost: a.spent}
 	a.to = grid.Square{Col: int(a.col), Row: int(a.row)}
 	if a.req.jump == playv1.JumpKind_JUMP_KIND_HIGH {
@@ -635,7 +655,7 @@ func (s *Service) startMove(ctx context.Context, a *moveAttempt) error {
 // tokens for free, as administration (a token put right, a setup step), and is let
 // through. A legendary move is no administration: it is refused too, and spends nothing.
 func (a *moveAttempt) mustGoSomewhere() error {
-	if (a.v.master && a.req.legendary == "") || !a.req.walking() || !placed(a.target) || a.length > 0 {
+	if (a.v.master && a.req.legendary == "") || !a.req.walking() || !placed(a.target) || a.length > 0 || a.lands() {
 		return nil
 	}
 	return connect.NewError(connect.CodeInvalidArgument, errors.New("a move needs another square"))
@@ -646,6 +666,11 @@ func (a *moveAttempt) mustGoSomewhere() error {
 // do not see, without saying what it was (D1): the answer only says it was cut
 // short.
 func (s *Service) planPlayerMove(ctx context.Context, a *moveAttempt) error {
+	if a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED || (a.target.Airborne && !a.wasAir) { // a jump, or a take-off
+		if err := standUpRefusal(a.target, a.v); err != nil {
+			return err
+		}
+	}
 	known, err := a.c.sight.knownTerrain(ctx, a.c.tx, a.v) // the mover's is cached by sightForWrite; any other is read in this transaction
 	if err != nil {
 		return err
@@ -673,17 +698,17 @@ func (s *Service) planPlayerMove(ctx context.Context, a *moveAttempt) error {
 func (a *moveAttempt) planWalk(p playerPlan) error {
 	switch {
 	case a.readied != nil: // a readied move has its own budget: each fresh speed, held to the move it readied
-		p.mover = withSpeedsOf(p.mover, readiedSpeedsOf(a.target, a.readied.row.MoveFt), a.factor)
-		p.leftDFt = mostLeftDFt(*p.mover.Speeds)
+		p.mover = moving.WithSpeeds(p.mover, readiedSpeedsOf(a.target, a.readied.row.MoveFt), a.factor)
+		p.leftDFt = moving.MostLeftDFt(*p.mover.Speeds)
 	case a.req.legendary == "": // a legendary move has its own budget: a share of a fresh speed
-		p.mover = withSpeeds(p.mover, a.target, a.factor)
-		p.leftDFt = mostLeftDFt(*p.mover.Speeds) // the circle; the speed of each surface is checked step by step
+		p.mover = moving.WithSpeeds(p.mover, speedsOf(a.target), a.factor)
+		p.leftDFt = moving.MostLeftDFt(*p.mover.Speeds) // the circle; the speed of each surface is checked step by step
 	}
 	mv := p.terrain.Move(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
 		return moveStop(mv, p.seen, a.to)
 	}
-	if missing := missingOf(mv, p); missing > 0 {
+	if missing := moving.Missing(mv, p.mover, p.leftDFt); missing > 0 {
 		return tooFar(missing)
 	}
 	st := a.terrain.MoveUntil(p.origin, a.to, p.all, p.mover, a.th.stops(), p.leftDFt)
@@ -693,20 +718,17 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	}
 	a.opened = st.Opens
 	a.th.marked(st.Marked, st.MarkedAt)
+	if st.Reached == p.origin && a.to != p.origin {
+		a.stayAsItWas()
+	}
 	a.to, a.cost = st.Reached, st.CostDFt
 	a.length = grid.LengthDFt(p.origin, a.to)
-	a.last = movewords.RunAfterWalk(a.last, a.length, p.mover.Flier)
+	a.last = moving.RunAfterWalk(a.last, a.length, p.mover.Flier)
 	return nil
 }
 
-// missingOf is how much a line costs past what the mover has: past the speed of the surface it is on when it has speeds, and past
-// what is left otherwise.
-func missingOf(mv grid.Move, p playerPlan) int {
-	if p.mover.Speeds != nil {
-		return mv.OverDFt
-	}
-	return max(mv.CostDFt-p.leftDFt, 0)
-}
+// stayAsItWas is a move stopped before its first square: the mover neither takes off nor comes down.
+func (a *moveAttempt) stayAsItWas() { a.target.Airborne = a.wasAir }
 
 // noteLock tells a locked door the player knows of from a creature in the way.
 func (a *moveAttempt) noteLock(plan grid.Terrain, st grid.Stopped) error {
@@ -729,9 +751,9 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("a jump needs another square"))
 	}
 	running := combat.HasRunningStart(int(a.target.LastMoveDft))
-	limit := longJumpDFt(a.target, running)
+	limit := bodyOf(a.target).LongJumpDFt(running)
 	if a.length > limit {
-		return tooFar(a.length-limit, jumpLimit(limit, running))
+		return tooFar(a.length-limit, moving.JumpLimit(limit, running))
 	}
 	mv := p.terrain.Jump(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
@@ -742,6 +764,7 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 	}
 	if a.terrain.Jump(p.origin, a.to, p.all, p.mover).Blocked { // a creature it does not see holds the landing
 		a.made.StoppedEarly, a.to, a.length = true, p.origin, 0
+		a.stayAsItWas()
 		return nil
 	}
 	a.cost, a.last = mv.CostDFt, 0
@@ -754,9 +777,9 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 func (a *moveAttempt) planHighJump(p playerPlan) error {
 	height := int(a.req.height)
 	running := combat.HasRunningStart(int(a.target.LastMoveDft))
-	limit := highJumpDFt(a.target, running)
+	limit := bodyOf(a.target).HighJumpDFt(running)
 	if height > limit {
-		return tooFar(height-limit, jumpLimit(limit, running))
+		return tooFar(height-limit, moving.JumpLimit(limit, running))
 	}
 	if height > p.leftDFt {
 		return tooFar(height - p.leftDFt)
@@ -834,6 +857,11 @@ func (s *Service) writeMove(ctx context.Context, a *moveAttempt) error {
 	}); err != nil {
 		return fmt.Errorf("move the combatant: %w", err)
 	}
+	if a.target.Airborne != a.wasAir {
+		if err := a.c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: a.target.ID, Airborne: a.target.Airborne}); err != nil {
+			return fmt.Errorf("keep where the combatant is: %w", err)
+		}
+	}
 	if err := carryRider(ctx, a.c.q, a.target.ID); err != nil { // a mount takes its rider along (combat_mount.go)
 		return err
 	}
@@ -860,11 +888,18 @@ func (s *Service) writeMove(ctx context.Context, a *moveAttempt) error {
 
 // dragAlong moves the creature the mover holds to the square behind its path.
 func (s *Service) dragAlong(ctx context.Context, a *moveAttempt) error {
-	if !a.dragging || !a.req.walking() || !a.squareChanged || !placed(a.target) {
+	if !a.dragging || !a.req.carries() || !a.squareChanged || !placed(a.target) {
 		return nil
 	}
 	from := squareOfCombatant(a.dragged)
-	moved, err := s.dragTo(ctx, a.c, a.v, a.cs, a.target, a.dragged, dragSquare(a.terrain, squareOfCombatant(a.target), a.to, moverOf(a.target)))
+	var sq grid.Square
+	var err error
+	if a.req.walking() {
+		sq = moving.DragSquare(a.terrain, squareOfCombatant(a.target), a.to, moverOf(a.target))
+	} else if sq, err = s.jumpDragSquare(ctx, a); err != nil {
+		return err
+	}
+	moved, err := s.dragTo(ctx, a.c, a.v, a.cs, a.target, a.dragged, sq)
 	if err != nil {
 		return err
 	}
@@ -923,8 +958,8 @@ func (a *moveAttempt) describeMove() {
 	made.Col, made.Row = a.newCol, a.newRow
 	made.CostDFt, made.CostFt = clamp32(a.cost, 0, math.MaxInt32), clamp32(a.cost/10, 0, math.MaxInt32)
 	made.DistanceDFt, made.DistanceFt = clamp32(a.length, 0, math.MaxInt32), clamp32(a.length/10, 0, math.MaxInt32)
-	if a.req.jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED && a.cost > 0 && a.req.legendary == "" && a.readied == nil { // what the walk spent: the path's cost, doubled by a drag and by a crawl
-		made.SpentDFt, made.Dragging, made.Crawling = clamp32(a.cost*a.factor, 0, math.MaxInt32), a.dragHalves, crawls(a.target) && !a.req.forced
+	if (a.req.walking() || a.dragHalves) && a.cost > 0 && a.req.legendary == "" && a.readied == nil { // what was spent past the line: a walk's cost, doubled by a drag and by a crawl; a jump's, by a drag
+		made.SpentDFt, made.Dragging, made.Crawling = clamp32(a.cost*a.factor, 0, math.MaxInt32), a.dragHalves, bodyOf(a.target).Crawls() && !a.req.forced
 	}
 	switch a.req.jump {
 	case playv1.JumpKind_JUMP_KIND_LONG:
@@ -935,10 +970,16 @@ func (a *moveAttempt) describeMove() {
 	case playv1.JumpKind_JUMP_KIND_HIGH:
 		made.Jump, made.HeightDFt = jumpHigh, a.req.height
 	}
-	a.logged = (a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || made.Jump == jumpHigh)
+	made.Landed = a.landing
+	a.logged = a.isALine()
 	if a.v.master && a.squareChanged && !a.paid {
 		a.th.landed(a.to) // the master's move is not a walk: only where it ends counts
 	}
+}
+
+// isALine says the move is a line of the combat log: a landing, or a move of the fight that went somewhere.
+func (a *moveAttempt) isALine() bool {
+	return a.landing || ((a.onTurn || a.req.legendary != "" || a.readied != nil) && (a.length > 0 || a.made.Jump == jumpHigh))
 }
 
 // publishMove tells the streams about the move, after the commit.
@@ -958,7 +999,10 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 		s.publishCoverCleared(ctx, campaignID, d.enc, a.moved)
 	}
 	s.positionChanged(ctx, campaignID, d.enc, a.moved, squareOfState(a.made.From)) // the fog remembers what it showed
-	s.publishRideAlong(ctx, campaignID, d, a.moved, squareOfState(a.made.From))
+	// A landing changes no square, so the rider has no move to tell.
+	if !a.landing {
+		s.publishRideAlong(ctx, campaignID, d, a.moved, squareOfState(a.made.From))
+	}
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
 	s.noticeAfterMove(ctx, campaignID, d.enc, a.moved) // a trap near where the mover ended may be noticed (MR-035)
@@ -1021,28 +1065,12 @@ const (
 	jumpHigh = "high"
 )
 
+// jumpKeys are the jumps as a move event keeps them; a move that is no jump has none.
+var jumpKeys = map[playv1.JumpKind]string{playv1.JumpKind_JUMP_KIND_LONG: jumpLong, playv1.JumpKind_JUMP_KIND_HIGH: jumpHigh}
+
 // maxJumpDFt is the largest height a request may ask for: 100 ft, far above any
 // sheet's limit, so a typo cannot overflow the arithmetic.
 const maxJumpDFt = 1000
-
-// longJumpDFt and highJumpDFt are the combatant's limits for a jump, in tenths
-// of a foot, with or without a running start. They were copied from the sheet
-// when the combatant joined (the standing jump is half of the running one, without
-// the Thief's bonus), doubled for the turn the monk used Step of the Wind.
-func longJumpDFt(c playdb.Combatant, running bool) int {
-	return combat.FromRunning(int(c.JumpLongDft), int(c.JumpLongBonusDft), int(c.JumpHighDft)).WithStepOfTheWind(c.JumpDoubled).Long(running)
-}
-
-func highJumpDFt(c playdb.Combatant, running bool) int {
-	return combat.FromRunning(int(c.JumpLongDft), int(c.JumpLongBonusDft), int(c.JumpHighDft)).WithStepOfTheWind(c.JumpDoubled).High(running)
-}
-
-// jumpLimit fills the limit that applied in a TOO_FAR of a jump.
-func jumpLimit(limit int, running bool) func(*playv1.EncounterBlocked) {
-	return func(b *playv1.EncounterBlocked) {
-		b.JumpLimitDft, b.JumpRunningStart = clamp32(limit, 0, math.MaxInt32), running
-	}
-}
 
 // breakRun ends the running start of a combatant that acts (an action, an attack,
 // a spell): the moves on foot add up only when nothing comes between them. It
@@ -1085,6 +1113,9 @@ func (s *Service) GetMoveOptions(
 	if err != nil {
 		return nil, err
 	}
+	if !moving.Known(req.Msg.GetMode()) {
+		return nil, errNoSuchWay()
+	}
 	_, d, err := s.readEncounter(ctx, m.CampaignID, encID)
 	if err != nil {
 		return nil, err
@@ -1097,23 +1128,67 @@ func (s *Service) GetMoveOptions(
 	if err != nil {
 		return nil, err
 	}
+	if req.Msg.GetJump() == playv1.JumpKind_JUMP_KIND_LONG {
+		if err := standUpRefusal(who, v); err != nil {
+			return nil, err
+		}
+	}
 	if isTheatre(d.enc) {
 		// Without a map there is nowhere to go: a valid, empty answer, with what
 		// SpendMovement can still spend.
-		return connect.NewResponse(&playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(movementLeftAtDFt(who, grid.SurfaceFloor), 0, math.MaxInt32), Flier: flies(who)}), nil
+		return connect.NewResponse(&playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(movementLeftAtDFt(who, grid.SurfaceFloor), 0, math.MaxInt32), Flier: bodyOf(who).FliesBest()}), nil
 	}
 	jump := req.Msg.GetJump()
-	out, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: who, readied: readied}, jump)
+	asked, err := askedWay(who, v, req.Msg.GetMode(), jump)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.markProvokes(ctx, m, d.enc, d.cs, who, v, sight, out); err != nil {
+	out, halved, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: asked, readied: readied}, jump)
+	if err != nil {
+		return nil, err
+	}
+	sayWays(out, v, who, moverOption{who: asked, readied: readied}, halved)
+	if err := s.markProvokes(ctx, m, d.enc, d.cs, asked, v, sight, out); err != nil {
 		return nil, s.dbError(ctx, "work out the opportunity attacks", err)
 	}
 	if !v.master {
-		s.markKnownTraps(ctx, m.CampaignID, d.enc, who, out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
+		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
 	}
 	return connect.NewResponse(out), nil
+}
+
+// askedWay is the combatant as the options are asked for: in the way asked, else as it stands, and on the ground for a
+// long jump. A player's take-off is refused as a jump is (standUpRefusal).
+func askedWay(who playdb.Combatant, v combatViewer, mode playv1.MoveMode, jump playv1.JumpKind) (playdb.Combatant, error) {
+	body := bodyOf(who)
+	jumps := jump == playv1.JumpKind_JUMP_KIND_LONG
+	if !body.Allows(mode) || (jumps && mode == playv1.MoveMode_MOVE_MODE_FLY) {
+		return who, errNoSuchWay()
+	}
+	way := body.In(mode)
+	takesOff := way.Airborne && !body.Airborne
+	if jumps {
+		way = way.Jumping()
+	}
+	who.Airborne = way.Airborne
+	if takesOff {
+		return who, standUpRefusal(who, v)
+	}
+	return who, nil
+}
+
+// sayWays fills what the options say of the ways (moving.Body.SayWays): what is left each way is halved by a drag, as the
+// rest of the answer, also when what is dragged is not the caller's to know and the answer does not name it.
+func sayWays(out *playv1.GetMoveOptionsResponse, v combatViewer, who playdb.Combatant, asked moverOption, halved bool) {
+	body, div := bodyOf(who), 1
+	if halved {
+		div = slowedFoot
+	}
+	body.SayWays(out, bodyOf(asked.who).Mode(), v.mustStandUpFirst(who), func(mode playv1.MoveMode) int32 {
+		o := asked
+		o.who.Airborne = body.In(mode).Airborne
+		return clamp32(o.speeds().LeftAt(grid.SurfaceFloor)/div, 0, math.MaxInt32)
+	})
 }
 
 // moverToPlan finds the combatant whose moves are asked, which the caller may act for, and
@@ -1183,103 +1258,45 @@ func (o moverOption) speeds() grid.Speeds {
 
 // moveOptionsOn works out the squares the combatant on the map can go to, or land on with
 // a long jump.
-func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, error) {
+func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, bool, error) {
 	who := o.who
 	if !placed(who) {
-		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant is not on the map yet")
+		return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant is not on the map yet")
 	}
 	terrain, err := s.terrainOf(ctx, nil, m.CampaignID, d.enc)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain", err)
+		return nil, false, s.dbError(ctx, "read the terrain", err)
 	}
 	// A player's reach is worked out on what they know: the squares they do not see
 	// are floor, so the reach may offer one that is really a wall, and the move is
 	// then cut short (D1). No refusal names a wall or a creature they do not see.
 	known, err := sight.knownTerrain(ctx, nil, v)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain the player knows", err)
+		return nil, false, s.dbError(ctx, "read the terrain the player knows", err)
 	}
 	mover, err := s.moverWith(ctx, nil, m.CampaignID, who)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the sheet", err)
+		return nil, false, s.dbError(ctx, "read the sheet", err)
 	}
 	switch jump {
 	case playv1.JumpKind_JUMP_KIND_UNSPECIFIED:
 	case playv1.JumpKind_JUMP_KIND_LONG:
 		if o.readied != nil && !actsNow(d.enc, who) { // a readied move is a walk: MoveCombatant takes no jump in its window
-			return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
+			return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
 		}
-		return jumpOptions(planOn(v, terrain, known), who, mover, occupantsFor(d.cs, who, v)), nil
+		out, halves, err := s.jumpOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, who, mover, v)
+		if err != nil {
+			return nil, false, s.dbError(ctx, "work out the drag", err)
+		}
+		return out, halves, nil
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
+		return nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
 	}
-	out, err := s.moveOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, o, mover, v)
+	out, halves, err := s.moveOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, o, mover, v)
 	if err != nil {
-		return nil, s.dbError(ctx, "work out the drag", err)
+		return nil, false, s.dbError(ctx, "work out the drag", err)
 	}
-	return out, nil
-}
-
-// jumpOptions works out where the combatant can land with a long jump (SRD 5.1,
-// "Special Types of Movement": each foot cleared costs a foot of movement; the
-// distance is the Strength score in feet with a running start, half of it without):
-// the squares within the jump's limit that nothing in the way stops (a wall, a door
-// that is not open, a creature holding the landing) and that the movement left
-// pays for. The running start is the one the combatant really has (what it walked
-// just before), as MoveCombatant uses it: the preview never offers a square the move
-// would refuse. Its cost is the length of the line.
-func jumpOptions(t grid.Terrain, who playdb.Combatant, mover grid.Mover, occ grid.OccupantMap) *playv1.GetMoveOptionsResponse {
-	left, from := movementLeftAtDFt(who, grid.SurfaceFloor), squareOfCombatant(who) // a jump is on foot: the floor's speed pays for it
-	sp := speedsOf(who)
-	out := &playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(left, 0, math.MaxInt32), Flier: mover.Flier}
-	limit := min(longJumpDFt(who, combat.HasRunningStart(int(who.LastMoveDft))), left)
-	if limit <= 0 {
-		return out
-	}
-	radius := limit/grid.DFtPerSquare + 1
-	for row := max(from.Row-radius, 0); row <= min(from.Row+radius, t.Grid.Rows-1); row++ {
-		for col := max(from.Col-radius, 0); col <= min(from.Col+radius, t.Grid.Columns-1); col++ {
-			sq := grid.Square{Col: col, Row: row}
-			if sq == from || grid.LengthDFt(from, sq) > limit {
-				continue
-			}
-			if mv := t.Jump(from, sq, occ, mover); !mv.Blocked && mv.CostDFt <= left {
-				// What is left once it lands is at the speed of the surface it lands on, as the counter will read it.
-				leftAfter := sp.LeftAt(t.Surface.Get(col, row)) - mv.CostDFt
-				out.Reachable = append(out.Reachable, &playv1.ReachableSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), CostDft: clamp32(mv.CostDFt, 0, math.MaxInt32), LeftAfterDft: clamp32(leftAfter, 0, math.MaxInt32)})
-			}
-		}
-	}
-	return out
-}
-
-// moveOptions works out where the combatant can go in one straight move: the
-// squares it reaches with what is left of its movement and the squares inside
-// that circle that it cannot go to, with the reason. occ is who the mover plans
-// around (with the fog of war: the ones it sees), and sp the speeds the move walks at (optionSpeeds).
-func moveOptions(t grid.Terrain, who playdb.Combatant, mover grid.Mover, sp grid.Speeds, occ grid.OccupantMap, div int) *playv1.GetMoveOptionsResponse {
-	from := squareOfCombatant(who)
-	mover = withSpeedsOf(mover, sp, div)
-	// The lead is what is left at the speed of the surface the mover stands on (on what the viewer knows of it); the circle is the
-	// most it has left on any surface, and each square says what is left once it is there.
-	left := mover.Speeds.LeftAt(t.Surface.Get(from.Col, from.Row))
-	most := mostLeftDFt(*mover.Speeds)
-	out := &playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(left, 0, math.MaxInt32), Flier: mover.Flier}
-	reach := t.Reach(from, most, occ, mover)
-	reachable := make(map[grid.Square]bool, len(reach))
-	for _, r := range reach {
-		reachable[r.Square] = true
-		out.Reachable = append(out.Reachable, &playv1.ReachableSquare{
-			Col: clamp32(r.Square.Col, 0, math.MaxInt32), Row: clamp32(r.Square.Row, 0, math.MaxInt32), CostDft: clamp32(r.CostDFt, 0, math.MaxInt32),
-			ExtraDft: clamp32(r.SurfaceDFt, 0, math.MaxInt32), SurfaceExtra: movewords.SurfaceExtraOf(r.Surface), SwimExtraDft: clamp32(r.SurfaceDFt-r.ClimbDFt, 0, math.MaxInt32), ClimbExtraDft: clamp32(r.ClimbDFt, 0, math.MaxInt32), CrawlExtraDft: clamp32(r.CrawlDFt, 0, math.MaxInt32), PathDft: clamp32(r.CostDFt-r.SurfaceDFt-r.CrawlDFt, 0, math.MaxInt32),
-			LeftAfterDft: clamp32(r.LeftAfterDFt, 0, math.MaxInt32),
-		})
-	}
-	if most <= 0 {
-		return out
-	}
-	out.Refused = movewords.RefusedSquares(t, from, most, reachable, occ, mover)
-	return out
+	return out, halves, nil
 }
 
 // masterTargetCall is what the master's marks on a combatant read from their requests: who
@@ -1390,7 +1407,7 @@ func (s *Service) SetCombatantCover(
 	if err != nil {
 		return nil, err
 	}
-	mark, ok := movewords.CoverMarkKey(req.Msg.GetCover())
+	mark, ok := reach.CoverMarkKey(req.Msg.GetCover())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cover must be NONE, HALF, THREE_QUARTERS or TOTAL"))
 	}

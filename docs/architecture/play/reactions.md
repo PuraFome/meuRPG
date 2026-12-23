@@ -150,7 +150,7 @@ The reaction windows that ask for sight (through `reactorSees`, which adds the 6
 | The master's hidden mark, or an NPC the reactor's player does not see | A player's character does not see it, whatever its senses |
 | Unnoticed hide, or a blinded observer | Only blindsight and tremorsense reach the subject |
 | Invisible subject, not outlined by Faerie Fire | Only blindsight, truesight and tremorsense reach it |
-| Tremorsense | Passes walls, light and clouds; only for a subject that is not in the air (`eyes.inAir`: `flies`, asked of the mount for a mounted pair) |
+| Tremorsense | Passes walls, light and clouds; only for a subject that is not in the air (`eyes.inAir`: the `airborne` the combat keeps, asked of the mount for a mounted pair) |
 | Truesight | Sees the invisible and into magical darkness; not a hide |
 | Devil's Sight | Sees in magical darkness, at the range of the stat block's darkvision |
 | Deafened observer (also inside a Silence) | Loses the blindsight of Echolocation and Blind Senses (`Senses.BlindsightNeedsHearing`) |

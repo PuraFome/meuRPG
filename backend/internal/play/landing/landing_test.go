@@ -17,7 +17,6 @@ func TestJudge(t *testing.T) {
 		{"a creature in view", Facts{Taken: true, SeenTaken: true}, true, Unavailable},
 		{"a wall not known", Facts{Wall: true}, false, Wall},
 		{"a creature not in view", Facts{Taken: true}, false, Creature},
-		{"a mount", Facts{Mounted: true}, false, Mount},
 		{"master, a wall", Facts{Master: true, Wall: true, KnownWall: true}, true, Wall},
 		{"master, a creature", Facts{Master: true, Taken: true, SeenTaken: true}, true, Creature},
 		{"master, no sight", Facts{Master: true, Unseen: true}, false, ""},

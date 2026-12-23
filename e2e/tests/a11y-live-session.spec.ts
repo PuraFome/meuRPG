@@ -77,7 +77,8 @@ import {
   tableForPuzzles,
   trapPointRPC,
 } from './puzzles-support';
-import { beginTheatreRPC, secondPlayer } from './theatre-support';
+import { beginTheatreRPC, fallProneRPC, secondPlayer, theatreTable, torenTurn } from './theatre-support';
+import { pickRadio } from './move-support';
 import { brisa, brisaSheet, dalila, dalilaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
 import {
@@ -1410,6 +1411,70 @@ for (const [scheme, label] of [
   test(`o combate sem mapa a 320 × 568 passa no axe e nas conferências de layout no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanTheatreScreens(browser, scheme, 320, 568);
+  });
+}
+
+/** "Saltar" and prone without a map (#1170, #1164): the player's "Gastar movimento" in each state and the master's "Movimento". */
+async function scanTheatreMovement(browser: Browser, colorScheme: 'light' | 'dark', width: number, height = 900): Promise<void> {
+  const t = await theatreTable(browser, 'Acessibilidade salto');
+  const { m, p } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    for (const page of [m, p]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme });
+    }
+    await waitForEncounterRevision([m, p], await torenTurn(t));
+    await scanSheetJumps(p, where);
+    const card = m.locator('app-master-spend');
+    await pickRadio(card, 'Saltar');
+    await expect(card.getByText(/^Limite do Toren:/)).toBeVisible();
+    await expectScreenPasses(m, `O cartão do mestre em "Saltar" ${where}`);
+    await fallProneRPC(t, 'Toren');
+    await p.getByRole('button', { name: 'Gastar movimento' }).first().click();
+    await expect(p.getByRole('radio', { name: 'Saltar' })).toBeDisabled();
+    await expectScreenPasses(p, `Gastar movimento, derrubado ${where}`);
+    // Prone holds the master back from no jump: the card stays in "Saltar" until the master picks "Andar".
+    await pickRadio(card, 'Andar');
+    await expect(card.getByText('Rastejando: o dobro · em passos de 1,5 m')).toBeVisible();
+    await expectScreenPasses(m, `O cartão do mestre com um derrubado ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The sheet in "Saltar": at the standing limit, by distance with a run, by height, and with only 1,5 m left. */
+async function scanSheetJumps(p: Page, where: string): Promise<void> {
+  const open = async () => {
+    await p.getByRole('button', { name: 'Gastar movimento' }).first().click();
+    await pickRadio(p, 'Saltar');
+  };
+  await open();
+  await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
+  await expect(p.getByText('Seu salto vai até 2,6 m parado.')).toBeVisible();
+  await expectScreenPasses(p, `Saltar sem mapa, no limite parado ${where}`);
+  await pickRadio(p, 'Com corrida');
+  await expectScreenPasses(p, `Saltar sem mapa, distância com corrida ${where}`);
+  await pickRadio(p, 'Altura');
+  await expect(p.getByRole('button', { name: 'Saltar 1,8 m para cima' })).toBeVisible();
+  await expectScreenPasses(p, `Saltar sem mapa, altura ${where}`);
+  await pickRadio(p, 'Andar');
+  // "Andar" keeps the 3,0 m chosen above.
+  for (let i = 0; i < 3; i++) {
+    await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
+  }
+  await p.getByRole('button', { name: /^Gastar 7,5/ }).click();
+  await expect(p.getByRole('heading', { name: 'Gastar movimento' })).toHaveCount(0);
+  await open();
+  await expect(p.getByText('Só restam 1,5 m.')).toBeVisible();
+  await expectScreenPasses(p, `Saltar sem mapa, só restam 1,5 m ${where}`);
+  await p.getByRole('button', { name: 'Cancelar' }).click();
+}
+
+for (const [scheme, width, height] of [['light', 1280, 900], ['dark', 1280, 900], ['light', 390, 900], ['dark', 390, 900], ['light', 320, 568], ['dark', 320, 568]] as const) {
+  test(`o salto e o derrubado sem mapa passam no axe no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanTheatreMovement(browser, scheme, width, height);
   });
 }
 

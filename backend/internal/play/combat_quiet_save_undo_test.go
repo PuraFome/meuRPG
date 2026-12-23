@@ -45,7 +45,7 @@ func TestUndoOfTheAnswerToAKeptSave(t *testing.T) {
 	t.Parallel()
 	cloud := func(t *testing.T, a *armed) *playv1.ReactionWindow {
 		t.Helper()
-		return cloudAt(t, a, 10, 5, 1)
+		return cloudAt(t, a, 10, 5, 1, 1)
 	}
 	hands := func(t *testing.T, a *armed) *playv1.ReactionWindow {
 		t.Helper()
@@ -127,7 +127,9 @@ func TestUndoOfTheAnswerThenTheOtherAnswer(t *testing.T) {
 	w := quietWindow(t, a, 1)
 	read := func() []proto.Message {
 		t.Helper()
-		return []proto.Message{a.log(t, a.ana, e), a.get(t, a.ana), a.mustOptions(t, a.ana, a.get(t, a.ana), "Pensantus")}
+		combat := a.get(t, a.ana)
+		combat.Revision = 0 // every action of the combat moves it on
+		return []proto.Message{a.log(t, a.ana, e), combat, a.mustOptions(t, a.ana, a.get(t, a.ana), "Pensantus")}
 	}
 	same := func(when string, want []proto.Message) {
 		t.Helper()

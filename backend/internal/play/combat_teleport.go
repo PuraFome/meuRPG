@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -16,12 +17,17 @@ import (
 
 // A teleport spell on a map (SRD 5.1, Misty Step): the cast puts the caster on the square it was given, with no
 // movement spent, no opportunity attack and no cover mark. Without a square the master moves the token.
+//
+// A rider that teleports leaves its mount where it is and lands unmounted (leaveMount): the cast writes the dismount's event
+// before its own, and the undo of the cast takes both back.
 
 // teleportEvent is where a teleport put the caster and where it stood.
 type teleportEvent struct {
 	From *moveState `json:"from,omitempty"`
 	Col  int32      `json:"col,omitempty"`
 	Row  int32      `json:"row,omitempty"`
+	// Mount is the mount the caster rode and left behind, "" for a caster on foot.
+	Mount string `json:"mount,omitempty"`
 }
 
 // checkTeleport checks the square a teleport spell was given, before anything is spent.
@@ -34,8 +40,6 @@ func (f *castFlow) checkTeleport(context.Context) error {
 	switch {
 	case !teleports:
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("destination is for a teleport spell"))
-	case f.c.replay == nil && f.caster.MountedOnID != nil && unseenMountOf(f.cs, f.v, f.caster) == nil:
-		return mountedError(f.caster.ID) // a rider does not teleport alone: it gets off first
 	case isTheatre(f.c.enc):
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("this combat has no map: there is no square to teleport to"))
 	case !inGrid(f.c.enc, dest.GetCol(), dest.GetRow()):
@@ -63,14 +67,16 @@ func (f *castFlow) requireDestination(teleports bool) error {
 // squareFree judges the square by the one rule of play/landing: an error refuses the cast before anything is
 // spent; a cast that fails is noted in f.Miss.
 func (f *castFlow) squareFree(to grid.Square) error {
+	alone := f.caster
+	alone.MountedOnID = nil // a rider lands without its mount, so the mount's square is taken for it
 	facts := landing.Facts{
-		Master: f.v.master, Accepted: f.c.replay != nil, Mounted: ridingOn(f.cs, f.caster) != nil,
+		Master: f.v.master, Accepted: f.c.replay != nil,
 		Far:    grid.RangeFt(squareOfCombatant(f.caster), to) > landing.ReachFt[f.call.spellKey],
 		Unseen: f.v.sight != nil && !f.v.sight.sight.Sees(f.v.userID, to),
 		Wall:   f.terrain.Walls.Has(to), KnownWall: planOn(f.v, f.terrain, f.known).Walls.Has(to),
 	}
 	for _, o := range f.cs { // a hidden creature stands there too
-		if o.ID != f.caster.ID && !samePair(o, f.caster) && !o.Defeated && placed(o) && squareOfCombatant(o) == to {
+		if o.ID != f.caster.ID && !samePair(o, alone) && !o.Defeated && placed(o) && squareOfCombatant(o) == to {
 			facts.Taken, facts.SeenTaken = true, facts.SeenTaken || f.v.sees(o)
 		}
 	}
@@ -95,19 +101,95 @@ func (f *castFlow) teleport(ctx context.Context) error {
 		return nil
 	}
 	col, row := clamp32(f.landing.Col, 0, math.MaxInt32), clamp32(f.landing.Row, 0, math.MaxInt32)
+	mount, err := f.leaveMount(ctx, col, row)
+	if err != nil {
+		return err
+	}
 	if err := f.c.q.SetCombatantPlace(ctx, playdb.SetCombatantPlaceParams{ID: f.caster.ID, GridCol: &col, GridRow: &row, CoverMark: "none"}); err != nil {
 		return fmt.Errorf("teleport the caster: %w", err)
 	}
 	if err := carryRider(ctx, f.c.q, f.caster.ID); err != nil {
 		return err
 	}
-	f.out.made.Teleport = &teleportEvent{From: moveStateIn(f.cs, f.caster), Col: col, Row: row}
+	f.out.made.Teleport = &teleportEvent{From: moveStateIn(f.cs, f.caster), Col: col, Row: row, Mount: mount}
 	moved := f.caster
 	moved.GridCol, moved.GridRow, moved.CoverMark = &col, &row, "none"
 	f.landed = &moved
 	from := squareOfCombatant(f.caster)
 	// The landing comes into the areas spells keep on the map as a step does (zones_hooks.go).
-	return f.s.zonesAfterSteps(ctx, f.c, zoneStep{who: f.caster.ID, from: &from, path: []grid.Square{*f.landing}})
+	return f.s.zonesAfterSteps(ctx, f.c, zoneStep{Who: f.caster.ID, From: &from, Path: []grid.Square{*f.landing}})
+}
+
+// leaveMount takes a rider that teleports off its mount and answers the mount's ID, "" for a caster on foot. The rider spends
+// no movement and its mount or dismount of the turn stays as it was; the mount's initiative and turn follow as for a dismount,
+// and the dismount's event is written here, a secret of the master's when the rider or the mount is hidden (RN-10).
+func (f *castFlow) leaveMount(ctx context.Context, col, row int32) (string, error) {
+	if f.caster.MountedOnID == nil {
+		return "", nil
+	}
+	cs, err := listCombatants(ctx, f.c)
+	if err != nil {
+		return "", err
+	}
+	rider, ok := combatantByID(cs, f.caster.ID)
+	mount := ridingOn(cs, rider)
+	if !ok || mount == nil {
+		return "", nil
+	}
+	off := rider
+	off.GridCol, off.GridRow, off.CoverMark = &col, &row, "none"
+	if err := setRiderLink(ctx, f.c.q, off, nil); err != nil {
+		return "", err
+	}
+	if err := f.c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID}); err != nil { // the teleport puts it on the ground
+		return "", fmt.Errorf("put the rider on the ground: %w", err)
+	}
+	joined, err := rideInitiative(ctx, f.c, cs, rider, *mount)
+	if err != nil {
+		return "", err
+	}
+	made := rideEvent(f.c.enc, rider, *mount, *f.landing, 0, rider.Hidden || mount.Hidden)
+	made.Join, made.OnTurn, made.MoveUsed = joined, actsNow(f.c.enc, rider), rider.MountMoveUsed
+	if err := insertEvent(ctx, f.c, eventCombatantDismounted, &f.c.actorUserID, nil, made); err != nil {
+		return "", err
+	}
+	f.caster.MountedOnID, f.caster.Airborne = nil, false // what comes next reads a caster on foot, on the ground
+	for i := range f.cs {
+		if f.cs[i].ID == rider.ID {
+			f.cs[i].MountedOnID, f.cs[i].Airborne = nil, false
+		}
+	}
+	return mount.ID, nil
+}
+
+// takeBackTeleport goes with the undo of a teleport cast, and does nothing for any other action: the fog follows the caster
+// back, and a rider's dismount, the nearest one of the caster before the cast that no undo took back, is taken back too.
+func (s *Service) takeBackTeleport(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+	if last.Kind != eventSpellCast || ev.Teleport == nil {
+		return nil
+	}
+	run.undoneMove = &actionEvent{Actor: ev.Actor, Col: ev.Teleport.Col, Row: ev.Teleport.Row}
+	if ev.Teleport.Mount == "" {
+		return nil
+	}
+	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	undone := map[string]bool{}
+	for _, older := range recent[at+1:] {
+		if older.Kind == eventActionUndone {
+			markUndone(undone, older.Payload)
+		}
+		if older.Kind != eventCombatantDismounted || undone[older.ID] {
+			continue
+		}
+		pe, err := readEvent(older.Payload)
+		if err != nil {
+			return err
+		}
+		if pe.Actor == ev.Actor {
+			return s.takeBackOlder(ctx, c, run, older, pe)
+		}
+	}
+	return nil
 }
 
 // fireTrapOnLanding fires the trap on the square the caster landed on, as a move into it does: the cast's own
@@ -168,13 +250,4 @@ func (s *Service) publishTeleport(ctx context.Context, campaignID string, d *enc
 	s.positionChanged(ctx, campaignID, d.enc, moved, squareOfState(ev.Teleport.From))
 	s.publishRideAlong(ctx, campaignID, d, moved, squareOfState(ev.Teleport.From))
 	s.noticeAfterMove(ctx, campaignID, d.enc, moved) // a trap near where the caster landed may be noticed, as after a move
-}
-
-// unseenMountOf is the mount a rider sits on when the viewer does not see it, or nil: a rider that is not on one, or whose mount the
-// viewer sees.
-func unseenMountOf(cs []playdb.Combatant, v combatViewer, rider playdb.Combatant) *playdb.Combatant {
-	if mount := ridingOn(cs, rider); mount != nil && !v.sees(*mount) {
-		return mount
-	}
-	return nil
 }

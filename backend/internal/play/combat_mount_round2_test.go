@@ -108,11 +108,10 @@ func shapeOfRefusal(t *testing.T, err error) string {
 
 // TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes: Ana's Pensantus rides an Ogro the players do not see and casts
 // Misty Step. The destination checks answer as they do for a caster on foot (a square off the grid, too far), and to a free square
-// the cast fails as one to a square with a hidden creature fails. The caster on foot, with a hidden goblin on the square, is the
-// twin; a visible mount is MOUNTED as ever.
+// both land, on the ground and unmounted. The caster on foot is the twin.
 func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *testing.T) {
 	t.Parallel()
-	ride := func(t *testing.T, hideTheMount bool) *cave {
+	ride := func(t *testing.T) *cave {
 		t.Helper()
 		c := newCaveWith(t, 3, []string{mistyStep})
 		c.fight(t)
@@ -121,12 +120,10 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 		c.mustMove(t, c.master, "Ogro", 5, 9)
 		c.passTo(t, c.get(t, c.master), "Pensantus")
 		c.mustMount(t, c.ana, "Pensantus", "Ogro")
-		if hideTheMount {
-			c.hide(t, "Ogro")
-		}
+		c.hide(t, "Ogro")
 		return c
 	}
-	riding := ride(t, true)
+	riding := ride(t)
 	onFoot := newCaveWith(t, 3, []string{mistyStep})
 	onFoot.fight(t)
 	onFoot.passTo(t, onFoot.get(t, onFoot.master), "Pensantus")
@@ -135,9 +132,6 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 	if from != [2]int32{5, 9} {
 		t.Fatalf("premise: the rider stands on %v, want its mount's (5,9)", from)
 	}
-	// A hidden goblin on a square next to the caster on foot is the square a free one reads as for the rider.
-	onFoot.mustMove(t, onFoot.master, "Goblin 1", home[0]-1, home[1])
-	onFoot.hide(t, "Goblin 1")
 
 	for name, tc := range map[string]struct {
 		rider, foot *playv1.SpellOrigin
@@ -155,17 +149,16 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 	if err != nil {
 		t.Fatalf("the rider's cast to a free square: %v", err)
 	}
-	walked, err := onFoot.misty(t, onFoot.ana, at(home[0]-1, home[1]))
+	walked, err := onFoot.misty(t, onFoot.ana, at(home[0], home[1]-1))
 	if err != nil {
-		t.Fatalf("the cast on foot to the goblin's square: %v", err)
+		t.Fatalf("the cast on foot to a free square: %v", err)
 	}
-	if !rode.GetCast().GetFailed() || !walked.GetCast().GetFailed() || rode.GetCast().GetFailedWhyPt()+walked.GetCast().GetFailedWhyPt() != "" {
-		t.Errorf("the casts = %v and %v, want both failed and no cause", rode.GetCast(), walked.GetCast())
+	if rode.GetCast().GetFailed() || walked.GetCast().GetFailed() {
+		t.Errorf("the casts = %v and %v, want both landed", rode.GetCast(), walked.GetCast())
 	}
-	// The mount a player sees is named, as before: MOUNTED, whatever the square.
-	seen := ride(t, false)
-	_, err = seen.misty(t, seen.ana, at(400, 400))
-	wantBlockedBy(t, "a rider of a visible mount to a square off the grid", err, reasonMounted)
+	if n := riding.count(t, `SELECT count(*) FROM combatants WHERE mounted_on_id IS NOT NULL`); n != 0 {
+		t.Errorf("%d riders after the teleport, want none", n)
+	}
 }
 
 // TestMountedCombat_NoRideIsMadeBeforeTheCombatRuns: the initiative is rolled in SETUP, and a mount or a dismount is refused there

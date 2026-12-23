@@ -16,14 +16,14 @@ import (
 const teleportSpell = "spell:misty-step"
 
 // teleportWorld is a combat on Ana's character's turn, mounted on a creature the players do not see, with another
-// such creature on a square next to it: a teleport to a free square fails for the mount, one to the other square for
-// the creature. The master, Ana, Caio and the table screen read each.
+// such creature on a square next to it: a teleport to a free square lands, one to the other square fails.
+// The master, Ana, Caio and the table screen read each.
 type teleportWorld struct {
 	*world
 	streams []*streamWatcher // master, Ana, Caio
 }
 
-// teleportRead is what every reader got of one failed cast.
+// teleportRead is what every reader got of one cast.
 type teleportRead struct {
 	answer, again *playv1.CastSpellResponse
 	second        string
@@ -139,52 +139,61 @@ func clearIn(fd protoreflect.FieldDescriptor, v protoreflect.Value) {
 func sameMessage[M proto.Message](t *testing.T, what string, a, b M) {
 	t.Helper()
 	if x, y := unnumbered(a), unnumbered(b); !proto.Equal(x, y) {
-		t.Errorf("%s differs between the two causes:\n%s\n%s", what, jsonOf(x), jsonOf(y))
+		t.Errorf("%s differs between the two casts:\n%s\n%s", what, jsonOf(x), jsonOf(y))
 	}
 }
 
-// A teleport that fails reads the same whatever keeps the caster off the square, for every reader but the master.
-func TestRN10_AFailedTeleportReadsTheSameForEveryCause(t *testing.T) {
+// A teleport reads the same for the rider of a mount the players do not see and for a caster on foot, when it lands and when it
+// fails, for every reader but the master.
+func TestRN10_ATeleportReadsTheSameWithAndWithoutAHiddenMount(t *testing.T) {
 	t.Parallel()
 	tw := newTeleportWorld(t)
-	mount, creature := tw.cast(t, 10, 8), tw.cast(t, 9, 7)
+	rodeOn, rodeAt := tw.cast(t, 10, 8), tw.cast(t, 9, 7)
+	if _, err := tw.pool.Exec(t.Context(), `UPDATE combatants SET mounted_on_id = NULL WHERE id = $1`, tw.combatant(tw.pens).GetId()); err != nil {
+		t.Fatalf("take the rider off the mount: %v", err)
+	}
+	walkedOn, walkedAt := tw.cast(t, 10, 8), tw.cast(t, 9, 7)
 
-	if !mount.answer.GetCast().GetFailed() || mount.answer.GetCast().GetFailedWhyPt() != "" {
-		t.Fatalf("Ana's answer = %v, want a failed cast with no cause", mount.answer.GetCast())
+	if rodeOn.answer.GetCast().GetFailed() || !rodeAt.answer.GetCast().GetFailed() {
+		t.Fatalf("Ana's answers = %v and %v, want one that lands and one that fails", rodeOn.answer.GetCast(), rodeAt.answer.GetCast())
 	}
-	sameMessage(t, "the answer", mount.answer, creature.answer)
-	sameMessage(t, "the retried answer", mount.again, creature.again)
-	sameMessage(t, "the retry", mount.answer.GetCast(), mount.again.GetCast())
-	sameMessage(t, "Ana's log", mount.logs[1], creature.logs[1])
-	sameMessage(t, "Caio's log", mount.logs[2], creature.logs[2])
-	sameMessage(t, "the table screen", mount.screen, creature.screen)
-	if mount.second != creature.second {
-		t.Errorf("a second cast is refused differently: %q / %q", mount.second, creature.second)
-	}
-	if !strings.Contains(jsonOf(mount.screen), "a magia falhou") {
-		t.Errorf("the table screen does not say that the spell failed: %s", jsonOf(mount.screen))
-	}
-	for i, name := range []string{"Ana", "Caio"} {
-		sameMessage(t, name+"'s combat", mount.fights[i], creature.fights[i])
-		sameMessage(t, name+"'s turn options", mount.options[i], creature.options[i])
-		if !slices.Equal(mount.events[i+1], creature.events[i+1]) {
-			t.Errorf("%s hears %v for one cause and %v for the other", name, mount.events[i+1], creature.events[i+1])
-		}
-	}
-	tw.checkCauses(t, mount, creature)
+	sameTeleport(t, "a landing", rodeOn, walkedOn)
+	sameTeleport(t, "a failure", rodeAt, walkedAt)
+	tw.checkCause(t, rodeAt)
 }
 
-// checkCauses is the positive control: the master reads each cause and no other reader reads either.
-func (tw *teleportWorld) checkCauses(t *testing.T, mount, creature teleportRead) {
+func sameTeleport(t *testing.T, what string, a, b teleportRead) {
 	t.Helper()
-	const mountWhy, creatureWhy = "A montaria não pode ir junto.", "Havia uma criatura no espaço escolhido."
-	for why, got := range map[string]teleportRead{mountWhy: mount, creatureWhy: creature} {
-		if master := jsonOf(got.logs[0]); !strings.Contains(master, why) {
-			t.Errorf("the master's log does not read %q", why)
+	sameMessage(t, what+": the answer", a.answer, b.answer)
+	sameMessage(t, what+": the retried answer", a.again, b.again)
+	sameMessage(t, what+": the retry", a.answer.GetCast(), a.again.GetCast())
+	sameMessage(t, what+": Ana's log", a.logs[1], b.logs[1])
+	sameMessage(t, what+": Caio's log", a.logs[2], b.logs[2])
+	sameMessage(t, what+": the table screen", a.screen, b.screen)
+	if a.second != b.second {
+		t.Errorf("%s: a second cast is refused differently: %q / %q", what, a.second, b.second)
+	}
+	for i, name := range []string{"Ana", "Caio"} {
+		sameMessage(t, what+": "+name+"'s combat", a.fights[i], b.fights[i])
+		sameMessage(t, what+": "+name+"'s turn options", a.options[i], b.options[i])
+		if !slices.Equal(a.events[i+1], b.events[i+1]) {
+			t.Errorf("%s: %s hears %v for one cast and %v for the other", what, name, a.events[i+1], b.events[i+1])
 		}
-		others := jsonOf(got.answer) + jsonOf(got.again) + jsonOf(got.logs[1]) + jsonOf(got.logs[2]) + jsonOf(got.screen)
-		if strings.Contains(others, why) || strings.Contains(others, "failedWhy") {
-			t.Errorf("a reader that is not the master reads the cause %q", why)
-		}
+	}
+}
+
+// checkCause is the positive control: the master reads the cause and no other reader does.
+func (tw *teleportWorld) checkCause(t *testing.T, got teleportRead) {
+	t.Helper()
+	const why = "Havia uma criatura no espaço escolhido."
+	if master := jsonOf(got.logs[0]); !strings.Contains(master, why) {
+		t.Errorf("the master's log does not read %q", why)
+	}
+	if !strings.Contains(jsonOf(got.screen), "a magia falhou") {
+		t.Errorf("the table screen does not say that the spell failed: %s", jsonOf(got.screen))
+	}
+	others := jsonOf(got.answer) + jsonOf(got.again) + jsonOf(got.logs[1]) + jsonOf(got.logs[2]) + jsonOf(got.screen)
+	if strings.Contains(others, why) || strings.Contains(others, "failedWhy") {
+		t.Errorf("a reader that is not the master reads the cause %q", why)
 	}
 }

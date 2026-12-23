@@ -17,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import {
   type Encounter,
   type GetMoveOptionsResponse,
+  MoveMode,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
@@ -29,7 +30,13 @@ import {
   maxHeight,
   stepHeight,
 } from '../../../../core/combat/jump-plan';
-import { indexOptions, trapQuestion, verdictFor } from '../../../../core/combat/move-plan';
+import {
+  type SquareVerdict,
+  indexOptions,
+  trapQuestion,
+  verdictFor,
+} from '../../../../core/combat/move-plan';
+import type { WayChoice } from '../../../../core/combat/move-ways';
 import { ownCombatant, roundLabel } from '../../../../core/combat/combat-view';
 import { type MapLayers, NO_LAYERS } from '../../../../core/maps/layers';
 import { metersFixed } from '../../../../core/units';
@@ -49,28 +56,23 @@ import { JumpPanel } from './jump-panel';
 import { MoveAdjust } from './move-adjust';
 import {
   type JumpScene,
-  type ScrollBox,
-  centreScroll,
   canMoveOf,
   errorShown,
   frameOf,
   goLabelOf,
   jumpSummary,
-  keepInViewScroll,
-  KINDS,
-  cappedMovement,
   goIconOf,
   type JumpRequest,
   jumpRequestOf,
-  MODES,
-  leadOf,
   trapNameOf,
   reachOf,
   walkSummary,
 } from './move-page-view';
+import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
+import { MapScroll } from './move-page-scroll';
+import { PageWays } from './move-page-ways';
 import { MoveStatus, type MoveSummary } from './move-status';
-import { Segmented } from '../../../../shared/segmented/segmented';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
 const ZOOM_PX = { far: 22, near: 30, closer: 40, closest: 52 } as const;
@@ -104,9 +106,9 @@ export type { JumpRequest } from './move-page-view';
     MatButtonModule,
     MatIconModule,
     MoveAdjust,
+    MoveChoices,
     MoveStatus,
     ReleaseBandView,
-    Segmented,
   ],
   templateUrl: './move-page.html',
   styleUrl: './move-page.scss',
@@ -143,6 +145,10 @@ export class MovePage {
   /** A square to start with: where the player dropped their token on the main map (the drop never moves, the page asks). */
   readonly start = input<Square | null>(null);
 
+  /** "A pé" or "Voando", when the server offers it (#1229); choosing sends nothing. */
+  readonly ways = input<WayChoice | null>(null);
+  readonly wayChange = output<MoveMode>();
+
   /** "Mover para cá": move the combatant to this square. */
   readonly confirm = output<Square>();
   /** "Saltar para cá" / "Saltar 1,8 m para cima". */
@@ -171,9 +177,12 @@ export class MovePage {
   protected readonly focusDone = focusSafeWhenGone(this.doneButton);
   private readonly goButton = viewChild('goButton', { read: ElementRef<HTMLButtonElement> });
 
+  private readonly dock = viewChild<ElementRef<HTMLElement>>('dock');
+
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
   protected readonly cell = computed(() => ZOOMS[this.zoom()]);
+  private readonly scroll = new MapScroll(this.scroller, this.cell, this.wide);
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
@@ -187,30 +196,31 @@ export class MovePage {
     const own = this.own();
     return own ? { col: own.col, row: own.row } : { col: 0, row: 0 };
   });
-  /** The server's answer for this origin, but never more than the combatant's live movement: after a move the options
-   * are the old ones until they are fetched again, and the sheet would keep saying the distance from before. */
-  protected readonly leftDft = computed(() =>
-    this.release()
-      ? // The budget of a readied move is the server's own: the movement of the turn that ended is not what it spends.
-        (this.options()?.movementLeftDft ?? 0)
-      : cappedMovement(this.options()?.movementLeftDft, this.own()?.movementLeftDft),
-  );
-  protected readonly totalDft = computed(() =>
-    this.release() ? this.leftDft() : (this.own()?.speedDft ?? 0),
-  );
-  protected readonly usedDft = computed(() =>
-    this.release() ? 0 : (this.own()?.movementUsedDft ?? 0),
-  );
+  protected readonly ways_ = new PageWays({
+    release: this.release,
+    ways: this.ways,
+    hidden: computed(() => this.readOnly()),
+    options: this.options,
+    own: computed(() => this.own()),
+  });
+  protected readonly standUpFirst = computed(() => !!this.jumps()?.standUpFirst);
+  protected readonly leftDft = computed(() => this.ways_.left());
   /** The window went away under the page: nothing can be moved, and "Voltar à sessão" is the one button. */
   protected readonly goneView = computed(() => this.release()?.gone ?? null);
-  protected readonly jumping = computed(() => this.mode() === 'jump' && !!this.jumps());
-  protected readonly modes = MODES;
-  protected readonly kinds = KINDS;
-
+  protected readonly jumping = computed(
+    () => this.mode() === 'jump' && !!this.jumps() && !this.standUpFirst() && !this.ways_.flying(),
+  );
   protected readonly index = computed(() => indexOptions(this.options()));
-  protected readonly verdict = computed(() => {
+  protected readonly verdict = computed<SquareVerdict | null>(() => {
     const to = this.chosen();
-    return to ? verdictFor(this.index(), this.origin(), to) : null;
+    if (!to) {
+      return null;
+    }
+    const at = this.origin();
+    return (
+      this.ways_.landingVerdict(to, at, this.leftDft(), this.jumping()) ??
+      verdictFor(this.index(), at, to)
+    );
   });
   /** The limit of the jump that is picked (the server's, running or standing). */
   protected readonly limit = computed(() => {
@@ -218,7 +228,7 @@ export class MovePage {
     return jumps ? limitFor(jumps, this.kind()) : 0;
   });
   /** What a jump can really do: the server's limit, and no more than the movement left (a jump costs its length). */
-  protected readonly cap = computed(() => Math.min(this.limit(), this.leftDft()));
+  protected readonly cap = computed(() => this.ways_.cap(this.limit(), this.leftDft()));
   protected readonly atMin = computed(
     () => this.height() <= Math.min(HEIGHT_STEP_DFT, maxHeight(this.cap())),
   );
@@ -233,6 +243,7 @@ export class MovePage {
     options: this.options,
     encounter: this.encounter,
     jumping: this.jumping,
+    kind: this.kind,
     chosen: this.chosen,
     verdict: this.verdict,
     origin: this.origin,
@@ -242,7 +253,7 @@ export class MovePage {
   /** The reach the map draws: the walk's squares, or the circle of the jump. */
   protected readonly reach = computed<Reach | null>(() =>
     reachOf(
-      this.readOnly(),
+      this.readOnly() || (this.ways_.unread() && !this.jumping()),
       this.jumping(),
       this.kind(),
       this.origin(),
@@ -256,12 +267,18 @@ export class MovePage {
   protected readonly summary = computed<MoveSummary>(() =>
     this.jumping()
       ? jumpSummary(this.jumpScene())
-      : walkSummary(this.chosen(), this.verdict(), this.leftDft(), this.encounter().combatants),
+      : walkSummary(
+          this.chosen(),
+          this.verdict(),
+          this.leftDft(),
+          this.encounter().combatants,
+          this.ways_.word(),
+        ),
   );
   private readonly jumpScene = computed<JumpScene>(() => ({
     kind: this.kind(),
     left: this.leftDft(),
-    leftHere: this.own()?.movementLeftDft ?? 0,
+    leftHere: this.ways_.choice() ? this.leftDft() : (this.own()?.movementLeftDft ?? 0),
     height: this.height(),
     chosen: this.chosen(),
     origin: this.origin(),
@@ -315,7 +332,7 @@ export class MovePage {
     () => `${this.jumping() ? 'Saltar' : 'Mover'} ${this.own()?.label ?? ''}`,
   );
   protected readonly lead = computed(() =>
-    leadOf(this.jumping(), this.kind(), this.leftDft(), this.totalDft(), this.usedDft()),
+    this.ways_.lead(this.jumping(), this.kind(), this.leftDft()),
   );
   protected readonly leftText = computed(() => metersFixed(this.leftDft() / 10));
   protected readonly limitText = computed(() => metersFixed(this.cap() / 10));
@@ -331,14 +348,9 @@ export class MovePage {
 
   constructor() {
     // The map is bigger than the frame it scrolls in: open with the token in the middle of it.
-    afterNextRender(() => this.centreOn(this.origin()));
-    // A chosen square never scrolls out of sight (or under the app bar).
-    effect(() => {
-      const to = this.chosen();
-      if (to) {
-        untracked(() => this.keepInView(to));
-      }
-    });
+    afterNextRender(() => this.scroll.centreOn(this.origin()));
+    // A chosen square never scrolls out of sight, under the app bar or under the cost card.
+    this.scroll.follow(this.chosen, this.dock);
     // A drop on the main map starts here, on the square it was dropped on.
     effect(() => {
       const start = this.start();
@@ -379,32 +391,6 @@ export class MovePage {
     effect(() => this.trapAsk() && queueMicrotask(() => this.safe()?.nativeElement.focus()));
   }
 
-  /** Scrolls the map to where `target` says, given the part of it the scroller shows (nothing in the wide layout). */
-  private scrollTo(target: (box: ScrollBox) => { left: number; top: number }): void {
-    const el = this.scroller()?.nativeElement;
-    if (!el || this.wide()) {
-      return;
-    }
-    const to = target({
-      left: el.scrollLeft,
-      top: el.scrollTop,
-      width: el.clientWidth,
-      height: el.clientHeight,
-    });
-    el.scrollLeft = to.left;
-    el.scrollTop = to.top;
-  }
-
-  /** Scrolls the map so the square is in the middle of the visible part. */
-  private centreOn(sq: Square): void {
-    this.scrollTo((box) => centreScroll(sq, this.cell(), box));
-  }
-
-  /** Brings the square into view when it is not. */
-  private keepInView(sq: Square): void {
-    this.scrollTo((box) => keepInViewScroll(sq, this.cell(), box));
-  }
-
   /** "Voltar" on the trap question: the focus goes back to the button that asked. */
   protected closeTrapAsk(): void {
     this.trapAsk.set(false);
@@ -427,6 +413,12 @@ export class MovePage {
     this.mode.set(mode);
     this.chosen.set(null);
     this.disengageChoice.set(false);
+  }
+
+  protected setWay(mode: MoveMode): void {
+    this.chosen.set(null);
+    this.disengageChoice.set(false);
+    this.wayChange.emit(mode);
   }
 
   /** "Desengajar (gasta a ação)": a walk takes the action at once; a jump chooses it, to be spent with the jump. */

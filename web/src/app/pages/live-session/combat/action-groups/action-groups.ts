@@ -76,7 +76,7 @@ import { AttackLegend } from './attack-legend';
 import { ConsumableNoticeCard } from '../../../../shared/consumable-use/consumable-notice';
 import { Fold } from '../../../../shared/fold/fold';
 import { EconomyMark, EconomyShapes } from '../../../../shared/economy-shapes/economy-shapes';
-import { movementOf, turnLineOf } from './turn-line';
+import { firstWhy, movementOf, turnLineOf } from './turn-line';
 import { leaveDetailOf, SURPRISE_ROWS } from './surprise-and-form-text';
 import { holdsReadied, isReadyOption, withoutReady } from '../../../../core/combat/ready';
 import { ReadiedCard } from '../readied-card/readied-card';
@@ -153,6 +153,7 @@ export class ActionGroups {
   readonly choosing = input('');
   /** The player's own combatant: its economy and movement. */
   readonly own = input.required<Combatant>();
+  readonly mayLand = input(false);
   /** Everyone in the combat, to name the creature a marked-target effect is on. */
   readonly combatants = input<readonly Combatant[]>([]);
   /** Extra Attack: the attacks of this Attack action that remain, and how many
@@ -410,14 +411,12 @@ export class ActionGroups {
   /** "Preparar" (`via_ready_action`) is a row of its own, with its sheet; the others stay the buttons below it. */
   protected readonly readyOption = computed(() => this.standard().find((a) => isReadyOption(a)));
   protected readonly standardButtons = computed(() => withoutReady(this.standard()));
-  protected readonly standardWhy = computed(() => {
-    const first = this.standardButtons().find((a) => !a.enabled);
-    return first ? reasonText(first.reason) : '';
-  });
+  protected readonly standardWhy = computed(() => firstWhy(this.standardButtons()));
   /** The first row of the panel: what is left of the turn (Ação, Bônus, Reação and the walker with the metres), and "Mover". */
   protected readonly turnLine = computed(() =>
     turnLineOf(this.own(), {
       grappled: this.grappled(),
+      mayLand: this.mayLand(),
       blocked: this.theatre() || this.surprised() || this.moveAside(),
       attacksLeft: this.attacksLeft(),
       attacksPerAction: this.attacksPerAction(),
