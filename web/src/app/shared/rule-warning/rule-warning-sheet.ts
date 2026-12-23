@@ -95,7 +95,7 @@ export function openRuleWarning(
       </ul>
       <p class="quiet"><mat-icon aria-hidden="true">visibility</mat-icon><span>{{ data.quiet }}</span></p>
       <div foot data-confirm>
-        <app-pair-foot [safe]="true" cancelLabel="Cancelar" confirmLabel="Fazer mesmo assim" (cancel)="close(false)" (confirm)="close(true)" />
+        <app-pair-foot [safe]="true" [cancelFirstWhenStacked]="true" cancelLabel="Cancelar" confirmLabel="Fazer mesmo assim" (cancel)="close(false)" (confirm)="close(true)" />
       </div>
     </app-sheet-frame>
   `,
