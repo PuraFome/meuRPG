@@ -33,6 +33,8 @@ type Roll struct {
 	// Character and Used are the roller's character and the uses of its resources before the roll.
 	Character string           `json:"character_id,omitempty"`
 	Used      map[string]int32 `json:"used,omitempty"`
+	// Came is who got its initiative from the roll: not for the undo, for what is read of its first turn.
+	Came []Came `json:"came,omitempty"`
 }
 
 // Row is the columns of a combatant a roll may change.

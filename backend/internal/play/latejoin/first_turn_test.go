@@ -23,8 +23,20 @@ func TestFirstTurnOfOneThatRolledInARunningFight(t *testing.T) {
 		"it does not come back":                  {false, 4, 0, false, NoFirstTurn},
 		"nobody on turn":                         {true, 2, -1, false, ThisRound},
 	} {
-		if got := First(tc.ahead, 2, tc.round, 2, tc.turn, tc.inTurn); got != tc.want {
+		m := Mark{Came: Came{Ahead: tc.ahead}, Round: 2}
+		if got := m.First(tc.round, 2, tc.turn, tc.inTurn); got != tc.want {
 			t.Errorf("%s: First() = %d, want %d", name, got, tc.want)
 		}
+	}
+}
+
+func TestMarksKeepTheNewestRollOfEachCombatant(t *testing.T) {
+	t.Parallel()
+	got, err := Marks([][]byte{
+		[]byte(`{"round":3,"late_roll":{"came":[{"id":"a","ahead":true}]}}`),
+		[]byte(`{"round":2,"late_roll":{"came":[{"id":"a"},{"id":"b"}]}}`),
+	})
+	if err != nil || len(got) != 2 || got["a"].Round != 3 || !got["a"].Ahead || got["b"].Round != 2 || got["b"].Ahead {
+		t.Errorf("Marks() = %v, %v", got, err)
 	}
 }

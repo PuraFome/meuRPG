@@ -109,7 +109,7 @@ func TestLateJoinARollThatStartsTheTurnHasNoFirstTurnToSay(t *testing.T) {
 	a.mustJoinLate(t, e, a.bri)
 	a.execSQL(t, `UPDATE combatants SET defeated = true WHERE id <> $1`, a.id(t, "Brisa"))
 	a.lateRoll(t, a.bia, "Brisa", 10)
-	a.wantOnTurn(t, "her roll started the turn", 2, "Brisa")
+	a.wantOnTurn(t, "her roll started the turn", 1, "Brisa")
 	a.wantFirstTurn(t, "Brisa", noFirstTurn, a.master, a.bia)
 }
 

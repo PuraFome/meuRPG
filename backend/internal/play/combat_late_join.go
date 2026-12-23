@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -142,8 +143,57 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 	if *started, err = startWaitingTurn(ctx, c); err != nil || *started {
 		return ev, err
 	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range late.Rows {
+		mine, turn, o := placeInTurns(cs, row.ID)
+		if row.Initiative == nil && o.Initiative != nil {
+			late.Came = append(late.Came, latejoin.Came{ID: row.ID, Ahead: turn >= 0 && mine > turn})
+		}
+	}
 	ev["round"], ev["late_roll"] = c.enc.Round, late
 	return ev, nil
+}
+
+// placeInTurns are the place of the combatant's group in the order, that of the group on turn (-1 when nobody is) and
+// the combatant.
+func placeInTurns(cs []playdb.Combatant, id string) (mine, turn int, who playdb.Combatant) {
+	turn = -1
+	for i, group := range groupRuns(cs) {
+		for _, o := range group {
+			if o.ID == id {
+				mine, who = i, o
+			}
+			if o.TurnState != turnIdle {
+				turn = i
+			}
+		}
+	}
+	return mine, turn, who
+}
+
+// firstTurnMarks reads, for a running fight, what its rolls left about the first turns.
+func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter) (map[string]latejoin.Mark, error) {
+	if enc.Status != statusActive {
+		return nil, nil
+	}
+	rows, err := q.ListLateRolls(ctx, &enc.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list the initiatives rolled in the fight: %w", err)
+	}
+	return latejoin.Marks(rows)
+}
+
+// firstTurn is Combatant.first_turn.
+func (d *encounterData) firstTurn(id string) playv1.FirstTurn {
+	mark, ok := d.marks[id]
+	mine, turn, c := placeInTurns(d.cs, id)
+	if !ok || c.Initiative == nil {
+		return playv1.FirstTurn_FIRST_TURN_UNSPECIFIED
+	}
+	return playv1.FirstTurn(mark.First(d.enc.Round, mine, turn, inTurn(d.enc, c)))
 }
 
 // startWaitingTurn gives the turn, after a roll in a running fight, when nobody who can act holds it: only the ones

@@ -580,7 +580,7 @@ func mayJoin(cs []playdb.Combatant, parts []planned) error {
 			continue
 		}
 		if slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.CharacterID == p.char.ID }) {
-			return connect.NewError(connect.CodeInvalidArgument, errors.New("a player's character joins a combat once"))
+			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT, "a player's character joins a combat once")
 		}
 	}
 	if count > maxCombatants {

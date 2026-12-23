@@ -196,6 +196,7 @@ It brings its hit points, effects, form, concentration and creatures, and no ini
 It stands on its token's square when that is free (`occupiedBy`), otherwise off the map.
 `nextTurnGroup` never gives the turn to a combatant without an initiative, so every road that hands on a turn skips it, creatures that came unrolled too.
 If nobody who can act holds the turn (a defeated combatant left on it holds nothing), the roll starts one.
+Until its first turn begins, the master and the combatant's own player read whether it comes in this round or in the next (`Combatant.first_turn`); a roll that is undone takes it away.
 The log hosts the addition and the roll on the line of who came in (`logEntry.undoIDs`), which no player's number follows.
 An effect anchored on its turn ends at the latest as the next round starts while it has no initiative (`effectsEndingAtStart`).
 

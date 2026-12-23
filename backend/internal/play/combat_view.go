@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -208,6 +209,8 @@ type encounterData struct {
 	readied []playdb.ReadiedAction
 	// openWindows are the open reaction windows, read before the rows that say what became of them (readied above).
 	openWindows []playdb.ReactionWindow
+	// marks are what the initiatives rolled in the running fight left about the first turns.
+	marks map[string]latejoin.Mark
 }
 
 // loadEncounter reads a combat's combatants, in turn order.
@@ -255,8 +258,12 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	if err != nil {
 		return nil, fmt.Errorf("list the readied actions: %w", err)
 	}
+	marks, err := firstTurnMarks(ctx, q, enc)
+	if err != nil {
+		return nil, err
+	}
 	cs = withSilenceDeaf(cs, zones)
-	return &encounterData{enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
+	return &encounterData{marks: marks, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
 // openInitiatives are the questions of the initiatives that wait for an answer, by character: at the setup, and in a
@@ -555,6 +562,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if v.master || v.owns(c) { // the two things that decide whether a rage ends, and the readied action (RN-10)
 		p.AttackedHostileSinceLastTurn, p.TookDamageSinceLastTurn = c.AttackedHostile, c.TookDamage
 		p.Readied = readiedView(d.readied, c, r.names)
+		p.FirstTurn = d.firstTurn(c.ID)
 	}
 	heldSpellView(p, p.GetReadied(), c)
 	return p
