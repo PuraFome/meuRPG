@@ -177,7 +177,7 @@
                           <span class="mr-tag spell__tag">{{ tag }}</span>
                         }
                         @if (row.state) {
-                          <span class="mr-tag spell__tag" [class.spell__tag--on]="row.state === 'Preparada'">{{ row.state }}</span>
+                          <span class="mr-tag spell__tag" [class.spell__tag--on]="row.state === 'Preparada' || row.state === 'Sempre preparada'">{{ row.state }}</span>
                         }
                       </span>
                     }

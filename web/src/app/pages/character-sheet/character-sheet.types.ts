@@ -126,6 +126,10 @@ export interface SheetSpellVm {
   readonly level: number;
   /** Can be cast today: every cantrip, every spell of a class that knows its spells, and the prepared ones. */
   readonly prepared: boolean;
+  /** A subclass of the character always prepares it: it does not count against the prepared limit. */
+  readonly alwaysPrepared: boolean;
+  /** That subclass's name ("Círculo da Terra"); empty unless `alwaysPrepared`. */
+  readonly alwaysPreparedSourcePt: string;
   readonly ritual: boolean;
   readonly concentration: boolean;
   /** Casting time of a reaction (Shield). */
@@ -314,6 +318,8 @@ export interface FullSheetVm {
   /** "A classe mudou": the table's entries this sheet uses that changed and left it with a new issue. */
   readonly changedContent: readonly ChangedContentVm[];
   readonly hints: readonly HintVm[];
+  /** The prepared spells the server compares with the classes' limit (`prepared_spells_counted`). */
+  readonly preparedSpellsCounted: number;
   /** A druid with Wild Shape: the "Criaturas" panel exists for it before a first creature (MR-037). Display only. */
   readonly hasWildShape: boolean;
   /** Internal: never shown on the page (docs/design/README.md, "Nada interno na

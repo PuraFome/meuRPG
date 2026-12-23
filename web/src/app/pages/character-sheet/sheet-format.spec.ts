@@ -255,6 +255,8 @@ describe('spellGroups', () => {
     namePt: key,
     level,
     prepared: true,
+    alwaysPrepared: false,
+    alwaysPreparedSourcePt: '',
     ritual: false,
     concentration: false,
     reaction: false,

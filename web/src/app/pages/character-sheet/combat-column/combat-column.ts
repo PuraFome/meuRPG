@@ -68,7 +68,13 @@ export class CombatColumn {
   protected readonly spellGroupList = computed(() =>
     spellGroups(this.sheet().spells, this.sheet().spellcasting),
   );
-  protected readonly stateSummary = computed(() => spellStateSummary(this.spellGroupList()));
+  protected readonly stateSummary = computed(() =>
+    spellStateSummary(
+      this.spellGroupList(),
+      this.sheet().preparedSpellsCounted,
+      this.sheet().spellcasting.reduce((sum, c) => sum + c.spellsPreparedMax, 0),
+    ),
+  );
 
   /** "Magias de mago" for a single caster class, as the paper sheet's
    * spellcasting page names its class; "Magias" for a multiclass. */

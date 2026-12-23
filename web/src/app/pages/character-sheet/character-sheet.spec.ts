@@ -210,6 +210,7 @@ function fullSheet(overrides: Partial<FullSheetVm> = {}): FullSheetVm {
     kind: 'full',
     weaponMarks: [],
     attunement: { entries: [], attuned: 0 },
+    preparedSpellsCounted: 0,
     abilities: ABILITY_KEYS.map((key) => ({ key, score: 10, modifier: 0 })),
     proficiencyBonus: 2,
     savingThrows: [],
@@ -584,6 +585,8 @@ describe('CharacterSheetPage', () => {
       ritual: false,
       concentration: false,
       reaction: false,
+      alwaysPrepared: false,
+      alwaysPreparedSourcePt: '',
       ...over,
     });
     const wizard = (spellbook: boolean, spells: ReturnType<typeof spell>[]) =>
