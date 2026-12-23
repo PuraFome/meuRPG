@@ -174,7 +174,7 @@ func traitsOf(content *rules.Content, d rules.Derived) link.Traits {
 	t.RangedWeaponNoLongRangeDisadvantage = d.RangedWeaponNoLongRangeDisadvantage
 	t.UnactedAdvantage, t.SurprisedCritical = d.UnactedAdvantage, d.SurprisedCritical
 	t.Maneuvers, t.ExtraDamages, t.SpellModifiers = tableTraitsOf(d)
-	t.ExtraDamages = slices.DeleteFunc(t.ExtraDamages, func(x link.ExtraDamage) bool { return hiddenLineNotHeld(content, d, x.Line) })
+	unnameHiddenLines(content, d, t.ExtraDamages)
 	t.PowerAttacks = powerAttacksOf(d)
 	t.HitRiders = hitRidersOf(d)
 	t.RerollRules = rerollRulesOf(d)
@@ -230,10 +230,16 @@ func tableTraitsOf(d rules.Derived) (maneuvers []link.Maneuver, extras []link.Ex
 	return maneuvers, extras, options
 }
 
-// hiddenLineNotHeld says line is one the players do not see and the sheet has no attack with it. An effect of such a
-// line can never apply, and the reason it would be listed off with names the line.
-func hiddenLineNotHeld(content *rules.Content, d rules.Derived, line string) bool {
-	return line != "" && content.Hidden(line) && !slices.ContainsFunc(d.Attacks, func(a rules.Attack) bool { return cmp.Or(a.WeaponKey, a.Key) == line })
+// unnameHiddenLines takes the line's name from an extra damage of a line the players do not see and the sheet has
+// no attack with: the reason it is listed off with would name the weapon or the spell. The extra stays, since what a
+// player may read never changes what applies in the fight (a caught weapon thrown back is the thrower's line).
+func unnameHiddenLines(content *rules.Content, d rules.Derived, extras []link.ExtraDamage) {
+	for i, x := range extras {
+		held := slices.ContainsFunc(d.Attacks, func(a rules.Attack) bool { return cmp.Or(a.WeaponKey, a.Key) == x.Line })
+		if x.Line != "" && content.Hidden(x.Line) && !held {
+			extras[i].LineNamePT = ""
+		}
+	}
 }
 
 // powerAttacksOf are the attack-for-damage trades the character's table features offer.
