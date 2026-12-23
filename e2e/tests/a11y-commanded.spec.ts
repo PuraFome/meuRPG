@@ -88,7 +88,7 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await m.getByRole('button', { name: 'Agir por Sálvia' }).click();
     await m.getByRole('tablist', { name: 'O que Sálvia joga' }).getByRole('tab', { name: /Canhão/ }).click();
     await m.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
-    await scanWidths(m, 'O mestre age pela dona, com o aviso do canhão', () => m.getByRole('button', { name: 'Seguir mesmo assim' }));
+    await scanWidths(m, 'O mestre age pela dona, com o aviso do canhão', () => m.getByRole('button', { name: 'Fazer mesmo assim' }));
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
