@@ -200,7 +200,7 @@ export async function beginCreatureCombat(
     { characterId: table.goblin1Id, count: 1, hidden: false },
     { characterId: table.goblin2Id, count: 1, hidden: false },
   ]);
-  for (const c of enc.combatants) {
+  for (const c of enc.combatants.filter((x) => !x.actsOnOwnerBonus)) {
     const page = players[c.label] ?? master;
     const res = await callRPC(page, 'meurpg.play.v1.CombatService/SubmitInitiative', {
       campaignId: table.campaignId,
