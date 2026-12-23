@@ -37,7 +37,8 @@ export class EditorSubmit {
   async submit(): Promise<void> {
     const h = this.host;
     const s = h.state();
-    if (s.status !== 'ready') {
+    // The button stays focusable while it saves, so a second press reaches here.
+    if (s.status !== 'ready' || h.saving.sending()) {
       return;
     }
     const isBasic = !isFullSheetKind(s.kind);

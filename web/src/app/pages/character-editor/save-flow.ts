@@ -82,6 +82,11 @@ export interface SaveFlowContext {
  */
 export class SaveFlow {
   readonly state = signal<SavingState>(IDLE_SAVING);
+  /**
+   * The save is in the air: the form takes no typing (`inert`), so nothing can differ from what was sent when the
+   * server takes it, and "Sair sem salvar?" may close by itself. The buttons and links under it stay live.
+   */
+  readonly sending = computed(() => this.state().status === 'saving');
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */
   readonly classProblem = signal<number | null>(null);
   /**
