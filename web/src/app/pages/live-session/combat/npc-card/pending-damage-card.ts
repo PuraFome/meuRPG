@@ -13,7 +13,6 @@ import {
   sumRange,
 } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
-import { isPlayer } from '../../../../core/combat/combat-view';
 import { criticalHint, criticalTypedHint, fixedParts } from '../../../../core/combat/critical';
 import {
   type Removal,
@@ -271,8 +270,6 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
-    // A player rolls the damage of their own attack; the master waits.
-    waitsForPlayer: !rolled && !!attacker && isPlayer(attacker),
     trapLabel: trapLabel(p, all),
     zoneLabel: zoneLabel(p, e),
     attacker: attacker?.label ?? '',

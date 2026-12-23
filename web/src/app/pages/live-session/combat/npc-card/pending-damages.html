@@ -188,8 +188,6 @@
         Rolar dano
       </button>
       <p class="dmg__why" [id]="'wait-' + it.p.id"><mat-icon aria-hidden="true">block</mat-icon>{{ it.held }}</p>
-    } @else if (it.waitsForPlayer) {
-      <p class="dmg__wait"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Esperando {{ it.attacker }} rolar o dano em {{ it.target }}.</p>
     } @else {
       @if (it.crit && typing()) {
         <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
