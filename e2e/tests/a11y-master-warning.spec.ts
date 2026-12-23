@@ -77,8 +77,13 @@ async function expectCountAtFoot(m: Page, screen: string): Promise<void> {
   await pickSlotRadio(sheet, '1º nível');
   await pickTargetOf(sheet, 'Pensantus');
   await pickTargetOf(sheet, 'Mago da Estrada');
+  // On a short phone the steps scroll; with the first one on screen again, the line is still there.
+  const size = m.viewportSize()!;
+  await m.setViewportSize({ width: size.width, height: 600 });
+  await sheet.locator('.frame__body').evaluate((body) => body.scrollTo({ top: 0 }));
   await expect(sheet.getByRole('status').filter({ hasText: 'Alvos demais para este espaço: no máximo 1' })).toBeInViewport();
   await expectScreenPasses(m, screen);
+  await m.setViewportSize(size);
   await m.keyboard.press('Escape');
   await expect(m.getByRole('dialog')).toHaveCount(0);
 }

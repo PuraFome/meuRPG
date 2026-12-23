@@ -4,7 +4,9 @@ import { castSheet, choiceCard, pickChoice, pickSlotRadio } from './casting-supp
 import { openMap, masterLog } from './combat-layout';
 import { beginAttackCombatRPC, brisa, brisaSheet, combatRPC, getEncounterRPC, passTurnsTo, tableForCombat, type Encounter } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
-import { placeTokenRPC } from './maps-support';
+import { createPointRPC, placeTokenRPC } from './maps-support';
+import { openSceneRPC } from './scene-support';
+import { putOnStageRPC } from './stage-support';
 import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, openActionTab, pensantus, viaTargetList, type CharacterBuild } from './support';
 
 // What the specs of the master's warning share (MR-014, RN-20): a fight with a map where the rows find a creature that
@@ -91,7 +93,7 @@ export interface CastOutTable {
 
 /**
  * No combat: an open session with Pensantus's token on the current map and, far from it, the token of an NPC wizard who has
- * Armadura Arcana (touch, 1,5 m), so the list of targets of "Conjurar como NPC" has a creature past the reach.
+ * Armadura Arcana (touch, 1,5 m) and is on the stage of an open scene (an NPC is a target only there), so the list of targets of "Conjurar como NPC" has a creature past the reach.
  */
 export async function castOutTable(browser: Browser, name: string, look: Look): Promise<CastOutTable> {
   const scheme = { colorScheme: look.colorScheme, deviceScaleFactor: look.deviceScaleFactor };
@@ -107,7 +109,11 @@ export async function castOutTable(browser: Browser, name: string, look: Look): 
   body.sheet.full = { ...body.sheet.full, knownSpellKeys: spells, preparedSpellKeys: spells };
   const made = await createCharacterRPC(m, table.campaignId, body);
   expect(made.ok(), await made.text()).toBeTruthy();
-  await placeTokenRPC(m, table.campaignId, table.mapId, (await made.json()).character.id as string, 9000, 1000);
+  const wizard = (await made.json()).character.id as string;
+  await placeTokenRPC(m, table.campaignId, table.mapId, wizard, 9000, 1000);
+  const point = await createPointRPC(m, table.campaignId, table.mapId, { kind: 'SCENE', name: 'Posto da guarda', xBp: 7200, yBp: 5600 });
+  await openSceneRPC(m, table.campaignId, point);
+  await putOnStageRPC(m, table.campaignId, wizard);
   return {
     m,
     campaignId: table.campaignId,
