@@ -204,3 +204,77 @@ test(
     }
   },
 );
+
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test(
+    `no celular de ${viewport.width}px o título e "Salvar magias" ficam na tela, a busca não muda a altura e a linha tocada não se move`,
+    { tag: ['@1125'] },
+    async ({ browser }) => {
+      test.setTimeout(240_000);
+      const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+      const player = await newSignedInContext(browser, 'Jogador Teste', { viewport });
+      const m = await master.newPage();
+      const p = await player.newPage();
+      let campaignId = '';
+      try {
+        await m.goto('/');
+        await p.goto('/');
+        const table = await tableForLevelUp(m, p, `Preparar no celular ${viewport.width} ${Date.now()}`, { build: folhaverde, sheet: folhaverdeSheet, milestone: false });
+        campaignId = table.campaignId;
+        // A full list, so the sheet opens with no spare rows.
+        const full = ['spell:entangle', 'spell:goodberry', 'spell:cure-wounds', 'spell:faerie-fire', 'spell:thunderwave', 'spell:moonbeam'];
+        const { revision } = await preparedOfRPC(m, campaignId, table.characterId);
+        const filled = await setPreparedRPC(m, campaignId, table.characterId, revision, full);
+        expect(filled.ok(), await filled.text()).toBeTruthy();
+        await takeLongRestRPC(m, campaignId);
+        await openSessionPage(p, campaignId);
+        const ficha = await openSheetTab(p);
+        await ficha.getByRole('button', { name: 'Preparar magias' }).click();
+
+        const sheet = p.getByRole('dialog', { name: 'Preparar magias' });
+        const title = sheet.getByRole('heading', { name: 'Preparar magias' });
+        const save = sheet.getByRole('button', { name: 'Salvar magias' });
+        const footerInView = async () => {
+          await expect(title).toBeInViewport({ ratio: 1 });
+          await expect(save).toBeInViewport({ ratio: 1 });
+          await expect(sheet.getByRole('button', { name: 'Cancelar' })).toBeInViewport({ ratio: 1 });
+        };
+        await expect(sheet).toContainText('6 de 6 preparadas.');
+        await footerInView();
+
+        const frame = sheet.locator('.frame');
+        const height = (await frame.boundingBox())!.height;
+        await sheet.getByLabel('Buscar magia').fill('raio lunar');
+        await expect(spellRow(sheet, 'Raio Lunar')).toBeVisible();
+        expect((await frame.boundingBox())!.height).toBeCloseTo(height, 0);
+        await sheet.getByLabel('Buscar magia').fill('');
+
+        // Unmarking brings rows in above the tapped one.
+        const tapped = spellRow(sheet, 'Raio Lunar');
+        await tapped.scrollIntoViewIfNeeded();
+        const before = (await tapped.boundingBox())!.y;
+        await tapped.click();
+        await expect(sheet).toContainText('5 de 6 preparadas. Falta 1.');
+        await expect.poll(async () => Math.abs((await tapped.boundingBox())!.y - before)).toBeLessThan(2);
+        await tapped.click();
+        await expect(sheet).toContainText('6 de 6 preparadas.');
+        await footerInView();
+
+        // The master writes first: the refusal comes, and the footer stays.
+        const now = await preparedOfRPC(m, campaignId, table.characterId);
+        const changed = await setPreparedRPC(m, campaignId, table.characterId, now.revision, ['spell:entangle']);
+        expect(changed.ok(), await changed.text()).toBeTruthy();
+        await save.click();
+        await expect(sheet.getByRole('alert')).toContainText('Nada foi salvo');
+        await footerInView();
+      } finally {
+        await endOpenSessionRPC(m, campaignId);
+        await master.close();
+        await player.close();
+      }
+    },
+  );
+}

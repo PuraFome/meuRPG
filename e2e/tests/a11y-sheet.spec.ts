@@ -1723,7 +1723,7 @@ async function expectTargetAndNoOverflow(page: Page, target: Locator): Promise<v
 }
 
 /**
- * "Preparar magias" (#1125, boards nc-06 and nc-07): the sheet's "Magias" line closed and open, the notice on the session's
+ * "Preparar magias" (#1125): the sheet's "Magias" line closed and open, the notice on the session's
  * "Ficha" and the line that says it was saved, the sheet with places missing, the search, the list full, the always-prepared
  * spells open, the spell concentrated on taken out, the two refusals, and the master's sheet for a player.
  */

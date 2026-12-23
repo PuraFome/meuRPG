@@ -263,7 +263,7 @@ describe('preparedRefusal', () => {
       { desc: CharacterBlockedSchema, value: { reason } },
     ]);
 
-  it('says the stale revision and the window already used in the board’s words', () => {
+  it('says the stale revision and the window already used in the screen’s words', () => {
     expect(preparedRefusal(new ConnectError('old', Code.Aborted))).toEqual({
       kind: 'stale',
       text: 'A ficha mudou enquanto você escolhia. Nada foi salvo: confira a lista e salve de novo.',
