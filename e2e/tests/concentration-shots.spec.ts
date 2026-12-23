@@ -25,7 +25,10 @@ const shootAt =
 const shootTrapCard =
   (scheme: Scheme, width: number): Visit =>
   async (page, _what, shot) => {
-    await page.locator('app-trap-damages section').screenshot({ path: fileOf(1166, shot, scheme, width), animations: 'disabled' });
+    const card = page.locator('app-trap-damages section');
+    // In the middle of the screen, clear of the phone's bar at the bottom.
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await card.screenshot({ path: fileOf(1166, shot, scheme, width), animations: 'disabled' });
   };
 
 for (const scheme of dir ? (['light', 'dark'] as const) : []) {
