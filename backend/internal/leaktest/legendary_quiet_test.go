@@ -312,18 +312,18 @@ func TestTheSaveAfterAKeptSave_IsTheMastersToAnswer(t *testing.T) {
 	out := quietSaveRead{}
 	q.cast(t, &out)
 	q.goOn(t)
-	answered := w.hiddenOnlyEvents(func() { q.answer(t, &out) })
-	var save *playv1.ReactionWindow
-	for _, rw := range q.read().GetReactionWindows() {
-		if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE {
-			save = rw
-		}
-	}
-	if save == nil || !save.GetHoldsNothing() {
-		t.Fatalf("window = %v, want the dragon's concentration save, holding nothing", save)
-	}
 	var after map[string]string
 	got := w.hiddenOnlyEvents(func() {
+		q.answer(t, &out)
+		var save *playv1.ReactionWindow
+		for _, rw := range q.read().GetReactionWindows() {
+			if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE {
+				save = rw
+			}
+		}
+		if save == nil || !save.GetHoldsNothing() {
+			t.Fatalf("window = %v, want the dragon's concentration save, holding nothing", save)
+		}
 		must(w.master.combat.ResolveConcentrationSave(ctx, rq(&playv1.ResolveConcentrationSaveRequest{
 			CampaignId: w.campaign, EncounterId: q.encounter, WindowId: save.GetId(), IdempotencyKey: newKey(),
 			Roll: &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1},
@@ -339,8 +339,8 @@ func TestTheSaveAfterAKeptSave_IsTheMastersToAnswer(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"Ana", "Caio"} {
-		if len(answered[name]) != 0 || len(got[name]) != 0 {
-			t.Errorf("%s hears of the answer or the save: %v %v", name, answered[name], got[name])
+		if len(got[name]) != 0 {
+			t.Errorf("%s hears of the answer or the save: %v", name, got[name])
 		}
 	}
 }

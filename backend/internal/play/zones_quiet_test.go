@@ -249,7 +249,9 @@ func TestAQuietStinkingCloudSaveTakesTheActionOfItsTurnAlone(t *testing.T) {
 				t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
 			}
 			if tc.after {
-				c.mustEndTurn(t, c.master, e)
+				if _, err := c.endTurnRaw(t, c.master, e, false); err != nil { // endTurn skips the save
+					t.Fatalf("EndTurn() error = %v", err)
+				}
 			}
 			if _, err := c.answerBoss(t, w, 1, false); err != nil {
 				t.Fatalf("RollEffectSave() error = %v", err)
@@ -261,7 +263,7 @@ func TestAQuietStinkingCloudSaveTakesTheActionOfItsTurnAlone(t *testing.T) {
 	}
 }
 
-// A map with the fog, Toren in the room with the dragon and Pensantus casting from the corridor: the logs of both around
+// A map with the fog, Toren in the room where the dragon enters the area and Pensantus back in the corridor: the logs of both around
 // the answer.
 func TestAQuietZoneSaveAnswerWithTheFog(t *testing.T) {
 	t.Parallel()
@@ -269,15 +271,16 @@ func TestAQuietZoneSaveAnswerWithTheFog(t *testing.T) {
 	e := f.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
-		at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
+		at: map[string][2]int32{"Pensantus": {19, 3}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
 	})
 	f.h.roller.queue(1)
 	f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Draco", new(false)
 	})
 	f.begin(t, f.get(t, f.master))
-	f.put(t, "Draco", 17, 3)
 	f.mustCastArea(t, f.ana, "Pensantus", greaseKey, slotOfLevel(1), at(17, 3), nil)
+	f.mustMove(t, f.master, "Pensantus", 12, 8)
+	f.mustMove(t, f.master, "Draco", 17, 3)
 	w := f.windowOf(t, f.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if w == nil || !w.GetHoldsNothing() {
 		t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
