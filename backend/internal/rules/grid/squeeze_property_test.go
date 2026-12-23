@@ -7,6 +7,8 @@ import (
 	"testing"
 )
 
+var sizes = []Size{SizeTiny, SizeSmall, SizeMedium, SizeLarge, SizeHuge, SizeGargantuan}
+
 // squeezeCase is a random move over walls, columns and creatures.
 type squeezeCase struct {
 	t        Terrain
@@ -25,14 +27,14 @@ func randomSqueezeCase(r *draws) squeezeCase {
 			switch {
 			case r.IntN(walls) == 0:
 				t.Walls.Set(col, row, true)
-			case r.IntN(walls) == 0:
+			case r.IntN(walls) == 1:
 				t.Cover.Set(col, row, CoverThreeQuarters)
 			case r.IntN(bodies) == 0:
-				occ[Square{col, row}] = Occupant{Size: Size(1 + r.IntN(6)), Hostile: r.IntN(2) == 0}
+				occ[Square{col, row}] = Occupant{Size: sizes[r.IntN(len(sizes))], Hostile: r.IntN(2) == 0}
 			}
 		}
 	}
-	size := SizeMedium + Size(r.IntN(4))
+	size := sizes[2+r.IntN(4)]
 	c := squeezeCase{t: t, occ: occ, m: Mover{Size: size, Side: size.Side(), Squeezes: true}}
 	c.from = Square{r.IntN(9), r.IntN(9)}
 	c.to = Square{min(max(c.from.Col+r.IntN(7)-3, 0), 8), min(max(c.from.Row+r.IntN(7)-3, 0), 8)}
@@ -41,8 +43,8 @@ func randomSqueezeCase(r *draws) squeezeCase {
 
 // unsquashed says no space on the way holds a solid square.
 func (c squeezeCase) unsquashed() bool {
-	clear := func(at Square) bool { return !c.m.space(at).Any(c.t.solid) }
-	return clear(c.from) && !slices.ContainsFunc(LineSquares(c.from, c.to), func(at Square) bool { return !clear(at) })
+	free := func(at Square) bool { return !c.m.space(at).Any(c.t.solid) }
+	return free(c.from) && !slices.ContainsFunc(LineSquares(c.from, c.to), func(at Square) bool { return !free(at) })
 }
 
 // agrees checks Move, MoveUntil, SqueezedAt and Stand against each other on one case.

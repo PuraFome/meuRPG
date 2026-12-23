@@ -339,11 +339,13 @@ type Move struct {
 // space must end clear of solid squares and of creatures it may not share
 // with.
 //
-// A mover that Squeezes takes a step, or ends, where its space does not fit
-// but a block one square smaller inside it does, reached from such a block of
-// the step before. The step then judges that block alone and costs 5 ft more.
-// When no block will do, By says what stopped the blocks it could reach: a
-// locked door first, then a creature, then what stops the whole space.
+// A mover that Squeezes takes a step, or ends, squeezed where its space has a
+// solid square and a block one square smaller inside it has none, reached
+// from such a block of the step before. It then holds every other square of its
+// space, a step that ends so costs 5 ft more, and only terrain makes it
+// squeeze: a creature on a square it takes is judged as for a whole space.
+// When no block will do, By is a locked door that closes one it could reach,
+// else what the first solid square is.
 func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
 	return t.walk(from, to, occ, m, false)
 }
@@ -370,17 +372,17 @@ func (t Terrain) walk(from, to Square, occ Occupants, m Mover, clears bool) Move
 		way = nil // a jump clears the creatures on the way; where it ends is judged apart
 	}
 	var paid surfaceCount
-	var stands footing
+	var squeezing bool
 	var by StopReason
 	if m.Side <= 1 {
 		paid, by = t.walkOne(&res, line, from, way, m, clears)
 	} else {
-		paid, stands, by = t.walkSpace(&res, line, t.pace(from, to, way, m), clears)
+		paid, squeezing, by = t.walkSpace(&res, line, t.pace(from, way, m), clears)
 	}
 	if by != StopNone {
 		return Move{Blocked: true, By: by}
 	}
-	squeezed, by := t.endBlock(m.space(to), stands, occ, m)
+	squeezed, by := t.endBlock(m.space(to), squeezing, occ, m)
 	if by != StopNone && len(line) > 0 {
 		return Move{Blocked: true, By: by}
 	}
@@ -425,29 +427,32 @@ func (t Terrain) walkOne(res *Move, line []Step, from Square, way Occupants, m M
 	return paid, StopNone
 }
 
-// walkSpace is walkOne for a bigger mover; it also returns how the mover stands
-// at the end of the line.
-func (t Terrain) walkSpace(res *Move, line []Step, p pace, clears bool) (surfaceCount, footing, StopReason) {
+// walkSpace is walkOne for a bigger mover; it also says whether the mover
+// stands squeezed at the end of the line.
+func (t Terrain) walkSpace(res *Move, line []Step, p pace, clears bool) (surfaceCount, bool, StopReason) {
 	var paid surfaceCount
 	lc := lineCost{from: p.at}
 	for _, s := range line {
 		tr := p.tread(s)
 		if tr.by != StopNone {
-			return paid, footing{}, tr.by
+			return paid, false, tr.by
 		}
-		res.Opens = t.opened(res.Opens, tr.gains)
+		res.Opens = t.opened(res.Opens, tr.entered)
 		if clears && len(res.Opens) > 0 {
-			return paid, footing{}, StopWall
+			return paid, false, StopWall
 		}
 		p.take(tr)
 		res.Entered = append(res.Entered, tr.Square)
+		if tr.footing.squeezed {
+			res.SqueezeDFt += DFtPerSquare
+		}
 		sf := t.unpaidUnder(tr, p.m)
 		paid.add(sf)
 		if !clears {
 			res.charge(&lc, t.treadExtraDFt(tr, p.m), sf, t.surfaceUnder(tr), tr.Square, p.m)
 		}
 	}
-	return paid, p.footing, StopNone
+	return paid, p.squeezed, StopNone
 }
 
 // charge adds to the move what a step to the stored square at costs on top of
@@ -652,8 +657,8 @@ type Stopped struct {
 // squares, MarkedAt and LockedAt the square of its space that hit the trap or
 // the door (a trap fires for any square the space newly enters, squeezed or
 // not), and it backs up to the last place it may end in: with its whole space,
-// or, for one that Squeezes, squeezed into a free block of the space (SqueezedAt
-// says it ends so), also when it got there with its whole space.
+// or, for one that Squeezes, squeezed where the terrain lets it stand only so
+// (SqueezedAt says it ends so).
 func (t Terrain) MoveUntil(from, to Square, occ Occupants, m Mover, stopAt Set, left int) Stopped {
 	if !t.Grid.Valid() || !t.Grid.Contains(from) || !t.Grid.Contains(to) {
 		return Stopped{Reached: from, Reason: StopWall}
@@ -663,7 +668,7 @@ func (t Terrain) MoveUntil(from, to Square, occ Occupants, m Mover, stopAt Set, 
 		t: t, to: to, occ: occ, m: m, stopAt: stopAt, left: left,
 		res:     Stopped{Reached: from},
 		cost:    lineCost{from: from},
-		pace:    t.pace(from, to, occ, m),
+		pace:    t.pace(from, occ, m),
 		entered: make([]Square, 0, len(line)),
 		trail:   make([]footprint, 0, len(line)),
 	}
@@ -695,10 +700,9 @@ type untilWalk struct {
 
 // footprint is what one step taken leaves behind, in case the move ends there.
 type footprint struct {
-	cost    int      // the cost of the move up to the step
-	opens   []Square // the doors opened up to the step
-	footing footing
-	stop    *footprint // the same step ended on squeezed (squeezedStop)
+	cost     int      // the cost of the move up to the step
+	opens    []Square // the doors opened up to the step
+	squeezed bool
 }
 
 // step takes one step along the line, or stops before it, and says whether
@@ -718,12 +722,11 @@ func (u *untilWalk) step(s Step) bool {
 		u.reason = StopMovement
 		return true
 	}
-	stop := u.squeezedStop(tr) // before the step is taken: it starts where the step does
 	u.cost = next
 	u.pace.take(tr)
-	u.opens = u.t.opened(u.opens, tr.gains)
+	u.opens = u.t.opened(u.opens, tr.entered)
 	u.entered = append(u.entered, s.Square)
-	u.trail = append(u.trail, footprint{cost: cost, opens: u.opens, footing: tr.footing, stop: stop})
+	u.trail = append(u.trail, footprint{cost: cost, opens: u.opens, squeezed: tr.footing.squeezed})
 	return u.mark(tr.stride)
 }
 
@@ -731,25 +734,6 @@ func (u *untilWalk) step(s Step) bool {
 // the move up to the step.
 func (u *untilWalk) affords(cost int, tr *tread) bool {
 	return cost <= u.left && (u.m.Speeds == nil || u.m.Speeds.over(cost, u.t.surfaceUnder(tr)) == 0)
-}
-
-// squeezedStop is what ending on the step squeezed leaves behind, for a mover
-// that squeezes and takes the step with its whole space but cannot end so; nil
-// when there is no such end.
-func (u *untilWalk) squeezedStop(tr *tread) *footprint {
-	if !u.m.maySqueeze() || tr.footing.squeezed || u.t.blockIn(tr.after, u.occ, u.m, true) == StopNone {
-		return nil
-	}
-	end, ok := u.pace.squeeze(tr.stride, true)
-	if !ok {
-		return nil
-	}
-	next := u.cost
-	cost := next.enter(u.t, &end, u.m)
-	if !u.affords(cost, &end) {
-		return nil
-	}
-	return &footprint{cost: cost, opens: u.t.opened(slices.Clip(u.opens), end.gains), footing: end.footing}
 }
 
 // mark stops the move on the first step that enters a square of the stop set
@@ -774,12 +758,8 @@ func (u *untilWalk) mark(st stride) bool {
 // unless it squeezed its way there.
 func (u *untilWalk) backUp() {
 	for n := len(u.entered); n > 0; n = len(u.entered) {
-		_, by := u.t.endBlock(u.m.space(u.entered[n-1]), u.trail[n-1].footing, u.occ, u.m)
+		_, by := u.t.endBlock(u.m.space(u.entered[n-1]), u.trail[n-1].squeezed, u.occ, u.m)
 		if by == StopNone {
-			return
-		}
-		if stop := u.trail[n-1].stop; stop != nil {
-			u.trail[n-1] = *stop
 			return
 		}
 		u.entered, u.trail = u.entered[:n-1], u.trail[:n-1]
@@ -819,6 +799,8 @@ type Reachable struct {
 	ClimbDFt int
 	// CrawlDFt is the part that crawling adds.
 	CrawlDFt int
+	// SqueezeDFt is the part that squeezing adds.
+	SqueezeDFt int
 	// LeftAfterDFt is what the mover has left at the speed of the surface the square is on, when its Speeds are set (see Move).
 	LeftAfterDFt int
 }
@@ -853,7 +835,7 @@ func (t Terrain) Judged(from Square, left int, occ Occupants, m Mover, refused f
 				continue
 			}
 			if mv := t.Move(from, sq, occ, m); !mv.Blocked && mv.CostDFt <= left && mv.OverDFt == 0 {
-				out = append(out, Reachable{Square: sq, CostDFt: mv.CostDFt, SurfaceDFt: mv.SurfaceDFt, Surface: mv.Surface, ClimbDFt: mv.ClimbDFt, CrawlDFt: mv.CrawlDFt, LeftAfterDFt: mv.LeftAfterDFt})
+				out = append(out, Reachable{Square: sq, CostDFt: mv.CostDFt, SurfaceDFt: mv.SurfaceDFt, Surface: mv.Surface, ClimbDFt: mv.ClimbDFt, CrawlDFt: mv.CrawlDFt, SqueezeDFt: mv.SqueezeDFt, LeftAfterDFt: mv.LeftAfterDFt})
 			} else if refused != nil {
 				refused(sq, mv)
 			}

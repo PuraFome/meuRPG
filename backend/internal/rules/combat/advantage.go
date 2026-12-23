@@ -549,6 +549,8 @@ func sceneRules(s AttackScene) []sourceRule {
 		{s.Helped, SourceHelp, ModeAdvantage, ""},
 		{s.Attacker.sunlightSpoils(), SourceSunlightAttack, ModeDisadvantage, s.Attacker.sunlightTrait()},
 		{s.Attacker.ArmorUntrained && s.StrengthOrDexterityWeapon, SourceArmorUntrained, ModeDisadvantage, ""},
+		{s.Attacker.Squeezed, SourceSqueezed, ModeDisadvantage, ""},
+		{s.Target.Squeezed, SourceSqueezedTarget, ModeAdvantage, ""},
 	}
 }
 
@@ -628,7 +630,7 @@ func ArmorSpoilsAbility(ability string) bool {
 }
 
 // dexSaveRules are the sources of a Dexterity saving throw: Dodge, Danger
-// Sense and Restrained. None applies to a check or to another save.
+// Sense, Restrained and squeezing. None applies to a check or to another save.
 func dexSaveRules(s SaveScene) []sourceRule {
 	if s.Check || s.Ability != dexterityAbility {
 		return nil
@@ -638,6 +640,7 @@ func dexSaveRules(s SaveScene) []sourceRule {
 		{c.dodgeHolds(), SourceDodgingSave, ModeAdvantage, ""},
 		{dangerSenseHolds(s), SourceDangerSense, ModeAdvantage, ""},
 		{c.Has(conditionRestrained), SourceRestrainedSave, ModeDisadvantage, conditionRestrained},
+		{c.Squeezed, SourceSqueezed, ModeDisadvantage, ""},
 	}
 }
 

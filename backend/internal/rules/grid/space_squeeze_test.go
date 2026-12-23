@@ -125,7 +125,7 @@ func TestACreatureNeverMakesAMoverSqueeze(t *testing.T) {
 	if got.Reached != sq(1, 0) || got.CostDFt != 50 || got.Reason != grid.StopOccupied || tr.SqueezedAt(got.Reached, m) {
 		t.Errorf("MoveUntil: %+v", got)
 	}
-	if mv := tr.Move(sq(0, 0), sq(5, 0), ally, m); mv.Blocked || mv.Squeezed || mv.SqueezeDFt != 0 || mv.CostDFt != 250+50+50 {
+	if mv := tr.Move(sq(0, 0), sq(5, 0), ally, m); mv.Blocked || mv.Squeezed || mv.SqueezeDFt != 0 || mv.CostDFt != 250+50 {
 		t.Errorf("past an ally: %+v", mv)
 	}
 }
@@ -305,7 +305,7 @@ func TestSqueezedStartDoesNotPayForItsOwnSquares(t *testing.T) {
 
 func TestStandIsTheSquaresOfTheSpaceThatCanBeStoodOn(t *testing.T) {
 	t.Parallel()
-	tr := open(6, "......", "###...", "......")
+	tr := open(6, "......", "###...", "......", "......")
 	tr.Doors = grid.NewDoorLayer(tr.Grid)
 	tr.Doors.Set(4, 0, grid.DoorClosed)
 	cases := []struct {
@@ -315,10 +315,11 @@ func TestStandIsTheSquaresOfTheSpaceThatCanBeStoodOn(t *testing.T) {
 		holds []grid.Square
 	}{
 		{"whole", grid.Space{At: sq(4, 1), Side: 2}, grid.RoomFree, []grid.Square{sq(4, 1), sq(5, 1), sq(4, 2), sq(5, 2)}},
-		{"a row in the wall", grid.Space{At: sq(0, 0), Side: 3}, grid.RoomSqueezed, []grid.Square{sq(0, 0), sq(1, 0), sq(2, 0), sq(0, 2), sq(1, 2), sq(2, 2)}},
+		{"a row in the wall", grid.Space{At: sq(0, 1), Side: 3}, grid.RoomSqueezed, []grid.Square{sq(0, 2), sq(1, 2), sq(2, 2), sq(0, 3), sq(1, 3), sq(2, 3)}},
+		{"half in a wall", grid.Space{At: sq(0, 0), Side: 2}, grid.RoomSqueezed, []grid.Square{sq(0, 0), sq(1, 0)}},
 		{"a shut door is no floor", grid.Space{At: sq(3, 0), Side: 2}, grid.RoomSqueezed, []grid.Square{sq(3, 0), sq(3, 1), sq(4, 1)}},
 		{"one square", grid.Space{At: sq(0, 1)}, grid.RoomNone, []grid.Square{sq(0, 1)}},
-		{"no block", grid.Space{At: sq(0, 0), Side: 2}, grid.RoomNone, []grid.Square{sq(0, 0), sq(1, 0), sq(0, 1), sq(1, 1)}},
+		{"a wall across the middle", grid.Space{At: sq(0, 0), Side: 3}, grid.RoomNone, []grid.Square{sq(0, 0), sq(1, 0), sq(2, 0), sq(0, 1), sq(1, 1), sq(2, 1), sq(0, 2), sq(1, 2), sq(2, 2)}},
 		{"off the grid", grid.Space{At: sq(5, 0), Side: 2}, grid.RoomNone, []grid.Square{sq(5, 0), sq(6, 0), sq(5, 1), sq(6, 1)}},
 	}
 	for _, c := range cases {
@@ -341,8 +342,18 @@ func TestSpaceMethodsReadOnlyTheSquaresHeld(t *testing.T) {
 	if !slices.Equal(s.Squares(), held) || s.Has(sq(2, 0)) || !s.Has(sq(2, 1)) || s.Any(func(at grid.Square) bool { return at == sq(2, 0) }) {
 		t.Errorf("squares %v", s.Squares())
 	}
-	far := grid.Space{At: sq(4, 0)}
-	if dc, dr := grid.Gap(s, far); dc != 2 || dr != -1 {
+	if s.MoveTo(s.At) != s || s.MoveTo(sq(4, 0)) != (grid.Space{At: sq(4, 0), Side: 2}) {
+		t.Error("MoveTo keeps what it holds only where it is")
+	}
+}
+
+// A squeezed space is measured, covered and left by the squares it holds.
+func TestSqueezedSpaceIsMeasuredFromTheSquaresHeld(t *testing.T) {
+	t.Parallel()
+	tr := open(8, "..##....", "........")
+	s, _ := tr.Stand(grid.Space{At: sq(1, 0), Side: 2})
+	far := grid.Space{At: sq(4, 1)}
+	if dc, dr := grid.Gap(s, far); dc != 2 || dr != 0 {
 		t.Errorf("Gap %d %d", dc, dr)
 	}
 	if grid.SpaceRangeSquares(s, far) != 2 || s.Overlaps(grid.Space{At: sq(2, 0)}) || !s.Overlaps(grid.Space{At: sq(2, 1)}) {
@@ -360,11 +371,8 @@ func TestSpaceMethodsReadOnlyTheSquaresHeld(t *testing.T) {
 	if re := grid.SpaceLeavesReach(sq(4, 0), sq(5, 0), 1, s, 10); !re.Leaves {
 		t.Error("the reactor's held square is 10 ft from the start")
 	}
-	if re := grid.SpaceLeavesReach(sq(3, 0), sq(5, 0), 1, s, 5); re.Leaves {
-		t.Error("the reactor's missing square is in nobody's reach")
-	}
-	if s.MoveTo(s.At) != s || s.MoveTo(sq(4, 0)) != (grid.Space{At: sq(4, 0), Side: 2}) {
-		t.Error("MoveTo keeps what it holds only where it is")
+	if re := grid.SpaceLeavesReach(sq(2, 0), sq(5, 0), 1, s, 0); re.Leaves {
+		t.Error("a square the reactor does not hold is not where it is")
 	}
 }
 
