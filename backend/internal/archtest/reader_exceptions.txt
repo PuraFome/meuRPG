@@ -188,7 +188,6 @@ internal/play/combat_move.go (*Service).readTerrain flag 1
 internal/play/combat_move.go (*moveAttempt).describeMove flag 1
 internal/play/combat_move.go (*moveAttempt).mustGoSomewhere flag 1
 internal/play/combat_move.go (*moveAttempt).paysItsWay flag 1
-internal/play/combat_move.go (*moveAttempt).planNPCWalk mint 1
 internal/play/combat_move.go readMoveRequest flag 1
 internal/play/combat_opportunity.go (*Service).mustNotWaitForOffers flag 1
 internal/play/combat_opportunity_answer.go answerInTx mint 1
