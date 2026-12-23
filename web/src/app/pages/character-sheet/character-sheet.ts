@@ -25,8 +25,6 @@ import type { SavingState } from '../../core/connect/saving-state';
 import { setPageSubject } from '../../core/title/page-title';
 import { formatModifier } from '../../core/characters/character-labels';
 import { describeCharacterError } from '../../core/characters/character-errors';
-import { openSpellDetails } from '../../shared/spell-details/open-spell-details';
-import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
 import type { LevelUpDone } from '../../core/levelup/levelup-flow';
 import { takeLevelUpDone } from '../../core/levelup/levelup-done';
 import { ReviveBlocked } from '../../shared/revive/revive-blocked';
@@ -66,6 +64,7 @@ import { RejectConfirm } from './reject-confirm/reject-confirm';
 import { RequestChanges } from './request-changes/request-changes';
 import { formatWhen, issueTitle, scoreAboveWayOut } from './sheet-format';
 import { ownIssues } from './sheet-lost';
+import { spellDescriber } from './sheet-spell-tap';
 import { SheetWrites, playerNameOf } from './character-sheet-writes';
 import { StoryPanel } from './story-panel/story-panel';
 import { XpWatcher } from '../../core/play/xp-watcher';
@@ -155,9 +154,6 @@ export class CharacterSheetPage {
   private readonly xpWatcher = inject(XpWatcher);
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
-  /** The descriptions already asked for, by spell: a second tap opens at once. */
-  private readonly spellDetails = new Map<string, Promise<SpellDetailsVm>>();
-
   /** Under 1200px the player's notes are a row that opens; the four-column sheet shows them. */
   protected readonly narrow = mediaQuery('(max-width: 1199.98px)');
   protected readonly state = signal<PageState>({ status: 'loading' });
@@ -203,30 +199,17 @@ export class CharacterSheetPage {
   protected readonly issueTitle = issueTitle;
   protected readonly scoreAboveWayOut = scoreAboveWayOut;
 
-  /** A tap on a spell of the list (or its "?"): its description, a bottom sheet on a phone and a dialog from a tablet up. */
-  protected describeSpell(key: string): void {
-    const campaignId = this.campaignId();
-    const s = this.state();
-    const spell =
-      s.status === 'ready' && s.vm.sheet.kind === 'full'
-        ? s.vm.sheet.spells.find((x) => x.key === key)
-        : undefined;
-    if (!spell) {
-      return;
-    }
-    openSpellDetails(this.dialog, this.bottomSheet, {
-      namePt: spell.namePt,
-      load: () => {
-        let pending = this.spellDetails.get(key);
-        if (!pending) {
-          pending = this.source.loadSpellDetails(campaignId, key);
-          this.spellDetails.set(key, pending);
-          pending.catch(() => this.spellDetails.delete(key));
-        }
-        return pending;
-      },
-    });
-  }
+  /** A tap on a spell of the list (or its "?"): its description. */
+  protected readonly describeSpell = spellDescriber({
+    source: this.source,
+    dialog: this.dialog,
+    bottomSheet: this.bottomSheet,
+    campaignId: () => this.campaignId(),
+    sheet: () => {
+      const s = this.state();
+      return s.status === 'ready' && s.vm.sheet.kind === 'full' ? s.vm.sheet : null;
+    },
+  });
 
   /** For the route guard: "Notas do mestre" typed and not saved ask first. */
   confirmLeave(): boolean | Promise<boolean> {

@@ -1,4 +1,12 @@
-import { Component, ElementRef, afterNextRender, input, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterNextRender,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RelayEvents } from '../relay-events/relay-events';
 
@@ -16,6 +24,7 @@ let nextId = 0;
  * lightbox, it is the only place with a shadow (docs/design/README.md).
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-doc-dialog',
   imports: [RelayEvents, MatIconModule],
   templateUrl: './doc-dialog.html',

@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
 import { DocDialog } from '../doc-dialog/doc-dialog';
@@ -6,6 +6,7 @@ import type { LeaveQuestion } from './leave-question';
 
 /** "Sair sem salvar?", while the page's `LeaveQuestion` waits for an answer. Esc is "Continuar editando". */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-leave-question',
   imports: [DocDialog, MatButtonModule],
   template: `
