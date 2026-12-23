@@ -172,6 +172,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   When the stat block refuses a condition of a spell's effect (`giveCondition`), the hit carries `no_effect_why`.
   Only the master reads it, as `SpellTargetResult.no_effect_reason_master` (RN-20, RN-29); a player's view is that of a hit nothing refused.
   A rider, a hold or a trap refused by an immunity keeps its public outcome and carries no reason line.
+- **A ward.** A condition that a creature's action or rider gives is kept off a target whose [ward](lasting-effects.md#the-spells-that-change-a-roll-or-a-number) holds against that creature's type (`giveConditionFrom`).
 - **Traits that change rolls.** Pack Tactics and Magic Resistance are read from the stat block's traits and become advantage sources (`combat.SourcePackTactics`, `combat.SourceMagicResistance`).
   Magic Resistance gives advantage on a saving throw against a spell or another magical effect; a creature's own non-spell action is not magic.
   Only the master and the owner of the creature read the mode of its save; any other player reads the outcome.

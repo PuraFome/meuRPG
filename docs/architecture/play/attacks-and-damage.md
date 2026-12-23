@@ -127,6 +127,32 @@ When the action's attacks are all made, a weapon attack goes on as a bonus actio
 The bonus action attack spends the bonus action (`BONUS_ACTION_USED` when spent), never an attack of the Attack action, and the undo gives it back.
 The server picks the rule from the state of the turn, so the request has no flag; `GetTurnOptions` shows the same choice beforehand and the app lists the attack with the "Ação bônus" tag and a line saying which rule makes it one.
 
+### A floor under the armor class
+
+The number an attack is compared with is the sum of the parts (sheet or beast form, Shield, effects, cover) and never under the floor of `combatants.effect_ac_min` (Barkskin), applied last (`combat.FinalArmorClass`), a Parry's bonus included.
+When the floor decides the number, the cover told beside it is 0 (`combat.ShownCover`).
+The bearer's player and the master read `armor_class_min` ("CA mínima 16"); the others read the label alone.
+
+### Mirror Image's duplicates
+
+A weapon attack or a spell attack, each ray on its own, on a creature with duplicates rolls their d20 before its own (`combat_duplicates.go`, `play/mirror`).
+6, 8 or 11 or more, with three, two or one left, sends the attack to a duplicate.
+The same total is then compared with 10 + the target's Dexterity modifier alone; a natural 20 hits and a natural 1 misses, and the roll keeps the mode worked out against the creature.
+An attack sent to a duplicate never hits the creature: no damage, rider, Shield, Parry or half damage on a miss follows.
+A hit destroys one duplicate and the last one ends the spell; the action, the ammunition and the Help are spent as in any attack.
+Areas, saving throws, Magic Missile and traps roll no d20 for them.
+An attacker that is blinded, or whose blindsight, truesight or tremorsense reaches the target, meets no duplicates.
+
+- **The d20.** The app rolls it, or the caller types it (`duplicate_d20_face`; in `ray_rolls` for each ray; in `AnswerReactionRequest` for a readied attack or spell).
+  A typed attack without it is refused before anything is spent (`DUPLICATE_ROLL_NEEDED`) when the caller may read the effect; for a caller who may not, the app rolls it and nothing is asked.
+- **Who reads what.** `DuplicateRoll` says whether it struck, whether a duplicate was destroyed and how many are left, to those who may read the effect; the face and the number needed go only to the master and the attacker's player; nobody reads the duplicate's armor class.
+  A viewer who may not read the effect gets an ordinary miss.
+  The options of an attack say `duplicates` and `duplicate_from` on a target whose effect the viewer reads.
+  The others read the label "3 reflexos" (2, 1).
+- **Stroke of Luck** turns the miss into a hit, which on an attack sent to a duplicate destroys that duplicate.
+  It is asked against the duplicate's armor class for a player who reads the effect, and against the creature's for one who does not.
+- **Undo** gives the duplicate back.
+
 ## Pending damage
 
 `pending_damages` stores a hit's damage, with the dice copied from the sheet at the time of the hit: a sheet changed later does not touch an open roll.
@@ -198,6 +224,7 @@ The silvered qualifier also needs `Origin.Silvered` to be false, and the adamant
 `damageFlow.originOf` answers it for a pending damage: the damage of a cast is a magical attack.
 An attack of the attacker's sheet or stat block is magical when `link.Attack.Magical` is, and it carries `link.Attack.Silvered` and `link.Attack.Adamantine` (from `rules.Attack`) into the origin as the weapon's material.
 A spell or cantrip attack is magical.
+A weapon under Magic Weapon is magical too ([Lasting effects](lasting-effects.md#the-spells-that-change-a-roll-or-a-number)).
 A creature's weapon attack is magical when its stat block has the trait "Magic Weapons", "Angelic Weapons" or "Hellish Weapons".
 A creature's spell attack is magical whatever the traits.
 A creature's attack is never silvered or adamantine.
@@ -369,10 +396,15 @@ Initiative is untouched.
 - **Physical dice.** With a real die the player types both faces (`d20_faces`, in the order rolled); the server picks the one that counts (`counted_index`).
   A call with the wrong number of faces is refused with a message saying how many.
   `RollSceneCheck`, `SearchForTraps`, `TryPuzzleHint` and `RollDeathSave` take the same field.
-- **What counts as a source.** Conditions of attacker and target (Blinded, Frightened, Invisible, Paralyzed, Poisoned, Prone with the 5 ft rule, Restrained, Stunned, Unconscious, Petrified); an attacker or target the other cannot see (a fog map hides it from the player; the master's own "hidden" mark changes no roll); long range (not for a weapon attack whose attacker has a `ranged_attack` with `no_long_range_disadvantage`) and a hostile within 5 ft for ranged attacks; Reckless Attack; Danger Sense (only against an effect the character sees); Dodge; Pack Tactics; Magic Resistance (`Creature.MagicResistance`, from a stat block's trait; advantage on a save whose `Against` holds magic, never on a check; Turn Undead's and a rider's saves list no source, so it does not apply to them); Rage on Strength checks and saves; armor or a shield without proficiency (`armor_untrained`, a player's character only: `armorTrainingOf` in `characters` gives it to no NPC, creature or beast form, and `combat.ArmorSpoilsAbility` says which rolls, Strength and Dexterity checks, saves and weapon attacks, never a Constitution save such as concentration nor a spell attack; see [Casting](casting.md#casting-in-combat) for the spells it stops); Frightened and Poisoned on ability checks; the racial advantages on saves against one kind of source (`TaggedSave`: Brave, Fey Ancestry, Gnome Cunning, Dwarven Resilience, read from the sheet's `against:` hints by `taggedSavesOf`), which apply only when the save lists what it is against (`SaveScene.Against`, worked out in `combat_against.go` for a spell's save, an effect's and a trap's; a save with no known source keeps the sheet's reminder) and read "Bravura: vantagem no teste de resistência contra ficar amedrontado" on the roll card; the Help; lasting effects (see [Lasting effects](lasting-effects.md)).
+- **What counts as a source.** Conditions of attacker and target (Blinded, Frightened, Invisible, Paralyzed, Poisoned, Prone with the 5 ft rule, Restrained, Stunned, Unconscious, Petrified); an attacker or target the other cannot see (a fog map hides it from the player; the master's own "hidden" mark changes no roll); a creature that perceives an invisible one by blindsight, truesight or tremorsense neither gives nor takes anything from that condition (without a map every sense reaches); long range (not for a weapon attack whose attacker has a `ranged_attack` with `no_long_range_disadvantage`) and a hostile within 5 ft for ranged attacks; Reckless Attack; Danger Sense (only against an effect the character sees); Dodge; Pack Tactics; Magic Resistance (`Creature.MagicResistance`, from a stat block's trait; advantage on a save whose `Against` holds magic, never on a check; Turn Undead's and a rider's saves list no source, so it does not apply to them); Rage on Strength checks and saves; armor or a shield without proficiency (`armor_untrained`, a player's character only: `armorTrainingOf` in `characters` gives it to no NPC, creature or beast form, and `combat.ArmorSpoilsAbility` says which rolls, Strength and Dexterity checks, saves and weapon attacks, never a Constitution save such as concentration nor a spell attack; see [Casting](casting.md#casting-in-combat) for the spells it stops); Frightened and Poisoned on ability checks; the racial advantages on saves against one kind of source (`TaggedSave`: Brave, Fey Ancestry, Gnome Cunning, Dwarven Resilience, read from the sheet's `against:` hints by `taggedSavesOf`), which apply only when the save lists what it is against (`SaveScene.Against`, worked out in `combat_against.go` for a spell's save, an effect's and a trap's; a save with no known source keeps the sheet's reminder) and read "Bravura: vantagem no teste de resistência contra ficar amedrontado" on the roll card; the Help; lasting effects (see [Lasting effects](lasting-effects.md)).
+  Blur ("Nublar: desvantagem") gives the attacks against its bearer disadvantage, except from an attacker that is blinded or does not rely on sight to reach it; a trap is no creature and takes none.
+  Protection from Evil and Good gives it to the attacks of the six types of creature, whatever their senses.
   A hit within 5 ft against a Paralyzed or Unconscious target is a critical hit (`critical_on_hit`).
   A ranged weapon attack made by a character with the `ignore_hostile_nearby` flag gets no disadvantage for a hostile creature within 5 ft (`combat_advantage.go`); a spell attack still does.
-- **What the player sees.** Only the sources they can see are listed; the mode counts all of them.
+- **What the player sees.** The list a player reads always gives the mode they read; it holds what they know to be true, then the fewest "Outra fonte" lines, and leaves out a line only when no line added can make the two agree.
+  `advantage.ReaderList` and `AgreeingList` apply the rule to what an attack reads of who perceives whom and of the attacker's type (the other circumstances a viewer does not see stay as they are).
+  An attacker's creature type always reads "Outra fonte" to a player.
+  Only the master reads which sense takes a circumstance away, in a note that changes no mode (`PERCEIVES_INVISIBLE`).
 - **The shape of an attack** (`shapeOfAttack`, `attackShape`) says whether it is melee or ranged.
   A spell attack is ranged when its range is beyond touch.
   A melee weapon is a thrown weapon when its long range is beyond its melee reach (a spear, a dagger, a javelin).
