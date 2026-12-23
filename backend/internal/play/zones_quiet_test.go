@@ -333,7 +333,9 @@ func TestAQuietStinkingCloudSaveInASharedTurn(t *testing.T) {
 	if second == nil || !second.GetHoldsNothing() {
 		t.Fatalf("the second dragon's window = %v, want its save, holding nothing", second)
 	}
-	c.mustEndTurn(t, c.master, c.get(t, c.master))
+	if _, err := c.endTurnRaw(t, c.master, c.get(t, c.master), false); err != nil { // endTurn skips the save
+		t.Fatalf("EndTurn() error = %v", err)
+	}
 	if _, err := c.answerBoss(t, second, 1, false); err != nil {
 		t.Fatalf("RollEffectSave() error = %v", err)
 	}

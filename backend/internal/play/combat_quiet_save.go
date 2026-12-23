@@ -165,7 +165,7 @@ func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d 
 }
 
 // fallSecret says the line of a rider's fall or landing is the master's alone: with a hidden one of the pair, or by a
-// quiet answer for a rider the master plays. A player's own rider reads what happens to it.
+// quiet answer for a rider the master plays.
 func (c *combatTx) fallSecret(rider, mount playdb.Combatant) bool {
 	return rider.Hidden || mount.Hidden || c.unheard && rider.Kind == kindNPC
 }

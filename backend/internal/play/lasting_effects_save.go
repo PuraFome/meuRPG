@@ -253,7 +253,7 @@ func (s *Service) RollEffectSave(
 	}
 	var run effectSaveRun
 	res, err := s.write(ctx, combatWrite{m: call.m, key: call.key, hash: idem.Hash(req.Msg), kind: eventLastingSaved, encounterID: call.encID}, func(c *combatTx) (any, error) {
-		run.result, run.offer, run.lucky, run.held = nil, nil, nil, nil
+		run = effectSaveRun{}
 		return s.writeEffectSave(ctx, c, call, req.Msg, &run)
 	})
 	if err != nil {
