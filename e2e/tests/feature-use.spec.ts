@@ -286,7 +286,8 @@ test('o mestre usa uma característica com a ação bônus já gasta depois de l
     await expect(
       log.getByText(/Pensantus usou Chamado de Teste no Goblin 1: 1 PV temporários · gastou a ação bônus/),
     ).toBeVisible();
-    await expect(log.getByText(/O mestre seguiu mesmo assim: a ação bônus deste turno já foi usada/)).toBeVisible();
+    const past = log.getByRole('listitem').filter({ hasText: /Pensantus usou Chamado de Teste no Goblin 1/ });
+    await expect(past.getByText(/O mestre seguiu mesmo assim: a ação bônus deste turno já foi usada/)).toBeVisible();
     // Only the use the master let past is marked: the first one, made within the turn's economy, is not.
     await expect(log.getByText(/O mestre seguiu mesmo assim/)).toHaveCount(1);
   } finally {

@@ -38,7 +38,7 @@ export async function bardTable(browser: Browser, look: BardLook = {}, ally = tr
   }
   // Each attacker stands beside who it hits, within its melee reach: the Capitão beside Goblin 1, Goblin 2 beside Brisa (on 8, 9).
   for (const [label, col, row] of [['Capitão Goblin', 10, 9], ['Goblin 2', 7, 9]] as const) {
-    await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: enc.id, combatantId: id(label), col, row });
+    await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: enc.id, combatantId: id(label), col, row, forced: true });
   }
   await openSessionPage(t.p, t.campaignId);
   const attack = async (attacker = 'Goblin 1', target = 'Capitão Goblin'): Promise<RollAnswer> => {

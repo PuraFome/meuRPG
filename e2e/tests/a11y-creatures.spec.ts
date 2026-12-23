@@ -826,7 +826,8 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
       await openSessionPage(m, fight.campaignId);
       const spores = acts.locator('li.act').filter({ hasText: 'Esporos' });
       await expect(spores.getByText('Gasta')).toBeVisible();
-      await expect(spores.getByText('A ação deste turno já foi usada.')).toBeVisible();
+      // The recharge keeps it off, so its reason is the one told; the spent action alone would leave "Usar" on.
+      await expect(spores.getByText(/Volta com 6 no d6 que o app rola no começo de cada turno do/)).toBeVisible();
       await expect(spores.getByRole('button', { name: /^Usar Esporos/ })).toHaveAttribute('aria-disabled', 'true');
       await everyWidth(m, 'recarga-gasta', 'Recarga: Esporos gasta no turno', () => spores);
     });

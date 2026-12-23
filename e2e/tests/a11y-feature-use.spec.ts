@@ -966,8 +966,8 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
 
 /**
  * The feature window and the master's override (#743, boards 743-02 and 743-06): the master uses a rest resource (the log says what it cost
- * and what is left), the bonus action is spent and its next row is dashed with the reason but pressable, and the confirmation says why and asks
- * "Usar" com o aviso. The Capitão then starts its turn 10 feet from Pensantus: her player's prompt, the master's card, and the prompt after the
+ * and what is left), the bonus action is spent and its next row stays on with the reason, the sheet says why and "Usar" opens the
+ * warning. The Capitão then starts its turn 10 feet from Pensantus: her player's prompt, the master's card, and the prompt after the
  * master let the window pass (the time ran out). Saves screenshots when `E2E_SHOTS_DIR`.
  */
 async function scanFeatureWindowScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {

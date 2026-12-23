@@ -235,7 +235,7 @@ export async function hitAndApply(master: Page, campaignId: string, attackerLabe
   const [col, row] = [[-1, 0], [0, -1], [1, 0], [0, 1]]
     .map(([dc, dr]) => [(target.col ?? 0) + dc, (target.row ?? 0) + dr])
     .find(([c, r]) => floorAt(c, r) && !taken.has(`${c},${r}`))!;
-  await combatRPC(master, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id(attackerLabel), col, row });
+  await combatRPC(master, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id(attackerLabel), col, row, forced: true });
   const hit = await callRPC(master, 'meurpg.play.v1.CombatService/RollAttack', {
     campaignId,
     encounterId: enc.id,
