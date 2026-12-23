@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -76,7 +77,7 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 	if !ok {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE, "the attack is no longer in the stat block")
 	}
-	re.ActionKey, re.ActionName = plan.Key, nameOfPlan(plan)
+	re.ActionKey, re.ActionName = plan.Key, statblock.Name(plan)
 	if choice == choiceDecline {
 		return nil
 	}
@@ -109,7 +110,7 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return err
 	}
-	sv, sp := plan.Save, spellOfPlan(plan)
+	sv, sp := plan.Save, statblock.Spell(plan)
 	modes, err := s.spellModes(ctx, c, m, c.viewer(m, cs), cs, attacker, &playv1.CastSpellRequest{}, "")
 	if err != nil {
 		return err
@@ -161,7 +162,7 @@ func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership
 		if !ok {
 			continue
 		}
-		o.ActionNamePt = nameOfPlan(plan)
+		o.ActionNamePt = statblock.Name(plan)
 		if sv := plan.Save; sv != nil {
 			o.SaveDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
 		}
