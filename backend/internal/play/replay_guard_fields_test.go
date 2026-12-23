@@ -36,6 +36,7 @@ var replayRestoredBy = map[string]string{
 	"tempCleared":   "append only during a replay: the restored header hides what it added",
 	"zoneOut":       "append only during a replay (the flush sets it nil): the restored header gives the lines back",
 	"hash":          "not changed by a replay: only read",
+	"madeHold":      "append only during a replay: the restored header hides what it added",
 	"reactionNotes": "append only during a replay: the restored header hides what it added",
 	"landed":        "append only during a replay: the restored header hides what it added",
 	"replay":        "the replayState of this release, dropped with it: a replay writes its after (cutRoll), and nothing reads it once refused",

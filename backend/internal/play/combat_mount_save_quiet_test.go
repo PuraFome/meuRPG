@@ -129,8 +129,9 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietSaveHold(t *testing.T) 
 func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietDismountHold(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name  string
-		cause func(t *testing.T, a *armed)
+		name     string
+		cause    func(t *testing.T, a *armed)
+		undoable bool
 	}{
 		{"the mount defeated", func(t *testing.T, a *armed) {
 			t.Helper()
@@ -139,11 +140,11 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietDismountHold(t *testing
 					t.Fatalf("AdjustCombatantHitPoints(Draco) error = %v", err)
 				}
 			})
-		}},
+		}, true},
 		{"the mount knocked prone again", func(t *testing.T, a *armed) {
 			t.Helper()
 			a.askDismount(t, "Goblin", mountCauseMountProne)
-		}},
+		}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -162,13 +163,22 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietDismountHold(t *testing
 			if w == nil || w.GetHoldsNothing() {
 				t.Fatalf("window = %v, want a dismount that holds", w)
 			}
-			e := a.get(t, a.master)
-			before := len(logEntries(a.log(t, a.ana, e)))
-			a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
-			if got := len(logEntries(a.log(t, a.ana, e))); got <= before {
-				t.Errorf("a player's log = %d entries, want more than %d: the answer is everybody's to read", got, before)
+			if tc.undoable {
+				w = a.undoneAndCausedAgain(t, tc.cause)
 			}
+			a.passForEverybodyToRead(t, w.GetId())
 		})
+	}
+}
+
+// passForEverybodyToRead lets the dismount window pass and checks a player reads it in the log.
+func (a *armed) passForEverybodyToRead(t *testing.T, window string) {
+	t.Helper()
+	e := a.get(t, a.master)
+	before := len(logEntries(a.log(t, a.ana, e)))
+	a.mustAnswer(t, a.master, e, window, passAnswer)
+	if got := len(logEntries(a.log(t, a.ana, e))); got <= before {
+		t.Errorf("a player's log = %d entries, want more than %d: the answer is everybody's to read", got, before)
 	}
 }
 
@@ -181,6 +191,23 @@ func TestMountedCombat_TheDefeatOfAMountIsOneCauseOfItsDismount(t *testing.T) {
 	if w := c.windowOf(t, c.master, reactionDismount); w == nil || !w.GetHoldsNothing() {
 		t.Errorf("window = %v after another change, want one that holds nothing", w)
 	}
+}
+
+// undoneAndCausedAgain takes the second cause back, after which the dismount holds nothing and the defeat is not counted
+// any more, and causes it again.
+func (a *armed) undoneAndCausedAgain(t *testing.T, cause func(*testing.T, *armed)) *playv1.ReactionWindow {
+	t.Helper()
+	e := a.get(t, a.master)
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	a.wantWait(t, "after the undo", false)
+	if w := a.windowOf(t, a.master, reactionDismount); w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("window = %v after the undo, want a dismount that holds nothing", w)
+	}
+	cause(t, a)
+	a.wantWait(t, "after the second cause again", true)
+	return a.windowOf(t, a.master, reactionDismount)
 }
 
 // defeatByLateAnswer defeats the mount in a change that runs as the master's late answer to a kept save of the caster does.

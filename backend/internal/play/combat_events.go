@@ -570,6 +570,8 @@ type actionEvent struct {
 	// (Heroism's): the undo gives them back.
 	TempCleared   []tempCleared `json:"temp_cleared,omitempty"`
 	FollowUpLines []string      `json:"follow_up_lines,omitempty"`
+	// MadeHold are the quiet windows the change made hold: the undo makes them quiet again.
+	MadeHold []string `json:"made_hold,omitempty"`
 	// ExtraUsed says the action spent the extra action of an effect (Velocidade).
 	ExtraUsed bool `json:"extra_used,omitempty"`
 	// SpendCost is how many of the actor's allowance of legendary actions the event spent (an

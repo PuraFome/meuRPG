@@ -266,6 +266,8 @@ type combatTx struct {
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
 	tempCleared []tempCleared
+	// madeHold are the quiet windows the change made hold (holdFrom), kept in the event so that the undo makes them quiet.
+	madeHold []string
 	// zoneOut are the lines of the areas spells keep on the map (a creature caught, an area that moved or
 	// ended): written after the change's own event, so the log reads the move and then what it brought.
 	zoneOut []zoneLine
@@ -725,11 +727,14 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 // them back (RN-22).
 func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
-	if !ok || len(c.endedEffects) == 0 || !slices.Contains(undoableKinds, c.kind) {
+	if !ok || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
-	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
-	ev.TempCleared = c.tempCleared
+	ev.MadeHold = c.madeHold
+	if len(c.endedEffects) > 0 {
+		ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
+		ev.TempCleared = c.tempCleared
+	}
 	return ev
 }
 

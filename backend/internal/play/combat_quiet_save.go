@@ -125,6 +125,27 @@ func (s *Service) holdFrom(ctx context.Context, c *combatTx, w *playdb.ReactionW
 		return err
 	}
 	c.reactionNotes = append(c.reactionNotes, reactionNote{opened: true, window: *w})
+	c.madeHold = append(c.madeHold, w.ID)
+	return nil
+}
+
+// quietAgain puts back the mark of the windows the undone change had made hold (holdFrom).
+func quietAgain(ctx context.Context, c *combatTx, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	open, err := openWindowsOf(ctx, c)
+	if err != nil {
+		return err
+	}
+	for i := range open {
+		if t := windowTriggerOf(open[i]); slices.Contains(ids, open[i].ID) {
+			t.Quiet = true
+			if err := putTrigger(ctx, c.q, &open[i], t); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 

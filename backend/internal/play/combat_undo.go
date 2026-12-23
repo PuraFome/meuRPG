@@ -562,6 +562,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		// What the action ended or revealed is as it was (takeBack): the lines it wrote
 		// about it go too.
 		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
+		if err := quietAgain(ctx, c, ev.MadeHold); err != nil {
+			return err
+		}
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
 	return err
