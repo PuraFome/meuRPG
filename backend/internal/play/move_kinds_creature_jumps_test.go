@@ -63,7 +63,8 @@ func familiarFight(t *testing.T, theatre bool) (*armed, *playv1.Encounter) {
 	if !theatre {
 		a.castStand(t, map[string][2]int32{"Nanquim": {5, 5}, "Pensantus": {10, 9}, "Sálvia": {1, 1}, "Toren": {8, 5}, "Goblin": {7, 5}})
 	}
-	return a, a.passTo(t, e, "Nanquim")
+	e = a.passTo(t, e, "Nanquim")
+	return a, e
 }
 
 // The owl (Strength 3): 3 ft of long jump and no high jump, for its player and the master.

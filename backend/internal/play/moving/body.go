@@ -58,10 +58,13 @@ func (b Body) Crawls() bool { return b.Prone && !b.InTheAir() }
 // Prone": its only movement option is to crawl). The master is never refused.
 func (b Body) MustStandUpFirst(master bool) bool { return b.Prone && !master }
 
-// CrawlFactor is what a foot travelled costs a creature, where there is no square to price it on: 2 when it crawls, else 1.
+// crawlFactor is what a crawl costs per foot (SRD 5.1, "Being Prone": 1 extra foot for each).
+const crawlFactor = 2
+
+// CrawlFactor is what a foot of a move costs a creature, where there is no square to price it on: crawlFactor when it crawls, else 1.
 func (b Body) CrawlFactor() int {
 	if b.Crawls() {
-		return 2
+		return crawlFactor
 	}
 	return 1
 }
