@@ -108,6 +108,23 @@ func TestPreparedSpellsCountedOfAMulticlass(t *testing.T) {
 	checkMarks(t, Derive(b, c), from("Círculo da Terra", "spell:hold-person", "spell:spike-growth"), 4)
 }
 
+// A spell a pick gives (a Mystic Arcanum) that is also in the prepared list is prepared, but neither marked nor
+// counted: only the cleric's own prepared spell counts.
+func TestAPickedSpellInThePreparedListIsNotCounted(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	const picked = "spell:eyebite"
+	b := clericBuild(1)
+	b.Classes = append(b.Classes, ClassLevel{Class: "class:warlock", Level: 11})
+	b.FeatureChoices = append(b.FeatureChoices, ScopedChoice("feature:mystic-arcanum-6th-level", picked))
+	b.SpellsPrepared = []string{"spell:guiding-bolt", picked}
+	d := Derive(b, c)
+	checkMarks(t, d, from("Domínio da Vida", "spell:bless", "spell:cure-wounds"), 1)
+	if !slices.ContainsFunc(d.Spells, func(s CharacterSpell) bool { return s.Spell.Key == picked && s.Prepared }) {
+		t.Errorf("%s is not on the sheet as prepared: %+v", picked, d.Spells)
+	}
+}
+
 // Two subclasses that give one spell: the source is the first in the sheet's class order.
 func TestAlwaysPreparedSourceIsTheFirstClass(t *testing.T) {
 	t.Parallel()
